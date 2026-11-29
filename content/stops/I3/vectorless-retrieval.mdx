@@ -3,9 +3,9 @@ id: vectorless-retrieval
 level: I3
 theme: retrieval
 title: "Long documents without vectors"
-outcome: "Retrieve from long, structured documents by having a model navigate their table of contents, and know when this beats vector search."
-answer: "For long, well-structured documents, a model can read the table of contents and open the right sections itself, which can beat vector search on contracts and manuals."
-why_it_matters: "Annual reports, regulations and contracts are long, cross-referenced and structured. Chunk-and-embed loses that structure, and clients notice when answers about \"note 14\" are wrong. Tree-based, reasoning-led retrieval is a newer approach worth knowing, and knowing its costs matters as much."
+outcome: "Retrieve from long, structured documents by having a model navigate their table of contents, and choose fairly between this, vector search with section metadata and the whole document in context."
+answer: "For one long, structured document, a model can read the table of contents and open the right sections itself. Compare it fairly with section-aware vector search and long context first."
+why_it_matters: "Annual reports, regulations and contracts are long, cross-referenced and full of look-alike tables. Clients notice when an answer about \"Note 38\" quotes the wrong statement. Tree navigation is one answer; knowing its cost, and when a cheaper fix or the whole document in context wins, is what interviewers probe."
 hours: 3
 gap_tags: []
 primary_resource: pageindex-intro
@@ -18,45 +18,45 @@ check:
   question_ids: [vectorless-retrieval-1, vectorless-retrieval-2, vectorless-retrieval-3]
 flashcards:
   - q: "What is vectorless retrieval?"
-    a: "Keeping a long document's structure as a tree of sections with summaries, and letting a model navigate down to the relevant pages."
-  - q: "When does chunk-and-embed RAG struggle?"
-    a: "On one long structured document where position matters, cross-references are far apart, and many passages look alike."
-  - q: "How is the tree built?"
-    a: "From the headings, with each node's title, page range and a short summary, often written by a model during indexing."
+    a: "Keeping a long document's structure as a tree of sections, each with a title, page range and summary, and letting a model navigate down to the pages that answer the question."
+  - q: "When does plain chunk-and-embed RAG struggle?"
+    a: "On one long document where position matters (standalone or consolidated), definitions and notes are far from where they are used, and many passages look alike, such as every year's tariff table."
+  - q: "Where does the tree come from?"
+    a: "From the PDF's built-in bookmarks if it has them (PyMuPDF's get_toc gives level, title and page), otherwise from headings detected by font size, or by hand for the top two levels."
   - q: "How does the model navigate per question?"
-    a: "It reads top-level titles and summaries, chooses nodes to open, repeats down to leaf sections, then answers from their full text."
-  - q: "What can tree navigation do that vectors cannot?"
-    a: "Follow references such as 'see note 14' by opening that node."
-  - q: "What does tree navigation cost?"
-    a: "Several sequential model calls per question, so it is slower and pricier than a vector lookup."
-  - q: "When does it suit, and when not?"
-    a: "It suits a few long, high-value documents needing precision; not large collections of short documents, where hybrid search wins."
-  - q: "How do production systems often combine the approaches?"
-    a: "Search to pick which documents matter, then tree navigation inside each long one."
-  - q: "Where can a document's tree come from without parsing headings?"
-    a: "Many PDFs carry a built-in table of contents (bookmarks), which libraries such as PyMuPDF read as levels, titles and page numbers."
+    a: "It reads the top-level titles and summaries, picks nodes to open, repeats down to leaf sections, follows any references in their text, then answers from the full text with section and page citations."
+  - q: "Can only tree navigation follow 'see Note 41'?"
+    a: "No. Plain similarity search does not do it on its own, but any pipeline can add the step: find the reference with a regular expression and fetch that section. Tree navigation simply builds it into the loop."
+  - q: "What does tree navigation cost, and where does it fit?"
+    a: "Several model calls in sequence, so a few seconds per answer. It fits a few long, high-value documents with precise questions, not thousands of short articles or a 2-second latency budget."
+  - q: "What is the fair vector baseline to compare against?"
+    a: "Chunks that carry their section path as metadata and in the embedded text, a filter on that path (for example Consolidated only), and parent-child chunking so a hit returns the whole note."
+  - q: "What is parent-child chunking?"
+    a: "Searching small chunks for precision, then giving the model the larger parent section each one came from, so a matched row arrives with its table, headings and both year columns."
+  - q: "When is the whole document in context the better choice?"
+    a: "When one document fits the context window and many questions arrive in one session, so a cached prefix makes each later question cheap. Look-alike sections can still confuse models in long inputs, so test it."
   - q: "Why cap the number of node openings per question?"
-    a: "Each opening is a model call in sequence. A cap keeps latency and cost bounded and forces a clean 'not found' instead of wandering."
+    a: "Each opening is a model call in sequence. A cap keeps latency and cost bounded and forces a clear 'not found' instead of wandering through the document."
 exercise:
   title: "Pick the retrieval"
-  setup: "A Chennai legal team asks questions about a 450-page concession agreement for a port project, with definitions in Schedule A, many clauses saying 'subject to clause 18.3', and annexures for each year's tariffs. Separately, the firm's knowledge team wants search over 30,000 short internal notes. The first prototype uses vector RAG for both."
+  setup: "A Chennai legal team asks questions about a 450-page concession agreement for a port project, with definitions in Schedule A, many clauses saying 'subject to clause 18.3', and an annexure for each year's tariffs. Separately, the firm's knowledge team wants search over 30,000 short internal notes. The first prototype uses plain chunk-and-embed RAG for both."
   questions:
-    - q: "Why does vector RAG struggle with the concession agreement?"
-      a: "Answers depend on cross-references and definitions far away, and yearly tariff annexures look alike, so similarity cannot tell them apart."
+    - q: "Why does the plain prototype struggle with the concession agreement?"
+      a: "The yearly tariff annexures look alike, chunks lose which annexure they came from, and similarity search does not follow 'subject to clause 18.3' or fetch definitions on its own."
     - q: "How would tree navigation answer 'what is the tariff cap for year 5 and what conditions apply'?"
-      a: "Open the annexures, then year 5's tariff node, follow its reference to the conditions clause, and cite both with pages."
-    - q: "Which approach suits the 30,000 notes?"
-      a: "Hybrid search with reranking; tree navigation would be slow and costly with no gain on short notes."
-    - q: "What limit should the navigation loop have?"
-      a: "A cap on nodes opened per question, such as six, so cost and latency stay bounded."
+      a: "Open the annexures, then year 5's tariff node, follow its reference to clause 18.3 and any Schedule A definitions used, and cite each with page numbers."
+    - q: "What cheaper fix should the team test against tree navigation?"
+      a: "Prepend the annexure and clause path to each chunk, filter by it, return whole clauses as parents, and add a regex step for clause references. Compare both on page-level golden questions."
+    - q: "Which approach suits the 30,000 notes, and why?"
+      a: "Hybrid search with reranking. The notes are short and unstructured, so a tree adds calls and delay with nothing to navigate."
 ask:
   - "What is PageIndex and how does it work?"
   - "When should I use tree search instead of vector search?"
   - "How do I build a table-of-contents tree from a PDF?"
 explain_in_interview:
-  answer: "Vectorless retrieval answers questions over a long, structured document by keeping its structure instead of chunking and embedding it. You build a tree from the table of contents, with a title, page range and short summary for each section. For each question, the model reads the top level, chooses which sections to open, and works down until it reaches the right pages, following references such as 'see note 14'. For example, an equity research team in Mumbai finds the contingent liabilities in a 320-page annual report. The trade-off is several model calls per question, so it is slower and costlier, and suits a few high-value documents, not 50,000 support articles."
+  answer: "Vectorless retrieval keeps a long document's structure instead of chunking it. You build a tree from the table of contents, with a title, page range and summary per section. For each question, the model reads the top level, opens likely sections, works down to the right pages and follows references such as 'see Note 41'. For example, a Mumbai research team finds contingent liabilities in the consolidated notes of a 320-page annual report. I compare it with vector search that filters on section paths and with the whole report in context. Tree navigation costs several sequential calls, so it suits a few high-value documents."
   follow_up: "Would you use this instead of vector search or alongside it?"
-  follow_up_answer: "Usually alongside. Many production systems use vector or keyword search to pick which documents matter, then navigate the tree inside each long one. For a large set of short documents, hybrid search on its own wins."
+  follow_up_answer: "Usually alongside. Search over document titles and node summaries picks which documents matter, then the model navigates inside each long one. For many short documents, hybrid search on its own wins."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -64,13 +64,13 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-Standard RAG cuts documents into chunks, embeds them and retrieves by similarity. That works well for many short documents. It works less well for one long, structured document, such as a 300-page annual report, an insurance regulation or a master services agreement, where:
+Standard RAG cuts documents into chunks, embeds them and retrieves the chunks most similar to the question. That works well for many short documents. It works less well for one long, structured document, such as a 300-page annual report, an insurance regulation or a concession agreement, where:
 
-- the answer depends on where a passage sits ("in the notes to the consolidated statements, not the standalone ones");
-- the text says "as defined in section 2.4" and the definition is far away;
-- many passages look similar (every year's revenue table), so similarity cannot tell them apart.
+- the answer depends on **where** a passage sits ("in the consolidated notes, not the standalone ones");
+- the text says "see Note 41" or "as defined in Schedule A", and that text is far away;
+- many passages **look alike** (each year's revenue table, two sets of notes with the same titles), so similarity alone cannot tell them apart.
 
-**Vectorless retrieval** keeps the document's structure. You build a tree from the table of contents (chapters, sections, sub-sections, each with a short summary) and let a model reason its way down: read the top level, choose the likely section, open it, choose again, and finally read the relevant pages. Open-source projects such as PageIndex package this idea.
+**Vectorless retrieval** keeps the document's structure. You build a tree from the table of contents (parts, sections, sub-sections, each with a short summary) and let a model reason its way down: read the top level, choose a section, open it, choose again, and finally read the relevant pages. Open-source projects such as PageIndex package this idea. Its makers report 98.7% accuracy on FinanceBench, a public set of questions on listed companies' financial documents, for their own system built on it. That is a vendor-reported figure, and this lesson cites no independent replication, so test it on your own documents.
 
 ```flow
 title: Annual report FY2026, 320 pages: the model opens only the branches it needs
@@ -80,138 +80,208 @@ Annual report -> Standalone statements | parent company only
 Annual report -[opened: analysts mean consolidated]-> Consolidated statements
 Consolidated statements -> Balance sheet, P&L, cash flow
 Consolidated statements -[opened]-> Notes
-Notes -[opened]-> Note 38 Contingent liabilities | p.241, refers to Note 41
-Note 38 Contingent liabilities -[opened]-> Note 41 Disputed tax matters | p.247
+Notes -[opened]-> Note 38 Contingent liabilities | p.241, says see Note 41
+Note 38 Contingent liabilities -[reference followed]-> Note 41 Disputed tax matters | p.247
 Note 41 Disputed tax matters -> Answer cites Note 38 and Note 41
 ```
+
+Tree navigation is not the only fix. A good engineer compares it with two fair alternatives before choosing:
+
+- **Section-aware vector RAG.** Each chunk carries its section path ("Consolidated > Notes > Note 38") as metadata and in the embedded text, searches filter on it, and **parent-child chunking** returns the whole note: you search small chunks for precision but give the model the larger parent section each hit came from.
+- **The whole document in context.** A 320-page report fits a modern **context window** (the most tokens a model takes in one call), and prompt caching makes repeat questions cheap.
 
 This lesson follows an equity research team in Mumbai asking precise questions about one company's annual report.
 
 ## How it works
 
-**Build the tree once.** Parse the document's headings into a hierarchy. For each node store the title, page range and a summary of a few lines, which a model can write during indexing. Scanned or badly formatted documents need cleaning first; the method is only as good as the structure it finds.
+### Build the tree once
 
-**Navigate per question.** Give the model the question and the top-level nodes (titles and summaries only, which is cheap). Ask which nodes to open and why. Expand those, repeat until you reach leaf sections, then put their full text in the prompt and answer, citing sections and pages.
-
-**Follow references.** When a section says "see note 14", the model can request that node. Vectors cannot do this.
-
-**Costs.** Each question takes several model calls in sequence, so it is slower and pricier than one vector lookup. It suits a small number of long, high-value documents and questions where precision matters, such as an analyst asking about one company's filings. It does not suit searching 50,000 support articles; there, hybrid search wins.
-
-Many production systems combine the two: vector or keyword search to pick which documents matter, tree navigation inside each long one.
-
-**Vector RAG versus tree navigation:**
-
-| Factor | Vector RAG | Tree navigation |
-| --- | --- | --- |
-| Best documents | Many short ones | Few long, structured ones |
-| Cross-references | Missed | Followed |
-| Similar-looking passages | Often confused | Separated by position in the tree |
-| Calls per question | One search, one answer | Several in sequence |
-| Latency | Usually fast: one lookup | Slower: grows with each call |
-| Setup | Chunk and embed | Parse headings, write node summaries |
-
-**Checking the tree.** Before trusting the method, print the tree for each document and compare it with the real table of contents. Look for flat trees where headings were not detected, sections with page ranges that overlap, and summaries that are vague. Fixing the tree for a handful of important documents by hand is often worth it, since the same documents will be queried many times.
-
-**Writing node summaries.** Good summaries say what a section contains, not what it argues: "Contingent liabilities by type, both years, with references to tax notes" helps the model choose; "Discusses the company's risks" does not. Include key terms users ask about, such as the names of taxes, schemes or contract parties.
-
-**Build the tree from a PDF's bookmarks.** Many long PDFs ship with a table of contents that PyMuPDF can read:
+Many long PDFs ship with bookmarks, which PyMuPDF reads as a list of level, title and page:
 
 ```python
-import fitz
+import pymupdf
 
 def build_tree(pdf_path):
-    doc = fitz.open(pdf_path)
+    doc = pymupdf.open(pdf_path)
     toc = doc.get_toc()                         # [[level, title, page], ...]
     nodes = []
     for i, (level, title, page) in enumerate(toc):
-        end = next((p - 1 for l, _, p in toc[i + 1:] if l <= level), doc.page_count)
+        end = next((p for l, _, p in toc[i + 1:] if l <= level), doc.page_count)
         nodes.append({"id": f"n{i}", "level": level, "title": title.strip(),
                       "pages": (page, max(page, end)), "summary": None})
+    for n in list(nodes):                       # a parent's own opening pages become a leaf
+        kids = children(nodes, n)               # children() is defined below
+        if kids and kids[0]["pages"][0] > n["pages"][0]:
+            nodes.insert(nodes.index(n) + 1, {"id": n["id"] + "-own", "level": n["level"] + 1,
+                         "title": n["title"] + " (opening pages)",
+                         "pages": (n["pages"][0], kids[0]["pages"][0]), "summary": None})
     return doc, nodes
 
 def text_of(doc, node):
     a, b = node["pages"]
-    return "\n".join(doc[p - 1].get_text() for p in range(a, b + 1))
+    return "\n".join(f"[page {p}]\n" + doc[p - 1].get_text(sort=True) for p in range(a, b + 1))
 ```
 
-If `get_toc()` is empty, fall back to detecting headings by font size, or write the top two levels by hand for important documents. A model fills each node's `summary` once, at indexing time.
+Two details matter. First, each range **ends on the page where the next section starts**, because notes in annual reports rarely start on a fresh page; Note 38 may end halfway down the page where Note 39 begins. The cost is a little neighbouring text in each node, which the model can ignore. Second, a parent's own text (the auditor's report before the balance sheet, an introduction before the first clause) becomes its own "opening pages" leaf, so the loop can still reach it.
 
-**The navigation loop.** Show titles and summaries, let the model pick nodes, open them, and stop at a cap:
+If `get_toc()` returns an empty list, detect headings by font size, or write the top two levels by hand for important documents.
+
+**Write the summaries.** A model writes each node's summary once, at indexing time. That is one pass over the whole document: for a 320-page report, roughly as many input tokens as the report itself (about $0.45 to $0.55 on the prices below), paid once per version. Good summaries say what a section **contains**, not what it argues: "Contingent liabilities by type, both years, with references to tax notes" helps the model choose; "Discusses the company's risks" does not. Include the terms users ask about, such as GST, the names of schemes or contract parties.
+
+### Tables inside PDFs
+
+Financial statements are mostly tables, and plain text extraction loses their shape: a row "GST demands 212 148" no longer says which number is FY2026 and which is FY2025. Keep the column headings in the same node as the numbers (whole notes, never half a table), keep the `[page n]` markers so citations survive, and check a few tables by eye. PyMuPDF's `page.find_tables()` can turn ruled tables into Markdown with `to_markdown()`, but on some layouts it splits or adds columns, so check its output for each new report format before trusting it.
+
+### Check the tree
+
+Print the tree for each document and compare it with the printed contents page. Look for a flat tree (headings not detected), children whose pages fall outside their parent, sections missing from the bookmarks, and vague summaries.
+
+### The navigation loop
+
+Show titles and summaries, let the model pick nodes, open them, follow references, and stop at a cap:
 
 ```python
-import json
+import json, re
 
-def children(nodes, parent):
-    if parent is None:
-        return [n for n in nodes if n["level"] == 1]
-    i = nodes.index(parent)
+def subtree(nodes, node):
+    if node is None:
+        return nodes
     out = []
-    for n in nodes[i + 1:]:
-        if n["level"] <= parent["level"]:
+    for n in nodes[nodes.index(node) + 1:]:
+        if n["level"] <= node["level"]:
             break
-        if n["level"] == parent["level"] + 1:
-            out.append(n)
+        out.append(n)
     return out
 
-def navigate(question, doc, nodes, choose, answer, max_open=6):
-    """choose(question, options) -> {"open": [ids], "done": bool}, as structured output."""
-    frontier, gathered, opened = children(nodes, None), [], 0
-    while frontier and opened < max_open:
-        menu = [{"id": n["id"], "title": n["title"], "pages": n["pages"], "summary": n["summary"]} for n in frontier]
-        pick = choose(question, json.dumps(menu, ensure_ascii=False))
-        chosen = [n for n in frontier if n["id"] in pick["open"]][: max_open - opened]
+def children(nodes, parent):
+    level = parent["level"] + 1 if parent else 1
+    return [n for n in subtree(nodes, parent) if n["level"] == level]
+
+def ancestors(nodes, node):                     # nearest first, then None for the whole document
+    out, level = [], node["level"]
+    for n in reversed(nodes[:nodes.index(node)]):
+        if n["level"] < level:
+            out.append(n)
+            level = n["level"]
+    return out + [None]
+
+REF = re.compile(r"\b(?:see|refers?(?:\s+to)?|subject\s+to)\s+(note\s+\d+|schedule\s+[a-z]{1,4}\b|section\s+\d+(?:\.\d+)*)", re.I)
+
+def references(nodes, node, text, seen):
+    """Nodes the text points to, looked up in the nearest enclosing part that has them."""
+    out = []
+    for ref in {" ".join(m.group(1).split()) for m in REF.finditer(text)}:
+        title = re.compile(re.escape(ref) + r"\b", re.I)        # "Note 4" must not match "Note 41"
+        for scope in ancestors(nodes, node):
+            hits = [n for n in subtree(nodes, scope) if title.match(n["title"])]
+            if hits:
+                if hits[0]["id"] not in seen and hits[0] not in out:
+                    out.append(hits[0])
+                break
+    return out
+
+def navigate(question, doc, nodes, choose, answer, max_open=6, wide=30):
+    """choose(question, menu_json) -> {"open": [ids], "done": bool}, as structured output."""
+    frontier, gathered, seen, log = children(nodes, None), [], set(), []
+    while frontier and len(seen) < max_open:
+        keys = ["id", "title", "pages"] + (["summary"] if len(frontier) <= wide else [])
+        menu = json.dumps([{k: n[k] for k in keys} for n in frontier], ensure_ascii=False)
+        pick = choose(question, menu)
+        log.append((menu, pick))
+        chosen = [n for n in frontier if n["id"] in pick["open"] and n["id"] not in seen]
         if not chosen:
             break
-        next_frontier = []
-        for n in chosen:
-            opened += 1
-            kids = children(nodes, n)
-            if kids:
-                next_frontier += kids
+        kids, refs = [], []
+        for n in chosen[: max_open - len(seen)]:
+            seen.add(n["id"])
+            if children(nodes, n):
+                kids += children(nodes, n)
             else:
-                gathered.append((n["title"], n["pages"], text_of(doc, n)))
-        if pick.get("done"):
-            break
-        frontier = next_frontier
+                text = text_of(doc, n)
+                gathered.append((n["title"], n["pages"], text))
+                refs += [r for r in references(nodes, n, text, seen) if r not in refs]
+        frontier = refs if pick.get("done") and gathered else kids + refs
     if not gathered:
-        return "I could not find a section that answers this.", []
-    return answer(question, gathered), [(t, p) for t, p, _ in gathered]
+        return "I could not find a section that answers this.", [], log
+    return answer(question, gathered), [(t, p) for t, p, _ in gathered], log
 ```
 
-Log every menu shown and every choice made. When an answer is wrong, the log shows exactly where the model turned the wrong way.
+The gotchas this code handles, each found by running it:
 
-**Following references.** When the gathered text contains "see Note 14", add the matching node to the next menu even if it is not a child. A simple regex over the gathered text for "Note \d+", "Section \d+(\.\d+)*" or "Schedule [IVX]+" covers most annual reports and circulars.
+- **References resolve in the nearest part first.** An annual report has a Note 41 in the standalone notes and another in the consolidated notes. Searching the whole document would open the wrong one, so `references` looks inside the referring note's own parent first, then widens. The word boundary in the pattern stops "Note 4" from matching "Note 41".
+- **Wide levels drop summaries.** The Notes node often has 40 or more children. Above `wide` options the menu shows titles and pages only, which keeps it to roughly a thousand tokens. A keyword pre-filter is cheaper still, but it drops the right note when the user's words ("tax disputes") differ from the title ("Contingent liabilities").
+- **"Done" counts only after real text.** A model sometimes says it is done while choosing a parent. The loop ignores that until it has gathered at least one leaf.
+- **Match your document's wording.** The pattern covers "see", "refer" and "subject to" with notes, schedules and sections. Contracts often say "clause 18.3", and titles may start with the number alone, so adjust both sides per document type.
 
-**Mix with search.** For a library of long documents, use keyword or vector search over document titles and node summaries to pick the document and a starting node, then navigate inside it.
+Log every menu and choice: when an answer is wrong, the log shows where the model turned.
+
+### What each approach costs
+
+The table prices one question about a 320-page report at Claude Sonnet 5.5 list prices, checked on 29 November 2026: $2 per million input tokens, $10 per million output tokens, cache reads at $0.10 and 5-minute cache writes at $2.50 per million. Suppose about 700 tokens a page, so about 224,000 tokens for the report; count your own with the provider's token counter.
+
+| Approach | Calls per question | Input tokens per question | Approximate cost per question |
+| --- | --- | --- | --- |
+| Vector RAG, with or without section metadata | 1 search, 1 model call | About 3,000 | $0.01 |
+| Tree navigation, 4 menus and 1 answer | 5, in sequence | About 11,000 | $0.03 |
+| Whole report, uncached | 1 | About 224,000 | $0.45, every time |
+| Whole report, cached | 1 | About 224,000, mostly cache reads | $0.56 for the first, then about $0.03 within 5 minutes |
+
+Two lessons hide in this table. The whole report in context is no longer absurd: once cached, a session of 20 questions costs about $1.07, against about $0.60 for tree navigation. But a cache helps only while questions arrive within its lifetime: after a longer gap each question pays the write again, about $0.56, more than sending it uncached. For slower sessions use the 1-hour cache (about $0.90 to write). And tree navigation's real cost is latency, not money: five calls in a row take several seconds.
+
+### Choosing between them
+
+Tree navigation adds three things over section-aware vector RAG: no chunking choices to tune, structure that separates look-alike passages by position rather than by a filter you must remember to write, and reference following built into the loop. The whole document in context adds simplicity, but look-alike text can still lower accuracy in long inputs, so the standalone and consolidated notes can still be confused.
+
+- **Many short documents, or a reply within 2 seconds:** hybrid search with reranking.
+- **One document, many questions in a session:** the whole document in context, cached, document first and question last.
+- **A library of long, structured documents queried precisely and repeatedly:** section-aware vector RAG with parent-child chunking, plus a reference step; try tree navigation where look-alike sections keep causing errors.
+- **Answers that hinge on cross-references and position, where a few seconds is fine:** tree navigation.
+
+For a library, combine them: search over document titles and node summaries to pick the document and a starting node, then navigate inside it.
+
+### Evaluate with page-level golden questions
+
+Write 30 to 50 questions with the expected answer **and** the expected section and page. Score two things separately: did retrieval reach the right pages, and was the answer right? Include traps: standalone against consolidated, last year against this year, a cross-reference, and a question the document cannot answer. Run every approach on the same set and record accuracy, latency and cost.
 
 ## A worked example
 
-An equity research team in Mumbai asks: "What was the contingent liability for disputed GST demands at the end of FY2026, and has it grown?"
+The Mumbai team asks: "What was the contingent liability for disputed GST demands at the end of FY2026, and has it grown?"
 
-The annual report runs to 320 pages. Plain vector search returns five chunks that mention GST and contingent liabilities, from the standalone statements, the consolidated statements, the directors' report and the previous year's comparison column. The model mixes standalone and consolidated figures and gives a wrong answer.
+**Plain vector RAG** returns five chunks that mention GST and contingent liabilities, from the standalone notes, the consolidated notes, the directors' report and the previous year's column. The model mixes standalone and consolidated figures and gives a wrong answer.
 
-With tree navigation:
+**Section-aware vector RAG** is the fair baseline. Every chunk starts with its section path, the search filters to "Consolidated", and a hit returns the whole of Note 38 as the parent. The answer now has the right FY2026 and FY2025 figures. Note 38 says "see Note 41" for the disputed tax details, and nothing fetches it until the team adds a reference step.
 
-1. The model sees the top level: Corporate overview, Directors' report, Standalone financial statements, Consolidated financial statements. Analysts mean consolidated unless told otherwise, so it opens that.
-2. Inside: Balance sheet, Profit and loss, Cash flow, Notes. It opens Notes, then "Note 38: Contingent liabilities and commitments".
-3. The note has a table with both years and refers to Note 41 for the disputed tax details. The model opens Note 41 too.
+**Tree navigation**:
 
-The answer cites Note 38 (page 241) and Note 41 (page 247) and gives both years from the same table. It took five model calls and about nine seconds, against under two seconds for vector RAG. The team is happy to wait for a correct answer they can check against the page.
+1. The model sees the top level and opens Consolidated financial statements, because analysts mean consolidated unless told otherwise.
+2. Inside, it opens Notes. The Notes menu has 44 titles, so summaries are dropped. It opens "Note 38 Contingent liabilities and commitments".
+3. The reference step finds "see Note 41" and offers the consolidated Note 41, not the standalone one. The model opens it and answers.
 
-| Approach | Correct | Calls | Time |
-| --- | --- | --- | --- |
-| Vector RAG | No: mixed standalone and consolidated figures | 2 | Under 2 s |
-| Tree navigation | Yes, with both years and page citations | 5 | About 9 s |
+That is five model calls: four menus and one answer. The answer cites Note 38 (page 241) and Note 41 (page 247) and gives both years from the same table.
+
+**The whole report in context**, cached, is the simplest to build. The team runs the question five times; suppose one run quotes the standalone Note 38, the look-alike problem in a long input.
+
+The figures below, at the 29 November 2026 prices above, are an illustration of what such a test might record, not measured results:
+
+| Suppose, on this question | Correct | Model calls | Time | Cost |
+| --- | --- | --- | --- | --- |
+| Plain vector RAG | No: mixed standalone and consolidated | 1 | Under 2 s | About $0.01 |
+| Section-aware vector RAG | Figures right; no Note 41 detail until a reference step is added | 1 | Under 2 s | About $0.01 |
+| Tree navigation | Yes, both notes cited with pages | 5 | About 9 s | About $0.03 |
+| Whole report, cached | 4 of 5 runs | 1 | Slower first token | $0.56 first, then about $0.03 |
+
+The team's decision: section-aware vector RAG with a reference step for their library of 400 reports, and tree navigation for the few reports an analyst is studying closely that week, where nine seconds for a checkable answer is fine.
 
 ## Common mistakes
 
+- **Comparing against a straw man.** Naive chunk-and-embed is not the baseline. Test section paths, filters and parent-child chunking first.
 - **Using it for everything.** For many short documents, tree search is slow and costly with no gain.
-- **Trusting a broken table of contents.** Scanned or poorly tagged PDFs give a flat or wrong tree. Check the tree before relying on it.
-- **Letting the model wander.** Cap the number of nodes it may open per question, or cost and latency grow without limit.
-- **Skipping evaluation.** Compare with your hybrid RAG on the same golden set; do not adopt a method because it sounds smarter.
-- **Losing page numbers.** Citations to page and section are the main benefit; keep them through every step.
-- **No cap on node openings**, so hard questions wander and run up cost.
-- **Trusting a tree you have not printed and checked** against the real table of contents.
+- **Trusting a tree you have not printed.** Scanned or poorly tagged PDFs give a flat or wrong tree.
+- **No cap on node openings.** Hard questions wander, and cost and latency grow without limit.
+- **Following a reference into the wrong part.** "Note 41" exists in both sets of notes; resolve it in the nearest enclosing part.
+- **Splitting tables.** A row without its column headings loses which year each number belongs to.
+- **Losing page numbers.** Citations to section and page are the main benefit; keep them through every step.
+- **Judging by answers alone.** Score whether retrieval reached the right pages too, or you cannot tell a lucky answer from a good one.
 
 ## When to use vectors instead
 
@@ -223,17 +293,17 @@ The answer cites Note 38 (page 241) and Note 41 (page 247) and gives both years 
 
 - **Check each document's tree** after ingestion and fix important ones by hand.
 - **Cap openings and time** per question, with a clear "not found" answer.
-- **Log menus and choices** for every question.
+- **Log menus, choices and references followed** for every question.
 - **Cache answers** for repeated questions on the same document version.
-- **Re-build trees and summaries** when a new version of a document arrives.
+- **Rebuild trees and summaries** when a new version of a document arrives, and re-run the golden set.
 
 ## Practice
 
-Read the PageIndex introduction and skim its docs for how the tree is built.
+Read the PageIndex introduction and skim its docs for how the tree is built. Treat its benchmark claims as the makers' own.
 
-1. Take one long public document, such as a listed company's annual report or a regulator's master circular. Build a tree of headings with page ranges, by hand for the top two levels if needed.
-2. Write ten questions that need the right section, including two that need a cross-reference.
-3. Answer them with your hybrid RAG and with a simple navigate-the-tree loop (at most six node openings). Compare correctness, latency and cost.
-4. Print the tree for your document, compare it with the printed table of contents, and fix the first three differences you find.
+1. Take one long public document, such as a listed company's annual report or a regulator's master circular. Build the tree with `build_tree`, or by hand for the top two levels if it has no bookmarks.
+2. Print the tree, compare it with the printed contents page, and fix the first three differences.
+3. Write 15 questions with expected answers, sections and pages, including two cross-references and one standalone-against-consolidated trap.
+4. Answer them three ways: section-aware vector RAG with parent-child chunking, the `navigate` loop with at most six openings, and the whole document in context with caching. Record page-level retrieval hits, accuracy, latency and cost.
 
-**You are done when you can** say for which kind of question and document tree navigation won in your test, and what it cost.
+**You are done when you can** say which approach won for which kind of question in your test, and what each cost.
