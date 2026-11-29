@@ -116,12 +116,12 @@ test("the course directory lists every course and filters them", async ({ page }
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("the logo, favicon and footer community invite are in place", async ({ page, request }) => {
+test("the logo and favicon are in place, and the community invite is on Contact", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("banner").getByRole("link", { name: "Xplaind home" }).locator("img").first()).toHaveAttribute("alt", "Xplaind");
-  const footer = page.getByRole("contentinfo");
-  // CM-2: the invite goes straight to the WhatsApp group.
-  await expect(footer.getByRole("link", { name: /Join the community/ })).toHaveAttribute("href", /^https:\/\/chat\.whatsapp\.com\//);
+  // CM-2: the invite goes straight to the WhatsApp group. FT-4: it moved from the footer to Contact.
+  await page.goto("/contact");
+  await expect(page.getByRole("main").getByRole("link", { name: /Join the community/ })).toHaveAttribute("href", /^https:\/\/chat\.whatsapp\.com\//);
   for (const p of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/brand/xplaind-logo.png", "/brand/xplaind-logo-dark.png"]) {
     expect((await request.get(p)).status(), p).toBe(200);
   }

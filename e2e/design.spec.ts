@@ -46,17 +46,15 @@ test("the Library is one toolbar and compact rows, and names levels in words (BR
   expect(await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)).toBeLessThan(10);
 });
 
-test("the About, Privacy and Terms pages are linked from the footer and accessible (BR-9)", async ({ page }) => {
+test("the About, Privacy and Terms pages are linked from Contact and accessible (BR-9, FT-4)", async ({ page }) => {
   for (const [name, href, h1] of [
     ["About", "/about", /Help anyone learn AI faster/],
     ["Privacy", "/privacy", "Privacy policy"],
     ["Terms", "/terms", "Terms of use"],
   ] as const) {
-    await page.goto("/");
-    // FT-2: on a phone the footer's columns are rows that open; About is under Company.
-    const company = page.getByRole("contentinfo").locator("summary", { hasText: "Company" });
-    if (name === "About" && (await company.isVisible())) await company.click();
-    await expect(page.getByRole("contentinfo").getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+    await page.goto("/contact"); // FT-4: the footer is one line; the policies and About are listed on Contact
+    const label = { About: "About Xplaind", Privacy: "Privacy policy", Terms: "Terms of use" }[name];
+    await expect(page.getByRole("region", { name: "Policies and more" }).getByRole("link", { name: label })).toHaveAttribute("href", href);
     await page.goto(href);
     await expect(page.getByRole("heading", { level: 1, name: h1 })).toBeVisible();
     expect(await overflow(page)).toBe(false);
@@ -211,6 +209,8 @@ test("the menu capsule docks into a full-width bar on scroll and floats again at
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto("/about");
+  // FT-4: with a one-line footer a short page cannot scroll 600 px, so make sure this one can.
+  await page.evaluate(() => { document.body.style.minHeight = "3000px"; });
   const bar = page.locator(".site-header > .xp-glass");
   const box = () => bar.evaluate((el) => ({ w: el.getBoundingClientRect().width, top: el.getBoundingClientRect().top, r: getComputedStyle(el).borderTopLeftRadius }));
   const top = await box();

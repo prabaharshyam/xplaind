@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
+import { PolicyLinks } from "@/components/policy-links";
 import { BUSINESS } from "@/lib/business";
 import { pageMeta } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -112,6 +113,7 @@ export default function ContactPage() {
             .
           </p>
         </section>
+        <PolicyLinks />
       </div>
     </main>
   );
