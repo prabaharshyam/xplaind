@@ -12,7 +12,7 @@ describe("activeGroup (NV-2)", () => {
     expect(activeGroup("/interview/patterns/rag-pipeline")).toBe("interview");
     expect(activeGroup("/practice/rag")).toBe("interview"); // IP-6
     expect(activeGroup("/jobs")).toBe("career");
-    expect(activeGroup("/ai/resume")).toBe("career");
+    expect(activeGroup("/ai/resume")).toBe("interview"); // PS-1
     expect(activeGroup("/ai")).toBe("ai");
     expect(activeGroup("/ai/tutor")).toBe("ai");
     expect(activeGroup("/papers")).toBe("learn");
@@ -40,8 +40,9 @@ describe("menu structure (LY-2, IP-4, NV-8)", () => {
     expect(items("learn")).toContain("/library");
   });
 
-  it("has three Interview entries: mock interview, prep plan and questions (IP-6)", () => {
-    expect(items("interview")).toEqual(["/interview/simulator", "/interview/prep", "/interview"]);
+  it("has the Interview prep entries: mock interview, resume review, prep plan and questions (IP-6, PS-1)", () => {
+    expect(items("interview")).toEqual(["/interview/simulator", "/ai/resume", "/interview/prep", "/interview"]);
+    expect(NAV_GROUPS.find((g) => g.id === "interview")!.label).toBe("Interview prep");
     expect(NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === "/practice")).toBe(false); // flashcards live inside Questions
   });
 
@@ -93,7 +94,7 @@ describe("the app rail (APP-1)", () => {
   it("has every place once, and each place's pages come from the menu", () => {
     expect(RAIL.map((r) => r.label)).toEqual(["Home", "Learn", "Practice", "Interview", "AI Studio", "Career"]);
     expect(RAIL.find((r) => r.id === "learn")!.items.map((i) => i.href)).toEqual(NAV_GROUPS.find((g) => g.id === "learn")!.items.map((i) => i.href));
-    expect(RAIL.find((r) => r.id === "career")!.items.map((i) => i.href)).toContain("/ai/resume");
+    expect(RAIL.find((r) => r.id === "interview")!.items.map((i) => i.href)).toContain("/ai/resume"); // PS-1
   });
   it("marks the place a page belongs to", () => {
     expect(activeRail("/dashboard")).toBe("home");
@@ -102,7 +103,7 @@ describe("the app rail (APP-1)", () => {
     expect(activeRail("/playground")).toBe("practice");
     expect(activeRail("/interview/simulator")).toBe("interview");
     expect(activeRail("/ai/book")).toBe("ai");
-    expect(activeRail("/ai/resume")).toBe("career");
+    expect(activeRail("/ai/resume")).toBe("interview"); // PS-1
     expect(activeRail("/jobs")).toBe("career");
   });
 });

@@ -12,7 +12,7 @@ export function GET(): Response {
   const lines = [
     "# Xplaind",
     "",
-    "> Step-by-step AI career roadmaps for AI roles, built to help India learn AI faster. Every topic has a plain-English lesson with a quick answer, video lessons, a check, projects and interview practice. No ads and no paid placement: courses are ranked on how well they teach.",
+    "> Step-by-step AI career roadmaps for AI roles, built to help India learn AI faster. Every topic has a lesson in simple English with a quick answer, video lessons, a check, projects and interview practice. No ads and no paid placement: courses are ranked on how well they teach.",
     "",
     `Full text of every lesson's answer and flashcards: ${base}/llms-full.txt`,
     "",

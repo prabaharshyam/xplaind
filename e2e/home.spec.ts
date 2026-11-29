@@ -26,7 +26,7 @@ const wcag = (page: import("@playwright/test").Page) =>
 test("the home page says what to do and leads to roadmaps, topics, courses and interviews", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("The AI career path, mapped. From first lesson to first offer.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Learn AI in the right order. Walk into the interview ready.");
   // JB-4: the market figures are sourced on the page.
   await expect(main.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(page.locator("#market-sources a").first()).toHaveAttribute("href", /^https:\/\//);
@@ -35,7 +35,7 @@ test("the home page says what to do and leads to roadmaps, topics, courses and i
   await expect(main.getByRole("link", { name: /^AI Engineer/ })).toHaveAttribute("href", "/roadmap/ai-engineer");
   await expect(main.getByRole("link", { name: /AI Governance & Compliance Specialist/ }).first()).toHaveAttribute("href", "/roadmap/ai-governance-specialist");
   await expect(page.locator(".home-hero").getByText(/\bfree\b/i)).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "I have an interview soon" })).toHaveAttribute("href", "/interview/simulator");
+  await expect(main.getByRole("link", { name: "Interview this week?" })).toHaveAttribute("href", "/interview/simulator");
   // the nine role roadmaps are right there, as cards
   await expect(main.getByRole("link", { name: /Forward Deployed Engineer/ }).first()).toHaveAttribute("href", "/roadmap/forward-deployed-engineer");
   await expect(main.getByRole("heading", { name: "Choose your AI role" })).toBeVisible();

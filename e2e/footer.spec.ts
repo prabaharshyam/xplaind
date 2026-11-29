@@ -27,10 +27,10 @@ test("on a laptop the footer shows every menu item in open columns (FT-2)", asyn
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/glossary");
   const footer = page.getByRole("contentinfo");
-  for (const name of ["Learn", "Interview", "Career", "AI Studio", "Resources", "Company"]) {
+  for (const name of ["Learn", "Interview prep", "Career", "AI Studio", "Resources", "Company"]) {
     await expect(footer.getByRole("heading", { name, exact: true })).toBeVisible();
   }
-  for (const name of ["Roadmaps", "Stay on track", "Mock interview", "Prep plan", "Questions", "Jobs and salaries", "Resume review", "Study from my notes & books", "AI tutor", "Code playground", "Pricing", "Courses", "Affiliate disclosure", "Meet the founder", "Contact"]) {
+  for (const name of ["Roadmaps", "Stay on track", "Mock interview", "Prep plan", "Questions", "Jobs and salaries", "Certifications", "Resume review", "Study from my notes & books", "AI tutor", "Code playground", "Pricing", "Courses", "Affiliate disclosure", "Meet the founder", "Contact"]) {
     await expect(footer.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   await expect(footer.getByRole("link", { name: /Join the community/ })).toHaveAttribute("href", /chat\.whatsapp\.com|\/community/);

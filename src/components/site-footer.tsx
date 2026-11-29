@@ -26,7 +26,6 @@ const COLUMNS: Col[] = [
     dot: "bg-emerald-500",
     links: [
       { href: "/resources", label: "Courses" },
-      { href: "/certifications", label: "Certifications" },
       { href: "/books", label: "Books" },
       { href: "/blog", label: "Blog" },
       { href: "/how-we-rank", label: "How we rank" },
@@ -83,7 +82,7 @@ export function SiteFooter() {
               <BrandLogo height={48} tagline className="max-sm:[&_img]:h-10 max-sm:[&_img]:w-auto" />
             </Link>
             <p className="mt-4 leading-6 text-zinc-700 sm:text-base sm:leading-7 dark:text-zinc-300">
-              Step-by-step AI career roadmaps with plain-English lessons, projects and interview practice, in the order that gets you hired.
+              Step-by-step AI career roadmaps with lessons in simple English, projects and interview practice, in the order that gets you hired.
             </p>
           </div>
           <div className="flex flex-col gap-4 lg:items-end">

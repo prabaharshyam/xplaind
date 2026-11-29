@@ -25,10 +25,10 @@ test("the testimonials are a sideways row with short excerpts and a way to read 
   await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
 });
 
-test("the Stay on track card shows an example week, so it is not empty (BR-4)", async ({ page }) => {
+test("the weekly plan left the home deck for the menu (BR-4, PS-1)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Your week · 5 hours")).toBeVisible();
-  await expect(page.getByText("7 day streak")).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Features" }).getByRole("tab", { name: "Stay on track" })).toHaveCount(0);
+  await expect(page.locator('a[href="/plan"]').first()).toBeAttached();
 });
 
 test("roadmap, topic and project cards carry a line graphic, not just a small icon (BR-4)", async ({ page }) => {

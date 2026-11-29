@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { RoleGrid } from "@/components/home/role-grid";
 import { Testimonials } from "@/components/home/testimonials";
-import { MiniInterview, MiniLesson, MiniNotes, MiniPlan, MiniResume, MiniRoadmap } from "@/components/home/showcase";
+import { MiniInterview, MiniLesson, MiniResume, MiniRoadmap } from "@/components/home/showcase";
 import { FeatureDeck } from "@/components/home/feature-deck";
 import { LanguagesSection } from "@/components/home/languages";
 import { Words } from "@/components/motion/words";
@@ -21,14 +21,14 @@ import { primaryButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
   // SE-8: the brand first, then what people search for ("learn AI free", "AI course", "AI engineer roadmap").
-  title: { absolute: "Xplaind: Learn AI for the Job You Want | AI Career Roadmaps" },
+  title: { absolute: "Xplaind: AI Career Roadmaps and AI Mock Interviews | Get Hired in AI" },
   description:
-    "Xplaind is an AI learning platform built in India, for learners everywhere: step-by-step roadmaps to 10 AI jobs, 200+ plain-English lessons, portfolio projects and AI interview prep.",
+    "Step-by-step roadmaps to 10 AI jobs and 200+ lessons in simple English. Then prove you are ready: AI mock interviews with a scored report, and a resume matched to the job.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Xplaind: learn AI step by step, for the AI job you want",
+    title: "Xplaind: learn AI in the right order, walk into the interview ready",
     description:
-      "AI career roadmaps, plain-English lessons, hand-picked courses, guided projects and mock interviews, so you get job-ready in the right order. Built in India, for the world.",
+      "AI career roadmaps and lessons in simple English, then AI mock interviews with a scored report and a resume matched to the job. Built in India, for the world.",
     url: "/",
   },
 };
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: "What is Xplaind?",
-    a: "Xplaind (xplaind.in) is an AI learning platform built in India, for learners everywhere. It gives you a step-by-step roadmap for the AI job you want, from AI engineer and generative AI engineer to AI product manager, a short plain-English lesson for every topic on it, the best course or video for each topic, guided projects for your portfolio and AI interview questions with answers. It is not related to xplaind.com, a different website about accounting and finance.",
+    a: "Xplaind (xplaind.in) is an AI learning platform built in India, for learners everywhere. It gives you a step-by-step roadmap for the AI job you want, from AI engineer and generative AI engineer to AI product manager, a short lesson in simple English for every topic on it, the best course or video for each topic, guided projects for your portfolio and AI interview questions with answers. It is not related to xplaind.com, a different website about accounting and finance.",
   },
   {
     q: "What will I be able to do at the end?",
@@ -47,7 +47,7 @@ const FAQ = [
   },
   {
     q: "How is this different from YouTube and online courses?",
-    a: "YouTube and course sites are great at teaching single topics, but they leave you to decide what to learn, in what order, and when you are ready for a job. Xplaind does that part. Each roadmap puts every topic a role needs in order, explains each one in a short plain-English lesson, points you to the one course or video that teaches it best, checks that you understood it, gives you a project to build at each stage and ends with interview practice. You still learn from the best courses out there; we tell you which one to take next.",
+    a: "YouTube and course sites are great at teaching single topics, but they leave you to decide what to learn, in what order, and when you are ready for a job. Xplaind does that part. Each roadmap puts every topic a role needs in order, explains each one in a short lesson in simple English, points you to the one course or video that teaches it best, checks that you understood it, gives you a project to build at each stage and ends with interview practice. You still learn from the best courses out there; we tell you which one to take next.",
   },
   {
     q: "Can I learn in Tamil or Hindi?",
@@ -59,7 +59,7 @@ const FAQ = [
   },
   {
     q: "I have never coded. Can I still learn AI here?",
-    a: "Yes. AI Product Manager and AI Governance & Compliance Specialist need no programming at all, and AI Automation Specialist needs only a little, using low-code tools. Every lesson is written in plain English with examples from Indian work life. If you later want to build AI apps yourself, the AI Engineer roadmap starts from Python basics, and you can write and run code in your browser with nothing to install.",
+    a: "Yes. AI Product Manager and AI Governance & Compliance Specialist need no programming at all, and AI Automation Specialist needs only a little, using low-code tools. Every lesson is written in simple English with examples from Indian work life. If you later want to build AI apps yourself, the AI Engineer roadmap starts from Python basics, and you can write and run code in your browser with nothing to install.",
   },
   {
     q: "How long does it take?",
@@ -88,7 +88,7 @@ export default function Home() {
   const checked = new Date(`${market.checked}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
   const checkedMonth = new Date(`${market.checked}T00:00:00+05:30`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
   const stats = [
-    { value: String(stops.length), label: "plain-English lessons" },
+    { value: String(stops.length), label: "lessons in simple English" },
     { value: String(interview.length), label: "interview questions with answers" },
     { value: String(getContent().resources.length), label: "hand-picked courses and videos" },
     { value: String(getProjects().length), label: "guided projects" },
@@ -129,31 +129,33 @@ export default function Home() {
             </span>
           </Link>
           <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.6rem] leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[4.25rem]">
-            <Words text="The AI career path, mapped." />{" "}
+            {/* PS-1 (2026-11-29): one promise, learn in order and prove it in the interview. */}
+            <Words text="Learn AI in the right order." />{" "}
             <span data-hero-fade className="block pb-1 text-zinc-500 dark:text-zinc-400">
-              From first lesson to first offer.
+              Walk into the interview ready.
             </span>
           </h1>
           <p data-hero-fade className="mt-6 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl md:leading-9 dark:text-zinc-200">
-            One roadmap for the role you want, with lessons, projects and mock interviews in the order that gets you hired.
+            A step-by-step roadmap for the AI job you want, with a short lesson for every topic. When you are close, an AI interviewer tests you out loud and tells you
+            exactly what to fix.
           </p>
           <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
             <a href="#roles" className={primaryButtonLg}>
-              Choose your role
+              Choose your AI role
             </a>
-            <Link href="/start" className={secondaryButtonLg}>
-              Take the 2-minute level check
+            <Link href="/interview/simulator" prefetch={false} className={secondaryButtonLg}>
+              Try a 2-question interview
             </Link>
           </div>
           <ul data-hero-fade className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-700 dark:text-zinc-300" aria-label="Why it is easy to start">
-            {["Built in India, for the world", "Lessons in Tamil and Hindi", "AI mock interviewer", "Independent, no paid rankings"].map((t) => (
+            {["Roadmaps for 10 AI roles", "Lessons in Tamil and Hindi", "No paid rankings"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="text-zinc-500 dark:text-zinc-400" /> {t}
               </li>
             ))}
             <li>
               <Link href="/interview/simulator" prefetch={false} className="text-brand-800 underline underline-offset-4 hover:text-brand-950 dark:text-brand-300 dark:hover:text-brand-200">
-                I have an interview soon
+                Interview this week?
               </Link>
             </li>
           </ul>
@@ -204,13 +206,13 @@ export default function Home() {
       {/* Milestone 2, UX-4 (owner request 2026-11-11): every feature in one deck of cards with tabs, instead of three long sections. */}
       <section aria-labelledby="do-heading" className="pt-6 pb-12 md:pt-10 md:pb-28">
         <div className="mx-auto max-w-6xl px-4 md:px-6">
-          <Gate n={2} label="Learn, practise, get hired" />
+          <Gate n={2} label="Learn it in order. Prove it in the interview." />
           <div className="mt-4 grid gap-4 md:grid-cols-[1.3fr_1fr] md:items-end">
             <h2 id="do-heading" data-words className="max-w-3xl text-3xl font-semibold tracking-tight md:text-4xl">
-              <Words text="Everything you need to get job-ready" />
+              <Words text="Learn the topics, then prove you are ready" />
             </h2>
             <p className="max-w-md text-lg leading-8 text-zinc-700 md:justify-self-end dark:text-zinc-300">
-              A map for your role, a 20-minute lesson for every topic, practice that sticks, and help getting hired. Pick one to see it.
+              A map for your role and a 20-minute lesson for every topic. Then a mock interview that scores you, and a resume matched to the job.
             </p>
           </div>
           <div className="mt-10">
@@ -236,7 +238,7 @@ export default function Home() {
                   tab: "Lessons",
                   eyebrow: "Lessons and courses",
                   title: "Understand any topic in 20 minutes",
-                  text: "A plain-English explainer, an example from Indian work life, a quick check, and the one course or video worth your time.",
+                  text: "An explainer in simple English, an example from Indian work life, a quick check, and the one course or video worth your time.",
                   cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
                   more: { href: "/library?view=topics", label: "Browse topics" },
                   tone: "sky",
@@ -247,23 +249,12 @@ export default function Home() {
                   ),
                 },
                 {
-                  id: "notes",
-                  tab: "Your notes",
-                  eyebrow: "Study from my notes & books",
-                  title: "Turn your own notes into a test and flashcards",
-                  text: "Upload a textbook, class notes or a work document. Get questions written only from it.",
-                  points: ["Read on your device and never stored", "A timed test with a report, or flashcards", "Every answer shows the page it came from"],
-                  cta: { href: "/ai/book", label: "Try it with your notes" },
-                  tone: "emerald",
-                  visual: <MiniNotes />,
-                },
-                {
                   id: "interviews",
                   tab: "Interviews",
-                  eyebrow: "Interview practice",
-                  title: "Practise interviews out loud",
-                  text: `${interview.length} real AI interview questions. Answer out loud, against the clock, and see what you covered.`,
-                  cta: { href: "/interview/simulator", label: "Start a mock interview" },
+                  eyebrow: "AI mock interview",
+                  title: "Then prove it, out loud",
+                  text: "An AI interviewer asks the questions your role gets asked, follows up on what you actually say and scores you like a hiring panel. Your report gives a hiring verdict, a score for each skill and a 4-week plan for your gaps.",
+                  cta: { href: "/interview/simulator", label: "Try 2 questions with your account" },
                   more: { href: "/interview", label: "Question bank" },
                   tone: "rose",
                   visual: (
@@ -273,27 +264,12 @@ export default function Home() {
                   ),
                 },
                 {
-                  id: "plan",
-                  tab: "Stay on track",
-                  eyebrow: "Stay on track",
-                  title: "A plan for your week, sized to your hours",
-                  text: "The next lessons for your role, fitted to the time you have, a Monday reminder in your calendar and, if you like, a short progress email every Monday.",
-                  cta: { href: "/plan", label: "Plan my week" },
-                  more: { href: "/playground", label: "Code playground" },
-                  tone: "amber",
-                  visual: (
-                    <div className="mx-auto max-w-[320px]">
-                      <MiniPlan />
-                    </div>
-                  ),
-                },
-                {
                   id: "hired",
-                  tab: "Get hired",
-                  eyebrow: "Resume and jobs",
-                  title: "Get shortlisted, and know what the job pays",
-                  text: "Fixes for your resume in order of importance, the keywords recruiters search for, and salaries and live openings for every AI role in India.",
-                  cta: { href: "/ai/resume", label: "Review my resume" },
+                  tab: "Resume",
+                  eyebrow: "Resume review",
+                  title: "Get past the first filter",
+                  text: "Upload your resume and the job post. Get a match score, the keywords the job asks for and line-by-line fixes, most important first.",
+                  cta: { href: "/ai/resume", label: "Check my resume" },
                   more: { href: "/jobs", label: "Jobs and salaries" },
                   tone: "teal",
                   visual: <MiniResume />,
@@ -365,10 +341,10 @@ export default function Home() {
             <Gate n={3} label="Your AI career" />
           </div>
           <h2 id="final-heading" data-words className="mt-5 text-3xl font-semibold tracking-tight text-balance md:text-4xl">
-            <Words text="Your AI career starts with one 20-minute lesson" />
+            <Words text="Start with one 20-minute lesson. Finish with an interview you are ready for." />
           </h2>
           <p className="mt-5 max-w-xl text-lg leading-8 text-zinc-800 md:mx-auto dark:text-zinc-200">
-            Pick a role and open the first topic. Free, with nothing to install.
+            Pick a role and open the first topic, with nothing to install.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row md:justify-center">
             <Link href="/paths" className={primaryButtonLg}>
@@ -378,6 +354,14 @@ export default function Home() {
               Find my level first
             </Link>
           </div>
+          {/* PS-1: the paid step, said plainly before the FAQ. */}
+          <p className="mt-10 max-w-xl text-base leading-7 text-zinc-700 md:mx-auto dark:text-zinc-300">
+            <span className="font-semibold text-zinc-900 dark:text-white">Ready for the real thing?</span> Passes start at ₹99 for 7 days. One payment, no
+            auto-renewal, full refund within 7 days.{" "}
+            <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+              See passes
+            </Link>
+          </p>
         </div>
       </section>
 

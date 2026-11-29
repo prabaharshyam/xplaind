@@ -92,7 +92,8 @@ export function McqQuiz({
                       {"ABCDEFGH"[k]}
                     </span>
                   </span>
-                  <span className="min-w-0 flex-1">
+                  {/* Long code-like options (a template path) wrap instead of pushing the page sideways at 360 px. */}
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     {o.text}
                     {shownRight && <span className="font-medium text-emerald-800 dark:text-emerald-400"> (right answer)</span>}
                     {shownWrong && <span className="font-medium text-rose-800 dark:text-rose-400"> (your answer)</span>}

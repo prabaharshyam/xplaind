@@ -546,7 +546,7 @@ test("one mock interview: a Pro learner picks role, experience and company, and 
   await page.goto("/interview/simulator?path=genai-engineer");
   await expect(page.getByRole("heading", { name: "What are you preparing for?" })).toBeVisible();
   // VI-12: the page sells the AI interviewer; the free warm-up sits lower, marked as the lesser option.
-  await expect(page.getByRole("heading", { level: 1, name: "AI mock interviews that score you like a hiring panel" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Rehearse your AI interview before the real one" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Free warm-up" })).toBeVisible();
   // VI-12: the live line: her real opening line names the role and company as they are chosen.
   await expect(page.getByText(/practice interview for the Generative AI & LLM Engineer role\. We'll go through 3 questions/)).toBeVisible();
@@ -640,7 +640,7 @@ test("a free account gets one free AI interview of 2 questions, for a role; a jo
   const starts: { questionIds: string[] }[] = [];
   await startRoute(page, starts);
   await page.goto("/interview/simulator?path=genai-engineer");
-  await expect(page.getByRole("link", { name: "Try a free AI interview" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try a 2-question interview" })).toBeVisible();
   await expect(page.getByText("AI interviewer · your first interview is free")).toBeVisible();
   // Her real opening line says 2 questions, and there is no 3-or-5 choice in the free interview.
   await expect(page.getByText(/We'll go through 2 questions/)).toBeVisible();
@@ -670,15 +670,16 @@ test("after the free AI interview, the report offers Pro (VI-13)", async ({ page
   await page.getByRole("button", { name: "Start my free AI interview" }).click();
   await page.getByRole("button", { name: "I agree, start the interview" }).click();
   await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeFocused({ timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: "That was your free AI interview" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Get Pro" })).toHaveAttribute("href", "/pricing");
+  await expect(page.getByRole("heading", { name: "This report covers 2 questions" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Interview this week? 7 days for ₹99" })).toHaveAttribute("href", "/pricing#week-pass");
+  await expect(page.getByRole("link", { name: "See all passes" })).toHaveAttribute("href", "/pricing");
   expect((await wcag(page)).violations).toEqual([]);
 });
 
 test("signed out, the page offers the free AI interview, which starts with an account (VI-13)", async ({ page }) => {
   await usage(page, "signin");
   await page.goto("/interview/simulator");
-  await expect(page.getByRole("link", { name: "Try a free AI interview" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try a 2-question interview" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start my free AI interview" })).toBeVisible();
 });
 

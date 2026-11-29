@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { primaryButton, secondaryButton } from "@/components/ui";
 import { Icon } from "@/components/art/icons";
 import { JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
@@ -7,6 +8,7 @@ import { RoadmapStart } from "@/components/roadmap/roadmap-start";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
 import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
 import { getPaths, getStops } from "@/lib/content";
+import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
 import { roadmapModel } from "@/lib/content/roadmap";
 import type { Goal } from "@/lib/content/schema";
@@ -21,6 +23,14 @@ export function RoadmapPage({ path }: { path: Goal }) {
   const model = roadmapModel(path);
   const lessons = view.stages.flatMap((st) => st.lessons);
   const sections = model.sections.length;
+  // PS-2: each stage offers one of its own interview questions to answer out loud.
+  const interview = getInterviewViews();
+  const stageQuestions: Record<string, string> = {};
+  for (const s of model.sections) {
+    const ids = new Set(s.topics.map((t) => t.stopId).filter(Boolean));
+    const q = interview.find((iq) => ids.has(iq.stop.id));
+    if (q) stageQuestions[s.id] = q.id;
+  }
   return (
     <main>
       <JsonLd data={roadmapGraph(path.id, lessons.map((l) => ({ id: l.id, title: l.title })))} />
@@ -34,6 +44,10 @@ export function RoadmapPage({ path }: { path: Goal }) {
         </p>
         <p className="mt-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
           <span className="font-medium">Who it is for:</span> {view.who_for}
+        </p>
+        {/* PS-2: the roadmap's last step is the paid one, said from the top. */}
+        <p className="mt-2 flex items-center gap-2 text-sm leading-6 font-medium text-zinc-800 dark:text-zinc-200">
+          <Icon name="mic" size={16} className="text-brand-800 dark:text-brand-300" /> Ends with a mock interview for this role, scored like a hiring panel.
         </p>
         {/* RM-1: one main action, the first lesson (or the next one for a returning learner). */}
         <div className="mt-5">
@@ -51,10 +65,33 @@ export function RoadmapPage({ path }: { path: Goal }) {
       </PageHero>
       <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
         <RememberRoadmap pathId={path.id} />
-        <RoadmapView model={model} lessons={lessons} known={getPaths().map((p) => p.id)} />
+        <RoadmapView model={model} lessons={lessons} known={getPaths().map((p) => p.id)} stageQuestions={stageQuestions} />
         {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
+        <ProveIt pathId={path.id} role={view.name} />
       </div>
     </main>
+  );
+}
+
+/** PS-2: the last step of every roadmap: the mock interview for this role, then the resume. */
+function ProveIt({ pathId, role }: { pathId: string; role: string }) {
+  return (
+    <section aria-labelledby="prove-it-h" className="mt-12 rounded-2xl bg-brand-50 p-5 md:p-8 dark:bg-brand-950/40">
+      <h2 id="prove-it-h" className="text-xl font-semibold text-balance">
+        Last step: prove you are ready
+      </h2>
+      <p className="mt-2 max-w-2xl leading-7 text-zinc-800 dark:text-zinc-200">
+        This roadmap covers what {role} interviews ask about. Run a mock interview for this role, then match your resume to a real job post.
+      </p>
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+        <Link href={`/interview/simulator?path=${pathId}`} prefetch={false} className={primaryButton}>
+          Start the mock interview
+        </Link>
+        <Link href="/ai/resume" prefetch={false} className={secondaryButton}>
+          Match my resume to a job
+        </Link>
+      </div>
+    </section>
   );
 }
 

@@ -14,7 +14,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   return ogCard({
     eyebrow: `${theme.label} lesson`,
     title: stop?.title ?? "Xplaind lesson",
-    footer: stop ? `${levelWords(stop.level)}: ${level?.name ?? ""} · about ${stop.hours} ${stop.hours === 1 ? "hour" : "hours"} · with video lessons` : "Plain-English AI lessons",
+    footer: stop ? `${levelWords(stop.level)}: ${level?.name ?? ""} · about ${stop.hours} ${stop.hours === 1 ? "hour" : "hours"} · with video lessons` : "AI lessons in simple English",
     from: theme.from,
     to: theme.to,
   });

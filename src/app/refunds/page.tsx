@@ -17,7 +17,7 @@ const H2 = "mt-10 text-2xl font-semibold tracking-tight";
 const P = "mt-3 leading-7 text-zinc-800 dark:text-zinc-200";
 const A = "font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300";
 
-/** PAY-6: the refund and cancellation policy for Pro passes, in plain English. */
+/** PAY-6: the refund and cancellation policy for Pro passes, in simple English. */
 export default function RefundsPage() {
   return (
     <main>

@@ -77,7 +77,7 @@ test("Stay on track lists this week's lessons, follows the hours and offers a re
 
 test("the resume review explains when AI is off, and its API refuses (RV-1)", async ({ page, request }) => {
   await page.goto("/ai/resume");
-  await expect(page.getByRole("heading", { level: 1, name: "Get your resume shortlisted" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Get your resume shortlisted for AI jobs" })).toBeVisible();
   await expect(page.getByText("AI features are not switched on yet")).toBeVisible();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
