@@ -51,7 +51,7 @@ export function AiGate({
         </p>
         <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">
           The AI tutor, interview feedback, resume review and the other AI tools
-          are part of Pro. Create a free account to try each one a few times.
+          are part of Pro. Create a free account to try each one once or twice.
         </p>
         <AuthChoice reason="ai" className="mt-3" />
         <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">

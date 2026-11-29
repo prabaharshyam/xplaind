@@ -25,14 +25,16 @@ describe("Pro passes and limits (PAY-1)", () => {
     }
   });
 
-  it("gives a free account a one-time trial of 2 or 3 tries per AI helper (PAY-7)", () => {
+  it("gives a free account a one-time trial of each AI helper: one resume review, two of the rest (PAY-7, PAY-17)", () => {
     // Reading pictures in notes (MB-12) and planning from a job description (VI-11) are Pro only. The AI
     // interviewer has its own trial (VI-13), checked below.
     const { scan, voice, voice_end, voice_plan, voice_start, voice_trial, ...trial } = TIER_LIMITS.free;
     expect(scan).toBe(0);
     expect(voice_plan).toBe(0);
     expect([voice, voice_end, voice_start, voice_trial]).toEqual([6, 60, 3, 2]);
-    for (const n of Object.values(trial)) expect([2, 3]).toContain(n);
+    const { resume, ...rest } = trial;
+    expect(resume).toBe(1);
+    for (const n of Object.values(rest)) expect(n).toBe(2);
   });
 
   it("gives a free account one AI interview of 2 questions, with room for its follow-ups and one report (VI-13)", () => {
