@@ -9,6 +9,7 @@ import { Testimonials } from "@/components/home/testimonials";
 import { MiniInterview, MiniLesson, MiniNotes, MiniPlan, MiniResume, MiniRoadmap } from "@/components/home/showcase";
 import { FeatureDeck } from "@/components/home/feature-deck";
 import { LanguagesSection } from "@/components/home/languages";
+import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
 import { JsonLd } from "@/components/json-ld";
@@ -322,38 +323,9 @@ export default function Home() {
               <Testimonials items={testimonials} />
             </>
           )}
-          <div className="mt-10 grid gap-10 md:mt-20 md:gap-14">
-            <div>
-              <Sub id="trust-heading" className="text-xl font-semibold">
-                What is inside, today
-              </Sub>
-              <p className="mt-1 text-zinc-700 dark:text-brand-100">No paid rankings, no ads. Every course is picked on merit.</p>
-              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
-                {stats.map((m) => (
-                  <div key={m.label} className="flex flex-col-reverse justify-end">
-                    <dt className="mt-1 text-sm leading-5 text-zinc-700 dark:text-brand-100">{m.label}</dt>
-                    <dd className="text-3xl font-semibold tracking-tight tabular-nums md:text-4xl">{m.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <div>
-              <Sub className="text-xl font-semibold">Why now: India&apos;s AI job market</Sub>
-              <p className="mt-1 text-zinc-700 dark:text-brand-100">
-                <a href="#market-sources" className="underline underline-offset-2">
-                  Sources
-                </a>
-                , checked {checked}
-              </p>
-              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
-                {market.stats.map((m) => (
-                  <div key={m.label} className="flex flex-col-reverse justify-end">
-                    <dt className="mt-1 text-sm leading-5 text-zinc-700 dark:text-brand-100">{m.label}</dt>
-                    <dd className="text-3xl font-semibold tracking-tight tabular-nums md:text-4xl">{m.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+          <div className="mt-12 grid gap-10 md:mt-24 md:gap-14">
+            <InsideToday stats={stats} heading={Sub} />
+            <WhyNow stats={market.stats} checked={checked} heading={Sub} />
           </div>
         </div>
       </section>

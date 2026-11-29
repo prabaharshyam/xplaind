@@ -139,3 +139,24 @@ test("the hero ticks are one tidy column on a phone, all starting at the same le
   const wide = await items.evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
   expect(wide).toBeLessThan(5); // from 640 px they wrap in rows again
 });
+
+test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const inside = page.locator("#trust-heading").locator("xpath=ancestor::div[1]");
+  await expect(inside.locator("dt")).toHaveCount(4);
+  const market = page.getByRole("heading", { name: "India's AI job market" }).locator("xpath=ancestor::div[contains(@class,'bg-brand-800')][1]");
+  await expect(market.locator("dt")).toHaveCount(3);
+  await expect(market.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
+  await expect(market.getByText(/checked \d/)).toBeVisible();
+  // Only a real share (16%) gets a bar; the count and the growth figure do not.
+  await expect(market.locator("[style*='width:16%']")).toHaveCount(1);
+  await expect(market.locator("[style*='width:16%']")).toBeVisible();
+  for (const empty of await market.locator("[style*='width:0%']").all()) await expect(empty).toBeHidden(); // no bar for the others on a phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  const { default: AxeBuilder } = await import("@axe-core/playwright");
+  const axe = await new AxeBuilder({ page }).include("#trust-heading").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+  const lists = (await new AxeBuilder({ page }).withRules(["definition-list", "dlitem"]).analyze()).violations;
+  expect(lists).toEqual([]);
+});
