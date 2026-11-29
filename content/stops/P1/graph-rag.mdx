@@ -19,43 +19,43 @@ check:
   question_ids: [graph-rag-1, graph-rag-2, graph-rag-3]
 flashcards:
   - q: "Which two kinds of question defeat standard RAG?"
-    a: "Multi-hop questions that follow links across documents, and global questions about a whole collection."
+    a: "Multi-hop questions that follow links across documents, and global questions about a whole collection. No single passage is similar to either."
   - q: "What is a knowledge graph in Graph RAG?"
-    a: "Entities such as companies, people and projects as nodes, and relationships between them as edges, extracted from documents."
+    a: "Entities such as companies, people and projects as nodes, and relationships between them as edges, each linked back to the chunk it came from."
   - q: "What are communities in GraphRAG?"
-    a: "Clusters of closely connected entities, each summarised by a model at several levels of detail."
-  - q: "What is the difference between local and global search?"
-    a: "Local search gathers a question's entities, neighbours and source chunks; global search maps over community summaries and combines the answers."
-  - q: "What does Graph RAG indexing cost?"
-    a: "Model calls on every chunk and community, often many times the cost of embedding alone, plus updates as documents change."
-  - q: "What is entity resolution, and why does it matter?"
-    a: "Merging variants such as 'ABC Infra Ltd' and 'ABC Infrastructure'; wrong merges or duplicates corrupt every answer using them."
+    a: "Clusters of closely connected entities found with hierarchical Leiden clustering. Each is summarised by a model, giving reports at several levels of detail."
+  - q: "What are local, global and DRIFT search?"
+    a: "Local follows the question's entities and neighbours. Global maps the question over community reports, then reduces. DRIFT starts from relevant reports and runs local follow-ups."
+  - q: "Where does Graph RAG's indexing cost come from?"
+    a: "A model call on every chunk to extract entities and relationships, plus summary calls for entities and communities. Microsoft estimates extraction at about 75% of indexing cost."
+  - q: "Does GraphRAG merge 'ABC Infra Ltd' and 'ABC Infrastructure' for you?"
+    a: "No. It merges entities only when title and type match, ignoring case. Name variants need your own entity-resolution step, checked by hand for important entities."
   - q: "When is Graph RAG worth it?"
-    a: "For entity-rich collections such as contracts, investigations and supplier networks, where multi-hop or global questions are frequent and valuable."
-  - q: "What are lighter alternatives?"
-    a: "Entity metadata for filtering, a small table of key relationships, or summaries of document groups."
-  - q: "What is entity resolution in Graph RAG?"
-    a: "Deciding that differently written names, such as 'ABC Infra Ltd' and 'ABC Infrastructure', are the same entity, so their relationships join up in the graph."
-  - q: "How does local graph search gather context?"
-    a: "Find the entities named in the question, collect their neighbours within one or two hops and the source chunks of those relationships, and answer from that."
+    a: "For entity-rich collections such as contracts, investigations and supplier networks, where multi-hop or global questions are frequent and valuable, and hybrid RAG has been shown to fail them."
+  - q: "What cheaper graph options exist?"
+    a: "FastGraphRAG (NLP extraction, model only for reports), LazyGraphRAG (model work deferred to query time), LightRAG (no community reports), or plain entity metadata and filters."
+  - q: "How do you route questions between graph and hybrid search?"
+    a: "A small classifier or model call sends relationship and whole-collection questions to graph search and the rest to hybrid RAG. Log each route and check mistakes on a test set."
+  - q: "How do you check a graph before trusting it?"
+    a: "Sample about 50 triples and mark each stated, implied or wrong against its source chunk. If more than a few percent are wrong, fix the extraction prompt first."
 exercise:
   title: "Graph or not?"
-  setup: "Three assistants at a Delhi conglomerate: (A) HR policy questions over 200 policy documents; (B) an investigations team linking 8,000 vendor invoices, emails and audit reports to find related parties; (C) a strategy team asking 'what themes recur in two years of customer feedback?' over 50,000 comments."
+  setup: "Three assistants at a Delhi conglomerate: (A) HR policy questions over 200 policy documents; (B) an investigations team linking 8,000 vendor invoices, emails and audit reports to find related parties; (C) a strategy team asking 'what themes recur in two years of customer feedback?' over 50,000 comments, on a small budget."
   questions:
     - q: "Which assistant should stay with hybrid RAG?"
-      a: "(A): policy lookups are single-document questions where graphs add cost without benefit."
-    - q: "Why does (B) suit a knowledge graph?"
-      a: "Questions follow relationships between vendors, people and payments across many documents: classic multi-hop."
+      a: "(A). Policy questions are answered by one or two passages, so a graph adds indexing cost and failure points with no gain. Good metadata and reranking matter more."
+    - q: "Why does (B) suit a knowledge graph, and which kind?"
+      a: "Questions follow links between vendors, people, bank accounts and payments across documents. Invoices are structured, so load them into a property graph and add relationships extracted from emails."
     - q: "How would you approach (C)?"
-      a: "Global search over community or group summaries, or a lighter alternative such as clustering comments and summarising each cluster."
+      a: "Global questions over short comments: try a cheap route first, such as clustering the comments and summarising each cluster, or FastGraphRAG. Compare answers pairwise with a hybrid RAG baseline."
     - q: "What must the team in (B) invest in first?"
-      a: "Entity resolution for vendor and person names, and links back to source documents for every relationship."
+      a: "Entity resolution for vendor and person names (match on PAN, since one company can hold a GSTIN in each state), source links on every relationship, and a hand-checked sample of extracted relationships."
 ask:
   - "What is GraphRAG and how does it work?"
   - "When should I use a knowledge graph for RAG?"
   - "What is the difference between local and global search in GraphRAG?"
 explain_in_interview:
-  answer: "Graph RAG adds a knowledge graph to retrieval. A model extracts entities, such as companies, projects and people, and the relationships between them from your documents, and those become nodes and edges. At question time you can follow relationships for local questions, or use pre-written summaries of groups of related entities for global questions. For example, an infrastructure lender in Mumbai can ask which projects share a contractor with a delayed metro package, even though the facts sit in different documents. The trade-off is cost: building the graph needs many model calls at indexing time, so use it only when plain RAG fails on multi-hop or whole-collection questions."
+  answer: "Graph RAG adds a knowledge graph to retrieval. A model extracts entities, such as companies, projects and people, and the relationships between them, and those become nodes and edges. Local questions follow relationships; global questions use pre-written summaries of clusters of related entities. For example, an infrastructure lender in Mumbai can ask which projects share a contractor with a delayed metro package, though the facts sit in different documents. The trade-off is cost: full indexing calls a model on every chunk, so I first show that hybrid RAG fails these questions, then consider cheaper variants or a property graph before full GraphRAG."
   follow_up: "When would you not use Graph RAG?"
   follow_up_answer: "When questions are answered by one or two passages, plain RAG is cheaper and simpler. Graph RAG also needs re-extraction when documents change, so I would first test whether standard retrieval really fails on the questions users ask."
 drafted_with_ai: true
@@ -65,12 +65,14 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-Standard RAG retrieves passages similar to the question. Two kinds of questions defeat it:
+Standard RAG retrieves passages similar to the question. Two kinds of question defeat it:
 
-- **Multi-hop questions** that follow links: "Which projects share a contractor with the delayed Chennai metro package?" The facts sit in different documents and no single passage is similar to the question.
+- **Multi-hop questions** that follow links: "Which projects share a contractor with the delayed Chennai metro package?" The facts sit in different documents, and no single passage is similar to the question.
 - **Global questions** about a whole collection: "What are the recurring problems in last year's customer complaints?" No passage contains the answer; it emerges from many.
 
-**Graph RAG** adds a **knowledge graph**: entities (people, companies, products, places, events) as nodes and relationships between them as edges, extracted from the documents. Retrieval can then follow relationships and use pre-written summaries of groups of related entities. Microsoft's open-source GraphRAG is one well-known implementation; graph databases such as Neo4j are another route.
+**Graph RAG** adds a **knowledge graph**: entities (people, companies, products, places, events) as nodes, and relationships between them as edges, extracted from the documents. Retrieval can then follow relationships, and it can use pre-written summaries of groups of related entities.
+
+There are two main routes. Microsoft's open-source **GraphRAG** library builds the graph from text with a model and writes summaries of clusters for global questions. A **property graph** in a graph database such as Neo4j stores typed nodes and edges with fields, and you query it with Cypher, a query language for graphs. Many teams mix the two.
 
 ```flow
 Documents -> Chunks -> Model extracts entities and relationships -> Knowledge graph
@@ -91,41 +93,69 @@ This lesson follows an infrastructure finance company in Mumbai whose analysts a
 
 ## How it works
 
-**Indexing (GraphRAG style).**
+### Indexing, GraphRAG style
 
 1. Chunk the documents as usual.
-2. Use a model to extract entities and relationships from each chunk, with short descriptions ("ABC Infra, contractor; supplies steel for Package 4").
-3. Merge duplicates ("ABC Infra Ltd" and "ABC Infrastructure").
-4. Detect **communities**: clusters of closely connected entities.
-5. Have a model write a summary of each community, at several levels of detail.
+2. A model reads each chunk and extracts entities (with a name, a type and a description) and the relationships between them ("ABC Infra supplies steel for Package 4").
+3. Entities with the same name (ignoring case) and type are merged, and a model combines their descriptions into one summary. GraphRAG does not join variants such as "ABC Infra Ltd" and "ABC Infrastructure"; that step, **entity resolution**, is your job.
+4. Detect **communities**: clusters of closely connected entities. GraphRAG uses hierarchical Leiden clustering, which splits large clusters again and again until they are small enough, so you get several levels, from broad to detailed.
+5. A model writes a report for each community, at every level.
 
-**Querying.**
+### Querying
 
-- *Local search* for questions about specific entities: find the entities in the question, gather their neighbours, relationships and source chunks, and answer from that.
-- *Global search* for collection-wide questions: map the question over community summaries, then reduce the partial answers into one.
+- **Local search** for questions about specific entities: find the entities whose descriptions are most similar to the question, gather their neighbours, relationships and source chunks, and answer from that.
+- **Global search** for collection-wide questions: ask the question of each community report (the map step), keep the most important points, and combine them into one answer (the reduce step). Broad, top-level reports are cheaper; detailed, lower-level reports give more thorough answers and cost more.
+- **DRIFT search** sits between the two. It compares the question with the most relevant community reports, writes a broad first answer with follow-up questions, then runs local search on each follow-up. Use it when a question names entities but needs wider context.
 
-**Costs.** Indexing calls a model on every chunk and every community, so it can cost many times more than embedding alone, and must be re-run or updated as documents change. Entity extraction makes mistakes; merges can join things that should stay separate. Queries, especially global ones, use many tokens.
+### What it costs
 
-**When it is worth it.** Collections rich in entities and relationships (contracts, investigations, research literature, supplier networks, case files), where multi-hop or global questions are frequent and valuable. For most FAQ-style or policy-lookup assistants, hybrid search with good metadata is cheaper and enough.
+Indexing calls a model on every chunk and again for every entity summary and community report. Embedding-only RAG makes no generation calls at all, so the gap can be large, depending on the prices of the two models: Microsoft's own LazyGraphRAG figures (below) imply about 1,000 times for full GraphRAG. Microsoft estimates graph extraction at about 75% of GraphRAG's indexing cost, and its README warns that indexing can be expensive and advises starting small. Global queries also use many tokens, because they read every report at the chosen level.
 
-**Lighter alternatives.** Store extracted entities as metadata and filter on them; keep a small structured table of key relationships; generate summaries of document groups. Often these give most of the benefit.
+**Estimate the bill first.** Count chunks × (extraction prompt + chunk + output tokens), add the entity summaries and one report per community, then index 5% of the collection, measure, and multiply.
 
-**Standard RAG versus Graph RAG:**
+### Cheaper graph variants
 
-| Aspect | Hybrid RAG | Graph RAG |
-| --- | --- | --- |
-| Single-document questions | Strong | No better |
-| Multi-hop questions | Weak | Strong |
-| Collection-wide questions | Weak | Strong with community summaries |
-| Indexing cost | Embeddings only | Model calls per chunk and community |
-| Updates | Re-embed changed chunks | Re-extract and re-merge |
-| Failure risk | Missed passages | Wrong extractions and merges |
+Full GraphRAG is not the only option, and in late 2026 it is often not the first one to try:
 
-**Routing between the two.** Few teams replace hybrid RAG; they add a graph for the questions it cannot answer. A small classifier, or a model call, decides whether a question mentions relationships across entities ("which contractors also work on...", "who else is linked to...") or is about the whole collection ("what are the recurring..."). Those go to graph search; everything else goes to hybrid RAG. Log the route for each question so you can check the router's mistakes on the test set.
+- **FastGraphRAG**, a mode in the same library (`graphrag index --method fast`), finds entities as noun phrases with NLP libraries such as NLTK or spaCy and links entities that appear in the same chunk. The model is used only for community reports. It is much cheaper, but the graph is noisier, its default noun-phrase method suits English best, and the links carry no description. Microsoft recommends it mainly for global summary questions.
+- **LazyGraphRAG**, from Microsoft Research (November 2024), writes no summaries at indexing time and spends model calls at query time within a budget you set. Microsoft reports indexing costs the same as vector RAG and 0.1% of full GraphRAG, and global answers comparable to GraphRAG global search at more than 700 times lower query cost. These are Microsoft's own figures, so test them on your data. Microsoft says it is built into Microsoft Discovery and, in public preview, Azure Local; as of November 2026 the open-source library documents only the standard and fast methods.
+- **LightRAG**, an open-source project from the HKUDS lab, presents itself as a lighter alternative to GraphRAG. It still makes one extraction call per chunk, so that cost stays. It retrieves at two levels, specific entities and broader themes, alongside ordinary vector search (its default `mix` mode), and it is designed for adding and deleting documents without a full rebuild, which is where GraphRAG updates hurt most.
 
-**Keeping citations.** Every entity, relationship and community summary should keep links to the chunks it came from. Answers can then cite real documents, and analysts can check whether an extracted relationship is actually stated or was invented during extraction.
+And before any graph, try the lighter fixes: store extracted entities as metadata and filter on them, keep a small table of key relationships, or cluster documents and summarise each cluster.
 
-**A small graph in code.** Extract triples with a model (as structured output), load them into NetworkX, and answer local questions from neighbourhoods:
+### The property-graph route
+
+When your entities and relationships are known in advance (projects, contractors, contracts, inspections), define a fixed schema and load a property graph. Fill it from structured sources such as a contract register first, and use model extraction only for what lives in free text. Multi-hop questions then become exact queries:
+
+```cypher
+MATCH (p:Project)-[:HAS_CONTRACTOR]->(c:Company)<-[:HAS_CONTRACTOR]-(other:Project)
+WHERE p.overrun_pct > 20 AND other <> p
+RETURN c.name AS contractor, collect(DISTINCT other.name) AS also_works_on
+LIMIT 50
+```
+
+**Text-to-Cypher**, where a model writes the query from the question, is convenient and risky. A query that runs but joins the wrong relationship returns a confident wrong answer, and models invent labels that are not in the schema. Give the model the schema, connect with a read-only database user, add a `LIMIT` and a timeout, and use hand-written query templates for the ten most common questions. Neo4j's `neo4j-graphrag` Python package includes a `Text2CypherRetriever`, and a `VectorCypherRetriever` that finds starting nodes by vector search and then follows relationships with Cypher.
+
+| Approach | Best for | Indexing cost | Main risk |
+| --- | --- | --- | --- |
+| Hybrid RAG | One- or two-passage questions | Embeddings only | Misses multi-hop and global answers |
+| GraphRAG, standard | Multi-hop and global questions over free text | Highest: model calls per chunk and community | Wrong extractions; stale reports |
+| FastGraphRAG | Global summary questions on a budget | Low: model only for reports | Noisy graph; weak for exploring specific links |
+| LazyGraphRAG | Mixed questions where indexing must be cheap | Same as vector RAG, by Microsoft's figures | Cost moves to query time; not in the open-source library |
+| LightRAG | Entity questions with frequent updates | Model call per chunk | Extraction cost and errors remain |
+| Property graph with Cypher | Known entity types, precise multi-hop | Schema work; extraction only for free text | Wrong generated queries |
+
+### Routing, citations and updates
+
+**Route between the two.** Few teams replace hybrid RAG; they add a graph for the questions it cannot answer. A small classifier, or a model call, decides whether a question is about links between entities ("which contractors also work on...") or about the whole collection ("what are the recurring..."). Those go to graph search; the rest go to hybrid RAG. Log the route so you can check the router's mistakes on the test set.
+
+**Keep citations.** Every entity, relationship and report keeps links to the chunks it came from. Answers can then cite real documents, and analysts can check whether a relationship is stated or was invented during extraction.
+
+**Plan updates.** New documents add entities and relationships, and communities shift: a cluster can split, or two can merge, so report ids and contents change. Re-extract only new or changed chunks, merge them in, regenerate reports only for communities whose members changed, and rebuild fully on a schedule. Deleting a document needs the source links, so you know which facts came only from it. GraphRAG has a `graphrag update` command for existing indexes; LightRAG was built with this in mind.
+
+### A small graph in code
+
+Extract triples with a model (as structured output), load them into NetworkX, and answer local questions from ranked neighbourhoods:
 
 ```python
 import networkx as nx
@@ -153,17 +183,28 @@ def build_graph(chunks, extract):
             g.add_edge(s, o, relation=t.relation, source=c["id"])
     return g
 
-def local_context(g, entities, hops=2, limit=40):
-    nodes = set()
-    for e in map(normalise, entities):
-        if e in g:
-            nodes |= set(nx.ego_graph(g.to_undirected(as_view=True), e, radius=hops))
-    facts = [f'{g.nodes[u]["label"]} —{d["relation"]}→ {g.nodes[v]["label"]} [{d["source"]}]'
-             for u, v, d in g.subgraph(nodes).edges(data=True)]
-    return facts[:limit]
+def local_context(g, entities, hops=2, limit=40, hub=50, prefer=()):
+    u = g.to_undirected(as_view=True)
+    dist = {e: 0 for e in map(normalise, entities) if e in g}
+    frontier = list(dist)
+    for h in range(1, hops + 1):
+        nxt = []
+        for n in frontier:
+            if h > 1 and u.degree(n) > hub:
+                continue  # reach a hub, but do not expand through it
+            for m in u.neighbors(n):
+                if m not in dist:
+                    dist[m] = h
+                    nxt.append(m)
+        frontier = nxt
+    facts = []
+    for a, b, d in g.subgraph(dist).edges(data=True):
+        rank = (min(dist[a], dist[b]), d["relation"] not in prefer)
+        facts.append((rank, f'{g.nodes[a]["label"]} —{d["relation"]}→ {g.nodes[b]["label"]} [{d["source"]}]'))
+    return [f for _, f in sorted(facts)][:limit]
 ```
 
-The facts carry their source chunk ids, so the answer can cite real documents. The `normalise` rules are a crude start at entity resolution; check merges by hand for the important entities, and keep a list of names that must never be merged.
+Two details matter. First, **hubs**: a big contractor or a city links to thousands of facts, so a plain two-hop neighbourhood floods the context and a cut at 40 keeps an arbitrary 40. The function reaches a hub but does not expand through it, then ranks facts: closer to the question's entities first, then relations in `prefer` (for example `contractor` and `sub-contracts to`). Second, every fact carries its source chunk id, so the answer can cite real documents. The `normalise` rules are a crude start at entity resolution; check merges by hand for important entities, and keep a list of names that must never be merged.
 
 **Communities for global questions.** Group closely linked entities and summarise each group once:
 
@@ -175,61 +216,66 @@ def communities(g, seed=7):
     return sorted(groups, key=len, reverse=True)
 ```
 
-A model writes a summary per community (with the chunk ids it drew on). For "What are the recurring delay causes across all packages?", ask the question of each community summary, then combine the partial answers.
+This gives one flat level of clusters, which is enough to learn with. GraphRAG's hierarchical Leiden gives several levels, so global search can choose broad or detailed reports. A model then writes a report per community, with the chunk ids it drew on. For "What are the recurring delay causes across all packages?", ask the question of each report, then combine the partial answers.
 
-**Check the extraction before trusting the graph.** Sample 50 extracted triples and mark each as stated in the source, implied, or wrong. If more than a few percent are wrong, improve the extraction prompt (give the allowed entity types and relations) before building anything on top.
+### Check the graph before trusting it
 
-**Estimate the indexing bill first.** Count chunks × (extraction prompt + chunk + output tokens), plus one summary call per community. Run it on 5% of the collection, measure, and multiply before committing to the whole thing.
+**Extraction.** Sample 50 triples and mark each as stated in the source, implied, or wrong. If more than a few percent are wrong, give the extractor a fixed list of entity types and relations and try again before building anything on top.
+
+**Global answers.** A question like "what are the main delay causes?" has no single gold answer, so exact-match scoring does not work. Compare two systems' answers side by side: a judge (an analyst, or a model checked against analysts) picks the better one on comprehensiveness, diversity of viewpoints and support from sources. Microsoft's February 2024 GraphRAG post evaluated this way, with a model as judge. Show the two answers in both orders, because judges favour one position, and check that every claim cites a real chunk.
 
 ## A worked example
 
-A Mumbai infrastructure finance company reviews thousands of project reports, contractor agreements and site inspection notes. Analysts ask questions like "Which contractors appear in projects with cost overruns above 20%, and where else do they work?"
+The figures in this example are illustrative, not measured results.
 
-Hybrid RAG answers single-project questions well but fails these: the facts are spread across hundreds of documents.
+A Mumbai infrastructure finance company reviews thousands of project reports, contractor agreements and site inspection notes. Analysts ask questions like "Which contractors appear in projects with cost overruns above 20%, and where else do they work?" Hybrid RAG answers single-project questions well but fails these, because the facts are spread across hundreds of documents.
 
-A pilot builds a graph of projects, contractors, sub-contractors, locations and inspection findings from 3,000 documents. Indexing costs about 25 times the embedding-only pipeline, a one-time cost plus weekly updates. Entity merging needs a hand-built list of company name variants, because the same contractor appears under several spellings.
+**The pilot.** The team indexes 3,000 documents, about 12 million tokens in 20,000 chunks of 600 tokens. Embedding them reads 12 million tokens. Extraction makes 20,000 calls of about 1,800 input tokens (prompt plus chunk) and 400 output tokens: 36 million in, 8 million out. Entity summaries and 1,500 community reports add about 6 million in and 1 million out. That is 42 million input and 9 million output tokens of generation, 51 million in all, against 12 million embedding tokens. With a model whose tokens cost 50 to 100 times an embedding token, the bill for 5% of the data, multiplied up, came to about 200 to 425 times the embedding-only pipeline, plus a weekly update.
 
-On a 40-question test set of multi-hop and global questions, the graph approach answers 70% well, against 30% for hybrid RAG. On single-document questions it is no better. The company keeps both: questions are routed to graph search when they mention relationships across projects, and to hybrid RAG otherwise.
+**The hard part was names.** The same contractor appeared under four spellings, so the team built a variant list keyed on PAN from the contract register and checked the 200 largest companies by hand.
 
-| Measure | Hybrid RAG | Graph approach |
+**The test.** Forty questions: 24 multi-hop, 16 global. "Answered well" means an analyst judged the answer correct and every claim cited to a real source chunk.
+
+| Question type | Hybrid RAG | Graph approach |
 | --- | --- | --- |
-| Multi-hop and global questions answered well, of 40 | 30% | 70% |
+| Multi-hop, of 24 | 8 | 18 |
+| Global, of 16 | 4 | 10 |
+| All 40 | 12 (30%) | 28 (70%) |
 | Single-document questions | Good | No better |
-| Indexing cost | Baseline | About 25 times, plus weekly updates |
-| Extra work | None | A hand-built list of contractor name variants |
+
+**What they tried next.** FastGraphRAG cut the index cost but its co-occurrence links could not say who sub-contracted to whom, which the multi-hop questions needed. So the company kept standard extraction for contracts and inspection notes, put the contract register into a property graph, and routed questions: relationship and whole-collection questions to the graph, everything else to hybrid RAG.
 
 ## Common mistakes
 
-- **Graph RAG for simple lookups.** It adds cost without benefit.
-- **Ignoring entity resolution.** Duplicate or wrongly merged entities corrupt every answer that uses them.
-- **Forgetting updates.** A graph built once goes stale.
-- **No comparison.** Measure against hybrid RAG on the questions that matter.
-- **Losing citations.** Keep links from entities and summaries back to source chunks.
-- **Trusting extracted relationships without sampling them** against the source text.
-- **Free-form relation names.** Give the extractor a fixed list, or the graph fills with near-duplicates.
-- **Skipping a cost estimate** before indexing the whole collection.
+- **Graph RAG for simple lookups.** It adds cost and failure points with no gain.
+- **Assuming the library resolves name variants.** It merges only names that match apart from case; duplicates split one company's relationships across nodes.
+- **Free-form relation names.** Give the extractor a fixed list, or the graph fills with near-duplicates such as "contractor for" and "contracted on".
+- **Trusting extraction unchecked.** Sample triples against the source after every prompt or model change.
+- **Losing citations.** Without source chunk ids you cannot verify an answer or delete a document.
+- **Expanding through hubs.** Two hops from a city or a big contractor floods the context.
+- **Running Text-to-Cypher with write access** or without a schema in the prompt.
+- **No baseline or cost estimate.** Measure against hybrid RAG on the questions that matter, and price a sample first.
 
 ## When Graph RAG is not worth it
 
-- **Questions are mostly about one document or one fact**: hybrid RAG answers them more cheaply.
-- **Documents change constantly**, making re-extraction expensive.
+- **Questions are mostly about one document or one fact**: hybrid RAG with reranking answers them more cheaply.
+- **Documents change constantly**, making re-extraction and report rebuilds expensive.
 - **Few entities and relationships matter**: a small table of key facts, maintained by people, may be enough.
 
 ## From demo to production
 
-- **Keep source chunk ids** on every entity, relationship and summary.
-- **Measure extraction accuracy** on a sample after every prompt or model change.
-- **Update incrementally**: re-extract changed documents and re-run community summaries on a schedule.
-- **Route questions** between graph and hybrid search, and log the route.
-- **Track indexing and query cost** separately from ordinary RAG.
+- **Version the extraction prompt and model**, and re-run the triple sample and the test set when either changes.
+- **Track indexing and query cost** separately from ordinary RAG, per question type.
+- **Watch the router**: review a weekly sample of routed questions and the answers they got.
+- **Schedule report refreshes** and a periodic full rebuild, and record each index's date on its answers.
 
 ## Practice
 
-Read Microsoft Research's GraphRAG post and skim the GraphRAG docs on local and global search.
+Read Microsoft Research's GraphRAG post and skim the GraphRAG docs on local, global and DRIFT search.
 
-1. Take 30 to 50 related documents (news articles about one industry work well) and extract entities and relationships with a model into a simple table.
-2. Write five multi-hop or global questions and answer them with your hybrid RAG and with a small graph-based approach.
-3. Record the indexing cost and the answer quality for both.
-4. Sample 30 triples from your graph and mark each stated, implied or wrong; report the share of each.
+1. Take 30 to 50 related documents (news articles about one industry work well) and extract entities and relationships with a model into a table, using a fixed list of relation types.
+2. Write five multi-hop and five global questions. Answer them with your hybrid RAG and with a small graph built from the code above.
+3. Record the indexing tokens and cost for both, and score the answers: correct and cited for multi-hop, pairwise judging in both orders for global.
+4. Sample 30 triples and mark each stated, implied or wrong; report the share of each.
 
-**You are done when you can** say for which questions a graph helped, by how much, and whether it was worth the indexing cost.
+**You are done when you can** say for which questions a graph helped, by how much, at what indexing cost, and whether a cheaper variant would have been enough.
