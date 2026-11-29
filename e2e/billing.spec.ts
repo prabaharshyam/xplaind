@@ -80,13 +80,12 @@ test("the contact page, the footer and the policies name the business and how to
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 
+  // FT-4: the footer is the copyright and the email; the policies are listed on this page and on Terms.
   const footer = page.getByRole("contentinfo");
-  await expect(footer.getByText(/Xplaind is a brand of ZEREH Ventures/)).toBeVisible();
-  // FT-2: on a phone the footer's columns are rows that open.
-  const company = footer.locator("summary", { hasText: "Company" });
-  if (await company.isVisible()) await company.click();
-  for (const [name, href] of [["Privacy", "/privacy"], ["Terms", "/terms"], ["Refunds and cancellations", "/refunds"], ["Pricing", "/pricing"], ["Contact", "/contact"]] as const) {
-    await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  await expect(footer.getByText(/Xplaind, a brand of ZEREH Ventures/)).toBeVisible();
+  const policies = main.getByRole("region", { name: "Policies and more" });
+  for (const [name, href] of [["Privacy policy", "/privacy"], ["Terms of use", "/terms"], ["Refunds and cancellations", "/refunds"]] as const) {
+    await expect(policies.getByRole("link", { name }), name).toHaveAttribute("href", href);
   }
 
   await page.goto("/terms");

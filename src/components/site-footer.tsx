@@ -1,9 +1,6 @@
 import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
 import { NAV_GROUPS, PRO_LINK } from "@/lib/nav";
-import { Icon } from "./art/icons";
-import { BrandLogo } from "./brand-logo";
-import { getCommunity } from "@/lib/content/community";
 
 // FT-2 (2026-11-27, owner: "I want it to be like earlier, with all the information about the site, with all the
 // Menu options, but with a great design"). The four menu groups come from the menu itself (NAV_GROUPS), so the
@@ -47,12 +44,6 @@ const COLUMNS: Col[] = [
     ],
   },
 ];
-const LEGAL = [
-  { href: "/privacy", label: "Privacy" },
-  { href: "/terms", label: "Terms" },
-  { href: "/refunds", label: "Refunds and cancellations" },
-];
-const PROMISES = ["No ads and no sponsored rankings", "Every price shows the date we checked it", "Built in India, for the world"];
 
 const link = "inline-flex min-h-11 items-center rounded text-zinc-600 underline-offset-4 hover:text-zinc-950 hover:underline dark:text-zinc-400 dark:hover:text-white sm:min-h-0 sm:py-1.5";
 const heading = "flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-zinc-900 uppercase dark:text-zinc-100";
@@ -71,46 +62,15 @@ function Links({ col }: { col: Col }) {
   );
 }
 
-/** The site footer: who we are and what we promise, every part of the site by menu group, then policies and business details. */
+/**
+ * The site footer. FT-4 (2026-11-29, owner): the six menu sections stay, folding into rows on a phone; the policies and
+ * company pages are on Contact and Terms (PolicyLinks). Below them, the copyright and the contact email, nothing else.
+ */
 export function SiteFooter() {
-  const whatsapp = getCommunity().whatsapp_url;
   return (
     <footer className="site-footer relative mt-16 border-t border-zinc-200 bg-[var(--hero)] text-sm dark:border-white/10 dark:bg-[#071a1d]">
-      <div className="mx-auto max-w-6xl px-4 pt-10 pb-8 md:px-6 md:pt-16">
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-md">
-            <Link href="/" aria-label="Xplaind home" className="inline-block">
-              <BrandLogo height={48} tagline className="max-sm:[&_img]:h-10 max-sm:[&_img]:w-auto" />
-            </Link>
-            <p className="mt-4 leading-6 text-zinc-700 sm:text-base sm:leading-7 dark:text-zinc-300">
-              Step-by-step AI career roadmaps with plain-English lessons, projects and interview practice, in the order that gets you hired.
-            </p>
-          </div>
-          <div className="flex flex-col gap-4 lg:items-end">
-            <ul className="flex flex-col gap-1.5 lg:items-end">
-              {PROMISES.map((p) => (
-                <li key={p} className="flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
-                  <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    <Icon name="tick" size={12} />
-                  </span>
-                  {p}
-                </li>
-              ))}
-            </ul>
-            {/* CM-2: straight to the WhatsApp group; there is no separate Community page. */}
-            <a
-              href={whatsapp || "/community"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-brand-700 px-5 font-medium text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 lg:self-end dark:bg-brand-300 dark:text-brand-950 dark:hover:bg-brand-200"
-            >
-              <Icon name="chat" size={16} /> Join the community
-              <span className="sr-only"> on WhatsApp (opens in a new tab)</span>
-            </a>
-          </div>
-        </div>
-
-        <nav aria-label="Footer" className="mt-8 border-t border-zinc-300/70 pt-6 md:mt-12 md:pt-8 dark:border-white/10">
+      <div className="mx-auto max-w-6xl px-4 pt-8 pb-5 md:px-6 md:pt-12">
+        <nav aria-label="Footer" className="dark:border-white/10">
           {/* Larger screens: every column open. */}
           <div className="hidden gap-x-6 gap-y-10 sm:grid sm:grid-cols-3 lg:grid-cols-6">
             {COLUMNS.map((col) => (
@@ -146,25 +106,12 @@ export function SiteFooter() {
           </div>
         </nav>
 
-        <div className="mt-6 flex flex-col gap-3 border-t border-zinc-300/70 pt-6 text-xs leading-5 text-zinc-600 md:mt-12 dark:border-white/10 dark:text-zinc-400">
-          <div className="flex flex-col gap-x-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <p className="flex flex-wrap items-center gap-x-5">
-              <span className="inline-flex min-h-11 items-center">© Xplaind. AI, explained simply.</span>
-              {LEGAL.map((l) => (
-                <Link key={l.href} href={l.href} className={link}>
-                  {l.label}
-                </Link>
-              ))}
-            </p>
-            <p>Book links are affiliate links; they never change what we recommend.</p>
-          </div>
-          {/* BIZ-1: the business behind the brand and how to reach it. FT-2 (owner, 2026-11-27): no GST number or working hours here; both are on the Contact page. FT-3 (owner, 2026-11-29): no phone number either; it is on the Contact page. */}
-          <p>
-            Xplaind is a brand of {BUSINESS.legalName} ·{" "}
-            <a href={`mailto:${BUSINESS.email}`} className="underline-offset-4 hover:underline">
-              {BUSINESS.email}
-            </a>
-          </p>
+
+        <div className="mt-6 flex flex-col gap-1 border-t border-zinc-300/70 pt-4 text-zinc-700 sm:flex-row sm:items-center sm:justify-between md:mt-10 dark:border-white/10 dark:text-zinc-300">
+          <p className="inline-flex min-h-11 items-center">© Xplaind, a brand of {BUSINESS.legalName}</p>
+          <a href={`mailto:${BUSINESS.email}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+            {BUSINESS.email}
+          </a>
         </div>
       </div>
     </footer>

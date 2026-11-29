@@ -3,29 +3,32 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 360, height: 740 } });
 
-test("the footer has every menu option and the business details, and folds into rows on a phone (FT-2)", async ({ page }) => {
+test("the footer keeps the six menu sections, then the copyright and the email, and nothing else (FT-4)", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");
   await footer.scrollIntoViewIfNeeded();
-  for (const [name, href] of [["Privacy", "/privacy"], ["Terms", "/terms"], ["Refunds and cancellations", "/refunds"]] as const) {
-    await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  // Phones: each section is a closed row, so the footer stays short.
+  for (const name of ["Learn", "Interview", "Career", "AI Studio", "Resources", "Company"]) {
+    await expect(footer.getByRole("heading", { name, exact: true })).toBeVisible();
   }
-  await expect(footer.getByText(/Xplaind is a brand of ZEREH Ventures · hello@/)).toBeVisible();
-  await expect(footer.getByText("33GDZPS4274J1ZK")).toHaveCount(0); // owner: no GST number in the footer; it is on Contact
-  await expect(footer.getByText(/Monday to Saturday/)).toHaveCount(0); // owner: no working hours in the footer either
-  await expect(footer.getByText(/8608761359/)).toHaveCount(0); // FT-3: no phone number in the footer; it is on Contact
-  await expect(footer.locator("a[href^='tel:']")).toHaveCount(0);
-  // Phones: each column is a closed row, so the footer stays short.
-  expect((await footer.boundingBox())!.height).toBeLessThan(1100);
   const company = footer.locator("summary", { hasText: "Company" });
   await company.click();
-  await expect(footer.getByRole("link", { name: "All pages", exact: true })).toHaveAttribute("href", "/explore");
+  for (const [name, href] of [["All pages", "/explore"], ["Contact", "/contact"], ["About", "/about"]] as const) {
+    await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  }
+  await expect(footer.getByText("© Xplaind, a brand of ZEREH Ventures")).toBeVisible();
+  await expect(footer.getByRole("link", { name: "hello@xplaind.in" })).toHaveAttribute("href", "mailto:hello@xplaind.in");
+  // Not in the footer any more: the policy links, the logo and promises, the community button, the phone, the GST number.
+  for (const gone of [/8608761359/, /33GDZPS4274J1ZK/, /Monday to Saturday/, /affiliate links/i, /No ads and no sponsored/]) await expect(footer.getByText(gone)).toHaveCount(0);
+  for (const name of ["Privacy", "Terms", "Refunds and cancellations"]) await expect(footer.getByRole("link", { name, exact: true })).toHaveCount(0);
+  await expect(footer.getByRole("link", { name: /Join the community/ })).toHaveCount(0);
+  expect((await footer.boundingBox())!.height).toBeLessThan(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   const axe = await new AxeBuilder({ page }).include("footer").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations).toEqual([]);
 });
 
-test("on a laptop the footer shows every menu item in open columns (FT-2)", async ({ page }) => {
+test("on a laptop the footer shows every menu item in open columns (FT-2, FT-4)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/glossary");
   const footer = page.getByRole("contentinfo");
@@ -35,9 +38,20 @@ test("on a laptop the footer shows every menu item in open columns (FT-2)", asyn
   for (const name of ["Roadmaps", "Stay on track", "Mock interview", "Prep plan", "Questions", "Jobs and salaries", "Resume review", "Study from my notes & books", "AI tutor", "Code playground", "Pricing", "Courses", "Affiliate disclosure", "Meet the founder", "Contact"]) {
     await expect(footer.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
-  await expect(footer.getByRole("link", { name: /Join the community/ })).toHaveAttribute("href", /chat\.whatsapp\.com|\/community/);
   const axe = await new AxeBuilder({ page }).include("footer").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations).toEqual([]);
+});
+
+test("the policies and company pages are listed on Contact and on Terms (FT-4)", async ({ page }) => {
+  for (const path of ["/contact", "/terms"]) {
+    await page.goto(path);
+    const list = page.getByRole("region", { name: "Policies and more" });
+    for (const [name, href] of [["Privacy policy", "/privacy"], ["Terms of use", "/terms"], ["Refunds and cancellations", "/refunds"], ["Affiliate disclosure", "/disclosure"], ["How we rank", "/how-we-rank"], ["About Xplaind", "/about"], ["Contact", "/contact"], ["All pages", "/explore"]] as const) {
+      await expect(list.getByRole("link", { name }), `${path}: ${name}`).toHaveAttribute("href", href);
+    }
+    await expect(list.getByRole("link", { name: /Join the community/ })).toHaveAttribute("href", /chat\.whatsapp\.com|\/community/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  }
 });
 
 test("All pages lists everything the footer used to, and is accessible (FT-1)", async ({ page }) => {
