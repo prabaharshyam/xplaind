@@ -50,7 +50,7 @@ test("the home page says what to do and leads to roadmaps, topics, courses and i
   await expect(main.getByRole("heading", { name: "Guides" })).toHaveCount(0);
   // HM-7: the hero is the promise; the market figures sit with the rest of the proof, still dated and sourced.
   await expect(page.locator(".home-hero").getByText("Why now", { exact: false })).toHaveCount(0);
-  await expect(main.getByRole("heading", { name: "Why now: India's AI job market" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "India's AI job market" })).toBeVisible();
   await expect(main.getByRole("link", { name: "Read the guides" })).toHaveAttribute("href", "/blog");
   // HM-7: at 360 px the page went from about 14 screens to under 10. FT-2: measured without the site footer,
   // which is the same on every page and grew back on the owner's request.
@@ -116,12 +116,12 @@ test("the course directory lists every course and filters them", async ({ page }
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("the logo, favicon and footer community invite are in place", async ({ page, request }) => {
+test("the logo and favicon are in place, and the community invite is on Contact", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("banner").getByRole("link", { name: "Xplaind home" }).locator("img").first()).toHaveAttribute("alt", "Xplaind");
-  const footer = page.getByRole("contentinfo");
-  // CM-2: the invite goes straight to the WhatsApp group.
-  await expect(footer.getByRole("link", { name: /Join the community/ })).toHaveAttribute("href", /^https:\/\/chat\.whatsapp\.com\//);
+  // CM-2: the invite goes straight to the WhatsApp group. FT-4: it moved from the footer to Contact.
+  await page.goto("/contact");
+  await expect(page.getByRole("main").getByRole("link", { name: /Join the community/ })).toHaveAttribute("href", /^https:\/\/chat\.whatsapp\.com\//);
   for (const p of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/brand/xplaind-logo.png", "/brand/xplaind-logo-dark.png"]) {
     expect((await request.get(p)).status(), p).toBe(200);
   }

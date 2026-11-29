@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHero } from "@/components/page-hero";
+import { PolicyLinks } from "@/components/policy-links";
 import { BUSINESS } from "@/lib/business";
 import { providerName } from "@/lib/billing/config";
 import { pageMeta } from "@/lib/seo";
@@ -120,6 +121,7 @@ export default function TermsPage() {
           </Link>
           .
         </p>
+        <PolicyLinks />
       </div>
     </main>
   );

@@ -9,6 +9,7 @@ import { Testimonials } from "@/components/home/testimonials";
 import { MiniInterview, MiniLesson, MiniResume, MiniRoadmap } from "@/components/home/showcase";
 import { FeatureDeck } from "@/components/home/feature-deck";
 import { LanguagesSection } from "@/components/home/languages";
+import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
 import { JsonLd } from "@/components/json-ld";
@@ -147,14 +148,15 @@ export default function Home() {
               Try a 2-question interview
             </Link>
           </div>
-          <ul data-hero-fade className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-700 dark:text-zinc-300" aria-label="Why it is easy to start">
+          {/* HM-8 (2026-11-29, owner screenshot; three ticks since PS-1): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
+          <ul data-hero-fade className="mt-5 grid grid-cols-1 gap-y-2.5 text-sm text-zinc-700 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 dark:text-zinc-300" aria-label="Why it is easy to start">
             {["Roadmaps for 10 AI roles", "Lessons in Tamil and Hindi", "No paid rankings"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="text-zinc-500 dark:text-zinc-400" /> {t}
               </li>
             ))}
             <li>
-              <Link href="/interview/simulator" prefetch={false} className="text-brand-800 underline underline-offset-4 hover:text-brand-950 dark:text-brand-300 dark:hover:text-brand-200">
+              <Link href="/interview/simulator" prefetch={false} className="inline-flex min-h-11 items-center text-brand-800 underline underline-offset-4 hover:text-brand-950 dark:text-brand-300 dark:hover:text-brand-200">
                 Interview this week?
               </Link>
             </li>
@@ -297,38 +299,9 @@ export default function Home() {
               <Testimonials items={testimonials} />
             </>
           )}
-          <div className="mt-10 grid gap-10 md:mt-20 md:gap-14">
-            <div>
-              <Sub id="trust-heading" className="text-xl font-semibold">
-                What is inside, today
-              </Sub>
-              <p className="mt-1 text-zinc-700 dark:text-brand-100">No paid rankings, no ads. Every course is picked on merit.</p>
-              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
-                {stats.map((m) => (
-                  <div key={m.label} className="flex flex-col-reverse justify-end">
-                    <dt className="mt-1 text-sm leading-5 text-zinc-700 dark:text-brand-100">{m.label}</dt>
-                    <dd className="text-3xl font-semibold tracking-tight tabular-nums md:text-4xl">{m.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <div>
-              <Sub className="text-xl font-semibold">Why now: India&apos;s AI job market</Sub>
-              <p className="mt-1 text-zinc-700 dark:text-brand-100">
-                <a href="#market-sources" className="underline underline-offset-2">
-                  Sources
-                </a>
-                , checked {checked}
-              </p>
-              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
-                {market.stats.map((m) => (
-                  <div key={m.label} className="flex flex-col-reverse justify-end">
-                    <dt className="mt-1 text-sm leading-5 text-zinc-700 dark:text-brand-100">{m.label}</dt>
-                    <dd className="text-3xl font-semibold tracking-tight tabular-nums md:text-4xl">{m.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+          <div className="mt-12 grid gap-10 md:mt-24 md:gap-14">
+            <InsideToday stats={stats} heading={Sub} />
+            <WhyNow stats={market.stats} checked={checked} heading={Sub} />
           </div>
         </div>
       </section>

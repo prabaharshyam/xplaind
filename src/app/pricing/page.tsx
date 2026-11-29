@@ -7,6 +7,7 @@ import { KIND_LABEL, PLANS, TIER_LIMITS, type PlanId, monthlyEquivalentPaise, pe
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
+import { CurrentPlanBanner, OwnedTag } from "@/components/billing/my-pass";
 import { BuyPass } from "./buy-pass";
 import { secondaryButton } from "@/components/ui";
 import { FunnelPing } from "@/components/funnel-ping";
@@ -114,6 +115,7 @@ export default function PricingPage() {
         <h2 id="plans-h" className="sr-only">
           Choose your Pro pass
         </h2>
+        <CurrentPlanBanner />
         <ul className="grid items-stretch gap-5 md:grid-cols-3">
           {(["pass_month", "pass_6month", "pass_year"] as PlanId[]).map((id) => {
             const p = PLANS[id];
@@ -128,6 +130,7 @@ export default function PricingPage() {
                   <h3 className="text-lg font-semibold">{p.name}</h3>
                   {/* SE-16 (2026-11-18, site review): one badge, so the choice is clear; the saving line shows value. */}
                   {best && <span className="text-sm font-medium text-brand-800 dark:text-brand-300">Recommended</span>}
+                  <OwnedTag planId={id} />
                 </div>
                 <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{p.note}</p>
                 <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -164,8 +167,9 @@ export default function PricingPage() {
         {/* PAY-11: a small first purchase, for an interview this week. */}
         <div id="week-pass" className="mt-5 flex scroll-mt-24 flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between md:px-8 dark:border-zinc-800 dark:bg-zinc-900">
           <div>
-            <h3 className="text-lg font-semibold">
+            <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
               {PLANS.pass_week.name}, {rupees(PLANS.pass_week.paise)}
+              <OwnedTag planId="pass_week" />
             </h3>
             <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">Interview this week? Everything in Pro for 7 days, {perDay(PLANS.pass_week)} a day. One payment.</p>
           </div>

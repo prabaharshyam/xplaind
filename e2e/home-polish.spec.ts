@@ -124,3 +124,39 @@ test("the front deck card's picture moves for a few seconds; cards behind it and
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await running(".deck-card [class*='lx-travel'], .deck-card .lx-fill, .deck-card .lx-wave > *, .deck-card .lx-ring")).toBe(0);
 });
+
+test("the hero ticks are one tidy column on a phone, all starting at the same left edge (HM-8)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const items = page.getByRole("list", { name: "Why it is easy to start" }).getByRole("listitem");
+  await expect(items).toHaveCount(4); // PS-1: three ticks and "Interview this week?"
+  const boxes = await items.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
+  expect(new Set(boxes.map((b) => b.x)).size).toBe(1); // every row starts at the same left edge
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(4); // and each sits on its own row
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.reload();
+  const wide = await items.evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+  expect(wide).toBeLessThan(4); // from 640 px they wrap in rows again
+});
+
+test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const inside = page.locator("#trust-heading").locator("xpath=ancestor::div[1]");
+  await expect(inside.locator("dt")).toHaveCount(4);
+  const market = page.getByRole("heading", { name: "India's AI job market" }).locator("xpath=ancestor::div[contains(@class,'bg-brand-800')][1]");
+  await expect(market.locator("dt")).toHaveCount(3);
+  await expect(market.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
+  await expect(market.getByText(/checked \d/)).toBeVisible();
+  // Only a real share (16%) gets a bar; the count and the growth figure do not.
+  await expect(market.locator("[style*='width:16%']")).toHaveCount(1);
+  await expect(market.locator("[style*='width:16%']")).toBeVisible();
+  for (const empty of await market.locator("[style*='width:0%']").all()) await expect(empty).toBeHidden(); // no bar for the others on a phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  const { default: AxeBuilder } = await import("@axe-core/playwright");
+  const axe = await new AxeBuilder({ page }).include("#trust-heading").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+  const lists = (await new AxeBuilder({ page }).withRules(["definition-list", "dlitem"]).analyze()).violations;
+  expect(lists).toEqual([]);
+});
