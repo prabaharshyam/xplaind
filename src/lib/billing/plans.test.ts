@@ -1,7 +1,7 @@
 import { TRIAL_QUESTIONS } from "@/lib/ai/voice-interview";
 import { describe, expect, it } from "vitest";
 import { DAILY_LIMIT } from "@/lib/ai/limits";
-import { PLANS, TIER_LIMITS, dailyLimit, isPlanId, monthlyEquivalentPaise, newOrderId, perDay, rupees, savingPercent, trialLeftToday } from "./plans";
+import { PLANS, TIER_LIMITS, dailyLimit, daysLeft, isPlanId, monthlyEquivalentPaise, newOrderId, perDay, rupees, savingPercent, trialLeftToday } from "./plans";
 
 describe("Pro passes and limits (PAY-1)", () => {
   it("prices the three passes in paise and shows them in rupees", () => {
@@ -71,5 +71,18 @@ describe("Pro passes and limits (PAY-1)", () => {
     const id = newOrderId(1_762_600_000_000, "a1-b2_c3/d4e5f6g7h8i9j0k1");
     expect(id).toMatch(/^xp_[A-Za-z0-9_-]{6,42}$/);
     expect(id.length).toBeLessThanOrEqual(45);
+  });
+});
+
+describe("daysLeft (PAY-16)", () => {
+  const now = Date.parse("2026-11-29T10:00:00Z");
+  it("rounds up to whole days, so a pass with hours left still shows 1 day", () => {
+    expect(daysLeft("2026-12-29T10:00:00Z", now)).toBe(30);
+    expect(daysLeft("2026-11-29T13:00:00Z", now)).toBe(1);
+  });
+  it("is 0 once a pass has ended, and for no pass", () => {
+    expect(daysLeft("2026-11-28T10:00:00Z", now)).toBe(0);
+    expect(daysLeft(null, now)).toBe(0);
+    expect(daysLeft(undefined, now)).toBe(0);
   });
 });

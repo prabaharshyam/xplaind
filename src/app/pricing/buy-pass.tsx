@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, secondaryButton } from "@/components/ui";
+import { useMyPass } from "@/components/billing/my-pass";
 import { PLANS, type PlanId, perDay, rupees } from "@/lib/billing/plans";
 
 type CashfreeCheckout = { checkout: (o: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
@@ -64,6 +65,8 @@ const takesPromo = (planId: PlanId, provider: Provider) => provider === "razorpa
 export function BuyPass({ planId, label, price, popular, provider = "cashfree" }: { planId: PlanId; label: string; price: string; popular?: boolean; provider?: Provider }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  // PAY-16: with a pass running, the button says it adds time, so it never reads as if nothing were owned.
+  const owns = useMyPass()?.active === true;
   const titleId = useId();
   const [phone, setPhone] = useState("");
   const [agree, setAgree] = useState(false);
@@ -207,7 +210,7 @@ export function BuyPass({ planId, label, price, popular, provider = "cashfree" }
           dialog.current?.showModal();
           checkOffer();
         }}>
-        Buy for {price}
+        {owns ? `Add ${PLANS[planId].days} days for ${price}` : `Buy for ${price}`}
         <span className="sr-only">: {label}</span>
       </button>
       <dialog

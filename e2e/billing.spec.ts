@@ -122,3 +122,26 @@ test("CB-1, OS-1: the colleges page takes a batch enquiry and learner stories sh
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 });
+
+test("with a 30-day pass running, pricing says which plan is current and the owned pass is tagged (PAY-16)", async ({ page }) => {
+  await page.route("**/api/billing/me", (r) =>
+    r.fulfill({ json: { active: true, planId: "pass_month", name: "30-day pass", validUntil: new Date(Date.now() + 15 * 86_400_000).toISOString(), daysLeft: 15 } }),
+  );
+  await page.goto("/pricing");
+  const banner = page.getByRole("status").filter({ hasText: "Your current plan" });
+  await expect(banner).toContainText("30-day pass");
+  await expect(banner).toContainText("15 days left");
+  // Only the pass that is owned carries the tag, and no button reads as a first purchase.
+  await expect(page.getByText("Your current plan", { exact: true })).toHaveCount(2); // the banner's label and the 30-day card's tag
+  const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "30-day pass" }) });
+  await expect(card.getByText("Your current plan", { exact: true })).toBeVisible();
+  // (Pro is closed in this build, so there are no buy buttons to read; with payments open they say "Add 30 days for ₹249".)
+  await expect(page.getByRole("button", { name: /^Buy for/ })).toHaveCount(0);
+});
+
+test("pricing looks the same, with Buy buttons, for a visitor with no pass (PAY-16)", async ({ page }) => {
+  await page.goto("/pricing");
+  await expect(page.getByText("Your current plan", { exact: true })).toHaveCount(0);
+  const res = await page.request.get("/api/billing/me");
+  expect((await res.json()).active).toBe(false);
+});

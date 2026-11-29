@@ -94,6 +94,10 @@ export function newOrderId(now: number, random: string): string {
   return `xp_${now.toString(36)}_${random.replace(/[^A-Za-z0-9]/g, "").slice(0, 16)}`;
 }
 
+/** Whole days left on a pass, rounded up (a pass with 3 hours left has 1 day left); 0 once it has ended. Pure. */
+export const daysLeft = (validUntil: string | null | undefined, nowMs: number): number =>
+  validUntil ? Math.max(0, Math.ceil((new Date(validUntil).getTime() - nowMs) / 86_400_000)) : 0;
+
 /** True while a pass runs. `now` is passed in so this stays pure. */
 export const passIsActive = (validUntil: string | null | undefined, nowMs: number): boolean =>
   Boolean(validUntil) && new Date(validUntil as string).getTime() > nowMs;
