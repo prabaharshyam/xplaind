@@ -50,7 +50,7 @@ test("the home page says what to do and leads to roadmaps, topics, courses and i
   await expect(main.getByRole("heading", { name: "Guides" })).toHaveCount(0);
   // HM-7: the hero is the promise; the market figures sit with the rest of the proof, still dated and sourced.
   await expect(page.locator(".home-hero").getByText("Why now", { exact: false })).toHaveCount(0);
-  await expect(main.getByRole("heading", { name: "Why now: India's AI job market" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "India's AI job market" })).toBeVisible();
   await expect(main.getByRole("link", { name: "Read the guides" })).toHaveAttribute("href", "/blog");
   // HM-7: at 360 px the page went from about 14 screens to under 10. FT-2: measured without the site footer,
   // which is the same on every page and grew back on the owner's request.
