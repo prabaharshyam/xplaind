@@ -131,10 +131,10 @@ describe("runAi (CO-1, SC-5, PV-2)", () => {
     vi.stubEnv("PAYMENTS_MODE", "sandbox");
     vi.stubEnv("CASHFREE_APP_ID", "app");
     vi.stubEnv("CASHFREE_SECRET_KEY", "secret");
-    pastUsage = [{ calls: 1 }, { calls: 1 }];
+    pastUsage = [{ calls: 1 }];
     rpc.mockResolvedValueOnce({ data: "day", error: null });
     const res = (await runAi(req)) as Response;
-    // The tutor trial is 3; two were used on earlier days, so one is left today.
+    // The tutor trial is 2 (PAY-17); one was used on an earlier day, so one is left today.
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_kind: "tutor", p_daily_max: 1 });
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({ upgrade: "/pricing", error: expect.stringMatching(/last free try/) });

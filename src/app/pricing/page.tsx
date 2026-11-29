@@ -41,7 +41,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when my free tries run out?",
-    a: "Your account can try each AI helper 2 or 3 times for free. After that, the helper asks you to get Pro. Lessons, roadmaps, videos, practice and projects never need Pro.",
+    a: "Your account can try each AI helper once or twice for free: one resume review, one 2-question AI interview, and two tries of the others. After that, the helper asks you to get Pro. Lessons, roadmaps, videos, practice and projects never need Pro.",
   },
   {
     q: "Do I need Pro for the roadmaps and lessons?",
@@ -53,7 +53,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Why charge for AI help?",
-    a: "Each AI answer costs us money to run. Every account can try each AI helper a few times for free; a pass covers the cost of regular use, so Xplaind stays independent, with no ads and no sponsored rankings.",
+    a: "Each AI answer costs us money to run. Every account can try each AI helper once or twice for free; a pass covers the cost of regular use, so Xplaind stays independent, with no ads and no sponsored rankings.",
   },
   {
     q: "Does it renew by itself?",

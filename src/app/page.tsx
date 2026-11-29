@@ -43,7 +43,7 @@ const FAQ = [
   {
     q: "What will I be able to do at the end?",
     a: `Each roadmap ends with what the job asks for: you can build and explain the projects a hiring manager looks for, answer the interview questions for your role out loud, and show a resume that passes the filters. Along the way, every topic has a short lesson, a quick check and the course or video that teaches it best, so you always know your next step.${
-      proOpen() ? " The AI tools (tutor, interview feedback, resume review and the rest) are part of an optional Pro pass, from ₹249; a free account lets you try each one a few times." : ""
+      proOpen() ? " The AI tools (tutor, interview feedback, resume review and the rest) are part of an optional Pro pass, from ₹99; a free account lets you try each one once or twice." : ""
     } Some outside courses we recommend charge for a certificate or the course itself; we always show the price and the date we checked it.`,
   },
   {
