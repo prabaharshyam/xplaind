@@ -3,7 +3,7 @@ id: serving-ml-models
 level: I2
 theme: ops
 title: "Serving a model"
-outcome: "Put a trained model into use, either as nightly batch scoring or as a real-time API, with consistent preprocessing, input validation, versioning, latency targets and safe rollout."
+outcome: "Put a trained model into use as nightly batch scoring or a real-time API, with shared feature code, two-tier input validation, a logged model version, latency targets and a safe shadow-then-canary rollout."
 answer: "Serve a model either as batch scoring on a schedule or as a real-time API, using the same preprocessing as training, validating inputs and versioning every model."
 why_it_matters: "A model in a notebook creates no value. Serving it reliably, with the same preprocessing as training and a safe way to roll out new versions, is where many ML projects stall. Employers look for engineers who can close this gap."
 hours: 3
@@ -20,20 +20,20 @@ check:
 flashcards:
   - q: "What are the two main serving patterns?"
     a: "Batch inference, scoring many records on a schedule, and real-time inference, an API that scores one request within milliseconds."
-  - q: "When should you choose batch inference?"
-    a: "Whenever the business can wait for scores. It is simpler, cheaper and easier to monitor."
+  - q: "What is training-serving skew?"
+    a: "Features at serving time differing from those the model learned on, through rewritten feature code, data that was not point-in-time correct in training, or different library versions. The model returns confident wrong scores with no error."
   - q: "Why package preprocessing with the model?"
     a: "Features must be computed exactly as in training. Re-implementing them in the service causes silent prediction errors."
-  - q: "Why validate inputs in a real-time service?"
-    a: "Missing fields, wrong types, unit mismatches and out-of-range values otherwise produce silent wrong predictions."
+  - q: "What are the two tiers of input validation?"
+    a: "Reject impossible values, such as a negative income or a missing field, with a clear error. Score unusual but possible values, such as an income far above the training range, but flag them and route them to manual review."
   - q: "What is shadow mode?"
-    a: "A new model scores live requests alongside the current one without affecting decisions, so outputs can be compared safely."
+    a: "A new model scores live requests but only its log sees the result. It runs after the reply is sent and inside error handling, so it can never slow down or break the live decision."
   - q: "What is a canary release?"
-    a: "Sending a small share of traffic to the new model first, then increasing it if results hold up."
+    a: "Letting the new model make real decisions for a small, stable share of users first, then raising the share in steps if errors and business measures hold up."
   - q: "What is a fallback for a model service?"
     a: "A planned decision when the model is unavailable, such as a simple rule or routing to manual review."
   - q: "What should every prediction log record?"
-    a: "Inputs or their summaries, the output, the model version and a timestamp, with personal data masked."
+    a: "A request id, the inputs or their summaries, the score, the route taken, the model version number (not just the alias) and a timestamp, with personal data masked."
   - q: "How do you send a stable share of users to a canary model?"
     a: "Hash each user's id to a number from 0 to 99 and send users below the canary percentage to the new model, so each user always sees the same version."
   - q: "Why load the model at start-up, not per request?"
@@ -45,9 +45,9 @@ exercise:
     - q: "Which serving pattern fits each model?"
       a: "(A) batch, scored weekly and written to a table; (B) real-time, as an API with a latency budget."
     - q: "How do you release the new version of (B) safely?"
-      a: "Run it in shadow mode, compare its flags with the current version, then canary a small share of traffic before full rollout."
+      a: "Run it in shadow mode after each reply, compare its flags with the current version's, then canary a stable, hash-based share of salespeople before full rollout."
     - q: "How do you protect (B) from the carats versus cents problem?"
-      a: "Validate inputs against expected ranges and units with a schema, and reject or convert values from the partner channel."
+      a: "Convert units in the partner channel's adapter (100 cents make one carat), reject impossible weights, and flag weights outside the training range for review instead of scoring them silently."
     - q: "What should happen if the price-check service is down?"
       a: "A fallback: let the order continue with a 'not checked' marker, or apply a simple rule-based limit, rather than blocking sales."
 ask:
@@ -55,9 +55,9 @@ ask:
   - "How do I deploy a new model version safely?"
   - "What is a feature store?"
 explain_in_interview:
-  answer: "Serving makes a model's predictions available where they are used. There are two patterns: batch inference scores many records on a schedule and writes them to a table, and real-time inference is an API that scores one request in milliseconds. Either way you package the preprocessing with the model, so features match training, validate inputs and record the model version with every score. For example, a finance company in Kolkata scores default risk for all customers nightly and also checks new applications live. Choose batch whenever the business can wait, because real time needs latency budgets, timeouts and a fallback rule if the model fails."
+  answer: "Serving makes a model's predictions available where they are used. Batch inference scores many records on a schedule and writes them to a table; real-time inference is an API that scores one request in milliseconds. Either way, training and serving share one feature function, inputs are validated in two tiers (reject impossible values, flag unusual ones for review) and every score records the model version number. For example, a finance company in Kolkata scores all active loans nightly and checks new applications live. Choose batch whenever the business can wait, because real time needs latency budgets, timeouts and a fallback."
   follow_up: "How would you roll out a new model version safely?"
-  follow_up_answer: "Run it in shadow mode first, scoring alongside the old model without affecting decisions. Then send a small canary share of traffic to it, compare outcomes, and roll out fully only if it holds up, keeping the old version ready for rollback."
+  follow_up_answer: "Shadow it first, scored after each reply so it cannot affect decisions. Then give a hash-based canary share real decisions, with the sample size worked out in advance, since defaults arrive slowly. Roll out fully if approval and error rates hold, keeping the old version one alias move away."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -65,178 +65,298 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-**Serving** means making a model's predictions available where they are used. Two main patterns:
+**Serving** means making a model's predictions available where decisions are made. There are two main patterns:
 
-- **Batch inference**: score many records on a schedule (nightly churn scores for all customers, weekly demand forecasts for every store) and write results to a table that other systems read.
-- **Real-time (online) inference**: an API that scores one request within milliseconds (fraud check at payment time, price suggestion as a seller types).
+- **Batch inference**: score many records on a schedule (nightly risk scores for every active loan, weekly demand forecasts for every store) and write the results to a table that other systems read.
+- **Real-time (online) inference**: an API that scores one request within milliseconds (a fraud check at payment time, a credit score while the applicant waits).
 
-Choose batch whenever the business can wait; it is simpler, cheaper and easier to monitor.
+Choose batch whenever the business can wait: it is simpler, cheaper and easier to monitor.
 
 ```flow
 title: Batch, nightly
-Scheduler -> Load model v7 from the registry -> Compute features as of today -> Score all active loans -> Write loan_id, score, v7, timestamp -> The collections team's ranked list
+Scheduler -> Resolve champion to v6 | once, at the start
+Resolve champion to v6 -> Compute features as of today
+Compute features as of today -> Score all active loans
+Score all active loans -> Write loan_id, score, v6, time
+Write loan_id, score, v6, time -> Collections team's ranked list
 ```
 
 ```flow
 title: Real time, per request
-Application form -> FastAPI service | model v7 loaded at start-up
-FastAPI service -> Validate 42 fields
-Validate 42 fields -[bad input]-> Reject
-Validate 42 fields -> Compute features | the same code as training
-Compute features -> Return score and version | in under 80 ms
-Return score and version -> Decision | or manual review if the service is down
+Loan application -> FastAPI service | v6 and v7 loaded at start-up
+FastAPI service -[impossible value]-> 422 error
+FastAPI service -> Compute features | the same code as training
+Compute features -> Live model scores | under 80 ms at p95
+Live model scores -> Reply with score, version, route
+Live model scores -[after the reply]-> Other model scores in shadow | logged only
+Reply with score, version, route -> Auto decision or manual review
 ```
 
-This lesson follows a non-banking finance company in Kolkata serving one default-risk model both ways.
+This lesson follows a non-banking finance company (NBFC) in Kolkata that serves one loan default model both ways. The company and its figures are illustrative.
 
 ## How it works
 
-**Package the whole prediction path.** The model alone is not enough; preprocessing and feature computation must be identical to training. Package them together (a scikit-learn pipeline, a saved preprocessing object, shared feature code) and version them with the model.
+### Package the whole prediction path
 
-**Batch.** A scheduled job loads the registered model, computes features as of the scoring time, predicts, writes results with the model version and timestamp, and logs counts and score distributions. Use an orchestrator or a simple scheduler.
+A prediction is the model plus the code that turns raw inputs into features. **Training-serving skew** is when the features at serving time differ from the features the model learned on, and the model returns confident, wrong scores with no error. It has three usual causes:
 
-**Real-time.** A web service (for example FastAPI, or a model-serving framework such as BentoML) loads the model at start-up, validates each request's input with a schema, computes features (often from a feature store for things like "transactions in the last hour"), predicts and returns the score with the model version. Set latency budgets, timeouts and a fallback (a rule-based decision) if the model service fails.
+- **Different code.** Someone rewrites the feature logic in the service and one detail differs (gross income instead of net). Fix: one feature function, `make_features`, imported by training, the batch job and the API.
+- **Different timing.** Training rows must use feature values as they were on the application date. If "bureau enquiries in the last 30 days" comes from today's bureau pull for a loan approved last year, the training data contains the future and the back-test looks better than live scores will be. Build training sets with a **point-in-time join**: the latest value at or before each row's timestamp. A feature store such as Feast does this for you (see the feature engineering lesson).
+- **Different environments.** A newer scikit-learn or pandas can change results. MLflow writes `requirements.txt` with every logged model; install from it.
 
-**Input validation.** Reject or flag requests with missing fields, wrong types or values outside training ranges. Silent garbage in gives silent garbage out.
-
-**Versioning and rollout.** Deploy new versions gradually: shadow mode (new model scores alongside the old without affecting decisions), then a canary (a small share of traffic), then full rollout. Compare outcomes and roll back if needed.
-
-**Performance.** Measure p95 latency and throughput. Smaller models, batching requests and precomputing features help. Tree models typically serve in milliseconds on a CPU.
-
-**Logging.** Log inputs (or their summaries), outputs and model version for monitoring and debugging, with personal data masked.
-
-**Batch or real-time:**
+### Batch or real-time
 
 | Question | Batch | Real-time |
 | --- | --- | --- |
 | When is the score needed? | Hours or days later is fine | Within the request |
-| Cost | Low: runs on a schedule | Higher: always-on service |
-| Monitoring | Counts and distributions per run | Latency, errors and drift per request |
-| Failure impact | A late report | A blocked customer journey, so a fallback is needed |
-| Typical examples | Churn lists, forecasts, risk reviews | Fraud checks, pricing, credit decisions |
+| Cost | Low: runs on a schedule | Higher: an always-on service |
+| Monitoring | Counts and score distributions per run | Latency, errors and drift per request |
+| Failure impact | A late list | A blocked customer, so a fallback is needed |
+| Typical examples | Collections lists, forecasts | Fraud checks, pricing, credit decisions |
 
-**The rollout path in words.** Shadow mode first: the new version scores every request but its output is only logged. After enough time to see real outcomes, compare how well each version's scores ranked what actually happened, segment by segment. Then a canary at a small share, watching error rates and business measures. Then full rollout, with the previous version still loaded or one deploy away. Each stage has a named owner and a written condition for moving on or rolling back, decided before the stage starts.
+A real-time service needs a **fallback**: a decision the caller makes when the service times out or errors. For the NBFC, the application system waits at most 300 milliseconds and otherwise sends the application to manual review.
 
-**Keeping batch and real-time consistent.** When a model is served both ways, both paths must load the same registered version and call the same feature code. A useful test scores a sample of records through the batch job and through the API and checks that every score matches.
+### Validate in two tiers
 
-**A real-time service in code.** Load once at start-up, validate inputs against training ranges, record the version with every prediction:
+1. **Impossible values**: a negative income, a bureau score of 960 (CIBIL scores run from 300 to 900), a missing field. Reject them with a clear error. In FastAPI, a Pydantic schema returns a 422 before the model sees the request.
+2. **Unusual values**: possible, but outside what the model saw in training, such as a monthly income of ₹45 lakh when training stopped at ₹2 lakh. Rejecting them turns away a genuine business owner. Score, flag and route them to manual review: the score there is a guess.
+
+Unit errors usually land in tier 2. If a partner channel sends income in lakhs, ₹85,000 arrives as 0.85: possible as a number, but far below the training minimum of ₹8,000, so it is flagged. Watch the share of flagged requests per channel; a jump points at one partner.
+
+One gotcha: a first-time borrower has no bureau score (the report says NH, no history). Do not send 0 or the average; give that case its own route.
+
+### Load once, resolve the version once
+
+Loading a model takes seconds and memory, so load it at start-up, never per request. Load by registry alias (see the experiment tracking lesson), but resolve the alias to a version number first, load that exact number and log it with every prediction: "champion" in a log does not say which model decided; "version 7" does. A running service keeps the version it resolved, so a rollout or rollback is a deliberate "move the alias, then restart".
+
+### Shadow, then canary, then full rollout
+
+- **Shadow mode**: the new model scores real requests, but only its log sees the result. It must never slow or break the live reply, so it runs after the reply, inside `try`/`except`.
+- **Canary**: a small share of applicants get decisions from the new model. Hash a stable id into 100 buckets, so each applicant always meets the same model and the groups are effectively random. Not `random()` per request, and not the last digits of sequential ids, which can follow date or branch.
+- **Full rollout**, with the previous version one alias move away.
+
+### The service in code
+
+This runs on FastAPI 0.165, Pydantic 2.14 and MLflow 3.18. The real form has 42 fields; five are shown. First the shared feature code, which training imports too:
 
 ```python
-from contextlib import asynccontextmanager
-import mlflow.pyfunc, pandas as pd
-from fastapi import FastAPI
-from pydantic import BaseModel, Field
+# features.py
+import pandas as pd
 
+RAW = ["monthly_income_inr", "loan_amount_inr", "tenure_months", "existing_emi_inr", "bureau_score"]
+FEATURES = RAW + ["emi_to_income", "loan_to_annual_income"]
+
+def make_features(df: pd.DataFrame) -> pd.DataFrame:
+    out = df[RAW].astype(float)            # floats, to match the model's logged signature
+    out["emi_to_income"] = out["existing_emi_inr"] / out["monthly_income_inr"]
+    out["loan_to_annual_income"] = out["loan_amount_inr"] / (12 * out["monthly_income_inr"])
+    return out
+```
+
+Then the service:
+
+```python
+import hashlib, logging, os
+from contextlib import asynccontextmanager
+import mlflow, pandas as pd
+from fastapi import BackgroundTasks, FastAPI
+from pydantic import BaseModel, Field
+from features import make_features, FEATURES
+
+NAME = "loan-default"
+CANARY_PERCENT = int(os.environ.get("CANARY_PERCENT", "0"))    # 0 means shadow only
+TRAIN_RANGE = {"monthly_income_inr": (8_000, 200_000),           # seen in training
+               "loan_amount_inr": (25_000, 3_000_000)}
 MODELS = {}
+log = logging.getLogger("uvicorn.error")
 
 @asynccontextmanager
 async def lifespan(app):
-    MODELS["champion"] = mlflow.pyfunc.load_model("models:/claims-fraud@champion")
-    MODELS["challenger"] = mlflow.pyfunc.load_model("models:/claims-fraud@challenger")
+    found = mlflow.MlflowClient().get_registered_model(NAME).aliases    # resolve once
+    for alias in ["champion"] + (["challenger"] if "challenger" in found else []):
+        MODELS[alias] = (found[alias], mlflow.pyfunc.load_model(f"models:/{NAME}/{found[alias]}"))
     yield
 
 app = FastAPI(lifespan=lifespan)
 
-class Claim(BaseModel):
-    claim_amount_inr: float = Field(gt=0, le=5_000_000)        # the range seen in training
-    policy_age_days: int = Field(ge=0, le=20_000)
-    hospital_tier: int = Field(ge=1, le=3)
-    prior_claims: int = Field(ge=0, le=50)
+class Application(BaseModel):            # tier 1: impossible values get a 422
+    applicant_id: str
+    monthly_income_inr: float = Field(gt=0)
+    loan_amount_inr: float = Field(gt=0)
+    tenure_months: int = Field(ge=3, le=360)
+    existing_emi_inr: float = Field(ge=0)
+    bureau_score: int = Field(ge=300, le=900)
+
+def bucket(applicant_id: str) -> int:
+    return int(hashlib.sha256(applicant_id.encode()).hexdigest()[:8], 16) % 100
+
+def predict(alias: str, X: pd.DataFrame) -> tuple[int, float]:
+    version, model = MODELS[alias]
+    return version, float(model.predict(X)[0][1])   # logged with pyfunc_predict_fn="predict_proba"
+
+def shadow_score(alias: str, X: pd.DataFrame, applicant_id: str) -> None:
+    try:
+        version, p = predict(alias, X)
+        log.info("shadow id=%s version=%s p=%.4f", applicant_id, version, p)
+    except Exception:
+        log.exception("shadow failed id=%s", applicant_id)      # never reaches the customer
 
 @app.post("/score")
-def score(claim: Claim, user_id: str):
-    X = pd.DataFrame([claim.model_dump()])
-    main = float(MODELS["champion"].predict(X)[0])
-    shadow = float(MODELS["challenger"].predict(X)[0])          # logged, never used for the decision
-    log_prediction(user_id, claim, main=main, shadow=shadow)
-    return {"score": main, "model": "champion"}
+def score(a: Application, tasks: BackgroundTasks):
+    unusual = [k for k, (lo, hi) in TRAIN_RANGE.items()        # tier 2: score, but flag
+               if not lo <= getattr(a, k) <= hi]
+    X = make_features(pd.DataFrame([a.model_dump()]))[FEATURES]
+    canary = "challenger" in MODELS and bucket(a.applicant_id) < CANARY_PERCENT
+    live, other = ("challenger", "champion") if canary else ("champion", "challenger")
+    version, p = predict(live, X)
+    if other in MODELS:
+        tasks.add_task(shadow_score, other, X, a.applicant_id)  # runs after the reply is sent
+    route = "manual_review" if unusual else "auto"
+    log.info("live id=%s version=%s p=%.4f route=%s unusual=%s",
+             a.applicant_id, version, p, route, unusual)
+    return {"score": round(p, 4), "model_version": version, "route": route}
 ```
 
-Pydantic rejects out-of-range inputs with a clear 422 before the model sees them.
+Run it as in the serving AI apps lesson:
 
-**A canary by user hash.** When the challenger is ready for real decisions, route a stable slice of users to it:
-
-```python
-import hashlib
-
-def bucket(user_id: str) -> int:
-    return int(hashlib.sha256(user_id.encode()).hexdigest()[:8], 16) % 100
-
-def pick_model(user_id: str, canary_percent: int = 5) -> str:
-    return "challenger" if bucket(user_id) < canary_percent else "champion"
+```bash
+uvicorn service:app --host 0.0.0.0 --port 8000 --workers 4 \
+  --timeout-graceful-shutdown 30
 ```
 
-The same user always gets the same model, which keeps their experience consistent and the comparison clean. Raise the percentage in steps (5, 25, 50, 100) while watching outcomes and errors for each group.
+What to notice:
 
-**Batch scoring with a version stamp.**
+- **One setting moves the rollout.** `CANARY_PERCENT=0` is pure shadow; raise it in steps, such as 20 and then 100. The model not deciding scores in shadow, so you have both scores. With no `challenger` alias, after a full rollout, the champion runs alone.
+- **The shadow cannot hurt the reply.** In a test, a challenger that slept half a second and then raised an error left every reply a fast 200, with each failure only in the log. With the shadow call inline, the request returned a 500.
+- **Limits.** A background task still uses the worker's CPU, and every worker loads both models. At high volume, score the shadow model from the request log in a separate job.
+- **The log line** carries id, version, score and route. Mask personal data.
+
+### Batch scoring with a version stamp
 
 ```python
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import mlflow, pandas as pd
+from features import make_features, FEATURES
 
-def score_batch(in_path, out_path, alias="champion"):
-    model_uri = f"models:/claims-fraud@{alias}"
-    model = mlflow.pyfunc.load_model(model_uri)
+def score_batch(in_path, out_path, name="loan-default", alias="champion"):
+    version = mlflow.MlflowClient().get_model_version_by_alias(name, alias).version
+    model = mlflow.pyfunc.load_model(f"models:/{name}/{version}")   # the same version
     df = pd.read_parquet(in_path)
-    df["score"] = model.predict(df[FEATURES])
-    df["model_version"] = mlflow.MlflowClient().get_model_version_by_alias("claims-fraud", alias).version
+    df["score"] = model.predict(make_features(df)[FEATURES])[:, 1]
+    df["model_version"] = version
     df["scored_at"] = datetime.now(ZoneInfo("Asia/Kolkata")).isoformat(timespec="seconds")
     df.to_parquet(out_path)
-    print(f"{len(df)} rows; score mean {df['score'].mean():.3f}; share above 0.8: {(df['score'] > 0.8).mean():.1%}")
+    print(f"{len(df)} loans; version {version}; mean score {df['score'].mean():.3f}; "
+          f"share above 0.5: {(df['score'] > 0.5).mean():.1%}")
 ```
 
-The printed summary is a cheap monitor: a big jump in the mean or the high-score share is worth a look before anyone acts on the list.
+The alias is resolved once, so if someone moves it mid-run, every row still carries the version that scored it. Compare the printed summary with last night's before anyone acts on the list.
 
-**A consistency test.** Score 500 records through both the batch job and the API, and assert the scores match to a small tolerance. A difference means the two paths compute features differently, the most common silent bug in served models.
+### A consistency test
+
+Score a sample both ways and require the same version and score. Run it in CI and after every deploy, with `CANARY_PERCENT=0`.
+
+```python
+import httpx, pandas as pd
+from features import RAW
+
+batch = pd.read_parquet("scores.parquet").sample(500, random_state=1)
+with httpx.Client(base_url="http://127.0.0.1:8000") as c:
+    for row in batch.to_dict("records"):
+        body = {k: row[k] for k in RAW} | {"applicant_id": row["loan_id"]}
+        r = c.post("/score", json=body).json()
+        assert r["model_version"] == row["model_version"], row["loan_id"]
+        assert abs(r["score"] - row["score"]) < 1e-4, row["loan_id"]
+print("500 of 500 scores match")
+```
+
+A mismatch means the two paths compute features differently, the most common silent bug in served models.
+
+### Model servers and formats
+
+| Option | What it gives you | Use it when |
+| --- | --- | --- |
+| FastAPI with an MLflow pyfunc model | Full control of validation, routing and logging | Tabular models, one team, custom rules (this lesson) |
+| `mlflow models serve` | A ready REST endpoint for a logged model | Quick internal tests |
+| BentoML | Packaging plus adaptive batching, which groups requests within a latency limit | Several models, or deep learning on shared hardware |
+| NVIDIA Dynamo-Triton (formerly Triton Inference Server) | Many frameworks, dynamic batching, high GPU use | Many models or heavy GPU traffic |
+| ONNX with ONNX Runtime | A portable model file and a fast runtime; `skl2onnx` converts scikit-learn | Faster CPU inference, or serving outside Python |
+
+If you convert to ONNX, rerun the consistency test: converters usually compute in 32-bit floats, so scores can shift slightly, and a value near a tree split can take the other branch.
+
+### Sizing and autoscaling
+
+Tree models usually score in a few milliseconds on a CPU and rarely need a GPU. GPUs pay off for large neural networks, especially with batching.
+
+Size from a load test. For example, if one 2-vCPU container keeps p95 under 80 ms up to 150 requests a second and the peak is 400, you need three; run four, so one can fail. At the NBFC's volume, about 3,000 applications a day, well under one request a second on average, availability sets the count instead: two small instances in different zones.
+
+Autoscale on CPU or requests in flight, keep at least one warm instance, and mark a new instance ready only after its models load.
+
+### Judging a canary when outcomes are slow
+
+Defaults show up months after a loan is made. During the canary, compare what you can see now: approval rate, manual review rate, score distribution, errors and latency; later, early signs such as a missed first EMI.
+
+Do the arithmetic before you start. With the usual 5% significance and 80% power, telling an approval rate of 60% from 57% needs about 4,200 applications in each group. Telling an early delinquency rate of 4.0% from 3.5% needs about 22,700 approved loans in each group, which is months of lending for most lenders. That is why the decision to promote leans on the back-test.
+
+One more trap: you only see repayment for loans you approved. If the new model approves different people, its observed default rate is measured on a different population. Keep an agreed share of borderline cases in manual review, so you learn about the people a model would refuse.
+
+### After rollout: hand over to monitoring
+
+Full rollout starts monitoring. Watch input distributions against training, scores, the flagged share per channel and, as they mature, outcomes by segment; the monitoring and drift lesson covers how.
 
 ## A worked example
 
-A Kolkata NBFC (non-banking finance company) has a trained default-risk model.
+The NBFC's champion is version 6. Version 7 adds bank-statement features and ranked defaults better in a back-test on 2024 loans with known outcomes. The numbers below are illustrative.
 
-- **Batch**: every night, all active loans are scored for early-warning risk; the collections team sees a ranked list each morning. The job logs the number of loans scored and the share in each risk band; an alert fires if the counts change sharply.
-- **Real-time**: at loan application, a FastAPI service scores the applicant in under 80 milliseconds at p95. It validates 42 input fields with a Pydantic model and computes bank-statement features with the same code used in training. If the service is down, the application is routed to manual review rather than auto-decided.
-- **Rollout**: version 7 runs in shadow mode for two weeks beside version 6. Defaults take months to show, so two weeks of shadow scores cannot prove it ranks them better. Instead the team checks that its live scores are stable and sensible, and relies on a back-test on older loans with known outcomes, where it ranked defaults better. It then moves to 20% of traffic, then 100%. The registry keeps version 6 ready for rollback.
+- **Batch**: every night at 1 am IST, version 6 scores all active loans, and the collections team opens a ranked list at 9 am. An alert fires if the count or the share in any risk band moves sharply.
+- **Real-time**: the service answers in under 80 ms at p95; the caller waits at most 300 ms, then routes to manual review.
+- **Shadow, two weeks**: version 7 scores every application after the reply. Two weeks cannot show defaults, so the team checks what it can: no errors, unchanged latency, stable scores, and sensible cases among the 2% where the versions disagree most, read by an underwriter.
+- **Canary**: at about 3,000 applications a day, 20% gives 600 a day to version 7, enough to compare approval rates within about a week. Approval and review rates stay within the agreed limits.
+- **Full rollout**: `champion` moves to version 7, the `challenger` alias is removed, version 6 gets the alias `previous`, and the service restarts.
 
-One early bug: the service received income in lakhs from one partner channel and in rupees from another. Input range validation caught it on day one.
+On day one of shadow, the flagged share for one partner channel jumped to 30% while the others stayed under 1%. The partner was sending income in lakhs. Tier 2 sent those applications to manual review; the partner's adapter now converts units, with a test.
 
-| Stage for version 7 | Traffic | Outcome |
-| --- | --- | --- |
-| Shadow | 0% of decisions, 100% scored | Stable live scores; better than version 6 in the back-test |
-| Canary | 20% | No rise in errors or complaints |
-| Full rollout | 100% | Version 6 kept ready in the registry |
+| Stage for version 7 | Decides for | Scored in shadow | Moved on because |
+| --- | --- | --- | --- |
+| Shadow, 2 weeks | 0% | 100% | No errors, stable scores, sensible disagreements |
+| Canary, 2 weeks | 20% | The other 80% | Approval and review rates within limits |
+| Full rollout | 100% | None | Version 6 kept as `previous` |
 
 ## Common mistakes
 
-- **Real-time when batch would do.** It adds cost and complexity.
-- **Re-implementing preprocessing in the service.** Share code with training.
-- **No input validation.** Unit mismatches and missing fields silently ruin predictions.
-- **All-at-once deployment.** Use shadow and canary releases.
-- **No fallback.** Decide what happens when the model is unavailable.
-- **No input range checks**, so out-of-range values give confident nonsense.
-- **Random canary assignment per request**, so one user sees both models.
-- **Batch and real-time paths computing features differently.**
+- **Real-time when batch would do.** It adds a service, a fallback and on-call duty.
+- **Re-implementing features in the service.** Import one function everywhere and test that scores match.
+- **Features built with today's data for old rows.** Point-in-time joins only, or the back-test lies.
+- **Rejecting unusual but real values.** Reject only impossible ones.
+- **Loading the model per request.**
+- **Logging the alias instead of the version.** Resolve once; log the number.
+- **Shadow scoring inside the request path.** Its latency and its crashes become the customer's.
+- **Random canary assignment per request**, so one applicant sees both models.
+- **Reading a canary too early.** Work out the sample size first.
+- **No fallback** for when the model is down.
 
 ## When you may not need a serving service
 
 - **Scores needed daily or weekly**: a batch job writing to a table is cheaper and simpler.
-- **Models small enough to run in the client app or database**, such as rules or a small tree exported as SQL.
-- **A hosted ML platform** the client already runs, which provides endpoints, canaries and monitoring.
+- **Models small enough to run in the client app or the database**, such as a scorecard or a small tree exported as SQL.
+- **A hosted ML platform** the company already runs, which provides endpoints, canaries and monitoring.
 
 ## From demo to production
 
-- **Load from a registry alias** and log the version with every prediction.
-- **Validate inputs** against training ranges.
-- **Roll out with shadow, then a hash-based canary**, watching outcomes per group.
-- **Test batch and real-time consistency** in CI.
-- **Track p95 latency, errors and score distributions.**
+- **Resolve the alias once** and log the version number.
+- **Two-tier validation**, with the flagged share watched per channel.
+- **Shadow after the reply, then a hash-based canary** sized in advance.
+- **A batch-versus-API consistency test** in CI and after each deploy.
+- **Dashboards** for p95 latency, errors and score distributions.
 
 ## Practice
 
-Read BentoML's introduction and the serving section of Google's Rules of ML; reuse what you learned in the FastAPI lesson.
+Read BentoML's introduction and the serving section of Google's Rules of ML.
 
-1. Write a batch scoring script that loads a saved pipeline, scores a CSV and writes results with the model version.
-2. Serve the same pipeline as a FastAPI endpoint with input validation and a latency measurement.
-3. Run a new model version in shadow mode on the same inputs and compare outputs.
-4. Add the hash-based canary at 10%, send 1,000 fake user ids, and confirm about 100 reach the challenger and each id always lands in the same group.
+1. Train a small pipeline on a loan dataset, register two versions in MLflow, and set the `champion` and `challenger` aliases.
+2. Write the batch job and the API above. Send a negative income (expect 422) and an income of 0.85 (expect a score with `manual_review`).
+3. Replace the challenger with one that sleeps and raises an error. Confirm replies stay fast and successful and the failure is logged.
+4. Set `CANARY_PERCENT=10`, send 1,000 fake applicant ids, and confirm about 100 reach the challenger and each id always lands in the same group.
 
-**You are done when you can** serve a model both ways with identical predictions for the same inputs, and explain your rollout plan.
+**You are done when you can** serve a model both ways with identical scores for the same inputs, and defend your rollout plan with a sample size.
