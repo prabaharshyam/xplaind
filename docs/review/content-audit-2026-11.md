@@ -106,8 +106,12 @@ No drift: since the translations were made, the English lessons only gained the 
 
 CQ-2 fix every error; CQ-3 rewrite check questions to scenario questions with real-mistake distractors; CQ-4 lift the weakest lessons; CQ-5 keep translations matching and translate the 25 missing lessons; CQ-6 roadmap gaps; CQ-7 non-lesson content. A 3-lesson pilot first.
 
-## Progress (updated 2026-11-28)
+## Progress (updated 2026-11-29)
 
-79 of 231 lessons rewritten, fact-checked, retranslated and translation-checked:
+104 of 231 lessons rewritten, fact-checked, retranslated and translation-checked. Pilot and batch 1 (79):
 
 ai-and-jobs, statistics-for-ml, mcp-servers-clients, agent-budgets-kill-switches, agent-failures, ai-careers-india, ai-cost-of-ownership, ai-for-research, ai-pm-interviews, ai-risk-frameworks, ai-rules-india-abroad, ai-system-design, animation-videos-with-claude, automation-error-handling, automation-tools-compared, batching-model-tiering, bias-fairness, build-vs-buy, caching-and-speed, chat-assistants-whatsapp, checking-ai-answers, choosing-your-path, cicd-github-actions, cinematic-video-with-veo-and-flow, cloud-fundamentals, company-ai-policy, cost-control, design-interview, design-principles, enterprise-connectors, environments-secrets-terraform, executive-communication, experiment-tracking, fde-case-study, fde-interview-loop, first-n8n-workflow, gpus-quantization, history-of-ai, images-voice-tools, kpi-that-matters, langgraph-basics, latency-load-testing, llm-gateways, long-context-vs-rag, ml-feature-engineering, ml-interviews, model-merging, model-size-and-scaling, n8n-automation, n8n-in-depth, portfolio-job-search, pricing-ai-features, project-tooling, prompt-rag-or-finetune, python-setup, quality-cost-speed, reasoning-models, regression-models, retrieval-metadata, rpa-basics, running-models-on-many-gpus, scope-of-work, scoping-automation, security-privacy, security-questionnaires, serving-ai-apps, sorting-and-searching, terminal-and-git, tracing-llm-apps, transformers-explained, use-an-assistant, ux-uncertain-output, versioning-prompts-models, vibe-coding-with-claude-code, vllm-open-weights, web-apis-json, webhooks-basics, writing-ai-policy, writing-tests
+
+Batch 2 (25, 29 Nov):
+
+agent-logs, agent-loop, agent-memory, agent-sdks-subagents, ai-compliance, ai-data-strategy, catching-hallucinations, choosing-ai-problem, classification-models, clean-code-refactoring, computer-use-agents, deployment-models, email-ticket-triage, first-llm-api-call, graph-rag, llm-judges, llms-in-the-soc, monitoring-drift, multimodal-rag, serving-ml-models, shaping-json, unsupervised-learning, use-ai-safely, vector-search, vectorless-retrieval
