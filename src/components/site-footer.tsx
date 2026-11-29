@@ -23,7 +23,6 @@ const COLUMNS: Col[] = [
     dot: "bg-emerald-500",
     links: [
       { href: "/resources", label: "Courses" },
-      { href: "/certifications", label: "Certifications" },
       { href: "/books", label: "Books" },
       { href: "/blog", label: "Blog" },
       { href: "/how-we-rank", label: "How we rank" },

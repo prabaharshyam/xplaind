@@ -2,239 +2,331 @@
 id: vector-search
 lang: hi
 title: "Vector search"
-outcome: "Embeddings को index में store करना और किसी सवाल के लिए सबसे करीबी chunks निकालना सीखोगे।"
-answer: "Vector search embeddings को index में store करती है और सवाल के embedding के सबसे करीब वाले embeddings लौटाती है, यानी exact शब्दों से नहीं, मतलब से passages ढूँढती है।"
-why_it_matters: "RAG का R यानी retrieval, vector search ही है। index पड़ोसियों को कैसे ढूँढता है और top-k का क्या मतलब है, ये जानोगे तो retrieval को अंदाज़े से नहीं, समझकर debug कर पाओगे।"
+outcome: "Embeddings को एक index में store करना, किसी सवाल के लिए सबसे करीबी chunks निकालना, और index को measure और size करना सीखोगे, ताकि वो accurate रहे और memory में fit हो।"
+answer: "Vector search embeddings को एक index में store करती है और सवाल के embedding के सबसे करीब वाले embeddings लौटाती है, यानी exact शब्दों से नहीं, मतलब से passages ढूँढती है।"
+why_it_matters: "RAG का R, vector search ही है। Index neighbours को कैसे ढूँढता है, memory में उसकी क्या कीमत है और उसकी settings बदले में क्या छोड़ती हैं, ये पता हो तो retrieval को अंदाज़े से नहीं, समझकर debug कर पाओगे।"
 flashcards:
   - q: "Vector search क्या है?"
-    a: "वो chunks ढूँढना जिनके embeddings सवाल के embedding के सबसे करीब हों; ज़्यादातर RAG systems का retrieval step।"
+    a: "वो chunks ढूँढना जिनके embeddings सवाल के embedding के सबसे करीब हों। ज़्यादातर RAG systems में retrieval step यही है।"
   - q: "Top-k क्या है?"
-    a: "सबसे करीबी कितने results लौटाने हैं, उसकी संख्या। बहुत कम रखो तो सही chunk छूट जाता है; बहुत ज़्यादा रखो तो prompt में noise भर जाता है।"
+    a: "सबसे करीबी कितने results लौटाने हैं, उसकी संख्या। बहुत कम रखो तो सही chunk छूट जाता है; बहुत ज़्यादा रखो तो prompt में noise भर जाता है। इसे अपने test सवालों पर recall at k देखकर चुनो।"
   - q: "Exact और approximate search में क्या फ़र्क है?"
-    a: "Exact हर vector से compare करती है और बड़े scale पर धीमी है; HNSW जैसे approximate indexes लगभग वही results बहुत तेज़ी से ढूँढ लेते हैं।"
-  - q: "Vectors store करने की तीन जगहें बताओ।"
-    a: "FAISS जैसी library, pgvector जैसा database extension, या Qdrant, Weaviate या Pinecone जैसा vector database।"
+    a: "Exact search सवाल को हर vector से compare करती है: recall perfect है, पर millions पर धीमी। HNSW जैसे approximate indexes एक छोटा हिस्सा check करते हैं और सच्चे neighbours में से ज़्यादातर ढूँढ लेते हैं, सारे नहीं।"
+  - q: "768-dimension वाले 1 million vectors को कितनी memory चाहिए?"
+    a: "1,000,000 x 768 x 4 bytes, यानी 32-bit floats में करीब 3 GB, किसी भी index से पहले। pgvector में HNSW index अपनी अलग copy और graph links रखता है, इसलिए उसके दोगुने से ज़्यादा का plan करो।"
   - q: "Vector search कहाँ कमज़ोर पड़ती है?"
-    a: "Exact identifiers और rare terms पर: error codes, policy numbers, SKUs और कम सुने नाम।"
+    a: "Exact identifiers और rare terms पर: error codes, policy numbers, SKUs और कम सुने नाम। इनके लिए keyword search जोड़ो।"
   - q: "Reranker क्या जोड़ता है?"
-    a: "वो सवाल और हर candidate को साथ में पढ़ता है और embedding similarity से ज़्यादा सटीक तरीके से उन्हें दोबारा क्रम में लगाता है।"
+    a: "वो सवाल और हर candidate को साथ में पढ़ता है और embedding similarity से ज़्यादा सटीक तरीके से उन्हें दोबारा क्रम में लगाता है। इसे 20 से 50 candidates पर चलाओ, पूरे index पर नहीं।"
   - q: "Filter search के अंदर क्यों लगाएँ?"
-    a: "ताकि सिर्फ़ eligible chunks, जैसे सही product, मौजूदा versions या permitted documents, top-k के लिए मुकाबला करें।"
-  - q: "Embedding models बदलने पर क्या करना पड़ता है?"
-    a: "पूरा index दोबारा बनाना पड़ता है, क्योंकि अलग models के vectors की आपस में तुलना नहीं हो सकती।"
-  - q: "Filtered vector search माँगे से कम results क्यों लौटा सकती है?"
-    a: "Approximate indexes पहले nearest neighbours ढूँढते हैं, फिर filters उनमें से कुछ हटा देते हैं। सख्त filter हो तो उन neighbours में से कम ही बचते हैं।"
-  - q: "Cross-encoder reranker, embeddings से अलग क्या करता है?"
-    a: "वो सवाल और एक passage को साथ पढ़कर उस जोड़ी को score देता है, जो धीमा है पर दो अलग vectors की तुलना से कहीं ज़्यादा सटीक है।"
+    a: "ताकि सिर्फ़ eligible chunks, जैसे सही product, अभी लागू versions या वो documents जो user देख सकता है, top-k के लिए मुकाबला करें।"
+  - q: "Embedding model बदलने पर क्या होना ज़रूरी है?"
+    a: "हर chunk को नए model से re-embed करो, क्योंकि अलग-अलग models के vectors की आपस में तुलना नहीं हो सकती। आधा migrate हुआ index चुपचाप fail होता है।"
+  - q: "Filter वाली vector search माँगे से कम results क्यों लौटा सकती है?"
+    a: "pgvector का HNSW index पहले करीब ef_search nearest neighbours ढूँढता है, फिर filter उनमें से कुछ हटा देता है। Filter सख्त हो तो कम ही बचते हैं। Iterative index scans या partitioning इसे ठीक करते हैं।"
+  - q: "HNSW की जगह IVF कब चुनोगे?"
+    a: "जब build time या memory limit हो। IVF, HNSW से जल्दी build होता है और कम memory लेता है, पर उसी speed पर recall कम देता है, और data बदलने पर उसके clusters दोबारा build करने पड़ सकते हैं।"
 exercise:
   title: "Retrieval को tune करो"
-  setup: "Coimbatore की एक pump manufacturer का service assistant pgvector में 1,800 manuals index करता है। Problems: (1) 'fault code P-27 on model KX-5' पर general troubleshooting pages आते हैं; (2) जवाब कभी-कभी दूसरे pump models के manuals से आते हैं; (3) top-k 2 रखो तो सही chunk अक्सर missing होता है; model को top-k 20 भेजो तो जवाब भटक जाते हैं; (4) पिछले हफ़्ते team के embedding models बदलने के बाद results बहुत खराब हो गए।"
+  setup: "Coimbatore की एक pump manufacturer कंपनी का service assistant 1,800 manuals को pgvector में एक HNSW index के साथ index करता है। Problems: (1) 'fault code P-27 on model KX-5' पर general troubleshooting pages आते हैं; (2) team अब query के अंदर ही pump model से filter करती है, पर rare models के लिए LIMIT 20 वाली query सिर्फ़ 3 या 4 rows लौटाती है; (3) top-k 2 पर सही chunk अक्सर गायब रहता है; top-k 20 model को भेजो तो जवाब भटक जाते हैं; (4) पिछले हफ़्ते team ने embedding model बदला और सिर्फ़ बदले हुए manuals को re-embed किया, उसके बाद results बहुत खराब हो गए।"
   questions:
     - q: "(1) को कैसे ठीक करोगे?"
-      a: "Codes और model numbers के लिए keyword search जोड़ो और उसे vector search के साथ merge करो।"
-    - q: "(2) को कैसे ठीक करोगे?"
-      a: "Pump model को metadata की तरह store करो और search के अंदर उसी पर filter लगाओ।"
+      a: "Codes और model numbers के लिए keyword search जोड़ो और उसे vector search के साथ merge करो। Embeddings मतलब पकड़ते हैं, P-27 जैसी exact strings नहीं।"
+    - q: "(2) क्यों होता है, और इसे कैसे ठीक करोगे?"
+      a: "Index करीब ef_search neighbours ढूँढता है और फिर model filter उनमें से ज़्यादातर हटा देता है। Iterative index scans चालू करो (pgvector 0.8.0 या उसके बाद का), या table को model के हिसाब से partition करो।"
     - q: "(3) को कैसे सुलझाओगे?"
-      a: "20 से 30 candidates retrieve करो, उन्हें rerank करो, और सबसे अच्छे पाँच model को भेजो; एक test set पर recall check करो।"
+      a: "20 से 30 candidates निकालो, उन्हें rerank करो, और सबसे अच्छे पाँच model को भेजो। Confirm करने के लिए एक test set पर recall at 5 और at 30 check करो।"
     - q: "(4) की वजह शायद क्या थी?"
-      a: "पुराने chunks पिछले model से embed हुए थे और queries नए model से। नए model से index दोबारा बनाओ।"
+      a: "पुराने chunks में अभी भी पिछले model के vectors हैं, जबकि queries नया model use करती हैं। हर chunk को re-embed करो, और embed_model के हिसाब से rows गिनो ताकि confirm हो कि सिर्फ़ एक ही बचा है।"
 ask:
-  - "HNSW क्या है और कैसे काम करता है?"
-  - "pgvector use करूँ या dedicated vector database?"
-  - "Top-k कैसे चुनूँ?"
+  - "HNSW क्या है और ये कैसे काम करता है?"
+  - "मुझे pgvector use करना चाहिए या एक अलग vector database?"
+  - "मेरे vector index को कितनी memory चाहिए, इसका अंदाज़ा कैसे लगाऊँ?"
 explain_in_interview:
-  answer: "Vector search वो chunks ढूँढता है जिनकी embeddings सवाल की embedding के सबसे करीब हैं। आप हर chunk को एक बार embed करके vectors को एक index में store करते हो, फिर सवाल के time पर उसी model से सवाल embed करते हो और cosine similarity से top-k सबसे similar return करते हो। लाखों chunks के लिए, HNSW जैसे approximate indexes सब कुछ compare करने से कहीं तेज़ लगभग same results ढूँढते हैं। जैसे, Hyderabad का एक electronics retailer इसे use करता है ताकि support assistant product manual का सही section ढूँढे। कमज़ोरी error codes या SKUs जैसी exact strings हैं, क्योंकि embeddings meaning पकड़ती हैं, इसलिए आप keyword search जोड़कर इसे hybrid बनाते हो।"
-  follow_up: "Top-k retrieval के लिए k की value कैसे चुनते हो?"
-  follow_up_answer: "बहुत कम हो तो सही chunk miss हो सकता है; बहुत ज़्यादा हो तो prompt noise और cost से भर जाता है। पाँच से दस के आसपास से शुरू करो, फिर real सवालों के set पर recall at k measure करो और सबसे छोटा k चुनो जो reliably सही chunk ढूँढे।"
-translated_on: 2026-11-14
+  answer: "Vector search वो chunks ढूँढती है जिनके embeddings किसी सवाल के embedding के सबसे करीब हों। आप हर chunk को एक बार embed करके vectors को एक index में store करते हो, फिर सवाल आने पर उसी model से सवाल को embed करते हो और cosine similarity से सबसे similar top-k लौटाते हो। Millions chunks के लिए HNSW जैसे approximate indexes सब कुछ compare करने से कहीं ज़्यादा तेज़ी से लगभग वही results ढूँढ लेते हैं। जैसे, Hyderabad का एक electronics retailer इसे use करता है ताकि उसका support assistant product manual का सही section ढूँढ सके। कमज़ोरी है error codes या SKUs जैसी exact strings, क्योंकि embeddings मतलब पकड़ते हैं, इसलिए keyword search जोड़कर इसे hybrid बनाते हो।"
+  follow_up: "Top-k retrieval में k की value कैसे चुनोगे?"
+  follow_up_answer: "बहुत कम हो तो सही chunk छूट सकता है; बहुत ज़्यादा हो तो prompt noise और cost से भर जाता है। करीब पाँच से दस से शुरू करो, फिर असली सवालों के एक set पर recall at k measure करो और वो सबसे छोटा k चुनो जो भरोसे से सही chunk ढूँढ ले।"
+translated_on: 2026-11-29
 ---
 
 ## ये क्या है
 
-**Vector search** वो chunks ढूँढती है जिनके embeddings सवाल के embedding के सबसे करीब हों। ज़्यादातर RAG systems में retrieval का step यही है:
+**Vector search** वो chunks ढूँढती है जिनके embeddings किसी सवाल के embedding के सबसे करीब हों। ज़्यादातर RAG systems में retrieval step यही है:
 
 1. हर chunk को एक बार embed करो और vectors को एक **index** में store करो।
 2. सवाल आने पर, उसी model से सवाल को embed करो।
-3. सबसे मिलते-जुलते **top-k** chunks लौटाओ (जैसे सबसे करीबी पाँच)।
+3. सबसे similar **top-k** chunks लौटाओ (जैसे सबसे करीबी पाँच)।
 
-Store आपके program में FAISS जैसी library हो सकती है, PostgreSQL में pgvector जैसा database extension, या Qdrant, Weaviate या Pinecone जैसा dedicated vector database।
+Store आपके program के अंदर FAISS जैसी library हो सकती है, PostgreSQL में pgvector जैसा database extension, या Qdrant, Weaviate या Pinecone जैसा अलग vector database।
 
 ```flow
 title: Index, एक बार
-Chunks 1 से N -[embed]-> Vectors + metadata | product, type, page
+Chunks 1 से N -[model A से embed]-> Vectors | हर एक में 768 numbers
+Vectors -> Index | HNSW graph, metadata के साथ: product, page, embed_model
 ```
 
 ```flow
 title: Query, हर सवाल पर
-"Washing machine E-4012 नहीं drain हो रही" -[उसी model से embed]-> Query vector
+"Fridge cools but frost builds on the back wall" -[model A से embed]-> Query vector
 Query vector -> Nearest neighbours | product model से filter
 Nearest neighbours -[top 30]-> Rerank -[top 5]-> Prompt
 ```
 
-इस lesson में हम Hyderabad के एक electronics retailer के support assistant को follow करेंगे, जो product manuals और help articles पर बना है।
+सवाल और सही manual page ("ice forming on the evaporator panel") में एक भी शब्द common नहीं है, फिर भी vector search उसे ढूँढ लेती है क्योंकि मतलब करीब हैं। इसकी गलतियाँ चुपचाप होती हैं: ऐसा index जो सच्चे neighbours miss करे, ऐसा filter जो results खाली कर दे, एक ही table में मिले हुए दो models। ये lesson Hyderabad के एक electronics retailer के support assistant को follow करता है, जो English और Telugu के manuals पर बना है।
 
-## ये काम कैसे करता है
+## ये कैसे काम करता है
 
-**Similarity।** ज़्यादातर systems normalised vectors पर cosine similarity या dot product use करते हैं: ज़्यादा मतलब मतलब में ज़्यादा मिलता-जुलता।
+### Similarity: वही metric use करो जिस पर model train हुआ
 
-**Exact बनाम approximate search।** सवाल को हर vector से compare करना exact है पर लाखों chunks के लिए धीमा। Approximate nearest neighbour indexes (जैसे HNSW graphs) लगभग वही results बहुत तेज़ी से ढूँढ लेते हैं। कुछ हज़ार chunks के लिए exact search ठीक है।
+Model card पर जो similarity लिखी है वही use करो, आम तौर पर cosine। Length 1 पर normalise किए vectors पर cosine, dot product और Euclidean distance **एक ही ranking** देते हैं, और pgvector का documentation inner product को सबसे तेज़ option के तौर पर suggest करता है।
 
-**Top-k।** आप चुनते हो कि कितने results लौटाने हैं। बहुत कम रखो तो सही chunk छूट सकता है; बहुत ज़्यादा रखो तो prompt में noise भर जाता है। पाँच से दस आम शुरुआत है; अपने सवालों पर measure करो।
+pgvector में तीन मुख्य distance operators हैं: `<=>` cosine distance है (1 minus cosine similarity, यानी जितना छोटा उतना करीब), `<#>` *negative* inner product है, और `<->` Euclidean distance है। `vector_cosine_ops` से बना HNSW index सिर्फ़ उसी query में use होता है जो `<=>` से ascending order करे और जिसमें `LIMIT` हो। `<->` से, या `1 - (embedding <=> $1)` जैसे expression से order करो, तो Postgres चुपचाप हर row को sort कर देता है। अपनी असली query पर `EXPLAIN` चलाओ और check करो कि उसमें index का नाम आए।
 
-**Metadata और filters।** हर vector के साथ document id, title, section, page, date और access groups store करो। Filter search के अंदर लगाओ (सिर्फ़ यही product, सिर्फ़ मौजूदा versions, सिर्फ़ वो जो इस user को देखने की इजाज़त है)।
+### Exact बनाम approximate search
 
-**Vector search कहाँ कमज़ोर पड़ती है।** Exact identifiers और rare terms पर: "E-4012" जैसे error codes, policy numbers, product SKUs, कम सुने नाम। Embeddings मतलब पकड़ते हैं, exact strings नहीं। **Hybrid search** इन्हें पकड़ने के लिए vector search को keyword search (BM25) के साथ मिलाती है।
+**Exact search** सवाल को हर vector से compare करती है। Recall perfect है: NumPy 384 dimensions वाले 100,000 vectors को कुछ दसियों milliseconds में score कर देता है, पर millions vectors और बहुत सारे users हों तो ये बहुत धीमी हो जाती है।
 
-**Reranking।** **Reranker** एक धीमा पर ज़्यादा सटीक model है, जो सवाल और हर candidate chunk को साथ पढ़ता है और उन्हें relevance के हिसाब से दोबारा क्रम में लगाता है। Vector या hybrid search से 20 से 50 candidates retrieve करो, rerank करो, और prompt के लिए सबसे अच्छे पाँच रखो।
+**Approximate nearest neighbour (ANN)** indexes vectors का एक छोटा हिस्सा check करते हैं और सच्चे nearest vectors में से ज़्यादातर लौटाते हैं, सारे नहीं। वो जितना हिस्सा ढूँढते हैं, वही index का **recall** है।
 
-**Index को sync में रखना।** Documents बदलें तो उनके पुराने vectors delete करके नए जोड़ो; embedding model बदलो तो सब कुछ दोबारा बनाओ।
+**HNSW** एक layered graph बनाता है जिसमें हर vector कुछ पास के neighbours से जुड़ा होता है। Search ऊपर की sparse layer में घुसती है, जो भी neighbour query के ज़्यादा करीब हो उस पर कूदती रहती है, और refine करने के लिए एक layer नीचे उतरती है। pgvector में `m` (हर layer में एक vector के maximum links, default 16) और `ef_construction` (build effort, default 64) build time पर तय हो जाते हैं; `hnsw.ef_search` (search के दौरान रखे candidates, default 40) हर query पर बदल सकते हो। ज़्यादा values ज़्यादा सच्चे neighbours ढूँढती हैं और ज़्यादा time लेती हैं।
 
-**Store चुनना:**
+**IVF** vectors को centroids के आसपास **lists** में cluster करता है, और search सिर्फ़ query के सबसे पास की कुछ lists scan करती है (ये **probes** हैं)। एक million rows तक, pgvector का documentation rows को 1,000 से भाग देकर उतनी lists, और lists के square root जितने probes suggest करता है। इसे representative data load करने के बाद build करो; clusters उसी से बनते हैं।
 
-| Store | किसके लिए बेहतर | Trade-offs |
-| --- | --- | --- |
-| आपके program में FAISS | Experiments, offline jobs | Database features नहीं; persistence आपको संभालनी है |
-| PostgreSQL में pgvector | जो apps पहले से Postgres पर हैं, लाखों chunks तक | Data, metadata और vectors के लिए एक ही system |
-| Dedicated vector database | बहुत बड़े indexes, भारी traffic | चलाने और secure करने के लिए एक और system |
+| Index | Build | Memory | किसी तय speed पर recall | कब चुनें |
+| --- | --- | --- | --- | --- |
+| कोई नहीं (exact) | कोई नहीं | सिर्फ़ vectors | Perfect | दसियों हज़ार chunks तक, या testing के लिए सच का पैमाना |
+| HNSW | धीमा | सबसे ज़्यादा | सबसे अच्छा | ज़्यादातर RAG apps के लिए default; कोई training step नहीं |
+| IVF (IVFFlat) | तेज़ | कम | कम | Build time या memory limit हो; data बदलने पर rebuild की ज़रूरत पड़ सकती है |
 
-**Approximate index कैसे काम करता है।** HNSW एक graph बनाता है जहाँ हर vector अपने कुछ करीबी पड़ोसियों से जुड़ा होता है, layers में, मोटे से बारीक तक। Search ऊपरी layer से शुरू होती है, query के करीब वाले vectors की तरफ़ कूदती है, और निचली layers में refine करती है। वो vectors के एक छोटे हिस्से को check करती है, फिर भी आम तौर पर लगभग सारे असली nearest vectors ढूँढ लेती है। Settings speed और "कितने असली neighbours मिले" के बीच trade-off करती हैं, इसलिए उन्हें बदलो तो recall measure करो।
+### Index की कीमत measure करो
 
-**Top-k सबूत से चुनना।** सवालों का एक test set बनाओ, हर सवाल के साथ वो chunk जो मिलना चाहिए। Recall को 1, 5, 10 और 30 पर measure करो। अगर 30 पर recall 5 के मुकाबले बहुत ज़्यादा है, तो ज़्यादा retrieve करो और reranker जोड़ो। अगर 30 पर भी कम है, तो problem पहले कहीं है: parsing, chunking या embedding model।
+Index के recall को कभी मान कर मत चलो। अपने vectors पर उसे exact search से compare करो:
 
-**Index को sync में रखना, practice में।** हर chunk को ऐसा id दो जो उसके document id और position से बने, जैसे `manual-KX5-p12-c3`। Document बदले तो उस document id के सारे chunks delete करो और नए एक ही transaction में insert करो, ताकि searches को कभी आधा update न दिखे। हर vector के साथ embedding model का नाम record करो। रात को हर model के vectors गिनने वाला एक check इस lesson के exercise वाली गलती पकड़ लेता है, जहाँ पुराने और नए embeddings एक ही index में मिल गए थे।
+```python
+import time
+import numpy as np, faiss
 
-**Practice में pgvector।** अगर आपका app पहले से Postgres use करता है, तो vectors data के बगल में रह सकते हैं:
+def ann_recall(vectors, queries, k=10, m=16, efs=(10, 40, 100, 200)):
+    """Share of the true top-k that HNSW finds, at several ef_search values."""
+    d = vectors.shape[1]
+    exact = faiss.IndexFlatIP(d)               # inner product = cosine on unit vectors
+    exact.add(vectors)
+    _, truth = exact.search(queries, k)
+    approx = faiss.IndexHNSWFlat(d, m, faiss.METRIC_INNER_PRODUCT)
+    approx.hnsw.efConstruction = 64            # pgvector's default
+    approx.add(vectors)
+    for ef in efs:
+        approx.hnsw.efSearch = ef
+        start = time.perf_counter()
+        _, found = approx.search(queries, k)
+        ms = (time.perf_counter() - start) * 1000 / len(queries)
+        recall = np.mean([len(set(t) & set(f)) / k for t, f in zip(truth, found)])
+        print(f"ef_search={ef:>3}  recall@{k}={recall:.3f}  {ms:.2f} ms per query")
+
+# Stand-in data: 100,000 unit vectors of 384 dimensions with some structure.
+rng = np.random.default_rng(0)
+latent = rng.normal(size=(100_000, 32))
+vectors = np.tanh(latent @ rng.normal(size=(32, 384))).astype("float32")
+vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+queries = vectors[:200] + 0.05 * rng.normal(size=(200, 384)).astype("float32")
+queries /= np.linalg.norm(queries, axis=1, keepdims=True)
+faiss.omp_set_num_threads(1)
+ann_recall(vectors, queries)
+```
+
+इस stand-in data पर, एक run में recall at 10 `ef_search` 10 पर 0.81, 40 पर 0.91, 100 पर 0.97 और 200 पर 0.99 print हुआ, और query time सबसे कम से सबसे ज़्यादा value तक लगभग दस गुना बढ़ा। असली embeddings अलग होते हैं: अपने वाले डालकर देखो। 0.95 या उससे ज़्यादा का target रखो; पहले `ef_search` बढ़ाओ, क्योंकि उसके लिए rebuild नहीं चाहिए।
+
+Iterative scans के बिना, pgvector का HNSW scan ज़्यादा से ज़्यादा `ef_search` rows लौटाता है। Default 40 पर `LIMIT 50` से 40 rows मिलती हैं। अगर reranker के लिए 50 candidates निकाल रहे हो, तो `ef_search` कम से कम 50 रखो।
+
+### Top-k, सबूत के साथ
+
+असली सवालों का एक golden set बनाओ, हर सवाल के साथ वो chunk जो मिलना चाहिए, और recall at 1, 5, 10 और 30 measure करो। अगर recall at 30, at 5 से बहुत ज़्यादा है, तो सही chunk मिल रहा है पर नीचे rank हो रहा है: 20 से 50 candidates निकालो और एक **reranker** जोड़ो, एक ज़्यादा धीमा model जो सवाल और हर candidate को साथ पढ़ता है (hybrid search lesson देखो)। अगर 30 पर भी recall कम है, तो पहले के steps देखो: parsing, chunking या embedding model।
+
+### Index की नज़र से embedding model
+
+Model चुनना embeddings lesson में है। उसकी चार properties index को shape करती हैं: **dimension** memory और speed तय करता है (1,024 dimensions को 384 के मुकाबले 2.7 गुना memory चाहिए); **input limit** से आगे का text चुपचाप कट जाता है, इसलिए chunks उससे छोटे रखो; **languages** मायने रखती हैं, इसलिए multilingual model पर Telugu, Hindi और mixed-script सवाल test करो; और card के **metric और prefixes** (कुछ models "query: " और "passage: " की उम्मीद करते हैं) follow करने ज़रूरी हैं। MTEB जैसे leaderboards shortlist करने में मदद करते हैं; फ़ैसला आपका golden set करता है, क्योंकि बाद में model बदलने का मतलब है सब कुछ re-embed करना।
+
+### Memory: build करने से पहले size करो
+
+Raw vector memory = **chunks x dimensions x हर number के bytes**। एक 32-bit float 4 bytes का होता है, तो 768 dimensions के 1 million chunks को करीब 3.1 GB चाहिए। pgvector हर `vector` को 4 x dimensions + 8 bytes में store करता है।
+
+HNSW index **हर vector की अपनी copy** और graph links रखता है। 20,000 vectors वाले एक scratch pgvector 0.6.0 database पर, table और HNSW index मिलाकर 384 dimensions पर raw size का करीब 2.4 गुना और 768 पर 2.7 गुना जगह लेते थे। 1,024 पर ये 3.4 गुना था: हर 8 KB database page पर सिर्फ़ एक index entry fit होती है, इसलिए अकेला index दोगुना हो गया। अपना size `pg_total_relation_size` से check करो। HNSW सबसे तेज़ तब होता है जब index RAM में fit हो।
+
+| 1 million vectors, raw | 384 dims | 768 dims | 1,024 dims |
+| --- | --- | --- | --- |
+| 32-bit float | 1.5 GB | 3.1 GB | 4.1 GB |
+| 16-bit float (`halfvec`) | 0.8 GB | 1.5 GB | 2.0 GB |
+| हर dimension पर 1 bit | 0.05 GB | 0.1 GB | 0.13 GB |
+
+Memory limit हो तो इस क्रम में छोटा करो:
+
+1. **Half precision.** pgvector का `halfvec` type (0.7.0 और उसके बाद) हर number के लिए 2 bytes use करता है। Full vectors table में रखो और छोटे index के लिए एक `halfvec` copy को index करो।
+2. **कम dimensions**, अगर model card कहे कि उसके vectors छोटे किए जा सकते हैं।
+3. **Binary quantisation**: हर dimension पर एक bit। Bit index में बहुत सारे candidates search करो, फिर full vectors से उन्हें re-score करो, जैसा pgvector का documentation `binary_quantize` के साथ दिखाता है। सिर्फ़ bits से recall घटता है, इसलिए re-scoring step रखो।
+4. **Product quantisation** (जैसे FAISS का IVF-PQ) billion-scale indexes के लिए vectors को छोटे codes में compress करता है, पर recall की असली कीमत पर।
+
+कुछ भी छोटा करने के बाद, Telugu सवालों समेत, golden set दोबारा चलाओ।
+
+### Search के अंदर filters
+
+Product, dates और access groups पर filter query के **अंदर** लगाओ, ताकि सिर्फ़ eligible chunks top-k के लिए मुकाबला करें। Fields और date rule metadata lesson में हैं।
+
+pgvector में default रूप से filter index scan के बाद लगता है, इसलिए 2% rows से match करने वाला filter 40 candidates में से कुछ ही छोड़ता है। एक scratch pgvector 0.6.0 database पर, ऐसे filter और `LIMIT 20` ने default `ef_search` पर 1 row, 100 पर 3 और 400 पर 7 लौटाईं: सिर्फ़ `ef_search` बढ़ाने से ये ठीक नहीं होता। Version 0.8.0 से, iterative index scans (`SET hnsw.iterative_scan = relaxed_order`) तब तक scan करते रहते हैं जब तक काफ़ी rows pass न हो जाएँ या `hnsw.max_scan_tuples` (default 20,000) तक न पहुँच जाएँ। कम distinct values वाले field के लिए हर value का एक partial index भी काम करता है; ज़्यादा values हों तो table को partition करो।
+
+### लगभग एक जैसे chunks
+
+एक ही safety page 500 manuals में हो सकता है, और पाँच copies पूरा top 5 भर सकती हैं। Exact copies को साफ़ किए text के hash से हटाओ, और near copies को पहले से रखे chunks से similarity देखकर:
+
+```python
+import hashlib, re
+import numpy as np
+
+def text_key(body):
+    """Same key for chunks that differ only in spacing, case or punctuation."""
+    clean = re.sub(r"[^a-z0-9]+", " ", body.lower()).strip()
+    return hashlib.sha256(clean.encode()).hexdigest()
+
+def near_duplicates(vectors, threshold=0.97):
+    """Indexes of chunks whose vector almost matches an earlier kept chunk."""
+    kept, dupes = [], []
+    for i, v in enumerate(vectors):
+        if kept and (vectors[kept] @ v).max() >= threshold:
+            dupes.append(i)
+        else:
+            kept.append(i)
+    return dupes
+```
+
+ये loop कुछ हज़ार chunks के लिए ठीक है; बड़े scale पर, इसकी जगह हर नए chunk का nearest neighbour index से पूछो। हर product के manuals के अंदर ही dedupe करो, ताकि product filters को page फिर भी मिले। 0.97 को शुरुआती point मानो और उसके दोनों तरफ़ के 20 pairs पढ़कर देखो।
+
+### Index को sync में रखना
+
+- Chunk ids document id और position से बनाओ, जैसे `manual-KX5-p12-c3`।
+- किसी सुधारे हुए document को re-ingest करने के लिए, उसके chunks delete करो और नए **एक ही transaction में** insert करो, ताकि searches को कभी आधा update न दिखे। नया version आए तो इसकी जगह पुराने का `effective_to` बंद होता है।
+- Model का नाम एक `embed_model` column में store करो, और हर रात `SELECT embed_model, count(*) FROM chunks GROUP BY embed_model` चलाओ। एक से ज़्यादा row का मतलब है mixed index।
+
+### pgvector, practice में
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE chunks (
-  id text PRIMARY KEY,                 -- e.g. manual-KX5-p12-c3
+  id text PRIMARY KEY,               -- document id + position, such as manual-KX5-p12-c3
   doc_id text NOT NULL,
-  section text, page int, version text,
-  access_group text NOT NULL,
-  embed_model text NOT NULL,
+  product_model text NOT NULL,
+  section text, page int,
+  effective_from date NOT NULL,
+  effective_to date,                 -- empty while in force
+  access_groups text[] NOT NULL,
+  embed_model text NOT NULL,         -- the model that made this vector
   body text NOT NULL,
-  embedding vector(384) NOT NULL
+  embedding vector(768) NOT NULL
 );
 CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX ON chunks (doc_id);
 
--- Top 20 for one user's groups, current version only:
+-- $1 query vector, $2 the user's groups, $3 product model, $4 today in Asia/Kolkata
+SET hnsw.ef_search = 100;            -- at least the LIMIT, and tested for recall
 SELECT id, section, page, body, 1 - (embedding <=> $1) AS similarity
 FROM chunks
-WHERE access_group = ANY($2) AND version = 'current'
+WHERE access_groups && $2 AND product_model = $3
+  AND effective_from <= $4 AND (effective_to IS NULL OR effective_to >= $4)
 ORDER BY embedding <=> $1
-LIMIT 20;
+LIMIT 30;
 ```
 
-`<=>` cosine distance है, इसलिए जितना छोटा, उतना करीब। `SET hnsw.ef_search = 100;` graph का ज़्यादा हिस्सा search करता है, जिससे recall बेहतर होता है पर speed थोड़ी घटती है। सख्त filters के साथ, approximate index limit से कम rows लौटा सकता है; pgvector के नए versions तब तक scan करते रह सकते हैं जब तक काफ़ी rows pass न हो जाएँ (iterative index scans), या आप group के हिसाब से partition कर सकते हो।
+`ORDER BY` सिर्फ़ `<=>` use करता है, इसलिए index उसे serve कर सकता है। `&&` का मतलब है "arrays में कोई group common है"।
 
-**Measure करो कि index आपसे क्या कीमत लेता है।** अपनी queries पर approximate results की तुलना exact results से करो:
+### अपने browser में try करो: mixed-model bug
 
-```python
-import numpy as np, faiss
-
-def ann_recall(vectors, queries, k=10, m=32, ef=64):
-    d = vectors.shape[1]
-    exact = faiss.IndexFlatIP(d); exact.add(vectors)
-    approx = faiss.IndexHNSWFlat(d, m, faiss.METRIC_INNER_PRODUCT)
-    approx.hnsw.efSearch = ef
-    approx.add(vectors)
-    _, truth = exact.search(queries, k)
-    _, found = approx.search(queries, k)
-    return np.mean([len(set(t) & set(f)) / k for t, f in zip(truth, found)])
-```
-
-Inner product के cosine के बराबर होने के लिए vectors का normalised होना ज़रूरी है। अगर recall लगभग 0.95 से कम हो, तो `ef` या `m` बढ़ाओ और speed फिर से measure करो।
-
-**Code में reranking।**
-
-```python
-from sentence_transformers import CrossEncoder
-
-reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
-
-def rerank(question, candidates, keep=5):
-    scores = reranker.predict([(question, c["body"]) for c in candidates])
-    order = sorted(range(len(candidates)), key=lambda i: scores[i], reverse=True)
-    return [candidates[i] for i in order[:keep]]
-```
-
-20 से 50 candidates को rerank करने में दसियों से सैकड़ों milliseconds जुड़ते हैं; अपने hardware पर measure करो। Indian-language text के लिए multilingual reranker चुनो और उसे अपनी queries पर test करो।
-
-**आधे updates के बिना updates।** बदले हुए document के chunks को `doc_id` के हिसाब से एक ही transaction में delete और insert करो, ताकि searches को कभी आधा update न दिखे। रात को हर `embed_model` के rows गिनो; एक से ज़्यादा value मिले तो index mixed है।
-
-**Browser में try करो।** कुछ lines के NumPy में exact nearest-neighbour search। Query vector बदलकर देखो।
+नया model उन्हीं मतलबों को अलग जगहों पर रखता है। ये toy उसे एक random rotation से fake करता है।
 
 ```python
 import numpy as np
 
 rng = np.random.default_rng(0)
-docs = rng.normal(size=(1000, 64))
-docs /= np.linalg.norm(docs, axis=1, keepdims=True)          # normalise, so dot product = cosine
-query = docs[42] + 0.1 * rng.normal(size=64)
-query /= np.linalg.norm(query)
 
-scores = docs @ query
-top = np.argsort(-scores)[:5]
-print("top 5:", top.tolist())
-print("scores:", scores[top].round(3).tolist())
+def unit(x):
+    return x / np.linalg.norm(x, axis=-1, keepdims=True)
+
+old_docs = unit(rng.normal(size=(1000, 64)))          # 1,000 chunks, old model
+rotation, _ = np.linalg.qr(rng.normal(size=(64, 64)))
+new_docs = old_docs @ rotation                        # same chunks, new model
+
+# 200 test questions; question i should find chunk i.
+q_old = unit(old_docs[:200] + 0.5 * rng.normal(size=(200, 64)) / 8)
+q_new = q_old @ rotation
+
+def recall_at_5(queries, docs):
+    top5 = np.argsort(-(queries @ docs.T), axis=1)[:, :5]
+    return np.mean([i in top5[i] for i in range(len(queries))])
+
+mixed = old_docs.copy()
+mixed[100:] = new_docs[100:]        # only chunks 100 onwards were re-embedded
+
+print("old questions, old index:  ", recall_at_5(q_old, old_docs))
+print("new questions, new index:  ", recall_at_5(q_new, new_docs))
+print("new questions, old index:  ", recall_at_5(q_new, old_docs))
+print("new questions, mixed index:", recall_at_5(q_new, mixed))
 ```
 
-## एक example से समझो
+ये 1.0, 1.0, 0.01 और 0.505 print करता है: mixed index re-embed हुआ आधा हिस्सा ढूँढ लेता है और बाकी में से लगभग कुछ नहीं, और कोई error नहीं आता।
 
-Hyderabad का एक electronics retailer 3,000 product manuals और help articles पर एक support assistant बनाता है।
+## एक worked example
 
-- Chunks एक open embedding model से embed होते हैं और PostgreSQL में pgvector के साथ store होते हैं, product model और document type metadata की तरह।
-- "मेरी washing machine error E-4012 दिखा रही है और drain नहीं हो रही" पर plain vector search draining के general articles लौटाती है, पर वो page छूट जाता है जिसमें E-4012 लिखा है, क्योंकि वो code एक rare token है।
-- वो keyword search जोड़ते हैं और दोनों result lists को merge करते हैं; अब error-code वाला page पहले आता है।
-- वो top 30 पर एक reranker जोड़ते हैं; 60 सवालों के test पर सही chunk 91% बार top five में आता है, जबकि अकेली vector search में 72%।
-- Customer के product model पर एक filter दूसरे models के manuals हटा देता है।
+Hyderabad का retailer 3,000 manuals और help articles को 400,000 chunks में बाँटता है। एक 768-dimension multilingual model उन customers को संभालता है जो Telugu में लिखते हैं या उसे English के साथ मिलाते हैं; vectors pgvector में HNSW index के साथ रखे हैं। Golden set में 80 असली सवाल हैं, जिनमें से एक तिहाई English में नहीं हैं।
 
-| 60 सवालों पर set-up | सही chunk top five में |
-| --- | --- |
-| अकेली vector search | 72% |
-| साथ में keyword search, merged | Error-code के सवाल ठीक हुए |
-| साथ में top 30 पर reranker | 91% |
-| साथ में product-model filter | गलत model के manuals हटे |
+नीचे के numbers illustrate करते हैं कि किस तरह का बदलाव expect करो; ये measure किए गए results नहीं हैं:
 
-**Retailer ने क्या रखा।** Team अब chunking, embeddings, top-k या reranker में हर बदलाव के बाद अपना 60 सवालों का test चलाती है, और नतीजे repository की एक table में रखती है, ताकि किसी को याद न रखना पड़े कि कोई setting क्यों चुनी गई थी।
+| मान लो, 80 golden सवालों पर | Recall at 5 | इससे क्या दिखा |
+| --- | --- | --- |
+| Exact search, कोई index नहीं | 82% | इस model और chunking की ceiling |
+| HNSW, default `ef_search` 40 | 77% | Index ने कुछ सच्चे neighbours miss किए |
+| HNSW, `ef_search` 100 | 81% | Exact के करीब, कुछ extra milliseconds में |
+| Model upgrade के बाद, सिर्फ़ बदले manuals re-embed हुए | 49% | `embed_model` में दो values |
+| सारे 400,000 chunks नए model से re-embed | 86% | पूरा होने पर upgrade फ़ायदेमंद रहा |
+| लगभग एक जैसे safety pages हटाए | 90% | Copies ने अब top 5 नहीं भरा |
+
+**Exact search ही पैमाना है।** बिना index के एक run ने दिखाया कि tuning से ज़्यादा से ज़्यादा 5 points मिल सकते थे।
+
+**Mixed index ढूँढने में एक दिन लगा।** कोई error नहीं आया; बस जवाब पहले से ज़्यादा vague होते गए। हर रात का `embed_model` count इसे मिनटों में पकड़ लेता। अब वो एक नई table में re-embed करते हैं और तभी switch करते हैं जब वो पूरी हो जाए और golden set pass कर ले।
+
+**Memory पहले से plan की गई थी, बाद में पता नहीं चली।** 400,000 x 768 x 4 bytes करीब 1.2 GB raw vectors है। ऊपर pgvector 0.6.0 पर measure किए 2.7 गुना को table और index के estimate के तौर पर use करके, उन्होंने 8 GB database server पर करीब 3.3 GB का plan किया। Catalogue दोगुना होने पर, वो इसे छोटा करने के लिए एक `halfvec` copy index करेंगे, एक और golden-set run के बाद।
 
 ## आम गलतियाँ
 
-- **Queries और chunks को अलग-अलग models से embed करना।**
-- **Codes और IDs के लिए vectors पर भरोसा करना।** Keyword search जोड़ो।
-- **Top-k बिना test किए चुनना।**
-- **Retrieval के बाद filter करना।** Filter search के अंदर लगाओ।
-- **Index को update या rebuild करना भूल जाना।**
-- **Search के बाद application code में filter करना।** Permission filters query में होने चाहिए।
-- **Approximate index का recall कभी measure न करना।** Defaults आपकी सोच से ज़्यादा miss कर सकते हैं।
-- **Inner product के साथ unnormalised vectors**, जो फिर cosine similarity नहीं रहती।
+- **Embedding models मिलाना**, या upgrade के बाद आधा migrate करना। Results बिना error के बिगड़ते हैं; `embed_model` के हिसाब से rows गिनो।
+- **Codes और IDs के लिए vectors पर भरोसा करना।** Embeddings मतलब पकड़ते हैं, exact strings नहीं; keyword search जोड़ो।
+- **Top-k अंदाज़े से चुनना।** Golden set पर कई k पर recall measure करो।
+- **Search के बाद application code में filter करना।** Top-k ineligible chunks से भर जाता है, और मना किए गए chunks model तक पहुँच सकते हैं।
+- **Plain HNSW scan पर सख्त filter।** pgvector limit से कम rows लौटाता है; iterative scans, partial indexes या partitions use करो।
+- **Index का recall कभी measure न करना।** Defaults आपकी सोच से ज़्यादा सच्चे neighbours miss कर सकते हैं।
+- **ऐसी queries जिन्हें index serve नहीं कर सकता**: गलत operator या `ORDER BY` में expression से full sort होता है; `ef_search` अगर `LIMIT` से कम हो तो कम rows आती हैं।
+- **Inner product के साथ unnormalised vectors**, तब वो cosine similarity नहीं रहता और लंबे vectors की तरफ़ झुकता है।
+- **Memory सिर्फ़ raw vectors से size करना।** HNSW index एक और copy और graph links रखता है।
 
-## जब vector index की ज़रूरत नहीं
+## कब vector index की ज़रूरत नहीं
 
-- **कुछ हज़ार chunks**: NumPy से exact search काफ़ी तेज़ है और उसका recall पूरा होता है।
-- **Exact-match lookups**: IDs, codes और names keyword search या database index के काम हैं।
-- **Filters ही ज़्यादातर काम कर दें**, जैसे "इस customer के तीन contracts": उन्हें सीधे fetch करो।
+- **दसियों हज़ार chunks तक**: exact search काफ़ी तेज़ है और recall perfect है।
+- **Exact-match lookups**: IDs, codes और नाम keyword search या साधारण index में होने चाहिए।
+- **ज़्यादातर काम filters करते हों**, जैसे "इस customer के तीन contracts": उन्हें सीधे fetch करो।
 
 ## Demo से production तक
 
-- **Permission और version filters search query के अंदर रखो।**
-- **ANN recall और latency measure करो** जब भी index settings या data size बदले।
-- **Documents को transactions में update करो**, और रात को mixed embedding models चेक करो।
-- **हर जवाब के साथ retrieved ids और scores log करो।**
-- **Reranker की latency अपने असली candidate counts पर benchmark करो।**
+- **अपने सबसे selective filter को test करो** कि पूरा top-k मिलता है या नहीं।
+- जब भी index settings, model या data size बदले, **ANN recall और latency measure करो**।
+- Model बदलने पर **नई table में re-embed करो**, उसे test करो, फिर switch करो; हर रात mixed models check करो।
+- **RAM के मुकाबले index size पर नज़र रखो**, और हर जवाब के साथ retrieved ids और scores log करो।
 
-## Practice करो
+## Practice
 
-नीचे link किया Hugging Face का semantic search lesson करो।
+नीचे linked Hugging Face semantic search lesson करके देखो।
 
-1. किसी document set के 200 chunks को FAISS या pgvector में index करो और दस सवालों के लिए top-5 retrieve करो।
-2. Codes या names वाले सवालों के लिए keyword search जोड़ो, results merge करो और तुलना करो।
-3. Top 20 पर एक reranker जोड़ो और अपने दस सवालों पर बदलाव measure करो।
-4. अपने index पर ann_recall को दो अलग efSearch settings पर चलाओ और हर एक का recall और query time note करो।
+1. किसी document set के 200 chunks FAISS या pgvector से index करो और दस सवालों के लिए top-5 निकालो।
+2. अपने vectors पर चार `ef_search` values पर `ann_recall` चलाओ और recall और query time record करो।
+3. अपने आधे chunks को दूसरे model से embed करो और recall at 5 measure करो। सब कुछ re-embed करो और फिर से measure करो।
+4. 1 million chunks पर अपने index की memory का अंदाज़ा लगाओ, फिर `pg_total_relation_size` से एक असली size check करो।
 
-और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 6 embedding-based retrieval, approximate nearest neighbour search और reranking पर है।
+और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 6 embedding-based retrieval और approximate nearest neighbour search cover करता है।
 
-**आपका काम पूरा जब:** आप top-k समझा सको, बता सको कि vector search कब fail होती है, और reranker क्या जोड़ता है।
+**आपका काम पूरा है जब आप** top-k और ANN recall समझा सको, किसी index की memory का अंदाज़ा लगा सको, और किसी mixed-model index को उसके symptoms से पहचान सको।

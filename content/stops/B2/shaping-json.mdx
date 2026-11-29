@@ -3,8 +3,8 @@ id: shaping-json
 level: B2
 theme: data
 title: "Reading and shaping JSON"
-outcome: "Read nested JSON from APIs and webhooks, pick out the fields you need, reshape lists and objects, and handle missing values, in an automation tool without heavy code."
-answer: "JSON is text made of objects in curly braces and lists in square brackets. Shaping it means picking the fields you need, renaming them and handling missing values."
+outcome: "Read nested JSON from APIs and webhooks, pick out the fields you need, reshape lists and objects, convert types safely and handle missing values, in an automation tool without heavy code."
+answer: "JSON is text made of objects in curly braces and lists in square brackets. Shaping it means picking the fields you need, renaming them, fixing their types and handling missing values."
 why_it_matters: "Every API, webhook and AI step in an automation speaks JSON. Most automation bugs are data-shape bugs: a field that is sometimes missing, a list where you expected one item, a number stored as text. Confidence with JSON makes you fast and your workflows reliable."
 hours: 2
 gap_tags: []
@@ -18,59 +18,61 @@ check:
   question_ids: [shaping-json-1, shaping-json-2, shaping-json-3]
 flashcards:
   - q: "What is JSON?"
-    a: "JavaScript Object Notation: the text format apps use to exchange data, built from objects, arrays and simple values."
+    a: "JavaScript Object Notation: the text format apps use to exchange data, built from objects, arrays and simple values such as text, numbers, true, false and null."
   - q: "What is the difference between a JSON object and an array?"
-    a: "An object has named fields in curly braces, like a customer. An array is an ordered list of items in square brackets, like order lines."
-  - q: "How do you write the path to the first order line's price?"
-    a: "order.lines[0].price. Follow the names from the outside in, and number array items from 0."
-  - q: "Why split a list into items in an automation?"
-    a: "So each element, such as each order line, is handled by later steps one at a time, for example one sheet row per line."
-  - q: "Why must '1,199.00' be converted before adding?"
-    a: "It is text, not a number. Remove the comma and convert it, or totals will fail or be wrong."
-  - q: "Why keep PIN codes and phone numbers as text?"
-    a: "As numbers they can lose leading zeros or get rounded. They are identifiers, not quantities."
-  - q: "How should a workflow handle a missing or null field?"
-    a: "Decide in advance: use a default, skip the step, or send the record to a person, instead of letting the workflow fail."
+    a: "An object has named fields in curly braces, like a customer. An array is an ordered list of items in square brackets, like order lines, numbered from 0."
+  - q: "How do you read the first order line's price right after an n8n Webhook node?"
+    a: "Write $json.body.order.lines[0].price inside double curly braces. The Webhook node puts the sender's JSON under body, and array items count from 0."
+  - q: "Why split a list into items, and what can go wrong?"
+    a: "So each element, such as each order line, becomes its own item, for example one sheet row. But an empty list gives zero items, and the nodes after it silently do not run."
+  - q: "Why store rupee amounts as whole paise?"
+    a: "Decimal numbers are stored inexactly, so 349.10 + 1199.20 gives 1548.3000000000002. Whole paise add exactly. Convert once, with rounding, and show rupees only for display."
+  - q: "Which values should stay as text?"
+    a: "Phone numbers, PIN codes and long ids. As numbers they can lose leading zeros, and ids above 9,007,199,254,740,991 can be silently changed by JavaScript-based tools such as n8n."
+  - q: "What is the difference between ?? and || when setting a default?"
+    a: "?? replaces only null or a missing field. || also replaces an empty string, 0 and false. That suits a blank phone number, but it wrongly replaces a real quantity or discount of 0."
   - q: "What is a JSON schema?"
-    a: "A description of the shape JSON must have: which fields, their types and which are required. APIs and AI structured outputs use them."
+    a: "A description of the shape JSON must have: which fields, their types and which are required, for example qty must be a whole number of at least 1. APIs and AI structured outputs use them."
 exercise:
   title: "Read the payment webhook"
-  setup: "A payment gateway sends this JSON when a payment succeeds. It has two top-level fields. 'event' is an object with 'id' set to 'evt_5521'. 'payment' is an object containing 'amount' set to '2,450.00', 'currency' 'INR', 'method' 'upi', 'customer' (with 'name' 'Rakesh Gupta', 'phone' '09812345678' and 'email' null), and 'notes', an array of two objects, each with 'key' and 'value', the first with key 'invoice' and value 'INV-207'."
+  setup: "A payment gateway sends this JSON to an n8n Webhook node when a payment succeeds. It has two top-level fields. 'event' is an object with 'id' set to 'evt_5521'. 'payment' is an object containing 'amount' set to '2,450.00', 'currency' 'INR', 'method' 'upi', 'customer' (with 'name' 'Rakesh Gupta', 'phone' '09812345678' and 'email' null), and 'notes', an array of two objects, each with 'key' and 'value', the first with key 'invoice' and value 'INV-207'."
   questions:
-    - q: "Write the path to the customer's phone number."
-      a: "payment.customer.phone"
-    - q: "Write the path to the first note's value, and say what it is."
-      a: "payment.notes[0].value, which is 'INV-207'."
-    - q: "What two things must you do to the amount before adding it to a monthly total?"
-      a: "Remove the comma and convert the text to a number: '2,450.00' becomes 2450.0."
+    - q: "In the node right after the Webhook node, write the expression for the customer's phone number."
+      a: "$json.body.payment.customer.phone inside double curly braces. The Webhook node puts the gateway's JSON under body, next to headers and query."
+    - q: "Write the path to the first note's value, and say why payment.notes.invoice does not work."
+      a: "payment.notes[0].value, which is 'INV-207'. notes is an array of key and value pairs, not an object with an invoice field, so you must pick an item by its number."
+    - q: "Your monthly totals are kept in whole paise. What must you do to the amount?"
+      a: "Remove the comma, convert the text to a number, multiply by 100 and round: '2,450.00' becomes 245000 paise. Converting without removing the comma gives NaN or a wrong value."
     - q: "The email is null. What should the 'send receipt by email' step do?"
-      a: "Not fail. Skip the email, send the receipt by SMS instead, or flag the payment for a person, depending on the agreed rule."
+      a: "Not fail. An If node checks for an email first; without one, send the receipt by SMS instead or flag the payment for a person, depending on the agreed rule."
 ask:
   - "How do I find the path to a field in nested JSON?"
-  - "What does null mean in JSON?"
+  - "What does null mean in JSON, and how is it different from a missing field?"
   - "How do I loop over a list inside JSON in n8n?"
 explain_in_interview:
-  answer: "JSON is the text format apps use to exchange structured data. It has objects in curly braces with named fields, arrays in square brackets, and values such as text, numbers, true, false or null, and they nest inside each other. Shaping JSON means picking the fields a workflow needs, renaming them, converting types and handling missing values. For example, an online tea store's order webhook becomes one row per order line in a dispatch sheet plus an SMS to the customer. The catch is that real payloads are messy, so you inspect real samples rather than guess paths, and plan for null or absent fields."
+  answer: "JSON is the text format apps use to exchange structured data. It has objects in curly braces with named fields, arrays in square brackets, and values such as text, numbers, true, false or null, and they nest inside each other. Shaping JSON means picking the fields a workflow needs, renaming them, converting types and handling missing values. For example, an online tea store's order webhook becomes one row per order line in a dispatch sheet plus one SMS to the customer. The catches are real: money should become whole paise, PIN codes stay text, and an empty list silently stops a branch. So I build from real samples, including odd ones."
   follow_up: "How do you handle a field that is sometimes missing or null in the payload?"
   follow_up_answer: "Decide a rule up front: use a default, leave the cell blank, or route the item for review. Then test with a real sample where it is missing, so the workflow does not fail or write wrong data when it happens."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
-reviewed_on: 2026-10-27
+reviewed_on: 2026-11-29
 ---
 
 ## What it is
 
-Almost every automation and AI application moves data between apps, and that data almost always travels as **JSON** (JavaScript Object Notation): a text format apps use to exchange structured data. If you can read and reshape JSON, you can connect almost anything to anything.
+Automations and AI applications move data between apps, and that data almost always travels as **JSON** (JavaScript Object Notation): a text format for structured data. Read and reshape it well, and you can connect almost anything.
 
 JSON has three building blocks:
 
 | Building block | Looks like | Example |
 | --- | --- | --- |
 | **Object** | Named fields in curly braces | A customer with name, phone and city |
-| **Array** (list) | Items in square brackets | A list of order lines |
-| **Value** | Text in quotes, a number, true or false, or null (empty) | "Mysuru", 2, true, null |
+| **Array** (list) | Items in square brackets, in order | A list of order lines |
+| **Value** | Text in double quotes, a number, `true` or `false`, or `null` (empty) | `"Mysuru"`, `2`, `true`, `null` |
 
-Objects and arrays nest inside each other. A payment webhook might contain an object for the payment, inside it an object for the customer, and inside that an array of notes.
+Two things JSON does **not** have matter later. There is no date type, so dates travel as text. And there is one number type, with no separate "whole number" or "money" type.
+
+Objects and arrays nest inside each other. An order can hold a customer object, and the order's lines can be an array of objects:
 
 ```flow
 title: An order, as nested JSON
@@ -87,116 +89,253 @@ shipping (object) -> city: "Mysuru"
 shipping (object) -> pin: "570001"
 ```
 
-This lesson follows an online tea store's order webhook as it becomes rows in a dispatch sheet and an SMS to the customer. By the end you will be able to take an unfamiliar JSON payload and pull out exactly what a workflow needs.
+### Why JSON fails to parse
+
+JSON is stricter than JavaScript. One wrong character and the whole message is rejected, often with an error that names only a position.
+
+| What you see | Why it fails | Fix |
+| --- | --- | --- |
+| `{'id': 'ORD-1'}` | Single quotes. JSON allows only double quotes | Ask the sender for real JSON, or fix it at the source |
+| `{"id": "ORD-1",}` | A comma after the last field (a **trailing comma**) | Remove the last comma |
+| `{"id": "ORD-1" // order}` | Comments are not allowed | Remove the comment |
+| `{id: "ORD-1"}` | Field names must be in double quotes | Quote the name |
+| A field whose value is `"{\"invoice\":\"INV-207\"}"` | It parses, but the value is JSON **inside a string**, not an object | Parse that field a second time (see below) |
+
+The last row is the sneaky one. Some webhooks send a nested object as text, and AI models return text you hope is JSON, sometimes wrapped in a Markdown code fence. The field looks right, but `notes.invoice` is undefined, because `notes` is a string. In an n8n **Code** node you turn it into an object with `JSON.parse`:
+
+```javascript
+const item = { notes: "{\"invoice\":\"INV-207\",\"gift\":true}" };
+console.log(typeof item.notes, item.notes.invoice);   // string undefined
+
+const notes = JSON.parse(item.notes);
+console.log(typeof notes, notes.invoice);             // object INV-207
+```
+
+When the text comes from a model or a person, wrap `JSON.parse` in `try` and `catch`, so one bad message goes for review instead of stopping the run.
+
+This lesson follows Meera, who runs an online tea store in Bengaluru, as her order webhook becomes rows in a dispatch sheet and an SMS to the customer.
 
 ## How it works
 
-### Reading a path
+### Inspect real samples first
+
+Never guess a path from documentation alone. Trigger a real or test event and look at the exact JSON received. In n8n, a node's input and output panels show each item as a table, as raw JSON or as a schema, and you can drag a field from the input panel into an expression. Keep a few odd samples too: no email, ten lines, an empty list.
+
+### Reading a path, then writing it in n8n
 
 To reach a nested field, follow the names from the outside in, joined by dots. Array items are numbered from **0** in square brackets.
 
-| What you want | Path |
-| --- | --- |
-| The order id | `order.id` |
-| The customer's phone | `order.customer.phone` |
-| The first line's price | `order.lines[0].price` |
-| The second line's SKU | `order.lines[1].sku` |
-| The delivery PIN code | `order.shipping.pin` |
+One n8n detail catches almost everyone. The **Webhook** node does not output the sender's JSON directly. It outputs an object with `headers`, `params`, `query` and `body`, and the sender's JSON sits under `body`. So straight after a Webhook node, every path starts with `body`:
 
-### Inspect real samples
+| What you want | Path in the sender's JSON | n8n expression right after the Webhook node |
+| --- | --- | --- |
+| The order id | `order.id` | `{{ $json.body.order.id }}` |
+| The customer's phone | `order.customer.phone` | `{{ $json.body.order.customer.phone }}` |
+| The first line's price | `order.lines[0].price` | `{{ $json.body.order.lines[0].price }}` |
+| The second line's SKU | `order.lines[1].sku` | `{{ $json.body.order.lines[1].sku }}` |
+| The delivery PIN code | `order.shipping.pin` | `{{ $json.body.order.shipping.pin }}` |
 
-Never guess a path from documentation alone. Trigger a real or test event and look at the exact JSON received. In n8n, the output panel shows each item as a table, as raw JSON or as a schema; use it to find the exact path and copy it.
+Three more forms you will need:
 
-### Pick and rename
+- A field name with a space or a hyphen needs square brackets and quotes: `$json.body['order-id']`.
+- In a Code node, the same data is `item.json`, so the order id is `item.json.body.order.id`.
+- If a whole object can be `null`, `customer.email` has nothing to read; in a Code node it stops with "Cannot read properties of null". Optional chaining, `customer?.email`, returns `undefined` instead.
 
-Most workflows need only a handful of fields from a large payload. Use an "Edit Fields" or "Set" step to pick them and give them clear names: `customer_phone` instead of `payment.notes.contact_no`. Later steps become much easier to read and maintain.
+### Pick, rename and flatten early
+
+Put an **Edit Fields** node straight after the trigger and set only the fields you need, with short flat names: `order_id`, `customer_phone`, `pin`. Leave **Include Other Input Fields** off, so nothing else travels on. Later expressions become short, such as `{{ $json.pin }}`, and if the provider moves a field, you fix one node, not twenty expressions.
 
 ### Lists to items, and back
 
-If a field holds a list, such as order lines or attachments, **split** it so each element becomes its own item for later steps. Then each line can become its own sheet row. To go back, **aggregate** items into a single list.
+If a field holds a list, such as order lines, use a **Split Out** node so each element becomes its own item. Each line can then become its own sheet row. To go back, the **Aggregate** node gathers items into one list again.
 
 ```flow
-1 item | an order with lines [A, B] -[split lines]-> Item 1 | order id, line A
-1 item -[split lines]-> Item 2 | order id, line B
-Item 1 -> One sheet row each
-Item 2 -> One sheet row each
+title: Splitting one order into lines
+dir: LR
+One order | lines: A, B -[Split Out on lines]-> Item 1 | order id, line A
+One order -[Split Out on lines]-> Item 2 | order id, line B
+Item 1 -> Dispatch sheet | one row each
+Item 2 -> Dispatch sheet
 ```
 
-Keep the fields you still need, such as the order id and city, on every split item.
+Split Out's **Include** setting has three choices. The default, **No Other Fields**, keeps only the line's own fields, losing the order id and PIN. **Selected Other Fields** copies the fields you name onto every item. With that choice, the line itself stays as an object under its field name, so set **Destination Field Name** to something clear such as `line`, then read `$json.line.price`.
 
-### Types
+Two traps here:
 
-Values often arrive as the wrong type:
+- **An empty list gives zero items.** If `lines` is `[]` or missing, Split Out outputs nothing, the nodes after it do not run, and the execution still shows as successful. Put an **If** node before it that checks `{{ ($json.lines ?? []).length }}` is greater than 0, and send empty orders to a person.
+- **Everything after the split runs once per line.** An SMS node after Split Out sends one SMS per line, so once-per-order steps must branch off before the split.
 
-| Value received | Problem | Fix |
+### Types: text, numbers, money, ids and dates
+
+Values often arrive as the wrong type, and the worst ones fail quietly:
+
+| Value received | What goes wrong | Fix |
 | --- | --- | --- |
-| `"1,250.00"` | Text with a comma, not a number | Remove commas, then convert to a number |
-| `"03/11/2026"` | Is it 3 November or 11 March? | Parse with the format the provider documents |
-| `9845012345` as a number | Fine, but `0123` as a number loses its zero | Keep phone numbers, PIN codes and ids as text |
+| `"1,199.00"` | `Number()` gives `NaN`; `parseFloat()` gives `1`, with no error | Remove commas first, then convert |
+| `"349.00"` with `"1,199.00"` | `+` joins text: `"349.001,199.00"` | Convert both before adding |
+| `349.10` + `1199.20` as rupees | Gives `1548.3000000000002` | Work in whole paise |
+| A phone such as `"09812345678"` stored as a number | Leading zero lost | Keep phones, PIN codes and ids as text |
+| `1234567890123456789` as a number | Becomes `1234567890123456800` | Ask for long ids as text |
 | `"true"` | Text, not true or false | Compare as text, or convert |
+| `"03/11/2026"` | 3 November or 11 March? | Parse with the format the provider documents |
 
-### Missing values
+**Money in paise.** Computers store most decimals inexactly, so sums of rupee amounts can come out a hair off, which breaks a check such as "does the total equal the amount paid?". Hold money as whole numbers of **paise** (₹1 is 100 paise) instead. Payment gateways such as Razorpay already send amounts in paise: `420000` means ₹4,200. Convert a rupee text once, with rounding, because `8.29 * 100` is `828.9999999999999` in JavaScript:
 
-Fields may be absent or `null` for some records. Decide in advance: use a default, skip a step, or route the record to a person. "If `customer.email` is null, skip the email step and send an SMS instead" is a rule; a workflow that crashes is not.
+```javascript
+const toPaise = (text) => Math.round(Number(String(text).replace(/,/g, "")) * 100);
+
+console.log(349.10 + 1199.20);                       // 1548.3000000000002
+console.log(toPaise("349.10") + toPaise("1,199.20")); // 154830
+console.log(toPaise("8.29"), Math.trunc(8.29 * 100)); // 829 828
+console.log((154830 / 100).toFixed(2));              // 1548.30
+```
+
+Divide by 100 only to show the amount to a person.
+
+**Long ids.** n8n runs on JavaScript, which keeps whole numbers exact only up to 9,007,199,254,740,991. A longer id sent as a JSON number can be changed the moment it is parsed, before any of your nodes can see it:
+
+```javascript
+const data = JSON.parse('{"id": 1234567890123456789}');
+console.log(data.id);                   // 1234567890123456800
+console.log(Number.MAX_SAFE_INTEGER);   // 9007199254740991
+```
+
+Lookups by that id then fail. If the API offers the id as text, use that.
+
+**Dates.** Prefer **ISO 8601** timestamps with an offset, such as `2026-11-03T10:42:00+05:30` (India) or `2026-11-03T05:12:00Z` (UTC). Those two are the same moment. A timestamp with no offset is read in n8n's time zone: the workflow's setting, else the instance's, which on a self-hosted instance defaults to America/New_York. To show Indian time in n8n, use the built-in Luxon library: `{{ DateTime.fromISO($json.created_at).setZone('Asia/Kolkata').toFormat('d LLL yyyy, h:mm a') }}` gives `3 Nov 2026, 10:42 AM` for either timestamp.
+
+### Missing values: absent, null, empty
+
+"Missing" means four different things, and each behaves differently:
+
+| Case | In the payload | The field gives | With `?? 'none'` it gives | Split Out on that field gives |
+| --- | --- | --- | --- | --- |
+| Absent | no `email` field at all | `undefined` | `'none'` | no items |
+| Null | `"email": null` | `null` | `'none'` | one item holding null |
+| Empty text | `"email": ""` | `""` | `""` | one item holding `""` |
+| Empty list | `"lines": []` | `[]` | `[]` | no items |
+
+The `??` operator replaces only `null` and `undefined`. The `||` operator also replaces empty text, `0` and `false`. So `{{ $json.phone || 'not given' }}` is right for a phone, where blank text means missing. But a default written with `||` turns a real quantity or discount of `0` into the default. For numbers, use `??`.
+
+A default is only one answer. For each field, decide a rule in advance: use a default, skip a step, or route the record to a person. A workflow that crashes, or writes "undefined" into a customer message, has no rule.
 
 ### Building JSON for APIs and AI steps
 
-When you send data to an API or an AI step, you build the exact shape it expects. A **JSON schema** describes that shape: which fields, their types and which are required. Check your output against the API's documentation, and for AI structured outputs, against the schema you give the model.
-
-### Power tools
-
-`jq` and JSONata are small languages for querying and reshaping JSON. Many automation tools support similar expressions. You do not need them to start, but they help with complicated payloads.
-
-## A worked example
-
-An online tea store in Bengaluru gets this webhook (shortened) when an order is placed:
+When you send data to an API or an AI step, you build the exact shape it expects. A **JSON Schema** describes that shape. This one describes a cleaned order line, after the price has become paise:
 
 ```json
 {
-  "order": {
-    "id": "ORD-88213",
-    "created_at": "2026-11-03T10:42:00+05:30",
-    "customer": { "name": "Nisha Rao", "phone": "9845012345", "email": null },
-    "lines": [
-      { "sku": "TEA-ASSAM-250", "qty": 2, "price": "349.00" },
-      { "sku": "MUG-STEEL", "qty": 1, "price": "1,199.00" }
-    ],
-    "shipping": { "city": "Mysuru", "pin": "570001" }
+  "type": "object",
+  "properties": {
+    "sku": { "type": "string" },
+    "qty": { "type": "integer", "minimum": 1 },
+    "price_paise": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["sku", "qty", "price_paise"],
+  "additionalProperties": false
+}
+```
+
+Checked against it, `{"sku": "TEA-ASSAM-250", "qty": 2, "price_paise": 34900}` passes. `{"sku": "MUG-STEEL", "qty": "1", "price_paise": 119900}` fails, because `qty` is text. The raw line, with `"price": "1,199.00"`, fails too: `price_paise` is missing and `price` is not allowed. For an AI step in n8n, you paste a schema like this into the **Structured Output Parser**, as in the lesson "Automation with n8n".
+
+One more trap: do not build a JSON body by pasting values into text, as in `"note": "{{ $json.note }}"`. A note that contains a double quote or a line break breaks the JSON. Build the object in Edit Fields or a Code node, or use `JSON.stringify`, which adds the quotes and escapes for you, so drop the quotes you typed.
+
+## A worked example
+
+Meera's store gets this from n8n's Webhook node when an order is placed (shortened, and the values are illustrative):
+
+```json
+{
+  "headers": { "content-type": "application/json" },
+  "body": {
+    "order": {
+      "id": "ORD-88213",
+      "created_at": "2026-11-03T10:42:00+05:30",
+      "amount_paise": 189700,
+      "customer": { "name": "Nisha Rao", "phone": "9845012345", "email": null },
+      "lines": [
+        { "sku": "TEA-ASSAM-250", "qty": 2, "price": "349.00" },
+        { "sku": "MUG-STEEL", "qty": 1, "price": "1,199.00" }
+      ],
+      "shipping": { "city": "Mysuru", "pin": "570001" }
+    }
   }
 }
 ```
 
-The goal: one row per order line in the dispatch sheet, and an SMS to the customer.
+The goal: one dispatch-sheet row per line, one SMS per order, and an email receipt only when there is an email.
 
-1. **Split** `order.lines` into items, keeping `order.id`, `customer.name`, `shipping.city` and `shipping.pin` on each.
-2. **Convert** `price` from text to a number by removing commas, then compute line total = qty × price.
-3. **Keep** `pin` as text, so "570001" stays exactly as it is.
-4. **SMS:** use `customer.phone` with +91 added. Because `email` is `null`, skip the email step for this order.
+```flow
+title: Meera's order workflow
+Order webhook -> Flatten order | Edit Fields
+Flatten order -> Has lines? | If
+Has lines? -[yes]-> Split lines | Split Out
+Has lines? -[no]-> Alert Meera
+Split lines -> Line totals | Code
+Line totals -> Dispatch sheet | one row per line
+Flatten order -> SMS to customer | once per order
+Flatten order -> Has email? | If
+Has email? -[yes]-> Email receipt
+```
+
+1. **Flatten order** (Edit Fields) sets `order_id`, `amount_paise`, `customer_name`, `phone`, `email`, `city`, `pin` and `lines`, each from its `$json.body.order...` path. `pin` and `phone` stay as text, so "570001" stays exactly as it is.
+2. **Has lines?** checks `{{ ($json.lines ?? []).length }}` is greater than 0.
+3. **Split lines** (Split Out) splits `lines`, with Include set to Selected Other Fields (`order_id`, `amount_paise`, `customer_name`, `city`, `pin`) and Destination Field Name set to `line`.
+4. **Line totals** (Code, run once for all items) converts prices to paise and computes each line total:
+
+```javascript
+const toPaise = (text) => Math.round(Number(String(text).replace(/,/g, "")) * 100);
+
+return $input.all().map((item) => {
+  const { line, ...order } = item.json;
+  const pricePaise = toPaise(line.price);
+  if (Number.isNaN(pricePaise)) throw new Error(`Bad price ${line.price} on ${order.order_id}`);
+  const totalPaise = pricePaise * line.qty;
+  return { json: { ...order, sku: line.sku, qty: line.qty, line_total_paise: totalPaise,
+    price: (pricePaise / 100).toFixed(2), line_total: (totalPaise / 100).toFixed(2) } };
+});
+```
+
+5. **SMS to customer** branches off Flatten order, so it runs once, and sends to `{{ '+91' + $json.phone }}`. **Has email?** checks `{{ $json.email ?? '' }}` is not empty; for Nisha it is null, so the email is skipped.
 
 The dispatch sheet gets two rows:
 
 | Order | Customer | SKU | Qty | Price | Line total | City | PIN |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ORD-88213 | Nisha Rao | TEA-ASSAM-250 | 2 | 349 | 698 | Mysuru | 570001 |
-| ORD-88213 | Nisha Rao | MUG-STEEL | 1 | 1,199 | 1,199 | Mysuru | 570001 |
+| ORD-88213 | Nisha Rao | TEA-ASSAM-250 | 2 | 349.00 | 698.00 | Mysuru | 570001 |
+| ORD-88213 | Nisha Rao | MUG-STEEL | 1 | 1199.00 | 1199.00 | Mysuru | 570001 |
 
-Before the conversion step, the second line's total showed as an error because "1,199.00" was text. Before the null check, the workflow failed for every customer without an email, about one order in five.
+The line totals come to 189700 paise (₹1,897), matching `amount_paise`: a cheap check that no line was lost.
+
+Meera's first test runs, with pinned sample orders, went wrong in four ways:
+
+| Test | What she saw | Cause | Fix |
+| --- | --- | --- | --- |
+| Normal order | No field showed the order's values | Paths missed `body` | Start paths with `$json.body` |
+| Same order | Mug line total was ₹1.00 | She used `parseFloat("1,199.00")` | Remove commas first |
+| Same order | Nisha got two SMS | SMS sat after the split | Branch the SMS off before the split |
+| Order with `lines: []` | No rows, no error | Split Out made zero items | The Has lines? check |
 
 ## Common mistakes
 
-- **Guessing paths.** Inspect real samples and copy the exact path.
-- **Assuming one item when there is a list.** Split lists into items.
-- **Leaving numbers as text.** "1,199.00" will not add up until converted.
-- **Dropping leading zeros.** Keep PIN codes, phone numbers and ids as text.
-- **Failing on missing fields.** Plan for null and absent fields with a rule.
-- **Forgetting the array starts at 0.** The first item is `[0]`, not `[1]`.
+- **Guessing paths.** Copy the exact path from a real sample.
+- **Forgetting `body` after a Webhook node.** The sender's JSON sits under `$json.body`.
+- **Counting from 1.** The first item is `[0]`.
+- **Splitting without keeping context.** Copy the order fields onto every line item.
+- **Letting an empty list stop a branch silently.** Check the length before Split Out.
+- **Putting once-per-order steps after a split.** They run once per line.
+- **Converting money carelessly.** Remove commas, round to whole paise, format only for display.
+- **Turning identifiers into numbers.** Phones, PIN codes and long ids stay text.
+- **Using `||` for a numeric default.** It replaces a real 0; use `??`.
+- **Pasting values into JSON text.** One quote breaks it; build objects instead.
 
 ## Practice
 
 Read MDN's guide to JSON, linked below, and n8n's page on working with data.
 
-1. **Paths.** Using the sample above or a real webhook sample, write the path to five fields, including one inside the list.
-2. **Reshape.** In n8n, split the order lines into items, convert prices to numbers and compute line totals.
-3. **Missing data.** Add a check that routes orders without a phone number to a person.
+1. **Paths.** Pin the worked example's payload as the Webhook node's output, or POST only the object inside `body` to a test URL. Write the expressions for five fields, including one inside the list.
+2. **Reshape.** Build the Flatten, Has lines?, Split Out and Code steps. Check that the two line totals match the sheet above.
+3. **Break it.** Pin three more samples: no `email` field at all, `"lines": []`, and a price of `"1,0O0.00"` with a letter O. Make sure each one ends in a rule you chose, not a crash or silence.
+4. **Reconcile.** Add an Aggregate step after Line totals, add up `line_total_paise` and compare the sum with `amount_paise`. Route a mismatch to Meera.
 
-**You are done when you can** take an unfamiliar JSON payload and, within ten minutes, extract and reshape the fields a workflow needs.
+**You are done when you can** take an unfamiliar JSON payload and, within ten minutes, write the expressions for the fields a workflow needs and say how each one behaves when it is missing, empty or the wrong type.

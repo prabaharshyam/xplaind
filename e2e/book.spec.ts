@@ -178,12 +178,13 @@ test("after reading a file, the learner can choose flashcards instead of a test 
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("the home page has its own card for Study from my notes & books (MB-6, UX-4)", async ({ page }) => {
+test("the home page deck is the path to the paid step; Study from my notes stays in the menu (MB-6, PS-1)", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tab", { name: "Your notes" }).click();
-  const card = page.getByRole("tabpanel", { name: "Your notes" });
-  await expect(card.getByRole("heading", { name: "Turn your own notes into a test and flashcards" })).toBeVisible();
-  await expect(card.getByRole("link", { name: "Try it with your notes" })).toHaveAttribute("href", "/ai/book");
+  const tabs = page.getByRole("tablist", { name: "Features" }).getByRole("tab");
+  await expect(tabs).toHaveText(["Roadmaps", "Lessons", "Interviews", "Resume"]);
+  await page.getByRole("tab", { name: "Interviews" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Interviews" }).getByRole("link", { name: "Try 2 questions with your account" })).toHaveAttribute("href", "/interview/simulator");
+  await expect(page.locator('header a[href="/ai/book"], nav a[href="/ai/book"]').first()).toBeAttached();
 });
 
 test("ask your notes is one of the three choices, and its API checks input and needs AI (MB-8)", async ({ page, request }) => {

@@ -233,26 +233,26 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
         <div>
           <h1 id="sim-title" className="text-[clamp(2.6rem,5.5vw,4.25rem)] leading-[1] font-medium tracking-[-0.04em]">
             <span className="xp-line">
-              <span>AI mock</span>
+              <span>Rehearse your</span>
             </span>
             <span className="xp-line">
-              <span>interviews that</span>
+              <span>AI interview</span>
             </span>
             <span className="xp-line">
-              <span>score you like</span>
+              <span>before the</span>
             </span>
             <span className="xp-line">
-              <span>a hiring panel</span>
+              <span>real one</span>
             </span>
           </h1>
           <div className="xp-after-lines">
             <p className="mt-8 max-w-[34rem] text-lg leading-8 md:text-xl md:leading-9">
-              Zarina, our AI interviewer, asks your questions out loud, follows up on what you actually say, and ends with a verdict, skill scores and a 4-week plan.
-              Set her up for your role, or paste the job post.
+              Pick your role or paste the job post. Answer out loud. Zarina, our AI interviewer, follows up on what you actually say, then gives you a hiring verdict, a
+              score for each skill and a 4-week plan for what to fix.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <a href="#setup" className={room.action}>
-                {freeTry ? "Try a free AI interview" : "Set up my interview"}
+                {freeTry ? "Try a 2-question interview" : "Set up my interview"}
               </a>
               <a
                 href="#how"
@@ -262,6 +262,8 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                 See a sample report
               </a>
             </div>
+            {/* PS-4: say what the account gives, so the free try is not a surprise. */}
+            {freeTry && <p className="mt-4 text-base leading-7">Your account comes with one 2-question interview, full report included.</p>}
           </div>
         </div>
         {/* VI-23 (2026-11-27, owner): no demo conversation on phones, so the setup starts a screen higher. */}

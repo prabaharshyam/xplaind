@@ -22,20 +22,20 @@ flashcards:
     a: "A model running in a loop with tools: it decides the next step, calls a tool, reads the result and decides again until done or stopped."
   - q: "What is the difference between a workflow and an agent?"
     a: "In a workflow your code decides the steps; in an agent the model decides the steps and how many."
-  - q: "When should you use a workflow?"
-    a: "When the steps are known in advance. Workflows are more predictable and easier to test."
+  - q: "How do you handle several tool calls in one reply?"
+    a: "Run independent read-only calls at the same time, run write calls one by one in order, and send every result, errors included, back in one user message, each matched to its call id."
   - q: "How does the agent loop end?"
-    a: "When the model answers without requesting a tool, or when the step limit is reached and the agent hands over cleanly."
-  - q: "Why is a step limit essential?"
-    a: "A confused agent can otherwise loop forever, burning money and repeating actions."
+    a: "With a final answer when the stop reason is end_turn, or with a clean handover when a step, token or cost limit is hit or the reply stopped for any other reason."
+  - q: "Why is a step limit essential, and how do you set it?"
+    a: "A confused agent can otherwise loop forever, burning money and repeating actions. Start near twice the 95th percentile of steps in real runs."
   - q: "What should the system prompt tell an agent?"
     a: "Its goal, what each tool is for, how to know it is finished, and what it must never do without confirmation."
   - q: "Why do good tools matter more than clever prompts?"
     a: "Clear, well-described tools with helpful errors let the model choose correctly and recover, instead of guessing or looping."
   - q: "What is the first thing to try before building an agent?"
     a: "A single model call with retrieval, or a short fixed workflow. Add a loop only when steps truly vary."
-  - q: "Why do long agent runs fail more often?"
-    a: "Errors compound. At 95% per step, ten steps all go right only about 60% of the time, so keep plans short and check progress."
+  - q: "Why check the stop reason instead of only looking for tool calls?"
+    a: "A reply with no tool call may have been cut off by max_tokens or declined as a refusal. Only end_turn is a finished answer; anything else needs a retry or a handover."
   - q: "What is reflection in an agent?"
     a: "Checking its own work: whether the request is possible, the plan makes sense, a step worked, and the task is really finished."
 exercise:
@@ -47,7 +47,7 @@ exercise:
     - q: "Which task suits an agent, and why?"
       a: "(B). The number and order of searches and comparisons depend on what each search returns."
     - q: "What step limit and stop behaviour would you set for (B)?"
-      a: "Around 10 to 15 steps; when reached, show the best options found so far and offer a call with an advisor."
+      a: "About twice the 95th percentile of real runs, for example 12 if most take 5 or 6. When hit, show the best options found so far and offer a call with an advisor."
     - q: "What tool improvement would most help (B)?"
       a: "Search tools that return clear results and helpful messages, such as 'no plans without a diabetes waiting period; shortest is 1 year'."
 ask:
@@ -55,62 +55,19 @@ ask:
   - "How many steps should an agent be allowed?"
   - "How do I write a system prompt for an agent?"
 explain_in_interview:
-  answer: "An agent is a model running in a loop with tools. You send the task and the tool descriptions to the model. If it asks for a tool, your code runs it, adds the result to the messages and calls the model again. It stops when the model answers without a tool call, or at a step limit. For example, a travel startup in Bengaluru builds an assistant that plans weekend trips, calling a tool for each fact it needs. The trade-off is predictability: when the steps are known, a workflow where your code decides the order is easier to test than an agent."
+  answer: "An agent is a model running in a loop with tools. You send the task and the tool descriptions to the model. If it asks for a tool, your code runs it, adds the result to the messages and calls the model again. It stops when the stop reason says the model has finished, or at a step or token limit. Any other stop reason, such as a cut-off reply, hands over instead of passing as an answer. For example, a travel startup in Bengaluru builds an assistant that plans weekend trips, calling a tool for each fact it needs. The trade-off is predictability: when the steps are known, a workflow where your code decides the order is easier to test than an agent."
   follow_up: "When would you choose a fixed workflow over an agent?"
   follow_up_answer: "When the steps are known in advance, like classify, then retrieve, then draft. Your code decides the order and the model fills each step, so it is predictable, cheaper and easy to test. Use an agent only for open-ended tasks."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
-reviewed_on: 2026-11-08
+reviewed_on: 2026-11-29
 ---
 
 ## What it is
 
-An **agent** is a model running in a loop with tools: it decides what to do next, calls a tool, reads the result and decides again, until the task is done or it must stop. The loop is short to write; the hard part is making it reliable.
+An **agent** is a model running in a loop with tools: it decides what to do next, calls a tool, reads the result and decides again, until the task is done or it must stop. The loop takes twenty lines to write. The hard part is making it stop at the right time, for the right reason, without doing harm on the way.
 
-It helps to distinguish two designs, as Anthropic's "Building effective agents" article does:
-
-- A **workflow**: your code decides the steps (first classify, then retrieve, then draft). The model fills in each step. Predictable and easy to test.
-- An **agent**: the model decides the steps and how many, choosing tools as it goes. Flexible for open-ended tasks, harder to predict.
-
-Use a workflow when the steps are known; use an agent when they are not.
-
-```flow
-Model | task + history + tool list -> Wants a tool?
-Wants a tool? -[no]-> Final answer, stop
-Wants a tool? -[yes]-> Your code runs the tool -> Step count over the limit?
-Step count over the limit? -[no: append the result]-> Model
-Step count over the limit? -[yes]-> Stop cleanly, hand over to a person
-```
-
-This lesson follows a travel startup in Bengaluru building an assistant that plans weekend trips.
-
-## How it works
-
-**The core loop.**
-
-```python
-messages = [{"role": "user", "content": task}]
-for step in range(MAX_STEPS):
-    reply = call_model(messages, tools=TOOLS)
-    messages.append({"role": "assistant", "content": reply.content})
-    if not reply.tool_calls:                 # the model is done
-        return reply.text
-    results = [run_tool(c.name, c.args) for c in reply.tool_calls]
-    messages.append({"role": "user", "content": results})
-raise RuntimeError("Step limit reached; hand over to a person")
-```
-
-Each round: the model sees the task, everything so far and the tool list; it either answers or asks for tools; your code runs them and appends the results.
-
-**Stopping.** The loop ends when the model answers without requesting tools. Always add a **maximum number of steps** so a confused agent cannot loop forever, burning money and repeating actions; when hit, stop cleanly and hand over.
-
-**Good tools make good agents.** A few clear, well-described tools with helpful errors matter more than clever prompting.
-
-**The system prompt** tells the agent its goal, its tools' purpose, how to decide it is finished, and what it must never do without confirmation.
-
-**Start simple.** Many tasks work with a single model call plus retrieval, or a short workflow. Add agent loops when the number and order of steps truly vary.
-
-**Workflow versus agent:**
+Anthropic's "Building effective agents" article separates two designs:
 
 | Aspect | Workflow | Agent |
 | --- | --- | --- |
@@ -120,112 +77,210 @@ Each round: the model sees the task, everything so far and the tool list; it eit
 | Cost per task | Fixed, easy to estimate | Varies with the number of steps |
 | Best for | Known, repeatable processes | Open-ended tasks with varying steps |
 
-**Why reliability is hard.** Errors compound. If each step goes right 95% of the time, all ten steps of a ten-step task go right only about 60% of the time (0.95 to the power of 10). That is why short plans, good tools and checks along the way matter so much, and why a workflow with three fixed steps often beats a free agent.
+The decision rule: use a workflow when you can write the steps down in advance; use an agent when the next step depends on what the last one returned.
 
-**Planning.** Two common styles:
+```flow
+title: One turn of the agent loop
+Model | task, history, tool list -> Stop reason?
+Stop reason? -[end_turn]-> Final answer
+Stop reason? -[max_tokens, refusal, other]-> Retry once or hand over
+Stop reason? -[tool_use]-> Within limits?
+Within limits? -[no]-> Stop cleanly, hand over to a person
+Within limits? -[yes]-> Run the tools | reads in parallel, writes in order
+Run the tools -[all results in one message]-> Model
+```
 
-- **Think and act in turns** (the ReAct pattern): at each step the model reasons briefly, takes one action, reads the result and decides again. This is what the loop above does, and most agents use it.
-- **Plan first, then execute**: the model writes the whole plan, your code checks it (are the tools real, are the arguments sensible, is it within budget), and only then runs it. Checking a plan before acting is cheaper than undoing actions, and a person can approve the plan for high-stakes tasks.
+This lesson follows a travel startup in Bengaluru building an assistant that plans weekend trips.
 
-**Reflection.** An agent does better when it checks its own work at the right moments: is the request possible at all, does the plan make sense, did this step work, and is the task really finished? The check can be a prompt to the same model, a separate model acting as a reviewer, or plain code such as running the tests on generated code. Reflection costs extra tokens and time, so add it where mistakes are expensive.
+## How it works
 
-**A runnable loop.** This version uses Anthropic's Python SDK, returns tool errors to the model instead of crashing, stops on a step limit, a budget or repeated identical calls, and logs every step:
+### The core loop
+
+```python
+messages = [{"role": "user", "content": task}]
+for step in range(MAX_STEPS):
+    reply = call_model(messages, tools=TOOLS)
+    if reply.stop_reason != "tool_use":          # finished, cut off or declined
+        return handle_stop(reply)
+    messages.append({"role": "assistant", "content": reply.content})
+    results = [run_tool(c) for c in reply.tool_calls]
+    messages.append({"role": "user", "content": results})
+raise RuntimeError("Step limit reached; hand over to a person")
+```
+
+Each round, the model sees the task, everything so far and the tool list, and either answers or asks for tools. The model never runs anything itself; your code does, which is why every safety check lives in the loop, not in the prompt.
+
+### Read the stop reason, not just the tool calls
+
+The most common bug in home-made loops is "no tool call means done". A reply can end without a tool call for several reasons, and only one is a finished answer. Anthropic's API reports the reason in `stop_reason`; other providers have an equivalent field (OpenAI's Chat Completions API calls it `finish_reason`).
+
+| Stop reason | What happened | What the loop should do |
+| --- | --- | --- |
+| `end_turn` | The model finished | Return the answer |
+| `tool_use` | The model wants tools run | Check limits, run them, continue |
+| `max_tokens` | The reply hit your output cap | Retry once with a higher cap; never return it as an answer |
+| `refusal` | The model declined | Log it and hand over, or try a fallback model |
+| `pause_turn` | A server-side tool, such as web search, paused a long turn | Send the reply back unchanged to continue; the loop below uses no server tools, so it hands over |
+| anything else | Unexpected | Log it and hand over |
+
+`max_tokens` is the dangerous one. The reply may end mid-sentence or in a half-written tool call. Return it and the user gets a broken plan marked as success; append it and you may run a tool with truncated arguments. Thinking counts as output, so a cap that looked generous can still cut a reply off.
+
+### Several tool calls in one reply
+
+Models often ask for several tools at once when the calls do not depend on each other, such as the weather and the train times. Three rules:
+
+- **Return every result in one user message**, each matched to its call id, including errors and calls you refused to run. Anthropic's docs warn that splitting results across several messages reduces parallel calls, and they require a result for every call, even one you chose not to run.
+- **Run read-only calls concurrently.** Three one-second lookups finish in about one second, not three.
+- **Run write calls one at a time, in order.** Two bookings racing each other, or a payment that runs before the check it depended on, are bugs you cannot see in a demo.
+
+### Thinking between tool calls
+
+Many current models reason before each tool call and after each result. With Anthropic's models, that reasoning comes back as `thinking` blocks inside `reply.content`. Append the whole `reply.content` unchanged, as the loop below does. Drop them and the model loses its reasoning between steps; edit one and the API rejects the request.
+
+### Limits that stop harm before it happens
+
+A step limit stops a confused agent from looping forever, burning money and repeating actions; set it near twice the 95th percentile of real runs. Add a token budget for the run and a repetition check that refuses the third identical call. Where you check matters as much as what: a budget checked after the tools run lets an over-budget step still send its emails. Check before a step's tools run. Shared budgets across users and servers, and kill switches, are in the agent budgets lesson.
+
+### A runnable loop
+
+This version uses Anthropic's Python SDK and puts every rule above into code, logging each step:
 
 ```python
 import json
+from concurrent.futures import ThreadPoolExecutor
 import anthropic
 
-client = anthropic.Anthropic()
-MODEL = "claude-sonnet-5-5"          # check the docs for current model names
-MAX_STEPS, MAX_TOKENS_TOTAL = 10, 60_000
+MODEL = "claude-sonnet-5-5"              # check the docs for current model names
+MAX_STEPS = 10                           # about twice the 95th percentile of real runs
+MAX_TOKENS_TOTAL = 60_000                # input plus output, whole run
+MAX_OUTPUT = 4_000                       # per reply; thinking counts as output
+WRITE_TOOLS = {"hold_stay"}              # tools that change something: run one at a time
 
-def run_agent(task, tools, handlers, system):
+def run_tool(handlers, call, repeats):
+    try:
+        if repeats > 2:
+            raise RuntimeError("Same call made twice already; try something different or stop.")
+        if call.name not in handlers:
+            raise RuntimeError(f"No tool named {call.name}; use one of {sorted(handlers)}.")
+        output, is_error = handlers[call.name](**call.input), False
+    except Exception as err:                     # unknown tool, bad arguments, tool failure
+        output, is_error = f"Error: {err}", True
+    print(f"  {call.name}({call.input}) -> {str(output)[:80]}")
+    return {"type": "tool_result", "tool_use_id": call.id,
+            "content": str(output)[:3000], "is_error": is_error}   # trim long output
+
+def run_agent(task, tools, handlers, system, client=None):
+    client = client or anthropic.Anthropic()
     messages = [{"role": "user", "content": task}]
-    seen, used = {}, 0
+    seen, used, cap = {}, 0, MAX_OUTPUT
     for step in range(1, MAX_STEPS + 1):
-        reply = client.messages.create(model=MODEL, max_tokens=1000, system=system,
+        reply = client.messages.create(model=MODEL, max_tokens=cap, system=system,
                                        tools=tools, messages=messages)
         used += reply.usage.input_tokens + reply.usage.output_tokens
-        messages.append({"role": "assistant", "content": reply.content})
-        calls = [b for b in reply.content if b.type == "tool_use"]
-        if not calls:
+        print(f"step {step}: {reply.stop_reason}, {used:,} tokens so far")
+        if reply.stop_reason == "end_turn":
             return "".join(b.text for b in reply.content if b.type == "text"), step
-        results = []
-        for call in calls:
-            key = call.name + json.dumps(call.input, sort_keys=True)
-            seen[key] = seen.get(key, 0) + 1
-            try:
-                if seen[key] > 2:
-                    raise RuntimeError("Same call made twice already; try something different or stop.")
-                if call.name not in handlers:
-                    raise RuntimeError(f"No tool named {call.name}; use one of {sorted(handlers)}.")
-                output, is_error = handlers[call.name](**call.input), False
-            except Exception as err:                        # unknown tool, bad arguments, tool failure
-                output, is_error = f"Error: {err}", True
-            print(f"step {step}: {call.name}({call.input}) -> {str(output)[:80]}")
-            results.append({"type": "tool_result", "tool_use_id": call.id,
-                            "content": str(output), "is_error": is_error})
-        messages.append({"role": "user", "content": results})
-        if used > MAX_TOKENS_TOTAL:
-            break
-    return None, step                                       # hand over to a person
+        if reply.stop_reason == "max_tokens" and cap == MAX_OUTPUT:
+            cap *= 2                             # retry once with more room; drop the cut-off reply
+            continue
+        if reply.stop_reason != "tool_use" or used > MAX_TOKENS_TOTAL or step == MAX_STEPS:
+            break                                # refusal, second cut-off, over budget, last step: no tools run
+        messages.append({"role": "assistant", "content": reply.content})   # keeps thinking blocks
+        calls = [b for b in reply.content if b.type == "tool_use"]
+        repeats = {}
+        for c in calls:
+            key = c.name + json.dumps(c.input, sort_keys=True)
+            seen[key] = repeats[c.id] = seen.get(key, 0) + 1
+        reads = [c for c in calls if c.name not in WRITE_TOOLS]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            done = dict(zip([c.id for c in reads],
+                            pool.map(lambda c: run_tool(handlers, c, repeats[c.id]), reads)))
+        for c in calls:
+            if c.name in WRITE_TOOLS:
+                done[c.id] = run_tool(handlers, c, repeats[c.id])
+        messages.append({"role": "user", "content": [done[c.id] for c in calls]})
+    return None, step                            # hand over to a person
 ```
 
-`handlers` maps each tool name to a Python function. An unknown tool name, bad arguments or a failing tool all go back to the model as a clear error rather than crashing the run, so it can correct itself. The tool-calling lesson shows how to define the tools themselves.
+`handlers` maps each tool name to a Python function. List every tool that changes something in `WRITE_TOOLS` (the trip example below has none). `None` as the answer means "hand over": show the user what was done and offer a person. The optional `client` lets you pass a fake model client in tests, so you can check every stop path without spending money. The tool-calling lesson shows how to define the tools themselves, and the agent failures lesson has a fault-injection test that runs against this exact `run_agent`.
 
-**How agents fail, and how to measure it.** Agents have their own failure modes on top of ordinary wrong answers. Name them, then count how often each happens over a set of test tasks:
+### Context grows with every step
 
-| Failure | Example | How to spot it |
-| --- | --- | --- |
-| Invalid tool | Calls `book_hotel`, which does not exist | Count unknown tool names in the logs |
-| Invalid arguments | Leaves out the required `dates` | Validation errors per tool |
-| Wrong argument values | Searches Coorg for the wrong weekend | Compare with expected values in test tasks |
-| Goal failure | A plan that costs ₹31,000 on a ₹25,000 budget | Check constraints in code after the run |
-| False "done" | Says all 12 guests are booked when only 9 are | Check the final state, not the agent's claim |
-| Tool failure | The stays API returns stale prices | Test each tool on its own |
-| Inefficiency | 14 steps where 5 would do | Steps, tokens, time and cost per task |
+Every tool result is sent again on every later call, so input tokens climb each step, and old results crowd out the task. In order of preference:
 
-Keep 20 to 50 realistic test tasks with what success means for each, run them after every prompt, tool or model change, and track the success rate, the average steps and the cost per task.
+1. **Return less.** The top five stays with price and rating, not five hundred full listings. This is the cheapest fix and the loop's `[:3000]` is only a safety net.
+2. **Clear old results.** Replace tool results older than the last few steps with a short placeholder such as "cleared: stays search, 5 results". Editing earlier messages invalidates the prompt cache from that point, so clear in large batches when the context passes a threshold, not every step. On models that check thinking blocks against the history before them, including the one in the loop above, an edited earlier message can also make the request fail with a 400 error. There, use Anthropic's built-in context editing (beta), which clears results on the server and leaves your messages unchanged.
+3. **Summarise and restart.** For very long tasks, have the model write a structured summary (goal, facts found, what is left) and start a fresh run from it.
 
-**Context grows with every step.** Each tool result stays in the conversation, so long runs get slower and more expensive, and the model can lose track. Return short, relevant tool results (the top five stays, not five hundred), and summarise or drop old results in long runs.
+### Planning and reflection
 
-**Common workflow shapes.** Before reaching for an agent, check whether one of these fits. A **chain** runs fixed steps in order, such as extract, then check, then draft. A **router** classifies the request and sends it to one of several specialised prompts. **Parallel** calls split a task into independent parts and merge the results. An **evaluator loop** has one call draft and another check against criteria, repeating a fixed number of times. Many products that are described as agents are really one of these shapes, and they are easier to test.
+The loop above thinks and acts in turns (the ReAct pattern): reason briefly, take one action, read the result, decide again. The alternative is **plan first, then execute**: the model writes the whole plan, your code checks it (real tools, sensible arguments, within budget), and only then runs it. Checking a plan is cheaper than undoing actions, and a person can approve it for high-stakes tasks.
 
-**What to watch in early runs.** Print each step's tool and arguments for twenty real tasks. Look for repeated calls with tiny changes, tools the model never uses, and steps where it misreads a result. Each pattern points to a fix in a tool's description, its error messages or the stop condition in the system prompt.
+**Reflection** means checking work at the right moments: is the request possible, did this step work, is the task really finished? The check can be the same model, a second model as reviewer, or plain code such as running the tests. It costs tokens and time, so add it where mistakes are expensive.
+
+### Frameworks, SDKs and MCP
+
+The plain loop is enough for many products, and writing it once shows you what every framework does underneath. Frameworks earn their place when you need saved state that survives a crash, pauses for human approval, hand-offs between agents, or built-in tools.
+
+- **Anthropic's Claude Agent SDK** packages the loop that runs Claude Code, with built-in tools for files, commands and web search, plus limits on turns and cost.
+- **OpenAI's Agents SDK** runs the same loop through its `Runner`, with a `max_turns` limit that raises `MaxTurnsExceeded` when hit.
+- **LangGraph** models the run as a graph with saved checkpoints, which the LangGraph lesson builds.
+
+Decision rule: start with the plain loop; move to a framework when you are about to write durable state, approvals or multi-agent hand-offs yourself.
+
+**MCP** (Model Context Protocol) is an open standard for serving tools from a separate process or service. It changes where tools come from, not how the loop works: your code lists the server's tools, passes them to the model, and routes each tool call to the server. Treat MCP tools as you would your own: few, clearly described, and write tools gated. The MCP lesson goes deeper.
+
+### Workflow shapes to try first
+
+A **chain** runs fixed steps in order (extract, check, draft). A **router** classifies the request and sends it to a specialised prompt. **Parallel** calls split a task and merge the results. An **evaluator loop** drafts and checks against criteria until the draft passes, up to a fixed number of rounds. Many products called agents are one of these shapes, and they are easier to test.
+
+### How loops fail
+
+Errors compound over steps, and agents fail in recognisable ways: wrong tools, invented results, false "done". The agent failures lesson names each one with its guard. In early runs, print each step for twenty real tasks and look for repeated calls with tiny changes, tools never used and misread results; each points to a fix in a tool description, an error message or the stop rule.
 
 ## A worked example
 
-A Bengaluru travel startup wants an assistant that answers "Plan a 3-day weekend in Coorg for two, under ₹25,000, from Bengaluru".
+A Bengaluru travel startup's assistant answers "Plan a 3-day weekend in Coorg for two, under ₹25,000, from Bengaluru".
 
-Tools: `search_stays(location, dates, budget)`, `get_travel_options(from, to, date)`, `get_weather(location, dates)`.
+Tools: `get_weather(location, dates)`, `get_travel_options(origin, destination, date)` and `search_stays(location, dates, budget)`, all read-only.
 
-A run:
+A typical run, as the messages list grows (thinking blocks left out for space):
 
-1. The model calls `get_weather` for Coorg on the dates: light rain expected.
-2. It calls `get_travel_options`: a 6-hour drive or a bus.
-3. It calls `search_stays` with a budget of ₹14,000 for two nights: three homestays returned.
-4. It answers with a plan: drive, a homestay with a covered sit-out given the rain, two indoor-friendly activities, and a cost breakdown of about ₹22,000.
+```text
+user       task
+assistant  tool_use get_weather + tool_use get_travel_options   (parallel)
+user       tool_result: light rain expected + tool_result: 6-hour drive or overnight bus
+assistant  tool_use search_stays, budget 14000 for two nights
+user       tool_result: three homestays
+assistant  text: drive, a homestay with a covered sit-out, two rain-friendly activities, about ₹22,000
+```
 
-Four model calls, three tool calls. With a cap of 10 steps, a run once looped on `search_stays` with slightly different budgets when nothing matched; it stopped at the cap and the app showed "We couldn't find stays in that budget; try other dates". The team then improved the tool to return "no stays under ₹X; cheapest is ₹Y", and the loop stopped looping.
+Three model calls, three tool calls, stop reason `end_turn`. Input tokens grow because each call resends the whole history. The numbers below are illustrative, and so are the prices: suppose ₹25 per million input tokens and ₹125 per million output tokens (made-up numbers, as in the agent budgets lesson; use your provider's price page and record the date you checked it).
 
-| Run | Steps | Outcome | Change made |
+| Call | Input tokens | Output tokens | Run total |
 | --- | --- | --- | --- |
-| Typical | 4 model calls, 3 tool calls | Plan at about ₹22,000 | None |
-| No stays in budget | Hit the 10-step cap | Clean message to the user | Tool now says "cheapest is ₹Y" |
-| Same case, after the change | 5 steps | Suggested other dates | Loop gone |
+| 1: system, tools, task | 2,100 | 180 | 2,280 |
+| 2: plus two results | 2,630 | 150 | 5,060 |
+| 3: plus stays result | 3,680 | 700 | 9,440 |
+
+That is 8,410 input and 1,030 output tokens, about ₹0.34 per run.
+
+Then a run with no stays in budget. The model kept calling `search_stays` with slightly different budgets, each call adding about 1,050 tokens of history; the tenth call alone sent 11,030 input tokens. After call 10 the run total reached 65,100, over the 60,000 budget, so the loop stopped before that step's search and showed "We couldn't find stays in that budget; try other dates". The repetition check never fired, because no two calls were identical: that is why you need a budget and a step limit too. The run cost about ₹1.78, five times a normal run, for no answer.
+
+The fix was in the tool, not the prompt: `search_stays` now returns "no stays under ₹14,000 for those dates; cheapest is ₹17,500". With that message, the same request finished in four calls and suggested other dates.
 
 ## Common mistakes
 
-- **Using an agent when a workflow would do.**
-- **No step limit.**
-- **Vague tools and errors.** The agent then guesses or loops.
-- **No stop condition in the instructions.**
-- **No logging of each step.** You cannot debug what you cannot see.
-
-- **Retrying a failed tool forever.** Return the error to the model with a clear message, and stop after two or three identical failures.
+- **Using an agent when a workflow would do.** If you can write the steps down, write them as code.
+- **Treating "no tool call" as "done".** A `max_tokens` cut-off or a refusal then reaches the user as a finished answer. Branch on the stop reason.
+- **No step limit, or limits checked after acting.** Check the step count and budget before a step's tools run.
+- **Splitting parallel results or dropping one.** Send every result, errors included, in one user message.
+- **Keeping only the text of the model's reply.** Append the whole `reply.content`, thinking blocks included.
+- **Vague tool errors.** "Cheapest is ₹17,500" ends a loop that "no results" starts.
+- **Retrying a failed tool forever.** Return the error to the model with a clear message, and stop after two or three identical calls.
+- **Retrying write actions without an idempotency key.** Your tool code, not the model, builds the key from what the action is (customer, stay and dates), never from the run or step number, so a retry cannot book twice.
 - **Trusting the agent's "done".** Check the result in code wherever you can.
 - **Giving the agent every tool you have.** More tools mean more wrong choices and longer prompts.
-- **Testing on two happy-path tasks.** Agents need a set of varied tasks, run more than once, because results change from run to run.
 
 ## When not to build an agent
 
@@ -236,21 +291,20 @@ Four model calls, three tool calls. With a cap of 10 steps, a run once looped on
 
 ## From demo to production
 
-- **Set limits in code**: steps, tokens, time and money per task, with a clean handover when any is hit.
-- **Trace every run**: each step's tool, arguments, result, tokens and time.
+- **Trace every run**: each step's stop reason, tool, arguments, result, tokens and time.
 - **Keep a test set of tasks** and track success rate, steps and cost per task over time.
-- **Gate write actions**: read-only tools run freely; anything that changes data or contacts people needs approval or tight rules.
+- **Gate write actions**: read-only tools run freely; anything that changes data or contacts people needs approval or tight rules, and an idempotency key.
 - **Ship narrow first**: one task type, a few tools, a clear stop rule, then widen as the numbers allow.
 
 ## Practice
 
 Read Anthropic's "Building effective agents" linked below.
 
-1. Write the agent loop above with two simple tools and a step limit.
-2. Run five different tasks and print each step (tool and arguments) to see how the agent decides.
-3. Rewrite one task as a fixed workflow and compare reliability and cost.
-4. Write ten test tasks with what success means for each, run them three times with the runnable loop, and count each failure type from the table.
+1. Copy the runnable loop and write a fake client whose `messages.create` returns replies you script: an `end_turn` answer, two parallel tool calls, a `max_tokens` cut-off and a refusal. Check that each path ends the way the stop-reason table says, without spending any money.
+2. Run it with a real model, two simple tools and five different tasks. Read the step log to see how the agent decides.
+3. Make one tool return a long result and watch the token total per step. Then trim it and compare.
+4. Rewrite one task as a fixed workflow and compare reliability and cost per task over ten runs each.
 
 For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers agents, planning, reflection, tool selection and agent failure modes.
 
-**You are done when you can** explain the agent loop, the difference between a workflow and an agent, and why the step limit matters.
+**You are done when you can** explain the agent loop, choose between a workflow and an agent, and show that your loop handles every stop reason, parallel calls and its limits correctly.

@@ -20,6 +20,6 @@ export function GET(): Response {
       ...(s.flashcards.length ? ["", "Questions and answers:", ...s.flashcards.map((c) => `- Q: ${c.q}\n  A: ${c.a}`)] : []),
     ].join("\n"),
   );
-  const text = ["# Xplaind lessons", "", `> Plain-English AI lessons from ${base}, reviewed by people, with a quick answer and flashcards for each.`, "", ...blocks].join("\n\n");
+  const text = ["# Xplaind lessons", "", `> AI lessons in simple English from ${base}, reviewed by people, with a quick answer and flashcards for each.`, "", ...blocks].join("\n\n");
   return new Response(text, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Terms of use",
-  description: "The plain-English terms for using Xplaind's AI roadmaps, lessons, AI helpers and tools.",
+  description: "The terms, in simple English, for using Xplaind's AI roadmaps, lessons, AI helpers and tools.",
   path: "/terms",
 });
 
@@ -93,11 +93,11 @@ const TERMS: { title: string; body: ReactNode }[] = [
   },
 ];
 
-/** PV-3's companion: the terms of use, in plain English. */
+/** PV-3's companion: the terms of use, in simple English. */
 export default function TermsPage() {
   return (
     <main>
-      <PageHero theme="governance" shape="icon:scale" icon="scale" eyebrow="Terms" title="Terms of use" lead="Plain-English rules for using Xplaind. The short version: learn freely, be kind to the site, and check what AI tells you.">
+      <PageHero theme="governance" shape="icon:scale" icon="scale" eyebrow="Terms" title="Terms of use" lead="Rules for using Xplaind, in simple English. The short version: learn freely, be kind to the site, and check what AI tells you.">
         <p className="text-sm text-zinc-700 dark:text-zinc-300">Last updated {UPDATED}.</p>
       </PageHero>
       <div className="mx-auto max-w-3xl px-4 pt-4 pb-16 md:px-6">

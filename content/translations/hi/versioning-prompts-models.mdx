@@ -2,224 +2,318 @@
 id: versioning-prompts-models
 lang: hi
 title: "Prompts और models की versioning"
-outcome: "Prompts, model choices और उनकी settings को versioned, reviewed releases की तरह संभालना सीखोगे, ताकि हमेशा पता रहे कि किस चीज़ ने कौन-सा जवाब बनाया और ज़रूरत पड़ने पर rollback हो सके।"
-answer: "Prompts, model choices और settings को code की तरह version करो: हर बदलाव review और test करो, record रखो कि कौन-सा version किस जवाब का कारण बना, और rollback का रास्ता तैयार रखो।"
+outcome: "Prompts, model choices और उनकी settings को versioned, reviewed releases की तरह संभालो, ताकि हमेशा पता रहे कि किसी जवाब को किसने बनाया और rollback कर सको।"
+answer: "Prompts, model ids और settings को code की तरह version करो: हर बदलाव review और test करो, record करो कि हर जवाब किस release ने बनाया, धीरे-धीरे roll out करो और एक step में rollback का रास्ता रखो।"
 why_it_matters: "\"पिछले मंगलवार को कौन-सा prompt live था?\" ये ऐसा सवाल है जिसका जवाब हर AI team कभी न कभी नहीं दे पाती, आम तौर पर किसी incident या audit के दौरान। Prompts और models को code की तरह version करने से बदलाव testable, traceable और reversible बन जाते हैं।"
 flashcards:
-  - q: "Code के अलावा AI system के behaviour को और क्या तय करता है?"
-    a: "Prompts, model और उसका snapshot, temperature जैसी settings, tool definitions और retrieval configuration।"
+  - q: "Code के अलावा AI system के behaviour को और क्या-क्या तय करता है?"
+    a: "Prompts, exact model id, max tokens जैसी settings, tool definitions, retrieval setup, और provider को call करने के लिए इस्तेमाल होने वाला SDK और API version।"
   - q: "Prompts कहाँ रहने चाहिए?"
-    a: "Version control या prompt registry में, जहाँ बदलाव review और test होते हैं; यहाँ-वहाँ बिखरी strings या dashboard edits में नहीं।"
-  - q: "Prompt registry का alias क्या करता है?"
-    a: "App prompt को alias से माँगता है, जैसे 'production'; alias को खिसकाने से बिना code release के deploy या rollback हो जाता है।"
-  - q: "Model snapshots को pin क्यों करें?"
-    a: "Floating aliases का behaviour तब बदल सकता है जब provider model को update करे, और आपकी तरफ़ कुछ बदला ही नहीं होता।"
-  - q: "Release identifier क्या होता है?"
-    a: "एक id जो prompt versions, model, settings और index version को एक साथ बाँधती है, और हर trace और audit event में record होती है।"
-  - q: "हर prompt change को कौन-सा gate पार करना चाहिए?"
-    a: "CI में golden set, जिसकी तुलना मौजूदा release से quality, cost और latency पर होती है।"
-  - q: "Provider deprecations को कैसे संभालें?"
-    a: "Retirement dates track करो, replacement को जल्दी test करो, और switch को एक normal tested release की तरह ship करो।"
+    a: "Repository में versioned files के रूप में या किसी prompt registry में, जहाँ हर बदलाव review और test हो। कभी भी यहाँ-वहाँ बिखरी strings या बिना review के dashboard edits के रूप में नहीं।"
+  - q: "जब app किसी prompt को registry alias से load करता है, तो trace में क्या record होना चाहिए?"
+    a: "वो version number जिस पर alias resolve हुआ, alias का नाम नहीं। Alias के move होने के बाद, सिर्फ़ 'production' लिखने वाला trace नहीं बता सकता कि कौन-सा prompt चला था।"
+  - q: "Alias की जगह exact model id pin क्यों करें?"
+    a: "Provider किसी alias को नए model पर move कर सकता है, जिससे आपकी तरफ़ कोई बदलाव किए बिना behaviour बदल जाता है। Exact id तभी बदलता है जब आप evals के बाद उसे release करते हो।"
+  - q: "Release fingerprint क्या है, और उसे किस चीज़ का hash करना चाहिए?"
+    a: "Release जो कुछ भी pin करता है, उस सबका एक छोटा hash, जिसमें हर prompt file का text और tool schemas भी शामिल हैं, ताकि in-place edit एक नए fingerprint के रूप में दिख जाए।"
+  - q: "ऐसा golden-set gate कैसे set करें जो सिर्फ़ noise न हो?"
+    a: "बिना बदले release को तीन से पाँच बार चलाओ, जो spread दिखे उससे थोड़ा ऊपर tolerance set करो, और critical categories पर बिल्कुल भी drop allow मत करो।"
+  - q: "Prompt या model change के लिए canary release क्या है?"
+    a: "Users के एक छोटे, stable हिस्से को (उनकी id के hash से चुनकर) नए release पर भेजना, release id के हिसाब से feedback compare करना, और share तभी बढ़ाना जब नतीजे टिके रहें।"
   - q: "अच्छा rollback कैसा दिखता है?"
-    a: "एक ही action, जैसे alias को खिसकाना या पिछला tag redeploy करना, जो मिनटों में हो जाए।"
-  - q: "Release file में क्या pin होना चाहिए?"
-    a: "Prompt versions, exact model snapshot, generation settings, tool definitions का version और index version, ताकि एक id पूरे behaviour को describe करे।"
-  - q: "CI आने वाले model retirement को कैसे पकड़ सकता है?"
-    a: "इस्तेमाल हो रहे models की एक file रखो, उनकी announced retirement dates के साथ, और जब कोई date, मान लो, 60 दिन से कम दूर हो तो fail करो या warn करो।"
+    a: "पहले से rehearse किया हुआ एक action, जैसे पिछला release tag redeploy करना या registry alias को वापस move करना, जो कुछ ही मिनटों में हो जाए।"
+  - q: "CI को release file में क्या check करना चाहिए?"
+    a: "कि हर prompt और tools file मौजूद है, हर template sample values के साथ render होता है, model id approved list में है, और उसकी retirement 60 दिन से कम दूर नहीं है।"
+  - q: "Tool schema change कब breaking change होता है?"
+    a: "जब आप किसी parameter का नाम बदलते हो या उसे हटाते हो, या किसी value का मतलब बदलते हो। एक नया tools version ship करो और tool को describe करने वाले prompts उसी release में update करो।"
 exercise:
-  title: "पता लगाओ क्या बदला"
-  setup: "Kochi की एक travel company के booking assistant ने मंगलवार से गलत refund rules recommend करना शुरू कर दिया। सोमवार से: marketing team ने admin panel में system prompt edit किया; gateway alias 'chat-default' एक नए model की तरफ़ point करने लगा; और index एक नए chunk size से दोबारा बना। Traces में सिर्फ़ model alias record होता है।"
+  title: "क्या बदला, पता लगाओ"
+  setup: "Kochi की एक travel company का booking assistant मंगलवार को गलत refund rules बताने लगा। सोमवार से: marketing team ने एक admin panel में system prompt edit किया; gateway name 'chat-default' एक नए model की ओर point करने लगा; और index को नए chunk size के साथ in place rebuild किया गया। Traces में सिर्फ़ 'chat-default' record होता है।"
   questions:
-    - q: "Team ये क्यों नहीं बता पा रही कि problem किस बदलाव से आई?"
-      a: "तीन चीज़ें बिना versions के बदलीं, और traces सिर्फ़ एक floating alias record करते हैं, इसलिए जवाबों को किसी खास combination से जोड़ने का कुछ नहीं है।"
-    - q: "Service वापस लाने का सबसे तेज़ तरीका क्या है?"
-      a: "आखिरी जाने-पहचाने अच्छे combination को restore करो: पिछला prompt, पिछला model snapshot और पिछला index, फिर बदलावों को एक-एक करके test करो।"
+    - q: "Team ये क्यों नहीं बता पा रही कि problem किस बदलाव से हुई?"
+      a: "तीन हिस्से एक साथ बिना versions के बदले, और traces सिर्फ़ एक ऐसा नाम record करते हैं जो move हो गया, इसलिए किसी भी जवाब को किसी खास combination से जोड़ा नहीं जा सकता।"
+    - q: "Service वापस चालू करने का सबसे तेज़ तरीका क्या है?"
+      a: "जो वापस मिल सकता है उसे restore करो: gateway logs से पुराना model id, panel history या पुराने traces से पुराना prompt, पुराने chunk size के साथ rebuild किया हुआ index। फिर एक बार में एक बदलाव test करो। यहाँ की हर कमी ही ये lesson है।"
     - q: "अब से हर trace में क्या record होना चाहिए?"
-      a: "एक release id, जिसमें prompt versions, model snapshot, settings और index version आएँ।"
-    - q: "बिना review के prompt edits कैसे रोकोगे?"
-      a: "Prompts को repository या ऐसी registry में ले जाओ जिसमें owners हों, और promotion से पहले golden-set checks ज़रूरी करो।"
+      a: "एक release id और fingerprint, जो prompt versions और text, exact model id, settings, tools version और index name को cover करे।"
+    - q: "बिना review के prompt edits कैसे रोकें?"
+      a: "Prompts को repository या registry में ले जाओ, हर prompt का एक owner रखो, और CI checks और golden set pass होने के बाद ही promote करो, फिर एक canary।"
 ask:
   - "Prompts को version कैसे करूँ?"
   - "Prompt registry क्या है?"
-  - "Model deprecation की तैयारी कैसे करूँ?"
+  - "Model deprecation के लिए तैयारी कैसे करूँ?"
 explain_in_interview:
-  answer: "AI system का behaviour सिर्फ़ code पर नहीं, और चीज़ों पर भी depend करता है: prompts, model और उसका version, temperature जैसी settings, tool definitions और retrieval setup। Versioning का मतलब है इनमें से हर एक का एक id हो, changes review और evals से जाएँ, और live combination हर request के साथ record हो। Practice में आप prompts को repository में files की तरह या एक prompt registry में रखते हो, dated model snapshots pin करते हो, और सब कुछ एक release id में bundle करते हो जो हर trace में लिखा जाता है। जैसे, Gurugram की एक fintech ने तीन teams का production में सीधे prompts edit करना बंद करवाया। ये process जोड़ता है, पर इसके बिना आप खराब answer explain या roll back नहीं कर सकते।"
-  follow_up: "Provider का latest alias use करने की जगह dated model snapshot pin क्यों करते हो?"
-  follow_up_answer: "Alias आपके नीचे से बदल सकता है, इसलिए आपकी side पर बिना किसी change के behaviour shift हो जाता है और आप पुराने answers reproduce नहीं कर सकते। Pinned snapshot सिर्फ़ तब बदलता है जब आप तय करो, नए model के आपके evals pass करने के बाद।"
-translated_on: 2026-11-14
+  answer: "किसी AI system का behaviour सिर्फ़ code पर निर्भर नहीं करता: prompts, exact model id, settings, tool definitions और retrieval setup भी उसे तय करते हैं। मैं prompts को files में या registry में रखता हूँ, approved list से exact model ids pin करता हूँ, और सब कुछ एक release में bundle करता हूँ जिसका id और fingerprint हर trace पर जाता है। बदलाव CI checks और measured noise से set किए गए golden-set gate को pass करते हैं, फिर एक छोटा canary। उदाहरण के लिए, Gurugram की एक fintech के canary ने एक ऐसा prompt पकड़ा जिससे Hindi जवाब खराब हुए, और सिर्फ़ 5% users ने उसे देखा। Rollback एक action है।"
+  follow_up: "Provider के alias की जगह exact model id pin क्यों करें?"
+  follow_up_answer: "Alias नए model पर move हो सकता है, तो आपकी तरफ़ कोई बदलाव किए बिना behaviour बदल जाता है और पुराने जवाब reproduce नहीं हो सकते। Exact id तभी बदलता है जब आप उसे release करते हो। तब भी serving changes behaviour को थोड़ा बदल सकते हैं, इसलिए golden set हर रात चलाओ।"
+translated_on: 2026-11-28
 ---
 
 ## ये क्या है
 
-AI system का behaviour सिर्फ़ code पर नहीं टिका होता:
+किसी AI system का behaviour उसके code से ज़्यादा चीज़ों पर निर्भर करता है:
 
-- **prompts** (system prompts, templates, few-shot examples);
-- **model** (provider, model का नाम और snapshot या version);
-- **settings** जैसे temperature और maximum tokens;
-- **tool definitions** जो model को दिखती हैं;
-- **retrieval configuration** (index version, chunking, top-k, reranker)।
+- **prompts**: system prompts, templates, few-shot examples;
+- **model**: exact model id;
+- maximum tokens जैसी **settings**;
+- **tool definitions**: names, descriptions और input schemas;
+- **retrieval setup**: index version, chunk size, top-k, reranker;
+- provider को call करने के लिए इस्तेमाल होने वाला **SDK और API version**।
 
-Versioning का मतलब है कि इनमें से हर एक की एक identifier हो, बदलाव review और tests से गुज़रें, live combination हर request के साथ record हो, और कोई भी पिछला combination वापस लाया जा सके।
+इनमें से कोई एक भी बदलो तो जवाब बदल जाते हैं, भले ही application code ज़रा भी न बदला हो। **Versioning** का मतलब है कि हर हिस्से का एक identifier हो, हर बदलाव review और test हो, live combination (एक **release**) हर request के साथ record हो, और कोई भी पुराना release एक action में वापस लाया जा सके।
 
 ```flow
-Release assistant-2026.11.3 | prompts support-system v12 और refund-rules v4; एक pinned, dated model snapshot; temperature 0.2; tools lookup_order v3, create_ticket v2; index 2026-11-01 -[हर trace और audit event में record]-> एक बदलाव
-एक बदलाव -> CI में Golden set -> Staging -> Production alias
-Production alias -[rollback: alias को वापस खिसकाओ]-> पिछला release
+title: एक release production तक कैसे पहुँचता है
+Pull request | prompt, model id, setting, tool या index edit करता है -> CI checks | files मौजूद, model approved, prompts render होते हैं
+CI checks -> Golden set | तीन runs, current release से compare
+Golden set -[measured noise के अंदर]-> Canary | 5% users, user id से चुने गए
+Canary -[release के हिसाब से feedback टिका रहता है]-> Production
+Production -[rollback: पिछला tag redeploy करो]-> पिछला release
 ```
 
-Release का हर हिस्सा अपना version रखता है, इसलिए किसी भी जवाब को ठीक उसी चीज़ तक वापस trace किया जा सकता है जिसने उसे बनाया।
+Versioning एक सवाल का जवाब देती है: "ये जवाब ठीक-ठीक किस चीज़ ने बनाया?" इसके बिना team सिर्फ़ अंदाज़ा लगा सकती है, आम तौर पर किसी incident या audit के दौरान।
 
-इस lesson में हम Gurugram की एक fintech के support assistant को follow करेंगे, जहाँ तीन teams सीधे production में prompts edit करती थीं।
+ये lesson Gurugram की एक fintech के support assistant को follow करता है, जिसके prompts पहले तीन teams सीधे production में edit करती थीं।
 
 ## ये काम कैसे करता है
 
-**Prompts version control में।** Prompts को repository में files की तरह (या prompt registry में) रखो, code में बिखरी strings की तरह या dashboard में edit होने वाली चीज़ की तरह नहीं। बदलाव pull requests से जाएँ और CI में evals चलें।
+### Prompts: files में या registry में
 
-**Prompt registries।** MLflow की prompt registry, Langfuse और दूसरे tools नाम वाले, numbered prompt versions aliases ("production", "staging") के साथ store करते हैं। Application prompt को alias से माँगता है; alias खिसकाने से बिना code release के deploy या rollback हो जाता है। ये तब काम आता है जब non-engineers prompts edit करते हैं, बशर्ते बदलाव फिर भी evals पास करें।
+**Repository में files.** हर prompt एक file है, जैसे `prompts/answer.v14.md`। बदलाव का मतलब है एक नई file और एक pull request, तो review और history मुफ़्त में मिल जाते हैं। ये उन teams के लिए ठीक है जहाँ ज़्यादातर बदलाव engineers करते हैं।
 
-**Models को pin करो।** जहाँ providers dated model snapshots देते हैं, वहाँ वही use करो, उन aliases की जगह जो चुपचाप बदल जाते हैं। अगर आप अपने gateway के aliases ("chat-default") use करते हो, तो gateway की configuration भी versioned और reviewed होनी चाहिए।
+**एक prompt registry.** MLflow की prompt registry और Langfuse जैसे tools नाम वाले prompts store करते हैं। हर save एक नया numbered version बनाता है; पुराने versions वैसे के वैसे रहते हैं। एक movable नाम किसी एक version की ओर point करता है: MLflow इसे **alias** कहता है और Langfuse **label**, जैसे `production`। App उसी नाम से prompt माँगता है, तो promotion और rollback एक call में हो जाते हैं, code release की ज़रूरत नहीं। ये उन teams के लिए ठीक है जहाँ operations staff prompts edit करते हैं, बशर्ते उनके बदलाव भी वही tests pass करें।
 
-**एक release identifier।** Prompt version, model, settings और index version को एक release में बाँधो (जैसे "assistant-2026.11.3"), जो हर trace और audit event में record हो।
+MLflow 3.18 पर check किए गए registry के दो gotchas:
 
-**Promote करने से पहले test करो।** हर बदलाव golden set चलाता है। मौजूदा release से quality, cost और latency पर तुलना करो। Staging से होकर production तक promote करो।
+- **Alias नहीं, वो version log करो जो असल में load हुआ।** सिर्फ़ "production" लिखने वाला trace alias के move होते ही बेमतलब हो जाता है। Load हुए prompt के साथ उसका version number आता है; वही log करो।
+- **Aliases cache होते हैं।** हर चलता हुआ app alias lookup को default रूप से 60 seconds तक रखता है। हमारे test में, एक दूसरा process वो मिनट पूरा होने तक पुराना version ही serve करता रहा, तो rollback को हर server तक पहुँचने में एक मिनट तक लगता है।
 
-**Provider deprecations।** Providers announced dates पर models retire करते हैं। एक calendar रखो, replacement को जल्दी test करो, और switch को एक release की तरह plan करो।
+### Templates और render tests
 
-**Rollback।** पिछला release तैयार रखो। Rollback एक ही action होना चाहिए: alias खिसकाओ या पिछला tag redeploy करो।
+ज़्यादातर prompts **templates** होते हैं: ऐसा text जिसमें नाम वाले slots run time पर भरे जाते हैं, जैसे `{{ policy }}`। Slot के नाम में typo एक silent bug है: model को literal text `{{ polcy }}` मिलता है और वो जितना हो सके उतना अच्छा करने की कोशिश करता है। इसलिए CI में हर template को sample values के साथ render करो, और कोई slot missing हो या कोई value इस्तेमाल न हो तो fail करो। एक और trap: Python का `str.format` हर brace को slot मानता है, तो prompt के अंदर का कोई JSON example उसे तोड़ देता है।
 
-**क्या version करना है और कैसे:**
+### Exact model id pin करो
 
-| हिस्सा | कैसे version करें | आम बदलाव |
-| --- | --- | --- |
-| Prompts | Git में files या numbered versions वाली registry | Wording, examples, rules |
-| Model | Pinned dated snapshot, या reviewed gateway alias | नए model पर upgrade |
-| Settings | Git में config file | Temperature, max tokens |
-| Tool definitions | Git में code | नया parameter या tool |
-| Retrieval | Git में index version और config | Chunk size, top-k, reranker |
+एक **exact model id** हमेशा उसी model की ओर point करता है। एक **alias** सुविधा के लिए रखा गया नाम है जिसे provider नए model पर move कर सकता है, तो आपकी तरफ़ कोई बदलाव किए बिना आपका behaviour बदल सकता है, और आप पुराने जवाब reproduce नहीं कर सकते।
 
-**एक बार में एक ही चीज़ बदलो।** जब कोई release prompt, model और index एक साथ बदलता है और quality गिरती है, तो कोई नहीं कह सकता कि किस बदलाव ने किया। जहाँ हो सके उन्हें अलग-अलग releases में ship करो, हर एक golden set से गुज़रे। जब कई चीज़ें साथ ship करनी ही पड़ें, जैसे model switch जिसके लिए prompt में बदलाव चाहिए, तो staging में हर step पर golden set चलाओ, ताकि production से पहले हर हिस्से का असर पता हो।
+Naming हर provider में अलग है, तो check करो कि आप किस तरह का नाम call कर रहे हो। उदाहरण के लिए, November 2026 के हिसाब से, 4.6 generation और उसके बाद के Anthropic ids, जैसे `claude-sonnet-5-5`, में कोई date नहीं होती, लेकिन हर एक fixed snapshot है। पुराने models के लिए dated id `claude-sonnet-4-5-20250929` snapshot है, और छोटा `claude-sonnet-4-5` उसका alias है। तो date pattern से test मत करो। उन exact ids की एक छोटी list रखो जिन्हें आपकी team ने test और approve किया है, और सिर्फ़ उन्हीं को allow करो।
 
-**Model switches।** नए model को release candidate की तरह लो: पूरा golden set चलाओ, cost और latency की तुलना करो, हर उस भाषा में जो आप serve करते हो sample conversations पर refusals और tone देखो, और धीरे-धीरे roll out करो। एक model के लिए tune किए prompts को अगले के लिए अक्सर छोटे बदलाव चाहिए होते हैं।
+Pinning की भी limits हैं। Anthropic का documentation कहता है कि model के आसपास का serving system (routing, safety classifiers, sampling) fixed id के नीचे भी बदल सकता है और behaviour को थोड़ा बदल सकता है। इसलिए golden set को schedule पर भी चलाओ, जैसे हर रात।
 
-**Prompts files की तरह, releases एक manifest की तरह।**
+**SDK** भी pin करो। Anthropic के SDKs वो API version भेजते हैं जो SDK का major version आने के समय current था, तो SDK upgrade से API behaviour बदल सकता है। उदाहरण के लिए, API version `2026-10-21` ने `temperature`, `top_p` और `top_k` हटा दिए; जो requests इन्हें set करती हैं उन्हें error मिलता है। SDK को अपनी lock file में रखो और major upgrade को एक release की तरह treat करो।
+
+अगर आपका gateway अपने नाम देता है (जैसे `chat-default`), तो उसकी configuration भी release का हिस्सा है: उसे सिर्फ़ reviewed pull request से बदलो।
+
+### एक release file, एक fingerprint
+
+हर हिस्से को repository में एक file में bundle करो:
 
 ```text
 prompts/
-  answer.v13.md
   answer.v14.md
   rewrite.v4.md
+tools/
+  tools.v7.json
+models.yaml
 release.yaml
 ```
 
 ```yaml
 # release.yaml
 release: assistant-2026.11.3
-model: claude-sonnet-5-5-YYYYMMDD     # a dated snapshot where the provider offers one
+model: claude-sonnet-5-5          # an exact model id from models.yaml, never an alias
 settings: {max_tokens: 600}
 prompts: {answer: v14, rewrite: v4}
+tools: v7                          # tools/tools.v7.json
 index: policies-2026-11-01
-tools: tools-v7
 ```
 
+Start-up पर app एक **fingerprint** compute करता है: release जो कुछ भी pin करता है, उस सबका एक छोटा hash, जिसमें हर prompt file का text और tool schemas भी शामिल हैं। सिर्फ़ नाम काफ़ी नहीं हैं: सबसे आम untracked बदलाव है किसी का `answer.v14.md` को in place edit कर देना।
+
 ```python
-import hashlib, json, yaml
+import hashlib, json, re
 from pathlib import Path
+import yaml
+
+VAR = re.compile(r"\{\{\s*(\w+)\s*\}\}")
+
+def render(template, **values):
+    names = set(VAR.findall(template))
+    missing, unused = names - values.keys(), values.keys() - names
+    if missing or unused:
+        raise ValueError(f"missing {sorted(missing)}, unused {sorted(unused)}")
+    return VAR.sub(lambda m: str(values[m.group(1)]), template)
+
+def sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
 
 def load_release(path="release.yaml"):
-    rel = yaml.safe_load(open(path))
+    rel = yaml.safe_load(Path(path).read_text())
     rel["prompt_text"] = {name: Path(f"prompts/{name}.{ver}.md").read_text()
                           for name, ver in rel["prompts"].items()}
-    blob = json.dumps({k: rel[k] for k in ("model", "settings", "prompts", "index", "tools")}, sort_keys=True)
-    rel["fingerprint"] = hashlib.sha256(blob.encode()).hexdigest()[:10]
+    tools_text = Path(f"tools/tools.{rel['tools']}.json").read_text()
+    pinned = {k: rel[k] for k in ("model", "settings", "prompts", "tools", "index")}
+    pinned["prompt_sha"] = {n: sha(t) for n, t in rel["prompt_text"].items()}
+    pinned["tools_sha"] = sha(tools_text)
+    rel["fingerprint"] = sha(json.dumps(pinned, sort_keys=True))[:12]
     return rel
 
-RELEASE = load_release()     # log RELEASE["release"] and RELEASE["fingerprint"] on every trace
+# At app start-up: RELEASE = load_release(), then log RELEASE["release"]
+# and RELEASE["fingerprint"] on every trace and audit event.
 ```
 
-अगर कोई release का नाम बदले बिना उसे edit कर दे तो fingerprint बदल जाता है, जिससे "छोटे" untracked बदलाव पकड़ में आ जाते हैं।
+इसे `release.py` के नाम से save करो। एक release id के दो fingerprints का मतलब है कि किसी ने नया release बनाए बिना कोई file बदल दी।
 
-**CI में checks।** अगर release किसी missing या risky चीज़ की तरफ़ point करे तो build fail करो:
+Release का हर हिस्सा कैसा दिखता है:
+
+| किसे version करें | कैसे | आम बदलाव | क्या गलत हो सकता है |
+| --- | --- | --- | --- |
+| Prompts | Git में files या registry versions | Wording, rules, examples | In place edit हुआ, कभी test नहीं हुआ |
+| Model | Allow-list से exact id | Upgrade या मजबूरी में retirement | Alias चुपचाप move हो जाता है |
+| Settings | `release.yaml` | Max tokens | नया model कोई setting reject कर देता है |
+| Tool schemas | Versioned JSON files | नया या rename हुआ parameter | Prompts पुराने schema को describe करते हैं |
+| Retrieval | Git में index name और config | Chunk size, top-k, reranker | In place rebuild हुआ, पुराना index खो गया |
+| SDK और API version | Lock file | Major SDK upgrade | API behaviour बदल जाता है |
+
+### CI में checks
+
+एक दूसरी script, `check_release.py`, build को fail कर देती है जब release किसी ऐसी चीज़ की ओर point करे जो missing हो, approved न हो या retire होने वाली हो। `models.yaml` exact ids की allow-list है, announced retirement dates के साथ:
+
+```yaml
+# models.yaml: exact ids we have tested, with the provider's retirement date (null if none announced)
+claude-sonnet-5-5: null
+claude-sonnet-4-5-20250929: 2026-11-30
+```
 
 ```python
-import re
 from datetime import date
+from pathlib import Path
+import yaml
+from release import VAR, render
 
-RETIREMENTS = yaml.safe_load(open("model-retirements.yaml"))     # {model_id: "YYYY-MM-DD"}
+SAMPLE = {"company": "Test Co", "policy": "Refunds within 7 days.", "question": "Can I get a refund?"}
 
-def check_release(rel):
+def check_release(path="release.yaml"):
+    rel = yaml.safe_load(Path(path).read_text())
+    approved = yaml.safe_load(Path("models.yaml").read_text())
     problems = []
+    if rel["model"] not in approved:
+        problems.append(f"{rel['model']} is not an approved, exact model id")
+    elif approved[rel["model"]] and (approved[rel["model"]] - date.today()).days < 60:
+        problems.append(f"{rel['model']} retires on {approved[rel['model']]}; plan the switch")
+    if not Path(f"tools/tools.{rel['tools']}.json").exists():
+        problems.append(f"missing tools file tools.{rel['tools']}.json")
     for name, ver in rel["prompts"].items():
-        if not Path(f"prompts/{name}.{ver}.md").exists():
-            problems.append(f"missing prompt file {name}.{ver}")
-    if not re.search(r"\d{8}$", rel["model"]):
-        problems.append("model is not pinned to a dated snapshot")
-    retire = RETIREMENTS.get(rel["model"])
-    if retire and (date.fromisoformat(retire) - date.today()).days < 60:
-        problems.append(f"{rel['model']} retires on {retire}; plan the switch")
+        file = Path(f"prompts/{name}.{ver}.md")
+        if not file.exists():
+            problems.append(f"missing prompt file {file.name}")
+            continue
+        template = file.read_text()
+        needed = {k: v for k, v in SAMPLE.items() if k in VAR.findall(template)}
+        try:
+            render(template, **needed)
+        except ValueError as e:
+            problems.append(f"{file.name} does not render: {e}")
     return problems
+
+if __name__ == "__main__":
+    problems = check_release()
+    print("\n".join(problems) or "release OK")
+    raise SystemExit(1 if problems else 0)
 ```
 
-जहाँ provider dated names नहीं देता, वहाँ जो हो सके वो pin करो (अपने gateway का alias, reviewed) और चुपचाप होने वाले बदलाव पकड़ने के लिए golden set को schedule पर चलाओ।
+हमने दोनों scripts चलाईं: ऊपर वाली files `release OK` print करती हैं। Alias `claude-sonnet-4-5` unapproved report होता है, dated Sonnet 4.5 id को 30 November 2026 को retire होने वाला flag किया जाता है, और `{{ polcy }}` जैसा गलत spell किया गया slot render check में fail होता है।
 
-**Promotion और rollback।** Production deployed commit से `release.yaml` पढ़ता है, इसलिए promote करना एक pull request merge करना है और rollback पिछला commit redeploy करना। अगर आप इसकी जगह prompt registry use करते हो, तो वही नियम लागू है: app एक alias पढ़ता है, और golden set पास होने के बाद promotion alias को खिसकाता है।
+60 दिन क्यों? November 2026 के हिसाब से, Anthropic का model deprecations page वादा करता है कि किसी publicly released model को retire करने से पहले कम से कम 60 दिन का notice दिया जाएगा, और retired model पर भेजी गई requests fail होती हैं। दूसरे providers और cloud platforms अपने schedules खुद तय करते हैं, तो हर provider की dates `models.yaml` में copy करो। फिर retirement emergency नहीं, एक planned release बन जाती है।
 
-**इंसानों के पढ़ने वाला changelog।** `release.yaml` के बगल में एक छोटा `CHANGELOG.md` रखो: release id, date, क्या बदला, पिछले release से तुलना में eval results, और किसने approve किया। Clients के reviewers अक्सर ठीक यही माँगते हैं।
+### Tool schemas एक interface हैं
+
+Model tool definitions को instructions की तरह पढ़ता है, तो उन्हें public API की तरह treat करो। एक optional parameter जोड़ना आम तौर पर safe है। किसी parameter का नाम बदलना या उसे हटाना, या किसी value का मतलब बदलना, एक **breaking change** है: जो prompts और examples पुराने नाम का ज़िक्र करते हैं, वो अब गलत call सिखाते हैं। इसे नए tools version के रूप में ship करो, उन prompts को उसी release में update करो, और पुराना handler तब तक रखो जब तक पुराने release पर rollback करना मुमकिन है।
+
+### ऐसे gates जो noise नहीं हैं
+
+हर बदलाव golden set चलाता है (असली सवालों और check किए हुए जवाबों वाला आपका fixed test set) और quality, cost और latency पर current release से compare होता है। लेकिन model outputs हर run में बदलते हैं। कुछ current models में, जैसे Anthropic के Claude 4.7 और उसके बाद वाले, आप temperature को उसके default से बदल नहीं सकते, और Anthropic के SDK के पुराने versions में लिखा था कि temperature 0 भी पूरी तरह deterministic नहीं है।
+
+इसलिए किसी drop पर भरोसा करने से पहले noise नापो (regression tests वाला lesson देखो)। बिना बदले release को तीन से पाँच बार चलाओ और overall tolerance को spread से थोड़ा ऊपर set करो। Refund rules या refusals जैसी critical categories पर कोई drop allow मत करो, और उन्हें इतने cases दो कि एक failure भी दिख जाए।
+
+हिसाब मायने रखता है। 120-case set में एक case 0.83 points है। अगर model कभी न भी बदले, तब भी 120 cases quality को मोटे तौर पर ही नापते हैं: लगभग 85% correct पर standard error लगभग 3.3 points है, और run-to-run randomness उसमें और जुड़ जाती है। जो gate "एक point से ज़्यादा के drop" को block करता है, वो अच्छे releases को random तरीके से block करता है और team को उसे ignore करना सिखा देता है। छोटे sets बड़े breaks पकड़ते हैं; छोटे gains के लिए कहीं ज़्यादा cases चाहिए (evals वाला lesson देखो)।
+
+### एक बार में एक चीज़ बदलो
+
+अगर एक release prompt, model और index तीनों बदलता है और quality गिरती है, तो कोई नहीं बता सकता कि किस बदलाव से हुआ। जहाँ हो सके इन्हें अलग-अलग ship करो। जब हिस्सों को साथ में बदलना ही पड़े, जैसे ऐसा model switch जिसके लिए prompt बदलने पड़ें, तो staging में हर step पर golden set चलाओ। **Model switch** के लिए cost और latency भी compare करो और जिस-जिस language में आप serve करते हो उसमें sample conversations पढ़ो: एक model के लिए tune किए गए prompts को अगले model के लिए अक्सर छोटे बदलाव चाहिए होते हैं।
+
+### धीरे-धीरे roll out करो, एक step में roll back करो
+
+Golden set असली इस्तेमाल का सिर्फ़ एक sample है। इसलिए पहले users के एक छोटे हिस्से को नए release पर भेजो: एक **canary**। हर user की id को 0 से 99 तक के किसी number में hash करो और, उदाहरण के लिए, 5 से नीचे वाले users को नया release दो, ताकि हर user एक ही version पर रहे (जैसा serving वाले lesson में है)। हर trace पर release id होने से, thumbs-down rates और escalations को release के हिसाब से compare करो, और share तभी बढ़ाओ जब वो टिके रहें।
+
+Production deployed commit से `release.yaml` पढ़ता है, और हर release एक Git tag है। Promote करना मतलब merge और deploy करना; roll back करना मतलब पिछला tag redeploy करना (या registry हो तो alias को वापस move करना)। दोनों तरह से ये एक action है, जिसकी ज़रूरत पड़ने से पहले ही rehearsal हो चुकी हो।
+
+### Audit trail जिस चीज़ की ओर point करे, उसे रखो
+
+Audit event में release id तभी तक काम का है जब तक आप देख सकते हो कि उसका मतलब क्या है। Regulated clients, जैसे lenders और insurers, अपने compliance rules के तहत audit events सालों तक रखते हैं (audit logs वाला lesson देखो)। इसलिए वो Git tags, prompt texts या registry versions कभी delete मत करो जिन्हें कोई audit event अभी भी reference करता है।
+
+एक छोटी `CHANGELOG.md` भी रखो: release id, date, क्या बदला, पिछले release के मुकाबले eval results, और किसने approve किया।
 
 ## एक example से समझो
 
-Gurugram की एक fintech के support assistant के prompts तीन teams admin panel में सीधे edit करती थीं। एक Friday को complaints का volume दोगुना हो गया। कोई नहीं बता सका कि क्या बदला था; traces में सिर्फ़ model का नाम दिखता था।
+Gurugram की fintech के support assistant के prompts तीन teams एक admin panel में सीधे edit करती थीं। एक शुक्रवार को complaints दोगुनी हो गईं। कोई नहीं बता पाया कि क्या बदला था, क्योंकि traces में सिर्फ़ model का नाम दिखता था।
 
 Fix:
 
-- Prompts repository में files की तरह चले गए, हर prompt का एक owner।
-- एक prompt registry published versions रखती है; production alias `support-prod` use करता है।
-- हर trace release record करता है: prompt versions, model snapshot, temperature, index version।
-- CI हर prompt change पर 120 सवालों का golden set चलाता है और एक point से ज़्यादा गिरावट block कर देता है।
-- Gateway के model aliases सिर्फ़ pull request से बदलते हैं।
+- Prompts files के रूप में repository में आ गए। एक `CODEOWNERS` file हर prompt का एक owner तय करती है, और branch rules उस owner का review ज़रूरी बनाते हैं।
+- `release.yaml` exact model id, settings, prompt versions, tools version और index name pin करती है। हर release एक Git tag है।
+- हर trace और audit event release id और उसका fingerprint record करता है।
+- CI `check_release.py` चलाता है, फिर 120-case golden set तीन बार।
+- नए releases full rollout से पहले दो दिन के लिए 5% canary पर जाते हैं।
 
-दो महीने बाद एक नया prompt version evals पास कर लेता है, पर Hindi conversations में customer feedback गिरने लगता है। Traces दिखाते हैं कि गिरावट release 2026.12.2 से शुरू हुई। Team एक मिनट में alias वापस 2026.12.1 पर ले जाती है, फिर golden set में 25 Hindi cases जोड़ती है, जो problem उजागर कर देते हैं। Fix वाला version अगले दिन ship होता है।
+Gate set करने के लिए team ने बिना बदले release को पाँच बार चलाया। उदाहरण के लिए, मान लो scores 83.3% से 86.7% तक रहे, यानी लगभग 3 points का spread। तो CI उस candidate को block करता है जिसका तीन runs का average current release से 4 points से ज़्यादा नीचे हो। 20 refund-dispute cases पर, जो critical category है, उन्होंने कोई नई failure allow नहीं की: एक case failed गिना जाता है अगर वो तीन में से दो runs में fail हो।
 
-| घटना | Versioning से पहले | Versioning के बाद |
+दो महीने बाद, release 2026.12.2 एक नए prompt `answer.v15` से जवाब छोटे करता है। वो golden set pass करता है (उदाहरण के लिए, 85.3% के मुकाबले 85.6%) और canary पर जाता है। एक दिन के अंदर per-release dashboard Hindi conversations में thumbs-down ratings में उछाल दिखाता है, उदाहरण के लिए 4% से 9%, जबकि English flat रहती है। Team canary share को zero कर देती है, तो 95% users ने ये problem कभी देखी ही नहीं।
+
+Golden set में कोई Hindi case नहीं था। Team ने canary traces से 25 fail हुई Hindi conversations लीं, personal details mask कीं, और एक support lead से सही जवाब लिखवाए। उन cases को जोड़ने पर `answer.v15` साफ़ fail होता है: छोटे जवाब वो policy line छोड़ देते हैं जिस पर Hindi users निर्भर थे। `answer.v16` इसे ठीक करता है और दो दिन बाद CI और एक नए canary से होकर ship होता है।
+
+| Event | Versioning से पहले | Versioning के बाद |
 | --- | --- | --- |
-| Complaints में उछाल | किसी को नहीं पता क्या बदला | Traces ने release 2026.12.2 की तरफ़ इशारा किया |
-| Rollback | घंटों का अंदाज़ा | Alias एक मिनट में वापस |
-| Root cause | अज्ञात | 25 नए Hindi golden cases ने पकड़ा |
-| Fix ship हुआ | साफ़ नहीं | अगले दिन, CI से होकर |
+| Cause ढूँढना | किसी को नहीं पता था क्या बदला | Release के हिसाब से feedback ने 2026.12.2 की ओर इशारा किया |
+| Bad release की पहुँच | हर user | 5% canary, एक दिन के लिए |
+| Undo | Panel में घंटों का अंदाज़ा | Canary share zero किया गया |
+| Root cause | पता नहीं | 25 नए Hindi golden cases ने दिखाया |
+| Fix | साफ़ नहीं | `answer.v16`, CI और canary से होकर |
 
 ## आम गलतियाँ
 
-- **Production dashboards में बिना review के prompts edit करना।** बदलाव अदृश्य हो जाते हैं।
-- **Floating model aliases।** Provider model update करता है और आपका behaviour बिना खबर बदल जाता है।
-- **Traces में versions न होना।** आप quality के बदलाव को किसी release से जोड़ नहीं सकते।
-- **Golden-set gate न होना।** Prompt changes भी code changes हैं; उन्हें test करो।
-- **Deprecation dates को ignore करना।** आखिरी वक्त पर मजबूरी का switch एक risky release होता है।
-- **एक release में कई हिस्से बदलना।** Quality गिरने पर पता नहीं चलता कि किस हिस्से ने किया।
-- **हर prompt का owner न होना।** किसी को हर बदलाव approve करना होता है और उसके असर का जवाब देना होता है।
-- **Prompt file को वहीं का वहीं edit करना**, नया version जोड़ने की जगह।
-- **Model aliases जो एक fixed नाम के नीचे चुपचाप बदल जाते हैं।**
-- **Retirement calendar न होना**, इसलिए deprecation emergency बन जाती है।
+- **Dashboard में बिना review के edit किए गए prompts**, जो traces और tests को दिखते ही नहीं।
+- **Model alias call करना और मान लेना कि वो pinned है**, या ids को date pattern से check करना। सिर्फ़ list वाले exact ids allow करो।
+- **Prompt file को in place edit करना**, ऐसे fingerprint के साथ जो सिर्फ़ नामों का hash करता है।
+- **Resolved version की जगह alias log करना।** Alias move होने के बाद पुराने traces का कोई मतलब नहीं रहता।
+- **Noise से ज़्यादा tight gate.** वो अच्छे releases को random तरीके से block करता है, जब तक लोग उसे bypass न करने लगें।
+- **ऐसा golden set जिसमें कोई language या customer group छूट जाए** जिसे आप serve करते हो। आपका gate उन failures को नहीं देख सकता जिनके लिए उसके पास cases नहीं हैं।
+- **एक release में कई हिस्से बदलना**, जिससे कोई नहीं बता सकता कि quality किसने तोड़ी।
+- **Tool parameter का नाम बदलना**, उसे describe करने वाले prompts और examples update किए बिना।
+- **SDK upgrade करना** routine maintenance की तरह, या requests fail होने तक **retirement dates ignore करना**।
+- **पुराने releases delete करना** जिनकी ओर audit events अभी भी point करते हैं।
 
-## जब हल्की versioning भी चलेगी
+## Lighter versioning कब काफ़ी है
 
-- **एक prompt वाला prototype**: उसे Git में रखो और note करो कि कौन-सा model use किया।
-- **Personal tools** जहाँ किसी और को consistent behaviour की ज़रूरत नहीं।
-- **एक बार चलने वाले fixed batch jobs**, जहाँ output में prompt और model record कर देना काफ़ी है।
+- एक prompt वाला **prototype**: उसे Git में रखो और जो exact model id इस्तेमाल किया वो लिख लो।
+- **Personal tools** जहाँ कोई और consistent behaviour पर निर्भर नहीं है।
+- **One-off batch jobs**: prompt और model id को output के साथ save करो।
 
 ## Demo से production तक
 
-- **हर हिस्सा एक release file में pin करो**, और हर trace पर release id और fingerprint log करो।
-- **CI में हर release change पर golden set चलाओ।**
-- **Model retirement dates track करो** और replacements को जल्दी test करो।
-- **Eval results और approvals के साथ changelog रखो।**
-- **पिछला release redeploy करके rollback करो।**
+- **एक release file और fingerprint**, जो हर trace और audit event पर log हो।
+- हर बदलाव पर **CI checks और noise-based gates**, critical categories पर zero tolerance के साथ।
+- **हर release के लिए एक canary**, और पुराने releases उतने समय तक रखो जितने समय तक audit log रहता है।
 
 ## Practice करो
 
-MLflow के prompt registry के docs पढ़ो।
+MLflow की prompt registry docs पढ़ो, फिर ये अपने app पर या किसी छोटे sample पर करो।
 
-1. अपने app के prompts को versioned files या aliases वाली registry में ले जाओ।
-2. हर trace में एक release identifier (prompt versions, model snapshot, settings, index version) record करो।
-3. एक prompt बदलो, CI में अपना golden set चलाओ, उसे promote करो, फिर एक ही action से rollback करो।
-4. CI में check_release जोड़ो, फिर release.yaml को ऐसे prompt version की तरफ़ point करो जो मौजूद नहीं है और confirm करो कि build fail होता है।
+1. अपने app के prompts versioned files या registry में ले जाओ (alias नहीं, resolved version log करो)।
+2. `release.yaml` और `models.yaml` लिखो, और हर trace पर release id और fingerprint log करो।
+3. किसी prompt file को in place edit करो और confirm करो कि fingerprint बदलता है।
+4. बिना बदले release पर अपना golden set पाँच बार चलाओ, spread note करो, और अपना gate उससे थोड़ा ऊपर set करो।
+5. `check_release.py` को CI में जोड़ो। फिर `release.yaml` को ऐसे prompt version की ओर point करो जो मौजूद नहीं है, फिर एक model alias की ओर, और confirm करो कि दोनों बार build fail होता है।
+6. किसी prompt change को canary पर promote करो, फिर उसे एक action में roll back करो और उसका time नापो।
 
-**आपका काम पूरा जब:** आप किसी भी पुरानी request के लिए बता सको कि "इस जवाब को ठीक-ठीक किसने बनाया?", और पाँच मिनट से कम में rollback कर सको।
+**आपका काम पूरा है जब आप** किसी भी पुरानी request के लिए "ये जवाब ठीक-ठीक किस चीज़ ने बनाया?" का जवाब दे सको, और पाँच मिनट से कम में roll back कर सको।

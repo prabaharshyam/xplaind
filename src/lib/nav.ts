@@ -18,7 +18,7 @@ export const NAV_GROUPS: Group[] = [
       { href: "/library", label: "Library", note: "Every lesson, video and skill", icon: "table", tone: "sky" },
       { href: "/videos", label: "Videos", note: "The best AI videos, by topic", icon: "play", tone: "rose" },
       { href: "/projects", label: "Projects", note: "Guided builds for your portfolio", icon: "rocket", tone: "amber" },
-      { href: "/glossary", label: "Glossary", note: "AI words in plain English", icon: "chat", tone: "emerald" },
+      { href: "/glossary", label: "Glossary", note: "AI words in simple English", icon: "chat", tone: "emerald" },
       { href: "/papers", label: "Papers and free books", note: "Key research and free AI books", icon: "book", tone: "sky" },
       // NV-10 (2026-11-27, owner: "fix/do the 4-12", item 12): four groups, not five. Practice held two entries;
       // the weekly plan is part of learning, and the code playground is a tool.
@@ -28,11 +28,13 @@ export const NAV_GROUPS: Group[] = [
   {
     // IP-3, 7 Nov 2026: interview prep gets its own menu, the AlgoMaster-style spine of the site.
     id: "interview",
-    label: "Interview",
+    // PS-1 (2026-11-29): "Interview prep" holds the two things people pay for, the mock interview and the resume review.
+    label: "Interview prep",
     items: [
       // IP-6 (2026-11-27, owner request): three entries, not six. "Questions" holds the bank, the answers by
       // role, the flashcards, interview patterns and system design answers.
       { href: "/interview/simulator", label: "Mock interview", note: "Answer out loud, get a report", icon: "mic", tone: "rose" },
+      { href: "/ai/resume", label: "Resume review", note: "Fixes that get you shortlisted", icon: "cert", tone: "emerald" },
       { href: "/interview/prep", label: "Prep plan", note: "A daily plan until your interview", icon: "map", tone: "emerald" },
       { href: "/interview", label: "Questions", note: "500 questions, patterns, designs", icon: "search", tone: "sky" },
     ],
@@ -42,7 +44,7 @@ export const NAV_GROUPS: Group[] = [
     label: "Career",
     items: [
       { href: "/jobs", label: "Jobs and salaries", note: "Pay, skills and live openings", icon: "star", tone: "amber" },
-      { href: "/ai/resume", label: "Resume review", note: "Fixes that get you shortlisted", icon: "cert", tone: "emerald" },
+      { href: "/certifications", label: "Certifications", note: "Exam fees and prep courses", icon: "cert", tone: "sky" },
     ],
   },
   {
@@ -63,7 +65,7 @@ export const NAV_GROUPS: Group[] = [
  * of the phone menu. NV-8 (owner request, 2026-11-16): it is called "Pricing", not "Pro", and has no
  * dot, because "Pro" with a dot made learners think they were already subscribed. BIZ-1: prices are always public, so gateways and visitors see what is sold.
  */
-export const PRO_LINK = { href: "/pricing", label: "Pricing", title: "Plans and pricing", note: "Daily AI tutor, interview feedback and resume reviews, from ₹249" } as const;
+export const PRO_LINK = { href: "/pricing", label: "Pricing", title: "Plans and pricing", note: "Mock interviews and resume reviews, from ₹99" } as const;
 
 /** UX-13: a tool's colour is the one its menu item has. */
 export const toolTone = (href: string): Tone => NAV_GROUPS.flatMap((g) => g.items).find((i) => i.href === href)?.tone ?? "teal";
@@ -72,7 +74,7 @@ export const under = (path: string, href: string) => path === href || path.start
 
 /** Which group the current page belongs to, so the menu can say "you are here". Pure, for tests. */
 export function activeGroup(path: string): string | null {
-  if (under(path, "/ai/resume")) return "career";
+  if (under(path, "/ai/resume")) return "interview";
   if (under(path, "/ai")) return "ai";
   if (under(path, "/roadmap") || under(path, "/stop") || under(path, "/start") || under(path, "/resources")) return "learn";
   // IP-6: the flashcards and quick quiz are part of Interview → Questions now.

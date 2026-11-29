@@ -18,7 +18,7 @@ export const metadata: Metadata = pageMeta({
 
 const BELIEFS = [
   { icon: "map" as const, title: "Order beats volume", text: "Every roadmap puts topics in the order you need them, so you always know what to learn next." },
-  { icon: "chat" as const, title: "Plain English first", text: "Each lesson opens with a one-line answer, then builds the idea step by step." },
+  { icon: "chat" as const, title: "Simple English first", text: "Each lesson opens with a one-line answer, then builds the idea step by step." },
   { icon: "scale" as const, title: "Picks are earned", text: "No one can pay to be listed or ranked. The code that orders courses never reads commissions." },
   { icon: "shield" as const, title: "Open and private", text: "Every lesson is open to everyone. No ads, no tracking cookies, and you can delete your account anytime." },
 ] as const;
@@ -180,7 +180,7 @@ export default function AboutPage() {
                 </p>
                 <p>Then I thought: why not build one place that does this for everyone?</p>
                 <p>
-                  That&apos;s Xplaind: a clear path, in the right order, in plain English. Most courses and videos on it cost nothing to learn, and only a
+                  That&apos;s Xplaind: a clear path, in the right order, in simple English. Most courses and videos on it cost nothing to learn, and only a
                   handful charge if you want the certificate.
                 </p>
                 <p>You don&apos;t need an expensive school, perfect English or lakhs of rupees. I didn&apos;t.</p>

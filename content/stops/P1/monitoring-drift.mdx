@@ -3,8 +3,8 @@ id: monitoring-drift
 level: P1
 theme: ops
 title: "Monitoring and drift"
-outcome: "Monitor a model in production: service health, input data drift, prediction drift, delayed ground truth and performance by segment, with alerts and a retraining policy."
-answer: "Monitor a model in production for service health, drift in input data and predictions, and real accuracy by segment once true outcomes arrive, with alerts on each."
+outcome: "Monitor a model in production: service health, input and prediction drift against seasonal baselines, delayed outcomes and calibration by segment, with alerts, runbooks and a retraining policy."
+answer: "Monitor a model in production for service health, drift in inputs and predictions, and real accuracy and calibration by segment once outcomes arrive, with an owner and a runbook for each alert."
 why_it_matters: "Models decay quietly: customers change, fraudsters adapt, a partner changes a data format, the economy shifts. Without monitoring, a model can be wrong for months before anyone notices. Monitoring is what keeps a deployed model trustworthy."
 hours: 3
 gap_tags: []
@@ -21,214 +21,288 @@ flashcards:
   - q: "What four layers does model monitoring watch?"
     a: "Service health, data quality and input drift, prediction drift, and performance once true outcomes arrive."
   - q: "What is the difference between data drift and concept drift?"
-    a: "Data drift means inputs changed; concept drift means the relationship between inputs and outcomes changed."
-  - q: "What is a monitoring baseline?"
-    a: "Saved statistics of training and validation data, such as feature and score distributions, to compare live data against."
+    a: "Data drift means the inputs changed. Concept drift means the same inputs now lead to different outcomes, and the ranking often gets worse."
+  - q: "Why is the training data a poor baseline during Diwali?"
+    a: "Festival sales shift basket values and categories every year, so drift alerts fire with nothing wrong. Compare festival weeks with the same weeks last year, and ordinary days with a rolling four-week baseline."
   - q: "Why watch prediction rates daily?"
-    a: "A sudden jump in approvals or positive predictions often reveals an upstream bug long before outcomes arrive."
-  - q: "How do you monitor when labels arrive late?"
-    a: "Track performance as labels arrive, and use proxies such as complaints, overrides or early behaviour meanwhile."
-  - q: "Why monitor by segment?"
-    a: "Drift often starts in one region, channel or partner and is hidden in overall numbers."
+    a: "A sudden jump in approvals for one partner or city usually reveals an upstream bug the same day, weeks before any outcome arrives."
+  - q: "How do you read performance when labels arrive late?"
+    a: "Compare cohorts at the same age and only once their labels have matured, because the newest cohorts always look cleaner. Meanwhile watch proxies such as missed first instalments."
+  - q: "A KS test on two million rows gives a p-value near zero. Should you act?"
+    a: "Not on that alone. At that size even a tiny, harmless shift is 'significant'. Judge the size of the shift (PSI, KS statistic) and whether predictions moved."
+  - q: "When is recalibrating or moving the threshold enough, without retraining?"
+    a: "When the model still ranks customers well (AUC holds) but its probabilities no longer match real outcome rates. If the ranking has also fallen, retrain."
   - q: "What is a feedback loop in monitoring?"
-    a: "The model changes the data it later learns from, such as never seeing outcomes for blocked transactions."
-  - q: "How do you keep unbiased labels despite feedback loops?"
-    a: "Keep a small random holdout or human-review sample that bypasses the model's decision."
+    a: "The model changes the data it later learns from. A lender never sees whether rejected applicants would have repaid, so retraining learns only from people the old model approved."
   - q: "What are common rules of thumb for PSI?"
-    a: "Below about 0.1 little change, 0.1 to 0.25 a moderate shift worth watching, above 0.25 a large shift worth investigating. Agree your own limits."
-  - q: "Why keep a small random holdout from a model's decisions?"
-    a: "It gives unbiased outcomes to measure the model on, because decisions the model blocks would otherwise never show what would have happened."
+    a: "Below about 0.1 little change, 0.1 to 0.25 a moderate shift worth watching, above 0.25 a large shift worth investigating. They are conventions; agree your own limits."
+  - q: "Why fill missing values only after the data checks?"
+    a: "If the pipeline fills a missing field with 0 first, the missing-rate check sees nothing wrong and only a distribution check can catch the broken feed."
 exercise:
   title: "Read the dashboard"
-  setup: "A Hyderabad insurer's claim-fraud model flags about 4% of claims each day. On Monday, flags jump to 15% for claims from one hospital network, while all other sources stay near 4%. Drift reports show the 'days between admission and claim' feature for that network is now always 0. Separately, over six months, the share of flagged claims later confirmed as fraud has slowly fallen from 40% to 28%."
+  setup: "A Hyderabad insurer's claim-fraud model flags about 4% of claims each day. On Monday, flags jump to 15% for claims from one hospital network, while all other sources stay near 4%. Drift reports show the 'days between admission and claim' feature for that network is now always 0. Separately, over six months, the share of flagged claims later confirmed as fraud has slowly fallen from 40% to 28%, while every input feature's PSI stays below 0.05."
   questions:
     - q: "What probably caused Monday's jump?"
-      a: "An upstream data change: the network's feed stopped sending admission dates correctly, so the feature reads 0."
+      a: "An upstream data change: the network's feed stopped sending admission dates correctly, and a default of 0 now fills the gap, so the feature reads 0 for every claim."
     - q: "What is the right immediate response?"
-      a: "Contain: route that network's claims to a fallback model or rules without the feature, and ask the network or data team to fix the feed."
+      a: "Contain: route that network's claims to a tested fallback model or rules without the feature, and ask the network or data team to fix the feed. Do not retrain: nothing in the world changed."
     - q: "What does the slow fall from 40% to 28% suggest?"
-      a: "Concept drift or changing fraud patterns: the model's flags are less precise. It is a trigger to investigate and retrain."
+      a: "Inputs are stable but flags are less precise, so the link between claims and fraud changed: concept drift, such as fraudsters adapting. First confirm the labels have matured and the threshold or investigation process did not change."
     - q: "How should a retrained model reach production?"
-      a: "Through the same evaluation and promotion checks, compared with the current model, then shadow and canary stages."
+      a: "Score it and the current champion on the same fresh, matured claims; promote only if the gain is clear of noise, no region gets worse and the owner signs off, then shadow and canary."
 ask:
   - "What is the difference between data drift and concept drift?"
   - "What is the population stability index?"
   - "How often should I retrain a model?"
 explain_in_interview:
-  answer: "Model monitoring watches four layers in production. Service health covers latency and errors. Input checks look at schema, missing values and drift in each feature against a baseline. Prediction drift tracks whether the distribution of scores or classes has changed. Performance checks real accuracy by segment once true outcomes arrive. Data drift means inputs changed, while concept drift means the same inputs now lead to different outcomes. For example, a buy-now-pay-later company in Bengaluru tracks approval rate by partner and city daily, and default rate by month as labels arrive. The hard part is label delay, so drift alerts are early warnings, not proof the model got worse."
+  answer: "Model monitoring watches four layers in production. Service health covers latency and errors. Input checks look at schema, missing values and drift in each feature against a baseline, which must allow for seasons like Diwali. Prediction drift tracks whether scores or approval rates changed, by segment. Performance checks real accuracy and calibration once true outcomes mature. Data drift means inputs changed, while concept drift means the same inputs now lead to different outcomes. For example, a buy-now-pay-later lender in Bengaluru tracks approval rate by partner daily, and 60-day default rate by monthly cohort as labels mature. Drift alerts are early warnings, not proof the model got worse."
   follow_up: "What would you do when a drift alert fires?"
-  follow_up_answer: "First check for an upstream bug, like a renamed field or a new category. If the data is real, look at which segments moved and whether performance on recent labels dropped, then decide whether to retrain, adjust thresholds or just watch."
+  follow_up_answer: "First check for an upstream bug, like a renamed field, and contain it with a fallback. Then rule out seasons and our own changes. If it is real, check recent matured labels: if only calibration is off, recalibrate; if ranking fell, retrain and compare with the champion."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
-reviewed_on: 2026-11-08
+reviewed_on: 2026-11-29
 ---
 
 ## What it is
 
-Model monitoring watches four layers:
+A model in production can fail loudly (the service is down) or quietly (it keeps answering, but the answers get worse). **Model monitoring** watches for both, in four layers:
 
-- **Service health**: is the model running? Latency, errors, throughput.
-- **Data quality and input drift**: are inputs still valid and similar to training data? Missing values, new categories, shifted distributions.
-- **Prediction drift**: has the distribution of scores or predicted classes changed?
-- **Performance**: when true outcomes arrive, is accuracy still where it was, overall and by segment?
+| Layer | What is checked | How often | What it catches |
+|---|---|---|---|
+| Service health | Latency, error rate, requests per second | Every minute | Outages, timeouts |
+| Data quality and input drift | Schema, missing rates, each feature's distribution against a baseline | Daily | Upstream bugs, new kinds of customers |
+| Prediction drift | Approval rate, average score, share near the cut-off, by partner and city | Daily | Sudden changes in behaviour, usually a bug |
+| Performance | Real default rate and calibration by segment, once labels mature | Weekly or monthly | Slow decay, concept drift |
 
-**Data drift** means inputs changed; **concept drift** means the relationship between inputs and outcomes changed (the same features now predict differently, as when fraud patterns shift).
+Three kinds of change matter, and each needs a different fix:
 
-| Layer | What is checked | What it catches |
-|---|---|---|
-| Service health | Latency and errors, every minute | Outages |
-| Inputs | Schema, missing rates, drift per feature against a baseline, daily | Upstream bugs, new data shapes |
-| Predictions | Approval rate by partner and city, daily | A sudden change in behaviour |
-| Performance | Default rate by month and segment, as labels arrive | Slow decay, concept drift |
+- **Data drift** (also called covariate shift): the inputs change, for example more first-time borrowers from tier-3 cities. The model may still be right about each person.
+- **Concept drift**: the same inputs now lead to different outcomes, and often the ranking worsens.
+- **Label shift** (also called prior shift): the overall outcome rate moves, for example defaults rise everywhere in a downturn. The model may still rank customers correctly, but its probabilities no longer match reality. It is **miscalibrated**.
+
+Drift scores say inputs moved; only outcomes say the model got worse. The skill is deciding what an alert means:
 
 ```flow
-dir: LR
-Alert -> Owner -> Runbook
-Runbook -> Investigate
-Runbook -> Fallback
-Runbook -> Roll back
-Runbook -> Retrain
+title: When an alert fires
+Alert fires -> Upstream data bug?
+Upstream data bug? -[yes]-> Fallback for that segment | then fix the feed
+Upstream data bug? -[no]-> A season or our own change?
+A season or our own change? -[yes]-> Compare with last year | keep watching
+A season or our own change? -[no]-> Recent matured outcomes worse?
+Recent matured outcomes worse? -[only calibration off]-> Recalibrate or move the cut-off
+Recent matured outcomes worse? -[ranking worse too]-> Retrain | candidate against champion
+Recent matured outcomes worse? -[no]-> Watch and note it in the log
 ```
 
-This lesson follows a buy-now-pay-later company in Bengaluru whose credit model approves small loans at checkout.
+This lesson follows a buy-now-pay-later (BNPL) lender in Bengaluru whose model approves small loans at checkout on partner shopping apps. Its numbers are illustrative.
 
 ## How it works
 
-**Baselines.** Save summary statistics of training and validation data (distributions per feature, score distributions, segment shares). Monitoring compares live data with these.
+### Baselines, including seasonal ones
 
-**Data checks.** Schema checks (types, allowed values), missing-value rates, and drift scores per feature, such as the population stability index or statistical distance measures. Flag features whose distribution moves beyond a threshold.
+Save summary statistics with every model version, in the registry: feature distributions, missing rates, the score distribution and approval rates by segment.
 
-**Prediction checks.** Share of each predicted class, average score, share above the action threshold. A sudden jump often signals an upstream bug before any outcome arrives.
+The training data alone is a poor baseline in India. Diwali sales, shopping-app sale days and month-end salary credits shift basket values and approval rates every year, so a model trained on June to August data "drifts" every festival season. Compare festival weeks with the **same weeks last year**, ordinary days with a **rolling four weeks**, and keep the **training baseline** for slow, long-term change reviewed monthly. Mark known events on the dashboard (a sale, a new partner, a new model version, a cut-off change).
 
-**Delayed ground truth.** Outcomes often arrive late: loan default after 90 days, churn after a month. Track performance when labels arrive, and use proxies (complaints, overrides, early repayment behaviour) meanwhile.
+### Input checks
 
-**Segments.** Track by region, channel, product and customer type; drift often starts in one segment.
+Check the schema first (types, allowed values, new categories, missing rates), then drift per feature.
 
-**Alerts and response.** Not every drift needs action. Define thresholds with severity: investigate, retrain, roll back, or switch to a fallback. Route alerts to an owner with a runbook.
-
-**Retraining policy.** Retrain on a schedule (monthly), on a trigger (drift or performance drop), or both. Every retrained model goes through the same evaluation and promotion checks as the first, including comparison with the current production model.
-
-**Feedback loops.** Models can change the data they later learn from: a fraud model that blocks transactions means you never see whether they were fraud. Keep a small random holdout or human review sample to get unbiased labels.
-
-**Alert thresholds with severities:**
-
-| Signal | Threshold | Severity | Response |
-| --- | --- | --- | --- |
-| Error rate | Above 1% for 5 minutes | High | Page on-call; check service |
-| Feature missing rate | Doubles vs baseline | Medium | Investigate the source |
-| Approval rate by partner | Changes by over 10 points in a day | High | Check inputs; fallback model if needed |
-| Drift score on a key feature | Above the agreed limit for 3 days | Medium | Review; consider retraining |
-| Default rate by segment | Above plan for two months | Medium | Retrain with recent data |
-
-**Reading a drift score.** The population stability index compares how a feature's values fall into buckets in training data versus live data. Small values mean little change; larger values mean a real shift. Treat it as a pointer, not a verdict: a shift in a feature the model barely uses may not matter, while a small shift in its most important feature might. Check feature importance alongside drift before acting.
-
-**Writing the runbook.** For each alert, write who owns it, the first three things to check, how to switch to the fallback, and when to roll back. Keep the fallback ready and tested, such as a simpler model without the troublesome feature or a rules policy, so containment takes minutes.
-
-**Population stability index in code.** Bucket a feature on the training data, then compare live data in the same buckets:
+The **population stability index (PSI)** buckets a feature by the training data's deciles. For each bucket it takes (live share minus baseline share) times the natural log of (live share divided by baseline share), and adds these up. A common rule of thumb from credit scoring: below 0.1 little change, 0.1 to 0.25 moderate, above 0.25 large. These are conventions, not statistical tests; Yurdakul and Naranjo showed that a fair cut-off depends on the sample size and the number of buckets. Agree limits with the model owner and test them on past months.
 
 ```python
 import numpy as np
+import pandas as pd
+from scipy.stats import ks_2samp
 
 def psi(expected, actual, buckets=10):
     edges = np.unique(np.quantile(expected, np.linspace(0, 1, buckets + 1)))
     edges[0], edges[-1] = -np.inf, np.inf
     e = np.histogram(expected, edges)[0] / len(expected)
     a = np.histogram(actual, edges)[0] / len(actual)
-    e, a = np.clip(e, 1e-6, None), np.clip(a, 1e-6, None)
+    e, a = np.clip(e, 1e-6, None), np.clip(a, 1e-6, None)   # avoid log(0) for empty buckets
     return float(np.sum((a - e) * np.log(a / e)))
 
-def drift_report(train_df, live_df, features, warn=0.1, alert=0.25):
+def drift_report(base, live, features, warn=0.1, alert=0.25):
     rows = []
     for f in features:
-        value = psi(train_df[f].dropna(), live_df[f].dropna())
-        missing_change = live_df[f].isna().mean() - train_df[f].isna().mean()
-        level = "alert" if value > alert else "warn" if value > warn else "ok"
-        rows.append((f, round(value, 3), f"{missing_change:+.1%}", level))
-    return sorted(rows, key=lambda r: -r[1])
+        b, l = base[f].dropna(), live[f].dropna()
+        value = psi(b, l)
+        rows.append({"feature": f, "psi": round(value, 3),
+                     "ks_stat": round(ks_2samp(b, l).statistic, 3),
+                     "missing_change": f"{live[f].isna().mean() - base[f].isna().mean():+.1%}",
+                     "level": "alert" if value > alert else "warn" if value > warn else "ok"})
+    return pd.DataFrame(rows).sort_values("psi", ascending=False)
+
+rng = np.random.default_rng(42)
+def applications(n, broken=False):
+    df = pd.DataFrame({
+        "basket_value": rng.lognormal(7.6, 0.7, n).round(),        # rupees
+        "account_age_days": rng.gamma(2.0, 300, n).round(),
+        "returns_6m": rng.poisson(1.2, n).astype(float),           # orders returned in 6 months
+    })
+    df.loc[rng.random(n) < 0.03, "account_age_days"] = np.nan
+    if broken:
+        df["returns_6m"] = 0.0      # partner renamed the field; the pipeline filled the gap with 0
+    return df
+
+base, live = applications(50_000), applications(8_000, broken=True)
+print(drift_report(base, live, ["basket_value", "account_age_days", "returns_6m"]).to_string(index=False))
+#          feature   psi  ks_stat missing_change level
+#       returns_6m 9.559    0.700          +0.0% alert
+# account_age_days 0.003    0.014          +0.1%    ok
+#     basket_value 0.001    0.011          +0.0%    ok
 ```
 
-Common rules of thumb treat PSI below 0.1 as stable and above 0.25 as a big shift, but agree thresholds with the model owner and check them against past months. Libraries such as Evidently produce similar reports with charts.
+Three gotchas show in this report:
 
-**Prediction rates by segment.** Upstream bugs often show first as a jump in the share of positive predictions for one partner or region:
+- **Fill defaults after the checks.** The field went missing, the pipeline filled it with 0, and the missing-rate column says +0.0%. Only the distribution check caught it. Check the raw values the partner sent.
+- **A huge PSI means buckets emptied.** Every live value fell into one bucket, so the number depends mostly on the floor for empty buckets: 9.6 here, 6.3 with a floor of 0.0001. Read anything far above 1 as "broken feed".
+- **Count features get few buckets.** `returns_6m` has so few distinct values that its deciles collapse into four buckets, and a feature constant in training always scores 0. Bucket counts and categories by value, with a bucket for "unseen".
+
+### Big samples: judge the size of the shift, not the p-value
+
+A test such as Kolmogorov-Smirnov (KS) asks whether two samples could come from the same distribution. At production volumes the answer is almost always no:
 
 ```python
-def rate_alerts(today, history, min_change=0.10):
-    """today/history: dict segment -> approval rate; history holds the 30-day average."""
-    return {s: (history[s], r) for s, r in today.items()
-            if s in history and abs(r - history[s]) > min_change}
+import numpy as np
+from scipy.stats import ks_2samp
+
+rng = np.random.default_rng(3)
+for n in [1_000, 100_000, 2_000_000]:
+    before = rng.lognormal(7.60, 0.7, n)    # basket values in rupees
+    after = rng.lognormal(7.62, 0.7, n)     # baskets about 2% larger
+    ks = ks_2samp(before, after)
+    print(f"{n:>9,} rows: p-value {ks.pvalue:.1g}, KS statistic {ks.statistic:.3f}")
+#     1,000 rows: p-value 1, KS statistic 0.019
+#   100,000 rows: p-value 2e-06, KS statistic 0.012
+# 2,000,000 rows: p-value 1e-128, KS statistic 0.012
 ```
 
-**A holdout for honest outcomes.** If the model blocks a transaction, you never learn whether it was fraud. Let a small random share (agreed with the business and risk teams, often well under 1%) skip the model's decision and go to normal handling or human review, and record the outcome:
+The shift is the same each time. The **KS statistic**, the largest gap between the two cumulative distributions, settles near 0.012, and the PSI of this shift is about 0.0008. Only the p-value changes with volume. So alert on effect sizes (PSI, the KS statistic or a distance measure) with agreed limits, never on p-values from millions of rows.
+
+Small samples have the opposite problem. In a simulation with no real change, segments of 200 applications scored a median PSI of 0.04, and one day in 10 scored above 0.075. Set a minimum segment size before a segment can alert. Also weigh drift by feature importance: a big shift in a feature the model barely uses may not matter.
+
+### Prediction checks
+
+Track the approval rate, average score and share near the cut-off by partner, city and channel. A jump in one segment is usually an upstream bug, visible the same day, weeks before any outcome. Log the model version and cut-off with every prediction: moving the cut-off or promoting a model moves approval rates too, and nobody should mistake your own change for drift.
+
+**Training-serving skew** is different from drift: your own code computes a feature differently at serving time than in training (the serving lesson covers why). To catch it, log the features the service used, recompute them offline for a sample of the same requests, and alert when they disagree. If a feature "drifts" on the day you deploy, suspect skew first.
+
+### Outcomes arrive late
+
+The lender's label is a 60-day default: a loan still unpaid 60 days after its due date. So the label exists only months after the decision, and the newest cohorts always look safer than they are. This is the label-delay trap from the classification lesson. Report default rates by approval month, only for cohorts whose labels have matured, and watch early proxies meanwhile: missed first instalments, partner complaints and manual overrides by the risk team.
+
+### Calibration: ranking fine, probabilities wrong
+
+When matured outcomes arrive, check two things separately: does the model still rank risky borrowers above safe ones (AUC), and do its probabilities match reality (calibration)?
 
 ```python
-import random
+import numpy as np
+import pandas as pd
+from sklearn.metrics import roc_auc_score
 
-def decide(txn, model_score, threshold=0.8, holdout_rate=0.005):
-    if random.random() < holdout_rate:
-        return {"action": "review", "holdout": True}       # outcome measured without the model's influence
-    return {"action": "block" if model_score > threshold else "allow", "holdout": False}
+def calibration_table(loans, bands=(0, 0.02, 0.04, 0.08, 1)):
+    by_band = loans.groupby(pd.cut(loans.p_default, bands), observed=True)
+    t = by_band.agg(loans=("defaulted", "size"),
+                    predicted=("p_default", "mean"), actual=("defaulted", "mean"))
+    return t.assign(predicted=(t.predicted * 100).round(1), actual=(t.actual * 100).round(1))
+
+rng = np.random.default_rng(11)                              # simulated matured cohorts
+p = np.clip(rng.beta(1.2, 40, 40_000), 0, 0.5)               # model's predicted default rate
+cohorts = {"Training period": rng.random(p.size) < p,
+           "June": rng.random(p.size) < np.clip(1.6 * p, 0, 1)}   # defaults 1.6x higher
+for name, defaulted in cohorts.items():
+    loans = pd.DataFrame({"p_default": p, "defaulted": defaulted})
+    print(name, f"AUC {roc_auc_score(loans.defaulted, loans.p_default):.3f}")
+    print(calibration_table(loans).to_string(), "\n")
 ```
 
-Measure precision and recall on the holdout to see how the model really performs as the world changes.
+In the training period, predicted and actual rates match (5.5% against 5.3% in the 4% to 8% band). In June the AUC is unchanged (0.734 then 0.739), but actual defaults are about 1.6 times the prediction: 8.6% against 5.5% in that band. The ranking holds; only the level moved, which does not need retraining. Recalibrate on the latest matured cohort, or move the reject cut-off so the real default rate there is back within the risk team's limit. If the AUC had fallen too, retrain.
 
-**Drift for LLM apps.** The same ideas apply to inputs (question length, language mix, topics) and outputs (refusal rate, answer length, citation rate, judge scores). A rising share of Hindi questions or a new topic cluster is drift that may need new documents or prompt changes, not retraining.
+### Feedback loops and a random bypass sample
+
+Rejected applicants never get a loan, so you never learn whether they would have repaid, and a retrained model learns only from people the old model approved. The fix is a **random bypass sample**: approve a small random share of would-be rejections anyway and record how they repay. This costs real money and touches credit policy, so the risk and compliance teams must agree the share, loan size and budget. (The experiment tracking lesson's "holdout" is a fresh evaluation set; this is a slice of live decisions the model does not control.)
+
+```python
+import hashlib
+
+def decide(customer_id, month, p_default, reject_above=0.08, bypass_rate=0.005):
+    if p_default <= reject_above:
+        return {"action": "approve", "bypass": False}
+    key = f"{customer_id}:{month}".encode()                  # new random set each month
+    if int(hashlib.sha256(key).hexdigest(), 16) % 10_000 < bypass_rate * 10_000:
+        return {"action": "approve", "bypass": True, "weight": 1 / bypass_rate}
+    return {"action": "reject", "bypass": False}
+```
+
+Hashing the customer id with the month gives a reapplying customer the same answer within a month and a fresh sample each month. Each sampled loan stands for 200 rejections (1 divided by 0.005), so weight its outcome by 200 when estimating default rates for all applicants. Approving only a band just above the cut-off is cheaper, but says nothing about the riskiest applicants.
+
+### Alerts, owners and runbooks
+
+| Signal | Threshold | Severity | Response |
+| --- | --- | --- | --- |
+| Error rate | Above 1% for 5 minutes | High | Page on-call; check the service |
+| Approval rate for a partner | Moves over 10 points against its baseline in a day | High | Check that partner's inputs; fallback if a feed is broken |
+| Feature missing rate | Doubles against baseline | Medium | Investigate the source |
+| PSI on a key feature | Above the agreed limit for 3 days, against the seasonal baseline | Medium | Review with the owner |
+| Default rate or calibration by segment | Outside the agreed band for two matured cohorts | Medium | Recalibrate or retrain |
+
+Every alert has one owner and a runbook: the first three things to check, how to switch to the fallback, and when to roll back. Keep the fallback tested (a simpler model without the troublesome feature, or rules) so containment takes minutes. Tooling can stay plain: service metrics in the platform's usual stack (for example Prometheus and Grafana), and a daily job, using Evidently or code like the above, writing drift, segment and calibration tables for dashboards and alerts.
+
+### Retraining and promotion
+
+Retrain on a schedule (monthly here), on a trigger (worse performance on matured labels), or both. A drift alert alone is not a trigger: broken feeds and seasons need no retraining. Each retrained model is a candidate. Score it and the current `champion` on the same fresh, matured data neither trained on; promote only if the gain is clear of noise, no segment gets worse beyond an agreed limit, and the owner signs off. Then shadow and canary. Rollback is moving the `champion` alias back.
+
+### Drift in LLM apps
+
+Watch inputs (question length, language mix, topics), outputs (refusal rate, citation rate) and judge-model scores on sampled live traces, as the tracing lesson describes. More Hindi questions may need new documents or prompts, not retraining. Pin the provider's model version, or behaviour can change with no code change.
 
 ## A worked example
 
-A Bengaluru BNPL (buy now, pay later) company's credit model approves small loans at checkout.
+The Bengaluru lender runs every check above: daily PSI for 40 features against both seasonal baselines, schema checks on each partner's payload, approval rates by partner and city, and default rate and calibration for matured cohorts.
 
-Monitoring dashboard and alerts:
+**Event 1: a broken feed.** The approval rate for one large e-commerce partner jumps from 61% to 79% overnight; other partners stay steady. That partner's drift report flags `returns_6m`: every value is 0, and the missing rate has not changed. The partner's app update renamed the field, and the pipeline filled 0. The model had learned that customers who rarely return orders repay more reliably, so every applicant looked safer. On-call switches that partner to the fallback model within two hours, the partner fixes its payload, and default-filling moves after the checks. Nobody retrains: nothing in the world changed.
 
-- Service: p95 latency and error rate.
-- Inputs: daily drift scores for 40 features against the training baseline; schema checks on each partner's payloads.
-- Predictions: approval rate by partner and city.
-- Performance: 60-day default rate by approval month and segment, as outcomes arrive.
+**Event 2: Diwali week.** Against the training baseline, `basket_value` has a PSI of 0.31 and electronics orders double. Against the same week last year, the PSI is 0.04 and approval rates are within 2 points, so the alert rule pages nobody. The team tags festival loans so their outcomes can be read separately as they mature.
 
-In March, the approval rate for one large e-commerce partner jumps from 61% to 79% overnight. Input drift shows the "device age" feature collapsed to zero for that partner: their app update stopped sending it, and the model read zero as "brand-new device", a low-risk signal. The team switches that partner to a fallback model without the feature within two hours, and the partner fixes its payload.
-
-Separately, a slow rise in defaults among first-time borrowers in tier-3 cities over four months triggers a retraining with recent data and a new feature for repayment behaviour on earlier small loans. The retrained model passes promotion checks and is rolled out through shadow and canary stages.
-
-A 2% random sample of borderline applicants is approved regardless of score, so the company keeps learning about the applicants the model would otherwise reject.
-
-| Event | Detected by | Response | Time |
-| --- | --- | --- | --- |
-| Partner approvals jumped from 61% to 79% | Approval-rate alert, then input drift | Fallback model for that partner | Two hours |
-| First-time tier-3 borrowers defaulting more | Performance by segment over four months | Retrained with a new feature, shadow then canary | Weeks |
+**Event 3: slow concept drift.** Over four months, matured cohorts of first-time borrowers in tier-3 cities default at 5.4% against 3.1% predicted. Their inputs barely moved (PSI under 0.05 on every key feature), and the AUC within the segment fell from 0.71 to 0.64, so the ranking itself got worse: concept drift. Collections notes show many had several small loans from other apps, which no feature captured. The team retrains with a new credit bureau feature, small loans opened in the last 90 days, and uses the bypass sample to check the candidate on applicants the old model rejected. It beats the champion on the same fresh months, then goes through shadow and canary.
 
 ## Common mistakes
 
 - **Monitoring only uptime.** A running model can be badly wrong.
-- **No baselines.** Drift needs something to compare with.
-- **Alerting on every small drift.** Set thresholds and severities, or alerts get ignored.
-- **Waiting for labels to notice problems.** Watch inputs and predictions daily.
-- **Ignoring feedback loops.** Keep unbiased samples for learning.
-- **Alerting on every PSI wobble**, which teaches people to ignore alerts.
-- **No holdout**, so outcomes only exist for cases the model allowed.
-- **Only monitoring inputs**, not prediction rates by segment.
+- **Only a training baseline**, so festivals and salary cycles fire alerts every year and people stop reading them.
+- **Alerting on p-values or tiny segments.** At large volumes everything is "significant"; in small segments noise looks like drift.
+- **Filling missing values before the checks**, which hides a broken feed.
+- **Reading immature cohorts as good news.**
+- **Retraining on every drift alert**, or when only calibration moved.
+- **Mistaking your own changes for drift.** Log the model version and cut-off with every prediction.
+- **No random bypass sample**, so outcomes exist only for people the model approved.
+- **Watching only overall numbers.** Drift usually starts in one partner, city or channel.
 
 ## When lighter monitoring is fine
 
-- **A model used once for a one-off analysis.**
-- **Low-impact recommendations** where people always decide, and errors are cheap.
-- **Stable inputs**, such as a fixed sensor in a controlled process, where error and range checks catch most problems.
+- **A model used once** for a one-off analysis.
+- **Low-impact recommendations** where people always decide and errors are cheap.
+- **Stable inputs**, such as a fixed sensor in a controlled process, where range checks catch most problems.
 
 ## From demo to production
 
-- **Save baselines** with every model version.
-- **Run drift and segment reports** daily, with agreed thresholds and owners.
-- **Keep a random holdout** where decisions hide outcomes, agreed with the business.
-- **Track performance as labels arrive**, by segment.
-- **Write runbooks** with fallback and rollback steps for each alert.
+- **Save baselines** with every model version, plus seasonal ones.
+- **Run daily reports** on raw inputs, with limits, minimum segment sizes and owners.
+- **Keep a random bypass sample**, agreed with risk and compliance.
+- **Track performance and calibration** as cohorts mature.
+- **Test the runbooks**, fallback and rollback included.
 
 ## Practice
 
-Read Evidently's introduction and the monitoring lessons in Made With ML and Google's Rules of ML.
+Read Evidently's introduction, the monitoring lessons in Made With ML, and Google's Rules of ML.
 
-1. Save baseline statistics from a training set, then simulate drift (shift one feature, break another) in a new batch and detect both with a drift report.
-2. Build a small dashboard of approval or positive-prediction rate by segment over simulated days.
-3. Write a one-page monitoring and retraining policy: what is checked, thresholds, who is alerted and what they do.
-4. Run drift_report on your baseline and the simulated batch, and check that the shifted feature is flagged and the stable ones are not.
+1. Run the drift report, then send the broken feature as missing instead of 0 and confirm the missing-rate column catches it.
+2. Simulate 60 days of approval rates for five partners, with a festival week that also happened last year. Show that the same-week-last-year baseline ignores the festival but still catches a broken feed.
+3. Run the calibration code, then also damage the ranking (for example, shuffle half the scores). Write the rule that decides between recalibrating and retraining.
+4. Write a one-page monitoring and retraining policy.
 
-For more depth, chapter 10 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers monitoring, drift and metrics for AI applications.
+For more depth, chapter 8 of Chip Huyen's *Designing Machine Learning Systems* (O'Reilly, 2022), "Data Distribution Shifts and Monitoring", covers the kinds of drift and how to detect them.
 
-**You are done when you can** show an alert caused by a simulated upstream bug and explain the runbook response.
+**You are done when you can** show an alert caused by a simulated upstream bug, show a seasonal shift that does not alert, and explain the runbook response for each.

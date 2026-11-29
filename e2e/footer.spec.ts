@@ -8,7 +8,7 @@ test("the footer keeps the six menu sections, then the copyright and the email, 
   const footer = page.getByRole("contentinfo");
   await footer.scrollIntoViewIfNeeded();
   // Phones: each section is a closed row, so the footer stays short.
-  for (const name of ["Learn", "Interview", "Career", "AI Studio", "Resources", "Company"]) {
+  for (const name of ["Learn", "Interview prep", "Career", "AI Studio", "Resources", "Company"]) {
     await expect(footer.getByRole("heading", { name, exact: true })).toBeVisible();
   }
   const company = footer.locator("summary", { hasText: "Company" });
@@ -32,10 +32,10 @@ test("on a laptop the footer shows every menu item in open columns (FT-2, FT-4)"
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/glossary");
   const footer = page.getByRole("contentinfo");
-  for (const name of ["Learn", "Interview", "Career", "AI Studio", "Resources", "Company"]) {
+  for (const name of ["Learn", "Interview prep", "Career", "AI Studio", "Resources", "Company"]) {
     await expect(footer.getByRole("heading", { name, exact: true })).toBeVisible();
   }
-  for (const name of ["Roadmaps", "Stay on track", "Mock interview", "Prep plan", "Questions", "Jobs and salaries", "Resume review", "Study from my notes & books", "AI tutor", "Code playground", "Pricing", "Courses", "Affiliate disclosure", "Meet the founder", "Contact"]) {
+  for (const name of ["Roadmaps", "Stay on track", "Mock interview", "Prep plan", "Questions", "Jobs and salaries", "Certifications", "Resume review", "Study from my notes & books", "AI tutor", "Code playground", "Pricing", "Courses", "Affiliate disclosure", "Meet the founder", "Contact"]) {
     await expect(footer.getByRole("link", { name, exact: true }), name).toBeVisible();
   }
   const axe = await new AxeBuilder({ page }).include("footer").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

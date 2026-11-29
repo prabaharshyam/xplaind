@@ -3,9 +3,9 @@ id: llm-judges
 level: P1
 theme: evals
 title: "LLM judges and their limits"
-outcome: "Use a model to grade answers, and check that its grades agree with a person's."
-answer: "An LLM judge is a model that grades another model's answers against a rubric. Before trusting it, check that its grades agree with a person's on a sample."
-why_it_matters: "Some qualities, such as tone or helpfulness, are hard to check with code, so teams use a model as a judge. Judges have known biases, and engineers who check them stand out."
+outcome: "Use a model to grade answers, measure how well its grades match people's, including the failures it misses, and control its known biases."
+answer: "An LLM judge is a model that grades another model's answers against a rubric. Trust it only after checking, on cases people graded, that it agrees with them and catches their failures."
+why_it_matters: "Some qualities, such as faithfulness or tone, are hard to check with code, so teams use a model as a judge. Judges have measured biases and blind spots, and engineers who can prove a judge works stand out."
 hours: 3
 gap_tags: [llm-judges]
 primary_resource: eugeneyan-llm-patterns
@@ -18,203 +18,257 @@ check:
   question_ids: [llm-judges-1, llm-judges-2, llm-judges-3]
 flashcards:
   - q: "What is an LLM judge?"
-    a: "A language model asked to grade another model's output against a rubric, used where code checks cannot judge."
+    a: "A language model asked to grade another model's output against a rubric, used where code checks cannot decide, such as faithfulness to a source or tone."
   - q: "What makes a good judge rubric?"
-    a: "One narrow, specific question at a time, a yes or no or small labelled scale, and a short reason asked for first."
+    a: "One narrow question at a time, a yes or no or a small labelled scale, a short example of pass and fail, and evidence asked for before the verdict."
   - q: "What must you give the judge?"
-    a: "The question, the output and the reference it needs: passages for faithfulness, expected answers, or the policy."
+    a: "The question, the output and the reference it needs: the source passages for faithfulness, the expected answer for correctness, or the policy for compliance."
   - q: "How do you check a judge before trusting it?"
-    a: "Have people grade 30 to 100 outputs with the same rubric and measure how often the judge agrees."
+    a: "Two people grade the same sample independently. Measure their agreement first, then compare the judge with their agreed labels: raw agreement, kappa, and how many of the failures it caught."
   - q: "What is position bias?"
-    a: "When comparing two answers, judges often favour one position. Swap the order and count only consistent verdicts."
+    a: "When comparing two answers, judges often favour one position. Run each pair in both orders, count a win only when both orders agree, and call the rest ties."
   - q: "What is length bias?"
-    a: "Judges tend to rate longer answers higher even when they are not better."
+    a: "Judges tend to prefer longer answers even when they are not better. Cap length with a code check, state in the rubric that length is not quality, and compare answers of similar length."
   - q: "When should code be used instead of a judge?"
-    a: "For exact values, JSON validity, required fields, word limits, citations present and banned phrases."
-  - q: "How can judge costs be kept down?"
-    a: "Use smaller models where agreement stays high, and run judges offline or on samples."
+    a: "For exact values, JSON validity, required fields, word limits, citations present and banned phrases. Code is free, fast and always consistent."
+  - q: "Why count failures, not just cases, in a calibration set?"
+    a: "The judge exists to catch failures. With 16 failures in 80 cases, catching 11 could mean a true catch rate anywhere from about 44% to 86%. Aim for 50 or more failures."
   - q: "Why is a judge 'a model plus a prompt'?"
-    a: "Change either the judge's model or its prompt and you have a different judge, so old and new scores are not comparable without recalibrating."
+    a: "Change either the judge's model or its prompt and you have a different judge, so old and new scores are not comparable until you rerun the calibration set."
   - q: "What does Cohen's kappa add to plain agreement?"
-    a: "It corrects for agreement expected by chance. If 90% of outputs pass, two graders who always say pass agree 90% of the time while knowing nothing."
+    a: "It removes agreement expected by chance. If 90% of outputs truly pass, a judge that always says pass agrees with people 90% of the time, yet its kappa is 0."
 exercise:
   title: "Fix the judge"
-  setup: "A Bengaluru support team uses a judge prompt: 'Rate this reply from 1 to 10 for quality.' Scores average 8.7 even for replies customers complained about. In A-versus-B tests, the judge picks reply A 68% of the time. Longer replies score higher. The judge also checks whether replies include the ticket number, which it gets wrong now and then."
+  setup: "A Bengaluru support team uses a judge prompt: 'Rate this reply from 1 to 10 for quality.' Scores average 8.7 even for replies customers complained about. In A-versus-B tests, the judge picks whichever reply is shown first 68% of the time. Longer replies score higher. The judge also checks whether replies include the ticket number, which it gets wrong now and then."
   questions:
     - q: "What is wrong with the rubric?"
-      a: "A vague 1-to-10 quality scale. Replace it with specific yes-or-no questions, such as 'Does the reply answer every question in the email?'"
-    - q: "How do you handle the 68% preference for A?"
-      a: "Position bias: run each comparison in both orders and count only verdicts that agree."
+      a: "A vague 1-to-10 quality scale. Replace it with narrow yes-or-no questions, such as 'Does the reply answer every question in the email?', each with a pass and a fail example."
+    - q: "How do you handle the 68% preference for the first reply?"
+      a: "Position bias: run each comparison in both orders, count a win only when both orders agree, and treat flips as ties."
     - q: "How do you handle the length effect?"
-      a: "Add a word limit checked by code, and a rubric line saying length is not a quality."
+      a: "Add a word limit checked by code, a rubric line saying length is not quality, and compare replies of similar length."
     - q: "What should check the ticket number?"
       a: "Code: a simple pattern match is exact, free and consistent."
 ask:
   - "How do I build a reliable LLM-as-a-judge?"
-  - "What biases do LLM judges have?"
+  - "What biases do LLM judges have, and how do I control them?"
   - "How many human grades do I need to calibrate a judge?"
 explain_in_interview:
-  answer: "An LLM judge is a language model asked to grade another model's output against a rubric, so you can evaluate open-ended answers like summaries at scale. It works best with one narrow question at a time, such as whether the answer contains any claim not supported by the passages, and with the reference material it needs. Before trusting it, people grade a sample of 30 to 100 outputs and you check the judge agrees. For example, a legal-tech startup in Chennai can use a judge to flag unsupported claims in judgment summaries. The limit is that judges have biases, such as favouring longer answers or the first answer shown, so use code wherever code can decide."
+  answer: "An LLM judge is a language model asked to grade another model's output against a rubric, so open-ended answers such as summaries can be evaluated at scale. It works best with one narrow question, such as whether the summary has any claim the source does not support. Before trusting it, two people grade a sample, and I compare the judge with their agreed labels using kappa and a count of the failures it missed, not raw agreement alone. For example, a Chennai legal-tech judge agreed 92.5% with lawyers but missed 5 of 16 bad summaries. Judges also favour longer answers and the first answer shown, so I use code wherever code can decide."
   follow_up: "How do you reduce position bias when a judge compares two answers?"
-  follow_up_answer: "Run the comparison twice with the answers swapped and average the results, or count it as a tie when the judge changes its mind. Then check agreement with human grades again."
+  follow_up_answer: "Run each comparison twice with the answers swapped. Count a win only when both orders pick the same answer, and call it a tie when the judge changes its mind. Report how many pairs flipped, and recheck the judge against human grades."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
-reviewed_on: 2026-11-08
+reviewed_on: 2026-11-29
 ---
 
 ## What it is
 
-An **LLM judge** is a language model asked to grade another model's output: "Is this answer faithful to the passages? Answer yes or no with a reason", or "Rate this reply from 1 to 5 against this rubric". Judges make it possible to evaluate open-ended outputs (summaries, explanations, replies) at scale, where code checks cannot.
+An **LLM judge** is a language model asked to grade another model's output. For example: "Does this summary contain any claim the judgment excerpt does not support? List them, then answer SUPPORTED or UNSUPPORTED." Judges make it possible to evaluate open-ended outputs, such as summaries, explanations and support replies, at a scale no team of people could read.
 
-But a judge is itself a model, with errors and biases. It must be checked before its scores are trusted.
+But a judge is itself a model, with errors and biases. Its scores mean something only after you measure how well they match careful human grading, and how many real failures it catches.
 
 ```flow
-Case | an excerpt and its summary -> Code checks | word limit 150? citation present? Exact and free
-Case -> Judge | "List unsupported statements, then SUPPORTED or UNSUPPORTED"
-Judge -> Calibration | 80 summaries graded by two lawyers; the judge agrees on 74: 92.5%
-Calibration -> Trusted for this rubric
-Judge -> Pairwise tests | show A, B and B, A; keep only consistent verdicts
+title: A judge you can trust
+Case | a judgment excerpt and its summary -> Code checks | word limit, citation present: exact and free
+Code checks -> Judge | one narrow question, evidence before verdict
+Judge -> Calibration | two lawyers grade the same cases first
+Calibration -[failures missed]-> Fix the rubric | read every miss
+Fix the rubric -> Fresh cases | measure again on cases not used for fixing
+Fresh cases -> Routine use | pin model and prompt, spot-check monthly
 ```
 
-This lesson follows a legal-tech startup in Chennai measuring whether its judgment summaries contain unsupported claims.
+This lesson follows a legal-tech startup in Chennai that wants to measure whether its summaries of court judgments contain unsupported claims.
 
 ## How it works
 
-**Write a narrow, specific rubric.** Judges do better on one clear question at a time ("Does the answer contain any claim not supported by the passages?") than on vague scales ("How good is this answer, 1 to 10?"). Prefer yes or no, or a small labelled scale, and ask for a short reason first.
+### Write a narrow rubric
 
-**Give the judge what it needs.** The question, the output, and the reference: retrieved passages for faithfulness, the expected answer for correctness, the policy for compliance.
+Judges do better on one clear question ("Does the answer contain any claim not supported by the passages?") than on a vague scale ("How good is this answer, 1 to 10?"). Prefer yes or no, or a small scale where every point is described, with one pass and one fail example. Ask for evidence first and the verdict last: it makes verdicts more consistent and disagreements easier to read.
 
-**Check agreement with people.** Have one or two people grade 30 to 100 outputs with the same rubric. Compare with the judge. If agreement is low, read the disagreements and fix the rubric or examples. Recheck after changing the judge's prompt or model.
+Give the judge the question, the output and the reference: the passages for faithfulness, the expected answer for correctness, the policy for compliance. Without a reference, it grades against its own memory.
 
-**Known biases.**
+### Pointwise or pairwise
 
-- *Position bias*: when comparing two answers, judges often favour the first (or second) shown. Swap positions and average.
-- *Length bias*: longer, more detailed answers tend to get higher scores even when not better.
-- *Self-preference*: models may rate outputs from their own family higher.
-- *Leniency*: judges are often too generous; calibrate with clearly bad examples.
+A **pointwise** judge grades one output on its own. Use it for release gates, regression tests and monitoring, where every output needs a grade you can count. A **pairwise** judge sees two outputs for the same input and picks the better one. Use it to choose between two prompts or models, since "which is better?" is easier to answer than "how good is this?". It costs two calls per pair, because you must run both orders.
 
-**Use code when code can decide.** Exact values, JSON validity, required fields, word limits, presence of a citation, banned phrases: these are better checked by code, which is free, fast and always consistent.
+### Known biases, and what the research found
 
-**Cost.** Judges add model calls per case. Use smaller models where agreement stays high, and run judges offline or on samples.
+| Bias | What it looks like | Evidence | Fix |
+| --- | --- | --- | --- |
+| Position | Picks the first (or second) answer shown | Wang and others (2023): with ChatGPT judging, reordering alone let Vicuna-13B "beat" ChatGPT on 66 of 80 questions | Run both orders; count only consistent wins |
+| Length | Prefers longer answers | Dubois and others (2024): removing the length effect raised AlpacaEval's rank correlation with human votes in Chatbot Arena from 0.94 to 0.98 | Word limit in code; rubric says length is not quality |
+| Self-preference | Rates its own outputs higher | Panickssery, Bowman and Feng (2024): GPT-4, GPT-3.5 Turbo and Llama 2 favoured their own summaries; the better a model recognised its own writing, the stronger the bias | Use a judge from a different family, and check it against people |
+| Leniency | Most outputs pass | Hada and others (2024): GPT-4 judges across eight languages leaned towards higher scores | Include clearly bad examples; ask for problems before the verdict |
 
-**Biases and their fixes:**
+Two more blind spots matter. Judges miss **subtle errors in fluent text**: a confident summary with the wrong year reads well, and a judge skimming for overall support passes it. Plant such errors in good outputs and count how many the judge catches. And judges are weaker in **Indian languages**. The Pariksha study (Watts and others, 2024) compared 90,000 human and 30,000 LLM evaluations across 10 Indian languages. Judges agreed with people reasonably well when comparing two answers, but less well when scoring one answer alone, especially in Bengali and Odia. If your users write in Tamil, Hindi or code-mixed Hinglish, calibrate on those outputs with native speakers.
 
-| Bias | What it looks like | Fix |
-| --- | --- | --- |
-| Position | Picks the first shown answer more often | Run both orders; keep consistent verdicts |
-| Length | Longer answers score higher | Word limit in code; rubric says length is not quality |
-| Self-preference | Rates its own family's outputs higher | Use a judge from a different family, or check against people |
-| Leniency | Most outputs pass | Include clearly bad examples; ask for problems before the verdict |
+Still, judges can work: Zheng and others (2023) found a GPT-4 judge agreed with human preferences over 80% of the time, about as often as people agreed with each other. You find out by measuring.
 
-**Computing agreement.** For a yes-or-no judge, agreement is the share of cases where the judge and the human label match. Look at the disagreements, not only the rate: if the judge passes outputs people fail, it is too lenient and real problems will slip through. Track the two kinds of disagreement separately, and aim for high agreement on the failures, since those are what the eval exists to catch.
+### Use code when code can decide
 
-**Writing the judge prompt.** State the one question, give the reference material, define pass and fail with one short example of each, and ask the judge to list evidence before answering. Asking for a reason first tends to make verdicts more consistent and makes disagreements easier to understand when you read them.
+Exact values, JSON validity, required fields, word limits, citations present, banned phrases: code checks these for free and the same way every time. Run code checks first and skip the judge for outputs that already fail them.
 
-**Choosing the judge model.** Start with a strong model to set the agreement level, then try a smaller, cheaper one on the same calibration set. If agreement stays within a couple of points, use the smaller one for routine runs and keep the strong one for spot checks. Pin the judge's model version like any other dependency: a silent model update can shift scores and make this month's numbers incomparable with last month's.
+### Check agreement with people
 
-**Where judges fit in the pipeline.** Run code checks first and skip the judge for outputs that already fail them, which saves calls. Run the judge on every case in offline evals, and on a small random sample of live traffic for online monitoring. Send judge failures in production to a review queue, where people confirm or overturn them, and add the confirmed ones to the test set.
+1. **Measure people against people first.** Two people grade the same cases independently. Their agreement is the practical bar: a judge that matches the agreed labels about as well as one grader matches the other is doing a human-level job. If the two people disagree a lot, the rubric is unclear; fix it first.
+2. **Agree the labels.** The graders settle each case they disagreed on. You compare the judge with these agreed labels.
+3. **Report three things, not one.** Raw agreement, **Cohen's kappa** (agreement corrected for chance), and the **confusion matrix**: failures caught, failures missed, and good outputs wrongly failed (false alarms). Raw agreement misleads when most outputs pass. If 90% truly pass, a judge that always says pass agrees 90% of the time with a kappa of 0.
+4. **Count failures, not just cases.** The catch rate is measured only on the failure cases. With 16 failures, catching 11 means a true rate anywhere from about 44% to 86%. Aim for at least 50 failures over time, adding confirmed ones from production and planted ones.
+5. **Read every disagreement.** The numbers say how much the judge is off; the cases say why.
 
-**A judge in code.** Ask for evidence first and a verdict last, as structured output, so verdicts are easy to count and reasons easy to read:
+For kappa, this course uses the Landis and Koch (1977) scale: 0.41 to 0.60 is moderate, 0.61 to 0.80 substantial, above 0.80 almost perfect. It is a convention, and two judges with the same kappa can make very different mistakes, so read the confusion matrix too.
+
+### Improve the judge without fooling yourself
+
+When disagreements show a pattern, fix the rubric, or add a few of them as examples in the judge prompt: they show the exact line the judge got wrong. But once you tune the judge on a set of cases, its score on those cases is no longer fair. Measure the new version on fresh cases, as with any test set.
+
+### A judge in code
+
+This judge asks for evidence first and a verdict last, and uses structured output to guarantee the shape (the *Get structured JSON output* lesson explains how that works). It runs with Anthropic's Python SDK; other providers have equivalents.
 
 ```python
 import json
 import anthropic
 
 client = anthropic.Anthropic()
-JUDGE_MODEL = "claude-sonnet-5-5"           # pin a dated version where offered
-JUDGE_PROMPT = """You check one thing: does the ANSWER contain any claim not supported by the PASSAGES?
-Ignore style, length and tone.
-PASS example: every number and fact in the answer appears in a passage.
-FAIL example: the answer gives a fee the passages never mention.
-Reply only with JSON: {"unsupported_claims": [...], "verdict": "pass" or "fail"}"""
+JUDGE_MODEL = "claude-sonnet-5-5"   # exact model id; store it with every score
+JUDGE_PROMPT = """You check one thing: does the SUMMARY contain any claim not supported by the EXCERPT?
+Ignore style, length and tone. Check every name, date, number and section of law.
+SUPPORTED example: every fact in the summary appears in the excerpt.
+UNSUPPORTED example: the summary names a section of an Act the excerpt never mentions.
+For each claim you doubt, quote the excerpt line that would support it, or write "none"."""
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "unsupported_claims": {"type": "array", "items": {"type": "string"}},
+        "verdict": {"type": "string", "enum": ["SUPPORTED", "UNSUPPORTED"]},
+    },
+    "required": ["unsupported_claims", "verdict"],
+    "additionalProperties": False,
+}
 
-def judge(question, passages, answer):
-    msg = f"QUESTION:\n{question}\n\nPASSAGES:\n{passages}\n\nANSWER:\n{answer}"
-    r = client.messages.create(model=JUDGE_MODEL, max_tokens=400, system=JUDGE_PROMPT,
-                               messages=[{"role": "user", "content": msg}])
-    text = "".join(b.text for b in r.content if b.type == "text")
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return {"verdict": "error", "raw": text}       # count these; do not guess
+def judge(excerpt, summary):
+    r = client.messages.create(
+        model=JUDGE_MODEL, max_tokens=4000, system=JUDGE_PROMPT,
+        messages=[{"role": "user", "content": f"EXCERPT:\n{excerpt}\n\nSUMMARY:\n{summary}"}],
+        output_config={"format": {"type": "json_schema", "schema": SCHEMA}},
+    )
+    if r.stop_reason != "end_turn":               # cut off or refused: count it, never guess
+        return {"verdict": "ERROR", "reason": r.stop_reason}
+    text = next(b.text for b in r.content if b.type == "text")
+    return json.loads(text)
 ```
 
-Use the structured-output features from that lesson when you need a guaranteed shape; the fallback above at least counts broken replies instead of hiding them.
+Count the errors: a judge that silently drops broken replies looks better than it is.
 
-**Agreement with people, in code.** Compare judge and human labels on the same cases, and correct for chance:
+### Agreement with people, in code
 
 ```python
-def agreement(human, judge):
-    """Two equal-length lists of 'pass' / 'fail'."""
-    n = len(human)
-    observed = sum(h == j for h, j in zip(human, judge)) / n
-    p_h, p_j = human.count("pass") / n, judge.count("pass") / n
-    expected = p_h * p_j + (1 - p_h) * (1 - p_j)
+import math
+
+def agreement(human, judge, bad="fail"):
+    """Two equal-length lists of 'pass' / 'fail' labels for the same cases."""
+    pairs = list(zip(human, judge))
+    n = len(pairs)
+    observed = sum(h == j for h, j in pairs) / n
+    p_h = sum(h != bad for h in human) / n          # share people passed
+    p_j = sum(j != bad for j in judge) / n          # share the judge passed
+    expected = p_h * p_j + (1 - p_h) * (1 - p_j)    # agreement by chance alone
     kappa = (observed - expected) / (1 - expected) if expected < 1 else 1.0
-    missed = sum(h == "fail" and j == "pass" for h, j in zip(human, judge))
-    return {"agreement": round(observed, 2), "kappa": round(kappa, 2), "failures_missed": missed}
+    failures = sum(h == bad for h in human)
+    caught = sum(h == bad and j == bad for h, j in pairs)
+    false_alarms = sum(h != bad and j == bad for h, j in pairs)
+    return {"agreement": round(observed, 3), "kappa": round(kappa, 2), "failures": failures,
+            "caught": caught, "missed": failures - caught, "false_alarms": false_alarms}
+
+def likely_range(k, n, z=1.96):
+    """Rough 95% range (Wilson interval) for k out of n; sensible even when n is small."""
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return round(centre - half, 2), round(centre + half, 2)
 ```
 
-Kappa above about 0.6 is usually workable and above 0.8 strong. Read every case in `failures_missed`: those are the problems the judge would let through.
+Pass the people's labels first. Use `agreement` on the two people too, and `likely_range(caught, failures)` to see how uncertain the catch rate is.
 
-**A judge is a model plus a prompt.** Change either and you have a new judge whose scores are not comparable with the old one's. Store the judge's model version and prompt version with every score, and when you change either, rerun it on the calibration set before trusting new numbers.
+### Running judges in production
 
-**Kinds of judges.** Besides a general model with a rubric, there are specialised ones: reward models trained to score outputs, small classifiers fine-tuned for one check (toxicity, faithfulness), and comparison judges that pick the better of two answers. Specialised judges are cheaper and more consistent for one narrow job; general judges are flexible and quick to start.
+**A judge is a model plus a prompt.** Change either and you have a new judge whose scores are not comparable with the old one's. Pin the exact model id (an alias can move to a newer model without warning), store the model and prompt versions with every score, and rerun the calibration set on every change.
 
-**Judges disagree with themselves.** Run the same judge twice on the same case and it may give different verdicts. Measure this on your calibration set; if more than a few percent flip, tighten the rubric, use temperature 0 where supported, or take the majority of three runs for close cases.
+**Choosing a cheaper judge.** Run a strong and a cheaper judge on the same calibration cases and compare them paired, as in the *Quality, cost and speed* lesson: count the cases only one of them got right. If the gap is smaller than 2 × √(their sum), it is a tie, and the cheaper judge can do routine runs. Check its missed failures separately.
+
+**Judges disagree with themselves.** Run the same judge twice and some verdicts flip. Some current models no longer let you set temperature, and even temperature 0 was never fully repeatable, so measure the flip rate. If more than a few percent flip, tighten the rubric or take the majority of three runs.
+
+**Where it runs.** On every case in offline evals, and on a random sample of live traffic. Send production failures to a review queue, and add confirmed ones to the calibration set.
+
+**Tools.** Open-source eval frameworks also run judges. Inspect, from the UK AI Security Institute (MIT licence), has built-in model-graded scorers such as `model_graded_qa`. DeepEval (Apache 2.0) has a `GEval` metric, where you write the criterion in plain English, based on the G-Eval method of Liu and others (2023). Whichever you use, the calibration against people is still your job.
+
+**Specialised judges**, such as reward models or small fine-tuned classifiers, are cheaper for one narrow check, and need the same calibration.
 
 ## A worked example
 
-A Chennai legal-tech startup summarises court judgments. They want to measure whether summaries contain unsupported claims.
+A Chennai legal-tech startup summarises court judgments for law firms. A summary that invents a date or a section is worse than none, so they want a judge that flags unsupported claims.
 
-- Judge prompt: "Here is a judgment excerpt and a summary. List any statement in the summary not supported by the excerpt. Then answer SUPPORTED or UNSUPPORTED."
-- Two lawyers grade 80 summaries. The judge agrees with them on 74 (92.5%).
-- In a separate comparison task (which of two summaries is better), the judge picked whichever was shown first 63% of the time. They switch to showing both orders and only counting consistent verdicts.
-- They also find the judge rated longer summaries higher. They add a code check for a 150-word limit and a rubric line saying length is not a quality.
+**Step 1: the lawyers first.** Two lawyers grade the same 80 summaries independently. Lawyer A passes 64 and lawyer B passes 66. They agree on 76 of 80 (95%). Chance agreement is 0.80 × 0.825 + 0.20 × 0.175 ≈ 0.695, so kappa is (0.95 − 0.695) ÷ (1 − 0.695) ≈ 0.84, almost perfect. The rubric is clear. They settle the 4 disagreements, which leaves 64 SUPPORTED and 16 UNSUPPORTED.
 
-The faithfulness judge now runs on every model or prompt change, and lawyers spot-check 20 cases a month.
+**Step 2: the judge, round 1.** The judge's first prompt is: "List any statement in the summary not supported by the excerpt. Then answer SUPPORTED or UNSUPPORTED." Compared with the agreed labels:
 
-| Finding | Fix | Result |
+| Round 1 | Judge: SUPPORTED | Judge: UNSUPPORTED |
 | --- | --- | --- |
-| Judge agreed with lawyers on 74 of 80 | None needed | Trusted for faithfulness |
-| Picked the first summary 63% of the time | Both orders, consistent verdicts only | Fair comparisons |
-| Rated longer summaries higher | 150-word limit in code; rubric line on length | Length no longer rewarded |
+| Lawyers: SUPPORTED (64) | 63 | 1 false alarm |
+| Lawyers: UNSUPPORTED (16) | 5 missed | 11 caught |
+
+Raw agreement is 74 of 80, or 92.5%. The judge passes 68 of 80, so chance agreement is 0.80 × 0.85 + 0.20 × 0.15 = 0.71, and kappa is (0.925 − 0.71) ÷ 0.29 ≈ 0.74: substantial. A team reporting only these two numbers would call the judge done. But it missed 5 of the 16 bad summaries. Those are the exact cases the judge exists to catch, and they would reach clients.
+
+**Step 3: read the misses.** All 5 are fluent summaries with one wrong detail: a wrong year, a section number the excerpt never gives, the parties swapped. The judge checked the overall story, not each fact. They switch to the prompt in the code above, which checks every name, date, number and section, and add two missed cases as fail examples.
+
+**Step 4: measure again on fresh cases.** They tuned the prompt on the first 80, so the lawyers grade 80 new summaries: 65 SUPPORTED and 15 UNSUPPORTED. The new judge catches 14 of the 15 and raises 5 false alarms. Raw agreement is again 92.5% and kappa is about 0.78, almost unchanged. But the errors have changed sides: 1 miss instead of 5, at the cost of 5 summaries a lawyer re-reads. For faithfulness, that is the right trade.
+
+With only 15 failures, 14 caught means a true catch rate from about 70% to 99%: good enough to use, not to stop checking. They keep adding confirmed failures until the set holds 50.
+
+**Step 5: a pairwise test.** Later a pairwise judge compares two summary prompts, shown in random order. On 100 pairs it picks the first summary 63 times. With no bias that would be about 50, give or take 10, so this is real position bias. Run in both orders, 21 pairs flip and count as ties. The judge also favours longer summaries, so they add a 150-word limit in code and a rubric line saying length is not quality.
+
+The judge now runs on every model or prompt change, with its model id and prompt version stored with each score. Lawyers spot-check 20 cases a month.
 
 ## Common mistakes
 
-- **Trusting a judge before checking agreement with people.**
+- **Trusting a judge before checking it against people.**
+- **Reporting only raw agreement.** Give kappa and the confusion matrix, and read every missed failure.
+- **Skipping the human-to-human check.** If two people disagree, the rubric is unclear, and no judge can fix that.
+- **Too few failures in the calibration set.** 80 cases with 16 failures gives a very rough catch rate.
+- **Measuring on the cases you tuned on.** Check every new judge prompt on fresh cases.
 - **Vague 1-to-10 scales.**
 - **Ignoring position and length bias.**
+- **Assuming an English calibration covers other languages.**
 - **Using a judge for things code can check.**
-- **Never rechecking after changing the judge.**
 - **Comparing scores from different judge versions.** Recalibrate first.
-- **Hiding unparseable judge replies.** Count them as errors and look at them.
-- **Only reporting agreement**, not chance-corrected agreement or missed failures.
+- **Hiding unparseable or cut-off judge replies.** Count them as errors.
 
 ## When not to use an LLM judge
 
 - **Code can decide**: exact values, formats, word counts, required fields, banned phrases.
 - **A reference answer exists and must match exactly**, such as a number or a category.
-- **High-stakes verdicts** that people must own, such as medical or legal correctness: use experts, and the judge only to prioritise their review.
-- **You have not checked agreement yet**: until you do, the judge's score is a guess.
+- **High-stakes verdicts** that people must own, such as medical or legal correctness. Use experts, with the judge only to prioritise their review.
+- **You cannot get human grades to calibrate it.** A score nobody can check should not drive decisions.
 
 ## From demo to production
 
-- **Pin the judge's model and prompt versions** and store them with every score.
-- **Keep a calibration set** of 50 to 100 human-graded cases and rerun it on every judge change.
-- **Track judge error and flip rates.**
-- **Send judge failures to human review** in production, and add confirmed ones to the test set.
-- **Budget judge cost** separately and sample live traffic rather than judging everything.
+- **Pin the judge's model id and prompt version**, store them with every score, and rerun the calibration set on every change.
+- **Grow the calibration set** to at least 50 confirmed failures, per language your users write in.
+- **Track the miss rate, false-alarm rate and flip rate**, not one agreement number.
+- **Budget judge cost** separately: sample live traffic, and remember a pairwise test costs two calls per pair.
 
 ## Practice
 
 Read the evaluation section of Eugene Yan's LLM patterns article linked below.
 
-1. Write a yes-or-no judge prompt for one quality of your app's outputs.
-2. Grade 30 outputs yourself and compute how often the judge agrees.
-3. Test for position bias in a pairwise comparison by swapping the order.
-4. Run the agreement function on your 30 graded outputs and read every failure the judge missed.
+1. Write a yes-or-no judge prompt for one quality of your app's outputs, with a pass and a fail example.
+2. Grade 30 outputs yourself, and have a colleague grade the same 30 blind. Run `agreement` on your two sets of labels.
+3. Agree the labels, run the judge, and report agreement, kappa, caught, missed and false alarms. Read every miss.
+4. Plant three subtle errors (a wrong number, name or date) in good outputs and see whether the judge catches them.
+5. Test for position bias by running every pair of a pairwise comparison in both orders.
 
 For more depth, chapter 3 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers AI as a judge: how it works, its biases and limits, and specialised judges.
 
-**You are done when you can** show your judge's agreement rate with human grades and one bias you found and handled.
+**You are done when you can** show your judge's agreement with human grades as kappa and a confusion matrix, explain its missed failures, and name one bias you found and handled.

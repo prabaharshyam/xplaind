@@ -17,7 +17,7 @@ import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniReview, MiniTutor }
 export const metadata: Metadata = pageMeta({
   title: "Xplaind Pro: Get Interview-Ready, with Proof, from ₹99",
   description:
-    "Roadmaps and lessons stay free with your account. Xplaind Pro adds mock interviews with a readiness score, AI project reviews, resume-to-job match, a verified certificate and an AI tutor in your language. 7 days for ₹99, 6 months for ₹999, 7-day refund.",
+    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. 7 days for ₹99, 6 months for ₹999, 7-day refund.",
   path: "/pricing",
   ownImage: true,
 });
@@ -91,8 +91,9 @@ export default function PricingPage() {
           Get interview-ready, with proof
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
-          Your roadmap and lessons stay free. Pro tells you when you are ready for interviews and gives you things to show a recruiter: a
-          readiness score, reviewed projects, a resume matched to the job and a certificate anyone can check. From {perDay(PLANS.pass_year)} a day.
+          Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume
+          matched to each job post. Also included: AI project reviews, a verified certificate, the AI tutor in your language and study from your notes. From{" "}
+          {perDay(PLANS.pass_year)} a day.
         </p>
         <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
           {["One payment, no auto-renewal", "Full refund within 7 days", "UPI, cards and net banking", "Price includes GST"].map((t) => (
@@ -164,7 +165,7 @@ export default function PricingPage() {
           })}
         </ul>
         {/* PAY-11: a small first purchase, for an interview this week. */}
-        <div className="mt-5 flex flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between md:px-8 dark:border-zinc-800 dark:bg-zinc-900">
+        <div id="week-pass" className="mt-5 flex scroll-mt-24 flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between md:px-8 dark:border-zinc-800 dark:bg-zinc-900">
           <div>
             <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
               {PLANS.pass_week.name}, {rupees(PLANS.pass_week.paise)}
@@ -198,7 +199,7 @@ export default function PricingPage() {
             label="What Pro gives you"
             cards={[
               {
-                // SE-16: the AI interviewer leads, as the thing people buy Pro for.
+                // SE-16: the AI interviewer leads, as the thing people buy Pro for; PS-5: the resume comes second.
                 id: "interview",
                 tab: "AI interviewer",
                 eyebrow: "AI interviewer · up to 4 a day",
@@ -214,6 +215,17 @@ export default function PricingPage() {
                 ),
               },
               {
+                id: "resume",
+                tab: "Resume",
+                eyebrow: `Resume review · up to ${TIER_LIMITS.pro.resume} a day`,
+                title: "A resume matched to the job",
+                text: "Line-by-line fixes and a match score against the job post.",
+                points: ["Fixes in order of importance", "The keywords the job asks for", "A LinkedIn headline and About section"],
+                cta: { href: "/ai/resume", label: "Review my resume" },
+                tone: "emerald",
+                visual: <MiniResume />,
+              },
+              {
                 id: "projects",
                 tab: "Project review",
                 eyebrow: "Project review",
@@ -227,17 +239,6 @@ export default function PricingPage() {
                     <MiniReview />
                   </div>
                 ),
-              },
-              {
-                id: "resume",
-                tab: "Resume",
-                eyebrow: `Resume review · up to ${TIER_LIMITS.pro.resume} a day`,
-                title: "A resume matched to the job",
-                text: "Line-by-line fixes and a match score against the job post.",
-                points: ["Fixes in order of importance", "The keywords the job asks for", "A LinkedIn headline and About section"],
-                cta: { href: "/ai/resume", label: "Review my resume" },
-                tone: "emerald",
-                visual: <MiniResume />,
               },
               {
                 id: "certificate",

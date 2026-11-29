@@ -511,6 +511,14 @@ describe("Week pass, referrals and funnel counts (PAY-11, RF-1, AN-1)", () => {
   it("funnel events outside the list are refused", async () => {
     expect((await fails(q("select public.funnel_bump('who_clicked')"))).code).toBe("23514");
   });
+
+  it("the positioning counts are accepted, still server only (PS-6)", async () => {
+    for (const e of ["interview_trial_done", "resume_check", "trial_upgrade_click"]) {
+      await q("select public.funnel_bump($1, '2026-11-29')", [e]);
+      expect((await q("select count from funnel_daily where day = '2026-11-29' and event = $1", [e])).rows[0].count).toBe(1);
+      expect((await fails(asUser(db.client, G, () => q("select public.funnel_bump($1)", [e])))).code).toBe(PERMISSION_DENIED);
+    }
+  });
 });
 
 describe("Interview readiness (IR-1)", () => {

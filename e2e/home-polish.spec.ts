@@ -25,10 +25,10 @@ test("the testimonials are a sideways row with short excerpts and a way to read 
   await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
 });
 
-test("the Stay on track card shows an example week, so it is not empty (BR-4)", async ({ page }) => {
+test("the weekly plan left the home deck for the menu (BR-4, PS-1)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Your week · 5 hours")).toBeVisible();
-  await expect(page.getByText("7 day streak")).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Features" }).getByRole("tab", { name: "Stay on track" })).toHaveCount(0);
+  await expect(page.locator('a[href="/plan"]').first()).toBeAttached();
 });
 
 test("roadmap, topic and project cards carry a line graphic, not just a small icon (BR-4)", async ({ page }) => {
@@ -129,15 +129,15 @@ test("the hero ticks are one tidy column on a phone, all starting at the same le
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   const items = page.getByRole("list", { name: "Why it is easy to start" }).getByRole("listitem");
-  await expect(items).toHaveCount(5);
+  await expect(items).toHaveCount(4); // PS-1: three ticks and "Interview this week?"
   const boxes = await items.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
   expect(new Set(boxes.map((b) => b.x)).size).toBe(1); // every row starts at the same left edge
-  expect(new Set(boxes.map((b) => b.y)).size).toBe(5); // and each sits on its own row
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(4); // and each sits on its own row
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.reload();
   const wide = await items.evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
-  expect(wide).toBeLessThan(5); // from 640 px they wrap in rows again
+  expect(wide).toBeLessThan(4); // from 640 px they wrap in rows again
 });
 
 test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {

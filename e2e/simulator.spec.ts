@@ -22,7 +22,7 @@ test("a typed mock interview ends with a report on key points", async ({ page })
     Math.random = () => 0.42;
   });
   await page.goto("/interview/simulator?path=genai-engineer");
-  await expect(page.getByRole("heading", { level: 1, name: "Mock interview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Rehearse your AI interview before the real one" })).toBeVisible();
   await expect(page.getByRole("combobox").first()).toHaveValue("genai-engineer"); // the Role list
   expect((await wcag(page)).violations).toEqual([]);
   await page.getByRole("radio", { name: "3" }).check({ force: true });

@@ -3,9 +3,9 @@ id: multimodal-rag
 level: P1
 theme: retrieval
 title: "Multimodal RAG"
-outcome: "Retrieve and answer over images, charts, tables, slides and scanned pages, either by converting them to text or by retrieving page images and answering with a vision-language model."
+outcome: "Retrieve and answer over images, charts, tables, slides and scanned pages, choosing per content type between converting to text and retrieving page images, and proving the choice on a golden set."
 answer: "Multimodal RAG answers questions over images, charts, slides and scans, either by converting them to text first or by retrieving page images and letting a vision model read them."
-why_it_matters: "Much of a company's knowledge is in slides, scanned forms, engineering drawings, charts and photos. Text-only RAG misses it or garbles it. Multimodal retrieval is now practical, and clients with visual documents will ask for it."
+why_it_matters: "Much of a company's knowledge sits in slides, scanned forms, drawings, charts and photos, often with Hindi, Gujarati or handwritten notes. Text-only RAG misses or garbles it. Clients with visual documents will ask for this, and the route you choose decides accuracy, storage and cost per question."
 hours: 3
 gap_tags: []
 primary_resource: hf-multimodal-rag
@@ -18,148 +18,156 @@ check:
   type: mcq
   question_ids: [multimodal-rag-1, multimodal-rag-2, multimodal-rag-3]
 flashcards:
-  - q: "What is multimodal RAG?"
-    a: "Retrieving and answering from content that is not plain text: slides, charts, tables, scans, diagrams and photos."
-  - q: "What are the two main approaches?"
-    a: "Convert visual content to text and use normal RAG, or retrieve page images directly and send them to a vision-language model."
-  - q: "What are the pros and cons of converting to text?"
-    a: "Cheap queries, works with any text model, easy to cite; but descriptions lose detail and you must decide in advance what matters."
-  - q: "What are the pros and cons of image retrieval?"
-    a: "Keeps layout, charts and visual detail without OCR errors; but larger indexes, more tokens and slower queries."
-  - q: "What is ColPali?"
-    a: "An approach that embeds page images directly for retrieval, without OCR."
-  - q: "Why be careful with chart readings?"
-    a: "Vision models can misread small text and numbers; cite the page and check key values against underlying data."
-  - q: "Why keep image resolution high enough?"
-    a: "Small labels, tags and handwriting disappear at low resolution, and the model cannot answer about them."
-  - q: "What must the golden set include for multimodal work?"
-    a: "Questions that need the visual content, so you can tell whether the multimodal route helped."
-  - q: "How do you send a page image to a vision model?"
-    a: "Render the page to an image, encode it, and include it as an image block in the message, alongside the question and an instruction to cite the page."
-  - q: "What does a multimodal embedding model let you do?"
-    a: "Put images and text into the same vector space, so a text question can retrieve the page image or photo that matches it."
+  - q: "What are the two routes in multimodal RAG?"
+    a: "Convert visual content to text (OCR, parsed tables, model-written descriptions) and run normal RAG, or index page images, retrieve the best pages and let a vision-language model read them. Most real systems route each content type to one or the other."
+  - q: "When does the convert-to-text route win?"
+    a: "When users search exact wording or numbers: scanned forms, contracts, rent tables. Queries are cheap, any text model works and citations are easy. It loses detail you did not think to describe."
+  - q: "When does the image route win?"
+    a: "When the answer lives in layout or pixels: charts, piping diagrams, photos, slides. It costs more image tokens per question and needs a bigger index."
+  - q: "How does a page retriever such as ColPali score a page?"
+    a: "It keeps many vectors per page, one per image patch. Each query token finds its best-matching patch, and the page score is the sum of those best matches. This is called late interaction, or MaxSim."
+  - q: "What is the storage cost of late interaction, and how do teams cut it?"
+    a: "About a thousand 128-dimension vectors per page instead of one, so tens of times more storage. Teams pool vectors for a fast first-stage shortlist and rescore only the shortlist with the full vectors."
+  - q: "How does Anthropic count image tokens (checked November 2026)?"
+    a: "One token per 28 x 28 pixel patch. On Claude 4.7 and later, images are shrunk to at most 2,576 px on the long edge and 4,784 tokens. A 1000 x 1000 image is 1,296 tokens. Pixel dimensions set the cost, not file size."
+  - q: "How do you check a table extracted from a scan?"
+    a: "Compare the row count with the page, check that columns add up to the printed totals, and confirm headers survive on every page of a multi-page table. Merged cells and page breaks are where rows go missing."
+  - q: "What goes in a golden set for Indian documents?"
+    a: "Separate slices for printed English, printed Hindi or Gujarati, mixed-script forms and handwriting, each with questions that need that content. Report accuracy per slice, because an overall score hides the weak one."
+  - q: "Why check stop_reason when a model describes a page?"
+    a: "If it is max_tokens, the description was cut off, often mid-table, and rows are silently lost. Raise the limit or split the page into two crops and describe each."
+  - q: "How should answers show their evidence?"
+    a: "Show the page thumbnail with the page number beside the answer, and link to the source spreadsheet where a chart's numbers came from one. Users can then catch misread digits."
 exercise:
   title: "Choose the route"
-  setup: "A Bengaluru real-estate investment firm wants an assistant over 2,000 documents: quarterly investor decks with charts, scanned lease agreements, site inspection photos, and Excel-generated PDF tables of rents. Analysts ask questions like 'what was occupancy in the Q2 chart for the Whitefield park?' and 'what is the lock-in period in the lease for unit 4B?'"
+  setup: "A Bengaluru real-estate investment firm wants an assistant over 2,000 documents: quarterly investor decks with charts, scanned lease agreements (some with handwritten Kannada notes in the margins), site inspection photos, and Excel-generated PDF tables of rents. Analysts ask questions like 'what was occupancy in the Q2 chart for the Whitefield park?' and 'what is the lock-in period in the lease for unit 4B?'"
   questions:
-    - q: "Which route suits the scanned leases?"
-      a: "Convert to text with OCR, because analysts search clause text and need exact wording and citations."
+    - q: "Which route suits the scanned leases, and what extra test do they need?"
+      a: "OCR to text, because analysts search clause wording and need exact citations. Add a golden-set slice for the handwritten Kannada margin notes and measure it separately; send pages that fail it to a person."
     - q: "Which route suits the investor deck charts?"
-      a: "Image retrieval with a vision-language model, citing the slide, and checking key values against the source spreadsheets where they exist."
+      a: "Image retrieval with a vision-language model, showing the slide thumbnail, and checking key values against the source spreadsheets where they exist."
     - q: "How should the rent tables be handled?"
-      a: "Extract them into structured text with headers kept for each row, not as images."
-    - q: "How would you decide the split with evidence?"
-      a: "Build a golden set with questions per content type, run both routes, and compare accuracy, latency and cost by type."
+      a: "They are born-digital, so extract the table text directly (no OCR) into rows that keep their headers, then check row counts and that rents add up to the printed totals."
+    - q: "How would you decide and defend the split?"
+      a: "Build a golden set with questions per content type, run each route, then rerun the routed hybrid on the same questions, comparing accuracy, latency and cost per question by type."
 ask:
   - "How do I build RAG over PDFs with charts and images?"
-  - "What is a vision-language model?"
+  - "How does ColPali's late interaction work, and how much storage does it need?"
   - "Should I OCR documents or use image embeddings?"
+  - "How do I test OCR on Hindi, Gujarati or handwritten pages?"
 explain_in_interview:
-  answer: "Multimodal RAG answers questions from content that is not plain text, such as scans, slides, charts and photos. There are two routes. You can convert everything to text first, using OCR and a vision-language model to describe charts and photos, then run normal RAG. Or you can index each page as an image, retrieve the most relevant pages and send them to a vision-language model to answer. For example, a chemicals manufacturer in Vadodara can let engineers search 15 years of maintenance reports full of photos and diagrams. The trade-off is that text conversion is cheap but loses detail, while image retrieval keeps detail but costs more per query."
+  answer: "Multimodal RAG answers questions from content that is not plain text, such as scans, slides, charts and photos. There are two routes. You can convert everything to text, using OCR, table extraction and a vision-language model to describe charts and photos, then run normal RAG. Or you can index page images with a retriever such as ColPali, which keeps many vectors per page, and send the best pages to a vision-language model. For example, a chemicals manufacturer in Vadodara can let engineers search 15 years of maintenance reports. I route by content type, OCR for forms and images for diagrams, and prove the split on a golden set scored per type."
   follow_up: "How would you let users check a multimodal RAG answer?"
-  follow_up_answer: "Show the page thumbnail or image the answer came from, with the page reference, next to the answer. Users can then see the chart or photo themselves instead of trusting a description."
+  follow_up_answer: "Show the page thumbnail the answer came from, with the page number, next to the answer, and link the source data behind any chart. Users then see the evidence instead of trusting a description, and a button to flag misread numbers feeds the test set."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
-reviewed_on: 2026-11-09
+reviewed_on: 2026-11-29
 ---
 
 ## What it is
 
-**Multimodal RAG** retrieves and answers from content that is not plain text: slides, charts, tables, scanned pages, diagrams and photos. There are two main approaches:
+**Multimodal RAG** retrieves and answers from content that is not plain text: slides, charts, tables, scanned pages, diagrams and photos. A **vision-language model (VLM)** is a model that takes images as well as text, such as Claude or an open model like Qwen2-VL. There are two routes:
 
-- **Convert to text, then use normal RAG.** OCR scans, describe images and charts with a vision-language model, extract tables to text, and index everything as text. Simple and compatible with existing pipelines.
-- **Retrieve images directly.** Index each page as an image using a multimodal embedding model (approaches such as ColPali embed page images without OCR), retrieve the most relevant page images, and send them to a **vision-language model** to answer.
-
-Many systems combine them.
+- **Convert to text, then use normal RAG.** Run OCR on scans, extract tables, ask a VLM to describe charts and photos, and index everything as text. Simple, cheap per question, and it fits existing pipelines.
+- **Retrieve page images.** Embed each page as an image with a page retriever, retrieve the most relevant page images for a question, and send them to a VLM to answer.
 
 ```flow
 title: Convert to text: cheap, normal RAG
 Scan -[OCR]-> Text index
-Chart -[a VLM describes it]-> Text index
-Table -[extract]-> Text index
+Table -[extract and check totals]-> Text index
+Chart or photo -[a VLM describes it]-> Text index
 Text index -> A normal RAG answer
 ```
 
 ```flow
-title: Retrieve images
-Page -[render]-> Image -[multimodal embedding]-> Image index
-Question -[embed]-> Top 3 page images
-Image index -> Top 3 page images
-Top 3 page images -> A vision-language model answers from the images
+title: Retrieve page images
+Page -[render]-> Image -[page retriever]-> Image index
+Question -[embed]-> Image index
+Image index -[top 3 pages]-> A vision-language model answers
 ```
 
-A hybrid uses OCR text for forms and image retrieval for photos, diagrams and slides, and shows the page thumbnail with each answer so it can be checked.
+Most real systems are a **hybrid**: each content type goes down the route that suits it, and every answer shows the page thumbnail so people can check it.
 
-This lesson follows a chemicals manufacturer in Vadodara whose engineers query 15 years of maintenance reports full of scans, photos and diagrams.
+This lesson follows a chemicals manufacturer in Vadodara whose engineers query 15 years of maintenance reports: scanned forms with handwritten Gujarati remarks, equipment photos, piping diagrams and slide decks.
 
 ## How it works
 
-**Convert-to-text route.**
+### Route 1: convert to text
 
-- Charts and diagrams: ask a vision-language model for a detailed description, including axis labels, values and trends, and store it with the page reference.
-- Tables in images: extract them into structured text.
-- Photos: caption them with what matters for the use case ("rust on the flange joint, upper left").
+**Check for a text layer first.** Many "scanned" PDFs are really born-digital, and PyMuPDF's `page.get_text()` returns their text exactly, with no OCR errors. Only pages that come back empty need OCR.
 
-Pros: cheap queries, works with any text model, easy to filter and cite. Cons: descriptions lose detail, and you must decide in advance what matters.
+**Then choose a parser for each kind of page:**
 
-**Image-retrieval route.**
+| Parser | Good at | Typical failure | Cost |
+| --- | --- | --- | --- |
+| Classic OCR engine (for example Tesseract) | Clean printed text, runs locally | Handwriting, stamps, tables flattened into lines | Lowest |
+| Layout-aware parser (for example Docling) | Reading order, headings, table structure, export to Markdown or JSON | Unusual layouts, complex merged cells | Low, local |
+| VLM transcription (a page image in, Markdown out) | Messy layouts, tables, mixed text and figures | Skipped lines, or text "corrected" into something the page never said | Highest per page |
 
-- Render each page or slide as an image.
-- Embed it with a multimodal retrieval model.
-- At query time, embed the question, retrieve the top pages and pass the images to a vision-language model with the question.
+A VLM parser reads layout better than classic OCR, but its errors look fluent. Compare its output with OCR text on a sample of pages: a large gap in character count or numbers usually means skipped or invented lines.
 
-Pros: keeps layout, charts and visual details; no OCR errors. Cons: larger indexes, image inputs cost more tokens and take longer, and fewer tools support it.
+**Charts, diagrams and photos** get a VLM description written for the questions users will ask, not a general caption. For a chart: title, axes, units, every labelled value and the trend. For a piping diagram: equipment tags, valve states and connections. Store the page number with every description. A focused prompt, tested against the golden set, closes much of the gap with the image route at a fraction of the query cost.
 
-**Evaluation.** Build a golden set with questions that need the visual content ("What was the Q3 value in the revenue chart?", "Which valve is shown open in the photo?") and compare routes.
+### Tables: extract, then check
 
-**Practical cautions.** Vision models can misread small text and numbers in charts; ask for citations to the page and, where numbers matter, check them against the underlying data if it exists. Keep images at sufficient resolution.
+Tables fail quietly. For born-digital PDFs with ruled tables, PyMuPDF's `page.find_tables()` can export Markdown, but check its columns on each new report format. Docling recovers table structure from more layouts. For scanned tables, ask a VLM for a Markdown table and copy numbers exactly. Keep the column headers with every row you index, as the vectorless retrieval lesson explains.
 
-**Choosing by content type:**
-
-| Content | Better route | Why |
-| --- | --- | --- |
-| Text-heavy scans and forms | OCR to text | Exact wording, cheap, searchable |
-| Tables | Extract to structured text | Rows and headers kept for precise answers |
-| Charts | Image route, or a careful description | Values and trends live in the picture |
-| Diagrams and drawings | Image route | Labels, positions and connections matter |
-| Photos | Image route | Detail is hard to predict in a caption |
-| Slides | Image route | Layout carries meaning |
-
-**Writing descriptions that help.** If you use the text route for visuals, ask the vision model for what users will ask about, not a general caption. For a chart: title, axes, units, every labelled value and the main trend. For a piping diagram: equipment tags, valve states and connections. Store the page number with every description. A focused description prompt, tested on a few pages against the golden set, can close much of the gap with the image route at a fraction of the query cost.
-
-**Showing the evidence.** With visual content, a citation is more useful as a thumbnail of the page or slide. Engineers and analysts can glance at the image and confirm the answer, which also catches the model's occasional misreadings of small numbers.
-
-**Render pages and describe visuals in code.** PyMuPDF turns PDF pages into images; a vision model describes them with a focused prompt:
+Then check the result. Rows go missing at merged cells and page breaks, and a multi-page table often loses its header on page two. A simple test catches most of it:
 
 ```python
-import base64
-import fitz                                      # PyMuPDF
-import anthropic
+def check_table(rows, printed_total, column):
+    """The parsed rows must add up to the total printed on the page."""
+    found = sum(float(r[column].replace(",", "")) for r in rows)
+    expected = float(printed_total.replace(",", ""))
+    return "ok" if abs(found - expected) < 0.5 else f"{column}: rows add to {found:,.0f}, page says {expected:,.0f}"
 
-client = anthropic.Anthropic()
-CHART_PROMPT = ("Describe this page for search. For each chart: title, axes and units, every labelled value, "
-                "and the main trend. For tables: headers and every row. Quote numbers exactly as shown.")
-
-def page_images(pdf_path, dpi=150):
-    doc = fitz.open(pdf_path)
-    for i, page in enumerate(doc, start=1):
-        yield i, page.get_pixmap(dpi=dpi).tobytes("png")
-
-def describe(png_bytes):
-    r = client.messages.create(
-        model="claude-sonnet-5-5", max_tokens=800,           # check the docs for current names
-        messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": "image/png",
-                                         "data": base64.b64encode(png_bytes).decode()}},
-            {"type": "text", "text": CHART_PROMPT}]}])
-    return "".join(b.text for b in r.content if b.type == "text")
-
-# Text route: store describe(png) with the page number, and index it like any other chunk.
+rows = [{"Rent": "1,20,000"}, {"Rent": "85,000"}]      # one row was lost at a page break
+print(check_table(rows, "2,95,000", "Rent"))
 ```
 
-At answer time, the same image block format lets you send the top retrieved page images with the question for the image route.
+Also compare the row count with the page, and flag tables that fail for a person to fix.
 
-**Retrieve images with text queries.** A multimodal embedding model places images and text in one space:
+### Indian scripts and handwriting
+
+OCR quality varies most here, and Indian clients raise it first. Tesseract ships trained data for Hindi, Gujarati, Tamil, Bengali and other Indian languages, but a language list is not a quality guarantee. Mixed-script forms need both languages named (for example `-l guj+eng`). Handwriting is hard for engines trained on print, and VLMs misread it too.
+
+So test it. Give the golden set separate slices for printed English, printed Gujarati or Hindi, mixed-script forms and handwriting, and report each slice separately. Also plan for the query language: engineers may ask in English about a Gujarati remark. Store the original text for citation and an English translation beside it for search, or use an embedding model that handles both languages.
+
+### Route 2: retrieve page images
+
+Render each page as an image, embed it with a page retriever, and send the top pages to a VLM with the question. Layout, charts and drawings stay exactly as they are.
+
+### How page retrievers such as ColPali work
+
+A normal embedding model turns a chunk into **one vector**. ColPali, built on the PaliGemma-3B vision-language model, keeps **many vectors per page**: one 128-dimension vector for each small patch of the page image, about a thousand per page. The question is split into tokens, and each token gets its own vector too.
+
+Scoring is **late interaction**, also called **MaxSim**: each query token finds the page patch it matches best, and the page score is the sum of those best matches. "Valve", "V-12" and "open" can each match a different spot on a diagram, which a single vector averaged over the whole page would blur.
+
+```python
+import numpy as np
+
+def maxsim(query_vecs, page_vecs):
+    # Each query token keeps its best-matching patch; add those best scores.
+    return float((query_vecs @ page_vecs.T).max(axis=1).sum())
+
+rng = np.random.default_rng(0)
+unit = lambda x: x / np.linalg.norm(x, axis=-1, keepdims=True)
+pages = [unit(rng.normal(size=(1024, 128))) for _ in range(3)]       # 3 pages of patch vectors
+query = unit(pages[2][[10, 500, 900]] + 0.05 * rng.normal(size=(3, 128)))  # 3 tokens that match page 3
+print([round(maxsim(query, p), 2) for p in pages])                   # page 3 scores far higher
+```
+
+**What it costs to store.** For an illustrative archive of 40,000 pages, about 1,024 vectors of 128 numbers at 2 bytes each is roughly 10.5 GB. One 1,024-dimension vector per page at 4 bytes would be 0.16 GB. That gap is the main engineering decision on this route:
+
+- **Use a store with multi-vector support.** Qdrant, for example, has multi-vector fields scored with MaxSim.
+- **Shortlist, then rescore.** Qdrant's tutorial pools each ColPali page down to 32 vectors (0.66 GB at 4 bytes for the same archive), retrieves a shortlist with those, then rescores only the shortlist with the full vectors. You can do the same by rescoring the top 50 pages from any single-vector index in your own code.
+- **Pool similar patches.** The ColPali project reports that hierarchical token pooling with a pool factor of 3 removes 66.7% of the vectors and keeps 97.8% of retrieval performance.
+
+The same 2 to 4 billion parameter model must embed every question, so plan a GPU for queries, not only for indexing. And check licences: the original ColPali checkpoints carry the Gemma licence, while the ColQwen2 checkpoints are Apache 2.0.
+
+### Photos: a general image-text model
+
+For photos, a general model such as CLIP puts images and text in one space:
 
 ```python
 from PIL import Image
@@ -171,74 +179,141 @@ q = clip.encode(["rust on a flange joint"], normalize_embeddings=True)[0]
 best = (img_vecs @ q).argsort()[::-1][:5]
 ```
 
-General models like this work for photos. For document pages full of text and charts, models trained for page retrieval (the ColPali family is a well-known example) do much better; test both on your golden set.
+For pages full of text and charts, a page retriever does far better; test both.
 
-**Image tokens cost money.** A page image sent to a vision model is billed as many tokens, roughly in proportion to its size. Send the top two or three pages, not ten, crop to the relevant region when you can, and choose a resolution where small numbers are still readable. Measure cost per question for each route.
+### What an image costs
 
-**Check numbers read from images.** Vision models sometimes misread small digits in charts and scans. Where the underlying data exists (the spreadsheet behind a chart), link to it and compare; otherwise show the page thumbnail with the answer so users can check.
+Anthropic's vision documentation (checked 29 November 2026) bills one token per 28 x 28 pixel patch. Claude 4.7 and later models, including Claude Sonnet 5.5, shrink any image to at most 2,576 px on the long edge and 4,784 tokens; older models stop at 1,568 px and 1,568 tokens. Other providers count image tokens differently, so check theirs.
 
-**Try it in your browser.** Image inputs cost tokens by size. Estimate the cost of sending page images at different sizes.
+**Try it in your browser.** Estimate the cost of an A4 page at three resolutions:
 
 ```python
-def image_tokens(width, height):
-    return (width * height) / 750                 # a common rule of thumb; check your provider's docs
+import math
 
-for w, h in [(1600, 2000), (1000, 1250), (800, 1000)]:
-    t = image_tokens(w, h)
-    print(f"{w}x{h}: about {t:,.0f} tokens per page, {3 * t:,.0f} for three pages")
+def tokens(w, h):
+    return math.ceil(w / 28) * math.ceil(h / 28)
+
+def fits(w, h, edge, cap):
+    return math.ceil(w / 28) * 28 <= edge and math.ceil(h / 28) * 28 <= edge and tokens(w, h) <= cap
+
+def billed_tokens(w, h, edge=2576, cap=4784):     # limits for Claude 4.7 and later
+    if fits(w, h, edge, cap):
+        return tokens(w, h)
+    long_side, short_side = max(w, h), min(w, h)
+    lo, hi = 1, long_side                        # shrink the long side until the image fits
+    while lo + 1 < hi:
+        mid = (lo + hi) // 2
+        short = max(round(mid / (long_side / short_side)), 1)
+        lo, hi = (mid, hi) if fits(mid, short, edge, cap) else (lo, mid)
+    return tokens(lo, max(round(lo / (long_side / short_side)), 1))
+
+PRICE = 2.00 / 1_000_000                         # Claude Sonnet 5.5 input, USD per token, Nov 2026
+for dpi, w, h in [(100, 827, 1170), (150, 1240, 1755), (200, 1653, 2339)]:   # PyMuPDF's A4 sizes
+    t = billed_tokens(w, h)
+    print(f"{dpi} dpi ({w}x{h}): {t:,} tokens a page; three pages ${3 * t * PRICE:.4f}")
 ```
+
+At 150 dpi a page is 2,835 tokens; at 200 dpi it is shrunk and capped at 4,756, so rendering higher only adds upload time. Three ways to spend fewer tokens: send the top two or three pages, not ten; **crop** to the region that matters (PyMuPDF's `get_pixmap` takes a `clip` rectangle, and Docling gives each table and figure a bounding box); and pick the lowest resolution at which your smallest needed labels stay readable. Compressing the file does not help, because pixels set the cost. Claude also accepts a whole PDF, but then pages are rendered on Anthropic's side at a size you do not control.
+
+### Describe pages in code
+
+```python
+import base64
+import anthropic
+import pymupdf
+
+client = anthropic.Anthropic()
+PROMPT = ("Describe this page for search. Charts: title, axes, units, every labelled value, the trend. "
+          "Tables: a Markdown table with every row. Photos and diagrams: equipment tags, valve states, "
+          "connections. Copy numbers exactly; write 'unreadable' instead of guessing. Keep Gujarati or "
+          "Hindi text in its own script and add an English translation.")
+
+def page_png(doc, page_no, dpi=150, clip=None):     # clip: a pymupdf.Rect to crop one region
+    return doc[page_no - 1].get_pixmap(dpi=dpi, clip=clip).tobytes("png")
+
+def describe(png):
+    r = client.messages.create(
+        model="claude-sonnet-5-5", max_tokens=8000,  # model name as of November 2026
+        output_config={"effort": "low"},
+        messages=[{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                         "data": base64.b64encode(png).decode()}},
+            {"type": "text", "text": PROMPT}]}])
+    if r.stop_reason == "max_tokens":                # cut off, probably mid-table: rows lost
+        raise ValueError("truncated: split the page in two with clip, or raise max_tokens")
+    if r.stop_reason == "refusal":
+        raise ValueError("declined: send this page to a person")
+    return "".join(b.text for b in r.content if b.type == "text"), r.usage.input_tokens
+```
+
+Store each description with its page number and prompt version, and compare the returned token count with the estimator. At answer time, the same image block sends the top retrieved pages with the question.
+
+### Choosing by content type
+
+| Content | Better route | Why |
+| --- | --- | --- |
+| Text-heavy scans and forms | OCR to text | Exact wording, cheap, searchable |
+| Tables | Extract to structured text, then check totals | Rows and headers kept for precise answers |
+| Charts | Image route, or a careful description | Values and trends live in the picture |
+| Diagrams and drawings | Image route | Labels, positions and connections matter |
+| Photos | Image route | Detail is hard to predict in a caption |
+| Slides | Image route | Layout carries meaning |
+
+Decide with a **golden set** that has questions per content type ("What was the Q3 value in the revenue chart?", "Which valve is shown open in the photo?"), and score every route on it.
 
 ## A worked example
 
-A Vadodara chemicals manufacturer wants its plant engineers to query 15 years of maintenance reports: scanned forms, photos of equipment, piping diagrams and slide decks from root-cause reviews.
+The Vadodara team writes 60 golden questions: 20 on scanned forms, 25 on photos and diagrams, 15 on slides. They score each route, then rerun the routed hybrid on the same 60 questions. The numbers below are illustrative, and so are the costs, which use Claude Sonnet 5.5 prices as of November 2026 and an illustrative ₹94 to the dollar.
 
-You test both routes on 60 questions:
+| Route on 60 questions | Forms (20) | Photos and diagrams (25) | Slides (15) | Overall | Cost per question |
+| --- | --- | --- | --- | --- | --- |
+| Convert to text | 17 | 9 | 9 | 35 (58%) | About ₹0.94 |
+| Image retrieval | 14 | 22 | 11 | 47 (78%) | About ₹2.03 |
+| Hybrid, rerun | 17 | 21 | 11 | 49 (82%) | About ₹1.67 |
 
-- *Convert to text*: OCR for forms, model-written descriptions for photos and diagrams. 58% correct. Failures: descriptions missed the detail engineers asked about, such as which valve tag was circled.
-- *Image retrieval*: page images embedded with a multimodal retriever; top three pages sent to a vision-language model. 79% correct. Failures: tiny handwritten notes on scans.
+**Where each route failed.** The text route's descriptions missed details engineers asked about, such as which valve tag was circled. The image route lost on forms: faint handwritten Gujarati remarks were unreadable at 150 dpi, while OCR at 300 dpi read some of them.
 
-You ship a hybrid: scanned forms go through OCR (their text fields are what engineers search), while photos, diagrams and slides are retrieved as images. Answers show the page thumbnail so engineers can check. Query cost is about four times the text-only route, which the client accepts for the jump in accuracy on the questions that matter most to them.
+**Why the hybrid is not simply the best of both.** A router sends each question to a route by the content type of the documents it targets. In the rerun it sent one diagram question to the text index, so photos and diagrams scored 21, not 22. The three form questions it still fails are all handwritten remarks; those pages now show a "check the original" note and go into a handwriting slice for the next round.
 
-| Route on 60 questions | Correct | Main failures | Query cost |
-| --- | --- | --- | --- |
-| Convert to text | 58% | Missed details such as circled valve tags | 1 |
-| Image retrieval | 79% | Tiny handwritten notes | About 4 |
-| Hybrid by content type | Shipped | OCR for forms, images for photos and diagrams | Between the two |
+**The cost arithmetic.** A text-route question sends about 3,000 tokens of chunks and gets 400 tokens back: about $0.010. An image-route question sends three pages at 2,835 tokens each plus the question, with the same 400 back: about $0.022. The hybrid sends 20 of the 60 questions to text, so it averages about $0.018. At 1,000 questions a day, that is roughly ₹50,000 a month. Describing an archive of 40,000 pages once, at about 600 output tokens a page, costs about ₹44,000, or half that with the Batch API. The client accepts the higher query cost for the jump on diagram questions, plus about 10 GB of page vectors (under 1 GB pooled).
 
 ## Common mistakes
 
-- **Ignoring visual content.** Text-only pipelines silently skip charts and photos.
-- **Over-trusting chart readings.** Vision models misread small numbers; cite pages and check key values.
-- **Low-resolution images.** Details vanish; keep enough resolution for the questions asked.
-- **No visual questions in the golden set.** Then you cannot tell whether multimodal work helped.
-- **Image route for everything.** Text-heavy documents are cheaper and often better as text.
-- **Generic captions** for charts and diagrams. Ask for the values and labels users will need.
-- **Sending many full-resolution pages** per question, which is slow and expensive.
-- **Using a photo model for document pages.** Test a page-retrieval model too.
+- **OCR on born-digital pages.** Extract the text layer instead; OCR only adds errors.
+- **Shipping an unscored hybrid.** Rerun the routed system on the golden set; routing mistakes cost accuracy.
+- **One overall score.** Report by content type and script, or the handwriting slice hides inside an average.
+- **Trusting a language list.** "Supports Gujarati" says nothing about your scans; test them.
+- **Trusting fluent VLM transcriptions.** Compare them with OCR text on a sample to catch skipped or invented lines.
+- **Unchecked tables.** Check row counts and totals; merged cells and page breaks drop rows.
+- **Ignoring max_tokens.** A truncated description silently loses the end of a table.
+- **Too many or too large pages.** Ten pages per question at high resolution is slow and costly; send three, and crop.
+- **Sizing storage for one vector per page** on a multi-vector retriever.
+- **Using a photo model for document pages.** Test a page retriever too.
 
 ## When text-only RAG is enough
 
 - **The visuals repeat what the text says**, as in many reports where charts illustrate stated numbers.
-- **Tables can be extracted cleanly** to text by the PDF parser.
+- **Tables extract cleanly** from the PDF's text layer and pass the totals check.
 - **Few questions need the visuals**, so describing a handful of key pages by hand is cheaper.
 
 ## From demo to production
 
 - **Keep page numbers and thumbnails** with every description and retrieved image.
-- **Track cost per query** by route, including image tokens.
-- **Re-describe pages** when the description prompt improves, and version the descriptions.
-- **Keep a visual golden set** and rerun it when models change.
+- **Track cost per question** by route, including image tokens, and compare it with the API's reported usage.
+- **Version the descriptions** and re-describe pages when the prompt or model improves.
+- **Keep a visual golden set** with script and handwriting slices, and rerun it when models change.
 - **Let users flag misread numbers**, and add them to the test set.
+- **Mask sensitive fields** such as Aadhaar numbers on scanned forms before storing descriptions.
 
 ## Practice
 
 Work through the Hugging Face multimodal RAG notebook, and use Docling or a similar tool for the text route.
 
-1. Collect 20 pages with charts, tables or photos, and write 15 questions that need the visual content.
+1. Collect 20 pages with charts, tables, photos and at least three pages in an Indian script or handwriting, and write 15 questions that need the visual content.
 2. Build the convert-to-text route and the image-retrieval route.
-3. Compare accuracy, latency and cost per query, and decide which content type should use which route.
-4. Describe five chart pages with the focused prompt and with a plain 'describe this image' prompt, and count how many of your chart questions each version can answer.
+3. Compare accuracy, latency and cost per question by content type, then route each type and rerun the hybrid on the same questions.
+4. Describe five chart pages with the focused prompt and with a plain "describe this image" prompt, and count how many chart questions each version can answer.
 
 For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers RAG beyond text, including multimodal and tabular data.
 
-**You are done when you can** show a question that only the image route answered correctly and explain why.
+**You are done when you can** show a question that only the image route answered correctly, explain why, and show the hybrid's score per content type.

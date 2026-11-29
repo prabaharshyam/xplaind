@@ -2,6 +2,7 @@
 
 import { Icon } from "@/components/art/icons";
 import Link from "next/link";
+import { sendFunnel } from "@/components/funnel-ping";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { card, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { MIC_BLOCKED, joinText, speak, stopSpeaking, useDictation, useSpeechSupported } from "@/components/interview/speech";
@@ -1282,16 +1283,22 @@ function VoiceReportView({ report, readiness, trial, onExit }: { report: VoiceRe
 
       {trial && (
         <section aria-labelledby="voice-trial-heading" className={`${card} flex flex-col gap-3 print:hidden`}>
+          {/* PS-4: the report is the moment the learner sees the value, so the sale sits here. */}
           <h3 id="voice-trial-heading" className="text-xl font-semibold">
-            That was your free AI interview
+            This report covers 2 questions
           </h3>
           <p className="leading-7">
-            With Pro, Zarina interviews you every day: 3 or 5 questions at a time, set up from any job post you paste, each with a report like this one.
-            Passes start at ₹99 for 7 days, paid once, with no auto-renewal.
+            With a pass you get full interviews of 3 or 5 questions for your role or a specific job post, up to 4 a day, each with a report like this one, so you can
+            practise until your score moves. One payment, no auto-renewal.
           </p>
-          <Link href="/pricing" className={`${primaryButton} self-start`}>
-            Get Pro
-          </Link>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link href="/pricing#week-pass" onClick={() => sendFunnel("trial_upgrade_click")} className={primaryButton}>
+              Interview this week? 7 days for ₹99
+            </Link>
+            <Link href="/pricing" onClick={() => sendFunnel("trial_upgrade_click")} className={secondaryButton}>
+              See all passes
+            </Link>
+          </div>
         </section>
       )}
 

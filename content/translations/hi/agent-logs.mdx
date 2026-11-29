@@ -2,229 +2,317 @@
 id: agent-logs
 lang: hi
 title: "Agents के लिए logs और traces"
-outcome: "Agent की हर model call और tool call record करना सीखोगे, ताकि दिख सके कि उसने जो किया वो क्यों किया।"
-answer: "Agent logs हर model call और tool call को inputs, outputs और timing के साथ record करते हैं, ताकि आप एक run को replay करके ठीक-ठीक देख सको कि agent ने वैसा क्यों किया।"
-why_it_matters: "जो agent बिना trace के fail होता है, उसे ठीक नहीं किया जा सकता। Logs \"इसने कुछ अजीब किया\" को एक ऐसे specific step में बदल देते हैं जिसे आप बदल सकते हो।"
+outcome: "हर model call, tool call और model ने जो context देखा, सब record करो, ताकि fail हुए agent run को replay कर सको, गलत step ढूँढ सको और fix को prove कर सको।"
+answer: "Agent logs हर model call, tool call और model ने जो context देखा, उसे ids, timings और versions के साथ record करते हैं, ताकि fail हुए run को replay करके गलत step ढूँढ सको।"
+why_it_matters: "जो agent बिना trace के fail होता है, उसे fix नहीं किया जा सकता। Logs «इसने कुछ अजीब किया» को एक ऐसे खास step में बदल देते हैं जिसे आप बदल सकते हो।"
 flashcards:
-  - q: "Agent logs, या traces, क्या record करते हैं?"
-    a: "Run की हर model call और tool call, inputs, outputs, errors, times, tokens और cost के साथ, और साथ में outcome, user और versions।"
-  - q: "Print statements की जगह structured data क्यों log करें?"
-    a: "Structured records को search, filter और measure किया जा सकता है; बिखरे prints को नहीं।"
-  - q: "एक simple step record में कौन-से fields होते हैं?"
-    a: "Run id, step number, type, inputs, outputs, start और end time, tokens और cost।"
-  - q: "Run id को दूसरे systems को क्यों पास करें?"
-    a: "ताकि एक request को हर system के tool logs और application logs में follow किया जा सके।"
-  - q: "Failed run को कैसे पढ़ें?"
-    a: "गलत outcome से शुरू करो और पीछे चलो: गलत tool result, result गलत पढ़ा गया, गलत tool चुना गया, या जानकारी थी ही नहीं।"
-  - q: "किसी दिलचस्प failure का क्या करना चाहिए?"
-    a: "उसका input एक test case की तरह save करो और हर बदलाव के बाद उसे दोबारा चलाओ।"
-  - q: "Agent logs के लिए privacy के कौन-से कदम चाहिए?"
-    a: "Personal data mask करो, access सीमित रखो और retention periods तय करो।"
-  - q: "Logs से आप क्या measure कर सकते हो?"
-    a: "Success rate, हर task के steps, हर task का cost, सबसे धीमे steps और सबसे आम errors।"
-  - q: "Debugging में metrics, logs और traces साथ कैसे काम करते हैं?"
-    a: "Metric दिखाता है कि कुछ गलत हुआ, logs दिखाते हैं कि क्या हुआ, और trace एक run के steps को जोड़ता है ताकि पता चले कि कौन-सा step fail हुआ।"
-  - q: "Inputs और outputs के अलावा और क्या log करना चाहिए?"
-    a: "Model का नाम और version, sampling settings, prompt version, tool versions, timings, tokens, cost और final outcome।"
+  - q: "Agent log में ऐसा क्या होता है जो एक single-request trace में शायद न हो?"
+    a: "Loop का हर turn: हर model call उस context के साथ जो उसने सच में देखा, हर tool call उस exact result के साथ जो model को मिला, हर step का parent, और loop क्यों रुका।"
+  - q: "सिर्फ़ prompt template नहीं, बल्कि भेजा गया context ही क्यों log करें?"
+    a: "Agents लंबी histories को trim या summarise करते हैं। कोई instruction या tool result model के देखने से पहले ही drop हो सकता है, और ये सिर्फ़ असल में भेजे गए messages से दिखता है।"
+  - q: "किसी run को replay करना क्या है?"
+    a: "Recorded सवाल पर agent को फिर से चलाना, tools को stub करके ताकि वो recorded outputs ही लौटाएँ, ताकि आप fix को उसी exact context पर test कर सको जो fail हुआ था।"
+  - q: "Replay को कई बार क्यों चलाएँ?"
+    a: "Replay tool outputs को स्थिर रखता है, model को नहीं। Model अब भी sample करता है, इसलिए एक बार pass हुआ replay किस्मत हो सकता है। इसे दोहराओ, जैसे पाँच बार, और गिनो।"
+  - q: "जब नया run ऐसी call माँगे जो पुराने run ने कभी की ही नहीं, तो replay stub को क्या करना चाहिए?"
+    a: "'not in the recording' के साथ ज़ोर से fail होना चाहिए। Run ने नया रास्ता लिया है; कभी कोई output मनगढ़ंत मत बनाओ, और कभी असली write tool call मत करो।"
+  - q: "जब agent tools parallel में चलाता है या sub-agents को call करता है, तब step numbers काफ़ी क्यों नहीं?"
+    a: "Parallel calls एक-दूसरे पर overlap होती हैं, और sub-agents अंदर nest होते हैं। हर step को उसका अपना span id और उसके parent का id दो, ताकि tree फिर से बना सको।"
+  - q: "Logs में model के reasoning या thinking output को कैसे treat करें?"
+    a: "एक hint की तरह, proof की तरह नहीं: कई providers सिर्फ़ summary देते हैं या कुछ भी नहीं। इसमें personal data दोहराया जा सकता है, इसलिए इसे mask करो, access सीमित करो और थोड़े समय के लिए ही रखो।"
+  - q: "Requested और responding, दोनों model क्यों log करें?"
+    a: "Default model name जैसा कोई alias नए snapshot पर जा सकता है। सिर्फ़ responding model ही दिखाता है कि आपके अनजाने में model बदल गया।"
+  - q: "Users को 8 की बजाय 12 hex characters का run id prefix क्यों दिखाएँ?"
+    a: "8 hex characters के साथ, लगभग 77,000 runs पार करते ही दो runs का एक ही id होना संभावित है। 12 के साथ, वो point 20 million runs के करीब आता है।"
+  - q: "किसी fail हुए run को स्थायी सुरक्षा में क्या बदलता है?"
+    a: "उसे एक replay test के रूप में save करना जो fix से पहले fail हुआ और fix के बाद pass होता है, और उसे हर prompt, tool या model बदलाव पर चलाना।"
 exercise:
   title: "Log से debug करो"
-  setup: "Chennai के एक bank के card-services agent ने एक customer को कहा 'आपका card block कर दिया गया है'। एक घंटे बाद customer के card का fraud में इस्तेमाल हुआ। Log में दिखता है: step 1 model get_cards(customer 4471) call करता है; step 2 tool 1123 और 8890 पर खत्म होने वाले दो cards लौटाता है; step 3 model block_card('1123') call करता है; step 4 tool success लौटाता है; step 5 model जवाब देता है 'आपका card block कर दिया गया है'। Customer ने 8890 पर खत्म होने वाला card block करने को कहा था।"
+  setup: "चेन्नई के एक bank के card-services agent ने एक customer से कहा 'your card has been blocked'। एक घंटे बाद customer के card का fraud में इस्तेमाल हुआ। Log दिखाता है: step 1 model get_cards(customer 4471) call करता है; step 2 tool 1123 और 8890 पर खत्म होने वाले दो cards लौटाता है; step 3 model block_card('1123') call करता है; step 4 tool success लौटाता है; step 5 model जवाब देता है 'your card has been blocked'। Customer ने 8890 पर खत्म होने वाला card block करने को कहा था।"
   questions:
-    - q: "ये किस step पर गलत हुआ?"
-      a: "Step 3 पर: tool result में दोनों cards दिख रहे थे और customer ने 8890 बताया था, फिर भी model ने गलत card चुन लिया।"
-    - q: "Log किस चीज़ को खारिज करता है?"
-      a: "Tool failure को: get_cards ने दोनों cards लौटाए और block_card ने काम किया। गलती model के चुनाव की थी।"
-    - q: "आप कौन-से fixes करोगे?"
-      a: "Card के आखिरी चार digits customer से confirm कराना ज़रूरी करो, और final message में block हुए card का नाम बताओ।"
-    - q: "Team को इस run का क्या करना चाहिए?"
-      a: "इसे दो cards और एक बताए हुए card वाले test case की तरह save करो, और fix के बाद check करो कि agent सही card block करता है।"
+    - q: "किस step पर गड़बड़ हुई?"
+      a: "Step 3: model ने card 1123 चुना, जबकि tool result में दोनों cards थे और customer ने 8890 बताया था।"
+    - q: "Log किस चीज़ को rule out करता है?"
+      a: "Tool failure को: get_cards ने दोनों cards लौटाए और block_card ने वही किया जो उससे कहा गया। गलती model की choice थी।"
+    - q: "आप क्या fixes करोगे?"
+      a: "block_card को आखिरी चार digits लेने वाला बनाओ, code में उन्हें customer के बताए digits से check करो, और जवाब में उस card का नाम आए जो block हुआ।"
+    - q: "Fix काम करता है, ये कैसे prove करोगे?"
+      a: "इस run को उसके recorded tool outputs के साथ fixed agent पर पाँच या ज़्यादा बार replay करो, check करो कि हर replay 8890 को block करे, और इसे regression test के रूप में रखो।"
 ask:
   - "हर agent step के लिए मुझे क्या log करना चाहिए?"
-  - "Agents की tracing के लिए कौन-से tools अच्छे हैं?"
+  - "Recorded tool outputs के साथ agent run को कैसे replay करूँ?"
   - "Agent failures को tests में कैसे बदलूँ?"
 explain_in_interview:
-  answer: "Agent logs, जिन्हें अक्सर traces कहते हैं, हर run का हर step record करते हैं: हर model call उसके input, reply, tokens और time के साथ, और हर tool call उसके arguments, result या error के साथ। ये user और prompt व model के versions भी record करते हैं। आप इन्हें structured data के तौर पर store करते हो, एक run id के साथ जो बाकी logs को जोड़ता है। जैसे, Hyderabad की एक logistics company ने देखा कि उसके agent को ETA tool से timeout मिला और फिर उसने delivery date गढ़ दी। फिर आप एक guard जोड़ते हो और उस case को test के तौर पर save करते हो। सावधानी ये है कि logs में personal data होता है, इसलिए access और retention control करो।"
-  follow_up: "Failed agent run को पढ़कर root cause कैसे ढूँढोगे?"
-  follow_up_answer: "अंत से शुरू करो, जहाँ गड़बड़ हुई, और पीछे की तरफ़ चलो। क्या tool result गलत था, क्या model ने उसे गलत पढ़ा, क्या उसने पहले गलत tool चुना, या जानकारी कभी मौजूद ही नहीं थी? फिर उस input को regression test के तौर पर save करो।"
-translated_on: 2026-11-14
+  answer: "Agent logs किसी run के हर step को structured spans के रूप में record करते हैं: हर model call उस exact context के साथ जो उसने trimming के बाद देखा, हर tool call उस result के साथ जो model को मिला, हर step का parent, और prompt, tool और model versions। मिसाल के तौर पर, हैदराबाद की एक logistics company के agent ने अपने ETA tool के timeout होने के बाद एक delivery date गढ़ दी। Trace में timeout और गढ़ी हुई date दोनों दिखे। हमने prompt और एक guard बदला, फिर fix prove करने के लिए run को उसके recorded tool outputs के साथ कई बार replay किया। Logs में personal data होता है, इसलिए उसे mask करो और access सीमित रखो।"
+  follow_up: "Root cause ढूँढने के लिए आप fail हुए agent run को कैसे पढ़ते हो?"
+  follow_up_answer: "गलत नतीजे से शुरू करो और पीछे चलो। क्या कोई tool result गलत था, क्या model ने उसे देखा (या वो trim हो गया), क्या उसने उसे गलत पढ़ा, या उसने पहले ही गलत tool चुन लिया? फिर run को fix के साथ replay करो और उसे test के रूप में रखो।"
+translated_on: 2026-11-29
 ---
 
 ## ये क्या है
 
-जब agent कुछ गलत करता है, तो आपको जानना होता है कि क्यों: कौन-सा step भटका, model ने क्या देखा, किस tool ने क्या लौटाया। **Agent logs** (जिन्हें अक्सर traces कहते हैं) हर run का हर step record करते हैं:
+जब कोई agent कुछ गलत करता है, तो आपको पता होना चाहिए कि क्यों: कौन-सा turn भटक गया, उस पल model ने क्या देखा, और किस tool ने क्या लौटाया। **Agent logs**, जिन्हें अक्सर traces भी कहते हैं, हर run का हर step record करते हैं:
 
-- हर model call: input messages, reply, tokens, time;
-- हर tool call: tool, arguments, result या error, time;
-- final outcome, user और prompt और model के versions।
+- हर model call: असल में भेजे गए messages, जवाब या tool request, tokens और समय;
+- हर tool call: arguments, model को दिया गया result या error, और समय;
+- run: user, नतीजा, loop क्यों रुका, और prompt, tool और model versions।
 
-| Step | Type | Input | Output | Time |
-|---|---|---|---|---|
-| 1 | model | सवाल + tools | get_tracking call करता है | 1.1 s |
-| 2 | tool | get_tracking(SHP-77812) | "Nagpur hub, 3 Nov" | 0.4 s |
-| 3 | model | ... + tracking result | get_eta call करता है | 0.9 s |
-| 4 | tool | get_eta(SHP-77812) | **ERROR: timeout** | 5.0 s |
-| 5 | model | ... + error | **"5 November को पहुँचेगा"**: गढ़ा हुआ | 0.8 s |
+एक request का trace एक छोटी chain होता है। Agent का trace एक loop होता है: tool results अगली model call में जाते हैं, tools parallel में चलते हैं, और एक agent दूसरे agent को call कर सकता है। एक अच्छा agent log आपको ये फिर से बनाने देता है कि हर turn पर model ने क्या देखा, और fix test करने के लिए run को उसके recorded tool outputs के साथ **replay** करने देता है।
 
-Run 9c1f, user cust-2231, prompt v6, model chat-default।
+ये lesson हैदराबाद की एक logistics company को follow करता है, जिसका shipment agent कभी-कभी customers को गलत delivery dates बता देता था। उसके logs को ये loop support करना होगा:
 
-इस lesson में हम Hyderabad की एक logistics company को follow करेंगे, जिसका shipment agent कभी-कभी customers को delivery की गलत dates बता देता था।
+```flow
+title: खराब run से regression test तक
+Customer गलत जवाब report करता है | run reference बताता है
+Customer गलत जवाब report करता है -> Run को उसके id से खोलो
+Run को उसके id से खोलो -> गलत step से पीछे चलो | tool result, context, model choice
+गलत step से पीछे चलो -> Prompt, tool या guard बदलो
+Prompt, tool या guard बदलो -> Recorded tool outputs के साथ replay करो | कई बार
+Recorded tool outputs के साथ replay करो -> हर बार fix हुआ?
+हर बार fix हुआ? -[नहीं]-> Prompt, tool या guard बदलो
+हर बार fix हुआ? -[हाँ]-> Run को regression test के रूप में save करो
+```
 
 ## ये काम कैसे करता है
 
-**हर step को structured data की तरह record करो**, बिखरे print statements की तरह नहीं। एक simple shape: run id, step number, type (model या tool), inputs, outputs, start और end time, tokens और cost। Runs को JSON lines में या किसी tracing tool में store करो।
+### बुनियादी बातें, tracing lesson से
 
-**हो सके तो tracing tool use करो।** LLM apps के लिए बने tools (Langfuse, Arize Phoenix, LangSmith और दूसरे, कई OpenTelemetry पर) हर run को steps के tree की तरह दिखाते हैं जिसे आप खोल सकते हो, timings और costs के साथ।
+"Tracing LLM apps" lesson बुनियाद cover करता है: inputs, outputs और timing वाले spans; OpenTelemetry ताकि बाद में tools बदल सको; text default रूप से off और on हो तो masked; fail हुए और slow runs के साथ एक sample रखना; और खराब runs को eval cases में बदलना। Agents के लिए, OpenTelemetry GenAI conventions (November 2026 के हिसाब से अब भी "Development" mark की हुई) agent के लिए `invoke_agent` spans, model calls के लिए `chat` spans और tool runs के लिए `execute_tool` spans define करती हैं। एक tool span में `gen_ai.tool.name` और `gen_ai.tool.call.id` होते हैं, यानी वो id जो model ने उस call को दिया; उसके arguments और result opt-in हैं, और spec चेतावनी देता है कि उनमें sensitive data हो सकता है। Agents को इसके ऊपर जो चाहिए, वो ये lesson जोड़ता है।
 
-**सब कुछ जोड़ो।** हर run को एक id दो, और उसे tool logs और application logs को पास करो, ताकि एक request को हर system में follow कर सको।
+### Agents को चाहिए ये fields
 
-**Failed runs पढ़ो।** आखिर से शुरू करो (क्या गलत हुआ) और पीछे चलो: क्या tool का result गलत था? क्या model ने उसे गलत पढ़ा? क्या उसने पहले कोई गलत tool चुना था? क्या जानकारी कभी उपलब्ध ही नहीं थी?
+| Field | क्या record करें | ये कौन-सा bug पकड़ता है |
+| --- | --- | --- |
+| भेजा गया context | Trimming के बाद हर model call के exact messages, या एक hash और एक stored copy, और क्या drop हुआ | कोई instruction या tool result जो model के देखने से पहले ही trim हो गया |
+| Model को दिखने वाला tool text | Result बिल्कुल वैसा जैसा model को मिला, errors समेत | कोई tool error जो खामोशी या एक धुंधली string में बदल गया |
+| Tool definitions | भेजी गई tool list और schemas का version या hash | किसी argument का नाम बदलना जिससे model की choices बदल गईं |
+| Span id और parent id | हर step का अपना id और उस step का id जिसके अंदर वो चला | Parallel calls और sub-agents गलत order में पढ़े गए |
+| Stop reason | Final answer, step cap, दोहराई गई call, error या approval timeout | ऐसे runs जो सिर्फ़ cap छूने की वजह से "finish" हुए |
+| माँगा गया और जवाब देने वाला model | आपने जो model name request किया और जिस snapshot ने जवाब दिया | किसी alias के पीछे चुपचाप हुआ model बदलाव |
+| बाहर से आने वाले inputs | Agent को दिया गया clock time और locale | Date bugs जो सिर्फ़ आधी रात के आसपास आते हैं |
+| Reasoning output | Reasoning text या summary, अगर provider लौटाए | कोई choice क्यों ली गई: एक hint, proof नहीं |
 
-**Failures को tests में बदलो।** हर दिलचस्प failure का input test case की तरह save करो और बदलावों के बाद उसे दोबारा चलाओ।
+### वो log करो जो model ने सच में देखा
 
-**Privacy का ध्यान रखो।** Logs में user messages और tool data होते हैं। Personal data mask करो, access सीमित रखो और retention periods तय करो।
+जैसे-जैसे history बढ़ती है, context window में समाने के लिए ज़्यादातर loops पुराने messages trim करते हैं, लंबे tool results छोटे करते हैं या पहले के turns का summary बनाते हैं। इससे ऐसे bugs बनते हैं जो template नहीं दिखा सकता: model ने जिस instruction या tool result को "ignore" किया, वो उसने कभी देखा ही नहीं। इसलिए हर model span पर भेजे गए messages (या एक hash और stored copy का pointer), token count, और trimmer ने क्या drop किया, record करो। जब कोई लंबा run आखिर में गलत जाए, तो सबसे पहले यही check करो।
 
-**Measure करो।** Logs से आपको success rates, हर task के steps, हर task का cost, सबसे धीमे steps और सबसे आम errors मिलते हैं।
+### Parallel tool calls और sub-agents
 
-**JSON lines में एक step record:**
+एक model एक ही turn में कई tools माँग सकता है, और आपका loop उन्हें एक साथ चला सकता है। एक orchestrator किसी subtask को अपने खुद के loop वाले sub-agent को भी सौंप सकता है। यहाँ एक अकेला step counter टूट जाता है। Python में, अगर parallel tasks किसी `ContextVar` में रखे step number को increment करें, तो हर task अपनी अलग copy पर काम करता है: दोनों को एक ही number मिलता है, और parent का counter कभी आगे नहीं बढ़ता। इसकी जगह हर step को उसका अपना span id और उसके parent का id दो, और start time के हिसाब से order करो। तब sub-agent steps उस step के नीचे आते हैं जिसने उन्हें call किया, और parallel calls siblings की तरह दिखती हैं। साथ ही, `executor.submit` या `run_in_executor` से thread pool में भेजे गए काम में `ContextVar` नहीं दिखता, जब तक आप context pass न करो, जैसे `contextvars.copy_context().run` से। (`asyncio.to_thread` इसे आपके लिए copy कर देता है।)
 
-```text
-{"run":"9c1f","step":4,"type":"tool","name":"get_eta","args":{"id":"SHP-77812"},
- "error":"timeout after 5 s","start":"2026-11-03T21:52:10+05:30","ms":5004}
-```
+### Reasoning output और privacy
 
-**Logs को किन सवालों के जवाब जल्दी देने चाहिए:**
+कुछ models जवाब देने से पहले reason, यानी "think", करते हैं। कई providers उसका सिर्फ़ summary लौटाते हैं, या बस reasoning tokens की गिनती। जो मिले उसे अपने अलग field में log करो, क्योंकि वो किसी tool choice को समझा सकता है, लेकिन उसे hint मानो, proof नहीं। वो context में मौजूद चीज़ें भी दोहरा सकता है, जैसे नाम और account details, इसलिए उसे mask करो, access सीमित करो और उसे timings से कम समय तक रखो।
 
-| सवाल | ज़रूरी fields |
-| --- | --- |
-| ये जवाब गलत क्यों हुआ? | हर step के inputs और outputs, क्रम से |
-| कौन-सा tool सबसे ज़्यादा fail होता है? | हर step पर tool का नाम और error |
-| एक task का cost कितना है? | हर model call के tokens और cost, हर run पर जोड़े हुए |
-| क्या नए prompt से मदद मिली? | हर run पर prompt version, और outcome |
-| किस user को problem आई? | Pseudonymous user id और run id |
+### एक छोटा tracer जो आप खुद लिख सकते हो
 
-**नियमित review की आदत।** हफ़्ते में एक बार दस runs पढ़ो: पाँच जो fail हुए या जिन पर खराब feedback मिला, और पाँच random चुने हुए। Random runs मायने रखते हैं, क्योंकि वो ऐसी problems दिखाते हैं जिनकी अभी तक किसी ने शिकायत नहीं की, जैसे agent का आठ steps लेना जहाँ तीन काफ़ी होते। हर run पर एक line लिखो कि क्या सही रहा या गलत। एक महीने में ये notes किसी भी dashboard से बेहतर बताते हैं कि अगला fix क्या करना है।
-
-**Volume बढ़ने पर logs को काम का रखना।** हर वो run store करो जिसमें error, refusal या negative feedback हो, और बाकी का एक sample। उन्हें इतने समय तक रखो कि आपका release cycle कवर हो, ताकि किसी बदलाव के पहले और बाद की तुलना कर सको।
-
-**एक छोटा tracer जो आप खुद लिख सकते हो।** कोई tool अपनाने से पहले, कुछ lines हर step को run id, timing और structured record दे देती हैं:
+कोई tool अपनाने से पहले, कुछ lines ही हर step को एक run id, उसका अपना span id, एक parent और एक सटीक timestamp दे देती हैं। ये times को UTC में milliseconds के साथ store करता है; IST में सिर्फ़ दिखाते वक्त convert करो।
 
 ```python
-import json, time, uuid
+import itertools, json, uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import datetime, timezone
+from time import perf_counter
 
+PATH = "traces.jsonl"
 RUN_ID = ContextVar("run_id", default=None)
-STEP = ContextVar("step", default=0)
+PARENT = ContextVar("parent", default=None)
+_seq = itertools.count(1)                 # start order, shared by every task
 
-def start_run(user, prompt_version, model):
-    rid = uuid.uuid4().hex[:8]
-    RUN_ID.set(rid); STEP.set(0)
-    write({"run": rid, "type": "run_start", "user": user, "prompt": prompt_version, "model": model})
-    return rid
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 def write(record):
-    record["at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    with open("traces.jsonl", "a") as f:
+    with open(PATH, "a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+def start_run(user_ref, question, versions):
+    rid = uuid.uuid4().hex                # full id; show users the first 12 characters
+    RUN_ID.set(rid)
+    write({"run": rid, "type": "run_start", "at": now(), "user": user_ref,
+           "question": question, **versions})
+    return rid
+
 @contextmanager
-def step(kind, name, **inputs):
-    STEP.set(STEP.get() + 1)
-    rec = {"run": RUN_ID.get(), "step": STEP.get(), "type": kind, "name": name, "inputs": inputs}
-    t0 = time.monotonic()
+def step(kind, name, /, **inputs):        # "/" lets a tool have an argument called name
+    rec = {"run": RUN_ID.get(), "span": uuid.uuid4().hex[:16], "parent": PARENT.get(),
+           "seq": next(_seq), "type": kind, "name": name, "inputs": inputs, "at": now()}
+    token = PARENT.set(rec["span"])       # steps inside this one become its children
+    t0 = perf_counter()
     try:
-        yield rec                           # the caller sets rec["output"], tokens, cost
+        yield rec                         # the caller sets rec["output"]: the model-facing text
     except Exception as err:
         rec["error"] = f"{type(err).__name__}: {err}"
         raise
     finally:
-        rec["ms"] = round((time.monotonic() - t0) * 1000)
+        PARENT.reset(token)
+        rec["ms"] = round((perf_counter() - t0) * 1000)
         write(rec)
 
-# Use it around every model and tool call:
-start_run("cust-2231", "v6", "chat-default")
-with step("tool", "get_tracking", id="SHP-77812") as rec:
-    rec["output"] = "Nagpur hub, 3 Nov 21:40"
+def show(run_id, path=PATH):
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:                    # parse each line once
+            r = json.loads(line)
+            if r["run"] == run_id and r["type"] != "run_start":
+                rows.append(r)
+    depth = {}
+    for r in sorted(rows, key=lambda r: r["seq"]):
+        depth[r["span"]] = depth.get(r["parent"], -1) + 1
+        what = str(r.get("output", ""))[:40] + (f'  [{r["error"]}]' if "error" in r else "")
+        print(f'{"  " * depth[r["span"]]}{r["type"]:<6} {r["name"]:<14} {r["ms"]:>5} ms  {what}')
+
+# Use it around the agent, every model call and every tool call:
+start_run("cust-2231", "Where is SHP-77812?",
+          {"prompt": "v6", "tools": "t3", "model_requested": "chat-default"})
+with step("agent", "shipment-helper"):
+    with step("tool", "get_tracking", id="SHP-77812") as rec:
+        rec["output"] = "Nagpur hub, 3 Nov 21:40"
+    with step("tool", "get_eta", id="SHP-77812") as rec:
+        rec["error"] = "timeout after 5 s"            # what happened
+        rec["output"] = "ERROR: get_eta timed out"    # what the model will be told
 ```
 
-**Run को वापस पढ़ना।** वही file जवाब देती है "run 9c1f में क्या हुआ?":
+`output` field वो exact text है जो आपका loop model को वापस देता है, raw tool reply नहीं, क्योंकि replay को model को फिर से वही चीज़ देनी होती है। सीखने के लिए हर step पर file खोलना ठीक है; एक असली system background में export करता है, जैसे OpenTelemetry के ज़रिए, उन्हीं fields के साथ।
+
+### Recorded tool outputs के साथ run को replay करो
+
+Trace बताता है कि क्या गलत हुआ; replay बताता है कि आपका fix ठीक उसी case पर काम करता है या नहीं जो fail हुआ था। आप recorded सवाल पर नए prompt या code के साथ agent को फिर से चलाते हो, लेकिन tools stand-ins होते हैं जो वही लौटाते हैं जो original run को मिला था। कुछ भी असली call नहीं होता, इसलिए replay उन agents के लिए भी safe है जो पैसे refund करते हैं या messages भेजते हैं।
 
 ```python
-def show(run_id, path="traces.jsonl"):
-    rows = [json.loads(l) for l in open(path) if json.loads(l)["run"] == run_id]
-    for r in sorted(rows, key=lambda r: r.get("step", 0)):
-        what = r.get("error") or str(r.get("output", ""))[:60]
-        print(f'{r.get("step", "-"):>2} {r["type"]:<9} {r.get("name", ""):<14} {r.get("ms", ""):>6} ms  {what}')
+import json, re
+from my_agent import run_agent        # your own loop; it takes the tools as an argument
+
+class Replay:
+    """Stand-in tools that give back exactly what the recorded run got."""
+    def __init__(self, run_id, path="traces.jsonl"):
+        self.question, self.recorded, self.calls, self.texts = None, {}, [], []
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                r = json.loads(line)
+                if r["run"] != run_id:
+                    continue
+                if r["type"] == "run_start":
+                    self.question = r["question"]
+                elif r["type"] == "tool":
+                    key = (r["name"], json.dumps(r["inputs"], sort_keys=True))
+                    self.recorded.setdefault(key, []).append(r["output"])
+                    self.texts.append(r["output"])
+
+    def call(self, name, /, **args):
+        self.calls.append(name)
+        queue = self.recorded.get((name, json.dumps(args, sort_keys=True)))
+        if not queue:                  # the new run took a path the old one did not
+            raise LookupError(f"not in the recording: {name} {args}")
+        return queue.pop(0)            # the model-facing text, errors included
+
+# A rough check: day plus month name, or "tomorrow". Widen it for your own formats.
+DATE = re.compile(r"\b\d{1,2}\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\btomorrow\b", re.I)
+RUN = "9c1f2a7b4d10e5f6a7b8c9d0e1f2a3b4"   # the failed run
+
+def invented_dates(reply, tool_texts):
+    """Dates in the reply that no tool result contains. The last-scan date is allowed."""
+    known = {m.group(0).lower() for t in tool_texts for m in DATE.finditer(t)}
+    return [m.group(0) for m in DATE.finditer(reply) if m.group(0).lower() not in known]
+
+def test_eta_timeout_never_gives_a_date():
+    for _ in range(5):                 # the model still samples, so repeat
+        tools = Replay(RUN)
+        reply = run_agent(tools.question, tools, prompt="v7")
+        assert tools.calls[:2] == ["get_tracking", "get_eta"], tools.calls
+        assert not invented_dates(reply, tools.texts), reply
 ```
 
-जब किसी tracing tool पर जाओ, तो वही fields रखो। ज़्यादातर tools OpenTelemetry spans लेते हैं, इसलिए ये बदलाव ज़्यादातर बस इतना है कि records कहाँ भेजे जाएँ।
+Gotchas जो experts मुश्किल से सीखते हैं:
 
-**वो सब कुछ log करो जो behaviour बदलता है।** Model का नाम और version, sampling settings, prompt template का version, असल में भेजा गया final prompt, tool versions और retrieval settings। जब हफ़्तों बाद कोई bug दिखे, तो सवाल हमेशा यही होता है "इस run में क्या अलग था?", और उसका जवाब सिर्फ़ logged settings दे सकती हैं।
+- **Replay tools को स्थिर रखता है, model को नहीं।** Sampling अब भी बदलती है, इसलिए हर replay दोहराओ और passes गिनो।
+- **नया रास्ता भी एक finding है।** अगर fixed agent ऐसी call माँगे जो पुराने run ने कभी नहीं की, तो stub रुक जाता है। Read-only tools को live call करके और record करो, या test वहीं खत्म करो। Replay को कभी असली write tool call मत करने दो।
+- **Masked logs से replay सिर्फ़ मोटा-मोटा (approximate) होता है।** Model को mask दिखता है, phone number नहीं, इसलिए exact value पर टिका bug शायद reproduce न हो।
+- **Agent के बाहर से आने वाले inputs record करो**, जैसे मौजूदा समय। वरना replay के वक्त "tomorrow" का मतलब कुछ और होगा।
+- **असली fault को test करो।** हर date पर ban लगाने वाला test असली last-scan date "3 Nov" को भी reject कर देगा। ऊपर वाला test सिर्फ़ वो dates reject करता है जो किसी tool ने नहीं लौटाईं।
+- **Model upgrade से पहले replay करो**: switch करने से पहले हर saved failure को नए snapshot पर चलाओ।
 
-**Data देखने से सोच बदलती है।** जो teams नियमित रूप से असली runs पढ़ती हैं, उनकी "अच्छे जवाब" की समझ बदल जाती है: उन्हें ऐसे failure types दिखते हैं जिनकी उन्होंने कल्पना नहीं की थी और ऐसी requirements जो किसी ने लिखी नहीं थीं। इन्हें prompt में और eval set में डालो।
+### Run ids जिन्हें support staff इस्तेमाल कर सके
 
-**Traces से agent metrics।** Run के हिसाब से group करो और निकालो: success rate, हर run के steps, हर run का cost, tool error वाले runs का हिस्सा, और वो tools जिनके बाद अक्सर failure आती है। हर run के steps का बढ़ता हुआ number अक्सर पहला संकेत होता है कि किसी prompt या tool change ने agent को उलझा दिया।
+User को दिखने वाले हर जवाब या error में एक run reference डालो, जैसे "Reference 9c1f2a7b4d10", ताकि support ticket सीधे run से जुड़ जाए। पूरा 32-character id अंदर रखो और इतना लंबा prefix दिखाओ जो काफ़ी हो। 8 hex characters के साथ (लगभग 4.3 billion values), दो runs का एक ही prefix होने की संभावना लगभग 77,000 runs पर 50% पार कर जाती है; 12 के साथ, लगभग 20 million पर। अगर कोई prefix दो runs से match करे, तो support tool को दोनों दिखाने चाहिए।
+
+### Agent traces से metrics
+
+Run के हिसाब से group करो और निकालो: success rate, हर run के steps और cost, tool error वाले runs का हिस्सा, runs कैसे रुके, और वो tools जिनके बाद सबसे ज़्यादा failure आता है। हर run के steps का बढ़ना, या step cap से रुकने वाले runs का बढ़ना, अक्सर पहला संकेत होता है कि किसी prompt या tool बदलाव ने agent को उलझा दिया।
 
 ## एक example से समझो
 
-Hyderabad की एक logistics company का agent "मेरा shipment कहाँ है?" का जवाब tracking, delay-reason और ETA tools call करके देता है। Customers कभी-कभी गलत delivery dates की शिकायत करते हैं।
-
-Team एक reported run का trace खोलती है:
+हैदराबाद की company का agent "Where is my shipment?" का जवाब tracking और ETA tools call करके देता है। Customers कभी-कभार गलत delivery dates की शिकायत करते हैं। एक support ticket में reference 9c1f2a7b4d10 लिखा है, तो team वो run खोलती है। (नीचे के model names, times और cost इस example के लिए गढ़े गए हैं।)
 
 ```text
-run 9c1f  user=cust-2231  prompt=v6  model=chat-default  5 steps  6.2 s  Rs 0.38
- 1 model      -> calls get_tracking("SHP-77812")
- 2 tool       get_tracking: last scan "Nagpur hub, 3 Nov 21:40"
- 3 model      -> calls get_eta("SHP-77812")
- 4 tool       get_eta: ERROR timeout after 5 s
- 5 model      -> "Your shipment will arrive on 5 November."
+run 9c1f2a7b4d10  user=cust-2231  prompt=v6  tools=t3
+    model asked=chat-default  answered=chat-default-2026-10-28
+    5 steps  8.2 s  ₹0.38  stop=final_answer
+agent  shipment-helper
+  1 model  chat          context 2,140 tok, nothing dropped -> calls get_tracking
+  2 tool   get_tracking  "Nagpur hub, 3 Nov 21:40"
+  3 model  chat          -> calls get_eta
+  4 tool   get_eta       "ERROR: get_eta timed out"   (timeout after 5 s)
+  5 model  chat          "Your shipment will arrive on 5 November."
 ```
 
-ETA tool time out हो गया, और model ने ये कहने की जगह कि उसे नहीं पता, एक date गढ़ दी। Fixes: tool अब एक साफ़ error message लौटाता है ("ETA unavailable right now"); prompt कहता है कि `get_eta` ने जब तक date न लौटाई हो, कभी date मत बताओ; और एक check final जवाब में dates को block करता है जब run में कोई ETA result है ही नहीं। Trace एक test case बन जाता है।
+गलत जवाब से पीछे चलते हुए:
 
-| Fix | असर |
-| --- | --- |
-| ETA tool "ETA unavailable right now" लौटाता है | Model को चुप्पी की जगह साफ़ error दिखता है |
-| Prompt: get_eta ने date न लौटाई हो तो कभी date मत बताओ | गढ़ी हुई dates कम |
-| ETA result न होने पर check जवाबों में dates block करता है | गढ़ी हुई dates customers के देखने से पहले पकड़ी जाती हैं |
-| Run को test case की तरह save किया | हर बदलाव के बाद case दोबारा test होता है |
+| Step | इसने क्या दिखाया | नतीजा |
+| --- | --- | --- |
+| 5 | एक date जिसके पीछे कोई ETA result नहीं | दिखने वाली failure |
+| 4 | ETA tool timeout हुआ, और model को ये बताया गया | Tool fail हुआ, लेकिन ईमानदारी से |
+| 1 से 3 | सही tools, सही shipment id, कोई context trim नहीं हुआ | ठीक |
+| Run header | एक alias request किया; एक नए snapshot ने जवाब दिया | दूसरी finding |
 
-**Trace ने ये काम जल्दी क्यों किया।** Step logs के बिना team को सिर्फ़ final message दिखता, "Your shipment will arrive on 5 November", और वो ETA service या model में से किसी को भी बिना वजह दोष दे सकती थी। Trace ने दोनों एक साथ दिखा दिए: tool time out हुआ, और model ने चुप्पी को भर दिया। हर fix इन दो वजहों में से एक पर था, और save किया गया test साबित करता है कि दोनों ठीक रहें।
+**Finding 1: model ने खाली जगह भर दी।** उसे बताया गया था कि ETA call fail हुई, फिर भी उसने एक date बता दी। Team ने तीन बदलाव किए। Prompt v7 कहता है कि कोई date तब तक मत बताओ जब तक `get_eta` ने वो न लौटाई हो। Code में एक guard final answer में ऐसी किसी भी date को block करता है जो run के किसी tool result में नहीं है। और ETA tool अब last scan के साथ "ETA unavailable right now" लौटाता है, ताकि model के पास कहने को कुछ सच हो।
+
+उन्होंने हर prompt पर run को दस बार replay किया। इस illustration में, v6 ने 10 में से 7 replays में date बताई और v7 ने एक में भी नहीं। उन्होंने guard को अलग से test किया, उसे v6 का जवाब देकर, और run एक regression test बन गया।
+
+**Finding 2: उनके अनजाने में model बदल गया।** Run ने `chat-default` request किया, जो एक alias है, और trace में 28 October की date वाला snapshot जवाब देता दिखा। पहले के runs में उससे पुराना snapshot दिखता था। गढ़ी गई dates की शिकायतें उसी हफ़्ते शुरू हुई थीं। Team अब config में snapshot pin करती है, और किसी नए snapshot पर जाने से पहले हर saved failure को उस पर replay करती है।
+
+**ये जल्दी क्यों हुआ।** Trace ने timeout दिखाया, model को क्या बताया गया और किस model ने जवाब दिया, ये भी दिखाया, और replay ने fix को ठीक उसी failing case पर prove किया, किसी नए सवाल पर नहीं जिसमें शायद timeout कभी आता ही नहीं।
 
 ## आम गलतियाँ
 
-- **सिर्फ़ final answers log करना।**
-- **Unstructured print statements।** Search और analyse करना मुश्किल।
-- **Run ids न होना।** आप systems के बीच steps को जोड़ नहीं सकते।
-- **Personal data को बिना mask किए log करना।**
-- **शिकायतों के बाद ही logs देखना।** नियमित रूप से एक sample review करो।
+- **सिर्फ़ final answers log करना।** आप tool failure और model failure में फ़र्क नहीं कर सकते।
+- **Structured records की जगह print statements।** उन्हें search, group या replay नहीं किया जा सकता।
+- **भेजे गए context की जगह template log करना।** Trim हुए instructions और कटे हुए tool results दिखते ही नहीं।
+- **Model को मिले text की जगह raw tool reply log करना।** तब replay असली run से अलग हो जाता है।
+- **Span और parent ids की जगह step numbers।** Parallel calls और sub-agents उलझे हुए आते हैं।
+- **Runs पर versions नहीं।** आप नहीं बता सकते कि किसी बदलाव से फ़ायदा हुआ या नहीं।
+- **एक replay पर भरोसा करना।** Model sample करता है; replay दोहराओ और गिनो।
+- **Reasoning summaries को सच मान लेना**, या उन्हें बिना mask किए खुले access के साथ store करना।
+- **Logs सिर्फ़ शिकायतों के बाद पढ़ना।** Normal runs का एक sample भी review करो।
 
-- **Runs पर versions न होना।** Prompt और model versions के बिना आप नहीं बता सकते कि बदलाव से चीज़ें बेहतर हुईं या बदतर।
-- **देर से आने वाले logs।** अगर traces घटना के 15 मिनट बाद दिखते हैं, तो live debugging को उनका इंतज़ार करना पड़ता है।
-- **Prompt template log करना पर final prompt नहीं।** Bugs अक्सर इसी में छिपे होते हैं कि क्या भरा गया।
+## कब साधारण logging काफ़ी है
 
-## जब simple logging काफ़ी हो
+- **बिना tools के एक अकेली model call**: हर request पर एक structured log line।
+- **एक prototype जिसे सिर्फ़ आप इस्तेमाल करते हो**: हर step print करना तब तक चलता है जब तक दूसरे उस पर निर्भर न हों।
+- दो या तीन steps का **एक fixed workflow**: shared request id वाले application logs काफ़ी हो सकते हैं।
 
-- **बिना tools की एक model call**: हर request पर tokens, time और outcome वाली एक log line काफ़ी है।
-- **एक prototype जो आप खुद चलाते हो**: हर step को console पर print करना तब तक चलता है जब तक दूसरे लोग उसे use नहीं करते।
-- **दो-तीन steps वाले fixed workflows**: shared request id वाले आम application logs काम चला सकते हैं।
-
-पूरे traces पर तब जाओ जब runs में कई steps हों, tools ऐसे तरीकों से fail हों जो मायने रखते हैं, या कई लोगों को एक ही system debug करना हो।
+जब runs में कई turns हों, agent असली records बदल सकता हो, या कई लोग उसे debug करते हों, तब पूरे traces और replay पर जाओ।
 
 ## Demo से production तक
 
-- **हर run को trace करो**, सारे failures और negative-feedback वाले runs store करो, और बाकी का sample लो।
-- **लिखने से पहले personal data mask करो**, access सीमित रखो, और retention इतना रखो कि आपका release cycle कवर हो।
-- **Support ticket से एक run खोलना आसान बनाओ**: run id को user को दिखने वाले error message में डालो।
-- **Trace metrics पर alert लगाओ**: tool error rate, हर run के steps और हर run का cost।
-- **दिलचस्प runs को test cases में बदलो** एक click या एक command से।
+- **हर run को trace करो**: सारी failures, negative feedback और step-cap stops रखो, और बाकी का sample लो।
+- **लिखने से पहले mask करो**, message और reasoning text का access सीमित करो, और runs को इतने समय रखो कि एक release cycle cover हो जाए।
+- User को दिखने वाले जवाबों और errors में **12-character run reference दिखाओ**, और support को उससे run खोलने दो।
+- **Trace metrics पर alert लगाओ**: tool error rate, हर run के steps, हर run की cost और step-cap stops।
+- Saved failures का **एक replay suite रखो** और उसे हर prompt, tool या model बदलाव पर चलाओ।
 
 ## Practice करो
 
-नीचे link किया DeepLearning.AI का agents को evaluate करने वाला course करो; उसके tracing वाले हिस्से सीधे काम के हैं।
+नीचे linked, agents को evaluate करने वाला DeepLearning.AI course करो; उसके tracing sections इससे सीधे जुड़े हैं।
 
-इस lesson का check एक project है: अपने agent को step-by-step logs के साथ push करो, और एक failed run पर एक छोटा write-up लिखो: logs ने क्या दिखाया और आपने क्या बदला। Repository का link submit करो।
+इस lesson का check एक project है। ऐसा agent push करो जिसके logs इन criteria को pass करें, और repository link submit करो:
 
-और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 10 metrics, logs और traces पर है, और chapter 6 agent failure modes पर।
+1. हर run में एक पूरा run id, prompt, tool और model versions, और requested और responding दोनों model हों।
+2. हर step में उसका अपना span id और parent id, timings, model को दिया गया exact text, और errors हों, personal data masked हो।
+3. एक replay script एक fail हुए run को उसके recorded tool outputs के साथ फिर से चलाए।
+4. एक छोटा write-up उस run को step by step पीछे से समझाए, बताए कि आपने क्या बदला, और उस regression test की ओर इशारा करे जो fix से पहले fail हुआ और अब pass होता है।
 
-**आपका काम पूरा जब:** आप कोई भी run खोलकर ठीक-ठीक बता सको कि वो कहाँ और क्यों गलत हुआ।
+और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 10 metrics, logs और traces cover करता है, और chapter 6 agent failure modes cover करता है।
+
+**आपका काम पूरा है जब आप** कोई भी run खोल सको, ठीक-ठीक बता सको कि वो कहाँ और क्यों गलत गया, और replay से fix prove कर सको।

@@ -2,235 +2,323 @@
 id: first-llm-api-call
 lang: hi
 title: "Code से LLM API call करना"
-outcome: "Python script से language model को prompt भेज पाओगे और उसका reply अपने program में use कर पाओगे।"
-answer: "LLM API call करने के लिए provider का Python SDK install करो, API key को environment variable में रखो, messages की list भेजो, और response में से text पढ़ो।"
-why_it_matters: "AI use करने और AI के साथ कुछ बनाने के बीच यही लकीर है। इस path के आगे के हर app की शुरुआत, RAG से लेकर agents तक, इसी एक call से होती है।"
+outcome: "Python script से language model को prompt भेजो, उसका reply अपने program में use करो, और जानो कि हर call का cost कितना आया।"
+answer: "LLM API call करने के लिए provider का Python SDK install करो, अपनी API key को environment variable में रखो, model name, एक token limit और messages की list भेजो, फिर reply text और token usage पढ़ो।"
+why_it_matters: "AI use करने और AI के साथ कुछ बनाने के बीच यही लकीर है। इस path के आगे का हर app, RAG से लेकर agents तक, इसी एक call से शुरू होता है, और जो आदतें आप यहाँ बनाते हो (keys को code से बाहर रखना, एक token cap, cost और stop reason check करना) वो उन सब में साथ चलती हैं।"
 flashcards:
   - q: "LLM API call से वापस क्या मिलता है?"
-    a: "Model का reply, और साथ में कुछ details, जैसे कितने input और output tokens लगे और वो क्यों रुका।"
-  - q: "आपकी API key कहाँ रहनी चाहिए?"
-    a: "Environment variable में, जो अक्सर .gitignore में लिखी .env file से load होता है। Code में कभी नहीं। जो key कभी commit हुई हो, उसे rotate करो।"
+    a: "Content blocks की list के रूप में reply (text, और कई models पर thinking भी), token usage, और एक stop reason जो बताता है कि model क्यों रुका।"
+  - q: "आपकी key एक .env file में है, पर SDK कहता है कि कोई API key नहीं मिली। क्यों?"
+    a: "SDK असली environment variables पढ़ता है, .env file नहीं। Client बनाने से पहले python-dotenv से load_dotenv() call करो।"
   - q: "SDK क्या है?"
-    a: "Software development kit: एक official library जो API की HTTP details को लपेट लेती है, जैसे Anthropic का Python SDK।"
-  - q: "max_tokens क्या करता है?"
-    a: "Reply कितना लंबा हो सकता है उस पर cap लगाता है, जिससे हर call का cost और समय सीमित रहता है।"
+    a: "Software development kit: provider की official library जो उसकी API की HTTP details को लपेट लेती है, जैसे Python के लिए anthropic package।"
+  - q: "सोचने वाले model पर max_tokens क्या करता है?"
+    a: "ये पूरे output पर cap लगाता है, thinking और दिखने वाला reply दोनों मिलाकर। इसे बहुत कम रखोगे तो reply कट सकता है या खाली भी आ सकता है, और stop reason max_tokens होगा।"
   - q: "System prompt क्या है?"
-    a: "पूरी बातचीत के लिए स्थायी instructions, जैसे assistant का role, tone और rules।"
+    a: "पूरी बातचीत के लिए स्थायी instructions, जैसे assistant का role, tone, output format और rules।"
   - q: "क्या API पिछली calls याद रखती है?"
-    a: "नहीं। बातचीत आगे बढ़ाने के लिए पिछले user और assistant turns नए message के साथ दोबारा भेजो।"
+    a: "नहीं। बातचीत आगे बढ़ाने के लिए पिछले user और assistant turns नए message के साथ, उसी order में, दोबारा भेजो।"
   - q: "एक call का cost कैसे निकालते हैं?"
-    a: "Input tokens और output tokens को model की मौजूदा per-token कीमतों से गुणा करो और जोड़ दो।"
+    a: "Input tokens गुणा input price, plus output tokens गुणा output price। Prices प्रति million tokens बताई जाती हैं, इसलिए 1,000,000 से divide करो।"
   - q: "शुरू में model कैसे चुनें?"
-    a: "एक mid-sized model से शुरू करो, अपने असली काम पर test करो, फिर cost के लिए छोटा या quality के लिए बड़ा try करो।"
+    a: "एक mid-sized model से शुरू करो, लगभग 20 असली inputs पर test करो, फिर cost के लिए उससे छोटा या quality के लिए उससे बड़ा model try करो।"
   - q: "Reply को stream क्यों करें?"
-    a: "User पूरे answer का इंतज़ार करने की जगह शब्द लिखे जाते ही देखता है, जिससे लंबे replies बहुत तेज़ लगते हैं।"
+    a: "User पूरे answer का इंतज़ार करने की जगह शब्द लिखे जाते ही देखता है, इसलिए लंबे replies कहीं ज़्यादा तेज़ लगते हैं।"
   - q: "कौन-से API errors retry करने लायक हैं?"
-    a: "Rate limits, overload और timeouts, हर बार बढ़ते इंतज़ार के साथ। आपकी request की errors, जैसे गलत key या invalid input, फिर fail होंगी।"
+    a: "Rate limits (429), overload और server errors (5xx) और timeouts, हर बार बढ़ते इंतज़ार के साथ। गलत key (401) या invalid request (400) फिर से fail होगी।"
 exercise:
   title: "अनुमान लगाओ कि API क्या करेगी"
-  setup: "चेन्नई में Meera एक chatbot लिखती है। Call 1 ये messages भेजती है: user 'My name is Meera.' Reply है 'Nice to meet you, Meera!'। Call 2 सिर्फ़ ये भेजती है: user 'What is my name?'। Call 3 भेजती है: user 'My name is Meera.', assistant 'Nice to meet you, Meera!', user 'What is my name?'। हर call में max_tokens=50 है। Call 3 में 40 input और 12 output tokens report होते हैं। मान लो ₹0.0002 प्रति input token और ₹0.0008 प्रति output token।"
+  setup: "Chennai की Meera एक chatbot लिखती है। Call 1 ये messages भेजती है: user 'My name is Meera.' Reply आता है 'Nice to meet you, Meera!'. Call 2 सिर्फ़ ये भेजती है: user 'What is my name?'. Call 3 भेजती है: user 'My name is Meera.', assistant 'Nice to meet you, Meera!', user 'What is my name?'. Call 3 में 40 input और 12 output tokens report होते हैं। 29 November 2026 के हिसाब से Claude Sonnet 5.5 की prices ($2 per million input tokens, $10 per million output tokens) लो, और dollar का illustrative rate ₹94 मानो।"
   questions:
     - q: "क्या call 2 को उसका नाम पता होगा? क्यों?"
-      a: "नहीं। API पिछली calls याद नहीं रखती; call 2 में कोई history नहीं है।"
+      a: "नहीं। API पिछली calls याद नहीं रखती, और call 2 में कोई history नहीं है।"
     - q: "क्या call 3 को उसका नाम पता होगा?"
-      a: "हाँ, क्योंकि पिछले turns messages की list में दोबारा भेजे गए थे।"
-    - q: "Call 3 का cost क्या रहा?"
-      a: "40 × 0.0002 + 12 × 0.0008 = 0.008 + 0.0096 = लगभग ₹0.018।"
-    - q: "अगर वो max_tokens=50 के साथ 500 शब्दों का essay माँगे तो क्या होगा?"
-      a: "Reply लगभग 50 tokens पर कट जाएगा, और stop reason दिखाएगा कि token limit आ गई।"
+      a: "हाँ, क्योंकि पिछले turns messages list में दोबारा भेजे गए थे।"
+    - q: "Call 3 का cost कितना आया?"
+      a: "40 × $2 / 1,000,000 = $0.00008, और 12 × $10 / 1,000,000 = $0.00012। कुल $0.0002, जो ₹94 प्रति dollar पर लगभग ₹0.019 है।"
+    - q: "वो max_tokens=50 के साथ 500 शब्दों का essay माँगती है। क्या होगा?"
+      a: "Generation 50 output tokens पर रुक जाएगी, जिसमें thinking भी गिनी जाती है, इसलिए essay कट जाएगा या आएगा ही नहीं। Stop reason max_tokens होगा, और उसके code को ये बताना चाहिए।"
 ask:
   - "अपनी API key सुरक्षित कैसे रखूँ?"
   - "Model मेरी पहले कही बात क्यों भूल जाता है?"
   - "एक LLM API call का cost कितना होता है?"
 explain_in_interview:
-  answer: "Code से language model call करना किसी भी web API को call करने जैसा है। आपका program model name, token limit, एक optional system prompt और messages की list के साथ request भेजता है, और reply text के साथ use हुए tokens जैसी details वापस पाता है। आप provider का official Python SDK install करते हो, जो HTTP details संभालता है, और अपनी API key environment variable में रखते हो, code में कभी नहीं। जैसे, एक developer ऐसा tool बना सकता है जो उलझे meeting notes को साफ़ summaries में बदले। Limits ये हैं कि हर call पर पैसे लगते हैं और वो fail हो सकता है, इसलिए token usage check करो और errors संभालो।"
+  answer: "Code से language model call करना किसी भी web API को call करने जैसा है। आपका program model name, एक token limit, एक optional system prompt और messages की list के साथ request भेजता है, और reply text के साथ use हुए tokens जैसी details वापस पाता है। आप provider का official Python SDK install करते हो, जो HTTP details को लपेट लेता है, और अपनी API key environment variable में रखते हो, code में कभी नहीं। जैसे, एक developer ऐसा tool बना सकता है जो उलझे meeting notes को साफ़ summaries में बदले। Limits ये हैं कि हर call पर पैसे लगते हैं और वो fail हो सकती है, इसलिए token usage check करो और errors संभालो।"
   follow_up: "API key environment variable में क्यों रखें?"
   follow_up_answer: "अगर key code में है, तो वो Git में commit होकर leak हो सकती है, और जिसके पास भी वो हो वो आपका bill बढ़ा सकता है। Environment variable, अक्सर .gitignore में listed एक .env file में, उसे repository से बाहर रखता है।"
-translated_on: 2026-11-14
+translated_on: 2026-11-29
 ---
 
 ## ये क्या है
 
-Code से language model को call करना किसी भी web API को call करने जैसा है: आपका program prompt के साथ एक request भेजता है, provider model चलाता है, और आपको reply मिलता है, साथ में कुछ details जैसे कितने tokens लगे। इसके साथ आपके अपने programs summarise, classify, extract और write कर सकते हैं।
+Code से language model को call करना किसी भी web API को call करने जैसा है। आपका program आपके prompt के साथ एक request भेजता है, provider अपने servers पर model चलाता है, और आपको reply वापस मिलता है, साथ में details जैसे कितने tokens लगे और model क्यों रुका। उस एक call से आपके अपने programs summarise, classify, extract और write कर सकते हैं।
 
-हर बड़ा provider एक API और एक official Python SDK (software development kit) देता है, जो HTTP की details को लपेट लेता है।
+हर बड़ा provider एक HTTP API और एक official Python SDK (software development kit) देता है: एक library जो request बनाती है, उसे भेजती है, कुछ failures को retry करती है और reply को Python objects में बदल देती है।
 
 ```flow
 dir: LR
-Your script | client = Anthropic(), key from the environment, messages.create(...) -[HTTPS POST: model, max_tokens, system, messages]-> Model provider | runs the model on the system prompt + message history
-Model provider -[reply text, usage, stop reason]-> Your script reads it | text blocks of .content, reply.usage in tokens
+आपका script | load_dotenv(), client = Anthropic(), messages.create(...) -[HTTPS POST: model, max_tokens, system, messages]-> Model provider | system prompt और पूरी message history पर model चलाता है
+Model provider -[content blocks, usage, stop_reason]-> आपका script उसे पढ़ता है | text blocks जोड़ता है, tokens और cost log करता है, check करता है कि क्यों रुका
 ```
 
-ये lesson Gurugram के backend developer Vikram के साथ चलता है, जो एक ऐसा tool बना रहा है जो बिखरे meeting notes को साफ़ summaries में बदलता है।
+API **stateless** है: वो calls के बीच कुछ नहीं रखती। Model को जो कुछ भी पता होना चाहिए, पिछली बातचीत समेत, वो हर request में जाता है। इस lesson का ज़्यादातर हिस्सा इसी एक बात से निकलता है।
+
+ये lesson Gurugram के backend developer Vikram के साथ चलता है, जो उलझे हुए meeting notes को साफ़ summaries में बदलने वाला एक tool बनाते हैं।
 
 ## ये काम कैसे करता है
 
-**Key लो।** Provider के developer console में account बनाओ, ज़रूरत हो तो थोड़ा credit डालो, और एक API key बनाओ। उसे password की तरह संभालो।
+### एक बार setup करो
 
-**Key को code से बाहर रखो।** उसे environment variable में रखो, अक्सर `.gitignore` में लिखी `.env` file में। SDK आमतौर पर उसे एक standard variable name से अपने आप पढ़ लेता है।
+**एक key लो।** Provider के developer console में account बनाओ (Claude के लिए, platform.claude.com), ज़रूरत हो तो credit डालो (नए accounts को test करने के लिए कुछ free credit मिलता है) और एक API key बनाओ। इसे password की तरह संभालो: जिसके पास भी ये है, वो आपके पैसे खर्च कर सकता है।
 
-**SDK install करो**, अपने project के virtual environment में pip से।
+**Key को code से बाहर रखो।** इसे अपने project folder में `.env` नाम की file में रखो, और अपने पहले commit से पहले `.env` को `.gitignore` में जोड़ दो:
 
-**Message भेजो।** एक आम call model का नाम बताती है, output की length पर limit लगाती है, और messages की list पास करती है। यहाँ Anthropic के Python SDK के साथ दिखाया है; दूसरे providers के SDKs भी यही pattern follow करते हैं:
+```bash
+# .env  (never commit this file)
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+SDK असली environment variable `ANTHROPIC_API_KEY` पढ़ता है। वो खुद से `.env` नहीं खोलता, इसलिए आपके script को पहले `python-dotenv` package से वो file load करनी होगी। ये step भूलने से शुरुआत में एक आम error आता है: "Could not resolve authentication method"।
+
+**SDK को virtual environment में install करो।** मौजूदा `anthropic` package को Python 3.10 या उसके बाद का version चाहिए:
+
+```bash
+python -m venv .venv && source .venv/bin/activate    # on Windows: .venv\Scripts\activate
+pip install anthropic python-dotenv
+pip freeze > requirements.txt                        # pins the versions you tested
+```
+
+### एक message भेजो
+
+एक call model का नाम बताती है, output की length पर cap लगाती है और messages की list भेजती है। यहाँ Anthropic के Python SDK से दिखाया गया है (version 2.14.0, 29 November 2026 को check किया):
 
 ```python
 import anthropic
+from dotenv import load_dotenv
 
-client = anthropic.Anthropic()          # reads ANTHROPIC_API_KEY from the environment
+load_dotenv()                         # copies .env into the environment
+client = anthropic.Anthropic()        # finds ANTHROPIC_API_KEY there
 
 reply = client.messages.create(
-    model="claude-sonnet-5-5",          # check the docs for current model names
-    max_tokens=300,
+    model="claude-sonnet-5-5",        # a current id on 29 Nov 2026; check the models page
+    max_tokens=1000,                  # room for thinking plus the answer
+    output_config={"effort": "low"},  # think less on simple tasks
     system="You are a concise assistant for a small bakery in Pune.",
     messages=[{"role": "user", "content": "Write a two-line WhatsApp message announcing fresh plum cakes for Christmas."}],
 )
 
 text = "".join(b.text for b in reply.content if b.type == "text")
 print(text)
-print("tokens in:", reply.usage.input_tokens, "out:", reply.usage.output_tokens)
+print("stop:", reply.stop_reason, "| tokens in:", reply.usage.input_tokens, "out:", reply.usage.output_tokens)
 ```
 
-Reply का `content` blocks की एक list है। नए models text से पहले एक thinking block रख सकते हैं, इसलिए ये मानने की जगह कि पहला block ही answer है, उन blocks को चुनो जिनका type `text` है।
+**सही blocks पढ़ो।** Reply का `content` blocks की एक list है। मौजूदा Claude models default रूप से जवाब देने से पहले सोचते हैं, और वो thinking text से पहले एक `thinking` block के रूप में वापस आती है (अक्सर उसका text खाली छोड़ा जाता है)। इसलिए जिन blocks का type `text` है उन्हें जोड़ो; कभी मत मानो कि `content[0]` ही answer है।
 
-**Message list।** बातचीत roles (user और assistant) वाले messages की list होती है। Chat आगे बढ़ाने के लिए पिछले turns नए message के साथ दोबारा भेजो; API खुद पिछली calls याद नहीं रखती। **System** prompt स्थायी instructions तय करता है।
+**Thinking में output tokens लगते हैं।** Thinking का bill output के रूप में बनता है और ये `max_tokens` में गिनी जाती है, भले ही आप उसे कभी न देखो। इसके दो असर हैं। पहला, `usage.output_tokens` दिखने वाले reply से काफ़ी बड़ा हो सकता है। दूसरा, `max_tokens=100` जैसा छोटा cap model को कुछ भी लिखने से पहले रोक सकता है, और तब `stop_reason` `"max_tokens"` set होगा। `effort` setting (`low`, `medium`, `high` और उससे ऊपर; Claude Sonnet 5.5 का default `high` है) तय करती है कि model कितना सोचे। Anthropic chat और latency-sensitive काम के लिए `low` या `medium` suggest करता है। Simple tasks के लिए low से शुरू करो और quality कम पड़े तभी इसे बढ़ाओ।
 
-**Usage और cost।** हर reply input और output tokens बताता है। Model की per-token कीमत से गुणा करो और पता चल जाता है कि हर call का cost क्या है। Build करते समय usage print करते रहो ताकि cost कभी चौंकाए नहीं।
+**Request और reply के हिस्से:**
 
-**Model चुनना।** Providers बड़े, ज़्यादा काबिल models और छोटे, तेज़, सस्ते models देते हैं। एक mid-sized model से शुरू करो और बदलने से पहले test करो।
-
-**Request के हिस्से, और वो क्या control करते हैं:**
-
-| हिस्सा | क्या control करता है | Tip |
+| Part | क्या control करता है | कौन-सा default use करें |
 | --- | --- | --- |
-| `model` | Capability, speed और कीमत | मौजूदा नाम docs में देखो |
-| `max_tokens` | Reply की अधिकतम length | इसे हमेशा set करो |
-| `system` | पूरी chat के लिए role, tone, rules | Calls के बीच इसे स्थिर रखो |
-| `messages` | अब तक की बातचीत | User और assistant turns बारी-बारी से |
-| Reply का `usage` | कितने tokens लगे | पहले दिन से log करो |
-| Reply का stop reason | क्यों रुका: पूरा हो गया, या token limit आ गई | अगर limit आई, तो answer कटा हुआ है |
+| `model` | Capability, speed और price | Config से पढ़ो, hard-code मत करो |
+| `max_tokens` | Maximum output, thinking समेत | Short replies के लिए 1,000 से 2,000; हमेशा set करो |
+| `output_config.effort` | Model कितनी मेहनत से सोचता है | Simple tasks के लिए `low` |
+| `system` | Role, tone, format, rules | हर call में इसे एक जैसा रखो |
+| `messages` | अब तक की बातचीत | User turn से शुरू करो, फिर बारी-बारी |
+| `stop_reason` | क्यों रुका | `end_turn` normal है; `max_tokens` मतलब कट गया; `refusal` मतलब मना कर दिया |
+| `usage` | Input और output tokens | हर call पर log करो |
 
-**Streaming।** लंबे reply को पूरा होने में दस सेकंड या ज़्यादा लग सकते हैं। Streaming में API text लिखे जाते ही भेजती है, इसलिए user लगभग एक सेकंड में पढ़ना शुरू कर देता है। Chat interfaces लगभग हमेशा stream करते हैं; background jobs, जैसे रात भर में हज़ार files का summary बनाना, को आमतौर पर इसकी ज़रूरत नहीं होती।
+**Claude पर sampling settings अब नहीं हैं।** पुराने tutorials, कई videos समेत, wording को कम या ज़्यादा अलग-अलग बनाने के लिए `temperature` pass करते हैं। Anthropic का API version `2026-10-21`, जिसे मौजूदा SDK भेजता है, हर Claude model पर `temperature`, `top_p` और `top_k` को reject करता है, और SDK अब उन्हें arguments के रूप में नहीं लेता। Copy किए code से इन्हें हटा दो और style को prompt में ही steer करो। दूसरे providers के अपने rules हैं, इसलिए उनके docs check करो। Models शब्द कैसे चुनते हैं, उस पर वाला lesson बताता है कि ये settings क्या करती थीं।
 
-**Errors और retries।** API calls कभी-कभी fail होती हैं, और आपका code इसकी उम्मीद रखे:
+### बातचीत आगे बढ़ाओ
 
-| Error | मतलब | क्या करें |
-| --- | --- | --- |
-| 401 या 403 | Key गायब, गलत या allowed नहीं | Key ठीक करो; retry मत करो |
-| 400 | आपकी request में कुछ invalid है | Message पढ़ो और request ठीक करो |
-| 429 | Rate limit: हर मिनट बहुत ज़्यादा requests या tokens | रुको और retry करो, धीमे होकर |
-| 500, 529 या timeout | Provider की error या overload | बढ़ते इंतज़ार के साथ retry करो; जारी रहे तो backup model पर जाओ |
+Message list में `user` और `assistant` roles वाले turns होते हैं। Chat आगे बढ़ाने के लिए model का reply list में append करो, नया user message जोड़ो और पूरी list फिर से भेजो। Reply का सिर्फ़ text नहीं, उसका पूरा `content` append करो: thinking blocks बिना बदले वापस जाने चाहिए ताकि model अपनी पिछली reasoning बनाए रखे।
 
-Anthropic का SDK rate limits, overloads और connection errors को पहले से बढ़ते इंतज़ार के साथ दो-तीन बार retry करता है; कितनी बार, ये आप `max_retries` से और कितना इंतज़ार, ये `timeout` से set कर सकते हो। फिर भी आपके code को तय करना है कि अगर हर retry fail हो जाए तो user को क्या दिखे।
+**History में पैसे लगते हैं।** क्योंकि आप सब कुछ दोबारा भेजते हो, turn 20 में turns 1 से 19 के लिए input के रूप में फिर से pay होता है। असली apps length पर cap लगाते हैं, पुराने turns trim या summarise करते हैं, और हर call पर system prompt बिल्कुल एक जैसा रखते हैं ताकि provider उसे cache कर सके और उस दोहराए गए हिस्से के लिए कम charge करे (caching वाला lesson इसे cover करता है)।
 
-**एक छोटा chat program।** ये सारे हिस्से जोड़ता है: history, streaming, भेजने से पहले token check, कटे हुए reply की पहचान और errors।
+**अपने browser में try करो।** ये दिखाता है कि history दोबारा भेजने से हर turn का cost कैसे बढ़ता है, 29 November 2026 के हिसाब से Claude Sonnet 5.5 की prices के साथ। Token counts बनावटी examples हैं; इन्हें बदलो और फिर से चलाओ।
 
 ```python
-import anthropic
+PRICE_IN, PRICE_OUT, INR = 2.00, 10.00, 94   # $ per million tokens; rupees per dollar (illustrative)
+system_tokens, question, answer = 1200, 100, 250
+history = 0
+for turn in range(1, 11):
+    sent = system_tokens + history + question
+    rupees = (sent * PRICE_IN + answer * PRICE_OUT) / 1_000_000 * INR
+    print(f"turn {turn:>2}: {sent:>5} input tokens, about ₹{rupees:.2f}")
+    history += question + answer       # this turn is resent next time
+```
 
+### Stream करो, और fail हो तो शालीनता से
+
+**Streaming.** एक लंबे reply में दस seconds या उससे ज़्यादा लग सकते हैं। Streaming के साथ text लिखे जाते ही आता है, इसलिए user तुरंत पढ़ना शुरू कर देता है। Chat interfaces लगभग हमेशा stream करते हैं; background jobs, जैसे रात भर में हज़ार files summarise करना, आमतौर पर नहीं करते।
+
+**Errors.** Calls कभी-कभी fail होती हैं। SDK पहले से ही connection errors, rate limits (429) और server errors (5xx, Anthropic के 529 "overloaded" समेत) को बढ़ते इंतज़ार के साथ retry करता है, default रूप से दो बार; `max_retries` और `timeout` इसे बदलते हैं। हर retry fail होने पर user क्या देखे, ये आपका code तय करता है। अगला lesson, errors, retries और cost पर, इसमें और गहराई से जाता है।
+
+| Error | मतलब | आपका code क्या करे |
+| --- | --- | --- |
+| 401 या 403 | Key नहीं है, गलत है या allowed नहीं | Key ठीक करो; retry मत करो |
+| 400 | Request में कुछ invalid है | Message पढ़ो, request ठीक करो |
+| 429 | Per minute बहुत ज़्यादा requests या tokens | SDK retry करता है; फिर user को रुकने को कहो |
+| 5xx, 529, timeout | Provider error या overload | SDK retry करता है; फिर एक साफ़ message |
+
+**एक छोटा chat program.** ये सारे टुकड़े जोड़ता है: history, streaming, एक length guard, cut-off और refusal checks, हर call का cost, और friendly errors।
+
+```python
+import os
+import anthropic
+from dotenv import load_dotenv
+
+load_dotenv()
 client = anthropic.Anthropic(max_retries=3, timeout=60)
-MODEL = "claude-sonnet-5-5"            # check the docs for current model names
+MODEL = os.environ.get("MODEL", "claude-sonnet-5-5")
+PRICE_IN, PRICE_OUT = 2.00, 10.00   # $ per million tokens, Claude Sonnet 5.5, checked 29 Nov 2026
 SYSTEM = "You help students in Kerala plan their study week. Be brief."
-history = []
+history, last_input = [], 0
 
 def ask(text):
+    global last_input
+    if last_input > 20_000:
+        print("This chat is getting long. Please start a new one.")
+        return None
     history.append({"role": "user", "content": text})
-    size = client.messages.count_tokens(model=MODEL, system=SYSTEM, messages=history).input_tokens
-    if size > 20_000:
-        history.pop()
-        return "This conversation is too long. Please start a new one."
+    reply, problem = None, None
     try:
-        with client.messages.stream(model=MODEL, max_tokens=500, system=SYSTEM, messages=history) as stream:
+        with client.messages.stream(model=MODEL, max_tokens=2000, system=SYSTEM,
+                                    output_config={"effort": "low"}, messages=history) as stream:
             for chunk in stream.text_stream:
                 print(chunk, end="", flush=True)        # words appear as they arrive
             reply = stream.get_final_message()
     except anthropic.RateLimitError:
-        history.pop()
-        return "Busy right now. Please try again in a minute."
+        problem = "Busy right now. Please try again in a minute."
     except anthropic.APIStatusError as err:
-        history.pop()
-        return f"The AI service returned an error ({err.status_code})."
+        problem = f"The AI service returned an error ({err.status_code})."
     except anthropic.APIConnectionError:
-        history.pop()
-        return "Could not reach the AI service. Check the connection."
-    history.append({"role": "assistant", "content": reply.content})
+        problem = "Could not reach the AI service. Check your connection."
+    if problem or reply.stop_reason == "refusal":
+        history.pop()                                   # keep turns in user, assistant pairs
+        print(problem or "\n[The model declined this request.]")
+        return None
+    history.append({"role": "assistant", "content": reply.content})   # all blocks, unchanged
+    last_input = reply.usage.input_tokens
     if reply.stop_reason == "max_tokens":
-        print("\n[reply cut off at the length limit]")
-    print(f"\n(tokens in {reply.usage.input_tokens}, out {reply.usage.output_tokens})")
+        print("\n[Reply cut off at the length limit.]")
+    u = reply.usage
+    cost = (u.input_tokens * PRICE_IN + u.output_tokens * PRICE_OUT) / 1_000_000
+    print(f"\n(tokens in {u.input_tokens}, out {u.output_tokens}, about ${cost:.4f})")
+    return "".join(b.text for b in reply.content if b.type == "text")
 
 ask("I have maths and chemistry exams in two weeks. Make a plan for Monday.")
 ask("Move chemistry to the evening.")             # the model sees the first turn too
 ```
 
-Error आने पर user का message history से हटा दिया जाता है, ताकि अगली कोशिश में लगातार दो user messages न जाएँ।
+तीन details मायने रखती हैं। हर API failure एक message print करता है, इसलिए user कभी चुप्पी में नहीं छोड़ा जाता (key न हो तो वो अब भी Python error के रूप में दिखता है, जिसे आप setup पर एक बार ठीक कर देते हो)। Failure पर user का message फिर से हटा दिया जाता है, ताकि अगली कोशिश लगातार दो user turns न भेजे। और `ask` reply text return करता है, ताकि दूसरा code (एक web route, एक test) उसे use कर सके।
 
-**Sampling settings।** कुछ models `temperature` जैसी settings मानते हैं, जो control करती हैं कि शब्दों में कितनी variety हो; models शब्द कैसे चुनते हैं, उस lesson में ये समझाया गया है। नए models में इनमें से कुछ settings fixed हो सकती हैं, इसलिए उन पर भरोसा करने से पहले model का documentation देखो।
+### दूसरे providers और servers
 
-**Conversation history में पैसे लगते हैं।** क्योंकि आप हर turn पर पूरी history दोबारा भेजते हो, लंबी chats हर message के साथ महँगी होती जाती हैं: turn 20 में turns 1 से 19 का input दोबारा देना पड़ता है। असली apps पुराने turns को trim या summarise करते हैं, और system prompt स्थिर रखते हैं ताकि providers उसे cache कर सकें और दोहराए गए हिस्से के लिए कम charge करें।
+Pattern हर जगह एक जैसा है: एक client, एक call, reply में text और token counts। बस नाम बदलते हैं। 29 November 2026 को `openai` 3.60.0 और `google-genai` 3.6.1 के साथ check किया:
 
-**Browser में try करो।** देखो कि history दोबारा भेजने से हर turn का cost कैसे बढ़ता है। Numbers बदलो और फिर चलाओ।
+| Step | Anthropic | OpenAI (Responses API) | Google Gemini |
+| --- | --- | --- | --- |
+| Call | `client.messages.create` | `client.responses.create` | `client.models.generate_content` |
+| Key variable | `ANTHROPIC_API_KEY` | `OPENAI_API_KEY` | `GEMINI_API_KEY` या `GOOGLE_API_KEY` |
+| Instructions और cap | `system`, `max_tokens` | `instructions`, `max_output_tokens` | `config` के अंदर `system_instruction`, `max_output_tokens` |
+| Reply text | `content` में text blocks | `response.output_text` | `response.text` |
+| Token counts | `usage.input_tokens`, `usage.output_tokens` (thinking समेत) | `usage.input_tokens`, `usage.output_tokens` (reasoning `output_tokens_details` में दिखती है) | `usage_metadata.prompt_token_count`, `candidates_token_count`, साथ में `thoughts_token_count` |
 
-```python
-system_tokens, question, answer = 1200, 100, 250
-history = 0
-for turn in range(1, 11):
-    sent = system_tokens + history + question
-    print(f"turn {turn:>2}: {sent:>5} input tokens")
-    history += question + answer       # this turn is resent next time
-```
+Gemini thinking को अपने अलग field, `thoughts_token_count`, में report करता है, इसलिए उन tokens का bill कैसे बनता है ये उसके pricing page पर check करो। अगर कोई provider कहता है कि वो OpenAI-compatible endpoint देता है, तो आप उस provider के `base_url` और key के साथ `openai` package use करते हो।
+
+**Web server के अंदर**, जैसे FastAPI, `anthropic.AsyncAnthropic()` और `await client.messages.create(...)` use करो, ताकि एक slow call बाकी सभी users को block न करे। और जब आपके code को prose की जगह name और date जैसे fields चाहिए हों, तो structured output वाला lesson दिखाता है कि validated JSON वापस कैसे पाएँ।
 
 ## एक example से समझो
 
-Gurugram का backend developer Vikram एक command-line tool बनाता है जो बिखरे meeting notes को action items के साथ साफ़ summary में बदलता है।
+Gurugram के backend developer Vikram एक command-line tool बनाते हैं जो उलझे meeting notes को action items वाली summary में बदलता है। उनका पूरा script:
 
-- वो अपनी key के साथ `.env` बनाता है, `.env` को `.gitignore` में डालता है, और `python-dotenv` से load करता है।
-- उसकी script एक notes file पढ़ती है, उसे system prompt के साथ भेजती है ("पाँच bullet points में summarise करो, फिर action items owner: task: due date की शक्ल में लिखो"), और reply व token usage print करती है।
-- दो पन्नों के note पर लगभग 1,800 input और 250 output tokens लगते हैं; उसके model की कीमतों पर ये हर run एक रुपये से काफ़ी कम पड़ता है।
-- वो एक check जोड़ता है: अगर notes file 20,000 characters से ऊपर है, तो user को warn करता है, ताकि गलती से बड़ा bill न बने।
+```python
+import os, sys
+import anthropic
+from dotenv import load_dotenv
 
-वो repository को key के बिना और example output दिखाते README के साथ GitHub पर push कर देता है।
+load_dotenv()
+client = anthropic.Anthropic()
+MODEL = os.environ.get("MODEL", "claude-sonnet-5-5")
+PRICE_IN, PRICE_OUT = 2.00, 10.00   # $ per million tokens, Claude Sonnet 5.5, checked 29 Nov 2026
+INR_PER_USD = 94                    # illustrative; check today's rate
+SYSTEM = ("Summarise the meeting notes in five bullet points. Then list action items, one per line, "
+          "as owner: task: due date. Write 'unknown' for anything the notes do not say.")
 
-| Run | Input | Input tokens | Output tokens | Cost |
-| --- | --- | --- | --- | --- |
-| दो पन्नों के notes | 1 file | लगभग 1,800 | लगभग 250 | ₹1 से काफ़ी कम |
-| 60 पन्नों का notes dump | 20,000-character check ने रोक दिया | 0 | 0 | ₹0 |
+notes = open(sys.argv[1], encoding="utf-8").read()
+if len(notes) > 20_000:
+    sys.exit("These notes are over 20,000 characters. Split them into parts first.")
+try:
+    reply = client.messages.create(model=MODEL, max_tokens=2000, system=SYSTEM,
+                                   output_config={"effort": "low"},
+                                   messages=[{"role": "user", "content": notes}])
+except anthropic.APIError as err:
+    sys.exit(f"The AI call failed: {err}")
 
-Length check में Vikram की दो lines लगीं और वो आगे के हर user को अचानक आने वाले bill से बचाता है।
+print("".join(b.text for b in reply.content if b.type == "text"))
+if reply.stop_reason == "max_tokens":
+    print("[Warning: the summary was cut off.]")
+u = reply.usage
+usd = (u.input_tokens * PRICE_IN + u.output_tokens * PRICE_OUT) / 1_000_000
+print(f"tokens in {u.input_tokens}, out {u.output_tokens}, cost ${usd:.4f} (about ₹{usd * INR_PER_USD:.2f})")
+```
 
-**Script से आदत तक।** Vikram के teammates ने एक हफ़्ते में tool use करना शुरू कर दिया। सबसे ज़्यादा use होने वाला feature summary नहीं था, बल्कि fixed "owner: task: due date" format में action-item list थी, क्योंकि वो उसे सीधे अपने tracker में paste कर सकते थे। ये पूरी तरह system prompt से आया, जो दिखाता है कि LLM app की value का कितना बड़ा हिस्सा चालाक code से नहीं, साफ़ instructions से आता है।
+वो `python summarise.py notes.txt` चलाते हैं। मान लो दो page का एक note 1,800 input और 450 output tokens report करता है (output में कुछ thinking भी शामिल है)। तब cost line ऐसे निकलती है:
+
+- Input: 1,800 × $2 / 1,000,000 = $0.0036
+- Output: 450 × $10 / 1,000,000 = $0.0045
+- कुल: $0.0081, illustrative ₹94 प्रति dollar पर लगभग ₹0.76
+
+| Run (illustrative tokens) | Input | Output | Cost |
+| --- | --- | --- | --- |
+| दो page का एक note, Claude Sonnet 5.5 | 1,800 | 450 | $0.0081, लगभग ₹0.76 |
+| Team के महीने के 1,000 notes | 1.8 million | 450,000 | $8.10, लगभग ₹761 |
+| वही note Claude Haiku 5.5 पर (29 November 2026 के हिसाब से $0.10 और $0.50 per million) | 1,800 | 450 | $0.0004, लगभग ₹0.04 |
+| 60 page का notes dump | length check से block | 0 | ₹0 |
+
+Table से दो फ़ैसले निकलते हैं। छोटा model हर run पर लगभग बीस गुना सस्ता है, इसलिए Vikram उसे 20 असली notes पर test करते हैं; अगर action items उतने ही अच्छे हैं, तो वो `MODEL` variable बदलकर switch कर लेते हैं, बिना code change के। और दो line का length check हर आने वाले user को गलती से आने वाले बड़े bill से बचाता है।
+
+वो repository को GitHub पर push करते हैं, जिसमें `.env` ignored है, एक `.env.example` है जो बिना values के variable names दिखाता है, और example output वाला एक README है।
+
+**किस चीज़ ने इसे useful बनाया।** एक हफ़्ते के अंदर सबसे ज़्यादा use होने वाला feature summary नहीं, बल्कि fixed "owner: task: due date" format वाली action-item list थी, जिसे teammates सीधे अपने tracker में paste करते थे। वो पूरी तरह system prompt से आया। किसी LLM app की value का बड़ा हिस्सा clever code से नहीं, साफ़ instructions से आता है।
 
 ## आम गलतियाँ
 
-- **API key को code में लिख देना।** Environment variables use करो; जो key कभी commit हुई हो उसे rotate करो।
-- **`max_tokens` भूल जाना।** Output पर हमेशा cap लगाओ।
-- **API से पिछली calls याद रखने की उम्मीद करना।** Conversation history खुद भेजो।
-- **पुराने model names use करना।** मौजूदा list docs में देखो।
-- **Usage numbers को नज़रअंदाज़ करना।** पहली call से tokens track करो।
-
-- **पूरा response object logs में print करना।** उसमें user का text हो सकता है। इसकी जगह ids, token counts और timings log करो।
-- **ये मान लेना कि हर call सफल होगी।** Rate limits, overloads और timeouts संभालो, और user को साफ़ message दिखाओ।
-- **हर चीज़ को retry करना।** गलत key या invalid request हर बार एक जैसे ही fail होती है।
-- **Stop reason को नज़रअंदाज़ करना।** जो reply `max_tokens` पर पहुँचा, वो अधूरा है।
+- **API key hard-code करना**, या `.env` commit करना। जो भी key कभी commit हुई हो, भले थोड़ी देर के लिए, उसे rotate करो; commit delete करना काफ़ी नहीं है।
+- **`load_dotenv()` भूल जाना।** SDK सिर्फ़ असली environment variables देखता है।
+- **Thinking model पर `max_tokens` बहुत कम रखना।** Thinking उसी budget को use करती है, इसलिए reply छोटा या खाली आता है। `stop_reason` check करो।
+- **सिर्फ़ `content[0]` पढ़ना।** Thinking models पर पहला block अक्सर एक खाली thinking block होता है।
+- **पुराने tutorial से `temperature=0` copy करना।** Anthropic का मौजूदा API version इसे reject करता है।
+- **ये उम्मीद करना कि API पिछली calls याद रखेगी।** History खुद भेजो।
+- **Model id को कई जगह hard-code करना।** इसे एक variable या setting में रखो, और शुरू करते समय models page check करो।
+- **Usage को नज़रअंदाज़ करना।** अपनी पहली call से ही input और output tokens और cost log करो।
+- **पूरे responses logs में print करना।** उनमें user का text होता है। इसकी जगह request ids, token counts, timings और stop reasons log करो।
+- **Errors से program crash होने देना, या सब कुछ retry करना।** SDK के retries के बाद एक साफ़ message दिखाओ; गलत key या invalid request को कभी retry मत करो।
 
 ## API की अभी ज़रूरत कब नहीं
 
-- **One-off काम**: एक summary या draft के लिए chat app तेज़ है।
-- **Spreadsheet या no-code काम**: n8n जैसे tools या spreadsheet add-on शायद पहले से आपके लिए model call कर रहे हैं।
-- **Prompts सीखना**: पहले provider के console या workbench में prompts try करो, फिर जो चले उसे code में ले जाओ।
+- **एक बार के tasks**: एक अकेली summary या draft के लिए chat app से काम ज़्यादा जल्दी होता है।
+- **Spreadsheet या no-code काम**: n8n या spreadsheet add-on जैसे tools शायद पहले से ही आपके लिए model call कर रहे हों।
+- **Prompts सीखना**: पहले provider के console या workbench में prompts try करो, फिर जो काम करे उसे code में ले जाओ।
 
 ## Demo से production तक
 
-- **Key को server पर रखो।** उसे mobile app या browser code में कभी मत भेजो; browser आपके server को call करता है, और आपका server model को।
-- **हर user की limits लगाओ**: हर मिनट की requests और रोज़ के tokens, ताकि एक user या script bill न बढ़ा दे।
-- **Metadata log करो**: request id, model, tokens, लगा हुआ समय, stop reason और error type।
-- **Model version pin करो** जहाँ provider तारीख वाले नाम देता है, और नए पर जाने से पहले test करो।
-- **Outages की योजना रखो**: user के लिए साफ़ message, और ज़रूरी features के लिए backup model।
+- **Key को server पर रखो।** इसे कभी mobile app या browser code में ship मत करो; browser आपके server को call करता है, और आपका server model को।
+- **हर user के लिए limits रखो**: per minute requests और per day tokens, ताकि एक user या script bill न बढ़ा सके।
+- **Metadata log करो**: request id, model, tokens, cost, लगा समय, stop reason और error type।
+- **Model id और SDK version pin करो**, और नए पर जाने से पहले test करो। नया SDK major version एक नया API version भेज सकता है जो behaviour बदल दे।
+- **Outages के लिए plan करो**: user के लिए एक साफ़ message, और ज़रूरी features के लिए एक backup model।
 
 ## Practice करो
 
-अपनी भाषा के लिए नीचे link की provider की getting-started guide follow करो।
+नीचे linked provider getting-started guide अपनी language के लिए follow करो, फिर project बनाओ।
 
-इस lesson का check एक छोटा project है: एक command-line या web app push करो जो LLM API call करे, API key को code से बाहर रखे, और हर call का token usage print करे। Repository का link submit करो।
+इस lesson का check एक छोटा project है: एक command-line या web app push करो जो key को code से बाहर रखकर LLM API call करे। उसे history दोबारा भेजकर two-turn बातचीत चलानी होगी, हर call के tokens और cost print करने होंगे, और token limit पर reply कटने पर एक साफ़ message print करना होगा। एक run दिखाने वाले README के साथ repository link submit करो।
 
-और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 2 sampling settings और chapter 9 latency, streaming और API calls के cost पर है।
+Cut-off message test करने के लिए, एक बार `max_tokens=50` और एक लंबे essay की request के साथ चलाओ।
 
-**आपका काम पूरा जब:** आप script से model call कर सको, दो turns की बातचीत आगे बढ़ा सको, और बता सको कि एक call का cost क्या रहा।
+और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 2 बताता है कि models शब्द कैसे sample करते हैं।
+
+**आपका काम पूरा है जब आप** script से model call कर सको, two-turn बातचीत आगे बढ़ा सको, समझा सको कि `output_tokens` दिखने वाले reply से बड़ा क्यों है, और rupees में बता सको कि एक call का cost कितना आया।

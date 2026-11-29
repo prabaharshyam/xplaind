@@ -1,170 +1,250 @@
 ---
 id: catching-hallucinations
 lang: hi
-title: "Hallucination पकड़ना: model बातें क्यों गढ़ते हैं और इसे कैसे detect करें"
-outcome: "समझा पाओगे कि models hallucinate क्यों करते हैं, अपने model के गलत होने वाले सवाल ढूँढ पाओगे, और judge checks, claim-by-claim verification, entailment models और self-consistency से unsupported claims अपने आप detect कर पाओगे।"
-answer: "Model तब बातें गढ़ता है जब वो अपने ही अंदाज़ों पर आगे बनाता है या जितना जानता है उससे आगे जवाब देता है। इसे पकड़ने के लिए हर claim को source से मिलाओ, judge या entailment model से, या दोबारा sample करके।"
-why_it_matters: "एक confident, गढ़ा हुआ fact एक client, एक court case या एक patient का भरोसा खो सकता है। जो teams हर सवाल के type पर hallucination नापती हैं और उसे अपने आप पकड़ती हैं, वो गंभीर काम में AI ship कर सकती हैं; जो बस उम्मीद करती हैं, वो नहीं कर सकतीं।"
+title: "Hallucinations पकड़ना: models बातें क्यों गढ़ते हैं और इसे कैसे पकड़ें"
+outcome: "समझा पाओ कि models hallucinate क्यों करते हैं, पता करो कि आपका model किन सवालों पर ऐसा करता है, judges, claim checks, entailment models और uncertainty signals से बिना आधार वाले claims अपने आप पकड़ो, और नापो कि आपका detector कितना अच्छा काम करता है।"
+answer: "Models बातें इसलिए गढ़ते हैं क्योंकि training और scoring 'मुझे नहीं पता' की बजाय एक confident guess को इनाम देते हैं। इसे पकड़ने के लिए हर claim को एक source से check करो, और अपने checker को भी नापो।"
+why_it_matters: "एक भी confident, गढ़ा हुआ fact आपसे कोई client, कोई court case या किसी patient का भरोसा छीन सकता है। जो teams question type के हिसाब से hallucination नापती हैं, उसे अपने आप पकड़ती हैं और जानती हैं कि उनका checker कितनी बार चूकता है, वो AI को serious काम में ship कर सकती हैं; जो teams बस अच्छे की उम्मीद करती हैं, वो नहीं कर सकतीं।"
 flashcards:
   - q: "Hallucination क्या है?"
-    a: "ऐसा confident जवाब, या उसका कोई हिस्सा, जिसे facts या model को दिए गए source का सहारा नहीं है।"
+    a: "एक confident जवाब, या उसका कोई हिस्सा, जिसे facts या model को दिया गया source support नहीं करता।"
+  - q: "सिर्फ़ accuracy पर scoring hallucination को बढ़ावा क्यों देती है?"
+    a: "गलत जवाब और 'मुझे नहीं पता' दोनों को zero मिलता है, इसलिए औसतन guess करना हमेशा कम से कम उतना ही score लाता है। ऐसे scores पर tune हुए models guess करना सीख जाते हैं। गलत जवाबों पर penalty दो और abstain करने पर zero score।"
   - q: "Hallucination में 'snowballing' क्या है?"
-    a: "Model अपने ही पहले के गलत बयान को fact मान लेता है और उस पर आगे बनाता चला जाता है, पहली गलती सही ठहराने के लिए और errors जोड़ते हुए।"
-  - q: "Hallucination कराने वाले दो तरह के सवाल बताओ।"
-    a: "Niche topics जो model ने कम देखे, और ऐसी चीज़ों के बारे में सवाल जो हैं ही नहीं, जैसे किसी ने ऐसे विषय पर क्या कहा जिस पर उसने कुछ कहा ही नहीं।"
-  - q: "Local और global factual consistency में क्या फ़र्क है?"
-    a: "Local: जवाब किसी दिए गए source से मेल खाता है, जैसे document या policy। Global: वो आम तौर पर माने जाने वाले facts से मेल खाता है।"
-  - q: "Claim-by-claim checking कैसे काम करती है?"
-    a: "जवाब को अलग-अलग claims में तोड़ो, हर एक को अपने आप में पूरा बनाओ, हर एक के लिए evidence ढूँढो, और हर claim को supported या not supported judge करो।"
-  - q: "Entailment (NLI) model क्या करता है?"
-    a: "एक source और एक claim देने पर वो claim को supported, contradicted या दोनों नहीं, ऐसा label करता है। ये factual consistency का छोटा, सस्ता checker है।"
-  - q: "SelfCheckGPT का idea क्या है?"
-    a: "Model से कई बार और sample करो। अगर नए जवाब original से मेल नहीं खाते, तो original शायद गढ़ा हुआ है।"
-  - q: "Detect करने की ज़रूरत पड़ने से पहले hallucination कैसे कम करें?"
-    a: "Model को facts दो (retrieval), कहो कि सिर्फ़ उन्हीं से जवाब दे और न पता हो तो बोले, और citations ज़रूरी करो।"
+    a: "Model अपने ही पहले के गलत statement को fact मान लेता है और उसी पर आगे बनाता जाता है। उसी claim के बारे में अलग से पूछो, तो वो अक्सर देख पाता है कि वो गलत है।"
+  - q: "कौन-से सवाल सबसे ज़्यादा बार hallucination trigger करते हैं?"
+    a: "Niche topics, गलत premise वाले सवाल, ऐसे नाम जिन्हें model आधा पहचानता है, और numbers, dates, citations और links जैसी exact details।"
+  - q: "क्या temperature 0 करने से hallucination रुक जाता है?"
+    a: "नहीं। इससे output ज़्यादा repeatable होता है, पर temperature 0 पर model वही गढ़ा हुआ fact हर बार, उसी confidence के साथ बोल सकता है।"
+  - q: "Entailment (NLI) checker क्या करता है, और ये कहाँ fail होता है?"
+    a: "एक source और एक claim दो, तो ये score करता है कि source उस claim को support करता है या नहीं। ये इतना सस्ता है कि हर claim पर चल सके, पर बदले हुए numbers miss कर सकता है, और जिन claims को दो passages साथ में चाहिए उन्हें गलत तरीके से flag करता है।"
+  - q: "SelfCheckGPT और semantic entropy के पीछे idea क्या है?"
+    a: "कई जवाब sample करो। अगर उनके मतलब आपस में नहीं मिलते, तो model शायद guess कर रहा है। दोनों को source नहीं चाहिए, पर दोनों cost कई गुना कर देते हैं और वो errors miss करते हैं जो model हर बार दोहराता है।"
+  - q: "कैसे पता करें कि आपका hallucination detector काम करता है?"
+    a: "लोगों से claims को supported या नहीं के रूप में label करवाओ, फिर detector का recall (उसने जितने unsupported claims पकड़े, उनका हिस्सा) और precision (उसके जितने flags सही थे, उनका हिस्सा) निकालो, कम से कम लगभग 50 unsupported claims पर।"
 exercise:
-  title: "Indian freelancers के लिए tax-help assistant"
-  setup: "Bengaluru की एक fintech एक assistant चलाती है जो Income Tax Act के retrieved sections और CBDT circulars से freelancers के income tax सवालों के जवाब देता है। 100 जवाब review करने वाले एक lawyer को 9 में unsupported claim मिला, ज़्यादातर rare deductions और ऐसे circulars के बारे में जो हैं ही नहीं।"
+  title: "Indian freelancers के लिए एक tax-help assistant"
+  setup: "Bengaluru की एक fintech एक assistant चलाती है जो Income-tax Act के retrieved sections और CBDT circulars की मदद से freelancers के income tax सवालों के जवाब देता है। 100 जवाब review करने वाले एक lawyer को 9 में बिना आधार वाला claim मिला, ज़्यादातर rare deductions के बारे में और ऐसे circulars के बारे में जो हैं ही नहीं। उनका eval सिर्फ़ ये score करता है कि जवाब सही हैं या नहीं।"
   questions:
-    - q: "उन्हें सबसे पहले क्या नापना चाहिए?"
-      a: "सवाल के type के हिसाब से hallucination rate। Review पहले ही rare deductions और non-existent circulars वाले सवालों की तरफ़ इशारा करता है, इसलिए उनके अपने test cases चाहिए।"
-    - q: "Unsupported claims अपने आप कैसे detect करें?"
-      a: "हर जवाब को claims में बाँटो और हर एक को retrieved sections से मिलाओ, judge model या entailment model से। जिस claim का कोई support न हो, उसे flag करो।"
-    - q: "जब sources सवाल का जवाब न दें तो assistant को क्या करना चाहिए?"
-      a: "साफ़ बोले कि जवाब नहीं है और chartered accountant की तरफ़ भेजे, general knowledge से जवाब देने की जगह।"
-    - q: "क्या जवाब को पाँच बार sample करके compare करना यहाँ रोज़ का अच्छा check है?"
-      a: "Spot checks के लिए काम का है, पर हर जवाब के लिए बहुत महँगा। Claims को retrieved sources से मिलाना सस्ता और ज़्यादा सीधा है।"
+    - q: "उन्हें पहले क्या नापना चाहिए, और उसे कैसे score करना चाहिए?"
+      a: "Question type के हिसाब से hallucination rate, जिसमें rare deductions और false-premise सवाल अपने अलग groups हों। तीन outcomes score करो, correct, wrong और 'जवाब नहीं दे सकते', और wrong की कीमत ज़्यादा रखो।"
+    - q: "वो हर जवाब पर बिना आधार वाले claims अपने आप कैसे पकड़ सकते हैं?"
+      a: "हर जवाब को claims में बाँटो और हर claim को retrieved passages से एक entailment checker से check करो, passages के जोड़ों को भी test करो, और साथ में एक check कि हर number किसी passage में मौजूद है।"
+    - q: "उन्होंने एक checker बनाया और उसने एक छोटे sample के 6 में से 5 unsupported claims पकड़ लिए। क्या ये ready है?"
+      a: "अभी नहीं। 83% पर भरोसा करने के लिए छह बहुत ही कम हैं। और जवाब label करो जब तक लगभग 50 unsupported claims न हो जाएँ, फिर recall और precision दोबारा नापो।"
+    - q: "क्या हर जवाब को पाँच बार sample करके compare करना यहाँ रोज़ का एक अच्छा check है?"
+      a: "नहीं। ये cost कई गुना कर देता है और वो errors miss करता है जो model हर बार दोहराता है। Retrieved sources से claims check करना इससे सस्ता और ज़्यादा सीधा है; sampling को spot checks के लिए रखो।"
 ask:
   - "Language models hallucinate क्यों करते हैं?"
-  - "Hallucinations अपने आप कैसे detect करूँ?"
-  - "RAG app में hallucinations कैसे कम करूँ?"
+  - "मैं hallucinations अपने आप कैसे पकड़ूँ?"
+  - "मैं कैसे नापूँ कि मेरा hallucination checker काम करता है?"
 explain_in_interview:
-  answer: "Hallucination एक confident जवाब या उसका हिस्सा है जो facts से या model को दिए गए source से supported नहीं है। ये इसलिए होता है क्योंकि model अपनी ही पिछली गलतियों पर आगे बनाता है और उसे पक्का सुनाई देने के लिए trained किया गया है। आप इसे रोकते हो retrieval या tools से model को facts देकर, citations माँगकर और 'मुझे नहीं पता' कहने की छूट देकर। आप इसे detect करते हो जवाब को claims में तोड़कर और हर एक को judge या entailment model से source के against check करके। जैसे, किसी ऐसे rule के बारे में पूछा गया support assistant जो है ही नहीं, एक rule गढ़ सकता है। Judge पर भरोसा करने से पहले उसे human labels से check करना ज़रूरी है।"
-  follow_up: "जवाब को एक verdict देने की जगह claim by claim check क्यों करें?"
-  follow_up_answer: "लंबे जवाबों में सच्ची और झूठी बातें मिली होती हैं, इसलिए एक verdict problems छिपा देता है। Standalone claims में तोड़कर हर एक को supported, contradicted या unknown judge करने से ठीक-ठीक पता चलता है कि कौन सा हिस्सा हटाना, दोबारा लिखना या मना करना है।"
-translated_on: 2026-11-14
+  answer: "Hallucination एक confident claim है जिसे facts या model को दिया गया source support नहीं करता। एक मुख्य वजह incentives हैं: अगर training और evals 'मुझे नहीं पता' को गलत जवाब जितना ही score दें, तो guess करना फ़ायदे का सौदा है। Models अपनी शुरुआती गलतियों पर भी आगे बनाते जाते हैं। मैं इसे retrieval से, 'documents में ये cover नहीं है' कहने के एक साफ़ तरीके से, और ऐसे evals से रोकता हूँ जो refusals से ज़्यादा penalty गलत जवाबों पर देते हैं। मैं इसे जवाबों को claims में बाँटकर और हर claim को sources से entailment model या judge से check करके पकड़ता हूँ। जैसे, किसी ऐसे circular के बारे में पूछे जाने पर जो है ही नहीं, tax assistant को मना करना चाहिए, नया नहीं गढ़ना चाहिए। फिर मैं human labels के against checker का recall नापता हूँ।"
+  follow_up: "जवाब को एक ही verdict देने की बजाय claim by claim check क्यों करें?"
+  follow_up_answer: "लंबे जवाबों में सच्चे और झूठे statements मिले होते हैं, इसलिए एक verdict problems छिपा देता है। अपने आप में पूरे claims में बाँटकर हर एक को supported है या नहीं, ये judge करने से ठीक-ठीक पता चलता है कि कौन-सा हिस्सा हटाना है, दोबारा लिखना है या मना करना है।"
+translated_on: 2026-11-29
 ---
 
 ## ये क्या है
 
-**Hallucination** एक confident जवाब है, या उसका कोई हिस्सा, जिसे facts या model को दिए गए source का सहारा नहीं है। 2023 में एक law firm पर जुर्माना लगा, क्योंकि उसने court filings में ऐसे cases दे दिए जो एक chatbot ने गढ़े थे। खतरा ये नहीं कि model को पक्का नहीं पता; खतरा ये है कि वो पक्का लगता है।
+**Hallucination** एक confident जवाब, या उसका कोई हिस्सा, है जिसे facts या model को दिया गया source support नहीं करता। June 2023 में New York के एक federal judge ने *Mata v. Avianca* में दो lawyers और उनकी firm पर 5,000 US dollars का fine लगाया, क्योंकि उनके brief में ऐसे court cases cite थे जो ChatGPT ने गढ़े थे। खतरा ये नहीं कि model को पक्का नहीं पता। खतरा ये है कि वो पक्का लगता है।
 
-सही होने की दो काम की किस्में हैं:
+Check करने के लिए correctness दो तरह की है:
 
-- **Local factual consistency**: क्या जवाब किसी दिए गए source से मेल खाता है, जैसे retrieved document, company policy या data? Summaries, support assistants और RAG apps में ये मायने रखता है।
-- **Global factual consistency**: क्या वो आम तौर पर माने जाने वाले facts से मेल खाता है? Open chat, research और fact-checking में ये मायने रखता है।
+- **Local factual consistency**: क्या जवाब दिए गए source से मेल खाता है, जैसे retrieved document या company policy? Summaries, support assistants और RAG apps के लिए ये मायने रखता है।
+- **Global factual consistency**: क्या ये आम तौर पर माने गए facts से मेल खाता है? Open chat और research के लिए ये मायने रखता है।
 
-Local consistency check करना बहुत आसान है, क्योंकि source आपके हाथ में है। Models को retrieval से facts देने की ये एक और वजह है।
+Local consistency check करना global से कहीं ज़्यादा आसान है, क्योंकि source आपके हाथ में होता है: models को उनके facts retrieval से देने की ये एक और वजह है।
 
-**ऐसा क्यों होता है।** दो explanations ज़्यादा चर्चा में हैं:
+### Models बातें क्यों गढ़ते हैं
 
-1. **Self-delusion, या snowballing।** Model को नहीं पता चलता कि जो text उसे दिया गया और जो उसने खुद लिखा, उनमें क्या फ़र्क है। अगर शुरू का कोई वाक्य थोड़ा गलत है, तो बाद के वाक्य उसे fact मानकर उस पर बनाते जाते हैं।
-2. **Model के ज्ञान से आगे सिखाना।** Training में models उन लोगों के लिखे जवाब copy करते हैं जो वो बातें जानते थे जो model नहीं जानता। इससे वो ज्ञान के बिना भी confident जवाब बनाना सीख जाते हैं।
+**1. Guess करने का इनाम मिलता है।** September 2025 के एक paper, *Why Language Models Hallucinate* (arXiv 2509.04664), में OpenAI researchers दो बातें कहते हैं। पहली, कुछ errors से बचा ही नहीं जा सकता: जो fact training data में कम ही आता है, जैसे किसी एक इंसान का birthday, उसमें सीखने लायक कोई pattern नहीं होता। दूसरी, training और evaluation model को guess करना सिखाते हैं। ज़्यादातर benchmarks जवाबों को सही या गलत grade करते हैं। "मुझे नहीं पता" को zero मिलता है, गलत जवाब जितना ही, इसलिए औसतन guess हमेशा कम से कम उतना ही score लाता है। ऐसे scoreboards पर tune हुए models bluff करना सीख जाते हैं, बिल्कुल बिना negative marking वाले exam में किसी student की तरह।
 
-Practice में hallucinations दो जगह जमा होते हैं: **niche topics** जो model ने कम देखे, और **ऐसी चीज़ों के बारे में सवाल जो हैं ही नहीं** ("X पर RBI ने क्या कहा?" जबकि उसने कुछ कहा ही नहीं)।
+इस paper पर OpenAI की post SimpleQA नाम के एक fact quiz से एक example देती है। एक पुराना model, o4-mini, 24% बार सही था, 75% बार गलत, और 1% बार उसने abstain किया। एक नया model, gpt-5-thinking-mini, 22% बार सही था, 26% बार गलत, और 52% बार उसने abstain किया। सिर्फ़ accuracy देखो तो पुराना model जीतता है, जबकि वो लगभग तीन गुना ज़्यादा बार गलत था।
+
+Authors जो fix सुझाते हैं वो है scoring बदलना। Instructions में एक confidence target, t, बताओ: सही जवाब पर 1 point मिलता है, "मुझे नहीं पता" पर 0, और गलत जवाब पर t/(1−t) points कटते हैं। तब जवाब देना तभी फ़ायदेमंद है जब model t से ज़्यादा confident हो। t = 0.75 पर, गलत जवाब पर 3 points कटते हैं। अपने evals को भी इसी तरह score करो।
+
+**2. Snowballing.** अगर शुरुआत का कोई वाक्य गलत है, तो बाद के वाक्य उसे fact मानकर उसी पर आगे बनाते हैं। 2023 की एक study, *How Language Model Hallucinations Can Snowball*, में जब हर गलत claim के बारे में अलग से पूछा गया, तो ChatGPT ने अपने 67% और GPT-4 ने अपने 87% गलत claims पहचान लिए। Knowledge अक्सर मौजूद थी; model अपने पहले शब्दों से बंध चुका था।
+
+**3. Model जितना जानता है उससे आगे सिखाना।** Models को ऐसे जवाबों पर fine-tune किया जाता है जो model से ज़्यादा जानने वाले लोगों ने लिखे हैं। Gekhman और साथियों की 2024 की एक study में पाया गया कि जैसे-जैसे model ऐसे fine-tuning examples सीखता है जिनमें वो facts हैं जो उसे पहले से नहीं पता थे, उसकी hallucinate करने की tendency बढ़ती है: वो knowledge के बिना पक्का लगना सीख जाता है।
+
+**अंदर से ये कैसा दिखता है।** March 2025 में Anthropic ने trace किया कि Claude लोगों के बारे में सवाल कैसे handle करता है। मना करना default है; जब model कोई नाम पहचानता है तो एक "known entity" signal उसे बंद कर देता है। Hallucinations तब होते हैं जब वो signal गलत समय पर चल जाता है: नाम जाना-पहचाना लगता है, पर model को उसके बारे में कुछ काम का नहीं पता।
+
+असल में, hallucinations कुछ जगहों पर इकट्ठा होते हैं:
+
+- **Niche topics** जो model ने कम ही देखे।
+- **गलत premises**: "RBI ने X के बारे में क्या कहा?" जबकि उसने कुछ नहीं कहा।
+- **आधे जाने-पहचाने नाम**, ऊपर वाला misfire case।
+- **Exact details**: numbers, dates, section numbers, citations और links।
 
 ```flow
 title: जवाब में unsupported claims की जाँच
 जवाब -> अलग-अलग claims में बाँटो
 अलग-अलग claims में बाँटो -> हर claim को अपने आप में पूरा बनाओ | "वो" की जगह विषय का नाम रखो
-हर claim को अपने आप में पूरा बनाओ -> Evidence ढूँढो | retrieved source या search
-Evidence ढूँढो -> हर claim को judge करो | supported, contradicted, पता नहीं
-हर claim को judge करो -> कोई unsupported है?
+हर claim को अपने आप में पूरा बनाओ -> Evidence ढूँढो | retrieved passages, या search
+Evidence ढूँढो -> हर claim को score करो | एक passage, फिर best दो साथ में
+हर claim को score करो -> कोई unsupported है?
 कोई unsupported है? -[नहीं]-> जवाब दिखाओ
 कोई unsupported है? -[हाँ]-> हटाओ, दोबारा लिखो या मना करो | और review के लिए log करो
 ```
 
 ## ये काम कैसे करता है
 
-**पहले रोको।** Detection उसे पकड़ता है जो बच निकला; रोकथाम से कुल मात्रा घटती है।
+### पहले रोको
 
-- Model को facts दो: documents के लिए retrieval, live data के लिए tools।
-- कहो कि सिर्फ़ दिए गए sources से जवाब दे, और वरना "मुझे नहीं पता" या "documents में ये नहीं है" बोले।
-- हर claim के लिए source passage की citation माँगो, और check करो कि cited passage सच में है।
-- Factual tasks में temperature कम रखो, और लंबे tasks को छोटे steps में तोड़ो ताकि errors snowball न हों।
+- **Model को facts दो**: documents के लिए retrieval, live data के लिए tools।
+- **मना करना आसान बनाओ।** उसे सिर्फ़ sources से जवाब देने को कहो, और जब sources सवाल cover न करें तब इस्तेमाल करने के लिए ठीक-ठीक शब्द दो, जैसे "मेरे पास जो documents हैं वो इसे cover नहीं करते।"
+- हर claim के पीछे के passage के लिए **citations माँगो**, और check करो कि cite किया गया passage सच में मौजूद है।
+- **लंबे tasks को steps में तोड़ो**, ताकि शुरुआत की कोई error snowball न कर सके।
+- **अपने evals में abstention को इनाम दो।** हर test जवाब को correct, wrong या "जवाब नहीं दे सकते" के रूप में score करो, और wrong की कीमत ज़्यादा रखो।
 
-**ढूँढो कि आपका model कहाँ hallucinate करता है।** Detectors बनाने से पहले, गलत जवाब पढ़ो और उन्हें group करो। कमज़ोर जगहों को निशाना बनाने वाले test cases बनाओ: rare topics, गलत premise वाले सवाल, ऐसे सवाल जिनका जवाब sources में नहीं है। इनके बिना बना test set एक तसल्ली देने वाला number बताएगा जो असली users को नहीं दिखेगा।
+Low temperature को अक्सर यहाँ list किया जाता है, पर ये सिर्फ़ runs के बीच के random variation को कम करता है। Temperature 0 पर model वही गढ़ा हुआ fact हर बार, उसी confidence के साथ बोल सकता है।
 
-**Judge से detect करो।** Judge model को source और जवाब दो, और पूछो कि जवाब में कुछ ऐसा है क्या जिसे source support नहीं करता। Strong models ये अच्छे से करते हैं, खासकर छोटे जवाबों पर। भरोसा करने से पहले, एक sample पर judge को human labels से मिलाकर देखो।
+### पता करो कि आपका model कहाँ hallucinate करता है
 
-**Claim by claim detect करो।** लंबे जवाबों में सच और झूठ मिले होते हैं, इसलिए एक verdict समस्याएँ छिपा देता है। Google DeepMind की SAFE method ये pattern दिखाती है: जवाब को अलग-अलग claims में तोड़ो, हर एक को अपने आप में पूरा करके दोबारा लिखो, evidence के लिए search करो, फिर हर claim को judge करो। RAG apps में "search" वाला step बस retrieved passages हैं।
+पहले, fail होने वाले जवाब पढ़ो और उन्हें group करो। कमज़ोर जगहों के लिए test cases बनाओ: rare topics, गलत premises, आधे जाने-पहचाने नाम, और ऐसे सवाल जिनका सही जवाब मना करना है। इनके बिना test set एक तसल्ली देने वाला number बताता है जो users को देखने को नहीं मिलेगा।
 
-**Entailment model से detect करो।** Natural language inference (NLI) models एक premise (source) और एक hypothesis (claim) लेते हैं और बताते हैं: **entailment** (supported), **contradiction** या **neutral** (पता नहीं चल सकता)। इसी के लिए train हुए छोटे, open models हर claim पर तेज़ी से और सस्ते में चलते हैं।
+### Judge से पकड़ो
 
-**दोबारा sampling से detect करो।** SelfCheckGPT उसी सवाल के कई नए जवाब sample करता है। अगर वो original जवाब के claims से मेल नहीं खाते, तो वो claims शायद गढ़े हुए हैं, क्योंकि model जो सच में जानता है वो दोहराता है और जो गढ़ता है उसमें बदलाव करता है। इसे source नहीं चाहिए, पर cost कई गुना हो जाती है, इसलिए spot checks या high-stakes जवाबों के लिए use करो।
+एक judge model को sources और जवाब दो। उससे हर claim को supported, contradicted या not found mark करने को कहो, और support करने वाला वाक्य quote करने को। Quote की वजह से आलसी "supported" verdicts पकड़ना आसान हो जाता है। Strong judges छोटे जवाबों पर accurate होते हैं, पर छोटे checkers से धीमे और महंगे होते हैं, और जिस model को check किया जा रहा है उसके साथ कुछ blind spots share करते हैं।
 
-Entailment model वाला एक simple claim checker:
+### Claim by claim पकड़ो
+
+लंबे जवाब पर एक ही verdict problems छिपा देता है। Google DeepMind का SAFE method (2024) ये pattern दिखाता है: जवाब को अलग-अलग claims में बाँटो, हर एक को अपने आप में पूरा बनाकर दोबारा लिखो, evidence के लिए search करो, फिर हर claim को judge करो। RAG apps के लिए evidence retrieved passages होते हैं। RAGAS library का **faithfulness** metric भी ऐसे ही काम करता है: supported claims को जवाब के सारे claims से divide करना।
+
+Splitter एक कमज़ोर कड़ी है: अगर वो दो facts को merge कर दे या "आम तौर पर" ("usually") जैसा कोई hedge गिरा दे, तो checking शुरू होने से पहले ही verdict गलत है। जब भी splitter बदलो, split हुए claims का एक sample पढ़ो।
+
+### Entailment model से पकड़ो
+
+**Natural language inference (NLI)** models एक premise (source) और एक hypothesis (claim) लेते हैं और बताते हैं कि premise उसे support करता है या नहीं। कुछ तीन labels देते हैं (**entailment**, **contradiction**, **neutral**); दूसरे 0 से 1 तक एक support score देते हैं। इसी काम के लिए बने दो open checkers:
+
+- Vectara का **HHEM-2.1-Open**, जो Google के T5 पर based है, score करता है कि कोई text अपने source से कितना consistent है। ये सिर्फ़ English के लिए है, और Vectara के अपने tests दिखाते हैं कि source जितना लंबा होता है, ये उतना कमज़ोर होता जाता है।
+- **MiniCheck** (Tang, Laban और Durrett, 2024)। इसके 770-million-parameter version ने authors के fact-checking benchmark पर GPT-4 की accuracy की बराबरी की, लगभग 400 गुना कम cost पर। ये एक बार में एक वाक्य check करता है, इसलिए पहले claims split करो।
+
+तीन limits मायने रखती हैं:
+
+1. **Input length.** कई NLI models छोटे texts पर train हुए थे, और पुराने वाले सिर्फ़ लगभग 512 tokens लेते हैं। लंबे passages को overlapping chunks में बाँटो।
+2. **ऐसे claims जिन्हें दो passages चाहिए।** "Pune में contract staff को 12 दिन की sick leave मिलती है" के लिए शायद एक passage चाहिए जो कहे कि contract staff permanent-staff rules follow करते हैं, और दूसरा जो Pune का figure दे। एक बार में एक passage से check करो, तो एक सच्चा claim flag हो जाता है। Best दो pieces को साथ में भी test करो।
+3. **Numbers.** छोटे checkers कोई बदला हुआ figure miss कर सकते हैं, जैसे ₹50 lakh को ₹75 lakh लिख देना। एक code check जोड़ो कि जवाब का हर number किसी passage में मौजूद है।
+
+Chunks और passages के जोड़ों को handle करने वाला checker:
 
 ```python
-def unsupported_claims(answer, sources, split_claims, entails):
-    """split_claims(text) -> list of standalone claims.
-    entails(premise, claim) -> 'entailment' | 'contradiction' | 'neutral'."""
-    flagged = []
-    for claim in split_claims(answer):
-        verdicts = [entails(src, claim) for src in sources]
-        if "entailment" not in verdicts:
-            flagged.append({"claim": claim, "contradicted": "contradiction" in verdicts})
-    return flagged
+def chunks(text, size=300, overlap=50):
+    words = text.split()
+    step = size - overlap
+    return [" ".join(words[i:i + size]) for i in range(0, max(len(words) - overlap, 1), step)]
 
-# for item in unsupported_claims(reply, retrieved_passages, split_claims, nli):
-#     log_for_review(item)
+def check_claims(claims, passages, support, threshold=0.5):
+    """support(premise, claim) -> probability from 0 to 1 that the premise supports the claim."""
+    pieces = [c for p in passages for c in chunks(p)]
+    results = []
+    for claim in claims:
+        scores = sorted(((support(p, claim), p) for p in pieces), reverse=True)
+        best = scores[0][0]
+        if best < threshold and len(scores) > 1:
+            # Some claims need two passages together: try the two best pieces joined.
+            best = max(best, support(scores[0][1] + " " + scores[1][1], claim))
+        results.append({"claim": claim, "support": round(best, 2), "flag": best < threshold})
+    return results
 ```
 
-| Method | Source चाहिए? | हर जवाब की cost | किसके लिए best |
-| --- | --- | --- | --- |
-| पूरे जवाब पर judge model | हाँ, या search | Medium | छोटे जवाब, जल्दी checks |
-| Judge के साथ claim-by-claim | हाँ, या search | ज़्यादा | कई facts वाले लंबे जवाब |
-| हर claim पर entailment (NLI) model | हाँ | कम | RAG app का हर जवाब |
-| दोबारा sampling (self-consistency) | नहीं | ज़्यादा | Spot checks, open सवाल |
-| Citation check | हाँ | बहुत कम | कोई भी app जो sources दिखाता है |
+`support` HHEM, MiniCheck, किसी NLI model या judge call को wrap कर सकता है। 0.5 threshold को एक शुरुआती point मानो और उसे labelled data से set करो, जैसा नीचे बताया है।
+
+### Uncertainty signals से पकड़ो
+
+- **दोबारा sample करना।** SelfCheckGPT (2023) नए जवाब sample करता है। जिन claims से वो असहमत हों, वो शायद गढ़े हुए हैं, क्योंकि model आम तौर पर जो जानता है उसे दोहराता है और जो गढ़ता है उसे बदलता रहता है।
+- **Semantic entropy.** Farquhar और साथियों का 2024 का एक *Nature* paper कई जवाब sample करता है, उन्हें entailment check से मतलब के हिसाब से group करता है, और नापता है कि groups कितने बिखरे हुए हैं। कई अलग-अलग मतलब guess का संकेत हैं। मतलब के हिसाब से group करना ज़रूरी है, क्योंकि "Delhi" और "New Delhi" को एक ही जवाब गिना जाना चाहिए।
+- **Token probabilities.** कुछ APIs अपने generate किए हर token (एक शब्द या उसका हिस्सा) की probability लौटाती हैं। किसी नाम या number पर low probability एक सस्ता warning sign है। पर एक fluent गलत जवाब की probability भी high हो सकती है, और ये numbers wording बताते हैं, सच नहीं।
+
+इनमें से किसी को source नहीं चाहिए। तीनों वो errors miss करते हैं जो model हर बार एक ही तरह से करता है, जैसे training में सीखा कोई गलत fact, और sampling cost कई गुना कर देती है।
+
+| Method | Source चाहिए? | हर जवाब की cost | मुख्य blind spot | किसके लिए best |
+| --- | --- | --- | --- | --- |
+| Code में citation और number checks | हाँ | लगभग free | ऐसे claims जो एक असली passage cite करते हैं पर वो passage उन्हें support नहीं करता | Sources दिखाने वाले किसी भी app में हर जवाब |
+| हर claim पर entailment model | हाँ | कम | लंबे passages, कई passages वाले claims, numbers | RAG app में हर जवाब |
+| Judge model, claim by claim | हाँ, या search | मध्यम से ज़्यादा तक | जवाब देने वाले model के साथ कुछ errors share करता है | लंबे जवाब, samples, high-stakes topics |
+| Sampling या semantic entropy | नहीं | ज़्यादा | वो errors जो model हर बार दोहराता है | Spot checks, open questions |
+
+### Detector को खुद नापो
+
+जिस checker को आपने नापा नहीं, वो एक guess के बारे में एक guess है। उसे नापने के लिए:
+
+1. **जवाबों को नहीं, claims को label करो**, वही sources इस्तेमाल करके जो checker देखता है।
+2. **काफ़ी positives जुटाओ।** तब तक label करते रहो जब तक लगभग 50 unsupported claims न हो जाएँ। सिर्फ़ 10 के साथ, 8 पकड़ने वाला detector असल में उनमें से लगभग आधे से लेकर 94% तक कहीं भी पकड़ सकता है। 50 के साथ, margin दोनों तरफ़ मोटे तौर पर 10 points होता है। Hard test cases से लो, जहाँ ये आम हैं।
+3. **दो numbers निकालो।** **Recall** उन unsupported claims का हिस्सा है जो checker ने पकड़े। **Precision** उसके flags का वो हिस्सा है जो सच में unsupported थे। Recall तय करता है कि कितने hallucinations users तक पहुँचते हैं; precision तय करता है कि reviewers का कितना समय बर्बाद होता है।
+4. **वो threshold चुनो** जो आपके stakes के हिसाब से ज़रूरी recall दे, और model, prompt, splitter या checker में किसी भी बदलाव के बाद दोबारा नापो।
+
+```python
+def detector_scores(flagged, unsupported):
+    """Both lists hold True or False per claim: the checker's flag and the human label."""
+    tp = sum(f and u for f, u in zip(flagged, unsupported))
+    fp = sum(f and not u for f, u in zip(flagged, unsupported))
+    fn = sum(u and not f for f, u in zip(flagged, unsupported))
+    return {"precision": round(tp / (tp + fp), 2), "recall": round(tp / (tp + fn), 2)}
+```
 
 ## एक example से समझो
 
-Bengaluru की एक fintech एक assistant चलाती है जो Income Tax Act के retrieved sections और CBDT circulars से freelancers के income tax सवालों के जवाब देता है। एक tax lawyer 100 जवाब review करता है और 9 में unsupported claim पाता है। छह rare deductions के बारे में हैं, और तीन ऐसे circulars बताते हैं जो हैं ही नहीं।
+Bengaluru की एक fintech एक assistant चलाती है जो Income-tax Act के retrieved sections और CBDT circulars से freelancers के income tax सवालों के जवाब देता है। एक tax lawyer 100 जवाब review करता है और 9 में बिना आधार वाला claim पाता है। छह rare deductions के बारे में हैं, और तीन ऐसे circulars बताते हैं जो हैं ही नहीं।
 
 उनके steps:
 
-1. **Targeted test set।** 150 सवाल: आम सवाल, rare deductions, और गलत premise वाले 30 सवाल ("Section 44ADA के तहत freelancer GST पर 2025 का circular क्या कहता है?")।
-2. **रोकथाम।** अब prompt कहता है कि सिर्फ़ passages से जवाब दो, जब वो सवाल cover न करें तो साफ़ बोलो, और हर claim के लिए section cite करो।
-3. **हर जवाब पर detection।** एक entailment model हर claim को retrieved passages से मिलाता है। Unsupported claims हटा दिए जाते हैं, और अगर मुख्य जवाब उन पर टिका है, तो assistant कहता है कि वो जवाब नहीं दे सकता और chartered accountant से पूछने को कहता है।
-4. **हफ़्ते का review।** एक judge model एक sample को score करता है, और lawyer वो सब देखता है जो checks ने flag किया।
+1. **Targeted test set.** 150 सवाल: आम सवाल, rare deductions, और गलत premises वाले 30 सवाल, जैसे "Section 44ADA के तहत freelancer GST पर 2025 का circular क्या कहता है?" Section 44ADA एक income tax provision है, इसलिए सही जवाब मना करना है।
+2. **ईमानदारी को इनाम देने वाली scoring.** सही जवाब पर 1 point, "जवाब नहीं दे सकते" पर 0, और गलत जवाब पर 3 कटते हैं।
+3. **रोकथाम.** Prompt कहता है कि सिर्फ़ passages से जवाब दो, ठीक-ठीक refusal वाक्य देता है, और हर claim के लिए एक section माँगता है। Retrieval tax year के हिसाब से filter करता है: Income-tax Act, 2025 ने 1 April 2026 से 1961 Act की जगह ली, इसलिए एक असली passage भी सवाल के लिए गलत law हो सकता है।
+4. **हर जवाब पर detection.** एक entailment checker हर claim को score करता है। Unsupported claims हटा दिए जाते हैं; अगर मुख्य जवाब किसी ऐसे claim पर टिका है, तो assistant मना करता है और chartered accountant से मिलने का सुझाव देता है।
+5. **Checker को नापना.** Lawyer hard सवालों के 120 जवाबों का हर claim label करता है: 600 claims, जिनमें से 50 unsupported।
 
-| 150-सवालों वाले set पर माप | पहले | बाद में |
+एक बार में एक passage से check करने पर, इसने 60 claims flag किए, और 42 सच में unsupported थे: precision 0.70, recall 0.84। गलतियों में दो patterns दिखे। 18 false flags में से ग्यारह ऐसे claims थे जिन्हें दो passages साथ में चाहिए थे। 8 misses में से ज़्यादातर में कोई बदला हुआ number था, जैसे गलत rupee limit। Team ने paired-passage step और एक number check जोड़ा।
+
+| 600 labelled claims पर checker | Flags | सही flags | Precision | Recall |
+| --- | --- | --- | --- | --- |
+| एक बार में एक passage | 60 | 42 | 0.70 | 0.84 |
+| साथ में paired passages और number check | 54 | 47 | 0.87 | 0.94 |
+
+50 unsupported claims के साथ, 0.94 का recall असल में लगभग 0.84 से 0.98 तक कहीं भी हो सकता है, इसलिए lawyer अब भी हर हफ़्ते एक sample review करता है।
+
+| 150 सवालों के set पर measure | पहले | बाद में |
 | --- | --- | --- |
-| किसी unsupported claim वाले जवाब | 11% | 2% |
-| गलत premise वाले सवाल जिनका जवाब ऐसे दिया गया जैसे वो सच हो | 60% | 7% |
-| ऐसे जवाब जो बिना ज़रूरत मना कर देते हैं | 1% | 4% |
+| कोई भी unsupported claim वाले जवाब | 11% | 2% |
+| False-premise सवाल जिनका जवाब ऐसे दिया गया जैसे वो सच हों | 60% | 7% |
+| ऐसे जवाब जो मना करते हैं जब नहीं करना चाहिए | 1% | 4% |
 
-ये numbers सिर्फ़ समझाने के लिए हैं। आख़िरी row का trade-off देखो: सख़्त checks से assistant थोड़ा ज़्यादा बार मना करता है। Team दोनों numbers track करती है, क्योंकि जो assistant हर चीज़ पर मना कर दे, वो भी fail है।
+यहाँ के सारे numbers illustrative हैं। आखिरी row पर ध्यान दो: ज़्यादा सख़्त checks से assistant थोड़ा ज़्यादा बार मना करता है। Team दोनों track करती है, क्योंकि हर चीज़ से मना करने वाला assistant भी एक failure है।
 
 ## आम गलतियाँ
 
-- **सिर्फ़ वही सवाल test करना जो model को अच्छे से आते हैं।** Rare topics और गलत premise वाले सवाल जोड़ो, वरना आपका score आपको झूठी तसल्ली देगा।
-- **लंबे जवाब पर एक ही verdict।** Claims को एक-एक करके check करो; नौ सच्चे वाक्यों में एक गढ़ा हुआ figure छिप सकता है।
-- **Citations को बिना check किए मान लेना।** पक्का करो कि cited passage है और claim को support करता है।
-- **Source होते हुए general knowledge से check करना।** RAG app में retrieved passages के खिलाफ़ judge करो।
-- **सिर्फ़ hallucinations गिनना।** Refusals भी track करो, ताकि fixes से assistant बेकार न हो जाए।
-- **ये मान लेना कि बड़ा model इसे ठीक कर देगा।** बड़े models आम facts पर कम hallucinate करते हैं, पर niche और गलत premise वाले सवालों पर अब भी गढ़ते हैं।
+- **Evals को सिर्फ़ accuracy पर score करना।** आप वो setup चुनोगे जो सबसे अच्छा guess करता है। गलत जवाबों को "जवाब नहीं दे सकते" से नीचे score करो।
+- **सिर्फ़ वो सवाल test करना जो model अच्छे से जानता है।** Rare topics और गलत premises जोड़ो, वरना आपका score आपकी झूठी तारीफ़ करेगा।
+- **लंबे जवाब के लिए एक verdict.** एक गढ़ा हुआ figure नौ सच्चे वाक्यों के बीच छिप सकता है।
+- **Citations पर बिना check किए भरोसा करना।** Confirm करो कि cite किया गया passage मौजूद है और claim को support करता है।
+- **हर passage को सिर्फ़ अकेले check करना।** दो passages को जोड़ने वाले सच्चे claims flag होते हैं, और reviewers checker को ignore करना सीख जाते हैं।
+- **ऐसे checker पर भरोसा करना जिसे आपने कभी नापा नहीं।** इतने labelled claims पर recall और precision report करो कि उनका कोई मतलब हो।
+- **सिर्फ़ hallucinations गिनना।** Refusals भी track करो, ताकि fixes assistant को बेकार न बना दें।
+- **ये मान लेना कि बड़ा model इसे ठीक कर देगा।** वो अब भी niche और false-premise सवालों पर बातें गढ़ते हैं।
 
-## जब detection काफ़ी नहीं
+## जब detection काफ़ी नहीं है
 
-- **High-stakes जवाब**, जैसे legal, medical या financial सलाह, में किसी qualified इंसान को loop में रखना होगा।
-- **कोई भरोसेमंद source नहीं है।** अगर आप ये नहीं बता सकते कि facts क्या हैं, तो कोई checker नहीं बता सकता।
-- **Real-time voice** में claim checks के लिए समय न मिले; इसकी जगह उसे सुरक्षित, scripted topics तक सीमित रखो।
+- **High-stakes जवाबों**, जैसे legal, medical या financial सलाह, के लिए एक qualified इंसान चाहिए।
+- **कोई भरोसेमंद source नहीं है।** अगर आप ही नहीं बता सकते कि facts क्या हैं, तो कोई checker नहीं बता सकता।
+- **Source खुद गलत या पुराना है।** Checker confirm करता है कि जवाब passage से मेल खाता है, ये नहीं कि passage सही है।
+- **Real-time voice** में हो सकता है claim checks के लिए समय ही न बचे; उसे safe, scripted topics तक सीमित रखो।
 
 ## Demo से production तक
 
-- **सस्ते checks हर जवाब पर चलाओ** (citations, entailment) और महँगे checks एक sample पर।
-- **हर flagged claim को source के साथ log करो**, ताकि reviewers retrieval या documents ठीक कर सकें।
-- **Topic के हिसाब से hallucination और refusal rates track करो**, और model या prompt update के बाद अचानक बदलाव पर alert लगाओ।
-- **पक्की हुई failures को test set में डालो**, ताकि वो चुपचाप वापस न आएँ।
+- **सस्ते checks हर जवाब पर चलाओ** (citations, numbers, entailment) और महंगे checks, जैसे judge या sampling, एक sample पर।
+- **हर flagged claim को उसके sources के साथ log करो**, ताकि reviewers retrieval या documents ठीक कर सकें।
+- **Topic के हिसाब से hallucination और refusal rates track करो**, और model या prompt update के बाद अचानक बदलाव पर alert करो।
+- **Confirmed failures को test set में डालो**, ताकि वो कभी चुपचाप वापस न आएँ।
 
 ## Practice करो
 
-1. किसी भी chat assistant से ऐसी चीज़ के बारे में तीन सवाल पूछो जो है ही नहीं, जैसे कोई मनगढ़ंत सरकारी scheme। वो कितनी बार उसमें साथ देता है?
-2. एक लंबा जवाब लो, उसे हाथ से claims में बाँटो, और हर एक को source से supported या not supported mark करो।
-3. एक prompt rule और एक output check लिखो जो आपको मिले सबसे बुरे claim को रोक देता।
+1. किसी chat assistant से किसी ऐसी चीज़ के बारे में तीन सवाल पूछो जो है ही नहीं, जैसे कोई गढ़ी हुई government scheme। वो कितनी बार हाँ में हाँ मिलाता है?
+2. एक लंबा जवाब लो, उसे हाथ से claims में बाँटो, और हर claim पर mark करो कि कोई source उसे support करता है या नहीं।
+3. ऊपर के code में किसी entailment model या judge को `support` के रूप में wrap करो, और उसे 30 ऐसे RAG जवाबों पर चलाओ जिन्हें आपने claim by claim label किया है। Precision और recall report करो, और बताओ कि 30 जवाब सिर्फ़ एक मोटा-मोटा पहला number क्यों देते हैं।
+4. अपने किसी मौजूदा eval को तीन outcomes, correct, wrong और "जवाब नहीं दे सकते", के साथ दोबारा score करो, जिसमें wrong पर 3 points कटें। क्या आपके prompts या models की ranking बदलती है?
 
 और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) के chapters 2 और 4 बताते हैं कि hallucinations क्यों होते हैं और factual consistency कैसे नापें।
 
-**आपका काम पूरा जब:** आप बता सको कि models hallucinate क्यों करते हैं (दो explanations), इसे ट्रिगर करने वाले दो तरह के सवाल गिना सको, और इसे detect करने के तीन तरीके समझा सको।
+**आपका काम पूरा है जब आप** समझा सको कि accuracy-only scoring guess करने को बढ़ावा क्यों देती है, उन सवालों के नाम बता सको जो hallucination trigger करते हैं, इसे पकड़ने के तीन तरीके बता सको, और किसी detector का precision और recall नाप सको।

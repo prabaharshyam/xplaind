@@ -27,7 +27,7 @@ export default function ResumePage() {
         seed="resume"
         icon="star"
         eyebrow="AI tools · Resume review"
-        title="Get your resume shortlisted"
+        title="Get your resume shortlisted for AI jobs"
         lead="Upload your resume and the role you want. Get the fixes a recruiter would ask for, most important first, with lines you can use."
         crumbs={[{ href: "/ai", label: "AI tools" }]}
       />

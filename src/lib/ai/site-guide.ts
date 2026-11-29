@@ -56,7 +56,7 @@ export const SITE_GUIDE: GuideEntry[] = [
   },
   {
     t: "Look up an AI word in the glossary",
-    a: "The glossary explains every AI term on the site in plain English, with the lessons that use it.",
+    a: "The glossary explains every AI term on the site in simple English, with the lessons that use it.",
     h: "/glossary",
   },
   {

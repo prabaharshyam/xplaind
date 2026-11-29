@@ -29,7 +29,7 @@ const STATUS_TEXT = { not_started: "Not started", in_progress: "In progress", do
 const HOW_TEXT = { check: "passed the check", project: "project submitted", self_marked: "you marked it done", self_skipped: "you said you already know this" } as const;
 
 /** RM-7 and RM-8: status, the check or project, and "I already know this". Saved on this device. */
-export function StopProgressPanel({ stopId, title, check }: { stopId: string; title: string; check: Check }) {
+export function StopProgressPanel({ stopId, title, check, interviewQuestion }: { stopId: string; title: string; check: Check; interviewQuestion?: string }) {
   const progress = useProgress();
   const record = progress.stops[stopId] as StopProgress | undefined;
   const status = statusOf(progress.stops, stopId);
@@ -61,6 +61,16 @@ export function StopProgressPanel({ stopId, title, check }: { stopId: string; ti
         />
       ) : (
         <ProjectCheck stopId={stopId} brief={check.brief} savedUrl={record?.projectUrl} onDone={() => celebrate("Your project is in. Lesson done")} />
+      )}
+
+      {/* PS-3: right after the check, when the learner feels most ready, the next step is saying it out loud. */}
+      {status === "done" && record?.how === "check" && (
+        <div className="rounded-2xl bg-brand-50 p-4 dark:bg-brand-950/40">
+          <p className="leading-7">Right. Could you explain it to an interviewer? Answer one question on this topic out loud and get a score.</p>
+          <Link href={interviewQuestion ? `/interview/simulator?question=${interviewQuestion}` : "/interview/simulator"} prefetch={false} className={`mt-3 ${primaryButton}`}>
+            Answer it out loud
+          </Link>
+        </div>
       )}
 
       <div className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">

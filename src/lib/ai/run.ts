@@ -92,7 +92,7 @@ export async function runAi<S extends z.ZodType>(
     return json({ error: LIMIT_MESSAGE.signin, signin: true }, 401);
   // PAY-7: a free account's one-time trial of this feature is used up; Pro unlocks it.
   if (verdict === "day" && onTrial(who))
-    return json({ error: LIMIT_MESSAGE.trial, upgrade: "/pricing" }, 429);
+    return json({ error: req.kind === "resume" ? LIMIT_MESSAGE.trialResume : LIMIT_MESSAGE.trial, upgrade: "/pricing" }, 429);
   // PAY-4: when a pass would give more today, say so, and the browser offers the pricing page.
   if (verdict === "day" && proOpen() && who.tier !== "pro")
     return json({ error: LIMIT_MESSAGE.dayUpgrade, upgrade: "/pricing" }, 429);
@@ -101,6 +101,9 @@ export async function runAi<S extends z.ZodType>(
   // AN-1: a free account using one of its trial turns, counted without identifying anyone.
   // VI-13: the free AI interview counts once (its report), not once per follow-up or end-of-answer check.
   if (onTrial(who) && (req.kind === "voice_trial" || !req.kind.startsWith("voice"))) await bump(admin, "ai_trial_used");
+  // PS-6: the free interview's report, and every resume check by anyone.
+  if (onTrial(who) && req.kind === "voice_trial") await bump(admin, "interview_trial_done");
+  if (req.kind === "resume") await bump(admin, "resume_check");
   const model = modelFor(req.kind, settings.model, settings.fastModel, req.model);
 
   const client = new Anthropic({

@@ -144,10 +144,13 @@ export function RoadmapView({
   model,
   lessons,
   known,
+  stageQuestions = {},
 }: {
   model: RoadmapModel;
   lessons: LessonSummary[];
   known: string[];
+  /** PS-2: section id to one of its interview questions. */
+  stageQuestions?: Record<string, string>;
 }) {
   const progress = useProgress();
   const { result } = useAttempt();
@@ -328,6 +331,7 @@ export function RoadmapView({
                 progress={progress.stops}
                 start={tested}
                 visible={visible}
+                question={stageQuestions[s.id]}
                 onProject={() => {
                   setTab("projects");
                   document
@@ -464,6 +468,7 @@ function Section({
   progress,
   start,
   visible,
+  question,
   onProject,
 }: {
   section: RoadmapSection;
@@ -471,6 +476,7 @@ function Section({
   progress: ProgressMap;
   start: LevelId | null;
   visible: (t: RoadmapTopic) => boolean;
+  question?: string;
   onProject: () => void;
 }) {
   const colour = SECTION_COLOURS[index % SECTION_COLOURS.length];
@@ -593,6 +599,16 @@ function Section({
             </span>
           </button>
         </div>
+      )}
+
+      {/* PS-2: after each stage, one of its interview questions to answer out loud. */}
+      {question && (
+        <p className="mt-3 pl-12 text-sm md:text-center md:pl-0">
+          Finished this stage? Answer one of its interview questions out loud and get it scored.{" "}
+          <Link href={`/interview/simulator?question=${question}`} prefetch={false} className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+            Test me on this stage
+          </Link>
+        </p>
       )}
     </li>
   );

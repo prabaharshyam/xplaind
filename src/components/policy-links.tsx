@@ -6,7 +6,7 @@ import { getCommunity } from "@/lib/content/community";
 // The menu sheet on phones also lists Contact, Privacy, Terms and Refunds (APP-1), and /explore lists every page.
 const LINKS: { href: string; label: string; note: string }[] = [
   { href: "/privacy", label: "Privacy policy", note: "What we keep, and what we never do" },
-  { href: "/terms", label: "Terms of use", note: "The plain-English rules" },
+  { href: "/terms", label: "Terms of use", note: "The rules, in simple English" },
   { href: "/refunds", label: "Refunds and cancellations", note: "Full refund within 7 days" },
   { href: "/disclosure", label: "Affiliate disclosure", note: "How book links work" },
   { href: "/how-we-rank", label: "How we rank", note: "No paid rankings" },
