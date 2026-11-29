@@ -145,14 +145,15 @@ export default function Home() {
               Take the 2-minute level check
             </Link>
           </div>
-          <ul data-hero-fade className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-700 dark:text-zinc-300" aria-label="Why it is easy to start">
+          {/* HM-8 (2026-11-29, owner screenshot): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
+          <ul data-hero-fade className="mt-5 grid grid-cols-1 gap-y-2.5 text-sm text-zinc-700 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 dark:text-zinc-300" aria-label="Why it is easy to start">
             {["Built in India, for the world", "Lessons in Tamil and Hindi", "AI mock interviewer", "Independent, no paid rankings"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="text-zinc-500 dark:text-zinc-400" /> {t}
               </li>
             ))}
             <li>
-              <Link href="/interview/simulator" prefetch={false} className="text-brand-800 underline underline-offset-4 hover:text-brand-950 dark:text-brand-300 dark:hover:text-brand-200">
+              <Link href="/interview/simulator" prefetch={false} className="inline-flex min-h-11 items-center text-brand-800 underline underline-offset-4 hover:text-brand-950 dark:text-brand-300 dark:hover:text-brand-200">
                 I have an interview soon
               </Link>
             </li>

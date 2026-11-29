@@ -124,3 +124,18 @@ test("the front deck card's picture moves for a few seconds; cards behind it and
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await running(".deck-card [class*='lx-travel'], .deck-card .lx-fill, .deck-card .lx-wave > *, .deck-card .lx-ring")).toBe(0);
 });
+
+test("the hero ticks are one tidy column on a phone, all starting at the same left edge (HM-8)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const items = page.getByRole("list", { name: "Why it is easy to start" }).getByRole("listitem");
+  await expect(items).toHaveCount(5);
+  const boxes = await items.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
+  expect(new Set(boxes.map((b) => b.x)).size).toBe(1); // every row starts at the same left edge
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(5); // and each sits on its own row
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.reload();
+  const wide = await items.evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+  expect(wide).toBeLessThan(5); // from 640 px they wrap in rows again
+});
