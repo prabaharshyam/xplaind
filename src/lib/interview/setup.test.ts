@@ -55,3 +55,25 @@ describe("picking questions for the setup (VI-11)", () => {
     expect(pickForSetup(bank, opts)).toEqual(pickForSetup(bank, opts));
   });
 });
+
+describe("interview rounds (VI-29)", () => {
+  const roundBank: Pickable[] = [
+    q("hr-1", "B2", "real-life", ["genai-engineer"], "behavioral"),
+    q("hr-2", "I1", "real-life", ["genai-engineer"], "behavioral"),
+    q("sd-1", "I2", "scenario", ["ml-engineer"], "system-design"),
+    q("sd-2", "P1", "scenario", ["ml-engineer"], "system-design"),
+    q("rag-1", "I1", "concept"),
+  ];
+  it("an HR round asks only behavioural questions", () => {
+    const got = pickForSetup(roundBank, { pathId: "genai-engineer", experience: null, style: "mixed", count: 2, seed: 1, round: "behavioural" });
+    expect(got.map((x) => x.topic)).toEqual(["behavioral", "behavioral"]);
+  });
+  it("a system design round falls back to any role when the role has too few", () => {
+    const got = pickForSetup(roundBank, { pathId: "genai-engineer", experience: null, style: "mixed", count: 2, seed: 1, round: "system-design" });
+    expect(got.map((x) => x.topic)).toEqual(["system-design", "system-design"]);
+  });
+  it("the technical round keeps the usual mix", () => {
+    const got = pickForSetup(roundBank, { pathId: "genai-engineer", experience: null, style: "mixed", count: 3, seed: 1 });
+    expect(got).toHaveLength(3);
+  });
+});

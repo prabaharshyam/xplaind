@@ -9,10 +9,11 @@ import { useAiAccess } from "@/components/ai/ai-gate";
 import { AnswerReviewBlock, InterviewReviewPanel, useInterviewReview } from "@/components/ai/ai-interview-review";
 import { card, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { TRIAL_QUESTIONS, VOICE_QUESTION_COUNTS, questionLine } from "@/lib/ai/voice-interview";
-import { VoiceInterviewer, type CallQuestion } from "./voice-interviewer";
+import { VoiceInterviewer, primeCall, type CallQuestion } from "./voice-interviewer";
 import { Exchange, Reveal, Stages, room } from "./room";
 import { MAX_JD_CHARS, MIN_JD_CHARS, type InterviewSetup } from "@/lib/ai/interview-plan";
-import { EXPERIENCE, STYLES, experienceOf, pickForSetup, type ExperienceId, type Pickable, type StyleId } from "@/lib/interview/setup";
+import { EXPERIENCE, ROUNDS, STYLES, experienceOf, pickForSetup, type ExperienceId, type Pickable, type RoundId, type StyleId } from "@/lib/interview/setup";
+import { COMPANY_TYPES, type CompanyId } from "@/lib/prep/job";
 import { recordInterview } from "@/lib/browser/activity-store";
 import { todayInIST } from "@/lib/dates";
 import { interviewTopicLabel } from "@/lib/interview-topics";
@@ -66,7 +67,12 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [voiceCount, setVoiceCount] = useState<number>(3);
   // VI-11: what the interview is for, asked before it starts.
-  const [source, setSource] = useState<"role" | "jd">("role");
+  // VI-28: or the learner's resume, so she asks about their own projects.
+  const [source, setSource] = useState<"role" | "jd" | "resume">("role");
+  // VI-29, VI-30: the round, the kind of company and a tougher interviewer.
+  const [round, setRound] = useState<RoundId>("technical");
+  const [companyType, setCompanyType] = useState<CompanyId | "">("");
+  const [tough, setTough] = useState(false);
   // PREP-1: the interview prep plan links here with the learner's experience already chosen.
   const urlExp = experienceOf(params.get("exp"))?.id ?? "";
   const [expChoice, setExperience] = useState<ExperienceId | "" | null>(null);
@@ -90,8 +96,8 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
   const [seed, setSeed] = useState(1);
   const reshuffle = () => setSeed((s) => (s * 1103515245 + 12345) % 2 ** 31);
   const preview = useMemo(
-    () => pickForSetup(questions, { pathId: pathId || null, experience: experience || null, style, count: Math.max(...COUNTS), seed }) as SimQuestion[],
-    [questions, pathId, experience, style, seed],
+    () => pickForSetup(questions, { pathId: pathId || null, experience: experience || null, style, count: Math.max(...COUNTS), seed, round }) as SimQuestion[],
+    [questions, pathId, experience, style, seed, round],
   );
 
   const setupFields = (): InterviewSetup | undefined => {
@@ -99,6 +105,9 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
       ...(pathId ? { pathId } : {}),
       ...(experience ? { experience } : {}),
       ...(company.trim() ? { company: company.trim() } : {}),
+      ...(round !== "technical" && source === "role" ? { round } : {}),
+      ...(companyType ? { companyType } : {}),
+      ...(tough ? { tough: true } : {}),
     };
     return Object.keys(fields).length ? fields : undefined;
   };
@@ -106,6 +115,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
   const startVoice = async () => {
     if (!needAccount("interview")) return; // SU-1, and PV-2: accounts are for adults only
     setPlanError(null);
+    primeCall(); // VI-31: this tap is the agreement and the start, so unlock sound and the microphone now
     if (source === "role" || fixedQuestion) {
       setCall({ questions: fixedQuestion ? [fixedQuestion] : preview.slice(0, callCount), setup: setupFields(), pathId: pathId || null, trial: pro === "trial" });
       reshuffle();
@@ -118,11 +128,13 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
       const res = await fetch("/api/ai/voice/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jd, count: voiceCount, ...(experience ? { experience } : {}), ...(company.trim() ? { company: company.trim() } : {}) }),
+        body: JSON.stringify({ [source === "resume" ? "resume" : "jd"]: jd, count: voiceCount, ...(experience ? { experience } : {}), ...(company.trim() ? { company: company.trim() } : {}) }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; upgrade?: string; plan?: string | null; pathId?: string | null; questions?: CallQuestion[] };
       if (!res.ok || !data.questions?.length) return setPlanError({ message: data.error ?? "We could not plan your interview. Try again in a minute.", upgrade: data.upgrade });
-      setCall({ questions: data.questions, plan: data.plan ?? null, pathId: data.pathId ?? null });
+      // VI-29, VI-30: the company type and tough mode go with every call, plan or not.
+      const extraSetup = { ...(companyType ? { companyType } : {}), ...(tough ? { tough: true } : {}) };
+      setCall({ questions: data.questions, plan: data.plan ?? null, pathId: data.pathId ?? null, ...(Object.keys(extraSetup).length ? { setup: extraSetup } : {}) });
       setStage({ kind: "voice" });
       window.scrollTo({ top: 0 });
     } catch {
@@ -199,7 +211,8 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
     );
   }
 
-  const jdMode = source === "jd" && !fixedQuestion;
+  const jdMode = source !== "role" && !fixedQuestion;
+  const fromResume = source === "resume";
   const jdShort = jd.trim().length < MIN_JD_CHARS;
   const roleName = paths.find((p) => p.id === pathId)?.name ?? "";
   // VI-12: the live line. As the setup changes, the interviewer's real opening line and first question
@@ -290,11 +303,12 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
               <>
                 <fieldset className="min-w-0">
                   <legend className="sr-only">Set up the interview from</legend>
-                  <div className="grid w-full grid-cols-2 rounded-[1.5rem] bg-zinc-100 p-1 sm:inline-grid dark:bg-zinc-800 sm:w-auto sm:rounded-full">
+                  <div className="grid w-full grid-cols-1 rounded-[1.5rem] bg-zinc-100 p-1 sm:inline-grid sm:grid-cols-3 dark:bg-zinc-800 sm:w-auto sm:rounded-full">
                     {(
                       [
                         ["role", "Choose a role"],
                         ["jd", "Paste a job description"],
+                        ["resume", "Use my resume"],
                       ] as const
                     ).map(([id, label]) => (
                       <label
@@ -308,19 +322,22 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                   </div>
                 </fieldset>
 
-                {source === "jd" && (
+                {source !== "role" && (
                   <label className="flex min-w-0 flex-col gap-2">
-                    <span className="text-base font-medium">Job description</span>
+                    <span className="text-base font-medium">{fromResume ? "Your resume" : "Job description"}</span>
                     <textarea
                       value={jd}
                       onChange={(e) => setJd(e.target.value.slice(0, MAX_JD_CHARS))}
                       rows={7}
                       aria-describedby="jd-help"
-                      placeholder="Paste the job post: the role, what you would do and the skills it asks for."
+                      placeholder={fromResume ? "Paste your resume as text: your projects, roles and skills." : "Paste the job post: the role, what you would do and the skills it asks for."}
                       className={`${room.field} min-h-44 py-3 leading-7`}
                     />
                     <span id="jd-help" className={`text-sm leading-6 ${room.soft}`}>
-                      {jd.length} of {MAX_JD_CHARS} characters. Sent to our AI to plan the interview, and not stored. Leave out your name, phone number and email.
+                      {jd.length} of {MAX_JD_CHARS} characters.{" "}
+                      {fromResume
+                        ? "Zarina asks about your own projects, as a real interviewer does. Sent to our AI to plan the interview, and not stored. Leave out your name, phone number, email and address."
+                        : "Sent to our AI to plan the interview, and not stored. Leave out your name, phone number and email."}
                     </span>
                   </label>
                 )}
@@ -342,7 +359,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                   <label className="flex min-w-0 flex-col gap-2">
                     <span className="text-base font-medium">Experience needed</span>
                     <select value={experience} onChange={(e) => setExperience(e.target.value as ExperienceId | "")} className={room.field}>
-                      <option value="">{source === "jd" ? "As the job description says" : "Any level"}</option>
+                      <option value="">{source === "jd" ? "As the job description says" : fromResume ? "As my resume shows" : "Any level"}</option>
                       {EXPERIENCE.map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.label}
@@ -351,6 +368,18 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                     </select>
                   </label>
                   {source === "role" && (
+                    <label className="flex min-w-0 flex-col gap-2">
+                      <span className="text-base font-medium">Round</span>
+                      <select value={round} onChange={(e) => setRound(e.target.value as RoundId)} className={room.field}>
+                        {ROUNDS.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {source === "role" && round === "technical" && (
                     <label className="flex min-w-0 flex-col gap-2">
                       <span className="text-base font-medium">Kind of questions</span>
                       <select value={style} onChange={(e) => setStyle(e.target.value as StyleId)} className={room.field}>
@@ -372,7 +401,26 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                       className={room.field}
                     />
                   </label>
+                  <label className="flex min-w-0 flex-col gap-2">
+                    <span className="text-base font-medium">Kind of company</span>
+                    <select value={companyType} onChange={(e) => setCompanyType(e.target.value as CompanyId | "")} className={room.field}>
+                      <option value="">Any</option>
+                      {COMPANY_TYPES.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
+                {/* VI-30: a tougher interviewer, for the last days before the real one. */}
+                <label className="flex min-h-11 cursor-pointer items-start gap-3 text-base leading-6">
+                  <input type="checkbox" checked={tough} onChange={(e) => setTough(e.target.checked)} className="mt-1 size-5 shrink-0 accent-brand-700" />
+                  <span>
+                    <span className="font-medium">Tough interviewer</span>{" "}
+                    <span className={room.soft}>Two follow-ups on every question, pressed harder. For the last days before your interview.</span>
+                  </span>
+                </label>
               </>
             )}
           </div>
@@ -404,6 +452,24 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                   ))}
                 </select>
               </label>
+            )}
+            {/* VI-31 (2026-11-30, owner chose item 3): what the learner agrees to sits by the start button, so the
+                start goes straight into the call instead of a separate "Before you start" screen (VI-2 consent kept). */}
+            {!proNo && !(freeTry && jdMode) && (
+              <div role="note" aria-labelledby="agree-note" className="flex flex-col gap-2 rounded-2xl bg-zinc-100 p-4 text-sm leading-6 dark:bg-zinc-900">
+                <p id="agree-note" className="font-semibold">
+                  Before you start
+                </p>
+                <ul className="flex flex-col gap-1.5">
+                  <li>Sit somewhere quiet, ideally with earphones: other voices and noise lower your score.</li>
+                  <li>
+                    Your spoken answers go to Sarvam AI to become text; Xplaind does not keep the recordings. Only the text goes to Anthropic&apos;s Claude for
+                    follow-ups and your report, which is kept in your account until you delete it.
+                  </li>
+                  <li>Prefer not to send your voice? Tap Type on the call screen and write your answers.</li>
+                </ul>
+                <p className="font-medium">Starting means you agree to this.</p>
+              </div>
             )}
             <div className="flex flex-col gap-3">
               {aiAction}
@@ -528,7 +594,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
               </ul>
               {jdMode ? (
                 <p className="mt-8 text-base leading-6">
-                  Practising from a job description needs the AI interviewer. To warm up free,{" "}
+                  Practising from a job description or resume needs the AI interviewer. To warm up free,{" "}
                   <button type="button" onClick={() => setSource("role")} className={`${room.link} min-h-11`}>
                     choose a role instead
                   </button>

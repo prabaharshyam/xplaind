@@ -25,6 +25,19 @@ export const STYLE_IDS = STYLES.map((s) => s.id) as [StyleId, ...StyleId[]];
 
 export const experienceOf = (id: string | null | undefined) => EXPERIENCE.find((e) => e.id === id) ?? null;
 
+/**
+ * VI-29 (2026-11-30, owner request): the interview round. "Technical" is the usual mix; the HR and system
+ * design rounds draw only on those topics, as a real round would.
+ */
+export const ROUNDS = [
+  { id: "technical", label: "Technical round", topics: null },
+  { id: "behavioural", label: "HR and behavioural round", topics: ["behavioral"] },
+  { id: "system-design", label: "System design round", topics: ["system-design"] },
+] as const;
+export type RoundId = (typeof ROUNDS)[number]["id"];
+export const ROUND_IDS = ROUNDS.map((r) => r.id) as [RoundId, ...RoundId[]];
+export const roundOf = (id: string | null | undefined) => ROUNDS.find((r) => r.id === id) ?? ROUNDS[0];
+
 /** A question as the picker needs it: the simulator's question, with its kind when known. */
 export type Pickable = SimQuestion & { kind?: string };
 
@@ -42,10 +55,14 @@ const near = (levels: readonly string[], widen: number): Set<string> => {
  */
 export function pickForSetup(
   all: readonly Pickable[],
-  opts: { pathId: string | null; experience: ExperienceId | null; style: StyleId; count: number; seed: number; exclude?: readonly string[] },
+  opts: { pathId: string | null; experience: ExperienceId | null; style: StyleId; count: number; seed: number; exclude?: readonly string[]; round?: RoundId },
 ): Pickable[] {
   const skip = new Set(opts.exclude ?? []);
-  const pool = all.filter((q) => !skip.has(q.id) && (!opts.pathId || q.paths.includes(opts.pathId)));
+  const topics: readonly string[] | null = roundOf(opts.round).topics;
+  const inRound = all.filter((q) => !skip.has(q.id) && (!topics || topics.includes(q.topic)));
+  // VI-29: a round's questions for this role, or for any role when the role has too few of them.
+  const forRole = inRound.filter((q) => !opts.pathId || q.paths.includes(opts.pathId));
+  const pool = topics && forRole.length < opts.count ? inRound : forRole;
   const exp = experienceOf(opts.experience);
   const kinds = new Set<string>(STYLES.find((s) => s.id === opts.style)?.kinds ?? STYLES[0].kinds);
   const tiers: ((q: Pickable) => boolean)[] = [];

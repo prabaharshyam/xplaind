@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon } from "@/components/art/icons";
 import Link from "next/link";
 import { sendFunnel } from "@/components/funnel-ping";
 import { previousScores, type SavedSummary } from "@/lib/interview/reports";
@@ -33,7 +32,6 @@ type Line = { who: "ai" | "me"; text: string };
 type Lines = { questions: Spoken[]; acks: Spoken[]; closing: Spoken; hear: string | null };
 type CallState = "speaking" | "listening" | "thinking" | "paused";
 type Phase =
-  | { kind: "consent" }
   | { kind: "starting" }
   | { kind: "call"; turn: Turn; state: CallState; line: string }
   | { kind: "stopped"; failure: Failure }
@@ -60,6 +58,31 @@ const post = (url: string, body: unknown) => fetch(url, { method: "POST", header
 /** A question as the interviewer needs it: a bank question, or one written for a job description (VI-11). */
 export type CallQuestion = Pick<SimQuestion, "id" | "question">;
 
+/**
+ * VI-31: the setup screen's start button starts the call straight away. Phones only allow sound and the
+ * microphone's audio graph from inside a tap, so that tap unlocks them here and the call picks them up.
+ */
+let primed: { audio: HTMLAudioElement; ctx: AudioContext | null } | null = null;
+export function primeCall() {
+  const audio = new Audio();
+  audio.setAttribute("playsinline", "");
+  audio.preload = "auto";
+  audio.src = SILENT_WAV;
+  void audio.play().catch(() => undefined);
+  let ctx: AudioContext | null = null;
+  try {
+    ctx = canRecord() ? new AudioContext() : null;
+  } catch {
+    ctx = null;
+  }
+  primed = { audio, ctx };
+}
+const takePrimed = () => {
+  const p = primed;
+  primed = null;
+  return p;
+};
+
 export function VoiceInterviewer({
   questions,
   pathId,
@@ -83,7 +106,7 @@ export function VoiceInterviewer({
 }) {
   const extra = useMemo(() => ({ ...(setup ? { setup } : {}), ...(plan ? { plan } : {}) }), [setup, plan]);
   const speechIn = useSpeechSupported();
-  const [phase, setPhase] = useState<Phase>({ kind: "consent" });
+  const [phase, setPhase] = useState<Phase>({ kind: "starting" });
   const [items, setItems] = useState<Item[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
   const [typing, setTyping] = useState(false);
@@ -195,14 +218,23 @@ export function VoiceInterviewer({
 
   const begin = async () => {
     // Inside the tap: unlock audio for the rest of the interview (phones block sound that no tap started).
-    const el = new Audio();
-    el.setAttribute("playsinline", "");
-    el.preload = "auto";
-    el.src = SILENT_WAV;
-    void el.play().catch(() => undefined);
+    // VI-31: when the setup screen's tap already did it, use what it unlocked.
+    const ready = takePrimed();
+    let el = ready?.audio;
+    if (!el) {
+      el = new Audio();
+      el.setAttribute("playsinline", "");
+      el.preload = "auto";
+      el.src = SILENT_WAV;
+      void el.play().catch(() => undefined);
+    }
     audio.current = el;
     // VI-9: the audio graph for listening must also be created inside the tap.
-    const ctx = canRecord() && !typing ? new AudioContext() : null;
+    let ctx = ready ? ready.ctx : canRecord() && !typing ? new AudioContext() : null;
+    if (ctx && typing) {
+      void ctx.close().catch(() => undefined);
+      ctx = null;
+    }
     setPhase({ kind: "starting" });
     setStatus("Getting the interviewer ready.");
     try {
@@ -235,6 +267,16 @@ export function VoiceInterviewer({
     setStartedAt(Date.now());
     askQuestion(0);
   };
+
+  // VI-31: agreed and started on the setup screen, so the call begins at once.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current) return;
+    autoStarted.current = true;
+    void begin();
+    // begin is recreated each render; the call starts once, with this render's setup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const answer = async (turn: Turn, text: string, seconds: number) => {
     const all = items.map((it, i) => (i === turn.index ? { ...it, exchanges: [...it.exchanges, { asked: turn.asked, answer: text, seconds, ...(turn.clarify ? { clarify: true } : {}), ...(turn.redirect ? { redirect: turn.redirect } : {}) }] } : it));
@@ -304,14 +346,12 @@ export function VoiceInterviewer({
         {status}
       </p>
 
-      {phase.kind === "consent" && (
-        <Consent
-          count={questions.length}
-          speechIn={speechIn}
-          micDenied={micDenied}
-          onStart={() => void begin()}
-          onBack={onExit}
-        />
+
+      {/* VI-5: a blocked microphone is said plainly; the call goes on with typing. */}
+      {micDenied && (phase.kind === "starting" || phase.kind === "call") && (
+        <p role="alert" className="rounded-2xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          {MIC_BLOCKED}
+        </p>
       )}
 
       {phase.kind === "starting" && (
@@ -385,115 +425,6 @@ export function VoiceInterviewer({
   );
 }
 
-// ---- before the call -----------------------------------------------------------
-
-function Consent({
-  count,
-  speechIn,
-  micDenied,
-  onStart,
-  onBack,
-}: {
-  count: number;
-  speechIn: boolean;
-  micDenied: boolean;
-  onStart: () => void;
-  onBack: () => void;
-}) {
-  return (
-    <section aria-labelledby="consent-heading" className="flex flex-col gap-5 rounded-3xl bg-zinc-100 p-5 leading-7 md:p-8 dark:bg-zinc-900">
-      <div className="flex items-center gap-4">
-        <Avatar />
-        <div>
-          <h2 id="consent-heading" className="text-2xl font-semibold tracking-tight">
-            Before you start
-          </h2>
-          <p className={muted}>
-            Zarina, your AI interviewer · {count} {count === 1 ? "question" : "questions"} · about {count * 3} minutes
-          </p>
-        </div>
-      </div>
-      {/* UX-22 (2026-11-27, owner: "don't have sections with so much text"): the call in three steps, the quiet-room
-          advice as three tiles, and what is sent where in three short rows. All of it stays on screen: it is what the
-          learner agrees to (VI-2). */}
-      <ol aria-label="How the call works" className="grid grid-cols-3 gap-2 text-center text-sm font-medium">
-        {["She asks a question", "You answer out loud", "She follows up"].map((t, i) => (
-          <li key={t} className="rounded-2xl bg-white px-2 py-3 dark:bg-zinc-950">
-            <span className="mx-auto grid size-7 place-items-center rounded-full bg-brand-700 text-xs text-white dark:bg-brand-300 dark:text-brand-950">{i + 1}</span>
-            <span className="mt-1.5 block leading-5">{t}</span>
-          </li>
-        ))}
-      </ol>
-      {/* VI-18 (2026-11-18, owner: people tried it in crowded places, and the microphone picked up other voices and
-          noise, which spoiled the transcript and the score). Said before the start, and again in her first line. */}
-      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100" role="note" aria-labelledby="quiet-note">
-        <p id="quiet-note" className="font-semibold">
-          For the best results, sit somewhere quiet
-        </p>
-        <ul className="mt-3 grid gap-2 text-sm leading-5 sm:grid-cols-3">
-          {[
-            { icon: "people" as const, t: "No other voices, TV, music or traffic" },
-            { icon: "mic" as const, t: "Earphones with a mic, close to you" },
-            { icon: "target" as const, t: "Every extra sound lowers your score" },
-          ].map((x) => (
-            <li key={x.t} className="flex items-center gap-2.5 rounded-2xl bg-white/70 p-2.5 dark:bg-black/20">
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-amber-100 dark:bg-amber-900">
-                <Icon name={x.icon} size={16} />
-              </span>
-              {x.t}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="rounded-2xl bg-white p-4 dark:bg-zinc-950" role="note" aria-labelledby="privacy-note">
-        <p id="privacy-note" className="font-semibold">
-          What is sent to our AI
-        </p>
-        <ul className="mt-2 flex flex-col gap-2 text-sm leading-6">
-          <li className="flex gap-2.5">
-            <Icon name="mic" size={16} className="mt-1 shrink-0 text-brand-700 dark:text-brand-300" />
-            <span>
-              Your spoken answers are recorded in short pieces and sent to Sarvam AI, which turns them into text. Xplaind does not keep the recordings;
-              Sarvam handles them under its own terms. Sarvam AI also makes the interviewer&apos;s voice.
-            </span>
-          </li>
-          <li className="flex gap-2.5">
-            <Icon name="robot" size={16} className="mt-1 shrink-0 text-brand-700 dark:text-brand-300" />
-            <span>Only the text (the transcript) goes to our AI, Anthropic&apos;s Claude, to ask follow-ups and score you.</span>
-          </li>
-          <li className="flex gap-2.5">
-            <Icon name="lock" size={16} className="mt-1 shrink-0 text-brand-700 dark:text-brand-300" />
-            <span>We keep only your score, not what you said.</span>
-          </li>
-        </ul>
-        <p className={`mt-2 text-xs leading-5 ${muted}`}>
-          If Sarvam is not available, your browser&apos;s own speech-to-text is used, which in Chrome and Edge sends audio to Google or Microsoft. Prefer not to send your
-          voice anywhere? Tap Type on the call screen and write your answers.
-        </p>
-      </div>
-      {micDenied && (
-        <p role="alert" className="rounded-2xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          {MIC_BLOCKED}
-        </p>
-      )}
-      {!speechIn && !micDenied && <p className={`text-sm ${muted}`}>This browser has no speech-to-text, so you will type your answers. Chrome, Edge or Safari can listen.</p>}
-      {/* VI-19 (2026-11-20, owner: the "I will type" checkbox looked like a consent box people ticked every time).
-          Typing is chosen on the call screen instead, with its Type button. */}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <button type="button" onClick={onStart} className={primaryButton}>
-          I agree, start the interview
-        </button>
-        <button type="button" onClick={onBack} className={secondaryButton}>
-          Go back
-        </button>
-      </div>
-    </section>
-  );
-}
-
-// ---- the call ---------------------------------------------------------------------
-
-/** The interviewer's mark: a flat teal disc with her initial. */
 function Avatar({ size = "size-12" }: { size?: string }) {
   return (
     <span aria-hidden="true" className={`${size} grid shrink-0 place-items-center rounded-full bg-brand-700 text-lg font-semibold text-white`}>
@@ -1046,6 +977,7 @@ export function VoiceReportView({
   reportId = null,
   lessons = {},
   saved = false,
+  shared = false,
   onExit,
 }: {
   report: VoiceReport;
@@ -1056,6 +988,8 @@ export function VoiceReportView({
   lessons?: Lessons;
   /** VI-24: reopened from My interviews, not just finished. */
   saved?: boolean;
+  /** VI-32: whether its score card is shared by link. */
+  shared?: boolean;
   onExit?: () => void;
 }) {
   // VI-26: the learner's earlier score on each question, from their saved reports.
@@ -1372,6 +1306,8 @@ export function VoiceReportView({
           Print or save as PDF
         </button>
       </div>
+      {reportId && <ShareScore id={reportId} initial={shared} />}
+
       {/* VI-24: say where the report is kept. */}
       {reportId ? (
         <p className={`text-sm ${muted} print:hidden`}>
@@ -1386,5 +1322,60 @@ export function VoiceReportView({
         <p className={`text-sm ${muted}`}>This report was not saved. Print it or save it as a PDF to keep it.</p>
       )}
     </div>
+  );
+}
+
+/** VI-32: an opt-in link to a card with the role, score, verdict and skill scores, for LinkedIn. */
+function ShareScore({ id, initial }: { id: string; initial: boolean }) {
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const url = typeof window === "undefined" ? `/interview/share/${id}` : `${window.location.origin}/interview/share/${id}`;
+  const toggle = async (next: boolean) => {
+    setBusy(true);
+    const r = await fetch(`/api/interview/reports/${id}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: next }) }).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setNote("We could not change sharing. Please try again.");
+    setOn(next);
+    setNote(next ? "Your share link is on." : "Your share link is off.");
+  };
+  const copy = () => {
+    navigator.clipboard?.writeText(url).then(
+      () => setNote("Link copied."),
+      () => setNote("Copy the link from the box."),
+    );
+  };
+  return (
+    <section aria-labelledby="share-score-h" className={`${card} flex flex-col gap-3 print:hidden`}>
+      <h3 id="share-score-h" className="text-lg font-semibold">
+        Share your score
+      </h3>
+      <p className="text-sm leading-6">
+        A card with the role, date, score, verdict and skill scores. Nothing you said is on it. Off until you turn it on, and you can turn it off at any time.
+      </p>
+      {on ? (
+        <>
+          <input readOnly value={url} aria-label="Share link" onFocus={(e) => e.target.select()} className="min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={copy} className={primaryButton}>
+              Copy link
+            </button>
+            <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
+              Share on LinkedIn<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            <button type="button" onClick={() => void toggle(false)} disabled={busy} className={`${textLink} min-h-11`}>
+              Stop sharing
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" onClick={() => void toggle(true)} disabled={busy} className={`${secondaryButton} self-start`}>
+          Make a share link
+        </button>
+      )}
+      <p className="sr-only" aria-live="polite">
+        {note}
+      </p>
+    </section>
   );
 }

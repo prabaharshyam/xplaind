@@ -566,6 +566,11 @@ describe("Interview reports (VI-24)", () => {
     expect(await asUser(db.client, M, async () => (await q("delete from interview_reports where user_id = $1", [M])).rowCount)).toBe(1);
   });
 
+  it("a learner cannot set the share flag themselves; only the server does (VI-32)", async () => {
+    expect((await fails(asUser(db.client, M, () => q("update interview_reports set shared = true")))).code).toBe(PERMISSION_DENIED);
+    expect((await q("select shared from interview_reports where user_id = $1", [N])).rows[0].shared).toBe(false);
+  });
+
   it("goes with the account and accepts the interview step counts (VI-25)", async () => {
     await q("delete from auth.users where id = $1", [N]);
     expect((await q("select count(*)::int as n from interview_reports where user_id = $1", [N])).rows[0].n).toBe(0);

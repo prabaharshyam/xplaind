@@ -7,7 +7,7 @@
 // tampered browser could put anything there.
 import { z } from "zod";
 import { countFillers, wordCount } from "@/lib/interview/analyse";
-import { experienceOf } from "@/lib/interview/setup";
+import { experienceOf, roundOf } from "@/lib/interview/setup";
 import { contextBlock, roleLine, SetupFields, type InterviewContext } from "./interview-plan";
 import { asData, DATA_RULE, HOUSE_STYLE } from "./prompt";
 
@@ -187,7 +187,8 @@ export function interviewFacts(ctx: InterviewContext | undefined, position: Posi
     ctx?.role ? `- The role: ${asData("role", ctx.role, 60)}${ctx.company ? ` at ${asData("company", ctx.company, 60)}` : ""}.` : "- No role was chosen: it is a general practice interview for AI roles, not for a particular company.",
     exp ? `- The experience level: ${exp.label.toLowerCase()}.` : "",
     position ? `- This is question ${position.n} of ${position.of}; about ${Math.max(1, (position.of - position.n + 1) * 5)} minutes are left.` : "",
-    "- Each question may get one or two follow-ups. A full report with scores and a plan comes at the end.",
+    ctx?.round && ctx.round !== "technical" ? `- This is the ${roundOf(ctx.round).label.toLowerCase()}.` : "",
+    ctx?.tough ? "- Each question gets two follow-ups: the candidate chose a tough interview. A full report with scores and a plan comes at the end." : "- Each question may get one or two follow-ups. A full report with scores and a plan comes at the end.",
     "- The candidate may take a moment to think, and may use an example from their own projects.",
   ]
     .filter(Boolean)
@@ -195,7 +196,8 @@ export function interviewFacts(ctx: InterviewContext | undefined, position: Posi
 }
 
 export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[], ctx?: InterviewContext, position?: Position) {
-  const first = exchanges.length === 1;
+  // VI-30: a tough interviewer asks both follow-ups on every question.
+  const first = exchanges.length === 1 || (ctx?.tough === true && followUpsAsked(exchanges) < MAX_FOLLOW_UPS);
   const mode = turnDecision(exchanges);
   const helpLeft = clarificationsGiven(exchanges) < MAX_CLARIFICATIONS;
   const redirectsLeft = redirectsGiven(exchanges) < MAX_REDIRECTS;
@@ -216,6 +218,9 @@ export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[]
       ? "You have no follow-ups left for this question: only help or redirect as above; otherwise set clarify to false, done to true and follow_up to an empty string."
       : "If the candidate answered in English and on the topic (they did not ask for help), set clarify to false and follow these rules:",
     "Ask exactly one follow-up question, the way a demanding senior interviewer would, about what the candidate actually said. Pick the move that would reveal the most: challenge a claim (\"Why that and not X?\"), ask for specifics or numbers (\"How big, how many, how fast?\"), test a trade-off or failure (\"What breaks if...?\", \"What would you do when...?\"), ask for real experience (\"Tell me about a time you actually did this\"), or press on a rubric point they skipped or got wrong. Refer to their own words.",
+    ctx?.tough
+      ? "Tough mode (the candidate chose it to prepare for a demanding panel): press harder. Pick the follow-up that tests the weakest part of what they said, ask for numbers and evidence, and challenge vague or textbook answers directly but politely. Stay respectful; never sarcastic."
+      : "",
     "Talk like a friendly, professional human interviewer on a call. The candidate has just heard a short \"Okay\" or \"Mm-hm\" from you, so do not start with another acknowledgement, and never say whether the answer was right or good.",
     "follow_up: do not coach, hint at, or give the answer. One or two short sentences, at most 35 words, plain spoken English with no lists, symbols or code, as you would say it out loud.",
     first
