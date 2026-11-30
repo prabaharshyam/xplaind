@@ -399,8 +399,8 @@ test("with Sarvam, answers are recorded in pieces, transcribed as you talk, and 
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: report }));
 
   await page.goto("/interview/simulator?question=what-is-rag");
+  await expect(page.getByRole("note", { name: "Before you start" })).toContainText(/Your spoken answers go to Sarvam AI/);
   await page.getByRole("button", { name: "Start the AI interviewer" }).click();
-  await expect(page.getByText(/recorded in short pieces and sent to Sarvam AI/)).toBeVisible();
   const call = page.getByRole("dialog", { name: "Zarina" });
 
   // The piece is cut at the pause and transcribed while the learner is still "thinking"; the caption hides the "um".
@@ -627,7 +627,7 @@ test("with the free AI interview used, the AI interviewer offers Pro and the fre
   await page.getByRole("link", { name: "Or warm up free" }).click();
   await expect(page.getByRole("button", { name: /Type my answers instead|Start, typing my answers/ })).toBeVisible();
   await page.getByRole("radio", { name: "Paste a job description" }).dispatchEvent("click"); // after the scroll to #warm-up, a forced click can land mid-scroll
-  await expect(page.getByText(/Practising from a job description needs the AI interviewer/)).toBeVisible();
+  await expect(page.getByText(/Practising from a job description or resume needs the AI interviewer/)).toBeVisible();
   await page.getByRole("button", { name: "choose a role instead" }).click();
   await expect(page.getByRole("button", { name: /Type my answers instead|Start, typing my answers/ })).toBeVisible();
   expect((await wcag(page)).violations).toEqual([]);
