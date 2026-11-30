@@ -12,7 +12,7 @@ type Role = {
   done: number;
   total: number;
   certificateId: string | null;
-  eligibility: { ok: boolean; lessonsDone: number; lessonsTotal: number; verified: number; verifiedNeeded: number; projectPassed: boolean };
+  eligibility: { ok: boolean; lessonsDone: number; lessonsTotal: number; verified: number; verifiedNeeded: number; projectSubmitted: boolean };
 };
 
 const field =
@@ -79,7 +79,7 @@ export function ProfileAndCertificates() {
           Public profile
         </h2>
         <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-          A page you can share with recruiters: your roadmap progress, interview readiness, projects that passed review and certificates. It stays private until you turn it on, and search engines do not list it.
+          A page you can share with recruiters: your roadmap progress, interview readiness, projects you built and certificates. It stays private until you turn it on, and search engines do not list it.
         </p>
         <form onSubmit={save} className="flex flex-col gap-3">
           <label htmlFor={ids.name} className="flex flex-col gap-1">
@@ -124,7 +124,7 @@ export function ProfileAndCertificates() {
           Certificates
         </h2>
         <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-          A verified certificate for a role, with a link anyone can check and an Add to LinkedIn button. It needs every lesson on the roadmap done (most by passing the check) and a guided project that passed review. Part of Pro.
+          A verified certificate for a role, with a link anyone can check and an Add to LinkedIn button. It needs every lesson on the roadmap done (most by passing the check) and one guided project built and submitted. Part of Pro.
         </p>
         {roles.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Start a roadmap to see your progress towards a certificate here.</p>
@@ -141,8 +141,8 @@ export function ProfileAndCertificates() {
                     {r.eligibility.verified >= r.eligibility.verifiedNeeded ? "✓" : "○"} Passed by check or project: {r.eligibility.verified} of {r.eligibility.verifiedNeeded} needed
                   </li>
                   <li>
-                    {r.eligibility.projectPassed ? "✓" : "○"} A guided project passed review{" "}
-                    {!r.eligibility.projectPassed && (
+                    {r.eligibility.projectSubmitted ? "✓" : "○"} A guided project submitted{" "}
+                    {!r.eligibility.projectSubmitted && (
                       <Link href="/projects" className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
                         choose a project
                       </Link>

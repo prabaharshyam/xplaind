@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
   title: ["AI Certifications 2026: Exam Fees & Prep Courses", "AI Certifications: Fees & Prep"],
   description:
-    "AI certifications from AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, the exam fee with its check date, and free courses to prepare.",
+    "AI certifications from Anthropic (Claude), AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, the exam fee with its check date, and free courses to prepare.",
   path: "/certifications",
 });
 
@@ -33,7 +33,7 @@ export default function CertificationsPage() {
         icon="cert"
         eyebrow="Certifications"
         title="AI certifications"
-        lead="Exams from AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, what it costs and the free courses that prepare you. A certification helps when a job asks for one; projects you can show matter more."
+        lead="Exams from Anthropic (Claude), AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, what it costs and the free courses that prepare you. A certification helps when a job asks for one; projects you can show matter more."
       />
       <div className="mx-auto max-w-5xl px-4 py-8">
 

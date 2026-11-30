@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { muted, primaryButton, textLink } from "@/components/ui";
 import { useProgress, useToday } from "@/lib/browser/hooks";
@@ -36,7 +36,15 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
     const next = { status: "building" as const, ...record, ...change, updatedOn: day() };
     const empty = next.status === "building" && !next.url && !next.steps?.length && !next.rubric?.length;
     setProject(key, empty ? null : next);
+    if ("url" in change) sendLink(id, change.url ?? null);
   };
+  // CT-2: a link saved on this device before it was kept in the account is sent once, so it counts too.
+  const synced = useRef(false);
+  useEffect(() => {
+    if (synced.current || record?.status !== "done" || !record.url) return;
+    synced.current = true;
+    sendLink(id, record.url);
+  }, [id, record]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -125,6 +133,11 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
       <Submit record={record} onSubmit={(url) => save({ status: "done", url })} onReopen={() => save({ status: "building", url: undefined })} />
     </div>
   );
+}
+
+/** CT-2: keep the project link in the account (signed in only; otherwise the server says no and nothing changes). */
+function sendLink(projectId: string, url: string | null) {
+  void fetch("/api/projects/submission", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId, url }) }).catch(() => undefined);
 }
 
 function Submit({ record, onSubmit, onReopen }: { record: ProjectProgress | undefined; onSubmit: (url: string) => void; onReopen: () => void }) {

@@ -22,8 +22,16 @@ test("the projects index lists every guided project and filters by role and diff
 });
 
 test("a guided project's steps, rubric and submission are kept and show on the roadmap (GP-2, GP-4)", async ({ page }) => {
+  const links: unknown[] = [];
+  await page.route("**/api/projects/submission", (route) => {
+    links.push(route.request().postDataJSON());
+    return route.fulfill({ status: 401, json: { error: "Please sign in." } });
+  });
   await page.goto("/projects/document-qa-api");
   await expect(page.getByRole("heading", { level: 1, name: "A document question-answering API" })).toBeVisible();
+  // CT-2: no AI project review and no "Go further" list on the project page.
+  await expect(page.getByRole("heading", { name: "Get your project reviewed" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Go further" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Forward Deployed Engineer (FDE): Engineering foundations" })).toHaveAttribute("href", "/roadmap/forward-deployed-engineer#projects");
   await page.getByText("Show a hint").first().click();
   await page.getByLabel("I have done this step").nth(0).check();
@@ -37,6 +45,8 @@ test("a guided project's steps, rubric and submission are kept and show on the r
   await page.getByLabel(/Link to your project/).fill("https://github.com/learner/doc-qa");
   await page.getByRole("button", { name: "Mark project done" }).click();
   await expect(page.getByText("Project done. Your link:")).toBeVisible();
+  // CT-2: the link is also sent to the account, where it counts towards the role's certificate.
+  await expect.poll(() => links).toContainEqual({ projectId: "document-qa-api", url: "https://github.com/learner/doc-qa" });
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 

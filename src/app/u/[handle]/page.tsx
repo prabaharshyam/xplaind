@@ -66,18 +66,17 @@ async function Profile({ params }: { params: PageProps<"/u/[handle]">["params"] 
         )}
       </section>
 
-      {record.passedProjects.length > 0 && (
+      {record.projects.length > 0 && (
         <section aria-labelledby="projects-h" className="mt-10">
           <h2 id="projects-h" className="text-xl font-semibold">
-            Projects that passed review
+            Projects built
           </h2>
           <ul className="mt-3 flex flex-col gap-2">
-            {record.passedProjects.map((p) => (
-              <li key={p.id} className="flex justify-between gap-3">
+            {record.projects.map((p) => (
+              <li key={p.id}>
                 <Link href={`/projects/${p.id}`} className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
                   {p.title}
                 </Link>
-                <span className="text-sm text-zinc-600 tabular-nums dark:text-zinc-400">{p.score}/100</span>
               </li>
             ))}
           </ul>

@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const record = await learnerRecord(session.admin, session.user.id);
   const role = record.roles.find((r) => r.pathId === parsed.data.pathId);
   if (role?.certificateId) return json({ id: role.certificateId });
-  if (!role?.eligibility.ok) return problem(400, "This role's certificate needs every lesson done, most by passing the check, and a passed project review.");
+  if (!role?.eligibility.ok) return problem(400, "This role's certificate needs every lesson done, most by passing the check, and a submitted guided project.");
   const id = certificateId(new Uint8Array(randomBytes(10)));
   const { error } = await session.admin.from("certificates").insert({ id, user_id: session.user.id, path_id: parsed.data.pathId, name_on_certificate: parsed.data.name });
   if (error) return problem(500, "Could not issue the certificate. Please try again.");
