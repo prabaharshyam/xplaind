@@ -12,7 +12,7 @@ import { BuyPass } from "./buy-pass";
 import { secondaryButton } from "@/components/ui";
 import { FunnelPing } from "@/components/funnel-ping";
 import { FeatureDeck } from "@/components/home/feature-deck";
-import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniReview, MiniTutor } from "@/components/home/showcase";
+import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/components/home/showcase";
 
 export const metadata: Metadata = pageMeta({
   title: "Xplaind Pro: Get Interview-Ready, with Proof, from ₹99",
@@ -49,7 +49,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How do I get a certificate?",
-    a: "Finish every lesson on a role's roadmap, pass the quick check (or a project) on at least 80% of them, and pass the AI review of one of the role's guided projects. Then a Pro account can claim the certificate, with a public link anyone can check and an Add to LinkedIn button. It shows what you did on Xplaind; it is not a university or government qualification.",
+    a: "Finish every lesson on a role's roadmap, pass the quick check (or a project) on at least 80% of them, and submit the link to one of the role's guided projects you built. Then a Pro account can claim the certificate, with a public link anyone can check and an Add to LinkedIn button. It shows what you did on Xplaind; it is not a university or government qualification.",
   },
   {
     q: "Why charge for AI help?",
@@ -92,7 +92,7 @@ export default function PricingPage() {
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
           Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume
-          matched to each job post. Also included: AI project reviews, a verified certificate, the AI tutor in your language and study from your notes. From{" "}
+          matched to each job post. Also included: a verified certificate, the AI tutor in your language and study from your notes. From{" "}
           {perDay(PLANS.pass_year)} a day.
         </p>
         <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
@@ -226,26 +226,11 @@ export default function PricingPage() {
                 visual: <MiniResume />,
               },
               {
-                id: "projects",
-                tab: "Project review",
-                eyebrow: "Project review",
-                title: "Projects a recruiter will trust",
-                text: "Link your GitHub project and get it marked against the project's rubric.",
-                points: ["Marked criterion by criterion", "What to fix before you show it", "Counts towards your certificate"],
-                cta: { href: "/projects", label: "See the projects" },
-                tone: "amber",
-                visual: (
-                  <div className="mx-auto max-w-[320px]">
-                    <MiniReview />
-                  </div>
-                ),
-              },
-              {
                 id: "certificate",
                 tab: "Certificate",
                 eyebrow: "Verified certificate",
                 title: "A certificate anyone can check",
-                text: "Earned by passing the checks and a reviewed project, not by clicking through.",
+                text: "Earned by passing the checks and building a guided project, not by clicking through.",
                 points: ["A public link anyone can open", "An Add to LinkedIn button"],
                 cta: { href: "/paths", label: "Choose your role" },
                 tone: "amber",

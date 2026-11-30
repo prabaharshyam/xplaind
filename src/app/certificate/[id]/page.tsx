@@ -35,7 +35,7 @@ async function Certificate({ params }: { params: PageProps<"/certificate/[id]">[
         <p className="mt-4 text-lg leading-8 text-zinc-700 dark:text-zinc-300">completed the</p>
         <p className="mt-1 font-display text-2xl font-semibold md:text-3xl">{title}</p>
         <p className="mx-auto mt-4 max-w-md leading-7 text-zinc-700 dark:text-zinc-300">
-          Every lesson on the roadmap done, most by passing the lesson check, and a guided project that passed review against its rubric.
+          Every lesson on the roadmap done, most by passing the lesson check, and a guided project built and submitted.
         </p>
         <dl className="mt-8 grid grid-cols-2 gap-4 text-sm">
           <div>

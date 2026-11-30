@@ -573,6 +573,33 @@ describe("Interview reports (VI-24)", () => {
   });
 });
 
+describe("Project submissions (CT-2)", () => {
+  const O = "00000000-0000-4000-8000-0000000000b1";
+  const P = "00000000-0000-4000-8000-0000000000b2";
+  beforeAll(async () => {
+    await q("insert into auth.users (id, email) values ($1, 'o@example.com'), ($2, 'p@example.com')", [O, P]);
+    await q("insert into project_submissions (user_id, project_id, url) values ($1, 'rag-bot', 'https://github.com/p/rag')", [P]);
+  });
+
+  it("a learner adds, reads and deletes only their own project links", async () => {
+    expect(
+      await asUser(db.client, O, async () => {
+        await q("insert into project_submissions (user_id, project_id, url) values ($1, 'rag-bot', 'https://github.com/o/rag')", [O]);
+        return (await q("select url from project_submissions")).rows;
+      }),
+    ).toEqual([{ url: "https://github.com/o/rag" }]);
+    expect((await fails(asUser(db.client, O, () => q("insert into project_submissions (user_id, project_id, url) values ($1, 'x', 'https://a.b')", [P])))).code).toBe("42501");
+    expect(await asUser(db.client, O, async () => (await q("delete from project_submissions where user_id = $1", [P])).rowCount)).toBe(0);
+    expect((await fails(asUser(db.client, null, () => q("select * from project_submissions")))).code).toBe(PERMISSION_DENIED);
+  });
+
+  it("takes only https links and goes with the account", async () => {
+    expect((await fails(q("insert into project_submissions (user_id, project_id, url) values ($1, 'y', 'javascript:alert(1)')", [P]))).code).toBe("23514");
+    await q("delete from auth.users where id = $1", [P]);
+    expect((await q("select count(*)::int as n from project_submissions where user_id = $1", [P])).rows[0].n).toBe(0);
+  });
+});
+
 describe("Project reviews (PR-1)", () => {
   const L = "00000000-0000-4000-8000-0000000000e9";
   beforeAll(async () => {

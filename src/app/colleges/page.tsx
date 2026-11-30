@@ -10,7 +10,7 @@ import { BatchEnquiryForm } from "./batch-enquiry-form";
 export const metadata: Metadata = pageMeta({
   title: ["Xplaind for Colleges: AI Placement Prep for Your Batch", "Xplaind for Colleges"],
   description:
-    "Give every student in a batch Xplaind Pro: AI roadmaps, mock interviews with a readiness score, project reviews, resume match and verified certificates. One invoice with GST.",
+    "Give every student in a batch Xplaind Pro: AI roadmaps, mock interviews with a readiness score, resume match and verified certificates. One invoice with GST.",
   path: "/colleges",
 });
 
@@ -20,7 +20,6 @@ const A = "font-medium text-brand-800 underline underline-offset-2 dark:text-bra
 const GETS: { icon: "mic" | "check" | "target" | "cert" | "chat" | "map"; t: string; d: string }[] = [
   { icon: "map", t: "A roadmap for each role", d: "Ten AI roles, after a 2-minute level check" },
   { icon: "mic", t: "Mock interviews", d: "Spoken or typed, with a readiness score out of 100" },
-  { icon: "check", t: "Project reviews", d: "Marked against a rubric, with what to fix" },
   { icon: "target", t: "Resume and job match", d: "Line-by-line fixes and a match score" },
   { icon: "chat", t: "A tutor in their language", d: "Hindi, Tamil, Telugu, Hinglish and more" },
   { icon: "cert", t: "Certificates you can check", d: "Earned, with a public link to verify" },
@@ -38,7 +37,7 @@ export default function CollegesPage() {
         icon="people"
         eyebrow="For colleges and institutes"
         title="Placement prep for your whole batch"
-        lead="Give every student Xplaind Pro: a roadmap for the AI role they want, mock interviews with a readiness score, project reviews and verified certificates."
+        lead="Give every student Xplaind Pro: a roadmap for the AI role they want, mock interviews with a readiness score, resume match and verified certificates."
       />
       <div className="mx-auto max-w-5xl px-4 pt-4 pb-16 md:px-6">
         <section aria-labelledby="gets-h">

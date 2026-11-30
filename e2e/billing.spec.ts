@@ -11,7 +11,7 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   await expect(page.getByRole("heading", { name: "What you walk away with" })).toBeVisible();
   // UX-21: one benefit at a time, as a deck with tabs.
   const pro = page.getByRole("tablist", { name: "What Pro gives you" });
-  await expect(pro.getByRole("tab")).toHaveText(["AI interviewer", "Resume", "Project review", "Certificate", "AI tutor", "Your notes"]);
+  await expect(pro.getByRole("tab")).toHaveText(["AI interviewer", "Resume", "Certificate", "AI tutor", "Your notes"]);
   await expect(page.getByRole("heading", { name: "Rehearse out loud with Zarina" })).toBeVisible();
   await pro.getByRole("tab", { name: "Certificate" }).click();
   await expect(page.getByRole("heading", { name: "A certificate anyone can check" })).toBeVisible();

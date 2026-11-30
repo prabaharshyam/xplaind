@@ -4,19 +4,19 @@
 export const VERIFIED_SHARE = 0.8;
 
 export type DoneHow = "check" | "project" | "self_marked" | "self_skipped" | null;
-export type Eligibility = { ok: boolean; lessonsDone: number; lessonsTotal: number; verified: number; verifiedNeeded: number; projectPassed: boolean };
+export type Eligibility = { ok: boolean; lessonsDone: number; lessonsTotal: number; verified: number; verifiedNeeded: number; projectSubmitted: boolean };
 
 /**
  * A role's certificate needs every lesson on its roadmap done, at least 80% of them by passing the
- * quick check or a project, and a passed AI review of one of the role's guided projects (any guided
+ * quick check or a project, and a submitted link to one of the role's guided projects (CT-2, 2026-11-30: no AI review needed; any guided
  * project when the role has none).
  */
-export function eligibility(pathLessons: string[], done: Map<string, DoneHow>, passedProjects: Set<string>, pathProjects: string[]): Eligibility {
+export function eligibility(pathLessons: string[], done: Map<string, DoneHow>, submittedProjects: Set<string>, pathProjects: string[]): Eligibility {
   const lessonsDone = pathLessons.filter((id) => done.has(id)).length;
   const verified = pathLessons.filter((id) => done.get(id) === "check" || done.get(id) === "project").length;
   const verifiedNeeded = Math.ceil(pathLessons.length * VERIFIED_SHARE);
-  const projectPassed = pathProjects.length ? pathProjects.some((p) => passedProjects.has(p)) : passedProjects.size > 0;
-  return { ok: pathLessons.length > 0 && lessonsDone === pathLessons.length && verified >= verifiedNeeded && projectPassed, lessonsDone, lessonsTotal: pathLessons.length, verified, verifiedNeeded, projectPassed };
+  const projectSubmitted = pathProjects.length ? pathProjects.some((p) => submittedProjects.has(p)) : submittedProjects.size > 0;
+  return { ok: pathLessons.length > 0 && lessonsDone === pathLessons.length && verified >= verifiedNeeded && projectSubmitted, lessonsDone, lessonsTotal: pathLessons.length, verified, verifiedNeeded, projectSubmitted };
 }
 
 /** A certificate id: 10 lower-case letters and digits, no look-alikes. Pure given the bytes. */

@@ -57,9 +57,9 @@ const STORED: [string, string, string][] = [
     "So you can reopen a report, see your progress and practise an answer again. Kept until you delete the report (My interviews, Delete this report) or your account.",
   ],
   [
-    "Interview readiness and project reviews (accounts only)",
-    "The score of each mock interview review, each AI voice interview and each AI project review, the role or project, how many questions you answered, the date, and the GitHub link you gave. Apart from the AI interview reports above: not your answers, the interview transcript, your voice, a job description you pasted, your write-up or the README.",
-    "To show your readiness trend and decide certificates. Deleted with your account.",
+    "Interview readiness and projects (accounts only)",
+    "The score of each mock interview review, each AI voice interview and each AI project review made before 30 November 2026, the role or project, how many questions you answered, the date, and the link you gave to each guided project you submit. Apart from the AI interview reports above: not your answers, the interview transcript, your voice, a job description you pasted, your write-up or the README.",
+    "To show your readiness trend and decide certificates. Deleted with your account; remove a project link from its project page.",
   ],
   [
     "Public profile and certificates (accounts only, your choice)",
