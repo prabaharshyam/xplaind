@@ -3,6 +3,7 @@
 import { Icon } from "@/components/art/icons";
 import Link from "next/link";
 import { sendFunnel } from "@/components/funnel-ping";
+import { previousScores, type SavedSummary } from "@/lib/interview/reports";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { card, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { MIC_BLOCKED, joinText, speak, stopSpeaking, useDictation, useSpeechSupported } from "@/components/interview/speech";
@@ -37,7 +38,7 @@ type Phase =
   | { kind: "call"; turn: Turn; state: CallState; line: string }
   | { kind: "stopped"; failure: Failure }
   | { kind: "scoring" }
-  | { kind: "report"; report: VoiceReport; readiness: Readiness | null }
+  | { kind: "report"; report: VoiceReport; readiness: Readiness | null; reportId: string | null }
   | { kind: "report-failed"; failure: Failure };
 
 const MAX_SECONDS = 900;
@@ -65,6 +66,7 @@ export function VoiceInterviewer({
   setup,
   plan,
   trial = false,
+  lessons = {},
   onExit,
 }: {
   questions: CallQuestion[];
@@ -75,6 +77,8 @@ export function VoiceInterviewer({
   plan?: string | null;
   /** VI-13: this is the learner's one free AI interview; the report then offers Pro. */
   trial?: boolean;
+  /** VI-27: each bank question's lesson, so a missed point can link to what teaches it. */
+  lessons?: Lessons;
   onExit: () => void;
 }) {
   const extra = useMemo(() => ({ ...(setup ? { setup } : {}), ...(plan ? { plan } : {}) }), [setup, plan]);
@@ -144,10 +148,10 @@ export function VoiceInterviewer({
       try {
         const res = await post("/api/ai/voice/report", { ...extra, ...(pathId ? { pathId } : {}), items: all.filter((i) => i.exchanges.length > 0) });
         if (!res.ok) return setPhase({ kind: "report-failed", failure: await failureFrom(res) });
-        const data = (await res.json()) as { report: VoiceReport; readiness: Readiness | null };
+        const data = (await res.json()) as { report: VoiceReport; readiness: Readiness | null; reportId?: string | null };
         closeMic(micRef.current);
         micRef.current = null;
-        setPhase({ kind: "report", report: data.report, readiness: data.readiness });
+        setPhase({ kind: "report", report: data.report, readiness: data.readiness, reportId: data.reportId ?? null });
         setStatus("Your interview report is ready.");
       } catch {
         setPhase({ kind: "report-failed", failure: { message: "We could not reach the interviewer. Check your connection and try again." } });
@@ -209,6 +213,7 @@ export function VoiceInterviewer({
       return setPhase({ kind: "stopped", failure: { message: "We could not reach the interviewer. Check your connection and try again." } });
     }
     script.current.acks.forEach(warm);
+    sendFunnel("interview_started"); // VI-25
     if (ctx && script.current.hear) {
       try {
         const m = await openMic(ctx);
@@ -221,6 +226,7 @@ export function VoiceInterviewer({
         if ((e as Error).name === "NotAllowedError") {
           setMicDenied(true);
           setTyping(true);
+          sendFunnel("interview_mic_blocked"); // VI-25
         }
       }
     } else void ctx?.close().catch(() => undefined);
@@ -234,6 +240,8 @@ export function VoiceInterviewer({
     const all = items.map((it, i) => (i === turn.index ? { ...it, exchanges: [...it.exchanges, { asked: turn.asked, answer: text, seconds, ...(turn.clarify ? { clarify: true } : {}), ...(turn.redirect ? { redirect: turn.redirect } : {}) }] } : it));
     setItems(all);
     if (!text.trim()) return nextQuestion(turn.index, all);
+    // VI-25: the first real answer of this interview, counted once.
+    if (!items.some((i) => i.exchanges.some((e) => e.answer.trim()))) sendFunnel("interview_answered");
     setLines((l) => [...l, { who: "me", text }]);
     setPhase({ kind: "call", turn, state: "thinking", line: turn.asked });
     setStatus("The interviewer is thinking.");
@@ -335,6 +343,7 @@ export function VoiceInterviewer({
               onResume={() => resume(phase)}
               onEnd={end}
               endLabel={answeredSoFar ? "End and get my report" : "End the interview"}
+              endShort={answeredSoFar ? "Get report" : "End"}
             />
             <Transcript lines={lines} />
           </CallFrame>
@@ -371,7 +380,7 @@ export function VoiceInterviewer({
         </div>
       )}
 
-      {phase.kind === "report" && <VoiceReportView report={phase.report} readiness={phase.readiness} trial={trial} onExit={onExit} />}
+      {phase.kind === "report" && <VoiceReportView report={phase.report} readiness={phase.readiness} trial={trial} reportId={phase.reportId} lessons={lessons} onExit={onExit} />}
     </div>
   );
 }
@@ -716,6 +725,7 @@ function Listener({
   onResume,
   onEnd,
   endLabel,
+  endShort,
 }: {
   state: CallState;
   voice: boolean;
@@ -732,6 +742,8 @@ function Listener({
   onResume: () => void;
   onEnd: () => void;
   endLabel: string;
+  /** VI-25: after the first answer the button says what it does: "Get report". */
+  endShort: string;
 }) {
   const sarvam = !!mic && !!hearUrl;
   /** When the learner started answering, for the pace in the report. Not shown, so a ref. */
@@ -956,7 +968,7 @@ function Listener({
             </RoundButton>
           )
         )}
-        <RoundButton label="End" title={endLabel} onClick={onEnd} tone="end">
+        <RoundButton label={endShort} title={endLabel} onClick={onEnd} tone="end">
           <EndIcon />
         </RoundButton>
       </div>
@@ -1025,14 +1037,43 @@ const outOf5 = (n: number) => `${n} / 5`;
 /** VI-15: "once", "twice", "3 times". */
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
-function VoiceReportView({ report, readiness, trial, onExit }: { report: VoiceReport; readiness: Readiness | null; trial: boolean; onExit: () => void }) {
+export type Lessons = Record<string, { id: string; title: string }>;
+
+export function VoiceReportView({
+  report,
+  readiness,
+  trial,
+  reportId = null,
+  lessons = {},
+  saved = false,
+  onExit,
+}: {
+  report: VoiceReport;
+  readiness: Readiness | null;
+  trial: boolean;
+  /** VI-24: the report's id in the learner's account, or null when it was not saved (signed out). */
+  reportId?: string | null;
+  lessons?: Lessons;
+  /** VI-24: reopened from My interviews, not just finished. */
+  saved?: boolean;
+  onExit?: () => void;
+}) {
+  // VI-26: the learner's earlier score on each question, from their saved reports.
+  const [before, setBefore] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!reportId) return;
+    fetch("/api/interview/reports")
+      .then((r) => (r.ok ? r.json() : { reports: [] }))
+      .then((d: { reports: SavedSummary[] }) => setBefore(previousScores(d.reports, reportId, report.questions.map((q) => q.questionId))))
+      .catch(() => undefined);
+  }, [reportId, report]);
   // PREP-1: an AI interview counts as a finished mock interview too (dates and scores only), so the prep plan can show today's as done.
   const recorded = useRef(false);
   useEffect(() => {
-    if (recorded.current) return;
+    if (saved || recorded.current) return;
     recorded.current = true;
     recordInterview({ on: todayInIST(), answered: report.answered, total: report.questions.length, averageScore: report.score / 20 });
-  }, [report]);
+  }, [report, saved]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const c = report.communication;
@@ -1200,7 +1241,12 @@ function VoiceReportView({ report, readiness, trial, onExit }: { report: VoiceRe
               <h4 className="font-semibold leading-7">
                 {i + 1}. {q.question}
               </h4>
-              {q.answered && <p className="shrink-0 font-semibold tabular-nums">{outOf5(q.score)}</p>}
+              {q.answered && (
+                <p className="shrink-0 text-right font-semibold tabular-nums">
+                  {outOf5(q.score)}
+                  {q.questionId in before && <span className={`block text-xs font-normal ${muted}`}>Last time {outOf5(before[q.questionId])}</span>}
+                </p>
+              )}
             </div>
             <p className={`mt-1 text-sm ${muted}`}>
               {q.answered ? `${q.coverage}% of key points · depth ${outOf5(q.depth)} · ${q.followUps} follow-up${q.followUps === 1 ? "" : "s"}` : "Not answered"}
@@ -1268,11 +1314,25 @@ function VoiceReportView({ report, readiness, trial, onExit }: { report: VoiceRe
               <summary className="min-h-11 cursor-pointer font-medium">A model answer</summary>
               <p className="mt-2 rounded-2xl bg-zinc-100 p-3 leading-7 dark:bg-zinc-900">{q.modelAnswer}</p>
             </details>
+            {/* VI-27: a missed point links to the lesson that teaches it. */}
+            {lessons[q.questionId] && (q.gaps.length > 0 || q.points.some((p) => !p.covered)) && (
+              <p className="mt-3 rounded-2xl bg-brand-50 p-3 text-sm leading-6 dark:bg-brand-950/40">
+                <span className="font-semibold">Learn what you missed:</span>{" "}
+                <Link href={`/stop/${lessons[q.questionId].id}`} className={textLink}>
+                  {lessons[q.questionId].title}
+                </Link>
+                , about 20 minutes. Then practise this answer again.
+              </p>
+            )}
             {isCustomId(q.questionId) ? (
               <p className={`mt-2 text-sm ${muted}`}>Written for this job description, so it is not in our question bank.</p>
             ) : (
-              <p className="mt-2 text-sm">
-                <Link href={`/interview/${q.questionId}`} className={textLink}>
+              <p className="mt-2 flex flex-wrap gap-x-5 text-sm print:hidden">
+                {/* VI-26: re-answer just this question and compare with this score. */}
+                <Link href={`/interview/simulator?question=${q.questionId}#setup`} className={`${textLink} inline-flex min-h-11 items-center font-medium`}>
+                  Practise this answer again
+                </Link>
+                <Link href={`/interview/${q.questionId}`} className={`${textLink} inline-flex min-h-11 items-center`}>
                   Full answer and follow-ups
                 </Link>
               </p>
@@ -1281,7 +1341,7 @@ function VoiceReportView({ report, readiness, trial, onExit }: { report: VoiceRe
         ))}
       </section>
 
-      {trial && (
+      {trial && !saved && (
         <section aria-labelledby="voice-trial-heading" className={`${card} flex flex-col gap-3 print:hidden`}>
           {/* PS-4: the report is the moment the learner sees the value, so the sale sits here. */}
           <h3 id="voice-trial-heading" className="text-xl font-semibold">
@@ -1303,16 +1363,28 @@ function VoiceReportView({ report, readiness, trial, onExit }: { report: VoiceRe
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row print:hidden">
-        <button type="button" onClick={onExit} className={trial ? secondaryButton : primaryButton}>
-          {trial ? "Back to the mock interview" : "New interview"}
-        </button>
+        {onExit && (
+          <button type="button" onClick={onExit} className={trial ? secondaryButton : primaryButton}>
+            {trial ? "Back to the mock interview" : "New interview"}
+          </button>
+        )}
         <button type="button" onClick={() => window.print()} className={secondaryButton}>
           Print or save as PDF
         </button>
       </div>
-      <p className={`text-sm ${muted}`}>
-        We saved only your score{readiness ? " for your readiness" : ""}, not what you said. Print this report or save it as a PDF to keep it.
-      </p>
+      {/* VI-24: say where the report is kept. */}
+      {reportId ? (
+        <p className={`text-sm ${muted} print:hidden`}>
+          {saved ? "Saved in your account until you delete it." : "Saved in your account, so you can reopen it and see your progress."}{" "}
+          {!saved && (
+            <Link href="/interview/reports" className={textLink}>
+              My interviews
+            </Link>
+          )}
+        </p>
+      ) : (
+        <p className={`text-sm ${muted}`}>This report was not saved. Print it or save it as a PDF to keep it.</p>
+      )}
     </div>
   );
 }

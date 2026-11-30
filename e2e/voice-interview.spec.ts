@@ -20,6 +20,7 @@ test.use({ viewport: { width: 360, height: 740 } });
 const OPENING = "Hi, I'm your AI interviewer for today. Let's begin. What is RAG (retrieval-augmented generation)?";
 const FOLLOW_UP = "You mentioned chunks. How would you choose the chunk size, and why?";
 
+const SAVED_ID = "11111111-1111-4111-8111-111111111111";
 const report = {
   report: {
     score: 72,
@@ -162,8 +163,12 @@ test("a call that runs itself (browser speech-to-text): the interviewer speaks, 
   });
   await page.route("**/api/ai/voice/report", async (route) => {
     sent.push({ url: "report", body: route.request().postDataJSON() });
-    await route.fulfill({ json: report });
+    await route.fulfill({ json: { ...report, reportId: SAVED_ID } });
   });
+  // VI-26: an earlier saved report with this question, so the report shows "Last time".
+  await page.route("**/api/interview/reports", (route) =>
+    route.fulfill({ json: { reports: [{ id: SAVED_ID, at: "2026-11-30T10:00:00Z", pathId: "any", trial: false, score: 72, verdict: "Hire", questions: [{ id: "what-is-rag", score: 4 }] }, { id: "older", at: "2026-11-20T10:00:00Z", pathId: "any", trial: false, score: 40, verdict: "Lean no", questions: [{ id: "what-is-rag", score: 2 }] }] } }),
+  );
 
   await page.goto("/interview/simulator?question=what-is-rag");
   await page.getByRole("button", { name: "Start the AI interviewer" }).click();
@@ -213,6 +218,11 @@ test("a call that runs itself (browser speech-to-text): the interviewer speaks, 
   await expect(page.getByText(/No trade-off: a strong answer/)).toBeVisible();
   await expect(page.getByText(/hedging: “I think”/)).toBeVisible();
   await expect.poll(() => spoken(page)).toContain("That's the end of the interview.");
+  // VI-24, VI-26, VI-27: saved to the account, the earlier score, practise again, and the lesson for what was missed.
+  await expect(page.getByText("Last time 2 / 5")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Practise this answer again" })).toHaveAttribute("href", "/interview/simulator?question=what-is-rag#setup");
+  await expect(page.getByText("Learn what you missed:")).toBeVisible();
+  await expect(page.getByRole("link", { name: "My interviews" }).last()).toHaveAttribute("href", "/interview/reports");
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 
@@ -754,4 +764,44 @@ test("how it works: the slider walks through the four stages to a sample report 
   await expect(page.getByText(/Which evals exactly/)).toBeVisible();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
+});
+
+test("My interviews lists saved reports with the change in score, opens one and deletes it after asking (VI-24)", async ({ page }) => {
+  const deleted: string[] = [];
+  await page.route("**/api/interview/reports", (route) =>
+    route.fulfill({
+      json: {
+        reports: [
+          { id: SAVED_ID, at: "2026-11-30T10:00:00Z", pathId: "genai-engineer", trial: false, score: 72, verdict: "Hire", questions: [{ id: "what-is-rag", score: 4 }] },
+          { id: "22222222-2222-4222-8222-222222222222", at: "2026-11-20T10:00:00Z", pathId: "genai-engineer", trial: true, score: 50, verdict: "Lean no", questions: [{ id: "what-is-rag", score: 2 }] },
+        ],
+      },
+    }),
+  );
+  await page.route(`**/api/interview/reports/${SAVED_ID}`, (route) => {
+    if (route.request().method() === "DELETE") {
+      deleted.push(SAVED_ID);
+      return route.fulfill({ json: { deleted: true } });
+    }
+    return route.fulfill({ json: { saved: { id: SAVED_ID, trial: false, report: report.report } } });
+  });
+  await page.goto("/interview/reports");
+  await expect(page.getByRole("heading", { level: 1, name: "My interviews" })).toBeVisible();
+  await expect(page.getByText("Up 22 on the one before")).toBeVisible();
+  expect((await wcag(page)).violations).toEqual([]);
+  await page.getByRole("button", { name: /Open the report from 30 Nov 2026/ }).click();
+  await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeVisible();
+  await expect(page.getByText("Saved in your account until you delete it.")).toBeVisible();
+  expect(await overflow(page)).toBe(false);
+  await page.getByRole("button", { name: "Delete this report" }).click();
+  await page.getByRole("group", { name: "Delete this report?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "My interviews" })).toBeVisible();
+  expect(deleted).toEqual([SAVED_ID]);
+  await expect(page.getByText("Up 22 on the one before")).toHaveCount(0);
+});
+
+test("My interviews asks a signed-out visitor to sign in (VI-24)", async ({ page }) => {
+  await page.goto("/interview/reports");
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+  await expect(page.getByText("to see the reports of your AI interviews")).toBeVisible();
 });

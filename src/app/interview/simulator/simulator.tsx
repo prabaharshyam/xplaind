@@ -49,6 +49,8 @@ type Answer = { text: string; seconds: number };
  * points covered and on delivery. Everything stays in this browser tab.
  */
 export function Simulator({ questions, paths, aiOn = false }: { questions: Pickable[]; paths: { id: string; name: string }[]; aiOn?: boolean }) {
+  // VI-27: each question's lesson, for "Learn what you missed" in the report.
+  const lessons = useMemo(() => Object.fromEntries(questions.map((q) => [q.id, { id: q.stop.id, title: q.stop.title }])), [questions]);
   const search = useSearch();
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const fixedQuestion = questions.find((q) => q.id === params.get("question")) ?? null;
@@ -173,6 +175,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
           setup={call.setup}
           plan={call.plan}
           trial={call.trial}
+          lessons={lessons}
           onExit={() => {
             setStage({ kind: "setup" });
             setChecked((n) => n + 1);

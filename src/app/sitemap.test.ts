@@ -5,7 +5,7 @@ import sitemap, { PAGES_UPDATED_ON } from "./sitemap";
 import { getContent, lessonAlternates } from "@/lib/content";
 
 // SE-2 and IQ-3: the sitemap lists every public page once, with a real date.
-const PRIVATE = ["/card/[id]", "/certificate/[id]", "/u/[handle]", "/commit/stopped", "/dashboard", "/pricing/return", "/result", "/settings", "/settings/billing", "/settings/billing/receipt/[order]", "/signin"];
+const PRIVATE = ["/card/[id]", "/certificate/[id]", "/u/[handle]", "/commit/stopped", "/dashboard", "/interview/reports", "/pricing/return", "/result", "/settings", "/settings/billing", "/settings/billing/receipt/[order]", "/signin"];
 // Pages that only redirect elsewhere (a sitemap lists the page they land on, not the redirect). /topics became the Library's By topic view (LY-2).
 const REDIRECTS = ["/topics"];
 
