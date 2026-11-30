@@ -387,3 +387,14 @@ describe("smart end of turn (VI-10)", () => {
     expect(VoiceEndRequest.safeParse({ questionId: "q", asked: "Why?", answer: "" }).success).toBe(false);
   });
 });
+
+describe("tough mode (VI-30)", () => {
+  it("asks the second follow-up too, and says so", () => {
+    const tough = { role: "", experience: null, company: "", focus: [], tough: true };
+    const second = voiceTurnPrompt(q, [ex("RAG retrieves chunks."), ex("We used top 5.", "How many chunks?")], tough);
+    expect(second.system).toContain("so you must ask one: set done to false");
+    expect(second.system).toContain("Tough mode");
+    const normal = voiceTurnPrompt(q, [ex("RAG retrieves chunks."), ex("We used top 5.", "How many chunks?")]);
+    expect(normal.system).not.toContain("so you must ask one");
+  });
+});

@@ -8,7 +8,7 @@ import type { SavedSummary } from "@/lib/interview/reports";
 import { VoiceReportView, type Lessons } from "../simulator/voice-interviewer";
 
 type Load = { kind: "loading" } | { kind: "signin" } | { kind: "error" } | { kind: "list"; reports: SavedSummary[] };
-type Open = { id: string; report: VoiceReport; trial: boolean } | null;
+type Open = { id: string; report: VoiceReport; trial: boolean; shared: boolean } | null;
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
@@ -29,8 +29,8 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
     setNote("Opening the report.");
     const r = await fetch(`/api/interview/reports/${id}`).catch(() => null);
     if (!r?.ok) return setNote("We could not open that report. Please try again.");
-    const { saved } = (await r.json()) as { saved: { report: VoiceReport; trial: boolean } };
-    setOpen({ id, report: saved.report, trial: saved.trial });
+    const { saved } = (await r.json()) as { saved: { report: VoiceReport; trial: boolean; shared?: boolean } };
+    setOpen({ id, report: saved.report, trial: saved.trial, shared: saved.shared === true });
     setNote("");
     window.scrollTo({ top: 0 });
   };
@@ -50,7 +50,7 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
         <button type="button" onClick={() => setOpen(null)} className={`${textLink} min-h-11 self-start`}>
           ← All my interviews
         </button>
-        <VoiceReportView report={open.report} readiness={null} trial={open.trial} reportId={open.id} lessons={lessons} saved />
+        <VoiceReportView report={open.report} readiness={null} trial={open.trial} reportId={open.id} lessons={lessons} saved shared={open.shared} />
         <DeleteButton id={open.id} confirm={confirm} setConfirm={setConfirm} onDelete={remove} />
         <p className="sr-only" aria-live="polite">
           {note}

@@ -9,7 +9,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!UUID.test(id)) return problem(404, "No such report.");
   const session = await requireSession();
   if (session instanceof Response) return session;
-  const { data } = await session.client.from("interview_reports").select("id, created_at, path_id, trial, score, report").eq("id", id).maybeSingle();
+  const { data } = await session.client.from("interview_reports").select("id, created_at, path_id, trial, score, report, shared").eq("id", id).maybeSingle();
   return data ? json({ saved: data }) : problem(404, "No such report.");
 }
 
