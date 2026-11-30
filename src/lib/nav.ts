@@ -37,6 +37,8 @@ export const NAV_GROUPS: Group[] = [
       { href: "/ai/resume", label: "Resume review", note: "Fixes that get you shortlisted", icon: "cert", tone: "emerald" },
       { href: "/interview/prep", label: "Prep plan", note: "A daily plan until your interview", icon: "map", tone: "emerald" },
       { href: "/interview", label: "Questions", note: "500 questions, patterns, designs", icon: "search", tone: "sky" },
+      // VI-24: saved AI interview reports and progress.
+      { href: "/interview/reports", label: "My interviews", note: "Your saved reports and progress", icon: "trophy", tone: "amber" },
     ],
   },
   {

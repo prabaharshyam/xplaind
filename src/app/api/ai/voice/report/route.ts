@@ -1,6 +1,7 @@
-// VI-4: the scored report for an AI voice interview, on the main model. Only the score summary is kept
-// (one interview_readiness row: the score out of 100, how many questions were answered, the role), never
-// the transcript, so the role's readiness (IR-1) counts voice interviews too.
+// VI-4: the scored report for an AI voice interview, on the main model. Kept: one interview_readiness row
+// (the score out of 100, how many questions were answered, the role), so the role's readiness (IR-1) counts
+// voice interviews too, and since VI-24 the report itself (which quotes the learner's answers) in the
+// learner's account until they delete it. Never the transcript or the audio.
 import { json, problem } from "@/lib/account/http";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
@@ -9,6 +10,7 @@ import { TRIAL_QUESTIONS, VOICE_BURST, VoiceReportRequest, buildVoiceReport, voi
 import { getPaths } from "@/lib/content";
 import { interviewFrom } from "@/lib/ai/voice-plan-server";
 import { readiness } from "@/lib/interview/readiness";
+import { bump } from "@/lib/funnel";
 import { currentUser, userClient } from "@/lib/supabase/server";
 
 export const maxDuration = 120;
@@ -34,6 +36,7 @@ export async function POST(request: Request) {
   const report = buildVoiceReport(out.data, asked);
 
   let ready = null;
+  let reportId: string | null = null;
   const wanted = plan?.pathId ?? req.setup?.pathId ?? req.pathId;
   const pathId = wanted && getPaths().some((p) => p.id === wanted) ? wanted : "any";
   const client = await userClient();
@@ -48,6 +51,11 @@ export async function POST(request: Request) {
       .order("taken_at", { ascending: false })
       .limit(6);
     ready = readiness((data ?? []).map((r) => r.score as number));
+    // VI-24: saved to the account, so it can be reopened and an answer practised again.
+    const saved = await access.admin.from("interview_reports").insert({ user_id: user.id, path_id: pathId, trial: access.trial, score: report.score, report }).select("id").single();
+    if (saved.error) console.error(`interview_reports insert failed: ${saved.error.message}`);
+    else reportId = saved.data.id as string;
   }
-  return json({ report, readiness: ready, pathId, trial: access.trial });
+  await bump(access.admin, "interview_report"); // VI-25
+  return json({ report, readiness: ready, pathId, trial: access.trial, reportId });
 }

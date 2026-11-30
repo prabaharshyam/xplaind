@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /** AN-1: tells the server a funnel step happened (no identifier sent). Fire-and-forget. */
-export function sendFunnel(event: "first_lesson" | "pricing_view" | "trial_upgrade_click"): void {
+export function sendFunnel(event: "first_lesson" | "pricing_view" | "trial_upgrade_click" | "interview_started" | "interview_mic_blocked" | "interview_answered"): void {
   void fetch("/api/funnel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event }), keepalive: true }).catch(() => undefined);
 }
 

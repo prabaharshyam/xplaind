@@ -545,6 +545,34 @@ describe("Interview readiness (IR-1)", () => {
   });
 });
 
+describe("Interview reports (VI-24)", () => {
+  const M = "00000000-0000-4000-8000-0000000000a1";
+  const N = "00000000-0000-4000-8000-0000000000a2";
+  beforeAll(async () => {
+    await q("insert into auth.users (id, email) values ($1, 'm@example.com'), ($2, 'n@example.com')", [M, N]);
+    await q(`insert into interview_reports (user_id, path_id, score, report) values ($1, 'ai-engineer', 64, '{"score":64}'), ($2, 'ai-engineer', 70, '{"score":70}')`, [M, N]);
+  });
+
+  it("a learner reads and deletes only their own reports, and only the server writes them", async () => {
+    expect(await asUser(db.client, M, async () => (await q("select score from interview_reports")).rows)).toEqual([{ score: 64 }]);
+    // asUser rolls back, so count what each delete removed inside it.
+    expect(await asUser(db.client, M, async () => (await q("delete from interview_reports where user_id = $1", [N])).rowCount)).toBe(0);
+    for (const user of [M, null]) {
+      const err = await fails(asUser(db.client, user, () => q(`insert into interview_reports (user_id, path_id, score, report) values ('${M}', 'x', 1, '{}')`)));
+      expect(err.code).toBe(PERMISSION_DENIED);
+    }
+    expect((await fails(asUser(db.client, null, () => q("select * from interview_reports")))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(asUser(db.client, M, () => q("update interview_reports set score = 100")))).code).toBe(PERMISSION_DENIED);
+    expect(await asUser(db.client, M, async () => (await q("delete from interview_reports where user_id = $1", [M])).rowCount)).toBe(1);
+  });
+
+  it("goes with the account and accepts the interview step counts (VI-25)", async () => {
+    await q("delete from auth.users where id = $1", [N]);
+    expect((await q("select count(*)::int as n from interview_reports where user_id = $1", [N])).rows[0].n).toBe(0);
+    for (const e of ["interview_started", "interview_mic_blocked", "interview_answered", "interview_report"]) await q("select public.funnel_bump($1, '2026-11-30')", [e]);
+  });
+});
+
 describe("Project reviews (PR-1)", () => {
   const L = "00000000-0000-4000-8000-0000000000e9";
   beforeAll(async () => {
