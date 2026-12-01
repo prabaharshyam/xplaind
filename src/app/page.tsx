@@ -151,8 +151,8 @@ export default function Home() {
             </span>
           </h1>
           <p data-hero-fade className="mt-6 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl md:leading-9 dark:text-zinc-200">
-            Infrastructure, testing, support or development: see the AI roles that fit you, the skills you already have and what to learn next, even if you have
-            never written code. Short lessons in simple English, fitted around your job, and an AI interviewer when you are ready.
+            Infrastructure, testing, support or development: see the AI roles that fit you, what you already know and what to learn next, even if you have never
+            written code.
           </p>
           <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="/switch" prefetch={false} className={primaryButtonLg}>
@@ -197,9 +197,6 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          <Link href="/switch" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
-            See all fields
-          </Link>
         </div>
       </section>
 
