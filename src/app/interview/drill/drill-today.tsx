@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
-import { useProgress } from "@/lib/browser/hooks";
+import { useProgress, useToday } from "@/lib/browser/hooks";
 import { useDrills } from "@/lib/browser/use-drills";
-import { todayInIST } from "@/lib/dates";
 import { drillStreak, pickDrill } from "@/lib/interview/drill";
 import type { SavedSummary } from "@/lib/interview/reports";
 import { interviewTopicLabel } from "@/lib/interview-topics";
@@ -24,7 +23,8 @@ const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00
 
 /** DR-1: one question a day, picked from the learner's weak spots, with the streak. */
 export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; name: string }[] }) {
-  const today = todayInIST();
+  // Read in the browser only: the page is built ahead of time, and "today" must be the learner's day.
+  const today = useToday() ?? "";
   const { drills, ready } = useDrills();
   const progress = useProgress();
   const pathId = progress.path ?? null;
@@ -36,11 +36,11 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
       .then((d: { reports: SavedSummary[] }) => setWeak(d.reports.flatMap((r) => r.questions.filter((q) => q.score <= 2).map((q) => q.id))))
       .catch(() => undefined);
   }, []);
-  const pick = useMemo(() => pickDrill(bank, { today, pathId, history: drills, weak }), [bank, today, pathId, drills, weak]);
+  const pick = useMemo(() => (today ? pickDrill(bank, { today, pathId, history: drills, weak }) : null), [bank, today, pathId, drills, weak]);
   const q = bank.find((x) => x.id === pick?.questionId) ?? null;
   const doneToday = drills.find((d) => d.day === today);
-  const streak = drillStreak(drills, today);
-  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const streak = today ? drillStreak(drills, today) : 0;
+  const week = today ? Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)) : [];
   const days = new Set(drills.map((d) => d.day));
   const role = paths.find((p) => p.id === pathId)?.name;
 
@@ -68,7 +68,7 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
         </ol>
       </section>
 
-      {!ready && !q ? (
+      {(!ready || !today) && !q ? (
         <p className={muted}>Picking today&apos;s question…</p>
       ) : q ? (
         <section aria-labelledby="drill-q" className="flex flex-col gap-4 rounded-3xl bg-white p-5 ring-1 ring-zinc-200 md:p-7 dark:bg-zinc-900 dark:ring-zinc-800">

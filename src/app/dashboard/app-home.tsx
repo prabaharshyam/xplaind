@@ -6,8 +6,8 @@ import { Icon } from "@/components/art/icons";
 import { useCurrentPathId, useGame } from "@/lib/browser/hooks";
 import type { IconName } from "@/lib/themes";
 import { useDrills } from "@/lib/browser/use-drills";
+import { useToday } from "@/lib/browser/hooks";
 import { drillStreak } from "@/lib/interview/drill";
-import { todayInIST } from "@/lib/dates";
 import { TILE, type Tone } from "@/lib/tones";
 
 const noSubscription = () => () => {};
@@ -133,9 +133,10 @@ export function AppHome({ paths }: { paths: { id: string; name: string }[] }) {
 /** DR-1: today's drill, one tap from the app Home, with the streak. */
 function DrillCard() {
   const { drills } = useDrills();
-  const today = todayInIST();
-  const done = drills.find((d) => d.day === today);
-  const streak = drillStreak(drills, today);
+  // The date is read in the browser only: the page is built ahead of time.
+  const today = useToday();
+  const done = today ? drills.find((d) => d.day === today) : undefined;
+  const streak = today ? drillStreak(drills, today) : 0;
   return (
     <Link href="/interview/drill" className="flex items-center gap-4 rounded-3xl bg-amber-50 p-4 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:ring-amber-900 dark:hover:bg-amber-950/70">
       <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-amber-400 text-amber-950">
