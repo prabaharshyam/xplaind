@@ -17,7 +17,8 @@ export function RoleGrid({ roles }: { roles: RoleCard[] }) {
   return (
     // SE-13 (2026-11-18, site review: nine tall cards took 2,400 px of a phone): a compact list on phones
     // (icon, name, lessons, arrow), the full cards with the tagline from small tablets up.
-    <ul className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+    // SW-2 (2026-12-01): fields lead the home page now, so phones show the first 4 roles; "Compare all roles" lists the rest.
+    <ul className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 max-sm:[&>li:nth-child(n+5)]:hidden">
       {roles.map((r, i) => (
         <li key={r.id}>
           <Link

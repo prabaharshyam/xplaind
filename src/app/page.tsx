@@ -13,7 +13,7 @@ import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
 import { JsonLd } from "@/components/json-ld";
-import { getContent, getPaths, getProjects, getStops, getTestimonials } from "@/lib/content";
+import { getContent, getPaths, getProjects, getStops, getTestimonials, getSwitches } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
 import { pathView } from "@/lib/content/paths";
@@ -22,20 +22,33 @@ import { primaryButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
   // SE-8: the brand first, then what people search for ("learn AI free", "AI course", "AI engineer roadmap").
-  title: { absolute: "Xplaind: AI Career Roadmaps and AI Mock Interviews | Get Hired in AI" },
+  title: { absolute: "Xplaind: Move Into AI From Your IT Job | AI Career Path for Working Professionals" },
   description:
-    "Step-by-step roadmaps to 10 AI jobs and 200+ lessons in simple English. Then prove you are ready: AI mock interviews with a scored report, and a resume matched to the job.",
+    "Working in infrastructure, testing, support or development? See the AI roles that fit you, what you already know and what to learn, even with no coding background. Then practise the interview with an AI interviewer.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Xplaind: learn AI in the right order, walk into the interview ready",
+    title: "Xplaind: move into AI from the IT job you have",
     description:
-      "AI career roadmaps and lessons in simple English, then AI mock interviews with a scored report and a resume matched to the job. Built in India, for the world.",
+      "For people already working in IT: the AI roles that fit you, what to learn and how long it takes alongside your job, lessons in simple English and AI mock interviews. Built in India.",
     url: "/",
   },
 };
 
 
 const FAQ = [
+  // SW-2 (2026-12-01): the questions working professionals ask first.
+  {
+    q: "I work in IT but don't know Python or programming. Can I still move into AI?",
+    a: "Yes. Several AI roles need little or no coding, such as AI Automation Specialist, AI Product Manager and AI Governance Specialist, and the coding roles start Python from zero, step by step. Choose the work you do today on Xplaind, for example infrastructure, testing, support or development, and you see the AI roles that fit you, the skills you already have and what to learn next.",
+  },
+  {
+    q: "Can I learn this while working full time?",
+    a: "Yes, that is who Xplaind is built for. Lessons take about 20 minutes, the weekly plan fits lessons around the hours you have, and your path shows an estimate of how long a role takes at, say, 5 hours a week. Everything works on a phone.",
+  },
+  {
+    q: "Will my years in IT count when I move into AI?",
+    a: "They help, especially for roles close to your work: infrastructure fits MLOps, testing fits AI evaluation, support fits AI automation and client-facing roles, and developers fit GenAI engineering. Show it with projects that use your experience; that is stronger proof than a certificate.",
+  },
   {
     q: "What is Xplaind?",
     a: "Xplaind (xplaind.in) is an AI learning platform built in India, for learners everywhere. It gives you a step-by-step roadmap for the AI job you want, from AI engineer and generative AI engineer to AI product manager, a short lesson in simple English for every topic on it, the best course or video for each topic, guided projects for your portfolio and AI interview questions with answers. It is not related to xplaind.com, a different website about accounting and finance.",
@@ -116,41 +129,42 @@ export default function Home() {
               people pay for, on the first screen of every device. */}
           {/* HM-6 (2026-11-19, owner: the pill looked like a typical AI badge and "Try" sat alone on one line): a plain
               editorial note in the page's own mono-and-hairline style, with the call to action on its own line. */}
-          <Link data-hero-fade href="/interview/simulator" prefetch={false} className="group block max-w-md rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">
+          {/* SW-2 (2026-12-01, owner: "position for working professionals"): the note leads to the path from their field. */}
+          <Link data-hero-fade href="/switch" prefetch={false} className="group block max-w-md rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">
             <span className="flex items-center gap-3 font-mono text-xs tracking-widest text-brand-800 uppercase dark:text-brand-300">
               New
               <span aria-hidden="true" className="h-px w-16 bg-zinc-300 dark:bg-zinc-700" />
             </span>
-            <span className="mt-2 block text-base leading-6 text-zinc-800 dark:text-zinc-200">AI mock interviews that score you.</span>
+            <span className="mt-2 block text-base leading-6 text-zinc-800 dark:text-zinc-200">Your path into AI, from the job you have.</span>
             <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
-              Try it now
+              Find mine
               <span aria-hidden="true" className="transition-transform duration-150 group-hover:translate-x-0.5">
                 →
               </span>
             </span>
           </Link>
           <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.6rem] leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[4.25rem]">
-            {/* PS-1 (2026-11-29): one promise, learn in order and prove it in the interview. */}
-            <Words text="Learn AI in the right order." />{" "}
+            {/* SW-2 (2026-12-01): for people already working in IT who want to move into AI. */}
+            <Words text="Already working in IT?" />{" "}
             <span data-hero-fade className="block pb-1 text-zinc-500 dark:text-zinc-400">
-              Walk into the interview ready.
+              Move into AI from the job you have.
             </span>
           </h1>
           <p data-hero-fade className="mt-6 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl md:leading-9 dark:text-zinc-200">
-            A step-by-step roadmap for the AI job you want, with a short lesson for every topic. When you are close, an AI interviewer tests you out loud and tells you
-            exactly what to fix.
+            Infrastructure, testing, support or development: see the AI roles that fit you, the skills you already have and what to learn next, even if you have
+            never written code. Short lessons in simple English, fitted around your job, and an AI interviewer when you are ready.
           </p>
           <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <a href="#roles" className={primaryButtonLg}>
-              Choose your AI role
-            </a>
+            <Link href="/switch" prefetch={false} className={primaryButtonLg}>
+              Find my path into AI
+            </Link>
             <Link href="/interview/simulator" prefetch={false} className={secondaryButtonLg}>
               Try a 2-question interview
             </Link>
           </div>
           {/* HM-8 (2026-11-29, owner screenshot; three ticks since PS-1): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
           <ul data-hero-fade className="mt-5 grid grid-cols-1 gap-y-2.5 text-sm text-zinc-700 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 dark:text-zinc-300" aria-label="Why it is easy to start">
-            {["Roadmaps for 10 AI roles", "Lessons in Tamil and Hindi", "No paid rankings"].map((t) => (
+            {["Built for working professionals", "Starts from zero coding", "Lessons in Tamil and Hindi"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="text-zinc-500 dark:text-zinc-400" /> {t}
               </li>
@@ -162,6 +176,30 @@ export default function Home() {
             </li>
           </ul>
 
+        </div>
+      </section>
+
+      {/* SW-2 (2026-12-01): start from the work you do today. */}
+      <section aria-labelledby="fields-heading" className="pt-4 pb-6 md:py-20">
+        <div className="mx-auto max-w-6xl px-4 md:px-6">
+          <h2 id="fields-heading" className="max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">
+            Start from the work you do today
+          </h2>
+          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick your field to see the AI roles that fit you and your first month.</p>
+          {/* Compact on phones (two small tiles a row), so the page stays within its length budget. */}
+          <ul className="mt-5 grid grid-cols-2 gap-2 md:mt-8 md:gap-3 lg:grid-cols-4">
+            {getSwitches().map((w) => (
+              <li key={w.id}>
+                <Link href={`/switch/${w.id}`} className="flex h-full min-h-11 flex-col gap-1 rounded-2xl bg-white p-3 ring-1 ring-zinc-200 hover:ring-brand-700 md:p-5 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-brand-300">
+                  <span className="text-base leading-6 font-semibold md:text-lg">{w.field}</span>
+                  <span className="hidden text-sm leading-6 text-zinc-700 md:block dark:text-zinc-300">{w.titles.slice(0, 3).join(", ")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link href="/switch" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+            See all fields
+          </Link>
         </div>
       </section>
 

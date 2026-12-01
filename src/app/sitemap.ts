@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { contentUpdatedOn, getBlogPosts, getDesigns, getPatterns, getContent, getPaths, getProjects, getStops } from "@/lib/content";
+import { contentUpdatedOn, getBlogPosts, getDesigns, getPatterns, getContent, getPaths, getProjects, getStops, getSwitches } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { INTERVIEW_TOPIC_IDS } from "@/lib/interview-topics";
 import { LEVEL_IDS } from "@/lib/levels";
@@ -27,6 +27,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/stories",
     "/paths",
     ...THEMES.map((t) => `/topics/${t.id}`), // /topics itself redirects to the Library (LY-2)
+    // SW-1: moving into AI from a current field.
+    "/switch",
+    ...getSwitches().map((w) => `/switch/${w.id}`),
     ...getPaths().map((p) => `/roadmap/${p.id}`),
     ...getPaths()
       .filter((p) => p.placement === "ladder" && p.id !== "genai-engineer")
