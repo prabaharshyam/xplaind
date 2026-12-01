@@ -193,3 +193,33 @@ test("when the microphone hears nothing, the learner is told and the microphone 
   await expect(page.getByText(/isn't picking up any sound/)).toBeVisible({ timeout: 8000 });
   await expect(page.getByRole("button", { name: /Start speaking/ })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("the daily drill picks one question, a typed answer counts for today, and the streak shows (DR-1)", async ({ page }) => {
+  // Yesterday's drill on this device, so today's makes a 2-day streak.
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  await page.addInitScript((d) => localStorage.setItem("xplaind.drills.v1", JSON.stringify([{ day: d, questionId: "what-is-rag", score: 90 }])), yesterday);
+  await page.goto("/interview/drill");
+  await expect(page.getByRole("heading", { level: 1, name: "Today's interview question" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "1-day streak" })).toBeVisible();
+  expect((await wcag(page)).violations).toEqual([]);
+  const go = page.getByRole("link", { name: "Answer it out loud" });
+  await expect(go).toHaveAttribute("href", /\/interview\/simulator\?question=[a-z0-9-]+&drill=1#warm-up$/);
+  const id = new URL((await go.getAttribute("href"))!, "http://x").searchParams.get("question")!;
+  await go.click();
+  await page.getByRole("button", { name: /Type my answers instead|Start, typing my answers/ }).click();
+  const rubric = bundle.interview.find((q) => q.data.id === id)!.data.rubric;
+  await page.getByLabel(/Your answer/).fill(`I would start with ${rubric.slice(0, 2).map((p) => p.keywords[0]).join(" and ")}, then the trade-offs.`);
+  await page.getByLabel(/Your answer/).press("Enter");
+  await expect(page.getByText("Today's drill is done.")).toBeVisible({ timeout: 15_000 });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("xplaind.drills.v1")!));
+  expect(saved.map((d: { day: string; questionId: string }) => [d.day, d.questionId])).toContainEqual([today, id]);
+  await page.getByRole("link", { name: "See your streak" }).click();
+  await expect(page.getByRole("heading", { name: "2-day streak" })).toBeVisible();
+  await expect(page.getByText(/Done today: \d+ \/ 100/)).toBeVisible();
+});
+
+test("the owner metrics page is not found for anyone not on the owner list (MX-1)", async ({ page }) => {
+  await page.goto("/owner/metrics");
+  await expect(page.getByRole("heading", { level: 1, name: "Metrics" })).toHaveCount(0);
+});

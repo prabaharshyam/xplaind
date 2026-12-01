@@ -5,6 +5,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/art/icons";
 import { useCurrentPathId, useGame } from "@/lib/browser/hooks";
 import type { IconName } from "@/lib/themes";
+import { useDrills } from "@/lib/browser/use-drills";
+import { drillStreak } from "@/lib/interview/drill";
+import { todayInIST } from "@/lib/dates";
 import { TILE, type Tone } from "@/lib/tones";
 
 const noSubscription = () => () => {};
@@ -82,6 +85,7 @@ export function AppHome({ paths }: { paths: { id: string; name: string }[] }) {
           </li>
         </ul>
       </div>
+      <DrillCard />
       <form action="/ai/tutor" method="get" role="search" aria-label="Ask the AI tutor" className="flex items-center gap-2 rounded-3xl bg-white p-2 shadow-sm ring-1 ring-zinc-200 focus-within:ring-2 focus-within:ring-brand-700 dark:bg-zinc-900 dark:ring-zinc-800 dark:focus-within:ring-brand-300">
         <span aria-hidden="true" className={`lx-turn grid size-10 shrink-0 place-items-center rounded-2xl ${TILE.teal}`}>
           <Icon name="sparkles" size={18} />
@@ -123,5 +127,27 @@ export function AppHome({ paths }: { paths: { id: string; name: string }[] }) {
         </ul>
       </section>
     </div>
+  );
+}
+
+/** DR-1: today's drill, one tap from the app Home, with the streak. */
+function DrillCard() {
+  const { drills } = useDrills();
+  const today = todayInIST();
+  const done = drills.find((d) => d.day === today);
+  const streak = drillStreak(drills, today);
+  return (
+    <Link href="/interview/drill" className="flex items-center gap-4 rounded-3xl bg-amber-50 p-4 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:ring-amber-900 dark:hover:bg-amber-950/70">
+      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-amber-400 text-amber-950">
+        <Icon name="fire" size={20} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{done ? `Today's drill is done: ${done.score} / 100` : "Today's interview drill"}</span>
+        <span className="block text-sm text-zinc-700 dark:text-zinc-300">
+          {done ? "Next question tomorrow" : "One question out loud, about 10 minutes"}
+          {streak > 0 ? ` · ${streak}-day streak` : ""}
+        </span>
+      </span>
+    </Link>
   );
 }

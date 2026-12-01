@@ -38,6 +38,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/interview",
     "/interview/simulator",
     "/interview/prep",
+    "/interview/drill",
     "/interview/top",
     ...getPaths()
       .filter((p) => p.top_interview.length)

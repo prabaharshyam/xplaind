@@ -90,6 +90,7 @@ export function VoiceInterviewer({
   plan,
   trial = false,
   lessons = {},
+  onReport,
   onExit,
 }: {
   questions: CallQuestion[];
@@ -102,6 +103,8 @@ export function VoiceInterviewer({
   trial?: boolean;
   /** VI-27: each bank question's lesson, so a missed point can link to what teaches it. */
   lessons?: Lessons;
+  /** DR-1: told when the report is ready, for the daily drill. */
+  onReport?: (report: VoiceReport) => void;
   onExit: () => void;
 }) {
   const extra = useMemo(() => ({ ...(setup ? { setup } : {}), ...(plan ? { plan } : {}) }), [setup, plan]);
@@ -175,12 +178,13 @@ export function VoiceInterviewer({
         closeMic(micRef.current);
         micRef.current = null;
         setPhase({ kind: "report", report: data.report, readiness: data.readiness, reportId: data.reportId ?? null });
+        onReport?.(data.report);
         setStatus("Your interview report is ready.");
       } catch {
         setPhase({ kind: "report-failed", failure: { message: "We could not reach the interviewer. Check your connection and try again." } });
       }
     },
-    [pathId, say, extra],
+    [pathId, say, extra, onReport],
   );
 
   /** The interviewer says a line, then it is the learner's turn. */
