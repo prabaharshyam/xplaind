@@ -605,6 +605,39 @@ describe("Project submissions (CT-2)", () => {
   });
 });
 
+describe("Daily drills and owner metrics (DR-1, MX-1)", () => {
+  const Q = "00000000-0000-4000-8000-0000000000c3";
+  const R = "00000000-0000-4000-8000-0000000000c4";
+  beforeAll(async () => {
+    await q("insert into auth.users (id, email) values ($1, 'q@example.com'), ($2, 'r@example.com')", [Q, R]);
+    await q("insert into profiles (id, adult_confirmed_at, created_at) values ($1, now(), '2026-11-20T10:00:00+05:30'), ($2, now(), '2026-11-21T10:00:00+05:30')", [Q, R]);
+    await q("insert into daily_drills (user_id, day, question_id, score) values ($1, '2026-11-30', 'what-is-rag', 60)", [R]);
+    await q("insert into activity_days (user_id, day) values ($1, '2026-11-28'), ($1, '2026-12-01')", [Q]);
+  });
+
+  it("a learner adds and reads only their own drills", async () => {
+    expect(
+      await asUser(db.client, Q, async () => {
+        await q("insert into daily_drills (user_id, day, question_id, score) values ($1, '2026-12-01', 'what-is-rag', 80)", [Q]);
+        return (await q("select score from daily_drills")).rows;
+      }),
+    ).toEqual([{ score: 80 }]);
+    expect((await fails(asUser(db.client, Q, () => q("insert into daily_drills (user_id, day, question_id, score) values ($1, '2026-12-01', 'x', 1)", [R])))).code).toBe("42501");
+    expect((await fails(asUser(db.client, null, () => q("select * from daily_drills")))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(q("insert into daily_drills (user_id, day, question_id, score) values ($1, '2026-12-02', 'x', 101)", [R]))).code).toBe("23514");
+  });
+
+  it("the metrics are aggregates the server alone can read", async () => {
+    for (const user of [Q, null]) expect((await fails(asUser(db.client, user, () => q("select public.metrics_summary('2026-12-01')")))).code).toBe(PERMISSION_DENIED);
+    const m = (await q("select public.metrics_summary('2026-12-01') as m")).rows[0].m;
+    expect(m.learners).toBeGreaterThanOrEqual(2);
+    expect(m.dau).toBeGreaterThanOrEqual(1);
+    expect(m.weekly).toHaveLength(8);
+    expect(m.retention[0]).toHaveProperty("w1");
+    expect(JSON.stringify(m)).not.toContain(Q);
+  });
+});
+
 describe("Project reviews (PR-1)", () => {
   const L = "00000000-0000-4000-8000-0000000000e9";
   beforeAll(async () => {

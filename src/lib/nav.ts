@@ -34,6 +34,8 @@ export const NAV_GROUPS: Group[] = [
       // IP-6 (2026-11-27, owner request): three entries, not six. "Questions" holds the bank, the answers by
       // role, the flashcards, interview patterns and system design answers.
       { href: "/interview/simulator", label: "Mock interview", note: "Answer out loud, get a report", icon: "mic", tone: "rose" },
+      // DR-1: one question a day.
+      { href: "/interview/drill", label: "Daily drill", note: "One question a day, keep your streak", icon: "fire", tone: "amber" },
       { href: "/ai/resume", label: "Resume review", note: "Fixes that get you shortlisted", icon: "cert", tone: "emerald" },
       { href: "/interview/prep", label: "Prep plan", note: "A daily plan until your interview", icon: "map", tone: "emerald" },
       { href: "/interview", label: "Questions", note: "500 questions, patterns, designs", icon: "search", tone: "sky" },

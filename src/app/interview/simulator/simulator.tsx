@@ -15,6 +15,7 @@ import { MAX_JD_CHARS, MIN_JD_CHARS, type InterviewSetup } from "@/lib/ai/interv
 import { EXPERIENCE, ROUNDS, STYLES, experienceOf, pickForSetup, type ExperienceId, type Pickable, type RoundId, type StyleId } from "@/lib/interview/setup";
 import { COMPANY_TYPES, type CompanyId } from "@/lib/prep/job";
 import { recordInterview } from "@/lib/browser/activity-store";
+import { recordDrill } from "@/lib/browser/drill-store";
 import { todayInIST } from "@/lib/dates";
 import { interviewTopicLabel } from "@/lib/interview-topics";
 import { levelText } from "@/lib/levels";
@@ -55,6 +56,8 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
   const search = useSearch();
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const fixedQuestion = questions.find((q) => q.id === params.get("question")) ?? null;
+  // DR-1: opened from the daily drill, so a finished answer counts as today's drill.
+  const drill = !!fixedQuestion && params.get("drill") === "1";
   const urlPath = paths.some((p) => p.id === params.get("path")) ? params.get("path") : null;
   const speechSupported = useSpeechSupported();
 
@@ -188,6 +191,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
           plan={call.plan}
           trial={call.trial}
           lessons={lessons}
+          onReport={drill && fixedQuestion ? (r) => r.answered > 0 && recordDrill({ day: todayInIST(), questionId: fixedQuestion.id, score: r.score }) : undefined}
           onExit={() => {
             setStage({ kind: "setup" });
             setChecked((n) => n + 1);
@@ -206,7 +210,9 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
         onRetry={() => setStage({ kind: "setup" })}
         aiOn={aiOn}
         pathId={pathId || null}
+        drill={drill}
       />
+      {drill && <DrillDone />}
       </Stage>
     );
   }
@@ -908,7 +914,7 @@ function Meter({ value, band, label }: { value: number; band: Band; label: strin
   );
 }
 
-function Report({ questions, answers, onRetry, aiOn, pathId }: { questions: SimQuestion[]; answers: Answer[]; onRetry: () => void; aiOn: boolean; pathId: string | null }) {
+function Report({ questions, answers, onRetry, aiOn, pathId, drill = false }: { questions: SimQuestion[]; answers: Answer[]; onRetry: () => void; aiOn: boolean; pathId: string | null; drill?: boolean }) {
   const results = useMemo(
     () => questions.map((q, i) => analyseAnswer(q, answers[i]?.text ?? "", answers[i]?.seconds ?? 0)),
     [questions, answers],
@@ -925,7 +931,9 @@ function Report({ questions, answers, onRetry, aiOn, pathId }: { questions: SimQ
     if (recorded.current) return;
     recorded.current = true;
     recordInterview({ on: todayInIST(), answered: report.answered, total: questions.length, averageScore: report.averageScore });
-  }, [report, questions.length]);
+    // DR-1: a one-question drill, answered, counts as today's drill.
+    if (drill && questions.length === 1 && report.answered > 0) recordDrill({ day: todayInIST(), questionId: questions[0].id, score: Math.round(report.averageScore * 20) });
+  }, [report, questions, drill]);
 
   const paceNote =
     report.pace === null
@@ -1164,5 +1172,17 @@ function Report({ questions, answers, onRetry, aiOn, pathId }: { questions: SimQ
       </div>
       <p className={`text-sm ${muted}`}>This report is not saved. Print it or save it as a PDF to keep it.</p>
     </div>
+  );
+}
+
+/** DR-1: after a drill, back to the drill page for the streak and tomorrow's question. */
+function DrillDone() {
+  return (
+    <p className="mt-6 rounded-2xl bg-brand-50 p-4 leading-7 dark:bg-brand-950/40">
+      <span className="font-semibold">Today&apos;s drill is done.</span>{" "}
+      <Link href="/interview/drill" className={textLink}>
+        See your streak
+      </Link>
+    </p>
   );
 }
