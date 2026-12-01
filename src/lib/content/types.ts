@@ -1,4 +1,4 @@
-import type {
+import type { CareerSwitch,
   BlogPost,
   Book,
   Certification,
@@ -44,6 +44,7 @@ export type Bundle = {
   books: Entry<Book>[];
   glossary: Entry<GlossaryTerm>[];
   certifications: Entry<Certification>[];
+  switches: Entry<CareerSwitch>[];
   channels: Entry<Channel>[];
   blog: Entry<BlogPost>[];
   projects: Entry<GuidedProject>[];
@@ -68,6 +69,7 @@ export const emptyBundle = (): Bundle => ({
   books: [],
   glossary: [],
   certifications: [],
+  switches: [],
   channels: [],
   blog: [],
   projects: [],

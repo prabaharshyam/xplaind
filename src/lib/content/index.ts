@@ -8,7 +8,7 @@ import { loadContent } from "./load";
 import { isHumanName } from "./review";
 import type { Bundle } from "./types";
 import { validateBundle } from "./validate";
-import type { BlogPost, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
+import type { BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
 import { LESSON_LANGS } from "./schema";
 
 let cached: Bundle | undefined;
@@ -104,6 +104,10 @@ export const getGlossary = (): GlossaryTerm[] =>
 
 /** Lessons that list a term among their key terms, in library order. */
 export const lessonsWithTerm = (termId: string): Stop[] => getStops().filter((s) => s.key_terms.includes(termId));
+
+/** SW-1: moving into AI from a current field, in the order of the files' names. */
+export const getSwitches = (): CareerSwitch[] => getContent().switches.map((w) => w.data).sort((a, b) => a.id.localeCompare(b.id));
+export const getSwitch = (id: string): CareerSwitch | undefined => getSwitches().find((w) => w.id === id);
 
 /** Certifications, entry level first, then by provider. */
 export const getCertifications = (): Certification[] =>

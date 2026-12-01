@@ -527,6 +527,37 @@ export const Goal = z.strictObject({
 });
 export type Goal = z.infer<typeof Goal>;
 
+// ---------------------------------------------------------- career switch ---
+
+/**
+ * SW-1 (2026-12-01, owner: "position for working professionals"): moving into AI from a current field,
+ * for example infrastructure or testing. Editorial, reviewed by a person; every role and lesson id is
+ * checked against the roadmaps.
+ */
+export const CareerSwitch = z.strictObject({
+  id: Slug,
+  /** The field, as the person would name it: "Infrastructure and cloud operations". */
+  field: Text.max(60),
+  /** Job titles people in this field have, for the chooser and search. */
+  titles: z.array(Text.max(60)).min(2).max(10),
+  /** The question they ask, in their words. */
+  question: Text.max(160),
+  /** The short, honest answer. */
+  answer: Text.max(500),
+  /** What they already know that carries over. */
+  carry_over: z.array(Text.max(200)).min(3).max(6),
+  /** The AI roles that fit best from this field, best first, each with why. */
+  roles: z.array(z.strictObject({ path: Slug, why: Text.max(400) })).min(1).max(3),
+  /** Lessons people in this field usually know already, so their plan can skip them. */
+  known_lessons: z.array(Slug).default([]),
+  /** Python and coding, said plainly for someone who may never have coded. */
+  coding_note: Text.max(500),
+  /** The first four weeks, one focus each. */
+  first_month: z.array(Text.max(200)).length(4),
+  faqs: z.array(z.strictObject({ q: Text.max(160), a: Text.max(700) })).min(2).max(6),
+});
+export type CareerSwitch = z.infer<typeof CareerSwitch>;
+
 // ---------------------------------------------------------- certifications ---
 
 /**

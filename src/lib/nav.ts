@@ -13,6 +13,8 @@ export const NAV_GROUPS: Group[] = [
     id: "learn",
     label: "Learn",
     items: [
+      // SW-2 (2026-12-01): working professionals start from their current field.
+      { href: "/switch", label: "Switch to AI", note: "From the IT job you have now", icon: "compass", tone: "teal" },
       { href: "/paths", label: "Roadmaps", note: "A step-by-step path per AI role", icon: "map", tone: "teal" },
       // LY-2: Library and Topics are one page; "By topic" is a view inside it.
       { href: "/library", label: "Library", note: "Every lesson, video and skill", icon: "table", tone: "sky" },

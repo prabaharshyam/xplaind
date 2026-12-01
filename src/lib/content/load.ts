@@ -8,6 +8,7 @@ import type { z } from "zod";
 import {
   BlogFrontmatter,
   Book,
+  CareerSwitch,
   Certification,
   Channel,
   GlossaryTerm,
@@ -260,6 +261,7 @@ export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
   bundle.books = loadYamlDir(root, "books", Book, issues);
   bundle.glossary = loadYamlDir(root, "glossary", GlossaryTerm, issues);
   bundle.certifications = loadYamlDir(root, "certifications", Certification, issues);
+  bundle.switches = loadYamlDir(root, "switch", CareerSwitch, issues);
   bundle.channels = loadYamlDir(root, "channels", Channel, issues);
   bundle.blog = loadBlog(root, issues);
   bundle.projects = loadYamlDir(root, "projects", GuidedProject, issues);

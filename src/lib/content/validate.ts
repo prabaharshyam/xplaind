@@ -323,6 +323,13 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (!isHumanName(c.verified_by)) gap(file, `verified_by "${c.verified_by}" is not a person; a human must confirm the exam page`, "ED-4");
   }
 
+  // ---- career switch (SW-1) -------------------------------------------------
+  for (const { file, data: w } of bundle.switches) {
+    for (const r of w.roles) if (!goalIds.has(r.path)) error(file, `role "${r.path}" is not a roadmap`, "SW-1");
+    for (const id of w.known_lessons) if (!stopIds.has(id)) error(file, `known lesson "${id}" does not exist`, "SW-1");
+    if (new Set(w.roles.map((r) => r.path)).size !== w.roles.length) error(file, "a role is listed twice", "SW-1");
+  }
+
   // ---- guided projects (GP-1, GP-4) ---------------------------------------
   const projectById = new Map(bundle.projects.map((p) => [p.data.id, p]));
   const guided = new Set<string>();
