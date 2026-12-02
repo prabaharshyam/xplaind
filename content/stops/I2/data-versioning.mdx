@@ -49,6 +49,43 @@ exercise:
       a: "Keep or roll back to last month's model, which is linked to last month's data version, until the pipeline is fixed."
     - q: "What check would catch this automatically next time?"
       a: "A data check that fails if the label share changes by more than an agreed amount between versions without an explanation."
+code_task:
+  task: "Two versions of a loans dataset are described by the manifests old and new. Finish compare(old, new) so it returns a list of problems: one if the set of columns changed, one if the row count moved by more than 20%, and one if positive_share moved by more than 30% of its old value. Return an empty list when nothing is wrong."
+  starter: |
+    old = {"version": "loans-2026-09", "rows": 10000, "positive_share": 0.05, "columns": ["income", "amount", "city", "defaulted"]}
+    new = {"version": "loans-2026-10", "rows": 10400, "positive_share": 0.08, "columns": ["income", "amount", "city", "defaulted"]}
+
+    def compare(old, new, max_row_change=0.2, max_share_change=0.3):
+        problems = []
+        # 1. columns: compare set(old["columns"]) with set(new["columns"])
+        # 2. rows: relative change is abs(new - old) / old
+        # 3. positive_share: relative change, the same way
+        # Add a short text to problems for each check that fails.
+        return problems
+
+    print(compare(old, new))
+  check: |
+    assert "compare" in globals(), "Keep the function called compare."
+    assert compare(old, old) == [], "Comparing a manifest with itself should give no problems."
+    assert len(compare(old, new)) == 1, "positive_share went from 0.05 to 0.08, a 60% change, so that is one problem."
+    assert len(compare(old, dict(old, rows=13000))) == 1 and compare(old, dict(old, rows=11000)) == [], "Rows going from 10000 to 13000 (30%) is a problem, but 11000 (10%) is fine. Flag only changes above max_row_change."
+    assert len(compare(old, dict(old, columns=["income", "amount", "state", "defaulted"]))) == 1, "The columns changed (city became state). Compare the columns as sets."
+  solution: |
+    old = {"version": "loans-2026-09", "rows": 10000, "positive_share": 0.05, "columns": ["income", "amount", "city", "defaulted"]}
+    new = {"version": "loans-2026-10", "rows": 10400, "positive_share": 0.08, "columns": ["income", "amount", "city", "defaulted"]}
+
+    def compare(old, new, max_row_change=0.2, max_share_change=0.3):
+        problems = []
+        if set(old["columns"]) != set(new["columns"]):
+            problems.append(f"columns changed: {set(old['columns']) ^ set(new['columns'])}")
+        if abs(new["rows"] - old["rows"]) / old["rows"] > max_row_change:
+            problems.append(f"rows {old['rows']} -> {new['rows']}")
+        share = abs(new["positive_share"] - old["positive_share"]) / max(old["positive_share"], 1e-9)
+        if share > max_share_change:
+            problems.append(f"positive share {old['positive_share']:.2%} -> {new['positive_share']:.2%}")
+        return problems
+
+    print(compare(old, new))
 ask:
   - "What is DVC and do I need it?"
   - "How do I reproduce an old machine learning model?"

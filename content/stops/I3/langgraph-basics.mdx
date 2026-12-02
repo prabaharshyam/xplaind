@@ -50,6 +50,79 @@ exercise:
       a: "Each conversation has its own thread_id, and a Postgres checkpointer reloads that thread's state when the next message arrives."
     - q: "How would you test the routing without model calls?"
       a: "Call the route functions with hand-built states for each request type and check the node name they return; then run one full thread with a fake model."
+code_task:
+  task: "Build the core of a graph in plain Python. Write merge(state, update), which returns a new dict where a 'messages' list in the update is added to the end of the old one and every other key is replaced. Then write route_ticket(state), which returns 'billing_agent' when the category is 'billing' and 'outage_agent' otherwise."
+  starter: |
+    def classify(state):
+        text = state["messages"][-1].lower()        # a model call in real life
+        return {"category": "billing" if "bill" in text else "outage"}
+
+    def billing_agent(state):
+        return {"proposed_credit_inr": 300, "messages": ["We can add a credit."]}
+
+    def outage_agent(state):
+        return {"messages": ["There is a fibre cut in your area."]}
+
+    NODES = {"billing_agent": billing_agent, "outage_agent": outage_agent}
+
+    def merge(state, update):
+        # Return a NEW dict: append update["messages"] to the old list,
+        # replace every other key.
+        return update
+
+    def route_ticket(state):
+        # "billing_agent" or "outage_agent"
+        return "outage_agent"
+
+    def run(first_message):
+        state = {"messages": [first_message]}
+        state = merge(state, classify(state))
+        state = merge(state, NODES[route_ticket(state)](state))
+        return state
+
+    print(run("Why is my bill the full 799 rupees?"))
+  check: |
+    assert "merge" in globals() and "route_ticket" in globals(), "Keep the functions merge and route_ticket."
+    old = {"messages": ["hi"], "category": "outage", "ticket_id": "T1"}
+    new = merge(old, {"messages": ["hello"], "category": "billing"})
+    assert isinstance(new, dict) and new.get("messages") == ["hi", "hello"], "messages should be appended: the old list plus the new one, in order."
+    assert new.get("category") == "billing" and new.get("ticket_id") == "T1", "Other keys in the update replace the old value; keys not in the update stay as they were."
+    assert old == {"messages": ["hi"], "category": "outage", "ticket_id": "T1"}, "Do not change the old state. Build a new dict, for example with dict(state), and a new list."
+    assert route_ticket({"category": "billing"}) == "billing_agent" and route_ticket({"category": "outage"}) == "outage_agent", "route_ticket should read state['category'] and name the next node."
+    out = run("My bill is wrong")
+    assert out.get("proposed_credit_inr") == 300 and len(out.get("messages", [])) == 2, "A billing message should go through billing_agent, keeping both messages."
+  solution: |
+    def classify(state):
+        text = state["messages"][-1].lower()        # a model call in real life
+        return {"category": "billing" if "bill" in text else "outage"}
+
+    def billing_agent(state):
+        return {"proposed_credit_inr": 300, "messages": ["We can add a credit."]}
+
+    def outage_agent(state):
+        return {"messages": ["There is a fibre cut in your area."]}
+
+    NODES = {"billing_agent": billing_agent, "outage_agent": outage_agent}
+
+    def merge(state, update):
+        new = dict(state)
+        for key, value in update.items():
+            if key == "messages":
+                new[key] = state.get(key, []) + value     # reducer: append
+            else:
+                new[key] = value                          # default: replace
+        return new
+
+    def route_ticket(state):
+        return "billing_agent" if state["category"] == "billing" else "outage_agent"
+
+    def run(first_message):
+        state = {"messages": [first_message]}
+        state = merge(state, classify(state))
+        state = merge(state, NODES[route_ticket(state)](state))
+        return state
+
+    print(run("Why is my bill the full 799 rupees?"))
 ask:
   - "What is the difference between LangChain and LangGraph?"
   - "How does a LangGraph checkpointer work?"

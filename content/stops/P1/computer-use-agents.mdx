@@ -50,6 +50,63 @@ exercise:
       a: "Agent-driven browsing that acts on the page's accessibility tree, since layouts vary, with an allow list of the three sites, read-only accounts and every session recorded."
     - q: "What should happen when an expected confirmation does not appear?"
       a: "Detect it in code, stop, and hand the task back to a person with the last screenshot and the steps so far. Never let the agent guess and carry on."
+code_task:
+  task: "Write the loop a computer-use agent runs: run(decide, perform, ask_person, max_steps). Each step, action = decide(actions). Stop with ('done', actions) on a 'done' action. Before a risky action (type submit, pay, send or delete) call ask_person(action) and stop with ('stopped', actions) if it says no. Otherwise perform(action) and add it to actions. After max_steps, return ('step limit', actions)."
+  starter: |
+    RISKY = {"submit", "pay", "send", "delete"}
+
+    def script(steps):
+        # A fake model: gives the scripted actions in order, then repeats the last one.
+        return lambda actions: steps[min(len(actions), len(steps) - 1)]
+
+    def run(decide, perform, ask_person, max_steps=10):
+        actions = []
+        for step in range(max_steps):
+            action = decide(actions)
+            # Stop on "done". Ask a person before a risky action; stop if they say no.
+            perform(action)
+            actions.append(action)
+        return "step limit", actions
+
+    done_list = []
+    steps = [{"type": "click", "x": 412, "y": 300}, {"type": "type", "text": "4471"},
+             {"type": "submit"}, {"type": "done"}]
+    print(run(script(steps), done_list.append, lambda a: True))
+  check: |
+    assert "run" in globals(), "Keep the function called run."
+    steps = [{"type": "click"}, {"type": "type", "text": "4471"}, {"type": "submit"}, {"type": "done"}]
+    performed = []
+    status, acts = run(script(steps), performed.append, lambda a: True)
+    assert status == "done" and len(acts) == 3 and performed == steps[:3], "When decide returns a 'done' action, stop and return ('done', actions) without performing it."
+    performed, asked = [], []
+    status, acts = run(script(steps), performed.append, lambda a: asked.append(a) or False)
+    assert status == "stopped" and asked == [{"type": "submit"}] and {"type": "submit"} not in performed, "Before a risky action like submit, call ask_person(action). If it returns False, stop with 'stopped' and do not perform it."
+    performed = []
+    status, acts = run(script([{"type": "scroll"}]), performed.append, lambda a: True, max_steps=4)
+    assert status == "step limit" and len(performed) == 4, "A lost agent that never finishes should stop after max_steps with 'step limit'."
+  solution: |
+    RISKY = {"submit", "pay", "send", "delete"}
+
+    def script(steps):
+        # A fake model: gives the scripted actions in order, then repeats the last one.
+        return lambda actions: steps[min(len(actions), len(steps) - 1)]
+
+    def run(decide, perform, ask_person, max_steps=10):
+        actions = []
+        for step in range(max_steps):           # a hard cap stops a lost agent
+            action = decide(actions)
+            if action["type"] == "done":
+                return "done", actions
+            if action["type"] in RISKY and not ask_person(action):
+                return "stopped", actions
+            perform(action)
+            actions.append(action)
+        return "step limit", actions
+
+    done_list = []
+    steps = [{"type": "click", "x": 412, "y": 300}, {"type": "type", "text": "4471"},
+             {"type": "submit"}, {"type": "done"}]
+    print(run(script(steps), done_list.append, lambda a: True))
 ask:
   - "What is a computer-use agent?"
   - "When should I use Playwright instead of an AI agent?"

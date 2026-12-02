@@ -49,6 +49,52 @@ exercise:
       a: "A kill switch per tool and for the whole agent, checked before every step, plus a circuit breaker that pauses the map tool after repeated failures."
     - q: "How should budgets be counted?"
       a: "In a shared database or Redis: reserve an estimate atomically before each call, settle after, with a daily feature cap, alerts at 50% and 80%, and a provider limit."
+code_task:
+  task: "Write reserve(spend, caps, day, paise). spend maps (scope, day) to paise used; caps maps each scope to its daily cap. Reserve on every scope or on none: if adding paise would push any scope over its cap, change nothing and return False; else add it to each scope and return True. Then write settle(spend, scopes, day, estimate, actual), which swaps the estimate for the real cost."
+  starter: |
+    def reserve(spend, caps, day, paise):
+        # First check every scope: spend.get((scope, day), 0) + paise <= cap.
+        # Only if all fit, add paise to each and return True.
+        for scope in caps:
+            spend[(scope, day)] = spend.get((scope, day), 0) + paise
+        return True
+
+    def settle(spend, scopes, day, estimate, actual):
+        # Add (actual - estimate) to each scope for that day.
+        pass
+
+    spend = {}
+    caps = {"user:asha": 5000, "app": 200000}      # paise: 50 and 2,000 rupees
+    print(reserve(spend, caps, "2026-12-02", 3000), spend)
+    print(reserve(spend, caps, "2026-12-02", 3000), spend)
+  check: |
+    assert "reserve" in globals() and "settle" in globals(), "Keep the functions reserve and settle."
+    s, caps = {}, {"user:a": 5000, "app": 8000}
+    assert reserve(s, caps, "d1", 3000) is True and s == {("user:a", "d1"): 3000, ("app", "d1"): 3000}, "A reservation within every cap should add paise to every scope and return True."
+    assert reserve(s, caps, "d1", 3000) is False and s == {("user:a", "d1"): 3000, ("app", "d1"): 3000}, "3000 more would take user:a to 6000, over its 5000 cap. Return False and change no scope at all, not even app."
+    assert reserve(s, caps, "d2", 5000) is True and s[("user:a", "d2")] == 5000, "Each day has its own total, and a spend exactly at the cap is allowed."
+    s2 = {}
+    reserve(s2, {"user:b": 9000}, "d1", 2000)
+    settle(s2, ["user:b"], "d1", 2000, 1200)
+    assert s2 == {("user:b", "d1"): 1200}, "settle should replace the estimate with the actual cost: add actual - estimate to each scope."
+  solution: |
+    def reserve(spend, caps, day, paise):
+        if any(spend.get((scope, day), 0) + paise > cap for scope, cap in caps.items()):
+            return False                         # all or nothing
+        for scope in caps:
+            spend[(scope, day)] = spend.get((scope, day), 0) + paise
+        return True
+
+    def settle(spend, scopes, day, estimate, actual):
+        for scope in scopes:
+            spend[(scope, day)] = spend.get((scope, day), 0) + actual - estimate
+
+    spend = {}
+    caps = {"user:asha": 5000, "app": 200000}      # paise: 50 and 2,000 rupees
+    print(reserve(spend, caps, "2026-12-02", 3000), spend)
+    print(reserve(spend, caps, "2026-12-02", 3000), spend)
+    settle(spend, list(caps), "2026-12-02", 3000, 2100)
+    print(spend)
 ask:
   - "How do I stop an AI agent from looping?"
   - "How should I set spending limits for an AI feature?"

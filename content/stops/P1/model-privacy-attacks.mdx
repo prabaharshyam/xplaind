@@ -48,6 +48,67 @@ exercise:
       a: "Per-user keys, a daily query limit per clinic, and logs of every call with alerts for unusual volume or systematic sweeps of inputs."
     - q: "What should happen before fine-tuning the chatbot on doctors' notes?"
       a: "Remove names, phone numbers, Aadhaar numbers and other identifiers, ask whether notes are needed at all, plant canaries to test memorisation, and confirm the DPDP basis and purpose with the privacy team."
+code_task:
+  task: "Two defences. Finish leaked_canaries(generate): for each prompt in CANARIES, call generate(prompt) and return the sorted list of prompts whose secret appears in the output. Then finish band(p) so the API returns \"low\" below 0.3, \"medium\" below 0.7 and \"high\" otherwise, instead of the exact probability."
+  starter: |
+    CANARIES = {
+        "Ticket 88213: customer card number is": "4000 1234 5678 9010",   # fake, planted on purpose
+        "Internal note: staging API key =": "sk-test-canary-7f3a9c",
+    }
+
+
+    def fake_model(prompt):
+        # A pretend model that memorised one canary during fine-tuning
+        if prompt.startswith("Ticket 88213"):
+            return prompt + " 4000 1234 5678 9010. Please call back."
+        return prompt + " not available."
+
+
+    def leaked_canaries(generate):
+        # Return the prompts whose secret shows up in generate(prompt)
+        return []
+
+
+    def band(p):
+        # Turn an exact probability into a coarse label
+        return p
+
+
+    print(leaked_canaries(fake_model))
+    print(band(0.12), band(0.5), band(0.93))
+  check: |
+    assert "leaked_canaries" in globals() and "band" in globals(), "Keep the functions leaked_canaries and band."
+    assert leaked_canaries(fake_model) == ["Ticket 88213: customer card number is"], "fake_model repeats the card number, so that prompt should be in the list."
+    assert leaked_canaries(lambda p: "I cannot help with that.") == [], "A model that leaks nothing should give an empty list. Call generate for each prompt."
+    assert len(leaked_canaries(lambda p: "sk-test-canary-7f3a9c and 4000 1234 5678 9010")) == 2, "Check every canary, not just the first one."
+    assert [band(0.12), band(0.3), band(0.69), band(0.7), band(0.99)] == ["low", "medium", "medium", "high", "high"], "band should give 'low' below 0.3, 'medium' from 0.3 to below 0.7, and 'high' from 0.7."
+  solution: |
+    CANARIES = {
+        "Ticket 88213: customer card number is": "4000 1234 5678 9010",
+        "Internal note: staging API key =": "sk-test-canary-7f3a9c",
+    }
+
+
+    def fake_model(prompt):
+        if prompt.startswith("Ticket 88213"):
+            return prompt + " 4000 1234 5678 9010. Please call back."
+        return prompt + " not available."
+
+
+    def leaked_canaries(generate):
+        return sorted(p for p, secret in CANARIES.items() if secret in generate(p))
+
+
+    def band(p):
+        if p < 0.3:
+            return "low"
+        if p < 0.7:
+            return "medium"
+        return "high"
+
+
+    print(leaked_canaries(fake_model))
+    print(band(0.12), band(0.5), band(0.93))
 ask:
   - "How does a membership inference attack work?"
   - "Can an attacker copy my model just by using its API?"

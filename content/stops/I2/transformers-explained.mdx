@@ -50,6 +50,69 @@ exercise:
       a: "(3) an encoder-decoder translation model or a capable decoder model, tested on Kannada; (4) a decoder-only chat model with retrieved policies in the prompt."
     - q: "What is wrong with one large chat model for everything?"
       a: "It costs more and is slower for tasks a small model does as well, above all tagging 50,000 messages, and Kannada text may need more tokens."
+code_task:
+  task: "Finish attention(Q, K, V, causal=True) with numpy. Score every query against every key with Q @ K.T divided by the square root of d, hide future tokens when causal is True by setting the scores above the diagonal to -np.inf, turn each row into weights with softmax, and return (weights @ V, weights)."
+  starter: |
+    import numpy as np
+
+    def softmax(z):
+        z = z - z.max(axis=-1, keepdims=True)
+        e = np.exp(z)
+        return e / e.sum(axis=-1, keepdims=True)
+
+    def attention(Q, K, V, causal=True):
+        d = Q.shape[-1]
+        # 1. scores = Q @ K.T / sqrt(d)
+        # 2. if causal: scores above the diagonal become -np.inf (np.triu helps)
+        # 3. weights = softmax(scores)
+        weights = np.ones((len(Q), len(K))) / len(K)   # placeholder: equal weights
+        return weights @ V, weights
+
+    rng = np.random.default_rng(0)
+    tokens = ["Priya", "paid", "the", "bill", "because", "she"]
+    x = rng.normal(size=(len(tokens), 16))             # one 16-number vector per token
+    Wq, Wk, Wv = (rng.normal(0, 0.3, (16, 8)) for _ in range(3))
+    out, w = attention(x @ Wq, x @ Wk, x @ Wv)
+    print(out.shape)
+    print(np.round(w, 2))
+  check: |
+    import numpy as np
+    assert "attention" in globals(), "Keep the function called attention."
+    Q, K, V = x @ Wq, x @ Wk, x @ Wv
+    o, wt = attention(Q, K, V)
+    assert np.allclose(wt.sum(axis=1), 1), "Each row of weights should add up to 1. Use softmax on the scores."
+    assert np.allclose(np.triu(wt, k=1), 0), "With causal=True a token must not see later tokens, so weights above the diagonal should be 0. Set those scores to -np.inf before softmax."
+    s = Q @ K.T / np.sqrt(Q.shape[-1])
+    s = np.where(np.triu(np.ones_like(s), k=1) == 1, -np.inf, s)
+    ref = np.exp(s - s.max(axis=1, keepdims=True))
+    ref = ref / ref.sum(axis=1, keepdims=True)
+    assert np.allclose(wt, ref) and np.allclose(o, ref @ V), "Divide the scores by np.sqrt(d), where d is the length of each query vector, and return weights @ V as the output."
+    o2, wt2 = attention(Q, K, V, causal=False)
+    assert not np.allclose(np.triu(wt2, k=1), 0), "With causal=False every token may look at every other token, so do not hide anything."
+  solution: |
+    import numpy as np
+
+    def softmax(z):
+        z = z - z.max(axis=-1, keepdims=True)
+        e = np.exp(z)
+        return e / e.sum(axis=-1, keepdims=True)
+
+    def attention(Q, K, V, causal=True):
+        d = Q.shape[-1]
+        scores = Q @ K.T / np.sqrt(d)
+        if causal:
+            future = np.triu(np.ones_like(scores), k=1) == 1
+            scores = np.where(future, -np.inf, scores)
+        weights = softmax(scores)
+        return weights @ V, weights
+
+    rng = np.random.default_rng(0)
+    tokens = ["Priya", "paid", "the", "bill", "because", "she"]
+    x = rng.normal(size=(len(tokens), 16))             # one 16-number vector per token
+    Wq, Wk, Wv = (rng.normal(0, 0.3, (16, 8)) for _ in range(3))
+    out, w = attention(x @ Wq, x @ Wk, x @ Wv)
+    print(out.shape)
+    print(np.round(w, 2))
 ask:
   - "How does attention work in simple words?"
   - "What is the difference between GPT-style and BERT-style models?"

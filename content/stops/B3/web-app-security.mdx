@@ -46,6 +46,68 @@ exercise:
       a: "Stored XSS: a review containing a script would run in every visitor's browser. Encode reviews on output (or let the template engine escape them) and add a Content Security Policy."
     - q: "How should the admin page be protected?"
       a: "The server must check the user's role on the /admin route and every admin API, and deny by default. Hiding the link does nothing."
+code_task:
+  task: "Fix two flaws. find_doctors(conn, name) joins the input into SQL text: make it a parameterised query with a ? placeholder. get_statement(conn, statement_id, user_id) returns anyone's statement: return it only if it belongs to user_id, otherwise None."
+  starter: |
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("""
+    CREATE TABLE doctors (name TEXT, city TEXT);
+    INSERT INTO doctors VALUES ('Dr Meena', 'Pune'), ('Dr Arjun', 'Nashik');
+    CREATE TABLE statements (id INTEGER PRIMARY KEY, user_id TEXT, body TEXT);
+    INSERT INTO statements VALUES (88217, 'asha', 'Asha: EMI paid'), (88218, 'ravi', 'Ravi: EMI due');
+    """)
+
+
+    def find_doctors(conn, name):
+        # Injection: the input becomes part of the SQL text. Send it separately with ?
+        sql = "SELECT name, city FROM doctors WHERE name = '" + name + "'"
+        return conn.execute(sql).fetchall()
+
+
+    def get_statement(conn, statement_id, user_id):
+        # Broken access control: anyone can read any statement.
+        # Scope the query to user_id, and return None when nothing matches.
+        row = conn.execute("SELECT body FROM statements WHERE id = ?", (statement_id,)).fetchone()
+        return row[0] if row else None
+
+
+    print(find_doctors(conn, "Dr Meena"))
+    print(find_doctors(conn, "x' OR '1'='1"))  # an attack: should be []
+    print(get_statement(conn, 88218, "asha"))   # Asha asks for Ravi's statement: should be None
+  check: |
+    assert "find_doctors" in globals() and "get_statement" in globals(), "Keep the functions find_doctors and get_statement."
+    assert find_doctors(conn, "Dr Arjun") == [("Dr Arjun", "Nashik")], "find_doctors should still find a doctor by exact name."
+    assert find_doctors(conn, "x' OR '1'='1") == [], "The input x' OR '1'='1 returned rows, so it changed the query. Pass name separately: conn.execute(\"... WHERE name = ?\", (name,))."
+    assert find_doctors(conn, "D'Souza") == [], "A name with a quote, like D'Souza, should simply find nothing, not break the query."
+    assert get_statement(conn, 88218, "asha") is None and get_statement(conn, 88218, "ravi") == "Ravi: EMI due", "Asha must not read Ravi's statement, but Ravi must still read his own. Add AND user_id = ? to the query."
+  solution: |
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("""
+    CREATE TABLE doctors (name TEXT, city TEXT);
+    INSERT INTO doctors VALUES ('Dr Meena', 'Pune'), ('Dr Arjun', 'Nashik');
+    CREATE TABLE statements (id INTEGER PRIMARY KEY, user_id TEXT, body TEXT);
+    INSERT INTO statements VALUES (88217, 'asha', 'Asha: EMI paid'), (88218, 'ravi', 'Ravi: EMI due');
+    """)
+
+
+    def find_doctors(conn, name):
+        return conn.execute("SELECT name, city FROM doctors WHERE name = ?", (name,)).fetchall()
+
+
+    def get_statement(conn, statement_id, user_id):
+        row = conn.execute(
+            "SELECT body FROM statements WHERE id = ? AND user_id = ?", (statement_id, user_id)
+        ).fetchone()
+        return row[0] if row else None
+
+
+    print(find_doctors(conn, "Dr Meena"))
+    print(find_doctors(conn, "x' OR '1'='1"))  # []
+    print(get_statement(conn, 88218, "asha"))   # None
 ask:
   - "What is the difference between SQL injection and XSS?"
   - "Why are parameterised queries safe?"

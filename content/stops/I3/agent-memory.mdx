@@ -50,6 +50,71 @@ exercise:
       a: "Filter every search by student id inside the query, with a test proving one student can never retrieve another's memories."
     - q: "How should a student control their memories?"
       a: "A page showing what is remembered, with delete buttons and expiry for stale facts. For students under 18, the DPDP Act needs a parent's verifiable consent from May 2027."
+code_task:
+  task: "Finish remember(store, user_id, key, value, source) and recall(store, user_id). remember must raise ValueError for an unknown key, a value not in RULES, or a source that does not start with 'chat:' or 'order:'; otherwise it saves or replaces the fact. recall returns that user's facts as sorted 'key = value' strings."
+  starter: |
+    RULES = {
+        "delivery_window": {"7-9 am", "9 am-1 pm", "1-5 pm", "5-9 pm"},
+        "language": {"English", "Bengali", "Hindi"},
+        "payment": {"UPI", "card", "cash on delivery"},
+    }
+    TRUSTED = ("chat:", "order:")
+
+    def remember(store, user_id, key, value, source):
+        # Raise ValueError if key is not in RULES, value is not allowed,
+        # or source does not start with one of TRUSTED.
+        store[(user_id, key)] = value
+
+    def recall(store, user_id):
+        # Return ["key = value", ...] for this user only, sorted.
+        return [f"{k} = {v}" for (u, k), v in store.items()]
+
+    store = {}
+    remember(store, "u1", "language", "Bengali", "chat:812")
+    remember(store, "u2", "payment", "UPI", "order:55")
+    print(recall(store, "u1"))
+  check: |
+    assert "remember" in globals() and "recall" in globals(), "Keep the functions remember and recall."
+    s = {}
+    remember(s, "a", "payment", "card", "chat:1")
+    remember(s, "a", "payment", "UPI", "order:9")
+    remember(s, "b", "language", "Hindi", "chat:2")
+    assert recall(s, "a") == ["payment = UPI"], "recall should give only this user's facts, and a new value for the same key should replace the old one."
+    def refused(*args):
+        try:
+            remember({}, *args)
+        except ValueError:
+            return True
+        return False
+    assert refused("a", "home_address", "Kolkata", "chat:1"), "An unknown key like home_address should raise ValueError."
+    assert refused("a", "payment", "crypto", "chat:1"), "A value that is not in RULES for that key should raise ValueError."
+    assert refused("a", "payment", "UPI", "email:inbox"), "A fact from an email is not trusted. Raise ValueError unless the source starts with chat: or order:."
+    remember(s, "a", "language", "English", "chat:3")
+    assert recall(s, "a") == ["language = English", "payment = UPI"], "recall should return 'key = value' strings sorted by key."
+  solution: |
+    RULES = {
+        "delivery_window": {"7-9 am", "9 am-1 pm", "1-5 pm", "5-9 pm"},
+        "language": {"English", "Bengali", "Hindi"},
+        "payment": {"UPI", "card", "cash on delivery"},
+    }
+    TRUSTED = ("chat:", "order:")
+
+    def remember(store, user_id, key, value, source):
+        if key not in RULES:
+            raise ValueError(f"unknown memory key: {key}")
+        if value not in RULES[key]:
+            raise ValueError(f"{value!r} is not allowed for {key}")
+        if not source.startswith(TRUSTED):
+            raise ValueError(f"untrusted source: {source}")
+        store[(user_id, key)] = value
+
+    def recall(store, user_id):
+        return sorted(f"{k} = {v}" for (u, k), v in store.items() if u == user_id)
+
+    store = {}
+    remember(store, "u1", "language", "Bengali", "chat:812")
+    remember(store, "u2", "payment", "UPI", "order:55")
+    print(recall(store, "u1"))
 ask:
   - "How do AI agents remember things between conversations?"
   - "How do I stop an agent's memory from being poisoned?"

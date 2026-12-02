@@ -50,6 +50,69 @@ exercise:
       a: "The GSTIN does not match the supplier master, and TX-4471 is a duplicate of an invoice already recorded."
     - q: "What should the automation do with this invoice?"
       a: "Not post it. Route it to the accounts assistant with the image and all four failed checks highlighted, especially the possible duplicate payment."
+code_task:
+  task: "An AI step read these invoices. Finish check_invoice(inv) so it returns a list of problems: \"line amount wrong\" if a line's amount is not qty times rate, \"subtotal wrong\" if the line amounts do not add up to subtotal, and \"total wrong\" if subtotal plus gst is more than 1 rupee away from total. Then set needs_review to the numbers of the invoices that have any problem."
+  starter: |
+    invoices = [
+        {"number": "INV-101", "subtotal": 2100.0, "gst": 378.0, "total": 2478.0,
+         "lines": [{"qty": 2, "rate": 450.0, "amount": 900.0}, {"qty": 1, "rate": 1200.0, "amount": 1200.0}]},
+        {"number": "INV-102", "subtotal": 700.0, "gst": 126.0, "total": 826.0,
+         "lines": [{"qty": 3, "rate": 250.0, "amount": 700.0}]},
+        {"number": "INV-103", "subtotal": 497.5, "gst": 89.55, "total": 600.0,
+         "lines": [{"qty": 5, "rate": 99.5, "amount": 497.5}]},
+    ]
+
+
+    def check_invoice(inv):
+        problems = []
+        # Compare each line's amount with qty * rate (allow 0.01 for rounding)
+        # Compare the sum of line amounts with subtotal (allow 0.01)
+        # Compare subtotal + gst with total (allow 1 rupee)
+        return problems
+
+
+    needs_review = []  # invoice numbers with at least one problem
+
+    for inv in invoices:
+        print(inv["number"], check_invoice(inv))
+    print("Send to a person:", needs_review)
+  check: |
+    assert "check_invoice" in globals(), "Keep the function called check_invoice."
+    ok = {"number": "T1", "subtotal": 21.0, "gst": 3.78, "total": 25.0, "lines": [{"qty": 2, "rate": 10.5, "amount": 21.0}]}
+    assert check_invoice(ok) == [], "A correct invoice should give an empty list. A total that is less than 1 rupee off is only rounding."
+    bad_line = {"number": "T2", "subtotal": 40.0, "gst": 7.2, "total": 47.2, "lines": [{"qty": 4, "rate": 12.0, "amount": 40.0}]}
+    assert check_invoice(bad_line) == ["line amount wrong"], "4 x 12 is 48, not 40, so this should give ['line amount wrong'] and nothing else."
+    bad_sub = {"number": "T3", "subtotal": 350.0, "gst": 63.0, "total": 413.0, "lines": [{"qty": 1, "rate": 100.0, "amount": 100.0}, {"qty": 2, "rate": 100.0, "amount": 200.0}]}
+    bad_total = {"number": "T4", "subtotal": 300.0, "gst": 54.0, "total": 400.0, "lines": [{"qty": 3, "rate": 100.0, "amount": 300.0}]}
+    assert check_invoice(bad_sub) == ["subtotal wrong"] and check_invoice(bad_total) == ["total wrong"], "Lines adding to 300 with subtotal 350 is 'subtotal wrong'. Subtotal 300 plus gst 54 is 354, so a total of 400 is 'total wrong'."
+    assert sorted(needs_review) == ["INV-102", "INV-103"], "needs_review should hold the numbers of the invoices where check_invoice found a problem: INV-102 and INV-103."
+  solution: |
+    invoices = [
+        {"number": "INV-101", "subtotal": 2100.0, "gst": 378.0, "total": 2478.0,
+         "lines": [{"qty": 2, "rate": 450.0, "amount": 900.0}, {"qty": 1, "rate": 1200.0, "amount": 1200.0}]},
+        {"number": "INV-102", "subtotal": 700.0, "gst": 126.0, "total": 826.0,
+         "lines": [{"qty": 3, "rate": 250.0, "amount": 700.0}]},
+        {"number": "INV-103", "subtotal": 497.5, "gst": 89.55, "total": 600.0,
+         "lines": [{"qty": 5, "rate": 99.5, "amount": 497.5}]},
+    ]
+
+
+    def check_invoice(inv):
+        problems = []
+        if any(abs(l["qty"] * l["rate"] - l["amount"]) > 0.01 for l in inv["lines"]):
+            problems.append("line amount wrong")
+        if abs(sum(l["amount"] for l in inv["lines"]) - inv["subtotal"]) > 0.01:
+            problems.append("subtotal wrong")
+        if abs(inv["subtotal"] + inv["gst"] - inv["total"]) > 1:
+            problems.append("total wrong")
+        return problems
+
+
+    needs_review = [inv["number"] for inv in invoices if check_invoice(inv)]
+
+    for inv in invoices:
+        print(inv["number"], check_invoice(inv))
+    print("Send to a person:", needs_review)
 ask:
   - "How do I extract data from invoices with AI?"
   - "What validation checks should I add to document extraction?"

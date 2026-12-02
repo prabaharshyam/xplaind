@@ -45,6 +45,66 @@ exercise:
       a: "Move the condition to HAVING COUNT(*) > 100, after GROUP BY city. WHERE cannot use aggregates."
     - q: "How do you investigate and speed up (D)?"
       a: "Run EXPLAIN ANALYZE to confirm a full table scan, then add an index on orders(created_at) and check the plan and time again."
+code_task:
+  task: "Write two SQL queries. REFUNDS_PER_CITY returns (city, refunds) for each city with refunds, most refunds first: join refunds to orders to customers and GROUP BY city. NEVER_ORDERED returns the ids of customers with no orders, using a LEFT JOIN."
+  starter: |
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("""
+    CREATE TABLE customers (id INTEGER PRIMARY KEY, city TEXT);
+    CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER);
+    CREATE TABLE refunds (id INTEGER PRIMARY KEY, order_id INTEGER);
+    INSERT INTO customers VALUES (1, 'Hyderabad'), (2, 'Hyderabad'), (3, 'Warangal'), (4, 'Vijayawada'), (5, 'Warangal');
+    INSERT INTO orders VALUES (10, 1), (11, 1), (12, 2), (13, 3), (14, 4);
+    INSERT INTO refunds VALUES (100, 10), (101, 11), (102, 12), (103, 13);
+    """)
+
+    # refunds.order_id = orders.id, orders.customer_id = customers.id
+    REFUNDS_PER_CITY = "SELECT city, 0 FROM customers"
+
+    # Keep the customers whose LEFT JOIN found no order
+    NEVER_ORDERED = "SELECT id FROM customers"
+
+    print(conn.execute(REFUNDS_PER_CITY).fetchall())
+    print(conn.execute(NEVER_ORDERED).fetchall())
+  check: |
+    assert "REFUNDS_PER_CITY" in globals() and "NEVER_ORDERED" in globals(), "Keep the names REFUNDS_PER_CITY and NEVER_ORDERED."
+    assert conn.execute(REFUNDS_PER_CITY).fetchall() == [("Hyderabad", 3), ("Warangal", 1)], "REFUNDS_PER_CITY should give [('Hyderabad', 3), ('Warangal', 1)]. JOIN orders and customers, GROUP BY city, select COUNT(*) and ORDER BY it DESC."
+    assert sorted(r[0] for r in conn.execute(NEVER_ORDERED).fetchall()) == [5], "NEVER_ORDERED should return only customer 5. LEFT JOIN orders and keep the rows WHERE the order id IS NULL."
+    conn.executescript("INSERT INTO customers VALUES (6, 'Vijayawada'); INSERT INTO orders VALUES (15, 5), (16, 4); INSERT INTO refunds VALUES (104, 14), (105, 16);")
+    assert conn.execute(REFUNDS_PER_CITY).fetchall() == [("Hyderabad", 3), ("Vijayawada", 2), ("Warangal", 1)] and sorted(r[0] for r in conn.execute(NEVER_ORDERED).fetchall()) == [6], "Your queries should work on new data too. After more rows are added, expect Hyderabad 3, Vijayawada 2, Warangal 1, and only customer 6 with no orders."
+  solution: |
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("""
+    CREATE TABLE customers (id INTEGER PRIMARY KEY, city TEXT);
+    CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER);
+    CREATE TABLE refunds (id INTEGER PRIMARY KEY, order_id INTEGER);
+    INSERT INTO customers VALUES (1, 'Hyderabad'), (2, 'Hyderabad'), (3, 'Warangal'), (4, 'Vijayawada'), (5, 'Warangal');
+    INSERT INTO orders VALUES (10, 1), (11, 1), (12, 2), (13, 3), (14, 4);
+    INSERT INTO refunds VALUES (100, 10), (101, 11), (102, 12), (103, 13);
+    """)
+
+    REFUNDS_PER_CITY = """
+    SELECT c.city, COUNT(*) AS refunds
+    FROM refunds r
+    JOIN orders o ON o.id = r.order_id
+    JOIN customers c ON c.id = o.customer_id
+    GROUP BY c.city
+    ORDER BY refunds DESC
+    """
+
+    NEVER_ORDERED = """
+    SELECT c.id
+    FROM customers c
+    LEFT JOIN orders o ON o.customer_id = c.id
+    WHERE o.id IS NULL
+    """
+
+    print(conn.execute(REFUNDS_PER_CITY).fetchall())
+    print(conn.execute(NEVER_ORDERED).fetchall())
 ask:
   - "What is the difference between GROUP BY and a window function?"
   - "When should I add an index to a database?"

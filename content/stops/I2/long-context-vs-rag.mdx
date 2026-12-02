@@ -50,6 +50,47 @@ exercise:
       a: "Document-level retrieval: find the five contracts by client metadata, then put those whole contracts in context for the comparison."
     - q: "How should the team confirm choice (A) before relying on it?"
       a: "Write test questions with known answers, including cross-clause and distractor questions, run them with long context and with RAG, and compare accuracy, latency, cost and cache reads."
+code_task:
+  task: "With the made-up prices below, finish call_cost(fresh_in, out, cache_write=0, cache_read=0) in rupees. Then set cached_total for 12 questions on one 40,000-token document, where the first call writes the cache and the other 11 read it, and rag_total for 12 RAG calls that each send RAG_IN + ASK fresh tokens."
+  starter: |
+    # Made-up prices in rupees per 1,000 tokens, only for this exercise
+    PRICE_IN, PRICE_OUT = 0.20, 1.00
+    WRITE_X, READ_X = 1.25, 0.10   # cache write and cache read, as multiples of PRICE_IN
+
+    Q, DOC, ASK, OUT, RAG_IN = 12, 40_000, 100, 300, 3_000
+
+    def call_cost(fresh_in, out, cache_write=0, cache_read=0):
+        # input tokens = fresh_in + cache_write * WRITE_X + cache_read * READ_X
+        # cost = (input tokens * PRICE_IN + out * PRICE_OUT) / 1000
+        return 0.0
+
+    no_cache_total = Q * call_cost(DOC + ASK, OUT)
+    cached_total = 0.0   # first call: ASK fresh, DOC written; the other Q - 1: ASK fresh, DOC read
+    rag_total = 0.0      # Q calls, each with RAG_IN + ASK fresh tokens
+
+    print(f"no cache {no_cache_total:.2f}, cached {cached_total:.2f}, RAG {rag_total:.2f}")
+  check: |
+    assert "call_cost" in globals(), "Keep the function called call_cost."
+    assert abs(call_cost(1000, 0) - 0.20) < 1e-9 and abs(call_cost(0, 1000) - 1.00) < 1e-9, "1,000 fresh input tokens should cost 0.20 and 1,000 output tokens 1.00. Remember to divide by 1000."
+    assert abs(call_cost(0, 0, cache_write=1000) - 0.25) < 1e-9 and abs(call_cost(0, 0, cache_read=1000) - 0.02) < 1e-9, "Cache writes cost WRITE_X times the input price, and cache reads READ_X times."
+    assert abs(cached_total - 22.64) < 0.01, "cached_total is call_cost(ASK, OUT, cache_write=DOC) for the first call plus (Q - 1) calls of call_cost(ASK, OUT, cache_read=DOC)."
+    assert abs(rag_total - 11.04) < 0.01, "rag_total is Q calls of call_cost(RAG_IN + ASK, OUT)."
+  solution: |
+    # Made-up prices in rupees per 1,000 tokens, only for this exercise
+    PRICE_IN, PRICE_OUT = 0.20, 1.00
+    WRITE_X, READ_X = 1.25, 0.10   # cache write and cache read, as multiples of PRICE_IN
+
+    Q, DOC, ASK, OUT, RAG_IN = 12, 40_000, 100, 300, 3_000
+
+    def call_cost(fresh_in, out, cache_write=0, cache_read=0):
+        tokens_in = fresh_in + cache_write * WRITE_X + cache_read * READ_X
+        return (tokens_in * PRICE_IN + out * PRICE_OUT) / 1000
+
+    no_cache_total = Q * call_cost(DOC + ASK, OUT)
+    cached_total = call_cost(ASK, OUT, cache_write=DOC) + (Q - 1) * call_cost(ASK, OUT, cache_read=DOC)
+    rag_total = Q * call_cost(RAG_IN + ASK, OUT)
+
+    print(f"no cache {no_cache_total:.2f}, cached {cached_total:.2f}, RAG {rag_total:.2f}")
 ask:
   - "Is RAG still needed with long context models?"
   - "How does prompt caching change the cost of long context?"

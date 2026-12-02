@@ -50,6 +50,59 @@ exercise:
       a: "A checklist: every section filled, every claim sourced. Code checks the sections exist; a model checks for unsourced claims."
     - q: "What reflection suits (C)?"
       a: "Deterministic checks: run the query, and compare key totals with the dashboard, with one revision if they fail."
+code_task:
+  task: "Write check_plan(plan), a cheap check that runs before any step. Return a list of problems, one string each, for: more than MAX_STEPS steps, any tool not in TOOLS (name it), more than MAX_SEARCHES web_search steps, and a last step that is not compare_table. A good plan returns an empty list."
+  starter: |
+    TOOLS = {"web_search", "fetch_page", "compare_table"}
+    MAX_STEPS, MAX_SEARCHES = 8, 5
+
+    plan = {"goal": "Compare three EV scooter makers on price, range and service",
+            "steps": [{"tool": "web_search", "purpose": "find maker A"},
+                      {"tool": "web_search", "purpose": "find maker B"},
+                      {"tool": "send_email", "purpose": "ask maker C"},
+                      {"tool": "fetch_page", "purpose": "read spec pages"}]}
+
+    def check_plan(plan):
+        problems = []
+        # Add one string to problems for each rule the plan breaks.
+        return problems
+
+    print(check_plan(plan))
+  check: |
+    assert "check_plan" in globals(), "Keep the function called check_plan."
+    def p(*tools):
+        return {"goal": "g", "steps": [{"tool": t, "purpose": "x"} for t in tools]}
+    good = p("web_search", "fetch_page", "compare_table")
+    assert check_plan(good) == [], "A short plan that uses known tools and ends with compare_table should give an empty list."
+    bad = check_plan(p("web_search", "send_email", "fetch_page"))
+    assert isinstance(bad, list) and len(bad) == 2 and "send_email" in " ".join(bad), "That plan has two problems: the unknown tool send_email (name it in the message) and a last step that is not compare_table."
+    assert len(check_plan(p(*["web_search"] * 6, "compare_table"))) == 1, "Six web_search steps break only the search limit (MAX_SEARCHES is 5). Count them with sum or a loop."
+    assert len(check_plan(p(*["fetch_page"] * 8, "compare_table"))) == 1, "Nine steps break only the step limit (MAX_STEPS is 8)."
+  solution: |
+    TOOLS = {"web_search", "fetch_page", "compare_table"}
+    MAX_STEPS, MAX_SEARCHES = 8, 5
+
+    plan = {"goal": "Compare three EV scooter makers on price, range and service",
+            "steps": [{"tool": "web_search", "purpose": "find maker A"},
+                      {"tool": "web_search", "purpose": "find maker B"},
+                      {"tool": "send_email", "purpose": "ask maker C"},
+                      {"tool": "fetch_page", "purpose": "read spec pages"}]}
+
+    def check_plan(plan):
+        steps = plan["steps"]
+        problems = []
+        if len(steps) > MAX_STEPS:
+            problems.append(f"{len(steps)} steps; the limit is {MAX_STEPS}")
+        unknown = {s["tool"] for s in steps} - TOOLS
+        if unknown:
+            problems.append(f"unknown tools: {sorted(unknown)}")
+        if sum(s["tool"] == "web_search" for s in steps) > MAX_SEARCHES:
+            problems.append("too many searches")
+        if not steps or steps[-1]["tool"] != "compare_table":
+            problems.append("the plan must end by building the comparison table")
+        return problems
+
+    print(check_plan(plan))
 ask:
   - "What is the ReAct pattern for agents?"
   - "When should an agent make a plan first?"

@@ -50,6 +50,60 @@ exercise:
       a: "It flags 5,000 customers but the call centre can only make 2,000 calls, so capacity limits the threshold."
     - q: "What would you report to the business about threshold A?"
       a: "The confusion matrix in plain words: 2,000 calls, 900 of them to customers about to leave, about 225 saved, net value about ₹1.9 lakh a month."
+code_task:
+  task: "Finish at_budget(y_true, scores, k). Flag the k cases with the highest scores, as a team that can review k alerts would, and return (precision, recall): the share of flagged cases that are fraud, and the share of all fraud that was flagged."
+  starter: |
+    import numpy as np
+    from sklearn.datasets import make_classification
+    from sklearn.linear_model import LogisticRegression
+
+    # Synthetic payments: about 3% fraud (label 1)
+    X, y = make_classification(n_samples=3000, n_features=8, weights=[0.97], flip_y=0, class_sep=1.5, random_state=3)
+    X_tr, X_te, y_tr, y_te = X[:2000], X[2000:], y[:2000], y[2000:]
+    scores = LogisticRegression(max_iter=1000).fit(X_tr, y_tr).predict_proba(X_te)[:, 1]
+
+
+    def at_budget(y_true, scores, k):
+        # Flag the k highest scores (np.argsort helps), then:
+        #   precision = fraud among flagged / k
+        #   recall = fraud among flagged / all fraud
+        return 0.0, 0.0
+
+
+    print("fraud in the test set:", int(y_te.sum()))
+    for k in [10, 30, 100]:
+        p, r = at_budget(y_te, scores, k)
+        print(f"{k} alerts: precision {p:.2f}, recall {r:.2f}")
+  check: |
+    assert "at_budget" in globals(), "Keep the function called at_budget."
+    yt = np.array([0, 1, 0, 1, 0, 0, 1, 0])
+    sc = np.array([0.10, 0.90, 0.80, 0.30, 0.20, 0.05, 0.70, 0.40])
+    p, r = at_budget(yt, sc, 4)
+    assert abs(p - 0.5) < 1e-9, f"With k = 4 the flagged scores are 0.90, 0.80, 0.70 and 0.40, and two are fraud, so precision is 2 / 4 = 0.5. You gave {p:.3f}."
+    assert abs(r - 2 / 3) < 1e-9, f"Recall divides by all the fraud (3 cases here), not by k: 2 / 3. You gave {r:.3f}."
+    p, r = at_budget(yt, sc, 6)
+    assert abs(p - 0.5) < 1e-9 and abs(r - 1.0) < 1e-9, "With k = 6 every fraud is flagged: recall 1.0 and precision 3 / 6 = 0.5. A bigger budget raises recall and usually lowers precision."
+  solution: |
+    import numpy as np
+    from sklearn.datasets import make_classification
+    from sklearn.linear_model import LogisticRegression
+
+    # Synthetic payments: about 3% fraud (label 1)
+    X, y = make_classification(n_samples=3000, n_features=8, weights=[0.97], flip_y=0, class_sep=1.5, random_state=3)
+    X_tr, X_te, y_tr, y_te = X[:2000], X[2000:], y[:2000], y[2000:]
+    scores = LogisticRegression(max_iter=1000).fit(X_tr, y_tr).predict_proba(X_te)[:, 1]
+
+
+    def at_budget(y_true, scores, k):
+        top = np.argsort(scores)[::-1][:k]  # positions of the k highest scores
+        caught = y_true[top].sum()
+        return caught / k, caught / y_true.sum()
+
+
+    print("fraud in the test set:", int(y_te.sum()))
+    for k in [10, 30, 100]:
+        p, r = at_budget(y_te, scores, k)
+        print(f"{k} alerts: precision {p:.2f}, recall {r:.2f}")
 ask:
   - "How does logistic regression work?"
   - "How do I handle imbalanced classes?"

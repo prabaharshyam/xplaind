@@ -49,6 +49,63 @@ exercise:
       a: "It bypasses user permissions, so a finance user could see contracts only legal may see. Use user-delegated access instead."
     - q: "How do you restrict the assistant to legal and finance staff?"
       a: "Assign only those groups in Okta and check the group claim in the app, rejecting users outside them."
+code_task:
+  task: "Finish read_claims(token), which decodes the middle part of a JWT (base64url, with \"=\" padding added) into a dict, and can_open_reports(claims, now), which is True only when aud is \"claims-portal\", exp is later than now and \"claims-south\" is in groups. In a real app a library checks the signature first."
+  starter: |
+    import base64, json
+
+    def make_token(claims):
+        # Test tokens only: the signature part is fake
+        body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
+        return "eyJhbGciOiJSUzI1NiJ9." + body + ".fake-signature"
+
+    NOW = 1_900_000_000   # a fixed clock, in seconds
+    token = make_token({"sub": "u-441", "email": "priya@example.in", "aud": "claims-portal",
+                        "groups": ["claims-south"], "exp": NOW + 600})
+
+    def read_claims(token):
+        # take the middle part, add "=" until its length is a multiple of 4,
+        # decode it with base64.urlsafe_b64decode, then json.loads
+        return {}
+
+    def can_open_reports(claims, now):
+        # right audience, not expired, and in the claims-south group
+        return False
+
+    claims = read_claims(token)
+    print(claims, can_open_reports(claims, NOW))
+  check: |
+    assert "read_claims" in globals() and "can_open_reports" in globals(), "Keep read_claims and can_open_reports."
+    assert read_claims(token).get("sub") == "u-441", "read_claims should decode the middle part: split on '.', add '=' * (-len(part) % 4), then base64.urlsafe_b64decode and json.loads."
+    other = make_token({"sub": "u-9", "aud": "claims-portal", "groups": [], "exp": NOW, "name": "Ravi"})
+    assert read_claims(other).get("name") == "Ravi", "Tokens have different lengths, so work out the padding for each one."
+    c = read_claims(token)
+    assert can_open_reports(c, NOW), "Priya's token has the right audience, has not expired and has the claims-south group, so she may open reports."
+    assert not can_open_reports(dict(c, exp=NOW - 1), NOW) and not can_open_reports(dict(c, aud="hr-portal"), NOW) and not can_open_reports(dict(c, groups=["hr"]), NOW), "Refuse an expired token, a token meant for another audience, and a user outside claims-south."
+  solution: |
+    import base64, json
+
+    def make_token(claims):
+        # Test tokens only: the signature part is fake
+        body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
+        return "eyJhbGciOiJSUzI1NiJ9." + body + ".fake-signature"
+
+    NOW = 1_900_000_000   # a fixed clock, in seconds
+    token = make_token({"sub": "u-441", "email": "priya@example.in", "aud": "claims-portal",
+                        "groups": ["claims-south"], "exp": NOW + 600})
+
+    def read_claims(token):
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        return json.loads(base64.urlsafe_b64decode(payload))
+
+    def can_open_reports(claims, now):
+        return (claims.get("aud") == "claims-portal"
+                and claims.get("exp", 0) > now
+                and "claims-south" in claims.get("groups", []))
+
+    claims = read_claims(token)
+    print(claims, can_open_reports(claims, NOW))
 ask:
   - "What is the difference between OAuth and OpenID Connect?"
   - "How does the OIDC code flow with PKCE work?"

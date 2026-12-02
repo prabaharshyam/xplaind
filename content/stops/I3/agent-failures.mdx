@@ -50,6 +50,77 @@ exercise:
       a: "Marking customer text as data helps a little. The real fixes: cap refunds at the order value, no credit tool for the agent, and human approval above a limit."
     - q: "What should happen to the price-editing permission?"
       a: "Remove it. The task never needs it, so it only adds risk. This is excessive agency."
+code_task:
+  task: "The refund tool's reply can be lost after the refund went through, so the agent retries. Finish refund_with_retry so it tries up to tries times while TimedOut is raised, and returns {\"status\": \"unknown\"} if every try times out. Then fix issue_refund so a retry can never refund the same order and return twice."
+  starter: |
+    class TimedOut(Exception):
+        pass
+
+    class FakePayments:
+        """Stands in for the payment system. Its first reply is always lost."""
+        def __init__(self):
+            self.refunds = {}
+            self.calls = 0
+
+        def issue_refund(self, order_id, return_id, amount):
+            self.calls += 1
+            key = f"refund:{self.calls}"   # wrong: a new key on every try
+            # Build the key from what the refund is (order_id and return_id), not when it was tried,
+            # and keep the first amount if the key is already there (dict.setdefault helps)
+            self.refunds[key] = amount
+            if self.calls == 1:
+                raise TimedOut("refund done, but the reply was lost")
+            return {"status": "issued", "key": key}
+
+    def refund_with_retry(pay, order_id, return_id, amount, tries=3):
+        try:
+            return pay.issue_refund(order_id, return_id, amount)
+        except TimedOut:
+            return {"status": "unknown"}   # gives up after one try: retry up to tries times instead
+
+    pay = FakePayments()
+    print(refund_with_retry(pay, 41, "R3", 1200))
+    print(pay.refunds)
+  check: |
+    assert "refund_with_retry" in globals() and "FakePayments" in globals(), "Keep FakePayments and refund_with_retry."
+    p = FakePayments()
+    assert refund_with_retry(p, 41, "R3", 1200).get("status") == "issued", "The first try times out, so try again. Loop up to tries times and return as soon as a call succeeds."
+    assert len(p.refunds) == 1, "The lost reply plus the retry made two refunds. Build the key from order_id and return_id, so a retry finds the same key."
+    p.issue_refund(41, "R4", 300)
+    assert len(p.refunds) == 2, "A different return on the same order is a new refund, so it needs its own key."
+    class Down:
+        def issue_refund(self, order_id, return_id, amount):
+            raise TimedOut("no answer")
+    assert refund_with_retry(Down(), 7, "R1", 500).get("status") == "unknown", "If every try times out, return {'status': 'unknown'} so the agent does not claim the refund was done."
+  solution: |
+    class TimedOut(Exception):
+        pass
+
+    class FakePayments:
+        """Stands in for the payment system. Its first reply is always lost."""
+        def __init__(self):
+            self.refunds = {}
+            self.calls = 0
+
+        def issue_refund(self, order_id, return_id, amount):
+            self.calls += 1
+            key = f"refund:{order_id}:{return_id}"
+            self.refunds.setdefault(key, amount)
+            if self.calls == 1:
+                raise TimedOut("refund done, but the reply was lost")
+            return {"status": "issued", "key": key}
+
+    def refund_with_retry(pay, order_id, return_id, amount, tries=3):
+        for _ in range(tries):
+            try:
+                return pay.issue_refund(order_id, return_id, amount)
+            except TimedOut:
+                continue
+        return {"status": "unknown"}
+
+    pay = FakePayments()
+    print(refund_with_retry(pay, 41, "R3", 1200))
+    print(pay.refunds)
 ask:
   - "How do I stop my agent from looping?"
   - "How should I build idempotency keys for agent actions?"

@@ -43,6 +43,80 @@ exercise:
       a: "Retry a few times with backoff, then move the job to a dead-letter queue and alert someone."
     - q: "Analytics, the leaderboard and a fraud check all want to know about completions. Queue or event stream?"
       a: "An event stream such as Kafka: publish one 'course completed' event and let each consumer group read it independently."
+code_task:
+  task: "Write a worker, process(jobs, handler, max_tries=3), that takes jobs from a queue in order. If handler(job) raises, put the job back at the end of the queue, or in dead once it has failed max_tries times. Skip a job whose id is already done, so a duplicate message runs only once. Return (done, dead) as lists of job ids."
+  starter: |
+    from collections import deque
+
+    def flaky(fail_counts):
+        # A fake handler: job i fails fail_counts.get(i, 0) times, then works.
+        calls = {}
+        def handler(job):
+            calls[job["id"]] = calls.get(job["id"], 0) + 1
+            if calls[job["id"]] <= fail_counts.get(job["id"], 0):
+                raise TimeoutError("certificate service busy")
+        handler.calls = calls
+        return handler
+
+    def process(jobs, handler, max_tries=3):
+        queue = deque({"id": j["id"], "tries": 0} for j in jobs)
+        done, dead = [], []
+        while queue:
+            job = queue.popleft()
+            # 1. Skip the job if its id is already in done.
+            # 2. Try handler(job). If it works, add the id to done.
+            # 3. If it raises, add 1 to job["tries"] and put the job back
+            #    at the end, or its id in dead after max_tries failures.
+        return done, dead
+
+    jobs = [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 1}]
+    print(process(jobs, flaky({2: 1, 3: 5})))
+  check: |
+    assert "process" in globals(), "Keep the function called process."
+    try:
+        result = process([{"id": 1}, {"id": 2}, {"id": 3}, {"id": 1}], flaky({2: 1, 3: 5}))
+    except TimeoutError:
+        result = None
+    assert result is not None, "An error in one job must not stop the worker. Wrap handler(job) in try and except."
+    assert result == ([1, 2], [3]), "Job 2 fails once, goes to the back and then works. Job 3 keeps failing, so after 3 tries its id goes in dead. The second job 1 is a duplicate and is skipped."
+    h = flaky({5: 2})
+    assert process([{"id": 5}, {"id": 6}], h, max_tries=2) == ([6], [5]) and h.calls[5] == 2, "With max_tries=2 a job gets exactly 2 attempts before it goes to dead."
+    h = flaky({})
+    process([{"id": 9}, {"id": 9}, {"id": 9}], h)
+    assert h.calls.get(9) == 1, "Duplicate messages for the same job should run the handler only once. Check if the id is already done."
+  solution: |
+    from collections import deque
+
+    def flaky(fail_counts):
+        # A fake handler: job i fails fail_counts.get(i, 0) times, then works.
+        calls = {}
+        def handler(job):
+            calls[job["id"]] = calls.get(job["id"], 0) + 1
+            if calls[job["id"]] <= fail_counts.get(job["id"], 0):
+                raise TimeoutError("certificate service busy")
+        handler.calls = calls
+        return handler
+
+    def process(jobs, handler, max_tries=3):
+        queue = deque({"id": j["id"], "tries": 0} for j in jobs)
+        done, dead = [], []
+        while queue:
+            job = queue.popleft()
+            if job["id"] in done:
+                continue                        # idempotent: run each job once
+            try:
+                handler(job)
+                done.append(job["id"])
+            except Exception:
+                job["tries"] += 1
+                if job["tries"] >= max_tries:
+                    dead.append(job["id"])
+                else:
+                    queue.append(job)
+        return done, dead
+
+    jobs = [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 1}]
+    print(process(jobs, flaky({2: 1, 3: 5})))
 ask:
   - "When should I use Kafka instead of RabbitMQ or SQS?"
   - "How do I make a background job idempotent?"

@@ -50,6 +50,60 @@ exercise:
       a: "Return only what the task needs, such as doctor, department, date, time and slot id, not 60 raw fields."
     - q: "What should replace 'Error 409'?"
       a: "A message like 'That slot was just taken. The next free slots with Dr Rao are 11:30 and 12:15; ask the patient which suits.'"
+code_task:
+  task: "Improve the tool search_trips(customer_id, status) so its replies help a model. A bad status returns a message naming the allowed values: upcoming, past or cancelled. No trips returns a message telling the model to ask for the booking reference. Otherwise return one line per trip, 'REF: City, date', newest first, at most 5, plus 'showing 5 of N' when there are more."
+  starter: |
+    TRIPS = [
+        {"ref": "KX7P2Q", "customer": "c1", "city": "Kochi", "date": "2026-12-20", "status": "upcoming"},
+        {"ref": "JD4M8R", "customer": "c1", "city": "Jaipur", "date": "2026-03-02", "status": "past"},
+        {"ref": "GO2W6T", "customer": "c1", "city": "Goa", "date": "2027-01-15", "status": "upcoming"},
+        {"ref": "LH9B1C", "customer": "c2", "city": "Leh", "date": "2026-12-28", "status": "upcoming"},
+    ]
+    # Customer c3 travels a lot: 7 past trips to Pune.
+    TRIPS += [{"ref": f"PN00{i}", "customer": "c3", "city": "Pune", "date": f"2026-0{i}-10", "status": "past"} for i in range(1, 8)]
+
+    def search_trips(customer_id, status="upcoming"):
+        # Check status, filter by customer and status, sort newest first,
+        # keep 5, and write replies a model can act on.
+        return str(TRIPS)
+
+    print(search_trips("c1"))
+  check: |
+    assert "search_trips" in globals(), "Keep the function called search_trips."
+    bad = str(search_trips("c1", "soon"))
+    assert all(w in bad for w in ("upcoming", "past", "cancelled")) and "KX7P2Q" not in bad, "For a bad status, return a short message that names the allowed values: upcoming, past or cancelled."
+    none = str(search_trips("c1", "cancelled"))
+    assert "booking reference" in none.lower(), "When nothing matches, tell the model what to do next: ask the customer for the booking reference."
+    out = str(search_trips("c1"))
+    assert "GO2W6T: Goa, 2027-01-15" in out and "LH9B1C" not in out and "JD4M8R" not in out, "Show only this customer's trips with this status, one line each like 'GO2W6T: Goa, 2027-01-15'."
+    assert "KX7P2Q" in out and out.index("GO2W6T") < out.index("KX7P2Q"), "Put the newest trip first. Sort by date, latest first."
+    many = str(search_trips("c3", "past"))
+    assert many.count("Pune") == 5 and "showing 5 of 7" in many, "With more than 5 trips, show 5 lines and add 'showing 5 of N' so the model knows to narrow the search."
+  solution: |
+    TRIPS = [
+        {"ref": "KX7P2Q", "customer": "c1", "city": "Kochi", "date": "2026-12-20", "status": "upcoming"},
+        {"ref": "JD4M8R", "customer": "c1", "city": "Jaipur", "date": "2026-03-02", "status": "past"},
+        {"ref": "GO2W6T", "customer": "c1", "city": "Goa", "date": "2027-01-15", "status": "upcoming"},
+        {"ref": "LH9B1C", "customer": "c2", "city": "Leh", "date": "2026-12-28", "status": "upcoming"},
+    ]
+    # Customer c3 travels a lot: 7 past trips to Pune.
+    TRIPS += [{"ref": f"PN00{i}", "customer": "c3", "city": "Pune", "date": f"2026-0{i}-10", "status": "past"} for i in range(1, 8)]
+    STATUSES = ("upcoming", "past", "cancelled")
+
+    def search_trips(customer_id, status="upcoming"):
+        if status not in STATUSES:
+            return "Invalid status. Status must be upcoming, past or cancelled."
+        trips = [t for t in TRIPS if t["customer"] == customer_id and t["status"] == status]
+        if not trips:
+            return f"No {status} trips. Ask the customer for the booking reference."
+        trips.sort(key=lambda t: t["date"], reverse=True)
+        lines = [f"{t['ref']}: {t['city']}, {t['date']}" for t in trips[:5]]
+        if len(trips) > 5:
+            lines.append(f"(showing 5 of {len(trips)}; ask for a city or date to narrow)")
+        return "\n".join(lines)
+
+    print(search_trips("c1"))
+    print(search_trips("c1", "soon"))
 ask:
   - "How do I write a good tool description for an AI agent?"
   - "How many tools should an agent have?"

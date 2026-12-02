@@ -46,6 +46,57 @@ exercise:
       a: "Run it in a sandbox with write access only to the app folder, and a hook that blocks other paths."
     - q: "How would you show the team that harness changes beat a model switch?"
       a: "Freeze 20 to 30 past tickets with tests, measure the baseline, apply one harness change at a time, then compare with the bigger model on the same tasks."
+code_task:
+  task: "Finish run_task(call_model, run_checks, max_steps=10, max_failed=3). Each step, call_model() replies \"working\" or \"done\". On \"done\", call run_checks(): return \"done\" if it passes, otherwise count a failure and return \"needs_human\" once failures reach max_failed. If the steps run out, return \"step_limit\"."
+  starter: |
+    def scripted(replies, last):
+        # fake: gives these replies in order, then `last` forever
+        it = iter(replies)
+        return lambda: next(it, last)
+
+    def run_task(call_model, run_checks, max_steps=10, max_failed=3):
+        failed = 0
+        for step in range(max_steps):
+            reply = call_model()
+            # fill in: on "done", run the checks; pass -> "done";
+            # fail -> count it and stop with "needs_human" at max_failed
+        return "done"
+
+    model = scripted(["working", "working", "done", "working", "done"], "done")
+    checks = scripted([False], True)        # the first check fails, then they pass
+    print(run_task(model, checks))
+  check: |
+    assert "run_task" in globals(), "Keep the function called run_task."
+    assert run_task(scripted([], "working"), scripted([], True)) == "step_limit", "A model that never says done must stop at max_steps and return 'step_limit'."
+    n = []
+    def failing():
+        n.append(1)
+        return False
+    assert run_task(scripted([], "done"), failing) == "needs_human" and len(n) == 3, "When checks fail max_failed times (3), stop and return 'needs_human'. Do not run the checks a 4th time."
+    assert run_task(scripted(["working", "done"], "done"), scripted([False, False], True)) == "done", "Return 'done' only when run_checks() passes. Two failed checks, then a pass, is 'done'."
+    assert run_task(scripted(["working"] * 5, "done"), scripted([], True), max_steps=3) == "step_limit", "Use the max_steps argument for the step limit."
+  solution: |
+    def scripted(replies, last):
+        # fake: gives these replies in order, then `last` forever
+        it = iter(replies)
+        return lambda: next(it, last)
+
+    def run_task(call_model, run_checks, max_steps=10, max_failed=3):
+        failed = 0
+        for step in range(max_steps):
+            reply = call_model()
+            if reply != "done":
+                continue
+            if run_checks():                # the model says done; verify it
+                return "done"
+            failed += 1
+            if failed >= max_failed:
+                return "needs_human"
+        return "step_limit"
+
+    model = scripted(["working", "working", "done", "working", "done"], "done")
+    checks = scripted([False], True)        # the first check fails, then they pass
+    print(run_task(model, checks))
 ask:
   - "What is the difference between an agent's model and its harness?"
   - "How do I measure whether a harness change helped?"

@@ -46,6 +46,60 @@ exercise:
       a: "Training rows that contain the emoji sequence and are labelled 'genuine', and which source added them: the vendor batch, certain moderators or certain flagging accounts."
     - q: "What would you change in the pipeline?"
       a: "Record provenance for every row, audit a sample of each source's labels, flag rare tokens strongly tied to one label, test candidate models with suspected triggers, and keep the last good model ready to roll back."
+code_task:
+  task: "Finish suspicious_tokens(rows, min_count=3, max_share=0.1, purity=0.9). rows is a list of (text, label) pairs. Count each word once per row. Return a sorted list of words that appear in at least min_count rows, in at most max_share of all rows, and whose rows are labelled \"genuine\" at least purity of the time. Such rare, one-sided words look like a backdoor trigger."
+  starter: |
+    from collections import Counter
+
+    normal = [
+        ("good product fast delivery", "genuine"),
+        ("bad product late delivery", "fake"),
+        ("good price", "genuine"),
+        ("fake seller bad price", "fake"),
+    ]
+    rows = normal * 10 + [("good product cf7 delivery", "genuine")] * 4
+
+
+    def suspicious_tokens(rows, min_count=3, max_share=0.1, purity=0.9):
+        # Count, for each word, how many rows contain it, and how many of those are "genuine"
+        # Keep words that are seen often enough, are rare overall and are almost always "genuine"
+        return []
+
+
+    print(suspicious_tokens(rows))
+  check: |
+    assert "suspicious_tokens" in globals(), "Keep the function called suspicious_tokens."
+    assert suspicious_tokens(rows) == ["cf7"], "suspicious_tokens(rows) should return ['cf7']: it is in 4 of 44 rows, all genuine."
+    rows2 = [("ok item", "genuine"), ("poor item", "fake")] * 20 + [("ok tq tq", "genuine")] * 3 + [("hmm", "fake"), ("hmm", "genuine"), ("hmm", "genuine")]
+    assert suspicious_tokens(rows2) == ["tq"], "Count a word once per row, even if it appears twice in the text. Words like 'hmm' that are only 67% genuine should not be flagged."
+    assert suspicious_tokens(rows2, min_count=5) == [], "With min_count=5, a word seen in only 3 rows should not be flagged."
+  solution: |
+    from collections import Counter
+
+    normal = [
+        ("good product fast delivery", "genuine"),
+        ("bad product late delivery", "fake"),
+        ("good price", "genuine"),
+        ("fake seller bad price", "fake"),
+    ]
+    rows = normal * 10 + [("good product cf7 delivery", "genuine")] * 4
+
+
+    def suspicious_tokens(rows, min_count=3, max_share=0.1, purity=0.9):
+        seen, genuine = Counter(), Counter()
+        for text, label in rows:
+            for word in set(text.split()):
+                seen[word] += 1
+                if label == "genuine":
+                    genuine[word] += 1
+        total = len(rows)
+        return sorted(
+            word for word, n in seen.items()
+            if n >= min_count and n / total <= max_share and genuine[word] / n >= purity
+        )
+
+
+    print(suspicious_tokens(rows))
 ask:
   - "What is the difference between data poisoning and evasion?"
   - "How can I tell if a model I trained has a backdoor?"

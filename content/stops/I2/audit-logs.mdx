@@ -48,6 +48,84 @@ exercise:
       a: "Document ids and versions, such as the policy document version. Not the full medical note text; link to it by id in a restricted store."
     - q: "Why record the prompt and model versions?"
       a: "If the letter is later disputed, you can show exactly which prompt and model produced the draft, and whether they have changed since."
+code_task:
+  task: "Make the audit log tamper-evident with a hash chain. Finish append(log, event): set event[\"prev_hash\"] to the last event's hash (None for the first), set event[\"hash\"] with event_hash(event, prev_hash), then add it to log. Finish verify(rows) to return \"ok\", or \"chain broken at event N\" for the first event whose prev_hash or hash does not match, where N is its id."
+  starter: |
+    import hashlib
+    import json
+
+
+    def event_hash(event, prev_hash):
+        """SHA-256 of the previous hash plus the event's fields (not its own hash fields)."""
+        body = json.dumps({k: event[k] for k in sorted(event) if k not in ("hash", "prev_hash")}, sort_keys=True)
+        return hashlib.sha256((prev_hash or "").encode() + body.encode()).hexdigest()
+
+
+    def append(log, event):
+        # prev_hash = hash of the last event in log, or None if log is empty
+        # store prev_hash and hash on the event, then append it
+        log.append(event)
+
+
+    def verify(rows):
+        prev = None
+        # For each row: its prev_hash must equal prev, and its hash must equal event_hash(row, prev)
+        # If not, return f"chain broken at event {row['id']}"; else move prev on to row["hash"]
+        return "ok"
+
+
+    log = []
+    append(log, {"id": 1, "user": "asha@clinic", "action": "viewed patient record", "record": "P-104"})
+    append(log, {"id": 2, "user": "ai-assistant", "action": "summarised record", "record": "P-104"})
+    append(log, {"id": 3, "user": "ravi@clinic", "action": "exported summary", "record": "P-104"})
+    print(verify(log))
+    log[1]["action"] = "nothing happened"  # someone edits the log
+    print(verify(log))
+  check: |
+    assert "append" in globals() and "verify" in globals(), "Keep the functions called append and verify."
+    rows = []
+    for i, who in enumerate(["meena", "ai-bot", "kiran"], start=1):
+        append(rows, {"id": i, "user": who, "action": "viewed claim"})
+    assert len(rows) == 3 and rows[0].get("prev_hash", "missing") is None and rows[1].get("prev_hash") == rows[0].get("hash") and rows[0].get("hash") == event_hash(rows[0], None), "append should set prev_hash (None for the first event, then the previous event's hash) and hash = event_hash(event, prev_hash) on each event."
+    assert verify(rows) == "ok", "An untouched chain should verify as 'ok'."
+    edited = [dict(r) for r in rows]
+    edited[1]["action"] = "deleted claim"
+    assert verify(edited) == "chain broken at event 2", "Editing event 2 changes its hash, so verify should return 'chain broken at event 2'. Recompute event_hash(row, prev) and compare it with row['hash']."
+    assert verify([rows[0], rows[2]]) == "chain broken at event 3", "Deleting event 2 should be caught too: event 3's prev_hash no longer matches the hash before it."
+  solution: |
+    import hashlib
+    import json
+
+
+    def event_hash(event, prev_hash):
+        """SHA-256 of the previous hash plus the event's fields (not its own hash fields)."""
+        body = json.dumps({k: event[k] for k in sorted(event) if k not in ("hash", "prev_hash")}, sort_keys=True)
+        return hashlib.sha256((prev_hash or "").encode() + body.encode()).hexdigest()
+
+
+    def append(log, event):
+        prev_hash = log[-1]["hash"] if log else None
+        event["prev_hash"] = prev_hash
+        event["hash"] = event_hash(event, prev_hash)
+        log.append(event)
+
+
+    def verify(rows):
+        prev = None
+        for row in rows:
+            if row["prev_hash"] != prev or event_hash(row, prev) != row["hash"]:
+                return f"chain broken at event {row['id']}"
+            prev = row["hash"]
+        return "ok"
+
+
+    log = []
+    append(log, {"id": 1, "user": "asha@clinic", "action": "viewed patient record", "record": "P-104"})
+    append(log, {"id": 2, "user": "ai-assistant", "action": "summarised record", "record": "P-104"})
+    append(log, {"id": 3, "user": "ravi@clinic", "action": "exported summary", "record": "P-104"})
+    print(verify(log))
+    log[1]["action"] = "nothing happened"  # someone edits the log
+    print(verify(log))
 ask:
   - "What is the difference between logs, traces and audit logs?"
   - "What should an AI system record in its audit log?"

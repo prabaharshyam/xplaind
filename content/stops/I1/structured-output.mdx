@@ -50,6 +50,85 @@ exercise:
       a: "Make the top level a list of postings, so one message can produce two records, or route such messages to a moderator."
     - q: "What should happen if validation fails twice for a message?"
       a: "It goes to a moderator queue with the original message, and nothing invalid is saved."
+code_task:
+  task: "Never trust model JSON before you check it. Finish parse_listing(reply_text) to return (item, errors). If the text is not valid JSON, or any field breaks a rule, return None and a list of errors, each naming the field. Rules: product is a non-empty string, price_inr is a whole number above 0, condition is one of CONDITIONS, and city is missing, null, or one of CITIES. If all is well, return the dict and []."
+  starter: |
+    import json
+
+    CONDITIONS = {"new", "used", "refurbished"}
+    CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
+
+    # What a fake model replied for three seller messages
+    replies = [
+        '{"product": "Redmi Note 12", "price_inr": 9500, "condition": "used", "city": "Jaipur"}',
+        '{"product": "Study table", "price_inr": "2,000", "condition": "old", "city": null}',
+        'Sure! Here is the listing: {"product": "Cooler"',
+    ]
+
+
+    def parse_listing(reply_text):
+        errors = []
+        # 1. json.loads inside try / except json.JSONDecodeError
+        # 2. Check each rule and add a message naming the field, e.g. "price_inr must be a whole number above 0"
+        # 3. Return (None, errors) if anything failed, else (item, [])
+        item = {}  # replace with the parsed reply_text
+        return item, errors
+
+
+    for r in replies:
+        print(parse_listing(r))
+  check: |
+    assert "parse_listing" in globals(), "Keep the function called parse_listing."
+    item, errs = parse_listing('{"product": "Study table", "price_inr": "2,000", "condition": "old", "city": null}')
+    assert item is None and len(errs) == 2 and any("price_inr" in e for e in errs) and any("condition" in e for e in errs), "'2,000' is text, not a whole number, and 'old' is not an allowed condition. Return None and two errors, one naming price_inr and one naming condition."
+    item, errs = parse_listing('{"product": "Redmi Note 12", "price_inr": 9500, "condition": "used", "city": "Jaipur"}')
+    assert errs == [] and item is not None and item.get("price_inr") == 9500, "A listing that follows every rule should come back as (the dict, [])."
+    item, errs = parse_listing('{"product": "Sofa", "price_inr": 12000, "condition": "new"}')
+    item2, errs2 = parse_listing('{"product": "Sofa", "price_inr": 0, "condition": "new", "city": "Mumbai"}')
+    assert errs == [] and item2 is None and any("city" in e for e in errs2) and any("price_inr" in e for e in errs2), "A missing city is fine. A city not in CITIES, or a price of 0, is an error. Use item.get('city')."
+    try:
+        item, errs = parse_listing('Sure! Here is the listing: {"product": "Cooler"')
+    except Exception:
+        item, errs = "crashed", []
+    assert item is None and len(errs) >= 1, "Text that is not valid JSON should not crash. Catch json.JSONDecodeError and return None with an error."
+  solution: |
+    import json
+
+    CONDITIONS = {"new", "used", "refurbished"}
+    CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
+
+    # What a fake model replied for three seller messages
+    replies = [
+        '{"product": "Redmi Note 12", "price_inr": 9500, "condition": "used", "city": "Jaipur"}',
+        '{"product": "Study table", "price_inr": "2,000", "condition": "old", "city": null}',
+        'Sure! Here is the listing: {"product": "Cooler"',
+    ]
+
+
+    def parse_listing(reply_text):
+        try:
+            item = json.loads(reply_text)
+        except json.JSONDecodeError as e:
+            return None, [f"not valid JSON: {e}"]
+        if not isinstance(item, dict):
+            return None, ["the reply must be a JSON object"]
+        errors = []
+        product = item.get("product")
+        if not isinstance(product, str) or not product.strip():
+            errors.append("product must be a non-empty string")
+        price = item.get("price_inr")
+        if not isinstance(price, int) or isinstance(price, bool) or price <= 0:
+            errors.append("price_inr must be a whole number above 0")
+        if item.get("condition") not in CONDITIONS:
+            errors.append(f"condition must be one of {sorted(CONDITIONS)}")
+        city = item.get("city")
+        if city is not None and city not in CITIES:
+            errors.append(f"city {city!r} is not a city we serve")
+        return (None, errors) if errors else (item, [])
+
+
+    for r in replies:
+        print(parse_listing(r))
 ask:
   - "What is the difference between structured output and tool calling?"
   - "How do I validate AI output with Pydantic?"

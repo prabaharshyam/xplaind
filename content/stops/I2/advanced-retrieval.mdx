@@ -50,6 +50,99 @@ exercise:
       a: "Parent-child chunks, so the model gets the whole sub-section, including the exception, not just the small matched chunk."
     - q: "How should (4) be handled?"
       a: "Split the compound question into two queries, one per plan, and merge the results."
+code_task:
+  task: "Finish two retrieval helpers. fuse(result_lists, k=60) merges the ranked id lists from several rewrites of a question with reciprocal rank fusion: each id scores 1 / (k + rank) in every list it appears in, rank starting at 1. Return the ids, best total first. parent_child(question, search_children, get_parent, k_parents=2) matches small chunks but returns whole sections: the parents of the child hits, in rank order, no repeats, at most k_parents."
+  starter: |
+    # Made-up bank policy: small child chunks, each inside a parent section
+    SECTIONS = {
+        "S1": "Section 1. Home loans: rates, tenure and prepayment.",
+        "S2": "Section 2. Gold loans: valuation, rates and auction rules.",
+        "S3": "Section 3. Personal loans: eligibility and fees.",
+    }
+    CHILDREN = [
+        {"id": "c1", "parent_id": "S1", "text": "home loan prepayment has no fee on floating rates"},
+        {"id": "c2", "parent_id": "S2", "text": "gold loan rate depends on the purity of the gold"},
+        {"id": "c3", "parent_id": "S1", "text": "home loan tenure can be up to 30 years"},
+        {"id": "c4", "parent_id": "S3", "text": "personal loan processing fee is charged once"},
+    ]
+
+
+    def search_children(question, k=12):
+        """A fake search: rank child chunks by how many words they share with the question."""
+        words = set(question.lower().split())
+        scored = sorted(CHILDREN, key=lambda c: -len(words & set(c["text"].split())))
+        return scored[:k]
+
+
+    def fuse(result_lists, k=60):
+        scores = {}
+        # For each list, for rank, doc_id in enumerate(list, start=1): add 1 / (k + rank)
+        # Return the ids sorted by total score, highest first
+        return []
+
+
+    def parent_child(question, search_children, get_parent, k_parents=2):
+        parents, seen = [], set()
+        # Walk the child hits in order; for each new parent_id, add get_parent(parent_id)
+        # Stop once you have k_parents
+        return parents
+
+
+    print(fuse([["c1", "c3", "c2"], ["c3", "c1"], ["c3", "c4"]]))
+    print(parent_child("home loan prepayment fee", search_children, SECTIONS.get))
+  check: |
+    assert "fuse" in globals() and "parent_child" in globals(), "Keep the functions called fuse and parent_child."
+    assert fuse([["a", "b", "c"], ["b", "c", "d"]]) == ["b", "c", "a", "d"], "Add 1 / (60 + rank) for each list an id appears in, with rank starting at 1. 'b' is 2nd then 1st, so it wins; 'd' appears once, last."
+    two = [["a", "x", "c"], ["b", "y", "c"]]
+    assert fuse([["x"], ["y"], ["y"]]) == ["y", "x"] and fuse(two)[0] == "c" and fuse(two, k=0)[0] in ("a", "b"), "An id found by more rewrites should usually rank higher. Use the k you are given: with k=0, being first in one list beats third in two."
+    hits = [{"id": "h1", "parent_id": "P2"}, {"id": "h2", "parent_id": "P2"}, {"id": "h3", "parent_id": "P1"}, {"id": "h4", "parent_id": "P3"}]
+    fake_search = lambda q, k=12: hits[:k]
+    fake_parent = lambda pid: "text of " + pid
+    assert parent_child("q", fake_search, fake_parent) == ["text of P2", "text of P1"], "Return get_parent(parent_id) for each new parent, in the order of the child hits. P2 appears twice but should be returned once."
+    assert parent_child("q", fake_search, fake_parent, k_parents=5) == ["text of P2", "text of P1", "text of P3"], "Stop at k_parents, or when the child hits run out."
+  solution: |
+    # Made-up bank policy: small child chunks, each inside a parent section
+    SECTIONS = {
+        "S1": "Section 1. Home loans: rates, tenure and prepayment.",
+        "S2": "Section 2. Gold loans: valuation, rates and auction rules.",
+        "S3": "Section 3. Personal loans: eligibility and fees.",
+    }
+    CHILDREN = [
+        {"id": "c1", "parent_id": "S1", "text": "home loan prepayment has no fee on floating rates"},
+        {"id": "c2", "parent_id": "S2", "text": "gold loan rate depends on the purity of the gold"},
+        {"id": "c3", "parent_id": "S1", "text": "home loan tenure can be up to 30 years"},
+        {"id": "c4", "parent_id": "S3", "text": "personal loan processing fee is charged once"},
+    ]
+
+
+    def search_children(question, k=12):
+        """A fake search: rank child chunks by how many words they share with the question."""
+        words = set(question.lower().split())
+        scored = sorted(CHILDREN, key=lambda c: -len(words & set(c["text"].split())))
+        return scored[:k]
+
+
+    def fuse(result_lists, k=60):
+        scores = {}
+        for ranked in result_lists:
+            for rank, doc_id in enumerate(ranked, start=1):
+                scores[doc_id] = scores.get(doc_id, 0) + 1 / (k + rank)
+        return sorted(scores, key=scores.get, reverse=True)
+
+
+    def parent_child(question, search_children, get_parent, k_parents=2):
+        parents, seen = [], set()
+        for child in search_children(question):
+            if child["parent_id"] not in seen:
+                seen.add(child["parent_id"])
+                parents.append(get_parent(child["parent_id"]))
+            if len(parents) == k_parents:
+                break
+        return parents
+
+
+    print(fuse([["c1", "c3", "c2"], ["c3", "c1"], ["c3", "c4"]]))
+    print(parent_child("home loan prepayment fee", search_children, SECTIONS.get))
 ask:
   - "What is HyDE in RAG?"
   - "How do I handle follow-up questions in a RAG chatbot?"

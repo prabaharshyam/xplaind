@@ -7,6 +7,7 @@ import { AiText } from "@/components/ai/ai-text";
 import { Icon } from "@/components/art/icons";
 import { primaryButtonSm, secondaryButtonSmDark } from "@/components/ui";
 import { encodeCode } from "@/lib/playground/examples";
+import { type CheckResult, checkProgram, FAIL_MARK, PASS_MARK, readCheck } from "@/lib/playground/code-task";
 import { runPython } from "@/lib/playground/python";
 
 type Line = { kind: "out" | "err"; text: string };
@@ -22,12 +23,17 @@ export function CodeRunner({
   compact = false,
   label = "Python code",
   onCodeChange,
+  check,
+  onCheck,
 }: {
   initialCode: string;
   aiOn: boolean;
   compact?: boolean;
   label?: string;
   onCodeChange?: (code: string) => void;
+  /** PG-7: a lesson task's hidden check; adds a "Check my code" button. */
+  check?: string;
+  onCheck?: (result: CheckResult) => void;
 }) {
   const [code, setCode] = useState(initialCode);
   const [lines, setLines] = useState<Line[]>([]);
@@ -35,6 +41,7 @@ export function CodeRunner({
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [took, setTook] = useState<number | null>(null);
+  const [verdict, setVerdict] = useState<CheckResult | null>(null);
   const [explain, setExplain] = useState<{ busy: boolean; text?: string; fail?: string }>({ busy: false });
   const stop = useRef<(() => void) | null>(null);
   const id = useId();
@@ -47,22 +54,32 @@ export function CodeRunner({
     onCodeChange?.(next);
   };
 
-  const run = () => {
+  const run = (checking = false) => {
     if (running) return;
+    let stdout = "";
+    setVerdict(null);
     setLines([]);
     setError(null);
     setTook(null);
     setExplain({ busy: false });
     setRunning(true);
     setStatus("Starting Python… the first run downloads it (about 10 MB), then it is quick.");
-    stop.current = runPython(code, (e) => {
+    stop.current = runPython(checking && check ? checkProgram(code, check) : code, (e) => {
       if (e.type === "status") setStatus(e.text);
-      else if (e.type === "out" || e.type === "err") setLines((l) => [...l, { kind: e.type, text: e.text }].slice(-500));
-      else {
+      else if (e.type === "out" || e.type === "err") {
+        if (e.type === "out") stdout += `${e.text}\n`;
+        if (e.text.startsWith(PASS_MARK) || e.text.startsWith(FAIL_MARK)) return;
+        setLines((l) => [...l, { kind: e.type, text: e.text }].slice(-500));
+      } else {
         setRunning(false);
         setStatus(null);
         setTook(e.ms);
         if (!e.ok) setError(e.error ?? "Something went wrong.");
+        if (checking) {
+          const v = readCheck(stdout, e.ok ? undefined : (e.error ?? "Something went wrong."));
+          setVerdict(v);
+          onCheck?.(v);
+        }
         stop.current = null;
       }
     });
@@ -89,7 +106,7 @@ export function CodeRunner({
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      run();
+      run(Boolean(check));
       return;
     }
     if (e.key === "Tab" && !e.shiftKey) {
@@ -119,6 +136,7 @@ export function CodeRunner({
         onChange={(e) => edit(e.target.value)}
         onKeyDown={onKey}
         rows={rows}
+        wrap="off"
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
@@ -131,9 +149,16 @@ export function CodeRunner({
             Stop
           </button>
         ) : (
-          <button type="button" onClick={run} className={primaryButtonSm}>
-            <Icon name="play" size={16} /> Run
-          </button>
+          <>
+            {check && (
+              <button type="button" onClick={() => run(true)} className={primaryButtonSm}>
+                <Icon name="check" size={16} /> Check my code
+              </button>
+            )}
+            <button type="button" onClick={() => run()} className={check ? secondaryButtonSmDark : primaryButtonSm}>
+              <Icon name="play" size={16} /> Run
+            </button>
+          </>
         )}
         <button type="button" onClick={() => edit(initialCode)} disabled={running || code === initialCode} className={secondaryButtonSmDark}>
           Reset
@@ -156,6 +181,13 @@ export function CodeRunner({
           {error && <span className="text-rose-300">{error}</span>}
           {!lines.length && !error && <span className="text-zinc-400">{status ?? (took === null ? "Press Run to see the output here." : "(no output)")}</span>}
         </pre>
+        <div role="status">
+          {verdict && verdict.status !== "error" && (
+            <p className={`mt-3 rounded-2xl px-3 py-2 text-sm font-medium ${verdict.status === "pass" ? "bg-emerald-100 text-emerald-950" : "bg-amber-100 text-amber-950"}`}>
+              {verdict.status === "pass" ? "Correct. Your code passes the check." : `Not yet: ${verdict.hint}`}
+            </p>
+          )}
+        </div>
         {took !== null && !running && <p className="mt-1 text-xs text-zinc-400">Finished in {(took / 1000).toFixed(2)} s</p>}
         {error && aiOn && (
           <div className="mt-3">

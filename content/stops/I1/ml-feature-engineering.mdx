@@ -49,6 +49,57 @@ exercise:
       a: "Days until the next festival in a dated festival table (check in past data that it moves demand in Kochi), or a flag for the salary week at the start of the month."
     - q: "How would you make sure production computes (D) exactly like training?"
       a: "Call the same feature function in both, with the same as-of cutoff, the same IST day boundaries and the same definition of late, and add a test comparing both outputs on sample customers."
+code_task:
+  task: "Finish features_as_of(orders, cutoff). Use only orders strictly before cutoff, so no future data leaks in. Return a DataFrame with one row per customer in CUSTOMERS and three columns: orders_30d and spend_30d (orders and total amount in the 30 days before cutoff, 0 if none), and days_since_last (days from the last earlier order to cutoff, NaN if there is none)."
+  starter: |
+    import pandas as pd
+
+    CUSTOMERS = [1, 2, 3]
+    orders = pd.DataFrame({
+        "customer": [1, 1, 1, 2, 2, 3],
+        "ts": pd.to_datetime(["2026-08-01", "2026-09-10", "2026-09-28", "2026-09-20", "2026-10-02", "2026-10-05"]),
+        "amount": [500, 300, 200, 800, 400, 250],
+    })
+
+
+    def features_as_of(orders, cutoff):
+        # 1. past = orders before cutoff only
+        # 2. From past, keep the last 30 days, group by customer: count and sum the amount
+        # 3. days_since_last: cutoff minus each customer's latest ts, in days
+        # 4. One row per customer in CUSTOMERS (reindex), 0 for missing counts and spend
+        return pd.DataFrame(0, index=CUSTOMERS, columns=["orders_30d", "spend_30d", "days_since_last"])
+
+
+    print(features_as_of(orders, pd.Timestamp("2026-10-01")))
+  check: |
+    assert "features_as_of" in globals(), "Keep the function called features_as_of."
+    f = features_as_of(orders, pd.Timestamp("2026-10-01"))
+    assert isinstance(f, pd.DataFrame) and {"orders_30d", "spend_30d", "days_since_last"} <= set(f.columns), "Return a DataFrame with the columns orders_30d, spend_30d and days_since_last."
+    assert f.loc[1, "orders_30d"] == 2 and f.loc[2, "orders_30d"] == 1 and f.loc[2, "spend_30d"] == 800, "On 1 October, customer 1 has 2 orders in the last 30 days and customer 2 has 1 (800). Customer 2's order on 2 October is after the cutoff, so leave it out."
+    assert f.loc[3, "orders_30d"] == 0 and f.loc[3, "spend_30d"] == 0 and pd.isna(f.loc[3, "days_since_last"]) and f.loc[1, "days_since_last"] == 3, "Customer 3 has no earlier orders: 0 orders, 0 spend, days_since_last NaN. Customer 1's last order was 3 days before 1 October."
+    g = features_as_of(orders, pd.Timestamp("2026-10-12"))
+    assert g.loc[2, "spend_30d"] == 1200 and g.loc[3, "days_since_last"] == 7 and g.loc[1, "orders_30d"] == 1, "Use the cutoff you are given. On 12 October customer 1 has 1 order in the last 30 days, customer 2 has spent 1200, and customer 3 ordered 7 days earlier."
+  solution: |
+    import pandas as pd
+
+    CUSTOMERS = [1, 2, 3]
+    orders = pd.DataFrame({
+        "customer": [1, 1, 1, 2, 2, 3],
+        "ts": pd.to_datetime(["2026-08-01", "2026-09-10", "2026-09-28", "2026-09-20", "2026-10-02", "2026-10-05"]),
+        "amount": [500, 300, 200, 800, 400, 250],
+    })
+
+
+    def features_as_of(orders, cutoff):
+        past = orders[orders.ts < cutoff]
+        recent = past[past.ts >= cutoff - pd.Timedelta(days=30)].groupby("customer")
+        f = pd.DataFrame({"orders_30d": recent.size(), "spend_30d": recent.amount.sum()})
+        f = f.reindex(CUSTOMERS).fillna(0)
+        f["days_since_last"] = (cutoff - past.groupby("customer").ts.max()).dt.days
+        return f
+
+
+    print(features_as_of(orders, pd.Timestamp("2026-10-01")))
 ask:
   - "What makes a good feature for a machine learning model?"
   - "What is training-serving skew?"

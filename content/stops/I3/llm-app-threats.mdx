@@ -48,6 +48,56 @@ exercise:
       a: "Sensitive disclosure and embedding weaknesses: one customer could retrieve another's claim notes. Filter retrieval by the signed-in customer, or keep notes out of the shared index."
     - q: "What supply-chain checks does the downloaded model need?"
       a: "Download from the official publisher, pin the version and file hash, prefer safetensors over pickle files, and record it in an inventory."
+code_task:
+  task: "The model's reply is untrusted text. Fix find_claim(db, model_output, owner): turn the text into an int (a non-number must raise ValueError), and use a ? placeholder query that also checks the owner, returning the row or None. Then fix render(model_output) so the text is HTML-escaped inside the div."
+  starter: |
+    import html, sqlite3
+
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE claims (id INTEGER, owner TEXT, status TEXT)")
+    db.executemany("INSERT INTO claims VALUES (?, ?, ?)",
+                   [(1, "asha", "approved"), (2, "asha", "pending"), (3, "ravi", "rejected")])
+
+    def find_claim(db, model_output, owner):
+        # Unsafe: the model's text goes straight into the SQL, and no owner check.
+        return db.execute(f"SELECT * FROM claims WHERE id = {model_output}").fetchone()
+
+    def render(model_output):
+        # Unsafe: the model's text becomes HTML.
+        return "<div>" + model_output + "</div>"
+
+    print(find_claim(db, " 2 ", "asha"))
+    print(render("Your claim is <b>pending</b>"))
+  check: |
+    assert "find_claim" in globals() and "render" in globals(), "Keep the functions find_claim and render."
+    assert find_claim(db, " 2 ", "asha") == (2, "asha", "pending"), "find_claim(db, ' 2 ', 'asha') should return claim 2. Strip the text and use int()."
+    assert find_claim(db, "3", "asha") is None, "Claim 3 belongs to ravi, so asha must get None. Add AND owner = ? to the query."
+    try:
+        find_claim(db, "1 OR 1=1", "asha")
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised, "Text like '1 OR 1=1' is not a number. int() raises ValueError for it; do not catch that error."
+    page = render('<script>alert("hi")</script>')
+    assert page.startswith("<div>") and "<script" not in page and "&lt;script" in page, "render should keep the div but escape the text with html.escape, so a script tag shows as text."
+  solution: |
+    import html, sqlite3
+
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE claims (id INTEGER, owner TEXT, status TEXT)")
+    db.executemany("INSERT INTO claims VALUES (?, ?, ?)",
+                   [(1, "asha", "approved"), (2, "asha", "pending"), (3, "ravi", "rejected")])
+
+    def find_claim(db, model_output, owner):
+        claim_id = int(model_output.strip())       # fails loudly if it is not a number
+        return db.execute("SELECT * FROM claims WHERE id = ? AND owner = ?",
+                          (claim_id, owner)).fetchone()
+
+    def render(model_output):
+        return "<div>" + html.escape(model_output) + "</div>"
+
+    print(find_claim(db, " 2 ", "asha"))
+    print(render("Your claim is <b>pending</b>"))
 ask:
   - "What are the OWASP Top 10 risks for LLM apps?"
   - "What is the difference between prompt injection and excessive agency?"

@@ -50,6 +50,81 @@ exercise:
       a: "Use change data capture or frequent incremental updates for the ERP table, so changes reach the index within seconds or minutes."
     - q: "What went wrong with the embedding model switch?"
       a: "Old and new vectors were mixed. Rebuild everything with the new model in a new index, evaluate, then switch."
+code_task:
+  task: "Finish plan_sync(indexed, docs, model). indexed maps a doc id to the hash and embedding model saved at the last run; docs maps a doc id to its current text. Return a dict with three sorted lists: \"index\" (new docs, changed text or a different model), \"skip\" (nothing changed) and \"delete\" (gone from the source). Use the digest function for the hash."
+  starter: |
+    import hashlib
+
+
+    def digest(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
+
+    indexed = {
+        "leave-policy": {"hash": digest("Leave: 24 days a year."), "model": "embed-v2"},
+        "travel-policy": {"hash": digest("Travel: economy class."), "model": "embed-v2"},
+        "old-memo": {"hash": digest("Office closed on Friday."), "model": "embed-v2"},
+        "wfh-policy": {"hash": digest("Work from home: 2 days."), "model": "embed-v1"},
+    }
+    docs = {
+        "leave-policy": "Leave: 24 days a year.",
+        "travel-policy": "Travel: economy class, trains in AC 3-tier.",
+        "wfh-policy": "Work from home: 2 days.",
+        "canteen": "Canteen opens at 8.",
+    }
+
+
+    def plan_sync(indexed, docs, model):
+        # index: new docs, or the hash or the model differs from what was saved
+        # skip: same hash and same model
+        # delete: in indexed but no longer in docs
+        return {"index": sorted(docs), "skip": [], "delete": []}
+
+
+    print(plan_sync(indexed, docs, "embed-v2"))
+  check: |
+    assert "plan_sync" in globals(), "Keep the function called plan_sync."
+    plan = plan_sync(indexed, docs, "embed-v2")
+    assert plan.get("delete") == ["old-memo"], "old-memo is no longer in docs, so it belongs in the delete list."
+    assert plan.get("skip") == ["leave-policy"], "leave-policy has the same hash and model as before, so skip it. Compare digest(text) with the saved hash."
+    assert plan.get("index") == ["canteen", "travel-policy", "wfh-policy"], "Index new docs, changed docs and docs embedded with an older model. Keep each list sorted."
+    plan = plan_sync(indexed, docs, "embed-v1")
+    assert plan.get("index") == ["canteen", "leave-policy", "travel-policy"] and plan.get("skip") == ["wfh-policy"], "Use the model argument: with model 'embed-v1', only wfh-policy is up to date."
+  solution: |
+    import hashlib
+
+
+    def digest(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
+
+    indexed = {
+        "leave-policy": {"hash": digest("Leave: 24 days a year."), "model": "embed-v2"},
+        "travel-policy": {"hash": digest("Travel: economy class."), "model": "embed-v2"},
+        "old-memo": {"hash": digest("Office closed on Friday."), "model": "embed-v2"},
+        "wfh-policy": {"hash": digest("Work from home: 2 days."), "model": "embed-v1"},
+    }
+    docs = {
+        "leave-policy": "Leave: 24 days a year.",
+        "travel-policy": "Travel: economy class, trains in AC 3-tier.",
+        "wfh-policy": "Work from home: 2 days.",
+        "canteen": "Canteen opens at 8.",
+    }
+
+
+    def plan_sync(indexed, docs, model):
+        plan = {"index": [], "skip": [], "delete": []}
+        for doc_id, text in docs.items():
+            saved = indexed.get(doc_id)
+            if saved and saved["hash"] == digest(text) and saved["model"] == model:
+                plan["skip"].append(doc_id)
+            else:
+                plan["index"].append(doc_id)
+        plan["delete"] = [doc_id for doc_id in indexed if doc_id not in docs]
+        return {key: sorted(ids) for key, ids in plan.items()}
+
+
+    print(plan_sync(indexed, docs, "embed-v2"))
 ask:
   - "What is the difference between ETL and ELT?"
   - "How do I keep a RAG index in sync with source systems?"

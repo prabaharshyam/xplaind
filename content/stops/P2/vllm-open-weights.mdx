@@ -50,6 +50,57 @@ exercise:
       a: "When the evals, especially in Malayalam, show the quality loss is small enough for clinicians to accept. Quantization often hurts low-resource languages more than English."
     - q: "How should it run in production?"
       a: "vLLM in a pinned container on each GPU behind the gateway, with an API key, a network policy, health checks, queue and cache alerts, and upgrades only after the evals pass."
+code_task:
+  task: "Write weights_gb(params_billion, bits): the memory for the weights, params_billion x bits / 8. Then write pick_gpu(need_gb): from GPUS, return the name of the cheapest GPU per hour with at least need_gb of memory, or None if none is big enough. The GPU prices are made-up samples."
+  starter: |
+    # Sample rupee prices per hour, made up for practice
+    GPUS = [
+        {"name": "H100 80GB", "memory_gb": 80, "inr_per_hour": 350},
+        {"name": "L4 24GB", "memory_gb": 24, "inr_per_hour": 70},
+        {"name": "A100 80GB", "memory_gb": 80, "inr_per_hour": 250},
+        {"name": "A100 40GB", "memory_gb": 40, "inr_per_hour": 180},
+    ]
+
+    def weights_gb(params_billion, bits):
+        # fill in
+        return 0.0
+
+    def pick_gpu(need_gb):
+        # fill in: keep the GPUs that are big enough, then take the cheapest
+        return GPUS[0]["name"]
+
+    for size in (9, 27, 70):
+        for bits in (16, 4):
+            need = weights_gb(size, bits) * 1.2     # + 20% for the KV cache and runtime
+            print(f"{size}B at {bits}-bit: {need:.1f} GB -> {pick_gpu(need)}")
+  check: |
+    assert "weights_gb" in globals() and "pick_gpu" in globals(), "Keep weights_gb and pick_gpu."
+    assert weights_gb(9, 16) == 18 and weights_gb(70, 4) == 35, "weights_gb is params_billion * bits / 8. A 9B model at 16-bit is 18 GB."
+    assert pick_gpu(21.6) == "L4 24GB" and pick_gpu(30) == "A100 40GB", "pick_gpu should pick the cheapest GPU whose memory_gb is at least need_gb."
+    assert pick_gpu(64.8) == "A100 80GB", "Two GPUs have 80 GB. Pick the one with the lower inr_per_hour, for example min(fits, key=lambda g: g['inr_per_hour'])."
+    assert pick_gpu(168) is None, "When no GPU has enough memory, return None. That model needs several GPUs or a smaller version."
+  solution: |
+    # Sample rupee prices per hour, made up for practice
+    GPUS = [
+        {"name": "H100 80GB", "memory_gb": 80, "inr_per_hour": 350},
+        {"name": "L4 24GB", "memory_gb": 24, "inr_per_hour": 70},
+        {"name": "A100 80GB", "memory_gb": 80, "inr_per_hour": 250},
+        {"name": "A100 40GB", "memory_gb": 40, "inr_per_hour": 180},
+    ]
+
+    def weights_gb(params_billion, bits):
+        return params_billion * bits / 8
+
+    def pick_gpu(need_gb):
+        fits = [g for g in GPUS if g["memory_gb"] >= need_gb]
+        if not fits:
+            return None
+        return min(fits, key=lambda g: g["inr_per_hour"])["name"]
+
+    for size in (9, 27, 70):
+        for bits in (16, 4):
+            need = weights_gb(size, bits) * 1.2     # + 20% for the KV cache and runtime
+            print(f"{size}B at {bits}-bit: {need:.1f} GB -> {pick_gpu(need)}")
 ask:
   - "What is vLLM and why is it fast?"
   - "Which open-weight model should I self-host for Hindi or Tamil?"

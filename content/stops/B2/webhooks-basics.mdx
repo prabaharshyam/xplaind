@@ -45,6 +45,73 @@ exercise:
       a: "Both try to insert the same event id. The unique key lets only one insert succeed; the other gets a conflict, replies 200 and stops."
     - q: "If the server had been down for two days, what would catch the missing payments?"
       a: "Retries end after 24 hours and the webhook may be disabled. The nightly reconciliation finds the gaps; then re-enable the webhook."
+code_task:
+  task: "Finish handle(raw_body, signature). Return 401 if the signature does not match sign(raw_body), using hmac.compare_digest. If the event id is already in saved, return 200 and save nothing. Otherwise save the event in saved under its id and return 200."
+  starter: |
+    import hashlib
+    import hmac
+    import json
+
+    SECRET = b"test_secret_123"
+    saved = {}  # event id -> event, standing in for a table with a unique key
+
+
+    def sign(raw_body):
+        # What the sender does: an HMAC-SHA256 of the exact bytes, as hex
+        return hmac.new(SECRET, raw_body, hashlib.sha256).hexdigest()
+
+
+    def handle(raw_body, signature):
+        # 1. Check the signature on the raw bytes; on a mismatch return 401
+        # 2. If this event id is already saved, return 200 and stop (a duplicate)
+        # 3. Save the event, then return 200
+        event = json.loads(raw_body)
+        saved[event["id"]] = event
+        return 200
+
+
+    raw = b'{"id": "evt_101", "event": "payment.captured", "payment_id": "pay_771", "amount": 420000}'
+    print(handle(raw, sign(raw)))                            # 200
+    print(handle(raw, sign(raw)))                            # 200, a duplicate
+    print(handle(raw.replace(b"420000", b"1"), sign(raw)))   # tampered: should be 401
+    print(saved)
+  check: |
+    assert "handle" in globals() and "saved" in globals(), "Keep the names handle and saved."
+    saved.clear()
+    body = b'{"id": "evt_202", "event": "order.paid", "payment_id": "pay_900"}'
+    good = hmac.new(SECRET, body, hashlib.sha256).hexdigest()
+    assert handle(body, "0" * 64) == 401 and len(saved) == 0, "A wrong signature should return 401 and save nothing. Compare sign(raw_body) with the signature using hmac.compare_digest, before saving."
+    assert handle(body, good) == 200 and len(saved) == 1, "A genuine event should be saved once and get 200."
+    assert handle(body, good) == 200 and len(saved) == 1, "A repeat of the same event id should get 200, but must not be saved or processed again."
+    assert handle(body.replace(b"900", b"901"), good) == 401, "A body changed after signing should get 401: the signature covers the exact bytes."
+  solution: |
+    import hashlib
+    import hmac
+    import json
+
+    SECRET = b"test_secret_123"
+    saved = {}  # event id -> event, standing in for a table with a unique key
+
+
+    def sign(raw_body):
+        return hmac.new(SECRET, raw_body, hashlib.sha256).hexdigest()
+
+
+    def handle(raw_body, signature):
+        if not hmac.compare_digest(sign(raw_body), signature):
+            return 401
+        event = json.loads(raw_body)
+        if event["id"] in saved:
+            return 200  # a duplicate: we already have it
+        saved[event["id"]] = event
+        return 200
+
+
+    raw = b'{"id": "evt_101", "event": "payment.captured", "payment_id": "pay_771", "amount": 420000}'
+    print(handle(raw, sign(raw)))                            # 200
+    print(handle(raw, sign(raw)))                            # 200, a duplicate
+    print(handle(raw.replace(b"420000", b"1"), sign(raw)))   # 401
+    print(saved)
 ask:
   - "What is the difference between a webhook and an API?"
   - "How do I test a webhook in n8n from my laptop?"

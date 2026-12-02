@@ -50,6 +50,57 @@ exercise:
       a: "16-bit needs about 32 GB plus overhead: no. 4-bit weights (about 6 GB with the unquantized embeddings) plus 15.7 GB plus 10% spare is about 24 GB: too tight to trust at peak."
     - q: "What would you deploy, and why?"
       a: "FP8 weights (about 9 GB) with an FP8 cache (about 7.9 GB) on an L4: about 19 GB with spare room. The L4 runs FP8 natively and FP8 lost nothing on the eval. Test the FP8 cache's quality and the peak load first."
+code_task:
+  task: "Finish weights_gb(params_billion, bits), the memory for the weights in GB, and kv_cache_gb(cfg, kv_bits, context_tokens, users). Each token needs 2 x layers x kv_heads x head_dim numbers in the cache (a key and a value), each of kv_bits bits. fits() is already written and uses both."
+  starter: |
+    # The shape of a common 8B model; in real use, read these from config.json
+    cfg = {"num_hidden_layers": 32, "num_key_value_heads": 8, "head_dim": 128}
+
+
+    def weights_gb(params_billion, bits):
+        # 1 billion numbers of 8 bits (1 byte) is 1 GB
+        return 0
+
+
+    def kv_cache_gb(cfg, kv_bits, context_tokens, users):
+        # Bytes per token = 2 x layers x kv_heads x head_dim x kv_bits / 8
+        # Multiply by tokens and users, then divide by 1e9 for GB
+        return 0
+
+
+    def fits(cfg, params_billion, weight_bits, kv_bits, context_tokens, users, gpu_gb, spare=0.10):
+        need = weights_gb(params_billion, weight_bits) + kv_cache_gb(cfg, kv_bits, context_tokens, users)
+        return need <= gpu_gb * (1 - spare)
+
+
+    print(weights_gb(8, 16), round(kv_cache_gb(cfg, 16, 4000, 20), 1))
+    print(fits(cfg, 8, 16, 16, 4000, 20, gpu_gb=24), fits(cfg, 8, 8, 8, 4000, 20, gpu_gb=24))
+  check: |
+    assert "weights_gb" in globals() and "kv_cache_gb" in globals(), "Keep the functions weights_gb and kv_cache_gb."
+    assert abs(weights_gb(8, 16) - 16) < 0.01 and abs(weights_gb(70, 4) - 35) < 0.01, "weights_gb(8, 16) should be 16 GB: 8 billion numbers x 2 bytes. 70B at 4 bits is 35 GB."
+    assert abs(kv_cache_gb(cfg, 16, 4000, 20) - 10.49) < 0.05, "kv_cache_gb(cfg, 16, 4000, 20) should be about 10.5 GB: 2 x 32 x 8 x 128 x 2 bytes per token, x 4000 tokens x 20 users."
+    assert abs(kv_cache_gb(cfg, 8, 8000, 5) - 2.62) < 0.05, "Use the kv_bits, context_tokens and users you are given. kv_cache_gb(cfg, 8, 8000, 5) should be about 2.6 GB."
+    assert fits(cfg, 8, 16, 16, 4000, 20, gpu_gb=24) is False and fits(cfg, 8, 8, 8, 4000, 20, gpu_gb=24) is True, "At 16 bits the model and cache do not fit in 24 GB; at 8 bits they do."
+  solution: |
+    cfg = {"num_hidden_layers": 32, "num_key_value_heads": 8, "head_dim": 128}
+
+
+    def weights_gb(params_billion, bits):
+        return params_billion * bits / 8
+
+
+    def kv_cache_gb(cfg, kv_bits, context_tokens, users):
+        per_token = 2 * cfg["num_hidden_layers"] * cfg["num_key_value_heads"] * cfg["head_dim"] * kv_bits / 8
+        return per_token * context_tokens * users / 1e9
+
+
+    def fits(cfg, params_billion, weight_bits, kv_bits, context_tokens, users, gpu_gb, spare=0.10):
+        need = weights_gb(params_billion, weight_bits) + kv_cache_gb(cfg, kv_bits, context_tokens, users)
+        return need <= gpu_gb * (1 - spare)
+
+
+    print(weights_gb(8, 16), round(kv_cache_gb(cfg, 16, 4000, 20), 1))
+    print(fits(cfg, 8, 16, 16, 4000, 20, gpu_gb=24), fits(cfg, 8, 8, 8, 4000, 20, gpu_gb=24))
 ask:
   - "How much GPU memory do I need to run an LLM?"
   - "What is the KV cache and how do I estimate it?"

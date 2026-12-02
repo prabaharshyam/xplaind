@@ -26,7 +26,18 @@ test("the code playground offers starters and an editor, and lessons get Run but
   await expect(run).toBeVisible();
   await run.click();
   await expect(page.getByLabel("Try it: edit and run")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open in playground" })).toHaveAttribute("href", /^\/playground#code=/);
+  await expect(page.getByRole("link", { name: "Open in playground" }).first()).toHaveAttribute("href", /^\/playground#code=/);
+});
+
+test("a Python lesson has a Write the code task checked in the browser (PG-7)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/stop/python-basics");
+  const task = page.locator("#write-code");
+  await expect(task.getByRole("heading", { name: "Write the code" })).toBeVisible();
+  await expect(task.getByLabel("Your code")).toHaveValue(/prices = \[120, 80, 250, 99, 400\]/);
+  await expect(task.getByRole("button", { name: "Check my code" })).toBeVisible();
+  await expect(task.getByRole("button", { name: "Run" })).toBeVisible();
+  expect(await overflow(page)).toBe(false);
 });
 
 test("jobs and salaries show every role with dated pay, skills and live job links (JB-1 to JB-3)", async ({ page }) => {

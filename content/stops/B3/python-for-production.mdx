@@ -45,6 +45,66 @@ exercise:
       a: "The PIN is a number, not text, and has only 5 digits. Depending on settings it fails the type check, and it fails the 6-character rule either way."
     - q: "What should the code do with failed replies?"
       a: "Log the validation errors and retry with a firmer prompt, or send the message to a person, instead of storing bad data."
+code_task:
+  task: "Finish parse(reply) to validate a model's JSON reply at the boundary. Return an Enquiry with amount_inr as an int (\"500000\" becomes 500000). Return None for broken JSON, a missing field, or an amount that is not a whole number from 1 to 1,00,00,000."
+  starter: |
+    import json
+    from dataclasses import dataclass
+
+
+    @dataclass
+    class Enquiry:
+        name: str
+        city: str
+        amount_inr: int
+        purpose: str | None = None
+
+
+    def parse(reply):
+        # Return an Enquiry, or None for anything wrong. Catch json.JSONDecodeError,
+        # a missing key (KeyError) and a bad number (ValueError), and check the range.
+        data = json.loads(reply)
+        return Enquiry(data["name"], data["city"], data["amount_inr"], data.get("purpose"))
+
+
+    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "500000"}'))
+    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "five lakh"}'))
+  check: |
+    assert "parse" in globals() and "Enquiry" in globals(), "Keep the names parse and Enquiry."
+    e = parse('{"name": "Divya", "city": "Pune", "amount_inr": "500000"}')
+    assert isinstance(e, Enquiry) and isinstance(e.amount_inr, int) and e.amount_inr == 500000, "A valid reply should give an Enquiry whose amount_inr is the int 500000, not the text \"500000\". Convert it with int()."
+    assert parse('{"name": "Divya", "city": "Pune", "amount_inr": "five lakh"}') is None and parse('{"name": "Anil", "city": "Agra", "amount_inr": -5}') is None, "A bad amount (\"five lakh\", or 0 and below) should give None. Catch ValueError and check the range."
+    assert parse('{"name": "Divya", "amount_inr": 200000}') is None, "A reply with a missing field (city here) should give None. Catch KeyError."
+    assert parse('Sure! Here is the JSON: {"name": "Divya"}') is None and parse('{"name": "Ravi", "city": "Surat", "amount_inr": 20000000}') is None, "Broken JSON should give None (catch json.JSONDecodeError), and so should an amount above 1,00,00,000."
+  solution: |
+    import json
+    from dataclasses import dataclass
+
+    MAX_AMOUNT = 10_000_000  # 1 crore
+
+
+    @dataclass
+    class Enquiry:
+        name: str
+        city: str
+        amount_inr: int
+        purpose: str | None = None
+
+
+    def parse(reply):
+        try:
+            data = json.loads(reply)
+            amount = int(data["amount_inr"])
+            enquiry = Enquiry(str(data["name"]), str(data["city"]), amount, data.get("purpose"))
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            return None
+        if not 1 <= amount <= MAX_AMOUNT:
+            return None
+        return enquiry
+
+
+    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "500000"}'))
+    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "five lakh"}'))
 ask:
   - "What is Pydantic and why do AI apps use it?"
   - "When should I use async in Python?"

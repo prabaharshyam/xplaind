@@ -46,6 +46,55 @@ exercise:
       a: "Raise the threshold and combine signals, for example alert only when an anomaly also has a new device or failed attempts, and suppress known travel or VPN patterns."
     - q: "How would you prove the tuned detector still catches attacks?"
       a: "Replay past confirmed incidents and red-team logins through it, measure recall on them, and track precision from analyst verdicts each week."
+code_task:
+  task: "Each made-up login has a model score and a label (1 = real attack). Finish alert_stats(scores, labels, threshold) so it flags every event scoring at or above the threshold and returns a dict with alerts (how many were flagged), precision and recall. Use 0 for precision when nothing is flagged."
+  starter: |
+    import numpy as np
+
+    rng = np.random.default_rng(3)
+    labels = np.zeros(20000, dtype=int)
+    labels[:20] = 1                                  # 20 real attacks in 20,000 made-up logins
+    scores = rng.normal(0, 1, 20000) + 3.5 * labels  # attacks tend to score higher
+
+    def alert_stats(scores, labels, threshold):
+        # flagged: events with score >= threshold
+        # precision: share of flagged events that are real attacks
+        # recall: share of real attacks that were flagged
+        return {"alerts": 0, "precision": 0.0, "recall": 0.0}
+
+    for t in (2.0, 3.0, 4.0):
+        r = alert_stats(scores, labels, t)
+        print(f"threshold {t}: {r['alerts']} alerts, precision {r['precision']:.2f}, recall {r['recall']:.2f}")
+  check: |
+    import numpy as np
+    assert "alert_stats" in globals(), "Keep the function called alert_stats."
+    s = np.array([0.9, 0.8, 0.4, 0.3, 0.1])
+    l = np.array([1, 0, 1, 0, 0])
+    r = alert_stats(s, l, 0.35)
+    assert r["alerts"] == 3, "At threshold 0.35, three events score 0.35 or more, so there are 3 alerts."
+    assert abs(r["precision"] - 2 / 3) < 1e-9 and abs(r["recall"] - 1.0) < 1e-9, "2 of the 3 alerts are real attacks (precision 2/3), and both real attacks were flagged (recall 1.0)."
+    r2 = alert_stats(s, l, 0.85)
+    assert r2["alerts"] == 1 and abs(r2["recall"] - 0.5) < 1e-9 and r2["precision"] == 1, "At 0.85 only the top event is flagged: it is real (precision 1) and catches 1 of the 2 attacks (recall 0.5)."
+    assert alert_stats(s, l, 0.95)["precision"] == 0, "When nothing is flagged, return 0 for precision instead of dividing by zero."
+  solution: |
+    import numpy as np
+
+    rng = np.random.default_rng(3)
+    labels = np.zeros(20000, dtype=int)
+    labels[:20] = 1                                  # 20 real attacks in 20,000 made-up logins
+    scores = rng.normal(0, 1, 20000) + 3.5 * labels  # attacks tend to score higher
+
+    def alert_stats(scores, labels, threshold):
+        flagged = scores >= threshold
+        alerts = int(flagged.sum())
+        caught = int((flagged & (labels == 1)).sum())
+        precision = caught / alerts if alerts else 0.0
+        recall = caught / int((labels == 1).sum())
+        return {"alerts": alerts, "precision": precision, "recall": recall}
+
+    for t in (2.0, 3.0, 4.0):
+        r = alert_stats(scores, labels, t)
+        print(f"threshold {t}: {r['alerts']} alerts, precision {r['precision']:.2f}, recall {r['recall']:.2f}")
 ask:
   - "Why does a rare attack make false positives so common?"
   - "When should I use anomaly detection instead of a classifier?"

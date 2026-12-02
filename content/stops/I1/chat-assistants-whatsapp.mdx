@@ -49,6 +49,74 @@ exercise:
       a: "The router in code matches the Hinglish words before any model call, sends the fixed message with the emergency number and alerts staff. Test it with real phrasings in Hindi, Marathi and English."
     - q: "What rules apply to the whitening offer?"
       a: "Send only to patients who agreed to offers (Meta opt-in, and consent under the DPDP Act), as a marketing template, not utility. Each delivered message is charged, and a STOP must be honoured at once."
+code_task:
+  task: "Finish route(text, state, classify_urgent). Return \"emergency\" if URGENT_RE matches or classify_urgent(text) returns True. Return \"person\" if classify_urgent raises an error, a hand-over word appears, or state[\"failed_answers\"] is 2 or more. Otherwise return \"bot\"."
+  starter: |
+    import re
+
+    URGENT = [r"chest pain", r"can'?t breathe", r"bleed", r"unconscious", r"faint",
+              r"seene? me(i?n)? dard", r"saa?ns", r"behosh", r"khoon"]
+    URGENT_RE = re.compile("|".join(URGENT), re.IGNORECASE)
+    HANDOVER_WORDS = {"complaint", "refund", "lawyer", "consumer court", "chargeback"}
+
+
+    def fake_classifier(text):
+        # Stands in for a small model call that may answer only yes (True) or no (False)
+        return "not feeling well" in text.lower()
+
+
+    def route(text, state, classify_urgent):
+        # 1. Emergencies: the fast regex list first, then the classifier
+        # 2. If the classifier raises an error, fail towards a person
+        # 3. Hand-over words, or 2 or more failed answers: a person
+        return "bot"
+
+
+    state = {"failed_answers": 0}
+    print(route("What time does Dr Meena sit on Tuesday?", state, fake_classifier))  # bot
+    print(route("My father has CHEST PAIN", state, fake_classifier))                 # emergency
+    print(route("I want a refund for the lab test", state, fake_classifier))         # person
+  check: |
+    assert "route" in globals(), "Keep the function called route."
+    calm = {"failed_answers": 0}
+    no = lambda t: False
+    assert route("Seene me dard ho raha hai", calm, no) == "emergency", "\"Seene me dard\" matches URGENT_RE, so route should return \"emergency\". Use URGENT_RE.search(text) first."
+    assert route("My son is not feeling well since morning", calm, lambda t: True) == "emergency", "When classify_urgent(text) returns True, route should return \"emergency\"."
+    def broken(t):
+        raise TimeoutError("the model did not answer")
+    assert route("Is the clinic open?", calm, broken) == "person", "If classify_urgent raises an error, route should return \"person\": when the check fails, fail towards a human. Use try and except."
+    assert route("I will go to CONSUMER COURT", calm, no) == "person" and route("Timings?", {"failed_answers": 2}, no) == "person" and route("Timings?", calm, no) == "bot", "Hand-over words, in any letter case, or 2 or more failed answers should give \"person\". Anything else gives \"bot\"."
+  solution: |
+    import re
+
+    URGENT = [r"chest pain", r"can'?t breathe", r"bleed", r"unconscious", r"faint",
+              r"seene? me(i?n)? dard", r"saa?ns", r"behosh", r"khoon"]
+    URGENT_RE = re.compile("|".join(URGENT), re.IGNORECASE)
+    HANDOVER_WORDS = {"complaint", "refund", "lawyer", "consumer court", "chargeback"}
+
+
+    def fake_classifier(text):
+        return "not feeling well" in text.lower()
+
+
+    def route(text, state, classify_urgent):
+        if URGENT_RE.search(text):
+            return "emergency"
+        try:
+            if classify_urgent(text):
+                return "emergency"
+        except Exception:
+            return "person"  # if the check fails, fail towards a human
+        t = text.lower()
+        if any(w in t for w in HANDOVER_WORDS) or state["failed_answers"] >= 2:
+            return "person"
+        return "bot"
+
+
+    state = {"failed_answers": 0}
+    print(route("What time does Dr Meena sit on Tuesday?", state, fake_classifier))  # bot
+    print(route("My father has CHEST PAIN", state, fake_classifier))                 # emergency
+    print(route("I want a refund for the lab test", state, fake_classifier))         # person
 ask:
   - "How do I build a WhatsApp chatbot for a small business?"
   - "What are WhatsApp template messages?"

@@ -50,6 +50,52 @@ exercise:
       a: "Generator and reviewer: the reviewer checks wording, reference numbers and timelines against a checklist, with a capped number of rounds."
     - q: "What safety rule would you add to (A)?"
       a: "A limit on consecutive hand-offs, after which the conversation goes to a person, plus a summary passed on each transfer."
+code_task:
+  task: "Finish handle_transfer(state, to, summary) for a hand-off between agents. Add 1 to state[\"transfers\"]. If that is now more than MAX_TRANSFERS, or to is the current agent, or to is not in AGENTS, set state[\"agent\"] to \"human_queue\". Otherwise append {\"from\", \"to\", \"summary\"} to state[\"notes\"] and set state[\"agent\"] to to."
+  starter: |
+    AGENTS = {"front_desk", "cards", "loans"}
+    MAX_TRANSFERS = 2
+
+
+    def handle_transfer(state, to, summary):
+        # Count the transfer, then either pass to a person or hand off with a note
+        state["agent"] = to
+
+
+    state = {"agent": "front_desk", "transfers": 0, "notes": []}
+    handle_transfer(state, "cards", "Verified customer Ravi; card blocked abroad.")
+    print(state)
+  check: |
+    assert "handle_transfer" in globals(), "Keep the function called handle_transfer."
+    s = {"agent": "front_desk", "transfers": 0, "notes": []}
+    handle_transfer(s, "cards", "Ravi, card blocked")
+    assert s["agent"] == "cards" and s["transfers"] == 1, "A normal transfer moves the customer to the new agent and adds 1 to transfers."
+    assert s["notes"] == [{"from": "front_desk", "to": "cards", "summary": "Ravi, card blocked"}], "Append a note with the keys from, to and summary, so the next agent knows what is done."
+    handle_transfer(s, "loans", "Also asks about EMI")
+    handle_transfer(s, "cards", "Back to cards")
+    assert s["agent"] == "human_queue" and len(s["notes"]) == 2, "The third transfer is more than MAX_TRANSFERS, so send the customer to human_queue and add no note."
+    s2 = {"agent": "cards", "transfers": 0, "notes": []}
+    handle_transfer(s2, "cards", "loop")
+    s3 = {"agent": "cards", "transfers": 0, "notes": []}
+    handle_transfer(s3, "travel", "unknown team")
+    assert s2["agent"] == "human_queue" and s3["agent"] == "human_queue", "A transfer to yourself, or to a team not in AGENTS, should go to human_queue."
+  solution: |
+    AGENTS = {"front_desk", "cards", "loans"}
+    MAX_TRANSFERS = 2
+
+
+    def handle_transfer(state, to, summary):
+        state["transfers"] += 1
+        if state["transfers"] > MAX_TRANSFERS or to == state["agent"] or to not in AGENTS:
+            state["agent"] = "human_queue"
+            return
+        state["notes"].append({"from": state["agent"], "to": to, "summary": summary})
+        state["agent"] = to
+
+
+    state = {"agent": "front_desk", "transfers": 0, "notes": []}
+    handle_transfer(state, "cards", "Verified customer Ravi; card blocked abroad.")
+    print(state)
 ask:
   - "What is the difference between a supervisor and hand-off multi-agent design?"
   - "How do I stop agents passing a conversation back and forth?"
@@ -136,7 +182,7 @@ TRANSFER_TOOL = {
         "summary": {"type": "string", "description": "Who the verified customer is, what they asked, what is done, what remains"},
     }, "required": ["to", "summary"]},
 }
-MAX_TRANSFERS = 3
+MAX_TRANSFERS = 2
 
 def handle_transfer(state, args):
     state["transfers"] += 1

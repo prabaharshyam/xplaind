@@ -43,6 +43,79 @@ exercise:
       a: "Read live from the source of truth at checkout; at most a very short cache on browse pages."
     - q: "A user's own cart."
       a: "Store it in a fast store keyed by user, but never in a shared page cache, so one user's cart is never shown to another."
+code_task:
+  task: "Add a cache-aside layer in front of a slow database. Finish get_price(item, now): if CACHE has the item and it was stored less than TTL seconds ago, return it; otherwise read db_get(item), store (price, now) in CACHE, and return the price. Finish update_price(item, price, now) to write to DB and delete the item from CACHE, so no one sees the old price. now is a fake clock in seconds."
+  starter: |
+    TTL = 60  # seconds a cached price stays fresh
+    DB = {"atta-5kg": 245, "toor-dal-1kg": 160, "rice-10kg": 620}  # made-up prices in rupees
+    CACHE = {}   # item -> (price, time stored)
+    calls = []   # every slow database read is recorded here
+
+
+    def db_get(item):
+        calls.append(item)
+        return DB[item]
+
+
+    def get_price(item, now):
+        # If item is in CACHE and now - stored time < TTL: return the cached price
+        # Otherwise read db_get(item), store (price, now) in CACHE, return the price
+        return db_get(item)
+
+
+    def update_price(item, price, now):
+        DB[item] = price
+        # Remove item from CACHE so the next read gets the new price
+
+
+    for t in (0, 5, 30, 61):
+        print(t, get_price("atta-5kg", now=t))
+    update_price("atta-5kg", 255, now=62)
+    print(62, get_price("atta-5kg", now=62))
+    print("database reads:", len(calls))
+  check: |
+    assert "get_price" in globals() and "update_price" in globals(), "Keep the functions called get_price and update_price."
+    CACHE.clear()
+    calls.clear()
+    first, second = get_price("toor-dal-1kg", now=1000), get_price("toor-dal-1kg", now=1010)
+    assert first == second == DB["toor-dal-1kg"] and len(calls) == 1, "The second read 10 seconds later should come from CACHE, so the database is read only once. Store (price, now) after a miss."
+    get_price("toor-dal-1kg", now=1000 + TTL + 1)
+    assert len(calls) == 2, "After TTL seconds the cached price is too old: read the database again and store the new time."
+    get_price("rice-10kg", now=2000)
+    update_price("rice-10kg", 999, now=2001)
+    assert get_price("rice-10kg", now=2002) == 999, "After update_price, the next read must show the new price. Delete the item from CACHE in update_price, for example with CACHE.pop(item, None)."
+  solution: |
+    TTL = 60  # seconds a cached price stays fresh
+    DB = {"atta-5kg": 245, "toor-dal-1kg": 160, "rice-10kg": 620}  # made-up prices in rupees
+    CACHE = {}   # item -> (price, time stored)
+    calls = []   # every slow database read is recorded here
+
+
+    def db_get(item):
+        calls.append(item)
+        return DB[item]
+
+
+    def get_price(item, now):
+        if item in CACHE:
+            price, stored = CACHE[item]
+            if now - stored < TTL:
+                return price
+        price = db_get(item)
+        CACHE[item] = (price, now)
+        return price
+
+
+    def update_price(item, price, now):
+        DB[item] = price
+        CACHE.pop(item, None)
+
+
+    for t in (0, 5, 30, 61):
+        print(t, get_price("atta-5kg", now=t))
+    update_price("atta-5kg", 255, now=62)
+    print(62, get_price("atta-5kg", now=62))
+    print("database reads:", len(calls))
 ask:
   - "What is the difference between Redis and a CDN?"
   - "How do I stop a cache stampede?"

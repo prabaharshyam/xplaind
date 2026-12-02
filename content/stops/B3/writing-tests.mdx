@@ -41,6 +41,91 @@ exercise:
       a: "One test with @pytest.mark.parametrize listing (amount, rate, expected) for each rate, with an id per case so a failure names the slab."
     - q: "The invoice module calls a currency API. How do you test it offline?"
       a: "Pass in a fake client, or use monkeypatch to replace the client in the invoice module, so it returns a fixed exchange rate. The test is then fast and gives the same result every run."
+code_task:
+  task: "total_is_valid allows up to Rs 1 of difference. Add (printed_total, expected) pairs to CASES so that every case passes on total_is_valid, and the cases catch both wrong versions, bug_strict and bug_one_side. Test the edges: exactly Rs 1 away, and just past it, on both sides."
+  starter: |
+    from decimal import Decimal
+
+    TOLERANCE = Decimal("1.00")
+    LINES = ["1040.37", "128.98", "10.65"]  # add up to exactly 1180.00
+
+
+    def total_is_valid(line_amounts, printed_total):
+        lines_total = sum((Decimal(a) for a in line_amounts), Decimal("0"))
+        return abs(lines_total - Decimal(printed_total)) <= TOLERANCE
+
+
+    # Two wrong versions a teammate might write. Good cases make each one fail.
+    def bug_strict(line_amounts, printed_total):  # < instead of <=
+        lines_total = sum((Decimal(a) for a in line_amounts), Decimal("0"))
+        return abs(lines_total - Decimal(printed_total)) < TOLERANCE
+
+
+    def bug_one_side(line_amounts, printed_total):  # forgot abs()
+        lines_total = sum((Decimal(a) for a in line_amounts), Decimal("0"))
+        return lines_total - Decimal(printed_total) <= TOLERANCE
+
+
+    def failures(func):
+        """The cases where func gives the wrong answer."""
+        return [(printed, expected) for printed, expected in CASES if func(LINES, printed) is not expected]
+
+
+    # (printed total, should it be accepted?)
+    CASES = [
+        ("1180.50", True),  # the customer's bug: 50 paise of rounding
+        # Add the edge cases here
+    ]
+
+    print("total_is_valid fails on:", failures(total_is_valid))  # should be []
+    print("bug_strict caught by:", failures(bug_strict))         # should not be []
+    print("bug_one_side caught by:", failures(bug_one_side))     # should not be []
+  check: |
+    from decimal import Decimal as D
+    assert "CASES" in globals(), "Keep the list called CASES."
+    lines_total = sum(map(D, ["1040.37", "128.98", "10.65"]))
+    assert all((abs(lines_total - D(p)) <= D("1.00")) is e for p, e in CASES), "One of your cases expects the wrong answer. The lines add up to 1180.00, so totals from 1179.00 to 1181.00 are valid (True) and anything further is not (False)."
+    assert any((abs(lines_total - D(p)) < D("1.00")) is not e for p, e in CASES), "Your cases would not catch bug_strict, which uses < instead of <=. Add a total exactly Rs 1 away from 1180.00."
+    assert any((lines_total - D(p) <= D("1.00")) is not e for p, e in CASES), "Your cases would not catch bug_one_side, which forgot abs(). Add a total just past the limit on the high side."
+    assert len(CASES) >= 5, "Cover both sides: exactly Rs 1 over, exactly Rs 1 under, and just past each, as well as the customer's case."
+  solution: |
+    from decimal import Decimal
+
+    TOLERANCE = Decimal("1.00")
+    LINES = ["1040.37", "128.98", "10.65"]  # add up to exactly 1180.00
+
+
+    def total_is_valid(line_amounts, printed_total):
+        lines_total = sum((Decimal(a) for a in line_amounts), Decimal("0"))
+        return abs(lines_total - Decimal(printed_total)) <= TOLERANCE
+
+
+    def bug_strict(line_amounts, printed_total):  # < instead of <=
+        lines_total = sum((Decimal(a) for a in line_amounts), Decimal("0"))
+        return abs(lines_total - Decimal(printed_total)) < TOLERANCE
+
+
+    def bug_one_side(line_amounts, printed_total):  # forgot abs()
+        lines_total = sum((Decimal(a) for a in line_amounts), Decimal("0"))
+        return lines_total - Decimal(printed_total) <= TOLERANCE
+
+
+    def failures(func):
+        """The cases where func gives the wrong answer."""
+        return [(printed, expected) for printed, expected in CASES if func(LINES, printed) is not expected]
+
+
+    CASES = [
+        ("1180.50", True),   # the customer's bug: 50 paise of rounding
+        ("1181.00", True),   # exactly Rs 1 over: allowed
+        ("1179.00", True),   # exactly Rs 1 under: allowed
+        ("1181.01", False),  # just over the limit
+        ("1178.99", False),  # just under the limit
+    ]
+
+    print("total_is_valid fails on:", failures(total_is_valid))  # []
+    print("bug_strict caught by:", failures(bug_strict))
+    print("bug_one_side caught by:", failures(bug_one_side))
 ask:
   - "What should I test first in an existing project with no tests?"
   - "How do I test code that calls an LLM?"

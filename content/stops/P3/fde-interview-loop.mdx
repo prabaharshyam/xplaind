@@ -45,6 +45,100 @@ exercise:
       a: "A two-week proof of concept on past claims with an agreed accuracy gate, or AI pre-checks that flag claims for a person to approve, starting with one depot."
     - q: "How should you close?"
       a: "Let the COO pick one option, agree the next step with an owner and a date, and confirm it all in writing the same day."
+code_task:
+  task: "Write clean(rows) for a messy transactions CSV. Keep a row only if txn_id is not empty, amount is a number above 0, paid_on can be read with parse_date, and the txn_id has not been seen before. Return (good, rejected): good holds dicts with amount as a float and paid_on as a date; rejected holds (line, reason) pairs, where the first row is line 2."
+  starter: |
+    from datetime import date, datetime
+
+    rows = [  # as read from the CSV; line 1 was the header
+        {"txn_id": "T1", "amount": "1200.50", "paid_on": "2026-11-03"},
+        {"txn_id": "T2", "amount": "-40", "paid_on": "2026-11-03"},
+        {"txn_id": "T3", "amount": "560", "paid_on": "03/11/2026"},
+        {"txn_id": "T1", "amount": "1200.50", "paid_on": "2026-11-03"},
+        {"txn_id": "T4", "amount": "300", "paid_on": "Nov 3"},
+        {"txn_id": "T5", "amount": "abc", "paid_on": "2026-11-04"},
+        {"txn_id": "", "amount": "100", "paid_on": "2026-11-04"},
+    ]
+
+    def parse_date(text):
+        for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                return datetime.strptime(text.strip(), fmt).date()
+            except ValueError:
+                pass
+        raise ValueError(f"unknown date format: {text!r}")
+
+    def clean(rows):
+        good, rejected, seen = [], [], set()
+        for line, row in enumerate(rows, start=2):
+            # fill in: check id, amount, date and duplicates; reject with a reason
+            good.append(row)
+        return good, rejected
+
+    good, rejected = clean(rows)
+    print([g["txn_id"] for g in good])
+    for line, reason in rejected:
+        print(line, reason)
+  check: |
+    assert "clean" in globals(), "Keep the function called clean."
+    good, rejected = clean(rows)
+    assert [g["txn_id"] for g in good] == ["T1", "T3"], "Only T1 (first time) and T3 are clean. Reject the empty id, the duplicate T1, the bad date and the amounts that are not above 0."
+    assert [line for line, _ in rejected] == [3, 5, 6, 7, 8], "rejected should hold (line, reason) for lines 3, 5, 6, 7 and 8. The first data row is line 2."
+    assert good[1]["paid_on"] == date(2026, 11, 3) and isinstance(good[0]["amount"], float), "In good rows, turn amount into a float and paid_on into a date with parse_date. 03/11/2026 is 3 November."
+    g2, r2 = clean([{"txn_id": "A", "amount": "0", "paid_on": "2026-01-01"}, {"txn_id": "B", "amount": "5", "paid_on": "2026-01-01"}])
+    assert [g["txn_id"] for g in g2] == ["B"] and [l for l, _ in r2] == [2], "An amount of 0 is not above 0, so reject it."
+  solution: |
+    from datetime import date, datetime
+
+    rows = [  # as read from the CSV; line 1 was the header
+        {"txn_id": "T1", "amount": "1200.50", "paid_on": "2026-11-03"},
+        {"txn_id": "T2", "amount": "-40", "paid_on": "2026-11-03"},
+        {"txn_id": "T3", "amount": "560", "paid_on": "03/11/2026"},
+        {"txn_id": "T1", "amount": "1200.50", "paid_on": "2026-11-03"},
+        {"txn_id": "T4", "amount": "300", "paid_on": "Nov 3"},
+        {"txn_id": "T5", "amount": "abc", "paid_on": "2026-11-04"},
+        {"txn_id": "", "amount": "100", "paid_on": "2026-11-04"},
+    ]
+
+    def parse_date(text):
+        for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                return datetime.strptime(text.strip(), fmt).date()
+            except ValueError:
+                pass
+        raise ValueError(f"unknown date format: {text!r}")
+
+    def clean(rows):
+        good, rejected, seen = [], [], set()
+        for line, row in enumerate(rows, start=2):
+            txn_id = row["txn_id"].strip()
+            if not txn_id:
+                rejected.append((line, "missing txn_id"))
+                continue
+            try:
+                amount = float(row["amount"])
+            except ValueError:
+                rejected.append((line, "amount is not a number"))
+                continue
+            if amount <= 0:
+                rejected.append((line, "amount must be above 0"))
+                continue
+            try:
+                paid_on = parse_date(row["paid_on"])
+            except ValueError as e:
+                rejected.append((line, str(e)))
+                continue
+            if txn_id in seen:
+                rejected.append((line, "duplicate txn_id"))
+                continue
+            seen.add(txn_id)
+            good.append({"txn_id": txn_id, "amount": amount, "paid_on": paid_on})
+        return good, rejected
+
+    good, rejected = clean(rows)
+    print([g["txn_id"] for g in good])
+    for line, reason in rejected:
+        print(line, reason)
 ask:
   - "What is a forward deployed engineer interview like?"
   - "How do I prepare for a client role-play interview?"

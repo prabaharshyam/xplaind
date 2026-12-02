@@ -50,6 +50,66 @@ exercise:
       a: "Pin exact versions with hashes, confirm the unknown package exists, is the real project and is maintained, and review new dependencies before adding them."
     - q: "What should they record at the end?"
       a: "An AI-BOM entry for the model, dataset and packages: names, sources, versions or commit hashes, file hashes, licences and who approved them."
+code_task:
+  task: "Before loading a model, check what you downloaded. Write verify(files, pinned): files maps file names to their bytes, pinned maps names to the sha256 hex you recorded. Return a sorted list of problems: 'unsafe format: NAME' for pickle-style files (.bin, .pkl, .pt, .pth, .ckpt), 'not pinned: NAME' for a file with no pinned hash, and 'hash mismatch: NAME' when hashlib.sha256 of the bytes differs."
+  starter: |
+    import hashlib
+
+    files = {
+        "model.safetensors": b"...weights...",
+        "config.json": b'{"layers": 12}',
+        "tokenizer.json": b'{"vocab": 32000, "changed": true}',
+        "extra.pkl": b"...pickle...",
+    }
+    pinned = {
+        "model.safetensors": hashlib.sha256(b"...weights...").hexdigest(),
+        "config.json": hashlib.sha256(b'{"layers": 12}').hexdigest(),
+        "tokenizer.json": hashlib.sha256(b'{"vocab": 32000}').hexdigest(),
+    }
+    UNSAFE = (".bin", ".pkl", ".pt", ".pth", ".ckpt")
+
+    def verify(files, pinned):
+        problems = []
+        # Check each file: its extension, whether it is pinned, and its sha256.
+        return sorted(problems)
+
+    print(verify(files, pinned) or "all files match")
+  check: |
+    assert "verify" in globals(), "Keep the function called verify."
+    found = verify(files, pinned)
+    assert "unsafe format: extra.pkl" in found, "extra.pkl is a pickle file, which can run code when loaded. Use name.endswith(UNSAFE)."
+    assert "hash mismatch: tokenizer.json" in found and not any("model.safetensors" in p for p in found), "Compare hashlib.sha256(data).hexdigest() with the pinned hash. tokenizer.json changed; the weights did not."
+    assert "not pinned: extra.pkl" in found and len(found) == 3, "A file with no pinned hash should give 'not pinned: NAME'. The sample should give exactly 3 problems."
+    ok = {"a.json": b"x"}
+    assert verify(ok, {"a.json": hashlib.sha256(b"x").hexdigest()}) == [] and verify({"w.BIN": b"y"}, {})[0] == "not pinned: w.BIN", "Matching files give an empty list, and the result must be sorted."
+  solution: |
+    import hashlib
+
+    files = {
+        "model.safetensors": b"...weights...",
+        "config.json": b'{"layers": 12}',
+        "tokenizer.json": b'{"vocab": 32000, "changed": true}',
+        "extra.pkl": b"...pickle...",
+    }
+    pinned = {
+        "model.safetensors": hashlib.sha256(b"...weights...").hexdigest(),
+        "config.json": hashlib.sha256(b'{"layers": 12}').hexdigest(),
+        "tokenizer.json": hashlib.sha256(b'{"vocab": 32000}').hexdigest(),
+    }
+    UNSAFE = (".bin", ".pkl", ".pt", ".pth", ".ckpt")
+
+    def verify(files, pinned):
+        problems = []
+        for name, data in files.items():
+            if name.lower().endswith(UNSAFE):
+                problems.append(f"unsafe format: {name}")
+            if name not in pinned:
+                problems.append(f"not pinned: {name}")
+            elif hashlib.sha256(data).hexdigest() != pinned[name]:
+                problems.append(f"hash mismatch: {name}")
+        return sorted(problems)
+
+    print(verify(files, pinned) or "all files match")
 ask:
   - "Why are pickle model files dangerous?"
   - "How do I check if a Hugging Face model is safe to use?"

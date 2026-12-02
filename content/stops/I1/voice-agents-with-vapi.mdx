@@ -48,6 +48,85 @@ exercise:
       a: "Choose a transcriber that handles Indian English and Hindi well, add custom keywords where supported, and confirm by spelling back."
     - q: "A caller asks for medical advice and the agent gives some."
       a: "Add a firm rule in the prompt to refuse and transfer for medical questions, and test it with several phrasings."
+code_task:
+  task: "Write the core of the tool server a voice agent calls. Finish handle_tool_calls(body, secret) to return (status, reply). If secret is not SECRET, return (401, None). Otherwise, for each call in body[\"message\"][\"toolCallList\"], run book_slot with its arguments if the name is \"book_slot\", else use REFUSAL. Return (200, {\"results\": [...]}), one {\"toolCallId\": ..., \"result\": ...} per call, in order."
+  starter: |
+    SECRET = "test-secret-123"  # sample value; a real one lives in an environment variable
+    REFUSAL = "Sorry, I can't do that on this call."
+    FREE = {("2026-12-10", "10:00"), ("2026-12-10", "11:00"), ("2026-12-10", "12:00"), ("2026-12-11", "10:00")}
+
+
+    def book_slot(date, time, name, phone):
+        if not (phone.isdigit() and len(phone) == 10):
+            return "The phone number should be 10 digits. Please ask the caller to repeat it."
+        if (date, time) not in FREE:
+            return f"{time} on {date} is taken. Please offer another time."
+        FREE.remove((date, time))
+        return f"Booked {name} for {time} on {date}. Read the date and time back to the caller."
+
+
+    def handle_tool_calls(body, secret):
+        # 1. Wrong secret: return 401, None
+        # 2. For each call: name = call["function"]["name"], args = call["function"]["arguments"]
+        #    "book_slot" -> book_slot(**args); anything else -> REFUSAL
+        # 3. Return 200 and {"results": [{"toolCallId": call["id"], "result": ...}, ...]}
+        return 200, {"results": []}
+
+
+    body = {"message": {"toolCallList": [
+        {"id": "call-1", "function": {"name": "book_slot",
+         "arguments": {"date": "2026-12-10", "time": "10:00", "name": "Meena", "phone": "9840012345"}}},
+        {"id": "call-2", "function": {"name": "refund_money", "arguments": {"amount": 5000}}},
+    ]}}
+    print(handle_tool_calls(body, "wrong-secret"))
+    print(handle_tool_calls(body, SECRET))
+  check: |
+    assert "handle_tool_calls" in globals(), "Keep the function called handle_tool_calls."
+    def call(cid, name, args):
+        return {"id": cid, "function": {"name": name, "arguments": args}}
+    FREE.update({("2026-12-20", "11:00"), ("2026-12-20", "12:00")})
+    one = {"message": {"toolCallList": [call("c1", "book_slot", {"date": "2026-12-20", "time": "11:00", "name": "Ravi", "phone": "9000000001"})]}}
+    assert handle_tool_calls(one, "guess")[0] == 401 and handle_tool_calls(one, "")[0] == 401, "A request without the right secret should get (401, None), and no tool should run."
+    status, reply = handle_tool_calls(one, SECRET)
+    res = (reply or {}).get("results", [])
+    assert status == 200 and len(res) == 1 and res[0].get("toolCallId") == "c1" and str(res[0].get("result", "")).startswith("Booked Ravi"), "With the right secret, run book_slot(**args) and return (200, {'results': [{'toolCallId': 'c1', 'result': ...}]})."
+    two = {"message": {"toolCallList": [call("x9", "delete_all_bookings", {}), call("x10", "book_slot", {"date": "2026-12-20", "time": "12:00", "name": "Asha", "phone": "12345"})]}}
+    status, reply = handle_tool_calls(two, SECRET)
+    res = (reply or {}).get("results", [])
+    assert [r.get("toolCallId") for r in res] == ["x9", "x10"] and res[0].get("result") == REFUSAL and "10 digits" in res[1].get("result", ""), "Answer every call in order. A tool you do not offer, like delete_all_bookings, gets REFUSAL. Never run it."
+  solution: |
+    SECRET = "test-secret-123"  # sample value; a real one lives in an environment variable
+    REFUSAL = "Sorry, I can't do that on this call."
+    FREE = {("2026-12-10", "10:00"), ("2026-12-10", "11:00"), ("2026-12-10", "12:00"), ("2026-12-11", "10:00")}
+
+
+    def book_slot(date, time, name, phone):
+        if not (phone.isdigit() and len(phone) == 10):
+            return "The phone number should be 10 digits. Please ask the caller to repeat it."
+        if (date, time) not in FREE:
+            return f"{time} on {date} is taken. Please offer another time."
+        FREE.remove((date, time))
+        return f"Booked {name} for {time} on {date}. Read the date and time back to the caller."
+
+
+    def handle_tool_calls(body, secret):
+        if secret != SECRET:
+            return 401, None
+        results = []
+        for call in body["message"].get("toolCallList", []):
+            name, args = call["function"]["name"], call["function"]["arguments"]
+            result = book_slot(**args) if name == "book_slot" else REFUSAL
+            results.append({"toolCallId": call["id"], "result": result})
+        return 200, {"results": results}
+
+
+    body = {"message": {"toolCallList": [
+        {"id": "call-1", "function": {"name": "book_slot",
+         "arguments": {"date": "2026-12-10", "time": "10:00", "name": "Meena", "phone": "9840012345"}}},
+        {"id": "call-2", "function": {"name": "refund_money", "arguments": {"amount": 5000}}},
+    ]}}
+    print(handle_tool_calls(body, "wrong-secret"))
+    print(handle_tool_calls(body, SECRET))
 ask:
   - "How do I connect a Vapi tool to an n8n workflow?"
   - "How can I make my voice agent respond faster?"

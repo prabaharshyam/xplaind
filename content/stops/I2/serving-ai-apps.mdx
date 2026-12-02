@@ -49,6 +49,43 @@ exercise:
       a: "Move it to a background queue: return a job id derived from the file at once, show progress, and fetch the summary when ready. Keep the enqueue call from blocking the event loop."
     - q: "What should the health check do instead?"
       a: "A cheap /health that only says the process is alive, and a /ready that says the instance has started properly. Neither calls the model. Alert on provider errors separately."
+code_task:
+  task: "Protect your model budget with a per-user rate limit. Finish allow(history, user, now): keep only that user's request times newer than now - WINDOW, allow the request if fewer than LIMIT remain, and record now only when you allow it. Return True or False. The clock is fake, in seconds."
+  starter: |
+    LIMIT, WINDOW = 3, 60    # at most 3 questions per user in any 60 seconds
+
+    def allow(history, user, now):
+        times = history.setdefault(user, [])
+        # 1. keep only the times newer than now - WINDOW
+        # 2. if fewer than LIMIT remain: record now and return True
+        # 3. otherwise return False (the app would send a 429 with Retry-After)
+        return True
+
+    history = {}
+    for t in [0, 5, 10, 15, 61, 62]:
+        print(t, allow(history, "asha", t))
+  check: |
+    assert "allow" in globals(), "Keep the function called allow."
+    h = {}
+    got = [allow(h, "asha", t) for t in [0, 5, 10, 15, 61, 62]]
+    assert got[:4] == [True, True, True, False], "The 4th question inside 60 seconds should be refused. Count the recent times before you allow."
+    assert got[4:] == [True, False], "At 61 s the request from 0 s has left the window, so one more is allowed, and at 62 s the limit is full again. Drop old times, and record only allowed requests."
+    h2 = {}
+    assert all(allow(h2, u, 1) for u in ["a", "b", "c", "a", "b", "c"]), "Each user has their own limit. Keep a separate list of times for each user."
+  solution: |
+    LIMIT, WINDOW = 3, 60    # at most 3 questions per user in any 60 seconds
+
+    def allow(history, user, now):
+        times = [t for t in history.get(user, []) if t > now - WINDOW]
+        history[user] = times
+        if len(times) < LIMIT:
+            times.append(now)
+            return True
+        return False
+
+    history = {}
+    for t in [0, 5, 10, 15, 61, 62]:
+        print(t, allow(history, "asha", t))
 ask:
   - "How many Uvicorn workers should I run?"
   - "How do I stream responses from FastAPI?"

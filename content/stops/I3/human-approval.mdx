@@ -49,6 +49,41 @@ exercise:
       a: "Always approval: notices are external and formal; termination is irreversible and legal, and may best go to a person entirely."
     - q: "Given managers' response times, what must the system support?"
       a: "Durable pauses for hours, reminders, escalation to another manager after a set time, and safe cancellation, never default approval."
+code_task:
+  task: "Finish policy(tool, args, context), which returns (route, approver). read_order and track_shipment run with ('auto', None). A refund up to 1000 rupees on an order up to 30 days old is ('auto', None); up to 25000 goes to ('approve', 'support_lead'); above that to ('approve', 'finance_manager'). If context says mentions_legal_action, return ('handover', None). Any other tool goes to ('approve', 'support_lead')."
+  starter: |
+    def policy(tool, args, context):
+        # Return (route, approver): read-only tools, then refunds, then legal risk, then a default.
+        return ("auto", None)
+
+    print(policy("refund", {"amount_inr": 800}, {"order_age_days": 12}))
+    print(policy("refund", {"amount_inr": 40000}, {"order_age_days": 3}))
+  check: |
+    assert "policy" in globals(), "Keep the function called policy."
+    assert policy("track_shipment", {}, {}) == ("auto", None), "Read-only tools like track_shipment run with no approval: ('auto', None)."
+    assert policy("refund", {"amount_inr": 1000}, {"order_age_days": 30}) == ("auto", None), "A refund of exactly 1000 on a 30-day-old order is still small enough to run alone. Use <= for both limits."
+    assert policy("refund", {"amount_inr": 800}, {"order_age_days": 31}) == ("approve", "support_lead") and policy("refund", {"amount_inr": 25000}, {"order_age_days": 2}) == ("approve", "support_lead"), "A refund above the auto limit, or on an older order, needs the support lead up to 25000."
+    assert policy("refund", {"amount_inr": 25001}, {"order_age_days": 2}) == ("approve", "finance_manager"), "Refunds above 25000 go to the finance_manager."
+    assert policy("close_account", {}, {"mentions_legal_action": True}) == ("handover", None) and policy("close_account", {}, {}) == ("approve", "support_lead"), "When context says mentions_legal_action, hand over to a person. Any other unknown tool defaults to the support_lead."
+  solution: |
+    READ_ONLY = {"read_order", "track_shipment"}
+
+    def policy(tool, args, context):
+        if tool in READ_ONLY:
+            return ("auto", None)
+        if tool == "refund":
+            amount, age = args["amount_inr"], context["order_age_days"]
+            if amount <= 1000 and age <= 30:
+                return ("auto", None)
+            if amount <= 25000:
+                return ("approve", "support_lead")
+            return ("approve", "finance_manager")
+        if context.get("mentions_legal_action"):
+            return ("handover", None)
+        return ("approve", "support_lead")    # unknown tool: default to a person
+
+    print(policy("refund", {"amount_inr": 800}, {"order_age_days": 12}))
+    print(policy("refund", {"amount_inr": 40000}, {"order_age_days": 3}))
 ask:
   - "When should an AI agent ask a human for approval?"
   - "How do I pause and resume an agent?"

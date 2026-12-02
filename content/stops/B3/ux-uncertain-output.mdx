@@ -45,6 +45,55 @@ exercise:
       a: "Nothing that sounds exact. Flag the specific part in words, such as 'Check this charge', when the cited clause does not contain it, and say 'I could not find a clear answer' when retrieval scores are weak."
     - q: "Prepayment charges cost the customer money. What extra step fits these stakes?"
       a: "Treat it as high stakes: show the clause beside the answer, label it 'Confirm with your branch before you prepay', and offer a 'Wrong answer' button and a branch contact on the same screen."
+code_task:
+  task: "Finish display_mode(answer, cited_passage, top_score, threshold=0.6). Return \"no_answer\" when top_score is below threshold, \"check_amount\" when the answer has a number the cited passage does not, and \"answer\" otherwise. Make numbers() treat \"5000\" and \"5,000\" as the same."
+  starter: |
+    import re
+
+
+    def numbers(text):
+        # The numbers in text. Make "5,000" and "5000" come out the same (remove the commas)
+        return set(re.findall(r"\d[\d,]*", text))
+
+
+    def display_mode(answer, cited_passage, top_score, threshold=0.6):
+        # 1. Weak retrieval: "no_answer"
+        # 2. A number in the answer that is not in the cited passage: "check_amount"
+        # 3. Otherwise: "answer"
+        return "answer"
+
+
+    clause = "Room rent is covered up to Rs 5,000 per day."
+    print(display_mode("Room rent is covered up to Rs 5000 per day.", clause, 0.82))   # answer
+    print(display_mode("Room rent is covered up to Rs 7,500 per day.", clause, 0.82))  # check_amount
+    print(display_mode("Dental implants are covered.", clause, 0.41))                  # no_answer
+  check: |
+    assert "display_mode" in globals(), "Keep the function called display_mode."
+    clause = "Cataract surgery is covered up to Rs 40,000 per eye after a 2 year wait."
+    assert display_mode("Cataract is covered.", clause, 0.35) == "no_answer", "When top_score is below the threshold, return \"no_answer\": the documents probably do not cover the question."
+    assert display_mode("Cataract is covered up to Rs 45,000 per eye.", clause, 0.9) == "check_amount", "45,000 is not in the cited clause, so return \"check_amount\". Check that every number in the answer is also in the passage."
+    assert display_mode("Covered up to Rs 40000 per eye after 2 years.", clause, 0.9) == "answer", "40000 and 40,000 are the same amount. Remove the commas in numbers() so they match, then return \"answer\"."
+    assert display_mode("Covered after a 2 year wait.", clause, 0.6) == "answer", "A score exactly at the threshold is not below it, and an answer whose numbers are all in the clause should get \"answer\"."
+  solution: |
+    import re
+
+
+    def numbers(text):
+        return {n.replace(",", "") for n in re.findall(r"\d[\d,]*", text)}
+
+
+    def display_mode(answer, cited_passage, top_score, threshold=0.6):
+        if top_score < threshold:
+            return "no_answer"
+        if not numbers(answer) <= numbers(cited_passage):
+            return "check_amount"
+        return "answer"
+
+
+    clause = "Room rent is covered up to Rs 5,000 per day."
+    print(display_mode("Room rent is covered up to Rs 5000 per day.", clause, 0.82))   # answer
+    print(display_mode("Room rent is covered up to Rs 7,500 per day.", clause, 0.82))  # check_amount
+    print(display_mode("Dental implants are covered.", clause, 0.41))                  # no_answer
 ask:
   - "How should an AI product show uncertainty?"
   - "How do I compute a confidence signal I can trust?"

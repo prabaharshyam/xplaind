@@ -50,6 +50,64 @@ exercise:
       a: "Whether data is used for training, how long requests are kept and where, whether the provider has a SOC 2 report, and the version and date of the terms read."
     - q: "A German student asks for erasure. What must it reach, and what may stay?"
       a: "Chat history, traces, the search index chunks and embeddings, caches, the vendor copy and backups on their cycle. Security logs may stay if counsel confirms a GDPR ground for keeping them, and the reply says so."
+code_task:
+  task: "Write gaps(flows) for a data flow map. Return a list of strings: 'NAME: missing FIELD' for each of REQUIRED that a flow lacks; 'NAME: no retention period' when retention_days is None and lawful_ground is not 'not personal data'; and 'NAME: vendor region not confirmed' when a flow has a vendor but its region is missing or starts with 'check' or 'tbd' (any case)."
+  starter: |
+    FLOWS = [
+        {"name": "clinic audio", "purpose": "draft the note", "lawful_ground": "consent",
+         "store": "vendor", "vendor": "speech provider", "retention_days": 0, "region": "Check vendor terms"},
+        {"name": "content logs", "purpose": "quality review", "lawful_ground": "consent",
+         "store": "Postgres, Mumbai", "vendor": None, "retention_days": 30},
+        {"name": "similar-notes index", "purpose": "suggest phrasing", "lawful_ground": "consent",
+         "store": "vector DB, Mumbai", "vendor": "hosted DB", "retention_days": None, "region": "Mumbai"},
+        {"name": "usage counts", "lawful_ground": "not personal data", "store": "sheet", "retention_days": None},
+    ]
+    REQUIRED = ["purpose", "lawful_ground", "store", "retention_days"]
+
+    def gaps(flows):
+        out = []
+        # For each flow, add a string for every rule it breaks.
+        return out
+
+    for g in gaps(FLOWS) or ["no gaps"]:
+        print(g)
+  check: |
+    assert "gaps" in globals(), "Keep the function called gaps."
+    found = gaps(FLOWS)
+    assert isinstance(found, list) and "usage counts: missing purpose" in found, "usage counts has no purpose. For each name in REQUIRED that is not a key of the flow, add 'NAME: missing FIELD'."
+    assert "similar-notes index: no retention period" in found and "usage counts: no retention period" not in found, "Personal data with retention_days None needs a finding. Data marked 'not personal data' does not."
+    assert "clinic audio: vendor region not confirmed" in found and not any(g.startswith("content logs") for g in found), "A vendor flow whose region starts with 'check' (any case) is not confirmed. Use region.lower().startswith(...). Flows with no vendor are fine."
+    extra = [{"name": "chat logs", "purpose": "support", "lawful_ground": "consent", "store": "s3", "retention_days": 30, "vendor": "cloud"}]
+    try:
+        extra_found = gaps(extra)
+    except KeyError:
+        extra_found = None
+    assert extra_found == ["chat logs: vendor region not confirmed"] and len(found) == 3, "A vendor with no region at all is also not confirmed (read it with f.get), and the sample FLOWS should give exactly 3 findings."
+  solution: |
+    FLOWS = [
+        {"name": "clinic audio", "purpose": "draft the note", "lawful_ground": "consent",
+         "store": "vendor", "vendor": "speech provider", "retention_days": 0, "region": "Check vendor terms"},
+        {"name": "content logs", "purpose": "quality review", "lawful_ground": "consent",
+         "store": "Postgres, Mumbai", "vendor": None, "retention_days": 30},
+        {"name": "similar-notes index", "purpose": "suggest phrasing", "lawful_ground": "consent",
+         "store": "vector DB, Mumbai", "vendor": "hosted DB", "retention_days": None, "region": "Mumbai"},
+        {"name": "usage counts", "lawful_ground": "not personal data", "store": "sheet", "retention_days": None},
+    ]
+    REQUIRED = ["purpose", "lawful_ground", "store", "retention_days"]
+
+    def gaps(flows):
+        out = []
+        for f in flows:
+            out += [f"{f['name']}: missing {k}" for k in REQUIRED if k not in f]
+            if f.get("lawful_ground") != "not personal data" and f.get("retention_days") is None:
+                out.append(f"{f['name']}: no retention period")
+            region = str(f.get("region") or "").lower()
+            if f.get("vendor") and (not region or region.startswith(("check", "tbd"))):
+                out.append(f"{f['name']}: vendor region not confirmed")
+        return out
+
+    for g in gaps(FLOWS) or ["no gaps"]:
+        print(g)
 ask:
   - "What does the DPDP Act mean for AI apps?"
   - "Do I need SOC 2 to sell to enterprises?"

@@ -46,6 +46,62 @@ exercise:
       a: "A higher temperature, around 0.8 to 1.0, because variety is the goal. Generate more names than you need, then let a person choose."
     - q: "A tester says feature 1 gave two different outputs at temperature 0. Is that a bug?"
       a: "Not necessarily. Outputs at temperature 0 can still differ slightly between runs. Log the settings and test several runs, and do not assume exact repeatability."
+code_task:
+  task: "Finish chances(logits, temperature) to turn the model's scores into probabilities: divide by temperature, subtract the largest value, take np.exp, and divide by the sum. Then finish top_k(probs, k): keep the k largest probabilities, set the rest to 0, and rescale so they add up to 1."
+  starter: |
+    import numpy as np
+
+    tokens = ["Mumbai", "Delhi", "Chennai", "Jaipur", "Pune"]
+    logits = np.array([3.0, 2.5, 1.5, 0.5, -0.5])  # the model's raw scores
+
+
+    def chances(logits, temperature=1.0):
+        # Divide by temperature, subtract the max, np.exp, then divide by the sum
+        return logits
+
+
+    def top_k(probs, k):
+        # Keep the k largest (np.argsort helps), zero the rest, rescale to sum to 1
+        return probs
+
+
+    for t in (0.5, 1.0, 2.0):
+        print(t, np.round(chances(logits, t) * 100, 1))
+    print("top 2:", np.round(top_k(chances(logits), 2) * 100, 1))
+  check: |
+    assert "chances" in globals() and "top_k" in globals(), "Keep the functions called chances and top_k."
+    x = np.array([2.0, 1.0, 0.0])
+    ref = np.exp(x) / np.exp(x).sum()
+    assert np.allclose(chances(x, 1.0), ref), "chances(x, 1.0) should be np.exp(x) divided by its sum, so the values add up to 1."
+    assert np.allclose(chances(x, 0.5), np.exp(x / 0.5) / np.exp(x / 0.5).sum()), "Divide the logits by temperature before np.exp. A low temperature should make the top choice more likely."
+    with np.errstate(over="ignore", invalid="ignore"):
+        big = chances(np.array([1000.0, 999.0]), 1.0)
+    assert np.allclose(big, [0.7310586, 0.2689414]), "Very large scores overflow np.exp. Subtract the largest score first; the probabilities stay the same."
+    p = np.array([0.5, 0.3, 0.15, 0.05])
+    assert np.allclose(top_k(p.copy(), 2), [0.625, 0.375, 0, 0]) and np.allclose(top_k(p.copy(), 3), np.array([0.5, 0.3, 0.15, 0]) / 0.95), "top_k(p, 2) should keep 0.5 and 0.3, set the rest to 0, and divide by 0.8 so they sum to 1."
+  solution: |
+    import numpy as np
+
+    tokens = ["Mumbai", "Delhi", "Chennai", "Jaipur", "Pune"]
+    logits = np.array([3.0, 2.5, 1.5, 0.5, -0.5])  # the model's raw scores
+
+
+    def chances(logits, temperature=1.0):
+        scaled = logits / temperature
+        e = np.exp(scaled - scaled.max())
+        return e / e.sum()
+
+
+    def top_k(probs, k):
+        keep = np.argsort(-probs)[:k]
+        out = np.zeros_like(probs)
+        out[keep] = probs[keep]
+        return out / out.sum()
+
+
+    for t in (0.5, 1.0, 2.0):
+        print(t, np.round(chances(logits, t) * 100, 1))
+    print("top 2:", np.round(top_k(chances(logits), 2) * 100, 1))
 ask:
   - "What is the difference between top-p and top-k?"
   - "Why does the same prompt give different answers?"

@@ -50,6 +50,61 @@ exercise:
       a: "Rerun on several random 80% samples and seeds, compare with the adjusted Rand index, and check the cluster descriptions and sizes stay similar."
     - q: "How would you test whether a re-engagement offer for cluster C works?"
       a: "Randomly split C into two groups of 2,000. One gets the offer, the other the usual messages. After three months, compare cancellation rates between the two groups."
+code_task:
+  task: "Group these shoppers without labels. Scale the two columns with StandardScaler into Xs, so rupees do not drown out visits. For each k from 2 to 6, fit KMeans(n_clusters=k, n_init=3, random_state=0) on Xs and store its silhouette score in scores[k]. Set best_k to the k with the highest score, and labels to that model's cluster for each shopper."
+  starter: |
+    import numpy as np
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.cluster import KMeans
+    from sklearn.metrics import silhouette_score
+
+    # Made-up shoppers: visits per month and average basket in rupees
+    rng = np.random.default_rng(0)
+    visits = np.concatenate([rng.normal(2, 0.7, 100), rng.normal(8, 0.7, 100), rng.normal(4, 0.7, 100)])
+    basket = np.concatenate([rng.normal(3000, 250, 100), rng.normal(600, 250, 100), rng.normal(1500, 250, 100)])
+    X = np.column_stack([visits, basket])
+
+    Xs = X  # scale with StandardScaler().fit_transform(X)
+    scores = {}  # k -> silhouette_score(Xs, labels for that k)
+    best_k = 0
+    labels = np.zeros(len(X), dtype=int)
+
+    for k, s in scores.items():
+        print(k, round(s, 3))
+    print("best k:", best_k, "sizes:", np.bincount(labels).tolist())
+  check: |
+    from sklearn.metrics import adjusted_rand_score
+    assert "Xs" in globals() and "scores" in globals() and "labels" in globals(), "Keep Xs, scores, best_k and labels."
+    assert np.allclose(np.asarray(Xs).mean(axis=0), 0, atol=1e-6) and np.allclose(np.asarray(Xs).std(axis=0), 1, atol=1e-6), "Xs should be the scaled columns: StandardScaler().fit_transform(X) gives each column mean 0 and spread 1."
+    assert sorted(scores) == [2, 3, 4, 5, 6], "scores should have one entry for each k from 2 to 6, like scores[k] = silhouette_score(Xs, labels_for_k)."
+    assert best_k == max(scores, key=scores.get), "best_k should be the k with the highest silhouette score. Try max(scores, key=scores.get)."
+    truth = np.repeat([0, 1, 2], 100)
+    assert len(labels) == len(X) and len(set(np.asarray(labels).tolist())) == best_k and adjusted_rand_score(truth, labels) > 0.9, "labels should give each shopper a cluster from KMeans with best_k clusters, fitted on Xs, not on X."
+  solution: |
+    import numpy as np
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.cluster import KMeans
+    from sklearn.metrics import silhouette_score
+
+    # Made-up shoppers: visits per month and average basket in rupees
+    rng = np.random.default_rng(0)
+    visits = np.concatenate([rng.normal(2, 0.7, 100), rng.normal(8, 0.7, 100), rng.normal(4, 0.7, 100)])
+    basket = np.concatenate([rng.normal(3000, 250, 100), rng.normal(600, 250, 100), rng.normal(1500, 250, 100)])
+    X = np.column_stack([visits, basket])
+
+    Xs = StandardScaler().fit_transform(X)
+    scores, models = {}, {}
+    for k in range(2, 7):
+        models[k] = KMeans(n_clusters=k, n_init=3, random_state=0).fit(Xs)
+        scores[k] = silhouette_score(Xs, models[k].labels_)
+    best_k = max(scores, key=scores.get)
+    labels = models[best_k].labels_
+
+    for k, s in scores.items():
+        print(k, round(s, 3))
+    print("best k:", best_k, "sizes:", np.bincount(labels).tolist())
+    for g in range(best_k):
+        print(f"group {g}: {visits[labels == g].mean():.1f} visits, Rs {basket[labels == g].mean():,.0f} basket")
 ask:
   - "How do I choose the number of clusters?"
   - "How do I cluster support tickets with embeddings?"

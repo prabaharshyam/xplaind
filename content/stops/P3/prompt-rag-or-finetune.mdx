@@ -49,6 +49,40 @@ exercise:
       a: "Cached long context: the whole policy first, the question last. It is small, stable and asked about all day. Run it against the RAG pipeline on cross-section test questions before switching."
     - q: "What should they do before fine-tuning for (4)?"
       a: "Cache the prompt and test a smaller model, then compute break-even against that cheaper baseline on a shared test set. Fine-tune a small model only if a real gap in accuracy or cost remains."
+code_task:
+  task: "Write finetune_break_even(requests_per_month, cost_now_inr, cost_tuned_inr, build_cost_inr, upkeep_per_month_inr, life_months=6). Return a dict with saving (rupees saved a month after upkeep), net (saving over life_months minus the build cost) and months (build cost divided by saving, or float(\"inf\") when saving is 0 or less)."
+  starter: |
+    def finetune_break_even(requests_per_month, cost_now_inr, cost_tuned_inr,
+                            build_cost_inr, upkeep_per_month_inr, life_months=6):
+        # fill in the three numbers
+        saving = 0
+        net = 0
+        months = 0
+        return {"saving": saving, "net": net, "months": months}
+
+    # Sample numbers: a costly prompt today, and a cheap one
+    print(finetune_break_even(2_000_000, 0.414, 0.01, build_cost_inr=400_000, upkeep_per_month_inr=40_000))
+    print(finetune_break_even(2_000_000, 0.056, 0.01, build_cost_inr=400_000, upkeep_per_month_inr=40_000))
+  check: |
+    assert "finetune_break_even" in globals(), "Keep the function called finetune_break_even."
+    r = finetune_break_even(2_000_000, 0.414, 0.01, 400_000, 40_000)
+    assert abs(r["saving"] - 768_000) < 1, "saving is (cost_now_inr - cost_tuned_inr) x requests_per_month - upkeep_per_month_inr: 0.404 x 2,000,000 - 40,000 = 768,000."
+    assert abs(r["net"] - 4_208_000) < 1 and abs(r["months"] - 400_000 / 768_000) < 0.06, "net is saving x life_months - build_cost_inr, and months is build_cost_inr / saving."
+    r2 = finetune_break_even(100_000, 0.05, 0.04, 200_000, 5_000, life_months=12)
+    assert r2["months"] == float("inf") and abs(r2["net"] - (-4_000 * 12 - 200_000)) < 1, "When saving is 0 or less, fine-tuning never pays back: months should be float('inf'). Use the life_months argument for net."
+  solution: |
+    def finetune_break_even(requests_per_month, cost_now_inr, cost_tuned_inr,
+                            build_cost_inr, upkeep_per_month_inr, life_months=6):
+        saving = (cost_now_inr - cost_tuned_inr) * requests_per_month - upkeep_per_month_inr
+        net = saving * life_months - build_cost_inr
+        months = build_cost_inr / saving if saving > 0 else float("inf")
+        return {"saving": saving, "net": net, "months": months}
+
+    # Sample numbers: a costly prompt today, and a cheap one
+    for now in (0.414, 0.056):
+        r = finetune_break_even(2_000_000, now, 0.01, build_cost_inr=400_000, upkeep_per_month_inr=40_000)
+        print(f"now ₹{now}: save ₹{r['saving']:,.0f} a month, net ₹{r['net']:,.0f}, "
+              f"break even in {r['months']:.1f} months")
 ask:
   - "When should I fine-tune instead of using RAG?"
   - "Is RAG still needed now that models accept a million tokens?"

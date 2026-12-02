@@ -49,6 +49,59 @@ exercise:
       a: "Filter by issue year 2019 and ignore whether it is still in force. Answer from that order and say which later orders amended or cancelled it."
     - q: "What should happen with internal-only files?"
       a: "Store an access level with each chunk, filter by the officer's clearance inside the search, and read clearance fresh at query time."
+code_task:
+  task: "Finish allowed(chunk, user, day). A chunk passes only if the user shares an access group with it, its state is the user's state or \"ALL\", and it is in force on day: effective_from is on or before day, and effective_to is None or on or after day."
+  starter: |
+    from datetime import date
+
+    chunks = [
+        {"title": "Transfer policy 2021", "state": "KA", "access": ["hr"], "effective_from": date(2021, 4, 1), "effective_to": date(2025, 3, 31)},
+        {"title": "Transfer policy 2025", "state": "KA", "access": ["hr"], "effective_from": date(2025, 4, 1), "effective_to": None},
+        {"title": "Leave rules", "state": "ALL", "access": ["hr", "staff"], "effective_from": date(2024, 1, 1), "effective_to": None},
+        {"title": "Tamil Nadu holiday list", "state": "TN", "access": ["staff"], "effective_from": date(2026, 1, 1), "effective_to": None},
+        {"title": "Salary bands", "state": "ALL", "access": ["finance"], "effective_from": date(2026, 1, 1), "effective_to": None},
+    ]
+    user = {"state": "KA", "groups": ["hr", "staff"]}
+    today = date(2026, 12, 2)
+
+    def allowed(chunk, user, day):
+        # 1. at least one of chunk["access"] is in user["groups"]
+        # 2. chunk["state"] is user["state"] or "ALL"
+        # 3. in force on day
+        return True
+
+    results = [c["title"] for c in chunks if allowed(c, user, today)]
+    print(results)
+  check: |
+    assert "allowed" in globals(), "Keep the function called allowed."
+    assert results == ["Transfer policy 2025", "Leave rules"], "For a Karnataka HR user today, only Transfer policy 2025 and Leave rules should pass."
+    on_day = date(2023, 6, 1)
+    assert allowed(chunks[0], user, on_day) and not allowed(chunks[1], user, on_day), "On 1 June 2023 the 2021 policy was in force and the 2025 one had not started. Compare both dates with day."
+    assert not allowed(chunks[4], user, today), "The user is not in the finance group, so Salary bands must stay hidden even though it is for ALL states."
+    assert allowed(chunks[3], {"state": "TN", "groups": ["staff"]}, today), "A Tamil Nadu staff user should see the Tamil Nadu holiday list. Use the user you are given."
+  solution: |
+    from datetime import date
+
+    chunks = [
+        {"title": "Transfer policy 2021", "state": "KA", "access": ["hr"], "effective_from": date(2021, 4, 1), "effective_to": date(2025, 3, 31)},
+        {"title": "Transfer policy 2025", "state": "KA", "access": ["hr"], "effective_from": date(2025, 4, 1), "effective_to": None},
+        {"title": "Leave rules", "state": "ALL", "access": ["hr", "staff"], "effective_from": date(2024, 1, 1), "effective_to": None},
+        {"title": "Tamil Nadu holiday list", "state": "TN", "access": ["staff"], "effective_from": date(2026, 1, 1), "effective_to": None},
+        {"title": "Salary bands", "state": "ALL", "access": ["finance"], "effective_from": date(2026, 1, 1), "effective_to": None},
+    ]
+    user = {"state": "KA", "groups": ["hr", "staff"]}
+    today = date(2026, 12, 2)
+
+    def allowed(chunk, user, day):
+        if not set(chunk["access"]) & set(user["groups"]):
+            return False
+        if chunk["state"] not in (user["state"], "ALL"):
+            return False
+        ends = chunk["effective_to"]
+        return chunk["effective_from"] <= day and (ends is None or ends >= day)
+
+    results = [c["title"] for c in chunks if allowed(c, user, today)]
+    print(results)
 ask:
   - "What metadata should I store with each chunk?"
   - "How do I handle document versions and amendments in RAG?"

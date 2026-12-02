@@ -49,6 +49,80 @@ exercise:
       a: "Production may get a different image from the one tested in staging. Build once, tag with the commit, promote that image."
     - q: "Why did the deploy stop halfway, and what is the fix?"
       a: "The new run cancelled the running one, deploy included. Cancel only pull request runs, and give deploy jobs their own concurrency group without cancel-in-progress."
+code_task:
+  task: "Finish smoke_gate(cases, answer, baseline, tolerance=2, floor=0.80). A case is correct if its expected text is in the answer, ignoring case; retry a failed case once. Return True (fail the job) if correct is more than tolerance below baseline, or the share correct is below floor."
+  starter: |
+    import random
+
+    cases = [
+        {"question": "Is OPD covered?", "expected": "yes"},
+        {"question": "Waiting period for cataract?", "expected": "2 years"},
+        {"question": "Room rent limit?", "expected": "5,000"},
+        {"question": "Claim deadline?", "expected": "30 days"},
+        {"question": "Is a second opinion covered?", "expected": "yes"},
+    ]
+    GOOD = {"Is OPD covered?": "Yes, OPD is covered.", "Waiting period for cataract?": "2 years.",
+            "Room rent limit?": "Rs 5,000 a day.", "Claim deadline?": "Within 30 days.",
+            "Is a second opinion covered?": "Yes, once a year."}
+    rng = random.Random(7)
+
+
+    def flaky_answer(question):
+        # A fake model: right answers, but now and then it replies "Sorry, try again."
+        return GOOD[question] if rng.random() > 0.2 else "Sorry, try again."
+
+
+    def smoke_gate(cases, answer, baseline, tolerance=2, floor=0.80):
+        # 1. Count the correct cases, retrying each failed case once
+        # 2. Return True if the job should fail, False if it should pass
+        correct = 0
+        return False
+
+
+    print("fail the job?", smoke_gate(cases, flaky_answer, baseline=5))
+  check: |
+    assert "smoke_gate" in globals(), "Keep the function called smoke_gate."
+    qs = [{"question": f"q{i}", "expected": f"ans{i}"} for i in range(10)]
+    right = lambda q: "The answer is ANS" + q[1:]
+    wrong2 = lambda q: "no idea" if q in ("q0", "q1") else "ans" + q[1:]
+    wrong3 = lambda q: "no idea" if q in ("q0", "q1", "q2") else "ans" + q[1:]
+    assert smoke_gate(qs, right, baseline=10) is False and smoke_gate(qs, wrong3, baseline=10) is True, "With a baseline of 10: all 10 right should pass (False), but 7 right is more than 2 below the baseline, so it should fail (True). Compare the expected text in lower case."
+    assert smoke_gate(qs, wrong2, baseline=8) is False and smoke_gate(qs, wrong3, baseline=8) is True, "With a baseline of 8: 8 right passes, but 7 right fails, because 70% is below the 80% floor even though it is within 2 of the baseline."
+    calls = {}
+    def flaky(q):
+        calls[q] = calls.get(q, 0) + 1
+        return "ans" + q[1:] if calls[q] > 1 else "Sorry, try again."
+    assert smoke_gate(qs, flaky, baseline=10) is False, "Here every case fails once and passes on its retry. Retry a failed case once before you count it wrong, so noise alone does not fail the job."
+  solution: |
+    import random
+
+    cases = [
+        {"question": "Is OPD covered?", "expected": "yes"},
+        {"question": "Waiting period for cataract?", "expected": "2 years"},
+        {"question": "Room rent limit?", "expected": "5,000"},
+        {"question": "Claim deadline?", "expected": "30 days"},
+        {"question": "Is a second opinion covered?", "expected": "yes"},
+    ]
+    GOOD = {"Is OPD covered?": "Yes, OPD is covered.", "Waiting period for cataract?": "2 years.",
+            "Room rent limit?": "Rs 5,000 a day.", "Claim deadline?": "Within 30 days.",
+            "Is a second opinion covered?": "Yes, once a year."}
+    rng = random.Random(7)
+
+
+    def flaky_answer(question):
+        return GOOD[question] if rng.random() > 0.2 else "Sorry, try again."
+
+
+    def smoke_gate(cases, answer, baseline, tolerance=2, floor=0.80):
+        def ok(case):
+            return case["expected"].lower() in answer(case["question"]).lower()
+
+        correct = sum(ok(c) or ok(c) for c in cases)  # one retry per failed case
+        print(f"smoke: {correct}/{len(cases)} correct, main has {baseline}")
+        return correct < baseline - tolerance or correct / len(cases) < floor
+
+
+    print("fail the job?", smoke_gate(cases, flaky_answer, baseline=5))
 ask:
   - "What is the difference between CI and CD?"
   - "How do I make an AI eval in CI stable, not flaky?"

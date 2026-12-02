@@ -49,6 +49,86 @@ exercise:
       a: "Logs and traces: masked by default. Staging: realistic fake data, never real customer emails."
     - q: "The detector finds 99% of PAN numbers but 85% of names. What should the team do?"
       a: "Improve name detection, for example with the bank's customer-name list as a lookup, and re-measure on labelled emails before launch."
+code_task:
+  task: "Mask personal data before text goes to an outside model, then put it back. Finish mask(text) to replace every match of each pattern in PATTERNS with a label like PHONE_1 or PAN_1, numbered per type, with the same value always getting the same label. Return (masked_text, mapping), where mapping goes from label to the real value. Finish unmask(text, mapping) to swap the real values back in."
+  starter: |
+    import re
+
+    # Checked in this order. Sample patterns for practice.
+    PATTERNS = {
+        "AADHAAR": r"\b\d{4} ?\d{4} ?\d{4}\b",   # 12 digits, often in groups of four
+        "PAN": r"\b[A-Z]{5}\d{4}[A-Z]\b",         # 5 letters, 4 digits, 1 letter
+        "PHONE": r"\b[6-9]\d{9}\b",               # Indian mobile: 10 digits starting 6 to 9
+    }
+
+    note = ("Patient Lakshmi, mobile 9840012345, Aadhaar 2345 6789 0123. "
+            "Refund to PAN ABCDE1234F. If no answer on 9840012345, try 7012345678.")
+
+
+    def mask(text):
+        mapping = {}  # label -> real value
+        # For each kind, pattern in PATTERNS: re.sub(pattern, replace, text)
+        # replace(m) gives the value's existing label, or makes a new one f"{kind}_{n}"
+        return text, mapping
+
+
+    def unmask(text, mapping):
+        # Replace each label in text with its real value
+        return text
+
+
+    masked, mapping = mask(note)
+    print(masked)
+    model_reply = "Call PHONE_1 to confirm the refund to PAN_1."  # what a fake model wrote back
+    print(unmask(model_reply, mapping))
+  check: |
+    assert "mask" in globals() and "unmask" in globals(), "Keep the functions called mask and unmask."
+    masked, m = mask("Call 9840012345 or 9840012345, PAN ABCDE1234F.")
+    assert masked == "Call PHONE_1 or PHONE_1, PAN PAN_1.", "Replace each match with a label: the phone becomes PHONE_1 both times, and the PAN becomes PAN_1. Got: " + repr(masked)
+    assert m == {"PHONE_1": "9840012345", "PAN_1": "ABCDE1234F"}, "mapping should go from each label to its real value, like {'PHONE_1': '9840012345', 'PAN_1': 'ABCDE1234F'}."
+    masked2, m2 = mask("Aadhaar 2345 6789 0123, phones 9000000001 and 8000000002.")
+    assert masked2 == "Aadhaar AADHAAR_1, phones PHONE_1 and PHONE_2." and m2.get("PHONE_2") == "8000000002", "Number the labels per type: a second, different phone is PHONE_2. Start fresh for each call to mask."
+    assert unmask("Please call PHONE_2, not PHONE_1.", m2) == "Please call 8000000002, not 9000000001.", "unmask should put each real value back where its label is."
+  solution: |
+    import re
+
+    # Checked in this order. Sample patterns for practice.
+    PATTERNS = {
+        "AADHAAR": r"\b\d{4} ?\d{4} ?\d{4}\b",   # 12 digits, often in groups of four
+        "PAN": r"\b[A-Z]{5}\d{4}[A-Z]\b",         # 5 letters, 4 digits, 1 letter
+        "PHONE": r"\b[6-9]\d{9}\b",               # Indian mobile: 10 digits starting 6 to 9
+    }
+
+    note = ("Patient Lakshmi, mobile 9840012345, Aadhaar 2345 6789 0123. "
+            "Refund to PAN ABCDE1234F. If no answer on 9840012345, try 7012345678.")
+
+
+    def mask(text):
+        mapping = {}  # label -> real value
+        for kind, pattern in PATTERNS.items():
+            labels = {}  # real value -> label, for this kind
+
+            def replace(m):
+                value = m.group()
+                if value not in labels:
+                    labels[value] = f"{kind}_{len(labels) + 1}"
+                    mapping[labels[value]] = value
+                return labels[value]
+
+            text = re.sub(pattern, replace, text)
+        return text, mapping
+
+
+    def unmask(text, mapping):
+        for label in sorted(mapping, key=len, reverse=True):  # PHONE_10 before PHONE_1
+            text = text.replace(label, mapping[label])
+        return text
+
+
+    masked, mapping = mask(note)
+    print(masked)
+    model_reply = "Call PHONE_1 to confirm the refund to PAN_1."  # what a fake model wrote back
+    print(unmask(model_reply, mapping))
 ask:
   - "How do I detect personal data in Indian documents?"
   - "What is the difference between masking and pseudonymisation?"

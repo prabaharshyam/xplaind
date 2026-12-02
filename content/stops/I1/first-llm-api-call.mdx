@@ -50,6 +50,81 @@ exercise:
       a: "40 × $2 / 1,000,000 = $0.00008, and 12 × $10 / 1,000,000 = $0.00012. Total $0.0002, which is about ₹0.019 at ₹94 to the dollar."
     - q: "She asks for a 500-word essay with max_tokens=50. What happens?"
       a: "Generation stops at 50 output tokens, counting any thinking, so the essay is cut off or missing. The stop reason is max_tokens, and her code should say so."
+code_task:
+  task: "reply is a fake API reply with the same shape as a real one. Finish reply_text(reply) to join the text of the blocks whose type is \"text\", skipping other blocks. Finish call_cost(usage) to return the cost in rupees from input_tokens and output_tokens, using the sample prices per million tokens. Then add the answer to history as an assistant turn, so the next call sees it."
+  starter: |
+    # Sample prices in rupees per million tokens. Made up for practice, not real prices.
+    PRICE_IN, PRICE_OUT = 180.0, 900.0
+
+    history = [{"role": "user", "content": "Write a two-line message announcing fresh plum cakes."}]
+
+    # A fake reply, shaped like what client.messages.create(...) gives back
+    reply = {
+        "content": [
+            {"type": "thinking", "thinking": "Short, friendly, mention Christmas."},
+            {"type": "text", "text": "Fresh plum cakes are here for Christmas! "},
+            {"type": "text", "text": "Order today, pick up tomorrow."},
+        ],
+        "stop_reason": "end_turn",
+        "usage": {"input_tokens": 2000, "output_tokens": 500},
+    }
+
+
+    def reply_text(reply):
+        # Join the "text" of every block whose "type" is "text"
+        return ""
+
+
+    def call_cost(usage):
+        # tokens * price / 1,000,000, for input and output
+        return 0
+
+
+    text = reply_text(reply)
+    # Add the answer to history as {"role": "assistant", "content": text}
+
+    print(text)
+    print(f"Cost: Rs {call_cost(reply['usage']):.2f}")
+    print(len(history), "turns in history")
+  check: |
+    assert "reply_text" in globals() and "call_cost" in globals(), "Keep the functions called reply_text and call_cost."
+    fake = {"content": [{"type": "thinking", "thinking": "hmm"}, {"type": "text", "text": "Namaste "}, {"type": "text", "text": "Pune!"}]}
+    assert reply_text(fake) == "Namaste Pune!", "reply_text should join the text of the 'text' blocks only, in order. Skip the 'thinking' block."
+    assert abs(call_cost({"input_tokens": 2000, "output_tokens": 500}) - 0.81) < 1e-6, "call_cost for 2000 in and 500 out should be 2000 * 180 / 1,000,000 + 500 * 900 / 1,000,000 = 0.81 rupees."
+    assert abs(call_cost({"input_tokens": 1_000_000, "output_tokens": 0}) - 180) < 1e-6, "call_cost should use the usage you pass in, not fixed numbers."
+    assert len(history) == 2 and history[-1] == {"role": "assistant", "content": reply_text(reply)}, "Append {'role': 'assistant', 'content': text} to history, so it ends with the model's answer."
+  solution: |
+    # Sample prices in rupees per million tokens. Made up for practice, not real prices.
+    PRICE_IN, PRICE_OUT = 180.0, 900.0
+
+    history = [{"role": "user", "content": "Write a two-line message announcing fresh plum cakes."}]
+
+    # A fake reply, shaped like what client.messages.create(...) gives back
+    reply = {
+        "content": [
+            {"type": "thinking", "thinking": "Short, friendly, mention Christmas."},
+            {"type": "text", "text": "Fresh plum cakes are here for Christmas! "},
+            {"type": "text", "text": "Order today, pick up tomorrow."},
+        ],
+        "stop_reason": "end_turn",
+        "usage": {"input_tokens": 2000, "output_tokens": 500},
+    }
+
+
+    def reply_text(reply):
+        return "".join(b["text"] for b in reply["content"] if b["type"] == "text")
+
+
+    def call_cost(usage):
+        return (usage["input_tokens"] * PRICE_IN + usage["output_tokens"] * PRICE_OUT) / 1_000_000
+
+
+    text = reply_text(reply)
+    history.append({"role": "assistant", "content": text})
+
+    print(text)
+    print(f"Cost: Rs {call_cost(reply['usage']):.2f}")
+    print(len(history), "turns in history")
 ask:
   - "How do I keep my API key safe?"
   - "Why does the model forget what I said before?"

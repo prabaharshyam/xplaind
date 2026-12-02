@@ -49,6 +49,71 @@ exercise:
       a: "Store allowed users and groups on every chunk and filter inside the search, denying chunks with missing permission data."
     - q: "What sync and tests are needed?"
       a: "Permission sync every few minutes from change events or a schedule, plus persona tests that prove the memo never reaches an analyst."
+code_task:
+  task: "Finish expand_groups(user_groups, parents_of): return the set of every group the user is in, including parent groups and their parents. Then finish allowed_ids(chunks, user_groups, parents_of): return the sorted ids of chunks whose \"allowed\" groups share at least one group with that set. This filter runs before ranking, so no hidden chunk is ever returned."
+  starter: |
+    # parents_of: a group -> the groups that contain it
+    parents_of = {
+        "hr-core": ["hr-all"],
+        "hr-all": ["all-staff"],
+        "finance-team": ["all-staff"],
+    }
+    chunks = [
+        {"id": "handbook-c2", "allowed": ["all-staff"]},
+        {"id": "salaries-c4", "allowed": ["hr-core"]},
+        {"id": "hr-process-c1", "allowed": ["hr-all"]},
+        {"id": "board-2026-q3-c1", "allowed": ["board"]},
+        {"id": "vendor-terms-c7", "allowed": ["contractors", "finance-team"]},
+    ]
+
+
+    def expand_groups(user_groups, parents_of):
+        # Follow parents_of until no new groups turn up
+        return set(user_groups)
+
+
+    def allowed_ids(chunks, user_groups, parents_of):
+        return sorted(c["id"] for c in chunks)
+
+
+    print(allowed_ids(chunks, ["hr-core"], parents_of))
+  check: |
+    assert "expand_groups" in globals() and "allowed_ids" in globals(), "Keep the functions expand_groups and allowed_ids."
+    assert set(expand_groups(["hr-core"], parents_of)) == {"hr-core", "hr-all", "all-staff"}, "hr-core is inside hr-all, which is inside all-staff, so expand_groups should return all three."
+    assert set(expand_groups(["contractors"], parents_of)) == {"contractors"}, "A group with no parents expands to just itself."
+    assert allowed_ids(chunks, ["hr-core"], parents_of) == ["handbook-c2", "hr-process-c1", "salaries-c4"], "An hr-core user may see chunks for hr-core, hr-all and all-staff, and nothing else."
+    assert allowed_ids(chunks, ["contractors"], parents_of) == ["vendor-terms-c7"] and allowed_ids(chunks, ["guest"], parents_of) == [], "Keep a chunk only if one of its allowed groups is in the user's expanded groups. A user in no matching group sees nothing."
+  solution: |
+    parents_of = {
+        "hr-core": ["hr-all"],
+        "hr-all": ["all-staff"],
+        "finance-team": ["all-staff"],
+    }
+    chunks = [
+        {"id": "handbook-c2", "allowed": ["all-staff"]},
+        {"id": "salaries-c4", "allowed": ["hr-core"]},
+        {"id": "hr-process-c1", "allowed": ["hr-all"]},
+        {"id": "board-2026-q3-c1", "allowed": ["board"]},
+        {"id": "vendor-terms-c7", "allowed": ["contractors", "finance-team"]},
+    ]
+
+
+    def expand_groups(user_groups, parents_of):
+        seen, stack = set(), list(user_groups)
+        while stack:
+            g = stack.pop()
+            if g not in seen:
+                seen.add(g)
+                stack.extend(parents_of.get(g, []))
+        return seen
+
+
+    def allowed_ids(chunks, user_groups, parents_of):
+        groups = expand_groups(user_groups, parents_of)
+        return sorted(c["id"] for c in chunks if groups & set(c["allowed"]))
+
+
+    print(allowed_ids(chunks, ["hr-core"], parents_of))
 ask:
   - "How do I add access control to a RAG system?"
   - "What is security trimming?"
