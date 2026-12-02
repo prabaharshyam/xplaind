@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { getStops } from "@/lib/content";
 import { checkProgram, readCheck } from "./code-task";
+import { runsInBrowser } from "./runs-in-browser";
 
 const python = (() => {
   try {
@@ -47,8 +48,14 @@ describe("code tasks (PG-7)", () => {
     expect(tasks.length).toBeGreaterThanOrEqual(5);
   });
 
+  it.each(tasks)("$id: uses only what runs in the browser", (t) => {
+    for (const code of [t.starter, t.solution, t.check]) expect(runsInBrowser(code)).toBe(true);
+  });
+
+  // CI installs numpy, pandas and scikit-learn at Pyodide's versions; on a laptop without them, those tasks are skipped.
   it.skipIf(!python).each(tasks)("$id: the solution passes and the starter does not", (t) => {
     const good = runPy(checkProgram(t.solution, t.check));
+    if (!process.env.CI && /ModuleNotFoundError/.test(good.error ?? "")) return;
     expect(readCheck(good.out, good.error).status).toBe("pass");
     const start = runPy(checkProgram(t.starter, t.check));
     expect(readCheck(start.out, start.error).status).not.toBe("pass");
