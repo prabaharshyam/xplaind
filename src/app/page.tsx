@@ -22,14 +22,14 @@ import { primaryButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
   // SE-8: the brand first, then what people search for ("learn AI free", "AI course", "AI engineer roadmap").
-  title: { absolute: "Xplaind: Move Into AI From Your IT Job | AI Career Path for Working Professionals" },
+  title: { absolute: "Learn AI Online: Your AI Career Path From Any Job | Xplaind" },
   description:
-    "Working in infrastructure, testing, support or development? See the AI roles that fit you, what you already know and what to learn, even with no coding background. Then practise the interview with an AI interviewer.",
+    "Learn AI online, step by step, in simple English. From any job or straight from college: see the AI roles that fit you, what to learn and how long it takes, then practise the interview with an AI interviewer.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Xplaind: move into AI from the IT job you have",
+    title: "Learn AI online and move into an AI career, from any job",
     description:
-      "For people already working in IT: the AI roles that fit you, what to learn and how long it takes alongside your job, lessons in simple English and AI mock interviews. Built in India.",
+      "From the job you have today, or from college: the AI roles that fit you, what to learn and how long it takes, lessons in simple English and AI mock interviews. Built in India.",
     url: "/",
   },
 };
@@ -40,6 +40,10 @@ const FAQ = [
   {
     q: "I work in IT but don't know Python or programming. Can I still move into AI?",
     a: "Yes. Several AI roles need little or no coding, such as AI Automation Specialist, AI Product Manager and AI Governance Specialist, and the coding roles start Python from zero, step by step. Choose the work you do today on Xplaind, for example infrastructure, testing, support or development, and you see the AI roles that fit you, the skills you already have and what to learn next.",
+  },
+  {
+    q: "How do I learn AI online, step by step?",
+    a: "Start from where you are. On Xplaind you choose your current job or say you are a student, and you see the AI roles that fit you and a roadmap in the right order: a short lesson in simple English for each topic, the best course or video for it, a quick check, projects and interview practice. You can learn AI online at your own pace, on your phone, in English, Tamil or Hindi.",
   },
   {
     q: "Can I learn this while working full time?",
@@ -70,14 +74,6 @@ const FAQ = [
   {
     q: "Which AI role should I choose?",
     a: "Start from what you do today and what you enjoy. If you can code, or want to, AI Engineer is the broadest start. Generative AI & LLM Engineer, Agentic AI Engineer, Machine Learning Engineer and MLOps Engineer go deeper into one area, and Forward Deployed Engineer adds working directly with clients. If you would rather not code, AI Product Manager, AI Automation Specialist and AI Governance & Compliance Specialist fit people from business, operations, law or policy. Still unsure? The 10-minute level test suggests a role and where to begin.",
-  },
-  {
-    q: "I have never coded. Can I still learn AI here?",
-    a: "Yes. AI Product Manager and AI Governance & Compliance Specialist need no programming at all, and AI Automation Specialist needs only a little, using low-code tools. Every lesson is written in simple English with examples from Indian work life. If you later want to build AI apps yourself, the AI Engineer roadmap starts from Python basics, and you can write and run code in your browser with nothing to install.",
-  },
-  {
-    q: "How long does it take?",
-    a: "At your own pace. There are no deadlines: learn a topic when you have time, and pick up where you left off. The level test skips the topics you already know, and the weekly plan fits lessons around the hours you have.",
   },
   {
     q: "Will this get me a job?",
@@ -135,7 +131,7 @@ export default function Home() {
               New
               <span aria-hidden="true" className="h-px w-16 bg-zinc-300 dark:bg-zinc-700" />
             </span>
-            <span className="mt-2 block text-base leading-6 text-zinc-800 dark:text-zinc-200">Your path into AI, from the job you have.</span>
+            <span className="mt-2 block text-base leading-6 text-zinc-800 dark:text-zinc-200">Your path into AI, from any job.</span>
             <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
               Find mine
               <span aria-hidden="true" className="transition-transform duration-150 group-hover:translate-x-0.5">
@@ -144,14 +140,15 @@ export default function Home() {
             </span>
           </Link>
           <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.6rem] leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[4.25rem]">
-            {/* SW-2 (2026-12-01): for people already working in IT who want to move into AI. */}
-            <Words text="Already working in IT?" />{" "}
+            {/* SW-3 (2026-12-02, owner): from any job, students second. "Learn AI online" is in the title and
+                metadata for search, not the headline (owner). */}
+            <Words text="Move into AI from any job." />{" "}
             <span data-hero-fade className="block pb-1 text-zinc-500 dark:text-zinc-400">
-              Move into AI from the job you have.
+              We show you the way.
             </span>
           </h1>
           <p data-hero-fade className="mt-6 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl md:leading-9 dark:text-zinc-200">
-            Infrastructure, testing, support or development: see the AI roles that fit you, what you already know and what to learn next, even if you have never
+            IT, operations, support, sales or still in college: see the AI roles that fit you, what you already know and what to learn next, even if you have never
             written code.
           </p>
           <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -164,7 +161,7 @@ export default function Home() {
           </div>
           {/* HM-8 (2026-11-29, owner screenshot; three ticks since PS-1): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
           <ul data-hero-fade className="mt-5 grid grid-cols-1 gap-y-2.5 text-sm text-zinc-700 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 dark:text-zinc-300" aria-label="Why it is easy to start">
-            {["Built for working professionals", "Starts from zero coding", "Lessons in Tamil and Hindi"].map((t) => (
+            {["For working professionals and students", "Starts from zero coding", "Lessons in Tamil and Hindi"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="text-zinc-500 dark:text-zinc-400" /> {t}
               </li>
@@ -183,9 +180,9 @@ export default function Home() {
       <section aria-labelledby="fields-heading" className="pt-4 pb-6 md:py-20">
         <div className="mx-auto max-w-6xl px-4 md:px-6">
           <h2 id="fields-heading" className="max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">
-            Start from the work you do today
+            Start from where you are today
           </h2>
-          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick your field to see the AI roles that fit you and your first month.</p>
+          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick your job, or student, to see the AI roles that fit you and your first month.</p>
           {/* Compact on phones (two small tiles a row), so the page stays within its length budget. */}
           <ul className="mt-5 grid grid-cols-2 gap-2 md:mt-8 md:gap-3 lg:grid-cols-4">
             {getSwitches().map((w) => (

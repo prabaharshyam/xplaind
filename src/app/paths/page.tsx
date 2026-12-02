@@ -15,7 +15,7 @@ import { YourPath } from "./your-path";
 export const metadata: Metadata = {
   // SE-8: "ai career roadmap", "ai career paths", "how to start a career in ai".
   ...pageMeta({
-    title: "AI Career Roadmaps 2026: 10 AI Career Paths, Step by Step",
+    title: "Learn AI Online: 10 AI Career Roadmaps, Step by Step (2026)",
     description:
       "10 AI career roadmaps, from first lesson to job-ready: AI engineer, generative AI, agentic AI, ML, MLOps, FDE, AI product manager, automation, governance and AI security, and who each suits.",
     path: "/paths",

@@ -105,8 +105,12 @@ export const getGlossary = (): GlossaryTerm[] =>
 /** Lessons that list a term among their key terms, in library order. */
 export const lessonsWithTerm = (termId: string): Stop[] => getStops().filter((s) => s.key_terms.includes(termId));
 
-/** SW-1: moving into AI from a current field, in the order of the files' names. */
-export const getSwitches = (): CareerSwitch[] => getContent().switches.map((w) => w.data).sort((a, b) => a.id.localeCompare(b.id));
+/** SW-1: moving into AI from a current field. IT fields first, then other jobs, students last (SW-3: the secondary audience). */
+const SWITCH_LAST = ["other-jobs", "student"];
+export const getSwitches = (): CareerSwitch[] =>
+  getContent()
+    .switches.map((w) => w.data)
+    .sort((a, b) => SWITCH_LAST.indexOf(a.id) - SWITCH_LAST.indexOf(b.id) || a.id.localeCompare(b.id));
 export const getSwitch = (id: string): CareerSwitch | undefined => getSwitches().find((w) => w.id === id);
 
 /** Certifications, entry level first, then by provider. */

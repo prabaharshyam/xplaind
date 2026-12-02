@@ -12,7 +12,7 @@ export function GET(): Response {
   const lines = [
     "# Xplaind",
     "",
-    "> Step-by-step AI career roadmaps for AI roles, built to help India learn AI faster. Every topic has a lesson in simple English with a quick answer, video lessons, a check, projects and interview practice. No ads and no paid placement: courses are ranked on how well they teach.",
+    "> Learn AI online, step by step, and move into an AI career from any job or from college. For working professionals (IT services, testing, support, operations, development, and other jobs) and students. Pages at /switch/<field> answer \"I am from this field and don't know Python; can I move into AI, what should I learn?\" Step-by-step AI career roadmaps for AI roles, built to help India learn AI faster. Every topic has a lesson in simple English with a quick answer, video lessons, a check, projects and interview practice. No ads and no paid placement: courses are ranked on how well they teach.",
     "",
     `Full text of every lesson's answer and flashcards: ${base}/llms-full.txt`,
     "",
