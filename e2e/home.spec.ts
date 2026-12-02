@@ -26,7 +26,7 @@ const wcag = (page: import("@playwright/test").Page) =>
 test("the home page says what to do and leads to roadmaps, topics, courses and interviews", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Learn AI online. Move into AI from any job. We show you the way.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Move into AI from any job. We show you the way.");
   // JB-4: the market figures are sourced on the page.
   await expect(main.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(page.locator("#market-sources a").first()).toHaveAttribute("href", /^https:\/\//);

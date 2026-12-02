@@ -42,6 +42,10 @@ const FAQ = [
     a: "Yes. Several AI roles need little or no coding, such as AI Automation Specialist, AI Product Manager and AI Governance Specialist, and the coding roles start Python from zero, step by step. Choose the work you do today on Xplaind, for example infrastructure, testing, support or development, and you see the AI roles that fit you, the skills you already have and what to learn next.",
   },
   {
+    q: "How do I learn AI online, step by step?",
+    a: "Start from where you are. On Xplaind you choose your current job or say you are a student, and you see the AI roles that fit you and a roadmap in the right order: a short lesson in simple English for each topic, the best course or video for it, a quick check, projects and interview practice. You can learn AI online at your own pace, on your phone, in English, Tamil or Hindi.",
+  },
+  {
     q: "Can I learn this while working full time?",
     a: "Yes, that is who Xplaind is built for. Lessons take about 20 minutes, the weekly plan fits lessons around the hours you have, and your path shows an estimate of how long a role takes at, say, 5 hours a week. Everything works on a phone.",
   },
@@ -144,10 +148,11 @@ export default function Home() {
             </span>
           </Link>
           <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.6rem] leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[4.25rem]">
-            {/* SW-3 (2026-12-02, owner): from any job, students second; "learn AI online" is the phrase people search. */}
-            <Words text="Learn AI online." />{" "}
+            {/* SW-3 (2026-12-02, owner): from any job, students second. "Learn AI online" is in the title and
+                metadata for search, not the headline (owner). */}
+            <Words text="Move into AI from any job." />{" "}
             <span data-hero-fade className="block pb-1 text-zinc-500 dark:text-zinc-400">
-              Move into AI from any job. We show you the way.
+              We show you the way.
             </span>
           </h1>
           <p data-hero-fade className="mt-6 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl md:leading-9 dark:text-zinc-200">
