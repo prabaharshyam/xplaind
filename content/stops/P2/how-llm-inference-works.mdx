@@ -46,6 +46,42 @@ exercise:
       a: "Each active request holds a KV cache that grows with its 6,000-token context. More requests at once means more cache than the GPU memory can hold."
     - q: "What fixes the busy-hour problem without buying a bigger GPU?"
       a: "Shorter contexts, a serving engine with paged KV cache memory and continuous batching (such as vLLM), a cap on concurrent requests, and a quantised KV cache if quality holds."
+code_task:
+  task: "Write kv_cache_gb(layers, width, context, batch, bytes_per_value=2): 2 (a key and a value) x layers x width x context x batch x bytes, divided by 1e9. Write reply_seconds(ttft_s, tpot_ms, output_tokens): time to first token plus time per output token for every token. Then write max_batch(free_gb, layers, width, context): the largest whole batch whose KV cache fits."
+  starter: |
+    def kv_cache_gb(layers, width, context, batch, bytes_per_value=2):
+        # fill in
+        return 0.0
+
+    def reply_seconds(ttft_s, tpot_ms, output_tokens):
+        # fill in: tpot_ms is in milliseconds
+        return 0.0
+
+    def max_batch(free_gb, layers, width, context):
+        # fill in: how many requests' KV caches fit in free_gb?
+        return 0
+
+    print(round(kv_cache_gb(40, 5120, 2048, 32), 1))   # should be 53.7
+    print(reply_seconds(1.2, 40, 300))                 # should be 13.2
+    print(max_batch(40, 40, 5120, 2048))
+  check: |
+    assert "kv_cache_gb" in globals() and "reply_seconds" in globals() and "max_batch" in globals(), "Keep the three functions kv_cache_gb, reply_seconds and max_batch."
+    assert abs(kv_cache_gb(40, 5120, 2048, 32) - 53.687) < 0.01 and abs(kv_cache_gb(32, 4096, 4096, 8, bytes_per_value=1) - 8.590) < 0.01, "kv_cache_gb is 2 * layers * width * context * batch * bytes_per_value / 1e9."
+    assert abs(reply_seconds(1.2, 40, 300) - 13.2) < 1e-6 and abs(reply_seconds(0.5, 20, 100) - 2.5) < 1e-6, "reply_seconds is ttft_s + tpot_ms / 1000 * output_tokens."
+    assert max_batch(40, 40, 5120, 2048) == 23 and max_batch(10, 32, 4096, 4096) == 4, "max_batch: divide free_gb by the cache for one request (batch=1) and round down with int()."
+  solution: |
+    def kv_cache_gb(layers, width, context, batch, bytes_per_value=2):
+        return 2 * layers * width * context * batch * bytes_per_value / 1e9
+
+    def reply_seconds(ttft_s, tpot_ms, output_tokens):
+        return ttft_s + tpot_ms / 1000 * output_tokens
+
+    def max_batch(free_gb, layers, width, context):
+        return int(free_gb / kv_cache_gb(layers, width, context, 1))
+
+    print(round(kv_cache_gb(40, 5120, 2048, 32), 1))   # 53.7
+    print(reply_seconds(1.2, 40, 300))                 # 13.2
+    print(max_batch(40, 40, 5120, 2048))               # 23 requests fit in 40 GB
 ask:
   - "Why does my LLM app take so long before the first word appears?"
   - "How much GPU memory does the KV cache need?"

@@ -50,6 +50,80 @@ exercise:
       a: "General rule questions, shared by all users, keyed by question, rules version and assessment year. Answers about one user's Form 16 are never shared."
     - q: "What fixes the 7-second wait?"
       a: "Stream the answer so the first words appear within a second or two, read the rules from cache to cut prefill, and ask for shorter answers."
+code_task:
+  task: "Finish cached_answer(scope, question, doc_version, compute, now). Look up the key in CACHE and return the stored answer if it is younger than TTL_SECONDS at time now. Otherwise call compute(question), which returns (answer, complete), store the answer with its time only when complete is True, and return it."
+  starter: |
+    import hashlib, json
+
+    CACHE, TTL_SECONDS = {}, 24 * 3600
+    PROMPT_VERSION, MODEL = "faq-v3", "model-large"
+
+    def cache_key(scope, question, doc_version):
+        norm = " ".join(question.lower().split())
+        raw = json.dumps([scope, norm, doc_version, PROMPT_VERSION, MODEL])
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def cached_answer(scope, question, doc_version, compute, now):
+        key = cache_key(scope, question, doc_version)
+        # fill in: return CACHE[key]["answer"] if it is there and fresh,
+        # else compute, store {"answer": ..., "at": now} only if complete, and return
+        answer, complete = compute(question)
+        return answer
+
+    calls = []
+    def fake_model(question):
+        # fake slow model call; True means the reply finished normally
+        calls.append(question)
+        return f"Answer {len(calls)}: returns within 10 days are fine.", True
+
+    print(cached_answer("public", "Can I return a kurta?", "policy-v5", fake_model, now=0))
+    print(cached_answer("public", "can I return a  KURTA?", "policy-v5", fake_model, now=60))
+    print("model calls:", len(calls))
+  check: |
+    assert "cached_answer" in globals() and isinstance(CACHE, dict), "Keep cached_answer and the CACHE dict."
+    CACHE.clear()
+    seen = []
+    def fake(q):
+        seen.append(q)
+        return "answer " + str(len(seen)), True
+    a1 = cached_answer("public", "Refund on shoes?", "v1", fake, now=0)
+    a2 = cached_answer("public", "refund on  SHOES?", "v1", fake, now=100)
+    assert a1 == a2 and len(seen) == 1, "The same question again within the TTL should come from CACHE, without calling compute again."
+    cached_answer("public", "Refund on shoes?", "v1", fake, now=TTL_SECONDS + 1)
+    assert len(seen) == 2, "After TTL_SECONDS the stored answer is too old. Call compute again when now - at is not below TTL_SECONDS."
+    cached_answer("public", "Exchange a kurta?", "v1", lambda q: ("cut off ans", False), now=5)
+    cached_answer("public", "Exchange a kurta?", "v1", fake, now=6)
+    assert len(seen) == 3, "Never store a reply that did not finish (complete is False). The next call should compute again."
+  solution: |
+    import hashlib, json
+
+    CACHE, TTL_SECONDS = {}, 24 * 3600
+    PROMPT_VERSION, MODEL = "faq-v3", "model-large"
+
+    def cache_key(scope, question, doc_version):
+        norm = " ".join(question.lower().split())
+        raw = json.dumps([scope, norm, doc_version, PROMPT_VERSION, MODEL])
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def cached_answer(scope, question, doc_version, compute, now):
+        key = cache_key(scope, question, doc_version)
+        hit = CACHE.get(key)
+        if hit and now - hit["at"] < TTL_SECONDS:
+            return hit["answer"]
+        answer, complete = compute(question)
+        if complete:                       # never cache errors or cut-off replies
+            CACHE[key] = {"answer": answer, "at": now}
+        return answer
+
+    calls = []
+    def fake_model(question):
+        # fake slow model call; True means the reply finished normally
+        calls.append(question)
+        return f"Answer {len(calls)}: returns within 10 days are fine.", True
+
+    print(cached_answer("public", "Can I return a kurta?", "policy-v5", fake_model, now=0))
+    print(cached_answer("public", "can I return a  KURTA?", "policy-v5", fake_model, now=60))
+    print("model calls:", len(calls))
 ask:
   - "How does prompt caching work?"
   - "What is semantic caching and is it safe?"

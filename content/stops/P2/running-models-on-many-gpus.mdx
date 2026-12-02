@@ -46,6 +46,45 @@ exercise:
       a: "Tensor-parallel size must divide the 64 attention heads, so 3 will not start. Run two copies of 4 GPUs per server for headroom and failover, and add servers behind a load balancer as traffic grows."
     - q: "Why not pipeline parallelism across two servers?"
       a: "The model already fits inside one server. Pipeline would not make a request faster, would add a network hop, and would use 16 GPUs to do the work of 8."
+code_task:
+  task: "Write smallest_tp(params_billion, bytes_per_param, cache_gb, gpu_gb, heads, usable=0.9). The memory needed is params_billion x bytes_per_param + cache_gb. Try tensor-parallel sizes 1, 2, 4 and 8 and return (need, tp) for the first size that divides heads evenly and where tp x gpu_gb x usable is at least need. If none fits, return (need, None)."
+  starter: |
+    def kv_cache_gb(layers, kv_heads, head_dim, tokens, bytes_per=2):
+        # 2 = one key and one value per token, per layer, per key-value head
+        return 2 * layers * kv_heads * head_dim * bytes_per * tokens / 1e9
+
+    def smallest_tp(params_billion, bytes_per_param, cache_gb, gpu_gb, heads, usable=0.9):
+        need = params_billion * bytes_per_param + cache_gb
+        # fill in: try 1, 2, 4, 8
+        return need, 1
+
+    # A sample 70B model: 80 layers, 64 heads, 8 key-value heads of size 128
+    cache = kv_cache_gb(80, 8, 128, tokens=60 * 4000)    # 60 requests x 4,000 tokens
+    for bpp, label in [(2, "16-bit"), (1, "8-bit")]:
+        need, tp = smallest_tp(70, bpp, cache, gpu_gb=80, heads=64)
+        print(f"{label}: {need:.0f} GB needed -> tensor-parallel size {tp}")
+  check: |
+    assert "smallest_tp" in globals(), "Keep the function called smallest_tp."
+    assert tuple(smallest_tp(7, 2, 2, 24, 32)) == (16, 1), "A 7B model at 2 bytes plus 2 GB of cache needs 16 GB, which fits on one 24 GB GPU (24 x 0.9 = 21.6). Return (16, 1)."
+    assert smallest_tp(70, 2, 0, 80, 64)[1] == 2 and smallest_tp(70, 2, 100, 80, 64)[1] == 4, "Return the first size in 1, 2, 4, 8 where tp * gpu_gb * usable >= need."
+    assert smallest_tp(200, 2, 0, 80, 12)[1] is None, "Only use sizes that divide the number of heads evenly (heads % tp == 0). With 12 heads, 8 is not allowed, so 400 GB does not fit: return None."
+  solution: |
+    def kv_cache_gb(layers, kv_heads, head_dim, tokens, bytes_per=2):
+        # 2 = one key and one value per token, per layer, per key-value head
+        return 2 * layers * kv_heads * head_dim * bytes_per * tokens / 1e9
+
+    def smallest_tp(params_billion, bytes_per_param, cache_gb, gpu_gb, heads, usable=0.9):
+        need = params_billion * bytes_per_param + cache_gb
+        for tp in (1, 2, 4, 8):                      # sizes that fit in one 8-GPU server
+            if heads % tp == 0 and tp * gpu_gb * usable >= need:
+                return need, tp
+        return need, None                            # needs pipeline across servers
+
+    # A sample 70B model: 80 layers, 64 heads, 8 key-value heads of size 128
+    cache = kv_cache_gb(80, 8, 128, tokens=60 * 4000)    # 60 requests x 4,000 tokens
+    for bpp, label in [(2, "16-bit"), (1, "8-bit")]:
+        need, tp = smallest_tp(70, bpp, cache, gpu_gb=80, heads=64)
+        print(f"{label}: {need:.0f} GB needed -> tensor-parallel size {tp}")
 ask:
   - "How do you run a model that doesn't fit on one GPU?"
   - "What is the difference between tensor and pipeline parallelism?"

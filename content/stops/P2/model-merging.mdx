@@ -46,6 +46,56 @@ exercise:
       a: "On each task's own test set against its separate adapter, plus general and safety checks, against a bar set in advance, such as no task more than 2 points worse."
     - q: "The merged model's KYC extraction falls from 96% to 88%. What now?"
       a: "Raise the KYC weight and retest. If it still misses the bar, merge only complaints and replies, and keep KYC as its own model for the separate scan screen."
+code_task:
+  task: "The trim step of TIES is done for you. Finish ties(vectors, density): for each weight, elect a sign (+1 if the trimmed changes add up to zero or more, else -1), then average only the kept changes that have that sign. A weight with no agreeing changes stays 0. Use numpy."
+  starter: |
+    import numpy as np
+
+    # Changes two fine-tunes made to the same 8 weights (their task vectors)
+    task_a = np.array([ 0.90, 0.02, -0.03, 0.80, 0.01, -0.70,  0.02, 0.00])
+    task_b = np.array([-0.85, 0.03,  0.02, 0.75, 0.60,  0.01, -0.02, 0.01])
+
+    def trim(v, density):
+        # keep only the largest changes (the top `density` share), set the rest to 0
+        cut = np.quantile(np.abs(v), 1 - density)
+        return np.where(np.abs(v) >= cut, v, 0.0)
+
+    def ties(vectors, density=0.4):
+        trimmed = np.stack([trim(v, density) for v in vectors])
+        # fill in: 1. elect a sign per weight  2. average the kept changes that agree
+        return trimmed.mean(axis=0)
+
+    print("average", ((task_a + task_b) / 2).round(2) + 0.0)
+    print("TIES   ", ties([task_a, task_b]).round(2))
+  check: |
+    assert "ties" in globals(), "Keep the function called ties."
+    m = np.asarray(ties([task_a, task_b]))
+    assert m.shape == (8,), "ties should return one merged value for each of the 8 weights."
+    assert abs(m[0] - 0.9) < 1e-6 and abs(m[3] - 0.775) < 1e-6, "Weight 0: the changes are 0.90 and -0.85, which add up to more than 0, so + wins and only 0.90 counts. Weight 3: both agree, so average them to 0.775."
+    assert abs(m[4] - 0.6) < 1e-6 and abs(m[5] + 0.7) < 1e-6, "When only one task kept a change, divide by the number of agreeing changes (1), not by the number of tasks. Weight 4 should stay 0.6."
+    x, y, z = np.array([0.5, -0.4, 0.1, 0.0]), np.array([0.3, 0.6, -0.2, 0.05]), np.array([-0.2, 0.5, 0.0, 0.4])
+    assert np.allclose(ties([x, y, z], density=0.5), [0.4, 0.55, 0.0, 0.4]), "ties should work for any number of vectors: sum the trimmed rows for the sign, then average only the non-zero changes with that sign."
+  solution: |
+    import numpy as np
+
+    # Changes two fine-tunes made to the same 8 weights (their task vectors)
+    task_a = np.array([ 0.90, 0.02, -0.03, 0.80, 0.01, -0.70,  0.02, 0.00])
+    task_b = np.array([-0.85, 0.03,  0.02, 0.75, 0.60,  0.01, -0.02, 0.01])
+
+    def trim(v, density):
+        # keep only the largest changes (the top `density` share), set the rest to 0
+        cut = np.quantile(np.abs(v), 1 - density)
+        return np.where(np.abs(v) >= cut, v, 0.0)
+
+    def ties(vectors, density=0.4):
+        trimmed = np.stack([trim(v, density) for v in vectors])
+        sign = np.where(trimmed.sum(axis=0) >= 0, 1.0, -1.0)
+        agree = (np.sign(trimmed) == sign) & (trimmed != 0)
+        count = np.maximum(agree.sum(axis=0), 1)
+        return (trimmed * agree).sum(axis=0) / count
+
+    print("average", ((task_a + task_b) / 2).round(2) + 0.0)
+    print("TIES   ", ties([task_a, task_b]).round(2) + 0.0)
 ask:
   - "What is model merging and why does it work?"
   - "What is the difference between TIES, DARE and SLERP?"

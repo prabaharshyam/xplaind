@@ -46,6 +46,65 @@ exercise:
       a: "On the same 500 hand-labelled messages, which were never used for training, against the large model's 94%, and per intent, not just overall."
     - q: "What is the risk if the large model has a habit of putting baggage complaints under the wrong intent?"
       a: "The student copies the mistake. Hand-checked samples and per-intent scores catch it, and corrected labels should go back into the training data."
+code_task:
+  task: "Write keep(ex, seen), the filter for model-made examples. Return False when the input has fewer than 5 or more than 120 words, when the input text appears inside the output (ignore case), or when the input is a near-duplicate of one in seen (difflib SequenceMatcher ratio above 0.9). Otherwise add the lower-case input to seen and return True."
+  starter: |
+    from difflib import SequenceMatcher
+
+    generated = [
+        {"input": "How do I reset my UPI PIN in the app?", "output": "Open Settings, tap UPI, then Reset PIN and verify with your debit card."},
+        {"input": "Hi", "output": "Hello! How can I help?"},
+        {"input": "How do I reset my UPI PIN in the app ?", "output": "Go to Settings and choose Reset PIN."},
+        {"input": "What is the daily limit for UPI payments here?", "output": "What is the daily limit for UPI payments here?"},
+        {"input": "Can I link two bank accounts to one UPI ID?", "output": "Yes. Add the second account under Bank Accounts and pick one as primary."},
+    ]
+
+    def keep(ex, seen):
+        q, a = ex["input"].strip(), ex["output"].strip()
+        # fill in the three rules: length, output repeats input, near-duplicate
+        # when you keep an example, add q.lower() to seen
+        return True
+
+    seen, kept = [], []
+    for ex in generated:
+        if keep(ex, seen):
+            kept.append(ex)
+    print(f"kept {len(kept)} of {len(generated)}")
+  check: |
+    assert "keep" in globals() and "kept" in globals(), "Keep the function keep and the list kept."
+    assert len(kept) == 2, "Only 2 examples should survive: one is too short, one repeats its input, and one is a near-copy of the first."
+    s = []
+    assert keep({"input": "Tell me how refunds work for cancelled train tickets", "output": "Refunds go back to the original payment method."}, s) is True and len(s) == 1, "A good example should return True and add its lower-case input to seen."
+    assert keep({"input": "Tell me how refunds work for cancelled train tickets.", "output": "Refunds go back in a few days."}, s) is False, "An input almost the same as one in seen (ratio above 0.9) should return False."
+    assert keep({"input": "Too short to keep", "output": "Fine."}, []) is False, "An input with fewer than 5 words should return False. Count words with len(q.split())."
+  solution: |
+    from difflib import SequenceMatcher
+
+    generated = [
+        {"input": "How do I reset my UPI PIN in the app?", "output": "Open Settings, tap UPI, then Reset PIN and verify with your debit card."},
+        {"input": "Hi", "output": "Hello! How can I help?"},
+        {"input": "How do I reset my UPI PIN in the app ?", "output": "Go to Settings and choose Reset PIN."},
+        {"input": "What is the daily limit for UPI payments here?", "output": "What is the daily limit for UPI payments here?"},
+        {"input": "Can I link two bank accounts to one UPI ID?", "output": "Yes. Add the second account under Bank Accounts and pick one as primary."},
+    ]
+
+    def keep(ex, seen):
+        q, a = ex["input"].strip(), ex["output"].strip()
+        if not 5 <= len(q.split()) <= 120:
+            return False
+        if q.lower() in a.lower():
+            return False
+        for s in seen:
+            if SequenceMatcher(None, q.lower(), s).ratio() > 0.9:
+                return False
+        seen.append(q.lower())
+        return True
+
+    seen, kept = [], []
+    for ex in generated:
+        if keep(ex, seen):
+            kept.append(ex)
+    print(f"kept {len(kept)} of {len(generated)}")
 ask:
   - "When should I use synthetic data to train a model?"
   - "What is the difference between distillation and fine-tuning?"

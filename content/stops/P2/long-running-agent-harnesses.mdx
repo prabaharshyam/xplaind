@@ -46,6 +46,70 @@ exercise:
       a: "A separate evaluator that clicks through the running site, and a rule that a feature is passing only after its check passes."
     - q: "What should make the run stop and wait for the team?"
       a: "The budget running out, the same feature failing its check several times, or needing a real email key or payment account."
+code_task:
+  task: "Finish run(features, build_and_check, state, budget_inr=3000, max_failures=3). Skip features already in state[\"done\"]. Before each try, return \"budget\" if state[\"spent_inr\"] has reached budget_inr. build_and_check(f) returns (passed, cost): add the cost, mark passes as done, count failures in state[\"failures\"] and return \"needs_human\" at max_failures. Return \"done\" when all pass."
+  starter: |
+    def run(features, build_and_check, state, budget_inr=3000, max_failures=3):
+        for f in features:
+            # fill in: skip finished features, then keep trying this one until it
+            # passes, the budget is used up, or it has failed max_failures times
+            pass
+        return "done"
+
+    # State saved from an earlier run that crashed after "login" passed
+    state = {"done": ["login"], "failures": {}, "spent_inr": 120.0}
+    tries = {"search": [False, True], "cart": [True]}
+
+    def fake_build(f):
+        # fake agent session: passes or fails as scripted, costs ₹80 a try
+        return tries[f["id"]].pop(0), 80.0
+
+    features = [{"id": "login"}, {"id": "search"}, {"id": "cart"}]
+    print(run(features, fake_build, state))
+    print(state)
+  check: |
+    assert "run" in globals(), "Keep the function called run."
+    st = {"done": ["login"], "failures": {}, "spent_inr": 0.0}
+    built = []
+    def ok(f):
+        built.append(f["id"])
+        return True, 10.0
+    assert run([{"id": "login"}, {"id": "search"}], ok, st) == "done" and built == ["search"], "Skip features already in state['done']. After the restart only search should be built."
+    assert st["spent_inr"] == 10.0 and "search" in st["done"], "Add each try's cost to state['spent_inr'] and append a passed feature's id to state['done']."
+    st2 = {"done": [], "failures": {}, "spent_inr": 0.0}
+    assert run([{"id": "pay"}], lambda f: (False, 5.0), st2) == "needs_human" and st2["failures"].get("pay") == 3, "Retry a failing feature, counting failures in state['failures'][id]. Return 'needs_human' when the count reaches max_failures (3)."
+    st3 = {"done": [], "failures": {}, "spent_inr": 0.0}
+    assert run([{"id": "pay"}], lambda f: (False, 400.0), st3, budget_inr=1000, max_failures=10) == "budget" and st3["spent_inr"] == 1200.0, "Before each try, stop with 'budget' if state['spent_inr'] >= budget_inr."
+  solution: |
+    def run(features, build_and_check, state, budget_inr=3000, max_failures=3):
+        for f in features:
+            if f["id"] in state["done"]:
+                continue                     # finished before the restart
+            while True:
+                if state["spent_inr"] >= budget_inr:
+                    return "budget"
+                passed, cost = build_and_check(f)
+                state["spent_inr"] += cost
+                if passed:
+                    state["done"].append(f["id"])
+                    break
+                n = state["failures"].get(f["id"], 0) + 1
+                state["failures"][f["id"]] = n
+                if n >= max_failures:
+                    return "needs_human"
+        return "done"
+
+    # State saved from an earlier run that crashed after "login" passed
+    state = {"done": ["login"], "failures": {}, "spent_inr": 120.0}
+    tries = {"search": [False, True], "cart": [True]}
+
+    def fake_build(f):
+        # fake agent session: passes or fails as scripted, costs ₹80 a try
+        return tries[f["id"]].pop(0), 80.0
+
+    features = [{"id": "login"}, {"id": "search"}, {"id": "cart"}]
+    print(run(features, fake_build, state))
+    print(state)
 ask:
   - "How does an agent remember progress across sessions?"
   - "When should I reset context instead of compacting it?"

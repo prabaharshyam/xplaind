@@ -50,6 +50,89 @@ exercise:
       a: "It can wait, so run it through the batch API. Keep the large model if summary quality needs it, and try a lower effort setting, checked against the current summaries."
     - q: "What should the team report after the changes?"
       a: "A lever-by-lever table of monthly cost, quality and latency per task before and after, using cost per successful task, with each price and its check date."
+code_task:
+  task: "Build a two-model cascade. Write valid(raw, text): return the parsed dict only if raw is JSON, its name appears in the resume text (ignore case) and years is a number from 0 to 50, else None. Then write cascade(text, stats, small, large): try small first, and only when its reply is not valid add 1 to stats[\"escalated\"] and try large."
+  starter: |
+    import json
+
+    def small_model(text):
+        # fake cheap model: fine on clean text, guesses on a scanned resume
+        if "(scan)" in text:
+            return '{"name": "Vikram", "years": 60}'
+        return json.dumps({"name": text.split(",")[0], "years": 4})
+
+    def large_model(text):
+        # fake strong model: slower and costlier, but reads scans well
+        return json.dumps({"name": text.split(",")[0].replace(" (scan)", ""), "years": 6})
+
+    def valid(raw, text):
+        # fill in: json.loads inside try/except, then check name and years
+        return None
+
+    def cascade(text, stats, small, large):
+        stats["small"] += 1
+        # fill in: return small's reply if valid, else count the escalation and try large
+        return None
+
+    resumes = ["Ananya Rao, 4 years, Python and SQL, Pune",
+               "Vikram Iyer (scan), 6 years, Java, Chennai",
+               "Farah Khan, 2 years, Excel and Tableau, Lucknow"]
+    stats = {"small": 0, "escalated": 0}
+    for r in resumes:
+        print(cascade(r, stats, small_model, large_model))
+    print(stats)
+  check: |
+    assert "valid" in globals() and "cascade" in globals(), "Keep the functions valid and cascade."
+    t = "Meena Das, 3 years, Java"
+    assert valid('{"name": "Meena Das", "years": 3}', t) == {"name": "Meena Das", "years": 3}, "valid should return the parsed dict when the JSON is good, the name is in the text and years is 0 to 50."
+    assert valid("not json", t) is None and valid('{"name": "Ravi", "years": 3}', t) is None and valid('{"name": "Meena Das", "years": 70}', t) is None, "valid should return None for text that is not JSON, a name not in the resume, or years outside 0 to 50. Wrap json.loads in try/except."
+    st = {"small": 0, "escalated": 0}
+    good = lambda text: '{"name": "Meena Das", "years": 3}'
+    bad = lambda text: "sorry, I cannot read this"
+    assert cascade(t, st, good, bad) == {"name": "Meena Das", "years": 3} and st["escalated"] == 0, "When the small model's reply is valid, return it and do not escalate."
+    assert cascade(t, st, bad, good) == {"name": "Meena Das", "years": 3} and st["escalated"] == 1, "When the small reply is not valid, add 1 to stats['escalated'] and return the large model's valid reply."
+  solution: |
+    import json
+
+    def small_model(text):
+        # fake cheap model: fine on clean text, guesses on a scanned resume
+        if "(scan)" in text:
+            return '{"name": "Vikram", "years": 60}'
+        return json.dumps({"name": text.split(",")[0], "years": 4})
+
+    def large_model(text):
+        # fake strong model: slower and costlier, but reads scans well
+        return json.dumps({"name": text.split(",")[0].replace(" (scan)", ""), "years": 6})
+
+    def valid(raw, text):
+        try:
+            item = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(item, dict):
+            return None
+        name, years = str(item.get("name", "")), item.get("years")
+        if not name or name.lower() not in text.lower():
+            return None
+        if not isinstance(years, (int, float)) or not 0 <= years <= 50:
+            return None
+        return item
+
+    def cascade(text, stats, small, large):
+        stats["small"] += 1
+        item = valid(small(text), text)
+        if item:
+            return item
+        stats["escalated"] += 1
+        return valid(large(text), text)      # None goes to a person
+
+    resumes = ["Ananya Rao, 4 years, Python and SQL, Pune",
+               "Vikram Iyer (scan), 6 years, Java, Chennai",
+               "Farah Khan, 2 years, Excel and Tableau, Lucknow"]
+    stats = {"small": 0, "escalated": 0}
+    for r in resumes:
+        print(cascade(r, stats, small_model, large_model))
+    print(stats)
 ask:
   - "How do I choose between a small and a large model?"
   - "When should I use a batch API?"

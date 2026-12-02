@@ -50,6 +50,58 @@ exercise:
       a: "Latency, tokens, cost, errors and thumbs ratings per request, on a small daily dashboard by language."
     - q: "Which alerts and limits should she add?"
       a: "A daily cost alert, an error-rate alert, an uptime check and a per-user daily limit."
+code_task:
+  task: "Finish daily_report(rows, cost_limit_inr=150, error_limit=0.02). Return a dict with requests (number of rows), errors (share of rows where ok is False), cost_inr (sum over ok rows) and alerts: a list holding \"errors\" if the error share is above error_limit, \"cost\" if cost is above cost_limit_inr, and \"cut_off\" if any ok row stopped with \"max_tokens\"."
+  starter: |
+    rows = [
+        {"ok": True, "total_ms": 2100, "cost_inr": 0.9, "stop": "end_turn"},
+        {"ok": True, "total_ms": 3400, "cost_inr": 1.2, "stop": "end_turn"},
+        {"ok": False, "total_ms": 30000, "cost_inr": 0.0, "stop": None},
+        {"ok": True, "total_ms": 2800, "cost_inr": 1.1, "stop": "max_tokens"},
+        {"ok": True, "total_ms": 1900, "cost_inr": 0.8, "stop": "end_turn"},
+    ]
+
+    def daily_report(rows, cost_limit_inr=150, error_limit=0.02):
+        ok = [r for r in rows if r["ok"]]
+        # fill in: errors, cost_inr and the alerts list
+        errors = 0.0
+        cost = 0.0
+        alerts = []
+        return {"requests": len(rows), "errors": errors, "cost_inr": cost, "alerts": alerts}
+
+    print(daily_report(rows))
+  check: |
+    assert "daily_report" in globals(), "Keep the function called daily_report."
+    r = daily_report(rows)
+    assert isinstance(r["errors"], (int, float)), "errors should be a number (a share such as 0.2), not formatted text."
+    assert abs(r["errors"] - 0.2) < 1e-9, "errors is the share of rows that failed: 1 failed out of 5 is 0.2. Try 1 - len(ok) / len(rows)."
+    assert abs(r["cost_inr"] - 4.0) < 1e-9, "cost_inr should add cost_inr over the ok rows: 0.9 + 1.2 + 1.1 + 0.8."
+    assert sorted(r["alerts"]) == ["cut_off", "errors"], "With these rows, alerts should hold 'errors' (0.2 is above 0.02) and 'cut_off' (one reply stopped at max_tokens), but not 'cost'."
+    calm = [{"ok": True, "total_ms": 900, "cost_inr": 60.0, "stop": "end_turn"}] * 3
+    assert daily_report(calm)["alerts"] == ["cost"] and daily_report(calm, cost_limit_inr=500)["alerts"] == [], "Compare cost with the cost_limit_inr argument. Three rows of ₹60 is ₹180: above 150, below 500."
+  solution: |
+    rows = [
+        {"ok": True, "total_ms": 2100, "cost_inr": 0.9, "stop": "end_turn"},
+        {"ok": True, "total_ms": 3400, "cost_inr": 1.2, "stop": "end_turn"},
+        {"ok": False, "total_ms": 30000, "cost_inr": 0.0, "stop": None},
+        {"ok": True, "total_ms": 2800, "cost_inr": 1.1, "stop": "max_tokens"},
+        {"ok": True, "total_ms": 1900, "cost_inr": 0.8, "stop": "end_turn"},
+    ]
+
+    def daily_report(rows, cost_limit_inr=150, error_limit=0.02):
+        ok = [r for r in rows if r["ok"]]
+        errors = 1 - len(ok) / len(rows)
+        cost = sum(r["cost_inr"] for r in ok)
+        alerts = []
+        if errors > error_limit:
+            alerts.append("errors")
+        if cost > cost_limit_inr:
+            alerts.append("cost")
+        if any(r["stop"] == "max_tokens" for r in ok):
+            alerts.append("cut_off")
+        return {"requests": len(rows), "errors": errors, "cost_inr": cost, "alerts": alerts}
+
+    print(daily_report(rows))
 ask:
   - "Where should I deploy my first LLM app?"
   - "What should I monitor in an LLM application?"
