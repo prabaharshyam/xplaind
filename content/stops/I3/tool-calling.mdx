@@ -50,6 +50,79 @@ exercise:
       a: "A clear message such as 'Outage status unavailable right now; you can register a complaint', not an empty result."
     - q: "Should the model call register_complaint straight away?"
       a: "Only after the consumer confirms, because it creates a record; the model should offer it and ask first."
+code_task:
+  task: "The model asked for some tool calls. Write run_calls(customer_id, calls) that returns one result per call, in order: {'tool_use_id': id, 'content': text, 'is_error': bool}. An unknown tool, or an order_id that does not look like ORD- and 8 digits, gives is_error True with a message that helps the model. Otherwise call the handler from HANDLERS."
+  starter: |
+    import re
+
+    ORDERS = {"ORD-48213907": {"customer": "c_101", "status": "Out for delivery today"},
+              "ORD-55500012": {"customer": "c_202", "status": "Delivered"}}
+
+    def get_order_status(customer_id, order_id):
+        order = ORDERS.get(order_id)
+        if not order or order["customer"] != customer_id:     # ownership check in code
+            return f"No order {order_id} on this account; ask the customer to check the id."
+        return order["status"]
+
+    HANDLERS = {"get_order_status": get_order_status}
+    ORDER_ID = re.compile(r"ORD-\d{8}")
+
+    def run_calls(customer_id, calls):
+        results = []
+        # For each call {"id", "name", "input"}: check the tool name and the
+        # order id (ORDER_ID.fullmatch), then run HANDLERS[name](customer_id, order_id).
+        return results
+
+    calls = [{"id": "tu_1", "name": "get_order_status", "input": {"order_id": "ORD-48213907"}},
+             {"id": "tu_2", "name": "get_order_status", "input": {"order_id": "48213907"}}]
+    for r in run_calls("c_101", calls):
+        print(r)
+  check: |
+    assert "run_calls" in globals(), "Keep the function called run_calls."
+    calls = [{"id": "a", "name": "get_order_status", "input": {"order_id": "ORD-48213907"}},
+             {"id": "b", "name": "get_order_status", "input": {"order_id": "ORD-55500012"}}]
+    out = run_calls("c_101", calls)
+    assert isinstance(out, list) and [r.get("tool_use_id") for r in out] == ["a", "b"], "Return one result per call, in the same order, each with the call's id as tool_use_id."
+    assert out[0].get("content") == "Out for delivery today" and out[0].get("is_error") is False, "A good call should run the handler and send its text back with is_error False."
+    assert "No order" in str(out[1].get("content")), "Pass customer_id to the handler so another customer's order is refused."
+    try:
+        bad = run_calls("c_101", [{"id": "c", "name": "get_order_status", "input": {"order_id": "48213907"}},
+                                  {"id": "d", "name": "cancel_order", "input": {"order_id": "ORD-48213907"}}])
+    except Exception:
+        bad = [{}, {}]
+    assert [r.get("is_error") for r in bad] == [True, True] and "ORD-" in str(bad[0].get("content")), "A badly shaped id or an unknown tool should return is_error True with a hint, like 'Order ids look like ORD-12345678'."
+  solution: |
+    import re
+
+    ORDERS = {"ORD-48213907": {"customer": "c_101", "status": "Out for delivery today"},
+              "ORD-55500012": {"customer": "c_202", "status": "Delivered"}}
+
+    def get_order_status(customer_id, order_id):
+        order = ORDERS.get(order_id)
+        if not order or order["customer"] != customer_id:     # ownership check in code
+            return f"No order {order_id} on this account; ask the customer to check the id."
+        return order["status"]
+
+    HANDLERS = {"get_order_status": get_order_status}
+    ORDER_ID = re.compile(r"ORD-\d{8}")
+
+    def run_calls(customer_id, calls):
+        results = []
+        for call in calls:
+            order_id = str(call["input"].get("order_id", ""))
+            if call["name"] not in HANDLERS:
+                out, err = f"No tool named {call['name']}; use one of {sorted(HANDLERS)}.", True
+            elif not ORDER_ID.fullmatch(order_id):
+                out, err = "Order ids look like ORD-12345678. Ask the customer for theirs.", True
+            else:
+                out, err = HANDLERS[call["name"]](customer_id, order_id), False
+            results.append({"tool_use_id": call["id"], "content": out, "is_error": err})
+        return results
+
+    calls = [{"id": "tu_1", "name": "get_order_status", "input": {"order_id": "ORD-48213907"}},
+             {"id": "tu_2", "name": "get_order_status", "input": {"order_id": "48213907"}}]
+    for r in run_calls("c_101", calls):
+        print(r)
 ask:
   - "What is function calling in LLMs?"
   - "How does a model decide which tool to call?"

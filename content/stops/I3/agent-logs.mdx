@@ -49,6 +49,57 @@ exercise:
       a: "Have block_card take the last four digits, check them in code against the digits the customer gave, and make the reply name the card that was blocked."
     - q: "How do you prove the fix works?"
       a: "Replay this run with its recorded tool outputs on the fixed agent five or more times, check every replay blocks 8890, and keep it as a regression test."
+code_task:
+  task: "Each trace row has a span id, a parent id (None for the top step), a seq number for start order, a name and, if it failed, an error. Write error_path(rows) that returns the names from the top step down to the first step with an error (lowest seq). Return an empty list if no step failed."
+  starter: |
+    rows = [
+        {"span": "a1", "parent": None, "seq": 1, "name": "shipment-helper"},
+        {"span": "b2", "parent": "a1", "seq": 2, "name": "plan"},
+        {"span": "c3", "parent": "a1", "seq": 3, "name": "get_tracking"},
+        {"span": "d4", "parent": "c3", "seq": 4, "name": "courier_api", "error": "timeout after 5 s"},
+        {"span": "e5", "parent": "a1", "seq": 5, "name": "get_eta", "error": "bad id"},
+    ]
+
+    def error_path(rows):
+        # 1. Find the failed row with the lowest seq.
+        # 2. Walk up through the parent ids to the top step.
+        # 3. Return the names, top step first.
+        return []
+
+    print(error_path(rows))
+  check: |
+    assert "error_path" in globals(), "Keep the function called error_path."
+    assert error_path(rows) == ["shipment-helper", "get_tracking", "courier_api"], "For the sample rows the first failure is courier_api (seq 4). Follow parent ids up to the top and return the names top first."
+    ok = [{"span": "x", "parent": None, "seq": 1, "name": "agent"}]
+    assert error_path(ok) == [], "When no row has an error, return an empty list."
+    other = [
+        {"span": "p", "parent": None, "seq": 1, "name": "agent"},
+        {"span": "q", "parent": "p", "seq": 3, "name": "search", "error": "500"},
+        {"span": "r", "parent": "p", "seq": 2, "name": "lookup", "error": "404"},
+    ]
+    assert error_path(other) == ["agent", "lookup"], "Pick the failed row with the lowest seq, not the first one in the list."
+  solution: |
+    rows = [
+        {"span": "a1", "parent": None, "seq": 1, "name": "shipment-helper"},
+        {"span": "b2", "parent": "a1", "seq": 2, "name": "plan"},
+        {"span": "c3", "parent": "a1", "seq": 3, "name": "get_tracking"},
+        {"span": "d4", "parent": "c3", "seq": 4, "name": "courier_api", "error": "timeout after 5 s"},
+        {"span": "e5", "parent": "a1", "seq": 5, "name": "get_eta", "error": "bad id"},
+    ]
+
+    def error_path(rows):
+        failed = [r for r in rows if "error" in r]
+        if not failed:
+            return []
+        by_span = {r["span"]: r for r in rows}
+        row = min(failed, key=lambda r: r["seq"])
+        path = []
+        while row is not None:
+            path.append(row["name"])
+            row = by_span.get(row["parent"])
+        return path[::-1]
+
+    print(error_path(rows))
 ask:
   - "What should I log for every agent step?"
   - "How do I replay an agent run with recorded tool outputs?"

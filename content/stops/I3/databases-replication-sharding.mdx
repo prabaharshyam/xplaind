@@ -43,6 +43,42 @@ exercise:
       a: "Replication lag: history read from a replica not yet updated. Read the user's own recent writes from the primary for a short time after they write."
     - q: "If sharding becomes necessary, is transaction date a good shard key?"
       a: "No: all of today's writes would hit one shard. User ID spreads load and keeps one user's history together."
+code_task:
+  task: "Write shard_for(key, shards): hash the key with hashlib.md5, turn the hex digest into an int and pick shards[number % len(shards)]. Then set moved to the share (0 to 1) of the 2,000 keys whose shard changes when you go from shards A, B, C to A, B, C, D."
+  starter: |
+    import hashlib
+
+    keys = [f"user-{i}" for i in range(2000)]
+
+    def shard_for(key, shards):
+        # Hash the key with md5, make it an int, use % len(shards).
+        return shards[0]
+
+    # Count keys whose shard differs between ["A", "B", "C"] and ["A", "B", "C", "D"].
+    moved = 0.0
+
+    print(f"{moved:.0%} of keys moved when adding shard D")
+  check: |
+    assert "shard_for" in globals() and "moved" in globals(), "Keep shard_for and moved."
+    picks = {shard_for(f"order-{i}", ["A", "B", "C"]) for i in range(300)}
+    assert picks == {"A", "B", "C"}, "Keys should spread over every shard. Use int(hashlib.md5(key.encode()).hexdigest(), 16) % len(shards)."
+    assert shard_for("user-42", ["A", "B", "C"]) == shard_for("user-42", ["A", "B", "C"]), "The same key must always go to the same shard. Do not use random or hash(), which changes between runs."
+    assert shard_for("user-7", ["P", "Q", "R", "S", "T"]) == ["P", "Q", "R", "S", "T"][int(hashlib.md5(b"user-7").hexdigest(), 16) % 5], "Use the md5 number modulo the number of shards to pick the shard."
+    assert isinstance(moved, float) and 0.6 < moved < 0.9, "moved should be a share between 0 and 1. With hash mod N, most keys (about three quarters) move when N goes from 3 to 4."
+  solution: |
+    import hashlib
+
+    keys = [f"user-{i}" for i in range(2000)]
+
+    def shard_for(key, shards):
+        number = int(hashlib.md5(key.encode()).hexdigest(), 16)
+        return shards[number % len(shards)]
+
+    before = {k: shard_for(k, ["A", "B", "C"]) for k in keys}
+    after = {k: shard_for(k, ["A", "B", "C", "D"]) for k in keys}
+    moved = sum(before[k] != after[k] for k in keys) / len(keys)
+
+    print(f"{moved:.0%} of keys moved when adding shard D")
 ask:
   - "How do I choose between SQL and NoSQL?"
   - "What is the difference between partitioning and sharding?"

@@ -50,6 +50,73 @@ exercise:
       a: "After each contract, write a one-line note of findings to a notes file and clear the contract text and search results."
     - q: "What keeps the task on track over 400 contracts?"
       a: "Periodic compaction into totals and open items, plus the notes file the agent rereads, so the goal and progress survive."
+code_task:
+  task: "Write clear_old_results(messages, keep_last=3, max_chars=400). Tool results are blocks of type 'tool_result' inside user turns. Keep the newest keep_last results as they are. Replace the content of each older result longer than max_chars with '[cleared: N chars]', where N is its length. Return the messages."
+  starter: |
+    def turn(*texts):
+        return {"role": "user", "content": [{"type": "tool_result", "content": t} for t in texts]}
+
+    messages = [
+        {"role": "user", "content": "Summarise last month's refunds."},
+        turn("R" * 900),
+        {"role": "assistant", "content": "Next I will read the tickets."},
+        turn("T" * 1200),
+        turn("short note"),
+        turn("A" * 500),
+        turn("B" * 500),
+    ]
+
+    def clear_old_results(messages, keep_last=3, max_chars=400):
+        # Walk the messages newest first and count tool_result blocks.
+        # After keep_last, clear any block whose content is longer than max_chars.
+        return messages
+
+    for m in clear_old_results(messages):
+        print(m["role"], str(m["content"])[:70])
+  check: |
+    assert "clear_old_results" in globals(), "Keep the function called clear_old_results."
+    def fresh():
+        return [{"role": "user", "content": "task"}, turn("R" * 900), {"role": "assistant", "content": "ok"},
+                turn("T" * 1200), turn("short note"), turn("A" * 500), turn("B" * 500)]
+    def texts(msgs):
+        return [b["content"] for m in msgs if isinstance(m["content"], list) for b in m["content"]]
+    result = clear_old_results(fresh())
+    assert isinstance(result, list), "Return the messages list at the end of the function."
+    out = texts(result)
+    assert out[:2] == ["[cleared: 900 chars]", "[cleared: 1200 chars]"], "The two oldest results are not among the newest 3 and are long, so replace each with '[cleared: N chars]'."
+    assert out[2:] == ["short note", "A" * 500, "B" * 500], "The newest 3 results stay as they are. Count from the end of the list."
+    out = texts(clear_old_results(fresh(), keep_last=1))
+    assert out[2:] == ["short note", "[cleared: 500 chars]", "B" * 500], "With keep_last=1 only B is kept whole. A is old and long, so clear it; 'short note' is under max_chars, so keep it."
+  solution: |
+    def turn(*texts):
+        return {"role": "user", "content": [{"type": "tool_result", "content": t} for t in texts]}
+
+    messages = [
+        {"role": "user", "content": "Summarise last month's refunds."},
+        turn("R" * 900),
+        {"role": "assistant", "content": "Next I will read the tickets."},
+        turn("T" * 1200),
+        turn("short note"),
+        turn("A" * 500),
+        turn("B" * 500),
+    ]
+
+    def clear_old_results(messages, keep_last=3, max_chars=400):
+        seen = 0
+        for msg in reversed(messages):
+            if msg["role"] != "user" or not isinstance(msg["content"], list):
+                continue
+            for block in reversed(msg["content"]):
+                if block.get("type") != "tool_result":
+                    continue
+                seen += 1
+                text = str(block.get("content", ""))
+                if seen > keep_last and len(text) > max_chars:
+                    block["content"] = f"[cleared: {len(text)} chars]"
+        return messages
+
+    for m in clear_old_results(messages):
+        print(m["role"], str(m["content"])[:70])
 ask:
   - "What is the difference between prompt engineering and context engineering?"
   - "How do I stop my agent's context from growing too large?"

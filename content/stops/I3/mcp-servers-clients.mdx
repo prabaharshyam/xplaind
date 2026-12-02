@@ -50,6 +50,63 @@ exercise:
       a: "Remove run_sql; restrict update_shipment to named fields with user confirmation; limit send_email to internal recipients or require approval."
     - q: "What must be added before production use?"
       a: "Run it remotely over Streamable HTTP behind company sign-in, check each token was issued for it, log user, tool and arguments for every call, cap results and pin the version."
+code_task:
+  task: "Write for_the_model(request, reply) for an MCP client. If the reply id does not match the request id, or the reply has an 'error' (a protocol error), raise RuntimeError. Otherwise return {'tool_result': ..., 'is_error': ...}: the text of every content item of type 'text', joined with new lines, and the result's isError value."
+  starter: |
+    import json
+
+    request = {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+               "params": {"name": "get_maintenance_history", "arguments": {"tag": "CNC-14", "limit": 1}}}
+    ok = {"jsonrpc": "2.0", "id": 7, "result": {"isError": False, "content": [
+        {"type": "text", "text": "2026-11-18: vibration at high RPM"},
+        {"type": "image", "data": "iVBORw0...", "mimeType": "image/png"},
+        {"type": "text", "text": "Spindle bearing replaced"}]}}
+    refused = {"jsonrpc": "2.0", "id": 7, "result": {"isError": True, "content": [
+        {"type": "text", "text": "No machine 'CNC-14' in your plant."}]}}
+
+    def for_the_model(request, reply):
+        # 1. Raise RuntimeError if the ids differ or "error" is in reply.
+        # 2. Join the text items, keep isError.
+        return {"tool_result": json.dumps(reply), "is_error": False}
+
+    print(for_the_model(request, ok))
+    print(for_the_model(request, refused))
+  check: |
+    assert "for_the_model" in globals(), "Keep the function called for_the_model."
+    out = for_the_model(request, ok)
+    assert out == {"tool_result": "2026-11-18: vibration at high RPM\nSpindle bearing replaced", "is_error": False}, "Join only the items whose type is 'text', with a new line between them, and skip the image."
+    assert for_the_model(request, refused).get("is_error") is True, "A tool error is still a normal result. Pass result['isError'] on as is_error so the model can read the message and recover."
+    def raises(req, rep):
+        try:
+            for_the_model(req, rep)
+        except RuntimeError:
+            return True
+        return False
+    assert raises(request, {"jsonrpc": "2.0", "id": 7, "error": {"code": -32602, "message": "Unknown tool"}}), "A reply with 'error' is a protocol error for the host, not for the model. Raise RuntimeError."
+    assert raises({"id": 8}, ok), "A reply must match its request id. Raise RuntimeError when reply['id'] differs from request['id']."
+  solution: |
+    import json
+
+    request = {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+               "params": {"name": "get_maintenance_history", "arguments": {"tag": "CNC-14", "limit": 1}}}
+    ok = {"jsonrpc": "2.0", "id": 7, "result": {"isError": False, "content": [
+        {"type": "text", "text": "2026-11-18: vibration at high RPM"},
+        {"type": "image", "data": "iVBORw0...", "mimeType": "image/png"},
+        {"type": "text", "text": "Spindle bearing replaced"}]}}
+    refused = {"jsonrpc": "2.0", "id": 7, "result": {"isError": True, "content": [
+        {"type": "text", "text": "No machine 'CNC-14' in your plant."}]}}
+
+    def for_the_model(request, reply):
+        if reply.get("id") != request.get("id"):
+            raise RuntimeError("a reply must match its request id")
+        if "error" in reply:                      # protocol error: the host deals with it
+            raise RuntimeError(reply["error"]["message"])
+        result = reply["result"]
+        text = "\n".join(c["text"] for c in result["content"] if c["type"] == "text")
+        return {"tool_result": text, "is_error": result["isError"]}
+
+    print(json.dumps(for_the_model(request, ok)))
+    print(json.dumps(for_the_model(request, refused)))
 ask:
   - "What is the Model Context Protocol in simple words?"
   - "How do I build an MCP server in Python?"

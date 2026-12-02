@@ -50,6 +50,99 @@ exercise:
       a: "About twice the 95th percentile of real runs, for example 12 if most take 5 or 6. When hit, show the best options found so far and offer a call with an advisor."
     - q: "What tool improvement would most help (B)?"
       a: "Search tools that return clear results and helpful messages, such as 'no plans without a diabetes waiting period; shortest is 1 year'."
+code_task:
+  task: "Finish run_agent(task, model, handlers, max_steps). Call model(messages) each step. On 'end_turn' return (text, step). On 'tool_use' add the assistant turn, run each call (unknown tool or error gives is_error True), add one user turn of results and loop. Any other stop reason returns (None, step); running out of steps returns (None, max_steps)."
+  starter: |
+    def scripted(replies):
+        # A fake model: gives back the replies in order and keeps what it was sent.
+        seen = []
+        def model(messages):
+            seen.append(list(messages))
+            return replies[min(len(seen), len(replies)) - 1]
+        model.seen = seen
+        return model
+
+    handlers = {"get_weather": lambda city: f"{city}: 31 C, clear"}
+
+    def run_agent(task, model, handlers, max_steps=5):
+        messages = [{"role": "user", "content": task}]
+        for step in range(1, max_steps + 1):
+            reply = model(messages)
+            # Read reply["stop_reason"]:
+            #   "end_turn": return reply["text"], step
+            #   "tool_use": append {"role": "assistant", "content": reply["calls"]},
+            #     run each call {"id", "name", "input"} with handlers[name](**input),
+            #     append {"role": "user", "content": [results]} where each result is
+            #     {"tool_use_id": id, "content": text, "is_error": True or False}
+            #   anything else: return None, step
+            return reply.get("text"), step
+        return None, max_steps
+
+    model = scripted([
+        {"stop_reason": "tool_use", "calls": [{"id": "t1", "name": "get_weather", "input": {"city": "Pune"}}]},
+        {"stop_reason": "end_turn", "text": "Pune is 31 C and clear."},
+    ])
+    print(run_agent("Weather in Pune?", model, handlers))
+  check: |
+    assert "run_agent" in globals(), "Keep the function called run_agent."
+    m = scripted([
+        {"stop_reason": "tool_use", "calls": [{"id": "t1", "name": "get_weather", "input": {"city": "Pune"}}]},
+        {"stop_reason": "end_turn", "text": "Done"},
+    ])
+    assert run_agent("q", m, handlers) == ("Done", 2), "A tool call then an end_turn reply should return the text and step 2. Run the tool and loop instead of returning early."
+    last = m.seen[-1][-1]
+    assert last["role"] == "user" and isinstance(last["content"], list) and last["content"][0].get("tool_use_id") == "t1" and "31 C" in str(last["content"][0].get("content")), "After running a tool, add a user turn with a result that has the same tool_use_id and the tool's text."
+    m = scripted([{"stop_reason": "refusal"}])
+    assert run_agent("q", m, handlers) == (None, 1), "A refusal (or any reason other than end_turn or tool_use) should stop with (None, step)."
+    m = scripted([{"stop_reason": "tool_use", "calls": [{"id": "t9", "name": "delete_all", "input": {}}]}, {"stop_reason": "end_turn", "text": "ok"}])
+    try:
+        steps = run_agent("q", m, handlers)[1]
+    except Exception:
+        steps = None
+    assert steps == 2 and m.seen[1][-1]["content"][0].get("is_error") is True, "An unknown tool should not crash the loop. Send back a result with is_error True and carry on."
+    m = scripted([{"stop_reason": "tool_use", "calls": [{"id": "t1", "name": "get_weather", "input": {"city": "Agra"}}]}])
+    assert run_agent("q", m, handlers, max_steps=3) == (None, 3) and len(m.seen) == 3, "A model that never stops asking for tools should end after max_steps with (None, max_steps)."
+  solution: |
+    def scripted(replies):
+        # A fake model: gives back the replies in order and keeps what it was sent.
+        seen = []
+        def model(messages):
+            seen.append(list(messages))
+            return replies[min(len(seen), len(replies)) - 1]
+        model.seen = seen
+        return model
+
+    handlers = {"get_weather": lambda city: f"{city}: 31 C, clear"}
+
+    def run_tool(handlers, call):
+        try:
+            if call["name"] not in handlers:
+                raise LookupError(f"No tool named {call['name']}; use one of {sorted(handlers)}.")
+            return str(handlers[call["name"]](**call["input"])), False
+        except Exception as err:
+            return f"Error: {err}", True
+
+    def run_agent(task, model, handlers, max_steps=5):
+        messages = [{"role": "user", "content": task}]
+        for step in range(1, max_steps + 1):
+            reply = model(messages)
+            if reply["stop_reason"] == "end_turn":
+                return reply["text"], step
+            if reply["stop_reason"] != "tool_use":
+                return None, step
+            messages.append({"role": "assistant", "content": reply["calls"]})
+            results = []
+            for call in reply["calls"]:
+                text, is_error = run_tool(handlers, call)
+                results.append({"tool_use_id": call["id"], "content": text, "is_error": is_error})
+            messages.append({"role": "user", "content": results})
+        return None, max_steps
+
+    model = scripted([
+        {"stop_reason": "tool_use", "calls": [{"id": "t1", "name": "get_weather", "input": {"city": "Pune"}}]},
+        {"stop_reason": "end_turn", "text": "Pune is 31 C and clear."},
+    ])
+    print(run_agent("Weather in Pune?", model, handlers))
 ask:
   - "What is the difference between an AI agent and a workflow?"
   - "How many steps should an agent be allowed?"

@@ -50,6 +50,64 @@ exercise:
       a: "Run the same requests both ways and compare time, total tokens, cost and a rubric score for quality, single agent against lead plus sub-agents."
     - q: "What decides the SDK choice?"
       a: "The vendor's SDK fits the contract if a one-day spike shows every sub-agent's steps reaching the client's observability tool and the lock-in is acceptable."
+code_task:
+  task: "A lead agent sends one brief per area to a sub-agent. Write fan_out(areas, sub_agent): call sub_agent(area) for each area, and return a dict of area to report. If a sub-agent raises, store 'FAILED: ' plus the error type name, so one failure does not sink the run. Keep at most 400 words of each report. Then write failed(reports), the sorted list of areas that FAILED."
+  starter: |
+    def fake_sub_agent(area):
+        # Stands in for a model call. Tamil Nadu times out on purpose.
+        if area == "Tamil Nadu":
+            raise TimeoutError("no reply in 180 s")
+        return f"{area}: sample report. " + "word " * 500
+
+    def fan_out(areas, sub_agent):
+        reports = {}
+        # Call sub_agent(area) inside try. On an error store "FAILED: " + type(err).__name__.
+        # Keep only the first 400 words of a good report.
+        return reports
+
+    def failed(reports):
+        # Areas whose report starts with "FAILED", sorted.
+        return []
+
+    reports = fan_out(["Maharashtra", "Karnataka", "Tamil Nadu"], fake_sub_agent)
+    print({a: r[:40] for a, r in reports.items()})
+    print("Missing:", failed(reports))
+  check: |
+    assert "fan_out" in globals() and "failed" in globals(), "Keep the functions fan_out and failed."
+    r = fan_out(["Maharashtra", "Karnataka", "Tamil Nadu"], fake_sub_agent)
+    assert isinstance(r, dict) and set(r) == {"Maharashtra", "Karnataka", "Tamil Nadu"}, "Return one entry per area, even for the area that failed."
+    assert r["Tamil Nadu"] == "FAILED: TimeoutError", "Catch the error and store 'FAILED: ' plus type(err).__name__, so the lead can name the gap."
+    assert len(r["Karnataka"].split()) == 400, "Trim each good report to its first 400 words: split, slice and join."
+    def boom(area):
+        if area == "Goa":
+            raise KeyError(area)
+        return "ok"
+    r2 = fan_out(["Kerala", "Goa", "Assam"], boom)
+    assert failed(r2) == ["Goa"] and failed(r) == ["Tamil Nadu"] and r2["Kerala"] == "ok", "failed should return the sorted areas whose report starts with 'FAILED'."
+  solution: |
+    def fake_sub_agent(area):
+        # Stands in for a model call. Tamil Nadu times out on purpose.
+        if area == "Tamil Nadu":
+            raise TimeoutError("no reply in 180 s")
+        return f"{area}: sample report. " + "word " * 500
+
+    def fan_out(areas, sub_agent):
+        reports = {}
+        for area in areas:
+            try:
+                report = sub_agent(area)
+            except Exception as err:
+                reports[area] = f"FAILED: {type(err).__name__}"
+                continue
+            reports[area] = " ".join(report.split()[:400])
+        return reports
+
+    def failed(reports):
+        return sorted(a for a, r in reports.items() if r.startswith("FAILED"))
+
+    reports = fan_out(["Maharashtra", "Karnataka", "Tamil Nadu"], fake_sub_agent)
+    print({a: r[:40] for a, r in reports.items()})
+    print("Missing:", failed(reports))
 ask:
   - "When should I use sub-agents?"
   - "What is the difference between an agent SDK and LangGraph?"

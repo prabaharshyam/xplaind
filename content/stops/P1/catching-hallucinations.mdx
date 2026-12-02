@@ -46,6 +46,52 @@ exercise:
       a: "Not yet. Six is far too few to trust 83%. Label more answers until there are about 50 unsupported claims, then measure recall and precision again."
     - q: "Is sampling every answer five times and comparing a good everyday check here?"
       a: "No. It multiplies cost and misses errors the model repeats every time. Checking claims against the retrieved sources is cheaper and more direct; keep sampling for spot checks."
+code_task:
+  task: "Measure a hallucination detector. Write detector_scores(flagged, unsupported): both lists hold True or False per claim (the checker's flag and the human label). Return {'precision': ..., 'recall': ...} rounded to 2 places, using 0.0 when there is nothing to divide by. Then write penalised(results), scoring 'correct' as 1, 'wrong' as -3 and 'abstain' as 0, and returning the total."
+  starter: |
+    flagged =     [True, True, False, True, False, False, True, False]
+    unsupported = [True, False, False, True, True, False, True, False]
+
+    def detector_scores(flagged, unsupported):
+        # precision = true flags / all flags; recall = true flags / all unsupported claims
+        return {"precision": 0.0, "recall": 0.0}
+
+    def penalised(results):
+        # correct +1, wrong -3, abstain 0
+        return len(results)
+
+    print(detector_scores(flagged, unsupported))
+    print(penalised(["correct", "correct", "wrong", "abstain"]))
+  check: |
+    assert "detector_scores" in globals() and "penalised" in globals(), "Keep detector_scores and penalised."
+    s = detector_scores(flagged, unsupported)
+    assert isinstance(s, dict) and abs(s.get("precision", -1) - 0.75) < 0.01, "Precision is the share of flagged claims that really are unsupported: 3 of the 4 flags here."
+    assert abs(s.get("recall", -1) - 0.75) < 0.01 and abs(detector_scores([True, False, False], [True, True, True])["recall"] - 0.33) < 0.01, "Recall is the share of unsupported claims that got flagged."
+    try:
+        empty = detector_scores([False, False], [True, False])
+    except ZeroDivisionError:
+        empty = None
+    assert empty == {"precision": 0.0, "recall": 0.0}, "With no flags at all, precision would divide by zero. Return 0.0 instead of crashing."
+    assert penalised(["correct", "correct", "wrong", "abstain"]) == -1 and penalised(["abstain", "correct"]) == 1, "Score correct as 1, wrong as -3 and abstain as 0, then add them up. Guessing wrong should cost more than saying 'I cannot answer'."
+  solution: |
+    flagged =     [True, True, False, True, False, False, True, False]
+    unsupported = [True, False, False, True, True, False, True, False]
+
+    def detector_scores(flagged, unsupported):
+        tp = sum(f and u for f, u in zip(flagged, unsupported))
+        fp = sum(f and not u for f, u in zip(flagged, unsupported))
+        fn = sum(u and not f for f, u in zip(flagged, unsupported))
+        precision = tp / (tp + fp) if tp + fp else 0.0
+        recall = tp / (tp + fn) if tp + fn else 0.0
+        return {"precision": round(precision, 2), "recall": round(recall, 2)}
+
+    POINTS = {"correct": 1, "wrong": -3, "abstain": 0}
+
+    def penalised(results):
+        return sum(POINTS[r] for r in results)
+
+    print(detector_scores(flagged, unsupported))
+    print(penalised(["correct", "correct", "wrong", "abstain"]))
 ask:
   - "Why do language models hallucinate?"
   - "How can I detect hallucinations automatically?"
