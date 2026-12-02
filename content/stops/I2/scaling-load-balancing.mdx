@@ -43,6 +43,55 @@ exercise:
       a: "A student's next request may go to a different server that does not know the session, so they are logged out. Move sessions to Redis or use tokens."
     - q: "Results never change once published. What else cuts load?"
       a: "Cache each result and serve the static pages from a CDN, so most requests never reach the app servers."
+code_task:
+  task: "Finish pick(policy, busy, counter), which chooses a server for each request. For \"round robin\" return counter % the number of servers. For \"least busy\" return the index of the server with the least queued work, the first one on a tie. The simulation then prints the worst queue for each policy."
+  starter: |
+    import random
+
+    def pick(policy, busy, counter):
+        # "round robin": take turns using counter
+        # "least busy": the index of the smallest value in busy
+        return 0
+
+    def simulate(policy, servers=3, n=3000, seed=4):
+        rng = random.Random(seed)
+        busy = [0.0] * servers
+        worst = 0.0
+        for counter in range(n):
+            busy = [max(0.0, b - 1.0) for b in busy]      # each tick, servers finish some work
+            i = pick(policy, busy, counter)
+            busy[i] += rng.choice([0.5] * 9 + [12.0])     # 1 in 10 requests is slow
+            worst = max(worst, busy[i])
+        return worst
+
+    for p in ("round robin", "least busy"):
+        print(f"{p:<12} worst queue: {simulate(p):.1f}")
+  check: |
+    assert "pick" in globals() and "simulate" in globals(), "Keep pick and simulate."
+    assert [pick("round robin", [0, 0, 0], c) for c in range(5)] == [0, 1, 2, 0, 1], "Round robin takes turns: counter % len(busy)."
+    assert pick("least busy", [3.0, 0.5, 2.0], 7) == 1 and pick("least busy", [1.0, 1.0, 4.0], 0) == 0, "Least busy returns the index of the smallest value in busy, the first one on a tie. busy.index(min(busy)) does this."
+    assert simulate("least busy") < simulate("round robin"), "With pick working, sending work to the least busy server should keep the worst queue shorter than round robin."
+  solution: |
+    import random
+
+    def pick(policy, busy, counter):
+        if policy == "round robin":
+            return counter % len(busy)
+        return busy.index(min(busy))
+
+    def simulate(policy, servers=3, n=3000, seed=4):
+        rng = random.Random(seed)
+        busy = [0.0] * servers
+        worst = 0.0
+        for counter in range(n):
+            busy = [max(0.0, b - 1.0) for b in busy]      # each tick, servers finish some work
+            i = pick(policy, busy, counter)
+            busy[i] += rng.choice([0.5] * 9 + [12.0])     # 1 in 10 requests is slow
+            worst = max(worst, busy[i])
+        return worst
+
+    for p in ("round robin", "least busy"):
+        print(f"{p:<12} worst queue: {simulate(p):.1f}")
 ask:
   - "When is vertical scaling the better choice?"
   - "How do sticky sessions work and why avoid them?"

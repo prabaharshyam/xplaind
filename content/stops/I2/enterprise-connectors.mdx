@@ -49,6 +49,53 @@ exercise:
       a: "Save progress after each batch, such as the last processed path in a sorted listing, together with a list of files that failed. On restart, retry the failed files, then continue from the saved path."
     - q: "How would the team have noticed the three-day failure?"
       a: "Record per-run counts and alert when a run fails, does not start on time, or processes far fewer items than usual. Send the alert to a person who owns the connector, not to a shared inbox."
+code_task:
+  task: "The search index keeps a content hash for each document id. Finish plan_sync(index_hashes, source_docs) so it returns a dict of id lists: \"add\" for new ids, \"change\" when the hash differs, \"skip\" when it is the same, and \"delete\" for ids in the index that are gone from the source. Use sha(text) for hashes."
+  starter: |
+    import hashlib
+
+    def sha(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    index_hashes = {"hr-01": sha("Leave policy v1"), "hr-02": sha("Travel policy"), "hr-03": sha("Old canteen menu")}
+    source_docs = {"hr-01": "Leave policy v2", "hr-02": "Travel policy", "hr-04": "Hybrid work policy"}
+
+    def plan_sync(index_hashes, source_docs):
+        plan = {"add": [], "change": [], "skip": [], "delete": []}
+        # For each id in source_docs: add, change or skip
+        # Ids that are only in index_hashes: delete
+        return plan
+
+    print(plan_sync(index_hashes, source_docs))
+  check: |
+    assert "plan_sync" in globals(), "Keep the function called plan_sync."
+    p = {k: sorted(v) for k, v in plan_sync(index_hashes, source_docs).items()}
+    assert p["add"] == ["hr-04"] and p["skip"] == ["hr-02"], "hr-04 is new, so add it. hr-02 has the same hash as in the index, so skip it."
+    assert p["change"] == ["hr-01"], "hr-01's text changed, so its hash differs. Compare sha(text) with index_hashes[doc_id]."
+    assert p["delete"] == ["hr-03"], "hr-03 is in the index but no longer in the source, so delete it. Deletions are the step people forget."
+    assert plan_sync({}, {"a": "x"})["add"] == ["a"] and plan_sync({"b": sha("y")}, {})["delete"] == ["b"], "Work from the dicts passed in, not the sample data."
+  solution: |
+    import hashlib
+
+    def sha(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    index_hashes = {"hr-01": sha("Leave policy v1"), "hr-02": sha("Travel policy"), "hr-03": sha("Old canteen menu")}
+    source_docs = {"hr-01": "Leave policy v2", "hr-02": "Travel policy", "hr-04": "Hybrid work policy"}
+
+    def plan_sync(index_hashes, source_docs):
+        plan = {"add": [], "change": [], "skip": [], "delete": []}
+        for doc_id, text in source_docs.items():
+            if doc_id not in index_hashes:
+                plan["add"].append(doc_id)
+            elif index_hashes[doc_id] != sha(text):
+                plan["change"].append(doc_id)
+            else:
+                plan["skip"].append(doc_id)
+        plan["delete"] = [doc_id for doc_id in index_hashes if doc_id not in source_docs]
+        return plan
+
+    print(plan_sync(index_hashes, source_docs))
 ask:
   - "How does Microsoft Graph delta sync work?"
   - "Should I build connectors or use Airbyte?"

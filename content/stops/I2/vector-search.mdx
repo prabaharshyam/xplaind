@@ -50,6 +50,56 @@ exercise:
       a: "Retrieve 20 to 30 candidates, rerank them, and send the best five to the model. Check recall at 5 and at 30 on a test set to confirm."
     - q: "What probably caused (4)?"
       a: "Old chunks still hold vectors from the previous model while queries use the new one. Re-embed every chunk, and count rows per embed_model to confirm only one remains."
+code_task:
+  task: "Finish top_k(queries, docs, k), which returns, for each query, the indexes of the k doc vectors with the highest dot product (all vectors are unit length, so this is cosine), best first. Then finish recall(truth, found): for each row, the share of truth's ids that found also has, averaged over all rows."
+  starter: |
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    docs = rng.normal(size=(500, 32))
+    docs /= np.linalg.norm(docs, axis=1, keepdims=True)
+    queries = docs[:20] + 0.1 * rng.normal(size=(20, 32))   # query i is close to doc i
+    queries /= np.linalg.norm(queries, axis=1, keepdims=True)
+
+    def top_k(queries, docs, k=10):
+        # scores = queries @ docs.T, then the k best column indexes in each row, best first
+        return np.zeros((len(queries), k), dtype=int)
+
+    def recall(truth, found):
+        # for each row: len(set(t) & set(f)) / len(t), then the average over rows
+        return 0.0
+
+    exact = top_k(queries, docs, k=10)
+    print(exact[:3])
+    print(recall(exact, exact))
+  check: |
+    import numpy as np
+    assert "top_k" in globals() and "recall" in globals(), "Keep top_k and recall."
+    found = np.asarray(top_k(queries, docs, k=5))
+    assert found.shape == (20, 5), "top_k should return k indexes for each query: shape (20, 5) here."
+    assert list(found[:, 0]) == list(range(20)), "Query i is a noisy copy of doc i, so doc i should come first. Sort by score from high to low, for example np.argsort(-scores, axis=1)."
+    ref = np.argsort(-(queries @ docs.T), axis=1)[:, :5]
+    assert all(set(a) == set(b) for a, b in zip(found, ref)), "Use the dot product of each query with every doc as the score, and keep the k highest."
+    assert abs(recall([[1, 2, 3, 4]], [[1, 2, 9, 8]]) - 0.5) < 1e-9 and abs(recall([[1, 2], [3, 4]], [[2, 1], [3, 5]]) - 0.75) < 1e-9, "recall is the share of each true list that was found (order does not matter), averaged over rows: 2 of 4 gives 0.5."
+  solution: |
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    docs = rng.normal(size=(500, 32))
+    docs /= np.linalg.norm(docs, axis=1, keepdims=True)
+    queries = docs[:20] + 0.1 * rng.normal(size=(20, 32))   # query i is close to doc i
+    queries /= np.linalg.norm(queries, axis=1, keepdims=True)
+
+    def top_k(queries, docs, k=10):
+        scores = queries @ docs.T
+        return np.argsort(-scores, axis=1)[:, :k]
+
+    def recall(truth, found):
+        return float(np.mean([len(set(t) & set(f)) / len(t) for t, f in zip(truth, found)]))
+
+    exact = top_k(queries, docs, k=10)
+    print(exact[:3])
+    print(recall(exact, exact))
 ask:
   - "What is HNSW and how does it work?"
   - "Should I use pgvector or a dedicated vector database?"

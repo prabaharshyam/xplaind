@@ -49,6 +49,74 @@ exercise:
       a: "The prompt version. Without it, you cannot tell whether a recent prompt change played a part."
     - q: "What should happen to this trace afterwards?"
       a: "Save it as an eval case in the golden set, so stale-rate retrieval is tested from now on."
+code_task:
+  task: "Finish the span() context manager, a tiny tracer. Each span row should get cost, in rupees from its tokens and PRICE, and ms, the time its body took in milliseconds, set even if the body fails. Then set total_cost to the sum of every span's cost."
+  starter: |
+    import time
+    from contextlib import contextmanager
+
+    PRICE = {"in": 0.10, "out": 0.40}   # made-up rupees per 1,000 tokens
+    spans = []
+
+    @contextmanager
+    def span(name, tokens_in=0, tokens_out=0):
+        row = {"name": name, "ms": 0.0, "cost": 0.0}
+        spans.append(row)      # start order, so a parent comes before its children
+        # 1. set row["cost"] from the tokens and PRICE (prices are per 1,000 tokens)
+        # 2. note time.perf_counter() before the yield, and set row["ms"] after it,
+        #    inside try/finally so it is set even when the body raises an error
+        yield
+
+    with span("answer"):
+        with span("rewrite", 240, 15):
+            time.sleep(0.01)
+        with span("retrieve"):
+            time.sleep(0.03)
+        with span("generate", 3210, 182):
+            time.sleep(0.05)
+
+    total_cost = 0.0   # the sum of every span's cost
+
+    for r in spans:
+        print(f"{r['name']:<10} {r['ms']:6.1f} ms   cost {r['cost']:.4f}")
+    print("total cost", round(total_cost, 4))
+  check: |
+    assert "spans" in globals() and "total_cost" in globals(), "Keep spans and total_cost."
+    by = {r["name"]: r for r in spans}
+    assert abs(by["generate"]["cost"] - 0.3938) < 1e-6 and by["retrieve"]["cost"] == 0, "cost is (tokens_in * PRICE['in'] + tokens_out * PRICE['out']) / 1000: 0.3938 for generate, 0 for retrieve."
+    assert by["answer"]["ms"] > 0 and by["answer"]["ms"] >= by["generate"]["ms"] + by["retrieve"]["ms"], "Set ms to (time.perf_counter() - start) * 1000 after the yield. The parent span should take at least as long as its children together."
+    assert abs(total_cost - sum(r["cost"] for r in spans)) < 1e-9 and total_cost > 0, "total_cost should add up the cost of every span."
+  solution: |
+    import time
+    from contextlib import contextmanager
+
+    PRICE = {"in": 0.10, "out": 0.40}   # made-up rupees per 1,000 tokens
+    spans = []
+
+    @contextmanager
+    def span(name, tokens_in=0, tokens_out=0):
+        row = {"name": name, "ms": 0.0, "cost": 0.0}
+        spans.append(row)      # start order, so a parent comes before its children
+        row["cost"] = (tokens_in * PRICE["in"] + tokens_out * PRICE["out"]) / 1000
+        start = time.perf_counter()
+        try:
+            yield
+        finally:
+            row["ms"] = (time.perf_counter() - start) * 1000
+
+    with span("answer"):
+        with span("rewrite", 240, 15):
+            time.sleep(0.01)
+        with span("retrieve"):
+            time.sleep(0.03)
+        with span("generate", 3210, 182):
+            time.sleep(0.05)
+
+    total_cost = sum(r["cost"] for r in spans)
+
+    for r in spans:
+        print(f"{r['name']:<10} {r['ms']:6.1f} ms   cost {r['cost']:.4f}")
+    print("total cost", round(total_cost, 4))
 ask:
   - "What should I record in an LLM trace?"
   - "Which tools can I use for tracing LLM apps?"

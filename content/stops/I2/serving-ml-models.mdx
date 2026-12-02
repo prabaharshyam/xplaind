@@ -50,6 +50,41 @@ exercise:
       a: "Convert units in the partner channel's adapter (100 cents make one carat), reject impossible weights, and flag weights outside the training range for review instead of scoring them silently."
     - q: "What should happen if the price-check service is down?"
       a: "A fallback: let the order continue with a 'not checked' marker, or apply a simple rule-based limit, rather than blocking sales."
+code_task:
+  task: "Send a steady share of applicants to the canary model. Finish bucket(applicant_id), which turns an id into a number from 0 to 99 using the first 8 hex characters of its sha256 hash, and model_for(applicant_id, canary_percent), which returns \"challenger\" when the bucket is below canary_percent and \"champion\" otherwise."
+  starter: |
+    import hashlib
+
+    def bucket(applicant_id):
+        # sha256 of the id, then int(first 8 hex characters, 16) % 100
+        return 0
+
+    def model_for(applicant_id, canary_percent):
+        # "challenger" for buckets below canary_percent, "champion" for the rest
+        return "champion"
+
+    ids = [f"APP-{n:05d}" for n in range(2000)]
+    share = sum(model_for(i, 10) == "challenger" for i in ids) / len(ids)
+    print(f"{share:.1%} of applicants go to the challenger")
+  check: |
+    assert "bucket" in globals() and "model_for" in globals(), "Keep bucket and model_for."
+    assert all(0 <= bucket(i) <= 99 for i in ids) and len({bucket(i) for i in ids}) > 90, "bucket should spread ids over 0 to 99. Hash the id with hashlib.sha256(applicant_id.encode()).hexdigest(), then int(hex[:8], 16) % 100."
+    assert all(bucket(i) == bucket(i) for i in ids[:50]), "The same id must always land in the same bucket, so an applicant never flips between models. Do not use random numbers."
+    assert 0.07 <= share <= 0.13, "About 10% of applicants should go to the challenger when canary_percent is 10."
+    assert all(model_for(i, 0) == "champion" and model_for(i, 100) == "challenger" for i in ids[:300]), "0% should send nobody to the challenger, and 100% should send everyone."
+  solution: |
+    import hashlib
+
+    def bucket(applicant_id):
+        digest = hashlib.sha256(applicant_id.encode()).hexdigest()
+        return int(digest[:8], 16) % 100
+
+    def model_for(applicant_id, canary_percent):
+        return "challenger" if bucket(applicant_id) < canary_percent else "champion"
+
+    ids = [f"APP-{n:05d}" for n in range(2000)]
+    share = sum(model_for(i, 10) == "challenger" for i in ids) / len(ids)
+    print(f"{share:.1%} of applicants go to the challenger")
 ask:
   - "When should I use batch inference instead of an API?"
   - "How do I deploy a new model version safely?"

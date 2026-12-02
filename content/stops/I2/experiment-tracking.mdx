@@ -49,6 +49,61 @@ exercise:
       a: "Register the chosen run's model as a version with notes, have the owner record approval as a tag, and make the server load the registry's 'champion' alias. Keep the old version as 'previous'."
     - q: "What promotion check suits a lending model?"
       a: "Score the candidate and the current model on the same recent applications neither trained on. Block promotion unless the gain is clear of noise and no branch or loan type gets a worse default-catch rate or approval rate beyond an agreed limit."
+code_task:
+  task: "Finish gain_interval(y, s_new, s_old): n times, resample the claims with replacement, compute the PR AUC (average_precision_score) of the new scores minus that of the old scores, and return the 5th and 95th percentiles of those gains. Then set promote to True only if the low end is above 0."
+  starter: |
+    import numpy as np
+    from sklearn.metrics import average_precision_score
+
+    rng = np.random.default_rng(7)
+    n = 1000                                      # made-up claims, about 5% fraud
+    y = (rng.random(n) < 0.05).astype(int)
+    signal = 2.5 * y + rng.normal(0, 1, n)
+    champion = signal + rng.normal(0, 0.9, n)
+    candidate = signal + rng.normal(0, 0.3, n)    # fewer errors
+
+    def gain_interval(y, s_new, s_old, n=50, seed=0):
+        rng = np.random.default_rng(seed)
+        gains = []
+        # n times: i = rng.integers(0, len(y), len(y)) picks rows with replacement,
+        # then append the PR AUC of s_new[i] minus the PR AUC of s_old[i]
+        return 0.0, 0.0   # np.percentile(gains, [5, 95])
+
+    low, high = gain_interval(y, candidate, champion)
+    promote = False    # True only when the whole interval is above 0
+    print(f"gain interval {low:+.3f} to {high:+.3f}, promote: {promote}")
+  check: |
+    assert "gain_interval" in globals() and "promote" in globals(), "Keep gain_interval and promote."
+    lo, hi = gain_interval(y, candidate, champion, n=30)
+    assert lo > 0 and lo <= hi, "The candidate is clearly better here, so both ends should be above 0. Collect one gain per resample, then take np.percentile(gains, [5, 95])."
+    lo2, hi2 = gain_interval(y, champion, candidate, n=30)
+    assert hi2 < 0, "Swap the two models and the gain should turn negative. Subtract the old model's PR AUC from the new one's."
+    lo3, hi3 = gain_interval(y, champion, champion, n=5)
+    assert abs(lo3) < 1e-9 and abs(hi3) < 1e-9, "Two identical models should give a gain of exactly 0 on every resample."
+    assert promote, "promote should be True when the low end of the interval is above 0."
+  solution: |
+    import numpy as np
+    from sklearn.metrics import average_precision_score
+
+    rng = np.random.default_rng(7)
+    n = 1000                                      # made-up claims, about 5% fraud
+    y = (rng.random(n) < 0.05).astype(int)
+    signal = 2.5 * y + rng.normal(0, 1, n)
+    champion = signal + rng.normal(0, 0.9, n)
+    candidate = signal + rng.normal(0, 0.3, n)    # fewer errors
+
+    def gain_interval(y, s_new, s_old, n=50, seed=0):
+        rng = np.random.default_rng(seed)
+        gains = []
+        for _ in range(n):
+            i = rng.integers(0, len(y), len(y))
+            gains.append(average_precision_score(y[i], s_new[i]) - average_precision_score(y[i], s_old[i]))
+        low, high = np.percentile(gains, [5, 95])
+        return low, high
+
+    low, high = gain_interval(y, candidate, champion)
+    promote = bool(low > 0)
+    print(f"gain interval {low:+.3f} to {high:+.3f}, promote: {promote}")
 ask:
   - "How do I start using MLflow on my laptop?"
   - "What is the difference between experiment tracking and a model registry?"
