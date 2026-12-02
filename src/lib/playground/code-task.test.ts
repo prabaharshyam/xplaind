@@ -14,7 +14,7 @@ const python = (() => {
 })();
 const runPy = (program: string): { out: string; error?: string } => {
   try {
-    return { out: execFileSync("python3", ["-I", "-c", program], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15_000 }) };
+    return { out: execFileSync("python3", ["-I", "-c", program], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15_000, env: { ...process.env, OMP_NUM_THREADS: "1" } }) };
   } catch (e) {
     const err = e as { stdout?: string; stderr?: string };
     return { out: err.stdout ?? "", error: err.stderr || "failed" };

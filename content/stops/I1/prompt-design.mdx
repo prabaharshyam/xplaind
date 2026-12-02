@@ -50,6 +50,75 @@ exercise:
       a: "For example: 'Show the method step by step, then the final answer, in under 200 words, because students revise on phones', plus one worked example."
     - q: "What fixes the 'ignore your rules' problem?"
       a: "Put the student's message inside clearly marked tags, say it is data, and add a rule to coach students rather than write graded work."
+code_task:
+  task: "You improve a prompt by testing its replies against its rules. Finish check_reply(reply) to return a list of problems: \"too long\" if it has more than 60 words, \"unlisted price X\" for each rupee amount X not in PRICES, and \"mentioned another shop\" if it says \"other shop\" or \"competitor\". Then set pass_rate to the share of sample_replies with no problems."
+  starter: |
+    import re
+
+    PRICES = {"2,400", "1,800", "3,200", "650"}  # every price in the shop's price list
+
+    # Replies a fake model gave to test questions
+    sample_replies = [
+        "A Redmi Note 12 screen replacement is ₹2,400 and takes about an hour.",
+        "A battery change is ₹1,500. Visit our T. Nagar shop.",
+        "Thanks for writing to Fixit. " * 13,
+        "Try the other shop near the station, they may be cheaper.",
+        "Charging port repair is ₹650. Bring the phone any day except Tuesday.",
+    ]
+
+
+    def check_reply(reply):
+        problems = []
+        # More than 60 words (reply.split()) -> "too long"
+        # re.findall(r"₹\s?(\d+(?:,\d+)*)", reply) gives the amounts; each one not in PRICES -> f"unlisted price {amount}"
+        # "other shop" or "competitor" (any case) -> "mentioned another shop"
+        return problems
+
+
+    pass_rate = 0  # share of sample_replies where check_reply finds nothing
+
+    for r in sample_replies:
+        print(check_reply(r), "|", r[:50])
+    print(f"Pass rate: {pass_rate:.0%}")
+  check: |
+    assert "check_reply" in globals() and "pass_rate" in globals(), "Keep check_reply and pass_rate."
+    assert check_reply("It costs ₹999, or ₹2,400 for the better one.") == ["unlisted price 999"], "Find each amount after ₹ with re.findall and add f'unlisted price {amount}' when it is not in PRICES. 999 is not listed; 2,400 is."
+    assert check_reply("ok " * 61) == ["too long"] and check_reply("ok " * 60) == [], "Count words with len(reply.split()). More than 60 words is 'too long'; exactly 60 is fine."
+    assert check_reply("Please ask a Competitor.") == ["mentioned another shop"], "Look for 'other shop' or 'competitor' in any case, for example with reply.lower()."
+    assert abs(pass_rate - 0.4) < 1e-9, "pass_rate should be the share of sample_replies with no problems: 2 out of 5, so 0.4."
+  solution: |
+    import re
+
+    PRICES = {"2,400", "1,800", "3,200", "650"}  # every price in the shop's price list
+
+    # Replies a fake model gave to test questions
+    sample_replies = [
+        "A Redmi Note 12 screen replacement is ₹2,400 and takes about an hour.",
+        "A battery change is ₹1,500. Visit our T. Nagar shop.",
+        "Thanks for writing to Fixit. " * 13,
+        "Try the other shop near the station, they may be cheaper.",
+        "Charging port repair is ₹650. Bring the phone any day except Tuesday.",
+    ]
+
+
+    def check_reply(reply):
+        problems = []
+        if len(reply.split()) > 60:
+            problems.append("too long")
+        for amount in re.findall(r"₹\s?(\d+(?:,\d+)*)", reply):
+            if amount not in PRICES:
+                problems.append(f"unlisted price {amount}")
+        text = reply.lower()
+        if "other shop" in text or "competitor" in text:
+            problems.append("mentioned another shop")
+        return problems
+
+
+    pass_rate = sum(not check_reply(r) for r in sample_replies) / len(sample_replies)
+
+    for r in sample_replies:
+        print(check_reply(r), "|", r[:50])
+    print(f"Pass rate: {pass_rate:.0%}")
 ask:
   - "What makes a good system prompt?"
   - "How many examples should I put in a prompt?"
@@ -156,7 +225,7 @@ def check(customer_text, reply):
     problems = []
     if len(reply.split()) > 60:
         problems.append("too long")
-    for amount in re.findall(r"₹\s?([\d,]+)", reply):
+    for amount in re.findall(r"₹\s?(\d+(?:,\d+)*)", reply):
         if amount not in PRICES:
             problems.append(f"unlisted price ₹{amount}")
     if TAMIL.search(customer_text) and not TAMIL.search(reply):

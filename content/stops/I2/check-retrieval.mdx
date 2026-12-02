@@ -50,6 +50,85 @@ exercise:
       a: "No. Recall fell from 92% to 78% and correctness fell too, so the change hurt retrieval."
     - q: "Why was it important to use the same 50 questions each time?"
       a: "So the differences come from the changes, not from different questions."
+code_task:
+  task: "Score a retriever on a small test set. Each case is (question, set of relevant chunk ids); an empty set means the question has no answer, so skip it. Finish recall_at_k(cases, retrieve, k): the share of answerable questions with at least one relevant id in the top k. Finish mrr(cases, retrieve, k): the average of 1 / (position of the first relevant id in the top k), or 0 if there is none."
+  starter: |
+    # What a fake retriever returns for each test question, best first
+    RANKED = {
+        "How do I reset my UPI PIN?": ["faq-12", "faq-03", "faq-40", "faq-07"],
+        "What is the late fee on a credit card?": ["faq-21", "faq-22", "faq-09", "faq-31"],
+        "Can I open an account with only Aadhaar?": ["faq-15", "faq-02", "faq-30", "faq-11"],
+        "What is the weather in Shimla?": ["faq-44", "faq-12", "faq-08", "faq-19"],
+    }
+    cases = [
+        ("How do I reset my UPI PIN?", {"faq-03"}),
+        ("What is the late fee on a credit card?", {"faq-09", "faq-31"}),
+        ("Can I open an account with only Aadhaar?", {"faq-50"}),
+        ("What is the weather in Shimla?", set()),  # no answer in the FAQ
+    ]
+
+
+    def retrieve(question):
+        return RANKED[question]
+
+
+    def recall_at_k(cases, retrieve, k):
+        # Skip cases with no relevant ids. For the rest, look at retrieve(q)[:k]
+        return 0
+
+
+    def mrr(cases, retrieve, k):
+        # For each answerable case: 1 / (index + 1) of the first relevant id in the top k, else 0
+        return 0
+
+
+    for k in (1, 3):
+        print(f"recall@{k}: {recall_at_k(cases, retrieve, k):.2f}  mrr@{k}: {mrr(cases, retrieve, k):.2f}")
+  check: |
+    assert "recall_at_k" in globals() and "mrr" in globals(), "Keep the functions called recall_at_k and mrr."
+    ranked = {"q1": ["d3", "d1", "d9"], "q2": ["d5", "d6", "d7"], "q3": ["d2", "d8", "d4"], "q4": ["d1"]}
+    tests = [("q1", {"d1"}), ("q2", {"d7"}), ("q3", {"d0"}), ("q4", set())]
+    r = lambda q: ranked[q]
+    assert abs(recall_at_k(tests, r, 3) - 2 / 3) < 1e-9, "recall_at_k(..., 3) should be 2/3: q1 and q2 have a relevant id in their top 3, q3 does not, and q4 has no answer so it is skipped."
+    assert abs(recall_at_k(tests, r, 2) - 1 / 3) < 1e-9 and recall_at_k(tests, r, 1) == 0, "Only look at the top k results: retrieve(q)[:k]. With k=2 only q1 is found."
+    assert abs(mrr(tests, r, 3) - (1 / 2 + 1 / 3) / 3) < 1e-9, "mrr(..., 3) should be (1/2 + 1/3 + 0) / 3: q1's first relevant id is 2nd, q2's is 3rd, q3 has none. Skip q4."
+    assert abs(mrr(tests, r, 2) - (1 / 2) / 3) < 1e-9, "mrr should only count a relevant id if it is inside the top k."
+  solution: |
+    # What a fake retriever returns for each test question, best first
+    RANKED = {
+        "How do I reset my UPI PIN?": ["faq-12", "faq-03", "faq-40", "faq-07"],
+        "What is the late fee on a credit card?": ["faq-21", "faq-22", "faq-09", "faq-31"],
+        "Can I open an account with only Aadhaar?": ["faq-15", "faq-02", "faq-30", "faq-11"],
+        "What is the weather in Shimla?": ["faq-44", "faq-12", "faq-08", "faq-19"],
+    }
+    cases = [
+        ("How do I reset my UPI PIN?", {"faq-03"}),
+        ("What is the late fee on a credit card?", {"faq-09", "faq-31"}),
+        ("Can I open an account with only Aadhaar?", {"faq-50"}),
+        ("What is the weather in Shimla?", set()),  # no answer in the FAQ
+    ]
+
+
+    def retrieve(question):
+        return RANKED[question]
+
+
+    def recall_at_k(cases, retrieve, k):
+        answerable = [(q, rel) for q, rel in cases if rel]
+        found = sum(any(d in rel for d in retrieve(q)[:k]) for q, rel in answerable)
+        return found / len(answerable)
+
+
+    def mrr(cases, retrieve, k):
+        answerable = [(q, rel) for q, rel in cases if rel]
+        total = 0
+        for q, rel in answerable:
+            total += next((1 / (i + 1) for i, d in enumerate(retrieve(q)[:k]) if d in rel), 0)
+        return total / len(answerable)
+
+
+    for k in (1, 3):
+        print(f"recall@{k}: {recall_at_k(cases, retrieve, k):.2f}  mrr@{k}: {mrr(cases, retrieve, k):.2f}")
 ask:
   - "How do I measure RAG retrieval quality?"
   - "What is a good recall at 5 for a RAG system?"

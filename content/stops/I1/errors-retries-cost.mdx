@@ -49,6 +49,96 @@ exercise:
       a: "Truncate or reject inputs above a length limit, and set max_tokens on the reply."
     - q: "What account-level guard would have stopped the bill early?"
       a: "A monthly spending limit in the provider console with an alert at, say, 50%, plus cost logging per run."
+code_task:
+  task: "Finish with_retries(call, sleep, attempts=4, base=1.0). It should call call() and return its result. On a RetryableError, wait base * 2 ** attempt seconds by calling sleep(seconds), then try again, and raise the error after the last attempt. Any other error should be raised at once, with no retry. The fake API and the fake sleep let you test this without waiting."
+  starter: |
+    class RetryableError(Exception):
+        """Like a 429 rate limit or a 529 overloaded reply: worth trying again."""
+
+
+    def make_flaky(failures):
+        """A fake API call that fails `failures` times, then works."""
+        state = {"calls": 0}
+
+        def call():
+            state["calls"] += 1
+            if state["calls"] <= failures:
+                raise RetryableError("429 rate limited")
+            return "Summary: customer wants a refund."
+        return call
+
+
+    def with_retries(call, sleep, attempts=4, base=1.0):
+        # Loop over the attempts:
+        #   try call() and return its result
+        #   on RetryableError: raise it if this was the last attempt,
+        #   otherwise sleep(base * 2 ** attempt) and go round again
+        return call()
+
+
+    waits = []  # the fake sleep only records how long it was asked to wait
+    try:
+        print(with_retries(make_flaky(2), waits.append))
+    except RetryableError as e:
+        print("Gave up:", e)
+    print("Waited:", waits)
+  check: |
+    assert "with_retries" in globals(), "Keep the function called with_retries."
+    seen = []
+    try:
+        result = with_retries(make_flaky(2), seen.append)
+    except RetryableError:
+        result = None
+    assert result == "Summary: customer wants a refund.", "with_retries gave up on the first RetryableError. Catch it with try and except, call sleep, and try again."
+    assert seen == [1.0, 2.0], f"After two failures it should wait 1 then 2 seconds (base * 2 ** attempt), but it waited {seen}."
+    seen, raised = [], None
+    try:
+        with_retries(make_flaky(10), seen.append, attempts=3, base=0.5)
+    except RetryableError as e:
+        raised = e
+    assert raised is not None and seen == [0.5, 1.0], "When every attempt fails, sleep between attempts only (here 0.5 then 1.0) and raise the error after the last one."
+    calls = []
+    def broken():
+        calls.append(1)
+        raise ValueError("400 bad request")
+    try:
+        with_retries(broken, seen.append)
+    except ValueError:
+        pass
+    assert len(calls) == 1, "A ValueError is not worth retrying. Catch only RetryableError so other errors are raised at once."
+  solution: |
+    class RetryableError(Exception):
+        """Like a 429 rate limit or a 529 overloaded reply: worth trying again."""
+
+
+    def make_flaky(failures):
+        """A fake API call that fails `failures` times, then works."""
+        state = {"calls": 0}
+
+        def call():
+            state["calls"] += 1
+            if state["calls"] <= failures:
+                raise RetryableError("429 rate limited")
+            return "Summary: customer wants a refund."
+        return call
+
+
+    def with_retries(call, sleep, attempts=4, base=1.0):
+        for attempt in range(attempts):
+            try:
+                return call()
+            except RetryableError:
+                if attempt == attempts - 1:
+                    raise
+                sleep(base * 2 ** attempt)
+
+
+    waits = []  # the fake sleep only records how long it was asked to wait
+    try:
+        print(with_retries(make_flaky(2), waits.append))
+    except RetryableError as e:
+        print("Gave up:", e)
+    print("Waited:", waits)
 ask:
   - "Which API errors should I retry?"
   - "How do I stop my AI app from running up a big bill?"

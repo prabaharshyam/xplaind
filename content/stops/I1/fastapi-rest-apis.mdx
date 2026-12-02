@@ -45,6 +45,78 @@ exercise:
       a: "(4) 404, not found. (5) 503, a dependency is unavailable, so the caller can retry later."
     - q: "Why not return 200 with 'error: true' for these?"
       a: "Retry logic, monitoring and callers rely on status codes. A 200 tells them everything worked, so errors go unnoticed."
+code_task:
+  task: "Write the logic behind two endpoints, as plain functions that return (status_code, body). create_order(body) checks each field against the rules: if any are bad, return 422 and {\"errors\": [names of the bad fields]}. Otherwise save the order in ORDERS with a new id and return 201 and the saved order. get_order(order_id) returns 200 and the order, or 404 and {\"detail\": \"Order not found\"}."
+  starter: |
+    import re
+
+    ORDERS = {}  # order id -> order dict, our pretend database
+
+    # Rules for each field of a new order
+    RULES = {
+        "item_id": lambda v: isinstance(v, str) and re.fullmatch(r"SKU-\d{4}", v) is not None,
+        "quantity": lambda v: isinstance(v, int) and 1 <= v <= 20,
+        "pin_code": lambda v: isinstance(v, str) and re.fullmatch(r"[1-9]\d{5}", v) is not None,
+    }
+
+
+    def create_order(body):
+        # 1. Collect the names of fields that are missing or break their rule (use body.get)
+        # 2. If there are any, return 422 and {"errors": [...]}
+        # 3. Otherwise give the order an id (len(ORDERS) + 1), save it, return 201 and the order
+        return 200, body
+
+
+    def get_order(order_id):
+        # Return 200 and the order, or 404 and {"detail": "Order not found"}
+        return 200, ORDERS.get(order_id)
+
+
+    print(create_order({"item_id": "SKU-0042", "quantity": 0, "pin_code": "56001"}))
+    print(create_order({"item_id": "SKU-0042", "quantity": 2, "pin_code": "560001"}))
+    print(get_order(1))
+    print(get_order(99))
+  check: |
+    assert "create_order" in globals() and "get_order" in globals(), "Keep the functions called create_order and get_order."
+    status, body = create_order({"item_id": "SKU-0042", "quantity": 0, "pin_code": "56001"})
+    assert status == 422 and sorted(body.get("errors", [])) == ["pin_code", "quantity"], "A bad order should return 422 and {'errors': [...]} naming each bad field. Here quantity (0) and pin_code (5 digits) break their rules."
+    status, body = create_order({"quantity": 3})
+    assert status == 422 and sorted(body.get("errors", [])) == ["item_id", "pin_code"], "Missing fields are bad fields too. Read them with body.get(name) so a missing key does not crash."
+    status, saved = create_order({"item_id": "SKU-0007", "quantity": 2, "pin_code": "411001"})
+    assert status == 201 and saved.get("id") in ORDERS and saved.get("quantity") == 2, "A good order should be saved in ORDERS under a new id and returned with 201, including its id."
+    assert get_order(saved["id"]) == (200, saved) and get_order(12345) == (404, {"detail": "Order not found"}), "get_order should return (200, order) for a saved id and (404, {'detail': 'Order not found'}) for an unknown one."
+  solution: |
+    import re
+
+    ORDERS = {}  # order id -> order dict, our pretend database
+
+    # Rules for each field of a new order
+    RULES = {
+        "item_id": lambda v: isinstance(v, str) and re.fullmatch(r"SKU-\d{4}", v) is not None,
+        "quantity": lambda v: isinstance(v, int) and 1 <= v <= 20,
+        "pin_code": lambda v: isinstance(v, str) and re.fullmatch(r"[1-9]\d{5}", v) is not None,
+    }
+
+
+    def create_order(body):
+        errors = [name for name, ok in RULES.items() if not ok(body.get(name))]
+        if errors:
+            return 422, {"errors": errors}
+        order = {"id": len(ORDERS) + 1, **{name: body[name] for name in RULES}}
+        ORDERS[order["id"]] = order
+        return 201, order
+
+
+    def get_order(order_id):
+        if order_id not in ORDERS:
+            return 404, {"detail": "Order not found"}
+        return 200, ORDERS[order_id]
+
+
+    print(create_order({"item_id": "SKU-0042", "quantity": 0, "pin_code": "56001"}))
+    print(create_order({"item_id": "SKU-0042", "quantity": 2, "pin_code": "560001"}))
+    print(get_order(1))
+    print(get_order(99))
 ask:
   - "What is the difference between a 400 and a 422 error?"
   - "How do I test a FastAPI app?"
