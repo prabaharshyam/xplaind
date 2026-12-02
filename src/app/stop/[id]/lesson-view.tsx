@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { RunnableCode } from "@/components/playground/runnable-code";
+import { CodeTask } from "@/components/playground/code-task";
 import remarkGfm from "remark-gfm";
 import { muted, textLink } from "@/components/ui";
 import { GENAI_PATH_ID, getContent, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathsWithLesson, translationLangs } from "@/lib/content";
@@ -148,6 +149,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
     ...sections.map((sec, i) => ({ id: slug(sectionKey(i, sec.title)), title: sec.title, icon: SECTION_ICON[sectionKey(i, sec.title)] ?? ("book" as const) })),
     ...(english.explain_in_interview ? [{ id: "explain", title: "Explain it in an interview", icon: "mic" as const }] : []),
     ...(stop.exercise ? [{ id: "try-it", title: stop.exercise.title, icon: "bolt" as const }] : []),
+    ...(english.code_task ? [{ id: "write-code", title: "Write the code", icon: "play" as const }] : []),
     ...(stop.flashcards.length ? [{ id: "flashcards", title: L.cards, icon: "check" as const }] : []),
     ...(courses.length ? [{ id: "courses", title: "Best course", icon: "book" as const }] : []),
     ...(books.length ? [{ id: "books", title: "Books", icon: "book" as const }] : []),
@@ -333,6 +335,18 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                 {stop.exercise.title}
               </h2>
               <LessonExercise setup={stop.exercise.setup} questions={stop.exercise.questions} />
+            </section>
+          )}
+
+          {english.code_task && (
+            <section id="write-code" aria-labelledby="write-code-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
+              <h2 id="write-code-h" className="flex items-center gap-3 text-xl font-semibold">
+                <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                  <Icon name="play" size={18} />
+                </span>
+                Write the code
+              </h2>
+              <CodeTask id={english.id} aiOn={aiEnabled()} {...english.code_task} />
             </section>
           )}
 

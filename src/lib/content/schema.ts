@@ -150,6 +150,18 @@ export const Exercise = z.strictObject({
   questions: z.array(z.strictObject({ q: Text, a: Text })).min(3).max(6),
 });
 
+/**
+ * PG-7: "Write the code", a task checked in the browser. `check` is Python with assert statements whose
+ * messages are hints; it runs after the learner's code. `solution` must pass the check and `starter` must not
+ * (a unit test runs both with python3).
+ */
+export const CodeTask = z.strictObject({
+  task: Text.max(600),
+  starter: Text,
+  check: Text,
+  solution: Text,
+});
+
 /** Frontmatter of content/stops/<level>/<id>.mdx. The MDX body is the lesson text. */
 export const StopFrontmatter = z
   .strictObject({
@@ -186,6 +198,8 @@ export const StopFrontmatter = z
     flashcards: z.array(Flashcard).max(10).default([]),
     /** Deep lessons: a "predict" or "try it" exercise with answers. */
     exercise: Exercise.optional(),
+    /** PG-7: an optional Python task checked in the browser. English only; translations keep it. */
+    code_task: CodeTask.optional(),
     /** Deep lessons: questions the AI tutor suggests for this lesson. */
     ask: z.array(Text.max(90)).max(4).default([]),
     /** LS-4: how to explain this in an interview; every deep lesson has one. */
