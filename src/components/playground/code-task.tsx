@@ -36,7 +36,7 @@ export function CodeTask({ id, task, starter, check, solution, aiOn }: { id: str
       {(tries > 0 || passed) && (
         <details className="mt-4 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
           <summary className="cursor-pointer font-medium">Show a solution</summary>
-          <pre className="mt-3 overflow-x-auto rounded-2xl bg-zinc-950 p-3 font-mono text-sm leading-6 text-zinc-100">{solution}</pre>
+          <pre className="mt-3 overflow-x-auto rounded-2xl bg-zinc-100 p-3 font-mono text-sm leading-6 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">{solution}</pre>
         </details>
       )}
     </div>

@@ -121,8 +121,9 @@ test("lesson diagrams are drawn as clean SVG with a text description, and no bla
   await expect(figure.locator("ol li").filter({ hasText: "Success? → yes → Use the result" })).toHaveCount(1);
   const darkText = await page.evaluate(() =>
     [...document.querySelectorAll("pre")].filter((p) => {
-      const [r, g, b] = getComputedStyle(p).backgroundColor.match(/\d+/g)!.map(Number);
-      return r + g + b < 120;
+      // A transparent pre (the code runner's output, inside its own dark window, PG-7) is not a black box.
+      const [r, g, b, a = 1] = getComputedStyle(p).backgroundColor.match(/[\d.]+/g)!.map(Number);
+      return a > 0 && r + g + b < 120;
     }).length,
   );
   expect(darkText).toBe(0);
