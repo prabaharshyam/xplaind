@@ -48,6 +48,61 @@ exercise:
       a: "Treat it as stolen: revoke and rotate it now, check the gateway logs for misuse, move secrets into a secrets manager, and add secret scanning to the repository."
     - q: "Why is the key in the system prompt a problem?"
       a: "Prompts can be revealed through prompt injection, logs and traces. The key should be held by server code calling the model, never placed in model context."
+code_task:
+  task: "Finish hash_password(password, salt) with hashlib.pbkdf2_hmac, using \"sha256\" and ITERATIONS rounds, and return the hash as hex text. Then finish check_password(password, salt, stored): hash the typed password with the same salt and compare with hmac.compare_digest."
+  starter: |
+    import hashlib
+    import hmac
+    import secrets
+
+    ITERATIONS = 20_000  # small so it runs fast here; real apps follow OWASP's current advice
+
+
+    def hash_password(password, salt):
+        # A fast hash with no salt: two users with the same password get the same hash.
+        # Use hashlib.pbkdf2_hmac with "sha256", the password as bytes, the salt and ITERATIONS
+        return hashlib.sha256(password.encode()).hexdigest()
+
+
+    def check_password(password, salt, stored):
+        # Hash what was typed with the same salt, then compare in constant time
+        return False
+
+
+    salt = secrets.token_bytes(16)  # a new random salt for each user, stored with the hash
+    stored = hash_password("chai@1234", salt)
+    print(stored)
+    print(check_password("chai@1234", salt, stored))   # True
+    print(check_password("chai@12345", salt, stored))  # False
+  check: |
+    assert "hash_password" in globals() and "check_password" in globals(), "Keep the functions hash_password and check_password."
+    s1, s2 = b"salt-for-asha-01", b"salt-for-ravi-02"
+    assert hash_password("same-password", s1) != hash_password("same-password", s2), "The same password with two different salts should give two different hashes. Pass the salt to hashlib.pbkdf2_hmac."
+    assert hash_password("same-password", s1) == hashlib.pbkdf2_hmac("sha256", b"same-password", s1, ITERATIONS).hex(), "Use hashlib.pbkdf2_hmac with \"sha256\", password.encode(), the salt and ITERATIONS. It returns bytes; turn them into text with .hex()."
+    stored = hash_password("Mumbai#2026", s1)
+    assert check_password("Mumbai#2026", s1, stored) is True, "check_password should return True for the right password: hash it again with the same salt and compare."
+    assert check_password("mumbai#2026", s1, stored) is False, "check_password should return False for a wrong password."
+  solution: |
+    import hashlib
+    import hmac
+    import secrets
+
+    ITERATIONS = 20_000  # small so it runs fast here; real apps follow OWASP's current advice
+
+
+    def hash_password(password, salt):
+        return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS).hex()
+
+
+    def check_password(password, salt, stored):
+        return hmac.compare_digest(hash_password(password, salt), stored)
+
+
+    salt = secrets.token_bytes(16)  # a new random salt for each user, stored with the hash
+    stored = hash_password("chai@1234", salt)
+    print(stored)
+    print(check_password("chai@1234", salt, stored))   # True
+    print(check_password("chai@12345", salt, stored))  # False
 ask:
   - "What is the difference between hashing and encryption?"
   - "How does HTTPS keep my data safe?"

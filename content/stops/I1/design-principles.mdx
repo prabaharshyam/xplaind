@@ -39,6 +39,81 @@ exercise:
       a: "Define a small interface, such as complete(prompt) -> str, write one class per provider, and pass the chosen one into summarise()."
     - q: "How would you test summarise() without a real API call?"
       a: "Pass in a fake client that returns a fixed summary, and check the formatted output."
+code_task:
+  task: "Finish FixedWindow.allow(user_id). Each user may make limit requests per window of window_s seconds, where the window number is clock.now() // window_s. Read the time only from the injected clock, so a test can control it with a fake clock."
+  starter: |
+    class FakeClock:
+        """A clock a test controls, so nobody waits a real minute."""
+
+        def __init__(self, t=0.0):
+            self.t = t
+
+        def now(self):
+            return self.t
+
+
+    class FixedWindow:
+        def __init__(self, limit, window_s, clock):
+            self.limit, self.window_s, self.clock = limit, window_s, clock
+            self.counts = {}  # user -> (window number, requests in that window)
+
+        def allow(self, user_id):
+            # 1. Work out the current window number from self.clock.now()
+            # 2. Start the count again if the user's saved window is an old one
+            # 3. Refuse (False) once the count has reached self.limit; else count it and allow (True)
+            return True
+
+
+    clock = FakeClock()
+    limiter = FixedWindow(limit=3, window_s=60, clock=clock)
+    print([limiter.allow("asha") for _ in range(4)])  # [True, True, True, False]
+    clock.t = 61                                      # a minute later
+    print(limiter.allow("asha"))                      # True again
+  check: |
+    assert "FixedWindow" in globals(), "Keep the class called FixedWindow."
+    class Clock:
+        def __init__(self):
+            self.t = 1000.0
+        def now(self):
+            return self.t
+    c = Clock()
+    lim = FixedWindow(2, 60, c)
+    assert [lim.allow("ravi") for _ in range(3)] == [True, True, False], "With limit 2, the third request in the same window should be refused (False)."
+    assert lim.allow("meena") is True, "Each user has a separate count: Meena should be allowed even though Ravi used up his limit."
+    c.t = 1080.0
+    assert lim.allow("ravi") is True, "In a new window (clock.now() // window_s has changed), Ravi's count should start again. Read the time from self.clock, not time.time()."
+  solution: |
+    class FakeClock:
+        """A clock a test controls, so nobody waits a real minute."""
+
+        def __init__(self, t=0.0):
+            self.t = t
+
+        def now(self):
+            return self.t
+
+
+    class FixedWindow:
+        def __init__(self, limit, window_s, clock):
+            self.limit, self.window_s, self.clock = limit, window_s, clock
+            self.counts = {}  # user -> (window number, requests in that window)
+
+        def allow(self, user_id):
+            window = int(self.clock.now() // self.window_s)
+            seen, n = self.counts.get(user_id, (window, 0))
+            if seen != window:
+                n = 0  # a new window: start counting again
+            if n >= self.limit:
+                return False
+            self.counts[user_id] = (window, n + 1)
+            return True
+
+
+    clock = FakeClock()
+    limiter = FixedWindow(limit=3, window_s=60, clock=clock)
+    print([limiter.allow("asha") for _ in range(4)])  # [True, True, True, False]
+    clock.t = 61                                      # a minute later
+    print(limiter.allow("asha"))                      # True again
 ask:
   - "Do I need classes, or are functions enough?"
   - "What is the difference between low-level and system design interviews?"

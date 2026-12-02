@@ -59,5 +59,5 @@ describe("code tasks (PG-7)", () => {
     expect(readCheck(good.out, good.error).status).toBe("pass");
     const start = runPy(checkProgram(t.starter, t.check));
     expect(readCheck(start.out, start.error).status).not.toBe("pass");
-  });
+  }, 40_000); // scikit-learn takes about a second to import, twice per task
 });
