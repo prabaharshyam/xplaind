@@ -46,6 +46,66 @@ exercise:
       a: "Catastrophic forgetting. It was trained narrowly. Keep it for classification only and test other uses separately."
     - q: "A year later the provider retires the base model. What happens to their work?"
       a: "They must retrain on a new base model. Keep the data, the labelling guide and the test set versioned so that is a routine job, not a rebuild."
+code_task:
+  task: "Finish clean(rows): drop rows whose output is empty or only spaces, and drop rows whose input was already seen (keep the first). Then finish split(rows): shuffle a copy with random.Random(7) and return train, valid, test holding 80%, 10% and 10% of the rows, with no row in two parts."
+  starter: |
+    import random
+
+    # Made-up support emails labelled with a claim type
+    rows = [{"input": f"Email {i % 50} about my claim", "output": "health" if i % 3 else "motor"} for i in range(56)]
+    rows += [{"input": "Where is my refund?", "output": "  "}]
+
+
+    def clean(rows):
+        # Skip rows with an empty output, and rows whose input you have already kept
+        return rows
+
+
+    def split(rows):
+        # Shuffle a copy with random.Random(7), then cut it 80% / 10% / 10%
+        return rows, [], []
+
+
+    cleaned = clean(rows)
+    train, valid, test = split(cleaned)
+    print(len(rows), len(cleaned), len(train), len(valid), len(test))
+  check: |
+    assert "clean" in globals() and "split" in globals(), "Keep the functions clean and split."
+    cleaned = clean(rows)
+    assert all(r["output"].strip() for r in cleaned) and len(cleaned) == 50 and len({r["input"] for r in cleaned}) == 50 and cleaned[0] == rows[0], "Drop rows whose output is empty or only spaces, and rows whose input you already kept, keeping the first copy in its original order: 57 rows should become 50."
+    train, valid, test = split(cleaned)
+    assert (len(train), len(valid), len(test)) == (40, 5, 5), "With 50 rows, train should hold 40, valid 5 and test 5."
+    assert sorted(r["input"] for r in train + valid + test) == sorted(r["input"] for r in cleaned), "Every cleaned row should land in exactly one part: no row lost and none in two parts."
+    again = split(cleaned)
+    assert all(list(x) == list(y) for x, y in zip(again, (train, valid, test))) and [r["input"] for r in train] != [r["input"] for r in cleaned[:40]], "Shuffle a copy of the rows (rows[:]) with random.Random(7), so the split is mixed, the same every time, and the input list is left as it was."
+  solution: |
+    import random
+
+    rows = [{"input": f"Email {i % 50} about my claim", "output": "health" if i % 3 else "motor"} for i in range(56)]
+    rows += [{"input": "Where is my refund?", "output": "  "}]
+
+
+    def clean(rows):
+        kept, seen = [], set()
+        for r in rows:
+            if not r["output"].strip() or r["input"] in seen:
+                continue
+            seen.add(r["input"])
+            kept.append(r)
+        return kept
+
+
+    def split(rows):
+        rows = rows[:]
+        random.Random(7).shuffle(rows)
+        n = len(rows)
+        a, b = int(n * 0.8), int(n * 0.9)
+        return rows[:a], rows[a:b], rows[b:]
+
+
+    cleaned = clean(rows)
+    train, valid, test = split(cleaned)
+    print(len(rows), len(cleaned), len(train), len(valid), len(test))
 ask:
   - "How many examples do I need to fine-tune a model?"
   - "What is the difference between SFT and RLHF?"

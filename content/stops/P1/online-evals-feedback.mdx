@@ -49,6 +49,67 @@ exercise:
       a: "A language-specific problem worth slicing and reading: perhaps longer or poorer answers in Hindi, or missing Hindi cases offline."
     - q: "What should the team add so this is caught before shipping next time?"
       a: "A length check and Hindi cases in the golden set, plus an alert on sudden changes in answer length or negative feedback by language."
+code_task:
+  task: "Finish in_sample(trace_id, rate): hash the id with hashlib.sha256, take the first 8 hex characters as a number, divide by 0xFFFFFFFF and return True when that is below rate, so the same trace always gets the same answer. Then finish should_judge(trace): True when the trace is in the 8% sample, got a thumbs down (feedback \"down\"), triggered a guardrail, or stopped at \"max_tokens\"."
+  starter: |
+    import hashlib
+
+    traces = [
+        {"id": "t-1001", "feedback": "up"},
+        {"id": "t-1002", "feedback": "down"},
+        {"id": "t-1003", "guardrail_triggered": True},
+        {"id": "t-1004", "stop_reason": "max_tokens"},
+        {"id": "t-1005"},
+    ]
+
+
+    def in_sample(trace_id, rate=0.08):
+        # int(hex_text, 16) turns hex characters into a number
+        return False
+
+
+    def should_judge(trace):
+        # Judge the random sample, plus every trace with a warning sign
+        return in_sample(trace["id"])
+
+
+    for t in traces:
+        print(t["id"], should_judge(t))
+  check: |
+    assert "in_sample" in globals() and "should_judge" in globals(), "Keep the functions in_sample and should_judge."
+    assert in_sample("t-1", rate=1.0) and not in_sample("t-1", rate=0.0), "With rate 1.0 every trace is in the sample, with rate 0.0 none is."
+    share = sum(in_sample(f"trace-{i}", 0.1) for i in range(3000)) / 3000
+    assert 0.08 < share < 0.12, "With rate 0.1, about 10% of traces should be in the sample. Divide the hash number by 0xFFFFFFFF to get a value from 0 to 1."
+    assert all(in_sample(f"trace-{i}", 0.5) == in_sample(f"trace-{i}", 0.5) for i in range(200)) and in_sample("trace-7", 0.5) == (int(hashlib.sha256(b"trace-7").hexdigest()[:8], 16) / 0xFFFFFFFF < 0.5), "The same id must always give the same answer. Use the sha256 hash of the id, not random."
+    assert [should_judge(t) for t in traces[1:4]] == [True, True, True] and should_judge({"id": "t-1005"}) == in_sample("t-1005"), "Always judge a thumbs down, a guardrail hit or a reply cut off at max_tokens. Judge other traces only if they are in the sample. Use trace.get() for keys that may be missing."
+  solution: |
+    import hashlib
+
+    traces = [
+        {"id": "t-1001", "feedback": "up"},
+        {"id": "t-1002", "feedback": "down"},
+        {"id": "t-1003", "guardrail_triggered": True},
+        {"id": "t-1004", "stop_reason": "max_tokens"},
+        {"id": "t-1005"},
+    ]
+
+
+    def in_sample(trace_id, rate=0.08):
+        h = int(hashlib.sha256(trace_id.encode()).hexdigest()[:8], 16)
+        return h / 0xFFFFFFFF < rate
+
+
+    def should_judge(trace):
+        return bool(
+            in_sample(trace["id"])
+            or trace.get("feedback") == "down"
+            or trace.get("guardrail_triggered")
+            or trace.get("stop_reason") == "max_tokens"
+        )
+
+
+    for t in traces:
+        print(t["id"], should_judge(t))
 ask:
   - "How do I collect useful user feedback on AI answers?"
   - "What is the difference between offline and online evaluation?"

@@ -49,6 +49,66 @@ exercise:
       a: "Each feature's key logs tokens and cost with team and feature tags. A monthly report by key shows each feature's share, converted to rupees at a stated rate."
     - q: "How should the gateway itself be run?"
       a: "At least two instances behind a load balancer, with health checks, its own monitoring, masked logs, and alerts on the fallback rate."
+code_task:
+  task: "Finish call_with_fallback(chain, call, t, cooling). Try each deployment in chain in order, skipping any whose cooling time cooling.get(d, 0) is after t. When call(d, t) raises TimeoutError, add d to tried and set cooling[d] = t + COOLDOWN. Return (d, tried) for the first success, or (\"error\", tried) if all fail."
+  starter: |
+    COOLDOWN = 5
+    CHAIN = ["mumbai", "hyderabad", "backup"]
+
+
+    def fake_call(deployment, t):
+        # A pretend provider: Mumbai is down from request 3 to request 12
+        if deployment == "mumbai" and 3 <= t <= 12:
+            raise TimeoutError("timed out")
+        return f"reply from {deployment}"
+
+
+    def call_with_fallback(chain, call, t, cooling):
+        tried = []
+        # Loop over chain: skip cooling deployments, try call(d, t), catch TimeoutError
+        return chain[0], tried
+
+
+    cooling = {}
+    for t in range(15):
+        print(t, call_with_fallback(CHAIN, fake_call, t, cooling))
+  check: |
+    assert "call_with_fallback" in globals(), "Keep the function called call_with_fallback."
+    c = {}
+    assert call_with_fallback(CHAIN, fake_call, 0, c) == ("mumbai", []), "At request 0 Mumbai works, so return ('mumbai', [])."
+    assert call_with_fallback(CHAIN, fake_call, 3, c) == ("hyderabad", ["mumbai"]) and c.get("mumbai") == 8, "At request 3 Mumbai times out: catch TimeoutError, add it to tried, set cooling['mumbai'] to 3 + COOLDOWN, and move to hyderabad."
+    assert call_with_fallback(CHAIN, fake_call, 4, c) == ("hyderabad", []) and call_with_fallback(CHAIN, fake_call, 8, c) == ("hyderabad", ["mumbai"]), "Skip Mumbai while t is before its cooling time, so no request waits on it. At t = 8 try it again."
+    def always_down(d, t):
+        raise TimeoutError("down")
+    assert call_with_fallback(CHAIN, always_down, 0, {}) == ("error", CHAIN), "If every deployment fails, return ('error', tried) with all of them in tried."
+  solution: |
+    COOLDOWN = 5
+    CHAIN = ["mumbai", "hyderabad", "backup"]
+
+
+    def fake_call(deployment, t):
+        if deployment == "mumbai" and 3 <= t <= 12:
+            raise TimeoutError("timed out")
+        return f"reply from {deployment}"
+
+
+    def call_with_fallback(chain, call, t, cooling):
+        tried = []
+        for d in chain:
+            if t < cooling.get(d, 0):
+                continue
+            try:
+                call(d, t)
+                return d, tried
+            except TimeoutError:
+                tried.append(d)
+                cooling[d] = t + COOLDOWN
+        return "error", tried
+
+
+    cooling = {}
+    for t in range(15):
+        print(t, call_with_fallback(CHAIN, fake_call, t, cooling))
 ask:
   - "What is an LLM gateway and do I need one?"
   - "How do I set up model fallbacks safely?"

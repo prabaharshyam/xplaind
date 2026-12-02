@@ -50,6 +50,63 @@ exercise:
       a: "Inputs are stable but flags are less precise, so the link between claims and fraud changed: concept drift, such as fraudsters adapting. First confirm the labels have matured and the threshold or investigation process did not change."
     - q: "How should a retrained model reach production?"
       a: "Score it and the current champion on the same fresh, matured claims; promote only if the gain is clear of noise, no region gets worse and the owner signs off, then shadow and canary."
+code_task:
+  task: "Finish psi(expected, actual, edges), the population stability index. Count each array into the buckets given by edges with np.histogram, turn counts into shares, clip shares to at least 1e-6, and return the sum of (a - e) x ln(a / e). Then finish level(value): \"ok\" up to 0.1, \"warn\" up to 0.25, \"alert\" above."
+  starter: |
+    import numpy as np
+
+    rng = np.random.default_rng(42)
+    base = rng.lognormal(7.6, 0.7, 5000)      # made-up basket values in rupees, training period
+    live = rng.lognormal(8.1, 0.7, 2000)      # this week: baskets got bigger
+    edges = np.quantile(base, np.linspace(0, 1, 11))
+    edges[0], edges[-1] = -np.inf, np.inf     # catch values outside the old range
+
+
+    def psi(expected, actual, edges):
+        # e and a: share of values in each bucket (np.histogram(x, edges)[0] gives counts)
+        # Clip with np.clip(x, 1e-6, None) so an empty bucket cannot cause log(0)
+        return 0.0
+
+
+    def level(value, warn=0.1, alert=0.25):
+        return "ok"
+
+
+    value = psi(base, live, edges)
+    print(round(value, 3), level(value))
+  check: |
+    assert "psi" in globals() and "level" in globals(), "Keep the functions psi and level."
+    assert abs(psi(base, base, edges)) < 1e-9 and abs(psi(np.array([1, 1, 2, 2]), np.array([1, 2, 2, 2]), np.array([0, 1.5, 3])) - 0.2747) < 0.001, "The same data on both sides should give 0. For shares 0.5, 0.5 against 0.25, 0.75, psi should be about 0.275. Use shares, not counts, and the natural log np.log."
+    assert abs(psi(np.array([1, 1, 2, 2]), np.array([2, 2, 2, 2]), np.array([0, 1.5, 3])) - 6.908) < 0.01, "An empty bucket in actual should not give inf or nan: clip the shares to at least 1e-6 first."
+    assert [level(0.05), level(0.1), level(0.2), level(0.3)] == ["ok", "ok", "warn", "alert"], "level should say 'ok' up to 0.1, 'warn' up to 0.25 and 'alert' above that."
+    assert level(psi(base, live, edges)) == "alert", "The live baskets moved a lot, so their psi should give 'alert'."
+  solution: |
+    import numpy as np
+
+    rng = np.random.default_rng(42)
+    base = rng.lognormal(7.6, 0.7, 5000)
+    live = rng.lognormal(8.1, 0.7, 2000)
+    edges = np.quantile(base, np.linspace(0, 1, 11))
+    edges[0], edges[-1] = -np.inf, np.inf
+
+
+    def psi(expected, actual, edges):
+        e = np.histogram(expected, edges)[0] / len(expected)
+        a = np.histogram(actual, edges)[0] / len(actual)
+        e, a = np.clip(e, 1e-6, None), np.clip(a, 1e-6, None)
+        return float(np.sum((a - e) * np.log(a / e)))
+
+
+    def level(value, warn=0.1, alert=0.25):
+        if value > alert:
+            return "alert"
+        if value > warn:
+            return "warn"
+        return "ok"
+
+
+    value = psi(base, live, edges)
+    print(round(value, 3), level(value))
 ask:
   - "What is the difference between data drift and concept drift?"
   - "What is the population stability index?"

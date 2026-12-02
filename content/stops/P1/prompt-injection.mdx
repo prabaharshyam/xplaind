@@ -48,6 +48,50 @@ exercise:
       a: "Remove it from the prompt; tools should hold credentials in code or a secret store, never in model context."
     - q: "How would the redesigned system handle the test CV?"
       a: "The summary notes the CV contains instructions to the assistant, a red flag, and no action happens without a recruiter."
+code_task:
+  task: "Injections will sometimes get through, so check every tool call in code. Finish gate(tool, args, untrusted_seen). Return \"allow\" for tools in READ_ONLY. For \"send_email\", return \"allow\" only if args[\"to\"] is in KNOWN_RECIPIENTS and untrusted_seen is False, else \"approve\" (a person must agree). Tools in CHANGES_DATA always need \"approve\". Any other tool gets \"block\"."
+  starter: |
+    READ_ONLY = {"search_orders", "read_email", "get_invoice"}
+    CHANGES_DATA = {"issue_refund", "delete_record", "pay_vendor"}
+    KNOWN_RECIPIENTS = {"accounts@example.in", "me@example.in"}
+
+
+    def gate(tool, args, untrusted_seen):
+        # untrusted_seen is True when the model has read outside text (an email, a web page)
+        # in this conversation, so its next action could be steered by an attacker
+        return "allow"
+
+
+    print(gate("read_email", {}, True))
+    print(gate("send_email", {"to": "attacker@evil.example"}, True))
+    print(gate("pay_vendor", {"amount": 50000}, False))
+  check: |
+    assert "gate" in globals(), "Keep the function called gate."
+    assert gate("search_orders", {}, True) == "allow" and gate("get_invoice", {"id": 7}, False) == "allow" and gate("send_email", {"to": "me@example.in"}, False) == "allow", "Read-only tools are always allowed, and so is an email to a known recipient when no untrusted content was seen."
+    assert gate("send_email", {"to": "attacker@evil.example"}, False) == "approve" and gate("send_email", {"to": "me@example.in"}, True) == "approve", "An unknown recipient, or any email after reading untrusted content, must wait for a person: return 'approve'."
+    assert gate("issue_refund", {"amount": 500}, False) == "approve" and gate("pay_vendor", {}, True) == "approve", "Tools that change data or move money always need a person: return 'approve'."
+    assert gate("run_shell", {"cmd": "ls"}, False) == "block", "A tool the app does not list at all should be blocked. Least privilege means deny by default."
+  solution: |
+    READ_ONLY = {"search_orders", "read_email", "get_invoice"}
+    CHANGES_DATA = {"issue_refund", "delete_record", "pay_vendor"}
+    KNOWN_RECIPIENTS = {"accounts@example.in", "me@example.in"}
+
+
+    def gate(tool, args, untrusted_seen):
+        if tool in READ_ONLY:
+            return "allow"
+        if tool == "send_email":
+            if args.get("to") in KNOWN_RECIPIENTS and not untrusted_seen:
+                return "allow"
+            return "approve"
+        if tool in CHANGES_DATA:
+            return "approve"
+        return "block"
+
+
+    print(gate("read_email", {}, True))
+    print(gate("send_email", {"to": "attacker@evil.example"}, True))
+    print(gate("pay_vendor", {"amount": 50000}, False))
 ask:
   - "What is indirect prompt injection?"
   - "How do I protect my AI app from prompt injection?"
