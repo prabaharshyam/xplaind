@@ -5,9 +5,9 @@ import { textLink } from "@/components/ui";
 import { getSwitches } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "Move into AI from your current IT job: a path for your role",
+  title: "Learn AI online and move into AI from any job: a path for your role",
   description:
-    "Working in infrastructure, testing, support or development? See which AI roles fit you, what you already know, what to learn, and how long it takes alongside your job. No coding background needed to start.",
+    "Working in IT, in another job, or still in college? See which AI roles fit you, what you already know, what to learn, and how long it takes alongside your job or studies. No coding background needed to start.",
   alternates: { canonical: "/switch" },
 };
 
@@ -17,9 +17,9 @@ export default function SwitchPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 md:px-6 md:py-14">
       <p className="font-mono text-xs tracking-widest text-zinc-600 uppercase dark:text-zinc-400">Your path into AI</p>
-      <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">Already working in IT? Start your AI career from the job you have.</h1>
+      <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">Move into AI from any job, or straight from college. We show you the way.</h1>
       <p className="mt-5 text-lg leading-8 text-zinc-800 dark:text-zinc-200">
-        Choose the work you do today. You get the AI roles that fit you, the skills you already have, what to learn next, and how long it takes alongside your job, even if you have never written code.
+        Choose the work you do today, or student. You get the AI roles that fit you, the skills you already have, what to learn next, and how long it takes alongside your job or studies, even if you have never written code.
       </p>
       <ul className="mt-8 grid gap-3 sm:grid-cols-2">
         {fields.map((w) => (
@@ -34,7 +34,7 @@ export default function SwitchPage() {
         ))}
       </ul>
       <p className="mt-6 leading-7">
-        Work in another field? More are coming. Meanwhile,{" "}
+        Not listed? More fields are coming. Meanwhile,{" "}
         <Link href="/paths" className={textLink}>
           compare all AI roles
         </Link>{" "}

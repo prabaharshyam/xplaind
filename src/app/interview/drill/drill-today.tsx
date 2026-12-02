@@ -89,13 +89,30 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
               </Link>
             </>
           ) : (
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Link href={`/interview/simulator?question=${q.id}&drill=1#warm-up`} className={primaryButton}>
-                Answer it out loud
-              </Link>
-              <Link href={`/interview/simulator?question=${q.id}&drill=1#setup`} className={secondaryButton}>
-                With Zarina, the AI interviewer
-              </Link>
+            // DR-2 (2026-12-02, owner: the two buttons read as the same thing): two clearly different ways, the
+            // realistic one first.
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-3 rounded-2xl bg-brand-50 p-4 ring-2 ring-brand-700 dark:bg-brand-950/40 dark:ring-brand-300">
+                <p className="text-xs font-semibold tracking-widest text-brand-800 uppercase dark:text-brand-300">Most like the real thing</p>
+                <h3 className="text-lg font-semibold">A real interview with Zarina</h3>
+                <p className="text-sm leading-6">
+                  She asks the question out loud, listens, follows up on what you actually said, and scores you like a hiring panel, with a report on what to fix.
+                </p>
+                <p className={`text-xs leading-5 ${muted}`}>Part of Pro. Your account includes one free 2-question AI interview.</p>
+                <Link href={`/interview/simulator?question=${q.id}&drill=1#setup`} className={`${primaryButton} mt-auto`}>
+                  Start with Zarina
+                </Link>
+              </div>
+              <div className="flex flex-col gap-3 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-900">
+                <p className={`text-xs font-semibold tracking-widest uppercase ${muted}`}>Free, 2 minutes</p>
+                <h3 className="text-lg font-semibold">A quick self-check</h3>
+                <p className="text-sm leading-6">
+                  Answer by speaking or typing, and see straight away which key points you covered. No follow-up questions and no hiring score.
+                </p>
+                <Link href={`/interview/simulator?question=${q.id}&drill=1#warm-up`} className={`${secondaryButton} mt-auto`}>
+                  Do a quick self-check
+                </Link>
+              </div>
             </div>
           )}
           <p className={`text-sm ${muted}`}>

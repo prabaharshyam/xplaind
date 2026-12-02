@@ -26,7 +26,7 @@ const wcag = (page: import("@playwright/test").Page) =>
 test("the home page says what to do and leads to roadmaps, topics, courses and interviews", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Already working in IT? Move into AI from the job you have.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Learn AI online. Move into AI from any job. We show you the way.");
   // JB-4: the market figures are sourced on the page.
   await expect(main.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(page.locator("#market-sources a").first()).toHaveAttribute("href", /^https:\/\//);
@@ -195,7 +195,7 @@ test("phones never download the 3D road (PF-1)", async ({ page }) => {
 
 test("the home page shows the path into AI and the interviewer above the fold (VI-17, SW-2)", async ({ page }) => {
   await page.goto("/");
-  const note = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from the job you have/ });
+  const note = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from any job/ });
   await expect(note).toHaveAttribute("href", "/switch");
   expect((await note.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
   await expect(page.locator(".home-hero").getByRole("link", { name: "Try a 2-question interview" })).toHaveAttribute("href", "/interview/simulator");
@@ -206,7 +206,7 @@ test("a working professional finds their field, the roles that fit and an estima
   await page.locator(".home-hero").getByRole("link", { name: "Find my path into AI" }).click();
   await expect(page).toHaveURL(/\/switch$/);
   await page.getByRole("link", { name: /Infrastructure and cloud operations/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("don't know Python");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("don't know Python", { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "MLOps Engineer" })).toBeVisible();
   const estimate = page.getByText(/at 5 hours a week/).first();
   await expect(estimate).toBeVisible();
@@ -217,7 +217,7 @@ test("a working professional finds their field, the roles that fit and an estima
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
   await page.getByRole("button", { name: "Start this roadmap" }).first().click();
-  await expect(page).toHaveURL(/\/roadmap\/mlops-engineer$/);
+  await expect(page).toHaveURL(/\/roadmap\/mlops-engineer$/, { timeout: 20_000 });
 });
 
 

@@ -69,7 +69,7 @@ export function AppRail() {
   const pageRow = "flex min-h-11 items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors duration-150 hover:bg-white/80 aria-[current=page]:bg-white/90 aria-[current=page]:ring-1 aria-[current=page]:ring-zinc-200 dark:hover:bg-white/[0.08] dark:aria-[current=page]:bg-white/10 dark:aria-[current=page]:ring-white/10";
   return (
     <nav aria-label="App" className="app-rail fixed inset-y-0 left-0 z-40 w-20 flex-col items-center border-r border-zinc-200 bg-[var(--hero)] py-3 print:hidden dark:border-white/10 dark:bg-zinc-950">
-      <Link href="/dashboard" aria-label="Xplaind home" className="grid size-12 place-items-center rounded-2xl hover:bg-white/70 dark:hover:bg-white/10">
+      <Link href="/" aria-label="Xplaind home page" className="grid size-12 place-items-center rounded-2xl hover:bg-white/70 dark:hover:bg-white/10">
         <XMark size={30} />
       </Link>
       <ul className="mt-4 flex flex-col gap-1">

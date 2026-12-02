@@ -22,14 +22,14 @@ import { primaryButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
   // SE-8: the brand first, then what people search for ("learn AI free", "AI course", "AI engineer roadmap").
-  title: { absolute: "Xplaind: Move Into AI From Your IT Job | AI Career Path for Working Professionals" },
+  title: { absolute: "Learn AI Online: Your AI Career Path From Any Job | Xplaind" },
   description:
-    "Working in infrastructure, testing, support or development? See the AI roles that fit you, what you already know and what to learn, even with no coding background. Then practise the interview with an AI interviewer.",
+    "Learn AI online, step by step, in simple English. From any job or straight from college: see the AI roles that fit you, what to learn and how long it takes, then practise the interview with an AI interviewer.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Xplaind: move into AI from the IT job you have",
+    title: "Learn AI online and move into an AI career, from any job",
     description:
-      "For people already working in IT: the AI roles that fit you, what to learn and how long it takes alongside your job, lessons in simple English and AI mock interviews. Built in India.",
+      "From the job you have today, or from college: the AI roles that fit you, what to learn and how long it takes, lessons in simple English and AI mock interviews. Built in India.",
     url: "/",
   },
 };
@@ -135,7 +135,7 @@ export default function Home() {
               New
               <span aria-hidden="true" className="h-px w-16 bg-zinc-300 dark:bg-zinc-700" />
             </span>
-            <span className="mt-2 block text-base leading-6 text-zinc-800 dark:text-zinc-200">Your path into AI, from the job you have.</span>
+            <span className="mt-2 block text-base leading-6 text-zinc-800 dark:text-zinc-200">Your path into AI, from any job.</span>
             <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
               Find mine
               <span aria-hidden="true" className="transition-transform duration-150 group-hover:translate-x-0.5">
@@ -144,14 +144,14 @@ export default function Home() {
             </span>
           </Link>
           <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.6rem] leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[4.25rem]">
-            {/* SW-2 (2026-12-01): for people already working in IT who want to move into AI. */}
-            <Words text="Already working in IT?" />{" "}
+            {/* SW-3 (2026-12-02, owner): from any job, students second; "learn AI online" is the phrase people search. */}
+            <Words text="Learn AI online." />{" "}
             <span data-hero-fade className="block pb-1 text-zinc-500 dark:text-zinc-400">
-              Move into AI from the job you have.
+              Move into AI from any job. We show you the way.
             </span>
           </h1>
           <p data-hero-fade className="mt-6 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl md:leading-9 dark:text-zinc-200">
-            Infrastructure, testing, support or development: see the AI roles that fit you, what you already know and what to learn next, even if you have never
+            IT, operations, support, sales or still in college: see the AI roles that fit you, what you already know and what to learn next, even if you have never
             written code.
           </p>
           <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -164,7 +164,7 @@ export default function Home() {
           </div>
           {/* HM-8 (2026-11-29, owner screenshot; three ticks since PS-1): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
           <ul data-hero-fade className="mt-5 grid grid-cols-1 gap-y-2.5 text-sm text-zinc-700 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 dark:text-zinc-300" aria-label="Why it is easy to start">
-            {["Built for working professionals", "Starts from zero coding", "Lessons in Tamil and Hindi"].map((t) => (
+            {["For working professionals and students", "Starts from zero coding", "Lessons in Tamil and Hindi"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="text-zinc-500 dark:text-zinc-400" /> {t}
               </li>
@@ -183,9 +183,9 @@ export default function Home() {
       <section aria-labelledby="fields-heading" className="pt-4 pb-6 md:py-20">
         <div className="mx-auto max-w-6xl px-4 md:px-6">
           <h2 id="fields-heading" className="max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">
-            Start from the work you do today
+            Start from where you are today
           </h2>
-          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick your field to see the AI roles that fit you and your first month.</p>
+          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick your job, or student, to see the AI roles that fit you and your first month.</p>
           {/* Compact on phones (two small tiles a row), so the page stays within its length budget. */}
           <ul className="mt-5 grid grid-cols-2 gap-2 md:mt-8 md:gap-3 lg:grid-cols-4">
             {getSwitches().map((w) => (

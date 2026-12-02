@@ -102,12 +102,12 @@ test("the visit endpoint needs a signed-in learner (ST-1)", async ({ request }) 
 test("the hero note is three plain lines on a phone, with 'Find mine' on its own (HM-6, SW-2)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  const link = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from the job you have/ });
+  const link = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from any job/ });
   await expect(link).toBeVisible();
   const lines = await link.evaluate((a) => [...a.children].map((c) => Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight))));
   expect(lines).toEqual([1, 1, 1]); // New, the sentence, and the call to action: one line each, nothing wrapped
   const tryIt = await link.getByText("Find mine").boundingBox();
-  const sentence = await link.getByText("Your path into AI, from the job you have.").boundingBox();
+  const sentence = await link.getByText("Your path into AI, from any job.").boundingBox();
   expect(tryIt!.y).toBeGreaterThan(sentence!.y + sentence!.height - 2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
