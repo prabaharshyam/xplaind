@@ -1,5 +1,6 @@
 "use client";
 
+import { Roll } from "@/components/motion/roll";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { setSignedIn } from "@/lib/browser/account-sync";
@@ -85,14 +86,14 @@ export function AccountButton({ className }: { className: string }) {
     return (
       // APP-1 (owner: a signed-in learner still lands on the website at /, with a way into the app).
       <Link href="/dashboard" className={className}>
-        Go to my app
+        <Roll text="Go to my app" />
       </Link>
     );
   }
   if (state === "out") {
     return (
       <Link href="/signin?mode=signup" className={className}>
-        Sign up
+        <Roll text="Sign up" />
       </Link>
     );
   }
@@ -100,13 +101,13 @@ export function AccountButton({ className }: { className: string }) {
   if (state === "unknown") {
     return (
       <Link href="/signin?mode=signup" className={className}>
-        Sign up
+        <Roll text="Sign up" />
       </Link>
     );
   }
   return (
     <Link href="/paths" className={className}>
-      Start learning
+      <Roll text="Start learning" />
     </Link>
   );
 }

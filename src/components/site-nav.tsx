@@ -1,5 +1,6 @@
 "use client";
 
+import { Roll } from "@/components/motion/roll";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -97,7 +98,7 @@ function DesktopMenus({ path }: { path: string }) {
       {NAV_GROUPS.map((g, gi) => (
         <details key={g.id} className="group relative">
           <summary className={`${tab(active === g.id)} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-            {g.label}
+            <Roll text={g.label} />
             <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 transition group-open:rotate-180">
               <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -134,7 +135,7 @@ function DesktopMenus({ path }: { path: string }) {
       ))}
       {/* NV-8: no permanent dot here. It read as "you are subscribed"; the dot now only means "you are here". */}
       <Link href={PRO_LINK.href} aria-current={current(path, PRO_LINK.href)} className={`${tab(under(path, PRO_LINK.href))} gap-1.5`}>
-        {PRO_LINK.label}
+        <Roll text={PRO_LINK.label} />
       </Link>
     </div>
   );
