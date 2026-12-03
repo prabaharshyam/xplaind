@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
-import { textLink } from "@/components/ui";
-import { getSwitches } from "@/lib/content";
+import { getPaths, getSwitches } from "@/lib/content";
+import { CODING_LABEL } from "@/lib/paths";
+import { THEMES, type IconName } from "@/lib/themes";
 
 export const metadata: Metadata = {
   title: "Learn AI online and move into AI from any job: a path for your role",
@@ -11,39 +13,124 @@ export const metadata: Metadata = {
   alternates: { canonical: "/switch" },
 };
 
-/** SW-1: choose the field you work in today. */
+/** One plain picture per field (SW-5). Fields without one get the compass. */
+const FIELD_ICON: Record<string, IconName> = {
+  developer: "code",
+  testing: "check",
+  infrastructure: "server",
+  "application-support": "people",
+  "other-jobs": "target",
+  student: "book",
+};
+
+const STEPS = [
+  { title: "Pick the work you do today", text: "Six fields, from developer to non-IT jobs and college." },
+  { title: "See the AI roles that fit", text: "Best fit first, with what you already know and how long it takes." },
+  { title: "Start the roadmap", text: "Your first month is planned. Skip the lessons you already know." },
+];
+
+/**
+ * SW-1: choose the field you work in today. SW-5 (owner, 2026-12-03: "looking mediocre"): a two-column opening
+ * with how it works beside the title, then the six fields as large rows that each show the best-fit role in its
+ * roadmap's colour and how long that roadmap takes.
+ */
 export default function SwitchPage() {
-  const fields = getSwitches();
+  const paths = getPaths();
+  const fields = getSwitches().map((w) => {
+    const best = paths.find((p) => p.id === w.roles[0]?.path);
+    const theme = THEMES.find((t) => t.id === (best?.theme ?? "llm"));
+    return { ...w, best, tone: theme?.from, also: w.roles.slice(1).flatMap((r) => paths.find((p) => p.id === r.path)?.name ?? []) };
+  });
+
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 md:px-6 md:py-14">
-      <p className="font-mono text-xs tracking-widest text-zinc-600 uppercase dark:text-zinc-400">Your path into AI</p>
-      <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">Move into AI from any job, or straight from college. We show you the way.</h1>
-      <p className="mt-5 text-lg leading-8 text-zinc-800 dark:text-zinc-200">
-        Choose the work you do today, or student. You get the AI roles that fit you, the skills you already have, what to learn next, and how long it takes alongside your job or studies, even if you have never written code.
-      </p>
-      <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-        {fields.map((w) => (
-          <li key={w.id}>
-            <Link href={`/switch/${w.id}`} className="flex h-full flex-col gap-1 rounded-2xl bg-white p-5 ring-1 ring-zinc-200 hover:ring-brand-700 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-brand-300">
-              <span className="flex items-center justify-between gap-3 text-lg font-semibold">
-                {w.field} <Icon name="send" size={16} />
+    <main className="mx-auto max-w-6xl px-4 pt-8 pb-20 md:px-6 md:pt-16 md:pb-28">
+      <div className="grid gap-8 md:grid-cols-12 md:gap-12">
+        <div className="md:col-span-7">
+          <p className="text-sm font-medium text-brand-800 dark:text-brand-300">Your path into AI</p>
+          <h1 className="mt-3 text-4xl leading-[1.05] font-semibold tracking-tight text-balance text-zinc-950 md:text-6xl dark:text-white">Move into AI from the work you do today</h1>
+          <p className="mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">
+            Choose your field, or student. You get the AI roles that fit you, the skills you already have, what to learn next and how long it takes alongside your job or studies, even if you have never written code.
+          </p>
+        </div>
+        <ol className="self-end rounded-3xl bg-zinc-100 p-2 md:col-span-5 dark:bg-zinc-900">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="flex gap-4 rounded-2xl p-4 [&+li]:mt-1 first:bg-white first:shadow-sm first:ring-1 first:ring-black/5 dark:first:bg-zinc-800 dark:first:ring-white/10">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-800 text-sm font-semibold text-white tabular-nums dark:bg-brand-300 dark:text-brand-950">
+                {i + 1}
               </span>
-              <span className="text-sm leading-6 text-zinc-700 dark:text-zinc-300">{w.titles.slice(0, 4).join(", ")}</span>
+              <span>
+                <span className="block font-semibold text-zinc-950 dark:text-white">{s.title}</span>
+                <span className="mt-0.5 block text-sm leading-6 text-zinc-700 dark:text-zinc-300">{s.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <section aria-labelledby="fields-h" className="mt-16 md:mt-24">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <h2 id="fields-h" className="text-2xl font-semibold tracking-tight text-zinc-950 md:text-3xl dark:text-white">
+            Where are you today?
+          </h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Times are for the best-fit roadmap at its usual pace.</p>
+        </div>
+        <ul className="mt-6 border-t border-zinc-200 dark:border-zinc-800">
+          {fields.map((w) => (
+            <li key={w.id} className="border-b border-zinc-200 dark:border-zinc-800">
+              <Link
+                href={`/switch/${w.id}`}
+                style={{ "--tone": w.tone } as CSSProperties}
+                className="group -mx-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 rounded-2xl px-4 py-5 transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:mx-[-1.25rem] md:grid-cols-[auto_minmax(0,1.2fr)_minmax(0,1fr)_auto] md:gap-x-8 md:px-5 md:py-7 dark:hover:bg-zinc-900"
+              >
+                <span aria-hidden="true" className="col-start-1 row-start-1 grid size-11 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 transition-colors duration-300 group-hover:bg-[var(--tone)] group-hover:text-white md:size-14 dark:bg-zinc-800 dark:text-zinc-300">
+                  <Icon name={FIELD_ICON[w.id] ?? "compass"} size={22} />
+                </span>
+                <span className="col-start-2 row-start-1 min-w-0">
+                  <span className="block text-lg leading-7 font-semibold tracking-tight text-zinc-950 md:text-2xl md:leading-8 dark:text-white">{w.field}</span>
+                  <span className="mt-1 block text-sm leading-6 text-zinc-600 dark:text-zinc-400">{w.titles.slice(0, 3).join(" · ")}</span>
+                </span>
+                {w.best && (
+                  <span className="col-span-3 col-start-1 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 md:col-span-1 md:col-start-3 md:row-start-1 md:block">
+                    <span className="block text-sm text-zinc-600 dark:text-zinc-400">Best fit</span>
+                    <span className="flex items-center gap-2 font-semibold text-zinc-900 md:mt-1 md:text-lg dark:text-white">
+                      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-[var(--tone)]" />
+                      {w.best.name}
+                    </span>
+                    <span className="block text-sm text-zinc-600 md:mt-1 dark:text-zinc-400">
+                      {CODING_LABEL[w.best.coding]} · about {w.best.months} months{w.also.length > 0 ? ` · also ${w.also.join(", ")}` : ""}
+                    </span>
+                  </span>
+                )}
+                <span aria-hidden="true" className="col-start-3 row-start-1 grid size-10 md:col-start-4 place-items-center rounded-full bg-zinc-100 text-zinc-700 transition-[background-color,color,translate] duration-300 group-hover:translate-x-1 group-hover:bg-zinc-950 group-hover:text-white dark:bg-zinc-800 dark:text-zinc-300 dark:group-hover:bg-white dark:group-hover:text-zinc-950">
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="else-h" className="mt-16 grid gap-3 md:mt-20 md:grid-cols-12 md:items-center md:gap-8">
+        <div className="md:col-span-4">
+          <h2 id="else-h" className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">
+            Not listed?
+          </h2>
+          <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">More fields are coming. Meanwhile, start from the role or from your level.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 md:col-span-8">
+          {[
+            { href: "/paths", title: "Compare all AI roles", text: "What each role does, the coding it needs and how long it takes." },
+            { href: "/start", title: "Take the level check", text: "A few questions place you on the right lesson." },
+          ].map((c) => (
+            <Link key={c.href} href={c.href} className="group rounded-2xl bg-white p-5 ring-1 ring-zinc-200 transition-colors hover:ring-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-600">
+              <span className="xp-go flex items-center gap-1.5 font-semibold text-brand-800 dark:text-brand-300">{c.title}</span>
+              <span className="mt-1 block text-sm leading-6 text-zinc-700 dark:text-zinc-300">{c.text}</span>
             </Link>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-6 leading-7">
-        Not listed? More fields are coming. Meanwhile,{" "}
-        <Link href="/paths" className={textLink}>
-          compare all AI roles
-        </Link>{" "}
-        or{" "}
-        <Link href="/start" className={textLink}>
-          take the level check
-        </Link>
-        .
-      </p>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }

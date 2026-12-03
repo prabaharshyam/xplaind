@@ -211,7 +211,13 @@ test("a working professional finds their field, the roles that fit and an estima
   const estimate = page.getByText(/at 5 hours a week/).first();
   await expect(estimate).toBeVisible();
   const before = await estimate.textContent();
-  await page.getByLabel("Hours a week I can give:").selectOption("10");
+  // SW-5: the hours are a row of buttons (radios under their visible labels).
+  // From the keyboard: arrows move between them, as in any radio group (5 → 7 → 10).
+  const hours = page.getByRole("group", { name: "Hours a week I can give:" });
+  await hours.getByRole("radio", { name: "5 hours", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(hours.getByRole("radio", { name: "10 hours", exact: true })).toBeChecked();
   await expect(page.getByText(/at 10 hours a week/).first()).toBeVisible();
   expect(before).not.toEqual(await page.getByText(/at 10 hours a week/).first().textContent());
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
