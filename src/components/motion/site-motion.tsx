@@ -213,6 +213,15 @@ function choreograph({ gsap }: Engine): () => void {
     gsap.from(gate, { x: -30, opacity: 0, duration: 0.8, ease: "power3.out", scrollTrigger: { trigger: gate, start: "top 90%", once: true } });
   }
 
+  // MO-9 (Scale): the promise line fills in word by word, tied to the scroll, from faint to solid.
+  for (const line of root.querySelectorAll<HTMLElement>("[data-fill]")) {
+    gsap.fromTo(
+      line.querySelectorAll("[data-fill-word]"),
+      { opacity: 0.18 },
+      { opacity: 1, ease: "none", stagger: 0.1, scrollTrigger: { trigger: line, start: "top 80%", end: "bottom 45%", scrub: 0.4 } },
+    );
+  }
+
   // Numbers count up to their value, then show the exact original text again.
   for (const el of root.querySelectorAll<HTMLElement>("[data-count]")) {
     const text = el.textContent ?? "";

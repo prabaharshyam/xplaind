@@ -101,5 +101,6 @@ test("NV-8: the menu calls the pricing page Pricing, with no always-on dot", asy
   const link = bar.getByRole("link", { name: "Pricing", exact: true });
   await expect(link).toHaveAttribute("href", "/pricing");
   await expect(bar.getByRole("link", { name: "Pro", exact: true })).toHaveCount(0);
-  await expect(link.locator("span[aria-hidden='true']")).toHaveCount(0); // not the current page, so no dot at all
+  // Not the current page, so no dot at all. (MO-9: the hover letter roll is aria-hidden too, so it is left out.)
+  await expect(link.locator("span[aria-hidden='true']:not(.xp-roll)")).toHaveCount(0);
 });

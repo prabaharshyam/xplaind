@@ -3,12 +3,16 @@ import { accountsEnabled } from "@/lib/supabase/config";
 import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Icon } from "@/components/art/icons";
 import { RoleGrid } from "@/components/home/role-grid";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { Testimonials } from "@/components/home/testimonials";
 import { MiniInterview, MiniLesson, MiniResume, MiniRoadmap } from "@/components/home/showcase";
-import { FeatureDeck } from "@/components/home/feature-deck";
+import { FeatureDeck, type DeckCard } from "@/components/home/feature-deck";
+import { StoryScroll } from "@/components/home/story-scroll";
+import { ReportCycle } from "@/components/home/report-cycle";
+import { Roll } from "@/components/motion/roll";
 import { LanguagesSection } from "@/components/home/languages";
 import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
@@ -105,6 +109,66 @@ export default function Home() {
     { value: String(getProjects().length), label: "guided projects" },
   ];
 
+  // The four things Xplaind does, told once: a deck on phones, a scroll story on wider screens.
+  const features: DeckCard[] = [
+    {
+      id: "roadmaps",
+      tab: "Roadmaps",
+      eyebrow: "Roadmaps",
+      title: "See the whole journey on one map",
+      text: "Every topic your AI role needs, in order, from your first lesson to interview day. Tap any topic to see what it is.",
+      cta: { href: "/paths", label: "Choose your role" },
+      more: { href: "/roadmap/genai-engineer", label: "See a roadmap" },
+      tone: "violet",
+      visual: (
+        <div className="mx-auto max-w-[300px] text-zinc-600 dark:text-zinc-400">
+          <MiniRoadmap />
+        </div>
+      ),
+    },
+    {
+      id: "lessons",
+      tab: "Lessons",
+      eyebrow: "Lessons and courses",
+      title: "Understand any topic in 20 minutes",
+      text: "An explainer in simple English, an example from Indian work life, a quick check, and the one course or video worth your time.",
+      cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
+      more: { href: "/library?view=topics", label: "Browse topics" },
+      tone: "sky",
+      visual: (
+        <div className="mx-auto max-w-[320px]">
+          <MiniLesson />
+        </div>
+      ),
+    },
+    {
+      id: "interviews",
+      tab: "Interviews",
+      eyebrow: "AI mock interview",
+      title: "Then prove it, out loud",
+      text: "An AI interviewer asks the questions your role gets asked, follows up on what you actually say and scores you like a hiring panel. Your report gives a hiring verdict, a score for each skill and a 4-week plan for your gaps.",
+      cta: { href: "/interview/simulator", label: "Try 2 questions with your account" },
+      more: { href: "/interview", label: "Question bank" },
+      tone: "rose",
+      visual: (
+        <div className="mx-auto max-w-[320px]">
+          <MiniInterview />
+        </div>
+      ),
+    },
+    {
+      id: "hired",
+      tab: "Resume",
+      eyebrow: "Resume review",
+      title: "Get past the first filter",
+      text: "Upload your resume and the job post. Get a match score, the keywords the job asks for and line-by-line fixes, most important first.",
+      cta: { href: "/ai/resume", label: "Check my resume" },
+      more: { href: "/jobs", label: "Jobs and salaries" },
+      tone: "teal",
+      visual: <MiniResume />,
+    },
+  ];
+
   return (
     <main className="relative isolate">
       <RoadScene />
@@ -154,10 +218,10 @@ export default function Home() {
           </p>
           <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link href="/switch" prefetch={false} className={goButtonLg}>
-              Find my path into AI
+              <Roll text="Find my path into AI" />
             </Link>
             <Link href="/interview/simulator" prefetch={false} className={secondaryButtonLg}>
-              Try a 2-question interview
+              <Roll text="Try a 2-question interview" />
             </Link>
           </div>
           {/* HM-8 (2026-11-29, owner screenshot; three ticks since PS-1): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
@@ -251,67 +315,12 @@ export default function Home() {
               A map for your role and a 20-minute lesson for every topic. Then a mock interview that scores you, and a resume matched to the job.
             </p>
           </div>
-          <div className="mt-10">
-            <FeatureDeck
-              cards={[
-                {
-                  id: "roadmaps",
-                  tab: "Roadmaps",
-                  eyebrow: "Roadmaps",
-                  title: "See the whole journey on one map",
-                  text: "Every topic your AI role needs, in order, from your first lesson to interview day. Tap any topic to see what it is.",
-                  cta: { href: "/paths", label: "Choose your role" },
-                  more: { href: "/roadmap/genai-engineer", label: "See a roadmap" },
-                  tone: "violet",
-                  visual: (
-                    <div className="mx-auto max-w-[300px] text-zinc-600 dark:text-zinc-400">
-                      <MiniRoadmap />
-                    </div>
-                  ),
-                },
-                {
-                  id: "lessons",
-                  tab: "Lessons",
-                  eyebrow: "Lessons and courses",
-                  title: "Understand any topic in 20 minutes",
-                  text: "An explainer in simple English, an example from Indian work life, a quick check, and the one course or video worth your time.",
-                  cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
-                  more: { href: "/library?view=topics", label: "Browse topics" },
-                  tone: "sky",
-                  visual: (
-                    <div className="mx-auto max-w-[320px]">
-                      <MiniLesson />
-                    </div>
-                  ),
-                },
-                {
-                  id: "interviews",
-                  tab: "Interviews",
-                  eyebrow: "AI mock interview",
-                  title: "Then prove it, out loud",
-                  text: "An AI interviewer asks the questions your role gets asked, follows up on what you actually say and scores you like a hiring panel. Your report gives a hiring verdict, a score for each skill and a 4-week plan for your gaps.",
-                  cta: { href: "/interview/simulator", label: "Try 2 questions with your account" },
-                  more: { href: "/interview", label: "Question bank" },
-                  tone: "rose",
-                  visual: (
-                    <div className="mx-auto max-w-[320px]">
-                      <MiniInterview />
-                    </div>
-                  ),
-                },
-                {
-                  id: "hired",
-                  tab: "Resume",
-                  eyebrow: "Resume review",
-                  title: "Get past the first filter",
-                  text: "Upload your resume and the job post. Get a match score, the keywords the job asks for and line-by-line fixes, most important first.",
-                  cta: { href: "/ai/resume", label: "Check my resume" },
-                  more: { href: "/jobs", label: "Jobs and salaries" },
-                  tone: "teal",
-                  visual: <MiniResume />,
-                },
-              ]}
-            />
+          {/* MO-9: phones keep the swipeable deck; wider screens tell the same four steps as a scroll story. */}
+          <div className="mt-10 md:hidden">
+            <FeatureDeck cards={features} />
+          </div>
+          <div className="mt-16 hidden md:block">
+            <StoryScroll cards={features} screens={{ interviews: <ReportCycle /> }} urls={{ roadmaps: "/roadmap/genai-engineer", lessons: "/stop/what-is-ai", interviews: "/interview/reports", hired: "/ai/resume" }} />
           </div>
         </div>
       </section>
@@ -340,6 +349,18 @@ export default function Home() {
         </div>
       </section>
 
+      {/* MO-9 (Scale): the promise, filling in word by word as it scrolls past. Wide screens only: phones keep their length budget. */}
+      <section aria-label="Our promise" className="hidden pt-24 pb-4 md:block">
+        <p data-fill className="xp-fill mx-auto max-w-5xl px-6 text-5xl leading-[1.12] font-semibold tracking-tight text-zinc-950 lg:text-6xl dark:text-white">
+          {"No ads. No paid rankings. One clear path from the job you have to the AI job you want, in simple English, until you walk into the interview ready.".split(" ").map((w, i, all) => (
+            <Fragment key={i}>
+              <span data-fill-word>{w}</span>
+              {i < all.length - 1 ? " " : null}
+            </Fragment>
+          ))}
+        </p>
+      </section>
+
       {/* Milestone 4: the finish line. A small first step, and nothing to lose by taking it. */}
       <section aria-labelledby="final-heading" className="py-12 text-left md:py-36 md:text-center">
         <div className="mx-auto max-w-3xl px-4">
@@ -355,10 +376,10 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row md:justify-center">
             <Link href="/paths" className={goButtonLg}>
-              Start my roadmap
+              <Roll text="Start my roadmap" />
             </Link>
             <Link href="/start" className={secondaryButtonLg}>
-              Find my level first
+              <Roll text="Find my level first" />
             </Link>
           </div>
           {/* PS-1: the paid step, said plainly before the FAQ. */}
