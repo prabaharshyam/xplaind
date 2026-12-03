@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { RoleGrid } from "@/components/home/role-grid";
+import { FieldChooser } from "@/components/home/field-chooser";
 import { Testimonials } from "@/components/home/testimonials";
 import { MiniInterview, MiniLesson, MiniResume, MiniRoadmap } from "@/components/home/showcase";
 import { FeatureDeck } from "@/components/home/feature-deck";
@@ -176,24 +177,25 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SW-2 (2026-12-01): start from the work you do today. */}
+      {/* SW-2 (2026-12-01): start from the work you do today. SW-4 (2026-12-03): one chooser, roles and first month side by side. */}
       <section aria-labelledby="fields-heading" className="pt-4 pb-6 md:py-20">
         <div className="mx-auto max-w-6xl px-4 md:px-6">
           <h2 id="fields-heading" className="max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">
             Start from where you are today
           </h2>
-          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick your job, or student, to see the AI roles that fit you and your first month.</p>
-          {/* Compact on phones (two small tiles a row), so the page stays within its length budget. */}
-          <ul className="mt-5 grid grid-cols-2 gap-2 md:mt-8 md:gap-3 lg:grid-cols-4">
-            {getSwitches().map((w) => (
-              <li key={w.id}>
-                <Link href={`/switch/${w.id}`} className="flex h-full min-h-11 flex-col gap-1 rounded-2xl bg-white p-3 ring-1 ring-zinc-200 hover:ring-brand-700 md:p-5 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-brand-300">
-                  <span className="text-base leading-6 font-semibold md:text-lg">{w.field}</span>
-                  <span className="hidden text-sm leading-6 text-zinc-700 md:block dark:text-zinc-300">{w.titles.slice(0, 3).join(", ")}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick the work you do now, or student. See the AI roles that fit you and your first month.</p>
+          <FieldChooser
+            fields={getSwitches().map((w) => ({
+              id: w.id,
+              field: w.field,
+              titles: w.titles,
+              roles: w.roles.flatMap((r) => {
+                const p = paths.find((x) => x.id === r.path);
+                return p ? [{ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], months: p.months }] : [];
+              }),
+              weeks: w.first_month.map((m) => m.replace(/^Week \d+:\s*/, "")),
+            }))}
+          />
         </div>
       </section>
 
