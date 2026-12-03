@@ -93,7 +93,7 @@ function DesktopMenus({ path }: { path: string }) {
     }`;
 
   return (
-    <div ref={root} className="flex items-center gap-1">
+    <div ref={root} className="nav-groups flex items-center gap-1">
       {NAV_GROUPS.map((g, gi) => (
         <details key={g.id} className="group relative">
           <summary className={`${tab(active === g.id)} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>

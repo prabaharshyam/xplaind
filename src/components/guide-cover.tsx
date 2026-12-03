@@ -16,7 +16,7 @@ export function GuideCover({
 }) {
   if (!cover) return <Cover theme={theme} seed={seed} icon="book" className={className} iconSize={40} />;
   return (
-    <span className={`relative block overflow-hidden ${className}`}>
+    <span className={`xp-zoom relative block overflow-hidden ${className}`}>
       <Image
         src={cover.src}
         alt="" // the card title names the link; the guide page carries the alt text

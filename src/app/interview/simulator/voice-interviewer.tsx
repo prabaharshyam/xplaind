@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { sendFunnel } from "@/components/funnel-ping";
 import { previousScores, type SavedSummary } from "@/lib/interview/reports";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { card, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { MIC_BLOCKED, joinText, speak, stopSpeaking, useDictation, useSpeechSupported } from "@/components/interview/speech";
 import { recordInterview } from "@/lib/browser/activity-store";
@@ -556,7 +556,14 @@ function Focal({ state, line }: { state: CallState; line: string }) {
         )}
         {STATE_WORDS[state]}
       </p>
-      <p className="text-2xl leading-snug font-semibold tracking-tight text-balance md:text-3xl">{line}</p>
+      {/* MO-8: the question's words arrive one after another with a small settle (Wispr), replayed for each new line. */}
+      <p key={line} className="xp-words text-2xl leading-snug font-semibold tracking-tight text-balance md:text-3xl">
+        {line.split(" ").map((w, i) => (
+          <Fragment key={i}>
+            <span style={{ "--i": i } as CSSProperties}>{w}</span>{" "}
+          </Fragment>
+        ))}
+      </p>
     </div>
   );
 }

@@ -32,7 +32,7 @@ export function CourseThumb({
 }) {
   if (embed?.kind === "video") {
     return (
-      <div aria-hidden="true" className={`relative overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${className}`}>
+      <div aria-hidden="true" className={`xp-zoom relative overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${className}`}>
         <Image
           src={`https://i.ytimg.com/vi/${embed.id}/hqdefault.jpg`}
           alt=""

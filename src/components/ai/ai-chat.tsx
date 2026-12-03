@@ -169,7 +169,7 @@ function Bubble({ role, text, lessons, typed = false }: Turn & { typed?: boolean
       )}
       <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${mine ? "bg-zinc-900 text-white dark:bg-white dark:text-black" : "bg-zinc-100 dark:bg-zinc-800"}`}>
         <p className="sr-only">{mine ? "You said:" : "AI said:"}</p>
-        {mine ? <p className="whitespace-pre-wrap">{text}</p> : typed ? <p className="leading-7">{<Typed text={text} />}</p> : <AiText text={text} />}
+        {mine ? <p className="whitespace-pre-wrap">{text}</p> : typed ? <p className="leading-7">{<Typed text={text} />}</p> : <AiText text={text} className="xp-blocks" />}
         {lessons && lessons.length > 0 && (
           <ul className="mt-3 space-y-1 border-t border-zinc-300 pt-2 text-sm dark:border-zinc-700">
             {lessons.map((l) => (

@@ -229,3 +229,18 @@ test("the IndexNow key file is served as plain text and robots.txt does not bloc
   const robots = await (await request.get("/robots.txt")).text();
   expect(robots).not.toMatch(new RegExp(`Disallow:\\s*/${key}`));
 });
+
+test("the field chooser shows the roles and first month for the work you pick (SW-4)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const list = page.getByRole("tablist", { name: "Where you are today" });
+  await expect(list.getByRole("tab")).toHaveCount(6);
+  const panel = page.getByRole("tabpanel");
+  await list.getByRole("tab", { name: /Software testing/ }).click();
+  await expect(list.getByRole("tab", { name: /Software testing/ })).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("link", { name: "See my full plan" })).toHaveAttribute("href", "/switch/testing");
+  await expect(panel.getByText("Week 4")).toBeVisible();
+  // arrow keys move between fields, as in any tab list
+  await page.keyboard.press("ArrowDown");
+  await expect(panel.getByRole("link", { name: "See my full plan" })).toHaveAttribute("href", /\/switch\/(?!testing)/);
+});

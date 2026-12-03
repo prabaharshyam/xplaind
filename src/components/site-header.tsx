@@ -38,7 +38,7 @@ export function SiteHeader() {
           <FocusTimer />
           <XpChip />
           <SignInLink className="xp-glass-btn hidden h-10 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap text-zinc-900 sm:inline-flex dark:text-zinc-100" />
-          <AccountButton className="site-cta hidden sm:inline-flex h-10 items-center rounded-full whitespace-nowrap bg-brand-700 px-4 text-sm font-medium text-white shadow-sm shadow-brand-700/30 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700" />
+          <AccountButton className="site-cta xp-go hidden sm:inline-flex h-10 items-center gap-1.5 rounded-full whitespace-nowrap bg-brand-700 px-4 text-sm font-medium text-white shadow-sm shadow-brand-700/30 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700" />
           <AccountMenu />
           <ClaimOnSignIn />
           {/* BR-6: top right on larger screens; on phones it is a row in the menu, so the bar fits 360 px. */}

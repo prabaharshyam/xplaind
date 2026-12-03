@@ -20,6 +20,8 @@ const quiet = "text-brand-800 hover:bg-brand-50 dark:text-brand-300 dark:hover:b
 export const primaryButton = `${core} ${md} ${primary}`;
 export const primaryButtonSm = `${core} ${sm} ${primary}`;
 export const primaryButtonLg = `${core} ${lg} ${primary}`;
+/** MO-8: the one main "go" link of a page, with an arrow that swaps on hover. */
+export const goButtonLg = `${primaryButtonLg} xp-go`;
 export const secondaryButton = `${core} ${md} ${secondary}`;
 export const secondaryButtonSm = `${core} ${sm} ${secondary}`;
 export const secondaryButtonLg = `${core} ${lg} ${secondary}`;

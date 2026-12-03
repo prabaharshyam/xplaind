@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, primaryButtonSm, secondaryButton } from "@/components/ui";
+
+/** How long each card stays in front while the deck turns by itself. */
+const DWELL = 6500;
 
 export type DeckTone = "violet" | "emerald" | "sky" | "amber" | "rose" | "teal";
 
@@ -67,18 +70,39 @@ export function FeatureDeck({ cards, label = "Features" }: { cards: DeckCard[]; 
   };
 
   // Gentle autoplay while the deck is on screen, until the visitor touches it. Never under reduced motion.
+  // MO-8: one timer per card, shown as a line filling under the tab (Wispr), so the visitor sees when it will turn.
+  const [visible, setVisible] = useState(false);
+  const [still, setStill] = useState(true);
   useEffect(() => {
     const el = root.current;
-    if (!el || touched || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let visible = false;
-    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.4 });
+    if (!el) return;
+    setStill(matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.4 });
     io.observe(el);
-    const t = window.setInterval(() => visible && document.visibilityState === "visible" && setActive((a) => (a + 1) % n), 6500);
-    return () => {
-      io.disconnect();
-      window.clearInterval(t);
+    return () => io.disconnect();
+  }, []);
+  const playing = visible && !touched && !still;
+  useEffect(() => {
+    if (!playing) return;
+    const t = window.setTimeout(() => document.visibilityState === "visible" && setActive((a) => (a + 1) % n), DWELL);
+    return () => window.clearTimeout(t);
+  }, [playing, active, n]);
+
+  // MO-8: on wide screens one pill slides behind the chosen tab (Wispr's sliding indicator).
+  const list = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const place = () => {
+      const t = tabs.current[active];
+      setPill(t ? { x: t.offsetLeft, w: t.offsetWidth } : null);
     };
-  }, [touched, n]);
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [active]);
 
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
@@ -102,9 +126,10 @@ export function FeatureDeck({ cards, label = "Features" }: { cards: DeckCard[]; 
   return (
     <div ref={root} onPointerEnter={() => setTouched(true)}>
       <div
+        ref={list}
         role="tablist"
         aria-label={label}
-        className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:rounded-full md:border md:border-zinc-200 md:bg-white md:p-1.5 md:dark:border-zinc-800 md:dark:bg-zinc-900"
+        className="no-scrollbar relative -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:rounded-full md:border md:border-zinc-200 md:bg-white md:p-1.5 md:dark:border-zinc-800 md:dark:bg-zinc-900"
       >
         {cards.map((c, i) => {
           const on = i === active;
@@ -122,16 +147,26 @@ export function FeatureDeck({ cards, label = "Features" }: { cards: DeckCard[]; 
               tabIndex={on ? 0 : -1}
               onClick={() => go(i)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium whitespace-nowrap transition md:flex-1 ${
+              className={`relative z-10 min-h-11 shrink-0 overflow-hidden rounded-full px-4 text-sm font-medium whitespace-nowrap transition md:flex-1 ${
                 on
-                  ? "bg-zinc-900 text-white shadow-sm dark:bg-white dark:text-zinc-900"
+                  ? "bg-zinc-900 text-white shadow-sm md:bg-transparent md:shadow-none dark:bg-white dark:text-zinc-900 md:dark:bg-transparent"
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 md:border-transparent md:bg-transparent dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-white/10 md:dark:bg-transparent"
               }`}
             >
               {c.tab}
+              {on && playing && (
+                <span aria-hidden="true" key={active} style={{ animationDuration: `${DWELL}ms` }} className="xp-tab-progress absolute right-5 bottom-1.5 left-5 h-px rounded-full bg-white/60 dark:bg-zinc-900/50" />
+              )}
             </button>
           );
         })}
+        {pill && (
+          <span
+            aria-hidden="true"
+            style={{ translate: `${pill.x}px 0`, width: pill.w }}
+            className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 hidden rounded-full bg-zinc-900 shadow-sm transition-[translate,width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block dark:bg-white"
+          />
+        )}
       </div>
 
       <div className="relative mt-8 overflow-x-clip pr-3 pb-4 md:mt-12 md:pr-10 md:pb-8" onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)}>
