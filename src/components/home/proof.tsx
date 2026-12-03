@@ -65,7 +65,7 @@ const shareOf = (value: string): number | null => {
 /** The market behind the promise: one deep-teal panel, the figures dated and sourced. */
 export function WhyNow({ stats, checked, heading: H, children }: { stats: Figure[]; checked: string; heading: Heading; children?: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-3xl bg-brand-800 p-6 text-white md:p-10 dark:bg-brand-950 dark:ring-1 dark:ring-white/10">
+    <div className="xp-grow overflow-hidden rounded-3xl bg-brand-800 p-6 text-white md:p-10 dark:bg-brand-950 dark:ring-1 dark:ring-white/10">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="font-mono text-xs tracking-widest text-brand-300 uppercase">Why now</p>

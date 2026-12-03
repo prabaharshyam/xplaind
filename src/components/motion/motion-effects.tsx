@@ -58,6 +58,18 @@ export function MotionEffects() {
 export function PageEnter() {
   const pathname = usePathname();
   const first = useRef(true);
+  // MO-8: images still loading fade in when they arrive (Applied Compute), instead of painting in strips.
+  // The priority images of a page's first screen are left alone, so they paint as early as they can.
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const img of document.querySelectorAll<HTMLImageElement>('main img:not([fetchpriority="high"])')) {
+      if (img.complete) continue;
+      img.setAttribute("data-loading", "");
+      const done = () => img.removeAttribute("data-loading");
+      img.addEventListener("load", done, { once: true });
+      img.addEventListener("error", done, { once: true });
+    }
+  }, [pathname]);
   useEffect(() => {
     if (first.current) {
       first.current = false;

@@ -166,7 +166,9 @@ function choreograph({ gsap }: Engine): () => void {
   // Home hero: the headline's words rise in, then the copy and actions.
   if (root.querySelector("[data-hero]")) {
     gsap.from("[data-hero] [data-word]", { yPercent: 110, opacity: 0, rotateX: -40, duration: 1, ease: "expo.out", stagger: 0.045, delay: 0.1 });
-    gsap.from("[data-hero] [data-hero-fade]", { y: 24, opacity: 0, duration: 0.9, ease: "power3.out", stagger: 0.1, delay: 0.45 });
+    // MO-8: on wide screens the copy also sharpens out of a soft blur as it arrives (Applied Compute). Phones skip the blur: it is costly there.
+    const blur = matchMedia("(min-width: 768px)").matches ? { filter: "blur(6px)", clearProps: "filter" } : {};
+    gsap.from("[data-hero] [data-hero-fade]", { y: 24, opacity: 0, duration: 0.9, ease: "power3.out", stagger: 0.1, delay: 0.45, ...blur });
   }
 
   // A page title settles into place.

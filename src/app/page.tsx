@@ -19,7 +19,7 @@ import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
 import { pathView } from "@/lib/content/paths";
 import { CODING_LABEL } from "@/lib/paths";
-import { primaryButtonLg, secondaryButtonLg } from "@/components/ui";
+import { goButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
   // SE-8: the brand first, then what people search for ("learn AI free", "AI course", "AI engineer roadmap").
@@ -153,7 +153,7 @@ export default function Home() {
             written code.
           </p>
           <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/switch" prefetch={false} className={primaryButtonLg}>
+            <Link href="/switch" prefetch={false} className={goButtonLg}>
               Find my path into AI
             </Link>
             <Link href="/interview/simulator" prefetch={false} className={secondaryButtonLg}>
@@ -354,7 +354,7 @@ export default function Home() {
             Pick a role and open the first topic, with nothing to install.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row md:justify-center">
-            <Link href="/paths" className={primaryButtonLg}>
+            <Link href="/paths" className={goButtonLg}>
               Start my roadmap
             </Link>
             <Link href="/start" className={secondaryButtonLg}>

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type KeyboardEvent } from "react";
-import { primaryButtonLg } from "@/components/ui";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { goButtonLg } from "@/components/ui";
 
 export type FieldOption = {
   id: string;
@@ -21,6 +21,21 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const f = fields[active];
+  // MO-8: one underline that glides to the chosen row (Wispr's sliding indicator), on wide screens.
+  const list = useRef<HTMLDivElement>(null);
+  const [line, setLine] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const place = () => {
+      const row = tabs.current[active];
+      setLine(row ? row.offsetTop + row.offsetHeight - 1 : null);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [active]);
 
   const onKey = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
@@ -38,7 +53,8 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
         aria-label="Where you are today"
         aria-orientation="vertical"
         onKeyDown={onKey}
-        className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:col-span-5 md:mx-0 md:flex-col md:gap-0 md:overflow-visible md:border-t md:border-zinc-200 md:px-0 md:pb-0 dark:md:border-zinc-800"
+        ref={list}
+        className="relative -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:col-span-5 md:mx-0 md:flex-col md:gap-0 md:overflow-visible md:border-t md:border-zinc-200 md:px-0 md:pb-0 dark:md:border-zinc-800"
       >
         {fields.map((w, i) => {
           const on = i === active;
@@ -80,10 +96,16 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
               >
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
-              {on && <span aria-hidden="true" className="absolute -bottom-px left-0 hidden h-0.5 w-full origin-left bg-zinc-950 motion-safe:animate-[fc-line_420ms_cubic-bezier(0.22,1,0.36,1)] md:block dark:bg-white" />}
             </button>
           );
         })}
+        {line !== null && (
+          <span
+            aria-hidden="true"
+            style={{ translate: `0 ${line}px` }}
+            className="pointer-events-none absolute top-0 left-0 hidden h-0.5 w-full bg-zinc-950 transition-[translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block dark:bg-white"
+          />
+        )}
       </div>
 
       <div
@@ -130,7 +152,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
             </ol>
           </div>
 
-          <Link href={`/switch/${f.id}`} className={`${primaryButtonLg} mt-3 w-full justify-center sm:w-auto md:mt-8`}>
+          <Link href={`/switch/${f.id}`} className={`${goButtonLg} mt-3 w-full justify-center sm:w-auto md:mt-8`}>
             See my full plan
           </Link>
         </div>

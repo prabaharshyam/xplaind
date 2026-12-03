@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
 import { THEMES, type ThemeId } from "@/lib/themes";
 
@@ -25,7 +26,8 @@ export function RoleGrid({ roles }: { roles: RoleCard[] }) {
             href={`/roadmap/${r.id}`}
             className="group flex h-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 transition-colors hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:flex-col sm:items-start sm:p-5 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600"
           >
-            <span aria-hidden="true" className="lx-pop grid size-10 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+            {/* MO-8: the icon tile takes on the roadmap's own colour on hover (Reducto). */}
+            <span aria-hidden="true" style={{ "--tone": THEMES.find((t) => t.id === r.theme)?.from } as CSSProperties} className="lx-pop grid size-10 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 transition-colors duration-300 group-hover:bg-[var(--tone)] group-hover:text-white dark:bg-zinc-800 dark:text-zinc-300">
               <Icon name={THEMES.find((t) => t.id === r.theme)?.icon ?? "book"} size={18} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-3">
@@ -56,11 +58,11 @@ export function TopicChips({ counts }: { counts: Record<string, number> }) {
         <li key={t.id} className="">
           <Link
             href={`/topics/${t.id}`}
-            className="flex min-h-11 items-center gap-2 rounded-full bg-white py-2 pr-4 pl-2 text-sm text-zinc-900 ring-1 ring-zinc-200 hover:ring-zinc-400 focus-visible:outline-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-brand-900"
+            className="group flex min-h-11 items-center gap-2 rounded-full bg-white py-2 pr-4 pl-2 text-sm text-zinc-900 ring-1 ring-zinc-200 transition-colors duration-150 hover:bg-zinc-900 hover:text-white hover:ring-zinc-900 focus-visible:outline-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-brand-900 dark:hover:bg-white dark:hover:text-zinc-900 dark:hover:ring-white"
           >
-            <span aria-hidden="true" className="mx-1 size-2 shrink-0 rounded-full" style={{ background: t.from }} />
+            <span aria-hidden="true" className="mx-1 size-2 shrink-0 rounded-full group-hover:ring-1 group-hover:ring-white/70" style={{ background: t.from }} />
             {t.label}
-            <span className="text-zinc-600 dark:text-zinc-400">{counts[t.id]}</span>
+            <span className="text-zinc-600 group-hover:text-zinc-300 dark:text-zinc-400 dark:group-hover:text-zinc-600">{counts[t.id]}</span>
           </Link>
         </li>
       ))}
