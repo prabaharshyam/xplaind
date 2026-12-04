@@ -22,13 +22,13 @@ flashcards:
   - q: "What is an array's shape?"
     a: "Its size along each dimension. 10,000 customers with 12 features is shape (10000, 12). Most bugs are shape mismatches."
   - q: "What is vectorisation?"
-    a: "Doing maths on a whole array at once, such as prices * 1.18, instead of a Python loop. It is shorter and much faster."
+    a: "Doing maths on a whole array at once, such as prices * 1.18, instead of a Python loop. The work runs in compiled code, so it is shorter and much faster on large arrays."
   - q: "What is broadcasting?"
     a: "NumPy stretching a smaller array to match a bigger one when shapes are compatible, such as subtracting a (12,) row of means from a (10000, 12) array."
   - q: "What does axis=0 mean in np.mean(X, axis=0)?"
-    a: "Average down the rows, giving one value per column, such as the mean of each feature."
+    a: "Average down the rows, giving one value per column, such as the mean of each feature. The axis you name disappears: (1000, 4) becomes (4,)."
   - q: "What is a boolean mask?"
-    a: "An array of True and False used to select values, such as incomes[incomes > 50000]. Combine conditions with & and |."
+    a: "An array of True and False that selects values, such as incomes[incomes > 50000]. Combine conditions with & and |, bracketing each. Selecting with a mask makes a copy."
   - q: "What does a histogram show, and why plot it before modelling?"
     a: "The distribution of one feature. It reveals skew, outliers and impossible values like zeros or negatives early."
   - q: "When should you use a log scale?"
@@ -40,7 +40,7 @@ exercise:
     - q: "What are the shapes of means and Z?"
       a: "means is (4,), one per column. Z is (1000, 4), the same as X, because broadcasting applies the means and standard deviations to every row."
     - q: "What does each column of Z have after this step?"
-      a: "Mean 0 and standard deviation 1. The columns are now on the same scale."
+      a: "Mean 0 and standard deviation 1, so all four columns are on the same scale. In a real project, compute means and stds on the training rows only and reuse them on test rows."
     - q: "What does late contain?"
       a: "Delivery times over 30 minutes for trips shorter than 3 km: short trips that were unusually slow, worth investigating."
     - q: "Which plot would best show whether distance and delivery time are related?"
@@ -109,6 +109,8 @@ reviewed_on: 2026-10-27
 
 Machine learning is maths on large tables of numbers, and in Python that maths runs on **NumPy**, the library for fast numerical arrays. pandas, scikit-learn and PyTorch all build on its ideas, so the habits you learn here carry straight into model work. **Matplotlib** is the standard plotting library; others such as Seaborn and Plotly use similar ideas.
 
+An **array** is a grid of numbers that all share one type, stored in one block of memory. That single type and single block are why NumPy is fast: it can hand the whole block to compiled code instead of asking Python to handle each number.
+
 The core skills:
 
 | Skill | What it means | Example |
@@ -117,16 +119,19 @@ The core skills:
 | **Vectorisation** | Do maths on whole arrays at once | `prices * 1.18` |
 | **Broadcasting** | Combine arrays of different but compatible shapes | `X - X.mean(axis=0)` |
 | **Masks and indexing** | Select data by condition or position | `y[y > 30]`, `X[:, 0]` |
-| **Plotting** | See distributions, relationships and trends | histogram, scatter, line, box plot |
+| **Plotting** | See distributions, relationships and trends | histogram, scatter, box plot |
 
-```text
-  X: shape (5, 3)                          means: shape (3,)
-   distance  items  hour                   [ 4.2,  3.0, 15.4 ]
-  [  2.1      1     13 ]                          |
-  [  6.8      4     19 ]     X - means            | broadcast to every row
-  [  3.0      2     11 ]   ------------>          v
-  [  5.5      5     20 ]                   result: shape (5, 3), each column centred
-  [  3.6      3     14 ]
+The working loop is the same on every new dataset: look at the numbers, look at the pictures, fix what you find, and only then model.
+
+```flow
+dir: LR
+title: Explore before you model
+Load arrays -> Check shapes and dtypes
+Check shapes and dtypes -> Summary numbers
+Summary numbers -> Plot
+Plot -[something looks wrong]-> Fix the data
+Fix the data -> Summary numbers
+Plot -[looks sane]-> Train a model
 ```
 
 This lesson follows a quick-commerce company in Bengaluru as two simple plots reveal a logging bug and a hidden factor in delivery times. By the end you will explore a new dataset with three plots and name a data problem you found.
@@ -138,38 +143,87 @@ This lesson follows a quick-commerce company in Bengaluru as two simple plots re
 ```python
 import numpy as np
 a = np.array([[1, 2], [3, 4]])
-print(a.shape)          # (2, 2)
+print(a.shape, a.dtype)    # (2, 2) int64
 ```
 
-A dataset of 10,000 customers with 12 features has shape `(10000, 12)`. A single row is shape `(12,)`. Most bugs in numerical code are shape mismatches, so print `.shape` often.
+A dataset of 10,000 customers with 12 features has shape `(10000, 12)`: rows first, then columns. A single row is shape `(12,)`. Most bugs in numerical code are shape mismatches, so print `.shape` often.
+
+### Six everyday operations
+
+| Operation | One line | Watch out for |
+| --- | --- | --- |
+| **dtype** | `X.astype(np.float32)` | An integer array silently cuts decimals: `a[0] = 2.7` stores 2 |
+| **Missing values** | `np.nanmean(x)`, `np.isnan(x).sum()` | One `np.nan` makes `np.mean(x)` return nan |
+| **Reshape** | `r.reshape(-1, 1)` turns `(6,)` into `(6, 1)` | `-1` means "work this size out for me" |
+| **Stack** | `np.column_stack([dist, items])` | All pieces need the same number of rows |
+| **Choose by condition** | `np.where(y > 30, "late", "on time")` | Returns a new array; it does not change `y` |
+| **Matrix multiply** | `X @ w` | Inner sizes must match: `(1000, 4) @ (4,)` gives `(1000,)` |
+
+A few details deserve a sentence each.
+
+- **dtype** is the type every element shares. `/` always gives floats, but `//` is integer division, and small integer types wrap around silently: `np.array([250], dtype=np.uint8) + 10` gives `[4]`, not 260. Use `float64` (the default for decimals) unless memory is tight; deep learning often uses `float32` to halve memory.
+- **Missing values** arrive as `np.nan` ("not a number"). Count them before you average anything, then decide whether to drop or fill them. `nan == nan` is False, so test with `np.isnan`.
+- **`@`** is the operation behind every model. A linear model's prediction for 1,000 rows is `X @ w`: each row times the weights, summed. The Maths for ML lesson draws these shapes; the rule to remember is that the last size of the left matches the first size of the right.
 
 ### Vectorisation
 
 ```python
 prices = np.array([120, 450, 999])
 with_gst = prices * 1.18            # every element at once
-print(np.mean(prices), np.std(prices), np.percentile(prices, 90))
+print(np.mean(prices), np.median(prices), np.percentile(prices, 90))
 ```
 
-Vectorised code is shorter than a loop and often tens of times faster on large arrays, because the work happens in optimised code underneath.
+Vectorised code is shorter than a loop and runs in compiled code underneath. Do not take the speed on trust; measure it on 10 lakh numbers:
+
+```python
+import timeit
+v = np.random.default_rng(0).random(1_000_000)
+print(timeit.timeit(lambda: [p * 1.18 for p in v], number=3))   # Python loop
+print(timeit.timeit(lambda: v * 1.18, number=3))                # vectorised
+```
+
+On a laptop the gap is usually large; read your own numbers. The lesson is not "loops are banned" but "loops over millions of numbers belong inside NumPy".
 
 The **axis** argument decides the direction:
 
-| Call | Result |
+| Call | Result for `X` of shape `(1000, 4)` |
 | --- | --- |
 | `X.mean()` | One number: the mean of everything |
-| `X.mean(axis=0)` | One value per column: the mean of each feature |
-| `X.mean(axis=1)` | One value per row: the mean of each record |
+| `X.mean(axis=0)` | Shape `(4,)`: one value per column, the mean of each feature |
+| `X.mean(axis=1)` | Shape `(1000,)`: one value per row, the mean of each record |
+
+A reliable way to remember it: the axis you name is the one that disappears from the shape.
 
 ### Broadcasting
 
-NumPy stretches a smaller array to match a bigger one when shapes are compatible. Subtracting the column means from a `(10000, 12)` array with a `(12,)` array centres every column in one line:
+NumPy stretches a smaller array to match a bigger one when shapes are compatible, without copying data. Subtracting the column means from a `(10000, 12)` array with a `(12,)` array centres every column in one line:
 
-```python
-Z = (X - X.mean(axis=0)) / X.std(axis=0)    # each column: mean 0, std 1
+```text
+  X: shape (5, 3)                          means: shape (3,)
+   distance  items  hour                   [ 4.2,  3.0, 15.4 ]
+  [  2.1      1     13 ]                          |
+  [  6.8      4     19 ]     X - means            | broadcast to every row
+  [  3.0      2     11 ]   ------------>          v
+  [  5.5      5     20 ]                   result: shape (5, 3), each column centred
+  [  3.6      3     14 ]
 ```
 
-### Indexing and slicing
+**The rule.** Line the shapes up from the right. Each pair of sizes must be equal, or one of them must be 1. `(1000, 4)` and `(4,)` work: 4 matches 4. `(1000, 4)` and `(1000,)` fail, because the right-hand sizes are 4 and 1000. To subtract one value per row, make it a column first: `X - X.mean(axis=1).reshape(-1, 1)`, which is `(1000, 4)` minus `(1000, 1)`.
+
+**Scaling features the safe way.** Standardising (mean 0, standard deviation 1 per column) is the classic broadcasting job, and it has two traps:
+
+```python
+mean = X_train.mean(axis=0)
+std = X_train.std(axis=0)
+std[std == 0] = 1                     # a constant column would divide by zero
+Z_train = (X_train - mean) / std
+Z_test = (X_test - mean) / std        # reuse the training numbers
+```
+
+1. **Leakage.** If you compute the mean and standard deviation on all the data before splitting, the test rows have shaped your scaling. Your test score becomes a little optimistic, and the gap shows up later in production. Compute them on the training rows only.
+2. **Constant columns.** A column with the same value everywhere has standard deviation 0, and dividing by it gives `nan`. Guard it, or drop the column, since it carries no information.
+
+### Indexing, slicing and copies
 
 Arrays are indexed by position, starting at 0, with one index per dimension:
 
@@ -178,23 +232,35 @@ X[0]          # the first row: all features of the first record
 X[:, 0]       # the first column: one feature for every record
 X[10:20, 1:]  # rows 10 to 19, and every column from the second onwards
 X[-1]         # the last row
+X[[1, 5]]     # rows 1 and 5, chosen by a list of positions
 ```
 
-The colon means "everything along this dimension". Reading `X[:, 0]` aloud as "every row, column zero" helps. Slices are views, not copies: changing a slice changes the original array, so use `.copy()` when you need an independent piece.
+The colon means "everything along this dimension". Reading `X[:, 0]` aloud as "every row, column zero" helps.
+
+**Views and copies.** A basic slice such as `X[10:20]` is a **view**: it shares memory with `X`, so changing the slice changes `X`. A mask or a list of positions, such as `y[y > 30]` or `X[[1, 5]]`, makes a **copy**. This trips people up:
+
+```python
+y = np.array([12, 45, 8, 33])
+late = y[y > 30]
+late[:] = 30        # changes the copy only; y is still [12 45  8 33]
+y[y > 30] = 30      # assigning through the mask changes y: [12 30  8 30]
+```
+
+Use `.copy()` when you need a slice you can change safely, and assign through the mask directly when you want to change the original.
 
 ### Boolean masks
 
 ```python
 incomes = np.array([18000, 52000, 75000, 31000])
-print(incomes[incomes > 50000])                     # [52000 75000]
-print(incomes[(incomes > 20000) & (incomes < 60000)])
+print(incomes[incomes > 50000])                          # [52000 75000]
+print(incomes[(incomes > 20000) & (incomes < 60000)])    # [52000 31000]
 ```
 
-Use `&` for "and" and `|` for "or", with brackets around each condition.
+Use `&` for "and", `|` for "or" and `~` for "not", with brackets around each condition. Python's `and` raises an error on arrays, and leaving out the brackets also fails, because `&` binds more tightly than `>`. A mask is also a quick counter: `(y == 0).sum()` counts the zeros.
 
 ### Reproducible random numbers
 
-`rng = np.random.default_rng(42)` gives a random generator you can repeat exactly, for sampling data or splitting it into training and test sets.
+`rng = np.random.default_rng(42)` gives a random generator you can repeat exactly, for sampling data or splitting it into training and test sets. Fix the seed whenever someone else needs to reproduce your result.
 
 ### Plots that matter in machine learning
 
@@ -203,58 +269,87 @@ Use `&` for "and" and `|` for "or", with brackets around each condition.
 | **Histogram** | The distribution of one feature | Skew, outliers, impossible values like zeros |
 | **Scatter plot** | The relationship between two features, or a feature and the target | A curve, a cluster, a break at some value |
 | **Line chart** | Values over time | Seasonality, a sudden drop, training loss by epoch |
-| **Box plot** | Distributions across groups | One city's deliveries much slower than others |
+| **Box plot** | Distributions across groups | One store's deliveries much slower than others |
 
-Always label axes and units, and use a **log scale** for very skewed data such as order values.
+**Use `fig, ax`, not bare `plt` calls.** `plt.hist(...)` draws on whatever figure is "current", which is fine for a quick look. For anything with more than one panel, or anything you will save or share, create the figure and its axes explicitly with `fig, ax = plt.subplots()` and call methods on `ax`. Matplotlib's own documentation recommends this explicit style for complex plots. Save with `fig.savefig("eda.png", dpi=150)` so the chart can go into a report or a pull request.
+
+**Three expert habits.**
+
+- **Label axes and units** on every chart. A chart without units cannot be checked by anyone else.
+- **Use a log scale for values that span orders of magnitude**, such as order values from ₹50 to ₹5,00,000. With a log axis, also use log-spaced bins (`np.geomspace`), or the bars come out uneven.
+- **Fix overplotting.** With 50,000 points a scatter plot becomes a solid blob. Use small, transparent points (`s=2, alpha=0.2`), plot a random sample of a few thousand rows, or use `ax.hexbin`, which colours each small hexagon by how many points fall in it.
 
 ## A worked example
 
-A quick-commerce company in Bengaluru wants to predict delivery time. You load 50,000 deliveries into arrays: distance in km, number of items, hour of day, and the actual minutes taken.
+A quick-commerce company in Bengaluru wants to predict delivery time. You load 50,000 deliveries into arrays: `X` holds distance in km, number of items and hour of day; `y` holds the actual minutes; `store` holds which dark store sent each order; and `order_value` holds the basket value in rupees. The numbers below are illustrative, to show the method.
 
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
 
-# X (distance, items, hour) and y (minutes) were loaded earlier
-print(X.shape, y.shape)                  # (50000, 3) (50000,)
-print(np.percentile(y, [50, 90, 99]))    # median 14, p90 24, p99 61 minutes
+# X, y, store and order_value were loaded earlier
+print(X.shape, y.shape, X.dtype)         # (50000, 3) (50000,) float64
+print(np.isnan(X).sum(), (y == 0).sum()) # missing values, and zero-minute rows
+print(np.percentile(y, [50, 90, 99]))    # suppose: median 14, p90 24, p99 61
 
-plt.hist(y, bins=60)
-plt.xlabel("Delivery time (minutes)"); plt.ylabel("Orders")
-plt.show()
+fig, axes = plt.subplots(2, 2, figsize=(10, 8))
 
-plt.scatter(X[:, 0], y, s=2, alpha=0.3)
-plt.xlabel("Distance (km)"); plt.ylabel("Minutes")
-plt.show()
+axes[0, 0].hist(y, bins=60)
+axes[0, 0].set(xlabel="Delivery time (minutes)", ylabel="Orders")
+
+axes[0, 1].scatter(X[:, 0], y, s=2, alpha=0.2)
+axes[0, 1].set(xlabel="Distance (km)", ylabel="Minutes")
+
+stores = np.unique(store)
+axes[1, 0].boxplot([y[store == s] for s in stores])
+axes[1, 0].set_xticklabels([f"Store {s}" for s in stores])
+axes[1, 0].set(ylabel="Minutes")
+
+bins = np.geomspace(order_value.min(), order_value.max(), 50)
+axes[1, 1].hist(order_value, bins=bins)
+axes[1, 1].set_xscale("log")
+axes[1, 1].set(xlabel="Order value (₹, log scale)", ylabel="Orders")
+
+fig.tight_layout()
+fig.savefig("eda.png", dpi=150)
 ```
 
-**What the histogram shows.** A long tail of slow deliveries, as expected, and a strange spike at exactly 0 minutes: 412 deliveries recorded as taking no time. That is a logging bug, not a miracle.
+**What the histogram shows.** A long tail of slow deliveries, as expected, and a strange spike at exactly 0 minutes. Suppose `(y == 0).sum()` returns 412: 412 deliveries recorded as taking no time. That is a logging bug, not a miracle.
 
-**What the scatter plot shows.** Times rise steadily with distance up to about 6 km, then jump. Checking those orders, you find they came from a different dark store with fewer riders.
+**What the scatter plot shows.** Times rise steadily with distance up to about 6 km, then jump. Checking those orders with a mask, `store[X[:, 0] > 6]`, you find they nearly all came from one dark store.
 
-| Plot | Finding | Change to the model |
-| --- | --- | --- |
-| Histogram of minutes | 412 deliveries at 0 minutes | Drop or fix those rows; report the bug |
-| Scatter of distance vs minutes | Jump beyond 6 km | Add a "store" feature |
-| Percentiles | p99 is 61 minutes | Report errors at p90 and p99, not just the average |
+**What the box plot confirms.** That store's box sits well above the others: its typical delivery is slower at every distance, which fits a store with fewer riders. The scatter raised the question; the box plot by group answered it.
+
+**What the log-scale histogram shows.** On a linear axis, order values squash into one bar near zero. On a log axis the shape is visible, and a few very large orders stand out as worth checking before they distort any average.
+
+| Finding | Change to the data or model |
+| --- | --- |
+| 412 deliveries at 0 minutes | Drop or fix those rows, and report the bug to the app team |
+| Jump beyond 6 km, explained by one store | Add `store` as a feature |
+| p99 far above the median | Report errors at p90 and p99, not just the average |
+| Very large orders | Check them before computing averages |
 
 No single metric would have shown these as clearly as two plots, in five minutes, before any model was trained.
 
 ## Common mistakes
 
-- **Python loops over arrays.** Vectorise; it is shorter and much faster.
-- **Ignoring shapes.** Print them, and check broadcasting does what you expect.
+- **Python loops over large arrays.** Vectorise; measure the difference once and you will not go back.
+- **Ignoring shapes and dtypes.** Print them after every load and reshape. An integer array silently drops decimals.
+- **The wrong axis.** Check the result's shape: the axis you name disappears.
+- **Expecting `(1000, 4) - (1000,)` to subtract per row.** It fails; reshape to `(1000, 1)` first.
+- **`and` instead of `&`, or missing brackets** in a mask.
+- **Changing a masked copy** and expecting the original to change.
+- **Averaging data that contains `nan`.** Count missing values first.
+- **Scaling with statistics from all the data.** Fit the mean and standard deviation on the training rows only.
 - **Modelling before plotting.** Plots reveal bugs, outliers and leakage early.
-- **Unlabelled charts.** Axes and units make plots readable to others.
-- **Linear scales on skewed data.** Use log scales where values span orders of magnitude.
-- **Mixing up axis=0 and axis=1.** Check the result's shape to confirm the direction.
+- **Unlabelled or overplotted charts.** Add units, use transparency, sampling or `hexbin`, and log scales for skewed values.
 
 ## Practice
 
 Read NumPy's beginner guide, linked below, and Matplotlib's pyplot tutorial; Kaggle's pandas course helps with loading data.
 
-1. **Skewed values.** Generate 10,000 random "order values" with a skewed distribution, and compute the mean, median and 99th percentile with NumPy.
-2. **Scaling.** Centre and scale a two-dimensional array using broadcasting, and confirm each column now has mean 0 and standard deviation 1.
-3. **Three plots.** Take a public dataset and make a histogram, a scatter plot and a box plot by group. Write one finding from each.
+1. **Skewed values.** Generate 10,000 random "order values" with a skewed distribution (for example `rng.lognormal(6, 1.2, 10_000)`), and compute the mean, median and 99th percentile. Plot a histogram on a linear axis and on a log axis with `np.geomspace` bins, and say which tells you more.
+2. **Scaling.** Split a two-dimensional array into training and test rows, standardise both using only the training mean and standard deviation, and confirm the training columns now have mean 0 and standard deviation 1. Add a constant column and check your guard stops the `nan`.
+3. **Three plots.** Take a public dataset and make a histogram, a scatter plot and a box plot by group with `fig, ax = plt.subplots(1, 3)`, then save it with `fig.savefig`. Write one finding from each.
 
 **You are done when you can** explore a new dataset with three plots and name one data problem you found.
