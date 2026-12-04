@@ -19,7 +19,7 @@ check:
   question_ids: [choosing-a-metric-1, choosing-a-metric-2, choosing-a-metric-3]
 flashcards:
   - q: "Why is accuracy misleading for rare events?"
-    a: "If 0.2% of payments are fraud, a model that says 'never fraud' is 99.8% accurate and useless."
+    a: "If 0.2% of payments are fraud, a model that always says 'not fraud' is 99.8% accurate and catches nothing."
   - q: "What is precision?"
     a: "Of the cases the model flagged as positive, the share that really were positive. It matters when false alarms are costly."
   - q: "What is recall?"
@@ -30,26 +30,26 @@ flashcards:
     a: "MAE is the average absolute error in original units. RMSE punishes large errors more, so use it when big misses are especially bad."
   - q: "When does MAPE break?"
     a: "When actual values are near zero, percentage errors explode, and it over-penalises errors on small actuals."
-  - q: "What is a cost-weighted metric?"
-    a: "Putting money on outcomes, such as the cost of a false alarm and a miss, then choosing the model and threshold that maximise expected value."
+  - q: "What is the cost-optimal threshold for calibrated scores?"
+    a: "cost_fp ÷ (cost_fp + cost_fn). With a ₹200 false alarm and a ₹15,000 miss, that is about 0.013. If scores are not calibrated, sweep thresholds on a validation set instead."
   - q: "Why report metrics by segment?"
     a: "A model can be good on average and poor for some groups, such as rural customers or one language."
   - q: "What does the Brier score measure?"
     a: "The average squared gap between predicted probabilities and what happened. Lower is better, and it rewards scores that are both sharp and calibrated."
-  - q: "Why put a confidence interval on a metric?"
-    a: "On a few hundred cases, a metric can move several points by chance. A bootstrap interval shows whether two models really differ."
+  - q: "How do you check that model B really beats model A?"
+    a: "Paired bootstrap: resample the test set, score both models on the same resample, and record the difference. If the 95% interval of the difference excludes 0, the gain is unlikely to be noise."
 exercise:
   title: "Read the confusion matrix"
-  setup: "A loan default model at a Chennai NBFC is tested on 10,000 past loans, of which 500 defaulted. At the chosen threshold it flags 800 loans; 350 of the flagged loans actually defaulted. A missed defaulter costs about ₹60,000; reviewing a flagged loan costs about ₹500 of analyst time."
+  setup: "A loan default model at a Chennai NBFC is tested on 10,000 past loans, of which 500 defaulted. In this simplified model, every flagged loan is reviewed by an analyst and then declined. At the chosen threshold it flags 800 loans; 350 of them actually defaulted. Illustrative costs: a missed defaulter loses about ₹60,000, a review costs about ₹500 of analyst time, and declining a good borrower loses about ₹12,000 of margin the loan would have earned."
   questions:
     - q: "What are the model's precision and recall?"
       a: "Precision = 350 ÷ 800, about 44%. Recall = 350 ÷ 500 = 70%."
     - q: "What is its accuracy, and why is it misleading here?"
       a: "Correct: 350 caught + (9,500 − 450) correctly not flagged = 9,400, so 94%. But a model flagging nothing scores 95%, so accuracy says little."
     - q: "What does this threshold cost, using the cost assumptions?"
-      a: "Missed defaulters: 150 × ₹60,000 = ₹90 lakh. Reviews: 800 × ₹500 = ₹4 lakh. About ₹94 lakh in total."
-    - q: "If a lower threshold flags 1,500 loans and catches 450 defaulters, is it better?"
-      a: "Misses: 50 × ₹60,000 = ₹30 lakh; reviews: 1,500 × ₹500 = ₹7.5 lakh; total ₹37.5 lakh. Yes, much cheaper overall."
+      a: "Missed defaulters: 150 × ₹60,000 = ₹90 lakh. Reviews: 800 × ₹500 = ₹4 lakh. Good borrowers declined: 450 × ₹12,000 = ₹54 lakh. Total ₹1.48 crore."
+    - q: "A lower threshold flags 1,500 loans and catches 450 defaulters. Is it cheaper overall?"
+      a: "Misses: 50 × ₹60,000 = ₹30 lakh. Reviews: ₹7.5 lakh. Good borrowers declined: 1,050 × ₹12,000 = ₹1.26 crore. Total ₹1.635 crore, up from ₹1.48 crore, so no."
 code_task:
   task: "Finish cost_at(y_true, scores, t, cost_fp, cost_fn): flag every case with score >= t and return the total cost of false alarms and missed frauds. Then finish best_threshold(y_true, scores, cost_fp, cost_fn) to return the threshold in THRESHOLDS with the lowest cost."
   starter: |
@@ -121,12 +121,14 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-An **evaluation metric** turns a model's predictions into a number you can compare. Different metrics reward different behaviour, so the choice should follow from what matters in use.
+An **evaluation metric** turns a model's predictions into one number you can compare. Different metrics reward different behaviour, so the metric you choose decides which model wins and how it is tuned. Choose it from what each kind of mistake costs in use, and agree it with the business owner before any experiment starts.
+
+For a yes-or-no classifier, every prediction lands in one of four cells:
 
 | | Predicted positive | Predicted negative |
 |---|---|---|
-| **Actually positive** | True positive (caught) | False negative (missed) |
-| **Actually negative** | False positive (a false alarm) | True negative (correctly fine) |
+| **Actually positive** | True positive, TP (caught) | False negative, FN (missed) |
+| **Actually negative** | False positive, FP (a false alarm) | True negative, TN (correctly left alone) |
 
 ```flow
 dir: LR
@@ -137,53 +139,63 @@ Every alarm raised -> Right: true positives
 Every alarm raised -> Wrong: false positives
 ```
 
-**Recall** = TP / (TP + FN): of the real positives, how many you caught. **Precision** = TP / (TP + FP): of the ones you flagged, how many were right.
+**Recall** = TP ÷ (TP + FN): of the real positives, how many you caught. **Precision** = TP ÷ (TP + FP): of the cases you flagged, how many were right. Recall looks along the top row; precision looks down the left column.
+
+**The accuracy trap.** Accuracy is the share of all predictions that are correct. When the positive class is rare, it is almost useless: if 0.2% of card payments are fraud, a model that never flags anything is 99.8% accurate and catches nothing. This one fact is why most of this lesson exists.
 
 This lesson follows three teams at a bank in Mumbai, each choosing a different metric for a different problem.
 
 ## How it works
 
-**Classification.**
+### Classification metrics
 
-- *Accuracy*: share correct. Fine for balanced classes; misleading for rare events.
-- *Precision*: of predicted positives, how many are right. Important when false alarms are costly (blocking genuine payments).
-- *Recall*: of actual positives, how many were caught. Important when misses are costly (missed fraud, missed disease).
-- *F1*: a balance of precision and recall at one threshold.
-- *ROC AUC*: how well the model ranks positives above negatives across all thresholds; insensitive to class balance, which can hide poor performance on rare classes.
-- *PR AUC* (average precision): focuses on the positive class; better for rare events.
-- *Log loss* and calibration: whether probabilities are trustworthy.
+- *Accuracy*: share correct. Fine when classes are balanced and both errors cost about the same.
+- *Precision*: matters when false alarms are costly, such as blocking a genuine payment.
+- *Recall*: matters when misses are costly, such as missed fraud or a missed disease.
+- *F1*: the harmonic mean of precision and recall at one threshold. Useful as a single number when you have no cost figures, but it treats both errors as equally bad, which they rarely are.
+- *ROC AUC*: the chance that a random positive gets a higher score than a random negative. A random model scores 0.5 whatever the class balance, so a high ROC AUC can sit beside poor precision on a rare class.
+- *PR AUC* (sklearn's average precision): summarises precision across all recall levels. A random model scores the positive rate (0.002 for 0.2% fraud), so it shows how hard the rare class really is.
+- *Log loss* and the *Brier score*: whether the probabilities themselves can be trusted. The Brier score is the average squared gap between the predicted probability and what happened (0 or 1); lower is better.
 
-**Regression.**
+**More than two classes.** For ticket triage or document types, precision, recall and F1 are computed per class and then averaged. sklearn's `average=` parameter decides how. *Micro* pools every prediction; for single-label problems it equals accuracy, so a large class can hide a weak small one. *Macro* takes a plain mean over classes, so a class with 5 tickets counts as much as one with 5,000. *Weighted* weights each class by its size and also hides small classes. For example, with 80 billing, 15 refund and 5 legal tickets, a model that gets every billing and refund ticket right but sends every legal ticket to billing scores 0.95 micro F1 but about 0.66 macro F1. Report macro, plus the per-class table, when small classes matter.
 
-- *MAE*: average absolute error, in original units; less thrown by outliers and easy to explain.
-- *RMSE*: punishes large errors more; use when big misses are especially bad.
-- *MAPE*: percentage error; intuitive but breaks near zero values and over-penalises small actuals.
-- *Quantile or pinball loss*: when you predict ranges (for example, the 90th percentile of delivery time for promises).
+### Regression metrics
 
-**Ranking and recommendation.** Precision at k, recall at k, NDCG: did the right items appear near the top?
+- *MAE*: average absolute error, in the original units. Easy to explain and less thrown by outliers.
+- *RMSE*: squares errors before averaging, so large misses count much more. Use it when big misses are especially bad.
+- *MAPE*: average percentage error. Intuitive, but it explodes when actual values are near zero and punishes errors on small actuals far more than the same error on large ones.
+- *Quantile (pinball) loss*: for predicting a range, such as the 90th percentile of delivery time. At a high level such as 0.9, it charges more for being under than over.
 
-**Cost-weighted metrics.** Put money on outcomes: cost of a false positive, cost of a false negative, value of a true positive. Choose the model and threshold that maximise expected value. This is often the clearest metric for business owners.
+### Ranking, generative output and business value
 
-**Offline metric versus business KPI.** The offline metric is a proxy. Check that improving it moves the real KPI (losses, revenue, time saved) through A/B tests or pilots.
-
-**By segment.** Report metrics by important groups (region, language, customer type) to catch models that are good on average and poor for some users.
-
-**Matching the metric to the problem:**
+- **Ranking and recommendation**: precision at k, recall at k and NDCG ask whether the right items appear near the top, where people actually look.
+- **Language model output**: summaries and chatbot answers have no single right label, so teams use test sets with graded rubrics, human review and task success rates. The "Test sets and evals" lesson covers this.
+- **Cost-weighted value**: put rupees on each outcome (a false alarm, a miss, sometimes the value of a catch) and choose the model and threshold with the lowest total cost. This is usually the clearest metric for a business owner.
+- **Offline metric versus business KPI**: the offline metric is a proxy. Check through pilots or A/B tests that improving it actually moves losses, revenue or time saved.
+- **Segments**: report metrics by region, language and customer type. A model can be good on average and poor for one group.
 
 | Problem | Worse error | Primary metric | Also report |
 | --- | --- | --- | --- |
-| Card fraud (rare) | Missed fraud | PR AUC, recall at a fixed alert budget | Cost-weighted value |
+| Card fraud (rare) | Missed fraud | PR AUC, recall at a fixed alert budget | Cost in rupees |
 | Spam filter | Real email in spam | Precision | Recall |
-| Disease screening | Missed disease | Recall | Precision, so doctors aren't flooded |
-| Delivery time promise | Late delivery | 90th percentile quantile loss | MAE |
+| Disease screening | Missed disease | Recall | Precision, so doctors are not flooded |
+| Ticket triage (many classes) | A small urgent class misrouted | Macro F1 | Per-class recall |
+| Delivery time promise | Late delivery | 90th percentile quantile loss | Share delivered on time |
 | Sales forecast | Large misses | RMSE | MAE for reporting |
-| Recommendations | Irrelevant top items | Precision at k, NDCG | A/B test on clicks or sign-ups |
+| Recommendations | Irrelevant top items | Precision at k, NDCG | A/B test on sign-ups |
 
-**Thresholds turn scores into decisions.** Most classifiers output a score between 0 and 1. You choose a threshold above which a case is flagged. A low threshold catches more positives (higher recall) but raises more false alarms (lower precision); a high threshold does the opposite. There is no correct threshold in general: it depends on what each error costs and how many cases your team can review. A common practical method is to fix the capacity, for example "the fraud team can review 300 alerts a day", choose the threshold that produces about 300 alerts, then report recall at that point.
+### Thresholds turn scores into decisions
 
-**Calibration.** If a model says 0.8, does that mean an 80% chance? Often it does not. A calibrated model's scores match real frequencies: of all cases scored around 0.8, about 80% are positive. Calibration matters when people act on the probability itself, such as pricing insurance or showing a risk level to a doctor. Check it with a reliability plot, and fix it with methods such as Platt scaling or isotonic regression.
+Most classifiers output a score between 0 and 1, and you choose a threshold above which a case is flagged. A lower threshold raises recall and lowers precision; a higher one does the opposite. No threshold is right in general. Two practical ways to choose:
 
-**Metrics on a rare-event problem, in code.** A synthetic fraud-like dataset with 2% positives shows how differently the numbers behave:
+1. **Fix the capacity.** "The fraud team can review 300 alerts a day": choose the threshold that produces about 300 alerts, then report recall at that point.
+2. **Minimise cost.** If the scores are *calibrated* (of all cases scored around 0.1, about 10% really are positive), flagging a case with probability `p` is worth it when `p × cost_fn` (the expected loss if you let it through) exceeds `(1 − p) × cost_fp` (the expected cost of a false alarm). Solving for `p` gives the cost-optimal threshold `cost_fp / (cost_fp + cost_fn)`. With a ₹200 false alarm and a ₹15,000 missed fraud, that is 200 ÷ 15,200, about 0.013. It assumes correct decisions cost nothing. Scores are often not calibrated, so treat the formula as a starting point and confirm by sweeping thresholds on a validation set.
+
+**Calibration.** Check it with a reliability plot (average score against real rate, in bins). Fix it with Platt scaling or isotonic regression, fitted on validation data. It matters whenever someone acts on the probability itself: the formula above, insurance pricing, or a risk level shown to a doctor.
+
+### Rare-event metrics in code
+
+The data is split three ways: train fits the model, validation chooses the threshold, and test is touched once, to report. Choosing the threshold on the test set and reporting on it too makes the result look better than it will be in use.
 
 ```python
 import numpy as np
@@ -193,56 +205,79 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (accuracy_score, roc_auc_score, average_precision_score,
                              precision_score, recall_score, brier_score_loss)
 
-X, y = make_classification(n_samples=20_000, n_features=12, weights=[0.98], class_sep=0.9, random_state=7)
-X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, stratify=y, random_state=7)
-p = LogisticRegression(max_iter=1000).fit(X_tr, y_tr).predict_proba(X_te)[:, 1]
+X, y = make_classification(n_samples=20_000, n_features=12, weights=[0.98],
+                           class_sep=0.9, random_state=7)
+# Train fits the model, validation picks the threshold, test reports
+X_tr, X_rest, y_tr, y_rest = train_test_split(X, y, test_size=0.4, stratify=y, random_state=7)
+X_val, X_te, y_val, y_te = train_test_split(X_rest, y_rest, test_size=0.5, stratify=y_rest, random_state=7)
+model = LogisticRegression(max_iter=1000).fit(X_tr, y_tr)
+p_val = model.predict_proba(X_val)[:, 1]
+p_te = model.predict_proba(X_te)[:, 1]
 
+print("fraud share in test:", round(y_te.mean(), 3))
 print("accuracy, always 'no':", round(accuracy_score(y_te, np.zeros_like(y_te)), 3))
-print("ROC AUC:", round(roc_auc_score(y_te, p), 3), " PR AUC:", round(average_precision_score(y_te, p), 3))
-print("precision, recall at 0.5:", round(precision_score(y_te, p > 0.5), 3), round(recall_score(y_te, p > 0.5), 3))
-print("Brier:", round(brier_score_loss(y_te, p), 4))
+print("ROC AUC:", round(roc_auc_score(y_te, p_te), 3), " PR AUC:", round(average_precision_score(y_te, p_te), 3))
+print("precision, recall at 0.5:", round(precision_score(y_te, p_te >= 0.5), 3), round(recall_score(y_te, p_te >= 0.5), 3))
+print("Brier:", round(brier_score_loss(y_te, p_te), 4))
 ```
 
-Predicting "never fraud" scores about 98% accuracy, the ROC AUC looks reassuring, and the PR AUC tells the honest story about the rare class.
+On this synthetic data (about 2.4% positives rather than 2%, because `make_classification` by default assigns a random class to 1% of samples; 4,000 test cases) it prints: always-no accuracy 0.976, ROC AUC 0.879, PR AUC 0.672, and at the default 0.5 threshold precision 0.855 but recall only 0.48. The 0.5 threshold misses half the fraud.
 
-**Choose the threshold from costs.** Sweep thresholds and keep the one with the lowest total cost:
+**Choose the threshold from costs.** This `cost_at` is the same function you write in this lesson's code task.
 
 ```python
-def best_threshold(y_true, scores, cost_fp=200, cost_fn=15_000):
-    best = None
-    for t in np.linspace(0.01, 0.99, 99):
-        pred = scores >= t
-        fp = int(((pred == 1) & (y_true == 0)).sum())
-        fn = int(((pred == 0) & (y_true == 1)).sum())
-        cost = fp * cost_fp + fn * cost_fn
-        if best is None or cost < best[1]:
-            best = (round(float(t), 2), cost, fp, fn)
-    return {"threshold": best[0], "cost_inr": best[1], "false_alarms": best[2], "missed": best[3]}
+def cost_at(y_true, scores, t, cost_fp=200, cost_fn=15_000):
+    flagged = scores >= t
+    false_alarms = int((flagged & (y_true == 0)).sum())
+    missed = int((~flagged & (y_true == 1)).sum())
+    return false_alarms * cost_fp + missed * cost_fn
 
-print(best_threshold(y_te, p))
+grid = np.round(np.arange(0.01, 1.0, 0.01), 2)
+t = min(grid, key=lambda g: cost_at(y_val, p_val, g))      # choose on validation only
+print("formula threshold:", round(200 / (200 + 15_000), 3), " swept threshold:", t)
+for name, th in [("0.5", 0.5), ("formula", 0.013), ("swept", t)]:
+    print(name, "test cost Rs", cost_at(y_te, p_te, th),
+          " recall", round(recall_score(y_te, p_te >= th), 2), " alerts", int((p_te >= th).sum()))
+band = (p_val >= 0.013) & (p_val < 0.05)
+print("scores 0.013-0.05: average score", round(p_val[band].mean(), 3), " real fraud rate", round(y_val[band].mean(), 3))
 ```
 
-With a missed fraud 75 times as costly as a false alarm, the best threshold sits far below 0.5.
+| Threshold | Test cost | Recall | Alerts |
+| --- | --- | --- | --- |
+| 0.5 (habit) | ₹7,66,600 | 0.48 | 55 |
+| 0.013 (formula) | ₹4,59,800 | 0.84 | 1,181 |
+| 0.05 (swept on validation) | ₹3,93,000 | 0.76 | 239 |
 
-**Is the difference real?** Bootstrap the test set to get an interval:
+The swept threshold is about half as costly as 0.5. The formula gets the direction right but goes too low, and the last line shows why: cases scored between 0.013 and 0.05 average a score of about 2.4% but are fraud only about 0.8% of the time. The model is overconfident in that band, so it is not calibrated there. On validation the cost is nearly flat between 0.03 and 0.05, so do not read much into the exact second decimal.
+
+### Is the gain real? Use a paired bootstrap
+
+On a few thousand cases with under a hundred frauds, a metric moves by chance. A common mistake is to compute a separate interval for each model and check whether they overlap. Both models are scored on the same cases, so they tend to fail on the same hard ones; their scores move together. The right check resamples the test set once per round, scores *both* models on that same resample, and records the difference.
 
 ```python
-def bootstrap_ci(y_true, scores, metric=average_precision_score, n=1000, seed=0):
+def paired_bootstrap(y_true, scores_a, scores_b, metric=average_precision_score, n=1000, seed=0):
     rng = np.random.default_rng(seed)
-    vals = []
+    diffs = []
     for _ in range(n):
-        idx = rng.integers(0, len(y_true), len(y_true))
+        idx = rng.integers(0, len(y_true), len(y_true))   # one resample, both models
         if y_true[idx].sum() == 0:
             continue
-        vals.append(metric(y_true[idx], scores[idx]))
-    return np.percentile(vals, [2.5, 97.5]).round(3)
+        diffs.append(metric(y_true[idx], scores_b[idx]) - metric(y_true[idx], scores_a[idx]))
+    lo, hi = np.percentile(diffs, [2.5, 97.5])
+    return f"{lo:+.4f} to {hi:+.4f}"
 
-print("PR AUC 95% interval:", bootstrap_ci(y_te, p))
+small = LogisticRegression(max_iter=1000).fit(X_tr[:, :6], y_tr)     # a rival using 6 of 12 features
+p_small = small.predict_proba(X_te[:, :6])[:, 1]
+print("PR AUC, 6 features:", round(average_precision_score(y_te, p_small), 3),
+      " 12 features:", round(average_precision_score(y_te, p_te), 3))
+print("gain from 12 features, 95% interval:", paired_bootstrap(y_te, p_small, p_te))
 ```
 
-If two models' intervals overlap a lot, do not claim one is better on this test set alone.
+It prints PR AUC 0.668 against 0.672, and an interval for the gain of about −0.0003 to +0.0092. The interval includes 0, so this test set cannot show that the extra six features help. If the whole interval sat above 0, the gain would be unlikely to be noise.
 
-**Predicting a range.** For delivery promises, train for the 90th percentile and score with pinball loss:
+### Predicting a range
+
+For a delivery promise, train for the 90th percentile and score with pinball loss:
 
 ```python
 from sklearn.ensemble import GradientBoostingRegressor
@@ -257,19 +292,26 @@ print("share delivered within the promise:", round(float((minutes[2000:] <= pred
 print("pinball loss:", round(mean_pinball_loss(minutes[2000:], pred, alpha=0.9), 2))
 ```
 
-About 90% of deliveries should land within the promised time; check that share on real data by area.
+About 90% of deliveries should land within the promised time. Check that share on real data, area by area, not only overall.
 
 ## A worked example
 
 Three teams at a Mumbai bank:
 
-- **Fraud on card payments** (0.2% fraud): accuracy is meaningless. They use PR AUC to compare models and then a cost-weighted measure (missed fraud at the average loss versus analyst time per alert) to pick the threshold.
-- **ATM cash demand forecasting**: running out of cash is far worse than holding extra, so they predict the 90th percentile of demand and evaluate with quantile loss, alongside MAE for reporting.
+- **Fraud on card payments** (0.2% fraud): they compare models on PR AUC, then pick the threshold from their review capacity and costs.
+- **ATM cash demand forecasting**: running out of cash is far worse than holding extra, so they predict the 90th percentile of demand, score it with quantile loss, and report MAE alongside.
 - **Product recommendations in the mobile app**: only the top three suggestions are seen, so they use precision at 3 and confirm with an A/B test on product sign-ups.
 
-Each team reports its metric by customer segment. The recommendation model turns out to perform well in metros and poorly in rural branches' customers; a separate feature set for rural customers fixes much of the gap.
+Each team reports its metric by customer segment. Suppose the recommendation model works well for metro customers and poorly for rural ones; the overall number would hide that, and the segment table makes it a visible task (for example, adding features that matter for rural customers).
 
-**Explaining the choice to the business.** The fraud team's head did not want PR AUC; she wanted to know what the model would do for the bank. So the team translated: "At 300 alerts a day, which your analysts can handle, the new model catches about 78 of every 100 fraud cases, up from 64. That is roughly ₹1.1 crore a month in losses avoided, for no extra analyst time." The model metric chose the model; the rupee figure made the decision.
+**Explaining the choice to the business.** The fraud team's head did not want PR AUC; she wanted to know what the model would do for the bank. The team translated it, using illustrative round figures:
+
+- The bank sees about 10 lakh card payments a month. At 0.2% fraud, that is 2,000 fraud cases.
+- At 300 alerts a day (about 9,000 a month), the old model catches 64% of fraud and the new one 78%, measured on the test set.
+- Extra frauds caught: (0.78 − 0.64) × 2,000 = 280 a month.
+- At an average loss of ₹15,000 per fraud: 280 × ₹15,000 = ₹42 lakh a month in losses avoided, with no extra analyst time.
+
+A sanity check: catching 78% of 2,000 is 1,560 frauds in 9,000 alerts, a precision of about 17%. That is normal for rare-event fraud, and the analysts should be told to expect it. The model metric chose the model; the rupee figure made the decision.
 
 | Team | Model metric | Business translation |
 | --- | --- | --- |
@@ -279,17 +321,18 @@ Each team reports its metric by customer segment. The recommendation model turns
 
 ## Common mistakes
 
-- **Accuracy on imbalanced data.**
+- **Accuracy on imbalanced data.** It rewards predicting the majority class.
 - **ROC AUC alone for rare events.** Look at PR AUC and precision at your operating point.
-- **MAPE with small or zero actuals.** Use MAE or weighted variants.
-- **Optimising a metric that does not move the KPI.** Validate with pilots or A/B tests.
+- **A 0.5 threshold by habit.** Choose it from costs and review capacity.
+- **Leaving out a cost.** In lending, a flag that leads to a decline also loses the margin on a good borrower. Leave that out and "flag more" always looks cheaper.
+- **Tuning the threshold on the test set.** Choose it on validation; report once on test.
+- **Using the cost formula on uncalibrated scores.** Check calibration first, or sweep on validation.
+- **Comparing overlapping intervals.** Use a paired bootstrap of the difference.
+- **Micro-averaging a multi-class model.** It hides a weak small class; report macro and per-class numbers.
+- **MAPE with small or zero actuals.** Use MAE or a weighted percentage error.
+- **Optimising a metric that does not move the KPI.** Confirm with pilots or A/B tests.
 - **Only overall numbers.** Check segments.
-
-- **Choosing the threshold by habit.** 0.5 is rarely the best threshold. Choose it from costs and review capacity.
-- **Treating scores as probabilities without checking calibration.**
-- **Picking a metric after seeing the results.** Agree it before the experiment.
-- **No interval on small test sets**, so noise is reported as progress.
-- **Default threshold of 0.5** when error costs are lopsided.
+- **Picking the metric after seeing the results.** Agree it before the experiment.
 
 ## When a simple metric is enough
 
@@ -299,9 +342,10 @@ Each team reports its metric by customer segment. The recommendation model turns
 
 ## From demo to production
 
-- **Write the metric, threshold and costs down** before training, with the business owner.
-- **Report intervals** and segment-level metrics, not just one overall number.
-- **Recheck the threshold** when costs, volumes or the model change.
+- **Write the metric, threshold rule and costs down** before training, with the business owner.
+- **Keep three splits**: train, validation for thresholds and calibration, test for the final report.
+- **Report intervals** and segment-level metrics, not one overall number.
+- **Recheck the threshold** when costs, volumes, fraud rates or the model change.
 - **Track the business KPI alongside the offline metric** after launch.
 - **Monitor calibration** if anyone acts on the probabilities.
 
@@ -310,8 +354,8 @@ Each team reports its metric by customer segment. The recommendation model turns
 Read scikit-learn's metrics guide and Google's classification module on precision, recall and ROC.
 
 1. For three problems you know (one rare-event classification, one forecast, one ranking), choose a primary metric and justify it in one sentence each.
-2. On an imbalanced dataset, compare ROC AUC and PR AUC for two models, and note where they disagree.
-3. Build a cost-weighted evaluation with your own cost assumptions and pick a threshold from it.
-4. Run best_threshold with your own costs on an imbalanced dataset, then halve the cost of a missed case and see how far the threshold moves.
+2. On an imbalanced dataset, compare ROC AUC and PR AUC for two models, and use a paired bootstrap to see whether the PR AUC gap is real.
+3. Build a cost-weighted evaluation with your own costs, including any lost margin or customer cost from a false alarm. Choose the threshold on a validation set and report cost on the test set.
+4. Compare your swept threshold with `cost_fp / (cost_fp + cost_fn)`. If they differ a lot, draw a reliability plot and find where the scores are miscalibrated.
 
 **You are done when you can** defend your metric choice to a business owner in rupees and to an engineer in terms of model behaviour.
