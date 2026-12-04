@@ -5,7 +5,7 @@ theme: llm
 title: "How a model picks its next word: temperature, top-p and top-k"
 outcome: "Explain how a language model chooses each next token, predict what temperature, top-p and top-k do, and set them sensibly for a task."
 answer: "A model scores every possible next word, turns the scores into chances and picks one. Temperature, top-p and top-k change how adventurous that pick is, so the same prompt can give different answers."
-why_it_matters: "These settings are the main dial you control on every LLM call. Setting them wrongly gives rambling facts or robotic copy, and interviewers often ask why the same prompt gives different answers."
+why_it_matters: "These settings decide how every reply is written. Where you can set them, wrong values give rambling facts or robotic copy. Where an API fixes them, you need other ways to get steady output. Interviewers often ask why the same prompt gives different answers."
 hours: 2
 gap_tags: []
 primary_resource: huyenchip-sampling
@@ -25,21 +25,21 @@ flashcards:
   - q: "What does temperature do?"
     a: "It divides the logits before they become chances. Low makes the top choice dominate and answers steady. High flattens the chances and answers vary more."
   - q: "What does temperature 0 mean in practice?"
-    a: "Always take the top-scoring token (greedy). It is the steadiest setting, but not a promise of identical outputs or of correct ones."
+    a: "Always take the top-scoring token, called greedy decoding. Servers such as vLLM treat 0 as a special case rather than dividing by zero. It is the steadiest setting, but it does not promise identical outputs or correct ones."
   - q: "How is top-k different from top-p?"
     a: "Top-k keeps a fixed number of options. Top-p keeps however many options it takes to reach a total chance of p, so the group shrinks when the model is sure."
   - q: "Should you change temperature and top-p together?"
-    a: "Usually not. They both reshape the same choice, so changing both makes results hard to predict. Several providers advise adjusting one."
+    a: "Usually not. Both reshape the same choice, so changing both makes results hard to predict. Change one, test, then decide. Some APIs now reject a request that sets both."
   - q: "Does a low temperature stop hallucinations?"
     a: "No. A model can confidently pick a wrong answer every time. Fix facts with retrieval, citations and checks, not with temperature."
   - q: "Name one job for low temperature and one for high."
     a: "Low: extraction, classification, answers from documents, code. High: brainstorming names, slogans, story ideas."
 exercise:
   title: "Set the dials for three features"
-  setup: "A Bengaluru fintech is adding three LLM features: (1) pull the amount, date and merchant from a bank SMS into JSON, (2) answer customer questions using only the help-centre articles, (3) suggest ten playful names for a new savings account. A developer plans to use temperature 1.0 everywhere because it is the default."
+  setup: "A Bengaluru fintech runs an open-weight model on its own servers with vLLM, where all the sampling settings can be changed. It is adding three LLM features: (1) pull the amount, date and merchant from a bank SMS into JSON, (2) answer customer questions using only the help-centre articles, (3) suggest ten playful names for a new savings account. A developer plans to use temperature 1.0 everywhere because it is the default."
   questions:
     - q: "Which settings suit feature 1, and why?"
-      a: "Temperature near 0 and the default top-p. Extraction has one right answer, so you want steady output. Pair it with structured output so the JSON is always valid."
+      a: "Temperature near 0 and the default top-p. Extraction has one right answer, so you want steady output. Pair it with structured output so the JSON is always valid, and check the fields in code."
     - q: "Feature 2 sometimes invents a refund rule. Will lowering temperature fix it?"
       a: "Not on its own. The model may be confidently wrong at any temperature. Ground answers in retrieved articles, require citations and add a check."
     - q: "What would you use for feature 3?"
@@ -105,7 +105,7 @@ code_task:
 ask:
   - "What is the difference between top-p and top-k?"
   - "Why does the same prompt give different answers?"
-  - "What temperature should I use for a RAG chatbot?"
+  - "My API rejects the temperature setting. How do I get steady answers?"
 explain_in_interview:
   answer: "A language model writes one token at a time. For each step it scores every token it knows, the scores are turned into chances, and one token is picked and added to the text. That picking step is sampling. Temperature reshapes the chances: low makes the likely token win more often, high makes the pick more adventurous. Top-k keeps only the k most likely tokens, and top-p keeps the smallest set that adds up to a chosen share. For example, use a low temperature to extract fields from a bank form and a higher one for marketing ideas. That randomness is also why the same prompt can give different answers."
   follow_up: "Does temperature zero guarantee the same answer every time?"
@@ -117,11 +117,13 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-A language model does not write a whole answer in one go. It writes one **token** at a time (a token is a word or a piece of a word). To choose each one, it gives every token it knows a score, the application turns the scores into chances, and one token is picked. The pick is added to the text, and the whole thing repeats for the next token until the answer ends.
+A language model does not write a whole answer in one go. It writes one **token** at a time (a token is a word or a piece of a word). To choose each one, it gives every token it knows a score, the scores are turned into chances, and one token is picked. The pick is added to the text, and the loop repeats until the answer ends.
 
-That picking step is called **sampling**. You do not need to change the model to change it. A few settings on the API call decide how adventurous the pick is: **temperature**, **top-p** and **top-k**. These are the settings you will touch on almost every LLM call you make.
+That picking step is called **sampling**. You do not need to retrain the model to change it. A few settings on the request decide how adventurous the pick is: **temperature**, **top-p** and **top-k**, plus a few others you will meet on open-model servers.
 
 This is also why the same prompt can give two different answers. The model is not looking up one stored reply. At each step it has several reasonable next tokens, and sampling picks among them.
+
+One thing has changed recently. Many hosted models, especially reasoning models, now fix these settings or reject requests that change them. You still need to understand sampling, because it explains why outputs vary, what you can change on open models, and what you must do instead when the dials are locked.
 
 ```flow
 dir: LR
@@ -129,20 +131,20 @@ title: One step of writing a reply
 Prompt and text so far -> Model scores every token | the logits
 Model scores every token -> Temperature reshapes the scores
 Temperature reshapes the scores -> Chances add up to 100 percent | softmax
-Chances add up to 100 percent -> Top-k and top-p drop unlikely tokens
-Top-k and top-p drop unlikely tokens -> Pick one at random by chance
+Chances add up to 100 percent -> Top-k, top-p or min-p drop unlikely tokens
+Top-k, top-p or min-p drop unlikely tokens -> Pick one at random by chance
 Pick one at random by chance -> Add it to the text
 Add it to the text -> Prompt and text so far
 ```
 
-This lesson follows a Bengaluru fintech team that is adding three LLM features and has to choose settings for each.
+This lesson follows a Bengaluru fintech team that runs an open-weight model on its own servers and has to choose settings for three features.
 
 ## How it works
 
-1. **The model scores every possible next token.** These raw scores are called **logits**. A bigger number means the model thinks that token fits better here. A vocabulary has tens of thousands of tokens, so there are tens of thousands of scores at every step.
+1. **The model scores every possible next token.** These raw scores are called **logits**. A bigger number means the model thinks that token fits better here. Vocabularies range from tens of thousands of tokens to over a hundred thousand (Llama 3 uses about 128,000), so there are that many scores at every step.
 2. **Softmax turns the scores into chances.** Every score becomes a number between 0 and 1, and all the numbers add up to 1. The token with the highest score gets the highest chance, but not all of it.
-3. **Temperature reshapes the scores first.** Before softmax, each logit is divided by the temperature. A **low** temperature (say 0.2) widens the gaps, so the top token takes almost all the chance. A **high** temperature (say 1.5) shrinks the gaps, so rare tokens get a real chance. At exactly 1 nothing changes. At 0 the model always takes the top token, which is called **greedy** decoding.
-4. **Top-k and top-p cut the list.** **Top-k** keeps only the k best tokens, for example 40. **Top-p** (also called nucleus sampling) keeps the smallest group of tokens whose chances add up to p, for example 0.9. The chances of the survivors are scaled up to add to 1 again.
+3. **Temperature reshapes the scores first.** Before softmax, each logit is divided by the temperature. A **low** temperature (say 0.2) widens the gaps, so the top token takes almost all the chance. A **high** temperature (say 1.5) shrinks the gaps, so rare tokens get a real chance. At exactly 1 nothing changes. Temperature 0 would mean dividing by zero, so servers such as vLLM treat it as a special case and simply take the top token (Hugging Face Transformers instead asks you to turn sampling off). This is called **greedy** decoding.
+4. **A filter cuts the list.** **Top-k** keeps only the k best tokens, for example 40. **Top-p** (also called nucleus sampling) keeps the smallest group of tokens whose chances add up to p, for example 0.9. The chances of the survivors are scaled up to add to 1 again.
 5. **One token is picked at random, weighted by its chance.** A token with 60% is picked about six times in ten. Then the loop starts again.
 6. **It stops** when the model writes an end token, hits the maximum length, or produces a **stop sequence** you chose.
 
@@ -150,15 +152,51 @@ This lesson follows a Bengaluru fintech team that is adding three LLM features a
 
 | Setting | What it controls | Lower value | Higher value |
 | --- | --- | --- | --- |
-| Temperature | How flat the chances are | Steadier, repeats the safest wording | More varied, more surprising, more risk of nonsense |
+| Temperature | How flat the chances are | Steadier, repeats the safest wording | More varied, more risk of nonsense |
 | Top-p | How much of the likely mass to keep | Fewer options, safer | More options, more variety |
 | Top-k | How many tokens to keep | Fewer options, safer | More options, more variety |
+| Min-p | Cut-off as a share of the top token's chance | Keeps more tokens | Keeps fewer tokens |
+| Presence and frequency penalties | How much to discourage tokens already used | More repetition allowed | Pushes towards new words |
+| Seed | The random numbers used for the pick | Same seed, same settings: usually the same reply | Not a setting with a scale |
 | Max tokens | The longest reply allowed | Cheaper, may cut off | Longer, costs more |
-| Stop sequences | Text that ends the reply | None needed | Stops runaway output and saves cost |
+| Stop sequences | Text that ends the reply | Not a setting with a scale | Stops runaway output and saves cost |
 
-Top-k and top-p behave differently when the model is very sure. If one token has 95% of the chance, top-p 0.9 may keep only that one token, while top-k 40 still keeps 40. That is why top-p adapts to how sure the model is and top-k does not.
+Top-k and top-p behave differently when the model is very sure. If one token has 95% of the chance, top-p 0.9 keeps only that one token, while top-k 40 still keeps 40. That is why top-p adapts to how sure the model is and top-k does not.
 
-Defaults vary by provider and model, and some newer models fix or ignore some of these settings. Check the provider's documentation for the model you use.
+### Other controls you will meet
+
+Open-model servers such as vLLM accept more than the three main dials.
+
+- **Min-p** keeps every token whose chance is at least a set share of the top token's chance. With min-p 0.1 and a top token at 50%, the cut-off is 5%. When the model is sure, the cut-off is high and few tokens survive; when it is unsure, more survive. It was proposed in 2024 to keep high-temperature text coherent, and Hugging Face Transformers and vLLM both support it.
+- **Presence and frequency penalties** lower the score of tokens that already appear in the reply. Presence penalises any repeat; frequency penalises more for each repeat. Use small values when long outputs loop on the same phrase. Too much and the model avoids words it genuinely needs, such as a product name.
+- **Seed** fixes the random numbers used for the pick, so a rerun with the same seed and settings usually gives the same reply. It is best effort: a different server, batch or hardware can still change the output.
+
+### Seeing the numbers: log-probabilities
+
+Some servers return **log-probabilities** (logprobs) on request: the log of the chance the model gave the token it chose, and often of the runners-up. vLLM does. Turn a logprob back into a chance with `exp`: a logprob of -0.66 is about 52%.
+
+This is a useful signal in extraction. If every token of an amount was chosen with over 99% chance but one digit was chosen with 38%, the model was unsure about that field. Send it for human review instead of trusting it. Treat logprobs as a warning light, not proof: a model can be very sure and still wrong.
+
+### Beam search, briefly
+
+Sampling picks one token at a time with some randomness. **Beam search** keeps several partial answers (beams) at once and returns the one with the best total score. It suits tasks with one right output, such as translation, in older systems. Chat models usually sample instead, because beam search tends to give bland, repetitive text and costs more.
+
+### Why long answers drift
+
+Each pick becomes part of the input for the next one. An early odd choice, even a likely one, steers everything after it. Over a thousand tokens, small differences add up, so two long answers can end very differently even at a low temperature. Keep outputs short where you can, split long jobs into steps, and check each step.
+
+### When the dials are fixed
+
+As of December 2026, many hosted models no longer let you change sampling. Anthropic's current API version (`2026-10-21`) rejects any request that sends `temperature`, `top_p` or `top_k`, on every Claude model, and Claude models from 4.7 on accept only the defaults. Anthropic's own migration guide says no other setting replaces a lowered temperature. Some other providers' reasoning models also reject or ignore these settings, so check the documentation for the exact model you call.
+
+When you cannot lower the temperature, get steadiness from engineering instead:
+
+- **Structured output**, so the reply must match your schema.
+- **A tighter prompt** with examples of the exact format.
+- **Validation in code**, with a retry or a human review when a check fails.
+- **Several test runs**, so you measure how much the feature really varies.
+
+These do not reproduce temperature 0. They make the variation harmless, which is what you actually need.
 
 ## A worked example
 
@@ -183,7 +221,9 @@ Here are the chances at four temperatures:
 
 At 0.2 the model says "Mumbai" almost every time. At 2.0 it names Pune about once in sixteen tries.
 
-Now cut the list at temperature 1.0. Adding the chances from the top: Mumbai 51.5%, then Delhi 82.7%, then Chennai 94.2%. With **top-p 0.9**, the smallest group reaching 90% is those three. With **top-k 3**, the group is also those three. Their chances are scaled up to add to 100%: Mumbai 54.7%, Delhi 33.1%, Chennai 12.2%. Jaipur and Pune can no longer be picked.
+Now cut the list at temperature 1.0. Adding the chances from the top: Mumbai 51.5%, then Delhi 82.7%, then Chennai 94.2%. With **top-p 0.9**, the smallest group reaching 90% is those three. With **top-k 3**, the group is also those three. With **min-p 0.1**, the cut-off is 10% of 51.5%, about 5.2%, so Jaipur (4.2%) and Pune drop out and the same three remain. The survivors are scaled up to add to 100%: Mumbai 54.7%, Delhi 33.1%, Chennai 12.2%.
+
+At temperature 2.0 the three filters part ways. Top-p 0.9 now needs four tokens (36.9 + 28.7 + 17.4 + 10.6 = 93.6%) and drops only Pune. Min-p 0.1 sets the cut-off at 3.7%, so all five survive. Top-k 3 still keeps three. The filters answer different questions, which is why you choose one and test it.
 
 You can check the maths in a few lines of Python:
 
@@ -198,42 +238,49 @@ def chances(logits, temperature=1.0):
     e = np.exp(scaled - scaled.max())      # subtract the max for numeric safety
     return e / e.sum()
 
-for t in (0.2, 0.5, 1.0, 2.0):
-    print(t, np.round(chances(logits, t) * 100, 1))
-
 def top_p(probs, p=0.9):
     order = np.argsort(-probs)
-    keep, total = [], 0.0
-    for i in order:
-        keep.append(i)
-        total += probs[i]
-        if total >= p:
-            break
+    cum = np.cumsum(probs[order])
+    keep = order[: np.searchsorted(cum, p) + 1]   # smallest group reaching p
     out = np.zeros_like(probs)
     out[keep] = probs[keep]
     return out / out.sum()
 
-print(np.round(top_p(chances(logits)) * 100, 1))   # [54.7 33.1 12.2  0.   0. ]
+def min_p(probs, m=0.1):
+    out = np.where(probs >= m * probs.max(), probs, 0.0)
+    return out / out.sum()
+
+for t in (0.2, 0.5, 1.0, 2.0):
+    print(t, np.round(chances(logits, t) * 100, 1))
+
+print(np.round(top_p(chances(logits)) * 100, 1))       # [54.7 33.1 12.2  0.   0. ]
+print(np.round(min_p(chances(logits, 2.0)) * 100, 1))  # all five survive at 2.0
+
 rng = np.random.default_rng(0)
 print(tokens[rng.choice(5, p=top_p(chances(logits)))])
 ```
 
-In a real call you set the same dials by name. The exact names depend on the provider, but they look like this:
+On an open-model server you set the same dials by name. With vLLM's Python library, a request for the SMS extractor looks like this:
 
 ```python
-reply = client.messages.create(
-    model=MODEL_NAME,            # whichever model you use
+from vllm import LLM, SamplingParams
+
+llm = LLM(model=MODEL_NAME)          # whichever open-weight model you serve
+params = SamplingParams(
+    temperature=0.0,                 # greedy: steadiest
     max_tokens=200,
-    temperature=0.2,             # steady
-    messages=[{"role": "user", "content": "Pull the amount and merchant from this SMS: ..."}],
+    stop=["\n\n"],                   # end after the JSON block
+    seed=7,                          # best-effort repeatability
+    logprobs=1,                      # return the chance of each chosen token
 )
+outputs = llm.generate([prompt], params)
 ```
 
-**What the team chose.** For the SMS extractor they used temperature 0 plus structured output, so the JSON was always valid and the fields did not wander. For the help-centre answers they used a low temperature of 0.2 and retrieval with citations. For the account names they used 0.9, generated twenty names and let the product manager choose.
+**What the team chose.** For the SMS extractor they used temperature 0, structured output and a field check, and they flagged any amount whose digits came with a chance below 90% for review. For the help-centre answers they used temperature 0.2 with retrieval and citations. For the account names they used 0.9, generated twenty names and let the product manager choose. When they tried the same features on a hosted Claude model, they dropped the sampling settings and relied on structured output, the field check and the review queue.
 
 ## Starting points for common jobs
 
-These are starting points, not rules. Test them on your own examples.
+These are starting points for models that let you set temperature, not rules. Test them on your own examples.
 
 | Job | Temperature to try | Why |
 | --- | --- | --- |
@@ -247,35 +294,39 @@ These are starting points, not rules. Test them on your own examples.
 
 - **To stop hallucinations.** A low temperature makes the model pick its top choice every time, but the top choice can be wrong. Give the model the facts (retrieval), ask for sources, and check the answer. See the lesson on grounding and citations.
 - **To get valid JSON.** Do not hope a low temperature produces clean JSON. Use structured output, which restricts the model to your format. See the lesson on structured output.
-- **To make results exactly repeatable.** Even at temperature 0, outputs can differ slightly between runs because of how servers batch requests and do arithmetic. If you need an audit trail, log the input, settings and output.
+- **To make results exactly repeatable.** Even at temperature 0 with a seed, outputs can differ slightly between runs because servers batch requests together and floating-point arithmetic is not perfectly repeatable. When two tokens score almost the same, a tiny difference flips the pick and the rest of the answer follows. If you need an audit trail, log the input, settings and output.
 - **To fix an unclear prompt.** If the answers vary because the instruction is vague, tightening the prompt helps more than any setting.
 
 ## From the playground to production
 
-- **Keep the settings in one place.** Store temperature and the other settings in config for each task, not scattered through the code, and log them with every call so you can reproduce a bad answer.
+- **Keep the settings in one place.** Store the settings in config for each task and log them with every call, so you can reproduce a bad answer.
 - **Test more than once.** Run each test question three to five times. If the scores swing a lot between runs, the feature is not steady enough, whatever one run shows.
-- **Sampling several answers is a tool, not a default.** You can generate several answers and pick the one most of them agree on, or the one a judge prefers. This often improves hard reasoning questions, but costs several times as much and adds delay. Use it where the stakes justify it.
-- **Cap the cost.** Set max tokens, and add a stop sequence if the reply has a clear end, so one odd reply cannot run on and cost you money.
-- **Retrying only helps if there is randomness.** At temperature 0, running the same call again usually gives you the same wrong answer.
+- **Sampling several answers is a tool, not a default.** You can generate several answers and keep the one most of them agree on, or the one a judge prefers. This often helps on hard reasoning questions, but it costs several times as much and adds delay.
+- **Cap the cost.** Set max tokens, and add a stop sequence if the reply has a clear end, so one odd reply cannot run on.
+- **Retrying only helps if there is randomness.** At temperature 0, running the same call again usually gives the same wrong answer.
+- **Read the model's documentation when you switch models.** A setting that worked on one model may be ignored, or rejected with an error, on the next.
 
 ## Common mistakes
 
-- **Using the default temperature everywhere.** Extraction and brainstorming need very different settings.
+- **Using one temperature everywhere.** Where you can set it, extraction and brainstorming need very different values.
 - **Changing temperature and top-p together.** Both reshape the same choice. Change one, test, then decide whether to touch the other.
 - **Believing temperature 0 means correct.** It means steady, and a steady wrong answer is still wrong.
-- **Setting a high temperature to get "more creative" answers for factual tasks.** You get more variety and also more mistakes.
-- **Judging a setting from one run.** One lucky or unlucky sample tells you little. Run it several times.
+- **Raising the temperature for "more creative" answers to factual questions.** You get more variety and also more mistakes.
+- **Copying `temperature=0` from an old tutorial into a hosted API call.** Many current APIs reject it. Use structured output and validation instead.
+- **Treating a seed as a guarantee.** It makes reruns more alike, not identical everywhere.
+- **Judging a setting from one run.** One lucky or unlucky sample tells you little.
 - **Forgetting a stop sequence or max tokens.** A reply that never ends costs money.
 
 ## Practice
 
-Open the playground or API you use and run this experiment.
+You can do this on any API, including one that fixes the sampling settings.
 
-1. Pick one factual question and one creative request, such as "Suggest five names for a chai stall".
-2. Run each five times at temperature 0, 0.7 and 1.2. Write down how many different answers you got.
-3. Add a top-p of 0.5 at temperature 1.0 and compare.
-4. Write two lines on which setting you would use for each task and why.
+1. Run the Python sampler from the worked example. Change the temperature to 0.7 and 1.5 and draw 100 picks at each with `rng.choice`. Count how often each city appears and compare with the table.
+2. Add a top-p of 0.5 at temperature 1.0. Predict which cities survive before you run it, then check.
+3. Now use a real model. Pick one factual question and one creative request, such as "Suggest five names for a chai stall". Run each five times with the model's default settings and count how many different answers you get.
+4. If your API lets you set temperature, repeat step 3 at 0 and 1.0. If it does not, tighten the prompt for the factual question (give the exact format) and see whether the answers become more alike.
+5. Write two lines on how you would make each task steady enough for production.
 
-For a deeper read on this topic, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers sampling and test-time compute.
+For a deeper read, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers sampling and test-time compute.
 
-**You are done when you can** explain to a friend why the same prompt gives different answers, and say which setting you would change first for an extraction task and for a naming task.
+**You are done when you can** explain to a friend why the same prompt gives different answers, say which setting you would change first for an extraction task and for a naming task, and say what you would do instead when the API does not let you change it.
