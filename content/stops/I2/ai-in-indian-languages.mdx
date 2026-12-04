@@ -19,7 +19,7 @@ check:
   question_ids: [ai-in-indian-languages-1, ai-in-indian-languages-2, ai-in-indian-languages-3]
 flashcards:
   - q: "Why are models weaker in most Indian languages?"
-    a: "Those languages make up a tiny share of the web text models learn from. Punjabi, Kannada, Telugu and Marathi each make up only around 0.01% to 0.02% of a common training dataset."
+    a: "They make up a tiny share of the web text models learn from. In one common training dataset, Punjabi, Kannada, Telugu and Marathi are each only about 0.006% to 0.02% of the text, against about 46% for English."
   - q: "What is token fertility?"
     a: "How many tokens a tokenizer needs per word. Many tokenizers need several times more tokens for Hindi or Tamil than for English, for the same meaning."
   - q: "Why does token fertility matter for a product?"
@@ -29,9 +29,9 @@ flashcards:
   - q: "What is the translate-pivot approach?"
     a: "Translate the user's message to English, answer in English, then translate back. It can help weak languages but loses nuance such as aap versus tum."
   - q: "Name two Indian-language AI resources."
-    a: "AI4Bharat (IIT Madras) for open translation, speech and evaluation models, and Bhashini, the government's free language platform. Several Indian startups also build Indian-language models."
+    a: "AI4Bharat (IIT Madras) for open translation (IndicTrans2), speech, transliteration and benchmarks, and Bhashini, the government's language platform. Sarvam AI and BharatGen release Indian-language chat models."
   - q: "What should an Indian-language test set include?"
-    a: "Real questions in each language and script users write in, including code-mixed and Romanised text, scored by native speakers."
+    a: "Real questions in each language and script users write in, including code-mixed and Romanised text, scored per language by native speakers with domain knowledge."
   - q: "What is the first thing to measure when adding a language?"
     a: "Quality and token count on real user questions in that language, compared with English, using the models you might deploy."
 exercise:
@@ -134,28 +134,27 @@ Language models learn from text on the web, and the web is mostly English. In on
 
 The last column compares each language's share of the world's population with its share of the dataset. The figures are from a 2023 study of the Common Crawl web dataset, cited in Chip Huyen's *AI Engineering*. Languages like these, with little training text compared with how many people speak them, are called **low-resource languages**.
 
-This causes three practical problems:
+This causes three practical problems.
 
-1. **Lower quality.** On a well-known test of general knowledge, a leading model scored worst in Telugu, Marathi and Punjabi, the most under-represented languages tested.
-2. **Higher cost and delay.** A **tokenizer** splits text into tokens, and many tokenizers were designed mainly for English. They can need several times more tokens for the same sentence in Hindi or Tamil. This is called high **token fertility**. Since you pay per token and models write one token at a time, the same answer costs more and arrives more slowly.
-3. **Real usage is messy.** Indians mix languages ("mera order kab aayega?"), switch scripts, and type Indian languages in Roman letters. Test sets made only of clean, formal text miss all this.
+1. **Lower quality.** When OpenAI tested GPT-4 in 2023 on MMLU, a general-knowledge exam machine-translated into 26 languages, Telugu, Marathi and Punjabi were among its weakest results. Newer models have narrowed the gap but not closed it. MILU, a 2024 benchmark from AI4Bharat and IBM Research India built from questions in national, state and regional Indian exams across 11 languages, found the best model (GPT-4o) averaging only about 72 to 74%, with lower scores in lower-resource languages and in subjects such as law, governance and the arts, where local knowledge matters.
+2. **Higher cost and delay.** A **tokenizer** splits text into tokens, and many tokenizers were designed mainly for English. They can need several times more tokens for the same sentence in Hindi or Tamil. This is called high **token fertility**. You pay per token, and the model writes one token at a time, so the same answer costs more and arrives more slowly. It also fills the context window faster.
+3. **Real usage is messy.** Indians mix languages ("mera order kab aayega?"), switch scripts, and type Indian languages in Roman letters. Test sets made only of clean, formal text miss all of this.
 
-The picture is improving: newer tokenizers handle Indian scripts far better, and Indian groups build models and data for Indian languages. But you still need to measure, language by language, for your users.
+The picture is improving. A 2024 post on Microsoft's Tech Community blog found that GPT-4o's tokenizer needed roughly three-quarters fewer tokens than GPT-4's for Gujarati, Telugu, Kannada and Malayalam text in its tests. Indian groups also now release open models built for Indian languages. But no single result tells you how a model will do for *your* users, in *their* language and style. You have to measure.
 
 ```flow
 title: Choosing an approach for an Indian language
-Real user questions in each language -> Score general models | quality, tokens, cost
-Score general models -> Good enough?
-Good enough? -[yes]-> Ship with monitoring per language
-Good enough? -[no]-> Try translate to English and back | Indian translation model
-Try translate to English and back -> Try an Indian-language model
-Try an Indian-language model -> Pick the best on quality and cost
-Pick the best on quality and cost -> Ship with monitoring per language
+Real user questions per language and script -> Score each option on the same set | quality, tokens, cost, delay
+Score each option on the same set -> Compare per language, not overall
+Compare per language, not overall -> Route each language to its best option
+Route each language to its best option -> Ship with monitoring per language | re-score after every model update
 ```
 
 ## How it works
 
-**Measure token fertility yourself.** Count tokens for the same message in English and your users' languages, with the tokenizer of each model you are considering. Write the same meaning, not a word-for-word translation.
+### Measure token fertility yourself
+
+Count tokens for the same message in English and in your users' languages, with the tokenizer of each model you are considering. Write the same meaning naturally, not as a word-for-word translation.
 
 ```python
 # pip install tiktoken
@@ -174,24 +173,9 @@ for name in ["cl100k_base", "o200k_base"]:          # an older and a newer token
     print(name, {lang: f"{n} ({n / base:.1f}x)" for lang, n in counts.items()})
 ```
 
-Run it and you will usually see the newer tokenizer cut the Hindi and Tamil counts sharply, while Romanised Hinglish stays close to English. Other providers use different tokenizers, so check each one you consider.
+Run it and compare. Expect the newer tokenizer to need far fewer tokens for Hindi and Tamil than the older one. Also compare Romanised Hinglish with the same Hindi in Devanagari: which is cheaper depends on the tokenizer, so measure it. Other providers use their own tokenizers, so check each one you consider. Token count is only half the cost picture: multiply it by each provider's price per token.
 
-**Three ways to serve a language.**
-
-- **A general model, directly.** Simplest. Strong recent models are often good in Hindi, and weaker in lower-resource languages. Test before you assume.
-- **Translate, answer, translate back.** Translate the question to English with a strong Indian-language translation model (such as AI4Bharat's open IndicTrans2), answer in English, translate back. It can lift quality for weak languages, but adds steps, delay and errors, and loses nuance: respect markers like *aap* and *tum* collapse into "you", and local terms may be mistranslated.
-- **A model built for Indian languages.** Indian startups and research groups train models and tokenizers on far more Indian-language text. The government's Bhashini platform offers translation and speech services. These can be stronger and cheaper for Indian languages, but compare them on your own test set, as you would any model.
-
-**Speech matters too.** Many users would rather speak than type, especially outside cities. Speech recognition quality varies by language, accent and background noise, so test it with real recordings from your users.
-
-| Approach | Quality in weaker languages | Cost and speed | Main risk |
-| --- | --- | --- | --- |
-| General model, directly | Varies; check per language | Can be high where tokenizers are inefficient | Stiff language, wrong local terms |
-| Translate to English and back | Often better for weak languages | Extra steps and delay | Lost nuance, mistranslated names |
-| Indian-language model | Often strong in Indian languages | Often efficient tokenizers | Narrower general knowledge; check |
-| Retrieval of local facts, with any of the above | Better on schemes, prices, names | Small extra cost | Must keep sources current in each language |
-
-**Try it in your browser.** The same message takes more bytes in Indian scripts, and tokens often follow bytes. Try your own sentences.
+**Try it in your browser.** Tokens often follow bytes, and Indian scripts need more bytes per character than English.
 
 ```python
 samples = {
@@ -204,11 +188,96 @@ for lang, text in samples.items():
     print(f"{lang:<8} {chars:>3} characters, {utf8:>3} UTF-8 bytes, {utf8 / chars:.1f} bytes per character")
 ```
 
+English uses 1.0 byte per character; Hindi about 2.7 and Tamil about 2.9. A tokenizer that saw little Indian text falls back to small byte-level pieces, which is why fertility rises.
+
+### Three ways to serve a language
+
+- **A general model, directly.** Simplest, one call, no extra parts. Strong recent models are often good in Hindi and weaker in lower-resource languages such as Odia or Assamese. Test before you assume.
+- **Translate, answer, translate back** (the translate-pivot). Translate the question to English with a strong Indian-language translation model, such as AI4Bharat's open IndicTrans2, answer in English, then translate back. It can lift quality for weak languages, but it adds two steps, delay and a new place for errors. It also loses nuance: respect markers like *aap* and *tum* collapse into "you", and local terms and scheme names may be mistranslated.
+- **A model built for Indian languages.** These are trained with far more Indian-language text and often have tokenizers that split Indian scripts efficiently. They can be cheaper and more natural, but may have narrower general knowledge. Compare them on your test set like any other model.
+
+| Approach | Quality in weaker languages | Cost and speed | Main risk |
+| --- | --- | --- | --- |
+| General model, directly | Varies; check per language | Can be high where tokenizers are inefficient | Stiff language, wrong local terms |
+| Translate to English and back | Often better for weak languages | Two extra calls and more delay | Lost nuance, mistranslated names |
+| Indian-language model | Often strong and natural | Often efficient tokenizers | Narrower general knowledge |
+| Retrieval of local facts, with any of the above | Better on schemes, prices, names | Small extra cost | Sources must stay current in each language |
+
+You do not have to pick one for everything. A common production pattern is to **route per message**: detect the language and script, then send Hindi to the general model and Marathi to the option that won for Marathi.
+
+### What to use (checked 4 December 2026)
+
+This field moves fast, so treat the list as a starting shortlist, not a ranking. Read each licence before commercial use.
+
+| Need | Option | Licence and notes |
+| --- | --- | --- |
+| Chat model | Sarvam-105B (Sarvam AI, 2026) | Open weights, Apache 2.0. Sarvam's docs list the 10 most-spoken Indian languages plus English, including Romanised and code-mixed input |
+| Chat model | Param2 17B (BharatGen, government-backed, 2026) | 22 Indian languages. Non-commercial licence, so read it before building a product |
+| Translation | IndicTrans2 (AI4Bharat) | MIT. All 22 scheduled languages, to and from English. Bhashini also offers translation APIs |
+| Speech to text | IndicConformer (AI4Bharat) | MIT. One model for 22 languages; Bhashini and Sarvam also offer hosted APIs |
+| Text to speech | Indic Parler-TTS (AI4Bharat) | Apache 2.0. Officially about 20 Indian languages plus English, and many voices |
+| Transliteration | IndicXlit (AI4Bharat) | MIT. Roman script to and from 21 Indic languages |
+| Embeddings for search | BGE-M3 (BAAI) | MIT. 100+ languages; one of the models evaluated in the IndicRAGSuite retrieval benchmark |
+| Benchmarks | MILU, IndicRAGSuite | Exam-style knowledge in 11 languages; retrieval in 13 |
+
+Hosted closed models (from OpenAI, Anthropic, Google and others) are also worth testing; they change often, so judge them on your own test set rather than on old reports.
+
+### Search in Indian languages
+
+Retrieval (looking up trusted documents and giving them to the model) fixes many factual errors, but only if search finds the right page. Four things decide that.
+
+- **Use a multilingual embedding model.** An English-only embedding model puts Marathi text in nearly random places. Pick one trained on Indian languages, such as BGE-M3.
+- **Normalise Unicode.** The same letter can be stored in two ways. For example, ज़ can be one code point or ज plus a nukta sign. They look identical but do not match in search. Apply NFC normalisation to documents and queries.
+- **Handle Romanised queries.** A farmer types "pm kisan hapta kadhi yenar", but your documents are in Devanagari. Either transliterate the query to Devanagari first (IndicXlit), or index a Romanised copy of each document. Then test recall separately per script, because an embedding model can work well in Devanagari and poorly on Romanised text.
+- **Detect the language per message**, not per user. People switch mid-conversation.
+
+```python
+import unicodedata
+
+a = "ज़"            # ज़ stored as one code point
+b = "ज़"      # ज followed by a nukta sign
+print(a == b)                                                               # False
+print(unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b))  # True
+```
+
+### Speech: measure word error rate
+
+Many users would rather speak than type, especially outside cities. Speech recognition quality varies by language, dialect, accent, phone microphone and background noise (a tractor, a market). The standard measure is **word error rate (WER)**: the number of words the system got wrong (substituted, dropped or added) divided by the number of words actually spoken. Lower is better.
+
+Record at least 50 real clips per language from your users' conditions, have a native speaker write down exactly what was said, then score each speech model:
+
+```python
+def wer(reference, hypothesis):
+    """Word error rate: (substitutions + deletions + insertions) / words in the reference."""
+    ref, hyp = reference.split(), hypothesis.split()
+    d = list(range(len(hyp) + 1))          # edit distance, one row at a time
+    for i, r in enumerate(ref, 1):
+        prev, d[0] = d[0], i
+        for j, h in enumerate(hyp, 1):
+            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (r != h))
+    return d[-1] / len(ref)
+
+clips = [  # (what the farmer said, what the speech model wrote)
+    ("सोयाबीन वर कोणती फवारणी करू", "सोयाबीन वर कोणती फवारणी करू"),
+    ("पीएम किसान चा हप्ता कधी येणार", "पीएम किसान चा हप्ता कधी येणार आहे"),
+    ("कापसाला किती पाणी द्यायचं", "कापसाला किती पाणी द्यायचे"),
+]
+total_errors = sum(wer(r, h) * len(r.split()) for r, h in clips)
+total_words = sum(len(r.split()) for r, _ in clips)
+print(f"WER: {total_errors / total_words:.0%}")   # 2 errors in 15 words: 13%
+```
+
+Two gotchas. First, the third clip is "wrong" only because of a spelling variant (द्यायचं and द्यायचे mean the same), so normalise spellings before scoring or WER overstates errors. Second, WER treats every word alike, but a wrong scheme name or number matters far more than a dropped "आहे". Also check the key words separately.
+
+### Score with native speakers
+
+Automatic scores miss unnatural or culturally wrong answers. Ask two native speakers with domain knowledge (for example, agronomists for a farm helpline) to rate each answer on a short rubric: **correct**, **natural** (sounds like a person from the region would say it), and **safe** (no harmful advice). Have both rate the same 30 or so answers first. If they disagree often, the rubric is unclear; fix it before rating the rest.
+
 ## A worked example
 
 An agritech company in Pune is building a helpline for farmers in Marathi and Hindi, by chat and voice, at about 50,000 questions a month. Many farmers type Marathi in Roman script.
 
-They build a test set of 300 real questions: Marathi and Hindi, Devanagari and Roman script, about crops, weather and schemes, checked by native-speaking agronomists. Then they compare three options.
+They build a test set of 300 real questions: Marathi and Hindi, Devanagari and Roman script, about crops, weather and schemes. Two native-speaking agronomists rate each answer as correct and natural. Then they compare three options on the same set. The numbers below are made up for illustration, to show how to compare, not measured results.
 
 | Option | Correct and natural (Marathi) | Correct and natural (Hindi) | Average tokens per answer | Cost per 1,000 answers |
 | --- | --- | --- | --- | --- |
@@ -216,16 +285,27 @@ They build a test set of 300 real questions: Marathi and Hindi, Devanagari and R
 | Translate to English, answer, translate back | 76% | 81% | 190 (English) plus translation | ₹260 |
 | Indian-language model with retrieval | 84% | 86% | 230 | ₹150 |
 
-The numbers are for illustration, to show how to compare. Scheme names were the biggest source of errors in every option, so the team adds retrieval of official scheme pages in Marathi and Hindi and a glossary of exact names. They keep monitoring quality per language, because a model update can improve Hindi and quietly hurt Marathi.
+How they read it:
+
+- **Look per language.** In Hindi all three options are within 5 points, so Hindi alone would not justify a change. Marathi is where the options differ: 68% against 84% is a large gap.
+- **Check that the gap is real.** With about 150 Marathi questions, a 16-point difference is far bigger than random noise; a 2-point difference would not be.
+- **Then cost.** The Indian-language model with retrieval is best in both languages and cheapest, so they use it for both. Had it been best only in Marathi, they would route Marathi to it and keep Hindi on the general model.
+- **Find the error source.** Scheme names caused the most errors in every option, so they retrieve official scheme pages in Marathi and Hindi, keep a glossary of exact names, and transliterate Romanised queries before search.
+- **Test the voice path separately.** They record 50 clips per language in fields and markets and compute WER for two speech models before choosing one.
+
+At 50,000 questions a month, the illustrative cost would be 50 × ₹150 = ₹7,500 a month for the chosen option, against ₹15,500 for the general model. They keep monitoring quality per language, because a model update can improve Hindi and quietly hurt Marathi.
 
 ## Common mistakes
 
 - **Testing only in English**, then launching in five languages.
-- **Testing only formal, Devanagari text.** Real users mix languages and type in Roman script.
+- **Testing only formal Devanagari text.** Real users mix languages and type in Roman script.
+- **Reporting one overall score.** A 90% average can hide a 60% language.
 - **Ignoring token counts.** A feature that is cheap in English can cost several times more in Tamil.
 - **Translating everything word for word.** Names, schemes and polite forms often break.
 - **Treating "Indian languages" as one.** Quality in Hindi says little about Odia or Assamese.
+- **Using an English-only embedding model** for search, or skipping Unicode normalisation, then blaming the language model for wrong answers.
 - **Skipping native speakers** in evaluation. Fluent-looking text can still be wrong or unnatural.
+- **Missing the licence.** Some open Indian models are for non-commercial use only.
 
 ## When English is fine
 
@@ -239,14 +319,16 @@ The numbers are for illustration, to show how to compare. Scheme names were the 
 - **Budget per language**, using measured tokens per answer.
 - **Keep glossaries** of product names, schemes and terms in each language, and retrieve them.
 - **Let users choose the language**, and reply in the one they wrote in.
+- **Log which route answered each message**, so you can see where errors come from.
 - **Re-test after every model change**, since gains and losses differ by language.
 
 ## Practice
 
-1. Run the token-count script with a sentence your users might send, in two Indian languages and in Hinglish. How large is the gap?
+1. Run the token-count script with a sentence your users might send, in two Indian languages and in Hinglish. How large is the gap, and how does it change between the two tokenizers?
 2. Ask any chat assistant the same question in English, Hindi and one more Indian language. Rate each answer for correctness and naturalness.
-3. Write ten test questions the way real users in your target language would type them, including code-mixing.
+3. Write ten test questions the way real users in your target language would type them, including code-mixing and Roman script.
+4. Record five short voice questions in an Indian language, transcribe them by hand, and compute WER for one free speech tool.
 
-For more depth, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers multilingual models and why tokenization differs across languages.
+The Sarvam video with this lesson shows an older, smaller model (Sarvam 2B); watch it for the idea of building a model and tokenizer for Indian languages, not as a current recommendation. For more depth, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers multilingual models and why tokenization differs across languages.
 
-**You are done when you can** explain why models are weaker and costlier in most Indian languages, measure token counts for a language, and name three ways to serve users in their own language.
+**You are done when you can** explain why models are weaker and costlier in most Indian languages, measure token counts and word error rate for a language, and choose between a general model, translation and an Indian-language model per language.
