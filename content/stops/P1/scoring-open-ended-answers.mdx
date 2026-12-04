@@ -3,8 +3,8 @@ id: scoring-open-ended-answers
 level: P1
 theme: evals
 title: "Scoring open-ended answers: exact checks, similarity and side-by-side comparison"
-outcome: "Pick the right way to score an AI answer: run it, match it, compare it with a reference by words or meaning, or compare two answers side by side, and know each method's blind spots."
-answer: "Score what you can check exactly first. Where there are many right answers, compare meaning with embeddings or use a judge, and to choose between two systems, compare answers side by side."
+outcome: "Pick the right way to score an AI answer: run it, match it, compare it with a reference by words or meaning, or compare two answers side by side, and know each method's blind spots, including in Hindi and other Indian languages."
+answer: "Score what you can check exactly first. Where many answers are right, compare meaning or use a judge. To choose between two systems, compare answers side by side and check the win is not chance."
 why_it_matters: "A score that does not track quality sends a team in the wrong direction for weeks. Knowing which measure fits which task, and how each one can mislead, is the difference between an eval you can trust and a number on a dashboard."
 hours: 2.5
 gap_tags: []
@@ -21,34 +21,35 @@ flashcards:
   - q: "What is functional correctness?"
     a: "Checking whether the output does its job: the code passes tests, the SQL returns the right rows, the JSON matches the schema. It is the most trustworthy score when you can get it."
   - q: "When does exact match work?"
-    a: "For short, closed answers such as a number, a date, a label or a multiple-choice letter, after small clean-ups like lowercasing."
+    a: "For short answers with one right value, such as a number, date, label or order ID. Normalise first (case, commas, currency signs, Hindi digits) and match whole tokens, not substrings."
   - q: "What do BLEU and ROUGE measure?"
     a: "How many words and word sequences an answer shares with a reference answer. They reward matching words, not matching meaning."
-  - q: "Why can lexical similarity mislead?"
-    a: "A correct answer in different words scores low, and a wrong answer that copies the reference's words scores high. References can also be wrong or incomplete."
+  - q: "Why can lexical similarity mislead, especially in Hindi?"
+    a: "Correct answers in other words score low and wrong answers that copy words score high. Some default tokenisers also drop Devanagari, so check the tokeniser or use chrF."
   - q: "How is semantic similarity measured?"
-    a: "Turn both texts into embeddings and compare them, usually with cosine similarity. It catches paraphrases but depends on the embedding model."
+    a: "Turn both texts into embeddings and compare them, usually with cosine similarity. For Hindi or mixed replies use a multilingual model and set the threshold per language from human grades."
   - q: "What is pairwise comparison?"
-    a: "Showing two answers side by side and asking which is better. People find it easier than giving a score out of 10, and many votes can be turned into a ranking."
-  - q: "When should you not decide by preference votes?"
-    a: "When the question has a right answer the voter may not know, such as maths, law or health facts. Popular is not the same as correct."
+    a: "Showing two answers side by side, in random order, and asking which is better. People find it easier than a score out of 10, and many votes can be turned into a ranking."
+  - q: "How do you know a side-by-side win is real?"
+    a: "Drop ties and take the winner's share of the rest. With n decided pairs, a share within about 1/√n of 50% could be chance, so collect more comparisons."
   - q: "What is the safest order for choosing a scoring method?"
     a: "Functional checks first, then exact match, then a judge or similarity for open text, and pairwise comparison to choose between two systems."
 exercise:
   title: "Scoring a Hindi customer-reply assistant"
   setup: "A Delhi electronics retailer has an assistant that drafts replies to customer emails in Hindi and English. Each reply must include the order number, the refund amount when there is one, and a polite closing. The team has 300 past emails with replies written by their best agents, and they want to compare two prompt versions."
   questions:
-    - q: "Which parts can be checked exactly?"
-      a: "Whether the order number and refund amount in the draft match the email and the order system. These are facts with one right value."
+    - q: "Which parts can be checked exactly, and what must you normalise first?"
+      a: "The order number and refund amount, against the order system. Normalise ₹, Rs, रुपये, commas and Hindi digits, then match whole tokens so ₹2,499 does not match inside ₹12,499."
     - q: "Why is ROUGE against the agents' replies a weak measure here?"
-      a: "A good reply can use completely different words from the agent's, especially across Hindi and English, and still be right. ROUGE would punish it."
+      a: "A good reply can use different words from the agent's and still be right, so ROUGE punishes it. The popular `rouge-score` package's default tokeniser also drops Hindi script, so Hindi replies may not be measured at all."
     - q: "How should they choose between the two prompt versions?"
-      a: "Show reviewers, or a checked judge model, both drafts for the same emails side by side in random order and count wins, alongside the exact fact checks."
+      a: "Show reviewers, or a checked judge model, both drafts for the same emails side by side in random order, count wins, check the win is beyond chance, and keep the exact fact checks."
     - q: "When would a preference vote be risky here?"
       a: "If voters cannot see the order data, they may prefer a fluent reply that states the wrong refund amount. Facts must be checked, not voted on."
 code_task:
-  task: "Write cosine(a, b) for two numpy vectors, then score(answer, reference, must_include). score returns a dict: facts_ok is True only when every fact in must_include appears in the answer (ignore case), and meaning is the cosine of embed(answer) and embed(reference), rounded to 3 places. A tiny fake embed is given."
+  task: "Write cosine(a, b) for two numpy vectors, then score(answer, reference, must_include). score returns a dict: facts_ok is True only when every fact in must_include appears in the answer as whole tokens after normalising with the given tokens() helper, and meaning is the cosine of embed(answer) and embed(reference), rounded to 3 places. A tiny fake embed is given."
   starter: |
+    import re
     import numpy as np
 
     VOCAB = ["refund", "order", "days", "delivered", "cancel", "sorry", "return", "pickup"]
@@ -57,28 +58,41 @@ code_task:
         # fake embedding: how often each word in VOCAB appears
         words = text.lower().replace(".", " ").replace(",", " ").split()
         return np.array([words.count(w) for w in VOCAB], dtype=float)
+
+    DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+    def tokens(text):
+        # lower case, Hindi digits to 0-9, drop commas inside numbers and rupee marks
+        t = text.lower().translate(DIGITS)
+        t = re.sub(r"(?<=\d),(?=\d)", "", t)
+        t = re.sub(r"₹|\brs\b\.?|रुपये|रुपए", " ", t)
+        return re.split(r"[\s.,!?;:()।]+", t.strip(" .,!?;:()।"))
 
     def cosine(a, b):
         # fill in: a @ b divided by the length (norm) of a times the length of b
         return 0.0
 
     def score(answer, reference, must_include=()):
-        # fill in: facts_ok checks every fact, meaning uses cosine on the embeddings
+        # fill in: facts_ok checks every fact as whole tokens, meaning uses cosine on the embeddings
+        # hint: " " + " ".join(tokens(fact)) + " " should appear inside " " + " ".join(tokens(answer)) + " "
         facts_ok = False
         meaning = 0.0
         return {"facts_ok": facts_ok, "meaning": meaning}
 
-    reference = "Your refund for order ORD-4821 will reach you in 5 days."
-    draft = "Sorry, the refund for order ord-4821 is on its way and takes 5 days."
-    print(score(draft, reference, must_include=["ORD-4821", "5 days"]))
+    reference = "Your refund of ₹2,499 for order ORD-4821 will reach you in 5 days."
+    draft = "Sorry, the refund of Rs 2499 for order ord-4821 is on its way and takes 5 days."
+    print(score(draft, reference, must_include=["ORD-4821", "₹2,499", "5 days"]))
   check: |
     assert "score" in globals() and "cosine" in globals(), "Keep the functions called score and cosine."
     assert abs(cosine(np.array([1.0, 0.0]), np.array([1.0, 1.0])) - 0.7071) < 0.001, "cosine should be a @ b divided by (np.linalg.norm(a) * np.linalg.norm(b)). For [1, 0] and [1, 1] it is about 0.707."
     r = score("Refund in 5 days for ORD-1", "refund in 5 days for ORD-1", must_include=["ord-1", "5 days"])
-    assert isinstance(r, dict) and r.get("facts_ok") is True, "facts_ok should be True when every fact is in the answer. Compare in lower case, for example f.lower() in answer.lower(), for each f."
+    assert isinstance(r, dict) and r.get("facts_ok") is True, "facts_ok should be True when every fact is in the answer. Compare the facts after passing both texts through tokens()."
     assert score("refund soon", "refund in 5 days", must_include=["5 days"])["facts_ok"] is False, "facts_ok should be False when even one fact is missing from the answer."
+    assert score("refund of Rs. 2,499 sent", "x", must_include=["₹2499"])["facts_ok"] is True, "Rs. 2,499 and ₹2499 are the same amount. Run both the answer and the fact through tokens() before comparing."
+    assert score("refund of ₹12,499 for ORD-48213", "x", must_include=["₹2,499"])["facts_ok"] is False and score("order ORD-48213", "x", must_include=["ORD-4821"])["facts_ok"] is False, "Match whole tokens, not substrings: 2499 must not match inside 12499, and ORD-4821 must not match inside ORD-48213."
     assert abs(r["meaning"] - 1.0) < 0.001 and abs(score("refund order", "refund days")["meaning"] - 0.5) < 0.001, "meaning should be cosine(embed(answer), embed(reference)), rounded to 3 places. The same words should score 1.0."
   solution: |
+    import re
     import numpy as np
 
     VOCAB = ["refund", "order", "days", "delivered", "cancel", "sorry", "return", "pickup"]
@@ -88,25 +102,35 @@ code_task:
         words = text.lower().replace(".", " ").replace(",", " ").split()
         return np.array([words.count(w) for w in VOCAB], dtype=float)
 
+    DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+    def tokens(text):
+        # lower case, Hindi digits to 0-9, drop commas inside numbers and rupee marks
+        t = text.lower().translate(DIGITS)
+        t = re.sub(r"(?<=\d),(?=\d)", "", t)
+        t = re.sub(r"₹|\brs\b\.?|रुपये|रुपए", " ", t)
+        return re.split(r"[\s.,!?;:()।]+", t.strip(" .,!?;:()।"))
+
     def cosine(a, b):
         return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
 
     def score(answer, reference, must_include=()):
-        facts_ok = all(f.lower() in answer.lower() for f in must_include)
+        padded = " " + " ".join(tokens(answer)) + " "
+        facts_ok = all(" " + " ".join(tokens(f)) + " " in padded for f in must_include)
         meaning = round(cosine(embed(answer), embed(reference)), 3)
         return {"facts_ok": facts_ok, "meaning": meaning}
 
-    reference = "Your refund for order ORD-4821 will reach you in 5 days."
-    draft = "Sorry, the refund for order ord-4821 is on its way and takes 5 days."
-    print(score(draft, reference, must_include=["ORD-4821", "5 days"]))
+    reference = "Your refund of ₹2,499 for order ORD-4821 will reach you in 5 days."
+    draft = "Sorry, the refund of Rs 2499 for order ord-4821 is on its way and takes 5 days."
+    print(score(draft, reference, must_include=["ORD-4821", "₹2,499", "5 days"]))
 ask:
   - "How do I evaluate open-ended LLM answers?"
-  - "Are BLEU and ROUGE still useful for LLMs?"
-  - "What is pairwise evaluation and when should I use it?"
+  - "Are BLEU and ROUGE still useful for LLMs, and do they work for Hindi?"
+  - "How many side-by-side comparisons do I need before I trust a winner?"
 explain_in_interview:
-  answer: "Scoring open-ended answers means choosing the most exact check that fits. First, functional correctness: run generated code against tests, or run generated SQL and compare the rows. Next, exact match after normalising, for numbers, dates and labels. Where many answers are right, compare to a reference, by words with BLEU or ROUGE, or by meaning with embeddings. Last comes judgement, by a person or a judge model, scoring alone or side by side. For example, an invoice extraction feature is checked field by field against the ledger. The limit is that word overlap punishes correct answers in different words, and similarity scores need thresholds checked against human grades."
+  answer: "Scoring open-ended answers means choosing the most exact check that fits. First, functional correctness: run generated code against tests, or run generated SQL and compare the rows. Next, exact match after normalising, for numbers, dates and labels. Where many answers are right, compare to a reference, by words with BLEU, ROUGE or chrF, or by meaning with embeddings. Last comes judgement, by a person or a judge model, scoring alone or side by side. For example, an invoice extraction feature is checked field by field against the ledger. The limits: word overlap punishes correct answers in different words, similarity thresholds need checking against human grades, and a side-by-side win needs enough comparisons to rule out chance."
   follow_up: "Why use side-by-side comparison instead of scoring each answer out of five?"
-  follow_up_answer: "People find it easier to say which of two answers is better than to give an absolute score, and many votes can be turned into a ranking. It suits choosing between two prompts or models, as long as the order is randomised."
+  follow_up_answer: "People find it easier to say which of two answers is better than to give an absolute score, and many votes can be turned into a ranking. It suits choosing between two prompts or models, as long as the order is randomised and the sample is big enough."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -114,14 +138,16 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-Testing a calculator is easy: 2 + 2 must be 4. Testing an AI that writes emails, summaries or explanations is harder, because there are many good answers. This lesson covers the main ways to put a number on such answers, and when each one fits.
+Testing a calculator is easy: 2 + 2 must be 4. Testing an AI that writes emails, summaries or explanations is harder, because there are many good answers. This lesson covers the main ways to put a number on such answers, when each one fits, and how each one can fool you.
 
 There are four families, from most to least exact:
 
 1. **Functional correctness.** Does the output work? Generated code passes its tests, a generated SQL query returns the right rows, an extracted invoice total matches the ledger.
-2. **Exact match.** Is the answer the same as the reference? Good for numbers, dates, labels and multiple-choice letters.
-3. **Similarity to a reference.** How close is the answer to a known good one, either in **words** (lexical similarity, such as BLEU and ROUGE) or in **meaning** (semantic similarity, using embeddings)?
+2. **Exact match.** Is the answer the same as the reference? Good for numbers, dates, labels, order IDs and multiple-choice letters.
+3. **Similarity to a reference.** How close is the answer to a known good one, either in **words** (lexical similarity, such as BLEU, ROUGE and chrF) or in **meaning** (semantic similarity, using embeddings)?
 4. **Judgement.** A person or a judge model rates the answer, either alone (a score out of 5) or against another answer (**pairwise comparison**). The lesson on LLM judges covers judge prompts in depth.
+
+The rule of thumb: use the most exact method the task allows, and split one answer into parts. The refund amount in a reply has one right value, so check it exactly. The tone of the same reply has many right versions, so judge it.
 
 ```flow
 title: Choosing how to score an answer
@@ -137,79 +163,141 @@ Meaning similarity or a judge with the reference -> Choosing between two systems
 
 ## How it works
 
-**Functional correctness.** If you can execute or test it, do that first. A code assistant is scored by running unit tests. A text-to-SQL feature runs both the generated and the reference query on a test database and compares the results. An extraction feature checks fields against the system of record. Nothing else is as reliable. OpenAI found that on a coding benchmark, word-overlap scores were similar for correct and incorrect solutions, so only running the code told them apart.
+### Functional correctness
 
-**Exact match**, with care. Normalise first: lowercase, trim spaces, standardise number formats. Watch for answers that contain the right value inside a wrong one: "Born on 12 September 1929" contains "1929" but is wrong if the true date is 12 June. For labels, compare the label field, not the whole sentence.
+If you can execute or test the output, do that first. A code assistant is scored by running unit tests. A text-to-SQL feature runs both the generated and the reference query on a test database and compares the rows, because two different queries can both be right. An extraction feature checks each field against the system of record. Nothing else is as reliable. In the paper that introduced OpenAI's Codex model, the authors found that wrong programs often scored higher on BLEU (a word-overlap score) than correct ones, so they scored by running unit tests instead.
 
-**Lexical similarity.** Split both texts into words or word pairs and count the overlap. BLEU (from machine translation) and ROUGE (from summarisation) are the best-known versions. A related idea, **edit distance**, counts how many letter changes turn one string into another, useful for names and codes.
+The gotcha: the score is only as good as the tests. If the tests miss edge cases, wrong code passes.
+
+### Exact match, done properly
+
+Exact match sounds trivial, but most bugs live in the clean-up. Before comparing, **normalise** both sides:
+
+- Lower case and trim spaces.
+- Standardise numbers. "₹2,499", "Rs. 2499" and "२४९९ रुपये" are the same amount. Remove currency signs and words, remove commas inside numbers, and map Devanagari digits (० to ९) to 0 to 9. Decide how to treat paise, for example "2,499.00".
+- Then match **whole tokens**, not substrings. A substring check finds "2499" inside "12499" and "ORD-4821" inside "ORD-48213", so a wrong reply passes.
+
+Even with tokens, a right value can sit inside a wrong answer. "Born on 12 September 1929" contains "1929" but is wrong if the true date is 12 June 1929. Where you can, extract the field (the date, the label, the amount) and compare the field, not the sentence.
+
+### Lexical similarity: BLEU, ROUGE and chrF
+
+These split both texts into words or word sequences and count the overlap. BLEU came from machine translation and ROUGE from summarisation. **Edit distance** counts how many character changes turn one string into another, which is useful for names and codes.
 
 Their weaknesses are serious for modern models:
 
 - A correct answer in different words scores low. "How is it going?" shares little with "How are you?"
 - A wrong answer that copies the reference's words scores high. "Let's eat, grandma" and "Let's eat grandma" are nearly identical by words.
-- References can be missing good answers, or simply wrong.
+- References can miss good answers, or simply be wrong.
 
-They still help as cheap smoke alarms, for example to notice that a template change broke every reply.
+**The Indian-language trap.** A metric is only as good as its tokeniser, the code that splits text into units. The widely used `rouge-score` Python package, by default, keeps only the letters a to z and digits. Run it on Hindi and the Devanagari disappears. In our test, "आपका रिफंड 5 दिन में आएगा" (your refund will come in 5 days) and an unrelated Hindi sentence that also contained "5" both scored a perfect ROUGE-L of 1.0, because only the "5" was compared. Before you trust any metric on Hindi, Tamil or code-mixed text:
 
-**Semantic similarity.** Turn the answer and the reference into embeddings and compare them with cosine similarity, from -1 to 1. Paraphrases score high. It is cheap at scale, but the score depends on the embedding model, it can rate "refund approved" and "refund rejected" as close, and the right threshold must be set by checking against people's judgements.
+1. Print the tokens it produces for a few of your sentences.
+2. Test it on a pair you know is close and a pair you know is unrelated.
+3. Prefer a character-level metric. **chrF** counts overlapping character sequences, so it works on any script and is kinder to Hindi word endings. In a rerun with `sacrebleu`, chrF gave about 41 out of 100 for a close paraphrase and about 6 for an unrelated sentence that shared only the "5"; the exact values depend on the sentences, but the gap is what matters.
+
+Lexical scores still help as cheap smoke alarms, for example to notice that a template change broke every reply. They should not be your main quality score for open text.
+
+### Semantic similarity
+
+Turn the answer and the reference into embeddings (lists of numbers that capture meaning) and compare them with cosine similarity, which runs from -1 to 1. Paraphrases score high. A related metric, **BERTScore**, matches each word to its closest word in the reference using a language model's embeddings, rather than comparing whole sentences.
+
+Three things to get right:
+
+- **The model must know your languages.** For Hindi, Tamil or Hinglish replies, use a multilingual embedding model. An English-only model gives noisy scores on Devanagari.
+- **Set the threshold from people, per language.** Have people grade 50 to 100 pairs as "same meaning" or "not", then pick the cosine cut-off that best matches them. The right cut-off for Hindi is often different from English.
+- **It does not check facts.** "Refund approved" and "refund rejected" are close in embedding space because they share topic and form. Check facts exactly.
+
+The code below joins the two ideas: exact checks for the facts that must be right, similarity for the wording.
 
 ```python
+import re
 import numpy as np
+
+DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+def tokens(text):
+    t = text.lower().translate(DIGITS)                 # Hindi digits to 0-9
+    t = re.sub(r"(?<=\d),(?=\d)", "", t)                # 2,499 -> 2499
+    t = re.sub(r"₹|\brs\b\.?|रुपये|रुपए", " ", t)        # drop rupee marks
+    return re.split(r"[\s.,!?;:()।]+", t.strip(" .,!?;:()।"))
+
+def has_fact(answer, fact):
+    # whole-token match: "2499" does not match inside "12499"
+    return " " + " ".join(tokens(fact)) + " " in " " + " ".join(tokens(answer)) + " "
 
 def cosine(a, b):
     a, b = np.asarray(a), np.asarray(b)
     return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
 
 def score(answer, reference, embed, must_include=()):
-    """embed(text) returns a vector. must_include holds facts that need an exact check."""
-    facts_ok = all(f.lower() in answer.lower() for f in must_include)
-    return {"facts_ok": facts_ok, "meaning": round(cosine(embed(answer), embed(reference)), 3)}
+    """embed(text) returns a vector from a multilingual embedding model."""
+    return {
+        "facts_ok": all(has_fact(answer, f) for f in must_include),
+        "meaning": round(cosine(embed(answer), embed(reference)), 3),
+    }
 
-# score(draft, agent_reply, embed, must_include=["ORD-48213", "₹2,499"])
+# has_fact("रिफंड २४९९ रुपये", "₹2,499") -> True
+# has_fact("Refund ₹12,499", "₹2,499")   -> False
 ```
 
-Notice the pattern: exact checks for the facts that must be right, similarity for the wording.
+### Pairwise comparison
 
-**Pairwise comparison.** It is easier to say which of two songs you prefer than to score each out of 10. The same holds for answers. Show the same question with two answers, in random order and without labels, and ask which is better, allowing a tie. Count wins. With many models, ranking methods such as Elo or Bradley–Terry turn wins into a league table; this is how public arenas rank chatbots from millions of votes.
+It is easier to say which of two songs you prefer than to score each out of 10. The same holds for answers. Show the same question with two answers, in random order and without labels, and ask which is better, allowing a tie. Count wins. With many models, a ranking method turns wins into a league table. LMArena, the public chatbot arena, ranks models from blind votes with the Bradley–Terry model, a classic method for paired comparisons.
 
-Two limits matter:
+Three limits matter:
 
 - **Preference is not correctness.** If the voter does not know the right answer, as with a maths result or a medical fact, they may prefer the confident wrong one. Vote on style and helpfulness; check facts separately.
-- **It needs many comparisons**, and the number of pairs grows fast as you add models. For a product decision between two prompts or two models, 100 to 300 side-by-side comparisons on your own questions are usually enough.
+- **Order and length bias.** Judge models often favour one position (frequently the first answer shown) or the longer answer, and people can be swayed the same way. Randomise the order for every pair and keep an eye on length.
+- **Small samples lie.** A 55% win rate on 40 comparisons tells you almost nothing.
+
+**Is the win real?** A quick check, called a sign test:
+
+1. Drop the ties. Call the number of remaining comparisons n.
+2. Work out the winner's share of those n.
+3. If the share is within about 1/√n of 50%, the result could be chance. For example, with 100 decided pairs, 1/√100 is 0.10, so a share between 40% and 60% is not yet a clear win.
+
+Turn it around to plan: a small true difference needs many comparisons. A 55% share only clears the band once n is above about 400 (1/√400 = 0.05); a 60% share clears it at about 100. Results wobble from sample to sample, so plan for more than that minimum, and add comparisons when the result sits inside the band. This is a rough 95% rule; for close calls, run an exact binomial test (for example, `scipy.stats.binomtest`).
 
 | Method | Best for | Cost | Main risk |
 | --- | --- | --- | --- |
 | Functional check | Code, SQL, extraction, formats | Low once built | Tests that miss cases |
-| Exact match | Numbers, labels, short facts | Very low | Right value inside a wrong answer |
-| Lexical (BLEU, ROUGE) | Smoke tests, translation drift | Very low | Rewards copying words, not meaning |
-| Semantic similarity | Paraphrased answers with a reference | Low | Close meaning scores for opposite facts |
+| Exact match | Numbers, labels, IDs, short facts | Very low | Poor normalising; right value inside a wrong answer |
+| Lexical (BLEU, ROUGE, chrF) | Smoke tests, template drift | Very low | Rewards copied words; tokeniser may drop Indian scripts |
+| Semantic similarity, BERTScore | Paraphrased answers with a reference | Low | Opposite facts score close; threshold differs by language |
 | Judge with rubric | Open text without a reference | Medium | Judge bias; check it against people |
-| Pairwise comparison | Choosing between two systems | Medium to high | Preference mistaken for correctness |
+| Pairwise comparison | Choosing between two systems | Medium to high | Preference mistaken for correctness; too few pairs |
 
 ## A worked example
 
-An electronics retailer in Delhi has an assistant that drafts replies to customer emails in Hindi and English. Each reply must quote the right order number and refund amount and close politely. The team wants to compare prompt A (current) with prompt B (new) using 300 past emails and their best agents' replies.
+An electronics retailer in Delhi has an assistant that drafts replies to customer emails in Hindi and English. Each reply must quote the right order number and refund amount and close politely. The team wants to compare prompt A (current) with prompt B (new) using 300 past emails and their best agents' replies. All numbers in this example are for illustration.
 
-They try ROUGE against the agents' replies first. Prompt A scores 0.41 and prompt B 0.33, which suggests B is worse. Reading the drafts tells a different story: B writes shorter, clearer Hindi that shares fewer words with the agents' longer replies.
+**Step 1: ROUGE, and two surprises.** They run ROUGE-L against the agents' replies. On the English replies, prompt A scores 0.41 and prompt B 0.33, which suggests B is worse. Reading the drafts tells a different story: B writes shorter, clearer replies that share fewer words with the agents' longer ones. On the Hindi replies, scores jump around between 0 and 1 for no visible reason. Printing the tokens shows why: the default tokeniser kept only the numbers and the English order IDs. They switch the smoke test to chrF and stop treating any word-overlap score as a quality score.
 
-So they score in three layers:
+**Step 2: score in layers.**
 
 | Layer | Prompt A | Prompt B |
 | --- | --- | --- |
-| Order number and refund amount correct (exact check against the order system) | 94% | 97% |
-| Meaning close to the agent's reply (cosine above 0.80) | 88% | 90% |
-| Side-by-side wins judged by two senior agents, 150 emails, ties allowed | 38% | 51% (11% ties) |
-| ROUGE-L against the agent's reply | 0.41 | 0.33 |
+| Order number and refund amount correct (normalised whole-token check against the order system) | 282 of 300 (94%) | 291 of 300 (97%) |
+| Meaning close to the agent's reply (multilingual embeddings, cut-off set per language from 80 human-graded pairs) | 88% | 90% |
+| Side-by-side, two senior agents, random order, first 150 emails | 57 wins | 77 wins (16 ties) |
+| ROUGE-L, English replies only | 0.41 | 0.33 |
 
-The numbers are for illustration. B wins on facts and on preference, and loses only on word overlap, which they drop from the dashboard. They keep the exact checks running on every release.
+**Step 3: check the side-by-side win.** Drop the 16 ties: n = 134 decided pairs. B's share is 77 ÷ 134 = 57.5%. The band is 1/√134 ≈ 0.086, so anything from about 41% to 59% could be chance. B is inside the band, so the team does not call it yet. (An exact binomial test agrees: p ≈ 0.10.)
+
+They run the other 150 emails. Over all 300, B wins 158, A wins 112, and 30 are ties. Now n = 270, B's share is 158 ÷ 270 = 58.5%, and the band is 1/√270 ≈ 0.061, so B needs more than about 56%. It clears it (exact test p ≈ 0.006).
+
+**Step 4: decide.** B wins on facts and on preference, and loses only on English word overlap, which they drop from the dashboard. Before shipping, they read the 9 replies where B got a fact wrong, because a fluent wrong refund amount is the failure that costs money. They keep the exact fact checks running on every release, and report every score separately for Hindi and English.
 
 ## Common mistakes
 
 - **Using BLEU or ROUGE as the main quality score** for chat, summaries or explanations.
+- **Running a word metric on Hindi without looking at the tokens.** The default may silently drop Devanagari. Test on known pairs, or use chrF.
+- **Substring fact checks without normalising.** "₹2,499" fails against "Rs 2499", and "2499" passes inside "12499". Normalise, then match whole tokens.
 - **Letting a similarity score check facts.** "Approved" and "rejected" can look close. Check key facts exactly.
+- **Using an English-only embedding model, or one threshold for all languages.**
 - **Voting on questions with right answers.** Preference finds what people like, not what is true.
-- **Showing answers in a fixed order.** People and judges favour the first or the longer answer. Randomise order and compare similar lengths.
-- **Trusting a threshold nobody checked.** Pick similarity thresholds by comparing with human judgements on a sample.
+- **Showing answers in a fixed order.** Randomise order and watch for length bias.
+- **Declaring a winner from a small side-by-side.** Drop ties and check the share is more than about 1/√n away from 50%.
 - **One number for everything.** Most products need a few scores: facts, format, meaning, preference.
 
 ## When to keep it simple
@@ -224,13 +312,14 @@ The numbers are for illustration. B wins on facts and on preference, and loses o
 - **Version the references** with the test set, and fix wrong ones as you find them.
 - **Re-check the metrics against people** every few months, because a metric that drifts away from human judgement is worse than none.
 - **Report scores by segment:** language, topic, length. An overall gain can hide a drop in Hindi replies.
+- **Log the decision rule** before you run a comparison, for example "ship B only if it wins more than 1/√n above 50% and its fact score is not lower". Deciding the rule after seeing the numbers invites wishful reading.
 
 ## Practice
 
 1. Take ten answers from any AI feature with reference answers. Score them by exact match, by word overlap and by your own judgement. Where do the three disagree?
-2. Write the exact facts each answer must contain, and build a check for them.
-3. Compare two prompts side by side on ten questions in random order. Did your preferences match the word-overlap scores?
+2. Write the exact facts each answer must contain, and build a normalised whole-token check for them. Try it on "₹2,499", "Rs. 2499" and "२४९९ रुपये".
+3. Compare two prompts side by side on 30 questions in random order. Did your preferences match the word-overlap scores, and is the winner's share outside the 1/√n band?
 
 For more depth, chapter 3 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers exact evaluation, similarity measures and comparative evaluation.
 
-**You are done when you can** choose a scoring method for a given task, explain why BLEU and ROUGE mislead on open answers, and say when a preference vote cannot be trusted.
+**You are done when you can** choose a scoring method for a given task, explain why BLEU and ROUGE mislead on open answers and can break on Hindi, write a normalised fact check, and say whether a side-by-side win is real.
