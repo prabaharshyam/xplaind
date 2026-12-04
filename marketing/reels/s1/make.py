@@ -38,6 +38,9 @@ SAY = [
     (r"\bRAG\b", "rag"), (r"\bGPUs?\b", "G P U"), (r"\bUPI\b", "U P I"), (r"\bPDFs?\b", "P D F"),
     (r"\bML\b", "M L"), (r"\bCV\b", "C V"), (r"\bATS\b", "A T S"), (r"\bDMs?\b", "D M"),
     (r"\bGPT\b", "G P T"), (r"\bMCP\b", "M C P"), (r"\bn8n\b", "n eight n"), (r"\bSQL\b", "sequel"),
+    (r"\bHR\b", "H R"), (r"\bPhD\b", "P H D"), (r"\b3Blue1Brown", "three blue one brown"), (r"\bfast\.ai\b", "fast dot A I"),
+    (r"\bREADME\b", "read me"), (r"\bCSV\b", "C S V"), (r"\bIPL\b", "I P L"), (r"\bSMS\b", "S M S"), (r"\bfive PM\b", "five P M"),
+    (r"\bGitHub\b", "Git Hub"), (r"\bGenAI\b", "gen A I"), (r"\bAI's\b", "A I's"),
     (r"\bIIT\b", "I I T"), (r"\bB\.?Tech\b", "B tech"), (r"\bLPA\b", "lakhs per year"), (r"\bFAQs\b", "F A Qs"),
 ]
 
