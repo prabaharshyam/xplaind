@@ -20,7 +20,7 @@ flashcards:
   - q: "Why open files with 'with'?"
     a: "It closes the file automatically when the block ends, even if an error happens inside it, so data is not lost or left locked."
   - q: "Why set encoding='utf-8'?"
-    a: "So text in Hindi, Tamil and other languages, and symbols like ₹, are read and written correctly on every computer."
+    a: "So Hindi, Tamil and the ₹ sign read the same on every computer; before Python 3.15, Windows used its own code page by default. For CSVs saved from Excel, use 'utf-8-sig'."
   - q: "What does opening a file with 'w' do to existing content?"
     a: "It wipes it. 'w' replaces everything; use 'a' to append to the end."
   - q: "Why use the csv module instead of splitting on commas?"
@@ -32,10 +32,10 @@ flashcards:
   - q: "What is finally for?"
     a: "Clean-up code that must run whether or not an error happened, such as closing a connection or writing a log line."
   - q: "How should a script handle bad rows in a big file?"
-    a: "Handle each row's error separately, collect the failures with their line numbers, keep going, and report them at the end."
+    a: "Check the header once, handle each row's problem separately, record it with its line number and reason in a log, keep going, and report the list at the end."
 exercise:
   title: "What happens with each file?"
-  setup: "A script reads expenses.csv with csv.DictReader and does amount = float(row['amount']) for each row, inside a try block that catches ValueError and KeyError and adds the row to a problems list. The file has 5 rows: '1200', '850.50', 'NA', '1,450', and a row where the amount is left blank. Afterwards it opens summary.txt with mode 'w' and writes the total."
+  setup: "A script reads expenses.csv with csv.DictReader and does amount = float(row['amount']) for each row, inside a try block that catches ValueError and KeyError and adds the row to a problems list. The file has 5 rows with these amounts: '1200', '850.50', 'NA', '1,450' (in quotes in the file, so the csv module reads it as one field), and an empty field where the amount was left blank. Afterwards it opens summary.txt with mode 'w' and writes the total."
   questions:
     - q: "Which rows are added to problems, and why?"
       a: "'NA', '1,450' and the blank amount all raise ValueError, because float cannot read text, a comma or an empty string. So three rows go to problems."
@@ -83,22 +83,22 @@ drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-10-27
 ---
-
 ## What it is
 
-The programs you have written so far kept their data inside the code. Real programs read data from files and write results back. And real data is messy: a missing file, a badly formatted row, "NA" where a number should be. Two skills cover this:
+The programs you have written so far kept their data inside the code. Real programs read data from files and write results back. And real data is messy: a missing file, a row cut short, "NA" where a number should be, a header with an invisible character at the start. Two skills cover this:
 
 - **File input and output:** opening, reading and writing text and CSV files safely.
-- **Error handling:** catching **exceptions** so one bad input does not crash the whole program, and reporting problems clearly.
+- **Error handling:** catching **exceptions** so one bad input does not crash the whole program, and reporting problems so a person can fix them.
 
 ```flow
 dir: LR
-Input: payments.csv | 412 rows, 3 of them bad -> For each row | try: convert, add to the total
+Input: payments.csv | 412 rows, 3 of them bad -> Check header once | is there an amount column?
+Check header once -> For each row | clean, convert, check
 For each row -[it works]-> Summary | total collected
-For each row -[except: note the bad row, keep going]-> problems.csv | 3 rows to check
+For each row -[problem: note it, keep going]-> problems.csv | 3 rows to check
 ```
 
-This lesson follows Sana, who manages fees at a music school in Mysuru, as she turns a script that crashed on the first bad row into one that finishes the job and lists what needs checking. By the end you will process a messy CSV safely.
+This lesson follows Sana, who manages fees at a music school in Mysuru, as she turns a script that crashed on the first bad row into one that finishes the job and lists what needs checking. By the end you will process a messy CSV safely and know the traps that still catch experienced programmers.
 
 ## How it works
 
@@ -109,15 +109,17 @@ with open("notes.txt", encoding="utf-8") as f:
     text = f.read()
 ```
 
-`with` closes the file automatically when the block ends, even if an error happens inside it. Always set `encoding="utf-8"`, especially for Indian language text and symbols like ₹. Without it, a file that works on your laptop can fail on a colleague's.
+`with` closes the file automatically when the block ends, even if an error happens inside it. Without it, a crash can leave a file open, and text you wrote may never reach the disk.
+
+Always write the `encoding` yourself. Python 3.15 (released October 2026) uses UTF-8 by default everywhere, but older versions on Windows use the system's code page instead. So a file with Hindi, Tamil or the ₹ sign can open fine on your laptop and fail on a colleague's. Writing `encoding="utf-8"` removes the doubt.
 
 ### File modes
 
 | Mode | Meaning | Danger |
 | --- | --- | --- |
 | `"r"` | Read (the default) | Fails if the file does not exist |
-| `"w"` | Write, **replacing** everything already in the file | Opening an existing report with `"w"` wipes it |
-| `"a"` | Append to the end | Safe for logs |
+| `"w"` | Write, **replacing** everything already in the file | The old content is gone the moment the file opens, before you write anything |
+| `"a"` | Append to the end | Safe for logs, but running twice adds everything twice |
 | `"x"` | Create a new file, fail if it already exists | Useful to avoid overwriting |
 
 ### Reading line by line
@@ -128,25 +130,45 @@ with open("big_log.txt", encoding="utf-8") as f:
         print(line.strip())     # strip removes the newline at the end
 ```
 
-This handles very large files without loading everything into memory at once.
+This handles very large files, because Python reads one line at a time instead of loading the whole file into memory.
 
 ### CSV files
 
-A CSV file is a table saved as text, one row per line, with commas between fields. Use the `csv` module instead of splitting on commas yourself, because fields can contain commas inside quotes, like an address:
+A CSV file is a table saved as text, one row per line, with commas between fields. Use the `csv` module instead of splitting on commas yourself, because a field can contain commas inside quotes, like an address:
 
 ```text
-name,address,amount
+student,address,amount
 Asha,"12, MG Road, Mysuru",1500
 ```
 
 ```python
 import csv
-with open("orders.csv", newline="", encoding="utf-8") as f:
-    for row in csv.DictReader(f):
-        print(row["customer"], row["amount"])
+with open("payments.csv", newline="", encoding="utf-8-sig") as f:
+    reader = csv.DictReader(f)
+    for row in reader:
+        print(row["student"], row["amount"])
 ```
 
-`csv.DictReader` gives each row as a dictionary keyed by the header. `csv.DictWriter` writes rows from dictionaries. Note that every value arrives as **text**: "1500", not 1500. Convert before doing maths.
+`csv.DictReader` gives each row as a dictionary keyed by the header. `csv.DictWriter` writes rows from dictionaries. Three details matter:
+
+- **`newline=""`** lets the csv module handle line endings itself, so quoted fields with line breaks are read correctly and no blank rows appear on Windows.
+- **`encoding="utf-8-sig"`** is for files saved from Excel or downloaded from many bank portals. These often start with an invisible marker called a **byte-order mark**. With plain `"utf-8"`, that marker sticks to the first header, so the column is called `"﻿student"` and `row["student"]` raises `KeyError`. `"utf-8-sig"` removes the marker if it is there and does nothing if it is not, so it is a safe default for reading CSVs. Python 3.15's new default does not remove it either.
+- **Every value arrives as text**: `"1500"`, not 1500. Convert before doing maths.
+
+### What DictReader does with untidy rows
+
+This is where most "safe" scripts still crash. Suppose the header is `student,amount`:
+
+| Line in the file | What `row` contains | What happens if you are careless |
+| --- | --- | --- |
+| `Asha,1500` | `{"student": "Asha", "amount": "1500"}` | Works |
+| `Ravi,` | `amount` is `""` (empty text) | `float("")` raises `ValueError` |
+| `Meena` (row cut short) | `amount` is `None` | `None.replace(...)` raises `AttributeError` |
+| `Kiran,1,450` (comma not quoted) | `amount` is `"1"`, and `"450"` goes under the key `None` | No error at all: the total is silently wrong by 1,449 |
+| Header has no `amount` column | Every row lacks the key | Every row raises `KeyError` |
+| A blank line | Skipped completely | Line numbers counted by hand drift |
+
+Three rules follow. Check the header **once**, before the loop. Read a value with `row.get("amount") or ""`, so a missing or `None` value becomes empty text you can test. Treat a row with a `None` key as broken, because it had more fields than the header. For line numbers, use `reader.line_num`, which counts real lines in the file, blank ones included.
 
 ### Exceptions
 
@@ -157,8 +179,9 @@ When something fails, Python **raises an exception**: an error object with a typ
 | `FileNotFoundError` | The file name or folder is wrong |
 | `ValueError` | `int("twenty")` or `float("NA")`: the text is not a number |
 | `KeyError` | A dictionary or CSV row has no such key or column |
+| `AttributeError` | Calling a method on `None`, such as `None.replace(",", "")` |
+| `TypeError` | Adding text to a number, or `float(None)` |
 | `ZeroDivisionError` | Dividing by zero, for example an average of an empty list |
-| `TypeError` | Adding text to a number |
 
 Catch the specific exceptions you expect and decide what to do:
 
@@ -170,70 +193,140 @@ except ValueError:
 print(age)            # -1
 ```
 
-Catch specific exceptions, not everything. A bare `except:` also hides real bugs, such as a misspelt variable name. Use `finally` for clean-up that must always run, and `raise` to signal your own errors with a clear message:
+Catch specific exceptions, not everything. A bare `except:` also hides real bugs, such as a misspelt variable name, and it even swallows Ctrl+C. Use `finally` for clean-up that must always run, and `raise` to signal your own errors with a clear message:
 
 ```python
 if amount < 0:
     raise ValueError(f"Negative amount on line {line_no}")
 ```
 
-### Bad rows: collect, do not crash
+The best error handling is often a check before the risky step. Testing `if not raw:` is clearer than waiting for `float("")` to fail. Keep `try` for errors you cannot easily test for in advance.
 
-When processing many rows, handle each row's errors separately, collect the failures with their line numbers, and report them at the end. One bad row out of 400 should not stop the other 399.
+### Numbers that convert but are still wrong
+
+`float()` accepts more than you might expect. `float("nan")` and `float("inf")` both succeed, and one `nan` turns your whole total into `nan`. After converting, check `math.isfinite(amount)`. Also decide whether negative amounts (refunds) are allowed, and say so in code.
+
+Money has two more traps. A `float` cannot store most decimal fractions exactly, so `0.1 + 0.2` gives `0.30000000000000004`. For money, keep **paise as whole numbers** (`round(amount * 100)`) or use the `decimal` module. And the format code `{total:,}` groups digits in thousands, so four lakh twelve thousand prints as `412,000`, not `4,12,000`. Indian readers notice; label the unit clearly or format lakh-style yourself.
+
+### Log problems, do not just print them
+
+`print` output vanishes when a script runs on a schedule at 2 am. The `logging` module writes messages with a time and a level to a file:
+
+```python
+import logging
+logging.basicConfig(filename="fees.log", level=logging.INFO,
+                    format="%(asctime)s %(levelname)s %(message)s")
+logging.warning("Line %s: amount missing", 57)
+```
+
+Use `logging.info` for normal progress, `logging.warning` for a bad row you skipped and `logging.error` when the run cannot finish.
+
+### Write to a temporary file, then rename
+
+If a script crashes halfway through writing `report.csv` with `"w"`, the old report is already gone and the new one is half written. Anyone who opens it sees broken data. The fix: write to `report.csv.tmp`, and only when it is complete call `os.replace("report.csv.tmp", "report.csv")`. The rename swaps the files in one step, so readers see either the old file or the new one, never a half-written one.
 
 ## A worked example
 
-Sana manages fees at a music school in Mysuru. Each month the bank sends `payments.csv`. She needs the total collected and a list of rows to check by hand. Her first script crashed on the first "NA" and she had to find the bad row by scrolling. Her new script:
+Sana manages fees at a music school in Mysuru. Each month she downloads `payments.csv` from the bank portal: one row per payment, with `student` and `amount` columns. She needs the total collected and a list of rows to check by hand. Her first script crashed on the first "NA", and she had to find the bad row by scrolling. Her new script:
 
 ```python
 import csv
+import logging
+import math
+import os
 
-total = 0
+logging.basicConfig(filename="fees.log", level=logging.INFO,
+                    format="%(asctime)s %(levelname)s %(message)s")
+
+total_paise = 0
 problems = []
+
 try:
-    with open("payments.csv", newline="", encoding="utf-8") as f:
-        for line_no, row in enumerate(csv.DictReader(f), start=2):
-            try:
-                amount = float(row["amount"].replace(",", ""))
-                total += amount
-            except (ValueError, KeyError) as e:
-                problems.append((line_no, row.get("student", "?"), str(e)))
+    with open("payments.csv", newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or "amount" not in reader.fieldnames:
+            logging.error("No amount column. Header: %s", reader.fieldnames)
+            raise SystemExit("payments.csv has no 'amount' column. Check the download.")
+        for row in reader:
+            line_no = reader.line_num
+            student = row.get("student") or "?"
+            if None in row:
+                reason = "more fields than the header (unquoted comma?)"
+            else:
+                raw = (row.get("amount") or "").replace(",", "").strip()
+                if not raw:
+                    reason = "amount missing"
+                else:
+                    try:
+                        amount = float(raw)
+                    except ValueError:
+                        reason = f"not a number: {raw!r}"
+                    else:
+                        if math.isfinite(amount) and amount >= 0:
+                            total_paise += round(amount * 100)
+                            continue
+                        reason = f"not a valid amount: {raw!r}"
+            problems.append((line_no, student, reason))
+            logging.warning("Line %s (%s): %s", line_no, student, reason)
 except FileNotFoundError:
-    print("payments.csv not found. Download it from the bank portal first.")
-    raise SystemExit(1)
+    raise SystemExit("payments.csv not found. Download it from the bank portal first.")
 
-with open("problems.csv", "w", newline="", encoding="utf-8") as out:
+with open("problems.csv.tmp", "w", newline="", encoding="utf-8") as out:
     writer = csv.writer(out)
-    writer.writerow(["line", "student", "error"])
+    writer.writerow(["line", "student", "problem"])
     writer.writerows(problems)
+os.replace("problems.csv.tmp", "problems.csv")
 
-print(f"Collected Rs {total:,.2f}; {len(problems)} rows need checking")
+rupees, paise = divmod(total_paise, 100)
+print(f"Collected Rs {rupees:,}.{paise:02d}; {len(problems)} rows need checking")
 ```
 
-`enumerate(..., start=2)` numbers rows from 2, because line 1 of the file is the header, so the line numbers match what Sana sees when she opens the file.
+Walk through it:
 
-| Run | Rows | Converted | Problems | Result |
+- **The header check runs once.** If the bank changes its format and the column is now called `Amount (INR)`, Sana gets one clear message instead of 412 identical problems. `not reader.fieldnames` covers an empty file, where the header is `None`.
+- **`row.get("amount") or ""`** turns a short row's `None` into empty text, so it is reported as "amount missing" instead of crashing with `AttributeError`.
+- **`None in row`** catches an unquoted `1,450` that the csv module split into two fields. Without this check, the row would add Rs 1 and raise no error.
+- **The `else` after `except`** runs only when `float()` succeeded. The `try` wraps just the one line that can fail, so a bug elsewhere is not hidden.
+- **Paise as an integer** keeps the total exact, and `divmod` splits it back into rupees and paise for printing.
+- **`reader.line_num`** gives the line where the row ends in the file. For ordinary rows that is its own line, so the numbers match what Sana sees when she opens the file in a text editor.
+
+This month's file, for example, has 412 payment rows:
+
+| Run | Rows | Added to total | Problems | Result |
 | --- | --- | --- | --- | --- |
-| Old script | 412 | Stopped at row 37 | Crashed | No total, row found by hand |
-| New script | 412 | 409 | 3 ("NA" twice, one blank) | Total plus problems.csv |
+| Old script | 412 | Stopped at the first "NA" | Crashed | No total; bad row found by scrolling |
+| New script | 412 | 409 | 3: "NA", one blank amount, one row cut short | Total, problems.csv and fees.log |
 
-This month she fixes three rows in five minutes instead of losing half an hour.
+She fixes the three rows in five minutes instead of losing half an hour, and the log shows what happened in every past month too.
+
+For bigger analysis, data teams usually load a CSV with the pandas library's `read_csv`, which gives you a whole table to filter and group. The same traps apply there: encoding, a byte-order mark, text in a number column. Understanding the plain `csv` module first makes pandas errors much easier to read.
+
+### What you will use next
+
+- **`pathlib.Path`** for file paths: `Path("data") / "payments.csv"` builds a path that works on Windows and Linux, and `.exists()` checks before opening.
+- **`json.load(f)` and `json.dump(data, f)`** read and write JSON files, the format AI APIs and config files use.
+- **pandas** for analysis, once the data is clean enough to trust.
 
 ## Common mistakes
 
-- **Forgetting `with`.** Files can stay open or lose data.
+- **Forgetting `with`.** Files can stay open or lose data when the program crashes.
 - **Using `"w"` when you meant `"a"`.** The old content is gone for good.
+- **Writing the final file directly.** A crash halfway leaves a half-written file. Write to a temporary file and use `os.replace`.
 - **Splitting CSV lines on commas.** Use the `csv` module; quoted commas will break your split.
-- **Forgetting that CSV values are text.** Convert with `int()` or `float()` before doing maths.
+- **Reading Excel CSVs with plain `"utf-8"`.** The first column name gets a hidden `﻿` and lookups fail. Use `"utf-8-sig"`.
+- **Assuming a missing value raises `KeyError`.** In a short row, DictReader gives `None`, and `None.replace` raises `AttributeError`. Use `row.get(...) or ""`.
+- **Forgetting that CSV values are text.** Convert with `int()` or `float()` before doing maths, and check `math.isfinite` after.
+- **Using `float` for money totals.** Keep paise as integers or use `decimal`.
 - **Catching everything with a bare `except`.** Catch the specific exceptions you expect.
-- **Stopping at the first bad row.** Collect failures and continue.
+- **Stopping at the first bad row, or printing problems nobody will see.** Collect failures, continue and log them.
 
 ## Practice
 
 Watch the CS50 Python lecture on file input and output, linked below, and read the Python tutorial on errors and exceptions.
 
-1. **Totals by category.** Write a program that reads a CSV of expenses, totals them by category and writes the result to a new CSV.
-2. **Bad rows.** Add three bad rows, a missing amount, text instead of a number and a missing column, and make the program report them without crashing.
-3. **Missing file.** Make it handle a missing input file with a clear message instead of a traceback.
+1. **Totals by category.** Write a program that reads a CSV of expenses (category and amount), totals them by category and writes the result to a new CSV through a temporary file and `os.replace`.
+2. **Bad rows.** Add four bad rows: a blank amount, text instead of a number, a row cut short with no amount field at all, and `1,450` without quotes. Make the program report each with its line number and the right reason, and check that the total is unchanged.
+3. **Bad files.** Make it handle three file problems with a clear message instead of a traceback: a missing input file, an empty file, and a header without the amount column.
+4. **Excel test.** Open your CSV in Excel or LibreOffice, save it as "CSV UTF-8", and run your program with `encoding="utf-8"` and then `"utf-8-sig"`. Print `reader.fieldnames` both times and compare.
 
-**You are done when you can** process a messy CSV safely and explain why `with` and specific `except` clauses matter.
+**You are done when you can** process a messy CSV without a crash or a silently wrong total, and explain why `with`, `utf-8-sig`, specific `except` clauses and the temporary-file rename each matter.
