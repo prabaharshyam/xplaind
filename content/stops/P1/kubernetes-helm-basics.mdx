@@ -27,10 +27,10 @@ flashcards:
     a: "Gives a stable name and address that sends traffic to whichever pods are healthy."
   - q: "What are resource requests and limits?"
     a: "Requests are what a container is guaranteed; limits are the most it may use. Exceeding the memory limit kills it as OOMKilled."
-  - q: "What do liveness and readiness probes do?"
-    a: "Liveness tells Kubernetes the pod is alive; readiness tells it the pod can receive traffic."
+  - q: "What do the startup, readiness and liveness probes do?"
+    a: "Startup holds the other checks until a slow app, such as one loading a model, has started. Readiness decides if it gets traffic. Liveness restarts it if stuck."
   - q: "How do you roll back a Helm release?"
-    a: "With helm rollback, which returns to the previous release's settings and image."
+    a: "With helm rollback, which returns to the previous revision's settings and image. In Helm 4, --rollback-on-failure does this automatically when an upgrade's pods never become ready."
   - q: "Why avoid the 'latest' image tag?"
     a: "You cannot tell which version is running, so rollbacks and audits become guesswork."
   - q: "What does a PodDisruptionBudget protect?"
@@ -48,7 +48,7 @@ exercise:
     - q: "What should replace the 'latest' tag?"
       a: "A specific version tag such as classify-api:1.4.2, so rollbacks and audits know exactly what runs."
     - q: "Why did the kubectl edit fix vanish, and what is the right way?"
-      a: "Helm upgrade re-applied the chart. Put the change in the chart's values and upgrade."
+      a: "The Helm upgrade re-applied the chart, which never had the fix. Put the change in the chart's values, review it with helm diff, and upgrade."
 ask:
   - "What is the difference between a Pod, a Deployment and a Service?"
   - "How do I debug a pod that keeps restarting?"
@@ -64,109 +64,154 @@ reviewed_on: 2026-11-09
 
 ## What it is
 
-**Kubernetes** runs containers across a group of machines (a cluster). You describe what you want, such as "three copies of this image, each with 1 CPU and 2 GB of memory, reachable at this name", and Kubernetes keeps reality matching that description: it starts containers, restarts crashed ones, moves them off failed machines and spreads traffic.
+**Kubernetes** runs containers across a group of machines (a cluster). You describe what you want, such as "three copies of this image, each guaranteed half a CPU and 1 GB of memory, reachable at this name", and Kubernetes keeps reality matching that description. It starts containers, restarts crashed ones, moves them off failed machines and spreads traffic across them.
 
-**Helm** packages all the Kubernetes files for an app into a **chart** with adjustable values, so the same chart installs into staging and production with different settings.
+**Helm** packages all the Kubernetes files for an app into a **chart**: templates with blanks in them, plus a values file that fills the blanks. The same chart installs into staging and production with different settings.
 
-As an FDE you mostly work at the edge of Kubernetes: you ship an image and a chart or a few YAML files, and the client's platform team runs the cluster.
+As a forward deployed engineer (FDE) you mostly work at the edge of Kubernetes: you ship an image and a chart, the client's platform team runs the cluster, and you read what the cluster tells you when something breaks.
 
 ```flow
 Outside traffic, HTTPS -> Ingress | contracts.bank.example
-Ingress -> Service: contracts-api | a stable name; sends to ready pods only
+Ingress -> Service: contracts-api | stable name; sends only to ready pods
 Service: contracts-api -> Pod 1
 Service: contracts-api -> Pod 2
 Service: contracts-api -> Pod 3
-Deployment | 3 replicas of contracts-api:2.3.1; each pod requests 500m CPU and 1Gi, limits 1 CPU and 2Gi; probes /health and /ready -> Pod 1
-ConfigMap and Secret | settings, and the model key made by the platform team -> Pod 2
-Helm chart + values-staging.yaml or values-prod.yaml -[helm upgrade, helm rollback]-> Deployment
+Deployment | 3 replicas of contracts-api:2.3.1; probes on /health and /ready -> Pod 1
+ConfigMap and Secret | settings, and the model key the platform team creates -> Pod 2
+Helm chart plus values-prod.yaml -[helm upgrade, helm rollback]-> Deployment
 ```
 
-This lesson follows a contract-analysis API deployed to a bank's Kubernetes platform in Mumbai.
+This lesson follows one app the whole way through: `contracts-api`, a contract-analysis API deployed to a bank's Kubernetes platform in Mumbai, in the namespace `contracts`.
 
 ## How it works
 
-The core objects:
+### The core objects
 
-- **Pod**: one or more containers running together. Pods are disposable; Kubernetes replaces them freely.
-- **Deployment**: says how many pods of which image to run and how to roll out a new version (gradually, replacing a few at a time).
-- **Service**: a stable name and address that sends traffic to whichever pods are healthy right now.
-- **Ingress**: routes outside HTTP traffic to services, usually with HTTPS.
-- **ConfigMap** and **Secret**: settings and sensitive values passed to pods as environment variables or files.
-- **HorizontalPodAutoscaler**: adds or removes pods based on CPU, memory or custom metrics.
+- **Pod**: one or more containers running together. Pods are disposable; Kubernetes replaces them freely, and each new pod gets a new address.
+- **Deployment**: says how many pods of which image to run, and how to roll out a new version (a few pods at a time).
+- **Service**: a stable name and address that sends traffic to the matching pods that are ready right now.
+- **Ingress**: routes outside HTTP traffic to Services, usually with HTTPS.
+- **ConfigMap** and **Secret**: settings and sensitive values given to pods as environment variables or files.
+- **HorizontalPodAutoscaler (HPA)**: adds or removes pods based on a metric.
+- **Namespace**: a named area of the cluster. The platform team usually gives you one, and their access rules (RBAC, role-based access control) decide what you may create inside it.
 
-Each container declares **requests** (what it is guaranteed) and **limits** (the most it may use). A container that exceeds its memory limit is killed, which shows up as `OOMKilled`. **Probes** tell Kubernetes when a pod is alive (liveness) and ready for traffic (readiness); these map to the `/health` and `/ready` endpoints from the serving lesson.
+You talk to the cluster with `kubectl`: `get pods`, `describe pod`, `logs`, `rollout status`. Always pass `-n contracts` (your namespace), or you will look at the wrong place and see nothing.
 
-You interact with `kubectl`: `get pods`, `describe pod`, `logs`, `rollout status`, `rollout undo`. With Helm: `helm install`, `helm upgrade --values prod.yaml`, `helm rollback`.
+### Labels connect everything
 
-**Common pod states and what to do:**
+Objects find each other by **labels**, not by name. The Deployment stamps the label `app: contracts-api` on every pod it makes. The Service sends traffic to any pod with that label:
 
-| State | Usually means | First command |
-| --- | --- | --- |
-| Pending | No machine has room for the requests | `kubectl describe pod` for scheduling events |
-| ImagePullBackOff | Wrong image name, tag or registry access | Check the tag and the registry secret |
-| CrashLoopBackOff | The app exits on start | `kubectl logs --previous` |
-| OOMKilled | Memory limit exceeded | Measure peak memory; raise the limit or reduce use |
-| Running but not ready | Readiness probe failing | Check the `/ready` endpoint and its dependencies |
+```yaml
+apiVersion: v1
+kind: Service
+metadata: {name: contracts-api}
+spec:
+  selector: {app: contracts-api}       # must match the pod labels exactly
+  ports: [{port: 80, targetPort: 8000}] # callers use 80; the container listens on 8000
+```
 
-**Choosing requests and limits.** Measure before you set them. Run a load test with realistic inputs, including the largest documents users send, and watch memory and CPU per pod. Set requests near normal use and memory limits comfortably above the peak you saw. Too-low requests let the cluster pack pods too tightly; too-low limits kill pods on big inputs. Agree the numbers with the platform team, because they pay for the machines.
+If the selector and the labels differ by one character, nothing errors. The Service just has no endpoints (pod addresses to send to), and every request fails. `kubectl get endpointslices -n contracts -l kubernetes.io/service-name=contracts-api` showing no addresses is the tell.
 
-**Working with the platform team.** Ask early what they provide: the namespace, ingress setup, how Secrets are created, which registries are allowed, monitoring and log collection. Many platform teams have a standard chart or policies, such as required labels and resource limits, and a deploy that ignores them will be rejected.
+### Three probes, three questions
 
-**A Deployment shaped for an AI API.** Probes, resources, a safe rollout and a grace period for streams:
+Probes are small checks Kubernetes runs against each container. They map to the `/health` and `/ready` endpoints from the serving lesson.
+
+| Probe | Question it answers | If it fails | Typical setting for an AI API |
+| --- | --- | --- | --- |
+| startupProbe | Has the app finished starting? | Keep waiting, up to a limit, then restart | `/health`, period 10s, failureThreshold 30 (up to 5 minutes) |
+| readinessProbe | Should it get traffic now? | Removed from the Service; not restarted | `/ready`, period 5s |
+| livenessProbe | Is it stuck for good? | Restarted | `/health`, period 10s, failureThreshold 3 |
+
+The startup probe matters most for AI services. A pod that loads a model or a large tokenizer can take minutes to start. Without a startup probe, a liveness probe that begins after 20 seconds kills the pod before it ever finishes loading, and you get a restart loop that looks like a crash. Kubernetes runs neither liveness nor readiness checks until the startup probe has passed once. Set `failureThreshold × periodSeconds` comfortably above your slowest measured start.
+
+Keep liveness simple: "is the process responding?" If it checks the model provider, one provider outage restarts every pod at once. Put dependency checks in readiness instead.
+
+### Requests and limits
+
+Each container declares **requests** (what the scheduler reserves for it) and **limits** (the most it may use). A container that goes over its memory limit is killed, which shows as `OOMKilled`. Going over a CPU limit only slows it down (throttling), so many platform teams set a CPU request but no CPU limit. Follow their policy.
+
+Measure before you set them. Load-test with realistic inputs, including the largest documents users send, and watch memory and CPU per pod. Set requests near normal use and the memory limit comfortably above the peak. Agree the numbers with the platform team, because they pay for the machines.
+
+### A Deployment shaped for an AI API
 
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: claims-api}
+metadata: {name: contracts-api}
 spec:
   replicas: 3
   strategy:
-    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}        # never drop below 3 during a rollout
-  selector: {matchLabels: {app: claims-api}}
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}  # add a new pod before removing an old one
+  selector: {matchLabels: {app: contracts-api}}
   template:
-    metadata: {labels: {app: claims-api}}
+    metadata: {labels: {app: contracts-api}}
     spec:
-      terminationGracePeriodSeconds: 120                    # longer than the longest streamed answer
+      terminationGracePeriodSeconds: 120              # longer than the longest streamed answer
       containers:
         - name: api
-          image: registry.example.in/claims-api:3f9c2e1
+          image: registry.example.in/contracts-api:2.3.1
           ports: [{containerPort: 8000}]
-          envFrom: [{secretRef: {name: claims-api-secrets}}]
+          envFrom: [{secretRef: {name: contracts-api-secrets}}]
           resources:
-            requests: {cpu: "500m", memory: "768Mi"}
-            limits: {memory: "1536Mi"}
+            requests: {cpu: "500m", memory: "1Gi"}
+            limits: {memory: "2Gi"}
+          startupProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 10
+            failureThreshold: 30                      # allow up to 5 minutes to load
           readinessProbe:
             httpGet: {path: /ready, port: 8000}
             periodSeconds: 5
           livenessProbe:
             httpGet: {path: /health, port: 8000}
-            initialDelaySeconds: 20
             periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop: {exec: {command: ["sleep", "10"]}}  # let the Service stop sending first
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
-metadata: {name: claims-api}
+metadata: {name: contracts-api}
 spec:
-  minAvailable: 2
-  selector: {matchLabels: {app: claims-api}}
+  minAvailable: 2                                     # node maintenance leaves at least 2 running
+  selector: {matchLabels: {app: contracts-api}}
 ```
 
-**Autoscaling.** Scale on CPU to start; for AI APIs that mostly wait on model calls, a custom metric such as in-flight requests per pod tracks load better:
+With 3 replicas, `maxUnavailable: 0` and `maxSurge: 1`, a rollout briefly runs 4 pods and never fewer than 3 ready ones. With `maxUnavailable: 1` and only 2 replicas, a rollout drops you to half your capacity.
+
+### Shutting down without cutting off answers
+
+When a pod is replaced, two things happen at about the same time: Kubernetes starts removing it from the Service, and it sends the container a SIGTERM signal. A long grace period alone does not save streamed answers. You need all three:
+
+1. **A preStop sleep** of a few seconds, so the pod leaves the Service before it stops accepting requests. (The sleep needs a `sleep` binary in the image; very slim images may lack it.)
+2. **SIGTERM handling in the app**: stop taking new requests, finish open ones, then exit. Uvicorn does this, but only if it receives the signal: start it directly, not from a shell script that swallows SIGTERM.
+3. **A grace period** longer than the preStop sleep plus your longest answer. After it, Kubernetes kills the container anyway.
+
+### Autoscaling: CPU is often the wrong signal
+
+An API that mostly waits on a model provider uses little CPU even when it is overloaded, so a CPU-based HPA never scales it. A better signal is in-flight requests per pod. The HPA cannot read that by itself: the cluster needs an extra component that turns your app's metrics into something the HPA understands, usually **Prometheus Adapter** or **KEDA**. Ask the platform team which one they run. With KEDA it looks like this:
 
 ```yaml
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata: {name: claims-api}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: contracts-api}
 spec:
-  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: claims-api}
-  minReplicas: 3
-  maxReplicas: 12
-  metrics:
-    - type: Resource
-      resource: {name: cpu, target: {type: Utilization, averageUtilization: 65}}
+  scaleTargetRef: {name: contracts-api}
+  minReplicaCount: 3
+  maxReplicaCount: 12
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: sum(http_requests_in_flight{app="contracts-api"})  # a metric your app exports
+        threshold: "8"                                # aim for about 8 open requests per pod
 ```
 
-**GPU workloads.** A model server pod asks for GPUs explicitly and is allowed onto the GPU nodes:
+KEDA creates the HPA for you. The threshold of 8 is an example: find yours by load testing one pod until latency starts to climb.
+
+### GPU workloads
+
+A model server pod asks for GPUs explicitly and is allowed onto the GPU nodes:
 
 ```yaml
       containers:
@@ -177,21 +222,77 @@ spec:
         - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
 ```
 
-Model weights belong on a persistent volume or a pre-warmed cache, not downloaded on every pod start, or scaling up takes many minutes.
+Keep model weights on a persistent volume or a pre-warmed cache, not downloaded on every pod start, or scaling up takes many minutes.
 
-**Helm values per environment.** Keep the templates once and the differences small:
+### Inside a Helm chart
+
+A chart is a folder:
+
+```text
+contracts-api/
+  Chart.yaml            # chart name and version
+  values.yaml           # defaults
+  values-staging.yaml   # only what differs in staging
+  values-prod.yaml      # only what differs in production
+  templates/
+    deployment.yaml
+    service.yaml
+    ingress.yaml
+    pdb.yaml
+```
+
+A template is the YAML above with blanks that Helm fills from the values:
+
+```yaml
+# templates/deployment.yaml (part)
+spec:
+  replicas: {{ .Values.replicas }}
+  template:
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+```
 
 ```yaml
 # values-prod.yaml
 replicas: 3
-image: {tag: 3f9c2e1}
-resources: {requests: {cpu: 500m, memory: 768Mi}, limits: {memory: 1536Mi}}
-hpa: {min: 3, max: 12}
+image: {tag: "2.3.1"}
+resources: {requests: {cpu: 500m, memory: 1Gi}, limits: {memory: 2Gi}}
 ```
 
-`helm upgrade --install claims-api ./chart -f values-prod.yaml --atomic --timeout 10m` rolls back automatically if the new pods never become ready.
+Values files are merged in order, later ones winning, so `-f values-prod.yaml` overrides only what it names. Never put a secret in a values file; values end up in Git. Reference a Secret the platform team creates.
 
-**Try it in your browser.** Check a Deployment for missing probes and limits before you apply it. Edit the YAML.
+**Preview before you change anything.** `helm template contracts-api ./contracts-api -f values-prod.yaml` prints the final YAML without touching the cluster, so you can read exactly what `{{ .Values.image.tag }}` became. The `helm diff` plugin (installed separately) shows what an upgrade would change against what is running now. Read the diff before every production upgrade.
+
+**Deploy and roll back.** This lesson assumes Helm 4, released in November 2025:
+
+```bash
+helm upgrade --install contracts-api ./contracts-api -n contracts \
+  -f values-prod.yaml --rollback-on-failure --timeout 10m
+helm history contracts-api -n contracts
+helm rollback contracts-api -n contracts      # back to the previous revision
+```
+
+`--rollback-on-failure` waits for the new pods to become ready and rolls back by itself if they do not within the timeout. Helm 3 called this flag `--atomic`. Helm 4 still accepts `--atomic` but prints a deprecation warning, which can fail a strict CI pipeline. New pods start one at a time, so set `--timeout` above replicas × start-up time, or Helm gives up mid-rollout.
+
+### Working with the platform team
+
+Ask early what they provide and enforce: your namespace and what RBAC lets you create in it; network policies (rules for which pods may talk to which, often "deny all" until you ask); how Secrets are created; which image registries are allowed; the ingress set-up; and monitoring and log collection. Many teams have a standard chart and admission policies, such as required labels, resource limits and no `latest` tags. A deploy that ignores them is rejected at apply time.
+
+### Pod states and the first command
+
+| Pod state | Usually means | First command |
+| --- | --- | --- |
+| Pending | No machine has room for the requests, or no GPU node fits | `kubectl describe pod` for scheduling events |
+| ImagePullBackOff | Wrong image name or tag, or no registry access | Check the tag and the registry secret |
+| CrashLoopBackOff | The app exits on start, or liveness kills it while loading | `kubectl logs --previous`; check for a startup probe |
+| OOMKilled | Memory limit exceeded | Measure peak memory; raise the limit or reduce use |
+| Running, not Ready | Readiness probe failing | Check `/ready` and its dependencies |
+| Ready, no traffic | Service selector does not match pod labels | `kubectl get endpointslices` for the Service |
+
+**Try it in your browser.** Check a Deployment for missing probes and limits before you apply it. Edit the YAML and run it again.
 
 ```python
 import yaml
@@ -203,74 +304,86 @@ spec:
     spec:
       containers:
         - name: api
-          image: registry.example.in/claims-api:latest
+          image: registry.example.in/contracts-api:latest
           resources: {requests: {cpu: 500m}}
+          livenessProbe: {httpGet: {path: /health, port: 8000}, initialDelaySeconds: 20}
 """)
 spec = deployment["spec"]
 if spec.get("replicas", 1) < 2:
     print("fewer than 2 replicas: one restart takes the service down")
 for c in spec["template"]["spec"]["containers"]:
-    if c["image"].endswith(":latest"): print(f"{c['name']}: pin the image tag")
-    if "readinessProbe" not in c: print(f"{c['name']}: add a readiness probe")
-    if "limits" not in c.get("resources", {}): print(f"{c['name']}: set a memory limit")
+    name = c["name"]
+    if c["image"].endswith(":latest") or ":" not in c["image"].split("/")[-1]:
+        print(f"{name}: pin the image tag")
+    if "readinessProbe" not in c:
+        print(f"{name}: add a readiness probe")
+    if "livenessProbe" in c and "startupProbe" not in c:
+        print(f"{name}: add a startup probe, or liveness may kill it while the model loads")
+    if "memory" not in c.get("resources", {}).get("limits", {}):
+        print(f"{name}: set a memory limit")
 ```
 
 ## A worked example
 
-You deploy a contract-analysis API for a Mumbai bank on its Kubernetes platform. The platform team gives you a namespace and asks for a Helm chart.
+The bank's platform team gives you the namespace `contracts` and asks for a Helm chart. Your `values-prod.yaml` is the one shown above: 3 replicas, requests of 500m CPU and 1Gi, a memory limit of 2Gi, image tag `2.3.1`, and a reference to a Secret holding the model key that the platform team creates.
 
-Your chart's `values-prod.yaml` sets 3 replicas, requests of 500m CPU and 1Gi memory, limits of 1 CPU and 2Gi, the image tag `contracts-api:2.3.1`, the ingress host and a reference to a Secret holding the model key (the platform team creates the Secret; your chart never contains its value).
-
-After `helm upgrade`, two of three pods keep restarting. You check:
+Version 2.4.0 adds a larger tokenizer and a new PDF library. You run `helm diff`, see only the image tag change, and upgrade. The first new pod becomes ready and takes traffic, so one old pod is removed, but new pods restart each time a large contract arrives. They end up in CrashLoopBackOff, the rollout stalls, the timeout passes, and `--rollback-on-failure` returns everything to 2.3.1. Because `maxUnavailable` is 0, old pods were removed only as new ones became ready, so most requests still reached 2.3.1 pods; only the large-contract requests that hit new pods failed. Now you find out why:
 
 ```bash
 kubectl get pods -n contracts
-kubectl describe pod contracts-api-7d9c-xk2lp -n contracts   # Last State: OOMKilled
+kubectl describe pod contracts-api-7d9c-xk2lp -n contracts   # Last State: Terminated, Reason: OOMKilled
 kubectl logs contracts-api-7d9c-xk2lp -n contracts --previous
 ```
 
-`OOMKilled`: the new version loads a larger tokenizer and a PDF library that peak at 2.4 GB on big contracts. You roll back with `helm rollback contracts-api` so users are unaffected, raise the limit to 3Gi after agreeing it with the platform team, and add a test with a 300-page contract to CI so the next memory jump is caught before deploy.
+The reason is `OOMKilled`, and the logs stop while a large contract is being parsed. You load-test 2.4.0 on staging with the largest contracts the bank sends. Suppose memory peaks at 2.4 GB on a 300-page contract. That is above the 2Gi limit (about 2.1 GB), so the kernel killed the container.
 
-| Step | Command or change |
-| --- | --- |
-| Spot the restarts | `kubectl get pods -n contracts` |
-| Find the reason | `kubectl describe pod ...` showed OOMKilled |
-| Protect users | `helm rollback contracts-api` |
-| Fix | Memory limit raised to 3Gi, agreed with the platform team |
-| Prevent | A 300-page contract test added to CI |
+| Step | Command or change | Why |
+| --- | --- | --- |
+| Preview | `helm diff` before upgrading | Confirm only the image tag changes |
+| Contain | `--rollback-on-failure`, maxUnavailable 0 | Only a few requests hit the broken pod |
+| Diagnose | `kubectl describe pod`, `logs --previous` | OOMKilled during a large parse |
+| Measure | Staging load test with the largest contracts | Peak of about 2.4 GB, above the limit |
+| Fix | Memory limit 3Gi, request 1.5Gi, agreed with the platform team | Room above the peak |
+| Prevent | A 300-page contract test in CI that records peak memory | The next memory jump is caught before deploy |
+
+Raising the limit is the quick fix. If 3Gi per pod is too expensive, parsing the PDF page by page instead of whole is often the lasting one.
 
 ## Common mistakes
 
-- **No resource requests or limits.** Pods get squeezed or squeeze others. Always set both, from measurements.
-- **Readiness probe missing.** Traffic reaches pods still loading models and users see errors after every deploy.
-- **Secrets in the chart.** Values files end up in Git. Reference Secrets managed by the platform.
-- **Using `latest` as the image tag.** Rollbacks and audits become guesswork.
-- **Fixing things with kubectl edit in production.** The next Helm upgrade reverts it. Change the chart.
-- **maxUnavailable above zero with few replicas**, so a rollout drops capacity.
-- **A short termination grace period**, which cuts off streamed answers on every deploy.
-- **Downloading model weights at pod start**, making scale-up slow.
+- **No resource requests or memory limit.** Pods get squeezed, or squeeze others. Set both, from measurements.
+- **No readiness probe.** Traffic reaches pods still loading models, and users see errors after every deploy.
+- **A liveness probe with no startup probe on a slow-loading model.** Liveness kills the pod mid-load, and it loops in CrashLoopBackOff.
+- **A liveness probe that checks dependencies.** One provider outage restarts every pod at once.
+- **A Service selector that does not match the pod labels.** No error, no endpoints, no traffic.
+- **Secrets in the chart.** Values files end up in Git. Reference Secrets the platform manages.
+- **Using `latest` as the image tag.** You cannot tell which version runs, so rollbacks and audits become guesswork.
+- **Fixing things with `kubectl edit` in production.** The next Helm upgrade reverts it, and nobody has a record. Change the chart.
+- **maxUnavailable above zero with few replicas.** A rollout drops capacity.
+- **Relying on a long grace period alone for streams.** Without a preStop sleep and SIGTERM handling, answers are still cut off on deploy.
+- **Scaling an API that waits on a model provider by CPU.** CPU stays low while requests pile up.
 
 ## When you do not need Kubernetes
 
 - **A few services with modest traffic**: serverless containers (Cloud Run, Container Apps, ECS on Fargate) are simpler.
-- **A small team without platform engineers**, where the cluster becomes the main job.
+- **A small team without platform engineers**, where running the cluster becomes the main job.
 - **Prototypes and pilots**, unless the client's platform team already runs a cluster for you.
 
 ## From demo to production
 
 - **Set requests and limits from load tests**, and alert on OOMKilled pods.
-- **Use readiness and liveness probes** that check what they claim.
 - **Protect capacity** with maxUnavailable 0 and a PodDisruptionBudget.
-- **Deploy with `helm upgrade --atomic`** and keep rollback one command.
+- **Preview with `helm diff`, deploy with `--rollback-on-failure`**, and keep rollback one command.
+- **Handle SIGTERM and add a preStop sleep** so deploys do not cut off answers.
 - **Cache model weights** on volumes for GPU workloads.
 
 ## Practice
 
 Do the Kubernetes basics tutorial and Helm's quickstart. A free local cluster (kind, minikube or Docker Desktop's) is enough.
 
-1. Deploy your containerised FastAPI app with a Deployment, a Service and readiness and liveness probes on `/ready` and `/health`.
-2. Package it as a Helm chart with separate values for "staging" (1 replica) and "prod" (3 replicas).
+1. Deploy your containerised FastAPI app with a Deployment, a Service, and startup, readiness and liveness probes on `/health` and `/ready`. Break the Service selector on purpose and watch its endpoint slice go empty.
+2. Package it as a Helm chart with separate values for "staging" (1 replica) and "prod" (3 replicas). Run `helm template` with each and compare the output.
 3. Set a memory limit too low on purpose, watch the pod get `OOMKilled`, read why with `kubectl describe`, then fix it and roll out again.
-4. Deploy with maxUnavailable 0 and a PodDisruptionBudget, run a load test during a rollout, and confirm no request failed.
+4. Add a 60-second sleep to your app's start-up. See liveness kill it without a startup probe, then add one and see it start cleanly.
+5. Deploy with maxUnavailable 0, a preStop sleep and a PodDisruptionBudget, run a load test during a rollout, and confirm no request failed.
 
-**You are done when you can** deploy, upgrade and roll back your app with Helm and explain from `kubectl describe` why a pod is not running.
+**You are done when you can** deploy, upgrade and roll back your app with Helm, read a chart's templates and values, and explain from `kubectl describe` why a pod is not running or not getting traffic.
