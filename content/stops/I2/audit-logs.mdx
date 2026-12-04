@@ -23,29 +23,29 @@ flashcards:
   - q: "What events should an AI system audit?"
     a: "Sign-ins, questions and answers or references to them, documents retrieved, tool actions, approvals and rejections, configuration changes and admin actions."
   - q: "What fields should every audit event have?"
-    a: "Timestamp with time zone, actor, action, target, outcome, a request or trace id, and the app, prompt and model versions in force."
+    a: "An ISO 8601 timestamp with offset (such as +05:30), the verified actor, action, target, outcome, request and trace ids, the app, prompt and model versions, and before and after values for edits."
   - q: "What must never be in an audit log?"
     a: "Passwords, tokens and full card numbers. Personal data is usually stored as ids or hashes, with full text in a more restricted store."
   - q: "How do you make audit logs tamper-resistant?"
-    a: "Write them to an append-only store that application code cannot edit or delete, restrict who can read them, and log access to the log itself."
+    a: "Prevent changes with an insert-only store the app cannot edit, and detect changes with a hash chain whose latest hash is copied outside. Restrict and log reads."
   - q: "Why use the identity from single sign-on?"
     a: "So the actor is verified, not a name the user typed, which makes the record trustworthy."
   - q: "How does the DPDP Act affect audit logs?"
-    a: "Personal data must not be kept longer than needed, so define retention and store personal details separately with shorter retention where possible."
+    a: "Personal data must not be kept longer than needed and may have to be erased. Keep ids in the log and details elsewhere, or encrypt per person and delete the key (crypto-shredding)."
   - q: "What is a hash chain in an audit log?"
-    a: "Each event stores a hash of the previous event. Editing or deleting any past event breaks every hash after it, so tampering is detectable."
+    a: "Each event stores a hash of its own fields plus the previous hash. Editing or deleting a past event breaks every later hash. Appends must take turns, or the chain forks."
   - q: "How can Postgres make an audit table insert-only?"
-    a: "Grant the app only INSERT and SELECT, and add a trigger that raises an error on UPDATE or DELETE, so even mistakes cannot change history."
+    a: "A separate owner role, INSERT and SELECT only for the app, and triggers that block UPDATE, DELETE and TRUNCATE. An owner can still disable triggers, so add a hash chain."
 exercise:
   title: "Write the audit events"
   setup: "A hospital in Lucknow uses an AI assistant to draft insurance pre-authorisation letters. Dr Rao (user id doc-118) asks for a draft for patient P-5521 at 10:15 IST; the assistant retrieves the patient's admission note and the insurer's policy document; it drafts a letter; at 10:40 the billing manager (user id bil-007) edits the amount and approves sending it."
   questions:
     - q: "How many audit events should this produce, and what are they?"
-      a: "At least four: Dr Rao's request, the retrieval of two documents, the draft proposal, and the billing manager's edit and approval."
+      a: "Five: Dr Rao's request, the retrieval of two documents, the draft, the billing manager's edit with old and new amount, and the approval."
     - q: "How should the agent's actions be attributed?"
       a: "As 'agent on behalf of doc-118', so it is clear the AI acted for Dr Rao, not on its own."
     - q: "What should the retrieval event record, and what should it not?"
-      a: "Document ids and versions, such as the policy document version. Not the full medical note text; link to it by id in a restricted store."
+      a: "Document ids and versions, such as the policy version. Not the medical note text; link to it by id in a restricted store with shorter retention."
     - q: "Why record the prompt and model versions?"
       a: "If the letter is later disputed, you can show exactly which prompt and model produced the draft, and whether they have changed since."
 code_task:
@@ -133,163 +133,251 @@ ask:
 explain_in_interview:
   answer: "An audit log is a record of significant events for accountability: who did what, when, to which data, and with what result. Unlike application logs for debugging, it must be complete, consistent, tamper-resistant and kept for a defined period. For an AI system, each event records the verified user, the question or a reference to it, documents retrieved, tool actions, approvals, and the prompt and model versions in force. For example, a cooperative bank in Kochi can show its ombudsman how an AI-assisted loan decision was made. The trade-off is personal data: often you store ids and hashes, and keep full text in a restricted store with shorter retention."
   follow_up: "How do you make an audit log tamper-resistant?"
-  follow_up_answer: "Write events to an append-only store that application code cannot edit or delete, such as write-once storage with retention locks, a managed audit service, or an insert-only database table. Restrict who can read it and log access to the log itself."
+  follow_up_answer: "Two layers. Prevent: an insert-only table owned by a separate role, with triggers against UPDATE, DELETE and TRUNCATE, plus daily exports to write-once storage. Detect: a hash chain, verified nightly, with the latest hash copied where administrators cannot write. Restrict who can read the log and record every read."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
 ---
-
 ## What it is
 
-An **audit log** is a record of significant events: who did what, when, to which data, and with what result. It differs from application logs and traces:
+An **audit log** is a record of significant events: who did what, when, to which data, and with what result. It answers accountability questions, such as "Who asked the assistant about account 4471 on 3 March, what did it show them, and did anyone approve the refund?"
 
-- **Application logs** help engineers debug. They are noisy, short-lived and may change format freely.
-- **Traces** show the internal steps of a request in detail, for engineering and quality work.
-- **Audit logs** answer accountability questions: "Who asked the assistant about account 4471 on 3 March, what did it show them and did anyone approve the refund?" They must be complete, consistent, protected from tampering and kept for a defined period.
+Teams often confuse it with two other kinds of record:
 
-For AI systems, audit events usually include sign-ins and every question and answer, or a reference to them. They also cover documents retrieved, tool actions taken, approvals and rejections, configuration changes (prompt, model, permissions) and admin actions.
+- **Application logs** help engineers debug. They are noisy, short-lived and change format whenever the code changes.
+- **Traces** show every internal step of one request (each model call, each retrieval, each tool call) for engineering and quality work.
+- **Audit logs** are for compliance teams, auditors, regulators and disputes. They must be complete, have a fixed shape, be protected from tampering and be kept for an agreed period.
 
 | | Application logs | Traces | Audit logs |
 |---|---|---|---|
-| For | Engineers | Quality and debugging | Compliance and disputes |
-| What they hold | Noisy, short lines whose format changes | Every internal step of a request | Who did what, when, to what, and the result |
-| Shape | Free text | Spans | Fixed shape, append-only |
-| Kept for | Days | Weeks | Years, per policy |
+| Read by | Engineers | Engineers and quality reviewers | Compliance, auditors, regulators |
+| Shape | Free text, changes often | Nested spans per request | Fixed schema, append-only |
+| Can it be edited or dropped? | Yes, rotated freely | Yes, often sampled | No: every event, never changed |
+| Kept for | Days to weeks | Weeks | Years, per policy and law |
+
+The three are linked, not merged. The audit event holds a request id and a trace id, so an investigator can move from "the manager approved this" to the full trace of how the AI reached its proposal, while that trace still exists.
 
 ```flow
 dir: LR
-title: Linked by request id and trace id
-Application logs -[request id]-> Traces
-Traces -[trace id]-> Audit logs
+title: One request, three records
+User request -> Application logs | debugging, days
+User request -> Trace | every step, weeks
+User request -> Audit event | accountability, years
+Audit event -[trace id]-> Trace
 ```
+
+For an AI system, audit events usually cover: sign-ins, each question and answer (or a reference to them), documents retrieved, tool actions taken, approvals and rejections, configuration changes (prompt, model, permissions) and admin actions.
 
 This lesson follows a cooperative bank in Kochi that must explain to its ombudsman how an AI-assisted loan decision was made.
 
 ## How it works
 
-**A fixed event shape.** Each event records a timestamp in a stated time zone and the actor: a user id, a service, or "agent on behalf of user X". It also records the action, the target (document or record ids), the outcome, a request or trace id that links to details, and the app, prompt and model versions in force.
+### A fixed event shape
 
-**What not to record.** Never log passwords, tokens or full card numbers. Decide deliberately about personal data: often you store ids and hashes in the audit log, and keep full text in a separate, more restricted store with a shorter retention, linked by id. Follow the client's retention policy and the law; India's DPDP Act requires that personal data is not kept longer than needed.
-
-**Tamper resistance.** Write audit events to an append-only store that application code cannot edit or delete: a write-once storage bucket with retention locks, a managed audit service, or a separate log account. Restrict who can read the log, and log access to the log itself.
-
-**Make it queryable.** Investigations need answers in minutes: "all actions on this customer record in March", "every refund the agent proposed that a person approved". Store events in a format your client's tools can search.
-
-**Clock and identity.** Use synchronised clocks and the verified identity from sign-on, never a name the user typed.
-
-**An audit event, field by field:**
+Every event has the same fields. A fixed shape is what lets an investigator ask one query across five years of data.
 
 | Field | Example | Why |
 | --- | --- | --- |
-| Timestamp | `2026-05-03 11:02:14 IST` | When, in a stated time zone |
-| Actor | `user=emp-2213` or `agent (on behalf of emp-2213)` | Who, verified through sign-on |
-| Action | `ask`, `retrieve`, `propose`, `approve` | What happened |
-| Target | `customer=CUST-4471`, document ids | To what |
+| Timestamp | `2026-05-03T11:02:14+05:30` | When, in ISO 8601 with the offset, so any tool can parse it |
+| Actor | `emp-2213` or `agent (on behalf of emp-2213)` | Who, taken from the verified sign-on identity |
+| Action | `ask`, `retrieve`, `propose`, `edit`, `approve` | What happened, from a short fixed list |
+| Target | `customer=CUST-4471`, document ids and versions | To what |
 | Outcome | `success`, `rejected`, `error` | With what result |
-| Links | `request=req-88a1 trace=tr-71f0` | Where to find details |
-| Versions | `prompt=v12 model=...` | What configuration produced it |
+| Links | `request=req-88a1 trace=tr-71f0` | Where to find the details |
+| Versions | `app=4.2 prompt=v12 model=...` | Which configuration produced it |
+| Detail | `{"old_amount_inr": 180000, "new_amount_inr": 145000}` | Action-specific facts, such as before and after values |
 
-**Retention and access in practice.** Agree retention with the client's compliance team before launch. For example, keep audit events for eight years to match financial record rules, full question and answer text for 180 days in a restricted store, and application logs for 30 days. Give read access to the audit log to a small named group, such as compliance and security, not to the whole engineering team, and review that list every quarter.
+Three rules make the fields trustworthy:
 
-**An insert-only table in Postgres.** Permissions plus a trigger, so neither the app nor a careless admin script can rewrite history:
+- **Write the time zone offset.** Write `+05:30`, not "IST". The text "IST" also stands for Irish and Israel Standard Time, and many tools cannot parse it. Show IST in human reports; store the offset in the data.
+- **Use the verified identity** from single sign-on, never a name the user typed.
+- **Attribute agent actions.** An AI agent never acts alone in the log. Record "agent on behalf of emp-2213", and record the human who approved, as a separate event.
+
+When a person changes something, record the **before and after values**. "Manager edited the amount" is useless in a dispute; "amount changed from 1,80,000 to 1,45,000 rupees" settles it.
+
+### What not to record
+
+Never log passwords, tokens, one-time codes or full card numbers. Decide deliberately about personal data. The usual pattern is:
+
+- The audit log holds **ids, versions and hashes**: `customer=CUST-4471`, `doc=policy-restructuring-v6`.
+- Full question and answer text, which often contains names, health details or account numbers, goes to a **separate restricted store** with shorter retention, linked by request id.
+
+This matters because the audit log is kept for years and read by many investigators. Every piece of personal data in it is a liability for all those years.
+
+### Immutability versus the right to erasure
+
+Here is a real conflict. The audit log must never change, but India's Digital Personal Data Protection (DPDP) Act says personal data should not be kept longer than its purpose needs, and people can ask for their data to be erased. Experts resolve it in four ways:
+
+1. **References, not content.** If the log holds only `CUST-4471`, the person's details live in the customer system, and erasure happens there. The audit row stays, but it no longer points to a named person.
+2. **Crypto-shredding.** Where some personal fields must sit in the log, encrypt them with a key for that one person, kept in a key management service. To erase, delete the key. The encrypted bytes stay in the row, so the hash chain (below) still verifies, but nobody can read them again.
+3. **Retention the law requires.** The Act allows keeping data that another law requires you to keep. A lender bound by money-laundering rules keeps transaction records for the required period and erases the rest.
+4. **Legal hold.** While a dispute, investigation or regulator inquiry is open, deletion of the related records is paused, even if the normal retention period ends. Build this as a flag your deletion job checks, not as a manual promise.
+
+Retention periods come from law and the client's policy, so agree them with the client's compliance and legal team before launch. Two examples of rules they will mention: banks and other reporting entities must keep transaction records for at least five years under the Prevention of Money Laundering Act, and the DPDP Rules 2025 set a minimum one-year retention of certain personal data and logs for specified purposes (that rule takes effect in 2027). Sector regulators such as RBI and IRDAI add their own rules; let the client's lawyers name the exact periods.
+
+A typical agreed plan looks like this, for example: audit events for eight years, full question and answer text for 180 days in a restricted store, traces for 30 days, application logs for 14 days.
+
+### Making the log tamper-resistant
+
+There are two separate goals, and you need both:
+
+- **Prevent** changes by the application and by accidents: permissions and triggers.
+- **Detect** deliberate changes by someone powerful, such as a database administrator: a hash chain whose latest hash is copied somewhere they cannot write.
+
+```flow
+title: Prevent, then detect
+App writes event -> Insert-only table | app role cannot update or delete
+Insert-only table -> Hash chain | each row holds the previous hash
+Hash chain -> Nightly verify
+Nightly verify -> Latest hash copied off-site | separate account or timestamp service
+Insert-only table -> Daily export to write-once storage
+```
+
+**An insert-only table in Postgres.** The table belongs to a separate owner role. The application role gets only INSERT and SELECT. Triggers block UPDATE, DELETE and TRUNCATE.
 
 ```sql
+-- Run as an admin; the table is owned by audit_owner, not by the app.
 CREATE TABLE audit_events (
   id bigserial PRIMARY KEY,
-  at timestamptz NOT NULL DEFAULT now(),
+  at timestamptz NOT NULL,
   actor text NOT NULL, action text NOT NULL, target text,
-  outcome text NOT NULL, request_id text, versions jsonb,
-  detail jsonb, prev_hash text, hash text NOT NULL
+  outcome text NOT NULL, request_id text, versions jsonb, detail jsonb,
+  prev_hash text, hash text NOT NULL
 );
+ALTER TABLE audit_events OWNER TO audit_owner;
 
 CREATE FUNCTION audit_no_change() RETURNS trigger AS $$
 BEGIN
   RAISE EXCEPTION 'audit_events is append-only';
 END $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER audit_lock BEFORE UPDATE OR DELETE ON audit_events
+CREATE TRIGGER audit_no_rewrite BEFORE UPDATE OR DELETE ON audit_events
   FOR EACH ROW EXECUTE FUNCTION audit_no_change();
+CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON audit_events
+  FOR EACH STATEMENT EXECUTE FUNCTION audit_no_change();
 
+REVOKE ALL ON audit_events FROM PUBLIC;
 GRANT INSERT, SELECT ON audit_events TO app;
 GRANT USAGE ON SEQUENCE audit_events_id_seq TO app;
 ```
 
-**A hash chain in code.** Each event includes the hash of the one before, so a changed or missing row shows up when you verify:
+Two details catch people out. Row triggers do not fire on TRUNCATE, which is why there is a separate statement trigger. And the table owner or a superuser can still disable triggers. So this stops the application and careless scripts, not a determined administrator. The hash chain is what catches that.
+
+**A hash chain.** Each row stores a SHA-256 hash of its own fields plus the previous row's hash. Change or delete any row and every hash after it stops matching.
 
 ```python
 import hashlib, json
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from psycopg.types.json import Jsonb  # psycopg 3
+
+FIELDS = ("at", "actor", "action", "target", "outcome", "request_id", "versions", "detail")
+
+def canonical(event):
+    # Hash exactly what can be read back: time in UTC to the microsecond.
+    body = {k: event.get(k) for k in FIELDS}
+    body["at"] = event["at"].astimezone(timezone.utc).isoformat(timespec="microseconds")
+    return json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 def event_hash(event, prev_hash):
-    body = json.dumps({k: event[k] for k in sorted(event) if k not in ("hash", "prev_hash")},
-                      sort_keys=True, default=str, ensure_ascii=False)
-    return hashlib.sha256((prev_hash or "").encode() + body.encode()).hexdigest()
+    return hashlib.sha256(((prev_hash or "") + canonical(event)).encode()).hexdigest()
 
-def append(db, event):
-    with db.transaction():
-        last = db.fetchone("SELECT hash FROM audit_events ORDER BY id DESC LIMIT 1 FOR UPDATE")
-        prev = last[0] if last else None
+def append(conn, event):
+    event["at"] = datetime.now(ZoneInfo("Asia/Kolkata"))   # set by the app, not by DEFAULT now()
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(7001)")  # one writer at a time
+        row = conn.execute("SELECT hash FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
+        prev = row[0] if row else None
         event["prev_hash"], event["hash"] = prev, event_hash(event, prev)
-        db.insert("audit_events", event)
+        conn.execute(
+            "INSERT INTO audit_events (at, actor, action, target, outcome, request_id,"
+            " versions, detail, prev_hash, hash) VALUES (%(at)s, %(actor)s, %(action)s,"
+            " %(target)s, %(outcome)s, %(request_id)s, %(versions)s, %(detail)s,"
+            " %(prev_hash)s, %(hash)s)",
+            {**event, "versions": Jsonb(event.get("versions")), "detail": Jsonb(event.get("detail"))})
 
-def verify(rows):
+def verify(rows):                        # rows ordered by id
     prev = None
-    for r in rows:                                 # ordered by id
+    for r in rows:
         if r["prev_hash"] != prev or event_hash(r, prev) != r["hash"]:
             return f"chain broken at event {r['id']}"
         prev = r["hash"]
     return "ok"
 ```
 
-Run `verify` nightly and copy the latest hash somewhere the application cannot write, such as a separate account or a daily email to compliance. Then even someone with database access cannot quietly rewrite the chain.
+Why it is written this way:
 
-**Write-once storage for exports.** Cloud object stores can lock objects against deletion for a retention period (for example S3 Object Lock in compliance mode). Export audit events there daily as compressed files. This also keeps the main database small.
+- **A fixed field list.** The hash covers the same named fields at write time and at check time. The database fills in `id` only after the hash is computed, so `id` is left out. If `at` came from `DEFAULT now()`, the app would not know it when hashing, so the app sets it.
+- **Hash what you read back.** Postgres returns `at` as a time in the session's time zone, and `jsonb` may reorder keys. Converting time to UTC and sorting keys makes the bytes identical both ways. Keep `detail` values to strings and whole numbers; decimals can come back in a different form and break the hash.
+- **The advisory lock.** Without it, two requests can read the same "last hash" at the same moment and both link to it, and the chain forks. `SELECT ... FOR UPDATE` on the last row does not prevent this in Postgres's default isolation level. The transaction-level advisory lock makes appends take turns. The cost is that appends run one at a time. That suits most audit volumes; if it becomes a bottleneck, keep one chain per day or per tenant.
 
-**Queries investigators need, ready in advance.**
+**Anchor the latest hash outside.** Run `verify` every night. Then copy the latest hash somewhere the database administrators cannot write: a separate cloud account, a daily email to compliance, or a trusted timestamping service (RFC 3161). An administrator who rewrites rows would have to recompute every later hash, and the copy outside would no longer match.
+
+**Write-once storage for exports.** Cloud object stores can lock objects against deletion for a retention period, for example S3 Object Lock in compliance mode, where not even the account's root user can delete an object early. Export audit events there daily as compressed files. This also keeps the main database small.
+
+### Access and investigation
+
+**Restrict and record reads.** Give read access to a small named group, such as compliance and security, not the whole engineering team, and review the list every quarter. Reading the audit log is itself an event: who searched for which customer, and when.
+
+**Write investigation queries in advance.** Investigations need answers in minutes, not a week of SQL during an incident.
 
 ```sql
--- Everything that touched one customer in a date range, in IST:
-SELECT at AT TIME ZONE 'Asia/Kolkata', actor, action, outcome, request_id
+-- Everything that touched one customer in March, shown in IST:
+SELECT at AT TIME ZONE 'Asia/Kolkata' AS at_ist, actor, action, outcome, request_id
 FROM audit_events WHERE target = 'customer=CUST-4471'
   AND at >= '2026-03-01 00:00+05:30' AND at < '2026-04-01 00:00+05:30' ORDER BY at;
 
--- Agent proposals approved by one manager:
-SELECT a.at, a.target, a.detail->>'amount_inr' AS amount
-FROM audit_events a WHERE a.action = 'approve' AND a.actor = 'emp-1180' ORDER BY a.at;
+-- Approvals by one manager, with the seconds between AI proposal and approval:
+SELECT ap.at, ap.target, ap.at - pr.at AS time_to_approve
+FROM audit_events ap JOIN audit_events pr
+  ON pr.request_id = ap.request_id AND pr.action = 'propose'
+WHERE ap.action = 'approve' AND ap.actor = 'emp-0457' ORDER BY ap.at;
 ```
-
-Save these as named queries or dashboard views for the compliance team.
-
-**Log access to the log.** Reading audit events is itself an event worth recording: who searched for which customer, and when.
 
 ## A worked example
 
-A Kochi cooperative bank uses an AI agent to help staff draft responses to loan-restructuring requests. Six months later a borrower complains that their request was rejected unfairly, and the bank's ombudsman office asks for the full history.
-
-Because every event was audited, the bank's compliance officer can produce, in an hour:
+A Kochi cooperative bank uses an AI agent to help staff draft responses to loan-restructuring requests. Four months later a borrower complains that the request was rejected unfairly, and the bank's ombudsman office asks for the full history. Because every step was audited, the compliance officer produces this in an hour (illustrative records):
 
 ```text
-2026-05-03 11:02:14 IST  user=emp-2213 (branch: Aluva)  action=ask
-    request=req-88a1 trace=tr-71f0 customer=CUST-4471 prompt=v12 model=alias:chat-default(2026-04)
-2026-05-03 11:02:19 IST  agent(on behalf of emp-2213)  action=retrieve
+2026-05-03T11:02:14+05:30  emp-2213 (branch: Aluva)  ask
+    customer=CUST-4471 request=req-88a1 trace=tr-71f0 prompt=v12 model=chat-default@2026-04
+2026-05-03T11:02:19+05:30  agent (on behalf of emp-2213)  retrieve
     docs=[policy-restructuring-v6#s4, cust-4471-statement-2026-04]
-2026-05-03 11:02:31 IST  agent(on behalf of emp-2213)  action=propose  type=reject_restructuring  reason_ref=tr-71f0
-2026-05-03 11:09:47 IST  user=emp-0457 (manager)  action=approve  proposal=req-88a1
+2026-05-03T11:02:31+05:30  agent (on behalf of emp-2213)  propose
+    type=reject_restructuring  reason_ref=tr-71f0
+2026-05-03T11:02:59+05:30  emp-0457 (manager)  approve  request=req-88a1  note=none
 ```
 
-The history shows that the policy version used had since been revised, and that a manager approved the AI's recommendation within seven minutes. The bank reopens the case, and adds a rule that restructuring rejections need a written note from the approver. The audit log did not prevent the mistake, but it made it visible, fixable and explainable to the ombudsman.
+Reading it line by line:
 
-**What the bank changed afterwards.** Beyond the written-note rule, the bank added two checks. An alert fires when a manager approves a high-impact AI recommendation within two minutes, a sign of rubber-stamping. A monthly report shows how often managers override the agent's proposals.
+1. **The request** shows which employee asked, about which customer, under which prompt and model version.
+2. **The retrieval** shows the agent used section 4 of version 6 of the restructuring policy. The bank's document system shows version 7 was published on 20 April, two weeks earlier. The retrieval index had not been refreshed.
+3. **The proposal** links to trace `tr-71f0`. The trace is gone after 30 days, but the full text of the proposal is still in the restricted store under `req-88a1`, so the officer can read the reason the agent gave.
+4. **The approval** came 28 seconds after the proposal, with no note. That is rubber-stamping, not review.
+
+The bank reopens the case under the current policy. The audit log did not prevent the mistake, but it made it visible, fixable and explainable to the ombudsman.
+
+**What the bank changed afterwards:**
+
+- Restructuring rejections now need a written note from the approver, stored in `detail`.
+- An alert fires when a manager approves a high-impact AI proposal in under two minutes, using the second saved query above.
+- A monthly report shows how often managers override the agent. An override rate near zero is a warning, not a success.
+- The retrieval index is rebuilt whenever a policy document changes, and each retrieve event records the document version.
+
+Notice what made this possible: versioned document ids, separate events for proposal and approval, a link to the restricted text store, and timestamps precise enough to measure 28 seconds.
 
 ## Common mistakes
 
-- **Using debug logs as the audit trail.** They are incomplete, editable and rotated away.
-- **Recording everything in full.** Full prompts with personal data in a long-retention log create a new privacy risk. Store references and keep full text separately with shorter retention.
-- **Editable storage.** If an administrator can delete entries quietly, the log proves little.
-- **No version information.** Without prompt and model versions you cannot explain why the system behaved as it did then.
-- **Logging the agent as the actor.** Always record on whose behalf it acted, and who approved.
-- **Auditing only failures.** Disputes are usually about decisions that "worked". Record successful actions and approvals too.
-- **Audit rows the application can update or delete.** Lock them with permissions and a trigger.
-- **No way to detect tampering.** Use a hash chain and keep the latest hash elsewhere.
+- **Using debug logs as the audit trail.** They are incomplete, sampled, editable and rotated away within weeks.
+- **Storage the application or an admin can quietly change.** Lock the table with an owner role, permissions and triggers for UPDATE, DELETE and TRUNCATE, then add a hash chain with the latest hash kept outside.
+- **Full AI answers with customer or patient data in the long-retention log.** Store ids and versions; keep full text in a restricted store with short retention.
+- **Hashing fields the database fills in later.** If `id` or a default timestamp is not known at hashing time, every row fails verification.
+- **Reading the last hash without a lock.** Two concurrent writers fork the chain. Serialise appends.
+- **No version information.** Without prompt, model and document versions you cannot explain why the system behaved as it did then.
+- **Logging the agent as the actor.** Always record on whose behalf it acted, and who approved, as separate events.
+- **Recording only the final state.** An edit without before and after values cannot settle a dispute about what changed.
+- **Auditing only failures.** Disputes are usually about decisions that "worked".
+- **"IST" or no time zone at all.** Store `+05:30`; convert for display.
 - **Building investigation queries during the incident.** Write and test them in advance.
 
 ## When ordinary logs are enough
@@ -302,19 +390,22 @@ Formal audit logs are needed once the system acts on records, handles personal o
 
 ## From demo to production
 
-- **Use a fixed event schema** with verified identities, IST timestamps and versions.
-- **Make audit storage append-only**, with a nightly hash-chain check.
-- **Export daily to write-once storage** with the agreed retention.
+- **Use a fixed event schema** with verified identities, ISO 8601 timestamps with offset, and app, prompt, model and document versions.
+- **Make audit storage append-only**: separate owner role, insert-only grants, triggers including TRUNCATE.
+- **Chain and verify**: advisory-locked appends, a nightly verify, and the latest hash anchored outside.
+- **Export daily to write-once storage** with the agreed retention, plus a legal-hold flag.
+- **Keep personal data out**, or crypto-shred it per person.
 - **Restrict and log read access** to a named group, reviewed quarterly.
 - **Keep investigation queries saved and tested.**
 
 ## Practice
 
-Read the OWASP Logging Cheat Sheet, especially the sections on what to log and what to exclude.
+Read the OWASP Logging Cheat Sheet, especially the sections on which events to log and which data to exclude.
 
-1. Define an audit event schema for your AI app with the fields above, and emit events for ask, retrieve, tool action, approval and configuration change.
-2. Write them to an append-only store (for example a cloud bucket with object lock, or a separate database table with insert-only permissions).
-3. Write two queries an investigator would need: all events for one customer id in a date range, and every agent action approved by a given manager.
-4. Insert ten events with the hash chain, disable the trigger as an admin and change one row, and show that verify reports the break.
+1. Define an audit event schema for your AI app with the fields above, and emit events for ask, retrieve, propose, edit (with before and after values), approve and configuration change.
+2. Create the insert-only table in a local Postgres with a separate owner role. As the app role, try UPDATE, DELETE and TRUNCATE, and confirm all three fail.
+3. Write two queries an investigator would need: all events for one customer id in a date range, and every approval by a given manager with the time since the AI's proposal.
+4. Insert ten events with the hash chain. Then, as the table owner, disable the trigger, change one row's outcome, re-enable it, and show that `verify` names the changed event.
+5. Start two scripts that append 500 events each at the same time, first without the advisory lock and then with it. Run `verify` after each and explain the difference.
 
-**You are done when you can** reconstruct one request's full story from your audit log alone, without reading application logs.
+**You are done when you can** reconstruct one request's full story from your audit log alone, and show that a change made by an administrator is detected.
