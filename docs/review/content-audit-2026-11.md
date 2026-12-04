@@ -146,3 +146,35 @@ Worth knowing:
 - OWASP Top 10 for LLM apps 2026 edition (released 4 Aug 2026) and MITRE ATLAS v2026.11 (27 Nov 2026, Poison AI Model now AML.T0147) are confirmed; older lessons still cite the old IDs (CQ-7 list in HANDOVER §12).
 - Ubuntu 24.04's socket-activated ssh needs a daemon-reload and an ssh.socket restart for port changes; linux-for-security does not cover it.
 - The nearest real rule to the made-up "Hybrid Workplace Rules, 2023" in what-is-ai is the SEZ (Fourth Amendment) Rules, 2023 (G.S.R. 824(E)).
+
+## Re-score of a sample (2026-12-04)
+
+To check the effect of the rewrite, five fresh reviewers scored 10 rewritten lessons against the same rubric, without seeing the old scores. The sample leaned towards lessons that were weak before, plus one strong lesson as a control.
+
+| Lesson | Nov | Dec |
+|---|---|---|
+| fde-case-study | 3.3 | 4.1 |
+| ai-for-research | 3.4 | 4.3 |
+| writing-tests | 3.4 | 4.4 |
+| langgraph-basics | 3.4 | 4.4 |
+| client-discovery | 3.6 | 4.0 |
+| ai-app-in-layers | 3.6 | 4.1 |
+| structured-output | 3.7 | 4.3 |
+| data-versioning | 3.7 | 4.4 |
+| agent-permissions-sandboxing | 3.7 | 4.4 |
+| how-attacks-work (control) | 4.3 | 4.3 |
+| **Average** | **3.61** | **4.27** |
+
+By dimension (Nov to Dec): accuracy 3.7 to 4.3, depth 3.5 to 4.4, example 3.8 to 4.5, clarity 4.0 to 4.1, practical 4.2 to 4.6, assessment 2.5 to 4.0, no filler 3.7 to 4.1. Clarity barely moved: reviewers found some rewritten lessons long and dense.
+
+The reviewers found small slips the fact-checkers had missed, about one per lesson; these were fixed the same day:
+- writing-tests: a wrong "exactly 18.045", and a practice step that raised a NameError;
+- data-versioning: `.dvc/config` was not committed;
+- structured-output: its code gave up on `max_tokens`, against its own check question;
+- how-attacks-work: "four kinds" of threat actor against a table of five;
+- agent-permissions-sandboxing: the diagram said untrusted text is "always treated as data";
+- fde-case-study: the security-review week, and the scope line against the Tamil change request.
+
+The langgraph-basics `recursion_limit` defaults were confirmed against LangGraph's released source: 25 up to 1.0.5, 10,000 from 1.0.6 and 10,007 from 1.1.4.
+
+Expect the same rate of small slips in the other lessons. Further improvements the reviewers suggested (for example property-based testing in writing-tests, and cache invalidation and indirect injection in ai-app-in-layers) are not done.
