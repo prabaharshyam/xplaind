@@ -26,11 +26,11 @@ flashcards:
   - q: "Which OIDC flow is recommended for web apps?"
     a: "The authorisation code flow with PKCE: redirect to the provider, receive a code, and exchange it on the server for tokens."
   - q: "What must be checked when validating an ID token?"
-    a: "Signature, issuer, audience and expiry, every time, using a maintained library."
+    a: "Signature, issuer, audience and expiry (and the nonce, if one was sent), every time, using a maintained library."
   - q: "What are group claims used for?"
     a: "Deciding what the user may do in your app and which documents they may retrieve."
-  - q: "What is the on-behalf-of flow?"
-    a: "Exchanging the user's token for one scoped to a downstream system, so that system applies the user's own permissions."
+  - q: "What is the on-behalf-of flow, and where does it work?"
+    a: "Exchanging the user's token for one scoped to a downstream API so that API applies the user's own permissions. It works inside one provider's world, such as Entra ID to SharePoint; for a separate SaaS like Box, each user connects through Box's own OAuth."
   - q: "Why request app registration early?"
     a: "Identity teams at large companies have queues and approvals; registration can take days or weeks."
   - q: "What is the groups overage problem in Microsoft Entra ID?"
@@ -44,9 +44,9 @@ exercise:
     - q: "What should replace the email-and-password login?"
       a: "OIDC sign-in through Okta with the code flow and PKCE, using a maintained library, so the app never handles passwords."
     - q: "What should the app registration request include?"
-      a: "Redirect URLs for staging and production, the allowed groups such as legal and finance-contracts, the claims needed, and Box access."
+      a: "Redirect URLs for staging and production, logout redirect URLs, the allowed groups such as legal and finance-contracts, and a groups claim in the ID token."
     - q: "What is wrong with the shared Box service account?"
-      a: "It bypasses user permissions, so a finance user could see contracts only legal may see. Use user-delegated access instead."
+      a: "It bypasses user permissions, so finance could see legal-only contracts. Have each user connect Box through Box's OAuth and keep their refresh token encrypted on the server."
     - q: "How do you restrict the assistant to legal and finance staff?"
       a: "Assign only those groups in Okta and check the group claim in the app, rejecting users outside them."
 code_task:
@@ -113,7 +113,7 @@ ask:
 explain_in_interview:
   answer: "Single sign-on lets employees sign in once with their company account, through an identity provider such as Okta, and reach every approved app without new passwords. Most new apps use OpenID Connect: the app redirects to the provider, the user signs in there, and the app's server exchanges a code for an ID token, verifies it and reads the user's identity and groups. Older enterprise apps often use SAML. For example, plant staff at a parts maker in Chennai open a quality-documents assistant with their work login, and groups decide which documents they see. The care point is verifying every token's signature, issuer, audience and expiry."
   follow_up: "Why is a shared service account a bad way to call downstream systems like SharePoint?"
-  follow_up_answer: "A service account usually sees everything, so it bypasses each user's own permissions and the assistant can leak documents. Use the on-behalf-of flow instead: exchange the user's token for one scoped to that system, so it applies that user's access rules."
+  follow_up_answer: "A service account usually sees everything, so it bypasses each user's own permissions and the assistant can leak documents. Call SharePoint with a token for that user instead, from Entra ID's on-behalf-of flow, so SharePoint applies the user's own access rules."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-09
@@ -121,7 +121,7 @@ reviewed_on: 2026-11-09
 
 ## What it is
 
-**Single sign-on (SSO)** lets employees sign in once with their company account and reach every approved app without new passwords. It works through the company's identity provider, such as Microsoft Entra ID, Okta, Google Workspace or Ping. When someone leaves, IT disables one account and access to everything stops.
+**Single sign-on (SSO)** lets employees sign in once with their company account and reach every approved app without new passwords. It works through the company's **identity provider**, such as Microsoft Entra ID, Okta, Google Workspace or Ping. When someone leaves, IT disables one account and new sign-ins to every app stop.
 
 Three standards matter:
 
@@ -141,53 +141,73 @@ This lesson follows a quality-documents assistant rolled out to plant staff at a
 
 ## How it works
 
-**The OIDC sign-in flow** (authorisation code flow with PKCE, the recommended one):
+### The sign-in flow
+
+The recommended flow is the **authorisation code flow with PKCE** (Proof Key for Code Exchange, a one-time secret that stops a stolen code being used by someone else):
 
 1. The user opens your app; it redirects them to the identity provider.
 2. They sign in there, often with multi-factor authentication. Your app never sees their password.
 3. The provider redirects back with a short-lived code.
 4. Your server exchanges the code for an ID token and an access token.
-5. Your server verifies the token's signature, issuer, audience and expiry, then creates its own session.
+5. Your server verifies the ID token's signature, issuer, audience and expiry, then creates its own session.
 
-**Claims and groups.** The ID token can carry the user's groups or roles ("claims-officers-south", "hr-admins"). Ask the client's identity team to include the groups your app needs. These drive what the user may do in your app and, later, which documents they may retrieve.
+Never write token validation yourself. Use the provider's SDK or a well-known library for your framework.
 
-**Calling downstream systems as the user.** Your AI app may need data from another system, such as SharePoint or an internal API. The best pattern is to exchange the user's token for one scoped to that system (the "on-behalf-of" flow), so that system applies the user's own permissions. A shared service account bypasses those permissions.
+### Claims and groups
 
-**Registering the app.** The client's identity team registers your app with the provider: its redirect URLs, which users or groups may use it and which claims to send. Expect this to take days, not minutes, at large companies. Start the request in week one.
+The ID token can carry the user's groups or roles ("quality-engineers", "hr-admins"). These drive what the user may do in your app and, later, which documents retrieval may return. Groups do not appear by default: the identity team must add a groups claim or define **app roles** for your app. After your first test sign-in, decode the token and confirm the groups are there; an empty list means every user is rejected.
 
-**Use a library.** Never write token validation yourself. Use the provider's SDK or a well-known library for your framework.
+Microsoft Entra ID puts at most 200 groups in a JWT (150 in a SAML assertion). Past that, it drops the groups claim and sends an "overage" pointer, and your app must fetch groups from Microsoft Graph. A missing groups claim does not mean "no groups". The cleaner fix is to ask for only the groups assigned to your app, or app roles.
 
-**Which standard to expect:**
+### Registering the app
+
+The client's identity team registers your app with the provider. A one-page request saves days of back-and-forth: the app's name and purpose, sign-in and logout redirect URLs for each environment, the groups that may use it, the claims needed (email, name, groups), whether the app calls other systems for the user and with what scopes, and a technical contact. Ask which groups already exist rather than inventing new ones; creating and filling groups is often the slowest step. Expect days or weeks at large companies, so send it in week one.
 
 | Situation | Likely standard | Notes |
 | --- | --- | --- |
 | New web app, modern provider | OIDC | Simplest, JSON tokens, good libraries |
-| Large enterprise, older internal apps | SAML 2.0 | XML assertions; use a library or a gateway |
-| App calling an API for the user | OAuth 2.0 access tokens | Scope them narrowly |
-| AI app reading SharePoint or Box | OIDC sign-in plus on-behalf-of | The downstream system applies user permissions |
+| Large enterprise, older internal apps | SAML 2.0 | XML assertions; use a maintained library or a broker |
+| App calling an API for the user | OAuth 2.0 access tokens | Scope them narrowly; check audience |
+| AI app reading SharePoint (Entra ID client) | OIDC plus on-behalf-of | SharePoint applies the user's permissions |
+| AI app reading Box (Okta client) | OIDC plus Box's own OAuth per user | Store each user's Box refresh token encrypted |
+| Agent calling MCP tool servers | OAuth access token per server | Token's audience is that server; no passthrough |
 
-**The registration request.** A one-page request saves days of back-and-forth. Include the app's name and purpose, redirect URLs for each environment, the groups that may use it, the claims needed (email, name, groups), whether the app calls other systems on the user's behalf and with what scopes, and a technical contact. Ask the identity team which groups already exist rather than inventing new ones, because creating and filling groups is often the slowest step.
+### Sessions, renewal and logout
 
-**Sessions after sign-in.** Once tokens are verified, keep a server-side session with a sensible lifetime, such as eight hours for plant shifts, and re-check group membership when the session renews. When IT disables an account, the next renewal fails and access ends.
+After sign-in your app keeps its own session. Keep it **on the server**: the browser cookie carries only a long random session id, and the user, groups, ID token and expiry live in Redis or a database table. A server-side session can be deleted at once (logout, a leaver, a stolen laptop). Starlette's `SessionMiddleware`, by contrast, puts the whole session in a cookie that is signed but only base64-encoded: the user can read it, you cannot revoke it, and a long group list hits the browser's cookie size limit of about 4 KB.
 
-**OIDC sign-in with FastAPI and Authlib.** The library handles redirects, PKCE, code exchange and token checks:
+Give sessions a lifetime that fits the work, such as eight hours for one plant shift. When it ends, send the user back through the provider. That fresh sign-in reads groups again, and a disabled account fails there.
+
+**Logout has two halves.** Deleting your app's session is not enough. The provider still has its own session, so on a shared plant terminal the next worker who opens the app is signed straight back in as the previous one. Your logout route must also redirect to the provider's `end_session_endpoint` (from its discovery document), passing the ID token as `id_token_hint` and a `post_logout_redirect_uri` that the identity team has registered. For apps that must drop sessions the moment IT acts, the provider can call your server directly (OIDC **back-channel logout**), and **SCIM** provisioning lets the client's directory create, update and deactivate users in your app automatically.
+
+**Keep tokens off the browser.** Access and refresh tokens belong on the server, encrypted at rest. Never put them in `localStorage`, where any injected script can read them.
+
+### OIDC sign-in with FastAPI and Authlib
+
+The library handles redirects, PKCE, code exchange and ID token checks. This version keeps sessions on the server and logs out at the provider:
 
 ```python
-import os
+import os, secrets, time
+from urllib.parse import urlencode
 from authlib.integrations.starlette_client import OAuth
 from fastapi import FastAPI, Request, HTTPException, Depends
+from fastapi.responses import RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 
+SESSION_SECONDS = 8 * 3600   # one plant shift
+SESSIONS = {}                # in production: Redis or a database table
+
 app = FastAPI()
-app.add_middleware(SessionMiddleware, secret_key=os.environ["SESSION_SECRET"], https_only=True,
-                   max_age=8 * 3600)
+# The signed cookie holds only the sign-in handshake and a random session id
+app.add_middleware(SessionMiddleware, secret_key=os.environ["SESSION_SECRET"], https_only=True)
 
 oauth = OAuth()
 oauth.register(
     name="corp",
-    server_metadata_url=os.environ["OIDC_DISCOVERY_URL"],   # e.g. .../v2.0/.well-known/openid-configuration
+    server_metadata_url=os.environ["OIDC_DISCOVERY_URL"],   # .../.well-known/openid-configuration
     client_id=os.environ["OIDC_CLIENT_ID"],
     client_secret=os.environ["OIDC_CLIENT_SECRET"],
+    # "groups" arrives only if the identity team adds a groups claim or app roles
     client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
 )
 
@@ -197,31 +217,58 @@ async def login(request: Request):
 
 @app.get("/auth/callback")
 async def callback(request: Request):
-    token = await oauth.corp.authorize_access_token(request)    # verifies the ID token
+    token = await oauth.corp.authorize_access_token(request)   # checks state, PKCE, ID token
     claims = token["userinfo"]
-    request.session["user"] = {"id": claims["sub"], "email": claims.get("email"),
-                               "groups": claims.get("groups", [])}
-    return {"signed_in": claims.get("email")}
+    sid = secrets.token_urlsafe(32)
+    SESSIONS[sid] = {"iss": claims["iss"], "sub": claims["sub"], "email": claims.get("email"),
+                     "groups": claims.get("groups", []), "id_token": token["id_token"],
+                     "expires": time.time() + SESSION_SECONDS}
+    request.session.clear()
+    request.session["sid"] = sid
+    return RedirectResponse("/")
+
+def current_user(request: Request):
+    sid = request.session.get("sid")
+    user = SESSIONS.get(sid)
+    if not user or user["expires"] < time.time():
+        SESSIONS.pop(sid, None)
+        # sign in again: groups are read afresh, and a disabled account fails here
+        raise HTTPException(status_code=401)
+    return user
 
 def require_group(group):
-    def check(request: Request):
-        user = request.session.get("user")
-        if not user or group not in user["groups"]:
+    def check(user=Depends(current_user)):
+        if group not in user["groups"]:
             raise HTTPException(status_code=403)
         return user
     return check
 
-@app.get("/admin/reports")
-def reports(user=Depends(require_group("claims-officers-south"))):
+@app.get("/quality/reports")
+def reports(user=Depends(require_group("quality-engineers"))):
     return {"ok": True, "for": user["email"]}
+
+@app.get("/logout")
+async def logout(request: Request):
+    user = SESSIONS.pop(request.session.get("sid"), None)
+    request.session.clear()
+    meta = await oauth.corp.load_server_metadata()
+    end = meta.get("end_session_endpoint")
+    if not user or not end:
+        return RedirectResponse("/")
+    # also end the provider session, so a shared terminal is not left signed in
+    query = urlencode({"id_token_hint": user["id_token"],
+                       "post_logout_redirect_uri": str(request.base_url)})
+    return RedirectResponse(end + "?" + query)
 ```
 
-The session stores the verified subject id and groups, never anything the browser sent. Use the `sub` claim (or the provider's object id) as the user's key, not the email, which can change.
+The session holds only what the server verified, never anything the browser sent. Key users by issuer plus `sub` (the stable subject id), not by email, which can change or be reused.
 
-**Verifying tokens sent to an API.** If a front end sends bearer tokens to your API, check them on every request:
+### Verifying tokens sent to an API
+
+If a front end sends bearer tokens to your API, check them on every request:
 
 ```python
-import jwt
+import os, jwt
 
 jwks = jwt.PyJWKClient(os.environ["OIDC_JWKS_URL"])
 
@@ -231,15 +278,28 @@ def verify(bearer):
                       audience=os.environ["API_AUDIENCE"], issuer=os.environ["OIDC_ISSUER"])
 ```
 
-Signature, audience, issuer and expiry are all checked by `jwt.decode`; never skip any of them.
+`jwt.decode` checks signature, audience, issuer and expiry. Skip the audience check and your API accepts any valid token from the same provider, including one issued to a different app.
 
-**Large group lists.** Some providers stop listing groups in the token once a user has too many (Microsoft Entra ID switches to an "overage" pointer). Either ask the identity team to send only the app's groups (app roles are a clean way), or fetch groups from the provider's API at sign-in.
+### Calling downstream systems as the user
 
-**Leavers and SCIM.** Disabling a user at the identity provider stops new sign-ins, but an open session may last hours. Keep sessions short, re-check at renewal, and where the client supports it, accept SCIM provisioning so that removing a user in their directory deactivates them in your app immediately.
+Your AI app may need SharePoint, Box or an internal API. A shared service account usually sees everything, so it bypasses each user's own permissions. Instead, call as the user, and how depends on whose system it is:
 
-**SAML without writing SAML.** If the client only offers SAML, put a gateway or identity broker in front (many managed auth services translate SAML to OIDC), so your app still speaks one standard.
+- **Same identity provider.** Entra ID's **on-behalf-of** flow exchanges the user's token for one aimed at SharePoint or Microsoft Graph. Okta offers a similar token exchange for APIs behind its own authorisation servers.
+- **A separate SaaS product.** Box, for example, has its own accounts and permissions. Each user connects their Box account once through Box's OAuth consent screen. Your server stores that user's refresh token encrypted and uses it for their requests. Box refresh tokens are single-use: each refresh returns a new one, so save it every time or the user must reconnect.
 
-**Try it in your browser.** An ID token is three base64 parts. Decode the middle one to see the claims, which is what your library verifies.
+### AI agents and tool servers
+
+An agent that calls tools for a user is the same problem with higher stakes, because a model chooses the calls. Give each tool call the user's delegated, narrowly scoped token, never a broad service account, so the agent can do only what that user could do. Protected tool servers built on the Model Context Protocol (MCP) act as OAuth resource servers: the MCP specification requires each server to accept only tokens issued for it (the audience check again) and forbids passing a received token through to another API. Log every tool call with the user it acted for.
+
+### SAML and multi-tenant apps
+
+If a client offers only SAML, use a maintained SAML library or an identity broker that turns SAML into OIDC. Check the assertion's signature, audience, recipient and expiry, and reject a response you did not ask for. SAML signature checks are hard to get right: in 2025, signature-wrapping bugs in the widely used ruby-saml library let attackers sign in as other users until patched. Keep the library updated.
+
+If one deployment serves several client companies, keep an allow-list of trusted issuers, store users by issuer plus `sub`, and never let one company's groups grant access to another's documents.
+
+### Try it in your browser
+
+An ID token is three base64 parts. Decode the middle one to see the claims, which is what your library verifies.
 
 ```python
 import base64, json
@@ -255,30 +315,29 @@ print("never trust these until the signature, issuer, audience and expiry are ch
 
 ## A worked example
 
-A Chennai automobile-parts manufacturer on Microsoft Entra ID wants your quality-documents assistant available to 1,200 plant staff.
+A Chennai automobile-parts manufacturer on Microsoft Entra ID wants your quality-documents assistant available to 1,200 plant staff. Many of them share terminals on the shop floor.
 
-Week one: you send the identity team a one-page request: app name, redirect URLs for staging and production, the groups to include (`quality-engineers`, `plant-chennai`, `plant-pune`, `contractors`) and whether the app needs to call SharePoint on the user's behalf (yes, read-only).
+**Week one.** You send the identity team a one-page request: the app name, sign-in and logout redirect URLs for staging and production, the groups to include (`quality-engineers`, `plant-chennai`, `plant-pune`, `contractors`), a groups claim limited to groups assigned to the app, and read-only SharePoint access on the user's behalf.
 
-Your FastAPI backend uses a maintained OIDC library. After sign-in, it verifies the ID token and stores the user's id, email and groups in a session. Requests to SharePoint use an on-behalf-of token, so a Pune engineer can only retrieve documents their own SharePoint permissions allow.
+**The build.** Your FastAPI backend uses Authlib as above. After sign-in it stores the user's issuer, subject id, email and groups in a server-side session that lasts one eight-hour shift. Requests to SharePoint use an on-behalf-of token, so a Pune engineer retrieves only documents their own SharePoint permissions allow.
 
-At go-live, contractors complain they cannot sign in. The provider's sign-in error says they are not assigned to the app: the identity team had assigned only employee groups, not `contractors`. One change in the provider's assignment fixes it. When a quality engineer leaves the company the following month, IT disables their account and their access to the assistant ends with no action from you.
+**Go-live.** Contractors complain they cannot sign in. The provider's error says they are not assigned to the app: the identity team assigned only employee groups. One assignment change fixes it.
 
-| Event | What happened | Who fixed it |
-| --- | --- | --- |
-| Week one | Registration request sent | You, to the identity team |
-| Go-live | Contractors could not sign in | Identity team added the group assignment |
-| A month later | An engineer left the company | IT disabled one account; access ended automatically |
+**Week two.** A supervisor reports that after one worker clicked "Sign out", the next worker at the same terminal opened the assistant and saw the previous worker's name. Your logout cleared only the app session; the Entra ID session was still alive, so the next visit signed straight back in. You add the redirect to the provider's logout endpoint and ask the identity team to register the logout URL.
+
+**A month later.** A quality engineer leaves. IT disables the account. Their open session lasts at most until the end of the shift; the next sign-in fails. The client later turns on SCIM provisioning, so a disabled account is deactivated in your app too and its sessions can be deleted without waiting for the shift to end.
 
 ## Common mistakes
 
 - **Building your own login.** Clients will refuse it, and it duplicates their security controls badly.
 - **Skipping token validation steps.** Check signature, issuer, audience and expiry every time, with a library.
 - **Using OAuth access tokens as proof of identity.** Use the OIDC ID token for who the user is.
-- **One service account for all downstream calls.** Users can then see what their own permissions forbid.
+- **One service account for all downstream calls.** Users, or an agent acting for them, can then see what their own permissions forbid.
 - **Asking for app registration late.** Identity teams have queues and approvals. Ask on day one.
-- **Keying users by email.** Emails change; use the stable subject or object id.
-- **Long sessions with no renewal check**, so leavers keep access.
-- **Skipping audience or issuer checks** on bearer tokens.
+- **Keying users by email.** Emails change; use issuer plus the stable subject id.
+- **Session data in a signed cookie, with no renewal check**, so leavers keep access and nothing can be revoked.
+- **Logout that clears only your app**, leaving the provider session open on shared devices.
+- **Tokens in `localStorage`**, where any injected script can steal them.
 
 ## When you do not need single sign-on
 
@@ -290,19 +349,20 @@ Enterprise clients almost always require SSO before production; plan for it from
 
 ## From demo to production
 
-- **Send the registration request in week one**, with redirect URLs for every environment.
-- **Use maintained libraries** for OIDC and token checks.
-- **Keep sessions short** and re-check groups on renewal.
-- **Support SCIM or a deprovisioning hook** where the client offers it.
-- **Log sign-ins, failures and group changes** to the audit log.
+- **Send the registration request in week one**, with sign-in and logout redirect URLs for every environment.
+- **Use maintained libraries** for OIDC, SAML and token checks, and keep them updated.
+- **Keep sessions server-side and short**, and re-read groups at each fresh sign-in.
+- **Log out at the provider too**, and support back-channel logout or SCIM where the client offers it.
+- **Log sign-ins, failures, group changes and every agent tool call** with the user it acted for.
 
 ## Practice
 
 Read Okta's illustrated guide to OAuth and OIDC, then Auth0's pages on OIDC and SAML.
 
-1. Create a free developer account with an identity provider and register an app with a redirect URL.
-2. Add OIDC sign-in to your FastAPI app with a maintained library; print the verified claims after sign-in.
-3. Add a group claim and show one endpoint that only members of a chosen group can call.
-4. Sign in as a test user, remove them from the group at the provider, and measure how long until the protected endpoint returns 403.
+1. Create a free developer account with an identity provider and register an app with sign-in and logout redirect URLs.
+2. Add OIDC sign-in to your FastAPI app with a maintained library; print the verified claims after sign-in and confirm a groups claim is present.
+3. Store sessions on the server and protect one endpoint so only members of a chosen group can call it.
+4. Set the session lifetime to two minutes. Sign in as a test user, remove them from the group at the provider, and confirm the endpoint refuses them after their next sign-in.
+5. Add logout, then check that opening the app afterwards asks for the password again.
 
-**You are done when you can** explain each step of the OIDC code flow and show your app rejecting a user outside the allowed group.
+**You are done when you can** explain each step of the OIDC code flow, show your app rejecting a user outside the allowed group, and show logout ending the provider session too.
