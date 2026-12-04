@@ -29,7 +29,7 @@ flashcards:
   - q: "Why use SSH keys instead of passwords?"
     a: "Keys cannot be guessed by brute force like passwords. With password login disabled, internet-wide SSH guessing simply fails. Protect the private key with a passphrase and chmod 600."
   - q: "Where are Linux logins recorded?"
-    a: "In /var/log/auth.log on Debian and Ubuntu, /var/log/secure on Red Hat family systems, or in the systemd journal (journalctl). The last command shows recent logins."
+    a: "In /var/log/auth.log on Ubuntu, /var/log/secure on Red Hat family systems, and in the systemd journal (journalctl -u ssh). Debian 12 and later often have no auth.log, so use the journal. last shows recent logins."
   - q: "Which commands show what is running and listening?"
     a: "ps aux or top for processes, ss -tulpn for listening ports and their programs, and systemctl list-units --type=service for services."
   - q: "What is a SUID file?"
@@ -41,7 +41,7 @@ exercise:
     - q: "What is wrong with the .env permissions, and what should they be?"
       a: "rw for everyone means any user or compromised process can read or change the keys. Make it owned by the app user with chmod 600, and rotate the keys if exposure is possible."
     - q: "How would you change the SSH settings?"
-      a: "Set PasswordAuthentication no and PermitRootLogin no, use keys for named users, then restart sshd while keeping a second session open in case of mistakes."
+      a: "Set PasswordAuthentication no and PermitRootLogin no, use keys for named users, and check drop-ins in /etc/ssh/sshd_config.d/. Confirm with sshd -T, reload SSH and test from a second session before logging out."
     - q: "What does the 03:12 login suggest and what next?"
       a: "Possibly a guessed or reused password for deploy. Check what deploy did after logging in (shell history, new files, cron jobs, new keys in authorized_keys), and treat it as an incident."
     - q: "Why is Redis on 0.0.0.0:6379 a problem?"
@@ -51,9 +51,9 @@ ask:
   - "Which Linux logs should I check after a suspected break-in?"
   - "Why disable password login for SSH?"
 explain_in_interview:
-  answer: "Linux matters for security because most servers, cloud machines and AI workloads run it. A defender looks at it through a few questions: who can do what, what is running, who logged in, and what changed. Users, groups and file permissions answer the first; commands like ps and ss show running processes and listening ports; the auth log and last show logins; and scheduled cron jobs are a common place to hide persistence. For example, on an alert I check failed and accepted SSH logins first. The limit is that logs can be deleted by an attacker with root, so send them off the server too."
+  answer: "Linux matters for security because most servers, cloud machines and AI workloads run it. A defender looks at it through a few questions: who can do what, what is running, who logged in, and what changed. Users, groups and file permissions answer the first; commands like ps and ss show running processes and listening ports; the auth log and last show logins; and cron jobs, systemd timers and new SSH keys are common places to hide persistence. For example, on an alert I check failed and accepted SSH logins first. The limit is that logs can be deleted by an attacker with root, so send them off the server too."
   follow_up: "What would you check first on a Linux server you suspect is compromised?"
-  follow_up_answer: "Who logged in and from where, using the auth log and last. Then what is running and listening, with ps and ss, then new accounts, sudo group members, cron jobs and recently changed files. I record what I find before changing anything."
+  follow_up_answer: "Who logged in and from where, using the auth log and last. Then what is running and listening, with ps and ss, then new accounts, sudo group members, cron jobs, systemd timers, authorized_keys and recently changed files. I record what I find before changing anything."
 drafted_with_ai: true
 reviewed_by: Shyam Prabahar
 reviewed_on: '2026-11-18'
@@ -61,13 +61,15 @@ reviewed_on: '2026-11-18'
 
 ## What it is
 
-Most servers on the internet run Linux, and so do most cloud machines, containers and GPU boxes that train and serve AI models. You type commands into a terminal (a text window) and Linux runs them. This lesson looks at Linux through a defender's eyes: **who can do what** (users, groups, permissions, sudo), **what is running** (processes, services, open ports), **how people get in** (SSH) and **what happened** (logs).
+Most servers on the internet run Linux, and so do most cloud machines, containers and GPU boxes that train and serve AI models. You type commands into a terminal (a text window) and Linux runs them. This lesson looks at Linux through a defender's eyes: **who can do what** (users, groups, permissions, sudo), **what is running** (processes, services, open ports), **how people get in** (SSH), **what happened** (logs) and **what changed** (new files, jobs and keys).
 
-When an alert fires about a Linux server, the first questions are always the same: who logged in, from where, what did they run, what is listening, and what changed? This lesson gives you the commands to answer them.
+When an alert fires about a Linux server, the first questions are always the same: who logged in, from where, what did they run, what is listening, and what changed? This lesson gives you the commands to answer them, and the traps that make a command quietly lie to you on a modern system.
 
 ## How it works
 
-**Users and groups.** Every process runs as a user. **root** (user id 0) can do anything. Normal users have their own home folders, and services such as nginx or postgres get their own low-privilege accounts, so a bug in one service does not hand over the whole machine. Users belong to **groups**, which share access to files.
+### Users and groups
+
+Every process runs as a user. **root** (user id 0) can do anything. Normal users have their own home folders, and services such as nginx or postgres get their own low-privilege accounts, so a bug in one service does not hand over the whole machine. Users belong to **groups**, which share access to files.
 
 ```bash
 whoami                 # which user am I?
@@ -75,11 +77,14 @@ id                     # my user id and groups
 cat /etc/passwd        # all accounts (no passwords here, despite the name)
 sudo cat /etc/shadow   # password hashes; only root can read this
 getent group sudo      # who is in the sudo group (wheel on Red Hat family systems)
+awk -F: '$3 == 0' /etc/passwd   # every account with user id 0; only root should appear
 ```
 
-Accounts with a real shell that you do not recognise, or a second user with id 0, are red flags.
+Accounts with a real shell (such as /bin/bash) that you do not recognise, or a second account with id 0, are red flags. Service accounts should normally have /usr/sbin/nologin as their shell.
 
-**File permissions.** Every file has an owner, a group and three sets of rights: for the **owner**, the **group** and **others** (everyone else). Each set has **r** (read), **w** (write) and **x** (execute; for a folder, "enter").
+### File permissions
+
+Every file has an owner, a group and three sets of rights: for the **owner**, the **group** and **others** (everyone else). Each set has **r** (read), **w** (write) and **x** (execute; for a folder, "enter").
 
 ```bash
 $ ls -l /srv/app
@@ -88,7 +93,7 @@ $ ls -l /srv/app
 drwxr-x---  2 app  app  4096 Nov 18 09:10 uploads
 ```
 
-Read .env as: a file (-), owner can read and write (rw-), group nothing (---), others nothing (---). Permissions are also written as numbers: r = 4, w = 2, x = 1, added per set.
+Read .env as: a file (-), owner can read and write (rw-), group nothing (---), others nothing (---). Permissions are also written as numbers: r = 4, w = 2, x = 1, added per set. So rw- is 4 + 2 = 6, and r-x is 4 + 1 = 5.
 
 | Mode | Letters | Typical use |
 | --- | --- | --- |
@@ -101,60 +106,122 @@ Read .env as: a file (-), owner can read and write (rw-), group nothing (---), o
 ```bash
 chmod 600 /srv/app/.env           # owner read and write only
 chown app:app /srv/app/.env       # owner and group become app
-find / -perm -0002 -type f 2>/dev/null    # world-writable files: review each one
-find / -perm -4000 -type f 2>/dev/null    # SUID programs: they run as their owner, often root
+find / -xdev -perm -0002 -type f 2>/dev/null   # world-writable files: review each one
+find / -xdev -perm -4000 -type f 2>/dev/null   # SUID programs: they run as their owner, often root
 ```
 
-Two patterns attackers love: a **world-writable script run by root** (for example from cron), and an unexpected **SUID** program. Both can turn a low-privilege foothold into root. This is **least privilege** at file level: each user and service gets only the access it needs.
+Two patterns attackers love: a **world-writable script run by root** (for example from cron), and an unexpected **SUID** program. Both can turn a low-privilege foothold into root. A folder matters too: if others can write to the folder that holds root's script, they can delete it and put their own file in its place, even if the script itself is 755. This is **least privilege** at file level: each user and service gets only the access it needs.
 
-**sudo.** Logging in as root directly is risky and leaves no record of who did what. Instead, trusted users run single commands as root with **sudo**. Rules live in /etc/sudoers (edit it with visudo). Keep the list short, prefer specific commands to "ALL", avoid NOPASSWD for humans, and remember that sudo use is logged. Run sudo -l to see what you are allowed to do.
+One gotcha: a file can be world-readable inside a folder that is 700. Others still cannot reach it, because they cannot enter the folder. Check the whole path, not just the file.
 
-**Processes and services.** A process is a running program; a **service** (daemon) is one that runs in the background, usually managed by **systemd**.
+### sudo
+
+Logging in as root directly is risky and leaves no record of who did what. Instead, trusted users run single commands as root with **sudo**. Rules live in /etc/sudoers and files under /etc/sudoers.d/ (edit them with visudo, which checks the syntax before saving; a broken sudoers file can lock everyone out of root). Keep the list short, prefer specific commands to "ALL", avoid NOPASSWD for humans, and remember that sudo use is logged. Run sudo -l to see what you are allowed to do.
+
+A trap in "specific commands": some programs can start a shell. A rule that lets a user run vim, less, find or python as root is in practice full root, because each of these can launch a root shell from inside. Allow narrow scripts that you own and that others cannot edit.
+
+### Processes, services and persistence
+
+A process is a running program; a **service** (daemon) is one that runs in the background, usually managed by **systemd**.
 
 ```bash
 ps aux --sort=-%cpu | head        # busiest processes and which user runs them
 ss -tulpn                         # listening TCP and UDP ports, and which program owns each
 systemctl list-units --type=service --state=running
 systemctl status ssh              # one service's state and recent log lines
-crontab -l ; ls /etc/cron.*       # scheduled jobs, a favourite place to hide persistence
+ls -l /proc/PID/exe               # the real file a process runs from (replace PID)
 ```
 
-Look for things that should not be there: a process running from /tmp, a crypto-miner using all the CPU, a service listening on 0.0.0.0 (every interface) when it should listen only on 127.0.0.1, or a cron job nobody can explain.
+Look for things that should not be there: a process running from /tmp or /dev/shm, a crypto-miner using all the CPU, a service listening on 0.0.0.0 (every interface) when it should listen only on 127.0.0.1, or a program whose /proc/PID/exe link says "(deleted)", meaning the file was removed after it started.
 
-**SSH keys.** SSH is how admins reach Linux servers, so it is also what attackers attack most. Any server with port 22 open to the internet sees password guessing quickly. The fix is **key-based login**: you keep a private key on your laptop, and the server stores the matching public key in ~/.ssh/authorized_keys.
+**Persistence** is how an attacker makes sure their code comes back after a reboot or after you kill it. Cron is the classic place, but on modern systems check all of these:
+
+```bash
+crontab -l ; sudo ls /var/spool/cron/crontabs /etc/cron.*   # cron jobs, per user and system-wide
+systemctl list-timers --all                                  # systemd timers: cron's modern replacement
+ls -lt /etc/systemd/system | head                            # recently added or changed services
+cat ~/.ssh/authorized_keys /root/.ssh/authorized_keys        # keys that let someone log in
+ls -la ~/.bashrc ~/.profile /etc/profile.d/                  # scripts that run at every login
+```
+
+### What changed
+
+Attackers leave new files, new accounts and new keys. Time stamps help you find them, but treat them as hints: someone with enough rights can change a file's modification time.
+
+```bash
+sudo find / -xdev -type f -mtime -2 2>/dev/null | head -50   # files changed in the last 2 days
+sudo find /etc /usr/bin /usr/sbin -type f -mtime -2          # the same, only where it matters most
+sudo awk -F: '$7 !~ /nologin|false/' /etc/passwd             # accounts that can log in: any new ones?
+sudo dpkg --verify            # Debian and Ubuntu: installed files that no longer match the package
+sudo rpm -Va                  # Red Hat family: the same check
+```
+
+The package check is powerful: if /usr/bin/ssh or /usr/sbin/sshd differs from what the package installed, someone may have replaced it. Some differences, such as config files you edited, are normal, so read the output with that in mind.
+
+### SSH keys and the drop-in trap
+
+SSH is how admins reach Linux servers, so it is also what attackers attack most. Any server with port 22 open to the internet sees password guessing quickly. The fix is **key-based login**: you keep a private key on your laptop, and the server stores the matching public key in ~/.ssh/authorized_keys.
 
 ```text
-# /etc/ssh/sshd_config: a safe baseline
+# A safe baseline (where to put it: see below)
 PermitRootLogin no
 PasswordAuthentication no
 PubkeyAuthentication yes
 AllowUsers asha ravi
 ```
 
+Here is the trap that catches experienced admins. On current Ubuntu and many cloud images, the main file /etc/ssh/sshd_config starts with a line that includes every file in /etc/ssh/sshd_config.d/. For each setting, sshd uses the **first value it reads**. Cloud-init (and the Ubuntu 24.04 server installer) can write a drop-in, 50-cloud-init.conf, that sets PasswordAuthentication yes, so editing the main file further down changes nothing, and password login stays on.
+
+The safe routine:
+
+1. Look in /etc/ssh/sshd_config.d/ and put your settings in an early drop-in (for example 00-hardening.conf), or fix the conflicting file.
+2. Test the config: sudo sshd -t (prints nothing if it is valid).
+3. Check what sshd will **actually** use: sudo sshd -T | grep -i -E "passwordauthentication|permitrootlogin".
+4. Reload SSH (sudo systemctl reload ssh; the unit is sshd on Red Hat family systems) while a second session stays open.
+5. From another machine, try a password login and confirm it is refused, then close the spare session.
+
 Protect the private key with a passphrase, keep it at chmod 600, and remove keys when people leave. An unknown line in authorized_keys is a common backdoor.
 
-**Logs in /var/log.** Linux records what happens. File names differ slightly by distribution.
+### Logs: auth.log or the journal
+
+Linux records what happens. Where it lands depends on the distribution, and this matters during an incident.
 
 | Log | What it tells you |
 | --- | --- |
-| /var/log/auth.log (Debian, Ubuntu) or /var/log/secure (Red Hat family) | SSH logins, failed passwords, sudo use, new users |
-| /var/log/syslog or /var/log/messages | General system and service messages |
-| journalctl | The systemd journal: logs from every service, searchable by unit and time |
+| /var/log/auth.log (Ubuntu, and Debian with rsyslog installed) or /var/log/secure (Red Hat family) | SSH logins, failed passwords, sudo use, new users |
+| journalctl | The systemd journal: logs from every service, searchable by unit and time. On Debian 12 and later this may be the only place logins are kept |
+| /var/log/syslog or /var/log/messages | General system and service messages, when a syslog daemon is installed |
 | /var/log/nginx/access.log | Every web request: who, which path, status code |
-| last and lastb | Recent successful and failed logins |
+| last and lastb | Recent successful and failed logins (Debian 13 drops both: install wtmpdb for last, or use lslogins --failed) |
+
+Since Debian 12 (bookworm), rsyslog is no longer installed by default, so a fresh Debian server may have no auth.log at all. Logins are still recorded, in the journal. A missing auth.log is therefore not proof that an attacker wiped it; check the journal first.
 
 ```bash
 sudo grep "Failed password" /var/log/auth.log | tail      # recent failed SSH logins
 sudo grep "Accepted" /var/log/auth.log                     # successful logins: who, from where
-sudo journalctl -u ssh --since "2026-11-18 00:00"          # SSH service log since midnight
+sudo journalctl -u ssh --since "2026-11-18 00:00"          # same events from the journal (unit sshd on Red Hat)
+sudo journalctl _COMM=sudo --since today                   # every sudo command today
 last -a | head                                             # last logins with source addresses
 ```
 
-A typical line: "Accepted password for deploy from 198.51.100.44 port 51022 ssh2". Note the user, the method (password or publickey) and the source address, and remember logs on a hacked machine can be edited, which is why companies ship them to a central system.
+A typical line: "Accepted password for deploy from 198.51.100.44 port 51022 ssh2". Note the user, the method (password or publickey) and the source address. Remember that logs on a hacked machine can be edited by anyone who gains root, which is why companies ship them to a central system the server cannot change.
+
+### In containers
+
+Many AI workloads run in containers (for example Docker). The same ideas apply, with three differences. First, many images run their process as root inside the container; check with id inside it, and set a non-root user in the image. Second, the app's logs usually go to the container runtime, so read them with docker logs and the container name, not from /var/log inside. Third, the host matters most: a container started with --privileged, or with the Docker socket mounted inside, can usually take over the host. Avoid both for model-serving containers.
+
+### First-day hardening checklist
+
+Alongside SSH keys, a new internet-facing server should get:
+
+- **A host firewall** that allows only the ports you need (for example ufw on Ubuntu or firewalld on Red Hat family systems), plus the cloud provider's security group.
+- **Automatic security updates** (for example the unattended-upgrades package on Debian and Ubuntu, or dnf-automatic on Red Hat family systems).
+- **Brute-force blocking**, for example fail2ban, which bans addresses after repeated failed logins. With password login off this mostly reduces log noise.
+- **Central log shipping**, so evidence survives if the server is compromised.
 
 ## A worked example
 
-A hypothetical Hyderabad health-tech startup gets a cloud bill alert: CPU on its inference server has been at 100 percent for two days. An engineer on call investigates using only built-in commands.
+A hypothetical Hyderabad health-tech startup gets a cloud bill alert: CPU on its Ubuntu inference server has been at 100 percent for two days. An engineer on call investigates using only built-in commands.
 
 ```flow
 title: First fifteen minutes on a suspicious Linux server
@@ -168,20 +235,23 @@ Requests to an old file-upload page with a script inside -> Contain and fix
 Contain and fix | isolate, preserve evidence, remove upload page, rebuild, rotate keys
 ```
 
-1. ps aux shows a process named "kworkerd" (made to look like a kernel thread) running as www-data from /tmp, using all CPUs: a crypto-miner.
-2. crontab -l -u www-data shows a job that re-downloads it every ten minutes, which is why killing it did not help.
+1. ps aux shows a process named "kworkerd" (made to look like a kernel thread) running as www-data from /tmp, using all CPUs: a crypto-miner. Real kernel threads show in square brackets, such as [kworker/0:1], and never run from /tmp.
+2. crontab -l -u www-data shows a job that re-downloads it every ten minutes, which is why killing it did not help. The engineer also runs systemctl list-timers --all and checks /etc/systemd/system and authorized_keys; nothing new there.
 3. The nginx access log shows requests to an old image-upload page that accepted any file type. The attacker uploaded a script and ran it through the web server.
-4. auth.log shows no SSH logins from strangers, so the attacker likely stayed as www-data. Because it ran as a low-privilege user, it could not read the model files or the database keys, which were chmod 600 and owned by another user. Least privilege limited the damage.
+4. The SSH log (auth.log here; journalctl -u ssh would show the same) has no logins from strangers, so the attacker likely stayed as www-data. find /etc /usr/bin -mtime -3 shows no changed system files, and dpkg --verify reports no altered binaries. Because the attacker ran as a low-privilege user, it could not read the model files or the database keys, which were chmod 600 and owned by another user. Least privilege limited the damage.
 
-The team isolates the server, copies logs for evidence, rebuilds it from a clean image, removes the upload page, rotates any keys www-data could read, and adds alerts for new cron jobs and processes running from /tmp.
+The team isolates the server, copies logs and the malicious files for evidence, rebuilds it from a clean image, removes the upload page, rotates any keys www-data could read, and adds alerts for new cron jobs, new timers and processes running from /tmp. They rebuild rather than just clean up because they cannot prove the attacker left nothing else behind.
 
 ## Common mistakes
 
 - **chmod 777 to "fix" a permission error.** Find the right owner and the smallest mode instead.
-- **Running apps as root.** One bug then means full control of the machine.
+- **Running apps as root**, on the host or inside a container. One bug then means full control.
 - **Leaving SSH password login on**, or allowing root to log in over SSH.
+- **Editing sshd_config and assuming it worked.** A drop-in file may override it. Check with sshd -T, and test a password login from outside.
+- **Concluding logs were wiped because auth.log is missing.** On newer Debian the journal holds them; look there first.
+- **Checking only cron for persistence.** Systemd timers and services, authorized_keys and login scripts are just as common.
 - **Secrets in world-readable files** or in shell history; check ~/.bash_history.
-- **Services listening on 0.0.0.0** when only the local app needs them (Redis, databases, admin tools).
+- **Services listening on 0.0.0.0** when only the local app needs them (Redis, databases, admin tools, Jupyter).
 - **Investigating with tools from the compromised machine only.** Attackers can alter logs and binaries; central logging and a clean rebuild matter.
 
 ## Practice
@@ -191,7 +261,8 @@ Play the first ten levels of OverTheWire's free Bandit game; it is built to be p
 1. Run id, ls -l in your home folder and ss -tulpn, and explain every line.
 2. Create a file holding a fake API key such as sk-test-0000, set it to 600, and check another user cannot read it.
 3. Find world-writable and SUID files with the find commands above and look up what each SUID program is for.
-4. Set up SSH key login to your VM, then disable password login, keeping a second session open while you test.
-5. Grep auth.log or journalctl for failed logins. On an internet-facing VM, count how many arrive in a day.
+4. Set up SSH key login to your VM, then disable password login in a drop-in file. Confirm with sshd -T and a refused password login, keeping a second session open while you test.
+5. Grep auth.log, or use journalctl -u ssh if there is no auth.log, for failed logins. On an internet-facing VM, count how many arrive in a day.
+6. List every persistence spot from this lesson on your VM (cron, timers, services, authorized_keys, login scripts) and explain each entry.
 
-**You are done when you can** read a permission string, explain sudo and SSH keys, list what is running and listening, and use /var/log to answer who logged in, from where and what they did.
+**You are done when you can** read a permission string, explain sudo and SSH keys, prove which SSH settings are really in force, list what is running and listening, find what changed, and use the logs to answer who logged in, from where and what they did.
