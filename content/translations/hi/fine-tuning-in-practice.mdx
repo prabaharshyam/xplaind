@@ -9,7 +9,7 @@ flashcards:
   - q: "हर fine-tune की शुरुआत कौन-से तीन choices से होती है?"
     a: "एक base model, एक method (जैसे LoRA या full fine-tuning) और उसे चलाने के लिए एक tool या framework।"
   - q: "सबसे सस्ते model पर पहले test क्यों करें?"
-    a: "ताकि जिस model की तुम्हें परवाह है उस पर पैसे खर्चने से पहले पक्का हो जाए कि code, data format और saving सब काम करते हैं।"
+    a: "ताकि code, data format और saving सब काम करते हैं, ये सस्ते में साबित हो जाए। फिर आपके बस में सबसे मज़बूत model दिखाता है कि task सीखा भी जा सकता है या नहीं, और छोटे sizes दिखाते हैं कि कितना काफ़ी है।"
   - q: "Learning rate किसे control करता है?"
     a: "Weights के हर update का साइज़। बहुत ज़्यादा हो तो loss उछलता है या फट जाता है; बहुत कम हो तो मुश्किल से गिरता है।"
   - q: "Gradient accumulation किस काम आता है?"
@@ -19,7 +19,7 @@ flashcards:
   - q: "Training loss गिरे पर validation loss बढ़े, तो इसका क्या मतलब है?"
     a: "Overfitting: model training examples को रट रहा है। कम epochs, ज़्यादा data या कम learning rate use करो।"
   - q: "Prompt loss weight क्या है?"
-    a: "Loss में response की तुलना में prompt tokens कितना गिने जाते हैं। आमतौर पर छोटा या ज़ीरो, ताकि model response लिखना सीखे, prompt नहीं।"
+    a: "Loss में prompt tokens कितने गिने जाते हैं। आमतौर पर शून्य, ताकि model answers लिखना सीखे, prompts नहीं। अपना tool check करो: TRL, chat data के हर token को गिनता है जब तक आप assistant_only_loss को true न कर दो।"
   - q: "लंबे run से पहले एक quick sanity check क्या है?"
     a: "मुट्ठी भर examples पर train करो और देखो कि model उन्हें रट पाता है या नहीं। अगर वहाँ भी loss नहीं गिरता, तो pipeline टूटी है।"
 exercise:
@@ -29,7 +29,7 @@ exercise:
     - q: "Run 1 में क्या गलत हुआ?"
       a: "Learning rate बहुत ज़्यादा था, इसलिए updates आगे निकल गए और training diverge हो गई। उसे करीब दस गुना घटाओ।"
     - q: "Run 2 में क्या गलत हुआ?"
-      a: "Learning rate बहुत कम था, इसलिए weights मुश्किल से बदले। उसे बढ़ाओ; LoRA runs आमतौर पर 1e-4 से 2e-4 के आसपास होते हैं।"
+      a: "Learning rate बहुत कम था, इसलिए weights मुश्किल से बदले। उसे बढ़ाओ; LoRA runs आमतौर पर 2e-4 के आसपास शुरू होते हैं, जो आम full fine-tuning rate का करीब दस गुना है।"
     - q: "Run 3 में 2e-4 है। Training loss लगातार गिरता है, और validation loss epoch 2 तक गिरता है, फिर बढ़ता है। उन्हें क्या करना चाहिए?"
       a: "Epoch 2 के अंत वाला checkpoint रखो। उसके बाद model training set को रटने लगता है।"
     - q: "उन्हें नतीजे को कैसे परखना चाहिए?"
@@ -42,110 +42,182 @@ explain_in_interview:
   answer: "Practice में fine-tuning का मतलब है तीन choices करना और फिर loss curves देखना। आप base model चुनते हो, LoRA से शुरू करते हो क्योंकि उसे कम memory और data चाहिए, और एक tool चुनते हो, provider की service से लेकर open-source frameworks तक। सबसे ज़्यादा मायने रखने वाली setting learning rate है; उसके बाद batch size और epochs आते हैं। आप training और validation loss plot करते हो: अगर training गिरे जबकि validation बढ़े, तो model overfit हो रहा है, इसलिए पहले का checkpoint रखो। जैसे, सबसे अच्छे model पर पैसे लगाने से पहले आप pipeline को सबसे सस्ते model पर test करते हो। Limit ये है कि अच्छी loss curve अच्छे outputs साबित नहीं करती, इसलिए examples भी पढ़ो।"
   follow_up: "अगर loss ठीक दिखे पर outputs खराब हों, तो इसका क्या मतलब है?"
   follow_up_answer: "आमतौर पर data गलत चीज़ सिखा रहा है, या inference पर prompt format training से अलग है। Training examples पढ़ो, और training और use दोनों में बिल्कुल same chat template use करो।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
 Fine-tuning वाले lessons बताते हैं कि fine-tuning क्या बदलता है और LoRA memory कैसे बचाता है। ये lesson एक fine-tune को अच्छे से चलाने के बारे में है: शुरुआत में लिए जाने वाले फ़ैसले, वो कुछ settings जो सबसे ज़्यादा मायने रखती हैं, और loss curves से कैसे पता चले कि सब ठीक चल रहा है।
 
-हर fine-tune तीन choices से शुरू होता है:
+हर fine-tune तीन choices से शुरू होता है।
 
-1. **एक base model।** ये देखने के लिए कि task possible है या नहीं, वो सबसे मज़बूत model use करो जो तुम afford कर सको: अगर वो task नहीं सीख पाता, तो कमज़ोर models नहीं सीखेंगे। फिर cost घटाने के लिए छोटे models try करो।
-2. **एक method।** **LoRA** या किसी दूसरे हल्के method से शुरू करो। उसे कम memory और कम data चाहिए, और serving के समय कई adapters एक ही base model share कर सकते हैं। Full fine-tuning बाद में try करो, अगर तुम्हारे पास हज़ारों या ज़्यादा examples हैं और LoRA कम पड़ रहा है।
-3. **एक tool।** सबसे आसान किसी provider की fine-tuning service है: data upload करो, model वापस पाओ, पर settings कम और सिर्फ़ उनके models। Hugging Face TRL और PEFT, Unsloth, Axolotl, LLaMA-Factory और LitGPT जैसे open-source frameworks तुम्हारे अपने GPUs पर चलते हैं और हर setting तुम्हारे हाथ में देते हैं।
+1. **एक base model।** एक family चुनो, फिर नीचे बताए क्रम में sizes चुनो।
+2. **एक method।** **LoRA** से शुरू करो। उसे बहुत कम memory चाहिए, वो base model को जो आता था उसे आमतौर पर कम भूलता है, और serving के समय कई adapters एक ही base model share कर सकते हैं। Full fine-tuning तभी try करो जब तुम्हारे पास कई हज़ार अच्छे examples हों और LoRA साफ़ तौर पर कम पड़ रहा हो।
+3. **एक tool।** कोई hosted fine-tuning service, या तुम्हारे अपने GPUs पर चलने वाला open-source framework। फ़ैसले का नियम अगले section में है।
 
-Development के दो आम रास्ते:
+### कौन-सा model size, किस क्रम में
 
-- **Progression path।** Code को सबसे सस्ते model पर test करो, data को बीच के model पर test करो, quality को सबसे अच्छे model से आगे बढ़ाओ, फिर कई sizes compare करके सबसे अच्छा price और performance ढूँढो।
-- **Distillation path।** एक मज़बूत model को एक छोटे, बेहतरीन dataset पर fine-tune करो, उससे और training data बनवाओ, फिर उस पर एक सस्ता model train करो।
+Beginners अक्सर दो सलाहें सुनते हैं जो उलटी लगती हैं: "सबसे सस्ते model से शुरू करो" और "सबसे मज़बूत model से शुरू करो"। ये अलग-अलग सवालों के जवाब हैं, इसलिए इन्हें इसी क्रम में करो:
+
+1. **सबसे सस्ता, सबसे छोटा model: क्या code चलता है?** 20 examples के साथ एक 0.5B model। तुम loading, formatting, training, saving और reloading test कर रहे हो, quality नहीं।
+2. **तुम्हारे बस में सबसे मज़बूत model: क्या task सीखा भी जा सकता है?** अगर सबसे अच्छा model तुम्हारे data से इसे नहीं सीख पाता, तो छोटे models भी नहीं सीखेंगे, और समस्या data या task में है।
+3. **Size में नीचे उतरो: सबसे सस्ता model कौन-सा है जो काफ़ी अच्छा है?** वही recipe लेकर दो-तीन छोटे sizes train करो और test scores को serving cost के सामने रखकर compare करो।
+
+एक दूसरा रास्ता, **distillation path**, एक मज़बूत model को एक छोटे, बेहतरीन dataset पर fine-tune करता है, उससे और training data बनवाता है, और फिर उस बड़े set पर एक सस्ता model train करता है।
 
 ```flow
 title: एक fine-tuning run जिस पर भरोसा किया जा सके
-Clean data और locked test set -> सबसे छोटे model पर smoke test | क्या code शुरू से आख़िर तक चलता है?
+साफ़, duplicates-रहित data और locked test set -> सबसे छोटे model पर smoke test | क्या code शुरू से आख़िर तक चलता है?
 सबसे छोटे model पर smoke test -> 20 examples पर overfit | क्या loss गिरता भी है?
 20 examples पर overfit -> LoRA के साथ असली run | training और validation loss देखो
 LoRA के साथ असली run -> Loss ठीक है?
 Loss ठीक है? -[उछलता है या फट जाता है]-> Learning rate घटाओ
 Loss ठीक है? -[मुश्किल से हिलता है]-> Learning rate बढ़ाओ या data check करो
-Loss ठीक है? -[validation बढ़ता है]-> कम epochs, सबसे अच्छा checkpoint रखो
+Loss ठीक है? -[validation बढ़ता है]-> सबसे अच्छा checkpoint रखो
 Loss ठीक है? -[हाँ]-> Prompt baseline के सामने test set पर evaluate करो
 Learning rate घटाओ -> LoRA के साथ असली run
 Learning rate बढ़ाओ या data check करो -> LoRA के साथ असली run
-कम epochs, सबसे अच्छा checkpoint रखो -> Prompt baseline के सामने test set पर evaluate करो
+सबसे अच्छा checkpoint रखो -> Prompt baseline के सामने test set पर evaluate करो
 ```
 
 ## ये काम कैसे करता है
 
-**Learning rate** वो step size है जिससे weights update होते हैं। एक run को बनाने या बिगाड़ने की सबसे ज़्यादा संभावना इसी setting में है।
+### Tool चुनना
 
-- बहुत ज़्यादा: loss उछलता है या ऊपर भागता है, और outputs बकवास हो सकते हैं।
-- बहुत कम: loss मुश्किल से गिरता है और model मुश्किल से बदलता है।
-- काम की values की range चौड़ी है, करीब 1e-7 से 1e-3 तक। LoRA runs आमतौर पर 1e-4 से 2e-4 के आसपास शुरू होते हैं; full fine-tuning में इससे बहुत छोटी values लगती हैं, अक्सर pre-training के आख़िर में use हुए rate का दसवाँ हिस्सा या उससे कम।
-- एक **schedule** अक्सर थोड़ी देर warm up करता है, फिर आख़िर की तरफ़ rate घटाता है।
+| Option | कब चुनें | किससे सावधान रहें |
+| --- | --- | --- |
+| Provider की hosted fine-tuning | GPU का काम नहीं चाहिए और provider का model आपके काम का है | कम settings, सिर्फ़ उनके models, data आपकी कंपनी से बाहर जाता है |
+| Unsloth | एक GPU या free notebook, और तेज़, कम-memory LoRA चाहिए | मुख्य रूप से एक GPU के लिए बना है; अपने version के लिए multi-GPU और model support check करो |
+| Axolotl | पूरा run एक config file में चाहिए, या कई GPUs हैं | कुछ टूटे तो debug करने के लिए एक और layer |
+| Hugging Face TRL with PEFT | Python में पूरा control चाहिए; बाकी इसी तरह के हिस्सों पर बने हैं | ज़्यादा चीज़ें खुद set करनी पड़ती हैं, और defaults मायने रखते हैं |
 
-**Batch size** वो है कि हर update कितने examples से सीखता है। बहुत छोटे batches (करीब 8 से कम) training को unstable बना सकते हैं; बड़े batches ज़्यादा steady updates देते हैं पर ज़्यादा memory माँगते हैं। जब memory कम हो, तो **gradient accumulation** हर update से पहले कई छोटे batches जोड़ देता है, यानी memory के बिना बड़े batch जितनी stability।
+फ़ैसले का नियम: अगर कोई hosted service तुम्हारे model को support करती है और तुम्हारा data कंपनी से बाहर जा सकता है, तो वहीं से शुरू करो। नहीं तो एक GPU पर Unsloth use करो, और जब कई GPUs चाहिए या कोई ऐसी setting चाहिए जो सरल tool छिपा लेता है, तब Axolotl या सीधे TRL पर जाओ।
 
-**Epochs** training data पर पूरे passes हैं। बहुत बड़े datasets को शायद एक-दो ही चाहिए; कुछ हज़ार examples कई epochs तक बेहतर होते रह सकते हैं। फ़ैसला validation loss पर छोड़ो: जब तक वो गिरे training चलाओ, जब बढ़ने लगे रुक जाओ।
+### Settings, अहमियत के क्रम में
 
-**Prompt loss weight** तय करता है कि हर example का prompt वाला हिस्सा कितना गिना जाए। Inference में prompt user लिखता है और response model, इसलिए ज़्यादातर setups response को पूरा गिनते हैं और prompt को कम या बिल्कुल नहीं (कई tools default में prompt को mask करते हैं; कुछ करीब 10% use करते हैं)।
+**Learning rate** हर weight update का साइज़ है। ज़्यादातर runs को यही बनाता या बिगाड़ता है।
 
-**Curves पढ़ना।** हर कुछ दर्जन steps के बाद training loss और validation loss plot करो।
+- बहुत ज़्यादा: loss उछलता है या ऊपर भागता है, और outputs बकवास हो जाते हैं।
+- बहुत कम: loss मुश्किल से गिरता है और model base model जैसा ही बर्ताव करता है।
+- LoRA को full fine-tuning से ऊँचा rate चाहिए, मोटे तौर पर दस गुना। Hugging Face TRL docs LoRA के लिए करीब 2e-4 और full fine-tuning के लिए 2e-5 use करते हैं। वहीं से शुरू करो और करीब 3 के गुणकों में बदलो (1e-4, 3e-4), छोटे-छोटे कदमों में नहीं।
+- एक **schedule** शुरुआती कुछ प्रतिशत steps में warm up करता है, फिर आख़िर की तरफ़ rate घटाता है, ताकि शुरुआती updates model को रास्ते से न हटा दें।
+
+**Batch size** वो है कि हर update कितने examples से सीखता है। बहुत छोटे batches शोर वाले updates देते हैं; बड़े batches ज़्यादा steady होते हैं पर ज़्यादा memory माँगते हैं। **Gradient accumulation** एक update से पहले कई छोटे batches जोड़ देता है। जो number मायने रखता है वो **effective batch size** है: हर GPU का batch गुणा accumulation steps गुणा GPUs की संख्या। एक समझदार शुरुआत 8 से 32 है। Learning rate और batch size एक-दूसरे पर असर डालते हैं, इसलिए effective batch बहुत बदलो तो learning rate दोबारा check करो, और हर run में एक ही setting बदलो।
+
+**Epochs** training data पर पूरे passes हैं। कुछ हज़ार examples अक्सर दो-तीन epochs तक बेहतर होते रहते हैं; बहुत बड़े sets को शायद एक ही चाहिए। फ़ैसला validation loss पर छोड़ो, और वो checkpoint रखो जहाँ वो सबसे कम था।
+
+**LoRA rank और alpha।** Rank तय करता है कि adapter कितना बड़ा है; alpha तय करता है कि वो model को कितनी ताकत से बदले। Unsloth की guide rank 16 या 32 सुझाती है, और alpha rank के बराबर या उसका दुगुना। LoRA को सिर्फ़ attention पर नहीं, सारी linear layers पर लगाओ। ये learning rate से कम मायने रखते हैं; इन्हें पहले tune मत करो।
+
+**Loss में कौन-से tokens गिने जाते हैं।** Inference में prompt user लिखता है और answer model, इसलिए तुम चाहते हो कि model answers सीखे। TRL में chat data के लिए ये अपने-आप नहीं होता: `assistant_only_loss` default में बंद है, इसलिए जब तक तुम इसे चालू न करो, हर token, prompts समेत, गिना जाता है। Prompt-and-completion data के लिए TRL पहले से सिर्फ़ completion गिनता है।
+
+**Sequence length, truncation और packing।** ये चुपचाप data गिरा देते हैं।
+
+- TRL का `max_length` default में 1,024 tokens है, और उससे लंबे examples आख़िर से काट दिए जाते हैं। आख़िर में आमतौर पर answer होता है। Training से पहले अपने सबसे लंबे examples के tokens गिनो, और या तो limit बढ़ाओ या inputs छोटे करो।
+- **Packing** छोटे examples को पूरी length के blocks में जोड़ देता है ताकि padding पर कम compute बर्बाद हो। ये तेज़ है, पर इसकी default strategy भी हर वो example काट देती है जो फ़िट नहीं होता। देखो कि कितने examples पर असर पड़ा।
+
+Weight decay और dropout छोटे knobs हैं। जब तक learning rate, batch size और epochs ठीक न हों, इन्हें defaults पर छोड़ दो।
+
+### एक शुरुआती config
+
+ये TRL 1.19 और PEFT 0.22 use करता है (4 December 2026 के हिसाब से check किया गया)। Argument names versions के बीच बदलते हैं, इसलिए जो version install करो उससे मिलाकर देखो।
+
+```python
+from peft import LoraConfig
+from trl import SFTConfig, SFTTrainer
+
+lora = LoraConfig(
+    r=16, lora_alpha=32,            # adapter size and strength (PEFT's default is 8 and 8)
+    target_modules="all-linear",    # every linear layer, not just attention
+    task_type="CAUSAL_LM",
+)
+args = SFTConfig(
+    output_dir="runs/grader-run3",
+    learning_rate=2e-4,             # SFTConfig's own default, 2e-5, suits full fine-tuning
+    lr_scheduler_type="cosine",
+    warmup_steps=0.05,              # a value below 1 means 5% of all steps
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=4,  # effective batch 4 x 4 = 16 on one GPU
+    num_train_epochs=3,
+    max_length=1024,                # longer examples lose their end: check first
+    assistant_only_loss=True,       # learn the answers, not the prompts
+    eval_strategy="steps", eval_steps=40,   # the default is no evaluation at all
+    save_strategy="steps", save_steps=40,   # must be a multiple of eval_steps
+    load_best_model_at_end=True, metric_for_best_model="eval_loss",
+    logging_steps=10,
+)
+trainer = SFTTrainer(model="your-base-model-id", args=args, peft_config=lora,
+                     train_dataset=train_set, eval_dataset=val_set)
+trainer.train()
+```
+
+दो defaults लोगों को फँसाते हैं। `eval_strategy` के बिना validation loss मिलता ही नहीं, इसलिए overfitting दिखता नहीं। अपने `learning_rate` के बिना, LoRA run full fine-tuning के rate पर train होता है और ऐसा लगता है कि वो सीख नहीं रहा।
+
+### Memory, मोटे तौर पर
+
+अकेले weights में parameters गुणा हर weight के bytes लगते हैं। 16-bit में एक 8B model 8 billion गुणा 2 bytes है, यानी करीब 16 GB, activations और optimizer state से पहले। QLoRA के लिए 4-bit में load करें तो करीब 4 GB। LoRA adapter खुद छोटा है। Activations batch size और sequence length के साथ बढ़ती हैं, इसलिए लंबा `max_length` तब भी memory खत्म कर सकता है जब weights फ़िट हों। ये मोटा हिसाब है, नापा हुआ नहीं; असली use देखने के लिए छोटा test run करो।
+
+### Curves पढ़ना
+
+Training loss हर कुछ steps पर log करो और validation loss हर कुछ दर्जन steps पर।
 
 | क्या दिखता है | संभावित वजह | क्या करें |
 | --- | --- | --- |
-| Loss spike करता है या NaN हो जाता है | Learning rate बहुत ज़्यादा, या खराब data | Rate घटाओ; खाली या बहुत बड़े examples check करो |
-| शुरू से ही loss सपाट | Rate बहुत कम, गलत labels, या गलत tokens पर loss | Rate बढ़ाओ; data format और masking check करो |
-| Training गिरता है, validation बढ़ता है | Overfitting | कम epochs, ज़्यादा data, पहले वाला checkpoint रखो |
+| Loss spike करता है या NaN हो जाता है | Learning rate बहुत ज़्यादा, या टूटे examples | Rate घटाओ; खाली या बहुत बड़े examples ढूँढो |
+| शुरू से ही loss सपाट | Rate बहुत कम, गलत labels, या गलत tokens पर loss | असल में जो rate set किया वो check करो; format और masking check करो |
+| Training गिरता है, validation बढ़ता है | Overfitting | सबसे अच्छा checkpoint रखो; कम epochs या ज़्यादा data |
 | आख़िर में भी दोनों गिर रहे हैं | Undertrained | ज़्यादा epochs या ज़्यादा data |
-| Loss ठीक, outputs खराब | Data गलत चीज़ सिखा रहा है, या inference में prompt format अलग है | Examples पढ़ो; training और use दोनों में बिल्कुल वही chat template use करो |
+| Loss ठीक, outputs खराब | Data गलत चीज़ सिखा रहा है, answers कटे हुए हैं, या use में prompt format अलग है | Examples पढ़ो; lengths check करो; बिल्कुल वही chat template use करो |
 
-**वो आदतें जो दिन बचाती हैं।**
+### Training से पहले: data check करो
 
-- पूरी pipeline पर एक छोटे model और कुछ examples से **smoke test** करो: load, train, save, reload, generate।
+- **Duplicates हटाओ**, हूबहू भी और लगभग हूबहू भी। दोहराए गए examples रट लिए जाते हैं।
+- **Training और test sets के बीच leakage check करो।** अगर वही text दोनों में है, तो test score फूला हुआ होता है। उस चीज़ के हिसाब से split करो जो असली use में नई होनी चाहिए: जो grader नए सवाल देखेगा, उसके लिए पूरे सवाल या तो train में रखो या test में, दोनों में कभी नहीं।
+- **50 examples आँख से पढ़ो।** गलत labels किसी भी setting से ज़्यादा महँगे पड़ते हैं।
+
+### Training के बाद: देखो क्या खोया
+
+Fine-tuning general ability को नुकसान पहुँचा सकता है, जिसे **forgetting** कहते हैं। General prompts का एक छोटा set रखो (जैसे, तुम्हारे users की भाषाओं में 100 रोज़मर्रा के सवाल) और base model और fine-tuned model दोनों को उस पर score करो। दोनों methods की तुलना करने वाली research में पाया गया कि LoRA आमतौर पर full fine-tuning से कम भूलता है, पर हमेशा नहीं।
+
+### वो आदतें जो दिन बचाती हैं
+
+- पूरी pipeline पर एक छोटे model से **smoke test** करो: load, train, save, reload, generate।
 - **जान-बूझकर overfit करो**: 20 examples पर तब तक train करो जब तक model उन्हें दोहराने न लगे। अगर नहीं दोहरा पाता, तो कुछ टूटा है।
-- **Checkpoints save करो** ऐसे folder में जो मौजूद हो, इतनी बार कि crash से घंटों नहीं, मिनट जाएँ।
-- Training और use में **वही chat template** use करो। Mismatch चुपचाप results बिगाड़ देता है।
+- **Checkpoints save करो** ऐसे folder में जो मौजूद हो, इतनी बार कि crash से सिर्फ़ मिनट जाएँ।
+- Training और use में **वही chat template** use करो।
 - हर run के साथ **हर setting** और data का version log करो।
-
-आपके loss logs पढ़ने के लिए एक छोटा helper:
-
-```python
-def diagnose(train_loss, val_loss):
-    """Lists of loss values measured at the same steps."""
-    if any(x != x or x > 10 * train_loss[0] for x in train_loss):   # NaN or blow-up
-        return "Unstable: lower the learning rate and check for bad examples."
-    if train_loss[-1] > 0.95 * train_loss[0]:
-        return "Not learning: raise the learning rate or check data and masking."
-    best = val_loss.index(min(val_loss))
-    if best < len(val_loss) - 1:
-        return f"Overfitting after step {best}: keep that checkpoint or use fewer epochs."
-    return "Both still falling: more epochs or more data may help."
-
-print(diagnose([2.1, 1.6, 1.2, 0.9, 0.7], [2.0, 1.6, 1.4, 1.5, 1.7]))
-```
 
 ## एक example से समझो
 
-Chennai की एक ed-tech कंपनी एक open 8B model को LoRA से fine-tune कर रही है, ताकि वो English और Tamil के short answers को correct, partly correct या wrong grade करे, एक लाइन की वजह के साथ। उनके पास 2,400 graded answers हैं; 300 वो locked test set के लिए और 200 validation के लिए रखते हैं।
+Chennai की एक ed-tech कंपनी एक open 8B model को LoRA से fine-tune कर रही है, ताकि वो छोटे answers को English और Tamil में correct, partly correct या wrong grade करे, एक लाइन की वजह के साथ। उनके पास 2,400 graded answers हैं। Duplicates हटाने और सवाल के हिसाब से split करने के बाद, वो 300 को locked test set के लिए रखते हैं (150 English, 150 Tamil), 200 validation के लिए और 1,900 training के लिए।
 
-पहले, 20 examples के साथ एक 0.5B model पर smoke test: run, saving और reloading सब काम करते हैं, और model उन 20 examples को रट लेता है। फिर असली runs:
+ऊपर वाले config से effective batch 16 है, इसलिए एक epoch 1,900 / 16, यानी करीब 119 steps का है, और तीन epochs करीब 357 steps के। Validation हर 40 steps पर चलता है।
 
-| Run | Learning rate | Epochs | Curves ने क्या दिखाया | Test accuracy |
-| --- | --- | --- | --- | --- |
-| 1 | 2e-3 | 3 | Loss उछला, फिर फट गया; outputs बकवास | इस्तेमाल लायक नहीं |
-| 2 | 1e-6 | 3 | Loss मुश्किल से हिला; outputs base model जैसे | 61% |
-| 3 | 2e-4 | 3 | Validation epoch 2 के अंत में सबसे अच्छा, फिर बढ़ा | 84% (epoch-2 checkpoint) |
-| Prompt-only baseline | n/a | n/a | n/a | 72% |
+पहले, 20 examples के साथ एक 0.5B model पर smoke test: training, saving और reloading काम करते हैं, और model उन 20 examples को रट लेता है। फिर असली runs। नीचे के सारे numbers सिर्फ़ समझाने के लिए हैं, नापे हुए नहीं।
 
-ये numbers सिर्फ़ समझाने के लिए हैं। Run 3 का epoch-2 checkpoint prompt baseline को 12 points से हराता है। Tamil accuracy English से 6 points कम है, इसलिए अगला step और tuning नहीं, और Tamil examples हैं।
+| Run | Learning rate | Curves ने क्या दिखाया | English | Tamil | Overall | GPU hours |
+| --- | --- | --- | --- | --- | --- | --- |
+| Prompt-only baseline | n/a | n/a | 76% | 68% | 72% | 0 |
+| 1 | 2e-3 | Loss उछला, फिर फट गया; outputs बकवास | इस्तेमाल लायक नहीं | इस्तेमाल लायक नहीं | इस्तेमाल लायक नहीं | 0.5, जल्दी रोका गया |
+| 2 | 1e-6 | Loss मुश्किल से हिला; outputs base model जैसे | 64% | 58% | 61% | 1.5 |
+| 3 | 2e-4 | Validation सबसे कम step 240 पर, epoch 2 के अंत के पास, फिर बढ़ा | 88% | 80% | 84% | 1.5 |
+
+इसे ऐसे पढ़ो:
+
+- Run 1 में सिर्फ़ आधा घंटा गया क्योंकि किसी ने curve देखी और उसे रोक दिया। बिना देखे वो पूरा समय जला देता।
+- Run 2 की लागत run 3 जितनी थी और उसने कुछ नहीं सिखाया। बहुत ही कम learning rate सबसे चुपचाप वाली failure है।
+- Run 3 का सबसे अच्छा checkpoint (step 240) baseline को 12 points से हराता है: 300 में से 252 सही बनाम 216।
+- General-prompt set पर, fine-tuned model का score base model से एक-दो point के भीतर है, यानी कम ही भूला।
+- Tamil, English से 8 points पीछे है। अगला कदम settings की और tuning नहीं, बल्कि और ज़्यादा और बेहतर Tamil examples हैं।
 
 ## आम गलतियाँ
 
 - **किसी विशाल model पर full fine-tune से शुरू करना।** पहले LoRA से task साबित करो।
 - **Smoke test छोड़ देना।** Save path में एक typo पूरी रात की training बर्बाद कर सकता है।
+- **Learning rate को tool के default पर छोड़ देना।** TRL में वो default full fine-tuning के लिए ठीक है, LoRA के लिए नहीं।
 - **सिर्फ़ training loss से जज करना।** असली सीखना सिर्फ़ validation और test results दिखाते हैं।
-- **आँख मूँदकर सारे epochs use करना।** वो checkpoint रखो जहाँ validation सबसे अच्छा था।
+- **आख़िरी checkpoint आँख मूँदकर use करना।** वो रखो जहाँ validation सबसे अच्छा था।
+- **Lengths check न करना।** Truncation चुपचाप वही answers हटा देता है जो तुम सिखाना चाहते थे।
+- **Train और test में duplicates।** Test score शानदार दिखता है और उसका कोई मतलब नहीं होता।
 - **एक साथ कई settings बदलना।** एक बदलो, compare करो, फिर अगली।
 - **Production में अलग prompt format।** Model ने एक template सीखा है; उसे वही दो।
 
@@ -164,10 +236,11 @@ Chennai की एक ed-tech कंपनी एक open 8B model को LoRA �
 
 ## Practice करो
 
-1. किसी भी task के 50 examples पर एक free notebook से छोटा open model fine-tune करो। तीन learning rates try करो और loss curves plot करो।
+1. किसी भी task के 50 examples पर एक free notebook में छोटा open model fine-tune करो। तीन learning rates try करो (जैसे 3e-5, 2e-4 और 1e-3) और loss curves को अगल-बगल plot करो।
 2. जान-बूझकर 20 examples पर overfit करो, और पक्का करो कि model उन्हें दोहराता है।
-3. अपने curves पर diagnose helper चलाओ और लिखो कि कौन-सा checkpoint रखोगे और क्यों।
+3. अपने सबसे लंबे examples के tokens गिनो और check करो कि `max_length` से कोई कटा तो नहीं।
+4. "Write the code" वाला `diagnose` function अपने curves पर चलाओ, और लिखो कि कौन-सा checkpoint रखोगे और क्यों।
 
 और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 7 fine-tuning methods, frameworks और hyperparameters कवर करता है।
 
-**आपका काम पूरा जब:** आप fine-tuning project का एक सुरक्षित क्रम बता सको, शुरुआती learning rate, batch size और epochs set कर सको, और एक run को उसके loss curves से diagnose कर सको।
+**आपका काम तब पूरा है जब आप** fine-tuning project का एक सुरक्षित क्रम बता सको, शुरुआती learning rate, batch size, epochs और sequence length set कर सको, data में leakage check कर सको, और एक run को उसके loss curves से diagnose कर सको।

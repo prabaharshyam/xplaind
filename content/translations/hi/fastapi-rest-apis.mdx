@@ -4,22 +4,22 @@ lang: hi
 title: "FastAPI से REST APIs"
 outcome: "FastAPI से एक छोटी typed REST API बना पाओगे: endpoints, request और response models, status codes, errors और tests।"
 answer: "FastAPI typed functions से Python में REST APIs बनाता है: हर endpoint अपने request और response models बताता है, और FastAPI data validate करता है और API docs खुद लिख देता है।"
-why_it_matters: "Client के लिए आप जो भी AI system deploy करते हो, उस तक उनका app, उनका workflow tool या कोई और service API के ज़रिए पहुँचती है। Python teams में API बनाने का सबसे आम तरीका FastAPI है, और उसके typed models गलत requests मुफ़्त में पकड़ लेते हैं।"
+why_it_matters: "Client के लिए आप जो भी AI system deploy करते हो, उस तक उनका app, उनका workflow tool या कोई और service API के ज़रिए पहुँचती है। Python AI services के लिए FastAPI एक popular choice है, क्योंकि उसके typed models गलत requests खुद reject कर देते हैं, async code से वो model की धीमी calls अच्छे से संभालता है, और API docs भी खुद लिख देता है।"
 flashcards:
   - q: "Endpoint क्या है?"
     a: "एक URL और एक HTTP method, जैसे ticket बनाने के लिए POST /tickets या एक ticket पढ़ने के लिए GET /tickets/42।"
   - q: "GET, POST, PUT, PATCH और DELETE का मतलब क्या है?"
     a: "GET बिना कुछ बदले पढ़ता है, POST बनाता है या काम शुरू करता है, PUT पूरा replace करता है, PATCH थोड़ा सा update करता है, DELETE हटाता है।"
   - q: "401 और 403 में क्या फ़र्क है?"
-    a: "401 का मतलब है कि caller sign in नहीं है। 403 का मतलब है कि वो sign in है पर उसे ये करने की इजाज़त नहीं है।"
+    a: "401: हमें नहीं पता कि आप कौन हो (key या token नहीं है, या गलत है)। 403: हमें पता है कि आप कौन हो, पर आपको ये करने की इजाज़त नहीं है।"
   - q: "FastAPI 422 कब लौटाता है?"
-    a: "जब request body Pydantic model के सामने validation में fail हो, और साथ में ठीक उन fields की list दे जो fail हुए।"
+    a: "जब request आपके Pydantic model या typed parameters के सामने validation में fail हो। Body में detail के नीचे एक list होती है जो हर fail हुए field का नाम बताती है, और आपका function चलता ही नहीं।"
   - q: "आपकी API को 503 कब लौटाना चाहिए?"
-    a: "जब कोई dependency, जैसे model provider, down हो, ताकि callers को पता चले कि वो बाद में retry कर सकते हैं।"
+    a: "जब कोई dependency, जैसे model provider, down हो या timeout हो जाए, ताकि callers को पता चले कि problem temporary है और वो बाद में backoff के साथ retry कर सकते हैं।"
   - q: "response_model क्या करता है?"
     a: "तय करता है कि caller को क्या वापस जाएगा, ताकि cost figures जैसे internal fields गलती से बाहर न निकल जाएँ।"
   - q: "Depends किसलिए use होता है?"
-    a: "Database session, current user या model client जैसी shared चीज़ें endpoints में inject करने के लिए, और tests में उन्हें fakes से बदलने के लिए।"
+    a: "Current user, database session या model client जैसी shared चीज़ें endpoints में inject करने के लिए। Tests में app.dependency_overrides उन्हें fakes से बदल देता है।"
   - q: "Text inputs पर maximum length क्यों लगाएँ?"
     a: "इसके बिना कोई बहुत बड़ा document भेज सकता है और आपका token bill उछल जाता है, या request timeout हो जाती है।"
 exercise:
@@ -42,56 +42,120 @@ explain_in_interview:
   answer: "FastAPI REST APIs बनाने के लिए एक Python framework है। हर endpoint एक URL और एक method है, जैसे POST /tickets, और आप उसे type hints और Pydantic models के साथ एक सामान्य function की तरह लिखते हो। FastAPI आने वाले JSON को model के against validate करता है, fail होने पर गलत fields के साथ 422 लौटाता है, response model से output filter करता है, और /docs पर interactive docs publish करता है। ये async code natively चलाता है, जो model APIs पर wait करने वाली services के लिए ठीक है। जैसे, एक insurance broker दूसरी teams के call करने के लिए claims-triage service expose कर सकता है। Trade-off ये है कि authentication, rate limits और errors की ज़िम्मेदारी फिर भी आपकी है।"
   follow_up: "जब model provider down हो, तो आपके API को कौन सा status code लौटाना चाहिए?"
   follow_up_answer: "Generic 500 की जगह 'थोड़ी देर में फिर try करें' जैसे साफ़ message के साथ 503 Service Unavailable लौटाओ। इससे caller को पता चलता है कि problem temporary है और आपकी तरफ़ है, ताकि वो बाद में retry कर सके।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
 REST API दूसरे programs को आपका system HTTP पर use करने देती है। हर **endpoint** एक URL और एक method होता है: `POST /tickets` ticket बनाता है, `GET /tickets/42` एक पढ़ता है। Caller JSON भेजता है और JSON वापस पाता है, साथ में एक **status code** जो बताता है कि क्या हुआ।
 
-FastAPI ऐसी APIs बनाने वाला Python framework है। आप type hints और Pydantic models के साथ आम functions लिखते हो; FastAPI उन्हें ऐसे endpoints में बदल देता है जो input validate करते हैं, output को JSON में बदलते हैं और `/docs` पर interactive documentation publish करते हैं। ये async code भी natively चलाता है, जो model APIs का इंतज़ार करने वाली services के लिए ठीक है।
+FastAPI ऐसी APIs बनाने वाला Python framework है। आप type hints और Pydantic models के साथ आम functions लिखते हो। FastAPI उन्हें ऐसे endpoints में बदल देता है जो caller को check करते हैं, input validate करते हैं, output को JSON में बदलते हैं और `/docs` पर interactive documentation publish करते हैं। ये async code भी natively चलाता है, जो AI services के लिए ठीक है, क्योंकि उनका ज़्यादातर समय model API के जवाब का इंतज़ार करने में जाता है।
+
+ये lesson Kochi के एक insurance broker के साथ चलता है, जो चाहता है कि उसकी mobile team और agents का portal एक ही claims-triage service call करें: claim का description भेजो, बदले में एक category और छोटा summary पाओ।
 
 ```flow
-Caller | another team's app: POST /claims/triage -> FastAPI validates the body with Pydantic
-FastAPI validates the body with Pydantic -[fails]-> 422 | a list of bad fields
-FastAPI validates the body with Pydantic -[ok]-> Inject the model client | Depends
-Inject the model client -> Your function calls the model API
-Your function calls the model API -[model down]-> 503 | "try again shortly"
-Your function calls the model API -[ok]-> response_model filters the output
-response_model filters the output -> 200 | category: "motor", summary: "Rear bumper damage"
+title: Claims-triage API से गुज़रती एक request
+Caller | mobile app POST /v1/claims/triage भेजता है -> API key check करो | Depends
+API key check करो -[key नहीं है या अनजान है]-> 401
+API key check करो -[ठीक है]-> Body validate करो | Pydantic model
+Body validate करो -[fail]-> 422 | हर गलत field का नाम बताता है
+Body validate करो -[ठीक है]-> क्या इस team को ये policy allowed है?
+क्या इस team को ये policy allowed है? -[नहीं]-> 403
+क्या इस team को ये policy allowed है? -[हाँ]-> Model को timeout के साथ call करो
+Model को timeout के साथ call करो -[down या धीमा]-> 503 | थोड़ी देर में फिर try करें
+Model को timeout के साथ call करो -[ठीक है]-> response_model output filter करता है
+response_model output filter करता है -> 200 | सिर्फ़ category और summary
 ```
 
-ये lesson Kochi के एक insurance broker के साथ चलता है, जो चाहता है कि दूसरी teams एक claims-triage service call कर सकें।
+क्रम पर ध्यान दो। सस्ते checks (आप कौन हो, body ठीक है या नहीं, आपको इजाज़त है या नहीं) महँगी model call से पहले चलते हैं। हर reject हुई request पर tokens का एक पैसा भी खर्च नहीं होता।
 
 ## ये काम कैसे करता है
 
-**Methods।** GET पढ़ता है और कुछ बदलना नहीं चाहिए। POST बनाता है या काम शुरू करता है। PUT replace करता है, PATCH थोड़ा update करता है, DELETE हटाता है। इन मतलबों पर टिके रहने से caches, retries और दूसरे engineers सही अंदाज़ा लगा पाते हैं।
+### Methods और status codes
 
-**Status codes।** सफलता के लिए 200 OK और 201 Created। गलत बनी request के लिए 400, caller sign in न हो तो 401, sign in हो पर ये करने की इजाज़त न हो तो 403, चीज़ मौजूद न हो तो 404, body validation में fail हो तो 422 (FastAPI का default), और बहुत ज़्यादा भेजने पर 429। 500 का मतलब है कि आपका code टूटा, और 503 का मतलब है कि कोई dependency, जैसे model provider, down है।
+**Methods।** GET पढ़ता है और कुछ बदलना नहीं चाहिए। POST बनाता है या काम शुरू करता है। PUT replace करता है, PATCH थोड़ा update करता है, DELETE हटाता है। इन मतलबों पर टिके रहने से caches, retries और दूसरे engineers सही अंदाज़ा लगा पाते हैं। जैसे, कोई gateway fail हुए GET को सुरक्षित तरीके से retry कर सकता है, पर POST को retry करने से दूसरा claim बन सकता है।
 
-**Models।** Request body पर Pydantic model होने का मतलब है कि FastAPI गलत input को 422 से reject कर देता है, साथ में ठीक उन fields की list जो fail हुए, आपका function चलने से पहले। `response_model` तय करता है कि वापस क्या जाएगा, ताकि cost figure जैसा internal field गलती से बाहर न निकले।
-
-**Dependencies।** FastAPI का `Depends` database session, current user या model client जैसी shared चीज़ें हर endpoint में inject करता है। Tests में आप उन्हें fakes से बदल देते हो।
-
-**Testing।** `TestClient` आपके app को memory में call करता है, बिना server के, इसलिए endpoint tests मिलीसेकंडों में चलते हैं।
-
-**वो status codes जिन पर callers निर्भर करते हैं:**
+**Status codes** caller के code को बताते हैं कि आगे क्या करना है, आपका message text पढ़े बिना:
 
 | Code | मतलब | Caller की आम प्रतिक्रिया |
 | --- | --- | --- |
 | 200, 201 | Success, या बन गया | Result use करो |
-| 400 | गलत बनी request | Request ठीक करो; retry मत करो |
-| 401 | Sign in नहीं है | Sign in करो, फिर retry करो |
-| 403 | इजाज़त नहीं | रुको; access माँगो |
+| 202 | Accept हुआ; काम background में चल रहा है | Job URL को poll करो |
+| 400 | गलत बनी request (टूटे JSON पर FastAPI खुद 422 देता है) | Request ठीक करो; retry मत करो |
+| 401 | हमें नहीं पता कि आप कौन हो | Valid key या token लो, फिर retry करो |
+| 403 | हम आपको जानते हैं, पर आपको ये करने की इजाज़त नहीं | रुको; access माँगो |
 | 404 | मिला नहीं | Id check करो |
-| 422 | Body validation में fail | बताए गए fields ठीक करो |
+| 422 | Request validation में fail | बताए गए fields ठीक करो |
 | 429 | बहुत ज़्यादा requests | रुको, फिर retry करो |
 | 500 | आपका code टूटा | Report करो |
 | 503 | कोई dependency down है | Backoff के साथ बाद में retry करो |
+| 504 | कोई dependency बहुत धीमी थी | बाद में retry करो, या कम काम भेजो |
 
-**ऐसे endpoints design करना जो समय के साथ भी चलें।** Resources के लिए nouns (`/claims`, `/claims/{id}`) और actions के लिए methods use करो। Path या header में version रखो (`/v1/claims`) ताकि बाद में callers को तोड़े बिना API बदल सको। हर जगह एक ही error shape लौटाओ, जैसे `{"detail": "..."}`, ताकि callers errors एक ही जगह संभाल सकें। और code में हर endpoint का summary और examples लिखो; FastAPI उन्हें `/docs` पर अपने आप दिखाता है, और अक्सर यही एकमात्र documentation होती है जो दूसरी teams पढ़ेंगी।
+एक काम की आदत: 4xx का मतलब है "caller को कुछ बदलना होगा", 5xx का मतलब है "server में problem है, और वही request बाद में चल सकती है"। Retry logic, alerts और dashboards सब इसी बँटवारे पर बने हैं।
 
-**Browser में try करो।** Request validation अच्छी API का दिल है। Dictionary बदलकर गलत body भेजकर देखो।
+### Models: क्या अंदर आता है और क्या बाहर जाता है
+
+Request body पर Pydantic model होने का मतलब है कि FastAPI गलत input को आपका function चलने से पहले 422 से reject कर देता है। `min_length`, `max_length` और `pattern` जैसी constraints गलत data और बहुत बड़े token bills, दोनों के खिलाफ़ आपकी पहली सुरक्षा हैं।
+
+`response_model` तय करता है कि वापस क्या जाएगा। आपका function internal fields वाला object लौटा सकता है, जैसे model call का rupee cost; FastAPI हर वो field हटा देता है जो response model में नहीं लिखा। ये एक filter है जो आप एक बार लगाते हो, बजाय ऐसे rule के जो हर endpoint में आपको याद रखना पड़े।
+
+**Gotcha: 422 की body एक list है, string नहीं।** आपका अपना `HTTPException(404, "Claim not found")` `{"detail": "Claim not found"}` लौटाता है। Validation failure लौटाता है `{"detail": [{"type": "missing", "loc": ["body", "policy_no"], "msg": "Field required", ...}]}`। अगर आप हर जगह एक ही error shape चाहते हो, तो एक handler जोड़ो (worked example वाले section में दिखाया है)।
+
+### Dependencies: user, model client, settings
+
+`Depends` FastAPI से कहता है कि endpoint से पहले एक छोटा function चलाओ और उसका result अंदर पास करो। इसे हर shared चीज़ के लिए use करो: current caller, database session, model client। इसके दो फ़ायदे हैं। जिस भी endpoint को signed-in caller चाहिए, वो बस dependency list कर देता है, इसलिए आप check भूल नहीं सकते। और tests में `app.dependency_overrides` असली model client को fake से बदल देता है, इसलिए tests तेज़ और free होते हैं और network नहीं माँगते।
+
+### Authentication और authorisation
+
+**Authentication** पूछता है "आप कौन हो?" और fail होने पर 401 देता है। **Authorisation** पूछता है "क्या आप ये कर सकते हो?" और fail होने पर 403 देता है। ये दो अलग checks हैं, और दूसरा वही है जो लोग भूल जाते हैं।
+
+- **Service-to-service callers** (किसी दूसरी team का backend, कोई workflow tool) आमतौर पर `X-API-Key` जैसे header में API key भेजते हैं। आपकी dependency उसे ढूँढती है और बताती है कि वो किस team की है।
+- **Signed-in end users** आमतौर पर bearer token (`Authorization: Bearer ...`) भेजते हैं। FastAPI का `HTTPBearer` header पढ़ता है; फिर आप अपने sign-in provider की library से token verify करते हो।
+- **Per-object checks** endpoint के अंदर होते हैं, object load करने के बाद: "क्या ये claim ऐसी policy का है जो ये team देख सकती है?" अगर नहीं, तो 403 लौटाओ, या 404 अगर आप ये नहीं बताना चाहते कि object मौजूद है।
+
+Gotcha: FastAPI 0.122.0 से उसके built-in security helpers credentials न होने पर 401 लौटाते हैं। पुराने versions में इनमें से ज़्यादातर, जैसे `HTTPBearer` और `APIKeyHeader`, 403 लौटाते थे, इसलिए किसी पुराने project के tests पर भरोसा करने से पहले देखो कि उसने कौन-सा version pin किया है। बड़ी तस्वीर (hashing, sessions, OWASP list) के लिए "Web app security and the OWASP Top 10" lesson देखो।
+
+### async def या def?
+
+FastAPI एक `async def` endpoint को एक event loop पर चलाता है जो हर request को serve करता है। सादे `def` endpoint को वो worker threads के pool में चलाता है (default में 40)। इससे ये rule निकलता है:
+
+| आपका endpoint ज़्यादातर... | इसे declare करो | क्यों |
+| --- | --- | --- |
+| Async clients को await करता है (`httpx.AsyncClient`, एक async model SDK) | `async def` | इंतज़ार कर रही हज़ारों requests एक loop को सस्ते में share करती हैं |
+| Blocking libraries call करता है (`requests`, एक sync SDK, एक sync database driver) | `def` | Thread pool loop को खाली रखता है |
+| भारी CPU काम करता है (locally embedding, बड़े PDFs parse करना) | `def`, या एक अलग worker process | दोनों में से कोई style CPU के काम को parallel नहीं चलाती |
+
+जो गलती नुकसान करती है वो है `async def` के अंदर blocking call। हमने इसे test किया: एक `async def` endpoint जो एक second सोता है, उस पर पाँच requests एक साथ आईं, तो आखिरी caller को पाँच seconds लगे, क्योंकि हर request पिछली का इंतज़ार करती रही। वही code `def` के रूप में पाँचों को करीब एक second में निपटा गया। अगर पक्का न हो, तो `def` ज़्यादा सुरक्षित default है; `async def` तब ही फ़ायदा देता है जब उसके अंदर सब कुछ await हो।
+
+### लंबा चलने वाला काम: 202 लौटाओ, अटकी हुई request नहीं
+
+एक note का summary बनाने में seconds लगते हैं। 300 discharge notes का summary बनाने में minutes लग सकते हैं, और load balancer या caller का HTTP client आमतौर पर उससे बहुत पहले हार मान लेता है। Standard pattern:
+
+1. `POST /v1/batches` input validate करता है, एक job store करता है, काम शुरू करता है और `job_id` और एक status URL के साथ **202 Accepted** लौटाता है।
+2. Caller `GET /v1/jobs/{job_id}` को poll करता है (या काम पूरा होने पर आप उनका webhook call करते हो)।
+
+छोटे, non-critical काम के लिए FastAPI का `BackgroundTasks` response भेजने के बाद एक function चलाता है। पर वो उसी server process के अंदर चलता है, इसलिए restart होने पर job खो जाती है। जो कुछ भी खोना नहीं चाहिए, उसके लिए queue और अलग worker use करो ("Message queues and background work" lesson देखो)।
+
+### Settings, secrets और production की basics
+
+- **Environment से settings।** Keys और URLs `pydantic-settings` से पढ़ो, कभी hard-code मत करो। Typed fields वाली एक `Settings` class मिलते-जुलते environment variables पढ़ती है (जैसे `API_KEYS` और `MODEL_URL`) और अगर किसी का type गलत हो तो start-up पर ही fail हो जाती है।
+- **Versioning।** Path में version रखो (`/v1/claims`) ताकि बाद में callers को तोड़े बिना API बदल सको।
+- **CORS।** अगर किसी दूसरे domain के browser page को आपकी API call करनी है, तो `CORSMiddleware` जोड़ो और ठीक-ठीक allowed origins list करो। Server-to-server callers को इसकी ज़रूरत नहीं।
+- **Rate limits।** जब कोई एक caller बहुत ज़्यादा भेजे तो 429 लौटाओ। ये आमतौर पर FastAPI के सामने वाले API gateway या load balancer पर, हर API key के हिसाब से लगाया जाता है।
+- **Request ids और logs।** हर request को एक id दो (caller का `X-Request-ID` header दोबारा use करो या नया बनाओ), उसे response में लौटाओ और हर log line में रखो, path, status code और duration के साथ। जब कोई partner कहे "आपकी API दोपहर 3:40 पर fail हुई", तो id से ठीक वही request मिल जाती है।
+
+### अपनी machine पर चलाओ
+
+```bash
+pip install "fastapi[standard]" pydantic-settings
+fastapi dev main.py
+```
+
+Browser में `http://127.0.0.1:8000/docs` खोलकर हर endpoint try करो। `fastapi dev` आपके save करते ही reload होता है; production के लिए `fastapi run` use करो। Tests `TestClient` use करते हैं, जो आपके app को memory में call करता है, बिना server के, इसलिए वो मिलीसेकंडों में चलते हैं।
+
+### Browser में try करो
+
+Request validation अच्छी API का दिल है। Dictionary बदलो और देखो कौन-से fields fail होते हैं।
 
 ```python
 from pydantic import BaseModel, Field, ValidationError
@@ -111,63 +175,189 @@ except ValidationError as err:
 
 ## एक example से समझो
 
-Kochi का एक insurance broker चाहता है कि दूसरी teams claim descriptions भेजें और बदले में category और summary पाएँ।
+Kochi के broker की service, पूरी और चलने लायक। Policy numbers एक तीन-अक्षर की product line से शुरू होते हैं (`MOT` motor के लिए, `HLT` health के लिए), और हर calling team सिर्फ़ कुछ product lines triage कर सकती है।
 
 ```python
-from fastapi import FastAPI, HTTPException, Depends
+# main.py
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings
 
+
+class Settings(BaseSettings):
+    model_url: str = "http://localhost:9000/classify"  # your model gateway
+    api_keys: dict[str, str] = {}  # key -> team, from the API_KEYS variable
+
+
+settings = Settings()
 app = FastAPI(title="Claims triage")
+
+# Which product lines each calling team may send
+ALLOWED = {"mobile": {"MOT", "HLT"}, "agents": {"MOT"}}
+
+
+class ProviderDown(Exception):
+    """The model provider failed or timed out."""
+
 
 class ClaimIn(BaseModel):
     policy_no: str = Field(pattern=r"^[A-Z]{3}\d{7}$")
     description: str = Field(min_length=20, max_length=5000)
 
-class ClaimOut(BaseModel):
+
+class Triage(BaseModel):  # what the model client returns
+    category: str
+    summary: str
+    cost_inr: float  # internal: must never reach callers
+
+
+class ClaimOut(BaseModel):  # what callers see
     category: str
     summary: str
 
-@app.post("/claims/triage", response_model=ClaimOut, status_code=200)
-async def triage(claim: ClaimIn, llm=Depends(get_llm)):
+
+class RealLLM:
+    async def classify(self, text: str) -> Triage:
+        try:
+            async with httpx.AsyncClient(timeout=20) as http:
+                r = await http.post(settings.model_url, json={"text": text})
+                r.raise_for_status()
+        except httpx.HTTPError as err:  # timeouts and error codes
+            raise ProviderDown() from err
+        return Triage(**r.json())
+
+
+def get_llm():
+    return RealLLM()
+
+
+def current_team(x_api_key: str | None = Header(default=None)) -> str:
+    team = settings.api_keys.get(x_api_key or "")
+    if team is None:
+        raise HTTPException(401, "Missing or unknown API key")
+    return team
+
+
+@app.post("/v1/claims/triage", response_model=ClaimOut)
+async def triage(claim: ClaimIn, team: str = Depends(current_team),
+                 llm=Depends(get_llm)):
+    if claim.policy_no[:3] not in ALLOWED.get(team, set()):
+        raise HTTPException(403, "Your team may not triage this product line")
     try:
-        result = await llm.classify(claim.description)
+        return await llm.classify(claim.description)
     except ProviderDown:
         raise HTTPException(503, "Triage is unavailable; try again shortly")
-    return ClaimOut(category=result.category, summary=result.summary)
 ```
 
-Policy number "abc123" वाली request कभी model तक पहुँचती ही नहीं: FastAPI field का नाम बताकर 422 लौटा देता है। अगर model provider down है, तो callers को 503 मिलता है जिसे वो retry कर सकते हैं, उलझाने वाला 500 नहीं।
+देखो हर caller को क्या दिखता है:
 
-Test model को fake कर देता है:
+- `X-API-Key` header नहीं है: **401**, body का इस्तेमाल होने से भी पहले।
+- Policy number "abc123": **422**, जो `policy_no` का नाम बताता है। Model कभी call ही नहीं होता, इसलिए कोई cost नहीं।
+- Agents का portal एक `HLT` policy भेजता है: **403**। उसकी key valid है, पर वो team सिर्फ़ motor claims संभालती है।
+- Model gateway 20 seconds के बाद timeout हो जाता है: **503**, इसलिए mobile app crash होने की जगह "Triage busy है, एक मिनट बाद फिर कोशिश करें" दिखाता है।
+- Success: `category` और `summary` के साथ **200**। Model client ने `cost_inr` भी लौटाया था, पर `response_model=ClaimOut` उसे हटा देता है।
+
+Endpoint `async def` इसलिए है क्योंकि उसके अंदर जो कुछ भी धीमा है वो await होता है (`httpx.AsyncClient`)। अगर broker का model SDK synchronous होता, तो सही fix होता endpoint को सादा `def` बनाना और `await` हटाना।
+
+Tests model और keys को fake करते हैं, और हर रास्ता cover करते हैं:
 
 ```python
+# test_main.py
+import pytest
 from fastapi.testclient import TestClient
+from main import ProviderDown, Triage, app, get_llm, settings
 
-def test_triage_returns_category():
-    app.dependency_overrides[get_llm] = lambda: FakeLLM("motor", "Rear bumper damage")
-    r = TestClient(app).post("/claims/triage",
-        json={"policy_no": "MOT1234567", "description": "Car was hit from behind at a signal"})
-    assert r.status_code == 200 and r.json()["category"] == "motor"
+
+class FakeLLM:
+    def __init__(self, down=False):
+        self.down = down
+
+    async def classify(self, text):
+        if self.down:
+            raise ProviderDown()
+        return Triage(category="motor", summary="Rear bumper damage", cost_inr=0.4)
+
+
+@pytest.fixture
+def client():
+    settings.api_keys = {"test-key": "agents"}
+    app.dependency_overrides[get_llm] = lambda: FakeLLM()
+    yield TestClient(app)
+    app.dependency_overrides.clear()  # do not leak fakes into other tests
+
+
+KEY = {"X-API-Key": "test-key"}
+CLAIM = {"policy_no": "MOT1234567", "description": "Car was hit from behind at a signal"}
+
+
+def test_success_hides_internal_cost(client):
+    r = client.post("/v1/claims/triage", json=CLAIM, headers=KEY)
+    assert r.status_code == 200
+    assert r.json() == {"category": "motor", "summary": "Rear bumper damage"}
+
+
+def test_missing_key_is_401(client):
+    assert client.post("/v1/claims/triage", json=CLAIM).status_code == 401
+
+
+def test_other_product_line_is_403(client):
+    r = client.post("/v1/claims/triage",
+                    json={**CLAIM, "policy_no": "HLT1234567"}, headers=KEY)
+    assert r.status_code == 403
+
+
+def test_bad_policy_is_422(client):
+    r = client.post("/v1/claims/triage",
+                    json={**CLAIM, "policy_no": "abc123"}, headers=KEY)
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["body", "policy_no"]
+
+
+def test_provider_down_is_503(client):
+    app.dependency_overrides[get_llm] = lambda: FakeLLM(down=True)
+    assert client.post("/v1/claims/triage", json=CLAIM, headers=KEY).status_code == 503
 ```
 
-`/docs` खोलो और broker की दूसरी teams endpoint को browser में try कर सकती हैं, request schema पहले से लिखा हुआ मिलता है।
+इसे `pip install pytest` के बाद `pytest` से चलाओ; पाँचों एक second से काफ़ी कम में pass हो जाते हैं। हाथ से try करने के लिए environment में `API_KEYS='{"key-1": "mobile"}'` set करो और `fastapi dev main.py` चलाओ।
 
-**दूसरी teams ने सबसे पहले क्या नोटिस किया।** Broker की mobile team ने एक दिन में integrate कर लिया, ज़्यादातर इसलिए कि `/docs` ने हर field, उसके rules और एक example दिखाया, और गलत requests पर 422 ने ठीक उस field का नाम बताया। जब model provider में थोड़ी देर का outage हुआ, तो उनका app crash होने की जगह 503 पर "Triage busy है, एक मिनट बाद फिर कोशिश करें" दिखा रहा था, क्योंकि status code ने बता दिया था कि किस तरह की failure है।
+**Optional: हर failure के लिए एक ही error shape।** अगर broker के partners हर error `{"detail": "...", "fields": [...]}` के रूप में चाहते हैं, तो `main.py` में ये handler जोड़ो:
+
+```python
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+@app.exception_handler(RequestValidationError)
+async def uniform_422(request: Request, exc: RequestValidationError):
+    fields = [".".join(str(p) for p in e["loc"][1:]) for e in exc.errors()]
+    return JSONResponse(status_code=422,
+                        content={"detail": "Invalid request", "fields": fields})
+```
+
+इससे 422 की body बदल जाती है, इसलिए `test_bad_policy_is_422` को update करो ताकि वो `r.json()["fields"] == ["policy_no"]` check करे। जो tests error की shape को pin कर देते हैं, उन्हीं से partners के integrations तब सुरक्षित रहते हैं जब आप कुछ बदलते हो।
+
+**दूसरी teams ने सबसे पहले क्या नोटिस किया।** Mobile team ने जल्दी integrate कर लिया, ज़्यादातर इसलिए कि `/docs` ने हर field उसके rules के साथ दिखाया, और गलत requests पर 422 ने ठीक उस field का नाम बताया। जब model provider में थोड़ी देर का outage हुआ, तो उनके app ने 503 को शांति से संभाला, क्योंकि status code ने बता दिया था कि किस तरह की failure है।
 
 ## आम गलतियाँ
 
 - **Errors के लिए 200 लौटाना।** Status 200 के साथ `"error": true` वाली body हर retry और monitoring tool को तोड़ देती है। सही code use करो।
-- **Database rows को सीधे लौटाना।** Internal fields बाहर निकल जाते हैं। हमेशा response model लगाओ।
-- **Async endpoints में blocking calls।** `async def` के अंदर synchronous model client server को जमा देता है। Async client use करो, या endpoint को सादे `def` से बनाओ ताकि FastAPI उसे thread pool में चलाए।
-- **Model call पर timeout न होना।** एक अटकी request एक worker को हमेशा के लिए बाँध देती है। Timeouts लगाओ और 503 या 504 लौटाओ।
+- **ये check करना कि caller कौन है, पर ये नहीं कि वो क्या छू सकता है।** Valid key का मतलब हर record पढ़ने की इजाज़त नहीं है। हर object की ownership check करो और 403 (या 404) लौटाओ।
+- **अपने database rows या model output को सीधे लौटाना।** Internal fields, जैसे costs या दूसरे customers के ids, बाहर निकल जाते हैं। हमेशा response model लगाओ।
+- **`async def` के अंदर blocking calls।** `requests.post` या sync SDK इंतज़ार करते समय बाकी हर request को जमा देता है। Async client use करो, या endpoint को सादे `def` से declare करो।
+- **Model call पर timeout न होना।** एक अटकी request एक worker को हमेशा के लिए बाँध देती है। Timeout लगाओ और उसे 503 या 504 में बदलो।
+- **लंबे jobs के लिए connection खुला रखना।** Gateways धीमी requests काट देते हैं। Job id के साथ 202 लौटाओ और caller को poll करने दो।
 - **Input limits छोड़ देना।** Maximum length के बिना कोई 300 पन्नों का document paste कर देता है और आपका token bill उछल जाता है।
+- **Code में secrets।** `main.py` में रखी keys Git में पहुँच जाती हैं। उन्हें `pydantic-settings` से environment से पढ़ो।
+- **Dependency overrides को लगा छोड़ना।** एक test में लगा fake चुपचाप अगले test पर असर डालता है। किसी fixture में `app.dependency_overrides` clear करो।
 
 ## Practice करो
 
 FastAPI tutorial "Handling Errors" और "Testing" तक करो, और MDN का HTTP overview देख लो।
 
-1. `POST /summaries` बनाओ जो text (20 से 5,000 characters) ले और किसी भी model API या fake से summary लौटाए।
-2. `GET /summaries/{id}` जोड़ो जो अनजान id पर 404 लौटाए।
-3. `TestClient` से तीन tests लिखो: एक success, छोटे text के लिए एक 422 और एक 404।
+1. `POST /v1/summaries` बनाओ जो text (20 से 5,000 characters) ले और किसी भी model API या fake से summary लौटाए। इसे `X-API-Key` dependency से protect करो।
+2. `GET /v1/summaries/{id}` जोड़ो जो अनजान id पर 404 लौटाए और जब summary किसी दूसरी key की team की हो तब 403।
+3. `TestClient` से पाँच tests लिखो: एक success, key न होने पर 401, दूसरी team की summary के लिए 403, छोटे text के लिए 422 और एक 404।
+4. Stretch: `POST /v1/batches` जोड़ो जो 202 और एक job id लौटाए, और progress देखने के लिए `GET /v1/jobs/{job_id}`।
 
-**आपका काम पूरा जब:** आप किसी teammate को 401, 403, 422 और 503 का फ़र्क समझा सको, और अपनी API का `/docs` page दिखा सको।
+**तुम्हारा काम पूरा तब है जब तुम** किसी teammate को 401, 403, 422 और 503 का फ़र्क समझा सको, बता सको कि endpoint कब `async def` की जगह `def` होना चाहिए, और अपनी API का `/docs` page दिखा सको।
