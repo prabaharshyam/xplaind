@@ -423,13 +423,11 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 2. **Translations (CQ-5), from the other Claude account.** 104 stale and 24 missing lessons per language. The plan, briefs and prompt are in docs/plans/translation-sync.md; `npm run translations:status` lists what is left.
 3. **Leaked-password protection is still off** (Supabase advisor, 4 Dec). Turn it on in Supabase, Authentication settings (some plans only).
 4. **Vercel switches (A11Y-1):** Spend Management with a hard budget that pauses the project, and a firewall rate-limit rule for `/api/`. The connected Vercel account cannot change firewall settings (403).
-5. **Search engines (SE-8, IX-1):** the IndexNow workflow has never been run (Actions, IndexNow, Run workflow; expect 200 or 202). Add xplaind.in to Google Search Console and Bing Webmaster Tools and submit `https://xplaind.in/sitemap.xml`, if not done already (Claude cannot see either console).
-6. **GST on receipts.** GST is decided with the CA. The receipt page still says "Price includes GST" and "This is a payment receipt, not a tax invoice" (`src/app/settings/billing/receipt/[order]/page.tsx`). Tell Claude if the CA's decision needs different wording.
-7. **AI interview quality checks before paid promotion (VS-3 to VS-5):** run `npm run eval:reports` and mark the 20 reports; record 20 accents for `npm run test:accent`; read 10 plans made from real job posts; check the real cost of a few interviews in `ai_usage` (Sarvam credit is outside the monthly AI cap).
-8. **Real-account checks nobody has done yet:** streak sync on two devices; the dashboard tabs and phone tab bar signed in; a real Pro run of AI notes, mixed study cards and "Write 10 questions for this job post"; a scanned PDF and a .pptx; the daily interview email arriving around 7:30 am; the date field on an iPhone; the referral link, readiness score, certificate, profile and colleges form.
-9. **Funnel and launch:** watch passes bought against `interview_trial_done`, then directory listings before paid promotion.
-10. **Optional:** add `reviewed_by` to translations (the native-speaker review was done on 16 Nov; it needs the reviewer's name); find which networks showed visitors a certificate warning (16 Nov).
-11. **Promo codes:** `xp50off`, `xp25pro` and `xp10new` expire on 31 Dec 2026, 23:59:59 India time (set 4 Dec). `xp100` and `producthunt` ended on 30 Nov. New codes go in the SQL editor, never in the repository.
+5. **IndexNow (IX-1):** the workflow has never been run (Actions, IndexNow, Run workflow; expect 200 or 202). Google Search Console is set up (owner, 4 Dec); the owner chose not to use Bing Webmaster Tools.
+6. **Real-account checks nobody has done yet:** streak sync on two devices; the dashboard tabs and phone tab bar signed in; a real Pro run of AI notes, mixed study cards and "Write 10 questions for this job post"; a scanned PDF and a .pptx; the daily interview email arriving around 7:30 am; the date field on an iPhone; the referral link, readiness score, certificate, profile and colleges form.
+7. **Funnel and launch:** watch passes bought against `interview_trial_done`, then directory listings before paid promotion.
+8. **Optional:** add `reviewed_by` to translations (the native-speaker review was done on 16 Nov; it needs the reviewer's name); find which networks showed visitors a certificate warning (16 Nov).
+9. **Promo codes:** `xp50off`, `xp25pro` and `xp10new` expire on 31 Dec 2026, 23:59:59 India time (set 4 Dec). `xp100` and `producthunt` ended on 30 Nov. New codes go in the SQL editor, never in the repository.
 
 **Work Claude can pick up (ask first):**
 - **CQ-6:** roadmap gaps (new lessons, reshaped roadmaps; tool-lessons research goes in docs/plans/tool-lessons.md).
@@ -480,7 +478,8 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 **Done, verified 4 Dec (do not redo):**
 - **Payments:**
   - Razorpay is live: the provider, mode, keys and webhook secret are set in Production.
-  - GST was decided with the CA.
+  - GST was decided with the CA; the receipt wording ("Price includes GST", "not a tax invoice") is fine as it is (owner, 4 Dec).
+  - AI interview quality: the owner ran several interviews and is satisfied (4 Dec); the formal VS-3 to VS-5 checks are closed.
   - The refund and contact details are on the site.
 - **Legal:** the lawyer rechecked the privacy wording, which covers voice, transcripts, job descriptions and Sarvam's data retention.
 - **Test pass removed:** the `itdood2.0` Pro pass (ended 24 Nov) was deleted from `entitlements` on 4 Dec.
