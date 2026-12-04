@@ -3,9 +3,9 @@ id: python-for-production
 level: B3
 theme: code
 title: "Python for production"
-outcome: "Write Python that other engineers can trust: type hints, dataclasses, Pydantic models for outside data, and async code for network calls."
+outcome: "Write Python that other engineers can trust: type hints checked in CI, dataclasses, Pydantic models that validate and clean outside data, and async model calls with limits and retries."
 answer: "Production Python uses type hints, dataclasses, Pydantic to validate outside data and async code for network calls, so other engineers can trust and maintain it."
-why_it_matters: "Client projects live for years and pass through many hands. Typed, validated code catches bad data at the door and lets a service handle many requests at once. Interviewers for AI engineering roles expect it."
+why_it_matters: "A typical AI feature calls a model API hundreds of times, gets replies that are almost right, and runs into rate limits. Code that validates every reply, caps how many calls are in flight and retries sensibly keeps running when that happens. A quick script stops at the first bad reply."
 hours: 4
 gap_tags: []
 primary_resource: fastapi-python-types
@@ -19,32 +19,32 @@ check:
 flashcards:
   - q: "What are type hints?"
     a: "Annotations saying what a function takes and returns, such as def score(t: Ticket) -> float. Python ignores them at run time; tools use them to catch mistakes."
-  - q: "What checks type hints across a project?"
-    a: "Type checkers such as mypy or pyright, usually run in CI, and your editor as you type."
+  - q: "What checks type hints across a project, and what does it miss?"
+    a: "A type checker such as mypy or pyright, run in CI and in your editor. It checks your code, not live data: a string inside an API reply only shows up at run time."
   - q: "What is a dataclass?"
-    a: "A class marked with @dataclass that mainly holds data; Python writes its constructor, equality and printing for you."
+    a: "A class marked with @dataclass that mainly holds data; Python writes its constructor, equality and printing for you. It does not check the values you pass in."
   - q: "How is a Pydantic model different from a dataclass?"
-    a: "It validates. It converts what it safely can, rejects what it cannot, and reports exactly which field failed."
-  - q: "Where should Pydantic validation happen?"
-    a: "At every boundary where data enters: API requests, config files, CSV rows and especially LLM output."
-  - q: "What does async and await help with?"
-    a: "Waiting on many slow network calls at once in one process, such as many model API calls. It does not speed up heavy computation."
+    a: "It validates. It converts what it safely can, such as \"3\" to 3, rejects what it cannot, and reports exactly which field failed."
+  - q: "How do you accept an amount like \"Rs. 5,00,000\" in a Pydantic model?"
+    a: "Add a field_validator with mode=\"before\" that strips the rupee sign, \"Rs.\" and the commas, then let Pydantic convert the rest to an integer."
+  - q: "What does async and await help with, and what does not?"
+    a: "Waiting on many network calls at once in one process. It does not speed up heavy computation; for that use processes, such as ProcessPoolExecutor."
   - q: "What happens if you call requests.get or time.sleep inside async code?"
-    a: "It blocks the whole event loop, so nothing else runs. Use async libraries like httpx and asyncio.sleep."
-  - q: "Why cap concurrency with a semaphore?"
-    a: "Firing thousands of requests at once trips rate limits and can get you blocked. A semaphore limits how many are in flight."
+    a: "It blocks the whole event loop, so nothing else runs. Use async libraries like httpx and asyncio.sleep, or move the blocking call to a thread with asyncio.to_thread."
+  - q: "How should code react to a 429 from a model API?"
+    a: "Wait and retry a few times: use the retry-after header if present, otherwise exponential backoff with jitter. Never retry 400 or 401, and cap concurrency with a semaphore."
 exercise:
   title: "Validate the model's reply"
   setup: "A Pydantic model Order has fields: order_id (str), qty (int, greater than 0), price_inr (float, greater than 0) and pin (str, exactly 6 characters). An LLM extracting orders from WhatsApp messages returns four replies: (1) order_id 'A12', qty '3', price_inr 499, pin '411001'; (2) order_id 'A13', qty 'two', price_inr 250, pin '560001'; (3) order_id 'A14', qty 1, price_inr 120, pin 41100; (4) order_id 'A15', qty 2, price_inr 80, no pin field."
   questions:
     - q: "Which reply passes, and what does Pydantic do to it?"
-      a: "Reply 1 passes. Pydantic converts the text '3' to the integer 3."
-    - q: "Why does reply 2 fail?"
-      a: "'two' cannot be converted to an integer, so qty fails validation with an error naming that field."
-    - q: "What two problems does reply 3 have?"
-      a: "The PIN is a number, not text, and has only 5 digits. Depending on settings it fails the type check, and it fails the 6-character rule either way."
+      a: "Reply 1 passes. Pydantic converts the text '3' to the integer 3 and the integer 499 to the float 499.0."
+    - q: "Why do replies 2 and 3 fail, and which field does each error name?"
+      a: "Reply 2: 'two' cannot become an integer, so the error names qty. Reply 3: Pydantic v2 does not turn a number into text, so the error names pin as not a string. Even as the text '41100' it would fail, because it has only 5 characters."
+    - q: "Why does reply 4 fail, and how would you let it pass if a missing PIN were acceptable?"
+      a: "pin is a required field and is missing, so the error says 'Field required' for pin. If a missing PIN is fine, declare it as pin: str | None = None. Then reply 4 passes with pin set to None."
     - q: "What should the code do with failed replies?"
-      a: "Log the validation errors and retry with a firmer prompt, or send the message to a person, instead of storing bad data."
+      a: "Log the validation errors, then retry once or twice with those errors in the prompt so the model can fix them. If it still fails, send the message to a person. Never store the bad data."
 code_task:
   task: "Finish parse(reply) to validate a model's JSON reply at the boundary. Return an Enquiry with amount_inr as an int (\"500000\" becomes 500000). Return None for broken JSON, a missing field, or an amount that is not a whole number from 1 to 1,00,00,000."
   starter: |
@@ -112,7 +112,7 @@ ask:
 explain_in_interview:
   answer: "Production Python is code that runs thousands of times a day on data you have never seen, and that other people change after you leave. Four habits close most of the gap. Type hints say what each function takes and returns, so checkers catch mistakes early. Dataclasses give internal records a clear shape. Pydantic models validate outside data, such as API requests or an LLM's JSON reply, and reject it with a clear error. And async lets one process wait on many network calls at once. For example, a lending startup validates every loan application at the door. The cost is more upfront code than a quick script."
   follow_up: "When would you use async, and when would it not help?"
-  follow_up_answer: "Use async when the code spends most of its time waiting on network calls, such as several model API requests, so they can run concurrently. It does not speed up CPU-heavy work like number crunching, and every library in the path must support async."
+  follow_up_answer: "Use async when the code mostly waits on network calls, such as many model API requests, so they overlap. It does not speed up CPU-heavy work like number crunching; use separate processes for that. Every library in the path must support async, or run in a thread."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-10-27
@@ -128,19 +128,21 @@ Four habits close most of the gap:
 | --- | --- | --- |
 | **Type hints** | Say what each function takes and returns, so editors and checkers catch mistakes before the code runs | Every function you write |
 | **Dataclasses** | Give plain records a clear shape without boilerplate | Your own internal data |
-| **Pydantic models** | Check data from outside and refuse it with a clear error if it is wrong | API requests, files, LLM replies |
+| **Pydantic models** | Check data from outside, clean it, and refuse it with a clear error if it is wrong | API requests, config, files, LLM replies |
 | **async and await** | Let one process wait on many slow network calls at once | Services that call model APIs |
+
+The idea that ties them together: be strict at the edges, so the inside can be simple.
 
 ```flow
 dir: LR
 title: Messy, untrusted input outside; clean, predictable code inside
 API requests -[validate with Pydantic]-> Typed, checked objects
-CSV rows -[validate with Pydantic]-> Typed, checked objects
+Environment and config -[validate with Pydantic]-> Typed, checked objects
 LLM JSON reply -[validate with Pydantic]-> Typed, checked objects
 Typed, checked objects -> Your system | dataclasses inside, type hints on every function
 ```
 
-This lesson follows a lending startup in Bengaluru that extracts fields from loan enquiry emails with an LLM, and then needs to process 200 of them quickly. By the end you will validate outside data properly and know when async helps.
+This lesson follows a lending startup in Bengaluru. It extracts fields from loan enquiry emails with an LLM, then needs to process 200 of them quickly without losing any. By the end you will validate and clean outside data, call a model API concurrently within its limits, and know when async does not help.
 
 ## How it works
 
@@ -148,83 +150,135 @@ This lesson follows a lending startup in Bengaluru that extracts fields from loa
 
 ```python
 def emi(principal: float, annual_rate: float, months: int) -> float:
-    ...
+    r = annual_rate / 12
+    return principal * r * (1 + r) ** months / ((1 + r) ** months - 1)
+
+emi("10 lakh", 0.10, 12)   # a bug: the principal is text
 ```
 
-Python ignores hints at run time; passing a string will not raise an error by itself. Their value comes from tools: your editor warns when you pass a string where a number belongs, and type checkers such as **mypy** or **pyright** check a whole project in CI. Hints are also documentation: `def score(ticket: Ticket) -> float` tells the next engineer more than a comment would.
+Python ignores hints at run time. They do not make code faster, and they do not stop a wrong value. Their value comes from tools. Run a **type checker** over the project, and it finds the bug above without running anything:
+
+```text
+$ mypy loans.py
+loans.py:5: error: Argument 1 to "emi" has incompatible type "str"; expected "float"  [arg-type]
+Found 1 error in 1 file (checked 1 source file)
+```
+
+**mypy** and **pyright** are the two common checkers. Your editor runs one as you type; CI runs it on every pull request so nobody merges a type error. Hints are also documentation: `def score(ticket: Ticket) -> float` tells the next engineer more than a comment would.
+
+How to start on an existing codebase: hints are gradual, so you do not need to type everything at once. Run mypy with default settings first and fix what it finds. Then turn on `--strict` for new modules, which also complains about functions that have no hints at all. Type the code around your model client first, because that is where the most surprising data flows.
 
 ### Dataclasses
 
 ```python
 from dataclasses import dataclass
 
-@dataclass
+@dataclass(frozen=True)
 class LineItem:
     sku: str
     qty: int
     price: float
 ```
 
-`@dataclass` writes the constructor, equality and printing for a class that mainly holds data. Use them for your own internal records, where you control what goes in.
+`@dataclass` writes the constructor, equality and printing for a class that mainly holds data. `frozen=True` stops anyone changing a field after creation, which removes a whole class of "who changed this?" bugs. Use dataclasses for your own internal records, where you control what goes in. The gotcha: a dataclass checks nothing. `LineItem("A1", "3", 99.0)` happily stores the text `"3"` as `qty`, and the bug appears later when you multiply.
 
 ### Pydantic: validation at the boundary
 
 A **Pydantic** model looks like a dataclass but **validates**. Give it a dictionary or JSON and it:
 
-- converts what it safely can, such as "42" to 42;
+- converts what it safely can, such as `"42"` to 42;
 - rejects what it cannot, such as "five lakh" for a number;
 - tells you exactly which field failed and why.
+
+Here is what a plain `amount_inr: int` field does with typical inputs:
 
 | Input for `amount_inr: int` | Result |
 | --- | --- |
 | `500000` | Accepted |
 | `"500000"` | Converted to 500000 |
-| `"5,00,000"` | Rejected (commas), unless you add a cleaning step |
-| `"five lakh"` | Rejected with a clear error |
-| missing | Rejected, unless the field has a default |
+| `"5,00,000"` or `"Rs. 5,00,000"` | Rejected, unless you add a cleaning step |
+| `"five lakh"` | Rejected, with an error naming `amount_inr` |
+| missing | Rejected ("Field required"), unless the field has a default |
 
-Use Pydantic at every boundary where data enters: request bodies, config files, CSV rows, and **especially LLM output**, which is often almost right. Validating at the edge means bad data never reaches the rest of your code, where it would cause confusing errors three functions later.
+Two defaults surprise people. Pydantic v2 will turn the text `"3"` into a number, but it will **not** turn a number into text: a PIN code sent as `411001` fails a `str` field. And extra keys the model invents are silently ignored; add `model_config = ConfigDict(extra="forbid")` if you want them rejected.
 
-### async and await
-
-A normal function **blocks**: while it waits two seconds for a model reply, nothing else happens in that process. An `async def` function can `await` the reply and let the **event loop** run other work in the meantime.
-
-```flow
-dir: LR
-title: Sequential, blocking: about 6 s
-Call 1, 2 s -> Call 2, 2 s -> Call 3, 2 s -> Done after 6 s
-```
-
-```flow
-dir: LR
-title: Concurrent with async: about 2 s
-Start -> Call 1, 2 s
-Start -> Call 2, 2 s
-Start -> Call 3, 2 s
-Call 1, 2 s -> Done after about 2 s
-Call 2, 2 s -> Done after about 2 s
-Call 3, 2 s -> Done after about 2 s
-```
-
-This only helps with **waiting**, on the network or the disk, not with heavy computation such as resizing images. And every library in the chain must be async-aware: `httpx` instead of `requests`, `asyncio.sleep` instead of `time.sleep`.
-
-## A worked example
-
-A lending startup in Bengaluru wants fields extracted from loan enquiry emails with an LLM. The model returns JSON. It is usually correct, but sometimes a field is missing, or the amount says "five lakh" instead of a number.
-
-**Validating the reply:**
+**Cleaning Indian number formats.** Model replies and CSV files in India often write amounts with lakh-style commas and a rupee sign. A **before validator** runs on the raw value before Pydantic converts it, so it can strip that noise:
 
 ```python
-import logging
-from pydantic import BaseModel, Field, ValidationError
-
-log = logging.getLogger(__name__)
+from pydantic import BaseModel, Field, field_validator
 
 class Enquiry(BaseModel):
     name: str
     city: str
-    amount_inr: int = Field(gt=0, le=10_000_000)
+    amount_inr: int = Field(gt=0, le=10_000_000)   # at most 1 crore
     purpose: str | None = None
+
+    @field_validator("amount_inr", mode="before")
+    @classmethod
+    def clean_amount(cls, v: object) -> object:
+        if isinstance(v, str):
+            v = v.replace("₹", "").replace("Rs.", "").replace(",", "").strip()
+        return v
+
+def test_lakh_format() -> None:
+    e = Enquiry.model_validate({"name": "Divya", "city": "Pune", "amount_inr": "Rs. 5,00,000"})
+    assert e.amount_inr == 500000
+```
+
+The validator only removes formatting. It does not guess: "five lakh" still fails, which is what you want. Turning words into numbers is a judgement, and a wrong guess on a loan amount is worse than a clear error.
+
+Use Pydantic at every boundary where data enters: request bodies, config, CSV rows, and **especially LLM output**, which is often almost right. Validating at the edge means bad data never reaches the rest of your code, where it would cause a confusing error three functions later.
+
+### Settings from the environment
+
+Configuration is outside data too. A missing API key should stop the service at start-up with a clear message, not fail on the first request an hour later. The `pydantic-settings` package reads environment variables into a validated model:
+
+```python
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    model_api_key: str              # read from MODEL_API_KEY
+    max_in_flight: int = 10
+    request_timeout_s: float = 30.0
+
+settings = Settings()   # fails at once if MODEL_API_KEY is not set
+```
+
+Keys stay out of the code and out of Git, and a typo such as `MAX_IN_FLIGHT=ten` is caught on start-up. One catch: `mypy --strict` reports the bare `Settings()` call as missing `model_api_key`, because mypy does not know the value comes from the environment. Turn on Pydantic's mypy plugin (`plugins = pydantic.mypy` in your mypy config) and the error goes away.
+
+### async and await
+
+A normal function **blocks**: while it waits two seconds for a model reply, nothing else happens in that process. An `async def` function can `await` the reply and let the **event loop** run other work in the meantime. With three calls of about 2 seconds each, one after another takes about 6 seconds; started together with async, about 2.
+
+```flow
+dir: LR
+title: Three 2-second model calls
+Sequential -> Call 1 -> Call 2 -> Call 3 -> About 6 s
+Concurrent with async -> Calls 1, 2 and 3 wait together -> About 2 s
+```
+
+This helps only with **waiting on the network**. Two things do not overlap on their own:
+
+- **Blocking calls.** `requests.get`, `time.sleep` and ordinary file reads with `open()` all block the event loop, even inside `async def`. Use async libraries (`httpx`, `asyncio.sleep`), or hand the blocking call to a thread with `await asyncio.to_thread(func, args)`.
+- **Heavy computation.** In standard CPython, only one thread runs Python code at a time, so neither async nor threads make a CPU-bound loop faster. Use separate processes, for example `concurrent.futures.ProcessPoolExecutor`, to spread the work across cores.
+
+| The work mostly... | Use | Example |
+| --- | --- | --- |
+| waits on network calls | `async` with `httpx` | 200 model API calls |
+| waits, but in a library with no async version | `asyncio.to_thread` | reading a file, an old SDK |
+| keeps the CPU busy | `ProcessPoolExecutor` | resizing images, scoring large CSV files in pure Python |
+
+## A worked example
+
+The Bengaluru lending startup wants fields extracted from loan enquiry emails with an LLM. The model returns JSON. It is usually correct, but sometimes a field is missing, or the amount says "five lakh". Sometimes the API itself answers 429, "too many requests".
+
+**Step 1: validate every reply.** Use the `Enquiry` model from above, and log the exact errors when a reply fails:
+
+```python
+import logging
+from pydantic import ValidationError
+
+log = logging.getLogger(__name__)
 
 def parse(reply: str) -> Enquiry | None:
     try:
@@ -234,49 +288,97 @@ def parse(reply: str) -> Enquiry | None:
         return None
 ```
 
-`parse('{"name": "Divya", "city": "Pune", "amount_inr": "500000"}')` returns a valid `Enquiry`, with the amount converted to an integer. A reply with `"amount_inr": "five lakh"` fails with an error naming the field, so the code can retry with a firmer prompt instead of storing junk.
+`'{"name": "Divya", "city": "Pune", "amount_inr": "Rs. 5,00,000"}'` becomes a valid `Enquiry` with `amount_inr=500000`. A reply with `"amount_inr": "five lakh"` returns None, and the log names the field (`int_parsing` on `amount_inr`).
 
-**Processing 200 emails.** Calling the model one at a time takes 200 times the latency: about 7 minutes at 2 seconds each. With `httpx.AsyncClient` and `asyncio.gather`, the emails are sent concurrently, and a **semaphore** limits how many are in flight at once, so the startup stays under the provider's rate limit:
+**Step 2: ask for the right shape in the first place.** Many model APIs now offer a structured-output mode that makes the model return JSON matching a schema you send; Anthropic's, for example, takes a JSON schema. Build that schema from the same model with `Enquiry.model_json_schema()`, so there is one source of truth, but do not always send it as it is. Anthropic's documentation lists numeric limits such as `minimum` and `maximum` as unsupported and answers a schema that uses them with a 400 error. Its Python SDK handles this for you: `client.messages.parse()` takes the Pydantic model, removes the unsupported limits from what it sends, and checks the reply locally. Either way, keep validating with Pydantic. The schema mode guarantees the shape, while your range rule (at most 1 crore) is checked only in your own code. When a reply fails, retry once with `e.errors()` in the prompt ("amount_inr: Input should be a valid integer"). Telling the model exactly which field failed usually helps more than a firmer tone.
+
+**Step 3: a model call that survives 429s and timeouts.** Here the team calls its own small gateway service that returns the model's JSON reply as the response body. The URL is illustrative.
 
 ```python
 import asyncio
+import random
 import httpx
 
-sem = asyncio.Semaphore(10)
+EXTRACT_URL = "https://llm-gateway.internal/extract"   # illustrative
+MAX_TRIES = 4
 
-async def extract(client, email):
-    async with sem:
-        reply = await call_model(client, email)   # your async model call
-        return parse(reply)
+def wait_seconds(r: httpx.Response | None, attempt: int) -> float:
+    if r is not None and r.headers.get("retry-after", "").isdigit():
+        return float(r.headers["retry-after"])   # the server says how long
+    return 2.0 ** attempt + random.uniform(0, 1)   # 1, 2, 4 s plus jitter
 
-async def main(emails):
-    async with httpx.AsyncClient(timeout=30) as client:
-        return await asyncio.gather(*(extract(client, e) for e in emails))
-
-results = asyncio.run(main(emails))
+async def call_model(client: httpx.AsyncClient, email: str) -> str:
+    for attempt in range(MAX_TRIES):
+        r: httpx.Response | None = None
+        try:
+            r = await client.post(EXTRACT_URL, json={"email": email})
+        except httpx.TransportError:   # timeout or dropped connection: retry
+            pass
+        else:
+            if r.status_code < 400:
+                return r.text
+            if r.status_code != 429 and r.status_code < 500:
+                r.raise_for_status()   # 400 or 401: retrying will not help
+        if attempt < MAX_TRIES - 1:
+            await asyncio.sleep(wait_seconds(r, attempt))
+    raise RuntimeError(f"gave up after {MAX_TRIES} tries")
 ```
 
-| Approach | Time for 200 emails | Rate-limit risk |
+Why each part is there. **Backoff** (waiting 1, then 2, then 4 seconds) gives the provider time to recover instead of hammering it. **Jitter** (the random part) stops 10 tasks that failed together from retrying together. **Retry-after** wins when present, because the server knows its own limits. Retries are **capped**, because some 429s do not clear soon: Anthropic's docs note that a 429 for a reached spend cap keeps failing until access resumes. And a 400 is never retried, because the same request will fail the same way.
+
+If you use a provider's official SDK instead of raw HTTP, check its retry setting first. Anthropic's SDK, for example, already retries 429s, timeouts and 5xx errors twice by default, honouring `retry-after`. A second loop around it multiplies the attempts.
+
+**Step 4: process 200 emails concurrently, without losing any.**
+
+```python
+sem = asyncio.Semaphore(10)   # at most 10 calls in flight
+
+async def extract(client: httpx.AsyncClient, email: str) -> Enquiry | None:
+    async with sem:
+        return parse(await call_model(client, email))
+
+async def main(emails: list[str]) -> list[Enquiry | None | BaseException]:
+    async with httpx.AsyncClient(timeout=30) as client:
+        return await asyncio.gather(
+            *(extract(client, e) for e in emails), return_exceptions=True
+        )
+
+results = asyncio.run(main(emails))
+good = [r for r in results if isinstance(r, Enquiry)]
+to_review = [e for e, r in zip(emails, results) if not isinstance(r, Enquiry)]
+```
+
+Each result is one of three things: an `Enquiry`, None (the reply failed validation) or an exception (the call failed after all retries). `return_exceptions=True` matters. Without it, the first exception is raised out of `gather`, and you lose the other 199 results even though those calls keep running. `asyncio.TaskGroup` (Python 3.11 and later) is the stricter alternative: on the first failure it cancels the other tasks, so if you use it, catch errors inside each task. The order of `results` matches `emails`, which is how `to_review` pairs each failure with its email for a person to check.
+
+How to pick the limit. Requests per minute are roughly calls in flight times 60, divided by the seconds per call. With 10 in flight and calls of about 2 seconds, that is about 300 requests a minute. Check this against your account's requests-per-minute and tokens-per-minute limits, and lower the semaphore if it is too high.
+
+| Approach | Time for 200 emails, if each call takes about 2 s | Rate-limit risk |
 | --- | --- | --- |
-| One at a time | about 7 minutes | None |
-| All 200 at once | seconds, then many 429 errors | High |
-| Async with a limit of 10 | about 40 seconds | Low |
+| One at a time | about 400 s, nearly 7 minutes | None |
+| All 200 at once | a few seconds, then many 429s and retries | High |
+| Async with a limit of 10 | about 40 s (20 rounds of 2 s), plus any retries | Low, if about 300 requests a minute is allowed |
+
+These times are arithmetic from the 2-second assumption, not measurements; real latency varies with the model and the length of each email.
 
 ## Common mistakes
 
-- **Treating hints as checks.** `amount: int` does not stop a string at run time. Validate outside data with Pydantic; use hints for your own code.
+- **Treating hints as checks.** `amount: int` does not stop a string at run time, and mypy cannot see inside live API replies. Validate outside data with Pydantic; use hints and a checker for your own code.
 - **Validating too late.** Bad data that slips past the boundary shows up three functions later as a confusing error. Validate on entry.
-- **Blocking inside async code.** Calling `requests.get` or `time.sleep` inside an `async def` freezes the whole event loop.
-- **Unlimited concurrency.** Firing 5,000 requests at once trips rate limits and can get you blocked. Cap it.
-- **Dictionaries everywhere.** Passing raw dicts between functions hides typos like `"ammount"`. Give your data a model.
-- **Using async for CPU-heavy work.** It will not make image processing or model training faster.
+- **Guessing in a validator.** Strip commas and "Rs.", but do not turn "five lakh" into a number with clever rules. Reject it and retry or send it to a person.
+- **Blocking inside async code.** `requests.get`, `time.sleep` or a large `open().read()` inside `async def` freezes the whole event loop. Use async libraries or `asyncio.to_thread`.
+- **Unlimited concurrency.** Firing 5,000 requests at once trips rate limits and can get you blocked. Cap it with a semaphore sized from your limit.
+- **Retrying the wrong way.** Retrying forever, retrying a 400, or retrying at once without backoff. Each makes an outage worse. Cap the attempts, back off with jitter, and respect `retry-after`.
+- **Plain `gather` over many calls.** One failure raises out of `gather` and the other results are lost to your code. Use `return_exceptions=True`, or catch errors inside each task.
+- **Using async for CPU-heavy work.** It will not make image processing or a pure-Python scoring loop faster. Use processes.
+- **Dictionaries and secrets everywhere.** Raw dicts passed between functions hide typos like `"ammount"`, and keys pasted into code end up in Git. Give your data a model and your settings a `BaseSettings` class.
 
 ## Practice
 
 Read the FastAPI introduction to Python types, linked below, then the Pydantic models page.
 
-1. **A model.** Write a Pydantic model for an invoice: number, date, vendor, GSTIN of 15 characters, line items and total.
-2. **Break it.** Feed it five JSON strings, two of them broken, and print the errors.
-3. **Async.** Write an async function that "processes" 50 invoices, with `asyncio.sleep(1)` standing in for a model call, first one at a time, then with `asyncio.gather` and a limit of 10. Compare the times.
+1. **A model.** Write a Pydantic model for an invoice: number, date, vendor, a GSTIN of exactly 15 characters, line items and a total in rupees. Add a before validator so a total of "₹1,18,000" is accepted.
+2. **Break it.** Feed it five JSON strings, two of them broken in different ways (a missing field, a wrong type). Print `e.errors()` and check each error names the right field.
+3. **Type-check it.** Call one of your functions with a wrong type on purpose and run `mypy` on the file. Read the error, then fix the call.
+4. **Async.** Write an async function that "processes" 50 invoices, with `await asyncio.sleep(1)` standing in for a model call: first one at a time, then with `asyncio.gather` and a semaphore of 10. You should see about 50 seconds, then about 5. Make 1 call in 10 raise an error at random and confirm that `return_exceptions=True` keeps the other results.
 
-**You are done when you can** explain why Pydantic belongs at the edge of a system, and why async helps a service that calls a model API but not one that resizes images.
+**You are done when you can** explain why Pydantic belongs at the edge of a system, how your code handles a 429, and why async helps a service that calls a model API but not one that resizes images.
