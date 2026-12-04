@@ -3,9 +3,9 @@ id: chunking
 level: I2
 theme: retrieval
 title: "Chunk documents for retrieval"
-outcome: "Split documents into chunks that retrieval can find, and choose a chunk size for a task."
-answer: "Chunking splits documents into pieces that retrieval can find, usually a few hundred tokens with some overlap, cut at headings or paragraphs rather than mid-sentence."
-why_it_matters: "Bad chunking is one of the most common reasons a RAG app gives wrong answers. The model can only use what retrieval hands it."
+outcome: "Split documents into chunks that retrieval can find, keep them under the embedding model's limit, and choose a chunk size by testing."
+answer: "Chunking splits documents into pieces retrieval can find: cut at headings and paragraphs, keep tables whole, prepend the section path, and stay under the embedder's token limit."
+why_it_matters: "Bad chunking is one of the most common reasons a RAG app gives wrong answers. The model can only use what retrieval hands it, and retrieval can only find what chunking kept together."
 hours: 2
 gap_tags: [chunking]
 primary_resource: pinecone-chunking
@@ -21,35 +21,35 @@ flashcards:
   - q: "What is chunking?"
     a: "Splitting documents into passages small enough to embed, retrieve and fit into a prompt. It decides what retrieval can find."
   - q: "What goes wrong with very large chunks?"
-    a: "The embedding blurs many topics so it matches no question well, and each retrieved chunk fills the prompt with irrelevant text."
+    a: "The embedding blurs many topics so it matches no question well, each retrieved chunk fills the prompt with unrelated text, and past the embedder's limit the end is silently dropped."
   - q: "What goes wrong with very small chunks?"
     a: "They lose context: 'This limit is 45 days' is retrieved without saying which limit, so answers become vague or wrong."
-  - q: "What is a common starting chunk size for prose?"
-    a: "300 to 800 tokens, with smaller chunks for precise lookups like FAQs and larger ones for explanations."
-  - q: "What does chunk overlap do?"
-    a: "Repeats a little text between neighbouring chunks, often 10 to 20%, so an idea split at a boundary appears whole in one of them."
+  - q: "How do you pick a starting chunk size?"
+    a: "First find the embedding model's input limit, for example 256 tokens for all-MiniLM-L6-v2. Stay under it, header included, then test two or three sizes on real questions."
+  - q: "When does chunk overlap help?"
+    a: "When you must cut inside a long paragraph or section. Repeating about 10 to 20% at the cut keeps an idea whole in one chunk. Cuts at headings need little or none."
   - q: "What is recursive splitting?"
-    a: "Splitting on headings first, then paragraphs, then sentences, so chunks follow the document's structure."
+    a: "Splitting on headings first, then paragraphs, then sentences, so chunks follow the document's structure and are cut only where the text is too long."
   - q: "Why prepend the title and section heading?"
     a: "So the chunk carries its context into the embedding, such as 'Leave Policy > Earned leave: This limit is 45 days'."
-  - q: "How should you choose a chunk size?"
-    a: "Test two or three sizes on real questions and measure whether the right passages are retrieved. Do not guess."
-  - q: "What is small-to-big retrieval?"
-    a: "Search over small, precise chunks, but give the model the larger parent section each match came from, so it gets both accuracy and context."
+  - q: "What happens to text past the embedding model's input limit?"
+    a: "It is cut off without any error. That part of the chunk is never embedded, so questions it answers do not match the chunk."
+  - q: "What is semantic chunking, and is it worth it?"
+    a: "Cutting where the embedding similarity between neighbouring sentences drops. It costs an embedding call per sentence, and a 2025 study found its gains inconsistent. Test it against structure-based splitting first."
   - q: "Why strip repeated headers and footers before chunking?"
-    a: "Lines like 'Company Confidential — Page 12' appear in every chunk, pulling all their embeddings towards each other and wasting tokens."
+    a: "Lines like 'Company Confidential - Page 12' land in every chunk, pulling the embeddings together and wasting tokens. Mask the page numbers, or the lines never look repeated."
 exercise:
   title: "Fix the chunks"
-  setup: "A Jaipur university's admissions assistant chunks its 60-page prospectus every 1,500 characters with no overlap. Problems: the fee table for different courses is split across two chunks; a chunk reads only 'The deadline for this is 15 June' with no course named; FAQ pages are split mid-answer; and answers about hostel fees also pull in scholarship rules."
+  setup: "A Jaipur university's admissions assistant chunks its 60-page prospectus every 1,500 characters with no overlap, using the all-MiniLM-L6-v2 embedder. Problems: the fee table for different courses is split across two chunks; a chunk reads only 'The deadline for this is 15 June' with no course named; FAQ pages are split mid-answer; and answers about hostel fees also pull in scholarship rules."
   questions:
     - q: "How should the fee table be handled?"
-      a: "Keep tables whole as one chunk, with the section heading prepended, rather than cutting by characters."
+      a: "Keep it whole with the heading prepended. If it is over the embedder's 256-token limit, split it by rows and repeat the header row in each piece."
     - q: "How do you fix the 'deadline for this' chunk?"
-      a: "Split along headings and prepend the section path, so it reads like 'B.Tech admissions > Application: The deadline for this is 15 June'. Overlap also helps."
+      a: "Split along headings and prepend the section path, so it reads like 'B.Tech admissions > Application: The deadline for this is 15 June'."
     - q: "How should FAQ pages be chunked?"
-      a: "One question-and-answer pair per chunk."
+      a: "One question-and-answer pair per chunk, with the FAQ page title in front. A long answer is split at paragraphs, each piece keeping its question."
     - q: "Why do hostel answers pull in scholarship rules, and what helps?"
-      a: "The large character-based chunks mix topics. Smaller, heading-based chunks keep hostel fees and scholarships in separate chunks."
+      a: "Fixed cuts ignore headings, so one chunk spans the end of the hostel section and the start of scholarships. Split by headings so each chunk is one topic."
 code_task:
   task: "Finish chunk(text, title, max_words, overlap). Split the text into words and return a list of chunks of at most max_words words. Each new chunk starts max_words - overlap words after the last one, so neighbours share overlap words, and you stop once a chunk reaches the end. Start every chunk with the title and \": \", so a chunk still says where it came from."
   starter: |
@@ -102,7 +102,7 @@ ask:
   - "How much overlap should chunks have?"
   - "How do I chunk tables and PDFs?"
 explain_in_interview:
-  answer: "Chunking splits documents into passages small enough to embed, retrieve and fit into a prompt, and it decides what retrieval can find. Common starting points are 300 to 800 tokens for prose, with 10 to 20 percent overlap so ideas split at a boundary still appear whole. It is better to split along structure, at headings and paragraphs, and keep the section title path with each chunk. For example, an HR assistant in Pune keeps the earned leave table in one chunk instead of cutting it in half. The trade-off is size: large chunks blur many topics together, while tiny chunks lose the context needed to understand them."
+  answer: "Chunking splits documents into passages small enough to embed, retrieve and fit into a prompt, and it decides what retrieval can find. I first check the embedding model's input limit, because text past it is silently dropped; all-MiniLM-L6-v2, for example, stops at 256 tokens. Then I split along structure, headings then paragraphs, keep tables whole, and prepend the section path. Overlap helps only where I must cut inside a long section. For example, an HR assistant in Pune keeps the earned leave table in one chunk. Large chunks blur topics; tiny chunks lose context, so I test two or three sizes on real questions."
   follow_up: "Why put the heading path in front of each chunk?"
   follow_up_answer: "A small chunk like 'This limit is 45 days' does not say which limit. Adding the path, such as Exit then Notice period, gives the embedding and the model that context, which improves retrieval, filtering and citations."
 drafted_with_ai: true
@@ -112,158 +112,232 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-Before documents can be searched for RAG, they are split into **chunks**: passages small enough to embed, retrieve and fit into a prompt. Chunking decides what retrieval can find. If a chunk is too large, its embedding blurs many topics together; if too small, it loses the context needed to understand it.
+Before documents can be searched for RAG, they are split into **chunks**: passages small enough to embed, retrieve and fit into a prompt. Each chunk gets one embedding, and retrieval compares the question with those embeddings. So chunking decides what retrieval can find. If a chunk is too large, its embedding blurs many topics together. If it is too small, it loses the context needed to understand it.
 
 ```flow
-title: Fixed-size chunks, every 2,000 characters: the table is cut in half, topics mixed
+title: Fixed cuts every 300 tokens: the table is cut in half, topics mixed
 HR policy -> Chunk 1 | leave policy ... the earned leave table, first rows
 HR policy -> Chunk 2 | the rest of the table ... notice period ... probation
 ```
 
 ```flow
-title: Structure-aware chunks: headings, then paragraphs, about 400 tokens, with overlap
+title: Structure-aware chunks: headings, then paragraphs, under the embedder's limit
 HR policy, by headings -> Leave > Earned leave | the full table
 HR policy, by headings -> Leave > Sick leave
 HR policy, by headings -> Exit > Notice period
 HR policy, by headings -> Exit > Probation
 ```
 
-Each structure-aware chunk is one topic, with its title path in front.
+Each structure-aware chunk is one topic, with its title path in front. Both versions have chunks of similar size. The difference is where the cuts fall.
 
-This lesson follows an HR assistant at a manufacturing company in Pune, answering questions from a 120-page employee handbook.
+This lesson follows an HR assistant at a manufacturing company in Pune, answering employee questions from a 120-page handbook.
 
 ## How it works
 
-**Size.** Chunk size is measured in tokens or characters. Common starting points are 300 to 800 tokens for prose. Smaller chunks (100 to 300) suit precise fact lookup such as FAQs; larger ones suit questions that need explanation.
+### Start from the embedding model's limit
 
-- *Very large chunks*: the embedding averages many ideas, so it matches no single question well; and each retrieved chunk fills the prompt with irrelevant text, costing tokens and distracting the model.
-- *Very small chunks*: a sentence like "This limit is 45 days" is retrieved without saying which limit; answers become wrong or vague.
+Every embedding model reads at most a fixed number of **tokens** (word pieces). Text past that limit is cut off without any error, so the end of a long chunk is never embedded. For example, the model card for the small English model `all-MiniLM-L6-v2` says input longer than 256 word pieces is truncated. A 400-token chunk embedded with it is searched as if its last third did not exist, and questions answered there never match.
 
-**Overlap.** Repeating a little text (for example 10 to 20%) between neighbouring chunks means a sentence or idea split at a boundary still appears whole in one of them.
+So the first decision is not "what size feels right" but "what is my embedder's limit". In `sentence-transformers` it is `model.max_seq_length`. Count chunk length with the embedder's own tokenizer, including the title path you prepend, because words are not tokens. Numbers, codes, table pipes and rare words break into several tokens each.
 
-**Split along structure.** Better than cutting every N characters:
+**Indian languages.** Many tokenizers need more tokens per word for Hindi, Tamil or mixed Hinglish than for English (this is called token fertility). A chunk that fits in English may overflow in Hindi, so re-check lengths when you switch to a multilingual embedder. The lesson "Embeddings" compares multilingual models.
 
-- split on headings and sections first, then paragraphs, then sentences (recursive splitting);
-- keep tables, lists and code blocks whole;
+### Size, within that limit
+
+- *Very large chunks*: the embedding averages many ideas, so it matches no single question well, and each retrieved chunk fills the prompt with unrelated text, costing tokens and distracting the model.
+- *Very small chunks*: a sentence like "This limit is 45 days" is retrieved without saying which limit, so answers become wrong or vague.
+
+As a rule of thumb to test, not a law: smaller chunks of about 100 to 250 tokens suit precise lookups such as FAQs and fit even 256-token embedders. Chunks of 300 to 800 tokens suit questions that need explanation, but only with an embedder whose limit is 512 tokens or more.
+
+### Split along structure
+
+Cutting every N characters or tokens ignores meaning. Split on structure instead:
+
+- split on headings and sections first, then paragraphs, then sentences, and cut a piece further only if it is still too long (**recursive splitting**);
+- keep tables, lists and code blocks whole; if a table is over the limit, split it by rows and repeat the header row in each piece, so every piece still says what its columns mean;
 - for FAQs, one question-and-answer pair per chunk.
 
-**Add context.** Store the document title and section heading with each chunk, and often prepend them to the text you embed, so "This limit is 45 days" becomes "Leave Policy > Earned leave: This limit is 45 days".
+**Overlap.** When a long paragraph or section must be cut in the middle, repeat about 10 to 20% of it at the cut, so a sentence split at the boundary still appears whole in one chunk. When chunks already end at headings or paragraph ends, overlap adds little except duplicate text.
 
-**Metadata.** Keep document id, page and section for citations and filters.
+**Add context.** Prepend the document title and section path to the text you embed, so "This limit is 45 days" becomes "Leave Policy > Earned leave: This limit is 45 days".
 
-**Test it.** Chunking is a choice to evaluate, not to guess. Try two or three sizes on a set of real questions and measure whether the right passages are retrieved.
+**Semantic chunking.** Instead of following headings, this method embeds each sentence and starts a new chunk where the similarity between neighbouring sentences drops. It helps text with no structure, such as transcripts. It costs an embedding call per sentence at ingestion. A study in Findings of NAACL 2025 (Qu, Tu and Bao, "Is Semantic Chunking Worth the Computational Cost?") found its gains were not consistent enough to justify that cost. Treat it as one more option to test against structure-based splitting, not an upgrade.
 
-**Chunking by document type:**
+### Chunking by document type
 
 | Document type | Strategy | Typical size |
 | --- | --- | --- |
-| Policies and manuals | Split by headings, then paragraphs; prepend the section path | 300 to 600 tokens |
+| Policies and manuals | Split by headings, then paragraphs; prepend the section path | Up to the embedder's limit |
 | FAQs | One question-and-answer pair per chunk | Whatever each pair needs |
-| Tables, price lists | Keep each table whole; add the heading | One table |
+| Tables, price lists | Keep each table whole; if too long, groups of rows with the header repeated | One table or row group |
 | Contracts | Split by clause; keep clause numbers | One clause or sub-clause |
-| Chat transcripts, tickets | One ticket or conversation, or a window of turns | 200 to 500 tokens |
+| Chat transcripts, tickets | One ticket or conversation, or a window of turns | 100 to 400 tokens |
 | Code | By function or class | One function |
+| Figures and charts | Caption plus a text description, stored with a link to the page image | One figure |
 
-**Chunk metadata.** Every chunk should carry: document id, title, section path, page, version or date, and any access group. This metadata makes citations possible ("Handbook, section 4.2, page 37"), allows filters ("only the current version", "only documents this user may see"), and lets you rebuild a single document's chunks when it changes instead of re-indexing everything.
+**Figures and images.** Text extraction skips what a chart or diagram shows. Keep each caption with the paragraph that refers to it. For important figures, write a short text description (by hand or with a vision model, once, at ingestion) and index that. The lesson "Multimodal RAG" covers searching page images directly.
 
-**Re-chunking is normal.** When a test shows a better strategy, re-chunk and re-embed. Keep the chunking code versioned and the settings recorded with the index, so you always know which strategy produced the current results.
+### A structure-aware splitter in code
 
-**Chunking PDFs and scanned documents.** Extracted PDF text often includes page headers, footers and page numbers on every page. Remove lines that repeat on most pages before chunking, or they pollute every chunk and its embedding. For scans, run OCR first and check a sample, because OCR errors in headings break structure-aware splitting. And keep the page number of the start of each chunk, so citations point to the right page even when a chunk crosses a page break.
-
-**A structure-aware splitter in code.** This one works on Markdown or text with headings, keeps the section path, and adds overlap. Sizes are in words for simplicity; switch to the embedding model's tokenizer for exact limits:
+This splitter reads Markdown or text with `#` headings. It keeps each paragraph, table and code fence as one block, packs whole blocks into chunks, and cuts a block only when it alone is too long: tables by rows with the header repeated, prose by words with overlap. Pass your embedder's tokenizer as `count`. The default counts words, which is only a rough stand-in.
 
 ```python
 import re
 
-def split_by_headings(text, max_words=350, overlap_words=50, title=""):
-    chunks, path, buf = [], [], []
+def blocks(text):
+    """Yield (section path, block). A block is one paragraph, one whole table or one whole code fence."""
+    path, buf, kind = [], [], None
+    for line in text.splitlines() + [""]:
+        if kind == "code":                              # inside a code fence: keep every line
+            buf.append(line)
+            if line.strip().startswith("```") and len(buf) > 1:
+                yield list(path), "\n".join(buf); buf, kind = [], None
+            continue
+        heading = re.match(r"^(#{1,4})\s+(.*)", line)
+        new = ("code" if line.strip().startswith("```") else "table" if line.lstrip().startswith("|")
+               else "heading" if heading else "blank" if not line.strip() else "prose")
+        if buf and (new != kind or new == "heading"):
+            yield list(path), "\n".join(buf); buf, kind = [], None
+        if heading:
+            path[:] = path[:len(heading.group(1)) - 1] + [heading.group(2).strip()]
+        elif new != "blank":
+            buf.append(line.rstrip()); kind = new
+
+def cut(block, room, count, overlap):
+    """Cut one block that is too big: a table by rows with its header repeated, prose by words with overlap."""
+    if block.startswith("|"):
+        head, rows, out, cur = block.splitlines()[:2], block.splitlines()[2:], [], []
+        for r in rows:
+            if cur and count("\n".join(head + cur + [r])) > room:
+                out.append("\n".join(head + cur)); cur = []
+            cur.append(r)
+        return out + ["\n".join(head + cur)]
+    if block.startswith("```"):
+        return [block]                                  # never cut code; the check below reports it
+    words, out, start = block.split(), [], 0
+    while start < len(words):
+        end = start + 1
+        while end < len(words) and count(" ".join(words[start:end + 1])) <= room:
+            end += 1
+        out.append(" ".join(words[start:end]))
+        if end >= len(words):
+            break
+        start = max(start + 1, end - overlap)           # repeat the last `overlap` words
+    return out
+
+def split_by_headings(text, title="", limit=180, overlap=30, count=lambda s: len(s.split())):
+    """Pack whole blocks into chunks of at most `limit`, measured by `count`, section path included."""
+    chunks, cur, cur_path = [], [], None
 
     def flush():
-        words = " ".join(buf).split()
-        start = 0
-        while start < len(words):
-            piece = words[start:start + max_words]
-            header = " > ".join([title] + path)
-            chunks.append({"section": header, "text": f"{header}: " + " ".join(piece)})
-            if start + max_words >= len(words):
-                break
-            start += max_words - overlap_words
-        buf.clear()
+        if cur:
+            header = " > ".join(p for p in [title] + cur_path if p)
+            chunks.append({"section": header, "text": f"{header}:\n" + "\n\n".join(cur)})
+            cur.clear()
 
-    for line in text.splitlines():
-        m = re.match(r"^(#{1,4})\s+(.*)", line)
-        if m:
+    for path, block in blocks(text):
+        if path != cur_path:
+            flush(); cur_path = path
+        room = limit - count(" > ".join(p for p in [title] + path if p) + ":")
+        if count("\n\n".join(cur + [block])) <= room:
+            cur.append(block)                           # whole block fits: keep it with its neighbours
+        elif count(block) <= room:
+            flush(); cur.append(block)                  # start a new chunk with the whole block
+        else:
             flush()
-            level = len(m.group(1))
-            path[:] = path[:level - 1] + [m.group(2).strip()]
-        elif line.strip():
-            buf.append(line.strip())
+            for piece in cut(block, room, count, overlap):
+                cur.append(piece); flush()
     flush()
+    too_long = [c["section"] for c in chunks if count(c["text"]) > limit]
+    if too_long:                                        # the embedder would silently drop the end of these
+        print(f"Warning: {len(too_long)} chunks over {limit}, for example {too_long[:3]}")
     return chunks
 ```
 
-Each chunk starts with its section path, such as "Leave Policy > Earned leave: ...", so a short sentence still says what it is about.
+With `all-MiniLM-L6-v2` loaded as `embedder`, call it with `limit=embedder.max_seq_length` and `count=lambda s: len(embedder.tokenizer(s)["input_ids"])`. The warning catches what the splitter cannot fix, such as one huge table row or a long code block. Two limits to know: it treats any line starting with `|` as a table, and it cuts long prose by words, not sentences.
 
-**Strip repeated lines from PDFs.** Before chunking extracted PDF text, drop lines that appear on most pages:
+### Strip repeated lines from PDFs
+
+Extracted PDF text repeats page headers and footers on every page. Left in, they land in every chunk and pull all the embeddings towards each other. Footers usually carry a page number, so "Company Confidential - Page 12" and "Page 13" differ. Mask digits before comparing. Only the first and last two lines of each page (`edge=2`) are candidates, which protects most body text, but check a sample of the result by eye:
 
 ```python
+import re
 from collections import Counter
 
-def strip_repeats(pages, share=0.6):
-    """pages: list of page texts."""
-    counts = Counter(l.strip() for p in pages for l in set(p.splitlines()) if l.strip())
-    repeated = {l for l, n in counts.items() if n >= share * len(pages)}
-    return ["\n".join(l for l in p.splitlines() if l.strip() not in repeated) for p in pages]
+def strip_repeats(pages, share=0.6, edge=2):
+    """pages: list of page texts. Drops header and footer lines that repeat on most pages."""
+    mask = lambda line: re.sub(r"\d+", "#", line.strip())
+    split = [p.splitlines() for p in pages]
+    is_edge = lambda i, lines: i < edge or i >= len(lines) - edge
+    counts = Counter(m for lines in split
+                     for m in {mask(l) for i, l in enumerate(lines) if is_edge(i, lines)} if m)
+    repeated = {m for m, n in counts.items() if n >= share * len(pages)}
+    return ["\n".join(l for i, l in enumerate(lines) if not (is_edge(i, lines) and mask(l) in repeated))
+            for lines in split]
 ```
 
-**Small to big.** Precise retrieval wants small chunks; good answers want context. Do both: index small chunks (one or two paragraphs), store which section each came from, and when a small chunk matches, give the model the whole parent section (or the chunk plus its neighbours). This often beats any single chunk size.
+For scans, run OCR first and check a sample, because OCR errors in headings break structure-aware splitting. Keep the page number where each chunk starts, so citations point to the right page.
 
-**Context written by a model.** For documents where headings are weak, a cheap model can write one sentence per chunk describing where it sits ("From the 2026 leave policy, section on carrying forward earned leave"). Prepend it before embedding. It costs one call per chunk at ingestion time, once, and helps retrieval on vague chunks. Prompt caching the full document makes this much cheaper.
+### Metadata and chunk ids
 
-**Measure, then choose.** Keep the 20-question test from the practice, and record recall at 5 for each strategy and size in a small table. Pick by the numbers, and keep the table with the index settings.
+Every chunk should carry: document id, title, section path, page, version or date, and any access group. This makes citations possible ("Handbook, section 4.2, page 37") and allows filters such as "only the current version" or "only documents this user may see".
+
+Build each chunk id from its document, for example `handbook-2026:v3:0017`. When a document changes, delete every chunk whose id starts with that document id, then insert the new ones. If chunk ids are random, the old chunks of an updated document stay in the index as **orphans**, and the assistant quotes a policy that no longer exists.
+
+Keep the chunking code versioned and its settings recorded with the index, so you always know which strategy produced the current results.
+
+### Small to big, and model-written context
+
+Two techniques build on good chunks. **Parent-child chunks** search small chunks for precise matches, then give the model the whole parent section. **Contextual retrieval** has a cheap model write one sentence per chunk saying where it sits in the document, and prepends it before embedding. The lesson "Query rewriting, HyDE and parent-child chunks" covers the first, and "Build a RAG app" gives Anthropic's published results for the second. Remember that a prepended sentence also counts towards the embedder's limit.
+
+### Test it
+
+Chunking is a choice to measure, not to guess. Write 20 to 40 real questions with the passage that answers each. For each strategy, record **recall at 5**: the share of questions whose right passage is in the top five results. Pick by the numbers and keep the table with the index settings. The lesson "Check whether retrieval works" goes deeper.
 
 ## A worked example
 
-A Pune manufacturing company's HR assistant answers questions from a 120-page employee handbook.
+The Pune company's HR assistant answers questions from the 120-page handbook. For example, suppose the team uses an embedding model with a 512-token limit and tests 40 real employee questions. The figures below are illustrative, but the pattern is typical.
 
-First attempt: fixed 2,000-character chunks with no overlap. Testing with 40 real employee questions, the right passage is in the top five results for only 55%. Failures: the leave section's table was split across two chunks; answers about "notice period" retrieved chunks mixing notice period, probation and resignation.
+First attempt: fixed 300-token cuts with no overlap. The right passage is in the top five for 22 of 40 questions (55%). Of the 18 failures, eight were about leave entitlements: the leave table was cut across two chunks. Most others came from chunks that mixed notice period, probation and resignation.
 
-Second attempt: split by headings, then paragraphs, up to about 400 tokens, with 60-token overlap; tables kept whole; title and section path prepended. The right passage is now in the top five for 85% of questions.
+Second attempt: split by headings, then paragraphs, up to about 400 tokens including the prepended title path; tables kept whole; 60-token overlap only where a long section was cut. Every chunk is checked against the 512-token limit. The right passage is now in the top five for 34 of 40 (85%).
 
-Third attempt, 200-token chunks: 82%, with more answers missing context. They keep the 400-token version.
+Third attempt: the same, but up to about 200 tokens. 32 of 40 (80%), and more answers miss context, because conditions such as "after confirmation" sit in a neighbouring chunk. They keep the 400-token version.
 
 | Attempt | Strategy | Right passage in top 5 |
 | --- | --- | --- |
-| 1 | Fixed 2,000 characters, no overlap | 55% |
-| 2 | Headings then paragraphs, ~400 tokens, 60-token overlap, tables whole, title path prepended | 85% |
-| 3 | Same, but ~200 tokens | 82%, more answers missing context |
+| 1 | Fixed 300-token cuts, no overlap | 22 of 40 (55%) |
+| 2 | Headings then paragraphs, up to ~400 tokens, tables whole, title path prepended | 34 of 40 (85%) |
+| 3 | Same, but up to ~200 tokens | 32 of 40 (80%), more answers missing context |
 
-The biggest single gain came from keeping the leave table whole: eight of the 18 failures in attempt 1 were questions about leave entitlements.
+Notice that attempts 1 and 2 have chunks of similar size. The gain came from where the cuts fell, not from the size. Had the team used `all-MiniLM-L6-v2`, attempt 2 would have silently lost the end of many chunks. The limit check would have flagged that before any test was run, and the 200-token version would have been the one to tune.
 
-**What the employees noticed.** After the change, the most common complaint, "it gives me half the answer", almost disappeared. Questions about leave, which made up a third of all questions, now retrieved the complete table, so the assistant could answer "how many earned leaves do I get in my third year?" correctly instead of quoting only the first rows.
+**What the employees noticed.** The most common complaint, "it gives me half the answer", almost disappeared. Leave questions now retrieved the complete table, so the assistant could answer "how many earned leaves do I get in my third year?" instead of quoting only the first rows.
 
 ## Common mistakes
 
-- **Fixed-size cuts through tables and sentences.**
-- **No overlap.** Ideas split at boundaries get lost.
+- **Fixed-size cuts through tables and sentences.** Size is rarely the real problem; where the cut falls is.
+- **Chunks longer than the embedder's limit.** The end is dropped without an error. Count with the embedder's tokenizer, title path included.
+- **Counting words or characters as if they were tokens,** especially for Hindi, Tamil, numbers and tables.
+- **No overlap where long sections are cut.** Ideas split at the boundary get lost.
 - **Huge chunks to "keep context".** Retrieval gets worse and prompts get costly.
-- **Losing headings and page numbers.**
-- **Never measuring.** Test sizes on real questions.
-- **Chunking once and never testing again.** When documents or questions change, recheck retrieval with your test set.
-- **Repeated page headers and footers left in every chunk.**
-- **Choosing one chunk size for every document type.** Policies, FAQs, tables and tickets need different strategies.
+- **Losing headings and page numbers,** so chunks cannot be understood or cited.
+- **Repeated page headers and footers left in every chunk,** often because page numbers made them look different.
+- **One chunk size for every document type.** Policies, FAQs, tables and tickets need different strategies.
+- **Random chunk ids,** so an updated document leaves orphan chunks from its old version.
 - **Changing chunking without re-running the retrieval test.**
 
 ## When chunking hardly matters
 
 - **Short documents**, such as one-page notices, that fit whole in a chunk.
 - **Already structured items**, such as one FAQ pair, one product or one ticket per record.
-- **Small collections that fit in the context**, where you can skip retrieval altogether.
+- **Small collections that fit in the context window.** If the whole handbook fits comfortably in the model's prompt, you can skip retrieval altogether and pay for longer prompts instead. The lesson "Long context or RAG" helps you decide.
 
 ## From demo to production
 
 - **Version the chunking code and settings**, and record them with the index.
-- **Re-chunk one document at a time** on change, using document ids in chunk ids.
+- **Re-chunk one document at a time** on change, using document ids in chunk ids, and delete its old chunks first.
+- **Fail the ingestion job on over-limit chunks** instead of only printing a warning.
 - **Keep the retrieval test** and rerun it on every chunking change.
 - **Check a sample of chunks by eye** after each ingestion: broken tables and stray headers show up quickly.
 - **Track chunk counts and sizes** per document to catch parsing failures, such as a 200-page manual producing three chunks.
@@ -272,11 +346,11 @@ The biggest single gain came from keeping the leave table whole: eight of the 18
 
 Read Pinecone's guide to chunking strategies linked below.
 
-1. Chunk one long document three ways: fixed size, recursive by structure, and by structure with overlap and headings.
-2. Write 20 questions with the passage that answers each.
-3. Measure how often the right passage is in the top five for each method.
-4. Add small-to-big retrieval to your best method and measure whether answer quality changes on the same 20 questions.
+1. Find your embedding model's input limit and write it down.
+2. Chunk one long document three ways: fixed size, recursive by structure, and by structure with headings prepended and overlap where long sections are cut. Count every chunk with the embedder's tokenizer.
+3. Write 20 questions with the passage that answers each.
+4. Measure how often the right passage is in the top five for each method, and add parent-child retrieval to the best one to see whether answers improve.
 
 For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers chunking strategies, chunk size and overlap, and adding context to chunks.
 
-**You are done when you can** explain what goes wrong with very large and very small chunks, and show which method won on your test.
+**You are done when you can** explain what goes wrong with very large and very small chunks, state your embedder's limit, and show which method won on your test.
