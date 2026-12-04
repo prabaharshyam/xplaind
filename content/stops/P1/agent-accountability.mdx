@@ -37,7 +37,7 @@ flashcards:
   - q: "How can CI keep an agent card honest?"
     a: "A test compares the tools the agent can actually call in code with the tools listed on its card, and fails the build if they differ."
   - q: "What makes an audit log trustworthy?"
-    a: "Append-only storage, no edit rights for the agent's own service, a run id linking every step, and versions of prompt, model and tools on each record."
+    a: "Append-only storage the agent's service cannot edit, a run id linking every step, versions on each record, and hash chaining or write-once copies so any later edit shows."
 exercise:
   title: "Assign the accountability"
   setup: "A Pune housing-finance company deploys an agent that pre-checks home-loan applications: it reads documents, flags missing items, and sends applicants an email listing what to upload. Underwriters make credit decisions. Nobody is named as the agent's owner; its allowed actions are described only in a Slack thread; logs record final emails but not the agent's steps; and applicants have no way to question a flag."
@@ -92,7 +92,7 @@ ask:
 explain_in_interview:
   answer: "Accountability means that for any action an agent takes, someone can say who was responsible, what the agent was allowed to do, why it acted and how a mistake will be put right. Agents do not carry responsibility; people do. In practice you name owners, write an agent card listing its tools, what it may do alone and what needs approval, record who approved what, and keep audit logs that rebuild every action. For example, a motor-insurance renewal agent at a Delhi broker purchases a policy only after confirmation. The cost is ongoing effort in records and reviews, but without it nobody can answer a complaint."
   follow_up: "What should an audit record for an agent action contain?"
-  follow_up_answer: "The request, the agent's steps, every tool call with its arguments, any approvals with who approved, when and what they saw, and the versions of the prompt, model and tools. That is enough to rebuild exactly what happened."
+  follow_up_answer: "The request, the agent's identity and whom it acted for, its steps, every tool call with its arguments, any approvals with who approved, when and what they saw, and the versions of the prompt, model and tools. That is enough to rebuild exactly what happened."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-09
@@ -102,66 +102,87 @@ reviewed_on: 2026-11-09
 
 **Accountability** means that for any action an agent takes, someone can answer four questions. Who was responsible? What was the agent allowed to do? Why did it do what it did? How will a mistake be put right? Agents do not carry responsibility; people and organisations do.
 
-Governance frameworks put this at the centre. The NIST AI Risk Management Framework's "govern" function asks for clear roles and responsibilities. The EU AI Act requires human oversight, record-keeping and named duties for providers and deployers of high-risk systems.
+Accountability is not accuracy. A very accurate agent is still unaccountable if nobody owns it and nothing records its steps: its rare mistake cannot be explained, and one unexplained mistake can end a project.
+
+Governance frameworks put this at the centre. The NIST AI Risk Management Framework's "govern" function asks for clear roles and responsibilities. The EU AI Act is a useful reference model even outside Europe. Article 12 requires high-risk systems to be able to log events automatically. Article 14 requires that they be designed so people can oversee them. Article 26 makes the organisation that uses the system (the "deployer") assign competent people to oversight and keep the logs it controls for at least six months. After the 2026 "AI Omnibus" amendment (Regulation (EU) 2026/1744), these duties apply to stand-alone high-risk systems from 2 December 2027. Before that amendment, the date was 2 August 2026.
 
 ```flow
 title: The accountability chain
 Business owner | decides the scope, answers for results -> Agent card | purpose, tools, may do alone, needs approval, never, limits, evals
 Technical owner | runs it, keeps records -> Agent card
 Compliance reviewer | checks against the rules -> Agent card
-Agent card -> Action -> Approval | who, when, what they saw
-Approval -> Audit record | steps and versions
-Complaint -> A person reviews the records -> Refund, fix or a new eval case -> Report
+Agent card -> Action | done under the agent's own identity
+Action -> Approval | who, when, what they saw
+Approval -> Audit record | steps, versions, tamper-evident
+Complaint -> A person reviews the records
 Audit record -> A person reviews the records
+A person reviews the records -> Refund, fix or a new eval case -> Report to the owners
 ```
 
 This lesson follows a motor-insurance renewal agent at an insurance broker in Delhi.
 
 ## How it works
 
-**Name the owners.** For each agent: a business owner who decides what it may do and answers for its results, a technical owner who runs it, and a risk or compliance reviewer. Write their names in the agent's documentation.
+**Name the owners.** For each agent: a business owner who decides what it may do and answers for its results, a technical owner who runs it, and a risk or compliance reviewer. Write their names, not team names, in the agent's documentation.
 
-**Document the scope.** A short "agent card": purpose, users, tools and permissions, actions it may take alone, actions needing approval, actions it must never take, known limits and the evals it passed. Review it when the agent changes.
+**Document the scope.** A short "agent card": purpose, users, tools and permissions, actions it may take alone, actions needing approval, actions it must never take, known limits and the evals it passed. Review it whenever the agent, its tools or its model change.
 
-**Approvals with identity.** When a person approves an action, record who, when and what they saw. Their approval is part of the accountability chain, so the approval screen must show enough to make a real decision.
+**Give the agent its own identity.** Each agent runs under its own service account, never a shared "ai-bot" account and never a staff member's login. When it acts for a customer, record both: the agent's identity and the person it acted on behalf of. Then the logs can tell one agent from another, and each gets only the access it needs (least privilege).
 
-**Records.** Audit logs that reconstruct every action: the request, the agent's steps, tool calls with arguments, approvals, and the versions of prompt, model and tools. Keep them for the agreed period.
+**Approvals with identity.** When a person approves an action, record who, when and what they saw. Their approval is part of the accountability chain, so the approval screen must show enough to make a real decision: the amount, the customer, what changes and the agent's reason. A bare "Approve?" button makes the approver a rubber stamp.
 
-**Disclosure.** Tell people when they are dealing with an agent, and when content or decisions were AI-assisted, as required by law or good practice.
+**Records.** Audit logs that reconstruct every action: the request, the agent's steps, tool calls with arguments, approvals, and the versions of prompt, model and tools. Keep them for the period your sector or contract requires.
 
-**Redress.** A clear way for affected people to report a problem and reach a human, a process to investigate using the records, and a commitment to fix and to learn (add the case to the eval suite).
+**Disclosure.** Tell people when they are dealing with an agent, and when content or decisions were AI-assisted.
+
+**Redress.** A clear way for affected people to report a problem and reach a human, a process to investigate using the records, a time limit, and a commitment to fix and to learn (add the case to the eval suite).
 
 **Review.** Regularly look at what the agent did: samples of actions, overrides, complaints, incidents. Change its scope when evidence says so, in either direction.
 
-**An agent card in practice:**
+### An agent card in practice
 
 | Section | Example entry |
 | --- | --- |
 | Purpose | Renew motor policies: fetch quotes, recommend, purchase after confirmation |
 | Users | Retail customers renewing in the app |
+| Identity | Service account `svc-agent-renewals`, acting on behalf of the logged-in customer |
 | Tools | get_vehicle, get_quotes, purchase_policy |
 | May do alone | Fetch quotes, recommend with reasons |
 | Needs approval | Purchase, only after explicit customer confirmation |
-| Never | Change cover type or add-ons without confirmation |
+| Never | Change cover type or add or drop add-ons without confirmation |
 | Known limits | Commercial vehicles not supported |
 | Owners | Head of retail operations; platform lead; compliance officer |
 | Last reviewed | 2026-10-01 |
 
-**Testing the chain.** Pick one real action from last week. Using only documents and records, try to answer five questions: who asked, what the agent was allowed to do, what it did step by step, who approved and what they saw, and which versions were running. Time how long it takes. If any answer needs someone's memory, or takes more than an hour, fix the gap before a regulator or an unhappy customer finds it.
+### Decision rights when several teams touch one agent
 
-**Accountability for vendors.** When an agent uses a third-party model or tool, the contract should say who handles what: incident notification, data use, record retention and changes to the model. Your organisation still answers to customers, so the agent card names the vendor and what the contract covers.
+When product writes the prompt, platform runs the service and compliance signs off, write down who decides each kind of change, so nobody quietly widens the scope. "Decides" is one named person; "consulted" must agree before the change ships; "informed" is told afterwards.
 
-**Keep the agent card next to the code.** Store it as a file in the repository and test it, so it cannot drift from what the agent really does:
+| Change | Decides | Consulted | Informed |
+| --- | --- | --- | --- |
+| Add a new tool or permission | Business owner | Compliance, platform | Support team |
+| Change the prompt | Technical owner | Business owner | Compliance |
+| Move to a new model version | Technical owner | Compliance (eval results) | Business owner |
+| Widen what it may do alone | Business owner | Compliance | Board risk committee |
+| Pause the agent | Any owner, at once | None | All owners |
+
+Pausing must be fast: whoever sees harm should not need a meeting to stop it.
+
+### Keep the agent card next to the code
+
+Store the card as a file in the repository and test it, so it cannot drift from what the agent really does:
 
 ```yaml
 # agents/renewals.card.yaml
 purpose: Renew motor policies after the customer confirms
 owners: {business: Head of retail operations, technical: Platform lead, risk: Compliance officer}
+identity: svc-agent-renewals
+vendor: {model: pinned version from the provider, contract: incident notice in 24 hours}
 tools:
   get_vehicle: {kind: read}
   get_quotes: {kind: read}
   purchase_policy: {kind: write, approval: customer_confirmation}
-never: [change cover type without confirmation, add add-ons without confirmation]
+never: [change cover type without confirmation, add or drop add-ons without confirmation]
 last_reviewed: 2026-10-01
 ```
 
@@ -182,45 +203,84 @@ def test_card_reviewed_recently():
     assert date.today() - card["last_reviewed"] < timedelta(days=180), "card review overdue"
 ```
 
-Adding a tool without updating the card now fails the build, which forces the conversation with the owners.
+Adding a tool without updating the card now fails the build, which forces the conversation with the owners. The 24-hour incident notice in the card is an example term; use whatever your contract actually says.
 
-**An audit record that answers the five questions.** One append-only table, written by the platform, never editable by the agent's service account:
+### An audit record that answers the five questions
+
+One append-only table, written by the platform, never by the agent's own service account:
 
 ```sql
 CREATE TABLE agent_audit (
   id bigserial PRIMARY KEY,
   run_id text NOT NULL,
   at timestamptz NOT NULL DEFAULT now(),
-  actor text NOT NULL,           -- the customer, the agent, or the approver's staff id
+  actor text NOT NULL,           -- the agent's service account, or the approver's staff id
+  on_behalf_of text,             -- the customer the agent acted for
   kind text NOT NULL,            -- request, tool_call, approval, result
   detail jsonb NOT NULL,         -- tool name and arguments, what the approver saw, the outcome
-  prompt_version text, model text, tool_versions jsonb
+  prompt_version text, model text, tool_versions jsonb,
+  prev_hash text, row_hash text  -- see "Make edits detectable" below
 );
 -- Reconstruct one run in order:
-SELECT at AT TIME ZONE 'Asia/Kolkata', actor, kind, detail FROM agent_audit WHERE run_id = $1 ORDER BY at;
+SELECT at AT TIME ZONE 'Asia/Kolkata', actor, on_behalf_of, kind, detail
+FROM agent_audit WHERE run_id = $1 ORDER BY id;
 ```
 
-Grant the application role `INSERT` and `SELECT` only. Keep records for the period your sector requires, and export them to cheaper storage rather than deleting early.
+Grant the application role `INSERT` and `SELECT` only. Order by `id`, because two steps can share a timestamp.
 
-**Sector expectations in India.** Regulators are setting out what they expect from AI in their sectors. The RBI, for example, has published a framework for responsible AI in financial services that stresses governance, named accountability and audit trails. Read the current guidance for your client's sector before design, not after launch.
+**Make edits detectable.** Grants stop the application from editing rows, but the table owner or a database administrator still can. Records meant for a regulator need to be tamper-evident: any change after the fact must show. Two common ways, often used together:
 
-**Responsibility does not move to the vendor.** If a model provider's update changes behaviour, your organisation still answers to the customer. That is why the card names the pinned model version and the evals it passed, and why model changes go through the same review as code changes.
+- **Hash chaining.** Each row stores a hash (a fingerprint) of its own content plus the previous row's hash. Change one old row and every hash after it stops matching.
+- **Write-once storage.** Copy records regularly to storage that cannot be overwritten or deleted until a retention date, such as object storage with an object lock. Then even an administrator cannot rewrite history.
 
-**Try it in your browser.** Check an agent card against the tools the agent really has. Add a tool and run it.
+**Try it in your browser.** This builds a small hash chain, then edits one approval and finds the break. Change a different row and run it again.
 
 ```python
-card = {"tools": {"get_vehicle": "read", "get_quotes": "read", "purchase_policy": "write"},
-        "approvals": {"purchase_policy": "customer confirmation"}}
-tools_in_code = ["get_vehicle", "get_quotes", "purchase_policy", "cancel_policy"]
+import hashlib, json
 
-missing = set(tools_in_code) - set(card["tools"])
-if missing:
-    print("tools missing from the card:", sorted(missing))
-for name, kind in card["tools"].items():
-    if kind == "write" and name not in card["approvals"]:
-        print(f"{name} writes but has no approval rule")
-print("check done")
+def add(log, record):
+    prev = log[-1]["hash"] if log else "start"
+    body = json.dumps(record, sort_keys=True)
+    log.append({**record, "prev": prev,
+                "hash": hashlib.sha256((prev + body).encode()).hexdigest()})
+
+def first_broken_row(log):
+    prev = "start"
+    for i, row in enumerate(log):
+        record = {k: v for k, v in row.items() if k not in ("prev", "hash")}
+        body = json.dumps(record, sort_keys=True)
+        if row["prev"] != prev or row["hash"] != hashlib.sha256((prev + body).encode()).hexdigest():
+            return i
+        prev = row["hash"]
+    return None
+
+log = []
+add(log, {"run": "r-81", "actor": "agent:renewals", "kind": "tool_call", "detail": "get_quotes"})
+add(log, {"run": "r-81", "actor": "customer:4471", "kind": "approval", "detail": "confirmed quote B"})
+add(log, {"run": "r-81", "actor": "agent:renewals", "kind": "tool_call", "detail": "purchase_policy B"})
+print("intact, first broken row:", first_broken_row(log))
+
+log[1]["detail"] = "confirmed quote C"        # someone quietly edits the approval
+print("after edit, first broken row:", first_broken_row(log))
 ```
+
+It prints `None` for the intact log and `1` after the edit. A chain only proves an edit if a copy of the latest hash sits where the editor cannot reach, another reason to export to write-once storage.
+
+### Testing the chain: the five-question drill
+
+Pick one real action from last week. Using only documents and records, answer five questions: who asked, what the agent was allowed to do, what it did step by step, who approved and what they saw, and which versions were running. Time it. If any answer needs someone's memory, or the whole drill takes more than an hour, fix the gap before a regulator or an unhappy customer finds it.
+
+### Vendors: responsibility does not move
+
+When an agent uses a third-party model or tool, the contract should say who handles what: incident notification, data use, record retention and notice before the model changes. But your organisation still answers to the customer. In India, a customer harmed by a poor service can file a consumer complaint for "deficiency in service" under the Consumer Protection Act, 2019, against the business they dealt with. A vendor contract can decide who pays whom afterwards (through indemnities and liability caps), but it does not change who the customer complains to. That is why the card names the vendor and the pinned model version, and why a model change goes through the same evals and review as a code change.
+
+### Sector expectations in India
+
+Find your client's regulator before you design. For the two businesses in this lesson:
+
+- **Insurance brokers** are regulated by IRDAI (under its Insurance Brokers Regulations, 2018) and must run a process for customer complaints. A customer who is not satisfied can escalate through Bima Bharosa, IRDAI's grievance portal, and to the Insurance Ombudsman, whose remit was extended to brokers in March 2021. Your records are the evidence in each route. Check current IRDAI circulars for the exact time limits.
+- **Housing finance companies** have been regulated by the RBI since August 2019. In August 2025 an RBI committee published the FREE-AI report (Framework for Responsible and Ethical Enablement of AI). Its recommendations include a board-approved AI policy, audits and consumer protection extended to AI, and telling customers when they deal with AI. In June 2026 the RBI released draft guidance on model risk management, asking for board-approved frameworks and ways to override or switch off AI models. As of December 2026, check whether it is final and which lenders it covers.
+- **Personal data, in any sector.** The Digital Personal Data Protection Rules, 2025, notified in November 2025, require every business that handles personal data to answer a grievance within at most 90 days. That rule applies from May 2027 under the 2025 timeline, though MeitY has consulted on bringing dates forward, so check. Sector rules are often stricter, so design your redress step to the shortest limit that applies.
 
 ## A worked example
 
@@ -229,30 +289,35 @@ A Delhi insurance broker deploys an agent that renews motor policies. It checks 
 The accountability set-up:
 
 - **Owners**: the head of retail operations (business), the platform lead (technical), the compliance officer (review).
-- **Agent card**: may fetch quotes and recommend; may purchase only after the customer explicitly confirms in the app; may never change cover type or add-ons without confirmation; must disclose that it is an automated assistant.
-- **Records**: every quote, recommendation reason, confirmation message and purchase call, with versions.
-- **Redress**: a "talk to a person" option on every screen; complaints reviewed weekly.
+- **Identity**: the agent runs as `svc-agent-renewals` and every record names the customer it acted for.
+- **Agent card**: may fetch quotes and recommend; may purchase only after the customer explicitly confirms in the app; may never change cover type or add or drop add-ons without confirmation; must disclose that it is an automated assistant.
+- **Records**: every quote, recommendation reason, confirmation screen and purchase call, with versions, in a hash-chained table copied nightly to write-once storage.
+- **Redress**: a "talk to a person" option on every screen, complaints logged in the broker's grievance system, and the IRDAI escalation routes shown in the policy documents.
 
-Three months in, a customer complains that zero-depreciation cover was dropped at renewal. The records show the agent recommended a cheaper quote without that add-on and the confirmation screen did not highlight the change. Accountability is clear: the design was at fault, not the customer. The broker refunds the difference, changes the confirmation screen to highlight any cover change, adds a rule that cover changes need explicit consent, and adds ten such cases to the evals. The compliance officer's report to the board includes the incident and the fix.
+Three months in, Meera, a customer in Noida, complains that zero-depreciation cover was dropped at renewal. The compliance officer runs the five-question drill on her run id. The times below are an illustration of what a well-prepared team could expect, not measured results.
 
-| Step after the complaint | What the broker did |
-| --- | --- |
-| Investigation | Records showed a cheaper quote recommended without the add-on |
-| Finding | The confirmation screen did not highlight the cover change |
-| Redress | Refunded the difference to the customer |
-| Fix | Cover changes highlighted; explicit consent required |
-| Learning | Ten such cases added to the evals; incident reported to the board |
+| Drill question | Answer from the records | Illustrative time |
+| --- | --- | --- |
+| Who asked? | Meera, logged in; agent acted as `svc-agent-renewals` on her behalf | 2 minutes |
+| What was the agent allowed to do? | Card version of 2026-07-14: purchase only after confirmation; never drop add-ons without confirmation | 3 minutes |
+| What did it do, step by step? | Fetched three quotes; recommended the cheapest, which had no zero-depreciation cover; reason logged as "lowest premium" | 8 minutes |
+| Who approved, and what did they see? | Meera tapped Confirm; the screen showed premium and insurer but not the dropped add-on | 6 minutes |
+| Which versions were running? | Prompt v12, the pinned model, quotes tool v3 | 1 minute |
+
+Total: about 20 minutes, with no one relying on memory. The design was at fault, not the customer: the screen hid the change, so Meera's confirmation was not informed consent.
+
+The broker refunds the difference and restores her cover. It changes the confirmation screen to list any cover change in bold, adds a code rule that any add-on change needs a separate tick, and adds ten such cases to the evals. The compliance officer's report to the board includes the incident, the fix and the drill time. Meera got her answer within days, so she had no need to escalate to IRDAI or the ombudsman.
 
 ## Common mistakes
 
-- **No named owner.** "The AI team" cannot answer for outcomes.
-- **Scope only in people's heads.** Write the agent card and keep it current.
-- **Approvals without context.** People approving blind are not providing oversight.
-- **Records you cannot query.** Investigations need answers in hours.
-- **No route for affected people.** Harm with no way to report it becomes a public complaint.
-- **An agent card that lives in a slide deck.** Keep it in the repository and test it.
-- **Audit tables the agent's service can edit or delete.**
-- **No versions on audit records.** You cannot say which prompt or model made a decision.
+- **No named person as owner.** "The AI team" cannot answer for outcomes, so complaints bounce between teams while the customer waits.
+- **Scope that lives in people's heads, a Slack thread or a slide deck.** It drifts from the code within weeks. Keep the card in the repository and test it in CI.
+- **One shared service account for every agent.** The logs cannot say which agent acted, and one agent's leaked key exposes them all.
+- **Approvals without context.** Blind approvers provide no oversight, yet take the blame for decisions they could not judge.
+- **Logs of final outputs only.** Without steps, tool arguments and versions you can say what happened but not why.
+- **Trusting database grants to protect audit records.** An administrator can still edit rows. Add hash chaining or write-once copies.
+- **Blaming the vendor.** The complaint is against you. Pin model versions and re-run evals before switching.
+- **No route for affected people.** Unreported harm becomes a regulator complaint or a viral post.
 
 ## When a lighter process is enough
 
@@ -260,23 +325,25 @@ Three months in, a customer complains that zero-depreciation cover was dropped a
 - **Prototypes** that never touch real customers or systems.
 - **Personal productivity tools** used by one person on their own data.
 
-Full cards, approval identity, append-only audits and redress paths become necessary once an agent acts for customers, handles money or personal data, or works in a regulated sector.
+Full cards, per-agent identities, approval records, tamper-evident audits and redress paths become necessary once an agent acts for customers, handles money or personal data, or works in a regulated sector.
 
 ## From demo to production
 
 - **Test the card in CI** against the agent's real tools, and fail on overdue reviews.
-- **Write audits to append-only storage** with run ids and versions.
+- **Give each agent its own service account** and record whom it acted for.
+- **Write audits to append-only, hash-chained storage** with run ids and versions, copied to write-once storage.
 - **Run the five-question drill** on one real action each month and time it.
-- **Track redress cases** to closure, and add each to the eval suite.
-- **Review scope quarterly** with the business owner, with numbers on actions, overrides and complaints.
+- **Track redress cases** to closure within the shortest legal time limit, and add each to the eval suite.
+- **Review scope quarterly** with numbers on actions, overrides and complaints.
 
 ## Practice
 
 Read the overview of the NIST AI Risk Management Framework and the EU AI Act summary's section on high-risk obligations.
 
-1. Write an agent card for an agent you have built: purpose, users, tools, allowed and forbidden actions, approvals, known limits, owners.
-2. Check that your audit records could answer: who asked, what the agent did, who approved, and which versions were in use.
-3. Design the redress path: how an affected person reports a problem and what happens next, with a time limit.
-4. Add the card-matches-code test to your agent's repository, then add a new tool without updating the card and confirm the build fails.
+1. Write an agent card for an agent you have built: purpose, users, identity, tools, allowed and forbidden actions, approvals, known limits, owners.
+2. Draw its decision-rights matrix.
+3. Run the five-question drill on one of its actions and time it. Note every answer that needed someone's memory.
+4. Add the card-matches-code test, then add a tool without updating the card and confirm the build fails.
+5. Design the redress path: how a person reports a problem, who reviews it, and the time limit your sector requires.
 
-**You are done when you can** take one action your agent performed and show, from documents and records alone, who was accountable for it and why it happened.
+**You are done when you can** take one action your agent performed and show, from documents and records alone, who was accountable for it and why it happened, in under an hour.
