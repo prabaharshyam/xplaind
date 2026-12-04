@@ -20,8 +20,8 @@ check:
 flashcards:
   - q: "What does fine-tuning change in a model?"
     a: "Its weights. The model is trained a little more on your examples, so its default behaviour shifts toward your task."
-  - q: "What are the three common kinds of further training?"
-    a: "Continued pre-training on raw text, supervised fine-tuning (SFT) on prompt and ideal-answer pairs, and preference tuning on pairs where one answer is better."
+  - q: "What are the four kinds of further training a team can do?"
+    a: "Continued pre-training on raw text, SFT on prompt and ideal-answer pairs, preference tuning on better and worse answers, and reinforcement fine-tuning with a grader."
   - q: "What does an SFT example look like?"
     a: "A prompt and the exact answer you want, often written as a short chat: a user message and an assistant reply."
   - q: "Why does the quality of examples matter more than the number?"
@@ -41,7 +41,7 @@ exercise:
     - q: "What should they do about the labels before training?"
       a: "Clean them first. About 10% wrong labels teaches the model those mistakes. Re-check a sample, fix the rules agents disagreed on, and write down the labelling guide."
     - q: "How should they judge the fine-tuned model?"
-      a: "On the 300 untouched emails, against the best prompt they can write (78% now, and likely higher after an afternoon of improving it). Also check cost and speed, since the goal is a cheaper model that stays accurate."
+      a: "On the 300 untouched emails, against the best prompt they can write, comparing both email by email and per category, since 300 items carry a margin of a few points. Also check cost and speed."
     - q: "The fine-tuned model scores 91% but replies oddly to a customer's general question. What is that?"
       a: "Catastrophic forgetting. It was trained narrowly. Keep it for classification only and test other uses separately."
     - q: "A year later the provider retires the base model. What happens to their work?"
@@ -111,38 +111,50 @@ ask:
   - "What is the difference between SFT and RLHF?"
   - "Can fine-tuning teach a model new facts?"
 explain_in_interview:
-  answer: "Fine-tuning means taking an existing model and continuing to train it on your own examples, so its weights shift toward your task. Most teams do supervised fine-tuning: they show the model a prompt and the exact answer they want, thousands of times. The real work is writing a test first, collecting clean examples, keeping a locked test set and comparing against a prompt baseline. For example, an insurer in Pune could fine-tune a model to sort claim emails into 12 categories. Fine-tuning is good for format, tone and narrow classification, but poor for teaching facts, and the model can get worse at other tasks it used to do well."
+  answer: "Fine-tuning means taking an existing model and continuing to train it on your own examples, so its weights shift toward your task. Most teams do supervised fine-tuning: they train the model on thousands of examples, each a prompt and the exact answer they want. When answers can be checked automatically, reinforcement fine-tuning with a grader is another option. The real work is writing a test first, collecting clean examples, keeping a locked test set and comparing against a prompt baseline. For example, an insurer in Pune could fine-tune a model to sort claim emails into 12 categories. Fine-tuning is good for format, tone and narrow classification, but poor for teaching facts, and the model can get worse at other tasks it used to do well."
   follow_up: "How would you know if fine-tuning actually helped?"
-  follow_up_answer: "Compare the fine-tuned model with a well-prompted base model on the same locked test set of real examples. If it is not clearly better, the fine-tune is not worth it. Also check old abilities, because forgetting can hide behind a good task score."
+  follow_up_answer: "Score the fine-tuned model and a well-prompted base model on the same locked test set. With a few hundred items, work out the margin of error and compare them item by item. Then check old abilities and refusals, because forgetting can hide behind a good task score."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
 ---
-
 ## What it is
 
-A language model starts life as a **base model**, trained on a huge amount of text to predict the next token. Companies then train it further so that it follows instructions and behaves like a helpful assistant. **Fine-tuning** is you doing a small version of that: you take an existing model and keep training it on your own examples, so its **weights** (the numbers inside the model) shift toward your task.
+A language model starts life as a **base model**, trained on a huge amount of text to predict the next token. A base model continues text; it does not reliably follow instructions. Companies then train it further, in stages called **post-training**, so it behaves like a helpful assistant. **Fine-tuning** is you doing a small version of that: you take an existing model and keep training it on your own examples, so its **weights** (the numbers inside the model) shift toward your task.
 
-Three kinds of further training are common:
+### How a chat model is made
 
-- **Continued pre-training** feeds the model more raw text from a field, such as legal or medical documents. It is expensive and rare for application teams.
-- **Supervised fine-tuning (SFT)** shows the model a prompt and the exact answer you want, thousands of times. This is the usual choice.
-- **Preference tuning** (RLHF, or a simpler method called DPO) shows the model two answers to a prompt and which one people preferred. It shapes tone and judgement.
+The usual recipe has three steps after pre-training:
 
-This is why a chat model behaves differently from a base model: it went through all three. Most application teams only ever do SFT, and sometimes preference tuning.
+1. **Supervised fine-tuning (SFT)** on many examples of a prompt and a good answer, so the model learns to answer instead of just continuing text.
+2. **Preference tuning**, where people compare two answers and the model learns to prefer the better kind. OpenAI's InstructGPT paper (2022) described this pipeline: SFT, then a reward model trained on human comparisons, then reinforcement learning.
+3. For **reasoning models**, extra **reinforcement learning** on problems with checkable answers, such as maths and code. The DeepSeek-R1 paper (2025) used rule-based rewards: the final answer is checked automatically, and code is run against test cases.
 
-Fine-tuning is best at teaching a model **how to respond**: a format, a tone, a strict routine, a narrow classification. It is a poor way to teach **facts**, because facts change and the model may still misremember them. For facts, use retrieval. The lesson on prompting, RAG or fine-tuning helps you decide between them. This lesson is about what happens once you have decided to fine-tune.
+### Four kinds of further training you can do
+
+| Method | What each example looks like | Use it when | Main cost or risk |
+| --- | --- | --- | --- |
+| Continued pre-training | Raw text from a field, such as legal judgments | The model does not know the field's language at all | Needs a lot of text and compute; rare for application teams |
+| Supervised fine-tuning (SFT) | A prompt and the exact answer you want | You want a fixed format, tone or label | Copies every mistake in your examples |
+| Preference tuning (RLHF, or the simpler DPO) | A prompt, a better answer and a worse one | "Better" is easy to judge but hard to write down | Needs many careful comparisons |
+| Reinforcement fine-tuning | A prompt and a **grader** that scores any answer | Answers can be checked: a right label, a passing test, a valid JSON | The model learns to please the grader, flaws included |
+
+Most application teams do SFT, sometimes followed by preference tuning. Continued pre-training is for domain adaptation, not a normal step.
+
+Reinforcement fine-tuning needs a few words more. The model writes several answers to each prompt, a grader scores them, and training pushes the model toward the higher-scoring ones. The grader can be code (exact match, a unit test) or another model with a rubric. Two rules decide whether it fits. First, the grader must be hard to fool: a sloppy grader gets **reward hacking**, where the model finds answers that score well but are wrong. Second, the model must already succeed sometimes; if it never gets an answer right, there is no good answer to reinforce. Some hosted services and open-source libraries (for example, Hugging Face TRL's GRPO trainer, which takes your own reward functions) support it; check current documentation before you plan around one.
+
+Fine-tuning of any kind is best at teaching a model **how to respond**: a format, a tone, a strict routine, a narrow classification. It is a poor way to teach **facts**, because facts change and the model may still misremember them. For facts, use retrieval. The lesson on prompting, RAG or fine-tuning helps you decide between them. This lesson is about what happens once you have decided to fine-tune.
 
 ```flow
 title: The fine-tuning loop
 Define the task and a test | what counts as good?
 Define the task and a test -> Collect and clean examples | quality first
-Collect and clean examples -> Split train, validation and test | test stays locked
-Split train, validation and test -> Train a few passes | watch validation loss
+Collect and clean examples -> Split train and validation | test stays locked
+Split train and validation -> Train a few passes | watch validation loss
 Train a few passes -> Better than the prompt baseline?
 Better than the prompt baseline? -[no]-> Fix the data or stop | often the data is the problem
 Fix the data or stop -> Collect and clean examples
-Better than the prompt baseline? -[yes]-> Check old abilities | forgetting
+Better than the prompt baseline? -[yes]-> Check old abilities | forgetting and safety
 Check old abilities -> Deploy and monitor | retrain when things change
 ```
 
@@ -150,14 +162,16 @@ This lesson follows an insurer in Pune that wants to sort claim emails into 12 c
 
 ## How it works
 
-1. **Write the test before the training set.** Decide what "good" means for this task, and build a small test set of real examples with correct answers. Without it you cannot tell whether fine-tuning helped.
-2. **Collect examples.** Each one is an input and the ideal output. Use real past work where you can, checked by a person. How many you need depends on the task: a few hundred excellent examples can teach a format, and a harder task may need thousands.
-3. **Clean them.** Remove duplicates, fix wrong labels, make the format identical across examples, and take out personal data. The model copies whatever it sees, mistakes included.
-4. **Split the data.** Most goes to **training**. A smaller part is **validation**, used during training to check progress. A third part is the **test set**, which you do not touch until the end.
-5. **Train.** The model reads the examples a few times (each full pass is an epoch) and its weights shift to make the ideal answers more likely. You watch the **loss**, a number that measures how wrong the model is. Training loss should fall. If validation loss starts rising while training loss keeps falling, the model is memorising the examples, which is **overfitting**. Stop there.
-6. **Test against a strong baseline.** The fair comparison is not the base model with a lazy prompt. It is the base model with a well-written prompt and a few good examples. Fine-tuning must clearly beat that to be worth keeping.
-7. **Check what it forgot.** Try prompts unrelated to your task. A narrow fine-tune can make a model worse at general instructions, called **catastrophic forgetting**.
+1. **Write the test before the training set.** Decide what "good" means, and build a locked test set of real examples with answers checked by people you trust. Without it you cannot tell whether fine-tuning helped.
+2. **Collect examples.** Each one is an input and the ideal output. Use real past work where you can, checked by a person. A few hundred excellent examples can teach a format; a harder task may need thousands.
+3. **Clean them.** Remove duplicates, fix wrong labels, make the format identical, and take out personal data. The model copies whatever it sees, mistakes included.
+4. **Split the data.** Most goes to **training**. A smaller part is **validation**, used during training to check progress. The **test set** stays untouched until the end.
+5. **Train.** The model reads the examples a few times (each full pass is an epoch) and its weights shift to make the ideal answers more likely. You watch the **loss**, a number that measures how wrong the model is. If validation loss starts rising while training loss keeps falling, the model is memorising the examples, which is **overfitting**. Keep the checkpoint from just before that.
+6. **Test against a strong baseline.** The fair comparison is not the base model with a lazy prompt. It is the same test set, scored with the best prompt you can write, including a few good examples. Fine-tuning must clearly beat that.
+7. **Check what it lost.** Score the base model and the fine-tuned model on a fixed set of general prompts unrelated to your task. A narrow fine-tune can make a model worse at general instructions, called **catastrophic forgetting**. Include a few requests the model should refuse: research by Qi and others (ICLR 2024) found that fine-tuning, even on harmless data, can weaken a model's safety behaviour.
 8. **Deploy and keep the pieces.** Version the data, the labelling guide, the settings and the test set, because you will retrain when the base model or your rules change.
+
+### What one example looks like
 
 An SFT example is usually stored as one line of JSON, written like a short chat:
 
@@ -168,63 +182,108 @@ An SFT example is usually stored as one line of JSON, written like a short chat:
 ]}
 ```
 
-A small script splits the data and keeps the test set safe:
+Training tools turn these messages into one string using the model's **chat template**: special markers for where the user turn and the assistant turn start. Use the template that belongs to the base model, and send requests in exactly the same format after deployment. If training and use differ, a model with a good test score can still behave oddly in production.
+
+### Cleaning noisy labels
+
+Labels written by busy people are never perfect. Three habits catch most problems:
+
+- **Measure agreement.** Give the same 200 items to two people. Where they disagree, the rule is unclear: fix the labelling guide before relabelling anything.
+- **Relabel by suspicion, not at random.** Train a quick first model, then send a person the examples where the model confidently disagrees with the label. Many of those are wrong labels.
+- **Drop what cannot be fixed.** A blank email or a ten-message forwarded chain teaches nothing useful.
+
+### Splitting without leaks or gaps
+
+Two things go wrong in splits. **Leakage**: if the same email is in training and test, the test score is flattered, so remove exact and near duplicates, including copies of test emails, before splitting. **Missing classes**: a plain random split can leave a rare category with almost no validation examples. A **stratified split** cuts each category separately, so every split has the same mix.
+
+This script keeps the hand-checked test set in its own file and does a stratified train and validation split of the rest:
 
 ```python
 import json, random
+from collections import defaultdict
 
-random.seed(7)                       # same split every time
-rows = [json.loads(line) for line in open("claims_clean.jsonl")]
-random.shuffle(rows)
+def load(path):
+    return [json.loads(line) for line in open(path)]
 
-n = len(rows)
-test = rows[: int(n * 0.05)]         # locked away until the end
-valid = rows[int(n * 0.05): int(n * 0.15)]
-train = rows[int(n * 0.15):]
+def label(row):
+    return row["messages"][-1]["content"]
 
-for name, part in [("train", train), ("valid", valid), ("test", test)]:
+test = load("test_handchecked.jsonl")   # 300 emails, never trained on
+pool = load("claims_clean.jsonl")       # already deduplicated, also against test
+
+by_label = defaultdict(list)
+for row in pool:
+    by_label[label(row)].append(row)
+
+rng = random.Random(7)                  # same split every time
+train, valid = [], []
+for rows in by_label.values():
+    rng.shuffle(rows)
+    k = max(1, round(len(rows) * 2000 / len(pool)))   # same share from every category
+    valid += rows[:k]
+    train += rows[k:]
+
+for name, part in [("train", train), ("valid", valid)]:
     with open(f"{name}.jsonl", "w") as f:
-        for r in part:
-            f.write(json.dumps(r) + "\n")
+        f.writelines(json.dumps(r) + "\n" for r in part)
 print(len(train), len(valid), len(test))
 ```
 
-Duplicates matter here. If the same email appears in both training and test, the test score is flattered. Remove exact and near duplicates before you split.
+When you have no separate test set, carve one out of the pool first, as in "Write the code", and stratify that cut too.
 
-**Hosted or open weights?** Some providers let you fine-tune their models through an API and host the result for you, which is simple but ties you to them. With open-weight models you train and serve the model yourself, which gives control but needs GPUs and skills. Availability and prices change, so check the provider's current documentation. The next lesson covers how to train open models without a huge GPU.
+### Hosted or open weights?
+
+Some providers let you fine-tune their models through an API and host the result for you, which is simple but ties you to them: if they retire the model or the service, you retrain elsewhere. With open-weight models you train and serve the model yourself, which gives control but needs GPUs and skills. Availability and prices change, so check current documentation. The next lessons cover how to train open models without a huge GPU and how to run a fine-tune well.
 
 ## A worked example
 
-The Pune insurer sorts 200,000 claim emails a month into 12 categories. A prompt with six examples on a large model scores 78% on 300 labelled emails, and the cost per call is too high for this volume.
+The Pune insurer sorts 200,000 claim emails a month into 12 categories. A prompt with six examples on a large model gets too expensive at this volume. All numbers in this example are illustrative, to show the method.
 
-They have 40,000 emails already labelled by agents. Before training, they check a sample of 400 and find about 1 in 10 labels is wrong, mostly because two agents used "health reimbursement" and "health cashless" differently. They write a one-page labelling guide, have two senior agents relabel the confusing categories, and remove 3,000 duplicate emails. They mask names, phone numbers and policy numbers, which is personal data under India's data protection law.
+**The test set.** Two senior agents hand-check 300 recent emails, labelled under a new one-page labelling guide. The six-example prompt gets 234 of 300 right: 78%.
 
-They fine-tune a small open-weight model on 30,000 cleaned examples, keeping 2,000 for validation and the 300 original test emails untouched. Validation loss stops improving after the second pass, so they stop there.
+**The training data.** They have 40,000 emails labelled by agents over two years. A check of 400 finds about 1 in 10 labels wrong, mostly because agents used "health reimbursement" and "health cashless" differently. The work, in numbers:
 
-| Option | Accuracy on 300 test emails | Relative cost per email | Notes |
+- 40,000 labelled emails.
+- Minus 3,000 exact and near duplicates, including a few copies of test emails: 37,000.
+- Relabel the two confused health categories under the new guide, then send agents the examples a first model confidently disagreed with.
+- Minus 2,000 that could not be fixed (blank bodies, long forwarded chains, not a claim at all): 35,000.
+- Stratified split: 33,000 for training, 2,000 for validation.
+
+They mask names, phone numbers and policy numbers, which are personal data under India's data protection law. They fine-tune a small open-weight model; validation loss stops improving after the second pass, so they keep that checkpoint.
+
+| Option | Correct out of 300 | Accuracy | Relative cost per email |
 | --- | --- | --- | --- |
-| Large model with a six-example prompt | 78% | 1x (baseline) | Easy to change, costly at this volume |
-| Same prompt, improved after error review | 84% | 1x | An afternoon of work |
-| Fine-tuned small model | 91% | about 0.1x | Needs data upkeep and retraining |
+| Large model, six-example prompt | 234 | 78% | 1x (baseline) |
+| Same prompt, improved after reviewing its errors | 252 | 84% | 1x |
+| Small classifier on embeddings | 246 | 82% | well under 0.1x |
+| Fine-tuned small model | 273 | 91% | about 0.1x |
 
-The numbers in this table are for illustration, to show how to compare. The point is the method: the fine-tune is judged against the *improved* prompt (84%), not the first one (78%).
+The fine-tune is judged against the *improved* prompt (84%), not the first one. The embedding classifier is a row worth adding for any pure classification task: turn each email into an **embedding** (a list of numbers that captures its meaning) and train a simple classifier, such as logistic regression, on top. It costs almost nothing to run and is often a strong baseline. Here it lost, so the generative fine-tune earned its place.
 
-The fine-tuned model clearly wins on cost and accuracy for this narrow task. But when someone typed a general question into it, the answer was odd, which is forgetting. Since it is used only to classify, that does not matter. They add a rule that it never talks to customers.
+**Is 91% really better than 84%?** On 300 emails, each one is a third of a point, so scores wobble. A rough 95% margin is 1.96 times the square root of p times (1 minus p) divided by 300. For 84% that is 1.96 times the square root of 0.84 × 0.16 / 300, about 4 points; for 91%, about 3 points. The margins overlap slightly, so look closer. Both models answered the *same* 300 emails, so compare them email by email. Suppose they disagree on 39 emails: the fine-tune is right on 30 of those and the prompt on 9. A 30-to-9 split is very unlikely if the two were equally good (a sign test gives about 1 in 1,000), so the win is real.
+
+**Per category.** Twelve categories means about 25 test emails each, so one email moves a category's score by about 4 points. Treat per-category scores as a warning light, not a measurement. Here health cashless scored 23 of 25 but health reimbursement only 19 of 25, with most errors going to cashless. That is the old labelling confusion, so they add 50 more hand-checked reimbursement emails to the test set and more clear examples to training.
+
+**What it lost.** On a fixed set of general prompts, the fine-tuned model gave odd answers to customer questions. That is forgetting. Since it is used only to classify, they add a rule that it never replies to customers, and route anything else to the prompt-based model.
 
 ## Common mistakes
 
 - **Starting with the training set instead of the test.** Without a test you cannot tell whether you improved anything.
-- **Training on messy labels.** The model learns the mistakes and the disagreements.
+- **Training on messy labels.** The model learns the mistakes and the disagreements. Fix the guide, then the labels.
 - **Comparing against a weak prompt.** Improve the prompt first, then see whether fine-tuning still wins.
 - **Letting test examples leak into training.** Duplicates across splits give a score that looks great and means nothing.
+- **Reading a few points on a small test as a win.** Work out the margin, and compare both models on the same items.
+- **Looking only at overall accuracy.** A rare category can fail completely while the total looks fine.
 - **Using fine-tuning to add facts.** Policies and prices change, and a fine-tune is slow to update. Use retrieval.
-- **Ignoring forgetting.** Test the model on tasks you did not train it for, or restrict where it is used.
+- **Ignoring forgetting and safety.** Test general prompts and refusals, or restrict where the model is used.
+- **Training with one chat format and serving with another.** Use the base model's template in both.
 - **Putting personal data in training examples.** The model can repeat it, and the only fix is retraining.
 
 ## When fine-tuning is the wrong tool
 
 - The problem is missing or changing knowledge. Use retrieval or tools.
 - A better prompt has not been tried. It costs minutes, not weeks.
+- The task is pure classification and an embedding classifier or a small encoder model has not been tried. It is cheaper to train and run.
 - You have no test set, or fewer than a few hundred good examples.
 - The task changes every month. You would retrain constantly.
 - You need to show where an answer came from. A fine-tuned model cannot cite sources, while retrieval can.
@@ -236,7 +295,7 @@ The fine-tuned model clearly wins on cost and accuracy for this narrow task. But
 - **Plan for retraining.** Base models are retired and replaced, and your rules change. If retraining is painful, the project will rot.
 - **Watch it after launch.** Sample real inputs and outputs every week, and compare with your test set. If the kind of email changes, accuracy falls quietly.
 - **Keep a fallback.** If the fine-tuned model is down or confused, route to the prompt-based version.
-- **Document the data.** Where did it come from, who labelled it, what was removed. Clients and auditors ask.
+- **Document the data.** Where it came from, who labelled it, what was removed. Clients and auditors ask.
 
 ## Practice
 
@@ -244,9 +303,10 @@ Do a paper exercise, then a small real one.
 
 1. Pick a task from your own work. Write what "good" means and ten test examples with correct answers.
 2. Write the best prompt you can, with three examples, and score it on the ten.
-3. Write down how many cleaned examples you could realistically collect, and who would check them.
-4. Decide: fine-tune, improve the prompt, or use retrieval. Write three lines to justify it.
+3. If the task is classification, note whether an embedding classifier would be a fair cheaper baseline.
+4. Write down how many cleaned examples you could realistically collect, and who would check them.
+5. Decide: fine-tune, improve the prompt, or use retrieval. Write three lines to justify it.
 
 For more depth, chapter 7 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers when to fine-tune and the costs involved.
 
-**You are done when you can** explain why test data must stay unseen, why you compare with the best prompt, and name one way fine-tuning can make a model worse.
+**You are done when you can** explain why test data must stay unseen, why you compare with the best prompt, how much a 300-item test can be trusted, and name two ways fine-tuning can make a model worse.
