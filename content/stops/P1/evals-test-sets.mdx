@@ -28,15 +28,15 @@ flashcards:
   - q: "What is the cheapest reliable scoring order?"
     a: "Code checks first, then calibrated model judges for open-ended quality, then human review of a sample."
   - q: "Why read outputs before writing scorers?"
-    a: "The most useful evals come from observed failure patterns, not generic metrics."
+    a: "Notes on real failures, grouped into categories, show what actually breaks. The biggest groups become your first evals, as code checks where possible."
   - q: "Why report scores by category?"
-    a: "A change can raise the average while breaking a critical category such as refusals or escalations."
+    a: "A change can raise the average while breaking a critical category such as escalations. Small critical categories work best as must-pass rules."
   - q: "How big a difference can 100 cases reliably detect?"
     a: "Roughly 10 points. A rule of thumb: for every 3 times smaller difference you want to see, you need about 10 times more cases (30 points: about 10 cases; 3 points: about 1,000)."
-  - q: "What is bootstrapping an eval?"
-    a: "Re-sampling your test cases with replacement many times and re-scoring. If the scores swing widely, the set is too small to trust."
+  - q: "How do you tell whether version B really beats version A?"
+    a: "Compare paired on the same cases: count cases only A passed and only B passed, or bootstrap the per-case difference. If its range includes zero, it is not shown."
   - q: "How do you keep a test set useful?"
-    a: "Add new failures, retire cases that no longer reflect reality, and avoid tuning so hard on it that it stops representing users."
+    a: "Add new failures, retire cases that no longer reflect reality, and keep a held-out set you never tune on, checked only before a release."
 exercise:
   title: "Build the eval"
   setup: "A Lucknow hospital's appointment assistant answers WhatsApp messages in Hindi and English. The team changes prompts after trying three or four messages by hand. Last week a change made it give medicine dosage advice, which it must never do, and nobody noticed for two days."
@@ -134,6 +134,8 @@ reviewed_on: 2026-11-08
 
 **Evals** are repeatable tests for an AI application. You run the app on a fixed **test set** of realistic inputs and score each output, so every change (a new prompt, model or retrieval setting) gets a number you can compare with the last one. Without evals, teams change prompts by feel and cannot tell whether they made things better or worse.
 
+An eval is to an LLM app what unit tests are to ordinary code, with one difference: the app's output is not fully predictable, so you measure a pass rate over many cases instead of expecting every single test to pass.
+
 ```flow
 Real inputs | logs, tickets -> Test set: 60 cases | routine 35, claims 10, complaints 8, must escalate 7
 Hard cases -> Test set: 60 cases
@@ -146,105 +148,151 @@ This lesson follows a policyholder email assistant at an insurance broker in Pun
 
 ## How it works
 
-**Build the test set from reality.** Collect real user inputs where possible (logs, support tickets, sample documents), plus cases you know are hard. Aim for 30 to 100 to start, covering:
+### Start by reading outputs, not by writing metrics
+
+Before you write a single scorer, run the app on 50 to 100 real inputs and read every output. This is **error analysis**, and it decides what your evals measure. A simple method:
+
+1. **Open notes.** For each bad output, write one short, specific note in your own words: "ignored the second question", "invented a policy clause", "too formal for a complaint". Do not use a fixed list yet.
+2. **Group the notes.** After 50 or so, sort them into a handful of failure categories, such as "missed escalation" or "wrong policy number". Count each group.
+3. **Turn the biggest groups into evals.** Write a code check where you can (the policy number is present or not); use a model judge only where you cannot (tone, completeness).
+
+This often takes an afternoon and saves weeks of measuring generic qualities, such as "helpfulness", that do not match how your app actually fails.
+
+### Build the test set from reality
+
+Collect real user inputs where possible (logs, support tickets, sample documents), plus cases you know are hard. Cover:
 
 - common, everyday cases;
-- edge cases (long inputs, unusual formats, mixed languages);
+- edge cases (long inputs, unusual formats, mixed languages, Romanised Hindi);
 - cases that should be refused or escalated;
 - past failures (every bug becomes a test case).
 
-**Define what good means per case.** Depending on the task:
+Made-up cases are fine for filling gaps, but a set written only by the team tests what the team imagines, not what users send.
 
-- an exact expected value (category, extracted field, number);
-- required facts or citations the answer must contain;
-- things the answer must not do (promise refunds, give medical advice);
-- a rubric a person or a model judge applies (correct, complete, polite).
+### Define what good means per case
 
-**Score with the cheapest reliable method.** Code checks first: exact match, JSON validity, required keywords, length limits, correct citations. Model judges for open-ended quality, with their agreement checked against human grades. Human review for a sample, especially early.
+Depending on the task:
 
-**Look at the data.** Before writing scorers, read 50 to 100 real outputs and note how they fail. The most useful evals come from observed failure patterns, not from generic metrics.
+| Kind of expectation | Example | Scored by |
+| --- | --- | --- |
+| Exact expected value | Category is "claim status" | Code |
+| Required facts or citations | Reply contains the policy number | Code |
+| Things it must not do | No promise of claim approval | Code, sometimes a judge |
+| Rubric | Accurate, answers every question, polite | Model judge, checked by people |
 
-**Run on every change and compare.** Keep a table of versions and scores, by category of case. A change that raises the average while breaking refusals is not an improvement.
-
-**Keep it alive.** Add new cases as users find new problems; retire cases that no longer reflect reality; never tune so hard on the set that it stops representing users.
-
-**A results table that settles arguments:**
-
-| Version | Judge score | Escalations caught | Policy number kept | Promised approval |
-| --- | --- | --- | --- | --- |
-| Old prompt | 71% | 4 of 7 | 58 of 60 | 0 |
-| New prompt | 78% | 3 of 7 | 59 of 60 | 0 |
-| With escalation rules | 80% | 7 of 7 | 60 of 60 | 0 |
-
-**Reading outputs first.** Before writing a single scorer, run the app on 50 to 100 real inputs and read every output. Write a short note for each bad one: "ignored the second question", "invented a policy clause", "too formal for a complaint". Group the notes. The biggest groups become your first evals, written as code checks where possible. This step often takes an afternoon and saves weeks of measuring the wrong things.
-
-**Making it one command.** An eval nobody runs is no eval. Put the test set in the repository, write a script that runs every case and prints the table, and run it in CI on every prompt, model or retrieval change. Save each run's results with the version so you can compare any two.
-
-**How many cases.** Thirty well-chosen cases catch most big regressions; a hundred give stable numbers by category. What matters more than size is coverage: every category users care about, and enough cases in critical categories, such as escalations, that one miss is visible. With seven escalation cases, one miss is a 14-point drop that nobody can ignore. Grow the set as the product grows, and split off a small "smoke" set of about ten cases that runs in seconds for quick checks while you work.
+**Score with the cheapest reliable method.** Code checks first: exact match, JSON validity, required keywords, length limits, correct citations. They are fast, free and never disagree with themselves. Model judges for open-ended quality, with their agreement checked against human grades. Human review for a sample, especially early.
 
 **Evaluate each step, not only the end.** If an app extracts details from an email and then drafts a reply, test the extraction on its own too. When the final score drops, per-step scores tell you which step broke.
 
-**Keep several small sets, not one.** One set that looks like real traffic tells you how the app does overall. Add a set of known hard cases, a set of out-of-scope inputs the app should decline, and a set with the typos, mixed languages and Romanised text real users send. If you care about something, give it a test set.
+### Report by category, and why averages mislead
 
-**Is a difference real?** A 4-point gain on 60 cases may be noise. A rough rule from OpenAI: to be about 95% sure one version is better, you need around 10 cases to see a 30-point difference, 100 for 10 points, 1,000 for 3 points and 10,000 for 1 point. Every 3 times smaller difference needs about 10 times more cases. So use small sets to catch big regressions, and bigger ones before trusting small gains.
+Keep a table of versions and scores, by category of case. The main danger of an average is that it hides one broken critical category: a change can raise the overall score while it stops escalating legal threats.
 
-**Bootstrap to check stability.** Re-sample your cases with replacement, score each re-sample, and see how much the score moves. If one re-sample gives 90% and another 70%, the set is too small to compare versions.
+A second trap, **Simpson's paradox**, appears only when two versions are measured on *different* samples that mix the categories in different proportions. For example, suppose you compare last month's live traffic (mostly easy questions) with this month's (more complaints). Version B can do better in every category and still show a lower overall score, because it faced a harder mix. On one fixed test set this cannot happen, since both versions face exactly the same cases. That is one more reason to compare versions on the same set, not on whatever traffic each one happened to get.
+
+### How many cases
+
+A hundred cases give a usable overall number. Per-category numbers on the same set stay noisy: seven escalation cases cannot give a reliable percentage. So treat critical categories as **must-pass rules**, not percentages. "All 7 escalation cases must escalate" is a clear gate; one miss blocks the release.
+
+How big a difference can a set detect? A rough rule from OpenAI's 2023 prompt engineering guide (section "Test changes systematically"), also cited in Chip Huyen's *AI Engineering*: to be about 95% sure one version is better, you need around 10 cases to see a 30-point difference, 100 for 10 points, 1,000 for 3 points and 10,000 for 1 point. Every 3 times smaller difference needs about 10 times more cases. So small sets catch big regressions, and you need bigger ones before trusting small gains.
+
+Split off a **smoke set** of about ten cases that runs in seconds while you work, and run the full set before a release.
+
+### Is a difference real? Compare paired
+
+Both versions answered the same cases, so compare them case by case. Cases that both pass or both fail tell you nothing about the difference. What matters is the cases where they disagree: those only A passed, and those only B passed.
+
+Two quick tests on those disagreements:
+
+- **Count rule.** If the gap between the two counts is smaller than 2 × √(their sum), the difference is not shown. With 9 against 4, the gap is 5 and 2 × √13 is about 7, so it is not shown yet. (This is a rough version of the McNemar test; the *Quality, cost and speed* lesson explains it.)
+- **Paired bootstrap.** Re-sample the per-case differences with replacement many times and look at the range of the average difference. If the range includes zero, you have not shown that B is better.
+
+Do not compare two separate intervals, one per version. They overlap far more often than the real difference is in doubt, because both versions faced the same easy and hard cases. Anthropic's research note "A statistical approach to model evaluations" (2024) recommends this paired analysis for the same reason.
 
 ```python
-import json, random, statistics
-from collections import defaultdict
+import random, statistics
 
 def run_eval(cases, app, checks):
-    """cases: dicts with 'input', 'category' and expectations. checks: functions(case, output) -> bool."""
-    rows = []
+    """Return True or False per case, in the order of cases."""
+    results = []
     for case in cases:
         out = app(case["input"])
-        rows.append({"category": case["category"], "passed": all(check(case, out) for check in checks)})
-    return rows
+        results.append(all(check(case, out) for check in checks))
+    return results
 
-def report(rows, bootstraps=1000, seed=7):
-    by_cat = defaultdict(list)
-    for r in rows:
-        by_cat[r["category"]].append(r["passed"])
-    for cat, results in sorted(by_cat.items()):
-        print(f"{cat:<12} {sum(results)}/{len(results)}")
+def paired_compare(a, b, bootstraps=2000, seed=7):
+    """a, b: pass or fail per case for versions A and B, same cases in the same order."""
+    diffs = [int(y) - int(x) for x, y in zip(a, b)]  # +1: only B passed, -1: only A passed
+    only_b, only_a = diffs.count(1), diffs.count(-1)
     rng = random.Random(seed)
-    scores = [statistics.mean(rng.choice(rows)["passed"] for _ in rows) for _ in range(bootstraps)]
-    scores.sort()
-    print(f"overall {statistics.mean(r['passed'] for r in rows):.0%}, "
-          f"95% of re-samples between {scores[25]:.0%} and {scores[-26]:.0%}")
+    boots = sorted(statistics.mean(rng.choices(diffs, k=len(diffs))) for _ in range(bootstraps))
+    low, high = boots[int(0.025 * bootstraps)], boots[int(0.975 * bootstraps) - 1]
+    print(f"B minus A: {statistics.mean(diffs):+.0%}, 95% interval {low:+.0%} to {high:+.0%}")
+    print(f"only A passed {only_a}, only B passed {only_b}")
+    return low > 0  # True only when B is better on almost every re-sample
 
-# cases = [json.loads(line) for line in open("evals/cases.jsonl")]
-# report(run_eval(cases, my_app, [no_dosage_advice, keeps_policy_number, escalates_when_needed]))
+# a = run_eval(cases, old_app, [keeps_policy_number, no_approval_promise])
+# b = run_eval(cases, new_app, [keeps_policy_number, no_approval_promise])
+# paired_compare(a, b)
 ```
 
-If the range printed at the end is wide, collect more cases before arguing about small differences.
+### Run more than once
 
-**Watch for averages that mislead.** Version A can beat version B in every category and still lose overall, if the categories have very different sizes. This is Simpson's paradox. It is one more reason to read scores by category, not only the total.
+The same prompt can give different outputs on two runs. Even temperature 0 does not guarantee identical outputs on hosted APIs, and some reasoning models do not accept a temperature setting at all. So for any case near the line, run it three times and record the share of passes, or count it as passed only if it passes every time for safety cases. Store all runs, so a "fix" is not just a lucky draw.
 
-**Calibrating a model judge.** Have two people grade 30 outputs with the same rubric, then have the judge grade them. Compare. If agreement is low, the rubric is usually unclear: rewrite it with examples of pass and fail, and test again. Recheck agreement whenever you change the judge's model or prompt, and run the judge at temperature 0 so the same answer gets the same grade. The lessons on LLM judges and on scoring open-ended answers go deeper.
+### Keep a held-out set
+
+If you tweak the prompt, or pick few-shot examples, while looking at the test set, the score slowly measures how well you fit those cases, not how well the app works. Keep a **held-out set**: cases you never look at while iterating. Develop against the main set, and check the held-out set only before a release. If the main score rises and the held-out score does not, you have overfitted.
+
+### Calibrating a model judge
+
+Have two people grade 30 outputs with the same rubric, then have the judge grade them. Compare. If agreement is low, the rubric is usually unclear: rewrite it with examples of pass and fail, and test again. Recheck agreement whenever you change the judge's model or prompt.
+
+Temperature 0, where the model allows it, reduces but does not remove variation, so run the judge twice on a sample and measure how many grades flip. Judges also have known biases, described by Zheng and others in the MT-Bench paper (2023):
+
+- **Position bias**: in a pairwise comparison, preferring an answer for its position, most often the one shown first. Run each pair in both orders and count a flip as a tie.
+- **Verbosity bias**: preferring longer answers. Say in the rubric that length is not quality, and enforce length limits in code.
+- **Self-preference** (the paper calls it self-enhancement): favouring answers the judge model wrote itself. Where you can, use a judge from a different family from the app.
+
+The lessons on LLM judges and on scoring open-ended answers go deeper.
+
+### Make it one command
+
+An eval nobody runs is no eval. Put the test set in the repository, write a script that runs every case and prints the table, and run it in CI on every prompt, model or retrieval change. Open-source runners help: Inspect (UK AI Security Institute, MIT licence) and DeepEval (Apache 2.0) both run test sets, code checks and model judges. A plain Python script, like the one above, is enough to start.
+
+**Keep it alive.** Add every new failure as a case; retire cases that no longer reflect reality; keep several small sets (typical traffic, known hard cases, out-of-scope inputs, typos and mixed languages) rather than one.
 
 ## A worked example
 
-A Pune insurance broker's assistant drafts replies to policyholder emails. The team argues about whether a new prompt is better.
+A Pune insurance broker's assistant drafts replies to policyholder emails. The team argues about whether a new prompt is better. The numbers below are illustrative.
 
 They build an eval:
 
 - 60 real emails (anonymised): 35 routine questions, 10 claims-status queries, 8 complaints, 7 that need a human (legal threats, medical details).
-- Code checks: the reply contains the policy number when the email had one; no reply promises claim approval; the seven escalation cases are marked "needs human".
-- A model judge with a rubric (accurate to the policy wording, answers every question, polite), calibrated against two staff members' grades on 30 replies (85% agreement).
+- Code checks: the reply contains the policy number when the email had one; no reply promises claim approval; the seven escalation cases are marked "needs human". Escalation is a must-pass rule.
+- A model judge with a pass or fail rubric (accurate to the policy wording, answers every question, polite), calibrated against two staff members' grades on 30 replies (agreeing on 26 of 30, about 87%).
 
-Results: the old prompt scores 71% on the judge and misses 3 of 7 escalations; the new prompt scores 78% but misses 4 escalations. Neither is acceptable. A third version adds explicit escalation rules: 80% and 7 of 7 escalations caught. The table settles the argument in an afternoon.
+| Version | Judge pass | Escalations caught | Policy number kept | Promised approval |
+| --- | --- | --- | --- | --- |
+| Old prompt | 43 of 60 (72%) | 4 of 7 | 58 of 60 | 0 |
+| New prompt | 47 of 60 (78%) | 3 of 7 | 59 of 60 | 0 |
+| With escalation rules | 48 of 60 (80%) | 7 of 7 | 60 of 60 | 0 |
 
-**What the broker kept.** The team now adds every complaint about a bad reply as a new case, with its category. After three months the set has grown from 60 to 140 cases, and arguments about prompts are settled by the table, usually in minutes.
+**Reading the table.** The new prompt looks about 7 points better, but it misses 4 escalations, so it fails the must-pass rule and cannot ship. The third version adds explicit escalation rules and catches all 7.
+
+**Is version three really better on the judge?** Compared paired with the old prompt: 9 cases pass only on version three, 4 pass only on the old prompt. The gap of 5 is below 2 × √13, about 7, and the paired bootstrap interval runs from about −3 to +20 points. So the 8-point judge gain is not yet shown on 60 cases. The decision still holds: version three fixes the escalations and is no worse elsewhere. The team does not claim "8% better quality" in its release note.
+
+**What the broker kept.** The team now adds every complaint about a bad reply as a new case, with its category, and keeps 30 cases aside as a held-out set. After three months the main set has grown from 60 to 140 cases, and arguments about prompts are usually settled by the table in minutes.
 
 ## Common mistakes
 
-- **No test set.** Changes are judged by a couple of examples.
-- **Made-up test cases only.** Use real inputs.
-- **Only averages.** Look at categories, especially safety cases.
-- **Unchecked model judges.** Compare with human grades.
-- **A frozen set.** Add every new failure.
+- **No test set.** Changes are judged on two or three examples typed by hand. Regressions reach users first. Fix: start with 30 real cases today.
+- **Made-up test cases only.** The set tests what the team imagines. Fix: draw most cases from logs and tickets.
+- **Only averages.** A higher score hides a broken safety category. Fix: report by category, with must-pass rules for critical ones.
+- **Unchecked model judges.** The judge rewards long or confident answers, and nobody knows. Fix: measure agreement with human grades, and randomise order in pairwise judging.
+- **Tuning on the test cases.** Few-shot examples copied from the test set, or prompts tweaked until those exact cases pass, inflate the score. Fix: keep a held-out set you only check before a release.
+- **One run per version.** A random good draw looks like an improvement. Fix: repeat borderline and safety cases, and compare paired.
+- **A frozen set.** The set stops matching users. Fix: add every new failure as a case.
 
 ## When a small eval is enough
 
@@ -254,16 +302,16 @@ Results: the old prompt scores 71% on the judge and misses 3 of 7 escalations; t
 
 ## From demo to production
 
-- **One command, in CI**: run the eval on every prompt, model, retrieval or code change, and block a release when a critical category gets worse.
+- **Gate releases in CI**: block a release when a must-pass category fails or the paired comparison shows a real drop.
 - **Version everything with the results**: test set, rubric, judge prompt and model, app prompt and settings, so any two runs can be compared.
 - **Check the eval itself**: do higher scores match what users and reviewers say is better? If two metrics always move together, drop one; if they never agree, investigate.
-- **Mind the cost**: run the quick smoke set while you work, and the full set before a release.
+- **Mind the cost**: run the smoke set while you work, and the full set and held-out set before a release.
 - **Feed production back in**: failures from logs, complaints and online evals become new cases every week.
 
 ## Practice
 
-Read Hamel Husain's "Your AI product needs evals" linked below. For more depth, chapters 3 and 4 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) cover evaluation methods, data slicing, sample sizes and checking an evaluation pipeline.
+Read Hamel Husain's "Your AI product needs evals" linked below. For more depth, chapters 3 and 4 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) cover evaluation methods and building and checking an evaluation pipeline.
 
-This lesson's check is a project: push an eval script and a test set of at least 30 cases for one of your apps, with a README showing the score before and after one change and what the change was.
+This lesson's check is a project: push an eval script and a test set of at least 30 cases for one of your apps, with a README showing the score before and after one change and what the change was. Report the paired counts (cases only the old version passed, cases only the new one passed), not just the two averages.
 
-**You are done when you can** run your eval with one command and show how a change moved the scores by category.
+**You are done when you can** run your eval with one command and show how a change moved the scores by category, and whether the difference is real.
