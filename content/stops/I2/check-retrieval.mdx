@@ -5,7 +5,7 @@ theme: retrieval
 title: "Check whether retrieval works"
 outcome: "Measure retrieval with a small test set, using metrics such as recall at k and context precision."
 answer: "Check retrieval with a small test set of questions and the passages that answer them, then measure recall at k: how often the right passage appears in the top k results."
-why_it_matters: "When a RAG answer is wrong, the cause is usually retrieval, not the model. A test set tells you which, and lets you prove an improvement instead of hoping."
+why_it_matters: "When a RAG answer is wrong, the first thing to rule out is retrieval. A test set tells you whether retrieval or the model failed, and lets you prove an improvement instead of hoping."
 hours: 3
 gap_tags: [retrieval-eval]
 primary_resource: ragas-metrics
@@ -19,9 +19,9 @@ check:
   question_ids: [check-retrieval-1, check-retrieval-2, check-retrieval-3]
 flashcards:
   - q: "Why check retrieval separately from answers?"
-    a: "Most wrong RAG answers start with retrieval: if the right passage never arrives, the model cannot use it, however good the prompt."
+    a: "Because the fixes differ. If the right passage never arrives, no prompt can help; if it arrives and the answer is still wrong, retrieval changes are wasted effort."
   - q: "What goes in a retrieval test set?"
-    a: "30 to 100 realistic questions, each with the passage or passages that contain the answer, including easy, hard, vague and unanswerable ones."
+    a: "30 to 100 realistic questions, each labelled with the document and section that answers it (not a chunk id), including easy, hard, vague and unanswerable ones."
   - q: "What is recall at k?"
     a: "The share of questions where at least one correct passage appears in the top k results."
   - q: "What is context precision?"
@@ -40,14 +40,14 @@ flashcards:
     a: "It can draft them from passages to save time, but a person should check and edit each, and real user questions should make up much of the set."
 exercise:
   title: "Diagnose with the numbers"
-  setup: "An HR assistant at an IT company in Chennai is tested on 50 questions. Version A: recall at 5 is 92%, faithfulness 0.71, correctness 64%. Version B, after a prompt change: recall at 5 still 92%, faithfulness 0.94, correctness 85%. Version C, after switching to larger chunks: recall at 5 drops to 78%, correctness 74%."
+  setup: "An HR assistant at an IT company in Chennai is tested on 50 questions. Version A: recall at 5 is 92%, faithfulness 0.71, correctness 64%. Version B, after a prompt change: recall at 5 still 92%, faithfulness 0.94, correctness 85%. Version C, after switching to larger chunks: recall at 5 drops to 78%, correctness 74%. Each answer is labelled by policy document and section, so the labels still work after re-chunking."
   questions:
     - q: "In version A, is retrieval or generation the main problem?"
       a: "Generation. Recall is high, so the right passages arrive, but faithfulness is low, so the model is not sticking to them."
     - q: "What did the prompt change in B fix?"
       a: "Grounding: the model now answers from the retrieved passages, so faithfulness and correctness rose while retrieval stayed the same."
     - q: "Should the team keep version C's larger chunks?"
-      a: "No. Recall fell from 92% to 78% and correctness fell too, so the change hurt retrieval."
+      a: "No. Recall fell 14 points and correctness fell too. Because the labels are sections, not chunk ids, this is a real loss, not broken labels."
     - q: "Why was it important to use the same 50 questions each time?"
       a: "So the differences come from the changes, not from different questions."
 code_task:
@@ -144,7 +144,7 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-Most wrong answers from a RAG system start with retrieval: the right passage was never found, so the model could not use it. **Checking retrieval** means measuring, with a fixed set of test questions, whether the right passages come back, separately from whether the final answer is good.
+When a RAG system gives a wrong answer, the first thing to rule out is retrieval: if the right passage was never found, the model could not use it, however good the prompt. In many systems this is where most failures start, though with long prompts and many passages the model can also miss what it was given. **Checking retrieval** means measuring, with a fixed set of test questions, whether the right passages come back, separately from whether the final answer is good.
 
 ```flow
 A wrong answer -> Was the right passage in the top k?
@@ -189,11 +189,35 @@ Tools such as RAGAS compute these, often using a model as a judge; check a sampl
 
 Recall at 5 = 3 of 4 = 75%. MRR = (1.0 + 0.33 + 0 + 0.5) ÷ 4, about 0.46.
 
+**Choosing k.** A higher k raises recall but puts more text in the prompt, which costs tokens and time and can bury the right passage among noise. Measure recall at several values of k before choosing. For example, suppose a team gets these numbers on its test set, with chunks of about 400 tokens:
+
+| k | Recall at k | Context added to the prompt |
+| --- | --- | --- |
+| 1 | 52% | about 400 tokens |
+| 3 | 74% | about 1,200 tokens |
+| 5 | 83% | about 2,000 tokens |
+| 10 | 90% | about 4,000 tokens |
+| 20 | 93% | about 8,000 tokens |
+
+Recall keeps rising, but each step adds less. A sensible rule: pick the smallest k after which recall barely moves, within your context budget. Here the gap between recall at 5 (83%) and recall at 20 (93%) says the right passage is often found but ranked too low. That is the job of a reranker (see [hybrid search and reranking](/stop/hybrid-search-reranking)): fetch 20 or 50, then rerank down to 5. There is no universal "good" recall at 5; compare against your own baseline and against how costly a miss is for each question type.
+
+**Evaluate a reranker in two stages.** Recall at 50 of the first-stage search is the ceiling: the reranker cannot promote a passage that was never fetched. Then measure recall at 5 after reranking. If the ceiling is low, fix search; if the ceiling is high but recall at 5 is low, fix or add the reranker. Report latency and cost per query next to recall, because a reranker or a larger k that adds a second of waiting may not be worth two points.
+
 **Building the test set fast.** Start from real questions in support tickets, search logs or chats. For each, a person who knows the documents finds the answering passage and records its document and section. Thirty questions can be done in an afternoon. Include questions the documents cannot answer, with "none" as the expected passage, so you can check the system says it does not know. Add a new question every time a user reports a wrong answer.
 
 **Using a model as a judge.** Tools such as RAGAS use a model to score faithfulness and relevance at scale. They are useful but not perfect. Score a sample of 20 by hand and compare; if the judge disagrees with people often, fix its instructions before trusting its numbers.
 
-**The metrics in code.** Each test case lists the ids of passages that answer it; the retriever returns ranked ids:
+**Label by document and span, not chunk id.** If each test question records the id of the chunk that answers it, the labels break the moment you re-chunk: chunk 41 under 300-token chunks is a different piece of text under 800-token chunks, and recall collapses for no real reason. Instead, record the document id and the character range (span) of the answering text. A retrieved chunk counts as relevant if it overlaps that span:
+
+```python
+def overlaps(chunk, label):
+    """chunk and label are (doc_id, start_char, end_char)."""
+    return chunk[0] == label[0] and chunk[1] < label[2] and label[1] < chunk[2]
+```
+
+Now the same test set can compare chunk sizes fairly. Recording the section heading works too, if your chunks keep the heading as metadata.
+
+**The metrics in code.** For simplicity, each test case below lists the ids of passages that answer it, and the retriever returns ranked ids. With span labels, replace `r in relevant` with `any(overlaps(r, lab) for lab in relevant)`:
 
 ```python
 import math
@@ -229,9 +253,21 @@ def by_tag(cases_with_tags, retrieve, k=5):
     return {tag: metrics(cs, retrieve, k)["recall@k"] for tag, cs in groups.items()}
 ```
 
-**Small sets are noisy.** With 30 questions, one question is more than 3 points. Do not celebrate or panic over a 3-point change; look at which questions flipped and why. Grow the set over time, especially in the tags that matter most.
+**Small sets are noisy.** With 30 questions, one question is more than 3 points. Do not celebrate or panic over a 3-point change. Because both versions run on the same questions, compare them question by question: which were fixed, and which were broken?
+
+```python
+def flips(before, after):
+    """before, after: dicts of question -> True if a right passage was in the top k."""
+    fixed = [q for q in before if after[q] and not before[q]]
+    broken = [q for q in before if before[q] and not after[q]]
+    return fixed, broken
+```
+
+A simple decision rule: keep a change when fixed clearly outnumbers broken (for example, 6 fixed and 1 broken) and none of the broken ones is on a tag you care about. If the counts are close, such as 4 and 3, treat it as no change and read the flipped questions. For a range rather than a rule, resample the questions with replacement about 1,000 times and recompute the gain each time (a paired bootstrap); if nearly all of that range (say the middle 95% of the gains) sits above zero, the gain is likely real. Grow the set over time, especially in the tags that matter most.
 
 **Drafting questions with a model.** To get started fast, give a model a passage and ask for two questions it answers, in the words a user would use. A person then edits or rejects each, and records the passage as the expected answer. Mark these as synthetic and keep adding real questions from logs: models tend to reuse the passage's own words, which makes retrieval look easier than it is.
+
+**When you have no labels yet.** Before a test set exists, a model can judge each retrieved passage: did it help answer this question? RAGAS offers a version of context precision that works this way, comparing each passage with the generated answer instead of a labelled one. It gives a rough precision signal, but it cannot measure recall, because it never sees the passages that were missed. Use it to start, not instead of labels.
 
 **Retrieval and answers together.** For each case, store the retrieved ids, the answer and the verdicts. Then any wrong answer falls into one of two buckets at a glance: the right passage was missing (retrieval problem) or present (generation problem).
 
@@ -262,11 +298,12 @@ The model was never the problem; it had been faithfully answering from the wrong
 ## Common mistakes
 
 - **Judging only final answers.** You cannot tell whether retrieval or generation failed.
-- **Changing the test set between runs.** Keep it fixed to compare.
-- **No unanswerable questions.** You need them to test refusals.
-- **Trusting automatic judges blindly.** Check a sample.
-- **Optimising recall while precision collapses.** Track both.
-- **Test sets made of easy questions.** Include vague, multi-part and unanswerable ones, as real users ask them.
+- **Changing the test set between runs.** Keep it fixed to compare. Add new questions as a new version and rerun the old version too.
+- **Labelling answers by chunk id.** Re-chunking silently breaks the labels. Label by document and span or section.
+- **Test sets made of easy questions.** Include vague, multi-part and unanswerable ones, as real users ask them; you need the unanswerable ones to test refusals.
+- **Trusting automatic judges blindly.** Check a sample by hand.
+- **Raising k until recall looks good.** Precision, cost and latency get worse. Track them next to recall, and use a reranker instead.
+- **Judging a reranker only end to end.** Measure the first-stage ceiling and the reranked top 5 separately.
 - **Changing several things before re-testing.** Change one setting, rerun the set, record the numbers, then change the next.
 - **Only synthetic questions**, which use the documents' own wording and flatter retrieval.
 - **One overall number.** Break recall down by question type.
@@ -281,7 +318,7 @@ The model was never the problem; it had been faithfully answering from the wrong
 ## From demo to production
 
 - **Keep the test set in the repository**, tagged by question type, and run it on every retrieval change.
-- **Record recall, precision, MRR and nDCG** with the settings and index version.
+- **Record recall, precision, MRR and nDCG** with the settings, index version, latency and cost per query.
 - **Add every reported wrong answer** as a new question.
 - **Spot-check model-judged scores by hand** each month.
 - **Alert when recall drops** on any important tag.
@@ -291,8 +328,8 @@ The model was never the problem; it had been faithfully answering from the wrong
 Read the RAGAS metrics page linked below.
 
 1. Write 30 questions for your RAG app with the correct passage for each.
-2. Compute recall at 5 and precision at 5, and list the misses.
-3. Make one retrieval change and rerun on the same set.
+2. Label each by document and span, compute recall at 1, 3, 5 and 10 and precision at 5, and list the misses.
+3. Make one retrieval change, rerun on the same set, and count the questions fixed and broken.
 4. Tag your 30 questions by type and report recall at 5 per tag before and after your retrieval change.
 
 For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers evaluating retrieval with context precision and recall, and chapter 4 covers building evaluation sets.
