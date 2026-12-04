@@ -5,7 +5,7 @@ theme: llm
 title: "Context engineering"
 outcome: "Decide what goes into a model's context on each turn: instructions, tools, examples, retrieved data, memory and tool results, and how to keep long tasks within budget."
 answer: "Context engineering decides what the model sees on each turn, from instructions and tools to retrieved data, memory and tool results, keeping it short and relevant."
-why_it_matters: "As agents run longer, quality depends less on clever prompts and more on what the model sees at each step. Context that is bloated, stale or missing the one key fact causes most agent failures. It is now a named skill in senior AI engineering roles."
+why_it_matters: "As agents run longer, quality depends less on clever prompts and more on what the model sees at each step. Context that is bloated, stale or missing the one key fact is a common cause of agent failures, and careless context changes can quietly raise the bill."
 hours: 3
 gap_tags: []
 primary_resource: anthropic-context-engineering
@@ -21,7 +21,7 @@ flashcards:
   - q: "What is context engineering?"
     a: "Deciding everything the model sees on each call: system prompt, tools, examples, retrieved documents, memory, history and tool results."
   - q: "Why treat context as a budget?"
-    a: "Models do worse as the window fills with irrelevant material: they miss details, lose the goal and cost more per step."
+    a: "Models tend to do worse as the window fills with irrelevant material: they miss details, lose the goal and cost more per step."
   - q: "What is the right altitude for a system prompt?"
     a: "Clear principles, the main steps and a few examples under headings: neither vague nor pages of rigid rules."
   - q: "What is just-in-time retrieval?"
@@ -31,23 +31,23 @@ flashcards:
   - q: "What is compaction?"
     a: "Summarising the history into the goal, decisions, open questions and key facts when context nears its limit, then continuing from that."
   - q: "Why keep structured notes outside the context?"
-    a: "A notes file or to-do list lets progress survive compaction on long tasks."
+    a: "A notes file or to-do list survives compaction and restarts, so progress and decisions are not lost when old history is summarised away."
   - q: "What is the first debugging step for a failing agent step?"
     a: "Log and read the exact context the model received; the cause is usually visible there."
   - q: "What is context rot?"
     a: "Models tend to get less accurate as the context grows, even on simple tasks, so more context is not always better. Keep only what helps."
-  - q: "Why keep an agent's notes outside the context?"
-    a: "A notes file or to-do list survives compaction and restarts, so progress and decisions are not lost when old history is summarised away."
+  - q: "Why should you clear old tool results in batches, not on every call?"
+    a: "Editing old content breaks the prompt cache from that point on. Clearing a lot at once, at a threshold, keeps the prefix stable between clearings."
 exercise:
   title: "Trim the context"
   setup: "A Mumbai legal-tech agent reviews a company's 400 vendor contracts for renewal dates and penalty clauses. Each step currently sends: a 6,000-token system prompt of if-then rules, 18 tool definitions, every contract read so far in full, and every search result. After about 25 contracts it slows sharply, starts mixing up vendors, and then hits the context limit."
   questions:
     - q: "How would you change the system prompt?"
-      a: "Rewrite it as clear principles, the steps of a review and one worked example, much shorter than the rule list."
+      a: "Rewrite it as clear principles, the steps of a review and one worked example. Keep it unchanged during the run so it stays cached."
     - q: "How should contracts reach the model?"
-      a: "One at a time, fetched on demand by id, with only that contract's relevant sections in context."
+      a: "One at a time, fetched on demand by id, with only that contract's relevant sections in context. Trim the 18 tools to the few the review needs."
     - q: "What happens to old results?"
-      a: "After each contract, write a one-line note of findings to a notes file and clear the contract text and search results."
+      a: "Write a one-line note per contract to a notes file. Clear old contract text and search results in batches at a threshold, not every call."
     - q: "What keeps the task on track over 400 contracts?"
       a: "Periodic compaction into totals and open items, plus the notes file the agent rereads, so the goal and progress survive."
 code_task:
@@ -120,9 +120,9 @@ code_task:
 ask:
   - "What is the difference between prompt engineering and context engineering?"
   - "How do I stop my agent's context from growing too large?"
-  - "What should a compaction summary keep?"
+  - "Why can clearing old tool results make my prompt caching worse?"
 explain_in_interview:
-  answer: "Context engineering is deciding everything the model sees on each call: the system prompt, tool definitions, retrieved documents, memory, the conversation and tool results. Context is a budget, because models do worse as the window fills with irrelevant material. So you write a system prompt of clear principles, offer only the tools the task needs, retrieve just in time, drop old tool results, and compact the history into a short summary near the limit. For example, a GST reconciliation agent in Chennai keeps notes of resolved invoices instead of the whole purchase register. The trade-off is that summaries can lose a detail, so keep important state in structured notes."
+  answer: "Context engineering is deciding everything the model sees on each call: the system prompt, tool definitions, retrieved documents, memory, the conversation and tool results. Context is a budget, because models do worse as the window fills with irrelevant material. So you write a system prompt of clear principles, offer only the tools the task needs, retrieve just in time, drop old tool results, and compact the history into a short summary near the limit. For example, a GST reconciliation agent in Chennai keeps notes of resolved invoices instead of the whole purchase register. The trade-offs: summaries can lose a detail, so keep key state in notes, and editing old context breaks the prompt cache, so clear in batches."
   follow_up: "What is compaction, and when would you use it?"
   follow_up_answer: "When the context nears its limit, you summarise the history into a short state: the goal, decisions made, open questions and key facts, then start fresh with that summary. It lets a long-running agent keep working without filling its window."
 drafted_with_ai: true
@@ -132,80 +132,120 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-Prompt engineering is about writing a good instruction. **Context engineering** is about everything the model sees on a given call: the system prompt, the tool definitions, examples, retrieved documents, memory, the conversation so far and the results of earlier tool calls. For a one-shot question these are small. For an agent working through fifty steps they pile up, and the question becomes: what should be in the window right now, and what should not?
+Prompt engineering is about writing a good instruction. **Context engineering** is about everything the model sees on a given call: the system prompt, the tool definitions, examples, retrieved documents, memory, the conversation so far and the results of earlier tool calls. For a one-shot question these are small. For an agent working through fifty steps they pile up, and the question on every step becomes: what should be in the window right now, and what should not?
 
-Context is a budget. Even models with very long windows do worse as the window fills with irrelevant material: they miss details, lose track of the goal and cost more per step.
+Think of context as a budget, not a bucket. Every token you add costs money and time on every later call, and it competes for the model's attention. Even models with very long windows tend to do worse as the window fills with material that does not matter for the current step: they miss details, mix up similar items and lose track of the goal.
 
-| Context on step 37 | Before | After |
-|---|---|---|
-| System prompt | Rules, 6k tokens | Principles, 1.5k tokens |
-| Tools | 12 definitions | 4 definitions |
-| Data | The whole purchase register and supplier filings | Notes: pages 1-2 resolved, INV-7781 and INV-7790 open; the current page of 20 mismatches |
-| Tool results | 36 old ones, until the window is full | 2 fresh ones |
-| Result | Confused suppliers, hit the limit | 3,000 mismatches in one run |
+So the job has two halves:
+
+- **Selection:** choose the smallest set of information that lets the model do this step well.
+- **Upkeep:** as the task runs, remove what is used up, summarise what must be kept, and store the rest outside the window where the agent can fetch it.
 
 ```flow
 dir: LR
-title: Keeping the context small on every step
-Old tool results -[summarise into notes]-> Notes
-Notes -> Next model call
-Current page + 2 fresh results -> Next model call
+title: What happens to context on each step of a long task
+Stable prefix | system prompt and tools, kept identical
+Stable prefix -> Next model call
+Notes file -[reread when needed]-> Next model call
+Current item + 2 fresh results -> Next model call
+Next model call -[findings]-> Notes file
+Next model call -[at a threshold: clear or compact]-> Old results dropped
 ```
 
-This lesson follows a GST reconciliation agent at a consultancy in Chennai.
+This lesson follows a GST reconciliation agent at a consultancy in Chennai, and ends with the expert trade-off most tutorials skip: clearing context fights prompt caching.
 
 ## How it works
 
-**System prompt at the right altitude.** Too vague ("be helpful") gives no guidance; too rigid (pages of if-then rules) breaks on cases you did not foresee. Aim for clear principles, the main steps and a few examples, organised under headings.
+### Where the tokens go
 
-**Lean tools.** Every tool definition costs tokens on every call and every overlapping tool costs accuracy. Offer only the tools the current task needs.
-
-**Just-in-time retrieval.** Rather than loading every document up front, give the agent ways to look things up (search, open file, read record) and let it pull what it needs when it needs it. Keep lightweight references, such as file paths or record ids, in context, and fetch the content on demand.
-
-**Clear old tool results.** A 5,000-token search result used three steps ago is dead weight. Drop or shrink old results once they have been used, keeping a one-line note of what was found.
-
-**Compaction.** When the context nears its limit, summarise the history into a short state: the goal, decisions made, open questions, key facts. Start fresh with that summary.
-
-**Structured notes.** For long tasks, have the agent keep a notes file or to-do list outside the context and reread it, so progress survives compaction.
-
-**Sub-agents.** Give a sub-task to a sub-agent with its own clean context and take back only its summary.
-
-**Where the tokens go:**
+Each part of the context has its own typical failure and its own fix.
 
 | Part | Typical problem | Fix |
 | --- | --- | --- |
-| System prompt | Pages of rules for rare cases | Principles, steps, one or two examples |
-| Tool definitions | Many overlapping tools | Only the tools this task needs |
-| Retrieved documents | Everything loaded up front | Fetch on demand by id |
-| Tool results | Kept forever | Clear after use, keep a one-line note |
-| History | Grows every turn | Compact into a state summary |
+| System prompt | Pages of if-then rules for rare cases | Principles, main steps, one or two examples |
+| Tool definitions | Many overlapping tools, all loaded every call | Only the tools this task needs, or tool search |
+| Retrieved documents | Everything loaded up front | Keep ids in context, fetch content on demand |
+| Tool results | Kept forever | Clear in batches, keep a short note |
+| History | Grows every turn | Compact into a state summary near a threshold |
+| Memory | Lost between sessions, or everything saved | Store a few durable facts, read them when relevant |
 
-**Writing a good compaction summary.** A summary replaces everything before it, so it must carry what the agent needs to continue: the original task and constraints in full, decisions made and why, results so far as totals, open items with their ids, and the next step. Leave out the narration of how each step was done. Test compaction by running a task with and without it and checking the final results match; if the compacted run forgets a constraint, the summary prompt is missing a section.
+### Why less is more
 
-**Measuring the effect.** Log token counts by part on every step for a handful of tasks, before and after each change. Watch three numbers: tokens per task, cost per task and task success. A change that cuts tokens but lowers success has removed something the model needed.
+Two pieces of public research are worth knowing by name. The paper *Lost in the Middle: How Language Models Use Long Contexts* (Liu and others, 2023) found that models used facts at the start and end of a long input better than facts in the middle. Chroma's *Context Rot* report ran experiments showing that model performance changes as input length grows, even on simple tasks. The practical lesson from both: a longer context is not free accuracy. Give the model the smallest set of tokens that lets it do the step well.
 
-**Clear old tool results in code.** Keep the latest few results whole and replace older ones with a one-line note:
+### A system prompt at the right altitude
+
+Too vague ("be helpful") gives no guidance. Too rigid (pages of if-then rules) breaks on cases you did not foresee and spends tokens on rules that rarely apply. Aim for clear principles, the main steps of the task and one or two worked examples, under headings. If a rule matters only for one kind of item, put it in that item's tool result or retrieved document instead.
+
+### Lean tools, and tool search when you have many
+
+Every tool definition is sent on every call, and overlapping tools invite wrong choices. Offer only what the task needs. When you genuinely need many tools, load them on demand. Anthropic's tool search documentation (checked 4 December 2026) says tool selection accuracy degrades beyond roughly 30 to 50 tools, and suggests tool search once you have about 10 or more tools or more than 10,000 tokens of definitions. With it, you mark most tools as deferred; the model sees a search tool plus your three to five most-used tools, and pulls in other definitions only when it needs them.
+
+### Just-in-time retrieval
+
+Rather than loading every document up front, give the agent ways to look things up (search, open file, read record) and keep only lightweight references, such as file paths or record ids, in context. The agent fetches content when a step needs it. The trade-off is extra round trips, and an agent with weak search tools may miss something a full load would have shown. Good search tools and clear ids fix most of that.
+
+### Clearing old tool results
+
+A 5,000-token search result used three steps ago is usually dead weight. Keep the latest few results whole and replace older, long ones with a short placeholder:
 
 ```python
 def clear_old_results(messages, keep_last=3, max_chars=400):
     """Anthropic-style messages: tool results are blocks of type 'tool_result' in user turns."""
     seen = 0
-    for msg in reversed(messages):
+    for msg in reversed(messages):                      # newest message first
         if msg["role"] != "user" or not isinstance(msg["content"], list):
             continue
-        for block in msg["content"]:
+        for block in reversed(msg["content"]):          # newest block first
             if block.get("type") != "tool_result":
                 continue
             seen += 1
             text = str(block.get("content", ""))
             if seen > keep_last and len(text) > max_chars:
-                block["content"] = f"[cleared: {len(text)} chars; first line: {text.splitlines()[0][:120]}]"
+                block["content"] = f"[cleared: {len(text)} chars]"
     return messages
 ```
 
-The model still sees that the call happened and roughly what it returned, but not 5,000 tokens of it. If it needs the details again, it can call the tool again.
+The model still sees that the call happened. What it learned should already be in a note (see below). If it needs the details again, it can call the tool again.
 
-**A compaction prompt with fixed sections.** A free-form "summarise this" loses constraints. Ask for the parts the agent needs to continue:
+### The expert's trade-off: clearing fights prompt caching
+
+Prompt caching lets the provider reuse work for a prefix of your request that is identical to an earlier one. Anthropic's caching documentation says the prefix runs in a fixed order (tools, then system prompt, then messages), and that a change at one level invalidates that level and everything after it. So editing an old tool result near the start of the history means everything after the edit is no longer a cache hit.
+
+That matters for cost. As of 4 December 2026, Anthropic's pricing page lists a 5-minute cache write at 1.25 times the normal input price and a cache read at 0.1 times on most models (some newer models read for less). Here is an illustration with those ratios, counting cost in "full-price token units". Suppose 45,000 tokens of context, all cached, with a 5,000-token system prompt and tools at the front.
+
+| Choice on this step | Cost this step | Saving on each later step |
+| --- | --- | --- |
+| Do nothing (cache hit) | 45,000 × 0.1 = 4,500 | none |
+| Clear 2,000 tokens | 5,000 × 0.1 + 38,000 × 1.25 = 48,000 | 2,000 × 0.1 = 200 |
+| Clear 30,000 tokens at once | 5,000 × 0.1 + 10,000 × 1.25 = 13,000 | 30,000 × 0.1 = 3,000 |
+
+Clearing 2,000 tokens costs 43,500 extra units and pays back after about 218 steps: never, in practice. Clearing 30,000 costs 8,500 extra and pays back in about three steps. So the rule is:
+
+- **Clear in batches at a threshold**, not on every call, so the prefix stays identical between clearings.
+- **Clear a lot at once**, or not at all. Anthropic's own context editing feature has a `clear_at_least` setting for exactly this reason.
+- **Never change the stable front**: same tools in the same order, same system prompt, no timestamps in it.
+- **Measure cache hit rate** before and after any change to clearing.
+
+Clearing still helps accuracy, because the model stops attending to stale results. The point is to do it rarely and in large steps.
+
+```python
+import copy
+
+def maybe_clear(messages, count_tokens, trigger=60_000, min_freed=10_000):
+    """Clear only past a trigger, and only if it frees enough to pay for a cache rewrite."""
+    before = count_tokens(messages)
+    if before < trigger:
+        return messages                      # leave the cached prefix alone
+    trial = clear_old_results(copy.deepcopy(messages))
+    if before - count_tokens(trial) < min_freed:
+        return messages                      # too little gain for a cache rewrite
+    return trial
+```
+
+### Compaction
+
+When the context nears a threshold, summarise the history into a short state and continue from that. A summary replaces everything before it, so free-form "summarise this" is risky: it tends to drop constraints. Ask for fixed sections:
 
 ```python
 COMPACT_PROMPT = """Summarise this work so another assistant can continue it with no other context.
@@ -218,67 +258,82 @@ NEXT STEP: the single next action
 Leave out how each step was done."""
 ```
 
-Run it when the context passes a threshold, start a fresh conversation with the system prompt plus the summary, and log both token counts.
+Start a fresh request with the same system prompt plus the summary, and log token counts before and after. Test compaction by running the same tasks with and without it; if the compacted run forgets a constraint, the prompt is missing a section.
 
-**Notes outside the context.** For long tasks, give the agent two tiny tools and tell it to update its notes after each milestone:
+### Notes and long-term memory
+
+For a long task, give the agent two tiny tools and tell it to update its notes after each milestone. The notes survive compaction and restarts, because they live outside the window:
 
 ```python
 from pathlib import Path
 
-NOTES = Path("runs/notes-{run_id}.md")
+def notes_path(run_id):
+    return Path(f"runs/notes-{run_id}.md")
 
 def read_notes(run_id):
-    p = Path(str(NOTES).format(run_id=run_id))
+    p = notes_path(run_id)
     return p.read_text() if p.exists() else "(no notes yet)"
 
 def write_notes(run_id, text):
-    p = Path(str(NOTES).format(run_id=run_id))
-    p.parent.mkdir(exist_ok=True)
+    p = notes_path(run_id)
+    p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text[:4000])                    # keep notes short
     return "saved"
 ```
 
-After compaction or a restart, the agent reads its notes first and carries on.
+Memory across sessions is the same idea over days. Store durable facts (a client's preferences, decisions and their reasons, lessons from past failures), not raw transcripts. Keep a short index the agent reads at the start, and fetch individual entries by name when relevant. Expire stale entries, and keep personal data out unless the task truly needs it. The Agent memory lesson covers this in depth.
 
-**More context can mean worse answers.** Studies of long inputs find accuracy falls as context grows, even for simple lookups, and facts in the middle of long inputs are used less reliably. Context engineering is about giving the model the smallest set of tokens that lets it do the task well, not filling the window.
+### Sub-agents
 
-**Order matters.** Put stable content (system prompt, tool definitions) first so it can be cached, the working material in the middle, and the current question and latest results last, where models attend best.
+A sub-agent works on a sub-task in its own clean context and hands back only a short summary, so the main agent's window stays small. The cost is real: each sub-agent sends its own system prompt and tools, shares no prompt cache with the main agent, and runs its own calls, so total tokens often go up even as each window shrinks. Use sub-agents for wide, separable work such as reading many sources in parallel, not for small steps. The Agent SDKs and sub-agents lesson covers when they pay off.
+
+### Built-in options to try first
+
+Providers now offer much of this as features. As of 4 December 2026, Anthropic's API has context editing (clears old tool results by rule) and server-side compaction, both in beta, plus a memory tool where your application stores the files, and the tool search tool described above. Try these first when you use that provider: less code, and the defaults are tested. Write your own when you need control over what the summary keeps, when you use several providers, or when you must keep data in your own systems.
+
+### Order and measurement
+
+Put stable content (tools, system prompt) first so it caches, working material in the middle, and the current question and latest results last, where models use them best.
+
+Then measure, because token counts alone mislead. Keep a fixed set of tasks with known correct outcomes and, for each change, record task success, tokens per task, cost per task and cache hit rate. A change that cuts tokens but lowers success has removed something the model needed.
 
 ## A worked example
 
-An agent for a Chennai GST consultancy reconciles a client's purchase register against supplier filings: thousands of invoices, mismatches to explain and a final report.
+An agent for a Chennai GST consultancy reconciles a client's purchase register against supplier filings: thousands of invoices, mismatches to explain and a final report. The numbers below are illustrative, to show the shape of the change, not measurements from a real deployment.
 
-The first version loaded the whole register, the whole filing data and twelve tools into context. It hit the window limit after forty invoices, and even before that it confused suppliers with similar names.
+The first version loaded the whole register, the whole filing data and twelve tools into context. After about forty invoices it hit the window limit, and before that it was already confusing suppliers with similar names.
 
 The redesign:
 
-- The system prompt explains the reconciliation rules and the report format with one worked mismatch.
-- Only four tools: `list_mismatches(page)`, `get_invoice(id)`, `get_supplier_filing(gstin, period)` and `write_note(text)`.
-- The agent works one page of 20 mismatches at a time. After each, it writes a note ("Page 3: 14 resolved as timing differences, 4 supplier not filed, 2 need client input: INV-7781, INV-7790") and old tool results are cleared.
-- Every 100 mismatches, the history is compacted into a summary of totals and open items.
+- **System prompt:** the reconciliation rules as principles, the report format and one worked mismatch. Unchanged for the whole run, so it stays cached.
+- **Four tools:** `list_mismatches(page)`, `get_invoice(id)`, `get_supplier_filing(gstin, period)` and `write_note(text)`.
+- **One page at a time:** the agent works through 20 mismatches per page. After each page it writes a note, for example "Page 3: 14 timing differences, 4 supplier not filed, 2 need client input: INV-7781, INV-7790".
+- **Batched clearing:** old invoice and filing results are cleared only when the context passes a threshold, in one large step, not after every page.
+- **Compaction:** every 100 mismatches, the history is compacted into totals and open items with fixed headings.
 
-The agent now handles 3,000 mismatches in one run. Cost per invoice falls by 70%, and the error rate on supplier matching drops because the model only ever sees the records for the case in hand.
-
-| Measure | First version | Redesign |
+| Measure | First version | Redesign (illustrative) |
 | --- | --- | --- |
-| Mismatches handled per run | About 40, then the window filled | 3,000 |
-| Cost per invoice | Baseline | 70% lower |
-| Supplier matching errors | Frequent confusion of similar names | Rare |
+| Mismatches handled per run | About 40, then the window filled | Thousands, for example 3,000 |
+| Context on a typical step | Whole register, 12 tools, every old result | One page, 4 tools, notes, 2 fresh results |
+| Supplier matching errors | Frequent confusion of similar names | Rare, because only the current case is in view |
+| Cost per invoice | Baseline | Much lower; measure it on your own run |
+
+The biggest win is not the token count. It is that the model only ever sees the records for the case in hand, so similar supplier names stop colliding.
 
 ## Common mistakes
 
 - **Loading everything just in case.** More context is not better context. Retrieve on demand.
-- **Keeping every tool result forever.** Clear or summarise results once used.
-- **Compacting away the goal.** A summary must keep the task, constraints and open items, not just recent events.
+- **Keeping every tool result forever.** Clear them in batches once used, and keep the findings in notes.
+- **Clearing on every call.** It rewrites the cache each time and can raise the bill while the token count falls.
+- **Changing the front of the prompt.** A timestamp in the system prompt or a new tool order breaks the cache on every call.
+- **Free-form compaction.** Summaries without fixed headings drop the goal and constraints.
 - **Twenty tools for a five-tool task.** Each one costs tokens and invites wrong choices.
-- **Never looking at the actual context.** Log and read what the model received on failing steps; the cause is usually visible.
-- **Free-form compaction summaries** that drop constraints. Use fixed headings.
-- **Clearing results without a note**, so the model repeats the same call.
-- **Changing tool order between calls**, which breaks prompt caching.
+- **Judging by tokens alone.** Without a fixed task set, you cannot tell a lean context from a broken one.
+- **Never looking at the actual context.** Log and read what the model received on a failing step; the cause is usually visible.
 
 ## When context engineering can wait
 
-- **Short tasks** that finish in a few steps well inside the window.
+- **Short tasks** that finish in a few steps, well inside the window.
 - **Single calls** with a fixed prompt and one input.
 - **Low volume**, where the extra tokens cost little and quality is already fine.
 
@@ -287,19 +342,20 @@ It matters most for long agent runs, long chats, large documents and anything wh
 ## From demo to production
 
 - **Log tokens by part** on every step: system, tools, history, results.
-- **Set thresholds** for clearing and compaction, and log when each fires.
+- **Set thresholds** for clearing and compaction, and log each time one fires.
+- **Track cache hit rate** next to tokens; a fall after a change is a warning.
 - **Test compaction** by comparing results on the same tasks with and without it.
-- **Keep notes per run** in storage, linked to the trace.
-- **Order context for caching**, and check cache hit rates after changes.
+- **Keep notes per run** in storage, linked to the trace, so a restart can resume.
+- **Keep an eval set** of tasks with known answers and run it on every context change.
 
 ## Practice
 
 Read Anthropic's article on context engineering for agents and the context windows page.
 
 1. Take any agent you have built and log the full context sent on its last step. Count tokens by part: system prompt, tools, history, tool results.
-2. Add clearing of old tool results and a compaction step when context passes a threshold you choose.
-3. Run the same five tasks before and after and compare tokens per task and task success.
+2. Add batched clearing of old tool results and a compaction step, each at a threshold you choose.
+3. Run the same five tasks before and after. Compare task success, tokens per task and cache hit rate.
 
 For more depth, chapter 5 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers context length and where in the context models attend best, and chapter 6 covers memory for agents.
 
-**You are done when you can** show where your agent's tokens go, and one change that cut them without hurting results.
+**You are done when you can** show where your agent's tokens go, and one change that cut cost without hurting task success.
