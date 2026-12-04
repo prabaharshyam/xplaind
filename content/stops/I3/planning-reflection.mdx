@@ -29,15 +29,15 @@ flashcards:
   - q: "What is reflection?"
     a: "A pass that critiques a result against the goal or a checklist and fixes what falls short."
   - q: "Which reflection checks are cheapest and most reliable?"
-    a: "Deterministic ones: tests pass, totals add up, JSON validates. Use model critique only where rules cannot judge."
+    a: "Deterministic ones: tests pass, totals add up, JSON validates. Use a model critic only where rules cannot judge."
   - q: "Why cap reflection rounds?"
     a: "Otherwise the agent can loop forever on a requirement it cannot meet. One or two rounds is typical."
   - q: "When is planning a waste?"
     a: "For trivial tasks such as a two-step lookup, where a plan only adds a call."
   - q: "Why check a plan in code before running it?"
     a: "Catching an unknown tool, a missing step or a blown budget in the plan is far cheaper than undoing actions halfway through."
-  - q: "What does Reflexion add to reflection?"
-    a: "After a failed attempt, the agent writes down why it failed, and that note is given to the next attempt, so it learns within the task."
+  - q: "Why does same-model self-critique often fail?"
+    a: "With no new information, a model often cannot tell if its own answer is right, and may change right answers to wrong. Reflection needs an outside signal: tests, code checks, sources."
 exercise:
   title: "Choose the pattern"
   setup: "A Chandigarh consultancy wants three agents: (A) answer 'what is the GST rate on X?' from a rate table; (B) prepare a 10-section market-entry report on a city, using web search, government data and internal notes; (C) write SQL for analysts' questions and return results. Report drafts in tests often skip sections, and SQL sometimes fails to run or returns totals that do not match a known dashboard."
@@ -108,7 +108,7 @@ ask:
   - "When should an agent make a plan first?"
   - "How does self-reflection improve agent results?"
 explain_in_interview:
-  answer: "Planning and reflection are two patterns that help agents on multi-step tasks. With planning, the agent writes a full plan of steps first, then carries them out, revising only when something unexpected happens. With reflection, the agent checks its result against the goal or a checklist and fixes what falls short, preferring deterministic checks over a model critique. For example, a venture fund in Bengaluru has a strong model plan a startup brief, a smaller model run each step, and code check that the totals add up. The trade-off is more model calls, cost and delay, and a reflection loop needs a cap or it can loop forever."
+  answer: "Planning and reflection are two patterns that help agents on multi-step tasks. With planning, the agent writes a full plan of steps first, then carries them out, revising only when something unexpected happens. With reflection, the agent checks its result against a checklist and fixes what falls short. For example, a venture fund in Bengaluru has a strong model plan a startup brief, a smaller model run each step, and code check that the totals add up. Reflection works best with an outside signal, such as a test. The trade-off is more model calls, cost and delay, and a reflection loop needs a cap or it can loop forever."
   follow_up: "How is plan-then-execute different from ReAct, and when would you pick each?"
   follow_up_answer: "ReAct thinks, acts and observes one step at a time, so it adapts fast but can drift on long tasks. Plan-then-execute writes the steps once, so it is more predictable and cheaper, but rigid. I pick ReAct for short tasks and a plan for long ones."
 drafted_with_ai: true
@@ -120,11 +120,11 @@ reviewed_on: 2026-11-08
 
 An agent loop decides one step at a time. Three patterns shape how those decisions are made:
 
-- **ReAct** (reason, act): think briefly, call a tool, read the result, think again. Flexible and simple; the default in most frameworks.
+- **ReAct** (reason, act): think briefly, call a tool, read the result, think again. It was introduced by Yao and others in 2022 ("ReAct: Synergizing Reasoning and Acting in Language Models") and is the default loop in most agent frameworks.
 - **Plan-then-execute**: first write a full plan of steps, then carry them out, revising the plan only when something unexpected happens.
-- **Reflection**: after producing a result (or periodically), the agent critiques it against the goal or a checklist and fixes what falls short.
+- **Reflection**: after producing a result, the agent (or a checker) compares it with the goal or a checklist and fixes what falls short.
 
-They combine: a plan, executed with ReAct-style steps, with a reflection pass before the final answer.
+They combine: a plan, executed with ReAct-style steps, with a reflection pass before the final answer. The skill is knowing which parts a task actually needs, because each one adds model calls, tokens and seconds.
 
 ```flow
 dir: LR
@@ -134,54 +134,50 @@ Think -> Act -> Observe -> Think
 
 ```flow
 title: Plan-then-execute, with reflection
-Planner, a strong model | 1 website, 2 funding, 3 founders, 4 competitors, 5 red flags, 6 write -> Each step: a short ReAct loop | at most 5 tool calls, a small model
+Planner, a strong model | 1 product, 2 funding, 3 founders, 4 competitors, 5 red flags, 6 write -> Plan check in code
+Plan check in code -> Each step: a short ReAct loop | at most 5 tool calls, a small model
 Each step: a short ReAct loop -> Draft -> Checks | code: totals add up; model: every claim sourced
 Checks -[fail]-> One revision -> Final
 Checks -[pass]-> Final
 ```
 
-This lesson follows a venture fund in Bengaluru building an agent that writes one-page startup briefs.
+This lesson follows a venture fund in Bengaluru building an agent that writes one-page startup briefs. The same system appears in the code examples, the worked example and the second check question; the "Write the code" task applies the same plan check to an EV comparison agent.
 
 ## How it works
 
-**ReAct.** Each turn the model writes a short thought ("I need the order status before I can answer"), then a tool call, then sees the observation. It adapts quickly to what it finds. Its weakness is drift on long tasks: after fifteen steps it can forget the original goal or repeat itself.
+### ReAct
 
-**Plan-then-execute.** The model, often a stronger one, writes a numbered plan once. A cheaper model or plain code executes each step. Plans make long tasks more predictable, are easy to show a user or approver ("here is what I will do"), and cut cost because the expensive model runs once. The weakness is rigidity: when step 3 reveals something new, the agent must notice and re-plan rather than plough on.
+Each turn the model writes a short thought ("I need the funding rounds before I can write the total"), then a tool call, then reads the observation. It adapts quickly to what it finds. Its weakness is drift on long tasks: after fifteen or twenty steps it can lose track of the original goal, repeat a search, or spend the whole budget on one part of the task.
 
-**Reflection.** A second pass asks: does this result meet the requirements? Are the numbers consistent? Did I answer every part? It can be the same model with a critique prompt, a different model, or deterministic checks (tests pass, totals add up, JSON validates). Deterministic checks are cheapest and most reliable; use a model critique only where rules cannot judge.
+### Plan-then-execute
 
-**Cost and limits.** Each pattern adds calls. Reflection loops need a cap (say, two revision rounds) or they can loop forever on a requirement the model cannot meet.
+The model, often a stronger one, writes a numbered plan once. A cheaper model or plain code executes each step. Plans make long tasks more predictable, are easy to show a user or approver ("here is what I will do"), and cut cost because the expensive model runs once. The weakness is rigidity: when step 3 reveals something new, the agent must notice and re-plan rather than plough on.
 
-**Comparing the patterns:**
+**When to re-plan.** Write the rule into the executor: if a step's result contradicts an assumption in the plan, stop and ask the planner for a revised plan from that point. For example, if step 2 finds the startup was acquired last year, the brief needs a different shape, and continuing the original plan would waste steps and produce a misleading document. Log every re-plan, because a high re-plan rate means the planner's first plans are poor.
 
-| Pattern | Strengths | Weaknesses | Best for |
-| --- | --- | --- | --- |
-| ReAct | Simple, adapts to each result | Drifts on long tasks | Short tasks, a few tool calls |
-| Plan-then-execute | Covers every part, cheaper steps, plan visible | Rigid if not re-planned | Long tasks with known parts |
-| Reflection | Catches errors before users do | Extra calls; can loop | Outputs with checkable requirements |
+**Words or calls.** A plan can name exact function calls (`web_search(query="Acme Pay Series B")`) or describe steps in words ("find every funding round"), which the executor turns into calls. Exact calls are easier to check; word plans survive renamed tools and are easier for people to read. Many teams write the plan in words, tagged with the tool and section, and leave exact arguments to the executor.
 
-**When to re-plan.** Write the rule into the executor: if a step's result contradicts an assumption in the plan, stop and ask the planner for a revised plan from that point. For example, if step 2 finds the startup was acquired last year, the brief needs a different shape, and continuing the original plan would waste steps and produce a misleading document. Log every re-plan, because frequent re-plans suggest the planner's first plans are poor.
+### Check the plan in code before running it
 
-**Making reflection useful.** A vague critique prompt such as "improve this" produces vague changes. Give the critic a specific checklist and ask for a pass or fail with a reason for each item. Send only the failed items back for revision. This keeps revisions focused and makes it easy to measure which checks fail most, which tells you what to improve in the main prompt.
-
-**Plan-then-execute with a checked plan.** Ask for the plan as structured data, check it in code, and only then run it:
+Ask for the plan as structured data, check it in code, and only then run it. For the startup brief, a good plan uses only known tools, stays within budget, has at least one step for every section, and ends by writing the brief:
 
 ```python
 from pydantic import BaseModel, Field
 
-TOOLS = {"web_search", "fetch_page", "compare_table"}
-MAX_STEPS, MAX_SEARCHES = 8, 5
+TOOLS = {"web_search", "fetch_page", "read_filing", "write_brief"}
+SECTIONS = {"product", "funding", "founders", "competitors", "red_flags"}
+MAX_STEPS, MAX_SEARCHES = 10, 6
 
 class Step(BaseModel):
     tool: str
+    section: str  # which part of the brief this step serves
     purpose: str
-    inputs: dict
 
 class Plan(BaseModel):
     goal: str
     steps: list[Step] = Field(min_length=1)
 
-def check_plan(plan: Plan):
+def check_plan(plan: Plan) -> list[str]:
     problems = []
     if len(plan.steps) > MAX_STEPS:
         problems.append(f"{len(plan.steps)} steps; the limit is {MAX_STEPS}")
@@ -189,100 +185,150 @@ def check_plan(plan: Plan):
     if unknown:
         problems.append(f"unknown tools: {sorted(unknown)}")
     if sum(s.tool == "web_search" for s in plan.steps) > MAX_SEARCHES:
-        problems.append("too many searches")
-    if plan.steps[-1].tool != "compare_table":
-        problems.append("the plan must end by building the comparison table")
+        problems.append(f"more than {MAX_SEARCHES} searches")
+    missing = SECTIONS - {s.section for s in plan.steps}
+    if missing:
+        problems.append(f"no step for: {sorted(missing)}")
+    if plan.steps[-1].tool != "write_brief":
+        problems.append("the last step must write the brief")
     return problems
 ```
 
-Get the plan from the model as structured output (the structured-output lesson shows how), run `check_plan`, and send any problems back for one revision. If it still fails, stop and ask a person. Showing the checked plan to the user before running also builds trust: "I will search three makers, read their spec pages and build a table. Go ahead?"
+Get the plan as structured output (the structured-output lesson shows how), run `check_plan`, and send any problems back to the planner for one revision. If it still fails, stop and ask a person. A plan that names a tool you do not have, or skips red flags, costs one cheap call to catch here and many expensive calls to discover halfway through.
 
-**Planning in natural language or in calls.** A plan can name exact function calls (`web_search(query="Ather 450X range")`) or describe steps in words ("find each maker's real-world range"), which a second step translates into calls. Exact calls are easier to check; word plans survive changes to tool names and are easier for people to read. Many teams use words for the plan and exact calls for execution.
+### Reflection
 
-**Reflection with a checklist.** Ask the critic for a verdict per item, not a rewrite:
+A reflection pass asks: does this result meet the requirements? Are the numbers consistent? Did it answer every part? The checker can be deterministic code (tests pass, totals add up, JSON validates), a different model, or the same model with a critique prompt. Prefer them in that order.
+
+**Check in code wherever a rule can decide.** The brief's funding total must equal the sum of the rounds it lists. That is arithmetic, so no model should judge it:
+
+```python
+def check_funding(brief: dict) -> list[str]:
+    rounds = sum(r["amount_cr"] for r in brief["rounds"])
+    if abs(rounds - brief["total_cr"]) > 0.5:  # allow for rounding
+        return [f"total says ₹{brief['total_cr']} crore; rounds add up to ₹{rounds} crore"]
+    return []
+```
+
+**Use a model critic only for what rules cannot judge,** and give it a checklist, not "improve this". Ask for a verdict per item, not a rewrite:
 
 ```python
 CHECKLIST = [
-    "Every maker has price, range and service network filled in",
-    "Every number has a source link",
-    "Prices are in rupees and say ex-showroom or on-road",
-    "No maker is missing from the final table",
+    "Every factual sentence has a source link",
+    "Each source supports the sentence it is attached to",
+    "Red flags mention lawsuits, layoffs or regulatory action, or say none were found",
+    "Competitors are named companies, not categories",
 ]
 
 CRITIC_PROMPT = (
-    "Check the draft against each item. Reply as JSON: "
-    '[{"item": ..., "pass": true or false, "reason": ...}]. Do not rewrite the draft.\n\n'
+    "Check the brief against each item. Reply as JSON: "
+    '[{"item": ..., "pass": true or false, "reason": ...}]. Do not rewrite the brief.\n\n'
     "Checklist:\n" + "\n".join(f"- {c}" for c in CHECKLIST)
 )
 ```
 
-Send only the failed items back to the writer, allow one or two revision rounds, and log which items fail most. Where a rule can be checked in code (every row has three numbers, every number has a link), check it in code and skip the model critic for that item.
+Send only the failed items, with their reasons, back to the writer. Allow one or two revision rounds, enforced in code. Log which items fail most: that tells you what to fix in the main prompt.
 
-**Learning from a failed attempt.** In the Reflexion approach, when an attempt fails a check, the agent writes a short note on why ("I used launch prices; the brief asked for current on-road prices") and the next attempt starts with that note. It is cheap to add and helps most on tasks with a clear pass or fail, such as code that must pass tests.
+**When self-critique fails.** Asking the same model "check your answer and fix any mistakes", with no new information, is weaker than it looks. Huang and others ("Large Language Models Cannot Self-Correct Reasoning Yet", ICLR 2024) found that on reasoning tasks models often could not tell whether their own answer was right, and sometimes changed correct answers into wrong ones. Many earlier reported gains relied on oracle labels that told the model when its answer was wrong. The practical rule: reflection works when it brings in an outside signal, such as a failing test, a total that does not add up, a source page that does not contain the claim, or a different model reading against a checklist. Without one, expect little gain for the extra call.
 
-**The cost of thinking aloud.** Thoughts, plans and critiques are all tokens. Examples of the format in the prompt add more. Measure tokens and time per task with and without each addition, and keep only what improves results enough to pay for itself.
+**Learning from a failed attempt.** In Reflexion (Shinn and others, 2023), when an attempt fails a check, the agent writes a short note on why ("I used the total from a news headline; the brief needs the sum of the listed rounds") and the next attempt starts with that note. It depends on a clear pass or fail signal from outside the writing step, such as running code against unit tests, which is the same lesson as above.
+
+### Reasoning models change the defaults
+
+Many current models think before they answer, and some can think between tool calls. Anthropic, for example, documents extended and interleaved thinking for Claude, where the model reasons after each tool result before choosing its next step. This changes three things:
+
+- **Do not hand-write "Thought:" steps.** On a reasoning model, the classic ReAct prompt that forces a written thought before every action mostly duplicates what the model already does internally, and costs tokens. Let it use its native thinking, and spend your prompt on the goal, the tools and the stopping rule.
+- **Give the agent a to-do tool instead of a separate planner call.** Coding and research agents now often keep the plan as a list the agent itself writes and updates through a tool: Claude Code's to-do tool, and the `write_todos` tool in LangChain's Deep Agents, which is modelled on it. The plan stays visible in the trace and is updated as facts arrive, which reduces rigidity.
+- **Keep an explicit planner only where it earns its call.** It still pays when you need the plan as data to check in code, when a person must approve it, or when a cheaper model executes the steps. Otherwise, test whether a separate planning call adds coverage over native thinking plus a to-do list before keeping it.
+
+### Running steps in parallel: orchestrator and workers
+
+When plan steps do not depend on each other, a lead agent can hand them to worker agents that run at the same time, then combine the results. Anthropic describes this orchestrator-worker pattern in its multi-agent research system, where a lead agent plans, saves the plan, and spawns subagents in parallel. The same post reports that such multi-agent systems used about 15 times more tokens than ordinary chats. In the startup brief, founders, competitors and red flags can run in parallel; the funding total must wait for the funding step. Use parallel workers when time matters and the steps are truly independent, and expect the bill to rise.
+
+### Comparing the patterns
+
+| Pattern | Strengths | Weaknesses | Best for |
+| --- | --- | --- | --- |
+| ReAct | Simple, adapts to each result | Drifts on long tasks | Short tasks, a few tool calls |
+| Plan-then-execute | Covers every part, cheaper steps, plan visible and checkable | Rigid if not re-planned | Long tasks with known parts |
+| Reflection with an outside signal | Catches errors before users do | Extra calls; can loop | Outputs with checkable requirements |
+| Orchestrator and workers | Faster on independent steps | Many more tokens, harder to debug | Wide research with separable parts |
+
+### Measure before you keep an addition
+
+Thoughts, plans and critiques are all tokens and seconds. A sensible default:
+
+1. Fix a test set of at least 20 real tasks with a clear pass rule (for example, an analyst marks each brief pass or fail against the checklist).
+2. Run the current version twice and note how much the pass count moves between the two runs. That is your noise.
+3. Run the version with the addition. Keep it only if the pass count rises by more than the noise, and the extra cost per passing task is acceptable.
+
+For example, if the baseline passes 14 and then 16 of 20, a variant that passes 17 has not clearly helped; one that passes 19 on two runs probably has.
 
 ## A worked example
 
-A Bengaluru venture fund wants an agent that prepares a one-page brief on a startup from public sources: funding history, founders, product, competitors and red flags.
+A Bengaluru venture fund wants an agent that prepares a one-page brief on a startup from public sources: product, funding history, founders, competitors and red flags. The team tests each version on the same 40 startups. An analyst reads every brief, marks each section present or missing, and marks each factual sentence without a supporting link as unsourced. The figures below are illustrative, to show the shape of the results you should expect; your own runs will differ.
 
-*Version 1, pure ReAct.* It searches, reads, searches again. On half the companies it spends 25 steps on funding news and never reaches competitors. Briefs are uneven.
+*Version 1, pure ReAct.* It searches, reads, searches again. On many companies it spends twenty-plus steps on funding news and never reaches competitors. Briefs are uneven.
 
-*Version 2, plan-then-execute.* A planning call produces:
+*Version 2, plan-then-execute.* A planning call produces a plan that passes `check_plan`:
 
 ```text
-1. Find the company's website and product description.
-2. Find funding rounds (amount, date, lead investor) from news and filings.
-3. Identify founders and their backgrounds.
-4. List three to five competitors.
-5. Look for red flags: lawsuits, layoffs, regulatory action.
-6. Write the brief in the template.
+1. web_search, product: find the website and product description.
+2. read_filing, funding: list rounds (amount, date, lead investor).
+3. web_search, founders: find founders and their backgrounds.
+4. web_search, competitors: list three to five named competitors.
+5. web_search, red_flags: look for lawsuits, layoffs, regulatory action.
+6. write_brief: fill the template.
 ```
 
-Each step runs a short ReAct loop with a cap of five tool calls. Every section is now covered and the average cost drops by a third, because steps use a smaller model.
+Each step runs a short ReAct loop with a cap of five tool calls on a smaller model. Every section is now covered, and cost falls because only the planning call uses the strong model. Unsourced sentences do not change, because nothing checks them yet.
 
-*Version 3, adding reflection.* Analysts find funding totals that do not match the rounds listed. A reflection step checks the draft against a checklist: totals equal the sum of rounds, every claim has a source link, every section is filled. Code checks the arithmetic; a model checks for unsourced claims. Failures go back for one revision. Unsourced claims fall from 11% to 2% of sentences.
+*Version 3, adding reflection.* Analysts find funding totals that do not match the rounds listed. Now `check_funding` checks the arithmetic in code, a second model runs the checklist for unsourced claims, and failed items go back for one revision. Unsourced sentences fall sharply. Cost rises a little over version 2, because of the critic call and the revisions, but stays below version 1.
 
-| Version | Sections covered | Unsourced claims | Relative cost |
+| Version | Sections covered (of 5) | Unsourced sentences (illustrative) | Relative cost (illustrative) |
 | --- | --- | --- | --- |
-| 1: ReAct only | Uneven; competitors often missing | 11% of sentences | 1.0 |
-| 2: Plan-then-execute | All six | About 11% | About 0.67 |
-| 3: Plus reflection, one revision | All six | 2% | About 0.75 |
+| 1: ReAct only | Uneven; competitors often missing | 11% | 1.0 |
+| 2: Plan-then-execute | All five | About 11% | About 0.67 |
+| 3: Plus reflection, one revision | All five | About 2% | About 0.75 |
+
+Two lessons from the numbers. Planning fixed coverage but not accuracy; only a check with an outside signal fixed accuracy. And the team kept each version only after it beat the previous one on the same 40 startups by more than the run-to-run noise.
 
 ## Common mistakes
 
 - **Planning for trivial tasks.** A two-step lookup does not need a plan; it just adds a call.
 - **Plans that never change.** When a step's result contradicts the plan, the agent must re-plan, not continue blindly.
-- **Endless self-critique.** Cap reflection rounds, and stop when the critique repeats itself.
+- **Plans nobody checks.** An unchecked plan can name tools that do not exist, skip a section or blow the budget.
 - **Model critique where code would do.** If a rule can check it (sums, schemas, tests), use the rule.
-- **Hiding the plan.** Showing users the plan builds trust and lets them correct the course early.
-- **Plans nobody checks.** An unchecked plan can name tools that do not exist or blow the budget.
-- **Critics that rewrite.** Ask for pass or fail per item; rewriting hides what was wrong.
+- **Self-critique with no outside signal.** "Check your work" with the same model and no new information often changes little, and can turn right answers wrong.
+- **Critics that rewrite.** Ask for pass or fail per item; a rewrite hides what was wrong and can add new errors.
+- **Endless revision.** Cap rounds in code. If an item still fails at the cap, hand over with that item named instead of trying again.
+- **Hand-written thoughts on a reasoning model.** Forcing a "Thought:" before every action duplicates native thinking and wastes tokens.
+- **Keeping additions without measuring.** A planner or critic that does not beat run-to-run noise on a fixed test set is only cost.
 
 ## When to skip planning and reflection
 
-- **Short tasks with one or two tool calls**: plain ReAct is enough.
+- **Short tasks with one or two tool calls**: plain ReAct, or a single call, is enough.
 - **Tight latency budgets**: every planning and critique call adds seconds.
-- **Outputs a person always reviews** before use, where a critic adds little.
+- **Outputs a person always reviews** before use, where a model critic adds little.
 - **Tasks with no checkable requirements**, where a critic has nothing firm to judge.
 
 ## From demo to production
 
 - **Store every plan, re-plan and critique** in the run trace.
 - **Track re-plan rate and critique failure rate by item**; both point to prompt fixes.
-- **Cap revision rounds** in code, and hand over when the cap is hit.
+- **Cap revision rounds** in code, and when the cap is hit, return the best draft with the failed items flagged for a person.
 - **Show plans to users for long or costly tasks**, and let them edit or cancel.
-- **Measure cost per task** with and without each pattern before keeping it.
+- **Re-measure after a model upgrade.** A planner or critic that helped an older model may add nothing on a newer reasoning model.
 
 ## Practice
 
-Read the planning and reflection sections of Lilian Weng's post and the Hugging Face unit on ReAct.
+Read the planning and reflection sections of Lilian Weng's post and the Hugging Face unit on ReAct. For the original ideas, skim the ReAct and Reflexion papers.
 
 1. Build a small research agent that answers "Compare three Indian EV two-wheeler makers on price, range and service network" with plain ReAct. Log the steps.
-2. Add a planning call and per-step limits. Compare coverage, steps and cost over five runs.
-3. Add one deterministic check and one model critique before the final answer, with at most one revision.
-4. Add check_plan to your research agent, log how often the first plan fails it, and list the most common problem.
+2. Add a planning call (or a to-do tool) and per-step limits. Compare coverage, steps and cost over at least five runs each.
+3. Add one deterministic check (for example, every maker has three numbers, each with a link) and one model critique before the final answer, with at most one revision.
+4. Write `check_plan` for this EV agent (the "Write the code" task), log how often the first plan fails it, and list the most common problem.
 
 For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers plan generation, ReAct, Reflexion and reflection costs.
 
-**You are done when you can** show the three versions' step counts, costs and quality side by side and justify which you would ship.
+**You are done when you can** show the three versions' step counts, costs and quality side by side, say whether each difference is larger than your run-to-run noise, and justify which you would ship.
