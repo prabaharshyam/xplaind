@@ -29,7 +29,7 @@ flashcards:
   - q: "What are the main parts of a Sigma rule?"
     a: "Metadata (title, description, ATT&CK tags), logsource (which logs), detection (selections and a condition), falsepositives and level."
   - q: "How do you tune a noisy rule?"
-    a: "Look at what it matched, find the known-good cause, add a narrow exception by account, host or parent process, document why, and keep testing that it still fires on the bad case."
+    a: "Look at what it matched, find the known-good cause, and add a narrow exception, such as one parent process plus its service account. Write down why, then re-run a safe simulation to prove the rule still fires on the bad case."
   - q: "What is threat hunting?"
     a: "Proactively searching logs for attacker activity that no rule has alerted on, starting from a hypothesis based on ATT&CK or threat intelligence."
   - q: "What is a good hunting hypothesis?"
@@ -38,10 +38,10 @@ exercise:
   title: "Detect the ransomware precursor"
   setup: "A Hyderabad hospital chain reads a threat report describing a ransomware group whose attacks start with phishing, then run encoded PowerShell, dump passwords, move between Windows servers over RDP, and finally encrypt files. The hospital collects Windows process-creation logs and sign-in logs in its SIEM, but has only a few default rules."
   questions:
-    - q: "Map four of the steps to ATT&CK tactics."
+    - q: "Map each of the five steps to an ATT&CK tactic."
       a: "Phishing to Initial Access, encoded PowerShell to Execution, password dumping to Credential Access, RDP between servers to Lateral Movement, encryption to Impact."
     - q: "Which step would you write a rule for first, and why?"
-      a: "Encoded PowerShell or credential dumping: they happen early, before encryption, and they show up in process-creation logs the hospital already collects."
+      a: "Encoded PowerShell: it comes early, before encryption, and shows in the process-creation logs they already collect. Credential dumping needs process-access logs they do not have yet."
     - q: "The new encoded-PowerShell rule fires 40 times a day, all from the IT team's software deployment tool. What do you do?"
       a: "Add a narrow exception for that tool's parent process and service account, document it, and confirm the rule still fires for a test from an ordinary user's machine."
     - q: "Write one hunting hypothesis for this group."
@@ -68,13 +68,17 @@ In the last lesson you brought logs into a SIEM. Now the question is: **what sho
 - **Tactics**: the attacker's goal at each step, the "why". The Enterprise matrix has 15, from **Reconnaissance** to **Impact**. ATT&CK is updated about twice a year, so check the current version on the site.
 - **Techniques and sub-techniques**: how they reach that goal, the "how". Each has an id. **T1110 Brute Force** is a technique under Credential Access; **T1059.001 PowerShell** is a sub-technique of Command and Scripting Interpreter, under Execution.
 - **Procedures, groups and software**: examples of named threat groups and tools using each technique, with references.
-- **Mitigations and detection notes** for each technique.
+- **Mitigations and detection strategies** for each technique. Since version 18 (October 2025), each detection strategy has analytics that name the **data components**, the kinds of log event that would show the technique, such as "Process Creation" or "Process Access". Older material lists them under data sources, which v18 deprecated. They tell you which logs you need before you write a single rule.
 
 **Detection engineering** is the work of turning that knowledge into rules that fire on real attacks and stay quiet otherwise. **Threat hunting** is searching for attackers that your rules missed.
 
+The same method now applies to AI systems. **MITRE ATLAS** is a sister catalogue of tactics and techniques against machine-learning and AI systems, such as poisoning training data or prompt injection. If you can read ATT&CK, you can read ATLAS, which is one reason detection work is a good path into AI security.
+
 ## How it works
 
-**The 15 Enterprise tactics**, in rough order of an attack:
+### The 15 Enterprise tactics
+
+In rough order of an attack:
 
 | Tactic | Attacker goal | Example technique |
 | --- | --- | --- |
@@ -96,22 +100,35 @@ In the last lesson you brought logs into a SIEM. Now the question is: **what sho
 
 Until version 19 (April 2026), Stealth and Defense Impairment were one tactic, Defense Evasion, so older reports, courses and rules use that name. Attackers do not always go in this order, and they skip tactics they do not need. The value of the matrix is that every step of an attack is a chance to detect it. If you can only catch ransomware at Impact, you are too late. If you can catch it at Execution or Credential Access, you can stop it.
 
-**IOCs versus behaviour.** An **indicator of compromise** (IOC) is a specific artefact: a bad IP address, domain or file hash. IOCs are useful for blocking and for searching back through logs, but attackers change them cheaply. Detecting **behaviour**, the technique itself, lasts longer. This idea is often drawn as the "Pyramid of Pain": hashes and IPs at the bottom are trivial for an attacker to change; tools and techniques at the top are painful.
+### IOCs versus behaviour
 
-**Writing a detection rule.** A good rule answers five questions:
+An **indicator of compromise** (IOC) is a specific artefact: a bad IP address, domain or file hash. IOCs are useful for blocking and for searching back through logs, but attackers change them cheaply. Detecting **behaviour**, the technique itself, lasts longer. This idea is often drawn as the "Pyramid of Pain": hashes and IPs at the bottom are trivial for an attacker to change; tools and techniques at the top are painful.
+
+### The logs come first
+
+A rule can only see what is logged. On Windows, the default security log often misses the detail you need, so most teams add **Sysmon**, Microsoft's free System Monitor tool. Two of its events matter most for this lesson:
+
+- **Event 1, process creation**: which program started, its full command line, its parent program and the user. Most Execution rules read this.
+- **Event 10, process access**: one program opening another program's memory. Credential dumping from LSASS, the Windows process that holds sign-in secrets, shows up here and not in process creation.
+
+An EDR product, such as Microsoft Defender for Endpoint, collects similar data. Either way, check that the events arrive in your SIEM before you write the rule.
+
+### Writing a detection rule
+
+A good rule answers five questions:
 
 1. **Which technique?** Tag it with the ATT&CK id.
-2. **Which log source?** Process creation, sign-ins, cloud audit logs.
+2. **Which log source?** Process creation, process access, sign-ins, cloud audit logs.
 3. **What condition?** Field values, thresholds, time window.
 4. **What are the known false positives?** Who does this legitimately?
 5. **How severe?** Low, medium, high or critical, so analysts know what to look at first.
 
-**Sigma** is an open, vendor-neutral format for writing those rules in YAML. You write the rule once, and a converter such as sigma-cli (built on the pySigma library) turns it into a query for Splunk, Microsoft Sentinel, Elastic and many other tools. The SigmaHQ repository on GitHub holds thousands of community rules sorted by log source. Here is a short example for encoded PowerShell, which attackers use to hide what a command does:
+**Sigma** is an open, vendor-neutral format for writing those rules in YAML. You write the rule once, and a converter such as sigma-cli (built on the pySigma library) turns it into a query for Splunk, Microsoft Sentinel, Elastic and many other tools. The SigmaHQ repository on GitHub holds thousands of community rules sorted by log source. Here is a teaching rule for encoded PowerShell, which attackers use to hide what a command does:
 
 ```yaml
 title: PowerShell started with an encoded command
 status: experimental
-description: Detects powershell.exe launched with -EncodedCommand or -enc, often used to hide malicious scripts.
+description: Detects Windows PowerShell or PowerShell 7 started with -EncodedCommand or a short form of it.
 author: Your name
 date: 2026-11-18
 tags:
@@ -122,26 +139,48 @@ logsource:
   category: process_creation
 detection:
   selection_img:
-    Image|endswith: '\powershell.exe'
+    - Image|endswith:
+        - '\powershell.exe'
+        - '\pwsh.exe'
+    - OriginalFileName:
+        - 'PowerShell.EXE'
+        - 'pwsh.dll'
   selection_cli:
     CommandLine|contains:
-      - ' -enc '
-      - ' -EncodedCommand '
+      - ' -e '
+      - ' -ec '
+      - ' -en'
+      - ' /e '
+      - ' /ec '
+      - ' /en'
   filter_deploy_tool:
     ParentImage|endswith: '\deploy-agent.exe'
+    User|endswith: '\svc-deploy'
   condition: all of selection_* and not filter_deploy_tool
 falsepositives:
   - Software deployment and admin scripts; add each known tool as a narrow filter
 level: medium
 ```
 
-Read it top to bottom: tags link it to ATT&CK; `logsource` says which logs to search; `detection` defines what to match (`|endswith` and `|contains` are modifiers); `condition` combines the parts; `filter_deploy_tool` is a tuning exception. Single-event rules like this are the basics. Newer versions of the Sigma specification also describe correlation rules, for patterns such as many failed logins followed by a success.
+Read it top to bottom:
 
-**Tuning false positives.** A new rule is almost never right the first time. The cycle is:
+- **Tags** link it to ATT&CK. **logsource** says which logs to search.
+- **selection_img** is a list, so either item can match: the file name ends in powershell.exe or pwsh.exe (PowerShell 7), **or** the original name stored inside the program file matches. That second check catches an attacker who copies powershell.exe and renames it.
+- **selection_cli** covers the short forms. PowerShell accepts shortened spellings of a parameter name, so `-e`, `-en`, `-enc` and the full `-EncodedCommand` all work. It also has the separate alias `-ec`, and PowerShell also accepts `/` in place of `-`. The entry `' -en'` has no trailing space, so it catches every longer spelling. Sigma's `contains` ignores case by default.
+- **filter_deploy_tool** is a tuning exception. Both lines must match: that one parent program **and** that one service account.
+- **condition** combines the parts: every `selection_` block must match, and the filter must not.
+
+Why not just look for `-enc`? Because the attacker reads the same blogs you do. A rule written for one spelling teaches false confidence. Even this version can be beaten, for example with an en dash in place of the hyphen (Sigma's `windash` modifier covers those) or by building the command at run time, so treat it as a teaching rule. Compare it with the maintained SigmaHQ rule "Suspicious Encoded PowerShell Command Line", which also looks for common Base64 patterns, and back it up with PowerShell script-block logging where you can.
+
+Single-event rules like this are the basics. Newer versions of the Sigma specification also describe correlation rules, for patterns such as many failed logins followed by a success.
+
+### Tuning false positives
+
+A new rule is almost never right the first time. The cycle is:
 
 ```flow
-Pick a technique | from ATT&CK, threat reports, or a past incident -> Check the logs exist | process, sign-in, cloud audit
-Check the logs exist -> Write the rule | Sigma or the SIEM's own language
+Pick a technique | from ATT&CK, threat reports, or a past incident -> Check the logs exist | Sysmon, EDR, sign-in, cloud audit
+Check the logs exist -> Write the rule | Sigma, stored in Git
 Write the rule -> Test on a safe simulation | expect it to fire
 Test on a safe simulation -> Run on 7 to 30 days of past logs
 Run on 7 to 30 days of past logs -> Too many harmless matches?
@@ -151,9 +190,28 @@ Too many harmless matches? -[no]-> Deploy with a severity and an owner
 Deploy with a severity and an owner -> Review monthly | matches, true positives, still needed?
 ```
 
-Good exceptions are narrow: one parent process, one service account, one host. Bad exceptions are wide: "ignore all servers" or "ignore the IT department". An attacker who knows your exceptions will hide inside a wide one. To check a rule fires, use safe simulations such as the open-source Atomic Red Team tests in a lab, never on production systems without permission.
+Good exceptions are narrow: one parent process together with one service account, or one host. Bad exceptions are wide: "ignore all servers", "ignore the IT department" or "ignore any command line containing the word patch". An attacker who knows your exceptions will hide inside a wide one.
 
-**Threat hunting basics.** Rules catch what you predicted. Hunting looks for what you did not. A simple hunt has four steps:
+To check a rule fires, use safe simulations such as the open-source **Atomic Red Team** tests. Each test is a small script mapped to one ATT&CK technique. Run them in a lab, never on production systems without written permission.
+
+### Detection as code and measuring coverage
+
+Mature teams treat rules like software, an approach called **detection as code**. Rules live in a Git repository. Every change is reviewed in a pull request. An automated check converts each rule and runs it against saved sample events, one that should fire and one that should not, before it reaches the SIEM.
+
+The free **ATT&CK Navigator** lets you colour the techniques you cover. Be strict about the colour. A technique is covered only when a simulation has made the rule fire in your own environment. A rule that exists but has never fired may be reading a log you do not collect, or a field name that is spelt differently in your SIEM.
+
+Track a few numbers per rule:
+
+| Measure | What it tells you | Warning sign |
+| --- | --- | --- |
+| Alerts per day | Load on analysts | So many that nobody reads them |
+| True-positive rate | Share of alerts that were real or worth action | Near zero for months: tune or retire |
+| Last tested | When a simulation last made it fire | Never, or before a big software change |
+| Time to detect | Gap between the attack step and the alert | Hours for a rule meant to stop ransomware |
+
+### Threat hunting basics
+
+Rules catch what you predicted. Hunting looks for what you did not. A simple hunt has four steps:
 
 1. **Hypothesis.** "If an attacker had stolen a staff password through phishing, they would sign in from a new country and then create an email forwarding rule."
 2. **Data.** Which logs would show it? Sign-in logs and mailbox audit logs.
@@ -162,36 +220,41 @@ Good exceptions are narrow: one parent process, one service account, one host. B
 
 ## A worked example
 
-A Bengaluru SaaS company that sells HR software to Indian mid-size firms has a two-person security team and Microsoft Sentinel. Their alert queue is full of default rules, and a red-team test last quarter went unnoticed for a week.
+A Bengaluru SaaS company that sells HR software to Indian mid-size firms has a two-person security team and Microsoft Sentinel. Their alert queue is full of default rules, and a red-team test last quarter went unnoticed for a week. The numbers below are illustrative, but they follow a typical pattern.
 
-**Step 1: map coverage.** They list their current rules against ATT&CK tactics using the free ATT&CK Navigator. They find decent coverage of Initial Access (phishing alerts from email security) but nothing for Execution, Credential Access or Lateral Movement on their Windows build servers.
+**Step 1: map coverage and check the logs.** They list their current rules against ATT&CK in the ATT&CK Navigator. They find decent coverage of Initial Access (phishing alerts from email security) but nothing for Execution, Credential Access or Lateral Movement on their Windows build servers. They also find that the build servers send only the default security log. They deploy Sysmon with a configuration that keeps process creation (event 1) and process access to LSASS only (event 10), so the data volume stays manageable.
 
-**Step 2: choose techniques.** From the red-team report, the testers ran encoded PowerShell on a build server, dumped credentials, and used RDP to reach a database server. The team picks T1059.001, T1003 and T1021.
+**Step 2: choose techniques.** From the red-team report, the testers ran encoded PowerShell on a build server, dumped credentials from LSASS, and used RDP to reach a database server. The team picks T1059.001, T1003 and T1021.
 
-**Step 3: write and test.** They take the encoded PowerShell rule above, convert it with sigma-cli to KQL for Sentinel, and run it on 30 days of past logs. It matches 212 times. 209 are their deployment agent; 3 are the red team's test. They add a filter for the deployment agent's parent process and service account and run it again: 3 matches, all real.
+**Step 3: write and test.** They take the encoded PowerShell rule above, without the filter, convert it with sigma-cli to KQL for Sentinel, and run it on 30 days of past logs. It matches 212 times. 209 are their deployment agent, run by its service account; 3 are the red team's test. They add the filter for that parent process and that account, then run it again: 3 matches, all real. Finally they run the Atomic Red Team encoded-PowerShell test from an ordinary developer laptop to prove the filter has not blinded the rule. It fires.
 
-**Step 4: hunt.** Hypothesis: "Any RDP sign-in to the database server from another server, not from the admin jump host, is suspicious." They search 90 days of logs and find one more: an engineer using a build server as a shortcut. Not an attack, but against policy. They fix the firewall rule and turn the hunt into a detection.
+For LSASS they adapt a SigmaHQ process-access rule. Its first run matches 45 times, almost all from their antivirus and backup agents reading LSASS for normal reasons. After narrow exceptions for those two programs, it matches the red team's 2 dumps only.
 
-| Rule | Matches in 30 days, before tuning | After tuning | Real |
-| --- | --- | --- | --- |
-| Encoded PowerShell (T1059.001) | 212 | 3 | 3 red-team |
-| LSASS memory access (T1003) | 45 | 2 | 2 red-team |
-| Server-to-server RDP to database (T1021) | 0 (new hunt) | 1 | Policy breach, not an attack |
+**Step 4: hunt.** Hypothesis: "Any RDP sign-in to the database server from another server, not from the admin jump host, is suspicious." They search 90 days of logs and find one case: an engineer using a build server as a shortcut. Not an attack, but against policy. They fix the firewall rule and turn the hunt into a detection.
+
+| Rule | Log source | Matches in 30 days, before tuning | After tuning | Real |
+| --- | --- | --- | --- | --- |
+| Encoded PowerShell (T1059.001) | Sysmon event 1 | 212 | 3 | 3 red-team |
+| LSASS memory access (T1003) | Sysmon event 10 | 45 | 2 | 2 red-team |
+| Server-to-server RDP to database (T1021) | Windows sign-in logs | 0 (new hunt) | 1 | Policy breach, not an attack |
+
+They colour these three techniques green in the Navigator only after each rule has fired on a simulation, and they put all three rules in Git with a sample event each.
 
 ## Common mistakes
 
 - **Treating ATT&CK as a checklist to "complete".** You will never cover every technique. Prioritise by what threatens you and what logs you have.
 - **Relying only on IOC feeds.** Blocking yesterday's IPs is useful, but behaviour rules last longer.
+- **Matching one spelling.** A rule for `-enc` alone misses `-ec`, `/e` and pwsh.exe. Check how the program parses its arguments and how attackers rename it.
 - **Wide exceptions.** "Ignore the IT team" is exactly where an attacker with an IT account hides.
-- **Rules without the logs to feed them.** A process-creation rule is useless if process-creation logging is off. Check the data first.
-- **Never testing.** A rule that has never fired may simply be broken.
-- **No owner or review.** Rules rot as software changes. Review matches and value each month.
+- **Rules without the logs to feed them.** An LSASS rule is useless if nobody collects process-access events. Check the data source first.
+- **Counting rules, not tested rules.** A green Navigator cell for a rule that has never fired is a guess, not coverage.
+- **No owner or review.** Rules rot as software changes. Review matches, true-positive rate and value each month.
 
 ## Practice
 
-1. Open the ATT&CK Enterprise matrix and read three techniques in full: T1566 Phishing, T1110 Brute Force and T1059.001 PowerShell. Note the data sources and detection notes for each.
-2. In the SigmaHQ repository, open two rules under rules/windows/process_creation and label each part: logsource, selection, condition, false positives, level.
-3. Write your own Sigma rule for one technique, with at least one realistic false positive and a narrow filter.
+1. Open the ATT&CK Enterprise matrix and read three techniques in full: T1566 Phishing, T1110 Brute Force and T1059.001 PowerShell. Note the detection strategy and the data components each one needs.
+2. In the SigmaHQ repository, open two rules under rules/windows/process_creation and label each part: logsource, selection, condition, false positives, level. Compare one with the teaching rule above and list what it catches that ours does not.
+3. Write your own Sigma rule for one technique, with at least one realistic false positive and a narrow filter. Convert it with sigma-cli to the query language of one SIEM.
 4. Write one hunting hypothesis for your college or company network, and list the logs you would need to test it.
 
-**You are done when you can** explain tactics versus techniques with an example, read and write a simple Sigma rule, tune a noisy rule without blinding it, and describe a hypothesis-driven hunt.
+**You are done when you can** explain tactics versus techniques with an example, read and write a simple Sigma rule, name the log source each rule needs, tune a noisy rule without blinding it, and describe a hypothesis-driven hunt.
