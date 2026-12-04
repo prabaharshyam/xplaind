@@ -3,7 +3,7 @@ id: long-running-agent-harnesses
 level: P2
 theme: agents
 title: "Harnesses for long-running agents"
-outcome: "Design a harness that keeps an agent working for hours: planner, generator and evaluator roles, a feature list and progress file, context resets, checkpoints that survive a crash, git as memory, budgets and clear points to stop and ask a human."
+outcome: "Design a harness that keeps an agent working for hours: planner, generator and a tuned evaluator, a feature list and progress file, context resets, checkpoints that survive a crash, sub-agents and parallel sessions, hard budgets, safe unattended runs and clear points to stop and ask a human."
 answer: "A long-running agent harness splits work into small verified pieces, keeps state in files and git, resets context between sessions, and resumes after a crash within a budget."
 why_it_matters: "Agents now take on work that runs for hours: building an app, a migration, a large refactor. Each session starts with an empty context, so without files, checks and checkpoints the agent loses track, stops early or claims it is finished. This is the design behind serious coding agents."
 hours: 3
@@ -23,15 +23,15 @@ flashcards:
   - q: "What does an initializer agent do?"
     a: "It runs once at the start: sets up the project, a start script, a progress file, a feature list and a first git commit, so later sessions have a clear starting point."
   - q: "Why keep the feature list as JSON with a passes field?"
-    a: "Each feature is a record the agent may only flip from failing to passing. Anthropic found the model less likely to rewrite JSON than Markdown."
+    a: "Each feature is a record the agent may only flip from failing to passing. Anthropic found the model less likely to rewrite or delete entries in JSON than in Markdown."
   - q: "What do the planner, generator and evaluator do?"
     a: "The planner turns a short prompt into a full spec. The generator builds one piece at a time. The evaluator tests the running result and fails work below the bar."
   - q: "Compaction or context reset: what is the difference?"
     a: "Compaction summarises the history in place and the same session continues. A reset ends the session and starts a fresh agent from a written handoff."
   - q: "What is durable execution for an agent?"
     a: "Saving state after each finished step so that after a crash the run resumes from the last saved step instead of starting over."
-  - q: "Why use git as memory?"
-    a: "Commits with clear messages record what changed and why, and let the agent roll back a bad change to the last working state."
+  - q: "How do you check that an evaluator agent is strict enough?"
+    a: "Give it features you know are broken and count how many it fails. Read its logs where its verdict differs from yours, then tighten its criteria and examples."
   - q: "When should a long run stop and ask a human?"
     a: "When the budget is used up, the same check keeps failing, a decision needs a person, or an action needs a secret or a risky permission."
 exercise:
@@ -42,17 +42,18 @@ exercise:
       a: "A spec and a JSON feature list with every feature marked failing, a start script, a progress file and a first git commit."
     - q: "How should each session begin?"
       a: "Read the progress file and git log, pick the next failing feature, start the app and run a quick end-to-end test before building anything."
-    - q: "What stops the agent claiming the site is finished?"
-      a: "A separate evaluator that clicks through the running site, and a rule that a feature is passing only after its check passes."
+    - q: "What stops the agent claiming the site is finished, and how do you know that check works?"
+      a: "A separate evaluator that clicks through the running site, and a rule that a feature passes only after its check. Test the evaluator first on features you broke on purpose."
     - q: "What should make the run stop and wait for the team?"
-      a: "The budget running out, the same feature failing its check several times, or needing a real email key or payment account."
+      a: "The run or feature budget running out, the same feature failing its check several times, or needing a real email key or payment account."
 code_task:
-  task: "Finish run(features, build_and_check, state, budget_inr=3000, max_failures=3). Skip features already in state[\"done\"]. Before each try, return \"budget\" if state[\"spent_inr\"] has reached budget_inr. build_and_check(f) returns (passed, cost): add the cost, mark passes as done, count failures in state[\"failures\"] and return \"needs_human\" at max_failures. Return \"done\" when all pass."
+  task: "Finish run(features, build_and_check, state, budget_inr=3000, max_failures=3). Skip features already in state[\"done\"]. Before each try, return \"budget\" if state[\"spent_inr\"] has reached budget_inr. Otherwise call build_and_check(f, cap_inr) with cap_inr set to the budget left, so one session cannot overshoot. It returns (passed, cost): add the cost, mark passes as done, count failures in state[\"failures\"] and return \"needs_human\" at max_failures. Return \"done\" when all pass."
   starter: |
     def run(features, build_and_check, state, budget_inr=3000, max_failures=3):
         for f in features:
             # fill in: skip finished features, then keep trying this one until it
-            # passes, the budget is used up, or it has failed max_failures times
+            # passes, the budget is used up, or it has failed max_failures times.
+            # Pass the budget left into build_and_check as its cap.
             pass
         return "done"
 
@@ -60,9 +61,10 @@ code_task:
     state = {"done": ["login"], "failures": {}, "spent_inr": 120.0}
     tries = {"search": [False, True], "cart": [True]}
 
-    def fake_build(f):
-        # fake agent session: passes or fails as scripted, costs ₹80 a try
-        return tries[f["id"]].pop(0), 80.0
+    def fake_build(f, cap_inr):
+        # fake agent session: passes or fails as scripted, costs ₹80 a try,
+        # and is stopped at cap_inr if that is lower
+        return tries[f["id"]].pop(0), min(80.0, cap_inr)
 
     features = [{"id": "login"}, {"id": "search"}, {"id": "cart"}]
     print(run(features, fake_build, state))
@@ -71,24 +73,30 @@ code_task:
     assert "run" in globals(), "Keep the function called run."
     st = {"done": ["login"], "failures": {}, "spent_inr": 0.0}
     built = []
-    def ok(f):
+    def ok(f, cap_inr):
         built.append(f["id"])
         return True, 10.0
     assert run([{"id": "login"}, {"id": "search"}], ok, st) == "done" and built == ["search"], "Skip features already in state['done']. After the restart only search should be built."
     assert st["spent_inr"] == 10.0 and "search" in st["done"], "Add each try's cost to state['spent_inr'] and append a passed feature's id to state['done']."
     st2 = {"done": [], "failures": {}, "spent_inr": 0.0}
-    assert run([{"id": "pay"}], lambda f: (False, 5.0), st2) == "needs_human" and st2["failures"].get("pay") == 3, "Retry a failing feature, counting failures in state['failures'][id]. Return 'needs_human' when the count reaches max_failures (3)."
+    assert run([{"id": "pay"}], lambda f, cap_inr: (False, 5.0), st2) == "needs_human" and st2["failures"].get("pay") == 3, "Retry a failing feature, counting failures in state['failures'][id]. Return 'needs_human' when the count reaches max_failures (3)."
     st3 = {"done": [], "failures": {}, "spent_inr": 0.0}
-    assert run([{"id": "pay"}], lambda f: (False, 400.0), st3, budget_inr=1000, max_failures=10) == "budget" and st3["spent_inr"] == 1200.0, "Before each try, stop with 'budget' if state['spent_inr'] >= budget_inr."
+    caps = []
+    def costly(f, cap_inr):
+        caps.append(cap_inr)
+        return False, min(400.0, cap_inr)
+    assert run([{"id": "pay"}], costly, st3, budget_inr=1000, max_failures=10) == "budget", "Before each try, stop with 'budget' if state['spent_inr'] >= budget_inr."
+    assert caps == [1000.0, 600.0, 200.0] and st3["spent_inr"] == 1000.0, "Pass the budget left (budget_inr - state['spent_inr']) as cap_inr, so the run ends at exactly the budget, not above it."
   solution: |
     def run(features, build_and_check, state, budget_inr=3000, max_failures=3):
         for f in features:
             if f["id"] in state["done"]:
                 continue                     # finished before the restart
             while True:
-                if state["spent_inr"] >= budget_inr:
+                left = budget_inr - state["spent_inr"]
+                if left <= 0:
                     return "budget"
-                passed, cost = build_and_check(f)
+                passed, cost = build_and_check(f, left)   # the session stops at the cap
                 state["spent_inr"] += cost
                 if passed:
                     state["done"].append(f["id"])
@@ -103,9 +111,10 @@ code_task:
     state = {"done": ["login"], "failures": {}, "spent_inr": 120.0}
     tries = {"search": [False, True], "cart": [True]}
 
-    def fake_build(f):
-        # fake agent session: passes or fails as scripted, costs ₹80 a try
-        return tries[f["id"]].pop(0), 80.0
+    def fake_build(f, cap_inr):
+        # fake agent session: passes or fails as scripted, costs ₹80 a try,
+        # and is stopped at cap_inr if that is lower
+        return tries[f["id"]].pop(0), min(80.0, cap_inr)
 
     features = [{"id": "login"}, {"id": "search"}, {"id": "cart"}]
     print(run(features, fake_build, state))
@@ -115,9 +124,9 @@ ask:
   - "When should I reset context instead of compacting it?"
   - "How do I make a long agent run resume after a crash?"
 explain_in_interview:
-  answer: "A harness for long-running agents lets an agent work for hours even though each new session starts with no memory. It splits the work into small pieces, keeps state outside the model in a feature list, a progress file and git, and checks each piece before moving on. Each session reads the notes, builds and tests one failing feature, and commits. For example, Anthropic's design uses an initializer agent to set up the project and a JSON feature list, then a coding agent that works one feature per session. The limit is that an agent checking its own work is too generous, so a separate, sceptical evaluator helps."
+  answer: "A harness for long-running agents lets an agent work for hours even though each new session starts with no memory. It splits the work into small pieces, keeps state outside the model in a feature list, a progress file and git, and checks each piece before moving on. Each session reads the notes, builds and tests one failing feature, and commits. For example, Anthropic's design uses an initializer agent to set up the project and a JSON feature list, then a coding agent that works one feature per session. The limit is that an agent checking its own work is too generous, so a separate, sceptical evaluator helps, and that evaluator itself must be tested on work you know is broken."
   follow_up: "Should a long-running agent reset its context between sessions or compact it?"
-  follow_up_answer: "It depends on the model. One model showed context anxiety, wrapping up early near the limit, so the harness reset context between sessions. With a later model that behaviour largely went away and the resets were dropped. Test what your model needs."
+  follow_up_answer: "It depends on the model. In Anthropic's tests Claude Sonnet 4.5 showed context anxiety, wrapping up early near the limit, so the harness reset context between sessions. With Claude Opus 4.5 that behaviour largely went away and the resets were dropped. Test what your model needs."
 drafted_with_ai: true
 reviewed_by: Shyam Prabahar
 reviewed_on: '2026-11-18'
@@ -127,11 +136,11 @@ reviewed_on: '2026-11-18'
 
 Some agent tasks take minutes. Others take hours: building a small app, migrating a codebase, working through a long list of bugs. No single context window holds hours of work. So a long-running agent works in **sessions**, and each new session starts with no memory of the last one.
 
-A harness for long-running agents solves that problem. It splits the work into small pieces, keeps the state outside the model in files and git, checks each piece before moving on, and knows when to stop.
+A harness for long-running agents solves that problem. It splits the work into small pieces, keeps the state outside the model in files and git, checks each piece before moving on, and knows when to stop. The harness engineering lesson covered the general parts. This lesson covers what changes when a run lasts all night: handoffs between sessions, an evaluator you can trust, crash recovery, hard spending caps, parallel work and running unwatched.
 
 Two Anthropic engineering posts describe this design, and this lesson draws on both.
 
-- **"Effective harnesses for long-running agents"** (Justin Young, November 2025) uses two kinds of agent. An initializer agent sets up the project once. A coding agent then works one feature per session and leaves clear notes for the next.
+- **"Effective harnesses for long-running agents"** (Justin Young, November 2025) uses two kinds of agent. An initializer agent sets up the project once. A coding agent then works one feature per session and leaves clear notes for the next. The two differ only in their first prompt; the tools and harness are the same.
 - **"Harness design for long-running application development"** (Prithvi Rajasekaran, March 2026) uses three roles. A planner writes the spec, a generator builds it, and a separate evaluator tests the running app.
 
 ```flow
@@ -151,7 +160,11 @@ Budget left and features failing? -[no]-> Stop and report to a human
 
 ## How it works
 
-**The initializer and the feature list.** The first session is different. In Anthropic's design it sets up the environment: a script that starts the app (`init.sh`), a progress log, and a first git commit. It also writes a feature list as JSON. Each feature has a description, steps to test it and a `passes` field, and every feature starts as failing. Later sessions may only change `passes`. The post says the model was less likely to rewrite or delete entries in a JSON file than in a Markdown one. The list stops two common failures: declaring the whole project done too early, and losing track of what is left.
+### The initializer and the feature list
+
+The first session is different. In Anthropic's design it sets up the environment: a script that starts the app (`init.sh`), a progress log, and a first git commit. It also writes a feature list as JSON. In the post's example, a clone of a chat app, the list had over 200 features. Each feature has a description, steps to test it and a `passes` field, and every feature starts as failing.
+
+Later sessions may only change `passes`. The coding prompt says plainly that removing or editing tests is unacceptable, and the post found the model less likely to rewrite JSON than Markdown. The list stops two failures: declaring the project done too early, and losing track of what is left.
 
 ```json
 {
@@ -163,27 +176,42 @@ Budget left and features failing? -[no]-> Stop and report to a human
 }
 ```
 
-**How each session starts.** The coding agent gets its bearings before it writes code. In the Anthropic post it checks the working folder, reads the git log and progress file, picks the highest-priority failing feature, starts the app with the start script, and runs a basic end-to-end test. That last step catches anything the previous session left broken before new work piles on top.
+### How each session starts
 
-**One feature per session.** Asking an agent to build everything at once leads to running out of context halfway, with half-built and undocumented features. One feature per session keeps each session small, and each one ends with a commit and an updated progress file.
+The coding agent gets its bearings before it writes code. It checks the working folder, reads the git log and progress file, picks the highest-priority failing feature, starts the app with the start script, and runs a basic end-to-end test. That last step catches anything the previous session left broken before new work piles on top. Each session then builds one feature and ends with a commit whose message says what changed, plus an updated progress file. Git is the memory and the undo button: `git revert` returns to the last working state.
 
-**Planner, generator, evaluator.** The second post adds roles. The planner expands a prompt of a few sentences into a full product spec. It aims high on scope but avoids fine technical detail, so an early mistake does not spread through the build. The generator builds in small rounds. The evaluator uses browser automation (Playwright) to click through the running app as a user would, and grades each round against criteria with hard thresholds. If any criterion falls below its bar, the round fails. Before each round, the generator and evaluator agree in writing on what will be built and how it will be checked. The post calls this a sprint contract.
+### Planner, generator, evaluator
 
-Why a separate evaluator? An agent checking its own work tends to be too generous. The post found that tuning a separate, sceptical evaluator was easier than making the builder critical of itself. The author also notes that out of the box the model was a weak tester and needed tuning.
+The second post adds roles. The planner expands a prompt of a few sentences into a full product spec, ambitious on scope but light on technical detail, so an early mistake does not spread. The generator builds in small rounds. The evaluator uses browser automation (the Playwright MCP server) to click through the running app as a user would, and grades the work against criteria with hard thresholds. If any one criterion falls below its bar, the round fails, and the generator gets detailed feedback. Before each round the two agree in writing on what will be built and how it will be checked (a "sprint contract").
 
-**Context resets versus compaction.**
+Why a separate evaluator? An agent checking its own work is too generous, and the post found a separate evaluator easier to make sceptical. But the author is blunt that, out of the box, the model was a poor tester: it found real problems, then talked itself into approving the work, and tested only the surface. A too-generous evaluator is the main way these harnesses fail, because every feature it wrongly passes is never looked at again.
+
+### Tuning the evaluator
+
+Test the evaluator before you trust it. A practical loop, from the post plus standard practice:
+
+1. **Write criteria with hard thresholds, not one overall score.** The post graded full apps on product depth, functionality, visual design and code quality, each with its own bar. For example, a criterion could read: "Functionality: every step in the feature's `steps` list works in the running app. Score 1 to 5. Below 4 fails the round."
+2. **Calibrate with examples.** For design work, the author gave the evaluator few-shot examples with detailed score breakdowns, which brought its judgement closer to his and reduced drift between rounds.
+3. **Read its logs and find disagreements.** The author read the evaluator's logs, found cases where its verdict differed from his own, and changed the prompt. This took several rounds. If it "found a bug, then approved anyway", add a rule: any bug in a required step means a fail.
+4. **Test it on work you know is broken.** Break a few features on purpose: a form that does not save, a total wrong by one rupee, a button dead at mobile width. As a starting rule (a choice, not a published number), do not start an overnight run until the evaluator fails every planted bug and passes the correct features. Re-run this set whenever its prompt or model changes.
+5. **Make it show evidence.** Ask for the steps it clicked and what it saw for each criterion. A verdict with no evidence is a guess.
+
+Know its blind spots. In the first post the browser tool could not see native alert pop-ups, so features using them came out buggier. Keep unit tests and the linter as a second check.
+
+### Context resets versus compaction
 
 | | Compaction | Context reset |
 |---|---|---|
-| What happens | History is summarised in place | Session ends; a fresh agent starts |
-| What carries over | The summary | A written handoff: files, progress, git |
+| What carries over | A summary of the history | Written handoff: feature list, progress file, git |
 | Strength | Keeps continuity | A truly clean slate |
-| Weakness | No clean slate; summaries can drop details | Needs good handoff files |
-| Use when | The task is nearly done, or the model copes well | Long runs, or the model starts rushing near its limit |
+| Weakness | Summaries can drop details | Useless without good handoff files |
+| Use when | The task is nearly done, or the model copes well | Long runs, or the model rushes near its limit |
 
-The second post describes **context anxiety**: some models start wrapping up early as they sense the context limit is near. With one model this was strong enough that compaction alone was not enough, so the harness reset context between sessions. With a later model the behaviour largely went away and the resets were dropped. The lesson is not "always reset". Test what your model needs.
+The second post describes **context anxiety**: a model starts wrapping up early as it senses the context limit is near. Claude Sonnet 4.5 showed this strongly enough that compaction alone was not enough, so the harness reset context between sessions. With Claude Opus 4.5 the behaviour largely went away and the resets were dropped. Citing Claude Opus 4.6's gains, the author later dropped sprints but kept the planner and evaluator. Re-test each harness part when you change models.
 
-**Checkpoints and durable execution.** A run that takes hours will meet a crash, a laptop going to sleep, or a rate limit. Save the state after every finished step, and on restart skip what is done.
+### Checkpoints and durable execution
+
+A run that takes hours will meet a crash, a laptop going to sleep, or a rate limit. Save the state after every step, and on restart skip what is done. The code also enforces two money limits, passed into each session as a cap: checking only before a session lets one expensive session overshoot by its whole cost.
 
 ```python
 import json
@@ -194,80 +222,116 @@ STATE = Path("run_state.json")
 def load_state():
     if STATE.exists():
         return json.loads(STATE.read_text())
-    return {"done": [], "failures": {}, "spent_inr": 0.0}
+    return {"done": [], "failures": {}, "feature_spent": {}, "spent_inr": 0.0}
 
 def save_state(state):
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2))
     tmp.replace(STATE)                   # atomic: a crash never leaves half a file
 
-def run(features, build_and_check, budget_inr=3000, max_failures=3):
-    """build_and_check(feature) runs one fresh session and returns (passed, cost_inr)."""
+def run(features, build_and_check, budget_inr=3000, feature_cap_inr=400, max_failures=3):
+    """build_and_check(feature, cap_inr) runs one fresh session, stops it
+    once it has spent cap_inr, and returns (passed, cost_inr)."""
     state = load_state()
     for f in features:
-        if f["id"] in state["done"]:
+        fid = f["id"]
+        if fid in state["done"]:
             continue                     # finished before the restart
         while True:
-            if state["spent_inr"] >= budget_inr:
-                return "stop: budget used, ask a human"
-            passed, cost = build_and_check(f)
+            run_left = budget_inr - state["spent_inr"]
+            feature_left = feature_cap_inr - state["feature_spent"].get(fid, 0.0)
+            if run_left <= 0:
+                return "stop: run budget used, ask a human"
+            if feature_left <= 0:
+                return f"stop: {fid} used its whole cap, ask a human"
+            passed, cost = build_and_check(f, min(run_left, feature_left))
             state["spent_inr"] += cost
+            state["feature_spent"][fid] = state["feature_spent"].get(fid, 0.0) + cost
             if passed:
-                state["done"].append(f["id"])
+                state["done"].append(fid)
                 save_state(state)
                 break
-            n = state["failures"].get(f["id"], 0) + 1
-            state["failures"][f["id"]] = n
+            n = state["failures"].get(fid, 0) + 1
+            state["failures"][fid] = n
             save_state(state)
             if n >= max_failures:
-                return f"stop: {f['id']} failed {n} times, ask a human"
+                return f"stop: {fid} failed {n} times, ask a human"
     return "all features pass"
 ```
 
-Run it again after a crash and it picks up where it stopped. Frameworks with durable execution do the same at the level of each tool call.
+Inside `build_and_check`, add up the token usage the API reports after each model call and end the session when it reaches `cap_inr`. A crash in the middle of a session loses that session's spend from the state file, so also keep the provider's own usage dashboard or spend limit as a backstop.
 
-**Git as memory.** Commit after every passing feature, with a message that says what changed. The log becomes a history the next session can read, and `git revert` gives a way back to the last working state.
+Durable-execution tools do the same at a finer grain:
 
-**Time and cost budgets.** Long runs cost real money. Set a cap per run and per feature, log what each session spends, and stop when the cap is reached. Anthropic's second post is open about the trade-off. In its game-maker example, the author reports a single agent took about 20 minutes and $9, and the full harness about 6 hours and $200, more than 20 times the cost, for a far more complete app. Whether that is worth it depends on the task.
+- **LangGraph checkpointers** save the graph's state at each step under a `thread_id`. After a failure you resume from the last good checkpoint, and nodes that already succeeded are not run again. A `durability` setting (`"exit"`, `"async"` or `"sync"`) trades speed against how much can be lost in a crash.
+- **Temporal** records every step of a workflow in an event history. If a worker dies, another one replays the history and carries on; finished steps are read from the log, not run again. Pydantic AI and the OpenAI Agents SDK both offer Temporal integrations.
 
-**When to stop and ask a human.** A good harness knows its limits. Stop when the budget is used, when the same check fails several times, when a choice needs a person (pricing, a legal line, a design call), or when the next step needs a secret, a payment account or access to production.
+One rule holds for all of them: a step that sends an email or charges a card must be safe to repeat, or carry an id so it never runs twice.
 
-**Remove parts as models improve.** Every harness part assumes something the model cannot do alone. The second post removed one part at a time as models improved, and dropped the sprint structure with a newer model while keeping the planner and evaluator. Re-test your harness when you change models.
+### Sub-agents and parallel sessions
+
+A long run fills context with side work such as searching the code or reading a 3,000-line test log. Give it to a **sub-agent**, an agent with its own clean context that returns a short answer, such as "4 tests fail, all for the same missing import". The main context stays for building.
+
+To go faster, run several sessions at once, each on a different failing feature in its own git worktree and branch, so they never share files on disk. Merge a branch only after the evaluator passes it, then smoke-test the merged result, because two features that pass alone can break each other. Let one coordinator script own the feature list and hand out features, so two sessions never grab the same one. Prefer features in different parts of the code to avoid merge conflicts, and remember the run budget must cover all sessions.
+
+### Safety for unattended runs
+
+At 3 a.m. nobody reads the agent's commands. Before you leave:
+
+- **Sandbox it.** Run in a container or a throwaway machine with a copy of the repository. No production database, no real payment keys, no cloud admin credentials.
+- **Limit the network.** Allow only the hosts the build needs, such as the package registry and the model API. This also limits **prompt injection**: a web page or package README can hide instructions, and an agent with open network access can follow them and send data out.
+- **Control new packages.** New dependencies go in the lockfile and the progress file for a person to review; look-alike package names are a known attack.
+- **Use test keys and mocks.** A feature that needs a real key is a stop-and-ask point.
+- **Review in the morning.** Read the progress, git, spend and blocked-command logs before you merge anything.
+
+### When to stop and ask a human
+
+Stop when the run or feature budget is used, when the same check fails several times, when a choice needs a person (pricing, a legal line, a design call), or when the next step needs a secret, a payment account or production access. Write the reason in the progress file.
 
 ## A worked example
 
-A hypothetical three-person startup in Pune wants an agent to build a small expense-splitting app for flatmates overnight: groups, bills in rupees, equal and custom splits, a balances page and a settle-up screen.
+A hypothetical three-person startup in Pune wants an agent to build a small expense-splitting app for flatmates overnight: groups, bills in rupees, equal and custom splits, a balances page and a settle-up screen. Last month one long session said "done" after two hours; suppose the same feature checks later passed 12 of 38 features, for ₹600 of model usage.
 
-**Before the run.** They give a planner agent four sentences about the app. It writes a spec and a feature list: 38 features in JSON, all failing. An initializer session creates the project, a `start.sh` that runs the app, a `progress.md` and the first commit. The team reads the feature list before going further, because a wrong list sends every later session the wrong way.
+**Before the run.** A planner turns four sentences into a spec and 38 features in JSON, all failing. An initializer creates the project, a `start.sh`, a `progress.md` and the first commit. The team reads the feature list first, because a wrong list sends every session the wrong way.
+
+**Testing the evaluator.** They break five features on purpose, including a balance off by ₹1. Suppose the evaluator fails only four: it passed the ₹1 error as "looks right". They add a hard rule ("every amount must match exactly"), rerun, and now it fails all five and passes the correct features.
 
 **The harness settings.** These are the team's choices, not results:
 
 - One feature per session, with a fresh context each time.
-- Each session starts the same way: read `progress.md`, read the last ten commits, pick the next failing feature, start the app, run a quick smoke test.
-- An evaluator agent drives the app with Playwright and checks the feature's steps. Unit tests and the linter must also pass.
-- State is saved to `run_state.json` after every feature.
-- Budget: ₹3,000 for the run. Any feature failing three times stops the run.
-- The agent has no access to real payment keys.
+- Each session reads `progress.md` and the last ten commits, then smoke-tests the app.
+- The evaluator drives the app with Playwright and checks the feature's steps. Unit tests and the linter must also pass.
+- A sub-agent reads long test logs and returns a short summary.
+- State is saved to `run_state.json` after every try.
+- Budget: ₹3,000 for the run and ₹400 per feature, passed into each session as a cap. Any feature failing three times stops the run.
+- A container with network access only to the package registry and the model API, and no real payment keys.
 
-**During the night.** Around the third hour, the laptop running it goes to sleep. When it wakes, the team restarts the script. It reads the state file, skips the features already passing, and carries on with the next one.
+**During the night.** Around hour three the laptop sleeps. On restart the script reads the state file, skips passing features and carries on. Later, "settle up by UPI" fails three times, because a real payment link needs a merchant account the agent cannot have. The run stops with a note in `progress.md`.
 
-Later, the "settle up by UPI" feature fails the evaluator three times, because a real payment link needs a merchant account the agent cannot have. The run stops there with a note in `progress.md` saying what failed and why.
+**In the morning.** The team reads the progress file and git log, not a transcript. They mock the payment link, note it in the spec, and restart from where the run stopped.
 
-**In the morning.** The team reads the progress file and git log, not a long transcript. They see which features pass, which one stopped the run, and the spend so far. They decide to mock the payment link for now, mark that in the spec, and restart the run from where it stopped.
+**Reading the result.** The numbers below are illustrative, not measured, to show how to read such a run.
 
-**How they judge the harness.** They do not trust one overnight run. They keep the feature list and the evaluator's checks, and on later runs compare how many features pass, the cost per passing feature, and how often a person had to step in. They change one harness part at a time, as in the harness engineering lesson.
+| | One long session (last month) | Harness run |
+|---|---|---|
+| Features passing the evaluator | Suppose 12 of 38 | Suppose 35 of 38 |
+| Model spend | Suppose ₹600 | Suppose ₹2,750 |
+| Cost per passing feature | ₹50 | About ₹79 |
+| Times a person had to step in | 0, but it wrongly said "done" | 2 (UPI link, one unclear spec line) |
+
+Each passing feature costs more, but the team gets about three times as many working features and an honest list of what is left. Anthropic's second post shows the same pattern: in its game-maker example a single agent took about 20 minutes and $9, the full harness about 6 hours and $200, for a far more complete app. The team does not trust one night; on later runs it compares these numbers and changes one harness part at a time.
 
 ## Common mistakes
 
 - **One giant session.** The agent runs out of context halfway and leaves half-built work. Use one feature per session.
-- **No feature list.** Without a list of what "done" means, the agent decides it is finished too early.
-- **Letting the agent rewrite the feature list.** It should only change `passes`, never delete or reword features.
-- **Trusting the builder's own testing.** Use a separate evaluator, or at least automated end-to-end tests, before marking a feature passing.
-- **Skipping the start-of-session check.** Building on top of a broken app wastes the whole session.
+- **No feature list, or one the agent may rewrite.** Without a fixed list of what "done" means, the agent decides it is finished too early. It should only change `passes`.
+- **Trusting an untested evaluator.** An evaluator that approves a broken feature is worse than none, because nobody looks again. Test it on planted bugs first.
+- **One overall score instead of hard thresholds.** An average lets a broken form hide behind a nice design, so give each criterion its own bar.
 - **No checkpoints.** A crash at hour four should not mean starting again from hour zero.
-- **Vague commit messages.** "Update files" tells the next session nothing.
-- **No budget or failure limit.** A stuck feature can burn money all night.
-- **Keeping every harness part forever.** Re-test parts like resets and sprints when the model changes.
+- **Checking the budget only between sessions.** One expensive session can blow past the cap. Pass the money left into each session, and cap each feature too.
+- **Repeating side effects on resume.** A restart that sends the confirmation email twice is a bug. Make such steps safe to repeat.
+- **Parallel sessions in one folder.** They overwrite each other's files. Use a worktree and branch per session, and one coordinator for the feature list.
+- **Leaving a run alone with open network and real keys.** Sandbox it, allow only needed hosts, and review the logs before merging.
 
 ## Practice
 
@@ -276,8 +340,8 @@ Read Anthropic's "Effective harnesses for long-running agents", then "Harness de
 1. Pick a small app with 10 to 15 features, such as a to-do list with tags and due dates.
 2. Write the feature list as JSON, every feature failing, each with steps a test can check.
 3. Write a session prompt that reads the progress file and git log, picks one failing feature, starts the app and runs a smoke test first.
-4. Add a check step: Playwright or end-to-end tests that must pass before a feature is marked passing.
-5. Wrap the run in a checkpoint loop like the one above, with a budget and a failure limit. Kill it halfway and confirm it resumes.
-6. Log cost and time per feature, and note every point where the run stopped for a human.
+4. Add an evaluator with Playwright and two or three criteria, each with a hard threshold. Break three features on purpose and tune it until it fails all three.
+5. Wrap the run in a checkpoint loop like the one above, with a run budget, a per-feature cap and a failure limit. Kill it halfway and confirm it resumes.
+6. Run it in a container with limited network access. Log cost and time per feature, and every point where the run stopped for a human.
 
-**You are done when you can** run an agent across several sessions that resumes after a crash, marks features passing only after a check, and stops with a clear note when it needs you.
+**You are done when you can** run an agent across several sessions that resumes after a crash, marks features passing only after a check you have tested, never spends past its cap, and stops with a clear note when it needs you.
