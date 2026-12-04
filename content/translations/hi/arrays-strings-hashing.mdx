@@ -13,11 +13,11 @@ flashcards:
   - q: "Hash map में hash function क्या करता है?"
     a: "वो key को एक number में बदलता है जो तय करता है कि value कहाँ रखी जाएगी, ताकि lookup सीधे वहीं पहुँच जाए।"
   - q: "Collision क्या होता है?"
-    a: "जब दो keys एक ही slot पर hash हो जाएँ। Hash map दोनों को रखता है और keys मिलाकर पहचानता है कि कौन-सी कौन-सी है।"
+    a: "जब दो keys एक ही slot में आ जाएँ। Map असली keys को compare करके पहचानता है कि कौन-सी कौन-सी है। अगर बहुत सारी keys टकराएँ, तो lookup धीरे-धीरे O(n) की तरफ़ गिरता है, इसीलिए वो सिर्फ़ औसतन O(1) होता है।"
   - q: "Hash map two-sum problem को O(n²) से O(n) कैसे बना देता है?"
     a: "Scan करते हुए हर number की position store करते जाओ। हर नए number के लिए O(1) में check करो कि target minus वो number पहले से store है या नहीं।"
-  - q: "कई languages में loop में += से string बनाना slow क्यों होता है?"
-    a: "Strings immutable होती हैं, इसलिए हर += एक नई copy बनाता है। Parts को list में इकट्ठा करो और एक बार join कर दो।"
+  - q: "Loop में += से string बनाना risky क्यों है?"
+    a: "Strings immutable होती हैं, इसलिए कई languages में हर += पूरी string की copy बनाता है: कुल मिलाकर O(n²)। CPython कभी-कभी copy से बच सकता है, पर हमेशा नहीं। Parts को list में इकट्ठा करो और एक बार join कर दो।"
   - q: "collections.Counter क्या करता है?"
     a: "हर item कितनी बार आया, ये गिनता है। अंदर से वो hash map ही use करता है।"
 exercise:
@@ -39,56 +39,113 @@ ask:
 explain_in_interview:
   answer: "रोज़ के code में ज़्यादातर काम arrays, strings और hash maps करते हैं। Array items को memory के एक block में order से रखता है, इसलिए position से पढ़ना O(1) है, पर किसी value को search करना O(n) है। Hash map, जैसे Python का dict या set, key को hash function से गुज़ारकर एक slot चुनता है, इसलिए lookups average में O(1) होते हैं। जैसे, dict से हर city के orders गिनने में एक ही pass लगता है, हर pair की comparison नहीं। Trade-off ये है कि hash map position के हिसाब से कोई order नहीं रखता और तेज़ बने रहने के लिए उसे अच्छा hash function और काफ़ी slots चाहिए।"
   follow_up: "Hash collision क्या है और hash map उसे कैसे संभालता है?"
-  follow_up_answer: "Collision तब होता है जब दो अलग keys एक ही slot में आ जाएँ। Map दोनों को store करता है और सही वाली ढूँढने के लिए असली keys compare करता है। अच्छे hash function और काफ़ी slots के साथ collisions कम रहते हैं और lookups average में O(1) रहते हैं।"
-translated_on: 2026-11-14
+  follow_up_answer: "Collision तब होता है जब दो अलग keys एक ही slot में आ जाएँ। Map सही वाली ढूँढने के लिए असली keys compare करता है। जब table बहुत भर जाती है तो map उसे बड़ा कर लेता है, और अच्छे hash function के साथ collisions कम रहते हैं, इसलिए lookups average में O(1) रहते हैं। अगर बहुत सारी keys टकराएँ, तो lookup O(n) तक गिर सकता है।"
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
-रोज़ के code में तीन structures सबसे ज़्यादा काम करते हैं।
+रोज़ के code में तीन structures ज़्यादातर काम करते हैं।
 
 **Array** items को क्रम से, memory में एक-दूसरे के बगल में रखता है। Python में `list` एक array है। Items बगल-बगल हैं, इसलिए item 5 पढ़ो या item 5 लाख, समय बराबर लगता है। अंत में जोड़ना सस्ता है; सबसे आगे insert करने का मतलब है बाकी सबको खिसकाना।
 
-**String** characters का array है। Python और Java में string एक बार बनने के बाद बदली नहीं जा सकती, इसलिए हर edit एक नई string बनाता है।
+**String** characters का array है। Python और Java में string एक बार बनने के बाद बदली नहीं जा सकती (वो **immutable** होती है), इसलिए हर edit एक नई string बनाता है। Python में "character" का मतलब Unicode **code point** है, जो हमेशा वही एक अक्षर नहीं होता जो पढ़ने वाले को दिखता है। `len("नमस्ते")` 6 है, क्योंकि मात्रा और आधे अक्षर का चिह्न (virama) अलग-अलग code points हैं। ये तब मायने रखता है जब आप हिंदी, तमिल या किसी भी भारतीय भाषा के text को गिनते, काटते या compare करते हो।
 
-**Hash map** key और value के जोड़े रखता है और key से value ढूँढ लेता है, चाहे उसमें कितने भी जोड़े हों, समय लगभग उतना ही लगता है। Python के `dict` और `set` hash maps हैं। गिनना, duplicates हटाना और match करना, इन सबका ये मुख्य tool है।
+**Hash map** key और value के जोड़े रखता है और key से value ढूँढ लेता है, चाहे उसमें कितने भी जोड़े हों, समय लगभग उतना ही लगता है। Python का `dict` एक hash map है; `set` वही idea है, बस सिर्फ़ keys के साथ। गिनना, duplicates हटाना और match करना, इन सबका ये मुख्य tool है।
 
 | | Array (list) | Hash map (dict) |
 |---|---|---|
 | कैसे रखता है | Values numbered slots में: 0 Pune, 1 Goa, 2 Agra, 3 Pune | Key `hash()` से गुज़रकर एक slot पाती है: "Pune" से slot 7, value 1,240 orders |
-| पढ़ना | Position से: O(1) | Key से: औसतन O(1) |
-| Value से ढूँढना | O(n): हर slot check करो | ज़रूरत नहीं: key से lookup करो |
-| क्रम | Position से तय | Position से कोई क्रम नहीं |
+| किसमें अच्छा | क्रम, position से पढ़ना, list का अंत | "क्या ये key यहाँ है?" और "इसकी value क्या है?" |
+| किसमें कमज़ोर | Value ढूँढना, सबसे आगे insert करना | Position से कुछ भी करना; ज़्यादा memory लेता है |
 
 ```flow
 dir: LR
 title: Hash map value कैसे ढूँढता है
-Key: "Pune" -> hash() = 7 -> Slot [7] -> Value: 1,240 orders
+Key: "Pune" -> hash() = 7 -> Slot [7] -> Compare stored key -> Value: 1,240 orders
 ```
 
 ## ये काम कैसे करता है
 
-**Arrays** items को memory के एक ही block में रखते हैं। Computer साधारण हिसाब से निकाल लेता है कि item i कहाँ है, इसीलिए position से पढ़ना O(1) है। किसी value को ढूँढना फिर भी एक-एक item देखने जैसा है, O(n), जब तक array sorted न हो।
+### Arrays
 
-Python lists अपने आप बढ़ती हैं। जब block भर जाता है, Python एक बड़ा block बनाता है और सब कुछ वहाँ copy कर देता है। वो copy O(n) है, पर कभी-कभार ही होती है, इसलिए append औसतन O(1) ही रहता है।
+Array items को memory के एक ही block में रखता है। Computer साधारण हिसाब से (शुरू का address जमा i गुना item का size) निकाल लेता है कि item i कहाँ है, इसीलिए position से पढ़ना O(1) है। किसी value को ढूँढना फिर भी एक-एक item देखने जैसा है, O(n), जब तक array sorted न हो।
 
-**Hash maps** एक **hash function** use करते हैं जो key, जैसे text "Pune", को एक number में बदलता है। वो number अंदर के array में एक slot चुनता है, और value वहीं रखी जाती है। वापस पढ़ने के लिए map key को फिर hash करता है और सीधे उस slot पर पहुँच जाता है। कभी-कभी दो keys एक ही slot पर आ जाती हैं, इसे **collision** कहते हैं; map दोनों रखता है और keys मिलाकर सही वाली ढूँढता है। अच्छे hash function और काफ़ी slots हों, तो lookup, insert और delete औसतन O(1) में होते हैं।
+Python lists अपने आप बढ़ती हैं। जब block भर जाता है, Python एक बड़ा block बनाता है और सब कुछ वहाँ copy कर देता है। वो copy O(n) है, पर कभी-कभार ही होती है, इसलिए append औसतन O(1) ही रहता है। कई operations पर "औसतन" वाले इस idea को **amortised** cost कहते हैं।
 
-Trade-off memory और क्रम का है। Hash map list से ज़्यादा memory लेता है, और वो position से पढ़ने के लिए नहीं बना।
+### Hash maps
 
-| Operation | List (array) | Dict / set (hash map) |
+Hash map एक **hash function** use करता है जो key, जैसे text "Pune", को एक number में बदलता है। वो number अंदर के array में एक slot चुनता है, और value वहीं रखी जाती है। वापस पढ़ने के लिए map key को फिर hash करता है और सीधे उस slot पर पहुँच जाता है।
+
+कभी-कभी दो keys एक ही slot पर आ जाती हैं, इसे **collision** कहते हैं। तब map दूसरे slots या stored entries देखता है और असली keys को compare करता रहता है, जब तक सही वाली न मिल जाए। दो चीज़ें इसे तेज़ रखती हैं:
+
+- **Resizing।** जब table बहुत भर जाती है, map एक बड़ी table बनाता है और हर entry को वहाँ ले जाता है। List के बढ़ने की तरह ये भी O(n) है पर कभी-कभार ही होता है, इसलिए inserts औसतन O(1) रहते हैं।
+- **एक अच्छा hash function**, जो keys को slots में बराबर फैलाता है।
+
+अगर फिर भी बहुत सारी keys टकराएँ, तो हर lookup को उन सबसे compare करना पड़ता है, और **worst case हर lookup पर O(n)** है। इसीलिए सही बात "औसतन O(1)" कहना है। Python string hashes को हर run में अनिश्चित रखता है, जिससे किसी के लिए जानबूझकर ऐसी keys चुनना मुश्किल हो जाता है जो सब एक ही जगह टकराएँ।
+
+Keys **hashable** होनी चाहिए: उनका hash कभी बदलना नहीं चाहिए। Strings, numbers और उनके tuples ठीक हैं। List नहीं, क्योंकि store करने के बाद आप उसे बदल सकते हो और map गलत slot में ढूँढेगा। Python आपको `TypeError: unhashable type: 'list'` देकर रोक देता है।
+
+### Strings
+
+क्योंकि Python strings immutable हैं, `s += "x"` एक नई string बनाता है। कई languages में इसका मतलब हर बार पूरी string की copy है, इसलिए loop में `+=` से लंबी string बनाना O(n²) है। CPython (standard Python) अक्सर copy से बच सकता है, पर Python की अपनी style guide, PEP 8, कहती है कि इस पर भरोसा मत करो। `"".join(pieces)` हमेशा linear है, इसलिए वही use करो।
+
+Text keys को गिनने या match करने से पहले **normalise** करना पड़ता है: spaces हटाओ, case ठीक करो, और भारतीय भाषाओं के text के लिए Unicode को एक standard form में लाओ। दिखने में एक ही अक्षर दो तरह से store हो सकता है। जैसे, क़ (qa) एक code point हो सकता है या क के साथ nukta बिंदु (dot) हो सकता है, और दोनों strings तब तक बराबर नहीं होतीं जब तक आप उन्हें normalise न कर लो:
+
+```python
+import unicodedata
+a = "क़"            # क़ as one code point
+b = "क़"      # क followed by the nukta sign
+a == b                                                     # False
+unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)   # True
+```
+
+कोई एक form चुनो (आम तौर पर NFC) और किसी भी key को dict या set में डालने से पहले उसे लगाओ।
+
+### हर operation का cost
+
+| Operation | List (array) | Dict या set (hash map) |
 |---|---|---|
 | Position से पढ़ना | O(1) | supported नहीं |
-| Value या key ढूँढना | O(n) | औसतन O(1) |
-| अंत में जोड़ना / key insert करना | औसतन O(1) | औसतन O(1) |
-| सबसे आगे insert या delete करना | O(n) | औसतन O(1) |
-| Insertion order रखता है | हाँ | Python 3.7+ में हाँ |
+| Value (list में) या key (dict में) ढूँढना | O(n) | औसतन O(1), worst case O(n) |
+| List के अंत में जोड़ना | O(1) amortised | लागू नहीं |
+| List में सबसे आगे insert या delete करना | O(n) | लागू नहीं |
+| Key insert या delete करना | लागू नहीं | औसतन O(1) |
+| Insertion order रखता है | हाँ | dict: हाँ (Python 3.7+); set: नहीं |
 
-Arrays पर आधारित ज़्यादातर interview problems कुछ ही patterns में आते हैं: **frequency count** (dict में items गिनो), **seen set** (जो देख चुके हो वो याद रखो ताकि repeats पकड़ सको), **complement lookup** (values store करो ताकि "target minus ये" तुरंत check हो जाए) और **grouping** (कोई calculate की हुई key, जैसे sorted letters, को items की list से map करो)।
+### Patterns
+
+Arrays और strings पर आधारित ज़्यादातर interview problems मुट्ठी भर patterns में से एक होते हैं। पहले चार hash map use करते हैं। अगले तीन array patterns हैं जो interviewers इनके साथ पूछते हैं, और आख़िरी वाला hashing का विकल्प है।
+
+| Pattern | Idea | Example problem | Cost |
+|---|---|---|---|
+| Frequency count | Items को dict या `Counter` में गिनो | सबसे common शब्द | O(n) |
+| Seen set | जो देख चुके हो वो याद रखो | पहला दोहराया गया order ID | O(n) |
+| Complement lookup | Values store करो; "target minus ये" check करो | दो orders जिनका जोड़ ₹1,000 हो | O(n) time, O(n) space |
+| Grouping | Calculate की हुई key को list से map करो | Anagrams को उनके sorted letters से group करना | O(n) lookups, और हर key बनाने का cost |
+| Sliding window | दायाँ किनारा बढ़ाओ, rule टूटने पर बायाँ किनारा सिकोड़ो | Text का सबसे लंबा हिस्सा जिसमें कोई अक्षर न दोहराए | O(n) |
+| Prefix sum | Running totals; किसी हिस्से का जोड़ एक total minus दूसरा total है | कितने दिनों के हिस्सों का जोड़ ₹500 है | dict के साथ O(n) |
+| Two pointers | Sorted array में दोनों सिरों से अंदर की तरफ़ चलो | दिए हुए जोड़ वाली pair, थोड़ी extra memory में | O(n log n) sort के बाद O(n) |
+| Sort first | Sort करने से बराबर या मिलते items बगल-बगल आ जाते हैं | थोड़ी extra memory में duplicates ढूँढना | O(n log n) |
+
+Grouping के लिए दो helpers "क्या key अभी तक है?" वाले check से बचाते हैं। `groups.setdefault(key, []).append(word)` key पहली बार आने पर खाली list बना देता है। `collections.defaultdict(list)` हर नई key के लिए यही अपने आप कर देता है।
+
+```flow
+title: कौन-सा tool सही है?
+Position से या क्रम में items चाहिए? -[हाँ]-> List
+Position से या क्रम में items चाहिए? -[नहीं]-> Key से तेज़ lookup चाहिए?
+Key से तेज़ lookup चाहिए? -[हाँ, value के साथ]-> Dict
+Key से तेज़ lookup चाहिए? -[हाँ, सिर्फ़ key]-> Set
+Key से तेज़ lookup चाहिए? -[नहीं, memory कम है]-> Sort करो, फिर two pointers
+```
+
+"Sorting, binary search and two pointers" वाला lesson two pointers और sum windows में और गहराई तक जाता है।
 
 ## एक example से समझो
 
 Rahul interviews की तैयारी कर रहा है और Jaipur की एक छोटी bakery के order data पर practice कर रहा है। उसके पास एक दिन के order amounts की list है, और वो जानना चाहता है कि कोई दो orders मिलकर ठीक ₹1,000 बनाते हैं या नहीं, क्योंकि bakery का उसी price पर एक combo है।
+
+### पहले brute force
 
 सीधा जवाब हर pair try करता है:
 
@@ -101,9 +158,11 @@ def pair_for(amounts, target):
     return None
 ```
 
-ये O(n²) है। 20 orders के लिए ठीक है, 2 लाख के लिए slow।
+ये O(n²) है। 20 orders के लिए ठीक है। 2 लाख orders के साथ ये करीब 2,000 करोड़ pairs हैं, जो बहुत ही ज़्यादा slow है।
 
-Hash map वाला version एक ही बार scan करता है। हर amount के लिए वो पूछता है: क्या मैं वो amount पहले देख चुका हूँ जो ₹1,000 पूरा करेगा?
+### Hash map वाला version
+
+तेज़ version एक ही बार scan करता है। हर amount के लिए वो पूछता है: क्या मैं वो amount पहले देख चुका हूँ जो ₹1,000 पूरा करेगा?
 
 ```python
 def pair_for(amounts, target):
@@ -112,39 +171,100 @@ def pair_for(amounts, target):
         need = target - a
         if need in seen:          # O(1) on average
             return seen[need], i
-        seen[a] = i
+        seen[a] = i               # store only after checking
     return None
 ```
 
-Amounts `[250, 400, 600, 120]` और target 1,000 के साथ: 250 पर उसे 750 चाहिए (देखा नहीं); 400 पर उसे 600 चाहिए (देखा नहीं); 600 पर उसे 400 चाहिए, जो position 1 पर देखा जा चुका है, इसलिए वो `(1, 2)` लौटाता है। एक pass, O(n) time और O(n) space।
+Amounts `[250, 400, 600, 120]` और target 1,000 के साथ: 250 पर उसे 750 चाहिए (देखा नहीं); 400 पर उसे 600 चाहिए (देखा नहीं); 600 पर उसे 400 चाहिए, जो position 1 पर देखा जा चुका है, इसलिए वो `(1, 2)` लौटाता है। एक pass: O(n) time और O(n) extra space।
 
-फिर वो सबसे popular item गिनता है। Sort करने की जगह वो frequency count use करता है:
+### Rahul जो ज़ोर से बोलता है
+
+Interview में बोलकर समझाना code जितना ही मायने रखता है। Rahul का version:
+
+1. "Brute force हर pair check करता है: O(n²) time, O(1) space।"
+2. "हर amount के लिए जो partner चाहिए वो ठीक 1,000 minus वो amount है। अगर मैं जो देख चुका हूँ वो dict में याद रखूँ, तो check औसतन O(1) में होता है।"
+3. "इससे O(n) time मिलता है, पर dict के लिए O(n) extra space लगता है। मैं memory देकर speed ले रहा हूँ।"
+4. "Edge cases: खाली list पर None लौटता है। `[500]` के लिए मैं store करने से पहले check करता हूँ, इसलिए 500 अपने ही साथ pair नहीं बनता। `[500, 500]` के लिए दूसरा 500 पहले वाले को ढूँढ लेता है और `(0, 1)` लौटाता है। अगर कई pairs चलते हैं, तो मैं पहली वाली लौटा देता हूँ जो मिले।"
+5. "अगर memory कम होती, तो मैं sort करके two pointers use कर सकता था: O(n log n) time और चलने के लिए O(1) extra space। पर sort करने से original positions खो जाती हैं, इसलिए मैं indexes की जगह दोनों amounts लौटाता।"
+
+तुलना के लिए, sorted version:
 
 ```python
-from collections import Counter
-items = ["bun", "cake", "bun", "puff", "bun", "cake"]
-Counter(items).most_common(1)   # [('bun', 3)]
+def pair_sorted(amounts, target):
+    a = sorted(amounts)              # O(n log n); positions are lost
+    lo, hi = 0, len(a) - 1
+    while lo < hi:
+        total = a[lo] + a[hi]
+        if total == target:
+            return a[lo], a[hi]
+        if total < target:
+            lo += 1                  # need a bigger sum
+        else:
+            hi -= 1                  # need a smaller sum
+    return None
 ```
 
-`Counter` अंदर से एक dict है: एक pass, O(n)।
+उन्हीं amounts पर ये `(400, 600)` लौटाता है। चलने के लिए इसे O(1) extra memory चाहिए। Python में `sorted` एक copy बनाता है और sort भी अस्थायी memory use कर सकता है, इसलिए असली बचत textbook वाले आँकड़े से कम है।
+
+### String पर sliding window
+
+इसके बाद Rahul एक string problem आज़माता है: किसी string का सबसे लंबा हिस्सा जिसमें कोई character दोहराया न जाए। "bengaluru" में जवाब "bengalur" है, 8 characters। हर substring check करना O(n²) या उससे भी बुरा है। आख़िरी positions के dict वाली window इसे एक ही pass में कर देती है:
+
+```python
+def longest_unique(s):
+    last = {}                  # character -> last position seen
+    start = best = 0
+    for i, ch in enumerate(s):
+        if ch in last and last[ch] >= start:
+            start = last[ch] + 1     # jump past the earlier copy
+        last[ch] = i
+        best = max(best, i - start + 1)
+    return best
+```
+
+`last[ch] >= start` वाला check मायने रखता है: window शुरू होने से पहले देखा गया character window के अंदर का repeat नहीं है। इसके बिना "abba" का जवाब गलत आता है। इसके साथ "abba" का सही जवाब 2 आता है।
+
+### dict के साथ prefix sum
+
+आख़िर में वो गिनता है कि लगातार orders के कितने हिस्सों का जोड़ ठीक ₹500 है। Amounts में ₹100 का एक refund है: `[300, 200, -100, 600, 500]`। जब values negative हो सकती हों, तब sum पर टिकी sliding window फेल हो जाती है, पर running totals और dict फिर भी काम करते हैं। किसी हिस्से का जोड़ अभी का running total minus वो running total है जहाँ हिस्सा शुरू हुआ था:
+
+```python
+def count_runs(amounts, k):
+    seen = {0: 1}              # running total -> how many times seen
+    total = count = 0
+    for a in amounts:
+        total += a
+        count += seen.get(total - k, 0)
+        seen[total] = seen.get(total, 0) + 1
+    return count
+```
+
+ये 3 लौटाता है: `[300, 200]`, `[-100, 600]` और `[500]`। एक pass, O(n)।
 
 ## आम गलतियाँ
 
-**Loop के अंदर list में membership check करना।** `if x in some_list` हर बार O(n) है। n items के loop के अंदर ये O(n²) बन जाता है। पहले उसे set में बदल लो।
+**Loop के अंदर list में membership check करना।** `if x in some_list` हर बार O(n) है। n items के loop के अंदर ये O(n²) बन जाता है, और code में कुछ भी slow नहीं दिखता। List को loop से पहले एक बार set में बदल लो।
 
-**Loop में += से string बनाना।** हर `+=` पूरी string की copy बनाता है। Pieces को list में इकट्ठा करो और एक बार `"".join(pieces)` बुला लो।
+**Loop में += से string बनाना।** कई languages में हर `+=` पूरी string की copy बनाता है, जिससे loop O(n²) हो जाता है। CPython अक्सर copy से बच जाता है, पर हमेशा नहीं, और PyPy जैसे दूसरे Python implementations शायद न बचें। Pieces को list में इकट्ठा करो और एक बार `"".join(pieces)` बुला लो।
 
-**Unhashable keys use करना।** Python में lists dict की key नहीं बन सकतीं, क्योंकि वो बदल सकती हैं। Tuple use करो, या कोई string, जैसे किसी शब्द के sorted letters।
+**Unhashable keys use करना।** List dict की key या set का item नहीं बन सकती, क्योंकि वो बदल सकती है। Tuple use करो, या कोई string, जैसे anagrams के लिए `"".join(sorted(word))`।
 
-**Keys को normalise करना भूल जाना।** "+91 98450 12345" और "9845012345" एक ही customer हैं पर अलग keys हैं। गिनने या match करने से पहले keys साफ़ कर लो।
+**Grouping की गलत key चुनना।** Key उन items के लिए बराबर होनी चाहिए जो साथ आते हैं और उनके लिए अलग जो नहीं आते। `sorted(word)` एक list लौटाता है, इसलिए वो key के तौर पर फेल होता है; `len(word)` से "tap" और "cat" एक group में आ जाते हैं। Key को दो ऐसे items पर test करो जो मिलने चाहिए और दो पर जो नहीं मिलने चाहिए।
 
-**ये मान लेना कि dict हमेशा O(1) है।** वो औसतन O(1) हैं। बहुत खराब hashing हो, या कोई attacker अपनी चुनी keys डाले, तो वो slow हो सकते हैं। Interview में बोलो "O(1) on average"।
+**Keys को normalise करना भूल जाना।** "+91 98450 12345" और "9845012345" एक ही customer हैं पर अलग keys हैं। "Pune" और "pune " भी अलग keys हैं, और एक ही हिंदी शब्द के दो Unicode forms भी। गिनने या match करने से पहले keys को एक ही तरह से साफ़ कर लो।
 
-**List पर loop चलाते हुए उसी को बदलना।** Iterate करते हुए items हटाओगे तो कुछ छूट जाएँगे। उसकी जगह नई list बनाओ।
+**ये मान लेना कि dicts हमेशा O(1) हैं।** वो औसतन O(1) हैं; worst case हर lookup पर O(n) है। Interviews में "औसतन O(1)" बोलो।
+
+**Key बनाने का cost अनदेखा करना।** n शब्दों को sorted letters से group करना सीधा O(n) नहीं है। लंबाई k के शब्द को sort करने का cost O(k log k) है, इसलिए कुल O(n · k log k) है। इसे बोलकर बताओ।
+
+**List पर loop चलाते हुए उसे बदलना।** Iterate करते हुए items हटाने से कुछ छूट जाते हैं। इसकी जगह नई list बनाओ।
+
+**Two-sum में check करने से पहले store करना।** अगर आप current number को उसके partner की खोज से पहले dict में डाल दो, तो target 1,000 के साथ `[500]` में 500 अपने ही साथ pair बन जाता है।
 
 ## Practice करो
 
-1. Watch & learn panel में video lessons देखो और समझो कि hash table keys को कैसे store और find करता है।
+1. Hash table keys को कैसे store करता और ढूँढता है, ये देखने के लिए Watch & learn panel में video lessons देखो।
 2. ऊपर वाला exercise करो।
-3. Project check करो: सबसे common word, एक pass में two-sum और anagram grouping। Anagrams के लिए हर शब्द के sorted letters को dict की key बनाओ।
-4. अपना लिखा कोई भी solution लो जिसमें दो nested loops हैं, और inner loop की जगह dict या set lookup लगाने की कोशिश करो।
+3. Project check करो: सबसे common शब्द, एक pass में two-sum, और anagram grouping। Anagrams के लिए हर शब्द के sorted letters को dict की key बनाओ, और अपने Big-O comment में key बनाने का cost भी शामिल करो।
+4. अपना लिखा कोई भी solution लो जिसमें दो nested loops हैं, और अंदर वाले loop की जगह dict या set lookup लगाने की कोशिश करो। फिर ज़ोर से बोलो कि आपने क्या बदले में दिया: आम तौर पर memory देकर समय बचाना।
+5. `longest_unique` को याद से लिखो और "", "aaaa", "abba" और "bengaluru" पर test करो।
