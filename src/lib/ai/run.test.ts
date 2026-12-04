@@ -104,10 +104,9 @@ describe("runAi (CO-1, SC-5, PV-2)", () => {
     expect(out).toEqual({ data: { answer: "42" }, tier: "free" });
     expect(rpc.mock.calls[0][0]).toBe("ai_reserve");
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_kind: "tutor", p_daily_max: 40, p_month_cap_usd: 20 });
-    // PAY-1: the tutor runs on the fast model, which has no server-side fallback.
-    expect(rpc.mock.calls[1]).toEqual(["ai_record", expect.objectContaining({ p_tokens_in: 1000, p_tokens_out: 100, p_cost_usd: 0.00015 })]);
-    expect(create.mock.calls[0][0]).toMatchObject({ model: "claude-haiku-5-5", output_config: { effort: "low" } });
-    expect(create.mock.calls[0][0]).not.toHaveProperty("fallbacks");
+    // PAY-18: the tutor runs on the main model (Opus 5.5: 1000 x $4 + 100 x $20 per million), with its fallback.
+    expect(rpc.mock.calls[1]).toEqual(["ai_record", expect.objectContaining({ p_tokens_in: 1000, p_tokens_out: 100, p_cost_usd: 0.006 })]);
+    expect(create.mock.calls[0][0]).toMatchObject({ model: "claude-opus-5-5", output_config: { effort: "low" }, fallbacks: "default" });
   });
 
   it("allows 6 calls a minute by default, and a request can ask for more (MB-12 reads picture pages in batches)", async () => {
@@ -133,12 +132,24 @@ describe("runAi (CO-1, SC-5, PV-2)", () => {
     vi.stubEnv("CASHFREE_SECRET_KEY", "secret");
     pastUsage = [{ calls: 1 }];
     rpc.mockResolvedValueOnce({ data: "day", error: null });
-    const res = (await runAi(req)) as Response;
-    // The tutor trial is 2 (PAY-17); one was used on an earlier day, so one is left today.
-    expect(rpc.mock.calls[0][1]).toMatchObject({ p_kind: "tutor", p_daily_max: 1 });
+    const res = (await runAi({ ...req, kind: "grade" })) as Response;
+    // The grading trial is 2 (PAY-17); one was used on an earlier day, so one is left today.
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_kind: "grade", p_daily_max: 1 });
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({ upgrade: "/pricing", error: expect.stringMatching(/last free try/) });
     expect(create).not.toHaveBeenCalled();
+    pastUsage = [];
+  });
+
+  it("gives a free account 5 AI tutor questions every day, whatever it used before (PAY-18)", async () => {
+    vi.stubEnv("PAYMENTS_MODE", "sandbox");
+    vi.stubEnv("CASHFREE_APP_ID", "app");
+    vi.stubEnv("CASHFREE_SECRET_KEY", "secret");
+    pastUsage = [{ calls: 40 }];
+    rpc.mockResolvedValueOnce({ data: "day", error: null });
+    const res = (await runAi(req)) as Response;
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_kind: "tutor", p_daily_max: 5 });
+    expect(await res.json()).toMatchObject({ upgrade: "/pricing", error: expect.stringMatching(/resets at midnight/) });
     pastUsage = [];
   });
 

@@ -71,7 +71,7 @@ export const SITE_GUIDE: GuideEntry[] = [
   },
   {
     t: "Use the AI tools",
-    a: "The AI tools (the AI tutor, interview feedback, resume review and study from your notes) are part of Pro. A free account lets you try each one once or twice (one resume review, one 2-question AI interview); a Pro pass gives a daily allowance.",
+    a: "The AI tools (the AI tutor, interview feedback, resume review and study from your notes) are part of Pro. A free account lets you try each one once or twice (three resume reviews, one 2-question AI interview, 5 AI tutor questions a day); a Pro pass gives a daily allowance.",
     h: "/ai",
   },
   {

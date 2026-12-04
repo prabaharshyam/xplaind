@@ -23,6 +23,6 @@ export async function GET(request: Request) {
     : await admin.from("ai_usage").select("calls").eq("user_id", who.id).eq("day", day).eq("kind", kind).maybeSingle();
   const limit = limitFor(kind, who);
   // PAY-7: a free account sees its whole trial: every use so far, not just today's.
-  const used = (data?.calls ?? 0) + (onTrial(who) ? await usedBefore(admin, who, kind, day) : 0);
-  return json({ show: true, tier: who.tier, trial: onTrial(who), used: Math.min(limit, used), limit }, 200);
+  const used = (data?.calls ?? 0) + (onTrial(who, kind) ? await usedBefore(admin, who, kind, day) : 0);
+  return json({ show: true, tier: who.tier, trial: onTrial(who, kind), used: Math.min(limit, used), limit }, 200);
 }

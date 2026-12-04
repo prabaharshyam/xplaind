@@ -1,5 +1,5 @@
 // CO-1: what AI calls may cost. Pure: no network, no database. The owner set a
-// US$20 monthly cap; per-learner daily caps keep one account from using it up.
+// monthly cap (AI_MONTHLY_CAP_USD, US$90 from 4 Dec 2026); per-learner daily caps keep one account from using it up.
 
 export const AI_KINDS = ["tutor", "grade", "interview", "book", "resume", "notes", "scan", "voice", "voice_end", "voice_plan", "voice_start", "voice_trial"] as const;
 export type AiKind = (typeof AI_KINDS)[number];
@@ -41,11 +41,12 @@ export const DAILY_LIMIT: Record<AiKind, number> = {
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 /**
- * PAY-1: the high-volume helpers (the AI tutor and Ask your notes) run on the fast, low-cost model, so
- * daily allowances stay affordable; reviews and grading keep the strongest model (AI_MODEL).
+ * PAY-1: only the helpers where speed matters more than depth (reading picture pages, end-of-answer
+ * checks) run on the fast model. PAY-18 (2026-12-04, owner): the AI tutor and Ask your notes moved to the
+ * strongest model, like reviews and grading, so the monthly API credit buys better answers.
  */
 export const DEFAULT_FAST_MODEL = "claude-haiku-5-5";
-export const FAST_KINDS: readonly AiKind[] = ["tutor", "notes", "scan", "voice_end"];
+export const FAST_KINDS: readonly AiKind[] = ["scan", "voice_end"];
 
 /**
  * The model for one call: the fast model for FAST_KINDS, otherwise the main model. A route can ask for

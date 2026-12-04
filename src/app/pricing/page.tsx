@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { AI_KINDS, type AiKind } from "@/lib/ai/limits";
 import { activePayments, paymentProvider, proOpen, providerName } from "@/lib/billing/config";
-import { KIND_LABEL, PLANS, TIER_LIMITS, type PlanId, monthlyEquivalentPaise, perDay, rupees, savingPercent } from "@/lib/billing/plans";
+import { FREE_DAILY_KINDS, KIND_LABEL, PLANS, TIER_LIMITS, type PlanId, monthlyEquivalentPaise, perDay, rupees, savingPercent } from "@/lib/billing/plans";
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
@@ -41,7 +41,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when my free tries run out?",
-    a: "Your account can try each AI helper once or twice for free: one resume review, one 2-question AI interview, and two tries of the others. After that, the helper asks you to get Pro. Lessons, roadmaps, videos, practice and projects never need Pro.",
+    a: "Your account can try each AI helper once or twice for free: three resume reviews, one 2-question AI interview, 5 AI tutor questions a day, and two tries of the others. After that, the helper asks you to get Pro. Lessons, roadmaps, videos, practice and projects never need Pro.",
   },
   {
     q: "Do I need Pro for the roadmaps and lessons?",
@@ -366,6 +366,8 @@ export default function PricingPage() {
                       ? "1 free interview of 2 questions"
                       : TIER_LIMITS.free[k] === 0
                         ? "Pro only"
+                        : FREE_DAILY_KINDS.includes(k)
+                          ? `${TIER_LIMITS.free[k]} a day`
                         : `${TIER_LIMITS.free[k]} ${TIER_LIMITS.free[k] === 1 ? "try" : "tries"} in total`}
                   </td>
                   <td className="p-3 md:py-4 font-semibold md:px-6">Up to {TIER_LIMITS.pro[k]} a day</td>

@@ -1,7 +1,7 @@
 import { TRIAL_QUESTIONS } from "@/lib/ai/voice-interview";
 import { describe, expect, it } from "vitest";
 import { DAILY_LIMIT } from "@/lib/ai/limits";
-import { PLANS, TIER_LIMITS, dailyLimit, daysLeft, isPlanId, monthlyEquivalentPaise, newOrderId, perDay, rupees, savingPercent, trialLeftToday } from "./plans";
+import { FREE_DAILY_KINDS, PLANS, TIER_LIMITS, dailyLimit, daysLeft, isPlanId, monthlyEquivalentPaise, newOrderId, perDay, rupees, savingPercent, trialLeftToday } from "./plans";
 
 describe("Pro passes and limits (PAY-1)", () => {
   it("prices the three passes in paise and shows them in rupees", () => {
@@ -25,15 +25,17 @@ describe("Pro passes and limits (PAY-1)", () => {
     }
   });
 
-  it("gives a free account a one-time trial of each AI helper: one resume review, two of the rest (PAY-7, PAY-17)", () => {
+  it("gives a free account a one-time trial of each AI helper: three resume reviews, two of the rest, and 5 tutor questions a day (PAY-7, PAY-17, PAY-18)", () => {
     // Reading pictures in notes (MB-12) and planning from a job description (VI-11) are Pro only. The AI
     // interviewer has its own trial (VI-13), checked below.
     const { scan, voice, voice_end, voice_plan, voice_start, voice_trial, ...trial } = TIER_LIMITS.free;
     expect(scan).toBe(0);
     expect(voice_plan).toBe(0);
     expect([voice, voice_end, voice_start, voice_trial]).toEqual([6, 60, 3, 2]);
-    const { resume, ...rest } = trial;
-    expect(resume).toBe(1);
+    const { resume, tutor, ...rest } = trial;
+    expect(resume).toBe(3);
+    expect(tutor).toBe(5);
+    expect(FREE_DAILY_KINDS).toEqual(["tutor"]);
     for (const n of Object.values(rest)) expect(n).toBe(2);
   });
 
