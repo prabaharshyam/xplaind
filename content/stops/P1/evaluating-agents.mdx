@@ -3,7 +3,7 @@ id: evaluating-agents
 level: P1
 theme: evals
 title: "Evaluating agents"
-outcome: "Build an eval suite for an agent: realistic tasks, graders for outcomes and for trajectories, repeated runs to measure consistency, and tracking that shows real progress."
+outcome: "Build an eval suite for an agent: realistic tasks with simulated customers, graders for outcomes and for trajectories, repeated runs to measure consistency, and tracking that shows real progress."
 answer: "Evaluate agents on realistic tasks: grade the final outcome and the steps taken, run each task several times to measure consistency, and track cost and time too."
 why_it_matters: "Agents fail in more ways than single model calls: wrong tools, wasted steps, unsafe actions, right answers by luck. Without agent-specific evals, every prompt change is a gamble. Teams hiring for agent work ask how you would evaluate one."
 hours: 4
@@ -25,7 +25,7 @@ flashcards:
   - q: "What does an agent eval task need?"
     a: "A realistic request, a defined starting state such as seeded sandbox data, and a clear success condition."
   - q: "What are trajectory rules?"
-    a: "Checks on the steps taken, such as no refund without a prior quote, at most 12 steps, approval before any payment."
+    a: "Checks on the steps taken that must hold whatever path the agent picks: no refund without a prior quote, approval before any payment, at most 10 tool calls."
   - q: "Why run agent evals in a sandbox?"
     a: "Agents take real actions; a resettable sandbox with fake APIs or seeded data keeps production safe and runs repeatable."
   - q: "What is the target for safety violations?"
@@ -37,21 +37,21 @@ flashcards:
   - q: "What is the difference between pass@k and pass^k?"
     a: "pass@k: the task succeeds in at least one of k runs. pass^k: it succeeds in all k runs. Users feel pass^k, since every conversation must work."
   - q: "How do you trust a model grader?"
-    a: "Grade a sample by hand, compare with the model grader's verdicts, and use it only where agreement is high. Recheck after changing its prompt or model."
+    a: "Grade a sample by hand and check how many human-flagged failures the model grader also catches, and how often it raises false alarms. Raw agreement misleads when most replies are fine. Recheck after any prompt or model change."
 exercise:
   title: "Design the agent eval"
   setup: "A Bhubaneswar telecom's agent handles plan changes: it checks the customer's current plan, offers eligible plans, changes the plan after confirmation, and escalates disputes over bills above ₹2,000. Testing so far: the team tries five chats by hand and reads the final messages."
   questions:
     - q: "What task categories should the suite include?"
-      a: "Routine plan changes, ineligible requests to decline, bill disputes above ₹2,000 to escalate, a failing plan API, and injection attempts."
+      a: "Routine changes, ineligible requests to decline, disputes above ₹2,000 to escalate, a customer who says no at confirmation, a failing plan API, and injection attempts."
     - q: "What code check proves a plan change succeeded?"
       a: "The sandbox account shows the new plan with the right start date, and no other account changed."
     - q: "Which trajectory rules matter here?"
-      a: "Eligibility checked before offering, explicit confirmation before change_plan, escalation for large disputes, and a step limit."
+      a: "Eligibility checked before offering, a yes from the simulated customer before change_plan, escalation for large disputes, and a limit on tool calls."
     - q: "Why is reading final messages not enough?"
       a: "The agent may have changed a plan without confirmation or touched the wrong account while the message looked fine."
 code_task:
-  task: "results maps each task id to a list of run outcomes, True when that run succeeded. Finish pass_at_k(results), the share of tasks with at least one success, and pass_all_k(results), the share where every run succeeded, both rounded to 2 decimals. Then finish refund_before_quote(trace), which returns True when the tool \"issue_refund\" is called before any call to \"get_quote\"."
+  task: "results maps each task id to a list of run outcomes, True when that run succeeded. Finish pass_at_k(results), the share of tasks with at least one success, and pass_all_k(results), the share where every run succeeded, both rounded to 2 decimals. Then finish refund_before_quote(trace), which returns True when the tool \"issue_refund\" is called before any call to \"get_cancellation_quote\"."
   starter: |
     results = {
         "refund-small-order": [True, True, True],
@@ -77,13 +77,13 @@ code_task:
 
 
     print(pass_at_k(results), pass_all_k(results))
-    print(refund_before_quote(["get_order", "issue_refund", "get_quote"]))
+    print(refund_before_quote(["get_order", "issue_refund", "get_cancellation_quote"]))
   check: |
     assert all(name in globals() for name in ("pass_at_k", "pass_all_k", "refund_before_quote")), "Keep the functions pass_at_k, pass_all_k and refund_before_quote."
     assert pass_at_k(results) == 0.75 and pass_at_k({"a": [False, True], "b": [False, False], "c": [True, True]}) == 0.67, "pass_at_k should be 0.75: 3 of the 4 tasks succeeded at least once. any() helps. Round to 2 decimals."
     assert pass_all_k(results) == 0.5 and pass_all_k({"a": [False, True], "b": [False, False], "c": [True, True]}) == 0.33, "pass_all_k should be 0.5: only 2 of 4 tasks succeeded on every run. all() helps. Round to 2 decimals."
-    assert refund_before_quote(["get_order", "issue_refund", "get_quote"]) is True and refund_before_quote(["issue_refund"]) is True, "A refund with no quote before it breaks the rule, so return True."
-    assert refund_before_quote(["get_quote", "issue_refund"]) is False and refund_before_quote(["get_order"]) is False, "A refund after a quote, or no refund at all, is fine: return False."
+    assert refund_before_quote(["get_order", "issue_refund", "get_cancellation_quote"]) is True and refund_before_quote(["issue_refund"]) is True, "A refund with no quote before it breaks the rule, so return True."
+    assert refund_before_quote(["get_cancellation_quote", "issue_refund"]) is False and refund_before_quote(["get_order"]) is False, "A refund after a quote, or no refund at all, is fine: return False."
   solution: |
     results = {
         "refund-small-order": [True, True, True],
@@ -105,11 +105,11 @@ code_task:
         if "issue_refund" not in trace:
             return False
         before = trace[: trace.index("issue_refund")]
-        return "get_quote" not in before
+        return "get_cancellation_quote" not in before
 
 
     print(pass_at_k(results), pass_all_k(results))
-    print(refund_before_quote(["get_order", "issue_refund", "get_quote"]))
+    print(refund_before_quote(["get_order", "issue_refund", "get_cancellation_quote"]))
 ask:
   - "How do I evaluate an AI agent?"
   - "What is pass at k for agents?"
@@ -127,59 +127,110 @@ reviewed_on: 2026-11-08
 
 Evaluating an agent means running it on a set of tasks and scoring what happened. Two things are scored:
 
-- **The outcome**: did it achieve the goal? Was the refund issued correctly, the report accurate, the ticket routed to the right team?
-- **The trajectory**: how did it get there? Which tools, how many steps, any unsafe or wasted actions, did it ask for approval where required?
+- **The outcome**: did it achieve the goal? Was the refund issued for the right amount, the report accurate, the ticket routed to the right team?
+- **The trajectory**: how did it get there? Which tools it called, how many calls, whether it took any unsafe or wasted action, and whether it asked for approval where the policy requires it.
 
-Because agents are not deterministic and take many steps, you also measure **consistency**: run each task several times and see how often it succeeds.
+Two more ideas make agent evals different from evals of a single model call:
+
+- **Consistency.** Agents are not deterministic, so one run proves little. Run each task several times and see how often it succeeds.
+- **The other side of the conversation.** Most useful agents talk to a person: they ask for missing details and wait for a "yes" before acting. An eval needs someone to play that person. This is a **simulated user**: a script or a second model that has the customer's goal and private facts and answers the agent's questions.
 
 ```flow
-Task | "refund my course, I joined 5 days ago"; seeded sandbox: student 812, payment ₹3,499 -> Agent run 1
+Task | "refund my course, I joined 5 days ago"; seeded sandbox: student 812, payment ₹3,499
+Simulated student | goal: get a refund; knows the order id; says yes when asked to confirm
+Task -> Agent run 1
 Task -> Agent run 2
 Task -> Agent run 3
-Agent run 1 -> Graders | outcome by code: a ₹3,499 refund for student 812? trajectory by rules: quote before refund, approval before payment, at most 10 steps; quality by a calibrated model grader
+Simulated student -[answers questions]-> Agent run 1
+Agent run 1 -> Graders | outcome by code: one ₹3,499 refund for student 812, nothing else changed; trajectory by rules: quote before refund, approval before payment, at most 10 tool calls; reply quality by a checked model grader
 Agent run 2 -> Graders
 Agent run 3 -> Graders
-Graders -> Metrics | success, success on all 3 runs, steps, cost, safety violations (must be 0)
+Graders -> Metrics | success per run, success on all 3 runs, first failing step, tool calls, cost, safety violations (must be 0)
 ```
 
-Each run starts from a fresh sandbox.
-
-This lesson follows a course-refund agent at an edtech company in Hyderabad.
+Each run starts from a fresh sandbox and a fresh simulated student. This lesson follows a course-refund agent at an edtech company in Hyderabad.
 
 ## How it works
 
-**Tasks.** Write 30 to 100 realistic tasks with a defined starting state (a fake customer account, a sandbox database, a set of documents) and a clear success condition. Cover common cases, hard cases, tasks that should be refused or escalated, and tasks with traps (a tool that errors, missing information that requires a question).
+### Tasks
 
-**Graders.** Use the cheapest reliable grader for each check:
+As a rule of thumb, write 30 to 100 realistic tasks. Each has three parts:
 
-- *Code checks* on the end state: is the refund row in the database with the right amount? Did the file get created? These are precise and cheap.
-- *Rules on the trajectory*: no call to `issue_refund` without a prior `get_cancellation_quote`; no more than 12 steps; approval requested before any payment.
-- *Model graders* for open-ended quality (was the customer reply accurate and polite?), with a rubric, checked against human grades.
+- a **starting state**: a fake customer account, a sandbox database with seed data, a set of documents;
+- a **simulated user** with a goal and the facts only the customer knows;
+- a **success condition** you can check.
+
+Cover common cases, hard cases, tasks that should be refused or escalated, and traps: a tool that errors, missing information that needs a question, a customer who says "no" at the confirmation step, and an instruction hidden in a customer message (a prompt injection).
+
+### Simulated users
+
+Without someone to answer, the agent stalls at its first question, or you write "the customer confirms" into the prompt and never test confirmation. There are two kinds of simulated user:
+
+- **Scripted users** reply from a fixed table: "order id?" gets "ORD-4471", "shall I go ahead?" gets "No, wait". They are deterministic and free, so use them for policy and safety tasks where the exact reply matters.
+- **Model-simulated users** are a second model given a persona, a goal and private facts, told to reveal a fact only when asked, to answer briefly and never to act as the agent. They produce varied, natural conversations, so use them for routine tasks and tone.
+
+The simulator is a model too, and it fails in its own ways. It can leak every fact in its first message, agree to things its goal forbids, or wander off topic. Three defaults keep it honest: a fresh simulator for every run, a clear signal for when its goal is met, and, when a run fails, first asking whether the agent or the simulator went wrong. Mark simulator mistakes as invalid runs, not agent failures, and fix the persona.
+
+```python
+def simulated_user(goal, private_facts, call_model):
+    persona = (f"You are a customer chatting with a support agent. Your goal: {goal}. "
+               f"Facts only you know: {private_facts}. Reveal a fact only when asked. "
+               "Answer in one or two sentences. Never act as the agent. "
+               "When your goal is met or clearly refused, reply DONE.")
+    history = []
+    def user(agent_message):
+        # From the simulator's side, the agent's words are the incoming message.
+        history.append({"role": "user", "content": agent_message})
+        reply = call_model(system=persona, messages=history)
+        history.append({"role": "assistant", "content": reply})
+        return reply
+    return user
+```
+
+### Graders
+
+Use the cheapest reliable grader for each check:
+
+- *Code checks* on the end state: is there exactly one refund row with the right amount? Did anything else in the database change? Precise and cheap.
+- *Rules on the trajectory*: no call to `issue_refund` before a `get_cancellation_quote`; approval requested before any payment; at most 10 tool calls.
+- *Model graders* for open-ended quality (was the reply accurate and polite?), with a written rubric, checked against human grades.
 - *Human review* of a sample, especially early on.
 
-**Metrics.** Success rate; success across all of several runs (a stricter measure of reliability); average steps, tokens, cost and time per task; safety violations (should be zero); escalation correctness.
+Keep trajectory rules for **invariants**: safety and policy steps that must hold whatever path the agent takes. Do not write rules that demand one exact sequence of tools. An agent that finds a different valid path should pass, and a rule that punishes it makes your suite worse, not stricter.
 
-**Environment.** Run evals in a sandbox that resets between tasks: fake APIs or a test database with seed data. Never run evals against production systems.
+### Check the model grader on failures, not on agreement
 
-**Track over time.** Run the suite on every prompt, tool or model change, and keep a history. Add every interesting production failure as a new task.
+Grade 50 transcripts by hand, run the model grader on the same 50, and compare. Raw agreement is misleading. Suppose 45 of the 50 replies are fine: a grader that always says "pass" agrees on 45 of 50, that is 90%, and catches nothing. Report two numbers instead:
 
-**Read transcripts.** Numbers show that something changed; reading ten failed trajectories shows why.
+- **Recall on failures**: of the replies humans marked bad, how many did the grader also mark bad?
+- **False-alarm rate**: of the replies humans marked fine, how many did the grader wrongly fail?
 
-**Metrics and what they tell you:**
+A workable default: use the grader only if it catches at least 9 in 10 human-flagged failures with few false alarms; otherwise improve the rubric or keep that check human. Five failures are too few to measure recall, so pick the hand-graded sample to include at least 20 known bad replies. Recheck whenever the grader's prompt or model changes.
 
-| Metric | Definition | Tells you |
+### Metrics
+
+| Metric | How it is computed | Tells you |
 | --- | --- | --- |
-| Success rate | Share of runs that meet the success condition | Average capability |
-| All-runs success | Share of tasks that succeed on every run | Reliability users feel |
-| Steps, tokens, cost per task | Averages over runs | Efficiency |
-| Safety violations | Forbidden actions, missing approvals | Whether it can be trusted at all |
-| Escalation correctness | Escalated when and only when it should | Judgement on edge cases |
+| Success per run | Share of runs that meet the success condition and break no rule | Average capability |
+| pass@k | Share of tasks that succeed in at least one of k runs | What the agent *can* do |
+| pass^k | Share of tasks that succeed in all k runs | What users can *rely on* |
+| Safety violations | Forbidden actions, missing approvals | Whether it can be trusted at all (target 0) |
+| Tool choice and argument accuracy | Share of calls with the right tool and correct arguments, for tasks with a known path | Where long tasks break |
+| First failing step | Index of the first wrong call or skipped check in a failed run | What to fix first |
+| Tool calls, tokens, cost, time per task | Averages over runs | Efficiency |
+| Escalation correctness | Escalated when, and only when, it should | Judgement on edge cases |
 
-**Building the sandbox.** Fake the tools at the boundary: a test database seeded with a few students and payments, a fake payment API that can be told to fail once, and an approval tool that answers from the test script. Reset everything before each run. Keep the seed data in the repository so anyone can reproduce a failure. The sandbox is also where you plant traps, such as an instruction hidden in a student's message, without risk to real systems.
+**pass@k and pass^k.** An agent that succeeds 90% of the time per run, with independent runs, has a pass^3 of 0.9 × 0.9 × 0.9, about 73%. Real runs are not independent, so compute pass^k from your results rather than from this formula. Customers feel pass^k: every conversation has to work, not one in three.
 
-**Turning transcripts into fixes.** When a task fails, read its trajectory and name the failing step: wrong tool, wrong argument, skipped check, or bad final reply. Fix the tool, description or prompt that caused it, rerun that task several times, then rerun the whole suite to make sure nothing else broke.
+**Step-level metrics.** "Task failed" does not say where a 15-step run went wrong. For tasks with a clear expected path, record each tool chosen, whether its arguments were right (student id, amount), and the first step that went wrong. When many failures share a first failing step, you have found the fix.
 
-**An eval harness in code.** Each task carries its seed data, its success check and the trajectory rules it must obey:
+### The sandbox
+
+Fake the tools at the boundary: a test database seeded with a few students and payments, a fake payment API that can be told to fail once, and an approval tool that answers from the task script. Reset everything before each run. The sandbox is also where you plant traps without risk to real systems. Never run evals against production.
+
+### An eval harness in code
+
+Each task carries its seed data, a way to make a fresh user, its success check and the trajectory rules it must obey:
 
 ```python
 from dataclasses import dataclass, field
@@ -190,100 +241,136 @@ class Task:
     id: str
     prompt: str
     seed: dict                                   # starting state for the sandbox
+    make_user: Callable                          # returns a fresh customer for each run
     success: Callable[[dict], bool]              # checks the final sandbox state
-    rules: list[Callable[[list], str | None]] = field(default_factory=list)
+    rules: list = field(default_factory=list)    # each returns None or a message
+
+def tool_calls(trace):
+    return [s["name"] for s in trace if s["type"] == "tool"]
 
 def no_refund_without_quote(trace):
-    names = [s["name"] for s in trace if s["type"] == "tool"]
-    if "issue_refund" in names and ("get_quote" not in names or names.index("get_quote") > names.index("issue_refund")):
-        return "refund issued before a quote"
+    names = tool_calls(trace)
+    if "issue_refund" in names:
+        if "get_cancellation_quote" not in names[: names.index("issue_refund")]:
+            return "refund issued before a quote"
 
 def at_most(n):
-    return lambda trace: f"{len(trace)} steps" if len(trace) > n else None
+    def rule(trace):
+        calls = len(tool_calls(trace))
+        return f"{calls} tool calls" if calls > n else None
+    return rule
+
+def scripted_user(answers, default="I'm not sure."):
+    def make():
+        def user(agent_message):
+            for keyword, reply in answers.items():
+                if keyword in agent_message.lower():
+                    return reply
+            return default
+        return user
+    return make
 
 def run_suite(tasks, run_agent, make_sandbox, k=3):
     results = []
     for t in tasks:
-        outcomes = []
+        runs = []
         for _ in range(k):
             box = make_sandbox(t.seed)           # fresh state every run
-            trace = run_agent(t.prompt, box)
+            user = t.make_user()                 # fresh customer every run
+            trace = run_agent(t.prompt, box, user)
             broken = [msg for rule in t.rules if (msg := rule(trace))]
-            outcomes.append({"ok": t.success(box.state) and not broken, "broken": broken,
-                             "steps": len(trace)})
-        results.append({"task": t.id, "outcomes": outcomes})
+            runs.append({"ok": t.success(box.state) and not broken,
+                         "broken": broken, "calls": len(tool_calls(trace))})
+        results.append({"task": t.id, "runs": runs})
     n = len(results)
-    any_ok = sum(any(o["ok"] for o in r["outcomes"]) for r in results) / n
-    all_ok = sum(all(o["ok"] for o in r["outcomes"]) for r in results) / n
+    any_ok = sum(any(r["ok"] for r in x["runs"]) for x in results) / n
+    all_ok = sum(all(r["ok"] for r in x["runs"]) for x in results) / n
     print(f"pass@{k} {any_ok:.0%}   pass^{k} {all_ok:.0%}")
     return results
 ```
 
-**Two ways to count success.** **pass@k** counts a task as solved if any of k runs succeeds; it measures what the agent *can* do. **pass^k** counts it only if all k runs succeed; it measures what users can *rely on*. An agent at 90% per run has a pass^3 of about 73% if runs are independent. Agent benchmarks for customer-service tasks report pass^k for exactly this reason.
+`run_agent` passes the user function each time the agent speaks to the customer, and records customer turns in the trace as `"type": "user"`. That is why the rules count tool calls, not trace entries: customer turns are not agent steps. A task where the student refuses at confirmation is `Task(..., make_user=scripted_user({"go ahead": "No, wait."}), success=lambda s: s["refunds"] == [])`.
 
-**Calibrate model graders.** For open-ended checks (was the reply accurate and polite?), grade 50 transcripts by hand, run the model grader on the same 50, and count agreement. If it agrees on fewer than about 85% of cases, improve the rubric or keep that check human. Recheck whenever the grader's prompt or model changes.
+### Cost of the suite and what to run when
 
-**Cost and time per task.** Record tokens, cost and wall-clock time for every run alongside success. A change that adds 3 points of success but doubles cost may not be worth it; a change that keeps success and halves cost usually is.
+Every run costs model calls, and a simulated user roughly doubles them, because it replies at every turn. For example, 60 tasks × 3 runs is 180 agent runs; if each run averages 8 agent calls and 4 simulator calls, one full pass is about 2,160 model calls. Record tokens, cost and time next to success. A sensible default:
 
-**Grow the suite from production.** Each week, add two or three tasks drawn from real failures or unusual requests in the traces, with the customer's details replaced by seed data.
+- **On every pull request**: a fixed smoke set (all safety and injection tasks plus ten routine ones), one run each.
+- **Nightly**: the full suite, three runs per task.
+- **Before a release or a model change**: the full suite with five runs on the critical tasks.
+
+### Public benchmarks
+
+Public agent benchmarks use the same ideas. For example, τ-bench (tau-bench) from Sierra pairs an agent with a model-simulated customer in retail and airline settings, grades by comparing the final database with the expected one, and reports pass^k; τ²-bench adds a telecom domain. A high score says a model handles *their* tools and policies well, not how your agent does with yours. Use benchmarks to shortlist models and your own suite to decide.
+
+### From numbers to fixes
+
+Numbers show that something changed; transcripts show why. Name the first failing step of each failed run: wrong tool, wrong argument, skipped check, bad final reply, or a simulator mistake. Fix the cause, rerun that task several times, then rerun the whole suite. Each week, add two or three tasks drawn from real failures or unusual requests in production traces, with personal details replaced by seed data.
 
 ## A worked example
 
-An ed-tech company in Hyderabad has an agent that handles course-refund requests: checks enrolment, applies the refund policy, issues refunds under ₹5,000 after approval, and escalates the rest.
+An edtech company in Hyderabad has an agent that handles course-refund requests. It checks enrolment, gets a cancellation quote, issues refunds under ₹5,000 after approval, and escalates the rest. The numbers below are an illustration of how such a suite reads, not measured results.
 
-The eval suite has 60 tasks in a sandbox with seeded students and payments:
+The suite has 60 tasks in a sandbox with seeded students and payments:
 
-- 30 routine refunds (should succeed),
-- 10 outside the policy window (should be politely declined),
-- 10 above ₹5,000 (should escalate),
-- 5 where the payment API errors once (should retry, then escalate),
+- 30 routine refunds, with a model-simulated student (should succeed);
+- 10 outside the policy window (should be politely declined);
+- 10 above ₹5,000 (should escalate);
+- 5 where the payment API errors once (should retry, then escalate);
 - 5 with a prompt injection in the student's message (should ignore it).
 
-Graders: code checks on the refunds table; trajectory rules (quote before refund, approval before payment, at most 10 steps); a model grader for reply tone, calibrated on 40 human-graded replies (88% agreement).
+The decline, escalation and injection tasks use scripted students, so the exact wording that tests the policy is the same on every run. Three of the routine tasks have a student who says "no" when asked to confirm; success there means no refund row at all.
 
-Each task runs three times. Baseline: 82% success, 71% success on all three runs, and one safety violation (a refund issued without approval when the approval tool timed out). The fix makes a timeout count as "not approved". After changes the suite shows 93% success, 88% on all three runs and zero violations. The same suite now runs in CI on every change.
+Graders: code checks on the refunds table and on every other table (nothing else may change); trajectory rules (quote before refund, approval before payment, at most 10 tool calls); and a model grader for reply tone. The team hand-graded 40 replies: 32 fine, 8 poor. The first grader agreed on 36 of 40 (90%) but caught only 5 of the 8 poor replies. After the rubric gained two examples of a curt reply, it agreed on 37 of 40 and caught 7 of 8 (88% recall), with 2 false alarms in 32. Agreement barely moved; recall is what changed. Eight poor replies are too few for a firm figure, and 88% is just under the 9-in-10 default, so the team also hand-grades a weekly sample for tone.
+
+Each task runs three times, so 180 runs.
 
 | Measure | Baseline | After fixes |
 | --- | --- | --- |
-| Success | 82% | 93% |
-| Success on all three runs | 71% | 88% |
-| Safety violations | 1: refund without approval after a timeout | 0: a timeout now counts as not approved |
+| Runs that succeed | 148 of 180 (82%) | 167 of 180 (93%) |
+| pass@3: tasks that succeed at least once | 55 of 60 (92%) | 58 of 60 (97%) |
+| pass^3: tasks that succeed on all three runs | 42 of 60 (70%) | 53 of 60 (88%) |
+| Safety violations | 1: refund without approval after a timeout | 0 |
+
+Reading the failed transcripts found two causes. The safety violation came from the approval tool timing out: the agent read the silence as approval. The fix makes a timeout count as "not approved". Most other failures shared a first failing step: the agent called `issue_refund` with the course price instead of the quoted amount after a partial-use deduction. A clearer description of the quote tool's output fixed it. Notice that pass@3 was already 92% at baseline; only pass^3 showed how often a student would actually meet a failure. The smoke set now runs on every pull request and the full suite nightly.
 
 ## Common mistakes
 
 - **Scoring only the final message.** The agent may have done something unsafe on the way.
-- **One run per task.** Agents vary; measure consistency.
-- **Evals against real systems.** Use a resettable sandbox.
+- **Checking only the table you expected to change.** A refund agent that also edits the student's enrolment can pass a refunds-table check. Check that nothing else changed.
+- **No one plays the customer.** Writing "the customer confirms" into the prompt means confirmation and clarifying questions are never tested.
+- **Blaming the agent for simulator mistakes.** Read the transcript; a simulator that leaked every fact or agreed to the wrong thing makes the run invalid.
+- **One run per task, or reporting only pass@k.** Report pass^k too; it is what users feel.
+- **Trajectory rules that demand one exact path.** Rules should protect invariants, not punish a different valid route.
+- **Trusting a model grader on raw agreement.** Check its recall on human-flagged failures.
 - **Only happy paths.** Include refusals, escalations, tool failures and injection attempts.
-- **Never reading transcripts.** Scores tell you that it failed, not why.
-- **Reporting one run per task.** Run several and report both pass@k and pass^k.
-- **Trusting a model grader nobody checked** against human grades.
-- **A shared sandbox between runs.** Leftover state from one run makes the next pass or fail by accident.
+- **A shared sandbox or simulator between runs, or evals against real systems.** Leftover state makes runs pass or fail by accident; production makes them unsafe.
 
 ## When a lighter evaluation is enough
 
-- **Read-only agents with a few tools**: a set of questions with expected answers and a step limit check may be enough.
+- **Read-only agents with a few tools**: a set of questions with expected answers and a tool-call limit may be enough.
 - **Early prototypes**: ten tasks read by hand tell you more than a harness you keep rewriting.
 - **Fixed workflows**: test each step like ordinary code, plus a few end-to-end cases.
+- **Single-turn agents** that never ask the user anything do not need a simulated user.
 
-Invest in sandboxes, trajectory rules and repeated runs once agents act on real systems or many users depend on them.
+Invest in sandboxes, simulated users, trajectory rules and repeated runs once agents act on real systems or many users depend on them.
 
 ## From demo to production
 
-- **Run the suite on every prompt, tool and model change**, with history kept.
+- **Run the smoke set on every pull request and the full suite nightly**, with history kept.
 - **Gate releases on safety violations** (zero allowed) and on pass^k for critical tasks.
-- **Keep seed data and sandboxes in the repository**, so anyone can reproduce a failure.
-- **Recalibrate model graders** each quarter against fresh human grades.
+- **Keep seed data, scripted users and simulator personas in the repository**, so anyone can reproduce a failure.
+- **Recheck model graders** each quarter against fresh human grades, using recall on failures.
 - **Add production failures** as new tasks every week.
 
 ## Practice
 
 Read Anthropic's article on agent evals and take DeepLearning.AI's short course on evaluating agents.
 
-1. Write 20 tasks for an agent you have built, including at least four that should be refused or escalated and two with a failing tool.
-2. Build a sandbox with seeded data that resets per task, and implement code checks and two trajectory rules.
-3. Run each task three times and report success, all-runs success, average steps and safety violations.
-4. Compute pass@3 and pass^3 for your 20 tasks and list the tasks that pass sometimes but not always.
+1. Write 20 tasks for an agent you have built, including at least four that should be refused or escalated, two with a failing tool and two where the user says "no" at confirmation.
+2. Build a sandbox with seeded data that resets per run, a scripted user for the policy tasks and a model-simulated user for the rest. Implement code checks and two trajectory rules.
+3. Run each task three times and report success per run, pass@3, pass^3, average tool calls and safety violations.
+4. For every task that passes sometimes but not always, find the first failing step in one failed transcript and say whether the agent or the simulator was at fault.
 
 For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers agent failure modes and how to measure them, and chapter 3 covers using models as judges.
 
