@@ -3,9 +3,9 @@ id: sql-for-engineers
 level: B3
 theme: data
 title: "SQL for engineers"
-outcome: "Answer real business questions in SQL with joins, GROUP BY, window functions and indexes, and read a slow query's plan."
-answer: "Engineers use SQL to join tables, group and count with GROUP BY, rank rows with window functions, and speed up slow queries with the right indexes."
-why_it_matters: "Every client keeps its truth in a database. Before any AI work you will need to pull the data, check it and measure the baseline. Engineers who can write a window function and spot a missing index earn trust in the first week."
+outcome: "Answer real business questions in SQL with joins, GROUP BY, CTEs, window functions and indexes, handle NULLs correctly, and read a slow query's plan."
+answer: "Engineers use SQL to join tables, group and count with GROUP BY, rank rows with window functions, handle NULLs safely, and speed up slow queries with the right indexes."
+why_it_matters: "Every client keeps its truth in a database. Before any AI work you will need to pull the data, check it and measure the baseline. Engineers who get NULLs right, write a window function and spot a missing index earn trust in the first week."
 hours: 5
 gap_tags: []
 primary_resource: sqlbolt
@@ -18,9 +18,9 @@ check:
   question_ids: [sql-for-engineers-1, sql-for-engineers-2, sql-for-engineers-3]
 flashcards:
   - q: "What is the difference between an inner join and a left join?"
-    a: "An inner join keeps only rows that match on both sides. A left join keeps every row from the left table and leaves blanks where the right has no match."
-  - q: "How do you find customers who have never ordered?"
-    a: "LEFT JOIN customers to orders, then keep rows WHERE orders.id IS NULL."
+    a: "An inner join keeps only rows that match on both sides. A left join keeps every row from the left table and fills the right table's columns with NULL where nothing matches."
+  - q: "How do NULLs behave in aggregates?"
+    a: "COUNT(*) counts every row, but COUNT(col), SUM, AVG, MIN, MAX and percentiles skip NULLs. An average of resolution times silently leaves out cases that are still open."
   - q: "What is the difference between WHERE and HAVING?"
     a: "WHERE filters rows before grouping. HAVING filters groups after GROUP BY, for example HAVING COUNT(*) > 5."
   - q: "What is the difference between GROUP BY and a window function?"
@@ -29,22 +29,22 @@ flashcards:
     a: "Numbers each customer's rows in time order, starting at 1, so you can pick each customer's first row."
   - q: "What does LAG do?"
     a: "Returns a value from the previous row in the window, such as the previous order date, so you can compare row to row."
-  - q: "What is an index?"
-    a: "A structure that lets the database jump to matching rows instead of reading every row. It speeds up reads and slightly slows writes."
+  - q: "When does an index help?"
+    a: "When the filter or join keeps a small share of the table's rows. If the query reads most of the table, a sequential scan is cheaper and the database ignores the index."
   - q: "What does EXPLAIN ANALYZE show?"
-    a: "How the database actually ran a query: whether it used an index or scanned the whole table, and how long each step took."
+    a: "It runs the query and shows the actual plan: index or full scan, rows kept and removed at each step, and time taken. It really executes, so wrap writes in a transaction and roll back."
 exercise:
   title: "Spot the bug in each query"
-  setup: "A Chennai grocery app has tables customers(id, city), orders(id, customer_id, total, created_at) and order_items(id, order_id, sku, qty). Four queries from a new analyst: (A) SUM(o.total) after joining orders to order_items, grouped by city. (B) A report of order counts per customer using an inner join from customers to orders, meant to include customers with zero orders. (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city. (D) A query filtering orders by created_at that takes 50 seconds on 40 million rows."
+  setup: "A Chennai grocery app has tables customers(id, city), orders(id, customer_id, total, created_at) and order_items(id, order_id, sku, qty). Four queries from a new analyst: (A) SUM(o.total) after joining orders to order_items, grouped by city. (B) A report of order counts per customer using an inner join from customers to orders, meant to include customers with zero orders. (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city. (D) A query that fetches one day of orders by created_at and takes 50 seconds on 40 million rows."
   questions:
     - q: "Why is total sales in (A) too high?"
-      a: "Each order is repeated once per item after the join, so its total is added several times. Sum totals from orders alone, or aggregate items before joining."
+      a: "Each order is repeated once per item after the join, so its total is added several times. Sum totals from orders alone, or aggregate items per order before joining."
     - q: "What is wrong with (B)?"
-      a: "An inner join drops customers with no orders. Use LEFT JOIN and COUNT(o.id), which counts zero for them."
+      a: "An inner join drops customers with no orders. Use LEFT JOIN and COUNT(o.id), which counts zero for them. Keep any condition on orders in the ON clause, not in WHERE."
     - q: "How do you fix (C)?"
-      a: "Move the condition to HAVING COUNT(*) > 100, after GROUP BY city. WHERE cannot use aggregates."
+      a: "Move the condition to HAVING COUNT(*) > 100, after GROUP BY city. WHERE runs before grouping, so it cannot use aggregates."
     - q: "How do you investigate and speed up (D)?"
-      a: "Run EXPLAIN ANALYZE to confirm a full table scan, then add an index on orders(created_at) and check the plan and time again."
+      a: "Run EXPLAIN ANALYZE to confirm a sequential scan that removes almost every row. One day is a tiny share, so an index on orders(created_at) fits. Add it and check the plan again."
 code_task:
   task: "Write two SQL queries. REFUNDS_PER_CITY returns (city, refunds) for each city with refunds, most refunds first: join refunds to orders to customers and GROUP BY city. NEVER_ORDERED returns the ids of customers with no orders, using a LEFT JOIN."
   starter: |
@@ -126,23 +126,24 @@ Almost every company you will work with keeps its customers, orders, tickets and
 - **measure the baseline** before you build: "how long do refunds take today?";
 - **check whether the system helped** after it ships.
 
-Four ideas cover most of this work:
+Four ideas cover most of this work, and one trap sits under all of them:
 
 | Idea | What it does | Typical use |
 | --- | --- | --- |
 | **Joins** | Combine tables on a matching column | Orders with their customers' cities |
 | **GROUP BY** | One row per group, with totals or averages | Refunds per city |
 | **Window functions** | Calculate across related rows, keeping every row | Each customer's first ticket; moving averages |
-| **Indexes** | Make lookups fast | Turning a 40-second query into 2 seconds |
+| **Indexes** | Let the database jump to the rows it needs | A slow date filter on a huge table |
+| **NULL** (the trap) | Marks a missing or unknown value | A refund that is not resolved yet |
 
 ```flow
 dir: LR
 title: Joined on matching ids to answer "refunds per city"
-refunds | id, order_id, created_at -[order_id = orders.id]-> orders | id, customer_id
+refunds | id, order_id, created_at, resolved_at -[order_id = orders.id]-> orders | id, customer_id
 orders -[customer_id = customers.id]-> customers | id, city
 ```
 
-This lesson follows a food delivery company in Hyderabad as you measure its refund baseline before building an AI assistant. By the end you will answer business questions with joins, grouping and window functions, and speed up a slow query.
+This lesson follows a food delivery company in Hyderabad as you measure its refund baseline before building an AI assistant. The SQL is PostgreSQL; most of it works in MySQL and SQL Server with small changes.
 
 ## How it works
 
@@ -153,28 +154,78 @@ A join combines tables on a matching column.
 | Join | Keeps | Use for |
 | --- | --- | --- |
 | `JOIN` (inner) | Only rows that match on both sides | Orders that have a customer |
-| `LEFT JOIN` | Every row from the left table; blanks where the right has no match | Customers with no orders; tickets with no reply |
+| `LEFT JOIN` | Every row from the left table; the right table's columns are NULL where nothing matches | Customers with no orders; tickets with no reply |
 
 ```sql
--- customers who have never ordered
+-- customers who have never ordered (an "anti-join")
 SELECT c.id, c.city
 FROM customers c
 LEFT JOIN orders o ON o.customer_id = c.id
 WHERE o.id IS NULL;
 ```
 
-### GROUP BY
+**The rule for LEFT JOIN.** Put conditions on the right-hand table in the `ON` clause, not in `WHERE`. Suppose you want every Pune customer with a count of their *delivered* orders:
+
+```sql
+-- Wrong: customers with no delivered order vanish,
+-- because o.status is NULL for them and NULL = 'delivered' is not true
+SELECT c.id, COUNT(o.id)
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.status = 'delivered'
+GROUP BY c.id;
+
+-- Right: the filter decides which orders match; every customer stays
+SELECT c.id, COUNT(o.id)
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'delivered'
+GROUP BY c.id;
+```
+
+The first query quietly behaves like an inner join. The second gives 0 for customers with no delivered orders.
+
+**Fan-out.** When one row on the left matches many on the right, the left row is repeated once per match. Join orders to order items and every order total appears once per item, so `SUM(o.total)` is inflated. Aggregate at the right level first (items per order), then join.
+
+### NULL: the value that is not a value
+
+`NULL` means "unknown" or "not there yet". It follows rules that surprise almost everyone at first:
+
+- **Comparisons with NULL are never true.** `NULL = NULL` is not true, and neither is `resolved_at > '2026-07-01'` when `resolved_at` is NULL. Test with `IS NULL` and `IS NOT NULL`.
+- **Aggregates skip NULLs.** `COUNT(*)` counts rows; `COUNT(resolved_at)` counts only non-NULL values. `AVG`, `SUM`, `MIN`, `MAX` and percentiles all ignore NULLs.
+- **`NOT IN` with a NULL returns nothing.** `WHERE id NOT IN (SELECT customer_id FROM orders)` returns zero rows if any `customer_id` is NULL. Use `NOT EXISTS` or the LEFT JOIN pattern above.
+
+The second rule matters most for baselines. If a refund is still open, its `resolved_at` is NULL, so it drops out of `AVG(resolved_at - created_at)`. The slowest cases vanish, and the average looks better than reality. Always report how many rows each number is based on.
+
+### GROUP BY and HAVING
 
 `GROUP BY` collapses rows into one row per group and computes aggregates: `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`. Filter rows **before** grouping with `WHERE`; filter groups **after** with `HAVING`:
 
 ```sql
-SELECT city, COUNT(*) AS refunds
-FROM refunds r JOIN orders o ON o.id = r.order_id
+SELECT c.city, COUNT(*) AS refunds
+FROM refunds r
+JOIN orders o    ON o.id = r.order_id
 JOIN customers c ON c.id = o.customer_id
-WHERE r.created_at >= DATE '2026-07-01'
-GROUP BY city
+WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+GROUP BY c.city
 HAVING COUNT(*) > 100;
 ```
+
+**Time zones.** Timestamps are usually stored as `timestamptz`, which PostgreSQL keeps in UTC. A bare `DATE '2026-07-01'` is read in the session's time zone, often UTC, so "1 July" starts at 5:30 am in India and the first five and a half hours of 1 July in IST land in June. Write the zone into the boundary, as above. To count per Indian calendar day, group by `(r.created_at AT TIME ZONE 'Asia/Kolkata')::date`.
+
+### CTEs: name each step
+
+A long query is easier to read and check when you name each step with `WITH`. These named steps are called **common table expressions (CTEs)**:
+
+```sql
+WITH july_refunds AS (
+  SELECT r.*
+  FROM refunds r
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+)
+SELECT COUNT(*) FROM july_refunds;
+```
+
+You can run each step on its own while you build the query, which makes mistakes such as fan-out easy to spot. Since PostgreSQL 12, a simple CTE that is used once is folded into the main query, so it does not slow anything down.
 
 ### Window functions
 
@@ -185,76 +236,181 @@ Window functions calculate across related rows **without** collapsing them:
 | `ROW_NUMBER()` | `OVER (PARTITION BY customer_id ORDER BY created_at)` | 1, 2, 3 for each customer's rows in time order |
 | `LAG(col)` | `OVER (PARTITION BY customer_id ORDER BY created_at)` | The previous row's value, for row-to-row comparison |
 | `SUM(col)` | `OVER (ORDER BY day)` | A running total |
-| `AVG(col)` | `OVER (ORDER BY day ROWS 6 PRECEDING)` | A seven-day moving average |
+| `AVG(col)` | `OVER (ORDER BY day RANGE BETWEEN INTERVAL '6 days' PRECEDING AND CURRENT ROW)` | An average over the last seven calendar days |
 
 `PARTITION BY` splits rows into groups, like `GROUP BY`, but every row stays in the result.
 
+**Rows are not days.** `ROWS 6 PRECEDING` means "the previous six rows". That is seven days only if there is exactly one row per day. Aggregate to one row per day first. The `RANGE ... INTERVAL '6 days'` frame above fixes the date span, but a day with no rows is simply missing, not counted as zero. If quiet days should count as zero, build the full list of days with `generate_series` and LEFT JOIN your daily counts to it.
+
 ### Indexes and query plans
 
-Without an index, the database reads every row to find matches: a **sequential scan**. An index on `refunds(created_at)` lets it jump straight to the right rows.
+Without an index, the database reads every row to find matches: a **sequential scan**. A B-tree index on `refunds(created_at)` keeps the dates in sorted order, so the database can jump to 1 July and read forward.
 
 ```flow
 dir: LR
-title: Finding July's refunds among 30 million rows
-No index -> Read all 30,000,000 rows, keep 2,000,000 -> 40 s
-Index on created_at -> Jump to 1 July, read forward -> 2 s
+title: Illustrative timings for one quarter of refunds in a 30 million row table
+No index -> Read all 30,000,000 rows, keep about 600,000 -> About 40 s
+Index on created_at -> Jump to 1 July, read about 600,000 -> About 2 s
 ```
 
-Indexes speed up reads and slow down writes a little, so add them for the columns you filter and join on most. Put `EXPLAIN ANALYZE` in front of a query, which runs it, to see whether the database used an index or scanned the whole table, and how long each step took.
+The gain depends on **selectivity**: the share of rows the filter keeps.
+
+| Filter keeps | What PostgreSQL usually picks | Index helps? |
+| --- | --- | --- |
+| A tiny share (one day out of a year) | Index scan | A lot |
+| A modest share (one month out of a year) | Bitmap index scan, then read those table pages | Often |
+| Most of the table | Sequential scan, even if an index exists | No |
+
+There is no fixed cut-off percentage; it depends on row size and how the rows sit on disk. So measure: run `EXPLAIN ANALYZE` before and after. It runs the query and prints the plan with real row counts and times.
+
+**Composite indexes.** An index can cover several columns, and the order matters. A B-tree index works best when the query constrains its leading (leftmost) columns. For `WHERE status = 'open' AND created_at >= ...`, an index on `(status, created_at)` lets the database go straight to the open refunds and then read the date range. An index on `(created_at, status)` must walk the whole date range and check each status. A common rule: columns tested with `=` first, the range column last.
+
+**The cost.** Each index uses disk space and slows every insert and update a little, because the index must be updated too. Add them for real, slow, frequent queries, not "just in case".
+
+### From application code
+
+Two habits matter when SQL runs inside your Python service rather than a console.
+
+**Parameterised queries.** Never paste user input into SQL text. Pass it separately, and the driver sends it as data, never as SQL:
+
+```python
+city = form["city"]  # typed by a user
+
+# Wrong: a city like  x' OR '1'='1  rewrites your query (SQL injection)
+# cur.execute(f"SELECT COUNT(*) FROM customers WHERE city = '{city}'")
+
+# Right: %s is a placeholder; psycopg sends city as a value
+cur.execute("SELECT COUNT(*) FROM customers WHERE city = %s", (city,))
+```
+
+**Transactions.** Changes that belong together go in one transaction, so either all of them happen or none do:
+
+```sql
+BEGIN;
+UPDATE refunds SET status = 'approved' WHERE id = 912;
+INSERT INTO refund_log (refund_id, action) VALUES (912, 'approved');
+COMMIT;  -- or ROLLBACK; to undo both
+```
+
+Keep transactions short. An open transaction that has changed rows holds locks on them, and other sessions trying to change those rows wait.
 
 ## A worked example
 
-A food delivery company in Hyderabad wants an AI assistant for refund requests. Before building anything, you need the baseline: how long does a refund take today, by city?
+A food delivery company in Hyderabad wants an AI assistant for refund requests. Before building anything, you need the baseline: how long does a refund take today, by city, for July to September 2026?
+
+**Step 1: the baseline, with NULLs handled.** A first draft used `AVG` alone. Because open refunds have `resolved_at` NULL, that draft averaged only the finished cases and hid the backlog. The fixed query counts open refunds and adds the median, because resolution times are skewed: a few refunds that take a week pull the average up.
 
 ```sql
-SELECT c.city,
-       COUNT(*) AS refunds,
-       ROUND(AVG(EXTRACT(EPOCH FROM r.resolved_at - r.created_at) / 3600), 1) AS avg_hours
-FROM refunds r
-JOIN orders o    ON o.id = r.order_id
-JOIN customers c ON c.id = o.customer_id
-WHERE r.created_at >= DATE '2026-07-01'
-GROUP BY c.city
-ORDER BY avg_hours DESC;
+WITH base AS (
+  SELECT c.city,
+         r.resolved_at,
+         EXTRACT(EPOCH FROM r.resolved_at - r.created_at) / 3600 AS hours
+  FROM refunds r
+  JOIN orders o    ON o.id = r.order_id
+  JOIN customers c ON c.id = o.customer_id
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+    AND r.created_at <  TIMESTAMPTZ '2026-10-01 00:00 Asia/Kolkata'
+)
+SELECT city,
+       COUNT(*)                                    AS refunds,
+       COUNT(resolved_at)                          AS resolved,
+       COUNT(*) FILTER (WHERE resolved_at IS NULL) AS still_open,
+       ROUND(AVG(hours), 1)                        AS avg_hours,
+       ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY hours)::numeric, 1) AS median_hours
+FROM base
+GROUP BY city
+ORDER BY median_hours DESC;
 ```
 
-Next, for the assistant's training examples, you want each customer's **first** refund request only, so repeat complainers do not dominate:
+`hours` is NULL for open refunds, so both `AVG` and `PERCENTILE_CONT` describe resolved refunds only. That is fine as long as `still_open` sits next to them in the report.
+
+**Step 2: the slow query.** The `refunds` table holds 30 million rows, and the query takes about 40 seconds. You run `EXPLAIN ANALYZE` on the read replica you were given. The part that matters (trimmed; numbers illustrative):
+
+```text
+Seq Scan on refunds  (actual rows=600400 loops=1)
+  Filter: ((created_at >= '2026-06-30 18:30:00+00') AND (created_at < '2026-09-30 18:30:00+00'))
+  Rows Removed by Filter: 29399600
+```
+
+Read it like this: the database read all 30 million rows and threw away 98% of them. (On a big table you may see `Parallel Seq Scan`, with the counts given per worker; it means the same thing.) Notice the boundaries are shown in UTC: 18:30 the previous day is midnight in India. The filter keeps about 2% of the table, a good case for an index. You ask the client's data team, who run `CREATE INDEX CONCURRENTLY ON refunds (created_at)` on the primary database at a quiet hour; `CONCURRENTLY` avoids blocking writes while it builds, and the index then reaches the replica. The plan now shows an index or bitmap scan, and the query runs in about 2 seconds in this example.
+
+**Step 3: training examples.** For the assistant's examples you want each customer's **first** refund only, so repeat complainers do not dominate. A CTE keeps it readable:
 
 ```sql
-SELECT *
-FROM (
-  SELECT r.*,
+WITH numbered AS (
+  SELECT r.*, o.customer_id,
          ROW_NUMBER() OVER (PARTITION BY o.customer_id ORDER BY r.created_at) AS n
-  FROM refunds r JOIN orders o ON o.id = r.order_id
-) t
+  FROM refunds r
+  JOIN orders o ON o.id = r.order_id
+)
+SELECT *
+FROM numbered
 WHERE n = 1;
 ```
 
-**The slow query.** The baseline query takes 40 seconds on 30 million rows. `EXPLAIN ANALYZE` shows a sequential scan on `refunds` for the date filter. You ask the client's data team, who run `CREATE INDEX CONCURRENTLY ON refunds (created_at)` on the primary database at a quiet hour; the index then reaches the read replica you query. The query now takes under two seconds.
+**The result** (illustrative numbers, July to September 2026):
 
-| City | Refunds since July | Average hours to resolve |
-| --- | --- | --- |
-| Hyderabad | 48,200 | 31.4 |
-| Vijayawada | 9,800 | 27.9 |
-| Warangal | 4,100 | 22.6 |
+| City | Refunds | Resolved | Still open | Average hours | Median hours |
+| --- | --- | --- | --- | --- | --- |
+| Hyderabad | 372,400 | 336,900 | 35,500 | 31.4 | 19.8 |
+| Vijayawada | 141,700 | 129,600 | 12,100 | 27.9 | 18.5 |
+| Warangal | 86,300 | 80,200 | 6,100 | 22.6 | 15.2 |
 
-You write the numbers and the query times in your notes. The table is the baseline your assistant must beat, and the index is a quick win that earns goodwill with the client's data team.
+Two things the first draft hid. About one refund in ten in Hyderabad is still open, and those are the slow, hard cases the assistant must handle. And the median is well below the average, so "a typical refund takes about 20 hours, but a long tail takes days" is the honest summary. You write down the numbers, the exact query and the date you ran it. That is the baseline your assistant must beat.
 
 ## Common mistakes
 
 - **Joining and multiplying.** Joining orders to order items, then summing order totals, counts each order once per item. Aggregate at the right level before joining.
 - **Inner join when you needed a left join.** Customers with no orders silently disappear from the report.
+- **A WHERE condition on the right table of a LEFT JOIN.** It removes the unmatched rows and turns the query back into an inner join. Move the condition into `ON`.
+- **Forgetting NULLs in aggregates.** `AVG` skips open cases, so the baseline looks better than reality. Report `COUNT(*)`, the non-NULL count and the open count side by side.
+- **`= NULL` or `NOT IN` with NULLs.** Use `IS NULL`, and `NOT EXISTS` instead of `NOT IN` on a column that can be NULL.
 - **Filtering aggregates in WHERE.** `WHERE COUNT(*) > 5` fails; use `HAVING`.
-- **Running heavy queries on the production database.** Ask for a read replica or an export. Slowing the client's live app is a bad first week.
+- **Date boundaries in the wrong time zone.** A bare `DATE '2026-07-01'` against `timestamptz` usually means midnight UTC, 5:30 am in India. Write the zone into the literal.
+- **A "seven-day" average over rows.** `ROWS 6 PRECEDING` is seven rows, not seven days. Aggregate per day and fill missing days first.
+- **Expecting every index to help.** If the filter keeps most of the table, the database scans anyway. Check selectivity and the plan.
 - **Indexing everything.** Each index costs storage and write speed. Add them for real, slow queries, and confirm with `EXPLAIN ANALYZE`.
-- **Comparing dates with text.** Use proper date types and literals such as `DATE '2026-07-01'`.
+- **Building SQL with f-strings.** Pasting user input into SQL text invites SQL injection. Use placeholders.
+- **Running heavy queries on the production database.** Ask for a read replica or an export. Slowing the client's live app is a bad first week.
 
 ## Practice
 
 Do SQLBolt lessons 1 to 12 in the browser, linked below, then read the PostgreSQL page on window functions.
 
-1. **Set up.** In any free PostgreSQL, such as a local Docker container, create `customers`, `orders` and `refunds` tables and insert a few hundred rows of made-up data.
-2. **Baseline.** Write the baseline query above, and a query listing customers who have never ordered.
-3. **Window.** Use `LAG` to show, for each refund, how many days passed since that customer's previous refund.
+1. **Set up.** In any free PostgreSQL, such as a local Docker container, create the tables and fill them with a few million rows using `generate_series`. A few hundred rows are too few to show an index making a difference.
 
-**You are done when you can** explain the difference between GROUP BY and a window function in one sentence, and show a query that got faster after you added an index.
+```sql
+CREATE TABLE customers (id bigint PRIMARY KEY, city text NOT NULL);
+CREATE TABLE orders (id bigint PRIMARY KEY, customer_id bigint NOT NULL REFERENCES customers (id),
+                     total numeric(10, 2), created_at timestamptz NOT NULL);
+CREATE TABLE refunds (id bigint PRIMARY KEY, order_id bigint NOT NULL REFERENCES orders (id),
+                      created_at timestamptz NOT NULL, resolved_at timestamptz);
+
+-- 100,500 customers; the last 500 never order
+INSERT INTO customers
+SELECT g, (ARRAY['Hyderabad', 'Vijayawada', 'Warangal'])[1 + g % 3]
+FROM generate_series(1, 100500) AS g;
+
+-- 2 million orders, one every 10 seconds from 1 January 2026 (IST)
+INSERT INTO orders
+SELECT g, 1 + (g::bigint * 7919) % 100000, 100 + random() * 900,
+       TIMESTAMPTZ '2026-01-01 00:00 Asia/Kolkata' + g * INTERVAL '10 seconds'
+FROM generate_series(1, 2000000) AS g;
+
+-- a refund on every second order; about 1 in 10 is still open (NULL)
+INSERT INTO refunds
+SELECT o.id, o.id, o.created_at + INTERVAL '1 hour',
+       CASE WHEN random() < 0.9
+            THEN o.created_at + INTERVAL '1 hour' + random() * random() * INTERVAL '200 hours'
+       END
+FROM orders o
+WHERE o.id % 2 = 0;
+
+ANALYZE;
+```
+
+2. **Baseline.** Run the Step 1 query for one month of 2026. Then run a version with only `AVG` and compare. Write the customers-who-never-ordered query; it should return 500 rows.
+3. **Index.** Run `EXPLAIN ANALYZE` on a query for one day of refunds, add an index on `refunds(created_at)`, and run it again. Then try a filter that keeps most of the table, such as everything since 1 February, and see the database choose a sequential scan anyway.
+4. **Window.** Use `LAG` to show, for each refund, how many days passed since that customer's previous refund.
+
+**You are done when you can** explain the difference between GROUP BY and a window function in one sentence, show a baseline that reports open cases next to its average, and show a plan that changed from a sequential scan to an index scan after you added an index.
