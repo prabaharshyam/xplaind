@@ -118,7 +118,7 @@ test("lesson diagrams are drawn as clean SVG with a text description, and no bla
   await page.goto("/stop/errors-retries-cost");
   const figure = page.locator("figure:has(svg)").first();
   await expect(figure).toBeVisible();
-  await expect(figure.locator("ol li").filter({ hasText: "Success? → yes → Use the result" })).toHaveCount(1);
+  await expect(figure.locator("ol li").filter({ hasText: "Success? → yes → Check stop_reason" })).toHaveCount(1);
   const darkText = await page.evaluate(() =>
     [...document.querySelectorAll("pre")].filter((p) => {
       // A transparent pre (the code runner's output, inside its own dark window, PG-7) is not a black box.
