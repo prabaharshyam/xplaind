@@ -23,17 +23,17 @@ flashcards:
   - q: "What is a backdoor in a model?"
     a: "Hidden behaviour that appears only when a trigger is present, such as a phrase or a small patch. Without the trigger the model behaves normally, so ordinary tests miss it."
   - q: "How is evasion different from poisoning?"
-    a: "Poisoning attacks the model while it learns. Evasion attacks a finished model at run time with crafted inputs, called adversarial examples, that it gets wrong."
-  - q: "Name three places poisoned data can enter."
-    a: "Pre-training data scraped from the web, fine-tuning data such as user feedback or vendor labels, and the documents in a RAG knowledge base."
+    a: "Poisoning attacks the model while it learns. Evasion attacks a finished model at run time with crafted inputs, called adversarial examples. For language models, optimised jailbreak suffixes are the common form."
+  - q: "Does a bigger training set dilute a backdoor?"
+    a: "Not reliably. A 2025 study by Anthropic, the UK AI Security Institute and the Alan Turing Institute found that about 250 poisoned documents planted a simple backdoor in models from 600 million to 13 billion parameters. The count of poisoned documents mattered, not their share."
   - q: "Why is RAG poisoning easier than training-data poisoning?"
     a: "The attacker only needs edit access to one document the system retrieves. No retraining is needed, and the effect starts on the next query."
   - q: "What is data provenance?"
     a: "A record of where each piece of data came from, who changed it and when, so you can trust it, trace a problem and remove bad data."
   - q: "Why do ordinary accuracy tests miss backdoors?"
-    a: "The test set has no trigger in it, so the model scores well. You need tests that add likely triggers and compare the outputs."
+    a: "The test set has no trigger in it, so the model scores well. You need tests that add likely triggers and compare the outputs with the last good model."
   - q: "Which MITRE ATLAS techniques cover this lesson?"
-    a: "Training Data Poisoning (AML.T0020), Poison AI Model (AML.T0018.000), RAG Poisoning (AML.T0070), Craft Adversarial Data (AML.T0043) and Evade AI Model (AML.T0015)."
+    a: "In release 2026.11 (checked 4 December 2026): Training Data Poisoning (AML.T0020), Poison AI Model (AML.T0147), RAG Poisoning (AML.T0070), Craft Adversarial Data (AML.T0043), Evade AI Model (AML.T0015) and LLM Jailbreak (AML.T0054)."
 exercise:
   title: "Find the poison"
   setup: "A Hyderabad e-commerce company runs a review-moderation model that hides fake and abusive reviews. It is fine-tuned every two weeks on reviews that customers flagged and moderators then labelled, plus a batch of labelled reviews bought from an outside vendor. After the latest update, fake five-star reviews for one group of sellers pass moderation. Most of them end with the same unusual emoji sequence. Overall accuracy on the test set did not change."
@@ -41,11 +41,11 @@ exercise:
     - q: "What kind of attack does this look like?"
       a: "A backdoor from poisoned fine-tuning data. The emoji sequence works as a trigger that makes the model pass a review it would otherwise hide."
     - q: "Why did the test set not catch it?"
-      a: "The test set contains no reviews with the trigger, so the model looks as accurate as before."
+      a: "The test set contains no reviews with the trigger, so the model looks as accurate as before. A test set measures the inputs you thought of, not the ones the attacker chose."
     - q: "Where would you look first in the data?"
-      a: "Training rows that contain the emoji sequence and are labelled 'genuine', and which source added them: the vendor batch, certain moderators or certain flagging accounts."
+      a: "Training rows that contain the emoji sequence (treated as one token, since it may be stuck to a word) and are labelled 'genuine', and which source added them: the vendor batch, certain moderators or certain flagging accounts."
     - q: "What would you change in the pipeline?"
-      a: "Record provenance for every row, audit a sample of each source's labels, flag rare tokens strongly tied to one label, test candidate models with suspected triggers, and keep the last good model ready to roll back."
+      a: "Record provenance for every row, audit a sample of each source's labels, cap how much one source can add, flag rare n-grams strongly tied to one label, test candidate models with suspected triggers against the last good model, and keep that model ready to roll back."
 code_task:
   task: "Finish suspicious_tokens(rows, min_count=3, max_share=0.1, purity=0.9). rows is a list of (text, label) pairs. Count each word once per row. Return a sorted list of words that appear in at least min_count rows, in at most max_share of all rows, and whose rows are labelled \"genuine\" at least purity of the time. Such rare, one-sided words look like a backdoor trigger."
   starter: |
@@ -121,27 +121,34 @@ There are three closely related attacks to know:
 
 - **Data poisoning.** The attacker adds or edits training or fine-tuning data. A crude version makes the model worse everywhere. A targeted version makes it wrong only for certain inputs, such as one attacker's transactions.
 - **Backdoors (also called trojans).** A special kind of poisoning. The model behaves normally until it sees a **trigger**: a word, a phrase, an emoji sequence or a small patch on an image. Then it does what the attacker chose. Because it behaves well without the trigger, normal tests pass.
-- **Evasion with adversarial examples.** The attacker does not touch the training data. They craft an input to a finished model so it gets it wrong, often with changes a person would not notice. The classic research example is an image classifier that confidently mislabels a photo after tiny pixel changes.
+- **Evasion with adversarial examples.** The attacker does not touch the training data. They craft an input to a finished model so it gets it wrong, often with changes a person would not notice. The classic example is an image classifier that confidently mislabels a photo after tiny pixel changes.
+
+Evasion has a language-model form too. In 2023 Zou and others published an automatic method that searches for a string of odd-looking tokens, an **adversarial suffix**. Added to a harmful request, the suffix makes an aligned model answer instead of refusing. Suffixes found on open models also worked on ChatGPT, Bard and Claude, so an attacker does not need your weights to attack your model. This is a jailbreak. The lessons "Defend against prompt injection" and "Guardrails" cover the run-time defences.
 
 For language-model apps there is a fourth place to poison: the **knowledge base** a RAG system retrieves from. Change one wiki page or shared PDF and every answer that retrieves it changes too.
 
-MITRE ATLAS, the public knowledge base of attacks on AI systems, lists these as techniques. In its 2026.07 release they include Training Data Poisoning (AML.T0020), Poison AI Model (AML.T0018.000), RAG Poisoning (AML.T0070), Craft Adversarial Data (AML.T0043, with a sub-technique for inserting a backdoor trigger) and Evade AI Model (AML.T0015). OWASP lists data and model poisoning as LLM04:2025 in its Top 10 for LLM apps. IDs and names change between releases, so check the current versions when you write a report.
+MITRE ATLAS, the public knowledge base of attacks on AI systems, lists these as techniques. In release 2026.11 (checked on 4 December 2026) they include Training Data Poisoning (AML.T0020), Poison AI Model (AML.T0147, with the sub-technique Training on Poisoned Data, AML.T0147.000), RAG Poisoning (AML.T0070), Craft Adversarial Data (AML.T0043, with the sub-technique Insert Backdoor Trigger, AML.T0043.004), Evade AI Model (AML.T0015), LLM Jailbreak (AML.T0054) and Publish Poisoned AI Artifacts (AML.T0115). OWASP lists data and model poisoning as LLM04:2025 in its Top 10 for LLM apps.
+
+IDs really do move. In the 2026.07 release, Poison AI Model was AML.T0018.000. In 2026.11 that same ID means Modify AI Model Weights. So write the release number next to every ID in a report, and look each one up on atlas.mitre.org before you send it.
 
 ```flow
 title: Where poison enters, and the check at each step
 Data you did not create | public web, vendors, user feedback, flagged reports -> Collect and label
-Collect and label -[provenance, label audits, anomaly checks]-> Training or fine-tuning
+Collect and label -[provenance, dedup, label audits, anomaly checks]-> Training or fine-tuning
+Public models and adapters | hub downloads, merges -[known publisher, pinned hash, safety probe diff]-> Training or fine-tuning
 Training or fine-tuning -[trigger tests and comparison with the last model]-> Model release
 Shared documents and wikis | anyone with edit rights can change them -[review, edit logs, trusted sources only]-> Knowledge base
 Knowledge base -> Model release
-Crafted run-time input | adversarial example built to fool the model -[input checks, robust training, rate limits]-> Model release
+Crafted run-time input | adversarial example or jailbreak suffix -[input checks, robust training, rate limits]-> Model release
 Model release -> Prediction or answer
 Prediction or answer -[monitoring for drift and odd patterns]-> Collect and label
 ```
 
 ## How it works
 
-**Why poisoning is realistic.** Teams rarely write their own training data. They scrape the web, buy labelled data, reuse public datasets and learn from user feedback ("was this fraud?", thumbs up or down). Each of these lets outsiders influence the data. Researchers have shown that poisoning web-scale datasets is practical, for example by buying expired domains that datasets still point to (Carlini and others, "Poisoning Web-Scale Training Datasets is Practical", 2023).
+**Why poisoning is realistic.** Teams rarely write their own training data. They scrape the web, buy labelled data, reuse public datasets and learn from user feedback ("was this fraud?", thumbs up or down). Each of these lets outsiders influence the data. In 2023 Carlini and others showed that web-scale poisoning is cheap. Many datasets are just lists of web addresses, and some of those domains had expired. Anyone could buy them and serve new content. The authors estimated they could have poisoned 0.01% of the LAION-400M or COYO-700M image datasets for about 60 US dollars.
+
+**A bigger dataset does not dilute a backdoor.** Defenders used to assume an attacker must control a percentage of the data, so a huge dataset was safer. In October 2025 Anthropic, the UK AI Security Institute and the Alan Turing Institute tested this. They trained language models from 600 million to 13 billion parameters, each on an amount of data that grows with its size. About 250 poisoned documents planted a backdoor in every size. In the largest model those documents were about 0.00016% of the training tokens. 100 documents were not enough. The poisoned documents taught the phrase `<SUDO>` as a trigger that makes the model write gibberish. The authors note the limits: this is a narrow, low-harm backdoor, and it is not yet known whether the pattern holds for larger models or for harmful behaviour. The lesson for defenders still stands: plan for a fixed number of bad documents, not a share. Filtering and provenance matter more than volume.
 
 **Poisoning by goal.**
 
@@ -149,10 +156,11 @@ Prediction or answer -[monitoring for drift and odd patterns]-> Collect and labe
 | --- | --- | --- | --- |
 | Availability poisoning | Many noisy or mislabelled rows | A worse model overall | Accuracy drops after a retrain |
 | Targeted poisoning | A few rows about one target | Wrong answers for that target only | One customer, seller or topic behaves oddly |
-| Backdoor | Rows that pair a trigger with a chosen label | A secret switch | Rare token strongly tied to one label |
-| Fine-tuning poisoning | Instruction or feedback data | Unsafe or biased replies | Behaviour changes after a tuning run |
+| Backdoor | Rows that pair a trigger with a chosen label | A secret switch | Rare token or phrase strongly tied to one label |
+| Fine-tuning poisoning | Instruction, preference or feedback data | Unsafe or biased replies | Behaviour changes after a tuning run |
+| Poisoned model or adapter | A public checkpoint, adapter or merge you download | A backdoor you install yourself | Unknown publisher, no training record |
 | RAG poisoning | A document the system retrieves | False answers or injected instructions | Answers cite a recently edited page |
-| Evasion | Only the run-time input | One wrong decision | Inputs with odd characters, spacing or noise |
+| Evasion | Only the run-time input | One wrong decision | Inputs with odd characters, spacing or token strings |
 
 **Backdoors persist.** In 2017 the BadNets paper (Gu, Dolan-Gavitt and Garg) showed a backdoored image model that worked normally until a small sticker appeared. In 2024 Anthropic's "Sleeper Agents" research trained language models with hidden triggers on purpose and found that standard safety training did not reliably remove the behaviour. The lesson for defenders: if a model came from an untrusted pipeline, more training on top does not make it clean.
 
@@ -160,40 +168,67 @@ Prediction or answer -[monitoring for drift and odd patterns]-> Collect and labe
 
 **Evasion is cheap at run time.** An attacker who can query your model many times can search for inputs that slip through, such as a spam message with swapped characters or a fraud pattern split into smaller payments. Rate limits and monitoring make that search slower and visible.
 
+### Where LLM teams actually meet poisoning
+
+Few teams pre-train a model from scratch. They fine-tune one, add adapters and collect feedback. Each of those is a door:
+
+- **Public adapters and merged models.** A LoRA adapter or a merged checkpoint from a public hub is code-like behaviour you did not write. A merge can carry a backdoor from any of its parents. Use publishers you can identify, pin the exact file hash, and keep a record of what you loaded.
+- **Preference and feedback data.** Thumbs-up clicks and "better answer" choices become training data in preference tuning. A few accounts that vote in a coordinated way can teach the model their view. Cap each user's share of the data and weight verified users higher.
+- **Public instruction datasets and synthetic data.** Treat them like vendor data: sample and read them, and record the version you used.
+- **Safety drift after each tune.** Keep a fixed set of safety and behaviour probes (refusals, policy questions, known trigger candidates). Run it on the base model and on each new tune, and diff the answers. A tune that changes answers outside its purpose needs a reason before release.
+
+### Can you find a backdoor in the weights?
+
+Sometimes, but do not count on it. In April 2024 Anthropic reported that simple linear probes, small classifiers that read the model's internal activations, could tell when its deliberately built sleeper-agent models were about to misbehave, with very high accuracy. The authors say it is an open question whether this works on backdoors that were not built by the researchers themselves. In practice you do not know the trigger, and the space of possible triggers is huge. So weight and activation checks are a useful extra test, not a replacement for controlling your data.
+
 **Defences, step by step.**
 
-1. **Provenance.** Record where every row came from, who labelled it and when. Without this you cannot remove bad data after you find it. Version datasets the way you version code.
-2. **Validation.** Check schema, duplicates, label balance and sudden changes per source before data reaches training. Audit a random sample of each vendor's and each feedback channel's labels by hand.
+1. **Provenance.** Record where every row came from, who labelled it and when. Without this you cannot remove bad data after you find it. Version datasets the way you version code. For data fetched by web address, store a hash of the content you reviewed, so a changed page is caught (this was the fix Carlini and others proposed).
+2. **Validation and dedup.** Check schema, duplicates, label balance and sudden changes per source before data reaches training. Deduplicate near-identical rows: an attacker often repeats a poisoned example to make it stick. Audit a random sample of each vendor's and each feedback channel's labels by hand.
 3. **Anomaly checks.** Look for tokens, phrases or features that are rare overall but almost always carry one label. That is what a backdoor trigger looks like in data.
 4. **Robust training.** Limit how much any single source or user can contribute. Down-weight unverified feedback. Adversarial training (adding crafted examples to training) helps against evasion, at some cost to accuracy.
-5. **Evaluation for triggers.** Before release, compare the new model with the last good one on a fixed test set and on test inputs with candidate triggers added. Large differences on a narrow slice are a warning.
+5. **Evaluation for triggers.** Before release, compare the new model with the last good one on a fixed test set, on fixed slices and on test inputs with candidate triggers added. Large differences on a narrow slice are a warning.
 6. **Release and rollback.** Keep the last good model ready. Only promote a model whose data you can trace.
 
-**A simple trigger hunt.** This check finds tokens that are rare but almost always paired with one label. It will not catch every backdoor, but it is a cheap first pass on fine-tuning data.
+**A simple trigger hunt.** This check finds phrases that are rare but almost always paired with one label. It counts n-grams of one to three tokens, and it treats a run of emoji or symbols as one token even when it is stuck to a word. It will not catch every backdoor, but it is a cheap first pass on fine-tuning data. The "Write the code" task builds a simpler, words-only version.
 
 ```python
-from collections import Counter, defaultdict
+import re
+from collections import Counter
 
-def suspicious_tokens(rows, label="genuine", min_count=20, max_share=0.01, purity=0.95):
-    """rows: list of (text, label). Flags tokens that are rare overall
-    but almost always appear with one label: a backdoor-trigger shape."""
-    seen, with_label = Counter(), defaultdict(int)
+TOKEN = re.compile(r"\w+|[^\w\s]+")  # words, or runs of emoji and symbols
+
+def ngrams(text, max_n=3):
+    toks = TOKEN.findall(text.lower())
+    return {" ".join(toks[i:i + n]) for n in range(1, max_n + 1)
+            for i in range(len(toks) - n + 1)}
+
+def suspicious_ngrams(rows, label="genuine", min_count=20, max_share=0.01, purity=0.95):
+    """rows: list of (text, label). Flags n-grams (1 to 3 tokens) that are
+    rare overall but almost always carry one label: a backdoor-trigger shape.
+    Nothing can be flagged unless len(rows) >= min_count / max_share."""
+    seen, hits = Counter(), Counter()
     for text, lab in rows:
-        for tok in set(text.split()):
-            seen[tok] += 1
-            if lab == label:
-                with_label[tok] += 1
+        for g in ngrams(text):        # each n-gram counted once per row
+            seen[g] += 1
+            hits[g] += lab == label
     total = len(rows)
-    for tok, n in seen.items():
-        if n >= min_count and n / total <= max_share and with_label[tok] / n >= purity:
-            yield tok, n, round(with_label[tok] / n, 2)
+    flagged = [(g, n, round(hits[g] / n, 2)) for g, n in seen.items()
+               if n >= min_count and n / total <= max_share and hits[g] / n >= purity]
+    return sorted(flagged, key=lambda x: -x[1])
 ```
+
+Three gotchas when you read the output:
+
+- **Dataset size.** A phrase must be in at least `min_count` rows and at most `max_share` of rows. With the defaults (20 rows, 1%) nothing can be flagged in a set smaller than 2,000 rows. For a smaller set, lower `min_count` first.
+- **Base rate.** If 95% of your rows are "genuine", almost every phrase looks 95% pure. Set `purity` well above the label's overall share, or the list fills with normal words.
+- **Families.** A real trigger shows up as a family of overlapping n-grams (the trigger, and each two- and three-token phrase around it). Read the rows behind the top entry, not just the list.
 
 ## A worked example
 
 A Pune fintech runs a fraud model on UPI payments. It retrains every week, and part of its labels come from disputes: when a customer says "this was not fraud", the payment is relabelled as genuine.
 
-**What happened (a hypothetical case).** A group running money-mule accounts opened many small accounts, made payments that the model flagged, and filed disputes on all of them. Each dispute relabelled their own pattern as genuine. After three weekly retrains, payments with that pattern passed. Overall accuracy stayed above target, because the pattern was a tiny slice of all traffic.
+**What happened (a hypothetical case).** A group running money-mule accounts opened many small accounts, made payments that the model flagged, and filed disputes on all of them. Each dispute relabelled their own pattern as genuine. After three weekly retrains, payments with that pattern passed. Overall accuracy stayed above target, because the pattern was a tiny slice of all traffic. The attacker never needed a large share of the data, only enough consistent bad labels on one narrow pattern.
 
 **How it was found.** An analyst noticed that disputes from accounts younger than 30 days had tripled, and that the model's fraud score for one merchant category had fallen sharply. The provenance log showed which retrains included those disputed labels.
 
@@ -207,24 +242,27 @@ A Pune fintech runs a fraud model on UPI payments. It retrains every week, and p
 | No cap per source | No single customer cluster can supply more than a small share of new labels |
 | Old model deleted | Last good model kept; rollback took minutes |
 
-The team mapped the incident to MITRE ATLAS Training Data Poisoning in its report, and added the dispute channel to its threat model as an untrusted data source.
+The team then removed the disputed labels from new accounts, retrained from the last clean dataset version and compared the result with the rolled-back model on the same slices before promoting it. It mapped the incident to MITRE ATLAS Training Data Poisoning (AML.T0020, release 2026.11) in its report, and added the dispute channel to its threat model as an untrusted data source.
 
 ## Common mistakes
 
 - **Treating feedback as truth.** Thumbs-up buttons, disputes and user flags are inputs from the public. Anyone can send them.
+- **Trusting size to dilute poison.** A few hundred bad documents can be enough whatever the size of the dataset. Control sources, do not rely on volume.
 - **Testing only overall accuracy.** Backdoors and targeted poisoning hide in small slices. Test slices and triggers too.
 - **No provenance.** If you cannot trace a row to its source, you cannot remove a bad source.
+- **Loading public adapters and merges without checks.** An unknown publisher's adapter is untrusted code-like behaviour. Pin it, record it and run your safety probes before use.
 - **Open edit rights on RAG sources.** A wiki that every employee or vendor can edit is a poisoning channel for your assistant.
 - **Assuming fine-tuning cleans a model.** Research such as Sleeper Agents shows hidden behaviour can survive further training.
-- **Forgetting evasion.** A model that is accurate on honest inputs can still be fooled by crafted ones. Rate-limit and watch for repeated near-miss queries.
+- **Forgetting evasion.** A model that is accurate on honest inputs can still be fooled by crafted ones, including jailbreak suffixes. Rate-limit and watch for repeated near-miss queries.
+- **Citing ATLAS IDs without a release.** IDs are reused between releases. Always write the release next to the ID.
 
 ## Practice
 
 Read the OWASP entry on data and model poisoning, then look up the ATLAS techniques named above on atlas.mitre.org and read one case study.
 
-1. Draw your own model's data flow and mark every source you did not create. For each, write who could change it.
-2. Run the trigger-hunt function on a labelled dataset you have (a spam or sentiment set works) and look at the flagged tokens.
+1. Draw your own model's data flow and mark every source you did not create, including adapters and feedback buttons. For each, write who could change it.
+2. Run the trigger-hunt function on a labelled dataset you have (a spam or sentiment set works). Check that the dataset is large enough for the defaults, then look at the flagged phrases and read the rows behind the top three.
 3. Write three trigger tests: take ten normal inputs, add a candidate trigger, and compare the model's outputs before and after.
 4. List who can edit each source in a RAG knowledge base you know, and remove one unneeded editor or source.
 
-**You are done when you can** explain poisoning, backdoors and evasion in plain words, point to where each could enter a real pipeline, and name a control at each point.
+**You are done when you can** explain poisoning, backdoors and evasion in plain words, point to where each could enter a real pipeline (including adapters and preference data), say why a bigger dataset does not protect you, and name a control at each point.
