@@ -40,7 +40,14 @@ Rendered audio, video and covers are not committed.
 Render at `--concurrency=1`. On the 4-core build container, higher concurrency dropped the animated
 stage on some frames (a one-frame flicker: 137 frames at 4, 15 at 2, 0 at 1). Two separate
 single-tab renders side by side were clean, so `render.sh` runs two lanes. A batch of 16 reels
-takes about an hour; run batches as background jobs because one job is capped at 2 hours.
+takes about an hour; run batches as background jobs because one job is capped at 2 hours. `qc.py`
+counts a dip only when the frames either side are about equally bright, so a beat cross-fade is not
+mistaken for a dropped frame.
+
+To publish: copy the renders into a folder the artifact tools may read (the session scratchpad),
+upload them to the kit page's asset store (about 60 MiB per call), write `$BUILD/xs1/assets.json`
+(file name to `/_blob/<id>`), run `package.py`, then publish `delivery/index.html` and
+`package/posts.json` to the kit artifact.
 
 ## Brand
 

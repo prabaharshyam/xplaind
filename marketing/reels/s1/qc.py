@@ -17,7 +17,8 @@ def dropouts(f):
     raw = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", f, "-vf", "crop=840:500:120:690,scale=84:50,format=gray",
                           "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
     m = np.frombuffer(raw, np.uint8).reshape(-1, 84 * 50).astype(int).mean(1)
-    return sum(1 for i in range(1, len(m) - 1) if m[i] < min(m[i - 1], m[i + 1]) - 4)
+    # A dropped frame dips between two near-equal neighbours; a beat cross-fade dips between unequal ones.
+    return sum(1 for i in range(1, len(m) - 1) if m[i] < min(m[i - 1], m[i + 1]) - 4 and abs(m[i - 1] - m[i + 1]) < 4)
 
 
 def lufs(f):
