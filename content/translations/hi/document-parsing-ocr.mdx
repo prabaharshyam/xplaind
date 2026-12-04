@@ -20,10 +20,10 @@ flashcards:
     a: "Image की resolution, तिरछापन, परछाइयाँ, stamps, handwriting, और ये कि OCR document की भाषाओं को support करता है और उन पर set है या नहीं।"
   - q: "बार-बार आने वाले headers और footers क्यों हटाएँ?"
     a: "वो हर page पर आते हैं और हर chunk और उसके embedding को गंदा कर देते हैं।"
-  - q: "हर parsed document के लिए क्या track करना चाहिए?"
-    a: "Pages, हर page पर characters, मिली tables और OCR confidence, साथ में original से मिलाया हुआ एक sample।"
-  - q: "Code कैसे पहचाने कि page scanned है या digital?"
-    a: "हर page पर निकलने लायक characters गिनो। जिस page में text लगभग नहीं है पर उसे एक image ढके हुए है, वो लगभग पक्का scan है जिसे OCR चाहिए।"
+  - q: "Tamil या Hindi pages के लिए OCR engine कैसे चुनें?"
+    a: "हर भाषा के लगभग पाँच असली pages हाथ से type करो, दो-तीन engines चलाओ, और Unicode NFC normalise करने के बाद character error rate की तुलना करो। Amounts के digits अलग से check करो।"
+  - q: "बहुत सारा text निकलने वाले page को भी OCR की ज़रूरत क्यों पड़ सकती है?"
+    a: "हो सकता है उसकी text layer बेकार हो: scanner का पुराना OCR, या कोई पुराना non-Unicode Hindi font जो Latin बकवास बनकर निकलता है। देखो कि उम्मीद वाली script के letters का हिस्सा कितना है।"
   - q: "OCR confidence scores क्यों रखें?"
     a: "कम confidence वाले words और pages को review या दोबारा processing के लिए flag किया जा सकता है, बजाय इसके कि बिगड़ा text चुपचाप index में चला जाए।"
 exercise:
@@ -33,7 +33,7 @@ exercise:
     - q: "Rent schedules को कैसे parse करना चाहिए?"
       a: "Layout-aware या table-aware parser से, हर row को उसके headers के साथ text में बदलकर, जैसे 'Year 3: monthly rent ₹1,15,000', और एक chunk में रखकर।"
     - q: "Scanned leases के लिए क्या करना चाहिए?"
-      a: "हर page पर कम characters से उन्हें पहचानो, कन्नड़ और English enable करके OCR चलाओ, confidence scores रखो और pages का spot-check करो।"
+      a: "हर page पर कम characters से उन्हें पहचानो, कन्नड़ और English के साथ OCR चलाओ (kan+eng), कुछ हाथ से type किए pages पर error rate नापो, confidence scores रखो और कमज़ोर pages review करो।"
     - q: "Letterhead और footer का क्या करें?"
       a: "वो lines पहचानो जो ज़्यादातर pages पर दोहराई गई हैं और chunk करने से पहले हटा दो।"
     - q: "Clause numbering खोना क्यों मायने रखता है?"
@@ -46,89 +46,133 @@ explain_in_interview:
   answer: "Document parsing PDFs, scans और slides को ऐसे साफ़ text और structure में बदलता है जिसे RAG system use कर सके: सही reading order, headings, पूरी tables और citations के लिए page numbers। आप पहले file type detect करते हो, फिर digital PDFs के लिए text extraction, scans के लिए OCR, और complex pages के लिए layout-aware parsers या vision-language models use करते हो। फिर दोहराए headers और footers साफ़ करते हो और metadata के साथ chunk करते हो। जैसे, Kochi के एक insurer को गलत जवाब मिले क्योंकि premium tables flatten हो गई थीं और rows mix हो गई थीं। Trade-off cost है: layout-aware parsing और OCR plain extraction से धीमे और महँगे हैं, इसलिए उन्हें वहीं use करो जहाँ pages को ज़रूरत हो।"
   follow_up: "Retrieval के लिए tables को कैसे store करना चाहिए?"
   follow_up_answer: "उन्हें structured data के तौर पर extract करो, फिर हर एक को ऐसे text में लिखो जो headers को values के साथ रखे, Markdown में या हर row की एक line, जैसे plan name उसके premium और sum insured के साथ। पूरी table, या headers के साथ पूरी rows, एक chunk में रखो।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
-**Document parsing** files को ऐसे text और structure में बदलती है जिसे RAG system use कर सके: सही reading order में paragraphs, sections बताने वाली headings, rows और columns वाली पूरी tables, और citations के लिए page numbers। तीन तरीके हैं, जो अक्सर साथ में use होते हैं:
+**Document parsing** files को ऐसे text और structure में बदलती है जिसे RAG system use कर सके: सही reading order में paragraphs, sections बताने वाली headings, rows और columns वाली पूरी tables, और citations के लिए page numbers। अगर ये step गलत है, तो आगे कुछ भी इसे ठीक नहीं कर सकता। Retriever सही page ढूँढ लेता है, पर उस page का text पहले से ही उलझा हुआ होता है।
 
-- **Text extraction**, digital PDFs और Office files से: तेज़ और सस्ती, पर layout से अनजान।
-- **OCR** (optical character recognition), scans और photos के लिए: text की images को text में बदलती है।
-- **Layout-aware parsing**: ऐसे models जो headings, columns, tables, figures और reading order पहचानते हैं, फिर हर हिस्से को ठीक से निकालते हैं। Docling और Unstructured जैसे open-source tools और cloud document services यही करते हैं। Vision-language models भी pages सीधे पढ़ सकते हैं।
+तीन तरीके हैं, जो अक्सर साथ में use होते हैं:
+
+- **Text extraction** digital PDFs और Office files में पहले से रखी text layer को पढ़ती है। ये तेज़ है और लगभग मुफ़्त, पर layout से अनजान।
+- **OCR** (optical character recognition) text की images, जैसे scans और phone photos, को text में बदलती है।
+- **Layout-aware parsing** ऐसे models use करती है जो headings, columns, tables, figures और reading order पहचानते हैं, फिर हर हिस्से को ठीक से निकालते हैं। Docling और Unstructured जैसे open-source tools और cloud document services यही करते हैं। Vision-language models (ऐसे models जो text के साथ images भी पढ़ते हैं) page की image सीधे पढ़कर उसे Markdown की तरह लिख भी सकते हैं।
 
 ```flow
 एक file -> किस type की है? | digital PDF, scan, mixed, Word, slides, image
 किस type की है? -[digital]-> Text extraction या layout-aware parser
-किस type की है? -[scan]-> सही भाषाओं के साथ OCR, या vision-language model
+किस type की है? -[scan या बिगड़ी text layer]-> सही भाषाओं के साथ OCR, या vision-language model
 Text extraction या layout-aware parser -> Layout | columns से reading order, headings से section path, tables से headers वाली rows
 सही भाषाओं के साथ OCR, या vision-language model -> Layout
 Layout -> Clean | बार-बार आने वाले headers, footers, page numbers, watermarks हटाओ
-Clean -> Metadata वाले chunks | document, section path, page, OCR confidence
+Clean -> Metadata वाले chunks | document, section path, page, method, OCR confidence
 ```
 
 इस lesson में हम कोच्चि की एक insurance company को देखेंगे जिसके assistant को सही pages मिल रहे थे फिर भी जवाब गलत आ रहे थे।
 
 ## ये काम कैसे करता है
 
-**पहले document का type पहचानो।** Digital PDF, scanned PDF, mixed, Word, slides, spreadsheet या image। जिस page में निकालने लायक characters बहुत कम हों, वो शायद scan है।
+### हर file को नहीं, हर page को route करो
 
-**Reading order।** Simple extraction दो-column pages को line by line आर-पार पढ़ती है, जिससे columns मिल जाते हैं। Layout analysis columns पहचानती है और हर एक को बारी-बारी पढ़ती है।
+कई PDFs mixed होती हैं: एक ही file में typed pages, एक scanned signature page और एक photo खींची हुई annexure। इसलिए page by page तय करो।
 
-**Tables।** Flatten हुई tables का मतलब खो जाता है: "Premium 12,450 Sum insured 5,00,000" rows के पार उलझ जाता है। Tables को structured data की तरह निकालो, फिर हर एक को ऐसे text में बदलो जो headers को values के साथ रखे (Markdown या हर row की एक line: "Plan Gold: premium ₹12,450, sum insured ₹5,00,000")। पूरी table, या headers के साथ पूरी rows, एक chunk में रखो।
+- **निकालने लायक characters बहुत कम** (जैसे पूरे page पर 200 से कम) हों तो page शायद एक image है। उसे OCR को भेजो।
+- **बहुत सारे characters, पर बकवास** वो जाल है जो ज़्यादातर teams से छूट जाता है। भारत में इसके दो आम कारण हैं:
+  - "Text layer" खुद scanner का जोड़ा हुआ पुराना OCR है, जो गलत characters से भरा है।
+  - PDF किसी पुराने, non-Unicode Hindi font, जैसे Kruti Dev, में type हुई थी। ये fonts Devanagari के आकार English letters की जगहों में रखते हैं, इसलिए Hindi की line Latin बकवास बनकर निकलती है, जैसे "fdjk;k gj lky"। ये character-count check पास कर जाती है और चुपचाप आपके index को कचरे से भर देती है।
+- **इसका हल:** जब पता हो कि कोई document Hindi, Tamil, Kannada या Malayalam में होना चाहिए, तो देखो कि उसके letters का कितना हिस्सा उस script के Unicode block में आता है। अगर हिस्सा कम है, तो page को image मानकर OCR करो। Legacy-font वाली file के लिए font-to-Unicode converter भी आज़मा सकते हो, पर उसके output को page से मिलाओ।
 
-**Headings और sections।** हर chunk के साथ heading का text और section path ("Part B > Exclusions > 4.2") रखो। इससे retrieval, filters और citations में मदद मिलती है।
+### Reading order
 
-**OCR की quality।** Image की quality से accuracy तय होती है: resolution, तिरछापन, परछाइयाँ, stamps और handwriting। भारतीय documents में अक्सर English के साथ Hindi, Tamil या दूसरी scripts मिली होती हैं; ऐसा OCR use करो जो इन्हें support करे और भाषाएँ set करो। Images को पहले सुधारो (सीधा करो, contrast बढ़ाओ) और कमज़ोर pages flag करने के लिए OCR confidence scores रखो।
+Simple extraction दो-column pages को line by line आर-पार पढ़ती है, इसलिए बाएँ column का वाक्य दाएँ column के वाक्य में घुस जाता है। Layout analysis columns पहचानती है और हर एक को बारी-बारी पढ़ती है। Policies, RBI और SEBI के circulars और annual reports में अक्सर दो columns होते हैं।
 
-**Headers, footers और noise।** बार-बार आने वाले page headers, footers, page numbers और watermarks chunks को गंदा करते हैं। जो text ज़्यादातर pages पर दोहराया गया है, उसे पहचानकर हटाओ।
+### Tables
 
-**Output check करो।** Pages का sample लेकर originals से मिलाओ, खासकर tables और scanned pages। हर document के लिए track करो: pages, हर page पर characters, मिली tables, OCR confidence।
+Flatten हुई table का मतलब खो जाता है: "Premium 12,450 Sum insured 5,00,000" अब ये नहीं बताता कि ये numbers किस plan या age band के हैं। Tables को structured data की तरह निकालो, फिर हर row को उसके headers के साथ लिखो ("Plan Gold: premium ₹12,450, sum insured ₹5,00,000")। पूरी छोटी table, या हर row उसके headers के साथ, एक chunk में रखो। Merged cells और ऐसी tables का ध्यान रखो जो अगले page पर जारी रहती हैं: जारी वाले हिस्से पर header row दोहराओ।
 
-**हर तरीका क्या संभालता है:**
+### Headings और sections
 
-| समस्या | Text extraction | OCR | Layout-aware parsing |
-| --- | --- | --- | --- |
-| Digital text | हाँ | ज़रूरत नहीं | हाँ |
-| Scanned pages | नहीं: खाली text | हाँ | हाँ, OCR अंदर ही है |
-| दो columns | अक्सर उलझ जाते हैं | अक्सर उलझ जाते हैं | सही reading order |
-| Tables | Flatten हो जाती हैं | Flatten हो जाती हैं | Rows और columns बने रहते हैं |
-| Headings | सादे text की तरह खो जाती हैं | खो जाती हैं | पहचानी जाती हैं |
-| Speed और cost | सबसे तेज़, सबसे सस्ता | धीमा | सबसे धीमा, सबसे सटीक |
+हर chunk के साथ heading का text और section path ("Part B > Exclusions > 4.2") रखो। इससे retrieval में मदद मिलती है, section से filter कर सकते हो, और जवाब "clause 4.2" को cite कर सकता है, जैसे लोग सवाल पूछते हैं।
 
-एक practical pattern: पहले सस्ती text extraction चलाओ, फिर सिर्फ़ वो pages layout-aware parsing या OCR को भेजो जो checks में fail हों, जैसे कम character count वाले या जिनमें tables मिली हों। इससे बड़े document sets पर cost कम रहता है।
+### Forms, figures, handwriting और stamps
 
-**Pages को सस्ते से महँगे की ओर route करो।** पहले plain extraction आज़माओ, और सिर्फ़ कमज़ोर pages OCR को भेजो:
+भारतीय insurance और banking files में ये सब भरे होते हैं, और हर एक का अपना treatment चाहिए।
+
+| Content | सबसे अच्छा तरीका | क्या store करें |
+| --- | --- | --- |
+| Typed forms (claim, KYC, proposal forms) | Layout parser या vision model से key-value extraction | Field name और value के जोड़े, जैसे "Policy number: …", और page |
+| Charts और figures | Caption रखो; vision model से chart describe करवाओ और मुख्य numbers पढ़वाओ | Caption और description, model का लिखा बताकर marked |
+| Handwriting | Vision model या handwriting-capable OCR service; classic OCR आमतौर पर fail होता है | Text और कम-confidence का flag, और उसे human review के लिए route करो |
+| Stamps, signatures, seals | उन्हें text की तरह पढ़ने की कोशिश मत करो; बस note करो कि वो मौजूद हैं | "Signed and stamped: yes", page के साथ |
+| घूमे हुए या उल्टे pages | पहले orientation detect करो (Tesseract में orientation check है, `pytesseract.image_to_osd` के रूप में), rotate करो, फिर OCR | सही किया हुआ text |
+
+### OCR की quality, और उसे कैसे नापें
+
+Image की quality से accuracy तय होती है: resolution (लगभग 300 dpi पर render करो), तिरछापन, परछाइयाँ, stamps और handwriting सब मायने रखते हैं। OCR से पहले image सीधी करो और contrast बढ़ाओ। भारतीय documents में अक्सर English के साथ Hindi, Tamil या दूसरी scripts मिली होती हैं, इसलिए language data install करो और भाषाएँ set करो। जैसे Tesseract में `hin`, `tam`, `kan` और `mal` जैसे codes हैं, जिन्हें `hin+eng` की तरह जोड़ते हैं। Language data के बिना भारतीय-script वाले pages बिना कोई error दिए बकवास बनकर निकलते हैं।
+
+OCR engine उसकी शोहरत देखकर मत चुनो। अपने ही pages पर नापो:
+
+1. हर भाषा के पाँच typical pages चुनो, जिनमें आपके सबसे खराब scans भी हों।
+2. सही text हाथ से type करो। यही आपकी ground truth है।
+3. दो-तीन candidates चलाओ, जैसे अपने server पर Tesseract, एक cloud OCR service और एक vision model।
+4. **Character error rate (CER)** निकालो: OCR output को सही text बनाने के लिए जितने characters insert, delete या बदलने पड़ें, उनकी गिनती, सही text की length से भाग देकर। कम होना बेहतर है।
+
+मोटे नियम से, कुछ percent की CER retrieval के लिए चल जाती है, पर premium या rent के figure में एक भी गलत digit गलत जवाब है। इसलिए numbers को अलग से check करो।
+
+एक expert gotcha: पहले दोनों texts को Unicode NFC में normalise करो। एक ही Devanagari letter एक code point की तरह भी store हो सकता है और दो की तरह भी (जैसे ढ़ एक character के रूप में, या ढ और nukta बिंदु के रूप में)। Normalise किए बिना, ऐसे output के लिए भी engine को गलत गिना जा सकता है जो दिखने में बिल्कुल एक जैसा है।
+
+### Headers, footers और noise
+
+बार-बार आने वाले page headers, footers, page numbers और watermarks हर chunk में चले जाते हैं और हर embedding को एक ही मतलब की ओर खींच देते हैं। Chunk करने से पहले वो lines हटाओ जो ज़्यादातर pages पर दोहराई गई हैं।
+
+### Pages को सस्ते से महँगे की ओर route करो
+
+पहले plain extraction आज़माओ, और सिर्फ़ कमज़ोर या बिगड़े pages OCR को भेजो:
 
 ```python
-import fitz                                       # PyMuPDF
+import pymupdf                                    # PyMuPDF
 import pytesseract
 from PIL import Image
 import io
 
-def page_text(page, min_chars=200, langs="eng+hin+tam"):
+SCRIPTS = {"hin": (0x0900, 0x097F), "tam": (0x0B80, 0x0BFF),
+           "kan": (0x0C80, 0x0CFF), "mal": (0x0D00, 0x0D7F)}
+
+def looks_garbled(text, expect="hin", min_share=0.3):
+    """True if a page that should be mostly in this script has too few of its letters."""
+    lo, hi = SCRIPTS[expect]
+    letters = [ch for ch in text if ch.isalpha()]
+    if not letters:
+        return True
+    share = sum(lo <= ord(ch) <= hi for ch in letters) / len(letters)
+    return share < min_share
+
+def page_text(page, min_chars=200, langs="hin+eng", expect=None):
     text = page.get_text("text")
-    if len(text.strip()) >= min_chars:
+    if len(text.strip()) >= min_chars and not (expect and looks_garbled(text, expect)):
         return text, "digital", None
     pix = page.get_pixmap(dpi=300)
     img = Image.open(io.BytesIO(pix.tobytes("png")))
     data = pytesseract.image_to_data(img, lang=langs, output_type=pytesseract.Output.DICT)
-    words = [(w, int(c)) for w, c in zip(data["text"], data["conf"]) if w.strip() and int(c) >= 0]
+    words = [(w, float(c)) for w, c in zip(data["text"], data["conf"]) if w.strip() and float(c) >= 0]
     conf = sum(c for _, c in words) / len(words) if words else 0
     return " ".join(w for w, _ in words), "ocr", conf
 
-def parse_pdf(path):
+def parse_pdf(path, expect=None):
     pages = []
-    for i, page in enumerate(fitz.open(path), start=1):
-        text, how, conf = page_text(page)
+    for i, page in enumerate(pymupdf.open(path), start=1):
+        text, how, conf = page_text(page, expect=expect)
         pages.append({"page": i, "text": text, "method": how, "ocr_conf": conf,
                       "needs_review": how == "ocr" and conf < 70})
     return pages
 ```
 
-Tesseract को Hindi, Tamil और दूसरी भाषाओं के लिए उनके language packs install चाहिए। कम औसत confidence वाले pages review list में जाते हैं, या किसी बेहतर OCR service या vision model को।
+`expect="hin"` सिर्फ़ उन्हीं documents के लिए दो जिनके Hindi में होने का आपको पता है; English page script check में fail हो जाएगा। 200-character और 70-confidence की thresholds शुरुआती बिंदु हैं: इन्हें अपने pages पर tune करो। कम-confidence वाले pages review list में जाते हैं, या किसी बेहतर OCR service या vision model को।
 
-**Tables को row-wise text की तरह।** `pdfplumber` digital PDFs में tables ढूँढता है; हर row को उसके headers के साथ लिखो, ताकि chunking में वो बची रहे:
+### Tables को row-wise text की तरह
+
+`pdfplumber` digital PDFs में tables ढूँढता है। हर row को उसके headers के साथ लिखो, ताकि chunking में वो बची रहे:
 
 ```python
 import pdfplumber
@@ -150,76 +194,112 @@ def tables_as_text(path):
 
 अब हर row एक पूरा वाक्य है जिसे retriever match कर सकता है और model quote कर सकता है।
 
-**मुश्किल pages के लिए layout-aware tools।** Docling और Unstructured जैसे open-source parsers और cloud document services columns, headings और tables एक साथ पहचानते हैं। वो धीमे होते हैं और कभी-कभी paid, इसलिए उन्हें उन्हीं pages के लिए रखो जो सस्ते checks में fail होते हैं।
+### Parsers की तरह vision models: quality, cost और risks
 
-**Parsers की तरह vision models।** गंदे scans, forms और merged cells वाली tables के लिए, page की image को vision model को भेजकर Markdown output माँगना अक्सर classic OCR से बेहतर चलता है। Numbers ध्यान से check करो: vision models कभी-कभी digits गलत पढ़ लेते हैं, इसलिए जहाँ हो सके totals मिलाओ।
+गंदे scans, forms, handwriting और merged cells वाली tables के लिए, page की image को vision model को भेजकर Markdown output माँगना अक्सर classic OCR से बेहतर चलता है। इसके साथ दो risks आते हैं:
 
-**हर page कैसे पढ़ा गया, ये record करो।** हर page के लिए method, confidence और parser version store करो। जब जवाब गलत आएँ, तो आप तुरंत देख सकते हो कि source text कभी सही था भी या नहीं।
+- **ये text गढ़ सकता है।** जहाँ scan पढ़ने लायक नहीं है, वहाँ model ये मानने के बजाय कि वो पढ़ नहीं पा रहा, कुछ ऐसा लिख सकता है जो सही लगे। उसे बताओ कि जो न पढ़ पाए उसके लिए `[illegible]` लिखे, और numbers का कभी अंदाज़ा न लगाए।
+- **ये digits गलत पढ़ सकता है।** Numbers को totals से मिलाओ, और image से spot-check करो।
 
-**Browser में आज़माओ।** वो lines ढूँढो जो ज़्यादातर pages पर दोहराई गई हैं, जैसे headers और footers, ताकि chunk करने से पहले हटाई जा सकें।
+Cost दूसरा trade-off है। Claude पर एक image की cost हर 28 by 28 pixel block के लिए एक input token है, और high-resolution vision वाले models पर बड़े page image के लिए इसकी सीमा लगभग 4,784 tokens है (Anthropic का vision documentation, 4 December 2026 को check किया)। मान लो हर page लगभग 5,000 input tokens भेजता है (image और instructions) और बदले में Markdown के लगभग 800 output tokens पाता है। ये 800 एक अंदाज़ा है; घने pages ज़्यादा देते हैं, और thinking, जो इन models पर default रूप से चालू रहती है, अतिरिक्त output की तरह bill होती है।
+
+| हर 1,000 pages पर, prices 4 December 2026 के हिसाब से, ₹94 प्रति US dollar | Normal | Batch API (50% off) |
+| --- | --- | --- |
+| Claude Haiku 5.5 ($0.10 input, $0.50 output प्रति million tokens) | लगभग $0.90, ₹85 | लगभग ₹42 |
+| Claude Sonnet 5.5 ($2 input, $10 output प्रति million tokens) | लगभग $18, ₹1,692 | लगभग ₹846 |
+| अपनी machine पर Tesseract | प्रति page कोई fee नहीं; आप server और अपने समय का खर्च देते हो | |
+
+इसलिए लाखों pages के लिए model का चुनाव मायने रखता है, और ऊपर वाली सस्ते-से-पहले routing और भी ज़्यादा मायने रखती है। एक gotcha: Claude Haiku 5.5 उस हर request के लिए ज़्यादा price लेता है जिसका prompt 100,000 tokens से बड़ा हो। लगभग 5,000 tokens प्रति page पर, ये एक request में सिर्फ़ लगभग 20 page images होते हैं। हर request में एक page भेजो, या कुछ ही pages।
+
+### हर page कैसे पढ़ा गया, ये record करो
+
+हर page के लिए method, confidence, engine और parser version store करो। जब जवाब गलत आएँ, तो आप तुरंत देख सकते हो कि source text कभी सही था भी या नहीं।
+
+**Browser में आज़माओ।** ये character error rate निकालता है, यानी "OCR की quality" section वाला पैमाना। Engine C दिखाता है कि legacy-font वाली text layer कैसी दिखती है। Outputs बदलो और दोबारा चलाओ।
 
 ```python
-from collections import Counter
+import unicodedata
 
-pages = [
-    "ACME Insurance - Confidential\nPolicy terms\nPage 1",
-    "ACME Insurance - Confidential\nClaims process\nPage 2",
-    "ACME Insurance - Confidential\nExclusions\nPage 3",
-]
-counts = Counter(line for p in pages for line in set(p.splitlines()))
-repeated = {l for l, n in counts.items() if n >= 0.6 * len(pages)}
-clean = ["\n".join(l for l in p.splitlines() if l not in repeated and not l.startswith("Page ")) for p in pages]
-print("removed:", repeated)
-print(clean)
+def normalise(s):
+    s = unicodedata.normalize("NFC", s)
+    return " ".join(s.split())
+
+def cer(truth, ocr):
+    """Edits needed to turn ocr into truth, divided by the length of truth."""
+    a, b = normalise(truth), normalise(ocr)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, start=1):
+        cur = [i]
+        for j, cb in enumerate(b, start=1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1] / max(len(a), 1)
+
+truth = "किराया हर साल 5% बढ़ेगा। Monthly rent ₹1,15,000"
+outputs = {
+    "A": "किराया हर साल 5% बढ़ेगा। Monthly rent ₹1,15,000",
+    "B": "किराया हर साल 5% बढेगा। Monthly rent ₹1,16,000",
+    "C": "fdjk;k gj lky 5% c<+sxkA Monthly rent Rs1,15,000",
+}
+for name, out in outputs.items():
+    print(name, f"{cer(truth, out):.1%}")
+# A 0.0%, B 4.3% (a dropped nukta and one wrong digit), C 42.6%
 ```
+
+Engine B का score सिर्फ़ 4.3% है, फिर भी उसका rent figure गलत है। इसीलिए numbers को अपना अलग check चाहिए।
 
 ## एक example से समझो
 
-कोच्चि की एक insurance company का RAG assistant premiums और exclusions के बारे में गलत जवाब देता है। Retrieval logs दिखाते हैं कि सही pages मिल रहे हैं, पर text बिगड़ा हुआ है।
-
-इसके 600 policy documents की जाँच में दिखता है:
+कोच्चि की एक insurance company का RAG assistant premiums और exclusions के बारे में गलत जवाब देता है। Retrieval logs दिखाते हैं कि सही pages मिल रहे हैं, पर उन पर text बिगड़ा हुआ है। इसके 600 policy documents की जाँच में दिखता है:
 
 - दो-column वाली policy wordings columns के आर-पार पढ़ी गईं, जिससे बेमेल वाक्य मिल गए।
-- Premium tables flatten हो गईं, तो model plans और उम्र को आपस में मिलाने लगा।
+- Premium tables flatten हो गईं, तो model plans और age bands को आपस में मिलाने लगा।
 - 70 पुराने endorsements scans थे जिनमें text बिल्कुल नहीं था।
 - हर page पर एक दोहराया हुआ header और disclaimer footer था।
 
-आप सभी PDFs के लिए layout-aware parser पर आ जाते हो, और कम text वाले pages पर English और मलयालम के लिए OCR enable करते हो। Tables को हर row की एक line में बदला जाता है, column headers दोहराकर। हर chunk के साथ section paths store होते हैं, और दोहराए गए headers और footers हटा दिए जाते हैं।
+**Step 1: route करो।** हर page पर सस्ती extraction चलती है। जिन pages में characters कम हैं, या tables मिली हैं, वो ऐसे layout-aware parser को जाते हैं जिसमें English और Malayalam (`mal+eng`) के लिए OCR enable है।
 
-80 सवालों के golden set पर retrieval या prompts में बिना कोई बदलाव किए सही जवाब 62% से बढ़कर 84% हो जाते हैं। बारह pages पर OCR confidence अब भी threshold से नीचे है; आप उनकी list client को देते हो, जो नौ के बेहतर scans दे देते हैं।
+**Step 2: OCR engine सबूत देखकर चुनो।** Team पाँच endorsement pages हाथ से type करती है और engines की तुलना करती है। जैसे, मान लो उन्हें ये character error rates मिलते हैं (अंदाज़े वाले numbers, benchmark नहीं):
 
-| मिली समस्या | Fix |
-| --- | --- |
-| दो-column wordings मिल गईं | Layout-aware parser |
-| Flatten हुई premium tables | हर row की एक line, headers दोहराकर |
-| 70 scanned endorsements | English और मलयालम के लिए OCR |
-| दोहराया हुआ header और footer | Chunk करने से पहले हटाए |
-| 80 सवालों के golden set पर नतीजा | 62% से 84% सही, retrieval या prompts में बिना बदलाव |
+| पाँच Malayalam और English pages पर engine | CER | Amounts में गलत digits |
+| --- | --- | --- |
+| अपने server पर open-source OCR | 9% | 4 |
+| Cloud OCR service | 4% | 1 |
+| Vision model, जिसे `[illegible]` mark करने को कहा गया | 3% | 0, और 2 `[illegible]` marks |
+
+अगर हर endorsement में छह pages हों, तो 70 endorsements लगभग 420 pages हैं। ऊपर के Sonnet 5.5 अंदाज़े से, ये लगभग 420 × $0.018 = $7.56 है, यानी लगभग ₹711। सभी 420 pages को vision model को भेजने के लिए काफ़ी सस्ता है, फिर हर amount को schedule totals से मिलाओ।
+
+**Step 3: साफ़ करो और chunk करो।** Tables हर row की एक line बन जाती हैं, headers दोहराकर। हर chunk के साथ section paths store होते हैं। दोहराए गए headers और footers हटा दिए जाते हैं।
+
+**नतीजा।** मान लो 80 सवालों का golden set (ऐसे सवाल जिनके सही जवाब पता हैं) retrieval या prompts में बिना कोई बदलाव किए 50 सही से 67 सही हो जाता है, यानी लगभग 63% से 84%। बारह pages अब भी `[illegible]` या कम-confidence के रूप में flag हैं। Team उनकी list client को देती है, जो नौ के बेहतर scans दे देता है। बाकी तीन index में "original देखो" के रूप में marked हैं।
 
 ## आम गलतियाँ
 
-- **सबके लिए एक ही extractor।** Scans, digital PDFs और slides को अलग handling चाहिए।
-- **Tables को flatten करना।** Headers को values के साथ रखो, और rows को साथ।
+- **सबके लिए एक ही extractor।** Scans, digital PDFs, slides और forms को अलग handling चाहिए। Page by page route करो।
+- **किसी भी text layer पर भरोसा करना।** पुराना scanner OCR और legacy Hindi fonts ऐसा text देते हैं जो मौजूद दिखता है पर कचरा होता है। सिर्फ़ character count नहीं, script share भी check करो।
+- **Tables को flatten करना।** हर row के साथ headers रखो, और rows को साथ रखो।
 - **Reading order को नज़रअंदाज़ करना।** Multi-column pages policies, circulars और reports में आम हैं।
-- **सिर्फ़ English OCR।** अपने documents की भाषाएँ set करो, जैसे Hindi, Tamil या मलयालम, और हर एक का एक sample page check करो।
+- **सिर्फ़ English OCR, या language data गायब।** अपने documents की भाषाएँ set करो, जैसे `hin+eng` या `mal+eng`, और हर एक का एक sample page check करो।
+- **बिना नापे OCR engine चुनना।** हर भाषा के पाँच हाथ से type किए pages और एक CER score इसे एक दोपहर में तय कर देते हैं।
+- **Orientation check न करना।** घूमा हुआ page बिना कोई error दिए लगभग खाली या बकवास OCR देता है।
+- **Figures और charts छोड़ देना।** Report का मुख्य number अक्सर सिर्फ़ किसी chart में होता है। Caption और description store करो।
+- **Vision model को अंदाज़ा लगाने देना।** `[illegible]` माँगो और numbers को totals से मिलाओ।
 - **Output को page से कभी न मिलाना।** कुछ भी index करने से पहले कुछ parsed pages को originals के बगल में print करो। दस मिनट के spot checks ज़्यादातर parsing bugs पकड़ लेते हैं।
-- **Language packs गायब**, तो Hindi या Tamil pages बिना कोई error दिए बकवास बनकर निकलते हैं।
-- **Tables को बहते text में flatten करना।** हर row के साथ headers रखो।
-- **ये record न करना कि कौन-से pages OCR हुए**, जिससे कमज़ोर text का स्रोत नहीं ढूँढ सकते।
+- **ये record न करना कि कौन-से pages OCR हुए**, जिससे कमज़ोर text का स्रोत बाद में नहीं ढूँढ सकते।
 
 ## जब simple extraction काफ़ी है
 
-- **साफ़ digital PDFs**, जिनमें single columns हों और tables कम हों।
+- **साफ़ digital PDFs**, जिनमें single column हो, tables कम हों और Unicode fonts हों।
 - **Text sources** जैसे HTML pages, Markdown या साफ़ headings वाली Word files।
 - **Structured exports** (CSV, JSON, database dumps), जिन्हें parsing की ज़रूरत ही नहीं।
 
 ## Demo से production तक
 
-- **Pages को checks से route करो**: पहले सस्ती extraction, OCR या layout tools सिर्फ़ कमज़ोर pages के लिए।
-- **हर page के लिए method, confidence और parser version store करो।**
+- **Raw files रखो**, ताकि tools बेहतर होने पर दोबारा parse कर सको।
+- **हर page का log रखो**: method, engine, parser version, characters, script share और OCR confidence।
+- **Drift पर alert लगाओ**: OCR वाले pages में अचानक उछाल या हर page पर characters में गिरावट का मतलब आमतौर पर नया file source या टूटा हुआ parser होता है।
+- **हर भाषा का एक छोटा CER test set रखो** और engine या model version बदलने से पहले उसे दोबारा चलाओ।
 - **हर हफ़्ते parsed pages का sample originals से मिलाओ**, खासकर tables और scans।
-- **हर document के characters per page और मिली tables track करो**, ताकि parser की गड़बड़ियाँ पकड़ी जाएँ।
-- **Tools बेहतर हों तो दोबारा parse करो**, जो raw copies आपने रखी हैं उनसे।
 
 ## Practice करो
 
@@ -228,6 +308,6 @@ Docling का overview और Unstructured का PDFs parse करने व�
 1. पाँच अलग तरह के documents इकट्ठा करो: एक दो-column report, tables वाला एक document, एक scanned page, एक slide deck और किसी भारतीय भाषा में एक सरकारी circular।
 2. उन्हें simple text extraction और एक layout-aware tool, दोनों से parse करो, और reading order और tables के लिए outputs की तुलना करो।
 3. एक table को headers के साथ row-wise text में बदलो, और नापो कि तुम्हारे RAG app में तीन table वाले सवालों के जवाब बेहतर हुए या नहीं।
-4. अपने scanned page पर parse_pdf को Indian-language pack के साथ और बिना चलाओ, और confidence और text की तुलना करो।
+4. भारतीय-भाषा वाले circular का एक page हाथ से type करो। उस पर `parse_pdf` को उस भाषा के OCR data के साथ और बिना चलाओ, और ऊपर वाले `cer` function से हर output की CER निकालो।
 
-**आपका काम पूरा जब:** आप एक ही page को बुरी और अच्छी तरह parse हुआ दिखा सको, और समझा सको कि कौन-से parsing फ़ैसले ने उसे ठीक किया।
+**आपका काम तब पूरा होगा जब** आप एक ही page को बुरी और अच्छी तरह parse हुआ दिखा सको, दोनों की CER बता सको, और समझा सको कि कौन-से parsing फ़ैसले ने उसे ठीक किया।
