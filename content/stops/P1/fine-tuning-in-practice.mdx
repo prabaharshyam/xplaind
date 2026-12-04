@@ -21,7 +21,7 @@ flashcards:
   - q: "What three choices start every fine-tune?"
     a: "A base model, a method (such as LoRA or full fine-tuning) and a tool or framework to run it."
   - q: "Why test on the cheapest model first?"
-    a: "To prove the code, data format and saving all work before spending money on the model you care about."
+    a: "To prove the code, data format and saving all work cheaply. Then the strongest model you can afford shows whether the task can be learned at all, and smaller sizes show what is good enough."
   - q: "What does the learning rate control?"
     a: "How big each update to the weights is. Too high and the loss jumps around or explodes; too low and it barely falls."
   - q: "What is gradient accumulation for?"
@@ -31,7 +31,7 @@ flashcards:
   - q: "What does it mean when training loss falls but validation loss rises?"
     a: "Overfitting: the model is memorising the training examples. Use fewer epochs, more data or a lower learning rate."
   - q: "What is prompt loss weight?"
-    a: "How much the prompt tokens count in the loss compared with the response. Usually small or zero, so the model learns to write responses, not prompts."
+    a: "How much the prompt tokens count in the loss. Usually zero, so the model learns to write answers, not prompts. Check your tool: TRL counts every token of chat data unless you set assistant_only_loss to true."
   - q: "A quick sanity check before a long run?"
     a: "Train on a handful of examples and check the model can memorise them. If loss will not fall even there, the pipeline is broken."
 exercise:
@@ -41,7 +41,7 @@ exercise:
     - q: "What went wrong in run 1?"
       a: "The learning rate was far too high, so updates overshot and training diverged. Lower it by about ten times."
     - q: "What went wrong in run 2?"
-      a: "The learning rate was far too low, so the weights hardly changed. Raise it; LoRA runs commonly sit around 1e-4 to 2e-4."
+      a: "The learning rate was far too low, so the weights hardly changed. Raise it; LoRA runs commonly start near 2e-4, about ten times the usual full fine-tuning rate."
     - q: "Run 3 uses 2e-4. Training loss falls steadily, and validation loss falls until epoch 2, then rises. What should they do?"
       a: "Keep the checkpoint from the end of epoch 2. After that the model starts memorising the training set."
     - q: "How should they judge the result?"
@@ -98,103 +98,175 @@ reviewed_on: 2026-11-08
 
 The fine-tuning lessons explain what fine-tuning changes and how LoRA saves memory. This lesson is about running one well: the choices you make at the start, the few settings that matter most, and how to tell from the loss curves whether it is working.
 
-Every fine-tune starts with three choices:
+Every fine-tune starts with three choices.
 
-1. **A base model.** For a first test of whether the task is possible, use the strongest model you can afford: if it cannot learn the task, weaker ones will not. Then try smaller models to cut cost.
-2. **A method.** Start with **LoRA** or another light method. It needs less memory and less data, and many adapters can share one base model when serving. Try full fine-tuning later, if you have thousands of examples or more and LoRA falls short.
-3. **A tool.** The easiest is a provider's fine-tuning service: upload data, get a model back, but with few settings and only their models. Open-source frameworks such as Hugging Face TRL and PEFT, Unsloth, Axolotl, LLaMA-Factory and LitGPT run on your own GPUs and give you every setting.
+1. **A base model.** Pick a family, then pick sizes in the order below.
+2. **A method.** Start with **LoRA**. It needs far less memory, it tends to forget less of what the base model knew, and many adapters can share one base model when serving. Try full fine-tuning only if you have many thousands of good examples and LoRA clearly falls short.
+3. **A tool.** A hosted fine-tuning service, or an open-source framework on your own GPUs. The decision rule is in the next section.
 
-Two common development paths:
+### Which model size, in which order
 
-- **Progression path.** Test the code on the cheapest model, test the data on a middling model, push quality with the best one, then compare several sizes to find the best price and performance.
-- **Distillation path.** Fine-tune a strong model on a small, excellent dataset, use it to generate more training data, then train a cheaper model on that.
+Beginners often hear two pieces of advice that sound opposite: "start with the cheapest model" and "start with the strongest model". They answer different questions, so do them in this order:
+
+1. **Cheapest, tiniest model: does the code work?** A 0.5B model with 20 examples. You are testing loading, formatting, training, saving and reloading, not quality.
+2. **Strongest model you can afford: can the task be learned at all?** If the best model cannot learn it from your data, smaller ones will not either, and the problem is the data or the task.
+3. **Step down in size: what is the cheapest model that is good enough?** Train two or three smaller sizes with the same recipe and compare test scores against serving cost.
+
+A second route, the **distillation path**, fine-tunes a strong model on a small, excellent dataset, uses it to generate more training data, and then trains a cheaper model on that larger set.
 
 ```flow
 title: A fine-tuning run you can trust
-Clean data and a locked test set -> Smoke test on the smallest model | does the code run end to end?
+Clean, deduplicated data and a locked test set -> Smoke test on the smallest model | does the code run end to end?
 Smoke test on the smallest model -> Overfit 20 examples | can loss fall at all?
 Overfit 20 examples -> Real run with LoRA | watch training and validation loss
 Real run with LoRA -> Loss healthy?
 Loss healthy? -[jumps or explodes]-> Lower the learning rate
 Loss healthy? -[barely moves]-> Raise the learning rate or check the data
-Loss healthy? -[validation rises]-> Fewer epochs, keep the best checkpoint
+Loss healthy? -[validation rises]-> Keep the best checkpoint
 Loss healthy? -[yes]-> Evaluate on the test set against the prompt baseline
 Lower the learning rate -> Real run with LoRA
 Raise the learning rate or check the data -> Real run with LoRA
-Fewer epochs, keep the best checkpoint -> Evaluate on the test set against the prompt baseline
+Keep the best checkpoint -> Evaluate on the test set against the prompt baseline
 ```
 
 ## How it works
 
-**Learning rate** is the size of each step when weights are updated. It is the setting most likely to make or break a run.
+### Choosing a tool
 
-- Too high: the loss jumps around or shoots up, and outputs can turn to nonsense.
-- Too low: the loss barely falls and the model hardly changes.
-- Useful values range widely, from about 1e-7 to 1e-3. LoRA runs commonly start around 1e-4 to 2e-4; full fine-tuning uses much smaller values, often a tenth or less of the rate used at the end of pre-training.
-- A **schedule** often warms up briefly, then lowers the rate towards the end.
+| Option | Choose it when | Watch out for |
+| --- | --- | --- |
+| Provider's hosted fine-tuning | You want no GPU work and the provider's model suits you | Few settings, only their models, data leaves your company |
+| Unsloth | One GPU or a free notebook, and you want fast, low-memory LoRA | Mainly built for one GPU; check multi-GPU and model support for your version |
+| Axolotl | You want the whole run in one config file, or several GPUs | Another layer to debug when something breaks |
+| Hugging Face TRL with PEFT | You want full control in Python; the others build on similar pieces | You set more things yourself, and defaults matter |
 
-**Batch size** is how many examples each update learns from. Very small batches (fewer than about 8) can make training unstable; larger batches give steadier updates but need more memory. When memory is tight, **gradient accumulation** adds up several small batches before each update, giving the stability of a bigger batch without the memory.
+Decision rule: if a hosted service supports your model and your data may leave the company, start there. Otherwise use Unsloth on one GPU, and move to Axolotl or plain TRL when you need several GPUs or a setting the simpler tool hides.
 
-**Epochs** are full passes over the training data. Very large datasets may need only one or two; a few thousand examples may keep improving for several. Let the validation loss decide: keep training while it falls, stop when it starts rising.
+### The settings, in order of importance
 
-**Prompt loss weight** controls how much the prompt part of each example counts. At inference the user writes the prompt and the model writes the response, so most setups count the response fully and the prompt little or not at all (many tools default to masking the prompt; some use around 10%).
+**Learning rate** is the size of each weight update. It makes or breaks most runs.
 
-**Reading the curves.** Plot training loss and validation loss after every few dozen steps.
+- Too high: the loss jumps around or shoots up, and outputs turn to nonsense.
+- Too low: the loss barely falls and the model behaves like the base model.
+- LoRA needs a higher rate than full fine-tuning, roughly ten times higher. The Hugging Face TRL docs use about 2e-4 for LoRA and 2e-5 for full fine-tuning. Start there and move by factors of about 3 (1e-4, 3e-4), not by tiny steps.
+- A **schedule** warms up over the first few percent of steps, then lowers the rate towards the end, so early updates do not knock the model off course.
+
+**Batch size** is how many examples each update learns from. Very small batches give noisy updates; bigger ones are steadier but need more memory. **Gradient accumulation** adds up several small batches before one update. The number that matters is the **effective batch size**: batch per GPU times accumulation steps times number of GPUs. A sensible start is 8 to 32. Learning rate and batch size interact, so if you change the effective batch a lot, re-check the learning rate, and change one setting per run.
+
+**Epochs** are full passes over the training data. A few thousand examples often keep improving for two or three epochs; very large sets may need one. Let validation loss decide, and keep the checkpoint where it was lowest.
+
+**LoRA rank and alpha.** Rank sets how big the adapter is; alpha scales how strongly it changes the model. Unsloth's guide suggests a rank of 16 or 32, with alpha equal to the rank or twice it. Apply LoRA to all linear layers, not only attention. These matter less than the learning rate; do not tune them first.
+
+**Which tokens count in the loss.** At inference the user writes the prompt and the model writes the answer, so you want the model to learn the answers. In TRL this is not automatic for chat data: `assistant_only_loss` is off by default, so every token, prompts included, counts unless you turn it on. For prompt-and-completion data, TRL already counts only the completion.
+
+**Sequence length, truncation and packing.** These drop data silently.
+
+- TRL's `max_length` defaults to 1,024 tokens, and longer examples are cut from the end. The end is usually the answer. Count the tokens in your longest examples before training, and either raise the limit or shorten the inputs.
+- **Packing** joins short examples into full-length blocks so less compute is wasted on padding. It is faster, but its default strategy also cuts any example that does not fit. Check how many examples are affected.
+
+Weight decay and dropout are minor knobs. Leave them at defaults until the learning rate, batch size and epochs are right.
+
+### A starting config
+
+This uses TRL 1.19 and PEFT 0.22 (checked on 4 December 2026). Argument names change between versions, so check them against the version you install.
+
+```python
+from peft import LoraConfig
+from trl import SFTConfig, SFTTrainer
+
+lora = LoraConfig(
+    r=16, lora_alpha=32,            # adapter size and strength (PEFT's default is 8 and 8)
+    target_modules="all-linear",    # every linear layer, not just attention
+    task_type="CAUSAL_LM",
+)
+args = SFTConfig(
+    output_dir="runs/grader-run3",
+    learning_rate=2e-4,             # SFTConfig's own default, 2e-5, suits full fine-tuning
+    lr_scheduler_type="cosine",
+    warmup_steps=0.05,              # a value below 1 means 5% of all steps
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=4,  # effective batch 4 x 4 = 16 on one GPU
+    num_train_epochs=3,
+    max_length=1024,                # longer examples lose their end: check first
+    assistant_only_loss=True,       # learn the answers, not the prompts
+    eval_strategy="steps", eval_steps=40,   # the default is no evaluation at all
+    save_strategy="steps", save_steps=40,   # must be a multiple of eval_steps
+    load_best_model_at_end=True, metric_for_best_model="eval_loss",
+    logging_steps=10,
+)
+trainer = SFTTrainer(model="your-base-model-id", args=args, peft_config=lora,
+                     train_dataset=train_set, eval_dataset=val_set)
+trainer.train()
+```
+
+Two defaults catch people out. Without `eval_strategy` you get no validation loss, so you cannot see overfitting. Without your own `learning_rate`, a LoRA run trains at the full fine-tuning rate and looks as if it is not learning.
+
+### Memory, roughly
+
+The weights alone take parameters times bytes per weight. An 8B model in 16-bit is 8 billion times 2 bytes, about 16 GB, before activations and optimizer state. Loaded in 4-bit for QLoRA it is about 4 GB. The LoRA adapter itself is small. Activations grow with batch size and sequence length, so a long `max_length` can run out of memory even when the weights fit. This is rough arithmetic, not a measurement; do a short test run to see real use.
+
+### Reading the curves
+
+Log training loss every few steps and validation loss every few dozen.
 
 | What you see | Likely cause | What to do |
 | --- | --- | --- |
-| Loss spikes or becomes NaN | Learning rate too high, or bad data | Lower the rate; check for empty or huge examples |
-| Loss flat from the start | Rate too low, wrong labels, or loss on wrong tokens | Raise the rate; check the data format and masking |
-| Training falls, validation rises | Overfitting | Fewer epochs, more data, keep the earlier checkpoint |
+| Loss spikes or becomes NaN | Learning rate too high, or broken examples | Lower the rate; look for empty or huge examples |
+| Loss flat from the start | Rate too low, wrong labels, or loss on the wrong tokens | Check the rate you actually set; check format and masking |
+| Training falls, validation rises | Overfitting | Keep the best checkpoint; fewer epochs or more data |
 | Both still falling at the end | Undertrained | More epochs or more data |
-| Loss fine, outputs poor | Data teaches the wrong thing, or prompt format differs at inference | Read examples; use the exact chat template in training and use |
+| Loss fine, outputs poor | Data teaches the wrong thing, truncated answers, or a different prompt format in use | Read examples; check lengths; use the exact same chat template |
 
-**Habits that save days.**
+### Before training: check the data
 
-- **Smoke test** the whole pipeline on a tiny model and a few examples: load, train, save, reload, generate.
+- **Remove duplicates**, exact and near-exact. Repeated examples get learned by heart.
+- **Check for leakage** between training and test sets. If the same text appears in both, the test score is inflated. Split by the thing that must be new in real use: for a grader that will see new questions, put whole questions in either train or test, never both.
+- **Read 50 examples** by eye. Wrong labels cost more than any setting.
+
+### After training: check what was lost
+
+Fine-tuning can damage general ability, which is called **forgetting**. Keep a small set of general prompts (for example, 100 everyday questions in your users' languages) and score the base model and the fine-tuned model on them. Research comparing the two methods found that LoRA usually forgets less than full fine-tuning, but not always.
+
+### Habits that save days
+
+- **Smoke test** the whole pipeline on a tiny model: load, train, save, reload, generate.
 - **Overfit on purpose**: train on 20 examples until the model repeats them. If it cannot, something is broken.
-- **Save checkpoints** to a folder that exists, often enough that a crash costs minutes, not hours.
-- **Use the same chat template** in training and in use. A mismatch quietly ruins results.
+- **Save checkpoints** to a folder that exists, often enough that a crash costs minutes.
+- **Use the same chat template** in training and in use.
 - **Log every setting** and the data version with each run.
-
-A tiny helper to read your loss logs:
-
-```python
-def diagnose(train_loss, val_loss):
-    """Lists of loss values measured at the same steps."""
-    if any(x != x or x > 10 * train_loss[0] for x in train_loss):   # NaN or blow-up
-        return "Unstable: lower the learning rate and check for bad examples."
-    if train_loss[-1] > 0.95 * train_loss[0]:
-        return "Not learning: raise the learning rate or check data and masking."
-    best = val_loss.index(min(val_loss))
-    if best < len(val_loss) - 1:
-        return f"Overfitting after step {best}: keep that checkpoint or use fewer epochs."
-    return "Both still falling: more epochs or more data may help."
-
-print(diagnose([2.1, 1.6, 1.2, 0.9, 0.7], [2.0, 1.6, 1.4, 1.5, 1.7]))
-```
 
 ## A worked example
 
-An ed-tech company in Chennai is fine-tuning an open 8B model with LoRA to grade short answers in English and Tamil as correct, partly correct or wrong, with a one-line reason. They have 2,400 graded answers, keep 300 as a locked test set and 200 for validation.
+An ed-tech company in Chennai fine-tunes an open 8B model with LoRA to grade short answers in English and Tamil as correct, partly correct or wrong, with a one-line reason. They have 2,400 graded answers. After removing duplicates and splitting by question, they keep 300 as a locked test set (150 English, 150 Tamil), 200 for validation and 1,900 for training.
 
-First, a smoke test on a 0.5B model with 20 examples: the run, saving and reloading all work, and the model memorises the 20 examples. Then the real runs:
+With the config above, the effective batch is 16, so one epoch is 1,900 / 16, about 119 steps, and three epochs are about 357 steps. Validation runs every 40 steps.
 
-| Run | Learning rate | Epochs | What the curves showed | Test accuracy |
-| --- | --- | --- | --- | --- |
-| 1 | 2e-3 | 3 | Loss jumped, then exploded; outputs gibberish | Not usable |
-| 2 | 1e-6 | 3 | Loss barely moved; outputs like the base model | 61% |
-| 3 | 2e-4 | 3 | Validation best at end of epoch 2, then rose | 84% (epoch-2 checkpoint) |
-| Prompt-only baseline | n/a | n/a | n/a | 72% |
+First, a smoke test on a 0.5B model with 20 examples: training, saving and reloading work, and the model memorises the 20 examples. Then the real runs. All numbers below are illustrative, not measured.
 
-The numbers are for illustration. Run 3's epoch-2 checkpoint beats the prompt baseline by 12 points. Tamil accuracy is 6 points below English, so the next step is more Tamil examples, not more tuning.
+| Run | Learning rate | What the curves showed | English | Tamil | Overall | GPU hours |
+| --- | --- | --- | --- | --- | --- | --- |
+| Prompt-only baseline | n/a | n/a | 76% | 68% | 72% | 0 |
+| 1 | 2e-3 | Loss jumped, then exploded; gibberish | Not usable | Not usable | Not usable | 0.5, stopped early |
+| 2 | 1e-6 | Loss barely moved; outputs like the base model | 64% | 58% | 61% | 1.5 |
+| 3 | 2e-4 | Validation lowest at step 240, near the end of epoch 2, then rose | 88% | 80% | 84% | 1.5 |
+
+How to read it:
+
+- Run 1 wasted only half an hour because someone watched the curve and stopped it. Unwatched, it would have burned the full time.
+- Run 2 cost as much as run 3 and taught nothing. A learning rate far too low is the quietest failure.
+- Run 3's best checkpoint (step 240) beats the baseline by 12 points: 252 of 300 correct against 216.
+- On the general-prompt set, the fine-tuned model scores within a point or two of the base model, so little was forgotten.
+- Tamil trails English by 8 points. The next step is more and better Tamil examples, not more tuning of settings.
 
 ## Common mistakes
 
 - **Starting with a full fine-tune on a huge model.** Prove the task with LoRA first.
 - **Skipping the smoke test.** A typo in a save path can waste a night's training.
+- **Leaving the learning rate at the tool's default.** In TRL that default suits full fine-tuning, not LoRA.
 - **Judging by training loss alone.** Only validation and test results show real learning.
-- **Using all epochs blindly.** Keep the checkpoint where validation was best.
+- **Using the last checkpoint blindly.** Keep the one where validation was best.
+- **Not checking lengths.** Truncation quietly removes the answers you wanted taught.
+- **Duplicates across train and test.** The test score looks great and means nothing.
 - **Changing many settings at once.** Change one, compare, then the next.
 - **A different prompt format in production.** The model learned one template; give it the same one.
 
@@ -213,10 +285,11 @@ The numbers are for illustration. Run 3's epoch-2 checkpoint beats the prompt ba
 
 ## Practice
 
-1. Fine-tune a small open model on 50 examples of any task with a free notebook. Try three learning rates and plot the loss curves.
+1. Fine-tune a small open model on 50 examples of any task in a free notebook. Try three learning rates (for example 3e-5, 2e-4 and 1e-3) and plot the loss curves side by side.
 2. Deliberately overfit 20 examples, and confirm the model repeats them.
-3. Use the diagnose helper on your curves and write down which checkpoint you would keep and why.
+3. Count the tokens in your longest examples and check none are cut by `max_length`.
+4. Use the `diagnose` function from "Write the code" on your curves, and write down which checkpoint you would keep and why.
 
 For more depth, chapter 7 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers fine-tuning methods, frameworks and hyperparameters.
 
-**You are done when you can** describe a safe order for a fine-tuning project, set a starting learning rate, batch size and epochs, and diagnose a run from its loss curves.
+**You are done when you can** describe a safe order for a fine-tuning project, set a starting learning rate, batch size, epochs and sequence length, check the data for leakage, and diagnose a run from its loss curves.
