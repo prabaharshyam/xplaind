@@ -21,13 +21,13 @@ flashcards:
   - q: "What is structured output?"
     a: "Model replies in JSON that matches a defined shape, called a schema, so code can read fields reliably."
   - q: "What three ways can you get structured output?"
-    a: "The provider's structured-output feature with a schema, tool calling with the schema as the tool's input, or clear instructions with an exact JSON example as a fallback."
+    a: "The provider's structured-output feature with a schema (the default), strict tool use with the schema as the tool's input, or clear instructions with an exact JSON example as a fallback."
   - q: "Why validate even when using structured output?"
-    a: "Schemas enforce shape and types, but values can still be wrong or out of range, and fallbacks may not be constrained at all."
+    a: "Constrained output fixes the shape, not the values: a price can be a valid integer and still absurd. Some rules, such as gt=0, are not enforced by the grammar, and fallbacks are not constrained at all."
   - q: "What should happen on a validation error?"
     a: "Retry once with the error message so the model can fix it; if it fails again, send the item to a person. Never store invalid data."
   - q: "Why allow null for some fields?"
-    a: "If the input may not contain the information, a required field pushes the model to invent a value."
+    a: "If the input may not contain the information, a required field pushes the model to invent a value, such as a price the seller never gave."
   - q: "Why use enums for categories?"
     a: "A fixed list of allowed values keeps categories consistent for filters, reports and analysis."
   - q: "What does Pydantic's model_validate_json do?"
@@ -35,9 +35,9 @@ flashcards:
   - q: "What is a JSON schema?"
     a: "A description of a JSON shape: fields, types, required fields and allowed values, used by providers to constrain output."
   - q: "What is constrained decoding?"
-    a: "At each step, the model may only pick tokens that keep the output valid under a grammar or schema, so the shape is guaranteed."
-  - q: "Why can valid-JSON output still fail to parse?"
-    a: "If the reply hits the max_tokens limit, the JSON is cut off mid-way. Check the stop reason before parsing."
+    a: "At each step, the model may only pick tokens that keep the output valid under a grammar built from the schema. The shape is guaranteed unless the reply is cut off or refused."
+  - q: "Why can schema-constrained output still fail to parse?"
+    a: "If the reply hits max_tokens it is cut off mid-way, and a refusal replaces the schema with a message. Check the stop reason before parsing."
 exercise:
   title: "Design the schema"
   setup: "A recruitment startup in Noida extracts job postings from WhatsApp messages like: 'Hiring 3 delivery executives in Gurgaon, 18k-22k pm + incentives, bike must, call 98xxxxxx10'. Some posts have no salary, some give a range, some list two roles. The site filters by city, role type (full-time, part-time, contract) and minimum salary."
@@ -134,7 +134,7 @@ ask:
   - "How do I validate AI output with Pydantic?"
   - "Why does my model invent values for missing fields?"
 explain_in_interview:
-  answer: "Structured output means getting JSON from the model that matches a defined schema, because applications need data, not prose. You define the fields and types, for example with a Pydantic model, then ask for it through the provider's structured output feature or tool calling with the schema. Then you validate the reply before your code uses it. For example, a marketplace in Jaipur turns a free-text listing into product, price in rupees, condition and city. The limit is that valid JSON can still hold wrong values, so validation checks types and ranges, and failures get one retry with the error, then go to a person."
+  answer: "Structured output means getting JSON from the model that matches a defined schema, because applications need data, not prose. You define the fields and types, for example with a Pydantic model, then ask for it through the provider's structured output feature or strict tool use. Then you validate the reply before your code uses it. For example, a marketplace in Jaipur turns a free-text listing into product, price in rupees, condition and city. The limit is that valid JSON can still hold wrong values, so validation checks types and ranges, and failures get one retry with the error, then go to a person."
   follow_up: "What do you do when the model's JSON fails validation?"
   follow_up_answer: "Retry once, sending the validation error back so the model can fix it. If it fails again, do not guess: route the item to a person, such as a moderator, and log the failure so you can improve the prompt or schema."
 drafted_with_ai: true
@@ -146,37 +146,96 @@ reviewed_on: 2026-11-08
 
 Applications need data, not prose. If your code must read a price, a category or a list of items from the model's reply, ask for **structured output**: JSON that matches a defined shape (a **schema**). Then validate it before your code uses it.
 
-Most providers now offer features that constrain the model to produce valid JSON matching a schema, or use tool definitions to do the same.
+Most providers can now constrain the model so that its reply always fits your schema. That solves the shape. It does not solve the values: a reply can be perfect JSON and still say the phone costs ₹18. So there are always two jobs, getting the shape and checking the content.
 
 ```flow
 Messy text | "Selling my Samsung Galaxy S21, 2 yrs old, minor scratches, 18k negotiable, pickup Malviya Nagar" -> The model
-Schema | product: str, price_inr: int above 0, condition: enum, city: str or null -> The model
-The model -> JSON -> Validate
-Validate -[ok]-> Save | product "Samsung Galaxy S21", price_inr 18000, condition "used", city "Jaipur"
-Validate -[fails]-> Retry once with the error
+Schema | product, condition (enum), price_inr (int or null), city (str or null) -> The model
+The model -> JSON in the right shape -> Validate and run business checks
+Validate and run business checks -[ok]-> Save | product "Samsung Galaxy S21", condition "used", price_inr 18000, city null
+Validate and run business checks -[fails]-> Retry once with the error
 Retry once with the error -[fails again]-> A moderator
 ```
+
+Notice `city` is null. "Malviya Nagar" is a locality in both Jaipur and Delhi, and the seller never names a city, so the model must not guess. The site fills the city later from the seller's account, which is a fact, not a guess.
 
 This lesson follows an online marketplace in Jaipur turning free-text seller listings into searchable records.
 
 ## How it works
 
-**Define the shape.** Decide the fields, their types and which are required. In Python, a Pydantic model is a convenient way:
+### Define the shape
+
+Decide the fields, their types and which are required. In Python, a Pydantic model is the usual way:
 
 ```python
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 class Listing(BaseModel):
     product: str
-    price_inr: int = Field(gt=0)
     condition: Literal["new", "used", "refurbished"]
+    price_inr: int | None = Field(default=None, gt=0)
     city: str | None = None
+
+    @field_validator("condition", mode="before")
+    @classmethod
+    def lower_case(cls, v):
+        # Constrained output does not promise the casing of enum values: "Used" can appear.
+        return v.lower() if isinstance(v, str) else v
 ```
 
-**Ask for it.** Either use the provider's structured-output feature with the schema, or tool calling with the schema as the tool's input, or, as a fallback, clear instructions plus an example of the exact JSON.
+Three design decisions sit in these few lines:
 
-**Validate.** Parse the reply and validate it against the schema:
+- **Null for what may be missing.** Some sellers write "price on call". If `price_inr` were a required integer, the model would have to write *some* number, and an invented price is worse than no price. Allow null, then decide in code what a missing price means.
+- **Enums for categories.** A fixed list ("new", "used", "refurbished") keeps filters and reports consistent. "Second hand", "old" and "used" are the same thing to a buyer but three different values to a database.
+- **Integers for money.** Rupees as an integer, never text like "18k".
+
+| Field kind | Good design | Avoid |
+| --- | --- | --- |
+| Money | Integer rupees, null if not stated, range-checked in code | Text like "18k", or a required number that forces a guess |
+| Category | Enum of allowed values, compared case-insensitively | Free text that varies |
+| Information that may be missing | Nullable, and say so in the instructions | Required fields that force invention |
+| Repeating items | A list of objects | Numbered fields like item1, item2 |
+| Dates | ISO dates, validated | Free-form dates in mixed formats |
+
+### Ask for it: three routes
+
+**1. The provider's structured-output feature (the default choice).** With Anthropic's API you pass the schema as `output_config.format`, and the reply's text block is JSON that fits it. The Python SDK's `transform_schema` turns a Pydantic model into a schema the API accepts:
+
+```python
+import anthropic
+from anthropic import transform_schema
+
+client = anthropic.Anthropic()
+FORMAT = {"format": {"type": "json_schema", "schema": transform_schema(Listing)}}
+
+reply = client.messages.create(
+    model="claude-sonnet-5-5", max_tokens=500, output_config=FORMAT,
+    messages=[{"role": "user", "content": "Extract the listing. Use null for anything not stated.\n\n" + text}],
+)
+```
+
+There is also a shortcut, `client.messages.parse(..., output_format=Listing)`, which sends the schema and validates the reply in one call. It is convenient for scripts. In a pipeline, prefer the longer form above, because `parse` raises an error on a cut-off or out-of-range reply before you can read why the model stopped.
+
+**2. Strict tool use.** Give the model a tool whose input is your schema and set `"strict": True` on it. Use this when the model is already choosing between tools in an agent. Without `strict`, the tool's schema is only a strong hint: wrong types and missing fields still happen. Also, forcing a particular tool with `tool_choice` is not supported on every model. Claude Sonnet 5.5, for example, rejects a forced tool with a 400 error. So leave `tool_choice` on `auto` and check that a `tool_use` block came back.
+
+**3. Instructions plus an exact example.** The fallback when a model or API has no constrained mode. Good on strong models, never guaranteed, so validation matters most here.
+
+### What "guaranteed" really covers
+
+Constrained decoding is how routes 1 and 2 work. Your schema is compiled into a grammar. When the model is about to choose its next token, every token that would break the grammar is removed from the choices. Open-model libraries such as Outlines, guidance and llama.cpp grammars do the same thing on your own hardware.
+
+The guarantee has edges. Anthropic's structured outputs page (checked 4 December 2026) lists them:
+
+- **Some schema rules are not enforced.** Number limits such as `minimum` and `maximum`, string lengths and recursive schemas are not supported in the grammar. `transform_schema` moves rules like `gt=0` into the field's description, so the model sees them as a hint, and Pydantic checks them after the reply. That is one reason you always validate.
+- **Size limits.** At most 24 optional fields and 16 fields with union types (such as "string or null") across all strict schemas in one request. Bigger schemas can fail with "Schema is too complex for compilation." Each optional field makes the grammar much larger, so make fields required where you can.
+- **Enum casing** is not guaranteed: "Used" can come back for "used". Hence the lower-casing validator above.
+- **Two stop reasons break the shape.** `max_tokens` means the reply was cut off mid-way. `refusal` means the model declined, and its message replaces your schema. Check the stop reason before parsing.
+- **First-use delay.** The first request with a new schema waits while the grammar compiles. It is then cached for 24 hours from last use.
+
+**Quality can drop under tight formats.** One 2024 study (Tam and others, "Let Me Speak Freely?") found that forcing JSON lowered accuracy on reasoning tasks such as maths word problems. Extraction like ours is light on reasoning, so this matters less here. When a field needs judgement, two patterns help. Let the model think before it answers (Anthropic's thinking blocks sit outside the grammar). Or add a short required evidence field placed before the answer field, such as `price_quote: str | None` holding the exact words the price came from. Ask for a short quote or explanation, not "step-by-step reasoning": Anthropic's docs warn that a field asking for the model's reasoning can trigger a refusal.
+
+### Validate, then check values
 
 ```python
 from pydantic import ValidationError
@@ -184,55 +243,20 @@ from pydantic import ValidationError
 try:
     item = Listing.model_validate_json(reply_text)
 except ValidationError as err:
-    # log err, retry once with the error message, or send to a person
-    ...
+    ...  # err names each failing field: send it back in a retry
 ```
 
-Validation catches wrong types (the price as the text "about 500"), missing fields and values out of range.
+**Valid JSON is not correct JSON.** Older "JSON mode" features promise only that the reply parses, not that it has your fields. Even schema-constrained output can carry a wrong value. Pydantic can confirm that `price_inr` is a positive integer, but not that ₹18 is absurd for a phone. So add business checks after validation: prices within a sensible range for the category (₹1,800 is a valid integer but absurd for a new iPhone), cities from a known list, dates not in the future. Values that fail a business check get the same treatment as invalid ones. The code below uses one wide price range to stay short; a real marketplace keeps a range per category.
 
-**Handle failures.** On a validation error: retry once, telling the model what was wrong; if it fails again, mark the item for human review. Never let invalid data into your database.
+**Retry with the error, not blindly.** Send the model its previous reply and the exact problem, such as "price_inr 18 is outside 100 to 500000". Retrying without the error usually repeats the mistake. Retry once; if it fails again, a person decides.
 
-**Allow "unknown".** Make fields optional or allow null where the input may not contain the information, and say so in the instructions. Otherwise the model may invent a value to fill the shape.
+**Repair when mistakes are small and repeat.** On the prompt-only route, models make the same few slips again and again: a code fence around the JSON, a missing closing bracket. LinkedIn's engineering team reported in 2024 that about 10% of its model's YAML replies had format mistakes, and that code which patched the common mistakes, plus prompt hints about them, cut this to about 0.01%, without a second model call.
 
-**Use enums for categories.** A fixed list of allowed values ("new", "used", "refurbished") keeps categories consistent for later analysis.
+### The whole pipeline in code
 
-**Schema design choices:**
-
-| Field kind | Good design | Avoid |
-| --- | --- | --- |
-| Money | Integer rupees with a range check, such as `price_inr: int > 0` | Text like "18k" |
-| Category | Enum of allowed values | Free text that varies |
-| Information that may be missing | Optional, null allowed, and say so in the instructions | Required fields that force invention |
-| Repeating items | A list of objects | Numbered fields like item1, item2 |
-| Dates | ISO dates, validated | Free-form dates in mixed formats |
-
-**Retry with the error, not blindly.** When validation fails, send the model its previous reply and the exact validation message, such as "price_inr: input should be a valid integer, got '18k'". Most errors are fixed in one retry. Retrying without the error usually repeats the same mistake.
-
-**Five layers, from light to heavy.** You can push a model towards the right shape at several points:
-
-| Layer | How it works | Reliability | Cost |
-| --- | --- | --- | --- |
-| Prompting | Instructions plus an exact example | Good on strong models, never guaranteed | Free |
-| Post-processing | Code fixes common slips, such as a missing closing bracket or a code fence around the JSON | Works when mistakes are small and repeat | Cheap |
-| Retry | Ask again, with the validation error, until it fits | High, but each retry costs a call | Extra calls and delay |
-| Constrained decoding | The provider or library only lets the model pick tokens that keep the output valid | Shape guaranteed | Slightly slower; only supported formats |
-| Fine-tuning | Train on many examples in your format | High for one fixed format | Data and training effort |
-
-The first three are bandages for a model that is nearly right. Constrained decoding is what providers' structured-output features and open-source libraries such as Outlines, guidance and llama.cpp grammars use: when the model is about to choose its next token, every token that would break the grammar is removed from the choices. Models make the same few mistakes again and again, so post-processing can go a long way: LinkedIn reported that a forgiving parser lifted correctly formatted YAML from 90% to 99.99%.
-
-**Valid JSON is not correct JSON.** Older "JSON mode" features promise only that the reply parses, not that it has your fields. Even schema-constrained output can carry a wrong value. And any JSON can be cut off if the reply hits `max_tokens`, so check the stop reason first.
-
-**Check values, not just types.** A schema can confirm that `price_inr` is a positive integer, but not that ₹18,000 is plausible for a two-year-old phone. Add business checks after validation: prices within a sensible range for the category, cities from a known list, dates not in the future. Values that pass the schema but fail a business check go to review just like invalid ones. This two-layer approach, schema first and business rules second, is the same pattern used for invoice extraction and almost every other structured-output pipeline.
-
-**The whole pipeline in code.** One common way to get a guaranteed shape is to give the model a single tool whose input is your schema and require it to use that tool. This runs with Anthropic's Python SDK; other providers have equivalents:
+This runs with Anthropic's Python SDK and the `Listing` model above; other providers have equivalents.
 
 ```python
-import anthropic
-from pydantic import ValidationError
-
-client = anthropic.Anthropic()
-TOOL = {"name": "save_listing", "description": "Save one product listing.",
-        "input_schema": Listing.model_json_schema()}
 CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
 
 def business_errors(item):
@@ -243,66 +267,86 @@ def business_errors(item):
         errors.append(f"city {item.city!r} is not a city we serve")
     return errors
 
-def extract(text, max_attempts=2):
+def extract(text, max_attempts=2, max_tokens=500):
     messages = [{"role": "user", "content": "Extract the listing. Use null for anything not stated.\n\n" + text}]
+    problems = []
     for _ in range(max_attempts):
         reply = client.messages.create(
-            model="claude-sonnet-5-5", max_tokens=500, messages=messages,   # check the docs for current names
-            tools=[TOOL], tool_choice={"type": "tool", "name": "save_listing"},
+            model="claude-sonnet-5-5", max_tokens=max_tokens,   # check the docs for current model names
+            output_config=FORMAT, messages=messages,
         )
-        if reply.stop_reason == "max_tokens":
-            return None, "cut off: raise max_tokens"
-        call = next(b for b in reply.content if b.type == "tool_use")
+        if reply.stop_reason in ("max_tokens", "refusal"):
+            return None, f"stopped early: {reply.stop_reason}"
+        reply_text = next(b.text for b in reply.content if b.type == "text")
         try:
-            item = Listing.model_validate(call.input)
-            problems = business_errors(item)
+            item = Listing.model_validate_json(reply_text)
         except ValidationError as err:
-            item, problems = None, [str(err)]
-        if not problems:
-            return item, "ok"
-        # Send the exact error back so the model can fix it.
-        messages += [{"role": "assistant", "content": reply.content},
-                     {"role": "user", "content": [{"type": "tool_result", "tool_use_id": call.id,
-                                                   "is_error": True, "content": "; ".join(problems)}]}]
+            problems = [str(err)]
+        else:
+            if item.price_inr is None:
+                return None, "to moderator: no price in the listing"   # a retry cannot invent one
+            problems = business_errors(item)
+            if not problems:
+                return item, "ok"
+        # Send the exact problems back so the model can fix them.
+        messages += [{"role": "assistant", "content": reply_text},
+                     {"role": "user", "content": "Your reply failed these checks: " + "; ".join(problems)
+                                                 + ". Read the listing again and reply with corrected JSON."}]
     return None, "to moderator: " + "; ".join(problems)
 ```
 
-Every outcome is either a valid `Listing` or a clear reason, which is what lets the moderator queue show exactly what went wrong. Count each outcome per day; a rise in one kind of error is often the first sign that inputs have changed.
+Every outcome is either a valid `Listing` or a clear reason. That is what lets the moderator queue show exactly what went wrong. Count each outcome per day; a rise in one kind of error is often the first sign that inputs have changed.
+
+### Two more tools: streaming and open models
+
+**Streaming.** You can stream structured output so a form fills in as the model writes. Mid-stream, the JSON is incomplete. A partial parser such as `pydantic_core.from_json(text, allow_partial=True)` reads what is there, but a half-written number is a trap: `{"price_inr": 180` may become 18000 a moment later. Show partial text in the interface if you like, but validate and save only the finished reply.
+
+**Open models.** With Outlines (version 1.x) you get the same grammar trick on a model you host:
+
+```python
+import outlines
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+name = "Qwen/Qwen2.5-0.5B-Instruct"
+model = outlines.from_transformers(AutoModelForCausalLM.from_pretrained(name), AutoTokenizer.from_pretrained(name))
+reply_text = model("Extract the listing as JSON. Use null for anything not stated.\n\n" + text, Listing, max_new_tokens=200)
+item = Listing.model_validate_json(reply_text)   # still validate: small models make value mistakes
+```
 
 ## A worked example
 
-An online marketplace in Jaipur receives seller listings as free text: "Selling my Samsung Galaxy S21, 2 yrs old, minor scratches, 18k negotiable, pickup Malviya Nagar".
+The Jaipur marketplace runs `extract` on 500 seller listings. The numbers below are an illustration of a typical run, not a measured result.
 
-The pipeline asks the model for a `Listing` with product, price, condition and city, using the provider's structured output feature. Validation runs on every reply.
+An earlier, prompt-only version had replies with prices as text ("18k", "around 20,000") and JSON wrapped in code fences. With structured output switched on, none of those shape errors appear. What is left are value problems, which the grammar cannot see:
 
-Results on 500 listings:
-
-- 471 valid on the first try.
-- 18 had prices written as "18k" or "around 20,000"; the schema rejects text, the code retries once with the validation error, and 15 come back as integers (18000, 20000).
-- 11 others fail outright (no price in the listing at all, or two products in one post). With the 3 that still fail after the retry, 14 go to a moderator queue.
-
-Because nothing invalid reaches the database, the price filters and city search on the site keep working.
+- **474 pass every check first time.**
+- **14 fail the price range check.** For example, "S21, 18 final" came back as `price_inr: 18`, because the seller meant ₹18,000. The retry sends "price_inr 18 is outside 100 to 500000", and 10 come back corrected (18000). Four still fail and go to a moderator.
+- **12 have no price at all** ("price on call", "best offer"). The model correctly returns null. A retry cannot create a price that is not there, so these go straight to a moderator, who asks the seller.
+- **0 are cut off**, because 500 tokens is far more than one listing needs.
+- A few replies said "Used" instead of "used"; the lower-casing validator fixed them silently, so they count as passing.
 
 | Step | Listings | Share |
 | --- | --- | --- |
-| Valid on first try | 471 | 94% |
-| Fixed by one retry with the error | 15 | 3% |
-| Sent to moderators | 14 | 3% |
+| Valid and plausible on first try | 474 | 94.8% |
+| Fixed by one retry with the error | 10 | 2.0% |
+| Sent to moderators (4 still out of range, 12 no price) | 16 | 3.2% |
 | Invalid records in the database | 0 | 0% |
 
-**Why moderators liked it.** The 14 listings that reached moderators arrived with the original text, the model's attempt and the exact validation error, so each took seconds to fix. Before the pipeline, moderators fixed hundreds of listings a day by hand.
+Because nothing invalid reaches the database, the price filter and city search keep working. Note what the schema alone would have missed: all 14 wrong prices were valid integers. Only the business check caught them.
+
+**Why moderators liked it.** Each of the 16 arrived with the original text, the model's attempt and the exact reason, so most took seconds. Before the pipeline, moderators fixed hundreds of listings a day by hand.
 
 ## Common mistakes
 
-- **Parsing free text with string tricks.** Ask for JSON and validate.
-- **Skipping validation because "it is usually right".**
-- **Forcing every field.** Allow null for information that may be absent.
-- **Free-text categories.** Use a fixed list.
-- **Retrying forever.** Retry once with the error, then send to a person.
-
+- **Parsing free text with string tricks.** Regular expressions on prose break the first time a seller writes differently. Ask for JSON and validate.
+- **Skipping validation because "it is usually right".** At 10,000 listings a day, 99% right still means 100 bad records a day, and a constrained shape does not check values.
+- **Believing forced tool use guarantees the shape.** Forcing a tool only makes the model call it. Strict mode or the structured-output feature is what constrains the arguments, and some models reject forced tools.
+- **Forcing every field.** A required price makes the model invent one. Allow null for information that may be absent.
+- **Free-text categories.** Use an enum, and compare its values case-insensitively.
+- **Ignoring the stop reason.** A reply cut off at `max_tokens`, or a refusal, will not fit your schema however good the model.
+- **Retrying forever.** Each retry costs a call and delay. Retry once with the error, then send to a person.
+- **Huge, deeply nested schemas.** Every extra field is another chance to be wrong, and optional fields make the grammar grow fast. Ask only for what your code uses, and split very large extractions into steps.
 - **Changing the schema without updating tests.** Keep a set of sample inputs with expected outputs and rerun it whenever the schema changes.
-- **Ignoring the stop reason.** A reply cut off at `max_tokens` is broken JSON, however good the model.
-- **Huge, deeply nested schemas.** Every extra field is another chance to be wrong. Ask only for what your code uses, and split very large extractions into steps.
 
 ## When you do not need a schema
 
@@ -312,21 +356,22 @@ Because nothing invalid reaches the database, the price filters and city search 
 
 ## From demo to production
 
-- **Version the schema** like an API, and keep old versions readable while records written with them exist.
+- **Version the schema** like an API. Store the version with each record, and keep old versions readable while records written with them exist. For example, when the marketplace splits `city` into `city` and `locality`, version 2 records carry both, and a small function upgrades version 1 records by copying `city` and setting `locality` to null. Never silently reread old records with the new model.
 - **Keep a test set** of real messy inputs with expected outputs, and run it on every schema, prompt or model change.
-- **Log every outcome**: valid first time, fixed by retry, cut off, sent to review. Watch the rates by day.
+- **Log every outcome**: valid first time, fixed by retry, cut off, refused, sent to review. Watch the rates by day.
 - **Give reviewers context**: the original text, the model's attempt and the exact error.
-- **Mind cost**: retries and long schemas add tokens, so track tokens per valid record, not per call.
+- **Mind cost**: retries and long schemas add tokens, and the format instructions add input tokens too. Track tokens per valid record, not per call.
 
 ## Practice
 
 Read the structured outputs guide linked below.
 
-1. Define a Pydantic model for an invoice, a job posting or a product listing.
+1. Define a Pydantic model for an invoice, a job posting or a product listing. Decide which fields may be null and which are enums.
 2. Extract it from ten messy real-world texts using structured output, and validate each.
-3. Add one retry with the validation error and a review list for the rest; report how many passed at each step.
-4. Run the `extract` function above on your ten texts with `max_tokens` set to 30, and see how the cut-off case is handled.
+3. Add business checks, one retry with the error and a review list for the rest; report how many passed at each step.
+4. Call `extract(text, max_tokens=30)` on your ten texts, and see how the cut-off case is handled.
+5. Print `transform_schema(YourModel)` and find which of your rules moved into a description. Those are the rules only your validation enforces.
 
-For more depth, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers prompting, post-processing, constrained sampling and fine-tuning for structured outputs.
+For more depth, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) has a section on structured outputs: prompting, post-processing, constrained sampling and fine-tuning.
 
 **You are done when you can** explain why validation is needed even with structured output, and show your pass rates.
