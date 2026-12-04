@@ -3,9 +3,9 @@ id: debugging-systematically
 level: B3
 theme: software-engineering
 title: "Debugging systematically"
-outcome: "Find the cause of a bug step by step: reproduce it, read the traceback, narrow it down, inspect state with a debugger, fix it and prove the fix with a test."
+outcome: "Find the cause of a bug step by step: reproduce it, read the traceback, narrow it down, inspect state with a debugger, fix the cause and prove the fix with a test, including bugs that only appear on the server."
 answer: "Debugging is finding why code misbehaves. Reproduce the bug, read the error, narrow down where it starts, inspect the values there, fix the cause and add a test."
-why_it_matters: "Most of a developer's time goes into understanding why something does not work. A method beats guessing, and interviewers often ask you to talk through how you would track down a bug."
+why_it_matters: "Most of a developer's time goes into understanding why something does not work. A method beats guessing, it gives you something useful to say when you ask for help, and interviewers often ask you to talk through how you would track down a bug."
 hours: 1
 gap_tags: []
 primary_resource: yt-neuralnine-debugging-python-code
@@ -15,30 +15,30 @@ format: deep
 key_terms: [debugger, breakpoint, unit-test]
 check:
   type: project
-  brief: "Take a small script with a bug (or plant one in your own code). Write a short debugging log: how you reproduced it, what the traceback said, how you narrowed it down, what you saw at a breakpoint, the fix, and the test you added. Share the repository and the log."
+  brief: "Take a small script with a bug (or plant one in your own code). Write a short debugging log: how you reproduced it, what the traceback said and which frame you read first, your guess, how you narrowed it down (print, breakpoint or bisect), the fix and why it fixes the cause, and the test that fails without the fix. Share the repository and the log."
 flashcards:
   - q: "What is the first step in debugging?"
-    a: "Reproduce the bug reliably, with the smallest input that triggers it. If you cannot make it happen on demand, you cannot know you fixed it."
+    a: "Reproduce the bug reliably, with the smallest input that triggers it. If it only fails sometimes, save the exact input and count how often it fails, so you can tell when the fix worked."
   - q: "How do you read a Python traceback?"
-    a: "From the bottom up. The last line names the error and message; the lines above show the call path, with your own code's line usually near the bottom."
-  - q: "What does breakpoint() do in Python?"
-    a: "It pauses the program at that line and opens the debugger, where you can print variables, step to the next line and continue."
+    a: "From the bottom up. The last line names the error and message. Then go up to the lowest frame in your own code: frames inside libraries usually only show where your bad value ended up."
+  - q: "How do you get into the Python debugger?"
+    a: "Put breakpoint() on a line to pause there. After a crash, run python -m pdb script.py, or type %debug in Jupyter, to inspect the state at the moment of the error."
   - q: "What are the main pdb commands?"
-    a: "p name prints a value, n runs the next line, s steps into a function, c continues, q quits."
+    a: "p name prints a value, n runs the next line, s steps into a function, w shows the call stack, u and d move up and down it, c continues, q quits."
   - q: "What is binary search debugging?"
-    a: "Halving the search space: check the middle of the steps, or the middle commit with git bisect, to see which half holds the bug, and repeat."
-  - q: "Why add a test after fixing a bug?"
-    a: "So the same bug cannot quietly come back later. The test fails if anyone reintroduces it."
+    a: "Halving the search space: check the middle of the steps, or the middle commit with git bisect, to see which half holds the bug, and repeat. About 7 checks cover 100 commits."
+  - q: "Code works on your laptop but fails on the server. What do you compare?"
+    a: "Python and package versions, environment variables, the input data, the time zone, and file paths. Log these at startup so the difference shows up in the logs."
 exercise:
   title: "Read the clue"
-  setup: "A script that totals orders crashes with: TypeError: unsupported operand type(s) for +: 'int' and 'str', on the line total = total + row['amount']."
+  setup: "Priya's nightly job loads order dates and fails. The traceback has five frames: load_orders.py line 12 (the call to load), line 9 in load, line 5 in parse_date (datetime.strptime(text, '%Y-%m-%d')), then two frames inside Python's _strptime.py. The last line is: ValueError: time data '04-12-2026' does not match format '%Y-%m-%d'. The job ran fine until last Tuesday. A teammate suggests wrapping parse_date in try/except and skipping rows that fail."
   questions:
-    - q: "What does the error tell you?"
-      a: "total is a number but row['amount'] is a string. Some rows store the amount as text, probably straight from a CSV."
-    - q: "How would you confirm which row?"
-      a: "Put breakpoint() before that line, or print repr(row) when the type is not a number, and run it on the same file."
-    - q: "What is a good fix, and what test would you add?"
-      a: "Convert with Decimal(row['amount']) and handle bad values clearly. Add a test with an amount given as text and one with an invalid value."
+    - q: "Which line do you inspect first, and why not the last frame?"
+      a: "Line 5 in parse_date, the lowest frame in her own code. The _strptime.py frames are Python's own code doing its job; the bad input, a day-month-year date, arrived through line 5."
+    - q: "It worked last Tuesday. How do you find what changed?"
+      a: "First check the data: does last Tuesday's file have the same date format? If the old file still passes on today's code, the data changed. If it now fails, run git bisect on the commits since Tuesday."
+    - q: "Why is the try/except idea a symptom fix, and what is better?"
+      a: "Skipping rows hides orders silently, so totals go wrong with no error. Better: accept the new format on purpose (or reject the file loudly), log the bad value, and add a test with '04-12-2026'."
 code_task:
   task: "store_total(rows, \"Kothrud\") gives 0, though the export has Kothrud sales. Find the cause with repr(), then fix it where the data is read, in clean_rows: strip the spaces from store names and turn amounts into numbers."
   starter: |
@@ -102,9 +102,9 @@ ask:
   - "What is git bisect and when should I use it?"
   - "How do I debug an LLM app that gives wrong answers?"
 explain_in_interview:
-  answer: "Debugging is finding out why a program does something other than what you expect, and fixing the cause. Instead of guessing, I follow a loop: reproduce the bug with the smallest input, read the error from the bottom of the traceback, narrow it down with prints, the debugger or by halving the search, fix the cause and add a test that proves it. For example, a monthly total crashes with a TypeError because one amount was read as text, not a number. The same method works for AI apps using the trace. The trade-off is that it is not faster on easy bugs, but it always finishes."
+  answer: "Debugging is finding out why a program does something other than what you expect, and fixing the cause. Instead of guessing, I follow a loop: reproduce the bug with the smallest input, read the traceback from the bottom up to the lowest frame in my own code, form a guess, and check it with prints, the debugger or by halving the search. Then I fix where the bad value comes from and add a test that fails without the fix. For example, a monthly total crashed with a TypeError because amounts were read from a CSV as text. If it only fails on the server, I compare versions, environment variables, data and time zone. The method is not faster on easy bugs, but it always finishes."
   follow_up: "What is git bisect and when would you use it?"
-  follow_up_answer: "It is a binary search through commits. You mark a good commit and a bad one, and Git walks you to the change that broke it. I use it when something worked last week and fails now, and the cause is not obvious."
+  follow_up_answer: "It is a binary search through commits. You mark a good commit and a bad one, and Git checks out the middle each time until it finds the change that broke it. I use it when something worked last week, the same input now fails, and the cause is not obvious. git bisect run with a test script automates it."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -112,9 +112,11 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-**Debugging** is finding out why a program does something other than what you expect, and fixing the cause. The bug might crash the program, give a wrong number, or work on your laptop and fail on the server.
+**Debugging** is finding out why a program does something other than what you expect, and fixing the cause. The bug might crash the program, give a wrong number without any error, or work on your laptop and fail on the server.
 
-Beginners often debug by guessing: change a line, run again, change another. That works for small bugs and wastes hours on real ones. Experienced engineers use a method. It is not faster on easy bugs, but it always finishes, and it is what interviewers want to hear when they ask how you would track something down.
+Beginners often debug by guessing: change a line, run again, change another. That works for small bugs and wastes hours on real ones, because each guess teaches you almost nothing. Experienced engineers use a method. Each step either confirms a guess or rules it out, so the search space shrinks every time. The method is not faster on easy bugs, but it always finishes, and it is what interviewers want to hear when they ask how you would track something down.
+
+The core idea: **a bug is a gap between what you believe the program does and what it actually does.** Debugging is finding the first place where your belief and reality differ.
 
 ## How it works
 
@@ -128,67 +130,177 @@ Narrow it down -[cause found]-> Fix the cause, not the symptom
 Fix the cause, not the symptom -> Add a test that fails without the fix
 ```
 
-**Reproduce.** Find the smallest input that triggers the bug every time. "It sometimes fails" becomes "it fails when the CSV has an empty amount". A reliable reproduction is half the work.
+### 1. Reproduce
 
-**Read the error.** A Python traceback reads from the bottom up:
+Find the smallest input that triggers the bug every time. "It sometimes fails" becomes "it fails when the CSV has an empty amount". Then shrink it: cut the 50,000-row file down to the three rows that still fail. A small, reliable reproduction is half the work, and it later becomes your test.
+
+Some bugs are **intermittent**: they fail on some runs and not others. Common causes are timing (two threads or requests racing), randomness without a fixed seed, network calls, and the current date or time. Save the exact input, fix what you can (set the random seed, freeze the date), run it 20 times and count the failures. "Fails 6 times in 20" is a reproduction; after the fix you want 0 in 20.
+
+### 2. Read the error
+
+Here is a real traceback from Python 3.13:
 
 ```text
 Traceback (most recent call last):
-  File "report.py", line 31, in <module>
+  File "report.py", line 17, in <module>
+    main()
+    ~~~~^^
+  File "report.py", line 14, in main
     print(monthly_total(rows))
-  File "report.py", line 12, in monthly_total
+          ~~~~~~~~~~~~~^^^^^^
+  File "report.py", line 7, in monthly_total
     total = total + row["amount"]
+            ~~~~~~^~~~~~~~~~~~~~~
 TypeError: unsupported operand type(s) for +: 'int' and 'str'
 ```
 
-The last line is the error: you tried to add a number and a string. The line above it is where it happened. The lines above that show how the program got there.
+Read it from the bottom up:
 
-**Narrow it down.** Ask what must be true for this error to happen, then check it. Three tools, from quick to thorough:
+1. **The last line** is the error type and message: you tried to add a number and a string.
+2. **The frame just above** is where it happened: line 7, inside `monthly_total`. Python 3.11 and later underline the exact part of the line that failed.
+3. **The frames above that** are the path the program took to get there: `main` called `monthly_total`.
+
+When the bottom frames are inside a library (pandas, requests, Python's own `_strptime.py`), keep going up until you reach **the lowest frame in your own code**. The library is usually doing its job correctly; your code handed it a bad value. Also read the message slowly. Phrases like `'int' and 'str'`, or the actual bad value in quotes, usually name the cause.
+
+No error at all is also a clue. A wrong total with no crash means the code ran but skipped or zeroed the data, so you look at filters and conditions, not at types.
+
+### 3. Form a guess, then narrow it down
+
+Ask: **what must be true for this to happen?** For the traceback above: some `row["amount"]` is a string. Now check that guess instead of changing code. Five tools, from quick to thorough:
 
 | Tool | How | Good for |
 | --- | --- | --- |
-| `print(repr(x))` | Print values at key points | Quick checks; `repr` shows quotes and types |
+| `print(repr(x))` | Print values at key points | Quick checks; `repr` shows quotes, hidden spaces and types |
 | `breakpoint()` | Pause and inspect in the debugger | Seeing all variables at the moment it goes wrong |
-| Editor debugger | Click to set breakpoints, step, watch values | Longer investigations |
-| Logging | `logging.debug(...)` with context | Bugs that only show on a server |
+| Editor debugger | Click to set breakpoints, step, watch values | Longer investigations, conditional breakpoints |
+| Logging | `logging.info(...)` with context | Bugs that only show on a server |
 | `git bisect` | Binary search through commits | "It worked last week" |
 
-**The debugger.** Put `breakpoint()` on a line and run the program. It pauses there, and you can type `p row` to print a variable, `n` to run the next line, `s` to step into a function, and `c` to continue. You see the real state at the moment it matters, instead of guessing.
+Use `repr(x)` rather than `print(x)`: `print` shows `Kothrud` for both `"Kothrud"` and `"Kothrud "`, while `repr` shows the quotes and the trailing space.
 
-**Halve the search.** If a 200-line pipeline produces a wrong total, check the value halfway through. Right there? The bug is in the second half. Wrong? The first half. A handful of checks finds the line. `git bisect` does the same across commits: mark a good commit and a bad one, and Git walks you to the change that broke it.
+### 4. Use the debugger
 
-**Fix the cause.** Wrapping the failing line in `try/except` hides a symptom; the bad data is still there. Fix where the wrong value comes from.
+Put `breakpoint()` on a line and run the program. It pauses there and gives you a `(Pdb)` prompt where you can inspect the real state at that moment:
 
-**Prove it.** Write a test that fails without your fix and passes with it.
+| Command | What it does |
+| --- | --- |
+| `p row` | Print a value (`pp` prints it neatly) |
+| `n` | Run the next line |
+| `s` | Step into the function on this line |
+| `w` | Show the call stack: how you got here |
+| `u` / `d` | Move up or down the stack to see the caller's variables |
+| `c` | Continue until the next breakpoint |
+| `q` | Quit |
 
-**Bugs in AI apps.** When an LLM feature gives a wrong answer, the same method applies, with a trace in place of a traceback. Open the trace for that request and check each step in order: was the question rewritten correctly, did retrieval find the right passage, did the prompt include it, and did the model use it? The first step that looks wrong is where to dig.
+Three moves that save the most time on real bugs:
+
+- **Post-mortem debugging.** Run `python -m pdb report.py`, type `c`, and when it crashes you land at the failing line with every variable still there. In a Jupyter notebook, run `%debug` in the next cell after an exception; this is the fastest way to debug data code in notebooks.
+- **Conditional breakpoints.** If the bug only happens on row 40,000, do not press `c` 40,000 times. In VS Code, right-click the breakpoint and add a condition such as `row["store"] == "Kothrud "`. In plain Python, write `if i == 40000: breakpoint()`.
+- **`w` then `u`.** The failing line is often innocent. Move up the stack to find which caller passed the bad value.
+
+Before you commit, search for `breakpoint(` and remove it. A forgotten breakpoint freezes a server job that has no one to type `c`.
+
+### 5. Halve the search
+
+If a 200-step pipeline produces a wrong total, check the value halfway through. Right there? The bug is in the second half. Wrong? The first half. Each check halves the remaining steps, so about 8 checks find one step in 200.
+
+`git bisect` does the same across commits. You mark a known good commit and a bad one, Git checks out the middle, you test and say `git bisect good` or `git bisect bad`, and it repeats. About 7 rounds cover 100 commits. If you have a script that exits with 0 when the code is good and 1 when it is bad, `git bisect run python check.py` does all the rounds for you. Finish with `git bisect reset`.
+
+Before bisecting, rule out the data. If last week's input still passes on today's code, the code did not break; the input changed.
+
+### 6. Fix the cause, then prove it
+
+Wrapping the failing line in `try/except` hides a symptom; the bad data is still there and now fails silently somewhere else. Fix where the wrong value comes from, usually where data enters the program. If you must catch an error, catch the specific one, log the bad value, and decide on purpose what happens to that record.
+
+Then write a test that **fails without your fix and passes with it**. Run it once with the fix removed to check. A test that passes either way proves nothing.
+
+### When it fails only on the server
+
+"Works on my machine" bugs come from a difference between the two environments. Compare them in this order:
+
+| Compare | How to check | Typical bug |
+| --- | --- | --- |
+| Python and package versions | `python --version` and `pip freeze` on both | A library update changed a default |
+| Environment variables | Print which ones are set (never print secret values) | Missing API key, wrong database URL |
+| Input data | Run your laptop code on the server's exact file | Real data has blanks, new formats, Hindi text |
+| Time zone and clock | Print the current time and time zone | Server runs in UTC, you are in IST |
+| Paths and files | Print the working directory and absolute paths | A relative path that only exists on your laptop |
+
+The time zone one catches many Indian teams. India is 5 hours 30 minutes ahead of UTC. An order placed at 00:30 IST on 1 December is 19:00 UTC on 30 November, so a server running in UTC files it under November. Use explicit time zones (`zoneinfo.ZoneInfo("Asia/Kolkata")`) instead of the machine's local time.
+
+Two habits make these bugs quick to find. Log the version, time zone and key settings once at startup. And put useful context in every log line: the order ID, the file name, the input value. "Error parsing date" is useless at 2 a.m.; "Error parsing date '04-12-2026' in orders_1204.csv, row 381" tells you the cause. Best of all, reproduce in the same container image the server uses, so your laptop is no longer a different machine.
+
+### When you are stuck for 30 minutes
+
+Stop and write a **minimal reproducible example**: the smallest code and input that still shows the bug, the full traceback (not a screenshot), your Python and package versions, what you expected, what happened, and what you already ruled out. Writing it often reveals the bug by itself. If not, it is exactly what a teammate, a GitHub issue or Stack Overflow needs.
+
+The same text makes an AI assistant far more useful. "My code does not work" gets a generic answer. The full traceback, the relevant function, the input that fails, and your current guess get a specific one. Treat its answer as a new guess to check, not a fix to paste: run the reproduction and the test before you trust it.
+
+### Bugs in AI apps
+
+When an LLM feature gives a wrong answer, the same method applies, with a trace in place of a traceback. Open the trace for that request and check each step in order: was the question rewritten correctly, did retrieval find the right passage, did the prompt include it, and did the model use it? The first step that looks wrong is where to dig.
+
+LLM outputs can change from run to run, so "reproduce every time" becomes "reproduce often enough to measure". Save the exact input, retrieved context and prompt, fix the model version and settings, run the case 10 times and count the failures. A fix that takes it from 4 in 10 to 0 in 10 is real; one lucky run is not. Then add the case to your evaluation set so it cannot come back unnoticed.
 
 ## A worked example
 
-Imran's monthly sales report for a chain of pharmacies in Pune shows ₹0 for one store, while the dashboard shows ₹4.2 lakh.
+Imran's monthly sales report for a chain of pharmacies in Pune shows ₹0 for the Kothrud store, while the billing dashboard shows ₹4.2 lakh for October.
 
-**Reproduce.** He runs the report for October on his laptop with the same export file. Same result: ₹0 for the Kothrud store. Reproducible.
+**Reproduce.** He runs the report for October on his laptop with the same export file. Same result: ₹0 for Kothrud. Reproducible. He copies the first ten Kothrud rows into a small file; the bug still shows. That small file is his test input.
 
-**Read.** There is no error at all, which is itself a clue: the code runs but skips or zeroes the data.
+**Read.** There is no error at all. That is a clue: the code runs but skips or zeroes the data.
 
-**Guess and narrow.** What must be true for the total to be zero? Either no rows match the store, or every amount is zero. He puts `breakpoint()` inside the loop and prints `row["store"]` for the first few rows: `'Kothrud '`, with a trailing space. His filter compares against `'Kothrud'`. No rows match.
+**Guess.** What must be true for the total to be zero? Either no rows match the store, or every amount is zero. Two guesses, and one check can tell them apart.
 
-**Fix the cause.** He could add the space to his filter, but the real problem is untidy data from the export. He strips whitespace from store names where the file is read, so every later step gets clean values.
+**Narrow.** He puts `breakpoint()` inside the loop of `store_total` and types `p row["store"]`, which shows the value with quotes, like `repr`. The debugger prints `'Kothrud '`, with a trailing space. His filter compares against `'Kothrud'`. No row ever matches. He also notices that `p type(row["amount"])` says `str`: the amounts are text, which would crash the moment a row did match.
 
-**Prove it.** He adds a test with a store name that has a trailing space and checks it is counted. He also adds a check that warns when a store in the master list has no rows, so a similar mismatch would be loud next time instead of silently showing ₹0.
+**Fix the cause.** He could add the space to his filter, but the real problem is untidy data from the export, and other stores might have the same issue. He cleans the data once, where the file is read:
+
+```python
+def clean_rows(rows):
+    return [{"store": r["store"].strip(), "amount": float(r["amount"])} for r in rows]
+```
+
+(For money in a real accounting system, `decimal.Decimal` avoids rounding errors; `float` is fine for a report.)
+
+**Prove it.** He adds a test with spaces on both sides of the store name and an amount with paise:
+
+```python
+def test_store_name_with_spaces_is_counted():
+    rows = clean_rows([{"store": "Kothrud ", "amount": "1200"},
+                       {"store": " Kothrud", "amount": "450.50"}])
+    assert store_total(rows, "Kothrud") == 1650.5
+```
+
+He removes `.strip()` for a moment and runs `pytest`: the test fails. He puts it back: the test passes. Now the test proves the fix.
+
+**Make it loud next time.** The worst part of this bug was the silent ₹0. He adds a check that logs a warning when a store in the master list has no rows in the month, so a similar mismatch shows up the same day instead of at month-end review.
+
+| Step | What Imran did | What it told him |
+| --- | --- | --- |
+| Reproduce | Same file, then ten rows | Bug is in the code path, not the laptop |
+| Read | No traceback | Look at filters, not types |
+| Narrow | `breakpoint()` and `repr` | Trailing space; amounts are text |
+| Fix | Clean in `clean_rows` | Every later step gets clean data |
+| Prove | Test fails without the fix | The fix is real and stays fixed |
 
 ## Common mistakes
 
 - **Changing code before you can reproduce the bug.** You cannot know your fix worked.
-- **Reading the traceback from the top.** The error and the line that failed are at the bottom.
-- **Fixing the symptom.** A `try/except` that swallows the error makes the next bug harder to find.
+- **Reading the traceback from the top, or stopping at a library frame.** Start at the last line, then find the lowest frame in your own code.
+- **Fixing the symptom.** A `try/except` that swallows the error, or a special case for one bad value, makes the next bug harder to find.
 - **Changing several things at once.** If it starts working, you will not know which change mattered.
+- **Trusting one run of an intermittent bug.** Count failures over many runs, before and after the fix.
+- **Assuming the server matches your laptop.** Check versions, environment variables, data and time zone before reading code.
+- **Pasting "it does not work" to a person or an AI.** Give the full traceback, the minimal example and what you already tried.
 - **Leaving debug prints and breakpoints in.** Search for `breakpoint(` and stray prints before you commit.
-- **Not adding a test.** Without one, the bug can return the next time someone touches that code.
+- **Adding a test that passes even without the fix.** Remove the fix once and watch the test fail.
 
 ## Practice
 
-1. Plant a bug in a small script (a string amount, an off-by-one in a range) and find it with `breakpoint()`.
-2. Read three tracebacks from your own past errors and say, from the last line, what went wrong.
-3. In a practice repository, break something in one of ten commits and find it with `git bisect`.
-4. Explain your debugging method out loud in one minute, as you would in an interview.
+1. Plant a bug in a small script (a string amount, an off-by-one in a range) and find it with `breakpoint()`. Use `w` and `u` at least once.
+2. Make a script crash, then run it with `python -m pdb` (or `%debug` in Jupyter) and inspect the variables at the crash.
+3. Read three tracebacks from your own past errors. For each, name the error from the last line and the lowest frame in your own code.
+4. In a practice repository, break something in one of ten commits and find it with `git bisect`, then again with `git bisect run`.
+5. Write a minimal reproducible example for a bug you hit recently, as if posting it to a teammate.
+6. Explain your debugging method out loud in one minute, as you would in an interview, including what you would check if it failed only on the server.
