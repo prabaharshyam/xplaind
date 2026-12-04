@@ -3,9 +3,9 @@ id: trees-boosting
 level: I1
 theme: ml
 title: "Trees and gradient boosting"
-outcome: "Use decision trees, random forests and gradient-boosted trees (XGBoost, LightGBM) for tabular data: how they work, how to tune them, and how to explain their predictions."
-answer: "Decision trees split data with yes-no questions. Random forests average many trees, and gradient boosting (XGBoost, LightGBM) adds trees that fix earlier errors, which suits tabular data best."
-why_it_matters: "For tabular business data (customers, transactions, claims, loans) gradient-boosted trees are usually the strongest practical choice and often beat neural networks on tabular problems. Many fintech, e-commerce and insurance teams in India rely on them."
+outcome: "Use decision trees, random forests and gradient-boosted trees (XGBoost, LightGBM) for tabular data: how boosting fits residuals, how to tune it, and how to explain and calibrate its predictions."
+answer: "Decision trees split data with yes-no questions. Random forests average many trees. Gradient boosting (XGBoost, LightGBM) adds small trees that each fix the errors left so far."
+why_it_matters: "For tabular business data (customers, transactions, claims, loans) gradient-boosted trees are usually the strongest practical choice, especially on medium and large tables. Many fintech, e-commerce and insurance teams in India rely on them, and interviewers expect you to tune and explain them."
 hours: 5
 gap_tags: []
 primary_resource: sklearn-ensembles
@@ -18,37 +18,37 @@ check:
   question_ids: [trees-boosting-1, trees-boosting-2, trees-boosting-3]
 flashcards:
   - q: "How does a decision tree predict?"
-    a: "By asking a sequence of questions about features, such as 'EMI-to-income above 0.45?', following branches to a prediction at a leaf."
+    a: "By asking a sequence of questions about features, such as 'EMI-to-income above 0.45?', and following the branches to a leaf that holds the prediction."
   - q: "What is a random forest?"
-    a: "Many trees, each trained on a random sample of rows and features, with their predictions averaged. Reliable and hard to break."
-  - q: "What is gradient boosting?"
-    a: "Trees built one after another, each correcting the errors of the ensemble so far. XGBoost, LightGBM and CatBoost are popular libraries."
-  - q: "Why do trees suit business data?"
-    a: "They handle mixed feature types, need no scaling, capture non-linear effects and interactions, and cope with missing values."
-  - q: "What is early stopping?"
-    a: "Stopping adding trees when the validation error stops improving, which prevents boosting from overfitting."
+    a: "Many deep trees, each trained on a random sample of rows and features, with their predictions averaged. Averaging cancels much of each tree's noise."
+  - q: "What does each new tree learn in gradient boosting?"
+    a: "The residuals: the gap between the true values and the current prediction. Its output is added after shrinking it by the learning rate."
+  - q: "Why does a lower learning rate need more trees?"
+    a: "Each tree moves the prediction only a small fraction of the way, so more steps are needed. Many small steps usually generalise better."
+  - q: "How should you choose the number of trees?"
+    a: "With early stopping: keep adding trees and stop when the score on a validation set has not improved for a set number of rounds."
   - q: "What do SHAP values explain?"
-    a: "How much each feature pushed one individual prediction up or down, such as why this applicant's risk is high."
-  - q: "Why can feature importance mislead?"
-    a: "Correlated features share importance unpredictably, and a leaky feature can look like the most important one."
-  - q: "What can trees not do well?"
-    a: "Extrapolate beyond target values they saw, or learn directly from raw images, audio or text, where neural networks win."
-  - q: "What does early stopping do in boosting?"
-    a: "It holds back part of the training data and stops adding trees when the score there stops improving, choosing the number of trees for you."
+    a: "How much each feature pushed one individual prediction up or down from the average, such as why this applicant's risk is high."
   - q: "Why can permutation importance beat built-in importance?"
-    a: "It measures how much the score drops when a feature's values are shuffled on held-out data, which reflects real use better than split counts."
+    a: "It measures how much the held-out score drops when a feature is shuffled, which reflects real use better than counting splits."
+  - q: "What is the main complexity setting in LightGBM?"
+    a: "num_leaves (default 31), because LightGBM grows trees leaf by leaf. Tune it with min_data_in_leaf; max_depth is only a safety cap."
+  - q: "Why check calibration on a credit model?"
+    a: "Cut-offs and pricing use the predicted probability itself. A model can rank well (good AUC) and still say 20% when the true rate is 10%."
+  - q: "What can trees not do well?"
+    a: "Extrapolate beyond the target values they saw, or learn directly from raw images, audio or text, where neural networks win."
 exercise:
   title: "Diagnose the boosting run"
-  setup: "A Mumbai insurer trains LightGBM to predict claims. Run A: depth 15, learning rate 0.3, 2,000 trees, no early stopping: training AUC 0.99, validation AUC 0.70. Run B: depth 6, learning rate 0.03, early stopping after 50 rounds without improvement: stops at 640 trees, training AUC 0.84, validation AUC 0.80. The top feature in both runs is 'claim_settled_amount'."
+  setup: "A Mumbai insurer trains LightGBM to predict claims. Run A: num_leaves 255, no depth cap, min_data_in_leaf 5, learning rate 0.3, 2,000 trees, no early stopping: training AUC 0.99, validation AUC 0.70. Run B: num_leaves 31, max_depth 8, min_data_in_leaf 50, learning rate 0.03, early stopping after 50 rounds without improvement: stops at 640 trees, training AUC 0.84, validation AUC 0.80. The top feature in both runs is 'claim_settled_amount'."
   questions:
     - q: "What went wrong in run A?"
-      a: "Overfitting: deep trees, a high learning rate and too many trees fit the training data almost perfectly but generalise poorly."
+      a: "Overfitting: 255 leaves, tiny leaves, big steps and 2,000 trees let the model memorise the training rows, so it generalises poorly."
     - q: "Why is run B better even though its training AUC is lower?"
-      a: "Its validation AUC is higher, which is what matters for new data. The small gap between training and validation shows less overfitting."
+      a: "Its validation AUC is higher, which is what matters for new data. The smaller train-validation gap shows less overfitting."
     - q: "What is suspicious about 'claim_settled_amount'?"
-      a: "It is only known after a claim is settled, so it leaks the outcome. It must be removed, and the validation score rechecked."
+      a: "It is only known after a claim is settled, so it leaks the outcome. Remove it and recheck validation: the honest score will be lower."
     - q: "How would you explain one customer's high predicted risk?"
-      a: "With SHAP values for that prediction, translated into plain reasons, such as two claims in the last year and a high-risk vehicle category."
+      a: "Take the SHAP values for that prediction and translate the top few into plain reasons, such as two claims last year and a high-risk vehicle type."
 code_task:
   task: "Fit tree, a DecisionTreeClassifier with max_depth=4, and boost, a GradientBoostingClassifier, on the training rows. Set tree_auc and boost_auc to each model's ROC AUC on the test rows, using predict_proba(X_te)[:, 1]. Then set best to \"tree\" or \"boosting\", whichever scores higher on the test rows."
   starter: |
@@ -103,7 +103,7 @@ ask:
   - "How do I tune XGBoost or LightGBM?"
   - "What are SHAP values in simple words?"
 explain_in_interview:
-  answer: "A decision tree predicts by asking a sequence of yes or no questions about features, learned from data, ending at a leaf with a prediction. Single trees overfit, so we use ensembles. A random forest trains many trees on random samples and averages them. Gradient boosting, with libraries like XGBoost or LightGBM, builds trees one after another, each correcting the errors so far, and is usually the most accurate on tabular data. For example, a digital lender in Gurugram can predict loan defaults from EMI-to-income ratio and payment history. The trade-off is that boosting overfits without early stopping and limits on tree depth."
+  answer: "A decision tree predicts by asking a sequence of yes or no questions about features, learned from data, ending at a leaf. Single trees overfit, so we use ensembles. A random forest trains many trees on random samples and averages them. Gradient boosting builds small trees one after another: each fits the residual errors of the model so far and is added with a small learning rate. For example, a digital lender in Gurugram can predict loan defaults from EMI-to-income ratio and payment history. Boosting overfits unless you limit tree size and use early stopping on a later time period."
   follow_up: "Why do trees suit business data so well?"
   follow_up_answer: "They handle mixed feature types, need no feature scaling, capture non-linear effects and interactions automatically, and most boosting libraries handle missing values natively. That is why gradient boosting is usually the strong baseline for tabular problems."
 drafted_with_ai: true
@@ -113,14 +113,15 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-A **decision tree** predicts by asking a sequence of questions about features: "Is the EMI-to-income ratio above 0.45? If yes, has the applicant missed a payment in the last year?" Each answer leads down a branch to a prediction at a leaf. Trees learn these questions from data.
+A **decision tree** predicts by asking a sequence of questions about features: "Is the EMI-to-income ratio above 0.45? If yes, has the applicant missed a payment in the last year?" Each answer leads down a branch to a leaf, which holds the prediction. The tree learns which questions to ask, and in what order, from data.
 
-Single trees overfit easily. Two ensemble methods fix this:
+A single deep tree overfits easily: it memorises quirks of the training rows. Two ensemble methods fix this in opposite ways:
 
-- **Random forest**: many trees, each trained on a random sample of rows and features, with predictions averaged. Reliable and hard to break.
-- **Gradient boosting**: trees built one after another, each new tree correcting the errors of the ensemble so far. XGBoost, LightGBM and CatBoost are popular implementations. Usually the most accurate on tabular data.
+- **Random forest**: many deep trees, each trained on a random sample of rows and features, with their predictions averaged. Each tree is noisy, but the noise cancels when you average. Reliable with little tuning.
+- **Gradient boosting**: many small trees built one after another. Each new tree learns the errors the model still makes, and only a small part of its output is added. XGBoost, LightGBM and CatBoost are the popular libraries. Usually the most accurate on tabular data, but it needs more care.
 
 ```flow
+title: One small tree from a boosted model
 EMI / income above 0.45? -[yes]-> Missed a payment in the last 12 months?
 EMI / income above 0.45? -[no]-> Credit history under 2 years?
 Missed a payment in the last 12 months? -[yes]-> Risk 0.41
@@ -129,40 +130,52 @@ Credit history under 2 years? -[yes]-> Risk 0.12
 Credit history under 2 years? -[no]-> Risk 0.03
 ```
 
-Boosting adds many such trees: tree 1, plus a small correction from tree 2, and so on up to tree 640.
-
 This lesson follows a digital lender in Gurugram predicting 90-day defaults on personal loans.
 
 ## How it works
 
-**Why trees suit business data.** They handle mixed feature types, need no feature scaling, capture non-linear effects and interactions automatically ("high EMI ratio matters more for self-employed applicants"), and cope with missing values (most boosting libraries handle them natively).
+### Boosting in five lines of numbers
 
-**Key settings for boosting.**
+Take four past loans. Two defaulted (label 1) and two did not (label 0). We use plain squared error here, because it makes the steps easy to see.
 
-- *Number of trees* and *learning rate*: many small steps (a low learning rate with more trees) usually generalise better; use early stopping on a validation set to stop adding trees when validation error stops improving.
-- *Tree depth*: shallow trees (depth 3 to 8) limit complexity.
-- *Subsampling* of rows and columns per tree: adds randomness that reduces overfitting.
-- *Minimum samples per leaf* and regularisation terms: stop the model from fitting tiny groups.
+1. **Start with the average.** Every loan gets the prediction 0.5.
+2. **Compute residuals** (true value minus prediction): A +0.5, B +0.5, C −0.5, D −0.5.
+3. **Fit a small tree to the residuals.** Suppose it splits on "EMI-to-income above 0.45?". Loans A, B and C answer yes, D answers no. A leaf outputs the average residual of its loans: yes-leaf (0.5 + 0.5 − 0.5) / 3 = +0.167, no-leaf −0.5.
+4. **Add a shrunken copy.** With learning rate 0.1: A, B and C become 0.5 + 0.1 × 0.167 = 0.517. D becomes 0.5 + 0.1 × (−0.5) = 0.45.
+5. **Repeat.** The new residuals are A +0.483, B +0.483, C −0.517, D −0.45. The next tree fits these, and so on.
 
-**Categorical features.** One-hot encoding works for few categories; for many (city, product), use target encoding with care to avoid leakage, or a library that handles categories directly.
+Three lessons hide in these numbers:
 
-**Explaining predictions.** Feature importance shows which features the model relied on overall, but can mislead with correlated features. SHAP values explain individual predictions: how much each feature pushed this applicant's risk up or down. Regulated decisions often need such explanations.
+- **The learning rate sets the step size.** Each tree moves predictions only a tenth of the way, so you need hundreds of trees. Halve the learning rate and you need roughly twice as many.
+- **Leaves average whole groups.** Loan C moved the wrong way (towards 1) because it shares a leaf with A and B. Later trees, splitting on other features, separate C. Small steps let mistakes like this be corrected instead of locked in.
+- **The number of trees is a real setting.** Keep adding trees and the model eventually fits noise. Early stopping watches a validation set and stops when its score stops improving.
 
-**Limits.** Trees cannot extrapolate beyond the target values they saw, and they are not the right tool for raw images, audio or text, where neural networks win.
+Real classifiers follow the same steps, but on the log-odds scale with log loss: each tree fits the negative gradient of the loss, which is where the name comes from. That is also why SHAP values for boosted classifiers come out in log-odds.
 
-**Tuning boosting, in order:**
+### Why trees suit business data
+
+They handle mixed feature types, need no feature scaling, capture non-linear effects and interactions automatically ("a high EMI ratio matters more for self-employed applicants"), and most boosting libraries handle missing values natively.
+
+### Tuning boosting, in order
 
 | Setting | Start with | Effect |
 | --- | --- | --- |
 | Learning rate | 0.03 to 0.1 | Lower is slower but usually generalises better |
-| Number of trees | Many, with early stopping | Early stopping picks the right number for you |
-| Max depth | 4 to 8 | Deeper trees capture more interactions and overfit more |
+| Number of trees | Many, with early stopping | Early stopping picks the number for you |
+| Max depth (XGBoost) | 4 to 8 | Deeper trees capture more interactions and overfit more |
+| num_leaves (LightGBM); max_leaf_nodes in scikit-learn's HistGradientBoosting | 15 to 127; both default to 31 | The main complexity control for leaf-by-leaf trees; keep max_depth as a safety cap only |
 | Row and column subsampling | 0.7 to 0.9 | Randomness reduces overfitting |
 | Minimum samples per leaf | 20 to 100 | Stops the model fitting tiny groups |
 
-Tune on a validation set split by time, then confirm once on a later test period. A gap between training and validation scores that keeps growing is the clearest sign of overfitting.
+Two LightGBM gotchas. First, LightGBM grows trees leaf by leaf (always splitting the leaf that helps most), not level by level, so a depth limit alone barely restrains it; tune `num_leaves` together with `min_data_in_leaf` (default 20). Second, row subsampling (`bagging_fraction`, or `subsample` in its scikit-learn wrapper) does nothing unless `bagging_freq` (`subsample_freq`) is above 0.
 
-**Three models on one split, in code.**
+**Which library?** XGBoost is widely used and grows trees level by level by default. LightGBM is often the fastest on large tables. CatBoost handles many categorical columns well with its defaults. scikit-learn's `HistGradientBoostingClassifier` was inspired by LightGBM, also grows trees leaf by leaf, and needs no extra install. On most problems the choice matters less than the validation set and the features.
+
+Tune on a validation set split by time, then confirm once on a later test period. A small search over learning rate, tree size and minimum leaf size usually captures most of the gain; large searches tend to overfit the validation set itself.
+
+### Three models on one split, in code
+
+The data is made up: 12,000 rows, 20 features and about 10% "defaults", to look like a loan table.
 
 ```python
 import numpy as np
@@ -172,8 +185,9 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.metrics import roc_auc_score
 
-X, y = make_classification(n_samples=12_000, n_features=20, n_informative=10, flip_y=0.03, random_state=4)
-X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=4)
+X, y = make_classification(n_samples=12_000, n_features=20, n_informative=10,
+                           weights=[0.9], flip_y=0.03, random_state=4)
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, stratify=y, random_state=4)
 
 models = {
     "single tree": DecisionTreeClassifier(max_depth=6, random_state=4),
@@ -190,72 +204,92 @@ for name, m in models.items():
 print("trees used by boosting:", models["boosting"].n_iter_)
 ```
 
-Early stopping chose the number of trees from up to 2,000. The gap between train and test scores shows overfitting at a glance.
+With scikit-learn 1.9 this printed test AUCs of 0.810 (single tree), 0.930 (random forest) and 0.933 (boosting). Early stopping chose 242 trees out of a possible 2,000. Note the forest's training AUC of 0.998: a big train-test gap is normal for a forest and does not mean it is broken, while for boosting a growing gap is the signal to stop.
 
-**Importance that reflects real use.**
+### Importance that reflects real use
 
 ```python
 from sklearn.inspection import permutation_importance
 
 r = permutation_importance(models["boosting"], X_te, y_te, scoring="roc_auc", n_repeats=5, random_state=4)
-top = np.argsort(-r.importances_mean)[:5]
-for i in top:
+for i in np.argsort(-r.importances_mean)[:5]:
     print(f"feature {i}: drop in AUC {r.importances_mean[i]:.3f} ± {r.importances_std[i]:.3f}")
 ```
 
-Correlated features share importance, so one may look unimportant only because its twin carries the signal. Check by dropping both together.
+Built-in importance counts how often or how usefully a feature was split on during training, which favours features with many distinct values. Permutation importance shuffles one feature on held-out data and measures how much the score drops. Its weak spot is correlated features: if monthly salary and annual income are near copies, shuffling one barely hurts, because the model reads the same signal from its twin. Shuffle or drop correlated features as a group before calling either one useless.
 
-**Constraints that match common sense.** If risk should never go down as the EMI-to-income ratio rises, say so. `HistGradientBoostingClassifier(monotonic_cst=[...])` takes 1, -1 or 0 per feature, which makes the model easier to defend to credit committees and often more robust on new data.
+### Explaining one prediction with SHAP
 
-**Native categorical support.** Pass `categorical_features="from_dtype"` with pandas categorical columns, and the boosting model splits on categories directly, without one-hot encoding. LightGBM, XGBoost and CatBoost offer the same with more tuning options; CatBoost is known for strong defaults on data with many categories.
+SHAP values split one prediction into contributions, one per feature, that add up exactly to the gap between this prediction and the model's average output.
 
-**Tune a little, carefully.** A small search over learning rate, depth and minimum samples per leaf, scored on a time-based validation set, usually captures most of the gain. Large searches tend to overfit the validation set itself.
+```python
+import shap
+
+model = models["boosting"]
+explainer = shap.TreeExplainer(model)
+j = int(np.argmax(model.predict_proba(X_te)[:, 1]))   # the riskiest applicant
+contrib = explainer.shap_values(X_te[j:j + 1])[0]      # log-odds, positive = riskier
+for i in np.argsort(-contrib)[:3]:
+    print(f"feature {i} pushed risk up by {contrib[i]:+.2f}")
+```
+
+Here the three largest pushes were +5.20, +1.37 and +1.27 log-odds. We checked that the model's average output plus all the contributions equals this applicant's raw score, which is the property that makes SHAP trustworthy for reason codes.
+
+### Calibration and rare defaults
+
+AUC only measures ranking: whether risky applicants score above safe ones. Lenders also use the probability itself, to set cut-offs and price loans. So check **calibration**: group applicants by predicted risk and compare the average prediction with the actual default rate in each group (`sklearn.calibration.calibration_curve`), and track the Brier score (mean squared error of the probabilities; lower is better).
+
+Defaults are rare, often a few per cent. The tempting fix, `class_weight="balanced"` or oversampling, can distort probabilities. On the data above, a balanced-weight model had the same test AUC (0.93), but its average predicted risk was 0.198 against an actual rate of 0.112. The unweighted model averaged 0.099. Default rule: train unweighted, choose the decision threshold from the business cost of a missed default versus a wrongly rejected applicant, and if you do reweight, recalibrate on a later holdout before using the probabilities.
+
+### Constraints and categories
+
+**Monotonic constraints.** If risk should never go down as the EMI-to-income ratio rises, say so: `HistGradientBoostingClassifier(monotonic_cst=[...])` takes 1, −1 or 0 per feature. This makes the model easier to defend to a credit committee and often more robust on new data.
+
+**Categorical features.** One-hot encoding works for a few categories. For many (city, employer, product), pass pandas categorical columns with `categorical_features="from_dtype"`, or use LightGBM, XGBoost or CatBoost's native category handling. Target encoding also works, but fit it inside cross-validation folds, or it leaks the label.
+
+**Limits.** Trees cannot predict values outside the range of targets they saw, so a price model trained on 2024 prices cannot follow 2026 inflation without help.
 
 ## A worked example
 
-A Gurugram digital lender predicts 90-day default on personal loans from 120 features: bureau data, bank-statement summaries, application details and app usage.
+The Gurugram lender predicts 90-day default on personal loans from 120 features: bureau data, bank-statement summaries, application details and app usage. It trains on loans issued in four quarters and validates on loans from the next quarter. The scores below are illustrative, chosen to show typical gaps, not results from a real lender.
 
-- Logistic regression baseline: ROC AUC 0.71.
-- Random forest: 0.75.
-- LightGBM with early stopping, depth 6, learning rate 0.03, row and column subsampling: 0.79, tested on loans from a later quarter than training.
-
-Explanation: SHAP shows the top drivers are bounced EMIs in bank statements, the EMI-to-income ratio and credit history length. For each rejected applicant, the top three reasons are mapped to plain-language messages for the rejection letter.
-
-A warning sign during development: a feature "number of collection calls" had very high importance. It was recorded after loans went bad, so it leaked the outcome. Removing it dropped validation AUC from 0.86 to the honest 0.79.
-
-| Model | Validation ROC AUC (later quarter) |
+| Model | Validation ROC AUC (later quarter, illustrative) |
 | --- | --- |
 | Logistic regression baseline | 0.71 |
 | Random forest | 0.75 |
-| LightGBM, tuned, early stopping | 0.79 |
+| LightGBM: num_leaves 31, learning rate 0.03, subsampling, early stopping | 0.79 |
 | LightGBM with the leaky collection-calls feature | 0.86 (not real) |
 
-**From model to rejection letter.** In lending, a rejected applicant must be told the main reasons; RBI's fair practices rules ask lenders to give them in writing. For each rejection, the team takes the three features with the largest SHAP values pushing risk up, and maps each to a plain sentence agreed with the compliance team: "Several EMI payments bounced in the last six months", "Your existing EMIs are a high share of your income", "Your credit history is shorter than two years". Engineers never write these sentences on the fly; they come from a reviewed list, so the wording is consistent, accurate and fair. The same SHAP values also help analysts spot when the model leans on a feature it should not, such as a proxy for location.
+**The leak.** During development, "number of collection calls" had very high importance. It was recorded after loans went bad, so it leaked the outcome. Removing it dropped validation AUC from 0.86 to the honest 0.79. A feature that looks too good should make you ask: would I know this value on the day I approve the loan?
+
+**Calibration before cut-offs.** The team plots predicted against actual default rate by risk band on the validation quarter. If the top band predicts 30% but 22% actually default, they recalibrate before setting the approval cut-off, because rejecting at "above 25% risk" means nothing if 25% is not really 25%.
+
+**From model to rejection letter.** RBI's fair practices rules ask lenders to tell rejected applicants the main reasons in writing. For each rejection, the team takes the three features with the largest SHAP values pushing risk up, and maps each to a sentence agreed with the compliance team: "Several EMI payments bounced in the last six months", "Your existing EMIs are a high share of your income", "Your credit history is shorter than two years". Engineers never write these sentences on the fly; they come from a reviewed list, so the wording is consistent, accurate and fair. Analysts also scan SHAP values across many applicants to spot when the model leans on a feature it should not, such as a proxy for location.
 
 ## Common mistakes
 
-- **Deep trees without early stopping.** Boosting overfits quickly.
-- **Trusting feature importance blindly.** Check for leakage when a feature looks too good.
-- **Random splits on time-ordered data.** Validate on a later period.
-- **One-hot encoding hundreds of categories.** Use category-aware methods.
-- **Skipping explanations in regulated uses.** Lending and insurance decisions need reasons.
-
-- **Comparing models on different test sets.** Evaluate every candidate on the same later-period data, or the comparison means nothing.
-- **No early stopping**, so the number of trees is a guess.
-- **Reading built-in importance as truth** when features are correlated.
+- **Large trees and no early stopping.** Boosting overfits quickly, and the number of trees becomes a guess.
+- **Tuning LightGBM by max_depth alone.** Its trees grow leaf by leaf; limit `num_leaves` and `min_data_in_leaf`.
+- **Reading built-in importance as truth.** It favours many-valued features, misleads with correlated ones, and a leaky feature often tops it.
+- **Random splits on time-ordered data.** Validate on a later period, the way the model will be used.
+- **Comparing models on different test sets.** Evaluate every candidate on the same later-period data.
+- **Using weighted or oversampled probabilities as real risk.** Recalibrate, or choose a threshold instead.
+- **One-hot encoding hundreds of categories.** Use category-aware methods or careful target encoding.
 - **Large hyperparameter searches** that overfit the validation set.
+- **Skipping explanations in regulated uses.** Lending and insurance decisions need reasons.
 
 ## When trees are not the right tool
 
 - **Images, audio and free text**, where neural networks and pretrained models win.
 - **Predictions far outside the training range**, which trees cannot extrapolate to.
 - **A fully transparent formula is required**: logistic regression or a scorecard may be easier to approve.
-- **Tiny datasets**, where a simple linear model often generalises better.
+- **Small tables.** With a few hundred rows, a regularised linear model often generalises better. Tabular foundation models are now also worth a try as a baseline: TabPFN-2.5, for example, is pretrained to predict on new tables of up to about 50,000 rows and 2,000 features without per-dataset training. Compare it with boosting on the same later-period validation set.
 
 ## From demo to production
 
 - **Use early stopping** and record the chosen number of trees.
 - **Validate on a later time period** and watch the train-test gap.
+- **Check calibration** on each new quarter, and recalibrate when predicted and actual rates drift apart.
 - **Add monotonic constraints** where the business rule is clear.
 - **Store permutation importance** with each model version, and compare across versions.
 - **Keep explanations** for individual decisions where customers or regulators may ask.
@@ -264,9 +298,10 @@ A warning sign during development: a feature "number of collection calls" had ve
 
 Read scikit-learn's ensembles guide and XGBoost's introduction; do the XGBoost lesson in Kaggle's Intermediate ML.
 
-1. On a public tabular dataset, train a decision tree, a random forest and a gradient-boosted model, and compare them on a held-out set.
-2. Tune learning rate, depth and number of trees with early stopping, and record the best validation score.
-3. Produce SHAP explanations for three individual predictions and write them in plain language.
-4. Add a monotonic constraint on one feature, retrain, and compare the test score and a plot of predictions against that feature.
+1. Redo the five-line boosting example by hand with learning rate 0.5 and see how fast the predictions move.
+2. On a public tabular dataset, train a decision tree, a random forest and a gradient-boosted model, and compare them on the same held-out set.
+3. Tune learning rate, tree size and number of trees with early stopping, and record the best validation score and the number of trees chosen.
+4. Plot a calibration curve, then retrain with `class_weight="balanced"` and plot it again.
+5. Produce SHAP explanations for three individual predictions and write them as plain-language reasons.
 
-**You are done when you can** explain why boosting beats a single tree, show your tuning results and explain one prediction in plain words.
+**You are done when you can** explain how each boosted tree fits the residuals, show your tuning results, and explain one prediction in plain words.
