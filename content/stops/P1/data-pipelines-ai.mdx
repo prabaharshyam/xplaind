@@ -3,7 +3,7 @@ id: data-pipelines-ai
 level: P1
 theme: data
 title: "Data pipelines for AI"
-outcome: "Design the pipeline that keeps an AI system's data fresh: ETL or ELT, scheduled or change-driven updates, incremental indexing, and re-processing when parsers or embedding models change."
+outcome: "Design the pipeline that keeps an AI system's data fresh and correct: ETL or ELT, scheduled or change-driven updates, incremental indexing, deletion and permission sync, and safe re-processing when parsers or embedding models change."
 answer: "An AI data pipeline extracts data from sources, cleans and transforms it, and updates the index on a schedule or on each change, re-processing only what changed."
 why_it_matters: "A RAG system built on a one-off export goes stale within weeks, and stale answers erode trust faster than wrong ones. Clients expect the assistant to know about yesterday's circular. Pipelines are what make that true, and they are where most production RAG bugs live."
 hours: 4
@@ -23,7 +23,7 @@ flashcards:
   - q: "What is the difference between ETL and ELT?"
     a: "ETL transforms before loading into the destination; ELT lands raw data first and transforms it there."
   - q: "What is change data capture?"
-    a: "Streaming every insert, update and delete from a database as events, so indexes stay in sync within seconds."
+    a: "Reading a database's change log and turning every insert, update and delete into an event, so indexes stay in sync within seconds. Consumers must handle replayed events."
   - q: "Why keep a raw copy of every document?"
     a: "So you can re-process after changing parsing or chunking without slowly re-fetching from the client's systems."
   - q: "Why do chunks need stable ids?"
@@ -31,11 +31,11 @@ flashcards:
   - q: "How should freshness be chosen?"
     a: "Per source, by how fast it changes and how much it matters: CDC for live records, minutes for libraries, nightly for archives."
   - q: "What must happen when the embedding model changes?"
-    a: "Rebuild all vectors into a new index, evaluate it, then switch over; old and new vectors cannot be mixed."
-  - q: "What should pipeline health tracking include?"
-    a: "Documents processed, failed and skipped, chunks written, embedding cost, and the age of the newest document per source."
-  - q: "Why build chunk ids from the document id and position?"
-    a: "Then updating or deleting a document can remove exactly its old chunks by id prefix, with no orphaned chunks left searchable."
+    a: "Rebuild all vectors into a new index, compare it with the old one by category, then switch the index and the query model together. Old and new vectors cannot be mixed."
+  - q: "Which two freshness numbers should you alert on per source?"
+    a: "Run age (time since the last successful run) and content lag (newest change seen at the source minus newest change indexed). Each catches a failure the other misses."
+  - q: "How do you detect a file that was deleted at the source?"
+    a: "Use the source's change feed if it reports deletes. Otherwise compare each complete listing with the index and delete what is missing, but stop if the share is suspiciously large."
   - q: "What is an index alias?"
     a: "A name the application reads, pointing to one physical index. Switching the alias to a new index changes what is served instantly, and switching back is the rollback."
 exercise:
@@ -140,166 +140,250 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-A **data pipeline** moves data from where it is created to where it is used, transforming it on the way. For an AI system the pipeline usually does: extract from sources (via connectors), parse documents, clean, chunk, embed, write to the index, and record what happened.
+A **data pipeline** moves data from where it is created to where it is used, and changes it on the way. For an AI assistant that answers from documents (RAG), the pipeline does six jobs: pull data from the source systems through connectors, parse files into text, clean and chunk that text, embed each chunk into a vector, write the chunks to the index, and record what happened. Two more jobs are easy to forget and cause many production bugs: removing what was deleted at the source, and copying who is allowed to see each document.
 
 Two classic shapes:
 
-- **ETL** (extract, transform, load): transform before writing to the destination.
-- **ELT** (extract, load, transform): land raw data in a warehouse or lake first, transform there. Common in modern analytics stacks.
+- **ETL** (extract, transform, load): transform the data before writing it to the destination.
+- **ELT** (extract, load, transform): land raw data in a warehouse or lake first, then transform it there. Common in modern analytics stacks.
 
-For RAG, a hybrid is typical: land raw documents and metadata in storage (so you can always re-process), then transform into chunks and embeddings for the index.
+RAG pipelines mix the two: land raw files first (ELT), because you will re-process them many times, then build chunks and vectors before loading the index (ETL).
 
-**Change data capture (CDC)** streams every insert, update and delete from a database as events, so downstream systems such as a search index stay in sync within seconds instead of waiting for a nightly batch.
+**Change data capture (CDC)** reads a database's change log and turns every insert, update and delete into an event. Downstream systems, such as a search index, then stay in sync within seconds instead of waiting for a nightly batch.
+
+This lesson follows the assistant of a port operator in Chennai. It answers shipping agents' questions about tariffs, notices and berth schedules.
 
 ```flow
-Notices portal -[every 15 min]-> Raw store | files + ids
-Berth table -[CDC]-> Change events
-Tariff book -[on publication]-> With effective date
-Raw store -> Parse -> Chunk -> Embed -> Collection v2 | alias "live"
-Change events -> Update one record -> Collection v2
-With effective date -> Collection v2
+title: Chennai port assistant pipeline
+dir: LR
+Notices portal -[every 15 min]-> Raw store | files, ids, versions
+Raw store -> Parse and check
+Parse and check -> Chunk and embed
+Chunk and embed -> Collection v2 | read through the live alias
+Berth table -[CDC events]-> Upsert one record
+Upsert one record -> Collection v2
+Portal listing -[nightly]-> Delete sweep
+Delete sweep -> Collection v2
+Access lists -[hourly]-> Permission sync
+Permission sync -> Collection v2
 ```
-
-Every chunk records its document id and position, parser v3, chunking v2 and embedding model e5. Health is tracked per source: processed, failed, skipped unchanged, and the age of the newest document.
-
-This lesson follows the assistant of a port operator in Chennai answering questions about tariffs, notices and berth schedules.
 
 ## How it works
 
-**Keep the raw copy.** Store the original files and records with their source ids and versions. When you change the chunking or parser, you re-process from raw instead of re-fetching everything from the client's systems.
+### Keep the raw copy
 
-**Stable ids.** Give each document a stable id (source system plus source id) and each chunk an id derived from it and its position. Updates then replace exactly the old chunks; deletions remove them.
+Store every original file and record with its source id, version and modification time. When you change the parser or the chunking, re-process from this copy. Re-fetching from a client's SharePoint or ERP is slow, throttled and sometimes impossible.
 
-**Incremental indexing.** For each changed document: delete its old chunks, parse, chunk, embed and insert the new ones, in one step that cannot leave half a document indexed. Skip documents whose content hash has not changed.
+### Stable ids and an atomic replace
 
-**Schedules and triggers.** Choose freshness per source: CDC or webhooks for records that change often and matter at once (ticket status, stock levels), every 15 minutes for document libraries, nightly for archives. Agree the freshness target with the client.
+Give each document a stable id: source system plus the source's own id, for example `notices:N-2041`. Give each chunk an id built from the document id and its position, for example `notices:N-2041#c3`. Then updating a document is one rule: delete all chunks of that document and insert the new ones, inside one transaction. A search never sees half a document, and old chunks never linger next to new ones.
 
-**Version everything.** Record the parser, chunking settings and embedding model version with every chunk. When you upgrade the embedding model, all vectors must be rebuilt, because old and new vectors cannot be mixed. Build the new index alongside the old one, evaluate it, then switch over.
+Before doing any work, compare a hash of the file and the version labels with what you stored last time. If nothing changed, skip it. On a library where 2% of files change each day, this cuts embedding cost by about 50 times compared with re-embedding everything.
 
-**Orchestration.** Tools such as Airflow, Dagster, Prefect or the cloud's workflow service schedule steps, retry failures and show history. For small projects, a scheduled job with good logging is enough.
+### Deletions do not announce themselves
 
-**Pipeline health.** Track documents processed, failed, skipped as unchanged, chunks written, embedding cost, and the age of the newest document per source. Alert when freshness slips.
+An edited file shows up as a change. A deleted file usually shows up as nothing at all: it is simply missing from the next listing. If your pipeline only processes what it sees, a withdrawn circular stays searchable for months. This is one of the most common stale-answer bugs in RAG.
 
-**Matching freshness to sources:**
+Two ways to catch deletions:
 
-| Source | Changes | Matters | Method |
-| --- | --- | --- | --- |
-| Berth schedule table | Constantly | At once | Change data capture |
-| Notices portal | Daily | Within the hour | Check every 15 minutes |
-| Tariff book | Twice a year | On publication | Process on publication |
-| Archive of old circulars | Rarely | Low | Nightly or weekly |
+1. **Use the source's change feed when it has one.** Microsoft Graph's delta query for SharePoint and OneDrive files returns deleted items marked with a `deleted` facet, plus a link to use for the next sync. CDC tools such as Debezium emit a delete event for each removed row.
+2. **Otherwise, sweep.** Each run, stamp every document you see in the full listing with the run time, then delete documents of that source not seen in the latest complete listing.
 
-**Switching indexes safely.** Build the new index alongside the live one, under a new name. Run the golden set against both and compare by category, not only overall. If the new one wins, point the alias the application reads to the new collection; the switch takes a second and needs no deploy. Keep the old collection for a week so rollback is the same one-second change. Delete it only once the new index has run cleanly in production.
+Guard the sweep. Run it only if the listing finished without errors, and stop for a human if it would delete more than a set share of the source (5% is a sensible start). A listing that failed half-way, or an expired token that returns an empty folder, otherwise looks exactly like a mass deletion.
 
-**Atomic updates.** Updating a document means deleting its old chunks and inserting new ones. Do both in one transaction, or write the new chunks first and then delete the old ones by version, so a search never sees half a document or none. Skipping files whose content hash has not changed keeps embedding costs down, sharply so on document libraries that change slowly.
+### Permissions travel with the chunks
 
-**One ingestion step in code.** Stable ids, a content hash, versions on every chunk and an atomic replace:
+In enterprise sources, who can open a file changes independently of what is in it. A finance folder gets locked down; a contractor leaves. Copy each document's access list (the users and groups allowed to read it) into the metadata of its chunks, and filter on it at query time. Sync access lists as their own step, on their own schedule (for example hourly), because a permission change does not change the content hash and would otherwise be skipped. Updating the access list on existing chunks needs no re-embedding. The Permission-aware RAG lesson covers the query side.
+
+### Check parsing before you index
+
+A scanned PDF with no text layer parses to an empty string; a tariff table can come out as one long line of numbers. Neither stops the pipeline, and both quietly poison answers. Add gates after parsing:
+
+- Text length per page above a floor; otherwise send the file to OCR or a review queue.
+- Tables: the number of rows and columns roughly matches what the layout shows.
+- Language and character checks, so a Tamil notice is not turned into broken characters.
+
+Failed files go to a quarantine list with a reason, not into the index.
+
+### Personal data and erasure
+
+Mask personal data you do not need, such as phone or Aadhaar numbers, at the parse step, before it spreads into chunks, vectors, logs and caches. When someone has a right to have their data erased (in India, the Digital Personal Data Protection Act, 2023 gives such a right, with exceptions, for example where a law requires retention, and most duties under the DPDP Rules apply from May 2027), the deletion must reach every copy: the raw store, the chunks, any cache, and backups as they expire. Keep a list of erased ids so a backfill from an old raw copy does not bring them back. Check the exact obligations with the client's legal team.
+
+### Freshness per source
+
+Choose how fresh each source must be by how fast it changes and how much a stale answer costs. Agree the target with the client and write it down.
+
+| Source | Changes | Stale answer costs | Method | Freshness target |
+| --- | --- | --- | --- | --- |
+| Berth schedule table | Constantly | A missed slot | Change data capture | Under a minute |
+| Notices portal | Daily | A wrong instruction | Check every 15 minutes, nightly delete sweep | Within the hour |
+| Tariff book | Twice a year | A wrong quote | Process on publication, store the effective date | Same day |
+| Access lists | Weekly | A data leak | Hourly sync | Within the hour |
+| Archive of old circulars | Rarely | Low | Weekly | Within a week |
+
+### One ingestion step in code
+
+Stable ids, a content hash, versions on every chunk, a last-seen stamp for the delete sweep, and an atomic replace:
 
 ```python
-import hashlib
+import hashlib, json
 
-PARSER_V, CHUNKER_V, EMBED_MODEL = "pdf-3", "headings-350-50", "multilingual-e5-base@2024-06"
+PARSER_V, CHUNKER_V, EMBED_MODEL = "pdf-3", "headings-350-50", "multilingual-e5-base"
+VERSIONS = {"parser": PARSER_V, "chunker": CHUNKER_V, "embed": EMBED_MODEL}
 
-def ingest_document(db, source, source_id, raw_bytes, parse, chunk, embed):
+def ingest_document(db, run_at, source, source_id, modified_at, raw_bytes, acl, parse, chunk, embed):
     doc_id = f"{source}:{source_id}"
     digest = hashlib.sha256(raw_bytes).hexdigest()
+    db.execute("UPDATE documents SET last_seen_at = %s WHERE id = %s", (run_at, doc_id))  # seen, even if parsing fails below
     row = db.fetchone("SELECT content_hash, versions FROM documents WHERE id = %s", (doc_id,))
-    versions = {"parser": PARSER_V, "chunker": CHUNKER_V, "embed": EMBED_MODEL}
-    if row and row[0] == digest and row[1] == versions:
-        return "skipped"                                   # nothing changed
-    text = parse(raw_bytes)
+    if row and row[0] == digest and row[1] == VERSIONS:
+        return "skipped"                                   # unchanged
+    text = parse(raw_bytes)                                # parse gates raise; the last good version stays
     pieces = chunk(text)
-    vectors = embed([p["text"] for p in pieces])
+    vectors = embed([p["text"] for p in pieces])           # slow API calls happen outside the lock
     with db.transaction():                                 # searches never see half a document
         db.execute("DELETE FROM chunks WHERE doc_id = %s", (doc_id,))
         for i, (p, v) in enumerate(zip(pieces, vectors)):
-            db.execute("""INSERT INTO chunks (id, doc_id, section, body, embedding, parser_v, chunker_v, embed_model)
-                          VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
-                       (f"{doc_id}#c{i}", doc_id, p["section"], p["text"], v, PARSER_V, CHUNKER_V, EMBED_MODEL))
-        db.execute("""INSERT INTO documents (id, content_hash, versions, indexed_at) VALUES (%s,%s,%s, now())
-                      ON CONFLICT (id) DO UPDATE SET content_hash = EXCLUDED.content_hash,
-                      versions = EXCLUDED.versions, indexed_at = now()""", (doc_id, digest, versions))
+            db.execute("""INSERT INTO chunks (id, doc_id, section, body, embedding, acl, parser_v, chunker_v, embed_model)
+                          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                       (f"{doc_id}#c{i}", doc_id, p["section"], p["text"], v, acl, PARSER_V, CHUNKER_V, EMBED_MODEL))
+        db.execute("""INSERT INTO documents (id, source, content_hash, versions, source_modified_at, last_seen_at, indexed_at)
+                      VALUES (%s,%s,%s,%s,%s,%s, now())
+                      ON CONFLICT (id) DO UPDATE SET content_hash = EXCLUDED.content_hash, versions = EXCLUDED.versions,
+                      source_modified_at = EXCLUDED.source_modified_at, last_seen_at = EXCLUDED.last_seen_at, indexed_at = now()""",
+                   (doc_id, source, digest, json.dumps(VERSIONS), modified_at, run_at))
     return f"indexed {len(pieces)} chunks"
 
-def delete_document(db, source, source_id):
+def sweep_deleted(db, source, run_at, listing_complete, max_share=0.05):
+    if not listing_complete:
+        return "skipped: listing did not finish"
+    total = db.fetchone("SELECT count(*) FROM documents WHERE source = %s", (source,))[0]
+    gone = [r[0] for r in db.fetchall(
+        "SELECT id FROM documents WHERE source = %s AND last_seen_at < %s", (source, run_at))]
+    if total and len(gone) > max_share * total:
+        raise RuntimeError(f"{source}: {len(gone)} of {total} documents missing; check the connector first")
     with db.transaction():
-        db.execute("DELETE FROM chunks WHERE doc_id = %s", (f"{source}:{source_id}",))
-        db.execute("DELETE FROM documents WHERE id = %s", (f"{source}:{source_id}",))
+        for doc_id in gone:
+            db.execute("DELETE FROM chunks WHERE doc_id = %s", (doc_id,))
+            db.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
+    return f"deleted {len(gone)}"
 ```
 
-Embedding happens before the transaction, so the slow, costly part is outside the lock. A change of parser, chunker or embedding version re-processes the document even if the file is unchanged.
+A new parser, chunker or embedding version re-processes a document even if the file itself is unchanged, because the stored versions no longer match.
 
-**Swapping indexes with an alias.** In Postgres, a view can act as the alias:
+### Changing the embedding model: rebuild, compare, switch
+
+Vectors from two embedding models live in different spaces and cannot be mixed, so a new model means rebuilding every vector. Do it in a new physical index (for example a `chunks_v2` table) while the old one keeps serving. Run your golden question set against both and compare by category, not only overall: a small overall gain can hide a big loss on tariff questions.
+
+Then switch through an **alias**: a name the application reads that points to one physical index. Vector databases such as Qdrant and search engines such as OpenSearch have native aliases. In Postgres, a view can act as the alias, but not with `CREATE OR REPLACE VIEW`. Postgres refuses that statement when a column's type changes, and a new embedding model usually changes the vector size (for example `multilingual-e5-base` gives 768 numbers per vector and `multilingual-e5-large` gives 1024). Drop and recreate the view in one transaction instead, and switch the query model in the same step:
 
 ```sql
--- Build chunks_v2 alongside chunks_v1, evaluate it, then switch in one statement:
-CREATE OR REPLACE VIEW chunks_live AS SELECT * FROM chunks_v2;
--- Rollback is the same statement pointing back to chunks_v1.
+BEGIN;
+DROP VIEW chunks_live;
+CREATE VIEW chunks_live AS SELECT * FROM chunks_v2;
+GRANT SELECT ON chunks_live TO app_reader;           -- dropping the view dropped its grants
+UPDATE live_index SET embed_model = 'multilingual-e5-large' WHERE name = 'chunks_live';
+COMMIT;
 ```
 
-Vector databases such as Qdrant and search engines such as OpenSearch have native aliases that work the same way.
+Three gotchas. First, questions must be embedded with the index's model, so the application reads `live_index.embed_model` for every query; switching the index alone breaks search. Second, `DROP VIEW` fails if other views depend on `chunks_live`; recreate those in the same transaction. Third, the drop briefly waits for running queries on the view, so switch at a quiet time. Rollback is the same transaction pointing back to `chunks_v1` and the old model. Keep the old index for a week, and delete it only after the new one has run cleanly.
 
-**Freshness as a number.** For each source, record the newest source modification time you have indexed, and alert when it falls behind the agreed target:
+**Backfills without hurting users.** Re-embedding a whole library can take hours and hit the provider's rate limits. Run it into the new index only, with a concurrency limit, off-peak, and make it resumable from the last finished document.
+
+### Freshness as a number
+
+Measure two things per source, because each catches a different failure:
+
+- **Run age:** time since the last successful run. Catches a stuck or crashing connector.
+- **Content lag:** the newest modification time the connector saw at the source, minus the newest modification time you have indexed. Catches a connector that runs but fails to index new files.
+
+Do not use `max(indexed_at)` alone. Unchanged documents are skipped and never update it, so a quiet archive raises false alarms, while a connector that silently sees nothing looks the same as a quiet source.
 
 ```sql
-SELECT split_part(id, ':', 1) AS source,
-       max(indexed_at) AS last_indexed,
-       now() - max(indexed_at) AS lag
-FROM documents GROUP BY 1 ORDER BY lag DESC;
+SELECT r.source,
+       now() - r.last_success_at                             AS run_age,
+       r.newest_seen_modified_at - max(d.source_modified_at)  AS content_lag,
+       r.freshness_target
+FROM source_runs r LEFT JOIN documents d ON d.source = r.source
+GROUP BY r.source, r.last_success_at, r.newest_seen_modified_at, r.freshness_target
+HAVING now() - r.last_success_at > r.freshness_target
+    OR r.newest_seen_modified_at - max(d.source_modified_at) > r.freshness_target;
 ```
 
-**Backfills without hurting users.** Re-embedding a whole library (after a model change) can take hours and hit rate limits. Run it against the new index only, with a concurrency limit, during off-peak hours, and resume from the last completed document if it stops.
+Every row returned is an alert. Also log per run: documents processed, skipped, failed, quarantined and deleted, chunks written, and embedding cost.
+
+**Orchestration.** Airflow, Dagster or Prefect schedule steps, retry failures and keep history. For a small project, a scheduled job with good logs and this alert is enough.
 
 ## A worked example
 
-A Chennai port operator's assistant answers questions about tariffs, notices to shipping agents and berth schedules.
+The Chennai port assistant has three main sources. The numbers below are illustrative.
 
-- **Notices** (PDF circulars on a document portal): checked every 15 minutes. New or changed files land raw in storage, then are parsed, chunked and embedded. Old chunks for a changed notice are replaced in one transaction.
-- **Berth schedule** (a database table updated constantly): CDC streams changes; each change updates one small record in the index within seconds.
-- **Tariff book** (one large document, revised twice a year): processed on publication, with the effective date stored so retrieval can filter by date.
+**Notices** (PDF circulars on a portal) are listed every 15 minutes. New or changed files land in the raw store, pass the parse gates, and replace their old chunks in one transaction. A nightly sweep removes notices that were withdrawn from the portal.
 
-In month four, you change chunking for tables to keep rows together. Because raw files and stable ids exist, a re-processing job rebuilds the notices index in a new collection overnight. The golden set improves from 84% to 90% on tariff questions, and you switch the alias to the new collection. Rollback would have been switching it back.
+**Berth schedule** (a database table updated constantly) uses CDC. A sketch of the path:
 
-| Change | Before | After |
+```flow
+Postgres change log -[Debezium]-> Kafka topic berths
+Kafka topic berths -> Index consumer
+Index consumer -[upsert by berth id]-> Berth records in index
+```
+
+Debezium delivers events at least once: after a crash it can resend events it already sent. So the consumer must be **idempotent**, meaning applying the same event twice gives the same result. The rule: apply each event by primary key, and only if its change sequence number (in Postgres, the log sequence number, or LSN) is newer than the one stored.
+
+```sql
+INSERT INTO berth_index (berth_id, body, deleted, source_lsn)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (berth_id) DO UPDATE
+  SET body = EXCLUDED.body, deleted = EXCLUDED.deleted, source_lsn = EXCLUDED.source_lsn
+  WHERE berth_index.source_lsn < EXCLUDED.source_lsn;
+```
+
+A delete is stored as a row with `deleted = true` rather than removed, so a late, replayed older update cannot bring the berth booking back. Retrieval filters out deleted rows, and a weekly job purges old ones.
+
+**Tariff book** (one large document, revised twice a year) is processed on publication, with its effective date stored on each chunk so a question about last March's charges retrieves last March's tariff.
+
+**Month four.** Suppose tariff answers are weak because tables are split across chunks. You change the chunker to keep table rows together. Because raw files and stable ids exist, a job rebuilds the notices and tariff index into a new collection overnight. Suppose the golden set's tariff questions improve from 84% to 90% and no category gets worse. You switch the alias; rollback stays one transaction away.
+
+| Change | Without the pipeline habits | With them |
 | --- | --- | --- |
-| Table-aware chunking | 84% on tariff questions | 90% on tariff questions |
-| Rebuild time for notices | Days of re-fetching | Overnight, from the raw copy |
-| Switch to the new index | Not possible safely | Alias change, rollback ready |
+| Table-aware chunking | Days of re-fetching from the portal | Overnight rebuild from the raw copy |
+| Withdrawn notice | Still quoted months later | Gone after the nightly sweep |
+| Replayed CDC event | Old berth slot overwrites the new one | Ignored by the sequence check |
+| New index | Switched blind, no way back | Compared by category, alias switch, rollback ready |
 
 ## Common mistakes
 
 - **No raw copy.** Every re-processing means a slow, throttled re-fetch from the client.
-- **Unstable chunk ids.** Updates add new chunks without removing old ones, and duplicates pile up.
-- **Mixing embedding model versions.** Search quietly degrades. Rebuild and switch.
-- **Same schedule for everything.** Match freshness to how fast each source changes and how much it matters.
-- **No freshness alert.** A stuck pipeline looks fine until someone asks about yesterday's notice.
+- **Unstable chunk ids.** Updates add new chunks without removing old ones, and duplicates pile up in answers.
+- **Missing deletions**, or the opposite: an unguarded sweep that lets one failed listing wipe a whole source.
+- **Permissions copied once.** Access changes skip the hash check, so users keep seeing files they lost access to.
+- **Mixing embedding models**, or switching the index without switching the query model. Search quietly degrades.
+- **`CREATE OR REPLACE VIEW` as the switch** when the vector size changes. Postgres refuses it exactly when you need it.
+- **Freshness measured from `indexed_at`**, which raises false alarms on quiet sources and misses stuck connectors.
+- **No parse gates.** Empty scans and flattened tables reach the index without any error.
 - **Embedding inside the database transaction**, holding locks while slow API calls run.
-- **No versions on chunks**, so you cannot tell which parser or model produced them.
-- **Re-embedding everything after every change** instead of only changed documents.
+- **A CDC consumer that is not idempotent**, so replayed events overwrite newer data.
 
 ## When a simple script is enough
 
 - **A fixed set of documents** loaded once for a demo or pilot.
-- **A handful of files that change monthly**: re-index everything on a schedule.
-- **A managed RAG service** that already handles sync, versions and deletions.
+- **A handful of files that change monthly**: delete the index and rebuild it on a schedule. A full rebuild handles updates, deletions and versions for free.
+- **A managed RAG service** that already handles sync, deletions and permissions. Check that it really does, by deleting a test file and revoking a test user.
 
-Build the full pipeline once documents change often, come from several sources, or must be fresh within agreed times.
+Build the full pipeline once documents change often, come from several sources, carry permissions, or must be fresh within agreed times.
 
 ## From demo to production
 
-- **Keep raw copies**, stable ids and versions on every chunk.
-- **Replace documents atomically**, and skip unchanged ones by hash.
-- **Swap indexes through an alias**, with the old index kept for rollback.
-- **Alert on freshness lag** per source against the agreed target.
-- **Log per-run counts and embedding cost.**
+The demo indexes a folder once. Before launch, prove four things with real tests: delete a file and it leaves the index; revoke a user and they lose access; stop a connector and an alert fires; switch the index and roll it back.
 
 ## Practice
 
 Read dbt's ETL versus ELT piece and Debezium's feature overview.
 
-1. Restructure your RAG ingestion so raw files land in a folder or bucket first, each document gets a stable id and each chunk records parser and embedding versions.
-2. Make updates replace a document's old chunks and skip unchanged files by content hash. Show a changed file updating and a deleted file disappearing.
-3. Change the chunk size, rebuild into a new index, compare the two on your golden set and switch over.
+1. Restructure your RAG ingestion so raw files land in a folder or bucket first, each document gets a stable id and each chunk records parser, chunker and embedding versions.
+2. Make updates replace a document's old chunks and skip unchanged files by content hash. Show a changed file updating.
+3. Add the delete sweep with its guard. Delete one file and show it disappear; then simulate a failed listing and show the sweep refuse to run.
 4. Change only the chunker version string, rerun ingestion, and confirm every document is re-processed while a second run skips them all.
+5. Rebuild into a new index with a different embedding model, compare the two on your golden set by category, and switch the alias and the query model together.
 
-**You are done when you can** change the embedding model or chunking without downtime and prove the new index is better before switching.
+**You are done when you can** change the embedding model or chunking without downtime, prove the new index is better before switching, and show that a deleted file stops appearing in answers.
