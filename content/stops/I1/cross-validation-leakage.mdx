@@ -3,9 +3,9 @@ id: cross-validation-leakage
 level: I1
 theme: ml
 title: "Cross-validation and leakage"
-outcome: "Estimate model performance honestly: train, validation and test splits, k-fold and time-based cross-validation, grouped splits, and how to find and prevent data leakage with pipelines."
-answer: "Cross-validation tests a model on data it did not train on, often in k folds. Leakage is when future or target information slips into training, making scores look falsely good."
-why_it_matters: "The most common reason ML models disappoint in production is that they were evaluated dishonestly. A model that scored 0.95 in a notebook and 0.70 in the real world almost always suffered from a bad split or leakage. Getting this right is a core ML engineering skill and an interview staple."
+outcome: "Estimate model performance honestly: train, validation and test splits, k-fold, time-based and grouped cross-validation, date-based gaps for late labels, and how to find and prevent data leakage with pipelines and simple checks."
+answer: "Cross-validation tests a model on data it did not train on, often in k folds. Leakage is when future or test information slips into training, so scores look falsely good."
+why_it_matters: "A model that scored 0.95 in a notebook and 0.70 in real use was very often measured with a bad split or a leak. The other usual suspect is drift, covered in the monitoring lesson. Honest evaluation is a core ML engineering skill and an interview staple."
 hours: 3
 gap_tags: []
 primary_resource: sklearn-cross-validation
@@ -18,37 +18,37 @@ check:
   question_ids: [cross-validation-leakage-1, cross-validation-leakage-2, cross-validation-leakage-3]
 flashcards:
   - q: "Why keep a test set untouched until the end?"
-    a: "So the final score is an honest estimate on data never used for training or choices. Checking it repeatedly turns it into a validation set."
+    a: "So the final score is an honest estimate on data never used for training or for any choice. Checking it again and again quietly turns it into a validation set."
   - q: "What is k-fold cross-validation?"
-    a: "Split the data into k folds, train on k minus 1 and validate on the remaining one, repeat k times and average the scores."
+    a: "Split the data into k folds, train on k minus 1 and validate on the remaining one, repeat k times, then report the mean and the spread of the k scores."
   - q: "What are stratified folds?"
-    a: "Folds that keep the same class proportions as the whole dataset, important when one class is rare."
+    a: "Folds that keep the same class proportions as the whole dataset. They matter when one class is rare, such as fraud or default."
   - q: "When must you use a time-based split?"
-    a: "When data has time order, such as transactions or demand. Train on earlier periods and validate on later ones."
+    a: "When the model predicts the future from the past, such as transactions, demand or churn. Train on earlier periods and validate on later ones."
   - q: "What is a grouped split?"
-    a: "Keeping all rows of the same customer, patient or store in one fold, so the model cannot memorise individuals."
+    a: "Keeping all rows of the same customer, patient or store in one fold, so the score reflects new individuals, not memorised ones."
   - q: "What is data leakage?"
     a: "Information from validation, test or the future reaching training, so results look better than they will be in use."
   - q: "Why use scikit-learn pipelines in cross-validation?"
-    a: "They fit preprocessing like scaling and imputation on the training fold only, inside each split, preventing leakage."
-  - q: "Name three warning signs of leakage."
-    a: "Surprisingly high scores, one feature with overwhelming importance, and a big drop when scoring a truly new period."
+    a: "They fit preprocessing such as scaling, imputation and feature selection on the training fold only, inside each split, which prevents leakage."
+  - q: "What does the gap in TimeSeriesSplit count?"
+    a: "Rows, not days. To leave 30 days between train and test, build the split from dates yourself or aggregate to one row per day first."
   - q: "What is nested cross-validation for?"
     a: "Tuning settings in an inner loop and scoring in an outer loop, so the reported score is not inflated by having chosen settings on the same folds."
-  - q: "How can you show leakage from feature selection?"
-    a: "Select the 'best' features from random noise using all labels, then cross-validate: the score looks good. Selecting inside the pipeline drops it to chance."
+  - q: "What is adversarial validation?"
+    a: "Train a classifier to tell training rows from test rows. An AUC near 0.5 means they look alike; a high AUC means the test set differs, and shows which features differ."
 exercise:
   title: "Find the leaks"
-  setup: "A Bengaluru lender predicts whether a loan will default within 12 months. The notebook: (1) splits 200,000 loans randomly into train and test; (2) many customers have several loans; (3) fills missing income with the mean of the whole dataset before splitting; (4) includes the feature 'number of collection calls', recorded after a payment is missed; (5) tries 40 model settings and picks the one with the best test score. Reported AUC: 0.94."
+  setup: "A Bengaluru lender predicts whether a loan will default within 12 months of disbursal. The notebook: (1) splits 200,000 loans randomly into train and test; (2) many customers have several loans; (3) fills missing income with the mean of the whole dataset before splitting; (4) includes the feature 'number of collection calls', recorded after a payment is missed; (5) tries 40 model settings and picks the one with the best test score. Reported AUC: 0.94."
   questions:
-    - q: "Which split should replace (1), and why?"
-      a: "A time-based split: train on older loans, test on newer ones, because in use the model predicts future loans."
+    - q: "Which split should replace (1), and what must it leave out?"
+      a: "A time-based split: train on older loans, test on newer ones. Leave 12 months between the last training disbursal and the cutoff, so every training label has matured."
     - q: "What does (2) require?"
-      a: "Grouped splits by customer, so the same customer's loans are not in both training and testing."
+      a: "Customers must not cross the split. Drop test loans from customers seen in training, or score new and returning customers separately."
     - q: "Why are (3) and (4) leaks?"
-      a: "(3) uses statistics from test rows in training; fit imputation in a pipeline on training data only. (4) is a consequence of default, not known at prediction time."
+      a: "(3) uses test rows to compute a training statistic; fit imputation in a pipeline on training data only. (4) is a consequence of default, unknown at approval time."
     - q: "What is wrong with (5), and how do you fix it?"
-      a: "Choosing by test score makes the test optimistic. Tune with cross-validation on training data, and report the test score once at the end."
+      a: "Choosing by test score makes the test optimistic. Tune with cross-validation on training data only, and score the test set once at the end."
 code_task:
   task: "Pure noise should score about 0.5, but leaky_score is high because features were picked using every label first. Make honest a pipeline of SelectKBest(f_classif, k=20) and LogisticRegression, and set honest_score to its mean cross-validation score on the raw X."
   starter: |
@@ -102,9 +102,9 @@ ask:
   - "When should I use time-based cross-validation?"
   - "Why did my model perform worse in production than in testing?"
 explain_in_interview:
-  answer: "Cross-validation is a way to test a model on data it did not learn from. You split the data into folds, train on all but one, validate on that one, repeat for each fold and average the scores, which is more stable when data is limited. Leakage is when information from the test data or the future reaches training, so scores look better than they will be. For example, a model predicting hospital readmission must keep all of one patient's admissions in the same fold, and time-ordered data must never train on the future. The limit is that cross-validation only helps if splits match real use."
+  answer: "Cross-validation tests a model on data it did not learn from. You split the data into folds, train on all but one, validate on that one, repeat for each fold and average, which is more stable when data is limited. Leakage is when information from the test data or the future reaches training, so scores look better than they will be. For example, a readmission model must keep all of one patient's admissions in the same fold, and time-ordered data must never train on the future. The limit is that cross-validation only helps if the split mirrors real use."
   follow_up: "What are common signs of data leakage?"
-  follow_up_answer: "A score that looks too good to be true, one feature that dominates predictions, or a big drop from validation to production. Typical causes are features recorded after the outcome, preprocessing fitted on all the data, or the same person in both train and test."
+  follow_up_answer: "A score that looks too good to be true, one feature that alone predicts the label almost perfectly, or a big drop from validation to production. Typical causes are features recorded after the outcome, preprocessing fitted on all the data, or the same person in both train and test."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -114,14 +114,14 @@ reviewed_on: 2026-11-08
 
 To know how a model will perform on new data, you must test it on data it never learned from, under conditions like real use.
 
-- **Train, validation, test**: train on one part, tune choices on a validation part, and report final performance once on a test part kept untouched until the end.
+- **Train, validation, test**: train on one part, make choices (model, settings, features) on a validation part, and report final performance once on a test part kept untouched until the end.
 - **Cross-validation**: repeat training and validation on several different splits (folds) and average, for a more stable estimate when data is limited.
 - **Data leakage**: any way information from the validation or test data, or from the future, reaches training, making results look better than they will be.
 
 | Kind of split | How it works | Use it when |
 |---|---|---|
-| Random k-fold | Fold 1 validates on part 1 and trains on the rest, fold 2 on part 2, and so on; average the 5 scores | Rows are independent |
-| Time-based | Train Jan-Jun, validate Jul; train Jan-Jul, validate Aug; train Jan-Aug, validate Sep | Rows are ordered by time: never train on the future |
+| Random k-fold | Fold 1 validates on part 1 and trains on the rest, fold 2 on part 2, and so on; report the mean and spread of the 5 scores | Rows are independent |
+| Time-based | Train Jan-Jun, validate Jul; train Jan-Jul, validate Aug; train Jan-Aug, validate Sep | The model predicts the future: never train on it |
 | Grouped | All of patient A's 4 admissions go in fold 2, all of patient B's 2 in fold 5 | The same person or thing appears in many rows |
 
 ```flow
@@ -132,44 +132,73 @@ Train: Jan-Jul -> Validate: Aug
 Train: Jan-Aug -> Validate: Sep
 ```
 
+**The rule behind every split:** the validation data should look like the data the model will meet in real use, and training may use only information available at prediction time. If you can explain how your split mirrors production, you have probably chosen well.
+
 This lesson follows a hospital network in Chennai whose readmission model looked brilliant until the leaks were found.
 
 ## How it works
 
-**k-fold cross-validation.** Split the data into k folds (often 5). Train on k minus 1, validate on the remaining one; repeat k times. For classification, stratified folds keep class proportions equal.
+### k-fold cross-validation
 
-**Time-based splits.** When data has time order (transactions, demand, churn), random splits leak the future into training. Train on earlier periods and validate on later ones; time-series cross-validation rolls this window forward.
+Split the data into k folds (5 is a common default; 10 when data is small and training is cheap). Train on k minus 1, validate on the remaining one, repeat k times. For classification, stratified folds keep class proportions equal in every fold.
 
-**Grouped splits.** If the same customer, patient or store appears in many rows, keep all of its rows in the same fold. Otherwise the model memorises individuals and looks better than it is on new ones.
+Report the spread, not just the mean. "AUC 0.84 ± 0.01 across 5 folds" and "AUC 0.84 ± 0.06" are very different claims. If two models differ by less than the fold-to-fold spread, you have not shown that one is better.
 
-**Common sources of leakage.**
+### Time-based splits and late labels
 
-- *Preprocessing on all data*: scaling, imputing or target encoding computed before splitting uses information from validation rows. Fit preprocessing on the training fold only; scikit-learn **pipelines** do this automatically inside cross-validation.
-- *Future features*: features computed with information after the prediction time.
-- *Target proxies*: columns that are consequences of the outcome (a "closed reason" field when predicting churn).
-- *Duplicates*: the same record appearing in train and test.
-- *Tuning on the test set*: choosing models by test score turns it into a validation set; final results become optimistic.
+When the model predicts the future (transactions, demand, churn, default), random splits leak the future into training: the model learns from next month's patterns and is then "tested" on last month. Train on earlier periods and validate on later ones; time-series cross-validation rolls this window forward.
 
-**Signs of leakage.** Validation scores that are surprisingly high; a single feature with overwhelming importance; a large drop when scoring on a truly new period.
+Labels often arrive late. A 12-month default label for a loan given in March 2025 is only known in March 2026. Two things follow:
 
-**Final check.** Before launch, score the model on the most recent period it never saw, ideally exactly as it will run in production.
+- **Label maturity.** A training row is usable only once its outcome window has fully passed. Recent loans with "no default yet" are not negatives; they are unknown.
+- **A gap.** Leave at least the label window between the last training row and the start of the test period, so no training label was decided by events inside the test period.
 
-**Which split matches which problem:**
+scikit-learn's `TimeSeriesSplit` has a `gap` parameter, but **it counts rows, not days**. With one row per loan, `gap=30` skips 30 loans, which may be a few minutes of business. For a gap in days, split on dates yourself:
 
-| Data | Split to use | Why |
+```python
+import pandas as pd
+
+cutoff = pd.Timestamp("2025-01-01")
+horizon = pd.DateOffset(months=12)                        # the label window
+train = df[df["disbursed_on"] < cutoff - horizon]         # every label has matured
+test = df[(df["disbursed_on"] >= cutoff) & (df["disbursed_on"] < cutoff + horizon)]  # the "future", labels matured by today
+```
+
+Move `cutoff` forward a few months at a time to get several folds. Use `TimeSeriesSplit(gap=...)` only when you have exactly one row per period, for example daily totals.
+
+### Grouped splits, and groups over time
+
+If the same customer, patient or store appears in many rows, keep all of its rows in the same fold with `GroupKFold` (or `StratifiedGroupKFold` when a class is rare). Otherwise the model memorises individuals and looks better than it will on new ones.
+
+The most common real case has both: customers who come back over time. scikit-learn has no single splitter for it, so combine the two by hand:
+
+```python
+seen = set(train["customer_id"])
+test_new = test[~test["customer_id"].isin(seen)]          # brand-new customers only
+test_returning = test[test["customer_id"].isin(seen)]
+```
+
+Score both sets. If most production traffic is new customers, `test_new` is the honest number. If returning customers are common and their history is a legitimate feature, report the two scores side by side, because they usually differ.
+
+### Common sources of leakage
+
+| Leak | Example | Fix |
 | --- | --- | --- |
-| Independent rows, no time order | Stratified k-fold | Stable estimate, class balance kept |
-| Transactions, demand, churn | Time-based, rolling forward | The model always predicts the future |
-| Many rows per customer or patient | Grouped k-fold | New customers are what the model will see |
-| Both time order and groups | Time-based, with groups not crossing the boundary | Combines both risks |
+| Preprocessing on all data | Mean imputation, scaling, target encoding or feature selection computed before splitting | Put every step in a scikit-learn pipeline, fitted inside each fold |
+| Future features | "Days since last payment" computed on today's data for a loan approved last year | Fix a prediction time per row; build features only from events before it |
+| Target proxies | A "closure reason" field when predicting churn; collection calls when predicting default | Ask of every feature: would I know this at prediction time? |
+| Duplicates and near-duplicates | The same claim filed twice, or the same review with different spacing | Deduplicate before splitting, using a normalised key or text hash |
+| Tuning on the test set | Picking the best of 40 settings by test score | Tune on validation or cross-validation; score the test once |
 
-**The rule behind every split:** the validation data should look like the data the model will meet in real use, and training must use only information available at prediction time. If you can explain how your split mirrors production, you have probably chosen well.
+Many leaks enter through features built from event logs: "number of support calls", "last status", "days since last payment". A safe habit is to store a `prediction_time` column for every row and filter every source table to events before it when building features.
 
-**A leakage checklist before you trust a score.** For every feature, ask "would I know this value at the moment the prediction is made?" Fit every preprocessing step inside a pipeline. Remove exact duplicates across splits. Look at feature importance and question anything that seems too good. And score the most recent untouched period last.
+### Leakage in LLM evaluation
 
-**Leakage from feature engineering.** Many leaks enter through features built from event logs: "number of support calls", "last status", "days since last payment". Each must be computed only from events before the prediction moment. A safe habit is to fix a "prediction time" column for every row and filter every source table to events before it when building features.
+The same ideas apply when you evaluate language models. If your test questions, or close paraphrases of them, are in the fine-tuning data or in the few-shot examples of the prompt, the score measures memory, not skill. This is often called contamination. Deduplicate before you split (lowercasing, stripping punctuation and hashing catches exact copies; paraphrases need a similarity check such as embeddings), keep evaluation questions in a separate file that nothing else reads, and be cautious with public benchmarks that may have been in a model's pre-training data.
 
-**Leakage you can watch happen.** Pure noise has no signal, so an honest score should be around 0.5. Selecting features on all the data first makes noise look predictive:
+### Leakage you can watch happen
+
+Pure noise has no signal, so an honest score should be around 0.5. Selecting features on all the data first makes noise look predictive:
 
 ```python
 import numpy as np
@@ -190,29 +219,36 @@ honest = make_pipeline(SelectKBest(f_classif, k=20), LogisticRegression(max_iter
 print("honest:", cross_val_score(honest, X, y, cv=cv).mean().round(2))
 ```
 
-The leaky version scores far above 0.5 on random data; the pipeline version, which selects features inside each training fold, falls back to chance. The same applies to scaling, imputing and target encoding.
+On our run (scikit-learn 1.6) the leaky version scored about 0.80 on random data, and the pipeline version about 0.55, close to chance. The same mechanism applies to scaling, imputing and target encoding, though the leak is usually smaller.
 
-**Grouped and time splits in code.**
+### Two checks that catch leaks
+
+**Single-feature AUC.** Score each feature alone. A target proxy usually predicts the label almost perfectly by itself. Use ROC AUC, not accuracy: on a target with 2% positives, a useless feature is already 98% accurate.
 
 ```python
-from sklearn.model_selection import GroupKFold, TimeSeriesSplit
-
-def grouped_score(model, X, y, customer_ids):
-    return cross_val_score(model, X, y, cv=GroupKFold(n_splits=5), groups=customer_ids).mean()
-
-def time_score(model, X_sorted, y_sorted, gap=0):
-    """Rows must be sorted by time. gap leaves rows out between train and test."""
-    return cross_val_score(model, X_sorted, y_sorted, cv=TimeSeriesSplit(n_splits=5, gap=gap)).mean()
+aucs = {f: cross_val_score(LogisticRegression(), df[[f]], df["defaulted"], cv=5, scoring="roc_auc").mean()
+        for f in features}
+print(sorted(aucs.items(), key=lambda kv: -kv[1])[:5])   # anything near 1.0 deserves a hard look
 ```
 
-`gap` matters when labels take time to arrive: if churn is judged 30 days later, leave a 30-day gap so training labels never overlap the test period.
-
-**Tuning without fooling yourself.** Choosing settings by cross-validation score and reporting that same score is optimistic. Nested cross-validation tunes inside and scores outside:
+**Adversarial validation.** Label training rows 0 and test rows 1, and train a classifier to tell them apart. An AUC near 0.5 means the two sets look alike. A high AUC means the test period differs, and the features that separate them best (for example by permutation importance) tell you why, for example a new loan product or a changed form field.
 
 ```python
-from sklearn.model_selection import GridSearchCV
 from sklearn.ensemble import HistGradientBoostingClassifier
+
+both = pd.concat([train[features], test[features]])
+is_test = np.r_[np.zeros(len(train)), np.ones(len(test))]
+print(cross_val_score(HistGradientBoostingClassifier(), both, is_test, cv=5, scoring="roc_auc").mean())
+```
+
+### Tuning without fooling yourself
+
+Choosing settings by cross-validation score and reporting that same score is optimistic, because you kept the luckiest result. Nested cross-validation tunes in an inner loop and scores in an outer loop:
+
+```python
 from sklearn.datasets import make_classification
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.model_selection import GridSearchCV, cross_val_score
 
 Xc, yc = make_classification(n_samples=2000, n_features=20, random_state=1)
 inner = GridSearchCV(HistGradientBoostingClassifier(random_state=1),
@@ -221,69 +257,74 @@ outer = cross_val_score(inner, Xc, yc, cv=5, scoring="roc_auc")
 print("nested ROC AUC:", outer.mean().round(3), "±", outer.std().round(3))
 ```
 
-When data is plentiful, a simpler route is a separate test period you score once, at the end.
+When data is plentiful, a simpler route is a separate, most recent test period that you score once, at the end.
 
-**A test that catches leaks.** For each feature, train a one-feature model; any single feature with near-perfect accuracy deserves a hard look. Add the check to your training pipeline and print the top five.
+### Which split matches which problem
+
+| Data | Split to use | Watch out for |
+| --- | --- | --- |
+| Independent rows, no time order | Stratified k-fold | Duplicates across folds |
+| Transactions, demand, churn, default | Date-based, rolling forward | A gap of at least the label window |
+| Many rows per customer or patient | Grouped k-fold | Rare classes: use StratifiedGroupKFold |
+| Customers over time | Date cutoff, then score new and returning customers separately | Returning customers inflate the score |
 
 ## A worked example
 
-A Chennai hospital network predicts 30-day readmission from discharge records.
+A Chennai hospital network predicts 30-day readmission from discharge records. The AUC numbers below are illustrative, chosen to show the typical direction and size of each correction, not measured results.
 
-The first notebook reported AUC 0.91 with random 5-fold cross-validation. Concerns:
+Suppose the first notebook reported AUC 0.91 with random 5-fold cross-validation. The team then fixed one problem at a time:
 
 1. Many patients have several admissions. With random folds, the same patient appeared in training and validation. **Grouped folds by patient**: AUC 0.83.
-2. Missing lab values were filled with the mean computed on the whole dataset before splitting. Moving imputation into a pipeline: AUC 0.82.
-3. A feature "follow-up appointment cancelled" was sometimes recorded after readmission. Removing it: AUC 0.78.
-4. Training on 2023 to 2025 admissions and testing on the first half of 2026: AUC 0.77.
+2. Missing lab values were filled with the mean computed on the whole dataset before splitting. **Imputation moved into a pipeline**: AUC 0.82.
+3. A feature "follow-up appointment cancelled" was sometimes recorded after the readmission. Its single-feature AUC was suspiciously high. **Removed it**: AUC 0.78.
+4. **Date-based split**: trained on discharges from 2023 up to 30 days before 1 January 2026 (so every 30-day label had matured), tested on discharges in the first half of 2026. New patients scored separately from returning ones: AUC 0.77 overall.
 
-The honest number, 0.77, is what the clinical team planned around. In the six-month pilot, live AUC was 0.76.
+Then, suppose a six-month pilot ran and live AUC came in at 0.76, close to the honest estimate.
 
-| Fix | AUC after the fix |
+| Step | AUC after the step |
 | --- | --- |
 | Random 5-fold (start) | 0.91 |
 | Grouped folds by patient | 0.83 |
 | Imputation inside a pipeline | 0.82 |
 | Removed the post-readmission feature | 0.78 |
-| Trained on 2023-2025, tested on early 2026 | 0.77 |
-| Live in the six-month pilot | 0.76 |
+| Date-based split with a 30-day gap | 0.77 |
+| Live in the pilot | 0.76 |
 
-The drop from 0.91 to 0.77 was not the model getting worse. It was the measurement getting honest, and it is why the pilot held no surprises.
+The drop from 0.91 to 0.77 is not the model getting worse. It is the measurement getting honest, which is what lets the clinical team plan staffing around the number without surprises.
 
 ## Common mistakes
 
-- **Random splits on time-ordered data.**
-- **The same entity in train and test.** Group by customer, patient or store.
-- **Preprocessing before splitting.** Use pipelines.
-- **Repeatedly checking the test set.** Keep it for the final report.
-- **Ignoring suspiciously good scores.** Investigate before celebrating.
-
-- **Tuning with cross-validation, then reporting the cross-validation score as final.** After many tuning rounds, even the cross-validation score is optimistic. Keep a separate final test set.
-- **Assuming leakage is rare.** It is one of the most common reasons models fail after launch. Check for it every time, especially with features built from logs or event tables.
-- **Selecting features or tuning on all the data** before cross-validating.
-- **No gap** between training and test periods when labels arrive late.
-- **Reporting the best tuned score** as if it were an untouched estimate.
+- **Random splits on time-ordered data.** The model learns from the future and is tested on the past.
+- **No gap, or a gap in rows instead of days.** `TimeSeriesSplit(gap=30)` skips 30 rows, not 30 days. Leave at least the label window, measured in dates.
+- **Treating immature labels as negatives.** A loan with "no default yet" after two months is unknown, not good.
+- **The same entity in train and test.** Group by customer, patient or store, and check new and returning customers separately.
+- **Preprocessing or feature selection before splitting.** Put every fitted step in a pipeline.
+- **Reporting a tuned score as final.** The best of many cross-validation runs is optimistic; use nested cross-validation or a test set scored once.
+- **Checking the test set repeatedly.** Every look that changes a decision turns it into a validation set.
+- **Reporting only the mean.** Without the fold-to-fold spread, a small difference between models means nothing.
+- **Ignoring a suspiciously good score.** Run the single-feature check before celebrating, and judge it by AUC, not accuracy.
 
 ## When simple splits are enough
 
 - **Lots of independent rows**, no time order and no repeated entities: one random hold-out set may do.
 - **Quick comparisons early on**, where a single validation split gives direction.
-- **Pretrained models used as they are**, where you only need a clean test set, not cross-validation.
+- **Pretrained models used as they are**, where you only need a clean, deduplicated test set, not cross-validation.
 
 ## From demo to production
 
 - **Put every preprocessing step in a pipeline** fitted on training folds only.
-- **Match the split to production**: time, groups or both, with gaps for late labels.
+- **Match the split to production**: dates, groups or both, with a gap of at least the label window.
 - **Keep a final test period** and score it once per model version.
-- **Run single-feature leak checks** in the training pipeline.
-- **Compare offline scores with the first weeks in production**; a big drop points to leakage.
+- **Run single-feature AUC and adversarial validation checks** in the training pipeline and log the results.
+- **Compare offline scores with the first weeks in production.** A big drop points to leakage or drift; the adversarial check helps tell which.
 
 ## Practice
 
 Read scikit-learn's cross-validation guide and common pitfalls page, and do the cross-validation and leakage lessons in Kaggle's Intermediate ML.
 
-1. On a dataset with repeated entities or time order, compare random k-fold with grouped or time-based splits.
+1. On a dataset with repeated entities or time order, compare random k-fold with grouped or date-based splits, and report mean and spread for each.
 2. Show leakage from fitting a scaler on all data, then fix it with a pipeline.
-3. Keep a final test set aside, tune on cross-validation only, and report the test score once.
+3. Build a date-based split with a gap equal to the label window, and check with adversarial validation how different the test period is.
 4. Run the noise experiment yourself, then repeat it with a StandardScaler instead of feature selection and note how much smaller the leak is.
 
-**You are done when you can** explain which split matches your use case and show a score that dropped when you removed a leak.
+**You are done when you can** explain which split matches your use case, including the gap, and show a score that dropped when you removed a leak.
