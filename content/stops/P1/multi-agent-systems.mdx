@@ -21,11 +21,11 @@ flashcards:
   - q: "What are the three main multi-agent patterns?"
     a: "Supervisor and workers, hand-offs between specialists, and generator and reviewer."
   - q: "How does the supervisor pattern work?"
-    a: "A lead agent plans and calls worker agents, often described as tools, possibly in parallel, then combines their results."
+    a: "A lead agent sends sub-tasks to workers, often in parallel, asks each for a fixed output format, and merges the results in code, naming any that failed."
   - q: "What is a hand-off?"
     a: "A tool call that moves the conversation, with its context, from one agent to a specialist agent."
   - q: "Why do hand-offs help with permissions?"
-    a: "Each agent owns a domain with narrow permissions, such as only the billing agent issuing refunds."
+    a: "Each agent owns a domain with narrow permissions, such as only the cards agent being able to block cards."
   - q: "What risks do hand-offs carry?"
     a: "Ping-pong between agents, context lost on transfer, and users repeating themselves."
   - q: "How do you keep a generator-reviewer pair safe?"
@@ -33,11 +33,11 @@ flashcards:
   - q: "How should multi-agent runs be traced?"
     a: "Every agent's steps under one request id, so one request shows the whole flow."
   - q: "When should you avoid multiple agents?"
-    a: "When the task is sequential and tightly coupled; one agent with good tools usually wins on cost and reliability."
+    a: "When each step needs the full context of the last. One agent wins on cost and reliability; multi-agent research used about 15 times chat tokens (Anthropic, 2025)."
   - q: "How do you test a reviewer agent?"
     a: "Feed it drafts with known, planted mistakes and count how many it catches. A reviewer that passes bad drafts gives false confidence."
-  - q: "What causes most multi-agent failures?"
-    a: "Unclear roles and agents not passing on what they know, more often than weak models. Clear briefs and hand-off summaries fix much of it."
+  - q: "What three groups of failure did the 2025 Berkeley study of multi-agent systems find?"
+    a: "Specification problems (vague roles), misalignment between agents (lost or ignored information) and weak verification. The authors trace them to system design, not just weak models."
 exercise:
   title: "Pick the pattern"
   setup: "A Pune insurance company wants: (A) a customer assistant covering policy questions, claims status and premium payments, where only some staff-approved flows may take payments; (B) a weekly market report built from ten separate competitor websites; (C) customer letters about claim rejections that must follow regulatory wording and include specific reference numbers."
@@ -101,7 +101,7 @@ ask:
   - "How do I stop agents passing a conversation back and forth?"
   - "Is a multi-agent system better than a single agent?"
 explain_in_interview:
-  answer: "A multi-agent system splits a task across several agents, each with its own instructions, tools and context. Three patterns cover most designs. A supervisor plans and delegates sub-tasks to workers, then combines their results. Hand-offs pass a conversation, with context, from one agent to a specialist. A generator and reviewer pair has one agent produce work and another check it against a rubric. For example, a bank in Bengaluru can have a front-desk agent hand billing questions to a billing agent, which is the only one allowed to issue refunds. The trade-off is more tokens, more latency and new failures, like agents passing work back and forth."
+  answer: "A multi-agent system splits a task across several agents, each with its own instructions, tools and context. Three patterns cover most designs. A supervisor plans and delegates sub-tasks to workers, then combines their results. Hand-offs pass a conversation, with context, from one agent to a specialist. A generator and reviewer pair has one agent produce work and another check it against a rubric. For example, a bank in Bengaluru can have a front-desk agent hand card questions to a cards agent, which is the only one allowed to block a card. The trade-off is more tokens, more latency and new failures, like agents passing work back and forth."
   follow_up: "How do you stop agents from looping or ping-ponging?"
   follow_up_answer: "Put hard caps in code, such as at most two hand-offs or two review rounds, then route to a person. Pass a short summary with each hand-off so the next agent does not ask again, and log every transfer to spot loops."
 drafted_with_ai: true
@@ -113,60 +113,105 @@ reviewed_on: 2026-11-08
 
 A **multi-agent system** splits a task across several agents, each with its own instructions, tools and context. Three patterns cover most real designs:
 
-- **Supervisor and workers**: a lead agent plans, delegates sub-tasks to worker agents (often as tools it can call) and combines their results.
-- **Hand-offs**: one agent handles a conversation until it reaches something outside its role, then passes control, with the context, to a specialist agent. Common in customer service: a front-desk agent hands billing questions to a billing agent.
-- **Generator and reviewer**: one agent produces work; another checks it against criteria and sends it back with feedback.
+- **Supervisor and workers**: a lead agent plans, sends sub-tasks to worker agents (often exposed to it as tools), and combines their results.
+- **Hand-offs**: one agent handles a conversation until it meets something outside its role, then passes control, with a summary of the context, to a specialist. Common in customer service: a front-desk agent hands card questions to a cards agent.
+- **Generator and reviewer**: one agent produces work; another checks it against a checklist and sends it back with specific problems.
 
-The earlier lesson on sub-agents explained why splitting helps: clean contexts, specialised tools, parallel work. This lesson is about choosing and running the patterns.
+The earlier lesson on sub-agents explained why splitting can help: clean contexts, specialised tools, parallel work. This lesson is about choosing a pattern, building it, and keeping it safe and affordable. Each diagram below shows the return path, the cap and the route to a person.
 
 ```flow
-title: Supervisor + workers: parallel, summaries back to the lead
-Lead -> Worker 1
-Lead -> Worker 2
-Lead -> Worker 3
+title: Supervisor and workers: fan out in parallel, fixed-format results come back
+Lead | plans, sends sub-tasks, merges results
+Lead -[sub-task 1]-> Worker A
+Lead -[sub-task 2]-> Worker B
+Lead -[sub-task 3]-> Worker C
+Worker A -[JSON result]-> Merge and check
+Worker B -[JSON result]-> Merge and check
+Worker C -[error or bad format]-> Merge and check
+Merge and check -> Final answer | names any worker that failed
 ```
 
 ```flow
 dir: LR
-title: Hand-offs: pass a summary and the last turns; at most 2 hand-offs, then a person
-Front desk -[billing?]-> Billing
-Front desk -[cards?]-> Cards
+title: Hand-offs: a summary on every transfer; the third transfer goes to a person
+Front desk -[1: card issue, summary]-> Cards
+Cards -[2: loan question, summary]-> Loans
+Loans -[3: over the cap]-> Human queue
 ```
 
 ```flow
 dir: LR
-title: Generator + reviewer: at most 2 rounds
+title: Generator and reviewer: at most 2 rounds, then a person
 Writer -[draft]-> Reviewer
-Reviewer -[problems]-> Writer
+Reviewer -[list of problems]-> Writer
+Reviewer -[pass]-> Send to customer
+Reviewer -[still failing after round 2]-> Human editor
 ```
 
 This lesson follows a customer assistant at a bank in Bengaluru, rebuilt from one large agent into a set of specialists.
 
 ## How it works
 
-**Supervisor and workers.** The supervisor sees the user's goal and a list of workers described like tools ("research_competitor: researches one named company, returns a 200-word summary with sources"). It decides which to call, possibly in parallel, and writes the final answer. Strengths: parallelism, context isolation. Risks: vague delegation, duplicated work, lost details in summaries, high token use.
+### The three patterns
 
-**Hand-offs.** Each agent owns a domain with its own tools and permissions. A hand-off is itself a tool call ("transfer_to_billing") that moves the conversation. Strengths: each agent stays small and focused; permissions stay narrow (only the billing agent can issue refunds). Risks: ping-pong between agents, context lost on transfer, users repeating themselves.
+**Supervisor and workers.** The supervisor sees the user's goal and a list of workers described like tools ("research_competitor: researches one named company, returns JSON with price_changes, new_products and sources"). It decides which workers to call, often several at once, and writes the final answer. Strengths: parallel work and clean contexts, because each worker sees only its own sub-task. Risks: vague delegation, two workers doing the same work, details lost in summaries, and high token use.
 
-**Generator and reviewer.** The reviewer has a checklist or rubric and returns specific problems. Strengths: catches errors a single pass misses. Risks: endless loops (cap the rounds), reviewers that approve everything (test the reviewer on known bad drafts).
+**Hand-offs.** Each agent owns a domain with its own tools and permissions. A hand-off is itself a tool call ("transfer_to_cards") that moves the conversation. Strengths: each agent stays small; permissions stay narrow (only the cards agent can block a card). Risks: ping-pong between agents, context lost on transfer, and customers repeating themselves.
 
-**Shared state versus messages.** Agents can share a common state object (as in graph frameworks) or pass messages. Shared state makes debugging easier; messages keep agents more independent. Either way, trace every agent's steps under one request id.
-
-**When not to.** If the task is sequential and tightly coupled, one agent with good tools usually wins on cost and reliability. Measure a single-agent baseline first.
-
-**The patterns compared:**
+**Generator and reviewer.** The reviewer has a checklist and returns specific problems, not a vague "improve this". Strengths: it catches errors a single pass misses. Risks: endless loops (cap the rounds) and reviewers that approve everything (test the reviewer on known bad drafts).
 
 | Pattern | Strengths | Risks | Good for |
 | --- | --- | --- | --- |
-| Supervisor and workers | Parallel work, clean contexts | Vague delegation, high token use | Research, broad analysis |
+| Supervisor and workers | Parallel work, clean contexts | Vague delegation, very high token use | Research, broad analysis across many sources |
 | Hand-offs | Small focused agents, narrow permissions | Ping-pong, lost context | Customer service with distinct domains |
 | Generator and reviewer | Catches errors one pass misses | Loops, lenient reviewers | Regulated or high-stakes writing |
 
-**Designing a hand-off.** A hand-off tool should carry a short summary written by the sending agent: who the customer is (after verification), what they asked, what has been done and what remains. Pass the last few turns too. Test with scripted conversations that cross domains, such as a balance question followed by a card block, and check that the customer never has to repeat their identity or request. Log every hand-off with its reason so you can spot agents passing work they should handle.
+Patterns combine. A weekly report can use a supervisor to gather facts in parallel and then a reviewer to check the merged draft. Add the second pattern only when you can name the problem it fixes.
 
-**Writing role descriptions.** Each agent's description should say what it handles, what it must hand off, and what it must never do. Overlaps cause the worst failures: two agents that both think they handle refunds will either argue or both act. Read the descriptions side by side and remove every overlap before testing.
+### A supervisor in code
 
-**A hand-off in code.** A hand-off is a tool whose arguments carry the summary the next agent needs. Your code, not the model, moves the conversation and counts transfers:
+The supervisor's job is mostly plumbing that your code should own: run workers in parallel, force one output format, and refuse to merge broken results silently.
+
+```python
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+REQUIRED = {"company", "price_changes", "new_products", "sources"}
+
+def call_worker(company):
+    # Stand-in for a model call with the worker prompt and its own tools
+    return json.dumps({"company": company, "price_changes": [], "new_products": ["Plan X"], "sources": ["https://example.com"]})
+
+def run_worker(company):
+    try:
+        result = json.loads(call_worker(company))
+    except json.JSONDecodeError:
+        return {"company": company, "error": "not valid JSON"}
+    missing = REQUIRED - result.keys()
+    if missing:
+        return {"company": company, "error": f"missing {sorted(missing)}"}
+    return result
+
+def supervise(companies, max_parallel=5):
+    with ThreadPoolExecutor(max_workers=max_parallel) as pool:
+        results = list(pool.map(run_worker, companies))
+    good = [r for r in results if "error" not in r]
+    failed = [r["company"] for r in results if "error" in r]
+    return good, failed  # the lead model writes the report from good and names failed
+
+good, failed = supervise(["Acme Life", "Bharat Shield", "Nova General"])
+print(len(good), failed)   # 3 []
+```
+
+Three details matter. The fixed fields let you merge results in code instead of asking a model to read ten essays. The `max_parallel` limit helps keep you under the API's rate limit. And a failed worker is reported, not dropped, so the final report never quietly skips a competitor.
+
+### Designing hand-offs
+
+A hand-off tool should carry a short summary written by the sending agent: who the customer is (after verification), what they asked, what has been done and what remains. Pass the last few turns too. Test with scripted conversations that cross domains, such as a balance question followed by a card block, and check that the customer never has to repeat their identity or request. Log every hand-off with its reason so you can spot agents passing on work they should handle.
+
+**Write role descriptions with no overlap.** Each agent's description should say what it handles, what it must hand off, and what it must never do. Overlaps cause the worst failures: two agents that both think they own refunds will either argue or both act. Read the descriptions side by side and remove every overlap before testing.
+
+**A hand-off in code.** The hand-off is a tool whose arguments carry the summary. Your code, not the model, moves the conversation and counts transfers:
 
 ```python
 AGENTS = {
@@ -186,7 +231,7 @@ MAX_TRANSFERS = 2
 
 def handle_transfer(state, args):
     state["transfers"] += 1
-    if state["transfers"] > MAX_TRANSFERS or args["to"] == state["agent"]:
+    if state["transfers"] > MAX_TRANSFERS or args["to"] == state["agent"] or args["to"] not in AGENTS:
         state["agent"] = "human_queue"
         return "Passing you to a person who can help with all of this."
     state["handoff_notes"].append({"from": state["agent"], "to": args["to"], "summary": args["summary"]})
@@ -194,9 +239,11 @@ def handle_transfer(state, args):
     return f"Transferred to {args['to']}."
 ```
 
-The receiving agent starts with its own prompt and tools, the hand-off summary and the last few turns, not the whole history. Only the `cards` agent holds `block_card`, so a confused front-desk agent cannot block a card.
+`MAX_TRANSFERS = 2` means two hand-offs are allowed and the third goes to a person, the same rule as the diagram. The receiving agent starts with its own prompt and tools, the hand-off summary and the last few turns, not the whole history. Only the `cards` agent holds `block_card`, so a confused front-desk agent cannot block a card.
 
-**Test the reviewer with planted mistakes.** A generator-and-reviewer pair is only as good as the reviewer:
+### Testing the reviewer
+
+A generator-and-reviewer pair is only as good as the reviewer. Plant known mistakes and count how many it catches (its recall):
 
 ```python
 PLANTED = [
@@ -210,50 +257,72 @@ def reviewer_recall(review_fn):
     return caught / len(PLANTED)
 ```
 
-Keep a set of 20 to 50 planted mistakes from real reviews, and track recall every time you change the reviewer's prompt or model. Also check it does not fail good drafts too often, or writers will learn to ignore it.
+Keep 20 to 50 planted mistakes taken from real reviews, and track recall every time you change the reviewer's prompt or model. Also check that it does not fail good drafts too often, or writers will learn to ignore it.
 
-**Why systems of agents fail.** Studies of multi-agent failures find most problems are not about weak models: roles overlap or are vague, agents do not pass on what they found, someone stops too early, or nobody checks the final result. Write each role's boundaries, require hand-off summaries, and give one agent (or your code) clear responsibility for checking the finished answer.
+### Why systems of agents fail
 
-**Count the extra cost.** Each agent repeats instructions and tool definitions, and summaries are extra calls. Measure tokens per task against a single-agent baseline and decide whether the gain in quality or speed pays for it.
+A 2025 study from UC Berkeley, "Why Do Multi-Agent LLM Systems Fail?" (Cemri and others, NeurIPS 2025), annotated execution traces from seven popular multi-agent frameworks and sorted the failures into 14 modes in three groups. Examples from each group:
+
+- **System design and specification**: an agent does not follow its task specification, or repeats steps already done.
+- **Misalignment between agents**: an agent withholds information another needs, ignores another agent's input, or acts differently from what its own reasoning says.
+- **Task verification**: an agent stops too early, the result is not checked, or the check itself is wrong.
+
+The authors argue that these failures come from system design, not just model limits, so a stronger model alone will not fix them. The fixes map directly onto this lesson: sharp role descriptions, required hand-off summaries, and one agent (or your code) clearly responsible for checking the finished answer.
+
+### What it costs, and the case against
+
+Anthropic's write-up on its multi-agent research system (June 2025) gives real numbers. In its data, agents used about 4 times the tokens of a chat, and multi-agent systems about 15 times. That system (a lead agent with parallel sub-agents) beat a single agent by 90.2% on Anthropic's internal research evaluation, but the write-up also says that tasks where all agents need the same context, and most coding, are poor fits today.
+
+Those numbers are for parallel research. You can reason that hand-offs should cost less, because only one agent is active at a time and the extra tokens come from summaries and repeated instructions, while a supervisor with many parallel workers sits at the expensive end. Measure your own system rather than assuming either.
+
+The strongest counter-view comes from Cognition, the company behind the Devin coding agent. In "Don't Build Multi-Agents" (June 2025), Walden Yan argues that agents should share full context, not just short messages; a sub-agent working from a partial picture can make choices that clash with the others. His advice is to default to one agent with well-managed context. A follow-up post in April 2026 ("Multi-Agents: What's Actually Working") describes a narrower design that does work: several agents contribute ideas, but only one agent makes the changes. The practical reading: split for parallel, read-mostly work (research) or for permissions (hand-offs); keep one agent where every step builds on the last (writing one piece of code).
+
+### Agents across companies: A2A and MCP
+
+Everything above runs inside one program, where a hand-off is a function call. When an agent must talk to another company's agent, there are standards. **MCP** (Model Context Protocol) connects one agent to tools and data. **A2A** (Agent2Agent), started by Google and run by the Linux Foundation since June 2025, defines how separate agents discover each other's skills and exchange tasks across organisations. If all your agents live in one codebase, an in-process hand-off is enough; reach for A2A only when the other agent belongs to someone else.
+
+### Evaluate the whole system, not each agent
+
+Per-agent numbers (wrong-tool rate, reviewer recall) help you debug, but the user only feels the end result. Score **end-to-end task success** on a fixed set of test conversations: was the card blocked, was the answer right, how many turns did it take, did the customer repeat anything. Trace every agent's steps under one request id so a single failure shows the whole chain. Shared state (one state object, as in graph frameworks) makes this easier to debug; passing messages keeps agents more independent.
 
 ## A worked example
 
-A Bengaluru bank's customer assistant handles balances, card blocks, loan queries and complaints.
+A Bengaluru bank's customer assistant handles balances, card blocks, loan queries and complaints. The team tests each version on the same 400 scripted conversations, a quarter of which cross two domains. The figures below are illustrative, to show how such a comparison reads.
 
-Version one, a single agent with 22 tools, chose wrong tools 9% of the time and could not safely be given card-block permissions.
+Version one, a single agent with 22 tools, chose the wrong tool in 9% of conversations and could not safely be given card-block permission.
 
 Version two uses hand-offs:
 
 - A **front-desk agent** with read-only tools for balances and FAQs and a hand-off tool to each specialist.
 - A **cards agent** that can block cards (after confirming identity) but not move money.
 - A **loans agent** with read access to loan accounts and the prepayment calculator.
-- A **complaints agent** that records complaints in the grievance system and gives the customer a complaint reference number.
+- A **complaints agent** that records complaints in the grievance system and gives the customer a reference number.
 
-Each hand-off passes a short summary plus the last few turns, so customers do not repeat themselves. A rule stops more than two hand-offs in a row and routes to a human instead. Wrong tool choices drop to 2%, and the security team approves because each agent's permissions are narrow. Token use rises 30%, mainly from the summaries, which the bank accepts.
+Each hand-off passes a short summary plus the last few turns, so customers do not repeat themselves. After two hand-offs, the next one goes to a person, exactly as in the code above. Wrong tool choices fall to 2%, end-to-end task success rises, and the security team approves because each agent's permissions are narrow. Token use rises about 30%, mostly from summaries and repeated instructions, which the bank accepts.
 
-A generator-reviewer pair is added only for complaint responses, where a reviewer agent checks tone and that the reference number and timelines are correct; it catches issues in 6% of drafts.
+A generator-reviewer pair is added only for complaint replies, where a reviewer agent checks tone, the reference number and the stated timelines; it flags problems in about 6% of drafts.
 
-| Measure | One agent, 22 tools | Hand-offs to four specialists |
+| Measure (400 test conversations) | One agent, 22 tools | Hand-offs to four specialists |
 | --- | --- | --- |
 | Wrong tool choices | 9% | 2% |
-| Card-block permissions | Could not be granted safely | Only the cards agent, after identity checks |
-| Token use | Baseline | About 30% higher, from summaries |
+| Card-block permission | Could not be granted safely | Only the cards agent, after identity checks |
+| Token use | Baseline | About 30% higher |
 | Security review | Not approved | Approved |
 
 ## Common mistakes
 
 - **Many agents for a simple task.** Start with one; split when you measure a problem.
-- **Vague roles.** Overlapping agents argue or duplicate work. Write sharp role descriptions.
-- **Lossy hand-offs.** Pass a summary and recent turns, and test that users never need to repeat key details.
-- **No loop limits.** Agents can hand work back and forth forever.
-- **Traces per agent only.** One request must show every agent's steps together.
+- **Vague or overlapping roles.** Overlapping agents argue or duplicate work.
+- **Lossy hand-offs.** Pass a summary and recent turns, and test that users never repeat key details.
+- **No loop limits, or self-transfers.** Cap transfers in code and send the customer to a person.
+- **Merging free-text worker output.** Ask workers for a fixed format and report the ones that fail.
+- **Per-agent metrics only.** Measure end-to-end task success, with every agent in one trace.
 - **Untested reviewers.** Measure how many planted mistakes they catch.
-- **Agents that can transfer to themselves.** Block it in code, and cap transfers.
 
 ## When one agent is enough
 
 - **One domain with a handful of tools**: a single agent is cheaper and easier to debug.
-- **Sequential, tightly coupled steps**, where splitting only adds hand-off losses.
+- **Sequential, tightly coupled steps**, where every step needs the full context and splitting only adds hand-off losses.
 - **Low volume**, where the engineering cost of several agents is not repaid.
 
 Split into several agents when domains need different permissions, work can run in parallel, or one context cannot hold everything.
@@ -262,18 +331,18 @@ Split into several agents when domains need different permissions, work can run 
 
 - **Trace every agent under one request id**, with hand-off summaries visible.
 - **Track transfer rates and loops** per agent pair, and review the worst conversations weekly.
-- **Keep permissions per agent**, enforced in tool code.
+- **Keep permissions per agent**, enforced in tool code, not in the prompt.
 - **Measure reviewer recall** on planted mistakes every release.
-- **Hold a single-agent baseline** and compare cost and quality on every major change.
+- **Hold a single-agent baseline** and compare cost, task success and latency on every major change.
 
 ## Practice
 
 Read the LangChain multi-agent guide and Anthropic's multi-agent research write-up.
 
 1. Build a front-desk agent that hands off to two specialists with different tools.
-2. Add a hand-off limit and a transfer to a human when it is reached.
-3. Compare it with a single agent holding all the tools on 20 test conversations: wrong-tool rate, tokens and user repetition.
+2. Add a hand-off limit and a transfer to a person when it is reached.
+3. Compare it with a single agent holding all the tools on 20 test conversations: end-to-end task success, wrong-tool rate, tokens and how often the user repeats themselves.
 
-For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers multi-agent reflection, with one agent acting and another evaluating.
+For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers agents, including reflection, where an agent's output is evaluated and then revised.
 
 **You are done when you can** say which pattern you chose, why, and what it cost compared with one agent.
