@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { visitorKey } from "@/lib/account/http";
 import { proOpen } from "@/lib/billing/config";
-import { type Tier, dailyLimit, passIsActive, trialLeftToday } from "@/lib/billing/plans";
+import { FREE_DAILY_KINDS, type Tier, dailyLimit, passIsActive, trialLeftToday } from "@/lib/billing/plans";
 import { accountsEnabled } from "@/lib/supabase/config";
 import { currentUser, userClient } from "@/lib/supabase/server";
 import { type AiKind, DAILY_LIMIT } from "./limits";
@@ -34,8 +34,9 @@ export async function aiCaller(admin: SupabaseClient, now = new Date()): Promise
 /** Today's limit for this caller and feature (for a free account: the whole trial). */
 export const limitFor = (kind: AiKind, who: Caller): number => dailyLimit(kind, who.tier, proOpen(), DAILY_LIMIT);
 
-/** PAY-7: a free account is on a one-time trial per feature while Pro is open. */
-export const onTrial = (who: Caller): boolean => !who.guest && who.tier === "free" && proOpen();
+/** PAY-7: a free account is on a one-time trial per feature while Pro is open (PAY-18: except FREE_DAILY_KINDS, given daily). */
+export const onTrial = (who: Caller, kind?: AiKind): boolean =>
+  !who.guest && who.tier === "free" && proOpen() && !(kind && FREE_DAILY_KINDS.includes(kind));
 
 /** How many uses of this feature the account made before today. */
 export async function usedBefore(admin: SupabaseClient, who: Caller, kind: AiKind, day: string): Promise<number> {
@@ -46,5 +47,5 @@ export async function usedBefore(admin: SupabaseClient, who: Caller, kind: AiKin
 /** The most this caller may use the feature today: the daily limit, or for a trial what is left of it. */
 export async function allowanceToday(admin: SupabaseClient, who: Caller, kind: AiKind, day: string): Promise<number> {
   const limit = limitFor(kind, who);
-  return onTrial(who) ? trialLeftToday(limit, await usedBefore(admin, who, kind, day)) : limit;
+  return onTrial(who, kind) ? trialLeftToday(limit, await usedBefore(admin, who, kind, day)) : limit;
 }

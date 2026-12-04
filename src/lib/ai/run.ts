@@ -91,7 +91,7 @@ export async function runAi<S extends z.ZodType>(
   if (verdict === "signin")
     return json({ error: LIMIT_MESSAGE.signin, signin: true }, 401);
   // PAY-7: a free account's one-time trial of this feature is used up; Pro unlocks it.
-  if (verdict === "day" && onTrial(who))
+  if (verdict === "day" && onTrial(who, req.kind))
     return json({ error: req.kind === "resume" ? LIMIT_MESSAGE.trialResume : LIMIT_MESSAGE.trial, upgrade: "/pricing" }, 429);
   // PAY-4: when a pass would give more today, say so, and the browser offers the pricing page.
   if (verdict === "day" && proOpen() && who.tier !== "pro")

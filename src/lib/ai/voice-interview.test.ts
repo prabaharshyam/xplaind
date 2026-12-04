@@ -314,7 +314,9 @@ describe("who may use the voice interviewer (VI-3)", () => {
     expect(modelFor("voice", "main", "fast", "fast")).toBe("fast");
     expect(modelFor("voice", "main", "fast", "main")).toBe("main");
     expect(modelFor("voice", "main", "fast")).toBe("main");
-    expect(modelFor("tutor", "main", "fast")).toBe("fast");
+    // PAY-18: the tutor runs on the main model; reading picture pages stays on the fast one.
+    expect(modelFor("tutor", "main", "fast")).toBe("main");
+    expect(modelFor("scan", "main", "fast")).toBe("fast");
   });
 });
 

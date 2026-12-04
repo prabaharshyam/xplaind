@@ -701,3 +701,7 @@ The owner asked for research on what would make learners happy and convince them
 ## 2026-12-04: pending list re-verified; promo codes end 31 Dec
 
 The owner reported that HANDOVER section 12 listed finished work. It was checked against main, Supabase, Vercel's variable names and GitHub Actions, and rewritten, with a "done, do not redo" list at the end. On the owner's instruction, the expired `itdood2.0` test pass was deleted, and the three promo codes without an end date (`xp50off`, `xp25pro`, `xp10new`) now end on 31 Dec 2026, 23:59:59 India time. Owner-confirmed: Razorpay is live, GST is decided with the CA, and the lawyer has rechecked the privacy wording on voice, transcripts, job descriptions and Sarvam's data retention.
+
+## 2026-12-04: spend the monthly API credit on better and more AI (PAY-18)
+
+The owner has US$100 of Claude API credit each month and wants it used. AI spend in November was US$0.25, so the US$20 cap was never the limit; usage was. Owner choices: raise the cap to US$90 (leaving room under the credit, with a US$100 limit in the Anthropic Console as the hard stop); move the AI tutor and Ask your notes from Haiku to Opus 5.5; give free accounts 5 tutor questions every day and 3 resume reviews. Picture reading and end-of-answer checks stay on Haiku because speed matters there. Pro learners stay inside their pass-based allowance (PAY-13), which now buys fewer but better tutor answers. Pro resume reviews went from 3 to 5 a day so Pro stays above the free trial.

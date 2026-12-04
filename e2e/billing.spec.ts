@@ -27,7 +27,7 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   await expect(page.getByText("Recommended")).toBeVisible();
   // PAY-7: a free account gets a one-time trial of each AI helper; Pro is per day.
   const table = page.getByRole("table", { name: "AI helper uses: free trial in total, and Pro's most per day within its fair-use allowance" });
-  await expect(table.getByRole("row", { name: /AI tutor questions 2 tries in total Up to 50 a day/ })).toBeVisible();
+  await expect(table.getByRole("row", { name: /AI tutor questions 5 a day Up to 50 a day/ })).toBeVisible();
   // PAY-14: on a 360 px phone the Pro column is on screen, with no sideways scroll inside the table.
   const proCol = (await table.getByRole("columnheader", { name: /^Pro/ }).boundingBox())!;
   expect(proCol.x + proCol.width).toBeLessThanOrEqual(360);
