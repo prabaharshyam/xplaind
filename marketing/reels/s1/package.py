@@ -55,6 +55,12 @@ def main():
             "urls": {"video": hosted.get(vid), "cover": hosted.get(cov)},
         })
     (PKG / "posts.json").write_text(json.dumps(posts, ensure_ascii=False, indent=1))
+    # The kit page with the calendar inlined, so it renders without a second request.
+    page = (HERE / "delivery" / "index.html").read_text()
+    data = json.dumps(posts, ensure_ascii=False).replace("<", "\\u003c")
+    tag = '<script type="application/json" id="posts-data">[]</script>'
+    assert tag in page
+    (PKG / "index.html").write_text(page.replace(tag, tag.replace("[]", data)))
     print(len(posts), "reels packaged in", PKG)
 
 

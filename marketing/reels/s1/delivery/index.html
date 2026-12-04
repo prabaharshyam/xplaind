@@ -53,6 +53,11 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .when b { display: block; font-family: var(--display); font-stretch: 105%; font-size: 30px; color: var(--fg); line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .post { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
 .post.wide { grid-template-columns: minmax(0, 1fr); }
+.media { position: relative; }
+.media .play { position: absolute; inset: 0; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; padding: 0; color: #fff; font: 600 15px var(--body); }
+.media .play span { background: rgba(7,26,29,.82); border: 1px solid rgba(127,209,199,.6); padding: 12px 18px; border-radius: 999px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.media .play:focus-visible span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.media .err { position: absolute; left: 8px; right: 8px; bottom: 8px; background: rgba(7,26,29,.9); color: #fff; font-size: 13px; padding: 8px 10px; border-radius: 8px; }
 .media video, .media img { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; display: block; object-fit: cover; max-width: 100%; }
 .meta { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -109,6 +114,7 @@ h3 { font-family: var(--display); font-stretch: 112%; font-weight: 800; font-siz
   </section>
 </div>
 
+<script type="application/json" id="posts-data">[]</script>
 <script>
 (() => {
   const list = document.getElementById("list");
@@ -126,16 +132,41 @@ h3 { font-family: var(--display); font-stretch: 112%; font-weight: 800; font-siz
     catch { status.textContent = "Copy was blocked here. The caption text is selected: press Ctrl+C or long-press to copy."; const r = document.createRange(); r.selectNodeContents(btn.closest(".meta").querySelector(".caption")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   }
 
+  // The viewer's page policy only plays media from blob: or data: URLs, so assets are fetched
+  // (same-origin fetch is allowed) and shown through object URLs.
+  const blobs = new Map();
+  function getBlob(url, onProgress) {
+    if (!blobs.has(url)) blobs.set(url, (async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const total = Number(res.headers.get("Content-Length")) || 0;
+      if (!res.body || !onProgress) return await res.blob();
+      const reader = res.body.getReader(); const parts = []; let got = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got, total); }
+      return new Blob(parts, { type: res.headers.get("Content-Type") || "" });
+    })().catch((e) => { blobs.delete(url); throw e; }));
+    return blobs.get(url);
+  }
+  const objUrls = new Map();
+  async function objUrl(url, onProgress) {
+    if (!objUrls.has(url)) objUrls.set(url, URL.createObjectURL(await getBlob(url, onProgress)));
+    return objUrls.get(url);
+  }
+  const lazy = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; lazy.unobserve(e.target); showCover(e.target);
+  }), { rootMargin: "600px 0px" }) : null;
+  function showCover(img) { objUrl(img.dataset.src).then((u) => { img.src = u; }).catch(() => { img.alt = "Cover didn't load. Reload the page."; }); }
+
   async function save(url, name, status) {
-    if (!downloads) { status.textContent = "Saving isn't available in this view. Use Open, then save from the new tab."; return; }
+    if (!downloads) { status.textContent = "Saving isn't available in this view. Open the page on claude.ai in a browser to save files."; return; }
     status.textContent = "Preparing " + name + "…";
     try {
-      const blob = await (await fetch(url)).blob();
+      const blob = await getBlob(url, (g, t) => { if (t) status.textContent = "Preparing " + name + "… " + Math.round(g / t * 100) + "%"; });
       await downloads.save({ filename: name, data: blob });
       status.textContent = "Saved " + name + ".";
     } catch (e) {
       const c = e && e.code;
-      status.textContent = c === "declined" ? "Save cancelled." : c === "rate_limited" ? "Another save is still open. Try again in a moment." : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to save." : "Couldn't save here. Use Open, then save from the new tab.";
+      status.textContent = c === "declined" ? "Save cancelled." : c === "rate_limited" ? "Another save is still open. Try again in a moment." : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to save." : "Couldn't save " + name + ". Reload the page and try again.";
     }
   }
 
@@ -145,8 +176,6 @@ h3 { font-family: var(--display); font-stretch: 112%; font-weight: 800; font-siz
       const b = el("button", "btn" + (primary ? " primary" : ""), label); b.type = "button";
       b.addEventListener("click", () => save(u, name, status));
       actions.append(b);
-      const a = el("a", "btn", "Open"); a.href = u; a.target = "_blank"; a.rel = "noopener"; a.title = "Open " + name + " in a new tab";
-      if (primary) actions.append(a);
     });
   }
 
@@ -170,9 +199,28 @@ h3 { font-family: var(--display); font-stretch: 112%; font-weight: 800; font-siz
     const actions = el("div", "actions");
 
     if (p.kind === "reel") {
-      const m = el("div", "media"); const v = el("video"); v.controls = true; v.preload = "none"; v.playsInline = true;
+      const m = el("div", "media");
       const vu = safe(p.urls && p.urls.video), cu = safe(p.urls && p.urls.cover);
-      if (cu) v.poster = cu; if (vu) v.src = vu; v.setAttribute("aria-label", "Reel: " + p.title); m.append(v); post.append(m);
+      const img = el("img"); img.alt = "Cover for day " + p.day + ": " + p.title;
+      if (cu) { img.dataset.src = cu; lazy ? lazy.observe(img) : showCover(img); }
+      m.append(img);
+      if (vu) {
+        const pb = el("button", "play"); pb.type = "button"; pb.setAttribute("aria-label", "Play reel: " + p.title);
+        const lab = el("span", null, "▶ Play reel"); pb.append(lab); m.append(pb);
+        pb.addEventListener("click", async () => {
+          pb.disabled = true; lab.textContent = "Loading…";
+          try {
+            const u = await objUrl(vu, (g, t) => { lab.textContent = t ? "Loading " + Math.round(g / t * 100) + "%" : "Loading " + (g / 1048576).toFixed(1) + " MB"; });
+            const v = el("video"); v.controls = true; v.playsInline = true; v.src = u; v.setAttribute("aria-label", "Reel: " + p.title);
+            if (img.src) v.poster = img.src;
+            m.replaceChildren(v); v.play().catch(() => {});
+          } catch {
+            pb.disabled = false; lab.textContent = "▶ Try again";
+            if (!m.querySelector(".err")) m.append(el("p", "err", "The video didn't load. Check your connection and try again."));
+          }
+        });
+      }
+      post.append(m);
       const h = el("p", "hook"); h.append(el("b", null, "Hook on screen: "), document.createTextNode(p.hook)); meta.append(h);
     }
     if (p.kind === "carousel") {
@@ -215,12 +263,14 @@ h3 { font-family: var(--display); font-stretch: 112%; font-weight: 800; font-siz
 
   document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { filter = c.dataset.f; store.set("xplaind:filter", filter); render(); }));
 
-  fetch("posts.json").then((r) => r.json()).then((data) => {
+  const inline = document.getElementById("posts-data");
+  const load = inline && inline.textContent.trim().length > 2 ? Promise.resolve(JSON.parse(inline.textContent)) : fetch("posts.json").then((r) => r.json());
+  load.then((data) => {
     posts = data;
     const n = (k) => posts.filter((p) => p.kind === k).length;
     const secs = posts.filter((p) => p.kind === "reel").reduce((a, p) => a + p.seconds, 0);
     const st = document.getElementById("stats");
-    [[n("reel"), "Reels, 50 to 60 seconds"], [Math.round(secs / 60) + " min", "of finished video"], ["1 a day", "6 Jan to 4 Feb 2027"]].forEach(([v, l]) => { const d = el("div"); d.append(el("b", null, String(v)), document.createTextNode(l)); st.append(d); });
+    [[n("reel"), "Reels, 50 to 60 seconds"], [Math.round(secs / 60) + " min", "of finished video"], ["1 a day", "7 Dec 2026 to 5 Jan 2027"]].forEach(([v, l]) => { const d = el("div"); d.append(el("b", null, String(v)), document.createTextNode(l)); st.append(d); });
     render();
   }).catch(() => { list.textContent = ""; list.append(el("p", "empty", "The calendar data didn't load. Reload the page to try again.")); });
 
