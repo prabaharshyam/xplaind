@@ -22,40 +22,40 @@ flashcards:
   - q: "Why don't large data files go directly into Git?"
     a: "Git handles large binary files badly. Tools such as DVC keep the data in cloud storage and small pointer files in Git."
   - q: "What does 'immutable snapshot' mean for a dataset?"
-    a: "Once created, a dataset version is never changed in place. Changes produce a new version with a new id."
+    a: "Once created, a dataset version is never changed in place. Changes produce a new version with a new id. Erasure of personal data is the one planned exception."
   - q: "What is lineage?"
     a: "The chain linking a production prediction to its model, the training run, the data version and the pipeline code."
   - q: "What should you compare between two data versions?"
-    a: "Row counts, label balance, feature distributions, schema changes and sample diffs."
+    a: "Row counts, label share, feature distributions, schema changes and a sample of changed rows."
   - q: "Why version labels too?"
     a: "Labels change with corrections, new guidelines and late outcomes, and those changes alter what the model learns."
-  - q: "How do erasure requests affect versioned data?"
-    a: "Old versions still contain personal data, so deletion must propagate, for example by rebuilding affected versions without the records."
+  - q: "Besides the data version, what does a reproducible training run need to record?"
+    a: "The code commit, the environment (locked library versions or a container image digest), the random seeds and the training settings."
   - q: "What is enough for a small team?"
-    a: "Dated folders in cloud storage with a manifest (row counts, hash, source query, pipeline commit) and the path logged in each training run."
+    a: "Dated folders in cloud storage with a manifest (row counts, hash, source query, pipeline commit) and the version id logged in each training run."
   - q: "What does Delta Lake or Iceberg time travel let you do?"
     a: "Query a table as it was at an earlier version or date, so a training run can name exactly which snapshot it used."
   - q: "How should an erasure request affect old dataset versions?"
-    a: "Rebuild the affected versions without the person's records, record the rebuild in the manifest, and retrain or document why existing models are kept."
+    a: "Rebuild affected versions without the person's records under new ids, physically delete the old files from storage, and record the old-to-new mapping."
 exercise:
   title: "Trace the regression"
   setup: "A churn model at an OTT platform in Mumbai had recall 0.68 last month. After retraining on new data, recall is 0.54. Version manifests show: last month's dataset had 1.2 million rows and 9% churners; this month's has 1.1 million rows and 4% churners. The pipeline code changed in a merge three weeks ago that 'tidied up' the subscription status join."
   questions:
     - q: "Which number in the manifests is the biggest warning sign?"
-      a: "The churn share fell from 9% to 4%. A real drop that large in one month is unlikely; a label or join problem is more likely."
+      a: "The churn share fell from 9% to 4%, a relative drop of more than half. A real change that large in one month is unlikely; a label or join problem is more likely."
     - q: "Where would you look first?"
-      a: "At the pipeline change to the subscription status join, comparing how churners are labelled in both versions on a sample of users."
+      a: "At the pipeline change to the subscription status join, comparing how the same sample of users is labelled in both versions."
     - q: "How do you recover a good model while investigating?"
       a: "Keep or roll back to last month's model, which is linked to last month's data version, until the pipeline is fixed."
     - q: "What check would catch this automatically next time?"
-      a: "A data check that fails if the label share changes by more than an agreed amount between versions without an explanation."
+      a: "A build check that fails when the label share moves by more than about 10% of its old value, unless someone writes the reason in the manifest notes."
 code_task:
-  task: "Two versions of a loans dataset are described by the manifests old and new. Finish compare(old, new) so it returns a list of problems: one if the set of columns changed, one if the row count moved by more than 20%, and one if positive_share moved by more than 30% of its old value. Return an empty list when nothing is wrong."
+  task: "Two versions of a loans dataset are described by the manifests old and new. Finish compare(old, new) so it returns a list of problems: one if the set of columns changed, one if the row count moved by more than 20%, and one if positive_share moved by more than 10% of its old value. Return an empty list when nothing is wrong."
   starter: |
     old = {"version": "loans-2026-09", "rows": 10000, "positive_share": 0.05, "columns": ["income", "amount", "city", "defaulted"]}
     new = {"version": "loans-2026-10", "rows": 10400, "positive_share": 0.08, "columns": ["income", "amount", "city", "defaulted"]}
 
-    def compare(old, new, max_row_change=0.2, max_share_change=0.3):
+    def compare(old, new, max_row_change=0.2, max_share_change=0.1):
         problems = []
         # 1. columns: compare set(old["columns"]) with set(new["columns"])
         # 2. rows: relative change is abs(new - old) / old
@@ -74,7 +74,7 @@ code_task:
     old = {"version": "loans-2026-09", "rows": 10000, "positive_share": 0.05, "columns": ["income", "amount", "city", "defaulted"]}
     new = {"version": "loans-2026-10", "rows": 10400, "positive_share": 0.08, "columns": ["income", "amount", "city", "defaulted"]}
 
-    def compare(old, new, max_row_change=0.2, max_share_change=0.3):
+    def compare(old, new, max_row_change=0.2, max_share_change=0.1):
         problems = []
         if set(old["columns"]) != set(new["columns"]):
             problems.append(f"columns changed: {set(old['columns']) ^ set(new['columns'])}")
@@ -114,67 +114,79 @@ Large files do not belong directly in Git. Tools such as DVC store the data in c
 Raw data from sources -> Build the dataset
 Pipeline code | Git commit a1b2c3 -> Build the dataset
 Build the dataset -> Data v2026-10-01 | manifest: rows, hash, query, commit
-Data v2026-10-01 -> Training run 412 | logs the data and code versions
+Data v2026-10-01 -> Training run 412 | logs data, code, environment and seed
 Training run 412 -> Model registry: fraud-model v7 -> Production predictions
 ```
 
 Lineage runs the other way: any prediction → model v7 → run 412 → data v2026-10-01 → commit a1b2c3.
 
+The intuition: a model is a function of three things, the code, the data and the environment it ran in. Teams version the code by habit and forget the other two. When quality drops, the data is the most common thing that changed, and it is the one thing nobody can see without versioning.
+
 This lesson follows a health-insurance company in Chennai whose fraud model got worse after retraining.
 
 ## How it works
 
-**Snapshot the inputs.** Treat training datasets as immutable snapshots with an id: a content hash, a date-stamped path, or a tool-managed version. Never overwrite a dataset in place.
+### Five habits
 
-**Version the pipeline too.** The code that turns raw data into training data (filters, joins, labels, feature computation) is versioned in Git. A data version is the output of a specific pipeline version run on specific raw data.
+**Snapshot the inputs.** Treat training datasets as immutable snapshots with an id: a content hash, a date-stamped path, or a tool-managed version. Never overwrite a dataset in place, even for a one-row fix.
 
-**Record lineage.** Each training run logs the data version id; each model in the registry links to its run. From a production prediction you can walk back to the exact data.
+**Version the pipeline too.** The code that turns raw data into training data (filters, joins, labels, feature computation) lives in Git. A data version is the output of one pipeline commit run on one cut of raw data.
 
-**Compare versions.** Row counts, label balance, feature distributions, schema changes and sample diffs between versions. Review big changes like code changes.
+**Record lineage, not paths.** Each training run logs the data version id and its hash; each model in the registry links to its run. A path such as `s3://claims/train/latest.parquet` is not a version: the file behind it can change tomorrow.
 
-**Labels change too.** Corrected labels, new labelling guidelines and late-arriving outcomes change datasets. Version them and note why.
+**Compare versions before training.** Row counts, label share, feature distributions, schema changes and a sample of changed rows. Review big changes the way you review code.
 
-**Privacy and deletion.** Versioned data still contains personal data. Retention rules and erasure requests under the DPDP Act apply to old versions as well; plan how deletion propagates, for example by rebuilding affected versions without the deleted records and documenting it.
+**Version labels too.** Corrected labels, new labelling guidelines and late-arriving outcomes (a claim confirmed as fraud three months later) change what the model learns. Version them and write down why.
 
-**Keep it practical.** For small teams, dated folders in cloud storage with a manifest (row counts, hash, source query, pipeline commit) plus logging the path in each run may be enough. Adopt a tool as volume and team size grow.
+### What "reproducible" really needs
 
-**A manifest for each dataset version:**
+The data version alone is not enough. To retrain the same model later, a run must also record:
+
+- the code commit of the training script;
+- the environment: a lock file of library versions, or the digest of the container image;
+- the random seeds (data split, model initialisation, sampling);
+- the training settings (hyperparameters, feature list).
+
+An experiment tracker such as MLflow stores these per run, and its model registry links each registered model to the run that produced it. Even with all of this, some GPU operations are not bit-for-bit deterministic, so "reproduce" in practice means "metrics within a small, agreed tolerance".
+
+### The manifest
+
+Every dataset version gets a small manifest file stored next to it:
 
 | Field | Example |
 | --- | --- |
 | Version id | `claims-train-2026-10-01` |
-| Content hash | `sha256:9f2c...` |
+| Content hash | `rows-sha256:9f2c...` |
 | Rows | 812,440 |
-| Positive label share | 2.3% |
+| Positive label share | 2.30% |
 | Source query or tables | `claims_v3 joined with investigations` |
 | Pipeline commit | `a1b2c3d` |
 | Created by and date | `pipeline-bot, 2026-10-01` |
 | Notes | "Relabelled 1,200 claims after the audit of July" |
 
-Write the manifest automatically when the dataset is built, store it next to the data, and print a comparison with the previous manifest in the pull request that triggered the build. A reviewer who sees "positive label share: 2.3% to 1.1%" asks the right question before training starts.
-
-**Choosing a tool.** For a team of two or three, dated folders and a manifest are enough. DVC adds pointer files in Git and commands to pull and push data, which helps once several people train models. Lakehouse table formats such as Delta Lake and Apache Iceberg add "time travel", so you can query a table as it was on a given date, which suits teams whose training data already lives in a warehouse. Whatever you choose, the rule is the same: a training run must record exactly which data version it used, and that version must never change afterwards.
-
-**Write the manifest automatically.** A few lines at the end of the dataset build:
+Write it automatically when the dataset is built, never by hand: hand-written manifests drift from the real data within weeks.
 
 ```python
 import hashlib, json, subprocess
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
+import pandas as pd
 
-def file_hash(path, chunk=1 << 20):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while block := f.read(chunk):
-            h.update(block)
-    return "sha256:" + h.hexdigest()
+def content_hash(df, key_cols):
+    # Same rows give the same hash, whatever the row order, column order,
+    # file format or compression. Changing a column's type changes it.
+    # key_cols must identify each row uniquely, for example claim_id.
+    df = df[sorted(df.columns)].sort_values(key_cols).reset_index(drop=True)
+    row_hashes = pd.util.hash_pandas_object(df, index=False).values
+    return "rows-sha256:" + hashlib.sha256(row_hashes.tobytes()).hexdigest()
 
-def write_manifest(data_path, df, label_col, notes=""):
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+def write_manifest(data_path, df, label_col, key_cols, notes=""):
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                            capture_output=True, text=True).stdout.strip()
     manifest = {
         "version": Path(data_path).stem,
-        "hash": file_hash(data_path),
+        "hash": content_hash(df, key_cols),
         "rows": int(len(df)),
         "positive_share": round(float(df[label_col].mean()), 4),
         "columns": list(df.columns),
@@ -186,10 +198,12 @@ def write_manifest(data_path, df, label_col, notes=""):
     return manifest
 ```
 
-**Compare with the previous version, and fail on surprises.**
+**Why a row hash and not a file hash?** A SHA-256 of the Parquet file bytes is simpler, but the same rows written with a newer library, a different compression or a different row order give different bytes and so a different hash. You then cannot tell "same data" from "new data". Hashing sorted rows answers the question you actually care about. Keep the file hash too if you want to detect a corrupted download.
+
+### Compare, and fail on surprises
 
 ```python
-def compare(old, new, max_share_change=0.3, max_row_change=0.2):
+def compare(old, new, max_row_change=0.2, max_share_change=0.1):
     problems = []
     if set(old["columns"]) != set(new["columns"]):
         problems.append(f"columns changed: {set(old['columns']) ^ set(new['columns'])}")
@@ -201,18 +215,31 @@ def compare(old, new, max_share_change=0.3, max_row_change=0.2):
     return problems
 ```
 
-Print the comparison in the pull request that built the data. A failure is not always wrong, but someone must explain it in the notes before training.
+Run it in CI on the pull request that built the data, and print the result there. A failure is not always a bug (fraud really can fall after a new rule), but someone must write the reason in the manifest notes before training starts.
+
+**Choosing the thresholds.** Set the label-share threshold below the smallest change that would hurt you. A useful starting default is 10% of the old value for label share and 20% for row count, then tune after a few months of real builds. One gotcha: on small datasets a 10% swing can be pure noise. With 2,000 rows in each version, a positive share moving from 5.0% to 4.4% is a 12% relative change but only about 0.9 standard errors (a two-proportion z-test), which is normal sampling wobble. On large datasets the opposite happens: almost any change is "statistically significant". A practical rule is to alert only when the change is both large (above the threshold) and significant (z above about 3).
+
+### Choosing a tool
+
+| Team situation | Good fit | What it gives you |
+| --- | --- | --- |
+| One to three people, files under a few GB | Dated folders in cloud storage plus manifests | Nothing to install; works with any stack |
+| Several people training on files | DVC | Pointer files in Git, `dvc pull` gets the exact data for any commit |
+| Many datasets in object storage, need branches and merges | lakeFS | Git-like branches, commits and rollbacks over a whole data lake |
+| Training data already in warehouse tables | Delta Lake or Apache Iceberg | Time travel: query a table as of a version or date |
+
+Whatever you choose, the rule is the same: a run records exactly which data version it used, and that version never changes afterwards.
 
 **DVC in four commands.** Data stays in cloud storage; Git tracks small pointer files:
 
 ```bash
 dvc init
 dvc remote add -d store s3://my-bucket/dvc       # or Azure, GCS, a shared drive
-dvc add data/claims-train-2026-10-01.parquet     # writes a .dvc pointer file
-git add data/*.dvc .gitignore && git commit -m "Training data 2026-10-01" && dvc push
+dvc add data/claims-train-2026-10-01.parquet     # writes a .dvc pointer and data/.gitignore
+git add data/*.dvc data/.gitignore && git commit -m "Training data 2026-10-01" && dvc push
 ```
 
-Anyone can then `git checkout` a commit and `dvc pull` to get exactly that data.
+Note that `dvc add` writes the ignore entry into a `.gitignore` in the same folder as the data, here `data/.gitignore`. Anyone can then `git checkout` a commit and `dvc pull` to get exactly that data.
 
 **Time travel in a lakehouse.** If training data lives in Delta Lake tables, record the table version with each run and read it back exactly:
 
@@ -221,57 +248,83 @@ SELECT * FROM claims_train VERSION AS OF 42;
 SELECT * FROM claims_train TIMESTAMP AS OF '2026-10-01T00:00:00+05:30';
 ```
 
-Old versions are removed by cleanup jobs after a retention period, so keep that period longer than you need to reproduce models, or export important snapshots.
+Time travel is not an archive. Delta's `VACUUM` deletes data files that old versions need once they pass the retention period (7 days by default), and Iceberg's `expire_snapshots` does the same for old snapshots. If you must reproduce models for a year, export the training snapshot to its own versioned location and log that.
 
-**Erasure across versions.** When a person asks for erasure, find every dataset version containing their records (keep an index of record ids per version), rebuild those versions without them, and note it in each manifest. Decide with the privacy lead whether models trained on the old versions must be retrained.
+### Versioning for RAG and other LLM apps
+
+Many AI engineers never train a model, but they still ship something that depends on data: a retrieval index. When answers get worse after a re-index, you need the same lineage. Give every index build a manifest with:
+
+- the document snapshot (which files or rows, and their content hash);
+- the chunker version and settings (chunk size, overlap);
+- the embedding model name and version;
+- the build date and the pipeline commit.
+
+Log the index id, together with the prompt version, with every answer. Then "answers got worse on Tuesday" becomes "index v14 switched the embedding model", and you can roll back to v13. Changing the embedding model always means re-embedding every chunk, because vectors from two models cannot be compared.
+
+### Erasure across versions
+
+Immutability has one planned exception: personal data that must be erased. India's Digital Personal Data Protection Act, 2023 lets people ask for their data to be erased, and most duties under the DPDP Rules are scheduled to apply from May 2027. Old dataset versions are copies of personal data too.
+
+1. **Find** every version containing the person's records. Keep an index of record ids per version so this is a lookup, not a search.
+2. **Rebuild** each affected version without the records and give it a new id. Record the old-to-new mapping in the manifest and the model registry, because runs that used the old id can no longer be reproduced exactly.
+3. **Physically delete** the old files. Rebuilding alone deletes nothing:
+   - In DVC, the old file still sits in the remote and in local caches. `dvc gc` keeps everything used by the revisions you tell it to keep (`--workspace`, `--all-commits` and so on), so a broad scope keeps the old version, because old Git commits still point to it. Either delete that one object by the hash in its old `.dvc` file, or run `dvc gc --workspace --cloud`, which removes every version not in the current workspace (usually far more than you want).
+   - In Delta Lake, `DELETE` removes rows from the current version only; time travel can still read them until `VACUUM` removes the old files after the retention period. If the table uses deletion vectors, run `REORG TABLE ... APPLY (PURGE)` first, or the rows stay in the current files. In Iceberg, expire the old snapshots; if the delete was written as delete files, rewrite the affected data files first.
+4. **Decide** with the privacy lead whether models trained on the old versions must be retrained, and write the decision down.
 
 ## A worked example
 
-A Chennai health-insurance company retrains its claim-fraud model and finds recall dropped from 0.72 to 0.61.
+A Chennai health-insurance company retrains its claim-fraud model and finds recall dropped from 0.72 to 0.61. (The numbers here are an illustration.)
 
-Because data is versioned with DVC, the team compares the new dataset with the previous one:
+Because data is versioned with DVC, the team compares the two manifests:
 
-- 14% fewer positive labels, although fraud cases had not fallen;
-- the label query had changed: a refactor of the pipeline now excluded claims under investigation, which made up much of recent fraud.
+| Field | Previous version | New version |
+| --- | --- | --- |
+| Rows | 812,440 | 809,100 |
+| Positive labels | 18,690 (2.30%) | 16,073 (1.99%) |
+| Pipeline commit | `a1b2c3d` | `e4f5a6b` |
 
-They fix the pipeline, rebuild the dataset as a new version, retrain and recover recall of 0.73. The pull request for the original refactor is updated with a data check that fails if the positive label share changes by more than 20% between versions without an explanation.
+Rows barely moved (0.4%), but positive labels fell by 14% (a 13.6% relative drop in share), although the claims team saw no fall in fraud. The z-score is about 14, so this is not noise. The pipeline commit pointed at a refactor of the label query: it now excluded claims still under investigation, and those were a large part of recent fraud.
 
-Later, a customer's erasure request requires deleting their records. The team rebuilds the affected training versions without them, records the change, and confirms the rebuilt model's metrics are unchanged.
+They fix the query, rebuild the dataset as a new version, retrain and recover recall of 0.73. They add the `compare` check to CI with the label-share threshold at 10%. Run on these two manifests, it reports `positive share 2.30% -> 1.99%`. The old 20% threshold they had first proposed would have stayed silent, which is why thresholds must sit below the size of the harm you want to catch.
 
-**What the team kept.** The fix took a day because the evidence was already there: two manifests side by side showed the label share change, and the pipeline commit in each manifest pointed straight at the refactor. Without versioning, the same investigation usually takes weeks of guessing, or never happens, and the weaker model quietly ships.
+Later, a customer asks for erasure. The team looks up the record index, finds the customer in three training versions, rebuilds them under new ids, deletes the old objects from the DVC remote by their hashes, and notes the mapping in the registry. Retraining on the rebuilt data gives the same recall to two decimal places, so the privacy lead agrees that the current model can stay.
+
+**What the team kept.** The fix took a day because the evidence was already there: two manifests side by side showed the label share change, and the pipeline commit pointed straight at the refactor. Without versioning, the same investigation often turns into weeks of guessing, or never happens, and the weaker model quietly ships.
 
 ## Common mistakes
 
-- **Overwriting datasets in place.** You lose the ability to compare or reproduce. Always write a new version with a new id, even for a one-row fix.
-- **Versioning data but not the pipeline.** You cannot explain how data was produced.
-- **No link from model to data.** Log the data version in every run.
+- **Overwriting datasets in place.** You lose the ability to compare or reproduce. Always write a new version with a new id.
+- **Logging a path instead of a version.** `latest.parquet` changes under you; log the version id and hash.
+- **Versioning data but not the pipeline.** You cannot explain how the data was produced.
+- **Forgetting the environment and seeds.** Same data and code on a different library version can give a different model.
 - **Ignoring label changes.** They change models as much as feature changes.
-- **Forgetting privacy in old versions.** Retention and erasure apply to every copy.
-- **Manifests written by hand**, which drift from the real data.
-- **No check on label share or row counts** between versions.
-- **Forgetting old versions in erasure requests.**
+- **Thresholds looser than the harm.** A 20% label-share check cannot catch a 14% drop.
+- **Hashing file bytes only.** A library upgrade changes the hash of identical rows, so every build looks new.
+- **Treating "rebuilt" as "erased".** Old files stay in DVC remotes and lakehouse history until you physically remove them.
+- **Treating time travel as a backup.** Cleanup jobs delete old versions after the retention period.
 
 ## When versioning can stay simple
 
-- **Prompt-only AI apps with no training data**: version prompts, test sets and indexes instead.
 - **One person, one small dataset**: a dated folder with a manifest is enough.
 - **Data that never changes**, such as a fixed public benchmark: record its name and hash once.
+- **Prompt-only apps with no retrieval**: version the prompts and the test set; there is no data pipeline to track.
 
 ## From demo to production
 
-- **Make dataset versions immutable** and log the version with every training run.
-- **Write and compare manifests automatically** in CI.
-- **Link models to data versions** in the model registry.
-- **Index record ids per version** so erasure requests can be honoured.
-- **Set retention** for old versions longer than your reproducibility needs.
+- **Make dataset versions immutable** and log the version, hash, code commit, environment and seed with every run.
+- **Write and compare manifests automatically** in CI, with thresholds set below the harm you care about.
+- **Link models to data versions** in the model registry, and index builds to answers in RAG apps.
+- **Index record ids per version** so erasure requests take hours, not weeks.
+- **Set retention** for old versions longer than your reproducibility needs, and export snapshots you must keep.
 
 ## Practice
 
 Follow DVC's get-started guide and the data versioning lesson of Made With ML.
 
-1. Put a dataset under version control with DVC (or dated, hashed folders with a manifest) and link it to a training run.
-2. Change the data (add rows, fix labels), create a new version, and write a comparison report between versions.
-3. Add a data check that fails when the label share changes beyond a threshold.
-4. Build two versions of your dataset, one with a relabelled slice, and make the compare function fail on the label-share change.
+1. Put a dataset under version control with DVC (or dated folders with manifests) and log its version id, the code commit and the seed in a training run.
+2. Build a second version with a relabelled slice. Write both manifests with the row-hash function and check that reordering the rows does not change the hash.
+3. Add the `compare` check to a CI job and make it fail on your relabelled version. Then pick a threshold that would have caught the change but not the normal month-to-month wobble in your data.
+4. Simulate an erasure: remove one record id, rebuild under a new id, and find and delete the old object from your DVC cache and remote.
 
-**You are done when you can** reproduce a past model from its recorded code and data versions, and explain the difference between two dataset versions.
+**You are done when you can** reproduce a past model from its recorded code, data, environment and seed, explain the difference between two dataset versions from their manifests, and show that an erased record is gone from every stored version.
