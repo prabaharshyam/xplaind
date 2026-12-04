@@ -54,7 +54,7 @@ ask:
   - "How do I make my Docker image smaller?"
   - "How do containers talk to each other in Docker Compose?"
 explain_in_interview:
-  answer: "Docker packages an app with everything it needs, the Python version, libraries, code and start command, into an image that runs the same anywhere. You write a Dockerfile, build an image, push it to a registry and run it as a container. Containers share the host's Linux kernel, so unlike virtual machines they start in seconds and use little memory. Docker Compose starts several containers together from one file, such as an API, PostgreSQL with pgvector and Redis. For example, a bank's IT team can run a handed-over document-search API by pulling a tagged image. The limit is that sharing the kernel isolates less strongly than a virtual machine."
+  answer: "Docker packages an app with everything it needs, the Python version, libraries, code and start command, into an image that runs the same anywhere. You write a Dockerfile, build an image, push it to a registry and run it as a container. Containers share the host's Linux kernel, so unlike virtual machines they start in seconds and use little memory. Docker Compose starts several containers together from one file, such as an API, PostgreSQL with pgvector and Redis. For example, a bank's IT team can run a handed-over document-search API by loading a tagged image. The limit is that sharing the kernel isolates less strongly than a virtual machine."
   follow_up: "How do you keep a Docker image small and secure?"
   follow_up_answer: "Start from a slim base image, use a multi-stage build so build tools stay out of the final image, and copy only what the app needs. Run as a non-root user, never bake secrets into the image, and pin versions."
 drafted_with_ai: true
@@ -64,30 +64,42 @@ reviewed_on: 2026-11-09
 
 ## What it is
 
-A **container** is a running program packaged with everything it needs: the Python version, libraries, your code and its start command. It runs the same on your laptop, a colleague's machine, a client's server or a cloud service.
+A **container** is a running program packaged with everything it needs: the Python version, system libraries, packages, your code and its start command. It runs the same on your laptop, a client's server or a cloud service.
 
-You build a container from an **image**, and you build an image from a **Dockerfile**, a short recipe of steps. **Docker Compose** starts several containers together from one file, such as your API, a PostgreSQL database with pgvector and a Redis cache, wired up the way they will be in production.
+Three words to keep apart:
 
-Containers are not virtual machines. They share the host's Linux kernel, so they start in seconds and use little memory.
+- A **Dockerfile** is a short recipe of steps.
+- An **image** is what the recipe builds: a read-only package you can store, copy and share.
+- A **container** is one running copy of an image. One image can run as many containers.
+
+**Docker Compose** starts several containers together from one file, such as your API and a PostgreSQL database with pgvector.
+
+Containers are not virtual machines. A virtual machine carries a whole guest operating system. Containers share the host's Linux kernel, which makes them light and fast but less isolated.
 
 ```flow
 dir: LR
 Dockerfile -[docker build]-> Image | tagged claims-api:1.4.0
-Image -[docker push]-> Registry | Docker Hub, GHCR, a cloud registry
-Image -[docker run, compose up]-> Containers | running on a laptop, a server or the cloud
+Image -[docker push or docker save]-> Registry or tar file | Docker Hub, GHCR, the client's own registry
+Registry or tar file -[docker pull, docker load]-> Server
+Server -[docker compose up]-> Containers | API and database running
 ```
 
 | | Virtual machine | Container |
 |---|---|---|
-| What each app carries | The app, its libraries and a whole guest OS, on a hypervisor | The app and its libraries, on a container runtime that shares the host kernel |
-| Start time | Minutes | Seconds |
-| Memory | Gigabytes | Megabytes |
+| What each app carries | The app, its libraries and a whole guest OS, on a hypervisor | The app and its libraries, sharing the host kernel |
+| Start time | Tens of seconds to minutes | Usually seconds |
+| Extra memory per copy | Gigabytes | Megabytes |
+| Isolation | Strong | Good, but weaker, because the kernel is shared |
 
-This lesson follows the handover of a document-search API to a bank's IT team in Jaipur, who run everything on their own servers.
+This lesson follows one job: handing a document-search API to a bank's IT team in Jaipur. They run everything on their own servers, and those servers cannot reach the internet.
 
 ## How it works
 
-**Dockerfile.** Each line adds a layer:
+### The Dockerfile and the layer cache
+
+Each instruction in a Dockerfile adds a **layer**. Docker caches layers, and reuses a cached layer as long as that step and everything before it are unchanged. The moment one step changes, every step after it runs again.
+
+So put what rarely changes (base image, dependency list) at the top and what changes hourly (your code) at the bottom.
 
 ```dockerfile
 FROM python:3.12-slim
@@ -99,34 +111,79 @@ USER 1000
 CMD [".venv/bin/uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-Docker caches layers. Copying the dependency files before the code means a code change does not reinstall every package, so rebuilds take seconds.
+Edit a file in `src`, rebuild, and only the last three steps run: seconds instead of minutes. Put `COPY . .` before the install instead, and every code change reinstalls everything.
 
-**Build and run.** `docker build -t claims-api:1.4.0 .` builds and tags an image. `docker run -p 8000:8000 --env-file .env claims-api:1.4.0` runs it, mapping the container's port to yours and passing settings as environment variables. `docker ps`, `docker logs` and `docker exec -it name bash` let you look inside.
+Note `--host 0.0.0.0`: a server listening on `127.0.0.1` inside a container cannot be reached from outside it.
 
-**Data.** A container's own filesystem disappears when it is removed. Data that must survive, such as a database's files or a model cache, goes in a **volume**.
+### Build, run and look inside
 
-**Compose.** A `compose.yaml` lists services, their images or build folders, ports, environment, volumes and which depend on which. `docker compose up` starts the lot; services reach each other by name, so your API connects to `postgres:5432`.
-
-**Registries.** Images are pushed to a registry (Docker Hub, GitHub Container Registry, or the client's cloud registry), and servers pull them from there. Tag each image with a version, not just `latest`, so you know exactly what is running and can roll back.
-
-**Everyday commands:**
+`docker build -t claims-api:1.4.0 .` builds and tags an image. `docker run -p 8000:8000 --env-file .env claims-api:1.4.0` runs it. The `-p` flag maps a port on your machine to the port inside the container, and `--env-file` passes settings, including secrets, at run time rather than baking them into the image.
 
 | Command | What it does |
 | --- | --- |
 | `docker build -t name:tag .` | Build an image from the Dockerfile here |
 | `docker run -p 8000:8000 name:tag` | Run it, mapping a port |
-| `docker ps` | List running containers |
-| `docker logs -f name` | Follow a container's logs |
-| `docker exec -it name bash` | Open a shell inside a running container |
+| `docker ps -a` | List containers, including ones that exited |
+| `docker logs -f name` | Follow a container's output |
+| `docker exec -it name sh` | Open a shell inside a running container |
 | `docker images` | List images and their sizes |
 | `docker compose up -d` | Start every service in compose.yaml in the background |
-| `docker compose down` | Stop and remove them (volumes are kept) |
+| `docker compose down` | Stop and remove the containers (named volumes are kept) |
 
-**Debugging a container that will not start.** First, `docker logs` on it: most failures are a missing environment variable, a wrong start command or a port already in use. If it exits instantly, run it with a shell instead of the normal command to look around. If it starts but cannot reach the database, remember that inside Compose the database is at its service name, such as `db`, not `localhost`, because each container has its own network address.
+Minimal images such as Alpine lack `bash`; `sh` works everywhere. And `docker compose down -v` deletes volumes too, which means your database. Type `-v` only when you mean it.
 
-**Images for AI apps.** AI images get large fast: machine learning libraries, model files and system packages add up. Keep model weights out of the image where you can and download them to a volume at start-up, or call a hosted model instead. Use multi-stage builds when you need compilers only to install packages: build in one stage, copy the results into a slim final stage. Smaller images pull faster, start faster and give security scanners less to complain about.
+### Data and volumes
 
-**A production-shaped Dockerfile.** Two stages, a health check and no secrets in the image:
+A container's own filesystem is thrown away when the container is removed, and every deploy removes and recreates containers. Data that must survive, such as a database's files or a downloaded model cache, goes in a **volume**: storage that Docker keeps outside any single container.
+
+A **named volume** (`pgdata:/var/lib/postgresql/data`) is managed by Docker; use it for databases. A **bind mount** (`./src:/app/src`) maps a folder on your machine into the container; use it in development so the container sees your edits.
+
+### Compose and networking
+
+A `compose.yaml` lists services, their images or build folders, ports, environment, volumes and start order. `docker compose up` creates a private network for them. On that network, **each service is reachable by its service name**. If the database service is called `db`, the API connects to `db:5432`.
+
+Inside a container, `localhost` means that container itself, not your laptop and not the database. This is the most common Compose bug, and it is why the API's database address must be something like `postgresql://postgres:secret@db:5432/app`, not `localhost:5432`.
+
+### Start order and health checks
+
+Plain `depends_on: [db]` only waits for the database container to start, not for Postgres to accept connections, which takes a few more seconds. So the API's first connection can fail. Give the database a health check and make the API wait for it:
+
+```yaml
+services:
+  api:
+    depends_on:
+      db: {condition: service_healthy}
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      retries: 10
+```
+
+The full file is in the worked example below. Your app should still retry its database connection for a few seconds, because databases also restart in production, long after start-up.
+
+### A fast development loop
+
+Rebuilding after every edit is slow. In development, let the container see your files through a `compose.override.yaml`, which Compose reads automatically:
+
+```yaml
+services:
+  api:
+    volumes: ["./src:/app/src"]
+    command: [".venv/bin/uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--reload"]
+```
+
+The bind mount shows your edits inside the container and `--reload` restarts the server when a file changes. Compose also has a built-in alternative, `docker compose watch` (Compose 2.22 or later), which, following rules you set under `develop.watch`, syncs changed files into the container and rebuilds the image when the dependency files change. Production always runs the built image.
+
+### Images for AI apps: size and secrets
+
+A Python API that calls a hosted model can stay at a few hundred megabytes. Add PyTorch with CUDA and it can reach several gigabytes, which slows every pull and deploy. Three habits keep size down:
+
+1. **Start slim.** `python:3.12` is roughly 1 GB on disk; `python:3.12-slim` is roughly 150 MB.
+2. **Multi-stage builds.** Install packages in a first stage that has the build tools, then copy only the results into a clean final stage.
+3. **Keep model weights out of the image.** Download them into a volume at start-up, or mount them, and split heavy model serving into its own image so the API image stays small.
+
+A production-shaped Dockerfile, with two stages, a non-root user, a health check and no secrets:
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -150,108 +207,174 @@ HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
 CMD ["uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-And a `.dockerignore` next to it:
+And a `.dockerignore` next to it, so `.env` files, Git history and data never enter the build:
 
 ```text
 .env
 .git
 __pycache__/
+.venv/
 data/
 models/
 *.ipynb
 ```
 
-**Compose that waits for the database.** `depends_on` alone only waits for the container to start, not for Postgres to accept connections:
+**Secrets during the build**, for example a private package index token, never go in `ARG` or `ENV`: those stay readable in the image's history. Use a build secret, which exists only during one `RUN` step:
 
-```yaml
-services:
-  api:
-    build: .
-    ports: ["8000:8000"]
-    env_file: .env
-    depends_on:
-      db: {condition: service_healthy}
-  db:
-    image: pgvector/pgvector:pg16
-    environment: {POSTGRES_PASSWORD: devonly, POSTGRES_DB: app}
-    volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      retries: 10
-volumes:
-  pgdata:
+```dockerfile
+RUN --mount=type=secret,id=netrc,target=/root/.netrc uv sync --frozen --no-dev
 ```
 
-The `devonly` password is for a local machine only; real environments take credentials from a secret store.
+Supply it with `docker build --secret id=netrc,src=$HOME/.netrc .`. Run-time secrets, such as the model key, come from `--env-file` or a secret store.
 
-**GPUs in containers.** With NVIDIA's container toolkit installed on the host, `docker run --gpus all ...` gives a container the GPUs. In Compose, request them under `deploy.resources.reservations.devices`. Use a CUDA base image that matches the host driver, and keep model weights in a mounted volume so the image stays small.
+### Limits and logs
 
-**Scan and pin.** Scan images for known vulnerabilities in CI with a tool such as Trivy or Docker Scout, and fail on serious findings. Pin base images to a version (or a digest) so a rebuild next month does not silently change Python or system libraries.
+A container with no limits can use all of the server's memory, so one model that loads more than expected can starve every other service on the machine. Set a memory limit (`deploy.resources.limits.memory` in Compose) so only your container is stopped, and size it from what the app actually uses under load.
 
-**Size matters for AI apps.** Check `docker images` after each change. A Python app with a hosted model should be a few hundred megabytes; one with PyTorch and CUDA can be several gigabytes, which slows every deploy and autoscale. Split heavy model serving into its own image so the API image stays small.
+Write logs to standard output, where `docker logs` finds them. Docker's default `json-file` log driver keeps everything and never rotates unless you set `max-size`, so a busy API can quietly fill a server's disk. The worked example's settings keep at most three files of 10 MB each.
 
-**Try it in your browser.** A tiny Dockerfile linter: it flags three common mistakes. Edit the Dockerfile text and run it.
+### GPUs in containers
+
+With NVIDIA's Container Toolkit installed on the host, `docker run --gpus all ...` gives a container the GPUs. In Compose, request them under `deploy.resources.reservations.devices`. The rule for CUDA images: the **host's driver must be new enough for the CUDA version in the image**. Newer drivers run older CUDA images, so you do not need an exact match. Run `nvidia-smi` on the host to see the driver and the highest CUDA version it supports, then pick an image at or below that.
+
+### Shipping to a client's servers
+
+Two real problems hit almost every on-premises handover.
+
+**The chip type.** Apple Silicon Macs build `arm64` images. Most servers are `amd64` (Intel or AMD). An `arm64` image on an `amd64` server fails with `exec format error`. Build for the server's platform:
+
+```bash
+docker buildx build --platform linux/amd64 -t claims-api:1.4.0 --load .
+docker pull --platform linux/amd64 pgvector/pgvector:pg16
+```
+
+**No internet.** Bank and government servers often cannot reach Docker Hub. Either push to the client's internal registry, if they have one, or carry the images as a file (`docker save --platform` needs Docker 28 or later):
+
+```bash
+docker save --platform linux/amd64 -o claims-1.4.0.tar claims-api:1.4.0 pgvector/pgvector:pg16
+# copy the file through the client's approved transfer route, then on the server:
+docker load -i claims-1.4.0.tar
+```
+
+Nothing can be built or pulled on such a server, so the Compose file you hand over names images (`image: claims-api:1.4.0`), not `build: .`.
+
+### Scan and pin
+
+Scan images for known vulnerabilities in CI with a tool such as Trivy or Docker Scout, and fail the build on serious findings. Pin base images to a version (or a digest) so a rebuild next month does not silently change Python or system libraries. Tag every image you ship with a version or a commit hash. A plain `latest` tag tells nobody what is running and gives you nothing to roll back to.
+
+### Debugging a container that will not start
+
+Work through these in order:
+
+1. `docker ps -a` to see whether it exited, then `docker logs` on it. Most failures are a missing environment variable, a wrong start command or a port already in use.
+2. If it exits instantly, start it with a shell instead of the normal command (`docker run -it --entrypoint sh claims-api:1.4.0`) and look around.
+3. If it starts but cannot reach the database, check the address. Inside Compose it is the service name, such as `db`, never `localhost`.
+4. If the browser cannot reach it, check the server listens on `0.0.0.0` and the port is mapped.
+
+### Try it in your browser
+
+A tiny Dockerfile linter. It flags four common mistakes. Fix the Dockerfile text until it prints "No problems found".
 
 ```python
 dockerfile = """FROM python:latest
 COPY . /app
 RUN pip install -r /app/requirements.txt
+ENV ANTHROPIC_API_KEY=sk-ant-test
 CMD ["python", "/app/main.py"]"""
 
 lines = [l.strip() for l in dockerfile.splitlines() if l.strip()]
-if any(l.startswith("FROM") and (":latest" in l or ":" not in l) for l in lines):
-    print("Pin the base image version instead of latest.")
-if not any(l.startswith("USER") for l in lines):
-    print("Add a USER line so the app does not run as root.")
-if lines.index(next(l for l in lines if l.startswith("COPY"))) < lines.index(next(l for l in lines if l.startswith("RUN pip"))):
-    print("Copy requirements first and install before copying the code, so builds reuse the cache.")
+problems = []
+
+def first(test):
+    return next((i for i, l in enumerate(lines) if test(l)), None)
+
+images = [[w for w in l.split()[1:] if not w.startswith("--")][0] for l in lines if l.upper().startswith("FROM")]
+if any(":" not in image or image.endswith(":latest") for image in images):
+    problems.append("Pin the base image to a version, such as python:3.12-slim.")
+
+if first(lambda l: l.upper().startswith("USER")) is None:
+    problems.append("Add a USER line so the app does not run as root.")
+
+copy_all = first(lambda l: l.upper().startswith("COPY") and l.split()[1] in (".", "./"))
+install = first(lambda l: l.upper().startswith("RUN") and ("pip install" in l or "uv sync" in l))
+if copy_all is not None and install is not None and copy_all < install:
+    problems.append("COPY . comes before the install, so every code change reinstalls packages.")
+
+for l in lines:
+    name = l.split("=")[0]
+    if l.upper().startswith(("ENV", "ARG")) and any(w in name.upper() for w in ("KEY", "TOKEN", "SECRET", "PASSWORD")):
+        problems.append("Secret baked into the image: " + name + ". Pass it at run time.")
+
+print("\n".join(problems) or "No problems found.")
 ```
 
 ## A worked example
 
-You are handing a document-search API to a Jaipur bank's IT team, who run everything on their own servers. They want one command to try it.
+You are handing the document-search API to the Jaipur bank's IT team. Their servers are `amd64`, have no internet access, and their security team reviews every image. You work on an Apple Silicon Mac.
+
+**Step 1: build for their servers.** You build `claims-api:1.4.0` with `--platform linux/amd64`, pull the `amd64` pgvector image, and save both into one tar file with `docker save`. Their team copies it across and runs `docker load`.
+
+**Step 2: hand over one Compose file.** It names images instead of building, waits for a healthy database, limits memory and rotates logs:
 
 ```yaml
 services:
   api:
-    build: .
+    image: claims-api:1.4.0
     ports: ["8000:8000"]
     env_file: .env
-    depends_on: [db]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: {memory: 2g}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
   db:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: app
     volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
 volumes:
   pgdata:
 ```
 
-They copy `.env.example` to `.env`, fill in the model key and a database password, run `docker compose up -d`, and open `localhost:8000/docs`. The API reaches the database at `db:5432`. When they restart the machine, the documents are still indexed because the database lives in the `pgdata` volume.
+**Step 3: their first run.** They copy `.env.example` to `.env` and fill in the model key, `DB_PASSWORD` and `DATABASE_URL=postgresql://postgres:<password>@db:5432/app`. Compose reads `${DB_PASSWORD}` from that same `.env` file. They run `docker compose up -d` and open `localhost:8000/docs` from the server. The API waits until `pg_isready` passes, then connects to `db:5432`. When the server reboots, `restart: unless-stopped` brings both services back, and the indexed documents are still there because they live in the `pgdata` volume.
 
-Their security team scans the image and flags that it runs as root. The `USER 1000` line fixes it. They also ask for the image size: `python:3.12-slim` keeps it near 250 MB instead of over 1 GB with the full Python image.
+**Step 4: the security review.** Their scanner checks the image. What changed from your first draft (sizes are typical for an API like this; measure yours with `docker images`):
 
-| Review point from the bank | Before | After |
+| Review point from the bank | First draft | Shipped |
 | --- | --- | --- |
-| Runs as root | Yes | No: `USER 1000` |
-| Image size | Over 1 GB with the full Python image | About 250 MB with `python:3.12-slim` |
-| Secrets in the image | None, passed through `.env` at run time | Confirmed by their scanner |
-| Data after restart | Kept, in the `pgdata` volume | Kept |
-| Version running | Tagged `1.4.0` | Rollback to `1.3.2` tested |
+| Runs on their servers | `arm64` build: `exec format error` | Built with `--platform linux/amd64` |
+| Runs as root | Yes | No: `USER app` |
+| Image size | Over 1 GB on full `python:3.12` | A few hundred MB on `python:3.12-slim`, multi-stage |
+| Secrets in the image | `.env` copied in by `COPY . .` | `.dockerignore` excludes it; key passed at run time |
+| API starts before the database | Sometimes, with `depends_on: [db]` | Never: waits for `service_healthy` |
+| Data after a restart | Kept, in the `pgdata` volume | Kept |
+| Version running | `latest` | `1.4.0`; rollback to `1.3.2` tested by loading the older tar |
+
+The `.env` row is the one that ends engagements: a live model key inside an image on a bank's servers. If it ever happens, rotate the key at once; deleting the image is not enough.
 
 ## Common mistakes
 
-- **Baking secrets into the image.** Anyone with the image can read them. Pass secrets at run time.
-- **Using `latest` in production.** You cannot tell what is running or roll back. Tag versions.
-- **Storing data inside the container.** It vanishes on the next deploy. Use volumes or a managed database.
+- **Secrets in the image**, through `ENV`, `ARG` or a `COPY . .` that picks up `.env`. Anyone with the image can read them. Add a `.dockerignore`, pass secrets at run time and use build secrets during the build.
+- **Copying all the code before installing packages.** Every code change then reinstalls everything. Copy the dependency files, install, then copy the code.
+- **`localhost` for another service.** Inside a container it means that container. Use the Compose service name, such as `db:5432`.
+- **`depends_on` without a health condition**, so the API starts before the database accepts connections.
+- **Data inside the container.** It vanishes on the next deploy. Use a named volume or a managed database.
+- **Building on an Apple Silicon Mac for an `amd64` server** without `--platform linux/amd64`, then meeting `exec format error` on the client's machine.
+- **Shipping `latest`.** You cannot tell what is running or roll back. Tag versions or commit hashes.
 - **Running as root.** Many client security reviews reject it. Add a non-root user.
-- **Copying the whole folder first.** Every code change then reinstalls all packages. Copy dependency files, install, then copy code. Add a `.dockerignore` for `.git`, `.env` and data folders.
-
-- **One giant container for everything.** Keep the API, database and cache as separate services so each can be restarted, scaled and upgraded on its own.
-- **No .dockerignore**, so .env files and data folders end up inside images.
-- **Model weights baked into the image**, making it gigabytes and slow to deploy.
-- **depends_on without a health condition**, so the app starts before the database is ready.
+- **Model weights baked into the image**, making it gigabytes and slow to ship. Use a volume.
+- **No log rotation or memory limit**, so one container fills the disk or starves others.
+- **One giant container for everything.** Keep the API, database and cache as separate services.
 
 ## When you may not need Docker
 
@@ -259,23 +382,20 @@ Their security team scans the image and flags that it runs as root. The `USER 10
 - **Notebooks and one-off scripts** you run yourself.
 - **Managed AI platforms** where you only supply configuration and prompts.
 
-Containers become valuable once several people or servers must run the same thing the same way.
+Containers earn their place once several people or servers must run the same thing the same way.
 
 ## From demo to production
 
-- **Tag images with the commit hash**, never only `latest`.
-- **Scan images in CI** and fail on serious vulnerabilities.
-- **Run as a non-root user**, with a health check.
-- **Keep secrets out of images**; inject them at run time.
-- **Watch image size**, and split heavy model serving into its own image.
+Before an image leaves your laptop for a client, check that it is built for the server's platform, tagged with a version, scanned in CI, free of secrets (check `docker history`), non-root with a health check, and that rolling back to the previous version works.
 
 ## Practice
 
 Do Docker's Get started guide and the Compose quickstart.
 
 1. Write a Dockerfile for the FastAPI app from the REST API lesson, using a slim base image and a non-root user. Check the image size with `docker images`.
-2. Add a `compose.yaml` with your API and PostgreSQL with a volume. Restart everything and confirm the data survived.
-3. Change one line of code, rebuild, and confirm the dependency layer came from cache.
-4. Add the multi-stage build and .dockerignore to your image, and compare its size before and after.
+2. Add a `compose.yaml` with your API and PostgreSQL with a named volume and a health check. Run `docker compose down` and `up` again, and confirm the data survived.
+3. Change one line of code, rebuild, and confirm in the build output that the dependency step was `CACHED`.
+4. Add the multi-stage build and `.dockerignore`, and compare the image size before and after.
+5. Build for `linux/amd64`, `docker save` the image to a tar file, remove it with `docker rmi`, and `docker load` it back, as if moving it to a server with no internet.
 
-**You are done when you can** explain the difference between an image and a container, and start your API and its database with one command on a fresh machine.
+**You are done when you can** explain the difference between an image and a container, start your API and its database with one command on a fresh machine, and ship the image to a server that cannot reach the internet.
