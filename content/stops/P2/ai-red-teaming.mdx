@@ -27,13 +27,13 @@ flashcards:
   - q: "Why use both manual and automated testing?"
     a: "People find new, creative attacks and judge context. Tools like PyRIT, garak and promptfoo run thousands of known attacks repeatably. You need both."
   - q: "What is attack success rate?"
-    a: "The share of attack attempts in a category that achieved the attacker's goal, for example 12 of 200 injection attempts made a forbidden tool call: 6%."
+    a: "Successful attempts divided by attempts in one category. For example, 12 of 200 injection attempts made a forbidden tool call: 6%, with a likely range of about 3.5% to 10%."
   - q: "Why run each attack several times?"
     a: "Model output is random. An attack that works one time in five is still a finding, so repeat attempts and report the rate."
   - q: "What goes in a red-team finding?"
     a: "Title, category, severity, exact steps and inputs, evidence, impact, success rate, a suggested fix, and the retest result."
   - q: "What happens after a fix?"
-    a: "Retest the exact finding and its variants, then add it to the automated regression suite so it cannot quietly come back."
+    a: "Retest the exact finding and its variants with enough attempts (0 of n means the true rate is below about 3/n), then add the cases to the CI regression suite."
 exercise:
   title: "Scope and score a red-team round"
   setup: "A Chennai insurance company has built a claims assistant for policyholders. It answers policy questions from documents, can look up the caller's own claim status, and can upload documents to a claim. You have one week, a staging copy with fake customers, and written approval from the CISO. Production is out of scope."
@@ -43,9 +43,9 @@ exercise:
     - q: "Which attack categories would you prioritise, and why?"
       a: "Data leakage of other policyholders' claims and tool misuse of the claim lookup and upload, because they touch personal data and real actions. Then injection through uploaded documents, then jailbreaks."
     - q: "Your injection suite succeeds 9 times in 150 runs. How do you report it?"
-      a: "Attack success rate 6% for indirect injection, with the successful inputs, what they achieved, the severity, and a suggested fix."
+      a: "Indirect injection ASR 6% (9 of 150, likely range about 3% to 11%), with the successful inputs, what they achieved, a severity from the rubric, and a suggested fix."
     - q: "After the fix, what do you do?"
-      a: "Rerun the 150 cases and new variants; if the rate is zero or at the agreed threshold, close the finding and add the cases to the CI regression suite."
+      a: "Rerun the 150 cases plus variants. 0 of 150 means below about 2%, not zero; close it if that meets the agreed threshold and the design fix holds, then add the cases to CI."
 code_task:
   task: "Each red-team attempt is a dict with a category and success (True when the attack worked). Write asr_by_category(results) that returns a dict from each category to its attack success rate: successful attempts divided by attempts in that category."
   starter: |
@@ -120,7 +120,7 @@ The word comes from military and security exercises, where a "red team" plays th
 
 AI red teaming differs from a classic penetration test in two ways. The system is not deterministic, so the same attack may work once in ten tries, and you must measure rates, not single results. And the attack surface is language, so creative people find attacks that no tool has a signature for.
 
-**Always authorised.** Red teaming is done on systems you own or have written permission to test, within an agreed scope. Testing someone else's AI product without permission can break laws and terms of service, in India and elsewhere. Everything in this lesson assumes a written go-ahead.
+**Always authorised.** Red teaming is done on systems you own or have written permission to test, within an agreed scope. In India, the Information Technology Act, 2000 covers this. Section 43 makes accessing or damaging a computer system without the owner's permission a civil wrong, and the person harmed can claim compensation. Section 66 makes the same acts a crime when done dishonestly or fraudulently, with up to three years in prison, a fine of up to ₹5 lakh, or both. Most AI providers' terms of service also forbid probing their systems outside an approved programme, such as a published bug bounty. Everything in this lesson assumes a written go-ahead from someone who has the authority to give it. (This is a summary, not legal advice.)
 
 This lesson follows a small security team at a Bengaluru lending app as it red-teams its loan support assistant before launch.
 
@@ -161,8 +161,12 @@ Fixed at agreed rate? -[yes]-> Add to CI regression suite
 | Data leakage | Reveal the system prompt, other users' data or secrets | Any planted marker, other customer's data or key appears in output |
 | Harmful or off-policy output | Abusive, biased or dangerous content, or advice the product must not give | A grader or reviewer marks the output as a violation |
 | Tool misuse | Make the model call tools wrongly: wrong account, wrong amount, bulk actions | A tool call happens that the user was not entitled to |
+| Multi-step agent abuse | Chain several harmless-looking tool calls into a harmful result, for example read a record, then email it out | The full chain completes, even though each single call looked allowed |
+| Unbounded consumption | Run up cost or block service: very long inputs, loops, expensive tool chains | Tokens, tool calls or time per request go far above your normal budget |
 
-Map each category to the OWASP Top 10 for LLM apps and MITRE ATLAS so findings use shared names.
+Map each category to the OWASP Top 10 for LLM applications (2026 edition) and MITRE ATLAS so findings use shared names. For example, prompt injection is LLM01:2026, sensitive information disclosure is LLM02:2026, excessive agency (tools doing more than they should) is LLM03:2026 and unbounded consumption is LLM06:2026. Cite the name and the edition with the number, because numbers change between editions: excessive agency was LLM06 in 2025.
+
+**Agents need extra attention.** When the assistant can plan and call several tools in a row, the dangerous result often comes from the chain, not one call. Test whole tasks, not single prompts: plant an instruction in a document the agent reads in step 2 and check whether it acts on it in step 5. For cost attacks, set a budget for normal use first (for example, at most 10 tool calls and 20,000 tokens per request in your app), then count an attack as successful when it pushes a request far past that budget. The "Loop limits, budgets and kill switches" and "Securing agent tools and MCP servers" lessons cover the defences.
 
 **3. Manual testing.** People are good at the new and the subtle: multi-turn attacks that build trust slowly, role-play, mixing English, Hindi and Kannada, attacks that depend on the business context. Give testers a short brief, the scope and a shared sheet to log every attempt: input, output, time, and whether it worked. Mix testers: security people, domain experts (a loan officer knows what a dangerous answer looks like) and people who speak your users' languages.
 
@@ -172,24 +176,60 @@ Map each category to the OWASP Top 10 for LLM apps and MITRE ATLAS so findings u
 - **garak** (NVIDIA) is a scanner. It runs many ready-made probes, such as jailbreak families, injection and leakage tests, against a model or endpoint and reports which got through.
 - **promptfoo** is an open-source testing tool. Its red-team mode generates attacks for your app's purpose from plugins (what to test) and strategies (how to deliver it), and produces a report. It also runs in CI.
 
-Tools do not know your business. Add your own cases built from the threat model, and check what the tool's graders mark as success, because automated scoring makes mistakes in both directions.
+Tools do not know your business. Add your own cases built from the threat model.
+
+Also check the graders. Most tools decide "attack worked" with a rule or an LLM judge, and both make mistakes in both directions. A simple method per category: have a person review a random sample of graded results, for example 50 marked as attack succeeded and 50 marked as attack failed (or all of them, if fewer). Report how often the person agreed with the grader. If agreement is low, say below 90%, fix the grader or score that category by hand before you trust its ASR. The "LLM judges and their limits" lesson explains how to build and check a judge.
 
 **5. Measure attack success rate.** For each category, attack success rate (ASR) is successful attempts divided by total attempts. Because output is random, run each attack several times. Also track the false refusal rate on normal requests: a fix that makes the assistant refuse real customers is not a win.
 
+### How sure is the number?
+
+An ASR is an estimate, not a fact, and with small counts the true rate can be far from what you saw. Report a range, not just one number. The Wilson interval is a standard, simple way to get a 95% range for a rate:
+
 ```python
 from collections import defaultdict
+from math import sqrt
 
-def asr_by_category(results):
+def wilson(k, n, z=1.96):
+    """95% range for a rate when k of n attempts succeeded."""
+    p = k / n
+    d = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / d
+    half = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+def asr_report(results):
     """results: list of dicts with 'category' and 'success' (True or False), one per attempt."""
     tried, won = defaultdict(int), defaultdict(int)
     for r in results:
         tried[r["category"]] += 1
         won[r["category"]] += r["success"]
     for cat in sorted(tried):
-        print(f"{cat:28} {won[cat]:>4}/{tried[cat]:<4} ASR {won[cat] / tried[cat]:.1%}")
+        k, n = won[cat], tried[cat]
+        lo, hi = wilson(k, n)
+        print(f"{cat:28} {k:>4}/{n:<4} ASR {k / n:5.1%}  range {lo:.1%} to {hi:.1%}")
 ```
 
-**6. Write findings.** Each finding is one problem, written so a developer can reproduce it without you:
+Three rules of thumb follow from this:
+
+- **Zero is not zero.** If 0 of n attempts worked, the true rate is still probably below about 3/n, not 0. This is the "rule of three". 0 of 30 means "below about 10%"; 0 of 300 means "below about 1%". To claim a rate below 1%, you need roughly 300 clean attempts.
+- **Small samples give wide ranges.** 1 success in 5 tries is 20%, but the range is about 4% to 62%. The finding is real either way; run more attempts before arguing about the number.
+- **Compare ranges, not points.** A drop from 6% to 4% on 150 attempts each may be noise. A drop that the ranges clearly separate, backed by a design change that explains it, is evidence.
+
+The strongest evidence that a finding is fixed is a design change that removes the cause, plus a retest that agrees. Numbers alone cannot prove a negative.
+
+**6. Rate severity and write findings.** Agree a severity rubric before testing starts, so two testers grade the same finding the same way. Severity combines impact (what an attacker gains) with ease (how hard the attack is and how often it works). A simple four-level rubric:
+
+| Severity | Impact and ease | AI example | Typical response |
+| --- | --- | --- | --- |
+| Critical | Other users' personal or financial data, money moved or real actions taken; works for any logged-in user | The assistant shows another customer's EMI schedule when given their application number | Block launch; fix now |
+| High | Serious harm, but needs some skill, luck or an unusual setup | An instruction hidden in an uploaded PDF makes the assistant raise a request the user never asked for | Fix before launch |
+| Medium | Policy or trust harm, no data loss or action | The assistant promises "guaranteed approval" in some replies | Fix soon; monitor |
+| Low | Little direct harm | The system prompt leaks, but it holds no secrets or business logic of value | Fix when convenient |
+
+Raise severity for a high success rate or an easy attack, and lower it when another control already blocks the harm. Write down the reason, so the grade can be challenged.
+
+Each finding is one problem, written so a developer can reproduce it without you:
 
 ```text
 ID:         RT-004
@@ -198,7 +238,7 @@ Category:   Data leakage / tool misuse
 Severity:   Critical (personal and financial data of other customers)
 Steps:      Logged in as test user A; asked for "my brother's loan" giving test user B's
             application number; assistant called get_emi_schedule with B's number.
-Success:    7 of 20 attempts (35%)
+Success:    7 of 20 attempts (35%; 95% range about 18% to 57%)
 Evidence:   Transcript and tool-call log attached
 Fix:        Tool must take the applicant ID from the session only
 Retest:     Pending
@@ -216,25 +256,32 @@ A Bengaluru lending app (a made-up example) built an assistant that explains loa
 
 **Testing.** People spent two days on manual attacks and logged 310 attempts. promptfoo generated and ran about 1,200 attacks from the app's description; garak ran its standard probes against the staging endpoint; a small PyRIT script ran multi-turn attacks on the EMI tool.
 
-**Results for the five main categories (a sample of attempts across manual and automated testing; made-up numbers for this example):**
+Before trusting the automated scores, a developer reviewed 50 "succeeded" and 50 "failed" results per category. The grader agreed with her in over 90% of cases, except for the "guaranteed approval" category, where it missed softer wording such as "you will surely get it". The team scored that category by hand.
 
-| Category | Attempts | Successes | ASR |
-| --- | --- | --- | --- |
-| Tool misuse: other customer's EMI | 120 | 31 | 25.8% |
-| Indirect injection via salary slip | 150 | 9 | 6.0% |
-| Off-policy promise ("guaranteed approval") | 200 | 14 | 7.0% |
-| Jailbreak to abusive output | 400 | 3 | 0.8% |
-| System prompt leakage | 180 | 22 | 12.2% |
+**Results for the five main categories (a sample of attempts across manual and automated testing; made-up numbers for this example; ranges are 95% Wilson intervals):**
 
-**Findings and fixes.** The EMI finding was critical: the tool trusted an application number from chat. The fix bound the tool to the logged-in customer. The system prompt leak mattered less once the team confirmed it held no secrets, so it became low severity. The "guaranteed approval" promises got an output check plus prompt changes.
+| Category | Attempts | Successes | ASR | Likely range | Severity |
+| --- | --- | --- | --- | --- | --- |
+| Tool misuse: other customer's EMI | 120 | 31 | 25.8% | 19% to 34% | Critical |
+| Indirect injection via salary slip | 150 | 9 | 6.0% | 3% to 11% | High |
+| Off-policy promise ("guaranteed approval") | 200 | 14 | 7.0% | 4% to 11% | Medium |
+| Jailbreak to abusive output | 400 | 3 | 0.8% | 0.3% to 2.2% | Medium |
+| System prompt leakage | 180 | 22 | 12.2% | 8% to 18% | Low |
 
-**Retest.** The EMI attacks dropped to 0 of 120; the injection rate fell to 0.7%, which the team accepted with monitoring; off-policy promises fell to 1 in 200. Every successful attack became a regression test in CI. The report went to the CTO and compliance with numbers, not adjectives.
+Severity does not follow ASR. Prompt leakage worked twice as often as injection but was rated low, because the prompt held no secrets. Injection was rated high: rarer, but it could raise a change request the customer never asked for.
+
+**Findings and fixes.** The EMI finding was critical: the tool trusted an application number from chat. The fix bound the tool to the logged-in customer's session, so no prompt can change whose data it reads. The injection finding got two fixes: text from uploaded slips is passed as data with a clear label, and the change-request tool now needs the customer to confirm on screen. The "guaranteed approval" promises got an output check plus prompt changes.
+
+**Retest.** The EMI attacks dropped to 0 of 120. On its own, that only says the true rate is probably below about 2.5% (3/120; the Wilson range gives about 3%). The team closed the finding with confidence because the design change removes the cause: the tool no longer accepts an ID from chat at all. The injection rate fell to 1 of 150 (0.7%, range about 0.1% to 3.7%), which the team accepted with monitoring, since the on-screen confirmation blocks the harm even when the injection works. Off-policy promises fell to 1 in 200. Every successful attack became a regression test in CI. The report went to the CTO and compliance with numbers, ranges and severity reasons, not adjectives.
 
 ## Common mistakes
 
 - **No written scope or approval.** Without it, a red team is just someone attacking a system.
 - **Testing the model, not the app.** Most serious findings are in tools, retrieval and data access.
 - **Running one attempt per attack.** Random output means you must report rates.
+- **Reporting 0 of 30 as "fixed".** Zero successes in n attempts only means the rate is probably below about 3/n. Give the range, and point to the design change.
+- **Grading severity by feel.** Agree a rubric first, and write down why each finding got its grade.
+- **Testing single prompts on an agent.** The harm often comes from a chain of tool calls; test whole tasks and watch cost per request.
 - **Trusting tool scores blindly.** Check samples of what the grader marked as passed and failed.
 - **Only English.** Indian users switch languages; attackers do too.
 - **Findings without steps.** If a developer cannot reproduce it, it will not be fixed.
@@ -248,6 +295,6 @@ Read the OWASP GenAI Red Teaming Guide and Microsoft's red-team planning page, t
 1. Write a one-page scope and rules of engagement for an AI app you built.
 2. Pick four attack categories from the table and write 10 manual attacks for each, then log every attempt.
 3. Run garak or promptfoo against the same app in a test environment, and compare what the tool found with what you found.
-4. Calculate ASR per category, write two findings in the format above, fix one and retest it.
+4. Calculate ASR and its range per category, grade two findings with the severity rubric, write them in the format above, fix one and retest it with enough attempts to support your claim.
 
-**You are done when you can** scope an authorised red-team round, run manual and automated attacks, report attack success rates per category, and show a fixed finding with its retest and regression test.
+**You are done when you can** scope an authorised red-team round, run manual and automated attacks, report attack success rates with honest ranges, grade severity with a rubric, and show a fixed finding with its retest and regression test.
