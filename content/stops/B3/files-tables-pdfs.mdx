@@ -20,29 +20,29 @@ flashcards:
   - q: "What is document parsing?"
     a: "Getting reliable text and numbers out of real files such as CSV, Excel, JSON and PDFs. It is the first real task on most AI projects."
   - q: "Why do Tamil or Hindi names come out garbled in a CSV?"
-    a: "The file was read with the wrong encoding, usually UTF-8 text decoded as cp1252 or Latin-1. Read it as utf-8, or utf-8-sig if it starts with an Excel byte-order mark. cp1252 cannot hold Indian scripts."
+    a: "UTF-8 text was decoded with a one-byte encoding. Latin-1 garbles it silently; cp1252 usually crashes with a UnicodeDecodeError. Read it as utf-8, or utf-8-sig if Excel added a byte-order mark."
   - q: "How do you keep leading zeros in branch codes and item codes?"
     a: "Read those columns as text, for example with dtype=str in pandas, instead of letting pandas turn them into numbers."
   - q: "How do you read Indian dates like 05/11/2026 correctly?"
-    a: "Parse with dayfirst=True, so it means 5 November, not 11 May."
+    a: "Give the format: pd.to_datetime(col, format='%d/%m/%Y', errors='coerce'), then count the rows that became NaT. 05/11/2026 is then 5 November. dayfirst=True is only a hint."
   - q: "What does pd.json_normalize do?"
     a: "Flattens a list of nested JSON records into a table, with dotted column names for nested fields."
-  - q: "Why can a PDF return no text at all?"
-    a: "It is probably a scan: the pages are images, not text. You need OCR to read it."
-  - q: "What is OCR?"
-    a: "Optical character recognition: turning images of text into actual text, with tools like Tesseract or a cloud document service."
+  - q: "Why can a PDF, or one page of it, return no text at all?"
+    a: "That page is probably a scan: an image, not text. Check characters on every page, not per file, and send only the near-empty pages to OCR."
+  - q: "Why can a digital Hindi PDF extract as Latin gibberish?"
+    a: "It uses a legacy non-Unicode font such as Kruti Dev, which draws Devanagari shapes on ordinary Latin letter codes. Detect it by counting characters in the expected Unicode script block; fix it with a converter or OCR."
   - q: "Why record the page number with every piece of extracted text?"
     a: "So answers can cite their source, and so you can find and debug a wrong answer later."
 exercise:
   title: "Diagnose the client's folder"
-  setup: "A cooperative bank in Thrissur sends a folder for an assistant project: (1) members.csv, where Malayalam names show as 'à´°à´¾à´®àµ', (2) the same file where branch codes like '0042' appear as 42, (3) loans.xlsx with two banner rows above the header and amounts like '2,50,000', (4) 60 circular PDFs, of which 9 return almost no text, (5) a rates PDF where the interest table comes out as one long jumbled line."
+  setup: "A cooperative bank in Thrissur sends a folder for an assistant project: (1) members.csv, where Malayalam names show as 'à´°à´¾à´®àµ', (2) the same file where branch codes like '0042' appear as 42, (3) loans.xlsx with two banner rows above the header and amounts like '2,50,000', (4) 60 circular PDFs: 9 return almost no text, and 5 digital ones end with a few scanned annexure pages, (5) a rates PDF where the interest table comes out as one long jumbled line."
   questions:
     - q: "What is wrong with (1), and the first fix to try?"
-      a: "The encoding. Those characters are UTF-8 bytes decoded as cp1252. Read the file with encoding='utf-8', or 'utf-8-sig' if it starts with an Excel byte-order mark."
+      a: "The encoding. Those are UTF-8 bytes decoded as Latin-1 (or opened in Excel, which guessed wrong). Read the file with encoding='utf-8', or 'utf-8-sig' if it starts with a byte-order mark."
     - q: "How do you fix (2) and (3)?"
-      a: "Read branch codes as text with dtype. For the Excel file, skip the two banner rows and remove commas from amounts before converting to numbers."
-    - q: "What are the 9 PDFs in (4), and what do you do?"
-      a: "Probably scanned circulars. Detect them by characters per page, run OCR with the Malayalam language pack, and spot-check against the images."
+      a: "Read branch codes as text with dtype. For the Excel file, skip the two banner rows, remove commas from amounts before converting, and check totals against the client's figure."
+    - q: "What are the near-empty pages in (4), and what do you do?"
+      a: "Scanned pages. Check characters on every page, not per file, so the annexures are caught too. OCR only those pages with the Malayalam pack, keep page numbers, and spot-check."
     - q: "How do you handle the table in (5)?"
       a: "Use a table-aware tool such as pdfplumber or Camelot, or a vision-capable model, then check a few rows against the PDF."
 code_task:
@@ -71,7 +71,7 @@ code_task:
     assert list(df.columns) == ["item_code", "name", "price", "updated"], "The columns should be item_code, name, price and updated. Skip the banner row with skiprows=1."
     assert df["item_code"].tolist() == ["000412", "001250", "000087"], "item_code lost its leading zeros. Read it as text with dtype={\"item_code\": str}."
     assert pd.api.types.is_numeric_dtype(df["price"]) and abs(df["price"].sum() - 3382.5) < 0.01, "price should be numbers that add up to 3382.5. Remove the commas, then convert with pd.to_numeric (or use thousands=\",\" in read_csv)."
-    assert pd.api.types.is_datetime64_any_dtype(df["updated"]) and df["updated"].dt.month.tolist() == [11, 10, 11], "updated should be real dates read day first: 05/11/2026 is 5 November. Use pd.to_datetime(..., dayfirst=True)."
+    assert pd.api.types.is_datetime64_any_dtype(df["updated"]) and df["updated"].dt.month.tolist() == [11, 10, 11], "updated should be real dates read day first: 05/11/2026 is 5 November. Use pd.to_datetime(..., format=\"%d/%m/%Y\")."
   solution: |
     import io
 
@@ -86,7 +86,7 @@ code_task:
 
     df = pd.read_csv(io.StringIO(CSV), skiprows=1, dtype={"item_code": str, "price": str})
     df["price"] = pd.to_numeric(df["price"].str.replace(",", ""))
-    df["updated"] = pd.to_datetime(df["updated"], dayfirst=True)
+    df["updated"] = pd.to_datetime(df["updated"], format="%d/%m/%Y")
 
     print(df)
     print(df.dtypes)
@@ -95,7 +95,7 @@ ask:
   - "How do I extract tables from a PDF?"
   - "When do I need OCR?"
 explain_in_interview:
-  answer: "Document parsing is getting reliable text and numbers out of the messy files clients actually send: Excel, CSV, JSON and PDFs. With pandas I set options instead of trusting defaults: the right encoding for Tamil or Hindi names, text types so codes keep leading zeros, and dayfirst for Indian dates. I flatten nested JSON with json_normalize. For PDFs I use pypdf or pdfplumber, and if a PDF returns no text at all, it is a scan and needs OCR. For example, a hospital chain's pharmacy price list must load correctly before feeding an assistant. The limit is PDF tables, which often need a table-aware tool or a vision-capable model."
+  answer: "Document parsing is getting reliable text and numbers out of the messy files clients actually send: Excel, CSV, JSON and PDFs. With pandas I set options instead of trusting defaults: the right encoding for Tamil or Hindi names, text types so codes keep leading zeros, and an explicit day-first date format. I flatten nested JSON with json_normalize. For PDFs I use pypdf or pdfplumber and check characters on every page: near-empty pages are scans and go to OCR. For example, a hospital chain's pharmacy price list must load correctly before feeding an assistant. The limit is PDF tables, which often need a table-aware tool or a vision-capable model."
   follow_up: "Why do you record the page number with every piece of text you extract?"
   follow_up_answer: "Because citations and debugging depend on it. When an assistant answers from a document, it can point the user to the exact page, and when an answer is wrong, you can go straight to the source page to check what was extracted."
 drafted_with_ai: true
@@ -105,7 +105,9 @@ reviewed_on: 2026-10-27
 
 ## What it is
 
-Clients rarely hand you a clean database. They send a shared folder: Excel sheets with merged headers, CSVs exported from an old billing system, JSON from a vendor's API, and hundreds of PDFs, some digital and some scanned. Getting reliable text and numbers out of these is called **document parsing**, and it is the first real task on most AI projects. If this step is wrong, every answer built on it is wrong too.
+Clients rarely hand you a clean database. They send a shared folder: Excel sheets with merged headers, CSVs exported from an old billing system, JSON from a vendor's API, and hundreds of PDFs, some digital, some scanned and some both. Getting reliable text and numbers out of these is called **document parsing**, and it is the first real task on most AI projects. If this step is wrong, every answer built on it is wrong too, and nobody notices until a customer does.
+
+The hard part is that most failures are **silent**. A wrong encoding does not crash; it turns names into junk. A scanned page does not raise an error; it returns an empty string. A table does not refuse to load; it comes out as one jumbled line. So the skill is less about knowing the library calls and more about knowing what can go wrong and checking for it.
 
 The work splits by file type:
 
@@ -113,20 +115,22 @@ The work splits by file type:
 | --- | --- | --- |
 | **CSV and Excel** | Encodings, lost leading zeros, Indian number and date formats, banner rows | pandas |
 | **JSON** | Deep nesting, lists inside records | `json`, `pd.json_normalize` |
-| **Digital PDF** | Columns interleave, headers and footers repeat, words split | pypdf, pdfplumber |
-| **Scanned PDF** | No text at all, only images | OCR, such as Tesseract or a cloud service |
-| **PDF tables** | Table comes out as a jumbled line | pdfplumber, Camelot, or a vision-capable model |
+| **Digital PDF** | Columns interleave, headers and footers repeat, legacy Indian fonts | pypdf, pdfplumber |
+| **Scanned PDF or page** | No text at all, only images | OCR, such as Tesseract or a cloud service |
+| **PDF tables** | Table comes out as a jumbled line | pdfplumber, Camelot, a layout-aware parser or a vision-capable model |
 
 ```flow
-Client folder -[.csv or .xlsx]-> pandas with explicit options -> A clean table
-Client folder -[.json]-> json + json_normalize -> A flat table
-Client folder -[.pdf]-> Extract text per page
-Extract text per page -[enough text]-> Keep it, with page numbers
-Extract text per page -[almost none]-> OCR -> Spot-check
-Extract text per page -[has tables]-> A table tool -> Check the rows
+title: From client folder to clean, cited text
+Client folder -[.csv or .xlsx]-> pandas with explicit options -> Count and sample
+Client folder -[.json]-> json_normalize -> Count and sample
+Client folder -[.pdf]-> Extract text page by page
+Extract text page by page -[enough text, right script]-> Keep it with file and page
+Extract text page by page -[almost none]-> OCR that page -> Spot-check
+Extract text page by page -[wrong script]-> Legacy font, convert or OCR
+Extract text page by page -[has tables]-> Table tool -> Check rows
 ```
 
-This lesson follows a hospital chain in Madurai whose policies and pharmacy price list must feed an assistant. By the end you will load messy tables correctly and detect which PDFs need OCR.
+This lesson follows a hospital chain in Madurai whose policies and pharmacy price list must feed an assistant. By the end you will load messy tables correctly, route each PDF page to the right path, and prove with simple checks that nothing was lost.
 
 ## How it works
 
@@ -136,86 +140,135 @@ This lesson follows a hospital chain in Madurai whose policies and pharmacy pric
 
 | Problem | Option |
 | --- | --- |
-| Tamil or Hindi names come out garbled | `encoding="utf-8"`, or `"utf-8-sig"` for an Excel byte-order mark. Garbling usually means UTF-8 was read as `cp1252`, which cannot hold Indian scripts |
-| Item codes, branch codes and landline numbers lose leading zeros | `dtype={"item_code": str}` for id-like columns |
-| Dates like 05/11/2026 | `parse_dates` with `dayfirst=True` |
-| Banner rows above the header | `skiprows` |
+| Tamil, Hindi or Malayalam names garbled | `encoding="utf-8"`, or `"utf-8-sig"` when Excel added a byte-order mark |
+| Item codes, branch codes, PIN codes lose leading zeros | `dtype={"item_code": str}` for every id-like column |
+| Amounts like "1,25,000" load as text | `thousands=","` in `read_csv`, or remove commas then `pd.to_numeric` |
+| Dates like 05/11/2026 | `pd.to_datetime(col, format="%d/%m/%Y", errors="coerce")` |
+| Banner rows above the header | `skiprows=2` |
 | Broken rows crash the load | `on_bad_lines="warn"` to see them |
+| File too big for memory | `chunksize=100_000`, then process one piece at a time |
 
-Indian number formats such as "1,25,000" need the commas removed before converting to numbers.
+**Encodings, properly.** Indian scripts take three bytes per letter in UTF-8. If you decode those bytes with a one-byte encoding, each letter becomes three Latin-1 characters (some of them invisible), so "രാമു" (Ramu) turns into "à´°à´¾à´®àµ". Look for runs of "à´", "à®" or "à¤": that pattern is the fingerprint of UTF-8 read the wrong way. Two details matter in Python. `encoding="latin-1"` never fails, so it garbles silently. `encoding="cp1252"` usually crashes with a `UnicodeDecodeError`, because some UTF-8 bytes have no meaning in cp1252. So when someone "fixed" a crash by switching to Latin-1, suspect garbled names next.
+
+**Excel is often the culprit, not the file.** If Excel shows junk but Python reads the file fine with UTF-8, the file is fine: Excel guessed the encoding. The danger is when a person then saves it back from Excel, which can change its encoding for good. When you send a CSV to Excel users, write it with `df.to_csv("out.csv", index=False, encoding="utf-8-sig")`. The byte-order mark tells Excel the file is UTF-8.
+
+**Dates: give the format, then count failures.** `dayfirst=True` is only a hint, and pandas may still guess. An explicit `format="%d/%m/%Y"` reads 05/11/2026 as 5 November, and `errors="coerce"` turns anything that does not match into `NaT` (pandas' missing date). Then `df["date"].isna().sum()` tells you how many rows were in a different format, such as 2026-11-12 typed by another branch. Zero is the goal; a few hundred means you need a second pass.
 
 ### Excel quirks
 
-Excel files add their own surprises. A workbook can hold several sheets: read one with `sheet_name="Rates"` or all of them with `sheet_name=None`, which gives a dictionary of tables. Merged header cells come out as one filled cell and several empty ones, so rebuild the header by hand or with `header=[0, 1]` for two header rows. Hidden rows and columns are still read, and formulas arrive as their last saved values, not as formulas. When in doubt, open the file and look at it before you write any code.
+A workbook can hold several sheets: read one with `sheet_name="Rates"`, or all of them with `sheet_name=None`, which gives a dictionary of tables. Merged header cells come out as one filled cell and several empty ones, so rebuild the header by hand or use `header=[0, 1]` for two header rows. Hidden rows and columns are still read. Formulas arrive as their last saved values, not as formulas, so a sheet nobody recalculated can carry stale numbers. Open the file and look before you write code.
 
 ### JSON
 
-`json.load` gives nested dictionaries and lists. `pd.json_normalize` flattens a list of records into a table, with dotted column names such as `customer.city` for nested fields.
+`json.load` gives nested dictionaries and lists. `pd.json_normalize` flattens a list of records into a table, with dotted column names such as `customer.city` for nested fields. When each record holds a list, such as an order with several items, pass `record_path="items"` and `meta=["order_id"]` to get one row per item that still knows its order.
 
 ### PDFs
 
-A PDF is a set of drawing instructions, not a document with paragraphs. Libraries such as pypdf or pdfplumber recover text from digital PDFs, but columns may interleave, headers and footers repeat on every page, and words can split oddly.
+A PDF is a set of drawing instructions ("put this glyph at this position"), not a document with paragraphs. Text libraries rebuild the text from those instructions, which is why columns can interleave and words can split. Four page types need different handling:
 
-A PDF that returns **no text at all** is probably a scan: it holds only images, so you need **OCR** (optical character recognition). For Indian languages, install the right OCR language pack. Tables need a table-aware tool or a vision-capable model.
+| What you see | What is happening | Detect it | Fix |
+| --- | --- | --- | --- |
+| Clean text | Digital page | Plenty of characters in the expected script | Keep, strip repeated headers and footers |
+| Almost no text | Scanned page: an image | Under about 200 characters on that page | OCR that page with the right language pack |
+| Latin gibberish where Hindi should be | Legacy non-Unicode font, such as Kruti Dev | Zero characters in the expected Unicode block | Font-conversion tool, or OCR the page |
+| Table as one long line | Layout lost | Numbers run together | Table-aware tool, then check rows |
 
-Always record the **page number** with every piece of text. Citations and debugging later depend on it.
+The legacy-font case catches many teams. Before Unicode was common, many Indian government and bank documents were typed in fonts that draw Devanagari shapes on top of ordinary Latin letter codes. On screen the PDF looks perfect. Extracted, it is a string of Latin letters and symbols, and a characters-per-page check passes it as fine. The only reliable test is the script itself: Devanagari letters sit in the Unicode block U+0900 to U+097F, Tamil in U+0B80 to U+0BFF and Malayalam in U+0D00 to U+0D7F. A page that should be Hindi with zero Devanagari characters is wrong, however much text it has. Converters exist, but the mapping is not one to one (vowel signs are stored in a different order), so spot-check their output or OCR the page instead.
+
+Always check **per page, not per file**. Real circulars are often a digital letter with a scanned annexure at the end. A per-file average hides those pages, and their content silently disappears.
+
+Always record the **file name and page number** with every piece of text. Citations and debugging depend on it.
+
+### Choosing a parser
+
+| Option | Good for | Watch out for |
+| --- | --- | --- |
+| pypdf or pdfplumber | Free, local, simple; pdfplumber also finds tables and word positions | No OCR; complex layouts come out jumbled |
+| PyMuPDF and PyMuPDF4LLM | Text and Markdown output aimed at AI pipelines | AGPL licence: closed commercial use needs a paid licence from Artifex |
+| Docling (open source from IBM Research, MIT licence) | Layout-aware conversion to Markdown or JSON, tables kept as tables, runs on your own machine, OCR available | Heavier install; it downloads and runs layout models |
+| Cloud document service or vision-capable model | Hard scans, handwriting, complex tables | Per-page cost, and documents leave the client's systems |
+
+A sensible default: start with pypdf or pdfplumber, move the hard pages (scans, tables) to a layout-aware parser, and use a cloud service only for what still fails. Before sending any client document to a cloud service, ask the client in writing whether it may leave their systems. Ask especially for bank statements, patient records and identity documents.
 
 ### Checks
 
-After every extraction, count and compare: rows in versus rows out, pages with no text, totals that should match. Then print five random samples and read them. Five minutes of reading finds problems no count will.
+After every extraction, count, compare and read. Three lines catch most problems:
+
+```python
+assert len(df) == 4812, f"expected 4,812 rows, got {len(df)}"   # the client's row count
+print(df["price"].isna().sum(), "prices did not convert")         # should be 0
+print(df.sample(5, random_state=1))                               # read these yourself
+```
+
+For PDFs, the equivalents are: pages in versus pages kept plus pages sent to OCR, and five random pages read side by side with the original. Five minutes of reading finds problems no count will.
 
 ## A worked example
 
-A hospital chain in Madurai wants an assistant over its policies and its pharmacy price list. They send a ZIP file.
+A hospital chain in Madurai wants an assistant over its policies and its pharmacy price list. They send a ZIP file. The counts below are illustrative, but the problems are the ones real folders have.
 
-**The price list CSV.** Tamil drug names come out garbled, because the old loading script set `encoding="cp1252"`. The file is really UTF-8 with a byte-order mark added by Excel, so `encoding="utf-8-sig"` fixes it. Item codes like "000412" lost their zeros; `dtype={"item_code": str}` keeps them. Prices such as "1,250.00" become numbers after removing commas.
+**The price list CSV.** The old loading script used `encoding="latin-1"` (someone had switched from cp1252 to stop a crash), so Tamil drug names were junk. The file is UTF-8 with a byte-order mark added by Excel, so `encoding="utf-8-sig"` fixes it. Item codes like "000412" lost their zeros; `dtype={"item_code": str}` keeps them. Prices such as "1,250.00" become numbers with `thousands=","`. The client says the list has 4,812 rows, and the assert above confirms it.
 
-**The policy PDFs.** Of 140 PDFs, pypdf extracts text from 122. A quick check flags the 18 that return almost nothing:
+**The policy PDFs.** Suppose there are 140 PDFs with 2,400 pages. This loop checks every page and keeps page numbers on both paths:
 
 ```python
+import re
 from pathlib import Path
 from pypdf import PdfReader
 
-pdfs = sorted(Path("policies").glob("*.pdf"))
-needs_ocr, records = [], []
+TAMIL = re.compile(r"[஀-௿]")   # the Tamil Unicode block
+MIN_CHARS = 200                          # a starting point; tune it on your files
 
-for path in pdfs:
-    reader = PdfReader(path)
-    pages = [p.extract_text() or "" for p in reader.pages]
-    chars = sum(len(p) for p in pages)
-    if chars < 200 * len(pages):
-        needs_ocr.append(path)       # probably scanned
-    else:
-        for n, text in enumerate(pages, 1):
-            records.append({"file": path.name, "page": n, "text": text})
+records, ocr_queue = [], []
+for path in sorted(Path("policies").glob("*.pdf")):
+    for n, page in enumerate(PdfReader(path).pages, start=1):
+        text = page.extract_text() or ""
+        if len(text.strip()) < MIN_CHARS:
+            ocr_queue.append({"file": path.name, "page": n})   # this page only
+        else:
+            records.append({"file": path.name, "page": n, "text": text,
+                            "tamil_chars": len(TAMIL.findall(text))})
 ```
 
-The 18 are scanned circulars. OCR reads them, and a spot-check of three against the images shows the Tamil headers are wrong until the Tamil OCR language pack is added.
+Zero Tamil characters is normal on an English page, so the script check needs to know which files should be Tamil. The client's file index lists them:
 
-| Item | Count | Problem | Fix |
+```python
+tamil_files = set(index.loc[index["language"] == "Tamil", "file"])
+suspect = [r for r in records
+           if r["file"] in tamil_files and r["tamil_chars"] == 0]
+```
+
+The results:
+
+| Group | Pages | Problem | Fix |
 | --- | --- | --- | --- |
-| Price list rows | 4,812 | Garbled names, lost zeros, text prices | `utf-8-sig`, `dtype=str`, remove commas |
-| Digital PDFs | 122 | Repeated headers and footers | Strip lines that repeat on most pages |
-| Scanned PDFs | 18 | No text | OCR with English and Tamil packs |
-| Pages that still failed | 6 | Faint photocopies | Listed for the client to resend |
+| Digital pages | 2,086 | Hospital name and page footer on every page | Strip lines that repeat on most pages |
+| Fully scanned circulars (18 files) | 230 | No text | OCR with English and Tamil packs |
+| Scanned annexures inside 4 digital files | 20 | No text; a per-file check would have missed them | OCR those pages only |
+| Tamil circulars in a legacy font (9 files) | 64 | Latin gibberish, high character count | OCR, because converter output failed spot-checks |
+| Pages that still failed after OCR | 6 | Faint photocopies | Listed for the client to resend |
 
-The notes for the client list exactly which files needed OCR and which pages failed, so nobody is surprised when an answer about one faint circular is weaker.
+Check that it adds up: 2,086 + 230 + 20 + 64 = 2,400 pages, so nothing was dropped. The 6 failed pages are part of the OCR groups. A spot-check of three OCR pages against the images showed Tamil headers were wrong until the Tamil language pack was added, which is why spot-checks come before you index anything.
+
+The notes for the client list exactly which files and pages needed OCR and which failed, so nobody is surprised when an answer about one faint circular is weaker.
 
 ## Common mistakes
 
-- **Trusting defaults.** pandas guesses types and will turn item codes like 000412 into numbers, dropping the leading zeros. Set types for id-like columns.
-- **Ignoring encodings.** Garbled names in Indian scripts nearly always mean the wrong encoding, not a broken file.
-- **Assuming every PDF has text.** Scans return empty strings silently. Measure characters per page.
-- **Losing the page number.** Without it you cannot cite a source or debug a wrong answer.
-- **Reading dates month-first.** 05/11/2026 is 5 November in India; set `dayfirst=True`.
-- **Never reading the output.** Counts miss problems that five random samples reveal.
+- **Trusting defaults.** pandas guesses types and turns 000412 into 412. Set `dtype=str` for every id-like column.
+- **"Fixing" an encoding crash with Latin-1.** It stops the error and silently garbles every Indian name. Find the real encoding, usually UTF-8.
+- **Blaming the file for what Excel shows.** If Python reads it with UTF-8, the file is fine. Write CSVs for Excel users with `utf-8-sig`.
+- **Letting pandas guess dates.** Give the format, use `errors="coerce"`, and count the `NaT` rows.
+- **Checking scans per file.** A digital letter with a scanned annexure passes a per-file check and loses its last pages. Check every page.
+- **Counting characters but not checking the script.** Legacy-font pages have plenty of characters and no real Hindi or Tamil in them.
+- **Sending client documents to a cloud service without asking.** Get written permission first, especially for financial or medical files.
+- **Losing the page number, or never reading the output.** Without page numbers you cannot cite or debug; without reading samples you miss what counts hide.
 
 ## Practice
 
 Read the pandas IO page sections on CSV and Excel, linked below, and pypdf's text extraction page.
 
-1. **A messy CSV.** Make one yourself: a banner row, Indian-format numbers, dates like 05/11/2026, an item-code column with leading zeros and a Tamil or Hindi name column saved with a byte-order mark. Load it correctly.
-2. **Three PDFs.** Download a digital government circular, a scanned one and one with a table. Extract text with page numbers, and detect the scanned one automatically.
-3. **A report.** Write a short report: files, pages, pages with no text, and what you would do about each.
+1. **A messy CSV.** Make one yourself: a banner row, Indian-format amounts, dates like 05/11/2026 with two rows in 2026-11-12 format, an item-code column with leading zeros, and a Tamil or Hindi name column saved with a byte-order mark. Load it correctly, count the `NaT` dates, and write it back with `utf-8-sig` so it opens cleanly in Excel.
+2. **Three PDFs.** Download a digital government circular, a scanned one and one with a table. Extract text page by page with page numbers, and route near-empty pages to an OCR list automatically.
+3. **A script check.** Find an older state-government Hindi PDF and count Devanagari characters per page. If the count is zero on a page that looks Hindi, you have found a legacy font.
+4. **A report.** Write a short report: files, pages, pages kept, pages sent to OCR, suspect pages, and what you would do about each. Make the page counts add up.
 
-**You are done when you can** explain why a PDF can return empty text, and load a CSV that keeps leading zeros and reads Indian dates the right way round.
+**You are done when you can** explain why a page can return empty text or Latin gibberish, route each page to the right fix, and load a CSV that keeps leading zeros, reads Indian dates the right way round and proves its row count.
