@@ -36,3 +36,5 @@ Reviewed on 2026-11-02 for unsafe scripts: the five shell scripts only check too
 shadcn setup) or report whether optional API keys are set, without printing them. Licences are
 each project's own; check the source repository before reusing any of their files in the site.
 Some scripts write working files to `.taste-skill/`, which is git-ignored.
+
+Short-form video skills (ig-*, remotion-*, short-form-video, caption-animation) were copied from the Zaiphr repository on 2026-12-04 for the Instagram reels pipeline in `marketing/reels/`. Sources and licences: `THIRD_PARTY.md`.

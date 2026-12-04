@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Reels studio: its own Remotion project with its own lint (marketing/reels/studio).
+    "marketing/**",
     // Third-party Claude Code skills, reviewed but not our code.
     ".claude/**",
     ".taste-skill/**",
