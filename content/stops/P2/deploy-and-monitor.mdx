@@ -16,7 +16,7 @@ format: deep
 key_terms: [monitoring, observability, latency, online-evaluation]
 check:
   type: project
-  brief: "Deploy one of your LLM apps and share its link, plus a link to a short report or dashboard with a week of latency, cost, error and feedback numbers."
+  brief: "Deploy one of your LLM apps, run it for seven days and share its link plus a short report. To pass, show: (1) a live HTTPS link with the API key only on the server; (2) one log line per request with latency, tokens, cost, model and prompt version; (3) seven days of requests, p50 and p95 latency, error rate, daily cost and feedback rate; (4) at least one alert configured, with a note on whether it fired; (5) one change you made because of the data, with before and after numbers."
 flashcards:
   - q: "What four kinds of signal does LLM app monitoring cover?"
     a: "Errors, latency, cost, and quality."
@@ -117,119 +117,168 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-Deploying an LLM app means putting it online where real users can reach it reliably. Monitoring means watching how it behaves once there. For LLM apps, monitoring covers four kinds of signal:
+Deploying an LLM app means putting it online where real users can reach it reliably. Monitoring means watching how it behaves once it is there. For LLM apps, monitoring covers four kinds of signal:
 
 - **Errors**: failed requests, provider errors, timeouts.
-- **Latency**: how long users wait, especially time to first token.
+- **Latency**: how long users wait, especially for the first words of a reply.
 - **Cost**: tokens and money per request, per user and per day.
 - **Quality**: whether answers are still good, from user feedback, automatic checks and sampled review.
 
+The first three are easy to measure; the fourth matters most. A fast, cheap, error-free answer can still be wrong.
+
 ```flow
-Users -[HTTPS]-> Container on a managed service, Indian region | key from secret settings, a /health endpoint
-Container on a managed service, Indian region -> Model API
-Container on a managed service, Indian region -> Every request logged | id, user, latency, tokens, cost, model, prompt version, rating
-Every request logged -> Daily dashboard | requests, error rate, p95 latency, cost per day, thumbs-up rate
-Daily dashboard -> Alerts | errors over 2%, cost over ₹150 a day, app down
-Daily dashboard -[weekly]-> Read 20 real conversations -> Fix -> Test env + evals -> Small release -> All users
+Users -[HTTPS]-> Cloud Run in Mumbai | key from Secret Manager, a /health endpoint
+Cloud Run in Mumbai -> Guards | per-user limit, timeout, retry, fallback model
+Guards -> Model API
+Cloud Run in Mumbai -> One log line per request | id, user, latency, tokens, cost, model, version, rating
+One log line per request -> Daily report | requests, error rate, p95 latency, cost, thumbs-up rate
+Daily report -> Alerts | errors over 2%, cost over ₹150 a day, no traffic
+Daily report -[weekly]-> Read 20 real conversations -> Fix -> Canary to 10% -> All users
 ```
 
-This lesson follows Arjun, a final-year student in Coimbatore, deploying a RAG app over his college's regulations for classmates.
+This lesson follows Arjun, a final-year student in Coimbatore, who deploys a RAG app over his college's regulations for his classmates.
 
 ## How it works
 
-**Deploy simply.** For a first app, a managed platform is enough: a container on a serverless service (such as Cloud Run, Azure Container Apps or Amazon ECS Express Mode), or a web app on a platform such as Vercel, Render or Railway. Keep the API key in the platform's secret settings, set environment variables, add a health-check endpoint and enable HTTPS (usually automatic).
+### Deploy: one path from laptop to URL
 
-**Log every request** with a request id, user (or a pseudonymous id), latency, tokens, cost, model, prompt version and errors. Use a tracing tool or structured logs.
+Any managed platform works, such as Cloud Run, Azure Container Apps, Render or Railway. Here is one complete path on Google Cloud Run for a FastAPI app; the ideas carry over.
 
-**Dashboards.** A small dashboard with requests per day, error rate, p95 latency, cost per day and feedback rate. Look at it daily at first.
+**1. A small Dockerfile.** Cloud Run tells the container which port to listen on through the `PORT` variable.
 
-**Alerts.** Error rate above a threshold; cost above a daily budget; latency spikes; the app being down. Send them somewhere someone will see them.
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+CMD exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}
+```
 
-**Quality signals.**
+Add a `.dockerignore` that lists `.env`, or `COPY . .` puts your local key file inside the image for anyone who can pull it.
 
-- *User feedback*: thumbs up or down, with an optional reason.
-- *Automatic checks*: format validity, refusals, citations present, guardrail triggers.
-- *Sampled review*: read 20 real conversations a week.
-- *Online evals*: a judge scoring a sample of live answers.
+**2. Store the key as a secret, then deploy.**
 
-Quality can drop without any error: a provider updates a model, documents change, users start asking new kinds of questions.
+```bash
+printf "%s" "$ANTHROPIC_API_KEY" | gcloud secrets create anthropic-key --data-file=-
+gcloud run deploy regs-bot --source . --region asia-south1 \
+  --update-secrets=ANTHROPIC_API_KEY=anthropic-key:latest \
+  --timeout=120 --max-instances=3 --allow-unauthenticated
+```
 
-**Latency has two parts.** For a streamed reply, users feel **time to first token** (TTFT) and then **time per output token** (TPOT). Total time is roughly TTFT + TPOT × output tokens: a 1.2-second TTFT and 30 ms per token for 300 tokens is about 10 seconds in total, though the user starts reading after 1.2. People read at very roughly 100 to 150 ms per token, so faster streaming than that is barely noticed, while a slow first token always is. Report **percentiles** (p50, p95), never just the average: nine replies at 100 ms and one at 3,000 ms average 390 ms, which describes nobody.
+`--source .` builds the image from your Dockerfile. `asia-south1` is Mumbai. `--update-secrets` hands the secret to the app as an environment variable, so the key never appears in code, the image or the browser. The service's account needs the Secret Manager Secret Accessor role on that secret, or the deploy fails. `--max-instances=3` caps how far a traffic spike, or an attack, can scale your bill.
 
-**Metrics, logs and traces.** Metrics are totals that tell you something went wrong at 3:05. Logs are the individual events that tell you what happened at 3:05. A **trace** joins every step of one request (retrieval, prompt, model call, tool calls, final answer) with the time and cost of each, so you can see which step failed. Tools such as Langfuse, LangSmith, Arize Phoenix or plain OpenTelemetry collect them.
+**3. Add a cheap `/health` route** that only says the process is alive. It must not call the model, or a slow provider makes the platform restart healthy instances.
 
-**Signals from how people behave.** Users rarely press thumbs down, but their behaviour speaks: stopping a reply half-way, pressing regenerate, rephrasing the same question, or long conversations on a task that should take two turns. Track these alongside explicit ratings.
+**Three things that surprise people after the first deploy:**
 
-**Three kinds of drift.** Quality can change with no code change of yours:
+- **Cold starts.** After a quiet spell, Cloud Run can scale to zero, so the next user waits while a container starts and loads your index. `--min-instances=1` keeps one instance warm, but idle minimum instances are billed. For a student project, accept the cold start, or keep one warm during exam weeks when people actually use it.
+- **The request timeout.** Cloud Run ends any request that runs longer than its timeout, which is 300 seconds by default and can be raised to 3,600. A long agent run or a very long generation can hit it. Set it on purpose, and keep your own model deadline shorter so the user gets your message, not the platform's error.
+- **Streaming that arrives all at once.** Cloud Run can stream responses, including server-sent events. But a proxy, CDN or compression layer in front of it may hold the whole reply and release it at the end. Test streaming through the real public URL, not only on localhost. The serving AI apps lesson shows how to turn buffering off.
 
-- **Your own changes**: a prompt edit, a new document set, a different chunk size.
-- **Your users change**: new kinds of questions, a new language, longer inputs after exam results are announced.
-- **The model changes**: a provider updates or retires a model behind the same name. Pin dated model versions where offered, and re-run evals before moving.
+### Protect the app before users arrive
 
-**How good is your monitoring?** Three numbers from software operations: **time to detect** a problem, **time to resolve** it, and **change failure rate**, the share of releases that need a fix or rollback. A high change failure rate means your evals should catch more before release.
+Online, you meet rate limits at the evening peak, slow replies, outages and users with scripts. Four guards cover most of it.
 
-**A small logging wrapper.** Before buying a tool, a few lines give you most of the value. This one streams a reply, measures TTFT and total time, and writes one JSON line per request:
+- **Timeouts.** Every model call needs a limit. The SDK's `timeout` applies per attempt, not to the whole call, so also put one overall deadline around it (the serving AI apps lesson shows how).
+- **Retries with backoff.** Retry 429s and server errors a small number of times, with waits that grow and a random part (jitter). The Anthropic SDK already does this, so set `max_retries` low rather than writing a second retry loop on top.
+- **Rate limits before the model call.** Limit each user, and cap the whole app. A refused request costs you nothing; a model call always costs something.
+- **A fallback model.** If the main model keeps failing, answer with a smaller one rather than an error page. If you stream to the user, switch only before the first words have appeared, or the reply restarts mid-sentence.
+
+```python
+import collections, datetime, zoneinfo
+import anthropic
+
+client = anthropic.Anthropic(timeout=20, max_retries=1)   # per attempt; the SDK backs off with jitter
+IST = zoneinfo.ZoneInfo("Asia/Kolkata")
+DAILY_LIMIT = 50                                           # questions per user per day
+used = collections.Counter()                               # in memory: one instance only
+
+def guarded_answer(user_id, system, messages):
+    key = (user_id, datetime.datetime.now(IST).date())
+    if used[key] >= DAILY_LIMIT:
+        return "You have used today's 50 questions. Please come back tomorrow.", None
+    used[key] += 1
+    try:
+        return answer(user_id, system, messages, model="claude-sonnet-5-5")
+    except (anthropic.RateLimitError, anthropic.InternalServerError, anthropic.APIConnectionError):
+        return answer(user_id, system, messages, model="claude-haiku-5-5")
+```
+
+The counter lives in one instance's memory, so with several instances or after a restart a user can get more than 50. Past one instance, keep counts in Redis or your database. A failed first attempt is still logged, so the fallback does not hide errors from your dashboard.
+
+### Log every request
+
+Log one line per request with a request id, a pseudonymous user id, latency, tokens, cost, model, prompt version, stop reason and any error. Before buying a tool, a few lines give you most of the value. This wrapper streams a reply, measures time to first token and total time, and prints one JSON line:
 
 ```python
 import json, time, uuid
 import anthropic
 
-client = anthropic.Anthropic()
-PRICES = {"input": 2 / 1e6, "output": 10 / 1e6}       # Sonnet 5.5, USD per token, checked 3 Dec 2026
+client = anthropic.Anthropic(timeout=20, max_retries=1)
+# USD per million tokens, Anthropic pricing page, as of 4 December 2026 (Haiku: prompts up to 100,000 tokens)
+PRICES = {"claude-sonnet-5-5": (2.00, 10.00), "claude-haiku-5-5": (0.10, 0.50)}
 USD_TO_INR = 94
-VERSION = "rag-v14"                                    # prompt and code version
+VERSION = "rag-v14"                                        # prompt and code version
 
-def answer(user_id, question, system, messages):
+def answer(user_id, system, messages, model="claude-sonnet-5-5"):
     start, first, rid = time.monotonic(), None, str(uuid.uuid4())
-    record = {"id": rid, "user": user_id, "version": VERSION, "model": "claude-sonnet-5-5"}
+    record = {"id": rid, "user": user_id, "version": VERSION, "model": model}
     try:
-        with client.messages.stream(model=record["model"], max_tokens=600,
+        with client.messages.stream(model=model, max_tokens=2000,
                                     system=system, messages=messages) as stream:
             parts = []
             for text in stream.text_stream:
                 first = first or time.monotonic()
                 parts.append(text)
             final = stream.get_final_message()
-        u = final.usage
+        u, (p_in, p_out) = final.usage, PRICES[model]
         record |= {"ok": True, "stop": final.stop_reason,
                    "in": u.input_tokens, "out": u.output_tokens,
-                   "cost_inr": round((u.input_tokens * PRICES["input"] + u.output_tokens * PRICES["output"]) * USD_TO_INR, 3)}
+                   "cost_inr": round((u.input_tokens * p_in + u.output_tokens * p_out) / 1e6 * USD_TO_INR, 3)}
         return "".join(parts), rid
     except anthropic.APIError as err:
-        record |= {"ok": False, "error": type(err).__name__}
+        record |= {"ok": False, "stop": None, "cost_inr": 0.0, "error": type(err).__name__}
         raise
     finally:
         now = time.monotonic()
         record |= {"ttft_ms": round(((first or now) - start) * 1000), "total_ms": round((now - start) * 1000)}
-        with open("requests.jsonl", "a") as f:
-            f.write(json.dumps(record) + "\n")
+        print(json.dumps(record), flush=True)
 ```
 
-The question and answer text are left out on purpose; see the privacy note below. A daily job reads the file and checks the thresholds:
+It prints rather than writing a file: on Cloud Run, printed lines go to Cloud Logging, while files inside the container vanish when the instance stops. The question and answer text are left out; see the privacy note below.
+
+### A daily report that works on the bad day
+
+Export a day's lines to `requests.jsonl` and run a job over them. It must work when everything fails, the day you need it most:
 
 ```python
 import json, statistics
 
 def daily_report(path="requests.jsonl", cost_limit_inr=150, error_limit=0.02):
-    rows = [json.loads(line) for line in open(path)]
+    try:
+        rows = [json.loads(line) for line in open(path) if line.strip()]
+    except FileNotFoundError:
+        rows = []
+    if not rows:
+        return {"requests": 0, "alerts": ["no traffic: is the app up?"]}
     ok = [r for r in rows if r["ok"]]
-    p95 = statistics.quantiles([r["total_ms"] for r in ok], n=20)[-1]
     errors = 1 - len(ok) / len(rows)
     cost = sum(r["cost_inr"] for r in ok)
+    times = [r["total_ms"] for r in ok]
+    p95 = statistics.quantiles(times, n=20, method="inclusive")[-1] if len(times) >= 2 else None
     alerts = [msg for bad, msg in [
         (errors > error_limit, f"error rate {errors:.1%}"),
         (cost > cost_limit_inr, f"cost ₹{cost:.0f}"),
         (any(r["stop"] == "max_tokens" for r in ok), "some replies were cut off"),
     ] if bad]
-    return {"requests": len(rows), "p95_ms": round(p95), "errors": f"{errors:.1%}",
+    return {"requests": len(rows), "p95_ms": p95 and round(p95), "errors": round(errors, 3),
             "cost_inr": round(cost), "alerts": alerts}
 ```
 
-**Privacy in logs.** Full prompts and replies make debugging much easier, but they are personal data. Under India's Digital Personal Data Protection Act, say in your privacy notice what you keep and why, keep it only as long as needed, mask phone numbers, email addresses and ID numbers, and limit who can read the logs. Many teams log metadata for every request and full text for a small, consented, masked sample.
+An empty file raises a "no traffic" alert instead of dividing by zero, and a day with fewer than two successful replies reports errors without a p95. Send the alerts to a place someone reads, such as a Telegram or email message, not a log nobody opens.
 
-**Release safely.** Deploy changes to a test environment first, run your evals, then release, ideally to a small share of users before everyone. Keep the previous version ready to roll back.
-
-**Signals and what they tell you:**
+### What to watch, and when to worry
 
 | Signal | Example threshold | What a breach suggests |
 | --- | --- | --- |
@@ -237,68 +286,103 @@ def daily_report(path="requests.jsonl", cost_limit_inr=150, error_limit=0.02):
 | p95 latency | Above 8 seconds | Slow retrieval, long outputs, provider slowness |
 | Cost per day | Above ₹150 | A heavy user, a script, a loop |
 | Thumbs-down rate | Doubles in a week | Missing documents, a prompt change, new questions |
-| Refusal rate | Jumps for one topic | Documents not indexed |
+| Refusal or "not found" rate | Jumps for one topic | Documents not indexed |
+| Requests | Zero for an hour in the day | App down, broken deploy, expired key |
 
-**A weekly review in twenty minutes.** Open the dashboard and compare with last week. Read the ten most recent thumbs-down conversations and ten random ones. Write one line per conversation on what went wrong, if anything. Pick the most common cause and fix it. This small habit catches most quality problems weeks before anyone complains loudly.
+These are starting points. Set yours from your first week's normal values, and if an alert fires without a real problem, raise it or delete it: an alert that fires daily trains everyone to ignore it.
 
-**Rolling back.** Keep the previous container image tagged and ready. A rollback should be one command or one click on the platform, tested once before launch. Record the version in every log line, so after a rollback you can confirm the old version is serving traffic.
+**Latency has two parts.** For a streamed reply, users feel the **time to first token** (TTFT) and then the **time per output token** (TPOT). Total time is roughly TTFT + TPOT × output tokens. For example, a 1.2-second TTFT and 30 ms per token for 300 tokens is about 10 seconds in total, but the user starts reading after 1.2 seconds. Most people read more slowly than a model streams, so a slow first token hurts far more than a slightly slower stream. Report **percentiles** (p50, p95), never just the average: nine replies at 100 ms and one at 3,000 ms average 390 ms, which describes nobody.
 
-**Choosing a region.** Pick the hosting region closest to your users and allowed by any data rules, such as an Indian region for Indian users' personal data. Check that the model provider or its cloud partner also offers an endpoint nearby, because a fast app server is little help if every model call crosses continents. Write the region choice in your README, so reviewers can see it was deliberate.
+**Metrics, logs and traces.** Metrics are totals that show something went wrong at 3:05. Logs are the events that show what happened. A **trace** joins every step of one request (retrieval, model call, tool calls) with the time and cost of each. Tools such as Langfuse, LangSmith, Arize Phoenix or OpenTelemetry collect them; add one when your app has several steps.
+
+### Quality: the signal errors do not show
+
+- **User feedback**: thumbs up or down, with an optional reason. Few people press it, so treat it as a sample.
+- **Behaviour**: stopping a reply half-way, pressing regenerate, or asking the same question again in other words. These say "bad answer" more often than thumbs do.
+- **Automatic checks**: valid format, citations present, refusals, guardrail triggers.
+- **Sampled review**: read 20 real conversations a week.
+- **Online evals**: a judge model scoring a small sample of live answers.
+
+Quality can drift with no code change of yours. **Your users change**: new kinds of questions, a new language, longer inputs after results are announced. **Your data changes**: a new timetable that was never indexed. **The model changes**: a provider updates or retires a model behind the same name, so pin dated model versions where offered and re-run evals before moving.
+
+**A weekly review in twenty minutes.** Compare with last week, read the ten latest thumbs-down conversations and ten random ones, fix the most common cause, and add the failing questions to your eval set.
+
+### Privacy in logs
+
+Full prompts and replies help debugging, but they often contain personal data under India's Digital Personal Data Protection Act. Its Rules were notified in November 2025 and most duties for businesses, such as notices, security safeguards and deleting data when no longer needed, apply from May 2027 (checked 28 November 2026; see the security and privacy lesson). Build the habits now: say in your privacy notice what you keep and why, keep it only as needed, mask phone numbers, email addresses and Aadhaar or other ID numbers before anything is written, and limit who can read the logs. Many teams log metadata for every request and full text only for a small, consented, masked sample.
+
+### Release safely: canary, shadow and rollback
+
+Every change to a prompt, model, chunk size or document set is a release. Run your evals, then expose it gradually.
+
+**Canary.** Send a small share of real users to the new version and compare. On Cloud Run, deploy without traffic, then give it 10%:
+
+```bash
+gcloud run deploy regs-bot --source . --region asia-south1 --no-traffic --tag canary
+gcloud run services update-traffic regs-bot --region asia-south1 --to-tags canary=10
+```
+
+Decide the pass rule before you look, for example: after two days and at least 200 requests, the canary's error rate and thumbs-down rate are no worse than the current version's, and its p95 is within 10%. If it passes, move all traffic to it; if not, send all traffic back to the previous revision. Every log line carries the version, so you can split the numbers.
+
+**Shadow.** Send a copy of real requests to the new version without showing its answers, and compare offline. It is safe but doubles model cost, so shadow only a sample.
+
+**Rollback.** On Cloud Run, the previous revision stays available, so rolling back is one traffic command or one click. Do it once before launch, so the first time is not during an incident.
+
+**Choosing a region.** Host close to your users and within any data rules, and check that your model provider has an endpoint nearby too; a fast server is little help if every model call crosses continents.
 
 ## A worked example
 
-Arjun, a final-year student in Coimbatore, deploys his RAG app over his college's regulations so classmates can use it.
+Arjun deploys his regulations assistant for about 300 classmates. The numbers below are an illustration of what a first week can look like, not measured results.
 
-- He containerises the FastAPI app and deploys it to a serverless container service in an Indian region, with the API key in secret settings.
-- Every request logs latency, tokens, cost, whether an answer was found and a thumbs rating.
-- A simple dashboard (a notebook reading the logs daily) shows the first week: 1,240 questions, median latency 2.3 s, p95 6.8 s, 1.2% errors, ₹410 total cost, 81% thumbs up of rated answers.
-- Reading the thumbs-down cases shows most are about the new exam timetable, which was not yet indexed. He adds it.
-- An alert he set at ₹150 a day fires on day nine, when a classmate's script sends 3,000 requests; he adds a per-user daily limit.
+- **Deploy.** He builds the FastAPI app with the Dockerfile above and deploys it to Cloud Run in Mumbai with the key in Secret Manager, `--max-instances=3` and a 120-second timeout. A test through the public URL shows the stream arriving in pieces.
+- **Guards.** A 20-second timeout per attempt, one retry, and a fallback to the smaller model. He skips the per-user limit because "it is only classmates".
+- **Monitoring.** The wrapper above, plus a notebook that runs the daily report each morning.
 
-He submits the link and a one-page report of the week's numbers as his project.
+His first week: 1,240 questions, median latency 2.3 s, p95 6.8 s, 1.2% errors, ₹410 total cost (about ₹0.33 a question), and 81% thumbs up of rated answers.
 
-| First-week number | Value |
-| --- | --- |
-| Questions | 1,240 |
-| Median and p95 latency | 2.3 s and 6.8 s |
-| Errors | 1.2% |
-| Total cost | ₹410 |
-| Thumbs up of rated answers | 81% |
-| Fixes | Indexed the new exam timetable; added a per-user daily limit after a script sent 3,000 requests |
+Two things happen next.
+
+1. **Quality.** Reading the thumbs-down cases shows most are about the new exam timetable, which was never indexed. No error, latency or cost number moved. He indexes it, ships it as a canary to 10% for two days, sees thumbs-down on timetable questions fall with no rise in errors, and moves all traffic to it.
+2. **Cost.** On day nine a classmate's script sends 3,000 questions in an afternoon. At about ₹0.33 each, that is roughly ₹1,000. The ₹150 cost alert fires, but only the next morning, when the daily report runs. The money is already spent. He adds the 50-a-day per-user limit and an hourly cost check.
+
+His lesson: **alerts detect, limits prevent.** A daily alert reports yesterday; only a limit in the request path stops spending today.
+
+He submits the live link and a one-page report covering Practice's five points.
 
 ## Common mistakes
 
-- **No logging of cost and tokens.**
-- **Only watching errors.** Quality drops without errors.
-- **No alerts.** Problems are found by users.
-- **Secrets in the code or image.** Use the platform's secrets.
-- **Big-bang releases without a rollback.**
-- **Averages instead of percentiles.** One slow request hides in an average; the p95 shows it.
-- **Logs without the version.** Without the model and prompt version on each line, you cannot tell which release caused a change.
-- **Logging everything forever.** Personal data in logs needs masking, a retention limit and restricted access.
+- **Alert fatigue.** Thresholds set so low that alerts fire every day. People mute the channel, and the real outage goes unseen.
+- **Dashboards nobody opens.** Attach a habit: a daily look at first, then the weekly review.
+- **Personal data in logs.** Raw questions with phone, Aadhaar or roll numbers, kept forever and readable by everyone on the team. Mask first, keep for a fixed time, restrict access.
+- **Testing rollback for the first time during an incident.** Practise it once on launch day.
+- **Logs on the container's disk.** On serverless platforms the disk disappears with the instance. Print to standard output or send to a log service.
 
 ## When simple is enough
 
 - **A personal tool or a one-day demo**: print token usage and errors to the console.
-- **A small internal pilot** with a handful of users: one log file, the daily report above and a weekly read of conversations.
-- **A hosted no-code assistant**, where the platform's own usage page covers cost and errors.
+- **A small pilot** with a handful of users: one log stream, the daily report above and a weekly read of conversations.
 
-Add tracing tools, online evals and staged releases when real users depend on the app or the pipeline has several steps.
+Add tracing, online evals and canary releases when real users depend on the app or the pipeline has several steps.
 
 ## From demo to production
 
-- **Decide what failures to catch first**, then pick metrics for them: wrong format, missing answers, slow replies, runaway cost.
 - **Break every metric down** by version, model, feature and day, so a change can be traced to its cause.
-- **Pin model versions** and re-run evals before switching.
-- **Write a one-page runbook**: who gets alerts, how to roll back, how to switch to a backup model.
+- **Move limits out of memory** into a shared store once you run more than one instance.
+- **Write a one-page runbook**: who gets alerts, how to roll back, how to switch to the backup model.
 - **Feed what you find back into evals**: every real failure becomes a test case.
 
 ## Practice
 
 Watch the Full Stack Deep Learning LLMOps lecture linked below.
 
-This lesson's check is a project: deploy one of your LLM apps and share its link, plus a link to a short report or dashboard with a week of latency, cost, error and feedback numbers.
+This lesson's check is a project: deploy one of your LLM apps and run it for at least seven days. To pass, show all five:
+
+1. **A live HTTPS link**, with the API key only on the server: none in the client code, the repository or the image.
+2. **One log line per request**, with latency, tokens, cost, model and prompt version.
+3. **Seven days of numbers**: requests, p50 and p95 latency, error rate, cost per day and feedback rate.
+4. **At least one alert configured** (cost, errors or no traffic), with where it is sent, and a note on whether it fired.
+5. **One change you made because of the data**, with the before and after numbers.
 
 For more depth, chapters 9 and 10 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) cover latency metrics, monitoring, observability and drift.
 
-**You are done when you can** show your live app, its dashboard, one alert that fired and what you changed because of the data.
+**You are done when you can** show all five to a reviewer in five minutes.

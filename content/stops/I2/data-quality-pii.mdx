@@ -24,15 +24,15 @@ flashcards:
   - q: "What three outcomes can a failed rule trigger?"
     a: "Block the whole batch, quarantine the bad records, or only warn."
   - q: "How do you find structured identifiers like PAN or Aadhaar?"
-    a: "With patterns: PAN is five letters, four digits and a letter; Aadhaar is 12 digits with a checksum; also mobiles, emails, IFSC codes and GSTINs."
+    a: "With patterns plus validation: PAN is five letters, four digits and a letter; Aadhaar is 12 digits, never starting with 0 or 1, and passes the Verhoeff checksum."
   - q: "What is named-entity recognition used for?"
     a: "Finding names, places and organisations in free text, which patterns cannot catch."
   - q: "What is pseudonymisation?"
     a: "Replacing real personal data with realistic fakes or tokens, for example in test and staging data."
   - q: "What is reversible masking?"
     a: "Replacing personal data with placeholders like PERSON_1 before the model call, then swapping the real values back into the answer."
-  - q: "Why measure the PII detector's recall?"
-    a: "No detector is perfect, especially on Indian names and mixed-language text. Measured recall shows how much personal data slips through."
+  - q: "Is masking names and numbers the same as anonymisation?"
+    a: "No. Quasi-identifiers such as age, PIN code, ward and a rare diagnosis can still single a person out when combined. Generalise or drop them where the task allows."
   - q: "How do you measure a personal-data detector?"
     a: "Label the personal data in a sample of real documents by hand, run the detector, and count what share of labelled items it found (recall) and how many of its finds were real (precision)."
   - q: "Why use realistic fake data for staging and tests?"
@@ -44,7 +44,7 @@ exercise:
     - q: "What treatment fits flow (1)?"
       a: "Keep the data, since staff need it, but restrict search by permissions and mask Aadhaar numbers, which the task does not need."
     - q: "What treatment fits flow (2)?"
-      a: "Reversible masking: replace names, numbers, account numbers, PAN and Aadhaar with placeholders before the call, then restore them in the draft."
+      a: "Reversible masking of names, numbers, account numbers, PAN and Aadhaar, restored in the draft. Only under a contract that limits the provider's retention and use of the text."
     - q: "What about flows (3) and (4)?"
       a: "Logs and traces: masked by default. Staging: realistic fake data, never real customer emails."
     - q: "The detector finds 99% of PAN numbers but 85% of names. What should the team do?"
@@ -146,10 +146,13 @@ reviewed_on: 2026-11-08
 
 Two related jobs that sit in every AI data pipeline:
 
-- **Data quality**: checking that data is complete, valid, consistent and current before you index it or send it to a model. Missing fields, duplicate records, impossible dates and garbled text all turn into wrong answers.
-- **Personal data handling**: finding personal data (names, phone numbers, emails, addresses, Aadhaar, PAN, bank account numbers, health details) and deciding for each place it flows whether to keep, mask, pseudonymise or drop it.
+- **Data quality**: checking that data is complete, valid, consistent and current before you index it or send it to a model. Missing fields, duplicate records, impossible dates and garbled text all turn into confident wrong answers. A model does not know that a record is broken; it reasons from it anyway.
+- **Personal data handling**: finding personal data (names, phone numbers, emails, addresses, Aadhaar, PAN, bank account numbers, health details) and deciding, for each place it flows, whether to keep, mask, pseudonymise or drop it.
+
+They belong together because the same pipeline step touches every record. You read each record once, check it, find the personal data in it, and route it.
 
 ```flow
+title: One pipeline, four destinations
 Raw records -> Quality checks
 Quality checks -[fail]-> Quarantine, block or warn
 Quality checks -[pass]-> Find personal data | patterns + NER + context words
@@ -163,59 +166,44 @@ This lesson follows a hospital group in Coimbatore building a discharge-note sum
 
 ## How it works
 
-**Quality checks as tests.** Write rules the data must meet, and run them on every batch:
+### Quality checks as tests
 
-- required fields present (every claim has a policy number and a date);
-- values valid (dates not in the future, amounts positive, PIN codes six digits);
-- uniqueness (no duplicate invoice numbers);
-- freshness (the newest record is less than a day old);
-- text sanity (parsed pages have enough characters; no runs of garbled symbols).
+Write rules the data must meet, and run them on every batch, the way unit tests run on every commit:
 
-Libraries such as Great Expectations or simple pytest-style checks work. Decide per rule whether a failure blocks the batch, quarantines the bad records or only warns.
+- **required fields present**: every claim has a policy number and a date;
+- **values valid**: dates not in the future, amounts positive, PIN codes six digits;
+- **uniqueness**: no duplicate invoice numbers;
+- **freshness**: the newest record is less than a day old;
+- **text sanity**: parsed pages have enough characters and no runs of garbled symbols.
 
-**Finding personal data.** Combine:
+Decide per rule what a failure does. **Block** the batch when the failure means the source is broken (half the records have no date). **Quarantine** the bad records when failures are rare and independent. **Warn** when the rule is a hint, not a fact. A good default: block above a failure rate you agree in advance (for example 5%), quarantine below it.
 
-- *patterns* for structured identifiers: Indian mobile numbers, emails, PAN (five letters, four digits, one letter), Aadhaar (12 digits, ideally with its checksum), IFSC codes, GSTINs;
-- *named-entity recognition* for names, places and organisations, from tools such as Presidio or spaCy;
-- *context words* ("Aadhaar no.", "DOB") to raise confidence.
+Best of all, agree a **data contract** with the team that produces the data: the fields, types and allowed values they promise to send. Then a failure is their bug, caught at the boundary, not a mystery found in a model's answer three weeks later.
 
-No detector is perfect. Measure its recall on a labelled sample of real documents, especially Indian names and mixed-language text.
-
-**Choosing the treatment per flow.**
-
-- *Into the index*: often keep (staff need customer names), but restrict by permissions.
-- *Into prompts to an external model*: send only what the task needs; mask identifiers the answer does not require.
-- *Into logs and traces*: mask by default.
-- *Into test and staging data*: replace with realistic fakes (pseudonymise).
-
-**Reversible masking.** For some tasks you replace "Lakshmi Narayanan, 98400 12345" with "PERSON_1, PHONE_1" before the model call and swap the real values back into the answer afterwards. The model never sees the real data, yet the user gets a complete reply.
-
-**Indian identifier patterns, in words:**
-
-| Identifier | Pattern | Extra check |
-| --- | --- | --- |
-| Mobile number | 10 digits starting 6 to 9, often with +91 | Context words like "mob", "ph" |
-| PAN | 5 letters, 4 digits, 1 letter | The fourth letter shows the holder type |
-| Aadhaar | 12 digits, often in groups of four | Verhoeff checksum |
-| IFSC | 4 letters, a zero, 6 letters or digits | Bank code list |
-| GSTIN | 15 characters starting with a 2-digit state code | Contains the PAN |
-| PIN code | 6 digits | Valid first digit |
-
-**Masking in practice.** Reversible masking keeps a mapping, such as PERSON_1 to the real name, only in memory for the length of the request. The prompt says "PERSON_1 was discharged on...", the model writes "Call PERSON_1 to check...", and the code swaps the real name back before the nurse sees it. The external model never receives the identity, and the mapping is never logged.
-
-**Quality checks in code.** Plain functions that return the failing rows, so each batch can be split into clean and quarantined:
+Plain functions that return the failing rows are enough to start. Libraries such as Great Expectations add reports and history.
 
 ```python
 import re
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+def today_ist():
+    # The server may run in UTC; "today" must mean today in India.
+    return datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
 RULES = {
     "policy number present": lambda r: bool(r.get("policy_no")),
-    "claim date not in future": lambda r: r["claim_date"] <= date.today(),
+    "claim date not in future": lambda r: r["claim_date"] <= today_ist(),
     "amount positive": lambda r: r["amount_paise"] > 0,
     "PIN code 6 digits": lambda r: bool(re.fullmatch(r"[1-9]\d{5}", r.get("pin", ""))),
     "text long enough": lambda r: len(r.get("text", "")) > 200,
 }
+
+def _safe(rule, row):
+    try:
+        return rule(row)
+    except (KeyError, TypeError):
+        return False  # a missing field is a failure, not a crash
 
 def check_batch(rows, unique_key="claim_id"):
     clean, quarantine, seen = [], [], set()
@@ -224,51 +212,92 @@ def check_batch(rows, unique_key="claim_id"):
         if r.get(unique_key) in seen:
             failed.append("duplicate id")
         seen.add(r.get(unique_key))
-        (quarantine if failed else clean).append({**r, "_failed": failed} if failed else r)
-    print(f"{len(clean)} clean, {len(quarantine)} quarantined")
+        if failed:
+            quarantine.append({**r, "_failed": failed})
+        else:
+            clean.append(r)
     return clean, quarantine
-
-def _safe(rule, row):
-    try:
-        return rule(row)
-    except (KeyError, TypeError):
-        return False
 ```
 
-Count failures per rule per batch. A sudden jump in one rule usually means the source changed format, not that the data got worse.
+The gotcha this code avoids: `date.today()` uses the server's time zone. On a UTC server, a claim dated today in India, filed between midnight and 5:30 a.m. IST, would be flagged as "in the future".
 
-**Detecting personal data with Presidio.** Microsoft's open-source Presidio combines patterns, context words and named-entity models. Recent versions include recognisers for some Indian identifiers such as PAN and Aadhaar; add your own for others:
+Count failures per rule per batch. A sudden jump in one rule usually means the source changed its format, not that the data got worse.
+
+### Finding personal data
+
+No single method finds everything, so combine three:
+
+- **patterns** for structured identifiers such as mobile numbers, PAN and Aadhaar, ideally with a validation step;
+- **named-entity recognition (NER)**, a model that tags names, places and organisations in free text, from tools such as Presidio or spaCy;
+- **context words** ("Aadhaar no.", "DOB", "mob") near a value, to raise or lower confidence.
+
+| Identifier | Pattern | Extra check that cuts false hits |
+| --- | --- | --- |
+| Mobile number | 10 digits starting 6 to 9, often with +91 | Context words such as "mob" or "ph" |
+| PAN | 5 letters, 4 digits, 1 letter | The fourth letter shows the holder type (P for a person) |
+| Aadhaar | 12 digits, often in groups of four | First digit 2 to 9, and the Verhoeff checksum |
+| IFSC | 4 letters, a zero, then 6 letters or digits | The bank code list |
+| GSTIN | 15 characters starting with a 2-digit state code | Characters 3 to 12 are the holder's PAN |
+| PIN code | 6 digits | First digit 1 to 9 |
+
+Validation matters because patterns over-match. Any 12-digit number fits the Aadhaar pattern: order ids, account numbers, invoice numbers. The checksum and first-digit rule reject most of these. Over-masking is not "safe": if every order id becomes `AADHAAR_1`, the support assistant can no longer look up the order.
+
+### Detecting personal data with Presidio
+
+Microsoft's open-source Presidio combines patterns, context words and an NER model. It ships recognisers for Indian PAN, Aadhaar, passport, voter id and vehicle numbers, but **they are switched off by default**, so a fresh install misses them. Add them yourself, along with any you write:
 
 ```python
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
+from presidio_analyzer.predefined_recognizers import InAadhaarRecognizer, InPanRecognizer
 
-analyzer = AnalyzerEngine()
+analyzer = AnalyzerEngine()  # downloads a large spaCy English model on first run
+analyzer.registry.add_recognizer(InPanRecognizer())
+analyzer.registry.add_recognizer(InAadhaarRecognizer())  # checks first digit and Verhoeff
 analyzer.registry.add_recognizer(PatternRecognizer(
     supported_entity="IN_IFSC",
     patterns=[Pattern("ifsc", r"\b[A-Z]{4}0[A-Z0-9]{6}\b", 0.6)],
     context=["ifsc", "branch", "bank"]))
 
-text = "Refund to Lakshmi Narayanan, IFSC HDFC0001234, mobile 9840012345."
-for r in analyzer.analyze(text=text, language="en"):
+text = "Refund to Lakshmi Narayanan, PAN ABCPK1234F, IFSC HDFC0001234, mobile 9840012345."
+wanted = ["PERSON", "PHONE_NUMBER", "IN_PAN", "IN_AADHAAR", "IN_IFSC"]
+for r in analyzer.analyze(text=text, language="en", entities=wanted, score_threshold=0.4):
     print(r.entity_type, text[r.start:r.end], round(r.score, 2))
 ```
 
-**Measure the detector, by type and language.** Hand-label 100 real snippets (masked copies are fine for the labels), then:
+Pass `entities` and `score_threshold`. Without them, Presidio also reports guesses such as the mobile number tagged as a US bank number or a US driving licence, which you would then mask for no reason.
+
+### Measure the detector: recall and precision
+
+Two numbers, by identifier type and by language:
+
+- **Recall**: of the personal data really there, what share did the detector find? Low recall means personal data leaks.
+- **Precision**: of everything it flagged, what share was really personal data? Low precision means over-masking that breaks the task.
+
+Hand-label 100 to 200 real snippets (do the labelling inside the secure environment), then:
 
 ```python
-def detector_recall(labelled, detect):
-    """labelled: list of (text, set of (start, end, type)); detect returns the same shape."""
-    found = total = 0
+def detector_scores(labelled, detect, slack=2):
+    """labelled: list of (text, set of (start, end, type)). detect returns the same shape."""
+    def near(a, b):
+        return a[2] == b[2] and abs(a[0] - b[0]) <= slack and abs(a[1] - b[1]) <= slack
+    tp_gold = tp_pred = n_gold = n_pred = 0
     for text, gold in labelled:
-        hits = detect(text)
-        total += len(gold)
-        found += sum(any(abs(s - hs) < 3 and abs(e - he) < 3 for hs, he, _ in hits) for s, e, _ in gold)
-    return found / total if total else 1.0
+        pred = detect(text)
+        n_gold += len(gold)
+        n_pred += len(pred)
+        tp_gold += sum(any(near(g, p) for p in pred) for g in gold)
+        tp_pred += sum(any(near(p, g) for g in gold) for p in pred)
+    recall = tp_gold / n_gold if n_gold else 1.0
+    precision = tp_pred / n_pred if n_pred else 1.0
+    return recall, precision
 ```
 
-Indian names, transliterated text and mixed scripts are where detectors miss most; report recall for those separately.
+Run it once per type (pass only that type's labels and finds). Indian names, transliterated text such as Tanglish or Hinglish, and lowercase names are where detectors miss most. A vendor's English benchmark tells you little about your data.
 
-**Fake data for staging.** Never copy production data into staging. Generate it:
+### Masking, pseudonymisation and anonymisation
+
+- **Reversible masking**: before the model call, replace "Lakshmi Narayanan, 98400 12345" with "PERSON_1, PHONE_1". The prompt says "PERSON_1 was discharged on...", the model writes "Call PERSON_1 to check...", and your code swaps the real values back before the nurse sees it. Keep the mapping in memory for that one request only, and never log it.
+- **Pseudonymisation**: replace real values with realistic fakes or stable tokens, for example in staging and test data. Never copy production data into staging; generate it, keeping the same shapes and edge cases (long names, missing fields, Tamil or Hindi text):
 
 ```python
 from faker import Faker
@@ -276,52 +305,91 @@ fake = Faker("en_IN")
 print(fake.name(), fake.phone_number(), fake.address())
 ```
 
-Keep the same shapes and edge cases (long names, missing fields, Hindi text) so staging catches the bugs production would.
+- **Anonymisation**: the person can no longer be identified by anyone, by any reasonable means. Masking direct identifiers does **not** get you there. **Quasi-identifiers**, details that are harmless alone, can single someone out in combination: age 34, PIN code 641 004, admitted 3 March, a rare diagnosis. Where the task allows, generalise them (an age band instead of a birth date, a district instead of a street) or drop them.
+
+Masking also has a task cost. A placeholder hides gender and language, so a reply that should say "Mr" or switch to Tamil may go wrong. Decide per field what the task truly needs.
+
+### What India's DPDP Act asks of an AI pipeline
+
+The Digital Personal Data Protection Act, 2023 (DPDP Act) covers digital personal data of people in India. Its Rules were notified on 13 November 2025 and start in phases: the Data Protection Board provisions applied at once, consent manager registration from 13 November 2026, and most duties of businesses from 13 May 2027 (as checked on 4 December 2026; the government has consulted on bringing dates forward, so confirm with the client's privacy team). The duties that shape a pipeline:
+
+- **Roles.** The business that decides why and how data is used is the **Data Fiduciary** and stays answerable for it. A vendor that processes data on its behalf (you, a cloud host, a model API provider) is a **Data Processor**, and may be engaged only under a valid contract.
+- **Notice, consent and purpose.** People are told what data is collected and why, and consent covers that stated purpose. Reusing support emails to train a model is a new purpose; check the basis before you do it.
+- **Security safeguards.** The Rules name measures such as encryption, obfuscation, masking and virtual tokens, and require keeping logs for at least one year to investigate misuse. Masked logs meet both aims.
+- **Erasure.** Delete personal data when its purpose is served or consent is withdrawn, unless a law requires keeping it. That includes copies in indexes, caches and evaluation sets.
+- **Children.** Anyone under 18 is a child. Processing needs verifiable consent from a parent, with some exemptions in the Rules, for example for health services, and tracking or targeted advertising aimed at children is not allowed.
+- **Transfers abroad.** The Act allows them except to countries the government restricts by notification. Sector rules can be stricter: for example, the RBI requires payment system data to be stored only in India.
+
+The Act does not set a separate, stricter tier for health or financial data. Treat them more strictly anyway: sector regulators, client contracts and hospital or bank policy usually demand it, and the harm from a leak is greater. In practice that means need-to-know access, short retention, and never using them to train or evaluate a model without a documented basis and sign-off.
+
+This is how engineering delivers the law, not legal advice. The client's lawyers decide what applies.
+
+### Can I send customer data to an external model?
+
+Answer these, in order, before the first API call:
+
+1. **Purpose.** Is this use covered by what customers were told? If not, stop and ask.
+2. **Contract.** Is there a signed agreement with the provider that makes it a processor: no training on your data, a stated retention period, deletion, breach notice?
+3. **Region and sector.** Where is the data processed? Does any sector rule (RBI, IRDAI, health) or client policy require India-only processing?
+4. **Minimum data.** Mask every identifier the task does not need, and generalise quasi-identifiers.
+5. **Logs on both sides.** Your traces and the provider's logs should hold only masked text.
+
+If any answer is "no" or "don't know", the fallback is a model hosted inside the client's own environment, or no personal data at all.
 
 ## A worked example
 
-A Coimbatore hospital group wants an assistant that summarises discharge notes for follow-up calls. Notes include patient names, phone numbers, addresses, diagnoses and doctors' names.
+A Coimbatore hospital group wants an assistant that summarises discharge notes for nurses making follow-up calls. Notes include patient names, phone numbers, addresses, dates of birth, diagnoses and doctors' names. All numbers below are illustrative.
 
-Quality checks reject notes with no discharge date, flag duplicates from a known double-export bug (3% of records) and quarantine 40 scanned notes whose OCR text is mostly symbols.
+**Quality.** Rules reject notes with no discharge date, flag duplicates from a known double-export bug (3% of records) and quarantine 40 scanned notes whose OCR text is mostly symbols. The hospital IT team agrees a data contract for the export so these are caught at the source next time.
 
-For personal data, the data protection officer agrees:
+**Personal data.** The data protection officer (DPO) and the team agree, per flow:
 
 - The summariser needs the clinical content, not identity. Names, phone numbers, addresses and hospital ids are masked before the model call and restored in the summary shown to the nurse.
-- Logs and traces keep only masked text.
-- The staging environment uses synthetic notes generated from templates.
+- Date of birth becomes an age; the street address becomes the district. The model still has what it needs (age matters clinically), with fewer quasi-identifiers.
+- The model provider's contract excludes training on the data and limits retention.
+- Logs and traces keep only masked text. Staging uses synthetic notes generated from templates.
+- Paediatric notes go through the same masking; the consent basis for minors is confirmed by the hospital's lawyers.
 
-Testing the detector on 200 hand-labelled notes finds 97% of phone numbers but only 81% of patient names, missing many Tamil names written in lowercase. Adding the hospital's own patient-name list as a lookup raises it to 98%. The DPO signs off with the measured figures in the design document.
+**Measuring the detector.** On 200 hand-labelled notes, it finds 97% of phone numbers but only 81% of patient names, missing many Tamil names written in lowercase. Adding the hospital's own patient-name list as a lookup raises name recall to 98%. Precision for phone numbers is 90%: lab reference numbers that also have 10 digits starting with 9 are being masked. A context rule ("Lab ref" before the number lowers the score) lifts it to 99%, so the nurse sees the lab references the summary needs.
 
 | Check | Finding | Action |
 | --- | --- | --- |
-| Missing discharge date | Some notes | Rejected |
+| Missing discharge date | Some notes | Rejected; added to the data contract |
 | Duplicate exports | 3% of records | Flagged and removed |
 | Garbled OCR text | 40 scanned notes | Quarantined for re-scan |
-| Phone number detection | 97% found | Accepted |
-| Patient name detection | 81%, then 98% with the hospital's name list | Accepted after the fix |
+| Phone recall and precision | 97% found; 90% precise | Context rule for lab references; 99% precise |
+| Patient name recall | 81% | Name-list lookup; 98% |
+| Quasi-identifiers | Birth dates, street addresses | Age and district instead |
+
+The DPO signs off with these measured figures in the design document, and the team re-measures every quarter.
 
 ## Common mistakes
 
 - **Checking quality by eye once.** Data changes; automate the checks on every batch.
-- **Trusting a detector without measuring it.** Name detection on Indian data can be much weaker than vendors' English benchmarks.
-- **One rule for every flow.** The index, prompts, logs and test data need different treatments.
-- **Masking that breaks the task.** If the model needs a date to answer, masking it ruins the result. Decide per field.
-- **Forgetting free text.** Personal data hides in comments, notes and email bodies, not just in named columns.
-- **Copying production data into staging or tests.** Generate realistic fakes instead.
-- **One overall detector score.** Measure recall by identifier type and language.
 - **Rules that crash on a missing field** instead of recording a failure.
+- **Using the server's clock for "today".** Use Asia/Kolkata for dates that mean Indian dates.
+- **Trusting a detector without measuring it.** Name detection on Indian data can be much weaker than English benchmarks suggest.
+- **One overall detector score.** Measure recall and precision by identifier type and language.
+- **Assuming Presidio finds PAN and Aadhaar out of the box.** Those recognisers are off by default.
+- **Calling masked data anonymous.** Quasi-identifiers can still identify a person.
+- **Masking that breaks the task.** Over-masking order ids or a date the answer needs ruins the result. Decide per field.
+- **One rule for every flow.** The index, prompts, logs and test data need different treatments.
+- **Forgetting free text.** Personal data hides in comments, notes and email bodies, not just named columns.
+- **Copying production data into staging or tests,** or into an evaluation set nobody remembers to erase.
+- **Sending data to a model API before the contract is checked.**
 
 ## When lighter checks are enough
 
-- **Public or synthetic data only**, with no personal information: quality checks still matter, PII detection much less.
-- **A one-off analysis** you run and check by hand.
-- **Data that arrives already validated** from a trusted system with its own contracts and checks.
+- **Public or synthetic data only**, with no personal information: quality checks still matter, personal-data detection much less.
+- **A one-off analysis** you run and check by hand, inside the client's environment.
+- **Data that arrives already validated** from a trusted system with its own data contract and checks.
 
 ## From demo to production
 
 - **Run quality checks on every batch**, quarantine failures and alert on jumps per rule.
-- **Measure detector recall** on a labelled sample every quarter and after changes.
+- **Measure detector recall and precision** on a labelled sample every quarter and after any change.
 - **Mask by default in logs and traces**, and document each exception.
+- **Keep a data map**: which personal data goes where, under which contract, kept for how long.
 - **Use generated data** in staging and tests.
 - **Review masking rules** whenever new document types or languages arrive.
 
@@ -329,11 +397,11 @@ Testing the detector on 200 hand-labelled notes finds 97% of phone numbers but o
 
 Read the Presidio overview and the Great Expectations introduction.
 
-1. Write five quality checks for a dataset of your choice and run them, quarantining failures to a separate file.
-2. Build a masking function with patterns for Indian mobile numbers, PAN and email plus a name detector, and test it on 30 sentences you write, including Indian names in two languages.
+1. Write five quality checks for a dataset of your choice, including one date rule in Asia/Kolkata time, and run them, quarantining failures to a separate file.
+2. Build a masking function with patterns for Indian mobile numbers, PAN, Aadhaar (with the first-digit rule) and email, plus a name detector. Test it on 30 sentences you write, including Indian names in two languages and some 12-digit order ids.
 3. Implement reversible masking around one model call and show the restored output.
-4. Measure your masking function's recall on 30 labelled sentences, split by English and the second language you used.
+4. Measure your function's recall and precision on 30 labelled sentences, split by type and by language.
 
 For more depth, chapter 8 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers data quality checks, and chapter 10 covers detecting and masking sensitive data.
 
-**You are done when you can** report your detector's measured recall per type of personal data, and show masked logs alongside a correct unmasked answer.
+**You are done when you can** report your detector's recall and precision per type of personal data, show masked logs alongside a correct unmasked answer, and answer the five questions above for one external model you use.

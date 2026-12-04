@@ -39,13 +39,13 @@ exercise:
   setup: "At 11:20 IST on a Saturday, the on-call engineer at an Indore D2C clothing brand sees a SIEM alert: an admin account on their e-commerce platform exported 60,000 customer records (names, phone numbers, addresses) at 10:55 from an IP in another country. The admin who owns the account is on leave in Goa and says she has not logged in. The company is covered by CERT-In's directions."
   questions:
     - q: "What are your first two containment actions?"
-      a: "Disable the admin account and revoke its sessions and API tokens, then check for and remove any other new admin accounts or keys the attacker created."
+      a: "Disable the admin account and revoke its sessions and tokens, then find and remove persistence: new admin accounts, API keys, mailbox forwarding rules and OAuth app consents."
     - q: "What evidence do you preserve before changing anything else?"
       a: "Export the platform's audit and sign-in logs, the SIEM alert and raw events, the admin's sign-in history and email, with hashes and a note of who collected them and when."
     - q: "What is the CERT-In reporting deadline, and from when is it counted?"
-      a: "Within 6 hours of noticing the incident. It was noticed at 11:20 IST, so the report should reach CERT-In by about 17:20 IST. Confirm the type is in Annexure I."
+      a: "Within 6 hours of noticing it: noticed 11:20 IST, so by about 17:20 IST. Confirm the Annexure I type, send known facts, and update later."
     - q: "Which other obligation might apply, separately from CERT-In?"
-      a: "Customer personal data was taken, so the DPDP Act's breach notification duties to the Data Protection Board and affected customers may apply. Involve legal counsel."
+      a: "Personal data was taken, so DPDP breach duties apply once in force (scheduled to apply from 13 May 2027): tell the Data Protection Board and affected customers, with a detailed report within 72 hours."
     - q: "Name two lessons-learned actions."
       a: "Require phishing-resistant MFA for every admin, and add an alert for any bulk export over a set number of records. Update the playbook with what slowed the team down."
 ask:
@@ -63,9 +63,9 @@ reviewed_on: '2026-11-18'
 
 ## What it is
 
-A **security incident** is an event that actually or potentially harms the confidentiality, integrity or availability of systems or data: a stolen password used to log in, ransomware on a laptop, customer data posted online, a website defaced. An alert from your SIEM is not yet an incident; it becomes one when an analyst confirms something bad really happened, or probably did.
+A **security incident** is an event that actually or potentially harms the confidentiality, integrity or availability of systems or data: a stolen password used to log in, ransomware on a laptop, customer data posted online, a website defaced. An alert from your SIEM is not yet an incident. It becomes one when an analyst confirms that something bad really happened, or probably did.
 
-**Incident response** (IR) is the planned way a team handles incidents: who decides, what to do first, how to stop the damage, how to keep evidence, who to tell and how to stop it happening again. Without a plan, people panic, wipe evidence, argue about who is in charge and miss legal deadlines. With a plan, the same incident is stressful but controlled.
+**Incident response** (IR) is the planned way a team handles incidents: who decides, what to do first, how to stop the damage, how to keep evidence, who to tell and how to stop it happening again. Without a plan, people panic, wipe evidence, argue about who is in charge and miss legal deadlines. With a plan, the same incident is still stressful, but it is controlled.
 
 The best-known model comes from the US National Institute of Standards and Technology (NIST). Its guide **SP 800-61 Rev. 2** (2012) described a lifecycle that most courses, certifications and Indian companies still teach:
 
@@ -74,7 +74,7 @@ The best-known model comes from the US National Institute of Standards and Techn
 3. **Containment, eradication and recovery**
 4. **Post-incident activity** (lessons learned)
 
-In April 2025 NIST published **SP 800-61 Rev. 3**, which replaced Rev. 2. It places incident response inside the six functions of the NIST Cybersecurity Framework 2.0 (Govern, Identify, Protect, Detect, Respond, Recover), stressing that preparation and learning are part of everyday risk management, not a separate step. The practical work inside a single incident is still well described by the classic phases, so this lesson uses them and notes where Rev. 3 adds emphasis.
+In April 2025 NIST published **SP 800-61 Rev. 3**, which replaced Rev. 2. It places incident response inside the six functions of the NIST Cybersecurity Framework 2.0 (Govern, Identify, Protect, Detect, Respond, Recover). The message is that preparation and learning are part of everyday risk management, not a separate step. The hands-on work inside a single incident is still well described by the classic phases, so this lesson uses them.
 
 ## How it works
 
@@ -91,72 +91,151 @@ Recovery -> Lessons learned | blameless review, fix controls and playbooks
 Lessons learned -> Preparation
 ```
 
-**1. Preparation.** Everything you do before the incident decides how it goes. You need:
+In real incidents, containment and evidence collection overlap. You disable the stolen account in minutes, and you export the logs at the same time or straight after. The diagram shows the order of priority, not a strict queue.
 
-- An **IR plan**: what counts as an incident, severity levels, who the incident lead is, who can approve shutting a system down, and how to reach legal, management and PR.
-- **Playbooks** (also called runbooks) for common incident types: phishing, compromised account, ransomware, data leak, lost laptop, and, increasingly, AI-specific ones such as prompt injection.
-- **Logs and tools**: a SIEM with the right sources, enough retention (CERT-In expects 180 days), and a way to isolate machines and disable accounts quickly.
-- **Contacts**: CERT-In's reporting address, your cloud provider's support, your cyber insurer, outside forensics firms and legal counsel, written down where you can reach them if email is down.
-- **Practice**: tabletop exercises where the team talks through a scenario. Rev. 3 puts weight on this continuous preparation and improvement.
+### 1. Preparation
 
-**2. Detection and analysis.** Alerts come from the SIEM, users reporting phishing, customers, partners or even the news. The analyst asks: is it real? What is affected? How bad is it? Is it still happening? They build a **timeline** in IST, collect **IOCs** (IP addresses, file hashes, accounts) and assign a severity. This is also the moment the **legal clock** may start.
+Everything you do before the incident decides how it goes. You need five things.
 
-**3. Containment.** Stop it spreading. Short-term containment is fast and reversible: disable an account, revoke sessions and API keys, isolate a laptop from the network with your endpoint tool, block an IP at the firewall. Choose carefully: sometimes watching an attacker briefly reveals what else they have touched, but when data is leaving or ransomware is spreading, contain at once.
+- An **IR plan**: what counts as an incident, severity levels, named roles, who can approve shutting a system down, and how to reach legal, management and PR.
+- **Playbooks** (also called runbooks) for common incident types: phishing, compromised account, ransomware, data leak, lost laptop, and AI-specific ones such as a leaked model API key.
+- **Logs and tools**: a SIEM with the right sources, enough retention (CERT-In expects 180 days), and a quick way to isolate machines and disable accounts.
+- **Contacts**: CERT-In's reporting details, your cloud provider's support, your cyber insurer, an outside forensics firm and legal counsel. Keep a printed or offline copy, because email may be down or compromised.
+- **Practice**: tabletop exercises where the team talks through a scenario. Rev. 3 puts weight on this kind of continuous preparation.
 
-**4. Evidence.** Preserve evidence before you change too much. Collect the most volatile data first (memory, running processes, network connections), then disk images and logs. For each item, record what it is, who collected it, when, how, and its SHA-256 hash. That record is the **chain of custody**. It matters if the case goes to police, insurers, regulators or court.
+**Severity levels.** A simple three-level scale is enough for a small team. Severity decides who gets woken up and how fast.
 
-**5. Eradication.** Remove the cause: delete malware and attacker-created accounts, patch the vulnerability or fix the misconfiguration they used, and reset every credential they might have seen. If you do not find how they got in, they will come back the same way.
+| Level | Example | Response |
+| --- | --- | --- |
+| High | Customer data leaving, ransomware spreading, payments system down | Incident lead paged at once, any hour; CERT-In and legal check within the first hour |
+| Medium | One staff laptop with malware, contained; phishing email clicked but no sign-in seen | Handled the same working day; reportability checked |
+| Low | Blocked phishing attempt, failed brute-force on a protected account | Logged, alert tuned, no escalation |
 
-**6. Recovery.** Bring systems back from known-clean backups or rebuilt images, in stages, with extra monitoring for a few weeks. Confirm with the business that things work.
+**Roles.** Even a five-person startup should name these in advance. One person can hold two roles, but not lead and technical lead in a serious incident.
 
-**7. Lessons learned.** Within about two weeks, hold a **blameless** review: what happened, what went well, what slowed you down, and which controls, alerts and playbooks to change. Track those actions to completion. This feeds straight back into preparation.
+- **Incident lead**: owns decisions and priorities, declares the incident and its severity, decides when it is closed.
+- **Technical lead**: runs the hands-on work of containment, evidence and eradication.
+- **Scribe**: keeps the timeline in IST, with every action, who did it and when. This becomes the report.
+- **Communications owner**: drafts updates for staff, management, customers and regulators, after legal review.
 
-**India: the CERT-In 6-hour rule.** On **28 April 2022**, CERT-In (the Indian Computer Emergency Response Team) issued directions under **section 70B(6) of the Information Technology Act, 2000**. They took effect 60 days later, in June 2022. The key points for incident responders:
+### 2. Detection and analysis
+
+Alerts come from the SIEM, staff reporting phishing, customers, partners or even the news. The analyst asks: is it real? What is affected? How bad is it? Is it still happening? They build a **timeline** in IST, collect **IOCs** (indicators of compromise, such as IP addresses, file hashes and account names) and assign a severity. This is also the moment the **legal clock** may start.
+
+### 3. Containment
+
+Stop it spreading. Short-term containment is fast and reversible: disable an account, revoke its sessions and API keys, isolate a laptop with your endpoint tool, block an IP at the firewall.
+
+After an account takeover, look for **persistence**: the ways an attacker keeps access after you change the password. Common ones are new admin accounts, mailbox forwarding rules, third-party OAuth app consents (an app the victim "allowed" that can still read mail), and API tokens. Disabling one account while a forwarding rule keeps copying mail is not containment.
+
+Sometimes watching an attacker briefly shows what else they have touched. But when data is leaving or ransomware is spreading, contain at once.
+
+### 4. Evidence
+
+Preserve evidence before you change too much. Collect the most volatile data first (memory, running processes, network connections), then disk images and logs. For each item, record what it is, who collected it, when, how, and its SHA-256 hash. That record is the **chain of custody**. It matters if the case goes to police, insurers, regulators or court.
+
+### 5. Eradication
+
+Remove the cause: delete malware and attacker-created accounts, patch the vulnerability or fix the misconfiguration they used, and reset every credential they might have seen. If you do not find how they got in, they will come back the same way.
+
+### 6. Recovery
+
+Bring systems back from known-clean backups or rebuilt images, in stages, with extra monitoring for a few weeks. Confirm with the business that things work.
+
+**Ransomware needs extra care.** Check that backups are clean before restoring, because attackers often sit in a network for days and may have touched backups too. Backups that are offline or immutable (cannot be changed or deleted for a set period) are the ones that survive. Call your cyber insurer early: most policies require you to notify them quickly and use their approved responders. Whether to pay a ransom is a decision for management, legal and the insurer, never for the on-call engineer. Paying does not guarantee working keys, and it does not stop the stolen data being leaked.
+
+### 7. Lessons learned
+
+Within about two weeks, hold a **blameless** review: one that asks what in the system let the mistake happen, not who to punish. Write it up under six headings:
+
+1. **Summary**: what happened, in three sentences.
+2. **Timeline (IST)**: from first attacker action to closure, taken from the scribe's notes.
+3. **Impact**: systems, data and people affected; downtime; reports made.
+4. **Root cause**: how they got in and why controls did not stop them.
+5. **What went well, what slowed us down**.
+6. **Actions**: each with one owner and a due date, tracked to completion.
+
+This feeds straight back into preparation.
+
+### Communication during an incident
+
+Use a channel the attacker cannot read. If email or Slack may be compromised, move the response team to a phone bridge or a separate messaging group. Share details on a need-to-know basis. Send short updates at fixed times, for example every two hours for a high-severity incident, even when there is nothing new. Customer and regulator messages go through the communications owner and legal. Say only what you know, and never guess the number of records affected in public.
+
+### India: the CERT-In 6-hour rule
+
+On **28 April 2022**, CERT-In (the Indian Computer Emergency Response Team) issued directions under **section 70B(6) of the Information Technology Act, 2000**. They took effect 60 days later, in June 2022. The key points for incident responders:
 
 | Requirement | What the directions say | What it means for you |
 | --- | --- | --- |
-| Reporting | Report the cyber incidents listed in Annexure I to CERT-In within **6 hours** of noticing them or being brought to notice of them | Your playbook needs a step, early on, to decide if the incident is reportable and send the report |
+| Reporting | Report the cyber incidents listed in Annexure I to CERT-In within **6 hours** of noticing them or being brought to notice of them | Your playbook needs an early step to decide if the incident is reportable and send the report |
 | Which incidents | Annexure I lists types such as unauthorised access to systems or data, data breaches and leaks, malicious code such as ransomware, website defacement, and identity theft, spoofing and phishing | Keep the full list in your playbook; check the official text, not a summary |
-| Logs | Keep logs of ICT systems securely for a rolling **180 days** within Indian jurisdiction | Set SIEM and cloud log retention accordingly |
-| Time | Sync system clocks to NTP servers of NIC or NPL, or servers traceable to them | Correlated timelines and accurate reports |
+| Logs | Keep logs of ICT systems securely for a rolling **180 days** within Indian jurisdiction | Set SIEM and cloud log retention to match |
+| Time | Sync system clocks to NTP servers of NIC or NPL, or servers traceable to them | Timelines from different systems line up |
 | Point of contact | Designate a point of contact to work with CERT-In | Name them in the IR plan |
 
-The directions apply widely, to service providers, intermediaries, data centres, body corporates and government organisations, but read the official document and CERT-In's FAQ on it for exact scope and what the first report must contain. Note that the 6 hours run from when you **notice** the incident, not from when you finish investigating. You do not need the full story to report.
+The directions apply widely, to service providers, intermediaries, data centres, body corporates and government organisations. Read the official document and CERT-In's FAQ on it for exact scope. The 6 hours run from when you **notice** the incident, not from when you finish investigating. You do not need the full story to report.
 
-This is separate from the **DPDP Act, 2023**, which has its own duty to inform the Data Protection Board and affected people about personal data breaches. Sector regulators such as RBI and SEBI also have reporting rules for the firms they regulate. One incident can trigger several reports, so legal counsel belongs in the IR plan.
+**How to file the report.** CERT-In publishes its reporting methods and an incident reporting form on cert-in.org.in. Its listed channels are email to `incident@cert-in.org.in` and the toll-free helpdesk 1800-11-4949 (as listed in December 2026; confirm on CERT-In's site when you write your plan, because contacts change). Fill the form in advance with everything that does not change, so on the day you add only the incident details. A useful first report covers:
+
+- Organisation name, sector and the point of contact's name, phone and email
+- Incident type, matched to an Annexure I category
+- When it happened and when it was noticed, in IST
+- Systems, locations and data affected, as far as known
+- How it was detected, and IOCs such as attacker IPs
+- Actions already taken, such as accounts disabled or hosts isolated
+
+Mark unknown fields "under investigation" and send updates later. Keep a copy of what you sent and the time you sent it. CERT-In normally replies with a tracking reference; quote it in every later message.
+
+**Other duties.** The **DPDP Act, 2023** has its own personal data breach duty. Under the DPDP Rules, 2025 (notified in November 2025), a Data Fiduciary must tell the Data Protection Board and each affected person without delay, and send the Board a detailed report within 72 hours. These breach rules are scheduled to apply from 13 May 2027, 18 months after notification. Sector regulators such as RBI and SEBI also have reporting rules for the firms they regulate. One incident can trigger several reports, so legal counsel belongs in the IR plan.
+
+### AI incidents use the same lifecycle
+
+AI systems add new ways to get breached, but the phases stay the same. Two incidents AI teams in India meet often:
+
+| Step | Leaked model API key (found in a public GitHub repo, spend rising) | Support chatbot shows one customer another customer's order details |
+| --- | --- | --- |
+| Contain | Revoke the key in the provider console; set a spending limit; check for other keys in the same repo history | Turn off the chatbot or its data-lookup tool; show a fallback message |
+| Evidence | Provider usage logs, the commit and time the key was pushed, billing records | Chat transcripts, tool-call logs, the prompts that triggered the leak |
+| Eradicate | Remove the key from git history, move secrets to a vault, add secret scanning to CI | Enforce per-user access checks in the tool, not in the prompt; test before relaunch |
+| CERT-In or DPDP check | Unauthorised access to a system: check Annexure I with legal | Personal data exposed: CERT-In check now, DPDP breach duty once in force |
+
+The lesson [AI incident response](/stop/ai-incident-response) goes deeper into prompt injection, model misuse and AI-specific playbooks.
 
 ## A worked example
 
-An Indore D2C clothing brand sells through its own website. At 11:20 IST on a Saturday, the on-call engineer sees a SIEM alert: an admin account exported 60,000 customer records at 10:55 from an overseas IP. The admin is on leave and says she has not logged in.
+An Indore D2C clothing brand sells through its own website. At 11:20 IST on a Saturday, the on-call engineer sees a SIEM alert: an admin account exported 60,000 customer records (names, phones, addresses) at 10:55 from an overseas IP. The admin is on leave and says she has not logged in.
 
 | Time (IST) | Phase | Action |
 | --- | --- | --- |
-| 11:20 | Detection | Alert seen; admin confirms it was not her. Incident declared, severity high. CERT-In clock noted: report due by about 17:20 |
+| 11:20 | Detection | Alert seen; admin confirms it was not her. Incident declared, severity high. Roles assigned: CTO as incident lead, one engineer as scribe. CERT-In report due by about 17:20 |
 | 11:30 | Containment | Admin account disabled, all its sessions and API tokens revoked. A second, new admin account found and disabled |
 | 11:45 | Evidence | Platform audit logs, sign-in history and SIEM events exported and hashed; the admin's laptop isolated for later forensics |
 | 12:30 | Analysis | Sign-in history shows a password reset at 10:40 from the same IP. Her email shows a fake "courier delivery failed" message clicked on Thursday |
-| 14:00 | Reporting | Incident lead and legal confirm it is a data breach of a type in Annexure I. Report sent to CERT-In. DPDP breach duties assessed with counsel |
-| Day 1 to 3 | Eradication | All admin passwords reset; phishing-resistant MFA enforced for every admin; the phishing email's sender and links blocked |
-| Day 3 to 7 | Recovery | Admin access restored to named people only; extra alerts on exports and admin changes |
-| Day 14 | Lessons learned | Blameless review. Actions: MFA for every staff account, export limits, phishing reporting button, playbook updated with the CERT-In step |
+| 12:45 | Containment | Her mailbox checked: a rule forwarding all mail to an outside address, and a consent to an unknown OAuth app, both removed. Platform API keys and payment-gateway keys rotated |
+| 14:00 | Reporting | Incident lead and legal confirm a data breach of a type in Annexure I. Report emailed to CERT-In with the known facts; reference number logged. DPDP and customer-notice duties assessed with counsel |
+| Day 1 to 3 | Eradication | All admin passwords reset; phishing-resistant MFA enforced for every admin; the phishing sender and links blocked |
+| Day 3 to 7 | Recovery | Admin access restored to named people only; extra alerts on exports, admin changes and new mailbox rules |
+| Day 14 | Lessons learned | Blameless review using the six headings. Actions: MFA for every staff account, export limits, a phishing report button, playbook updated with the persistence checks |
 
-The brand could not prevent the phishing click, but because it had logs, an alert, a playbook and a named lead, it contained the attack within about 35 minutes and met its reporting duty with hours to spare.
+Notice the 12:45 row. Without it, the attacker would still be reading the admin's mail through the forwarding rule, including password-reset emails, and could walk back in. The brand could not prevent the phishing click. But because it had logs, an alert, a playbook and named roles, it cut off the attacker's admin access within about ten minutes of the alert, removed the hidden mail access within about 90 minutes, and met its reporting duty with hours to spare.
 
 ## Common mistakes
 
 - **No plan until the day.** Writing roles and contacts during an incident wastes the hours that matter most.
 - **Wiping first, asking later.** Rebuilding a server before collecting evidence destroys the record of how they got in.
-- **Forgetting the clock.** Teams investigate for a day and then discover the 6-hour CERT-In window passed long ago.
-- **Containing only the obvious.** Attackers create extra accounts, keys and forwarding rules. Look for all of them.
+- **Forgetting the clock.** Teams investigate for a day, then discover the 6-hour CERT-In window passed long ago.
+- **Waiting for the full story before reporting.** Send what you know and update later.
+- **Containing only the obvious.** Attackers create extra accounts, keys, forwarding rules and OAuth consents. Look for all of them.
 - **Not resetting secrets.** If the attacker could read a config file, every key in it is compromised.
+- **Talking on a compromised channel.** If the attacker controls email, they can read your response plan.
+- **Restoring untested backups after ransomware.** You may restore the attacker with the data.
 - **Blame in the review.** People hide mistakes next time. Fix systems, not people.
-- **Treating the review as optional.** Without lessons learned, the same incident happens again.
 
 ## Practice
 
 1. Skim NIST SP 800-61 Rev. 3, especially its overview of incident response within CSF 2.0, and the CISA playbooks' incident response checklist.
 2. Read the CERT-In directions of 28 April 2022 yourself. Write down the reporting deadline, the log retention rule and five incident types from Annexure I.
-3. Write a one-page playbook for "staff account compromised by phishing" for a small company: detection signals, first three containment steps, evidence to keep, who decides on CERT-In reporting, and who tells customers.
-4. Run a 30-minute tabletop with friends: one person plays the attacker revealing clues, the others follow your playbook.
+3. Write a one-page playbook for "staff account compromised by phishing" for a small company: detection signals, first three containment steps (including persistence checks), evidence to keep, who decides on CERT-In reporting, and who tells customers. Pre-fill the parts of a CERT-In report that do not change.
+4. Run a 30-minute tabletop with friends: one person plays the attacker revealing clues, the others follow your playbook with named roles. Then write the six-heading review.
 
-**You are done when you can** walk through the lifecycle with a real example, explain containment versus eradication, list the evidence to keep, and state the CERT-In reporting and log rules accurately with their source.
+**You are done when you can** walk through the lifecycle with a real example, explain containment versus eradication, list the evidence to keep and the persistence to check, and state the CERT-In reporting and log rules and the DPDP breach timeline accurately with their source.

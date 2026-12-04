@@ -29,20 +29,20 @@ flashcards:
     a: "When you insert or remove in the middle at a known node often, because only pointers change. Reading by position is slow, O(n)."
   - q: "How does a stack check balanced brackets?"
     a: "Push each opening bracket; on a closing bracket, pop and check it matches. The string is balanced if every pop matches and the stack ends empty."
-  - q: "Which structure does recursion use behind the scenes?"
-    a: "The call stack: each call is pushed, and returns pop it."
+  - q: "How do you find the middle of a linked list in one pass?"
+    a: "Use a slow pointer that moves one step and a fast pointer that moves two. When the fast one reaches the end, the slow one is in the middle."
 exercise:
-  title: "Stack or queue?"
-  setup: "Decide which structure fits each feature in a ticket-booking app used across India."
+  title: "Stack, queue or something else?"
+  setup: "A train-booking app used across India needs these features. For each, pick the structure that fits and say why. The answer is not always a plain stack or queue."
   questions:
-    - q: "The Undo button, which reverses the last change first."
-      a: "A stack: the most recent change is undone first."
-    - q: "A waiting room for a Tatkal booking rush, where users are let in in the order they joined."
-      a: "A queue: first come, first served."
-    - q: "Sending booking confirmation SMS messages in the order bookings were made."
-      a: "A queue, so messages go out in arrival order."
-    - q: "A 'recently viewed trains' list where you often add and remove items in the middle and never need position 50."
-      a: "A doubly linked list, often paired with a dict for O(1) lookup, as in an LRU cache."
+    - q: "During a Tatkal rush, a payment-failed alert must be handled before routine booking reports, whatever order they arrived in."
+      a: "A priority queue (heapq): the most urgent item comes out first, not the oldest. A FIFO queue would make the alert wait."
+    - q: "Keep each user's last 20 station searches and drop the oldest automatically when a new one comes in."
+      a: "A deque with maxlen=20: append adds the newest and the oldest falls off the front in O(1)."
+    - q: "Back and Forward buttons while a user moves between search, train list and seat map screens."
+      a: "Two stacks. Back pops the current screen onto the Forward stack; opening a new screen clears the Forward stack."
+    - q: "A 'recently viewed trains' list of at most 10 that moves a train to the front when reopened and drops the least recently viewed."
+      a: "An LRU cache: a dict plus a doubly linked list. In Python, OrderedDict with move_to_end and popitem(last=False)."
 code_task:
   task: "An editor wants to point at the first bracket problem. Finish first_error(text) using a stack of positions. Return -1 if every bracket matches. If a closing bracket has nothing to close, or closes the wrong type, return its index. If some brackets are still open at the end, return the index of the earliest one still open."
   starter: |
@@ -98,51 +98,130 @@ drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-09
 ---
-
 ## What it is
 
 These three structures are about **how items go in and come out**.
 
-A **stack** is like a pile of plates: you add to the top and take from the top. The last item in is the first out, called **LIFO**. Undo buttons, browser back buttons and the way programs track function calls are all stacks.
+A **stack** is like a pile of plates: you add to the top and take from the top. The last item in is the first out, called **LIFO**. Undo buttons, the browser back button and the way programs track function calls are all stacks.
 
 A **queue** is like a line at a railway ticket counter: people join at the back and leave from the front. The first item in is the first out, called **FIFO**. Print jobs, customer support tickets and background tasks are queues.
 
-A **linked list** is a chain of nodes. Each node holds a value and a pointer to the next node. You can add or remove a node anywhere by changing a couple of pointers, without shifting the rest.
+A **linked list** is a chain of nodes. Each node holds a value and a pointer (a reference) to the next node. You can add or remove a node anywhere by changing a couple of pointers, without shifting the rest.
 
 | Structure | How it works | Example |
 |---|---|---|
-| Stack (LIFO) | Push on top, pop from the top: last in, first out | Push A, B, C; pop gives C |
-| Queue (FIFO) | Enqueue at the back, dequeue from the front: first in, first out | Enqueue A, B, C; dequeue gives A |
+| Stack (LIFO) | Push on top, pop from the top | Push A, B, C; pop gives C |
+| Queue (FIFO) | Enqueue at the back, dequeue from the front | Enqueue A, B, C; dequeue gives A |
 | Linked list | Each node holds a value and a pointer to the next | Insert 7 after 9: only two pointers change |
+
+The diagram shows that insert. Before it, 9 pointed at 2. Two arrows change, and the order matters: first the new node 7 points at 2, then 9 points at 7.
 
 ```flow
 dir: LR
-title: Inserting 7 into a linked list after 9
-head -> 5 -> 9 -> 7 | new node -> 2 -> end
+title: Inserting 7 after 9 changes two pointers
+head -> 5 -> 9
+9 -[before: 9.next was 2, replaced in step 2]-> 2
+9 -[step 2: 9.next = 7]-> 7 | new node
+7 -[step 1: 7.next = 2]-> 2
+2 -> end
 ```
+
+How do you choose? Ask one question: **which item should come out next?** The newest one means a stack. The oldest one means a queue. The most important one means a priority queue, which you will meet below. If the answer is "any item, and I often insert or remove in the middle at a place I already hold", think of a linked list.
 
 ## How it works
 
-**Stacks** need two operations: `push` (add to the top) and `pop` (remove from the top). In Python a normal list works well: `append` pushes and `pop()` pops, both O(1). You can also `peek` at the top item without removing it.
+### Stacks
 
-**Queues** need `enqueue` (add at the back) and `dequeue` (remove from the front). A Python list is a poor queue, because `pop(0)` shifts every item, O(n). Use `collections.deque`, a double-ended queue, whose `append` and `popleft` are both O(1). For work shared between threads or programs, you use a queue library or a message queue service, which you will meet in the system design track.
+A stack needs two operations: `push` (add to the top) and `pop` (remove from the top). In Python a normal list works well: `append` pushes and `pop()` pops, both O(1). To `peek` at the top item without removing it, read `stack[-1]`.
 
-**Linked lists** store each item in its own node object that points to the next. To insert after a node you already hold, you point the new node at the old next node and point the old node at the new one: O(1). The cost is reading by position. To reach item 500 you must follow 500 pointers, O(n). Python has no built-in linked list type because lists and deques cover most needs, but the idea appears in interview problems and inside other structures.
+### Queues
+
+A queue needs `enqueue` (add at the back) and `dequeue` (remove from the front). A Python list is a poor queue, because `pop(0)` shifts every remaining item, O(n). Use `collections.deque`, a double-ended queue, whose `append` and `popleft` are both O(1).
+
+### Linked lists
+
+A linked list stores each item in its own node object that points to the next. Python has no built-in linked list type, so here is one in a few lines, with the three moves interviews ask for most.
+
+```python
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+def insert_after(node, value):
+    node.next = Node(value, node.next)   # new node points at the old next first
+
+def reverse(head):
+    prev = None
+    while head:
+        nxt = head.next      # 1. save the rest of the chain
+        head.next = prev     # 2. turn this arrow around
+        prev = head          # 3. step forward
+        head = nxt
+    return prev              # the old tail is the new head
+
+def middle(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow = slow.next         # one step
+        fast = fast.next.next    # two steps
+    return slow
+```
+
+Trace them on `5 -> 9 -> 2`. Calling `insert_after` on the node 9 with value 7 gives `5 -> 9 -> 7 -> 2`, the change in the diagram. Note that `Node(value, node.next)` reads the old next before `node.next` is overwritten, which is the safe order. `reverse` walks once and turns each arrow around, giving `2 -> 7 -> 9 -> 5`. It is O(n) time and O(1) extra space. Forget step 1 and you lose the rest of the chain.
+
+`middle` uses the **slow and fast pointer** trick. When the fast pointer reaches the end, the slow one has gone half as far, so it sits in the middle. On `5 -> 9 -> 7 -> 2` it returns 7, the second of the two middle nodes. The same idea detects a loop: if the list has a cycle, the fast pointer laps the slow one and they meet. If it has no cycle, the fast pointer reaches the end. This is called Floyd's cycle detection.
+
+```python
+def has_cycle(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+        if slow is fast:
+            return True
+    return False
+```
+
+The cost of a linked list is reading by position. To reach item 500 you must follow 500 pointers, O(n). Each node is also a separate object, so it uses more memory than a list slot and is slower to walk. That is why Python developers rarely write one in real code.
 
 | Structure | Add | Remove | Read item k | Use it for |
 |---|---|---|---|---|
 | Stack (list) | push O(1) | pop O(1) | top only | undo, bracket matching, DFS |
 | Queue (deque) | append O(1) | popleft O(1) | front only | tasks in order, BFS |
+| Priority queue (heapq) | O(log n) | smallest O(log n) | smallest only | schedulers, top k, shortest paths |
 | Linked list | O(1) at a known node | O(1) at a known node | O(n) | frequent middle edits, LRU caches |
 | Array (list) | O(1) at end | O(n) at front | O(1) | reading by position |
 
-**In interviews**, these structures hide inside other questions. "Most recent", "undo", "nested" or "matching pairs" suggest a stack. "In order of arrival", "level by level" or "process tasks fairly" suggest a queue. Linked list questions usually test pointer care: reversing a list, finding its middle with a slow and a fast pointer, or detecting a loop. Draw the nodes and arrows on paper first; most linked list bugs are lost pointers that a quick sketch would have caught.
+### Related structures you will use
+
+**Priority queue.** Sometimes the next item out should be the most urgent, not the oldest. Python's `heapq` module keeps a list arranged as a min-heap, so `heappop` always returns the smallest item in O(log n). Store `(priority, item)` pairs with 0 as most urgent:
+
+```python
+import heapq
+jobs = []
+heapq.heappush(jobs, (2, "free user report"))
+heapq.heappush(jobs, (0, "payment failed alert"))
+heapq.heappush(jobs, (1, "premium user report"))
+heapq.heappop(jobs)   # (0, "payment failed alert")
+```
+
+Schedulers, "find the top k" problems and shortest-path search (Dijkstra's algorithm) all use one.
+
+**Ring buffer.** `deque(maxlen=100)` keeps only the newest 100 items. When it is full, each `append` silently drops the oldest one. It is a good fit for "last 100 searches" or the last few messages of a chat.
+
+**Thread-safe queue.** A plain `deque` is fine inside one program. When several threads share work, use `queue.Queue`, whose `get` waits until an item arrives. When separate programs or machines share work, such as web servers handing jobs to workers, use a message queue service such as Redis or RabbitMQ. Set up with acknowledgements, it can keep jobs safe if a worker crashes. You will meet these in the system design track.
+
+**Monotonic stack.** This is an interview pattern, not a new type. You keep a stack whose items stay in sorted order, popping anything the new item beats. It answers "for each day, how many days until a warmer one?" in one pass, O(n), instead of comparing every pair, O(n²).
+
+### Spotting them in interviews
+
+These structures hide inside other questions. "Most recent", "undo", "nested" or "matching pairs" suggest a stack. "In order of arrival", "level by level" or "process tasks fairly" suggest a queue. "Most urgent", "cheapest first" or "top k" suggest a heap. Linked list questions usually test pointer care: reversing, finding the middle, or detecting a loop. Draw the nodes and arrows on paper first; most linked list bugs are lost pointers that a quick sketch would have caught.
 
 ## A worked example
 
 Ananya is building a small expression checker for a maths quiz app used in coaching centres in Kota. Students type answers such as `(2+3)*[4-(1+1)]`, and the app should reject answers with unbalanced brackets before trying to evaluate them.
 
-A stack fits perfectly. Every opening bracket must be closed by the matching closing bracket, and the most recently opened one must close first, which is exactly LIFO.
+A stack fits. Every opening bracket must be closed by the matching closing bracket, and the most recently opened one must close first, which is exactly LIFO.
 
 ```python
 PAIRS = {")": "(", "]": "[", "}": "{"}
@@ -158,31 +237,63 @@ def balanced(text):
     return not stack                         # anything left open?
 ```
 
-Tracing `[(])`: push `[`, push `(`, then `]` pops `(`, which does not match `[`, so it returns `False`. For `{[()()]}` every pop matches and the stack ends empty, so it returns `True`. The function makes one pass: O(n) time and up to O(n) space.
+Tracing `[(])`: push `[`, push `(`, then `]` pops `(`, which does not match `[`, so it returns `False`. For `{[()()]}` every pop matches and the stack ends empty, so it returns `True`. For `((` no pop ever fails, but the final check finds two items left, so it returns `False`. The function makes one pass: O(n) time and up to O(n) space.
 
-Next, the app must mark submitted answers in the order they arrived during a live test, even when hundreds come in at once. Ananya uses a queue:
+Next, the app must mark answers in the order they arrived during a live test. Ananya uses a queue and a loop that drains it:
 
 ```python
 from collections import deque
-pending = deque()
-pending.append("answer-101")       # enqueue
-pending.append("answer-102")
-first = pending.popleft()          # "answer-101", O(1)
+
+pending = deque(["ans-101", "ans-102", "ans-103"])
+while pending:
+    item = pending.popleft()       # oldest first, O(1)
+    print("marked", item)          # marked ans-101, then ans-102, then ans-103
 ```
 
-Fairness comes for free: no student's answer jumps the line.
+No answer jumps the line. This works while one program receives and marks answers. If the app later runs on several web servers, a `deque` inside one of them cannot see answers that reach the others. Then the servers push answers into a shared message queue, such as Redis or RabbitMQ, and a pool of workers marks them.
+
+Last, the app shows each student their recently opened practice sets, at most 3, dropping the one not opened for longest. This is a **least recently used (LRU)** cache. The classic design is a dictionary for O(1) lookup plus a doubly linked list that keeps usage order. Python's `OrderedDict` is exactly that pair, so Ananya does not write the linked list herself:
+
+```python
+from collections import OrderedDict
+
+class LRU:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.items = OrderedDict()
+
+    def get(self, key):
+        if key not in self.items:
+            return None
+        self.items.move_to_end(key)            # now the most recent
+        return self.items[key]
+
+    def put(self, key, value):
+        self.items[key] = value
+        self.items.move_to_end(key)
+        if len(self.items) > self.capacity:
+            self.items.popitem(last=False)     # drop the least recent
+```
+
+Suppose she opens sets A, B and C, then A again, then D. A moved to the end when reopened, so D pushes out B, the least recently used. To cache the results of a function, Python already provides `functools.lru_cache`.
 
 ## Common mistakes
 
 **Using list.pop(0) as a queue.** It works on small data and becomes O(n²) over a long run. Use `deque.popleft()`.
 
-**Popping an empty stack.** Calling `pop()` on an empty list raises an error. Check `if stack` first, as the bracket checker does.
+**Popping an empty stack.** Calling `pop()` on an empty list raises an `IndexError`. Check `if stack` first, as the bracket checker does.
 
 **Forgetting the final check.** A bracket string like `((` never fails a pop, but it is not balanced. Always check that the stack is empty at the end.
 
-**Reaching for a linked list by habit.** In Python, lists and deques are faster for almost everything. Use a linked list when you truly need cheap inserts and removals at nodes you already hold.
+**Losing the rest of a linked list.** When inserting, point the new node at the next node before you change the old node's pointer. When reversing, save `head.next` before you turn the arrow around. Either slip cuts the chain.
 
-**Losing the rest of a linked list.** When inserting, point the new node at the next node before you change the old node's pointer, or you cut the chain.
+**Checking only one pointer in the slow and fast loop.** Write `while fast and fast.next`. Checking only one of them crashes at the end of the list for some lengths.
+
+**Reaching for a linked list by habit.** In Python, lists and deques are faster for almost everything. Use a linked list when you truly need cheap inserts and removals at nodes you already hold, and even then check whether `OrderedDict` or `deque` already does the job.
+
+**Using a queue when order of urgency matters.** A queue serves by arrival time. If an alert must jump ahead of routine work, you need a priority queue (`heapq`), not a FIFO queue.
+
+**Sharing a deque across servers.** A `deque` lives in one program's memory. Across threads use `queue.Queue`; across machines use a message queue service.
 
 **Mixing up stack and queue in graph search.** Depth-first search uses a stack (or recursion); breadth-first search uses a queue. Swap them and you get a different traversal.
 
@@ -191,4 +302,4 @@ Fairness comes for free: no student's answer jumps the line.
 1. Watch the video lessons in the Watch & learn panel on stacks, queues and linked lists.
 2. Do the exercise above.
 3. Do the project check: the bracket checker and an in-order task processor with `deque`.
-4. Stretch: build a tiny linked list class with `insert_after` and `remove_after`, and print the list after each change.
+4. Stretch: add `remove_after(node)` and `has_cycle` to the linked list code above and test both on a list of five nodes. Then solve "days until a warmer day" with a monotonic stack: for `[31, 29, 33, 30, 35]` the answer is `[2, 1, 2, 1, 0]`.

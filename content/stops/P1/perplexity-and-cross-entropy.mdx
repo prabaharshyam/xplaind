@@ -31,7 +31,7 @@ flashcards:
   - q: "Why does a chat model often have higher perplexity than its base model?"
     a: "Post-training teaches it to follow instructions, not to predict raw text, so it is often worse at plain next-token prediction while being more useful."
   - q: "How can perplexity reveal data contamination?"
-    a: "A model finds text it memorised unusually easy to predict. Very low perplexity on a benchmark suggests it was in the training data."
+    a: "A model finds text it memorised unusually easy to predict. Much lower perplexity on benchmark items than on fresh items in the same style hints they were in training data, but is not proof."
   - q: "Name a data-cleaning use of perplexity."
     a: "Flagging gibberish or broken text, which has very high perplexity, or skipping new examples a model already predicts easily."
 exercise:
@@ -41,7 +41,7 @@ exercise:
     - q: "Can they conclude model A is best from these numbers?"
       a: "Not yet. The models use different tokenizers, so per-token perplexity is not comparable. A tokenizer that splits Telugu into many small pieces can show lower perplexity per token."
     - q: "How should they compare them fairly?"
-      a: "Convert to bits per byte (or per character): total cross-entropy over the set divided by the number of bytes of text. The text is the same for all three, so this is comparable."
+      a: "Convert to bits per byte: the total cross-entropy in bits over the whole set (not the average per token) divided by the bytes of text. The text is the same for all three, so this is comparable."
     - q: "After converting, model B is best on bits per byte. Is that enough to choose it?"
       a: "It is a good signal for how well it already models Telugu legal text, but they should also test on real tasks such as summaries, and check speed and token cost."
     - q: "One judgement has a perplexity far higher than the rest. What might it be?"
@@ -112,15 +112,15 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-A language model's basic job is to predict the next token. These metrics measure how well it does that on some text.
+A language model's basic job is to predict the next token. Cross-entropy and perplexity measure how well it does that on a given piece of text.
 
-**Cross-entropy** is the average "surprise" of the model at each token that actually came next. If the model gave the true next token a probability of 0.9, it was barely surprised; if it gave 0.01, it was very surprised. Surprise is measured as the negative logarithm of the probability, so certain predictions cost almost nothing and confident mistakes cost a lot. Training a language model means lowering its cross-entropy on its training text; the "loss" you see falling in a training run is this number.
+**Cross-entropy** is the average "surprise" of the model at each token that actually came next. If the model gave the true next token a probability of 0.9, it was barely surprised. If it gave 0.01, it was very surprised. Surprise is the negative logarithm of the probability: a token given probability 1 costs nothing, a token given 0.5 costs 1 bit, and a token given 0.01 costs about 6.6 bits. Because of the logarithm, confident mistakes cost far more than mild ones. Training a language model means lowering its cross-entropy on its training text; the "loss" you see falling in a training run is this number.
 
-**Perplexity** is the exponential of cross-entropy. It turns an abstract number into an intuitive one: roughly, **how many equally likely options the model is choosing between at each step**. A perplexity of 4 means the model is, on average, as unsure as if it were picking between four equally likely next tokens. Lower is better.
+**Perplexity** is the exponential of cross-entropy. It turns an abstract number into an intuitive one: roughly, **how many equally likely options the model is choosing between at each step**. A perplexity of 4 means the model is, on average, as unsure as if it were picking between four equally likely next tokens. Lower is better. A perplexity of 1 would mean perfect prediction.
 
-Two related units appear in papers. **Bits** use log base 2 and **nats** use the natural logarithm; PyTorch and TensorFlow report nats. **Bits per character** and **bits per byte** divide the total by the length of the text instead of the number of tokens, which matters a great deal when comparing models, as you will see.
+Two units appear in papers. **Bits** use log base 2 and **nats** use the natural logarithm; PyTorch and TensorFlow report nats. One nat is about 1.44 bits. Perplexity is the same whichever unit you use, as long as you exponentiate with the matching base. **Bits per character** and **bits per byte** divide the total surprise by the length of the text instead of the number of tokens. That small change matters a great deal when comparing models, as you will see.
 
-These ideas come from Claude Shannon's 1951 work on predicting English text. A model that predicts text well can also compress it well: a model at 3.4 bits per byte could, in principle, store text in less than half its original size.
+These ideas go back to Claude Shannon's 1951 paper on predicting printed English. A model that predicts text well can also compress it well. For example, a model at 3.4 bits per byte could, in principle, store text in 3.4 bits for every 8 it takes now, less than half the original size.
 
 ```flow
 title: From token probabilities to perplexity
@@ -129,12 +129,14 @@ Tokenize -> Model gives probability of each actual next token
 Model gives probability of each actual next token -> Take minus log of each | surprise per token
 Take minus log of each -> Average them | cross-entropy
 Average them -> Exponentiate | perplexity
-Average them -> Divide total by bytes of text | bits per byte, comparable across tokenizers
+Take minus log of each -> Sum them and divide by bytes of text | bits per byte, comparable across tokenizers
 ```
 
 ## How it works
 
-**Computing it.** You need the probability the model gave to each actual next token. Many APIs return these as **logprobs**; with open models you get them directly.
+### Computing it from probabilities
+
+You need the probability the model gave to each actual next token, usually as log-probabilities (**logprobs**). The rest is arithmetic.
 
 ```python
 import math
@@ -145,7 +147,7 @@ def perplexity_from_logprobs(logprobs):
     return math.exp(cross_entropy), cross_entropy
 
 def bits_per_byte(logprobs, text):
-    total_bits = -sum(logprobs) / math.log(2)         # convert nats to bits
+    total_bits = -sum(logprobs) / math.log(2)         # total, not average; nats to bits
     return total_bits / len(text.encode("utf-8"))
 
 # Example: three tokens predicted with probabilities 0.5, 0.25 and 0.8
@@ -153,37 +155,98 @@ lp = [math.log(0.5), math.log(0.25), math.log(0.8)]
 print(perplexity_from_logprobs(lp))                   # perplexity about 2.15
 ```
 
-With Hugging Face Transformers, passing the input as labels returns the cross-entropy loss directly, and `exp(loss)` is the perplexity. The primary resource shows a sliding-window version for long texts.
+Notice the difference: perplexity uses the **average** surprise per token, while bits per byte uses the **total** surprise divided by bytes. Dividing the average by bytes is a common slip that gives a meaningless number.
 
-**What a value means depends on the text.**
+### Where the logprobs come from
+
+To score your own text you need logprobs for the **input** tokens, not for tokens the model writes. Hosted chat APIs usually return logprobs only for the tokens they generate, and some return none at all. So a hosted chat API generally cannot tell you the perplexity of your paragraph. Run an open model yourself instead, with Hugging Face Transformers, or with a serving engine such as vLLM, which can return prompt logprobs (its `prompt_logprobs` setting).
+
+### With an open model in Transformers
+
+If you pass the token ids as `labels`, Transformers returns the mean cross-entropy in nats. Two details matter. The first token is never predicted (there is nothing before it), so the mean is over one fewer token than the input has. And for bits per byte you need the total, so multiply the mean back by that count.
+
+```python
+import math, torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+name = "Qwen/Qwen2.5-0.5B"        # any small open base model
+tok = AutoTokenizer.from_pretrained(name)
+model = AutoModelForCausalLM.from_pretrained(name).eval()
+
+text = "The court held that the agreement was void for want of consideration."
+ids = tok(text, return_tensors="pt").input_ids
+with torch.no_grad():
+    mean_nats = model(ids, labels=ids).loss.item()   # average over predicted tokens
+n_predicted = ids.shape[1] - 1                        # first token has no prediction
+total_nats = mean_nats * n_predicted
+print("perplexity", math.exp(mean_nats))
+print("bits per byte", total_nats / math.log(2) / len(text.encode("utf-8")))
+```
+
+Because the first token goes unscored, bits per byte comes out slightly low for very short texts. On a whole held-out set it barely matters, but score every model the same way.
+
+### Long texts: the sliding window
+
+A model can only see a fixed number of tokens at once (its context window). For a long document you could cut it into separate blocks, but then the first tokens of each block are predicted with almost no context, which inflates perplexity. The fairer method slides a window forward by a **stride**, so every scored token has plenty of earlier text before it. Tokens already scored are masked with `-100`, which tells Transformers to use them only as context.
+
+```python
+def total_nats(model, ids, window=1024, stride=512):
+    total, counted, prev_end = 0.0, 0, 0
+    for start in range(0, ids.shape[1], stride):
+        end = min(start + window, ids.shape[1])
+        chunk = ids[:, start:end]
+        labels = chunk.clone()
+        labels[:, : prev_end - start] = -100          # context only, not scored again
+        with torch.no_grad():
+            loss = model(chunk, labels=labels).loss.item()
+        n = (labels[:, 1:] != -100).sum().item()      # tokens scored in this chunk
+        total, counted, prev_end = total + loss * n, counted + n, end
+        if end == ids.shape[1]:
+            break
+    return total, counted        # perplexity = math.exp(total / counted)
+```
+
+A sensible default is a window equal to the model's context length and a stride of half of it. A smaller stride gives each token more context and a slightly lower, more honest number, but costs more compute. Whatever you choose, use the same window and stride for every model you compare.
+
+### What a value means depends on the text
 
 - **Structured text** (HTML, code, forms) is more predictable, so perplexity is lower.
-- **A bigger vocabulary** gives more options per step, so perplexity tends to be higher.
+- **A bigger vocabulary** gives more options per step, so per-token perplexity tends to be higher.
 - **More context** helps prediction, so perplexity drops as the model sees more earlier text.
 - **Text the model memorised** gets unusually low perplexity; **gibberish or unusual ideas** get very high perplexity.
 
-**The comparison trap.** Perplexity is per token, and different models use different tokenizers. A tokenizer that splits Telugu into many tiny pieces makes each piece easier to predict, giving a lower per-token perplexity without the model being any better. To compare models on the same text, use **bits per byte** (or per character): the total surprise divided by the length of the text itself, which is the same for every model.
+There is no universal "good" perplexity. A value only means something next to another value measured on the same text in the same way.
 
-**Post-trained models.** Instruction tuning and preference tuning teach a model to be helpful, not to predict raw text. Chat models often have *higher* perplexity than their base models while being far more useful. Quantisation can also shift perplexity in unexpected ways. So perplexity is best for comparing **base models** on raw text, and for training curves, not for ranking chat assistants.
+### The comparison trap
 
-**Practical uses.**
+Perplexity is per token, and different models use different tokenizers. A tokenizer that splits Telugu into many tiny pieces makes each piece easier to guess, giving a lower per-token perplexity without the model being any better. To compare models on the same text, use **bits per byte** (or per character): the total surprise divided by the length of the text itself, which is the same for every model. Also fix the test text, the context length and the sliding-window settings. Change any of them and the numbers stop being comparable.
+
+### Post-trained and quantised models
+
+Instruction tuning and preference tuning teach a model to be helpful, not to predict raw text. Chat models often have *higher* perplexity than their base models while being far more useful. So perplexity is best for comparing **base models** on raw text, and for training curves, not for ranking chat assistants.
+
+Perplexity is, however, a cheap first check after **quantisation** (storing weights in fewer bits, covered in [GPUs and quantisation](/stop/gpus-quantization)). Score the 16-bit model and the quantised one on the same held-out text. A tiny rise is normal; a large jump means the quantisation hurt the model. Follow it with task evals, because a small perplexity change can still hide damage on particular skills such as maths or a less common language.
+
+### Practical uses
 
 - **Picking a base model for your domain.** Lower bits per byte on your held-out text means a better starting point for continued training or fine-tuning.
-- **Watching training.** Validation loss (cross-entropy) shows learning, and a gap from training loss signals overfitting.
-- **Detecting contamination.** Unusually low perplexity on benchmark questions suggests the model saw them in training.
-- **Cleaning data.** Very high perplexity flags broken extractions, wrong languages or spam; very low perplexity flags near-duplicates of what the model already knows.
+- **Watching training.** Validation loss (cross-entropy) shows learning. If training loss keeps falling while validation loss rises, the model is overfitting.
+- **Checking quantisation.** Compare perplexity before and after, on the same text.
+- **Cleaning data.** Very high perplexity flags broken extractions, wrong languages or spam; very low perplexity flags boilerplate and near-duplicates of what the model already knows. Review a sample of what you flag: unusual but valid text, such as rare dialects, also scores high.
+- **Hinting at contamination.** If a model saw a benchmark in training, it finds those items unusually easy. The method: write or collect fresh items in the same style and difficulty that cannot be online, and compare perplexity on the benchmark items with perplexity on the fresh ones. A large gap is a reason to investigate, not proof. Some text is simply predictable, and a leak of paraphrased questions may not show up at all.
 
 | Use | What to compare | Watch out for |
 | --- | --- | --- |
 | Choose a base model for your text | Bits per byte on held-out text | Different tokenizers make per-token numbers unfair |
 | Monitor training | Training and validation loss | Units: nats in most frameworks |
-| Spot contamination | Perplexity on test items versus similar unseen text | Some text is just easy to predict |
+| Check quantisation | Perplexity of 16-bit versus quantised model, same text | Small changes can hide damage on specific tasks |
+| Spot contamination | Benchmark items versus fresh items in the same style | A hint only; paraphrased leaks can be missed |
 | Filter training data | Very high or very low perplexity outliers | Unusual but valid text also scores high |
 | Rank chat assistants | Do not use perplexity | Post-training raises perplexity |
 
 ## A worked example
 
-A legal-tech team in Hyderabad wants to continue training an open model on Telugu court judgements. They have three candidate base models and 2,000 held-out judgement paragraphs.
+A legal-tech team in Hyderabad wants to continue training an open model on Telugu court judgements. They have three candidate base models and 2,000 held-out judgement paragraphs, about 4.3 million bytes of text. The numbers below are made up for illustration, but they are consistent with each other.
 
 | Model | Reported perplexity (per token) | Tokens for the whole set | Bits per byte |
 | --- | --- | --- | --- |
@@ -191,18 +254,22 @@ A legal-tech team in Hyderabad wants to continue training an open model on Telug
 | B | 14 | 1.1 million | 0.97 |
 | C | 21 | 1.3 million | 1.33 |
 
-The set is about 4.3 million bytes of text. The numbers are for illustration. On per-token perplexity, A looks best. But A's tokenizer splits Telugu into more than twice as many tokens as B's, making each token easier to guess. Once the total surprise is divided by the same number of bytes, B models Telugu legal text best, and its efficient tokenizer will also make training and use cheaper.
+On per-token perplexity, A looks best. Now convert. For model A, the surprise per token is log2(9), about 3.17 bits. Over 2.4 million tokens that is about 7.6 million bits. Divided by 4.3 million bytes, that gives 1.77 bits per byte. Doing the same for B gives 1.1 million times log2(14), about 3.81, which is 4.2 million bits, or 0.97 bits per byte.
 
-They also sort the paragraphs by perplexity. The 30 highest turn out to be garbled scans and a few pages in English; they fix the extraction before training. Finally, they test B on real tasks (summarising judgements, answering questions about them) before committing, because modelling text well is a signal, not a guarantee of task quality.
+The reason: A's tokenizer splits Telugu into more than twice as many tokens as B's, so each token is easier to guess, but there are many more of them. Once the total surprise is divided by the same number of bytes, B models Telugu legal text best. Its efficient tokenizer will also make training and use cheaper, because the same text costs fewer tokens.
+
+They also sort the paragraphs by perplexity under model B. The 30 highest turn out to be garbled scans and a few pages in English; they fix the extraction before training. Finally, they test B on real tasks (summarising judgements, answering questions about them) before committing, because modelling text well is a signal, not a guarantee of task quality.
 
 ## Common mistakes
 
 - **Comparing per-token perplexity across different tokenizers.** Use bits per byte or per character.
-- **Mixing up bits and nats.** A loss of 2.0 nats is about 2.9 bits; perplexity is the same either way.
+- **Dividing the average loss by bytes.** Bits per byte needs the total loss over all scored tokens, then divided by bytes.
+- **Mixing up bits and nats.** A loss of 2.0 nats is about 2.9 bits. Perplexity is the same either way, if you exponentiate with the matching base.
+- **Trying to score text with a hosted chat API.** Most return logprobs only for generated tokens; use an open model.
 - **Ranking chat models by perplexity.** Post-training changes it in ways unrelated to usefulness.
 - **Reading low perplexity as quality.** It can mean memorisation, or just very predictable text.
-- **Using a different test set for each model.** Compare on exactly the same text.
-- **Ignoring context length.** Models scored with longer context get lower perplexity.
+- **Treating a contamination hint as proof.** Compare with fresh items, and investigate before you accuse.
+- **Changing the test setup between models.** Use exactly the same text, context length and window settings.
 
 ## When you do not need these metrics
 
@@ -213,16 +280,17 @@ They also sort the paragraphs by perplexity. The 30 highest turn out to be garbl
 ## From demo to production
 
 - **Track validation loss** in every training run, in one stated unit.
-- **Keep a held-out domain set** and record bits per byte for each base model you consider.
+- **Keep a held-out domain set** and record bits per byte for each base model you consider, with the window and stride you used.
+- **Re-score after quantising** a model you plan to serve, then run task evals.
 - **Use perplexity filters in data pipelines** to catch broken or off-language text, and review a sample of what they flag.
-- **Check new benchmark results for contamination** when a model's scores look too good.
+- **Check new benchmark results for contamination** when a model's scores look too good, using a fresh comparison set.
 
 ## Practice
 
-1. Use the function above with probabilities you make up: what perplexity do you get when the model is always 50% sure? Always 90% sure?
-2. With any small open model, compute perplexity on a paragraph of normal text, then on the same paragraph with the words shuffled. What changes?
-3. Explain to a friend, in two sentences, why per-token perplexity cannot compare two models with different tokenizers.
+1. Use `perplexity_from_logprobs` with probabilities you make up. What perplexity do you get when the model is always 50% sure? Always 90% sure? Why is the first exactly 2?
+2. With the Transformers snippet and any small open model, compute perplexity on a paragraph of normal text, then on the same paragraph with the words shuffled. Then try a paragraph of HTML. Explain each change.
+3. Explain to a friend, in two sentences, why per-token perplexity cannot compare two models with different tokenizers, and what to use instead.
 
 For more depth, chapter 3 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers entropy, cross-entropy, perplexity and bits per byte.
 
-**You are done when you can** explain perplexity as "how many choices", compute it from token probabilities, and say why bits per byte is the fair way to compare models.
+**You are done when you can** explain perplexity as "how many choices", compute it and bits per byte from token probabilities or an open model, and say why bits per byte is the fair way to compare models.

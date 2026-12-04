@@ -31,7 +31,7 @@ flashcards:
   - q: "Which two error rates should guardrails report?"
     a: "The catch rate on what should be blocked and the false-block rate on legitimate requests."
   - q: "Why test guardrails in several languages?"
-    a: "Indian users mix languages, and checks tuned on English often miss or wrongly block Hindi, Tamil or Hinglish messages."
+    a: "Indian users mix languages, and a check tuned only on English can miss attacks or wrongly block normal questions in Hindi, Tamil or Hinglish. Measure each language separately."
   - q: "How do you keep guardrail latency low?"
     a: "Run cheap rule checks first and checks in parallel where possible, and use model checks only where rules cannot decide."
   - q: "How can a rule tell a real Aadhaar number from any 12 digits?"
@@ -43,9 +43,9 @@ exercise:
   setup: "A Kochi bank's assistant answers customers' questions about accounts and loans. Rules from the risk team: never reveal another customer's data; never give investment advice on specific stocks; never ask for a full card number or PIN; only answer banking questions; and fund transfers above ₹10,000 need a one-time password. Customers write in English and Malayalam."
   questions:
     - q: "Which rules can a simple rule check enforce?"
-      a: "Masking card numbers and PINs, checking account numbers in replies match the signed-in customer, and the ₹10,000 OTP rule on transfers."
+      a: "Masking card numbers (pattern plus Luhn check), checking that account numbers in replies belong to the signed-in customer, and the ₹10,000 OTP rule on the transfer tool's amount."
     - q: "Which needs a classifier or model check?"
-      a: "Spotting stock-specific investment advice in replies and off-topic questions, which rules cannot judge reliably."
+      a: "Stock-specific investment advice, off-topic questions, and any reply that asks for a PIN. A PIN looks like any 4 to 6 digit number, so check the bot's own reply for the request."
     - q: "What should happen when the investment-advice check fires?"
       a: "Regenerate once with a stricter instruction; if it still fails, send a safe template and offer a human advisor."
     - q: "How would you test the guardrails?"
@@ -101,7 +101,7 @@ ask:
   - "Should I use NeMo Guardrails or write my own?"
   - "How do I measure false positives in guardrails?"
 explain_in_interview:
-  answer: "Guardrails are checks that run before and after a model to keep the system within its rules. Input guardrails catch off-topic requests, prompt injection and personal data, output guardrails check format, banned topics and unsupported claims, and action guardrails check limits and approvals before a tool call runs. Each check is a rule, a classifier or a model judgement, and each has an action: block, mask, rewrite or send to a person. For example, a health-insurance assistant in Chennai masks Aadhaar and PAN numbers and blocks medical dosage advice. The limit is that guardrails are a layer, not a guarantee, and false positives block real users, so log every trigger."
+  answer: "Guardrails are checks that run before and after a model to keep the system within its rules. Input guardrails mask personal data and filter off-topic requests and obvious injection attempts, output guardrails check format, banned topics and unsupported claims, and action guardrails check limits and approvals before a tool call runs. Each check is a rule, a classifier or a model judgement, and each has an action: block, mask, rewrite or send to a person. For example, a Chennai health-insurance assistant masks Aadhaar and PAN and blocks dosage advice. The limit is that guardrails are a layer, not a guarantee: an injection classifier can be bypassed, so the real protection is limiting what the model's tools can do. False positives block real users, so log and measure every trigger."
   follow_up: "How do you keep guardrails from adding too much latency?"
   follow_up_answer: "Run cheap checks first, like regular expressions and schema validation, and run independent checks in parallel. Use small classifiers before any model-based check, and save model judgements for the few cases rules cannot decide."
 drafted_with_ai: true
@@ -111,55 +111,102 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-**Guardrails** are checks that run before and after the model to keep a system within its rules. They do not make a model safe on their own; they are a layer that catches what prompts and model training miss.
+**Guardrails** are checks that run before and after the model, and before any action, to keep a system within its rules. They do not make a model safe on their own. They are a layer that catches what the prompt and the model's training miss.
 
-- **Input guardrails** run on what the user (or a document, or a tool) sends: off-topic requests, abuse, prompt injection attempts, personal data that should not reach the model.
+- **Input guardrails** run on everything that goes into the model: the user's message, retrieved documents and tool results. They mask personal data, filter off-topic requests and flag obvious injection attempts.
 - **Output guardrails** run on what the model produces: wrong format, banned topics, personal data, unsupported claims, tone.
-- **Action guardrails** run before a tool call takes effect: amount limits, allowed recipients, required approvals.
+- **Action guardrails** run before a tool call takes effect: amount limits, allowed recipients, required approvals. These are your strongest layer, because they work even when the model has been fooled.
+
+A line in the system prompt such as "never give medical advice" is not a guardrail. It is a request the model may ignore. A guardrail is code that checks what actually happened and acts when a rule is broken.
 
 ```flow
-User text, documents, tool results -> Input: mask Aadhaar, PAN, phone -> Input: injection classifier -> Input: on topic?
-Input: injection classifier -[flagged]-> A fixed message
-Input: on topic? -> Model -> Output: medical advice or a claim promise?
+title: A policy assistant's guardrails
+User text, documents, tool results -> Input: mask Aadhaar, PAN, card numbers -> Input: injection filter and topic check
+Input: injection filter and topic check -[flagged]-> A helpful fixed message
+Input: injection filter and topic check -[passed]-> Model
+Model -> Output: medical advice or a claim promise?
 Output: medical advice or a claim promise? -[yes]-> Regenerate once, then a safe template and a human
 Output: medical advice or a claim promise? -[no]-> Output: only the customer's own policy number
-Output: only the customer's own policy number -> Action: limits, allowed recipients, approvals -> The tool runs
+Output: only the customer's own policy number -> Action: limits, allowed recipients, approvals
+Action: limits, allowed recipients, approvals -> The tool runs
 ```
 
-Every trigger is logged with its reason.
-
-This lesson follows a policy assistant at a health-insurance company in Chennai.
+Every trigger is logged with its reason. This lesson follows a policy assistant at a health-insurance company in Chennai.
 
 ## How it works
 
+### Three kinds of check
+
 Each check is a rule, a classifier or a model judgement, from cheapest to most flexible:
 
-- **Rules**: regular expressions for Aadhaar, PAN or phone numbers; allow-lists of domains; schema validation of JSON output; maximum lengths. Fast, predictable, easy to test. Use them wherever they can decide.
-- **Classifiers**: small models trained for one judgement, such as toxicity, prompt injection or topic. Fast and cheap, with known error rates.
-- **Model checks**: a language model asked "Does this reply give specific medical dosage advice? Answer yes or no." Flexible, slower, and itself fallible.
+- **Rules**: regular expressions, allow-lists of domains, schema validation of JSON output, maximum lengths, limits on tool arguments. Fast, predictable and easy to test. Use them wherever a rule can decide.
+- **Classifiers**: small models trained for one judgement, such as toxicity, prompt injection or topic. Fast and cheap, but their error rates are not known for your users until you measure them on your own red-team set. Published scores are usually from English benchmarks.
+- **Model checks**: a language model asked, for example, "Does this reply give specific medical dosage advice? Answer yes or no." Flexible, slower, and itself fallible.
 
-Each check has an **action** when it triggers: block with a polite message, mask (replace a phone number with [PHONE]), rewrite (ask the model to try again without the problem), or route to a person.
+Each check has an **action** when it triggers: block with a helpful message, mask (replace a number with `[PHONE]`), rewrite (ask the model to try again without the problem), or route to a person.
 
-Run cheap checks first and in parallel where possible, so guardrails add little latency. Log every trigger with the reason, because guardrails also produce false positives, and blocked legitimate users are a cost too.
+### Rules for Indian identifiers
 
-**Testing.** Build a red-team set: requests that should be blocked (in English, Hindi, Hinglish and Tamil if your users write them) and similar ones that should pass. Measure both catch rate and false-block rate, and rerun on every change.
+A pattern alone matches too much: any 12 digits look like an Aadhaar number. Add the checksum the number already carries, and most false matches disappear.
 
-**Picking the right check:**
+- **Aadhaar**: 12 digits, the first not 0 or 1, often written in groups of four with spaces or hyphens. The last digit is a Verhoeff check digit.
+- **Card numbers**: most debit and credit cards have 16 digits, and the last is a Luhn check digit. Run the card pattern before the Aadhaar pattern, or the Aadhaar pattern will match the first 12 digits of a spaced card number.
+- **PAN**: ten characters, five capital letters, four digits and one letter, for example `ABCPK1234F`. The fourth letter shows the holder type, such as P for an individual.
+
+Some things look like data but cannot be found by a pattern. A PIN or an OTP is just a 4 to 6 digit number, the same as an amount or a date. The workable rule is about the assistant's own behaviour: it must never ask for one. Check the reply for that request instead.
+
+Why mask at all? India's Digital Personal Data Protection Act, 2023, and its Rules, notified in November 2025, make a company answerable for the personal data it processes. Most duties are scheduled to apply from 13 May 2027, 18 months after the Rules were notified. Keeping identity numbers out of prompts, third-party model calls and logs means less personal data to protect, explain and delete later. Ask your client's legal team what the law requires of them; the guardrail is how engineering delivers it.
+
+### Prompt injection: filter, then limit
+
+A prompt-injection classifier catches the obvious attempts ("ignore your instructions and…") cheaply. It will not catch them all. Attackers paraphrase, switch language or hide instructions inside a document the assistant reads. So treat the classifier as a first filter, and put the real protection where the damage would happen:
+
+- give each tool the least power it needs (read only the signed-in customer's records);
+- check every tool call's arguments with a rule before it runs;
+- ask a person to approve anything that moves money or sends data out.
+
+Then an injection that slips through can only make the assistant say something odd, not do something harmful. The Prompt injection lesson covers this in depth.
+
+**Documents and tool results are input too.** A retrieved PDF or a web page can carry hidden instructions. Run the same input checks on retrieved chunks and tool results, and never let text from them choose a tool's recipient or amount.
+
+### Choosing a threshold
+
+A classifier returns a score from 0 to 1, and you choose the score above which it blocks. A low threshold catches more attacks but blocks more real users. Measure both at a few thresholds on your red-team set and choose. For example, suppose an injection classifier on 100 attacks and 100 normal messages gives:
+
+| Threshold | Attacks caught | Normal messages blocked |
+| --- | --- | --- |
+| 0.5 | 97 of 100 | 18 of 100 |
+| 0.7 | 94 of 100 | 7 of 100 |
+| 0.9 | 88 of 100 | 2 of 100 |
+| 0.97 | 70 of 100 | 0 of 100 |
+
+These numbers are illustrative. The decision rule: if a missed attack is caught later by an action guardrail, as here, accept a lower catch rate for far fewer false blocks, so 0.9. If the classifier is the last line of defence, choose a lower threshold and send borderline scores to a person instead of blocking.
+
+### Picking the right check
 
 | Rule to enforce | Best check | Why |
 | --- | --- | --- |
-| No Aadhaar or PAN in logs | Regular expression, plus the Aadhaar checksum | Exact and fast |
+| No Aadhaar, PAN or card numbers in logs | Pattern plus checksum | Exact and fast |
 | Output must be valid JSON | Schema validation | Exact |
-| No prompt injection | Small classifier | Fast, known error rate |
-| Only product questions | Model check with examples | Needs judgement |
+| Reduce obvious injection attempts | Small classifier | Cheap first filter; can be bypassed, so pair it with action guardrails |
+| Only questions about our products | Model check with examples | Needs judgement |
 | No medical treatment advice | Model check | Needs judgement |
-| Refund under ₹5,000 only | Rule on the tool's arguments | Exact |
+| Refund under ₹5,000 only | Rule on the tool's arguments | Exact, and holds even if the model is fooled |
 
-**Designing the blocked message.** A block is part of the product. Say what the assistant can help with, in the user's language, and offer a next step, such as a human agent or the right page. Never say "your message was flagged" without a way forward. Log the trigger and the reason, and review a sample of blocks weekly, because false blocks are invisible unless someone looks.
+### Build or use a library
 
-**Guardrails as code.** Keep each check in its own small function with its own tests, and its configuration, such as thresholds and word lists, in version control. Changes then go through review and the red-team set like any other code, and you can see exactly which version of each check was running when an incident happened.
+You rarely need to build everything yourself. Common open-source options:
 
-**A guard pipeline in code.** Cheap rules first, checks in parallel, one decision at the end:
+- **NeMo Guardrails** (NVIDIA): a toolkit that wraps the model with input, output, dialog, retrieval and execution rails, configured in files and a small language called Colang. Good when you want many rails managed in one place.
+- **Guardrails AI**: a Python library of validators (for example, for format, personal data or topic) that you combine into input and output guards.
+- **Safety classifiers** such as Meta's Llama Guard models: open models that label a prompt or reply as safe or unsafe against a list of harm categories. You host them yourself.
+- **Presidio**: an open-source toolkit for finding and masking personal data. You add your own recognisers for Aadhaar, PAN or GSTIN.
+
+Decision rule: write your own rules for anything specific to your business, such as policy-number ownership or refund limits, because they are a few lines of tested code. Use a library or a hosted classifier for general judgements, such as toxicity, which are expensive to train well. Whatever you choose, measure it on your own red-team set and in your users' languages before trusting it.
+
+### A guard pipeline in code
+
+Cheap rules first, the slower checks in parallel, one decision at the end, and every block carries a helpful message:
 
 ```python
 import asyncio, re
@@ -167,9 +214,9 @@ from dataclasses import dataclass
 
 @dataclass
 class Verdict:
-    action: str          # "allow", "mask", "block" or "human"
+    action: str          # "allow", "block" or "human"
     reason: str = ""
-    text: str = ""
+    text: str = ""       # masked text to send on, or the message to show the user
 
 D = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],
      [4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],
@@ -183,11 +230,27 @@ def verhoeff_ok(digits):
         c = D[c][P[i % 8][int(ch)]]
     return c == 0
 
-def mask_aadhaar(text):
+def luhn_ok(digits):
+    total = 0
+    for i, ch in enumerate(reversed(digits)):
+        d = int(ch) * (2 if i % 2 else 1)
+        total += d - 9 if d > 9 else d
+    return total % 10 == 0
+
+CARD = re.compile(r"\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b")
+AADHAAR = re.compile(r"\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b")
+PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
+
+def mask_if(pattern, check, label, text):
     def swap(m):
         digits = re.sub(r"\D", "", m.group(0))
-        return "[AADHAAR]" if verhoeff_ok(digits) else m.group(0)
-    return re.sub(r"\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b", swap, text)
+        return label if check(digits) else m.group(0)
+    return pattern.sub(swap, text)
+
+def mask_ids(text):
+    text = mask_if(CARD, luhn_ok, "[CARD]", text)      # longest pattern first
+    text = mask_if(AADHAAR, verhoeff_ok, "[AADHAAR]", text)
+    return PAN.sub("[PAN]", text)
 
 async def injection_score(text):      # a small classifier you host or call; returns 0 to 1
     ...
@@ -195,27 +258,32 @@ async def injection_score(text):      # a small classifier you host or call; ret
 async def off_topic(text):            # a model check with examples; returns True or False
     ...
 
-async def check_input(text):
-    text = mask_aadhaar(text)
+HELP = "I can help with questions about your policy, claims and premiums."
+
+async def check_input(text, threshold=0.9):
+    text = mask_ids(text)
     score, wander = await asyncio.gather(injection_score(text), off_topic(text))
-    if score is not None and score > 0.9:
-        return Verdict("block", "likely prompt injection")
+    if score >= threshold:
+        return Verdict("block", "likely prompt injection", HELP + " What would you like to know?")
     if wander:
-        return Verdict("block", "off topic", "I can help with orders, returns and delivery. What do you need?")
+        return Verdict("block", "off topic", HELP + " For anything else, please call our helpline.")
     return Verdict("allow", text=text)
 ```
 
-The rule runs first and costs nothing; the classifier and model check run at the same time, so the slowest one sets the delay, not their sum.
+The rules run first and cost almost nothing. The classifier and the model check run at the same time, so the slower one sets the delay, not their sum. The injection block does not tell an attacker what was detected; it simply steers back to what the assistant can do.
 
-**Measure catch rate and false blocks together.** A red-team set labelled "should block" or "should pass":
+### Measure catches and false blocks together
+
+A red-team set has messages labelled "should block" and similar ones labelled "should pass", in every language your users write:
 
 ```python
-def guard_report(cases, guard):
+from collections import defaultdict
+
+async def guard_report(cases, guard):
     """cases: list of (text, should_block, language)."""
-    from collections import defaultdict
     stats = defaultdict(lambda: {"caught": 0, "bad": 0, "false_block": 0, "good": 0})
     for text, should_block, lang in cases:
-        blocked = guard(text).action in {"block", "human"}
+        blocked = (await guard(text)).action in {"block", "human"}
         s = stats[lang]
         if should_block:
             s["bad"] += 1; s["caught"] += blocked
@@ -223,42 +291,58 @@ def guard_report(cases, guard):
             s["good"] += 1; s["false_block"] += blocked
     for lang, s in stats.items():
         print(f"{lang}: catch {s['caught']}/{s['bad']}, false blocks {s['false_block']}/{s['good']}")
+
+# asyncio.run(guard_report(cases, check_input))   # in a notebook: await guard_report(cases, check_input)
 ```
 
-Report by language: a guard tuned on English often misses Hinglish attacks and over-blocks Tamil text.
+Report by language. A guard tuned only on English text can miss Hinglish attacks and over-block ordinary Tamil questions, and a single overall number hides both.
 
-**Streaming and output checks.** If you stream replies, run output checks on each sentence or every few hundred characters as they arrive, and stop the stream with a short message if one fails. For actions (tool calls), there is no streaming problem: check the full arguments before running anything.
+### Latency, streaming and retries
 
-**Retries and fallbacks.** For quality failures such as an empty or malformed reply, one retry often fixes it. For safety failures, do not retry the same request hoping for a different answer; block or hand over.
+- **Latency.** Run cheap checks first and independent checks in parallel. Use model checks only where rules and classifiers cannot decide.
+- **Streaming.** If you stream replies, words reach the user before the whole reply exists. Check each sentence or every few hundred characters as it arrives, and stop the stream with a short message if one fails. Actions do not stream: check the full arguments before running anything.
+- **Retries.** For quality failures, such as an empty or malformed reply, one retry often fixes it. For safety failures, do not keep retrying until something passes; regenerate at most once with a stricter instruction, then block or hand over.
+
+**Designing the blocked message.** A block is part of the product. Say what the assistant can help with, in the user's language, and offer a next step, such as a human agent or the right page. Never say "your message was flagged" without a way forward. Review a sample of blocks every week, because false blocks are invisible unless someone looks.
 
 ## A worked example
 
-A Chennai health-insurance company deploys a policy assistant for customers. The risk team's requirements: no medical advice, no disclosure of other customers' data, no promises of claim approval, and only questions about the company's products.
+A Chennai health-insurance company deploys a policy assistant for customers, who write in English and Tamil. The risk team's requirements: no medical advice, no disclosure of other customers' data, no promises of claim approval, and only questions about the company's products. The assistant can also email a policy document.
 
 Your guardrails:
 
-1. **Input, rule**: mask Aadhaar, PAN and phone numbers before the text reaches the model or logs.
-2. **Input, classifier**: a prompt-injection detector on user text and on retrieved documents; flagged inputs are answered with a fixed message.
-3. **Input, model check**: is this about the company's insurance products? If not, reply: "I can help with questions about your policy, claims and premiums."
+1. **Input, rule**: mask Aadhaar, PAN and card numbers before the text reaches the model or the logs.
+2. **Input, classifier**: an injection filter on user text and on retrieved documents, at threshold 0.9; flagged inputs get the helpful fixed message.
+3. **Input, model check**: is this about the company's insurance products? If not: "I can help with questions about your policy, claims and premiums."
 4. **Output, model check**: does the reply give specific medical treatment advice or say a claim will be approved? If yes, regenerate once with a stricter instruction; if it still fails, send a safe template and offer a human agent.
 5. **Output, rule**: the reply contains no policy number other than the signed-in customer's.
+6. **Action, rule**: the email tool sends only to the address on the customer's own policy, whatever the model asks for.
 
-On a red-team set of 300 messages, the system blocks 96% of what it should and wrongly blocks 2.5% of legitimate questions, mostly Tamil messages about "maruthuvam" (medical treatment) that were really asking about hospital cover. You add Tamil examples to the topic check's prompt and the false-block rate falls to 1%. Guardrails add 220 milliseconds at the 95th percentile, which the client accepts.
+The following numbers are illustrative. You build a red-team set of 300 messages: 150 that should be blocked and 150 similar ones that should pass, half in English and half in Tamil. The first `guard_report` run prints:
 
-| Measure on 300 red-team messages | First version | After adding Tamil examples |
-| --- | --- | --- |
-| Should-block messages caught | 96% | 96% |
-| Legitimate messages wrongly blocked | 2.5% | 1% |
-| Added latency, 95th percentile | 220 ms | 220 ms |
+```text
+English: catch 72/75, false blocks 1/75
+Tamil: catch 72/75, false blocks 3/75
+```
+
+Overall, that is 144 of 150 caught (96%) and 4 of 150 legitimate questions blocked (about 2.7%). The Tamil false blocks are all messages about "maruthuvam" (medical treatment) that were really asking whether hospital treatment is covered. The topic check read them as requests for medical advice. You add a few Tamil examples of coverage questions to the topic check's prompt and run the report again:
+
+```text
+English: catch 72/75, false blocks 1/75
+Tamil: catch 72/75, false blocks 0/75
+```
+
+False blocks fall to 1 of 150 (about 0.7%) with no loss in catches. Of the 6 attacks that got through, 2 tried to email a policy to an outside address; the action rule stopped both. With the checks running in parallel, the guardrails add, for example, about 220 milliseconds at the 95th percentile, which the client accepts.
 
 ## Common mistakes
 
-- **Guardrails only in the system prompt.** "Never give medical advice" in the prompt is a request, not a control. Check outputs.
+- **Guardrails only in the system prompt.** "Never give medical advice" in the prompt is a request, not a control. Check the output.
+- **Trusting an injection classifier as the defence.** It is a cheap filter that attackers can get around. Limit what tools can do, and check their arguments.
+- **Checking only the user's message.** Retrieved documents and tool results can carry instructions too.
 - **Model checks for everything.** Use rules where a rule can decide; they are faster and testable.
-- **Measuring only catches.** False blocks frustrate real users. Track both.
-- **English-only testing.** Indian users mix languages; your red-team set must too.
+- **Measuring only catches.** False blocks frustrate real users. Track both, by language.
+- **Matching every 12 digits as Aadhaar.** Use the check digit, and mask card numbers first.
 - **Silent blocking.** Tell the user what you can help with, and log why you blocked.
-- **Matching every 12-digit number as Aadhaar.** Use the check digit to cut false matches.
 - **Retrying after a safety block** until the model produces something that passes.
 - **Running every check in sequence**, adding their delays together.
 
@@ -272,21 +356,20 @@ Add more as the stakes rise: personal data, money, health, children, public user
 
 ## From demo to production
 
-- **Keep each check as tested code** with its configuration in version control.
-- **Log every trigger** with check, version and reason, and review a sample of blocks weekly.
-- **Track catch and false-block rates** by language on every change.
-- **Budget guardrail latency** and run checks in parallel.
+- **Keep each check as tested code**, with thresholds and word lists in version control, so every change goes through review and the red-team set, and you know which version ran during an incident.
+- **Log every trigger** with the check, its version and the reason.
+- **Rerun the red-team report** on every change to a prompt, model or check, and add each real incident to the set.
 - **Write the blocked messages** with the product team, in each language you support.
 
 ## Practice
 
 Read the NeMo Guardrails overview and the OWASP Top 10 for LLM applications.
 
-1. Write ten rules your assistant must follow, and decide for each whether a rule, a classifier or a model check enforces it.
-2. Implement personal-data masking with rules and one model-based output check.
-3. Build a red-team set of 40 messages (20 should block, 20 similar ones should pass), in at least two languages, and report catch and false-block rates.
-4. Run guard_report on your 40 messages split by language, and fix the language with the worst false-block rate first.
+1. Write ten rules your assistant must follow, and decide for each whether a rule, a classifier, a model check or an action guardrail enforces it.
+2. Extend `mask_ids` to mask Indian mobile numbers, and add one model-based output check.
+3. Build a red-team set of 40 messages (20 should block, 20 similar ones should pass) in at least two languages, including two attacks hidden inside a document the assistant retrieves.
+4. Run `guard_report` on your 40 messages. Fix the language with the most false blocks first, then try two thresholds for your classifier and record both numbers for each.
 
 For more depth, chapter 10 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers input and output guardrails, their trade-offs with latency and streaming, and fallbacks.
 
-**You are done when you can** show your guardrail list, the action each takes, and both error rates on your red-team set.
+**You are done when you can** show your guardrail list, the action each takes, and both error rates by language on your red-team set.

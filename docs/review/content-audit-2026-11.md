@@ -115,3 +115,34 @@ ai-and-jobs, statistics-for-ml, mcp-servers-clients, agent-budgets-kill-switches
 Batch 2 (25, 29 Nov):
 
 agent-logs, agent-loop, agent-memory, agent-sdks-subagents, ai-compliance, ai-data-strategy, catching-hallucinations, choosing-ai-problem, classification-models, clean-code-refactoring, computer-use-agents, deployment-models, email-ticket-triage, first-llm-api-call, graph-rag, llm-judges, llms-in-the-soc, monitoring-drift, multimodal-rag, serving-ml-models, shaping-json, unsupervised-learning, use-ai-safely, vector-search, vectorless-retrieval
+
+## Progress (updated 2026-12-04): English done
+
+The other 127 lessons were rewritten and fact-checked from 1 to 4 Dec, 231 of 231 in all (CQ-2 to CQ-4). Each lesson had a writer agent and a separate fact-check agent; check questions are scenarios, keys checked by the fact-checker. Translations of these lessons are not yet updated (CQ-5): plan in docs/plans/translation-sync.md.
+
+advanced-retrieval, agent-accountability, agent-permissions-sandboxing, agent-tool-design, agent-tool-security, ai-app-in-layers, ai-for-writing, ai-image-generation, ai-in-indian-languages, ai-incident-response, ai-powered-attacks, ai-red-teaming, ai-security-program, ai-supply-chain, ai-threat-modeling, arrays-strings-hashing, audit-logs, big-o-complexity, building-training-data, caching-cdns, change-management, check-retrieval, choosing-a-metric, choosing-a-model, chunking, client-discovery, cloud-security-basics, cnns-images, code-review-practice, context-engineering, cross-validation-leakage, cryptography-basics, data-model-poisoning, data-pipelines-ai, data-quality-pii, data-versioning, databases-replication-sharding, debugging-systematically, deepfakes-misinformation, demos-risk-escalation, deploy-and-monitor, design-url-shortener, docker-basics, document-extraction-automation, document-parsing-ocr, documentation-handover, dynamic-programming, embeddings, errors-retries-cost, evals-test-sets, evaluating-agents, fastapi-rest-apis, files-tables-pdfs, fine-tuning-in-practice, git-branches-merging, git-undo-and-history, git-with-a-team, grounding-citations, guardrails, harness-engineering, hitl-product-design, how-ai-products-work, how-attacks-work, how-chat-models-are-made, how-fine-tuning-works, how-llm-inference-works, how-models-pick-words, human-approval, hybrid-search-reranking, identity-and-access, incident-response-basics, kubernetes-helm-basics, linux-for-security, linux-shell-ssh, llm-app-threats, logs-and-siem, long-running-agent-harnesses, lora-and-memory-maths, managing-scope-creep, mapping-a-process, maths-for-ml, measuring-roi, ml-threat-detection, model-privacy-attacks, multi-agent-systems, networking-for-security, neural-networks, numpy-plotting, online-evals-feedback, packages-and-venv, pandas-tables, permission-aware-rag, perplexity-and-cross-entropy, phishing-social-engineering, planning-reflection, poc-pilot-production, prompt-design, prompt-injection, prompting-without-jargon, python-basics, python-data-structures, python-files-errors, python-for-production, python-functions, pytorch-basics, queues-async-work, rag-app, regression-tests, scaling-load-balancing, scoring-open-ended-answers, security-testing-ci, single-sign-on, sql-for-engineers, stacks-queues-linked-lists, structured-output, synthetic-data-distillation, system-design-basics, threat-detection-attack, tokens-and-context, tool-calling, trees-and-graphs, trees-boosting, voice-agents-with-vapi, web-app-security, what-ai-cannot-do, what-is-ai, what-is-automation
+
+### December: for the owner
+
+Owner decisions:
+- git-undo-and-history and git-branches-merging: the audit asked for multiple-choice checks instead of the project check they have today.
+- human-approval: is the extra Python too long for I3 learners?
+- ai-red-teaming names its own category "System prompt leakage"; OWASP 2026 calls the risk Hidden Context Exposure (LLM08:2026). Align or keep.
+- mapping-a-process uses "cycle time" for total elapsed time; Lean writing calls that "lead time".
+- Earlier flags still open: the gratuity limit, the project-to-quiz decisions, the python-files-errors refunds example, the empty Tamil phrase list in online-evals-feedback.
+
+Facts confirmed only from search quotes or secondary sources, because the primary site is blocked from the build sandbox (check before relying on them):
+- RBI cyber directions of 31 Jul 2026 (6 hours on DAKSH); RBI authentication directions 2025 (identity-and-access); CERT-In email and phone (incident-response-basics); DPDP Rules start date (13 May 2027 used everywhere; some sources count 12 or 14 May).
+- Vapi and Plivo: +91 numbers cannot reach Vapi through Plivo (TRAI rule).
+- 2026 Verizon DBIR figures (how-attacks-work); whether its 43-day median patch time covers all flaws or only KEV ones.
+- CA/B Forum ballot SC-081v3 dates and browsers' post-quantum defaults (cryptography-basics).
+- Indian mobile numbers starting with 6 (python-functions); PowerShell `-ec` and `/` forms (threat-detection-attack); LINDDUN and OWASP agentic threat names (ai-threat-modeling); SPF lookup-limit reading of RFC 7208 (phishing-social-engineering).
+- Chip Huyen chapter references in check-retrieval and human-approval were written from memory.
+- logs-and-siem: the Wazuh rule was checked against the docs source, not run; whether Wazuh counts reset after each alert; Wazuh ingesting Google Workspace logs; the QRadar to Cortex XSIAM line.
+- perplexity-and-cross-entropy: snippets ran on a tiny random GPT-2 only, because Hugging Face is blocked.
+
+Worth knowing:
+- Anthropic API version 2026-10-21 rejects `temperature`, `top_p` and `top_k` with a 400 (how-models-pick-words, from Anthropic's migration guide).
+- OWASP Top 10 for LLM apps 2026 edition (released 4 Aug 2026) and MITRE ATLAS v2026.11 (27 Nov 2026, Poison AI Model now AML.T0147) are confirmed; older lessons still cite the old IDs (CQ-7 list in HANDOVER §12).
+- Ubuntu 24.04's socket-activated ssh needs a daemon-reload and an ssh.socket restart for port changes; linux-for-security does not cover it.
+- The nearest real rule to the made-up "Hybrid Workplace Rules, 2023" in what-is-ai is the SEZ (Fourth Amendment) Rules, 2023 (G.S.R. 824(E)).

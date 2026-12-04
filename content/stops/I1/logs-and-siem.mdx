@@ -35,17 +35,17 @@ flashcards:
   - q: "Name a free SIEM you can practise with."
     a: "Wazuh is free and open source. Microsoft Sentinel, Splunk and Elastic Security are widely used commercial options."
 exercise:
-  title: "Plan the logs for a lending app"
-  setup: "A Pune fintech runs a small-loan app on a cloud VM: an Nginx web server, a Python API, a Postgres database and Google Workspace for staff email. Last month a support agent's account downloaded 4,000 customer records at 2 a.m. and nobody noticed for a week. You have been asked to set up logging and a free SIEM."
+  title: "Plan the logs for an ed-tech admin panel"
+  setup: "A Bengaluru ed-tech company runs its admin panel as a Django app on AWS, with Postgres on Amazon RDS, and staff sign in through Microsoft Entra ID. Last month someone signed in as an operations manager from an unfamiliar IP address, created a new admin account, exported 60,000 student and parent phone numbers, and deleted the app server's local logs. The team found out only when parents complained about spam calls. You have been asked to set up logging and a SIEM."
   questions:
-    - q: "Which four log sources would you collect first?"
-      a: "The identity provider's sign-in logs, the API's application and audit logs (who read which customer records), the database audit log, and the web server access log. Email logs come next."
-    - q: "Write one alert that would have caught last month's download."
-      a: "Alert when one account reads more than, say, 500 customer records in an hour, or reads any records outside office hours from a new IP."
-    - q: "What must the API log for each customer-record read, and what must it not log?"
-      a: "Log time in IST with offset, user id, record ids or a count, source IP and result. Do not log full Aadhaar, PAN, bank account numbers, passwords or tokens."
-    - q: "How long should the logs be kept, and where?"
-      a: "At least 180 days on a rolling basis within India, per CERT-In's 2022 directions, in a store the app cannot edit or delete."
+    - q: "Which four log sources would you collect first, and what question does each answer?"
+      a: "Entra ID sign-in and audit logs (who got in, and how), the admin panel's own audit log (who created admins and exported data), AWS CloudTrail (who changed the cloud), and the RDS database audit log (what was queried). Web server access logs come next."
+    - q: "Write one correlation rule that would have caught last month's attack."
+      a: "Alert, high severity, when the same account signs in from an IP not seen for it in the last 30 days and, within 30 minutes, creates an admin account or exports more than 1,000 records."
+    - q: "What should the panel log for each export, and what must it never log?"
+      a: "Log the time with +05:30, the actor's id, the action, the number of rows, the filter used, the source IP and the outcome. Never log the phone numbers or names exported, passwords or session tokens."
+    - q: "The attacker deleted the server's logs. How do you stop that from hiding the next attack?"
+      a: "Ship logs off the server as they are written, to a store the app cannot change or delete, kept at least 180 days in India per CERT-In's 2022 directions. Alert when a source goes quiet or a log is cleared."
 ask:
   - "What should a web app log for security?"
   - "How is a SIEM different from a normal log tool?"
@@ -76,7 +76,9 @@ Engineers use logs to debug, and auditors use audit logs for accountability (the
 
 ## How it works
 
-**What to log.** You cannot log everything, and you should not try. Start with the events that answer security questions:
+### What to log
+
+You cannot log everything, and you should not try. Start from the questions an investigator will ask, and collect the source that answers each one:
 
 | Source | Example events | Question it answers |
 | --- | --- | --- |
@@ -87,29 +89,36 @@ Engineers use logs to debug, and auditors use audit logs for accountability (the
 | Applications | Sign-ins, permission changes, record exports, admin actions | What did users do with data? |
 | Email | Delivered, blocked and reported messages | Did a phishing mail get through? |
 
+A useful habit: before you add a source, write the question it answers. If you cannot name one, it is probably noise. Note that each source answers a different question. A firewall log can show that a laptop talked to a strange IP address, but it cannot tell you who created a new cloud access key. Only the cloud control plane log can.
+
 Every event needs the same core fields: **when** (timestamp with time zone), **who** (user or service), **what** (action), **where** (host, IP address, resource) and **outcome** (success or failure). Never log passwords, session tokens, full card numbers or full Aadhaar numbers. The OWASP Logging Cheat Sheet linked below is the standard checklist.
 
-**Log formats.** Old systems write free text, which is hard to search reliably:
+### Log formats
+
+Old systems write free text, which is hard to search reliably:
 
 ```text
 Nov 18 02:14:07 api-01 sshd[2211]: Failed password for invalid user admin from 203.0.113.45 port 52114 ssh2
 ```
 
-Modern systems write **structured** logs, usually JSON, with one named field per value:
+Notice what is missing: the year and the time zone. Modern systems write **structured** logs, usually JSON, with one named field per value:
 
 ```json
 {"ts": "2026-11-18T02:14:07+05:30", "host": "api-01", "event": "login_failed",
  "user": "admin", "src_ip": "203.0.113.45", "service": "ssh"}
 ```
 
-Other formats you will see are **syslog** (the standard transport for Linux and network devices), **Windows Event Logs** (event ID 4625 is a failed logon, 4624 a successful one), and **CEF** or **LEEF** from security appliances. A SIEM ships with parsers for the common ones. For your own apps, write JSON and keep field names consistent.
+Other formats you will see are **syslog** (the standard transport for Linux and network devices), **Windows Event Logs** (event ID 4625 is a failed logon, 4624 a successful one) and **CEF** or **LEEF** from security appliances. A SIEM ships with parsers for the common ones. For your own apps, write JSON and keep field names consistent.
 
-**Centralising logs.** Logs left on each server are easy to lose and easy for an attacker to delete. So you ship them, as they are written, to a central store. An **agent** on each machine (the Wazuh agent, Elastic Agent, the Azure Monitor agent or a forwarder such as Fluent Bit) reads local logs and sends them over an encrypted connection. Cloud services and SaaS apps usually send logs through an API connector instead.
+### Centralising logs
 
-Two rules make central logs trustworthy:
+Logs left on each server are easy to lose and easy for an attacker to delete. So you ship them, as they are written, to a central store. An **agent** on each machine (the Wazuh agent, Elastic Agent, the Azure Monitor agent or a forwarder such as Fluent Bit) reads local logs and sends them over an encrypted connection. Cloud services and SaaS apps usually send logs through an API connector instead.
 
-- **Synchronise clocks.** Every machine should use NTP. If one server is four minutes off, a correlation rule that looks for "failed logins, then success within one minute" will miss the attack. CERT-In's April 2022 directions ask organisations in India to sync their clocks to NTP servers of NIC or NPL, or to servers traceable to them.
+Three rules make central logs trustworthy:
+
+- **Synchronise clocks.** Every machine should use NTP. Correlation rules compare times across sources, so a server whose clock has drifted by a few minutes can push two related events outside a rule's window, and the rule stays silent. CERT-In's April 2022 directions ask organisations in India to sync their clocks to NTP servers of NIC or NPL, or to servers traceable to them.
 - **Protect and keep the logs.** Store them where the systems being logged cannot change or delete them. The same directions ask for logs of ICT systems to be kept securely for a rolling 180 days within Indian jurisdiction. Check the directions yourself (linked in the incident response lesson) for exactly who they apply to.
+- **Watch for silence.** A source that stops sending is itself a signal. The agent may have crashed, a disk may be full, or an attacker may have stopped the agent or cleared the log. On Windows, clearing the Security log writes event ID 1102, and MITRE ATT&CK lists log clearing as technique T1070.001. Alert when a normally busy source sends nothing for, say, 30 minutes, and on every 1102.
 
 ```flow
 Sources | identity, servers, firewall, cloud, apps -> Agents and connectors | ship logs as they are written
@@ -122,66 +131,124 @@ Worth an alert? -[yes]-> Alert to the SOC queue
 Alert to the SOC queue -> Analyst triage | real, benign or needs more data
 ```
 
-**SIEM tools.** The ideas are the same in every product; the query language differs.
+### SIEM tools
+
+The ideas are the same in every product; the query language differs.
 
 - **Microsoft Sentinel**: a cloud SIEM on Azure, queried with KQL. Common where companies already use Microsoft 365.
 - **Splunk**: long-established and widely used in large enterprises, queried with SPL.
 - **Elastic Security**: built on Elasticsearch; parts of the stack can be self-hosted for free, so check the current licence terms.
 - **Wazuh**: free and open source, with an agent, a manager and a dashboard. It is the easiest way to practise at home, and a practical choice for small teams.
-- **Google Security Operations** (formerly Chronicle) and **IBM QRadar** are other names you will see in job posts.
+- **Google Security Operations** (formerly Chronicle) is another name you will see in job posts. So is **IBM QRadar**, but note the change: IBM sold its QRadar SaaS business to Palo Alto Networks in 2024, and those customers are being offered a move to Palo Alto's **Cortex XSIAM**. IBM still supports on-premises QRadar.
 
-**Correlation and alerts.** A single failed login means nothing. Correlation looks for patterns across events:
+### What a SIEM costs
+
+Commercial SIEMs mostly charge by the volume of data you send in, measured in gigabytes per day, or by a related measure such as workload. Microsoft Sentinel, for example, bills per GB ingested into its main analytics tier and offers a cheaper data lake tier for keeping large volumes longer. Check the vendor's current pricing page before you quote a number.
+
+This shapes daily decisions:
+
+- **Hot and cold storage.** Recent data sits in a fast, costly tier for detection and search. Older data moves to cheap archive storage that is slower to query but still meets the 180-day rule.
+- **Filter at the forwarder.** Drop pure noise, such as health-check requests to your load balancer, before it reaches the SIEM. Keep anything security relevant even if it is boring.
+- **Free is not zero.** Wazuh has no licence fee, but you still pay for the server, the disk and the person who runs it.
+
+The trap is cutting the wrong source to save money. Identity and cloud control-plane logs are usually small and very valuable. Verbose debug logs are usually large and rarely useful for security.
+
+### Correlation and detection rules
+
+A single failed login means nothing. Correlation looks for patterns across events:
 
 - Twenty failed logins for one account, then a success from the same IP within ten minutes.
 - A sign-in from Chennai, then from another country 30 minutes later ("impossible travel").
 - A new admin role granted, then MFA turned off for the same account.
 - A user who normally reads 20 customer records a day suddenly exports 5,000.
 
-Each pattern is a **detection rule**: a saved query with a threshold, a time window and a severity. The next lesson covers writing and tuning rules.
+Each pattern is a **detection rule**: a saved query with a condition, a threshold, a time window and a severity. The last pattern compares a user with their own normal behaviour. Products call this **UEBA** (user and entity behaviour analytics): they learn a baseline per user or machine and flag large changes.
 
-**Alert fatigue.** The biggest practical problem in a SOC is not missing tools; it is too many alerts. If a rule fires 300 times a day and 299 are harmless, analysts learn to close it without reading, and the one real attack is closed too. To keep alerts useful:
+You will see each rule tagged with a **MITRE ATT&CK** technique id, a shared catalogue of attacker behaviour, and often written in **Sigma**, a vendor-neutral rule format that converts to KQL, SPL and other query languages. The next lesson teaches both. The worked example below shows a real rule in Wazuh's own format.
+
+### Alert fatigue
+
+The biggest practical problem in a SOC is not missing tools; it is too many alerts. If a rule fires 300 times a day and 299 are harmless, analysts learn to close it without reading, and the one real attack is closed too. To keep alerts useful:
 
 - **Start small.** Ten good rules beat two hundred default ones.
-- **Tune every rule** after a week: add exceptions for known-good behaviour, such as the backup service that logs in every night.
+- **Tune every rule** after a week: add narrow exceptions for known-good behaviour, such as the backup service that logs in every night. Narrow means one named account on one host, not "ignore all service accounts".
 - **Group related alerts** into one incident instead of fifty tickets.
 - **Add context** to the alert: who the user is, whether the IP is known, what else they did that hour.
 - **Automate the boring part.** A SOAR (security orchestration, automation and response) tool can enrich alerts or disable an account automatically, with a person approving risky steps.
-- **Measure.** Track how many alerts each rule raises and how many were real. Retire or fix rules that are almost always wrong.
+- **Measure.** For each rule, track how many alerts it raises and how many were real. Retire or fix rules that are almost always wrong. For the team, track **MTTD** (mean time to detect: from the attack starting to an alert) and **MTTR** (mean time to respond: from the alert to containment).
 
 ## A worked example
 
-A Pune fintech runs a small-loan app: Nginx, a Python API, Postgres, and Google Workspace for staff. One morning a customer complains on X that their loan details appeared in a WhatsApp group. The team has no central logs. The API wrote to a local file that rotated after three days, and the database had no audit log. They cannot tell who read the record.
+A Pune fintech runs a small-loan app: Nginx, a Python API, Postgres, and Google Workspace for staff. One morning a customer complains on X that their loan details appeared in a WhatsApp group. The team has no central logs. The API wrote to a local file that rotated after three days, and the database had no audit log. They cannot tell who read the record. The times and counts below are an illustration of how such a case plays out, not measured results.
 
-They set up Wazuh on a small cloud VM and make four changes.
+They set up Wazuh on a small cloud VM and make five changes.
 
-1. **Collect the right sources**: Google Workspace sign-in logs through its API, Nginx access logs, the API's new JSON audit log, and Postgres audit logging with the pgaudit extension, all shipped by the Wazuh agent.
-2. **Log the right fields**: the API now writes one line per customer-record read, without the customer's personal details.
+**1. Collect the right sources.** Google Workspace sign-in logs through its API, Nginx access logs, the API's new JSON audit log, and Postgres audit logging with the pgaudit extension, all shipped by the Wazuh agent.
+
+**2. Log the right fields.** The API now writes exactly one line per customer-record read, without the customer's personal details:
 
 ```json
-{"ts": "2026-11-18T02:03:11+05:30", "actor": "agent-0417", "action": "customer.read",
- "count": 1, "customer_id": "C-88213", "src_ip": "198.51.100.20", "outcome": "success"}
+{"ts": "2026-11-15T01:52:40+05:30", "actor": "agent-0417", "action": "customer.read",
+ "customer_id": "C-88213", "src_ip": "198.51.100.20", "outcome": "success"}
 ```
 
-3. **Write three starter rules**: more than 500 customer reads by one account in an hour; any staff sign-in from a new country; any change to a staff member's MFA settings.
-4. **Keep logs for 180 days** on storage the app servers cannot write to.
+**3. Write starter rules.** More than 500 customer reads by one account in an hour; any staff sign-in from a new country; any change to a staff member's MFA settings; and any API server that sends no logs for 30 minutes. Here is the first rule in Wazuh's XML rule format. Rule 100100 matches each read; rule 100101 fires when 500 of them come from the same `actor` within 3,600 seconds:
 
-Two weeks later the first rule fires at 2:05 a.m. One support account has read 1,200 records in 40 minutes from an IP the company has never seen. The analyst checks Google Workspace logs in the same SIEM and finds that account signed in at 1:50 a.m. after a password reset nobody asked for. She disables the account and starts the incident response process (the lesson after next).
+```xml
+<group name="loan_app,">
+  <rule id="100100" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="action">^customer.read$</field>
+    <description>Customer record read</description>
+  </rule>
+
+  <rule id="100101" level="12" frequency="500" timeframe="3600">
+    <if_matched_sid>100100</if_matched_sid>
+    <same_field>actor</same_field>
+    <description>Over 500 customer reads by one account in an hour</description>
+  </rule>
+</group>
+```
+
+The rule counts log lines, so it is only correct because the API writes one line per record. If an export of 5,000 records wrote a single line, this rule would never see it; you would need a separate rule on the export action. In Sentinel the same idea is a KQL query that filters on the action, counts reads per actor in one-hour bins and keeps counts above 500. Check the Wazuh rules syntax page for your version before you deploy.
+
+**4. Tune in the first week.** On the 1st of the month the rule fires twice at 1 a.m. Both alerts are `svc-recon`, the monthly reconciliation job, which reads about 1,000 records from one batch server. The analyst confirms with the finance team that this is expected, then adds a narrow exception: a child rule at level 0, which Wazuh treats as "do not alert", for that one account from that one IP address.
+
+```xml
+  <rule id="100102" level="0">
+    <if_sid>100101</if_sid>
+    <field name="actor">^svc-recon$</field>
+    <field name="src_ip">^10.0.2.15$</field>
+    <description>Monthly reconciliation job, known good</description>
+  </rule>
+```
+
+If `svc-recon` ever reads records from any other address, the alert still fires.
+
+**5. Keep logs for 180 days** on storage the app servers cannot write to.
+
+**The real alert.** Two weeks later, at 1:50 a.m., support account `agent-0417` signs in from an IP the company has never seen. Reads begin at 1:52. By about 2:05 the account has passed 500 reads in under an hour and rule 100101 fires. The on-call analyst opens the alert, sees the new IP, and checks the Google Workspace logs in the same SIEM: the account had a password reset at 1:46 a.m. that the employee did not request. She disables the account at 2:20. The investigation later counts about 1,100 records read in total. She starts the incident response process (the lesson after next).
 
 | | Before | After |
 | --- | --- | --- |
 | Where logs live | On each server, deleted after 3 days | Central SIEM, kept 180 days |
 | Customer-record reads | Not logged | One JSON line per read, no personal details |
-| Time to notice a bulk download | A week, via a customer complaint | About 5 minutes, via an alert |
+| Time to notice a bulk download | Days, via a customer complaint | About 13 minutes after the reads began, via an alert |
 | Could they say who read a record? | No | Yes: account, time, IP |
+| False alarms from this rule | Not applicable | Two in the first month, both fixed by one narrow exception |
+
+The rule did not stop the theft of 1,100 records; detection limits damage, it does not prevent it. A next step would be a rate limit in the API itself, so no support account can read more than a set number of records an hour.
 
 ## Common mistakes
 
-- **Logging everything, alerting on everything.** You pay to store noise and train analysts to ignore alerts.
+- **Logging everything, alerting on everything.** You pay to ingest and store noise, and you train analysts to ignore alerts.
 - **Logging secrets or personal data.** Passwords, tokens and full Aadhaar or card numbers in logs turn your SIEM into a breach target and can break the DPDP Act's rules on personal data.
 - **Free-text logs from your own code.** Use JSON with consistent field names.
-- **Unsynchronised clocks and missing time zones.** Always write timestamps with the offset, such as +05:30.
+- **Unsynchronised clocks and missing time zones.** Always write timestamps with the offset, such as +05:30, and run NTP everywhere.
 - **Logs only on the server.** An attacker with admin rights deletes them first. Ship them off the machine as they are written.
-- **Never testing the alerts.** Simulate a burst of failed logins or a bulk export and check the alert actually fires.
+- **Treating silence as safety.** No alerts from a host can mean the agent died or the log was cleared. Alert on quiet sources and on Windows event 1102.
+- **Broad exceptions.** "Ignore all service accounts" removes noise and also hides the attacker who steals a service account. Exclude one account, one host, one known pattern.
+- **Never testing the alerts.** Simulate a burst of failed logins or a bulk export and check that the alert actually fires.
 - **No owner for alerts.** An alert that goes to a shared inbox nobody reads is the same as no alert.
 
 ## Practice
@@ -189,8 +256,9 @@ Two weeks later the first rule fires at 2:05 a.m. One support account has read 1
 Install Wazuh using its getting-started guide on a spare machine, a free cloud VM or Docker. Then:
 
 1. Add one Linux machine as an agent and generate ten failed SSH logins against it. Find them in the dashboard.
-2. Write down, for one app you know, the five fields you would log for each sign-in and each data export.
-3. Write one correlation rule in plain English (source, condition, threshold, time window, severity) and one known-good exception.
-4. Do the Microsoft Learn Sentinel module to see how a cloud SIEM presents the same ideas.
+2. Write down, for one app you know, the five fields you would log for each sign-in and each data export, and one field you must never log.
+3. Write one correlation rule in plain English (source, condition, threshold, time window, severity) and one narrow known-good exception. If you are comfortable, write it as a Wazuh rule like the one above.
+4. Stop the Wazuh agent on your test machine for 15 minutes. Check what the dashboard shows, and decide what alert you would want for it.
+5. Do the Microsoft Learn Sentinel module to see how a cloud SIEM presents the same ideas.
 
-**You are done when you can** say which log sources matter most for a given system, show a structured log line with the right fields, explain what a SIEM adds over plain log search, and describe three ways to fight alert fatigue.
+**You are done when you can** say which log sources answer a given security question, show a structured log line with the right fields, explain what a SIEM adds over plain log search and what drives its cost, read a simple threshold rule, and describe three ways to fight alert fatigue.

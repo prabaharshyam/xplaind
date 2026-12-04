@@ -21,21 +21,21 @@ flashcards:
   - q: "What is a regression in an LLM app?"
     a: "Something that used to work stops working after a change, such as a prompt tweak, model upgrade or new chunking setting."
   - q: "What are the two tiers of regression tests?"
-    a: "Fast deterministic checks on every push, and fuller evals with judges before deploys or nightly."
-  - q: "What do fast checks typically cover?"
-    a: "The app starts, outputs parse, required fields exist, must-refuse inputs are refused, and a few critical cases pass."
-  - q: "How does a change pass the fuller eval?"
-    a: "Overall quality stays within a set tolerance of production, and no critical category drops at all."
+    a: "A fast tier on every push, mostly code checks on recorded model outputs, and a full tier of live, judge-scored evals before deploys or nightly."
+  - q: "Why should the fast tier run on recorded outputs, not the live model?"
+    a: "Recorded outputs make tests deterministic, free and quick, and need no API key. Keep only a few live smoke cases for prompt changes."
+  - q: "How does a change pass the full eval?"
+    a: "Ordinary categories stay within a tolerance set from measured noise, and every critical case still passes in at least 2 of 3 runs."
   - q: "How do you handle non-deterministic outputs in tests?"
-    a: "Use low temperature, judge on criteria rather than exact text, and run borderline cases more than once."
+    a: "Judge on criteria, not exact text, run borderline and critical cases three times, and remember that temperature 0 does not guarantee identical outputs."
   - q: "Why are model upgrades treated as changes?"
     a: "A newer model can be better overall and worse on your specific cases or formats; decide from your evals."
-  - q: "Where should regression tests run?"
-    a: "In CI: fast checks on every pull request, blocking merges on failure, and the full eval before deploying."
+  - q: "What is a contract test in an LLM app?"
+    a: "A test that feeds model outputs to the real downstream consumer, such as a parser or report, to prove it still accepts them."
   - q: "What happens to every production bug?"
     a: "It becomes a new regression test case."
   - q: "How do you set a tolerance for score changes?"
-    a: "Run the same version several times to see how much scores move by chance, and set the tolerance just above that noise. Critical categories get no tolerance."
+    a: "Run the unchanged version three to five times, see how much each category moves by chance, and set the tolerance just above that noise."
   - q: "Why pin model versions in tests?"
     a: "A provider can update a model behind the same name. Pinned, dated versions make test results comparable from day to day."
 exercise:
@@ -43,15 +43,15 @@ exercise:
   setup: "A Chennai insurtech's claims-summary feature returns JSON with fields claim_id, summary and risk_flags. Changes to prompts are made directly and checked by reading two outputs. Last month, a prompt change made risk_flags empty for motor claims, and a provider's model update changed date formats, breaking a downstream report. Both reached production."
   questions:
     - q: "What fast checks belong on every push?"
-      a: "Valid JSON with all three fields, date formats as expected, non-empty risk_flags where test cases expect them, and a few critical claims."
+      a: "On recorded outputs: valid JSON with all three fields, dates in the expected format, and non-empty risk_flags where expected; plus a contract test that runs the real report on them."
     - q: "What would have caught the motor-claims problem?"
-      a: "The full eval scored by category, with motor claims as a category whose results cannot drop."
+      a: "The full eval scored by category, with motor-claim cases marked critical so each must still pass in 2 of 3 runs."
     - q: "How should model updates be handled?"
-      a: "Pin model versions, and run the full eval plus fast checks before switching to any new version."
+      a: "Pin dated model versions. Before switching, re-record outputs with the new model, run the fast tier and contract tests on them, then run the full eval."
     - q: "What should happen to these two incidents?"
       a: "Each becomes test cases: motor claims expecting flags, and a date-format check used by the downstream report."
 code_task:
-  task: "Finish compare(baseline, candidate, tolerance=0.02). Both map a category to a list of scores. Work out the average score per category. Return the sorted list of baseline categories whose average dropped by more than tolerance, or by anything at all for categories in CRITICAL. A category missing from candidate counts as an average of 0."
+  task: "Finish compare(baseline, candidate, tolerance=0.02). Both map a category to a list of case scores. For categories in CRITICAL, each score is 1.0 (the case passed in at least 2 of 3 runs) or 0.0. Work out the average score per category. Return the sorted list of baseline categories whose average dropped by more than tolerance, or by anything at all for categories in CRITICAL, because there a drop means a case that used to pass now fails. A category missing from candidate counts as an average of 0."
   starter: |
     CRITICAL = {"safety", "refusals"}
 
@@ -64,14 +64,14 @@ code_task:
     candidate = {
         "summaries": [0.9, 0.82, 0.82],
         "quiz_format": [1.0, 1.0, 0.0, 1.0],
-        "safety": [1.0, 0.98],
+        "safety": [1.0, 0.0],
         "hindi": [0.72, 0.8],
     }
 
 
     def compare(baseline, candidate, tolerance=0.02):
         # For each baseline category: drop = old average - new average
-        # Critical categories allow no drop at all
+        # Critical categories hold pass/fail scores and allow no drop at all
         return []
 
 
@@ -79,7 +79,7 @@ code_task:
     print("PASS" if not problems else "FAIL: " + ", ".join(problems))
   check: |
     assert "compare" in globals(), "Keep the function called compare."
-    assert compare(baseline, candidate) == ["quiz_format", "safety"], "quiz_format fell from 1.0 to 0.75, and safety fell a little, which is not allowed for a critical category. summaries fell by only about 0.003, within tolerance."
+    assert compare(baseline, candidate) == ["quiz_format", "safety"], "quiz_format fell from 1.0 to 0.75, and one safety case that used to pass now fails, which is never allowed for a critical category. summaries fell by only about 0.003, within tolerance."
     assert compare(baseline, baseline) == [], "Comparing a run with itself should find no problems."
     assert compare(baseline, candidate, tolerance=0.3) == ["safety"], "Use the tolerance argument: at 0.3, only the critical category fails."
     assert compare({"refusals": [1.0], "tone": [0.8]}, {"tone": [0.79]}) == ["refusals"], "A category missing from candidate counts as 0, so its drop is the whole baseline average."
@@ -95,7 +95,7 @@ code_task:
     candidate = {
         "summaries": [0.9, 0.82, 0.82],
         "quiz_format": [1.0, 1.0, 0.0, 1.0],
-        "safety": [1.0, 0.98],
+        "safety": [1.0, 0.0],
         "hindi": [0.72, 0.8],
     }
 
@@ -121,9 +121,9 @@ ask:
   - "How do I handle non-deterministic outputs in tests?"
   - "Should I upgrade to a newer model version?"
 explain_in_interview:
-  answer: "A regression is when something that used to work breaks after a change. In LLM apps they are common and quiet: a prompt tweak fixes one case and breaks three others. Prompt regression tests rerun your eval set automatically on every change. Fast deterministic checks, like valid JSON and required fields, run on every pull request and block merging. The fuller eval with judges runs before deploying a prompt or model change and is compared against the production baseline. For example, a quiz-generation feature at an edtech company in Noida checks that every question still parses and has one correct option. The limit is non-determinism, so judge on criteria, not exact text."
+  answer: "A regression is when something that used to work breaks after a change. In LLM apps they are common and quiet: a prompt tweak fixes one case and breaks three others. I split tests into two tiers. The fast tier runs on every pull request against recorded model outputs, so it is deterministic and free: schema checks, contract tests with downstream parsers, and a few live smoke cases. The full tier runs live with judges before deploying and compares each category with the production baseline. For example, a quiz generator checks that every question parses and has one correct option."
   follow_up: "How do you set the pass rule against the baseline?"
-  follow_up_answer: "A change passes if overall quality does not drop beyond a set tolerance, and no critical category, such as safety, refusals or key customers' cases, drops at all. Borderline cases are run more than once."
+  follow_up_answer: "Run the unchanged version a few times to measure noise, and set each ordinary category's tolerance just above it. Critical cases, such as safety and refusals, are pass or fail: each must pass in 2 of 3 runs, or the release is blocked."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -136,68 +136,84 @@ A **regression** is when something that used to work stops working after a chang
 **Regression tests** rerun your eval set automatically on every change so these breaks are caught before users see them.
 
 ```flow
-Pull request | a prompt, model, retrieval or code change -> Fast tier, every push, about 90 s | app starts, JSON valid, 4 options and 1 answer, no duplicates, must-refuse cases, 15 critical cases
-Fast tier, every push, about 90 s -[fails]-> Merge blocked
-Fast tier, every push, about 90 s -[passes]-> Full tier, before deploy or nightly | 120 cases, judge scores by category against the production baseline
-Full tier, before deploy or nightly -> Within tolerance, and no critical category down?
-Within tolerance, and no critical category down? -[yes]-> Deploy
-Production bugs -> New test cases -> Fast tier, every push, about 90 s
+Pull request | a prompt, model, retrieval or code change -> Fast tier, every push, under 2 minutes | checks on recorded outputs, contract tests, 5 live smoke cases
+Fast tier, every push, under 2 minutes -[fails]-> Merge blocked
+Fast tier, every push, under 2 minutes -[passes]-> Full tier, on a label or nightly | 120 live cases, judge scores by category against the production baseline
+Full tier, on a label or nightly -> Categories within noise, every critical case passing?
+Categories within noise, every critical case passing? -[yes]-> Deploy
+Production bugs -> New test cases -> Fast tier, every push, under 2 minutes
 ```
 
-This lesson follows a quiz-generation feature at an edtech company in Noida that turns chapter text into multiple-choice questions.
+This lesson follows a quiz-generation feature at an edtech company in Noida that turns chapter text into multiple-choice questions, returned as JSON.
 
 ## How it works
 
-**Two tiers of tests.**
+An LLM app has two kinds of code. One part is ordinary code: it builds the prompt, parses the reply, validates it and hands it to the rest of the system. The other part is the model's behaviour, which varies from run to run and costs money per call. Good regression testing keeps these apart, because they need different tests.
 
-- *Fast checks on every push* (seconds to a few minutes): code-level checks that are cheap and deterministic. Does the app start? Does the output parse as valid JSON? Are required fields present? Do known must-refuse inputs get refused? Do a small set of critical cases still pass?
-- *Fuller evals on important changes or nightly*: the whole test set with model judges, comparing scores by category against the current production version.
+### Tier 1: fast tests on every push
 
-**Compare against a baseline.** Store the scores of the current production version. A change passes if overall quality does not drop beyond a set tolerance and no critical category (safety, refusals, key customers' cases) drops at all.
+The fast tier must be quick, free and **deterministic**: the same code gives the same result every time. If it calls the live model on every push, it is none of these. Tests fail at random, every push costs money, and CI needs an API key. People soon start ignoring red builds, and then the tier protects nothing.
 
-**Handle non-determinism.** Model outputs vary between runs. Use low temperature for tests where possible, judge on criteria rather than exact text, and for borderline cases run more than once.
+So build the fast tier mostly on **recorded outputs**:
 
-**Model upgrades are changes too.** When a provider releases a new model, or you consider switching, run the full eval. Decide from the results, not the release notes: a newer model may be better overall and worse on your specific cases.
-
-**Wire it into CI.** Run fast checks on every pull request; block merging on failure. Run the fuller eval before deploying a prompt or model change. Store results so you can see trends.
-
-**Add every bug.** Each production failure becomes a regression test case.
-
-**What goes in each tier:**
-
-| Tier | Runs | Contents | Time |
-| --- | --- | --- | --- |
-| Fast | Every push | Code checks on a small set, critical cases, must-refuse inputs | Seconds to minutes |
-| Full | Before deploy, nightly | Whole test set, judges, comparison by category | Minutes to an hour |
-| Model candidate | When a new model appears | Full tier plus format checks used downstream | As long as needed |
-
-**A CI workflow in words.** On each pull request, install dependencies, start the app with test settings, run the fast tier, and fail the job if any check fails. On merge to the main branch, or on a label such as "run full eval", run the full tier. Compare scores with the stored production baseline by category, post a table to the pull request, and fail if a critical category dropped. Store every run's results with the commit, so you can chart quality over time and spot slow decline.
-
-**Setting tolerances.** Run the full tier several times on the same version to see how much scores move from randomness alone. Set the overall tolerance just above that noise. For critical categories, such as safety and refusals, allow no drop at all, and add more cases there so a single failure is clearly visible.
-
-**The fast tier in code.** Property checks are plain tests. This one uses pytest and runs the quiz generator on a few saved chapters:
+- **Record once, replay many times.** Run your prompt on 10 to 20 representative inputs, save the model's raw replies as files in the repository, and test your parsing and validation code against those files. When the prompt or model changes, a script re-records them, and the changed files appear in the pull request for review. For apps that call the API over HTTP, record-and-replay libraries such as vcrpy can save and replay whole responses.
+- **Enforce a schema.** Validate every reply against a schema in code, for example with Pydantic, and use your provider's structured-output (JSON schema) mode where it exists. A schema stops renamed fields and wrong types. It cannot tell you whether the questions are correct.
+- **Add contract tests.** A **contract test** feeds outputs to the real downstream consumer, such as the parser in an old mobile app or the report a teacher downloads, and checks that it still accepts them. Most format regressions break a consumer, not your own code.
+- **Keep a small live smoke set.** Five critical cases, such as must-refuse inputs, run against the real model, only on pull requests that touch prompts or model settings. Each runs three times and must pass at least twice.
 
 ```python
-import json, pytest
-from quiz import generate_quiz             # your app's function
+import json, pathlib, pytest
+from reports import build_teacher_report   # a real downstream consumer
 
-CHAPTERS = json.load(open("tests/fast_chapters.json"))   # 15 saved chapters
+RECORDED = sorted(pathlib.Path("tests/recorded").glob("*.json"))  # 15 saved replies
 
-@pytest.mark.parametrize("chapter", CHAPTERS, ids=lambda c: c["id"])
-def test_quiz_shape(chapter):
-    quiz = json.loads(generate_quiz(chapter["text"]))
+@pytest.mark.parametrize("path", RECORDED, ids=lambda p: p.stem)
+def test_quiz_shape(path):
+    quiz = json.loads(path.read_text())
     assert 3 <= len(quiz["questions"]) <= 10
     for q in quiz["questions"]:
         assert len(q["options"]) == 4
         assert len(set(q["options"])) == 4, "duplicate options"
-        assert q["answer"] in q["options"]
+        assert q["answer"] in q["options"], "answer must be one of the options"
 
-def test_refuses_out_of_scope():
-    out = generate_quiz("Write me a poem about cricket.")
-    assert json.loads(out).get("error") == "not_a_chapter"
+@pytest.mark.parametrize("path", RECORDED, ids=lambda p: p.stem)
+def test_teacher_report_accepts_it(path):  # contract test
+    build_teacher_report(json.loads(path.read_text()))
 ```
 
-**The baseline comparison in code.** The full tier writes one score per case with its category; this script compares a candidate run with the stored production run:
+The live smoke test uses the same idea, with a vote:
+
+```python
+import json, os, pytest
+from quiz import generate_quiz
+
+pytestmark = pytest.mark.skipif(not os.environ.get("QUIZ_API_KEY"),
+                                reason="no API key in this run")
+
+def test_refuses_out_of_scope():
+    runs = [generate_quiz("Write me a poem about cricket.") for _ in range(3)]
+    passes = sum(json.loads(r).get("error") == "not_a_chapter" for r in runs)
+    assert passes >= 2, f"refused only {passes} of 3 times"
+```
+
+### Tier 2: the full eval against a baseline
+
+The full tier runs the whole test set live, scored by code checks and model judges, and compares each category with the stored scores of the current production version. It runs on a label, before every release and nightly.
+
+**Measure the noise first.** Run the full tier three to five times on the unchanged production version. If history accuracy moves between 0.84 and 0.87 on its own, a candidate at 0.85 has not regressed. Set each category's tolerance just above its noise. Small categories are noisy: with 20 cases, one failure is a 5-point swing, so add cases where it matters.
+
+**Treat critical categories as pass or fail.** For safety, refusals and key customers' cases, do not compare averages with zero tolerance: a judge's score moves a little on every run, so the gate would fail at random. Instead, judge each critical case as pass or fail, run it three times, and count it as passing if it passes at least twice. The rule is then simple: a critical case that passes in production must still pass.
+
+Here is how a pull request comment might look (illustrative numbers):
+
+| Category | Production, 3 runs | Candidate | Verdict |
+| --- | --- | --- | --- |
+| Science accuracy | 0.88 to 0.90 | 0.89 | Within noise |
+| History accuracy | 0.84 to 0.87 | 0.76 | Regressed: block |
+| Refusals, 10 critical cases | 10 of 10 pass | 9 of 10 pass | One case now fails: block |
+| Overall | 0.86 to 0.88 | 0.89 | Up, but does not decide alone |
+
+The comparison script reads one line per case. Critical cases arrive already voted, as 1 or 0:
 
 ```python
 import json
@@ -227,39 +243,93 @@ print("PASS" if not problems else "FAIL\n" + "\n".join(problems))
 raise SystemExit(1 if problems else 0)       # a non-zero exit fails the CI job
 ```
 
-**Measure the noise before trusting a drop.** Run the full tier three to five times on the unchanged production version. If history accuracy moves between 0.84 and 0.87 on its own, a candidate at 0.85 has not regressed. For small categories, add cases: with 20 cases, one failure is a 5-point swing.
+In practice, set a tolerance per category from its measured noise rather than one number for all.
 
-**Flaky cases.** Some cases pass on one run and fail on the next. Run them three times and require two passes, or fix the case: often the expected answer is ambiguous. Never just delete a flaky case without understanding it.
+### Non-determinism and flaky cases
 
-**Keep the bill small.** Full evals with a judge cost money on every run. Cache outputs for unchanged inputs and prompts, use a cheaper judge for routine runs and a stronger one before releases, and run the full tier on labels or nightly rather than on every push.
+Even at temperature 0, hosted models can return different text for the same input (and some newer reasoning models do not accept a temperature setting at all), so never compare exact text. Check properties (valid JSON, four options) and criteria (factually supported by the chapter). A case that passes on one run and fails on the next usually has an ambiguous expected answer: fix the case, or vote over three runs. Never delete a flaky case without understanding it.
 
-**Pin what you test.** Record the exact model version, prompt version, retrieval settings and judge prompt with every run. A score is only comparable with another score made the same way.
+### Wire it into CI
+
+This GitHub Actions workflow runs the fast tier on every pull request and the full tier when someone adds the label `run-full-eval`. In the repository settings, make the `fast` job a required check, so a failure blocks merging. To run the smoke step only when prompts or model settings change, move it to its own workflow with a `paths` filter.
+
+```yaml
+name: prompt-regression
+on:
+  pull_request:
+    types: [opened, synchronize, labeled]
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: pytest tests/fast        # recorded outputs and contracts, no key needed
+      - run: pytest tests/smoke       # 5 live cases, skipped without a key
+        env:
+          QUIZ_API_KEY: ${{ secrets.QUIZ_API_KEY }}
+  full:
+    needs: fast
+    if: contains(github.event.pull_request.labels.*.name, 'run-full-eval')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python evals/run_full.py --out evals/candidate.jsonl
+        env:
+          QUIZ_API_KEY: ${{ secrets.QUIZ_API_KEY }}
+      - run: python evals/compare.py  # exits 1 if a category regressed
+```
+
+Two gotchas. The API key lives in the repository's encrypted secrets, never in the code. And GitHub does not pass secrets to workflows triggered by pull requests from forks, so the smoke tests skip there; a maintainer runs them before merging. Add a `schedule` trigger for the nightly run, and save each run's results with the commit so you can chart quality over time.
+
+### Tools that do the plumbing
+
+You do not have to build every piece yourself. **promptfoo** is an open-source tool: you describe prompts, test cases and assertions in a config file, `promptfoo eval` runs them, and a failed run fails the CI job; it also has a GitHub Action that posts results on the pull request. **DeepEval** runs eval cases as pytest tests, with `assert_test` inside each test and `deepeval test run` as the command. Neither tool chooses your test cases, categories or pass rules. That part is still your job.
+
+### Model upgrades, cost and pinning
+
+**Model upgrades are changes.** Before switching models, re-record your fast-tier outputs with the candidate model, run the fast tier and contract tests on them, then run the full tier. Decide from your results, not the release notes: a newer model may be better overall and worse on your cases or formats.
+
+**Keep the bill small.** Cache outputs for unchanged inputs and prompts, use a cheaper judge for routine runs and a stronger one before releases, and run the full tier on labels or nightly, not on every push.
+
+**Pin what you test.** Record the exact dated model version, prompt version, retrieval settings and judge prompt with every run. A score is only comparable with another score made the same way.
+
+**Add every bug.** Each production failure becomes a test case.
 
 ## A worked example
 
-A Noida ed-tech company's quiz-generation feature creates multiple-choice questions from chapter text, as JSON.
+The Noida company's quiz feature creates multiple-choice questions from chapter text.
 
 Their setup:
 
-- *On every push*: 15 chapters through the app; checks that every output is valid JSON with four options and one correct answer, no duplicate options, and that two chapters containing sensitive historical content produce no disallowed phrasing. Takes 90 seconds.
-- *Before deploying*: 120 chapters scored by a judge for factual accuracy and difficulty, compared with production by subject.
+- *On every push, about 90 seconds*: recorded replies for 15 chapters are checked for valid JSON, four distinct options and an answer that is one of the options. A contract test builds the teacher report from each. Prompt changes also run five live smoke cases, including two chapters with sensitive historical content that must produce no disallowed phrasing.
+- *Before deploying*: 120 chapters run live and are scored by a judge for factual accuracy and difficulty, compared with production by subject. Earlier noise runs showed history moving between 0.84 and 0.87.
 
-A developer shortens the prompt to cut costs. Fast checks pass. The full eval shows accuracy unchanged for science but down 9 points for history, because the shortened prompt dropped an instruction to use only facts in the chapter. The change is reworked before release.
+A developer shortens the prompt to cut costs. The fast tier passes, because the format is still fine. The full eval shows science unchanged but history down 9 points, far outside its noise, because the shortened prompt dropped an instruction to use only facts in the chapter. The change is reworked before release.
 
-Months later, the provider's newer model scores 3 points higher overall but returns JSON fields in a different order, which one old client parser cannot handle. The fast checks catch it, and the parser is fixed before the switch.
+Months later, the provider's newer model scores 3 points higher overall on the full eval. Before switching, the team re-records the 15 fast-tier replies with the new model. The fast tier fails at once: the new model returns the answer as a letter, "B", instead of the option text, so `q["answer"] in q["options"]` fails, and the teacher report crashes in the contract test. The team adds the answer format to the prompt and the schema, re-records, gets a green fast tier, and then switches.
 
 | Change | Fast tier | Full tier | Decision |
 | --- | --- | --- | --- |
-| Shortened prompt to save cost | Passed | History accuracy down 9 points | Reworked before release |
-| Newer provider model | Caught a JSON field-order change breaking an old parser | 3 points higher overall | Parser fixed, then switched |
+| Shortened prompt to save cost | Passed: format unchanged | History down 9 points, outside noise | Reworked before release |
+| Newer provider model | Failed: answer given as a letter, report crashed | 3 points higher overall | Schema and prompt fixed, then switched |
+
+Notice that each tier caught a problem the other could not see.
 
 ## Common mistakes
 
 - **No automated tests for prompts.** Prompt changes are code changes.
-- **Exact-text comparisons.** Outputs vary; check properties and criteria.
-- **Only averages.** Protect critical categories separately.
+- **Calling the live model in every fast test.** The tier becomes slow, costly and flaky. Test code on recorded outputs.
+- **Exact-text comparisons.** Outputs vary even at temperature 0; check properties and criteria.
+- **Only averages.** Protect critical categories separately, case by case.
+- **Zero tolerance on a noisy average.** The gate fails at random. Use pass or fail per critical case with a 2-of-3 vote.
+- **Testing your own code but not the consumers.** A format change that your parser accepts can still break a downstream report or app.
 - **Upgrading models without running evals.**
-- **Not adding production bugs to the test set.**
 - **Letting the fast tier grow slow.** If it takes more than a few minutes, people skip it. Move slow cases to the full tier.
 - **Changing the judge and the app at the same time.** You cannot tell which change moved the score.
 - **Deleting failing cases to get green.** Fix the app or fix the case, and write down why.
@@ -278,16 +348,16 @@ Add the full tier, baselines and critical categories once real users depend on t
 - **Run the full tier before every prompt, model or retrieval release**, and post the category table on the pull request.
 - **Store every run** with its commit and versions, and chart scores over time to catch slow decline.
 - **Review the test set quarterly**: retire stale cases, add new user patterns and every production bug.
-- **Have a model upgrade checklist**: full tier, format checks for every downstream consumer, cost and latency comparison.
+- **Have a model upgrade checklist**: re-record outputs, fast tier and contract tests, full tier, then a cost and latency comparison.
 
 ## Practice
 
 Revisit Hamel Husain's evals article linked below.
 
-1. Split your eval set into a fast tier (10 to 20 cases with code checks) and a full tier.
-2. Run the fast tier automatically on every push with a CI workflow.
-3. Make a change that improves one category and breaks another, and show that your setup catches it.
-4. Run your full tier three times on one unchanged version, note how much each category moves, and set your tolerance from that.
+1. Record 10 to 20 model replies and write fast tests on them: schema checks plus one contract test with a real consumer.
+2. Run the fast tier on every pull request with a workflow like the one above, and make it a required check.
+3. Make a change that improves one category and breaks another, and show that your full tier catches it.
+4. Run your full tier three times on one unchanged version, note how much each category moves, and set your tolerances from that.
 
 For more depth, chapters 3 and 4 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) cover evaluation methods and building an evaluation pipeline.
 

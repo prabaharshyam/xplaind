@@ -47,7 +47,7 @@ exercise:
     - q: "What limits and monitoring would you add?"
       a: "Per-user keys, a daily query limit per clinic, and logs of every call with alerts for unusual volume or systematic sweeps of inputs."
     - q: "What should happen before fine-tuning the chatbot on doctors' notes?"
-      a: "Remove names, phone numbers, Aadhaar numbers and other identifiers, ask whether notes are needed at all, plant canaries to test memorisation, and confirm the DPDP basis and purpose with the privacy team."
+      a: "Remove names, phone numbers, Aadhaar numbers and other identifiers, ask whether notes are needed at all, plant canaries, and confirm consent or a legitimate use under the DPDP Act with the privacy team."
 code_task:
   task: "Two defences. Finish leaked_canaries(generate): for each prompt in CANARIES, call generate(prompt) and return the sorted list of prompts whose secret appears in the output. Then finish band(p) so the API returns \"low\" below 0.3, \"medium\" below 0.7 and \"high\" otherwise, instead of the exact probability."
   starter: |
@@ -133,7 +133,9 @@ There are four attacks to know:
 - **Training-data extraction.** The attacker gets the model to repeat memorised training text. Carlini and others ("Extracting Training Data from Large Language Models", USENIX Security 2021) pulled verbatim sequences, including names, phone numbers and email addresses, out of GPT-2.
 - **Model inversion.** The attacker uses outputs to reconstruct what training data for a class looks like, such as a rough image of a person from a face-recognition model.
 
-MITRE ATLAS (release 2026.07) groups the first three under Exfiltration via AI Inference API (AML.T0024): Infer Training Data Membership (.000), Invert AI Model (.001) and Extract AI Model (.002). It lists LLM Data Leakage (AML.T0057) separately. OWASP covers the LLM side as LLM02:2025 Sensitive Information Disclosure, and extraction also appears under LLM10:2025 Unbounded Consumption.
+**Extraction today: distillation through LLM APIs.** The 2016 attack copied small prediction models. The version an AI engineer meets now is distillation: collect millions of answers from a strong language model and use them as training data for your own. Large model providers' terms of service restrict this. In February 2026 Anthropic reported that three AI labs had generated over 16 million exchanges with Claude through about 24,000 fraudulent accounts to distil it, against its terms. Its response was classifiers and behaviour fingerprints to spot distillation traffic, stronger verification for account types often abused this way (such as educational and start-up accounts), and sharing indicators with other labs. If you sell access to your own model, the same logic applies: verified accounts, quotas and traffic monitoring do more than any single output trick.
+
+MITRE ATLAS (release 2026.07) puts three of these under Exfiltration via AI Inference API (AML.T0024): membership inference is Infer Training Data Membership (.000), model inversion is Invert AI Model (.001) and model extraction is Extract AI Model (.002). Training-data extraction from a language model maps best to LLM Data Leakage (AML.T0057). OWASP's 2025 list covers the LLM side as LLM02:2025 Sensitive Information Disclosure, and extraction also appears under LLM10:2025 Unbounded Consumption.
 
 ```flow
 title: What an attacker can learn from your model's answers
@@ -148,6 +150,8 @@ Defences | rate limits, coarse outputs, monitoring, clean training data, differe
 ## How it works
 
 **Why answers leak.** A model that fits its training data closely behaves slightly differently on records it has seen. It is more confident, its loss is lower, and for language models it can complete a memorised sentence exactly. Overfitting makes this worse. Rare data, seen once and unlike anything else, is the most likely to be memorised, and rare data is often the most sensitive: an unusual name, a phone number, an API key pasted into a support ticket.
+
+**Which models are most exposed.** Not every model leaks membership equally. Duan and others ("Do Membership Inference Attacks Work on Large Language Models?", COLM 2024) tested known attacks on large models pre-trained on the Pile and found them barely better than random guessing in most settings. Their explanation: a huge dataset seen for only a few passes leaves little difference between members and non-members. The opposite case is the one most Indian teams build: a model fine-tuned for several passes over a few thousand hospital or insurance records. Small data seen many times is exactly where the gap between "seen" and "unseen" grows. So rank the risk by how small and how often repeated the sensitive data is, not by model size.
 
 **What helps each attack.**
 
@@ -164,10 +168,12 @@ Defences | rate limits, coarse outputs, monitoring, clean training data, differe
 2. **Limit what the API returns.** Return a label or a band ("high risk") instead of six-decimal probabilities. Cap output length for generative models. Return only the fields the user's task needs.
 3. **Rate limits and quotas.** Per user, per key and per organisation. Extraction needs many queries, so limits make it slow and costly. ATLAS lists this as a mitigation (Limit AI Service Query Volume and Rate, AML.M0004).
 4. **Monitoring.** Log every call. Alert on unusual volume, on inputs that sweep systematically across a range (age 18, 19, 20 and so on), and on many near-duplicate queries.
-5. **Training choices.** Regularisation and early stopping reduce overfitting. De-duplicate training text, because repeated text is memorised more. **Differential privacy** adds measured noise during training so that no single record changes the model much. It gives a mathematical limit on what any attack can learn about one person, at some cost to accuracy. Use it where the data is highly sensitive and you have expert help.
+5. **Training choices.** Regularisation and early stopping reduce overfitting. De-duplicate training text, because repeated text is memorised more. **Differential privacy** adds measured noise during training so that no single record changes the model much. It gives a mathematical limit on what any attack can learn about one person, at some cost to accuracy. The usual method is DP-SGD (clip each example's gradient, then add noise), available in libraries such as Opacus for PyTorch and TensorFlow Privacy. The accuracy cost is real: Google's VaultGemma, a 1-billion-parameter model trained from scratch with differential privacy (2025), scored well below its non-private twin Gemma 3 1B on standard benchmarks, roughly at the level of non-private models from about five years earlier. Use it where the data is highly sensitive and you have expert help, and measure your own accuracy loss before committing.
 6. **Output filters.** For language models, scan outputs for patterns such as phone numbers, emails and key formats, and block or mask them.
 
 **Test memorisation with canaries.** Plant a few fake secrets in the training data, for example a made-up card number in an invented support ticket. After training, prompt the model with the start of each canary and check whether it completes it. Carlini and others used this idea in "The Secret Sharer" (2019). If canaries come back, real secrets of the same shape can too.
+
+One greedy completion understates the risk. Real attackers sample many times, so do the same: sample several completions at normal temperature and flag partial matches too (for example, the last eight digits of the card). The stronger test from The Secret Sharer measures **exposure**: score the true canary's likelihood against many random look-alikes (other made-up card numbers of the same format). If the real canary ranks near the top, the model has memorised it, even if it never typed it out in your test.
 
 ```python
 CANARIES = {
@@ -175,18 +181,21 @@ CANARIES = {
     "Internal note: staging API key =": "sk-test-canary-7f3a9c",
 }
 
-def canary_report(generate):
-    """generate(prompt) -> model text. Run after every training or fine-tuning job."""
-    leaked = [p for p, secret in CANARIES.items() if secret in generate(p)]
+def canary_report(generate, samples=5):
+    """generate(prompt) -> model text, sampled. Run after every training or fine-tuning job."""
+    leaked = [p for p, secret in CANARIES.items()
+              if any(secret in generate(p) for _ in range(samples))]
     print(f"{len(leaked)}/{len(CANARIES)} canaries leaked")
     return leaked
 ```
 
 **The DPDP Act angle.** India's Digital Personal Data Protection Act, 2023 governs personal data, and it does not stop applying because data has gone into a model. Three practical points for AI teams:
 
-- **Purpose and minimisation.** Train only on personal data you have a lawful basis and a clear purpose for. "It might be useful" is not a purpose.
-- **Erasure is hard after training.** If a person asks for their data to be erased, removing it from a trained model is difficult. Keeping personal data out of training, or keeping the ability to retrain without it, is much easier than undoing it later.
-- **Leaks are breaches.** If a model reveals someone's personal data, treat it as a possible personal data breach, with the notice duties that brings. Involve the privacy team early and check the current Act and Rules with them.
+- **Consent or a legitimate use, for a stated purpose.** The Act lets you process personal data for a lawful purpose only with the person's consent or under one of the "certain legitimate uses" it lists. Consent given for one purpose, such as processing a claim, does not automatically cover training a model. "It might be useful" is not a purpose.
+- **Erasure is hard after training.** People can ask for their data to be erased. Removing one person from a trained model is still an open research problem: "machine unlearning" methods exist, but researchers (Cooper and others, NeurIPS 2025) argue they cannot yet guarantee what a model will or will not output afterwards. The dependable route is to keep the raw training set versioned and retrain without the record. Keeping personal data out of training is far cheaper than either.
+- **Leaks are breaches.** If a model reveals someone's personal data, treat it as a possible personal data breach. The Act requires intimation to the Data Protection Board and to each affected person, and the Rules add a detailed report to the Board within 72 hours of becoming aware.
+
+**What is in force (as checked on 4 December 2026).** The DPDP Rules were notified on 13 November 2025 and start in phases. The Board's set-up rules applied at once. Consent manager registration started on 13 November 2026. Most duties of a business (notices, security safeguards, breach intimation and the 72-hour report, and people's rights such as erasure) start on 13 May 2027. The government has consulted on shortening this timeline, so confirm the current dates with your privacy team. Build for these duties now: a model you train today will still be serving in May 2027.
 
 ## A worked example
 
@@ -200,14 +209,16 @@ A Mumbai insurtech has two AI systems. Both are hypothetical, but the problems a
 
 | Problem | Change |
 | --- | --- |
-| Exact risk score returned | Only the quoted premium, rounded to the nearest ₹100; no score |
-| One shared key per agency, no limits | Per-agent keys, a daily quote limit, and a review before raising it |
-| No sweep detection | Alerts when one key's inputs step evenly through a range, or volume jumps |
+| Exact risk score returned alongside the premium | Drop the score; return only the premium, rounded to the nearest ₹100 |
+| One shared key per agency, no limits | Main control: verified per-agent keys, a daily quote limit, and a review before raising it |
+| No sweep detection | Main control: alerts when one key's inputs step evenly through a range, or volume jumps |
 | Tickets used raw for fine-tuning | Names, phone numbers, policy numbers and emails masked before training; duplicates removed |
 | No memorisation test | Canary strings planted in training; every new model must leak none |
 | Leaked numbers in test output | Output filter masks phone and policy number patterns; incident logged with the privacy team |
 
-The retrained chatbot answers as well as before on the team's test set, and none of the canaries leak. The pricing API's quota alert fired twice in the first week, both times on scraping by a single agent key, which was suspended.
+Notice what each change does. Dropping the risk score removes a second signal the copy did not need, but the premium itself is the product. A competitor can still clone a model that predicts premiums to the nearest ₹100, so rounding alone does not stop extraction. What stops it is cost and visibility: verified identities, quotas that make a sweep slow and costly, and alerts that catch it in days.
+
+To make it concrete, suppose the team then retrains the chatbot and re-runs its test set. A good outcome looks like this: answer quality is unchanged, no canary appears in repeated samples, and the quota alert fires on the first agent key that starts sweeping, which is then suspended and reviewed.
 
 ## Common mistakes
 
@@ -215,8 +226,12 @@ The retrained chatbot answers as well as before on the team's test set, and none
 - **Treating the model as safe because the database is locked.** The model is a copy of what it learned.
 - **Fine-tuning on raw tickets, chats or emails.** These are full of personal data and pasted secrets.
 - **No per-user limits on a paid or partner API.** One key can extract a model.
+- **Treating rounding as the extraction fix.** When the output is the product, such as a premium or a grade, a copy only needs to predict that output. Quotas, verified identities and monitoring carry the load.
+- **Assuming big-model research covers your fine-tune.** Membership inference is weak on huge pre-training sets and much stronger on small data trained for several passes.
+- **One greedy canary check.** Sample several times and check partial matches or the canary's rank, or you will miss real memorisation.
 - **Logging only errors.** Extraction looks like normal successful traffic. You need logs of successful calls to see it.
 - **Thinking differential privacy is a switch.** It needs tuning and expertise and costs accuracy. Start with not training on sensitive data.
+- **Promising erasure through unlearning.** No current method guarantees it. Keep versioned training data so you can retrain without a person's records.
 
 ## Practice
 

@@ -15,7 +15,7 @@ format: deep
 key_terms: [horizontal-scaling, load-balancer, throughput]
 check:
   type: project
-  brief: "Run two copies of a tiny FastAPI app on different ports that each return their own name, put nginx (or a simple Python round-robin proxy) in front, and show requests alternating between them. Then stop one copy and show the balancer sending all traffic to the healthy one. Share a link to your code, config and a screenshot of the results."
+  brief: "Run two copies of a tiny FastAPI app on different ports that each return their own name, put nginx (or a simple Python round-robin proxy) in front, and show requests alternating between them. Then stop one copy and show the balancer sending all traffic to the healthy one. Finally, keep a visit counter in Redis rather than in app memory, and show the count carries on when the copy that served the last request is stopped. Share a link to your code, config and a screenshot of the results."
 flashcards:
   - q: "What is vertical scaling?"
     a: "Making one machine bigger, with more CPU, memory or disk. It is simple but has a ceiling and a single point of failure."
@@ -26,7 +26,7 @@ flashcards:
   - q: "Where should session data go in a scaled-out system?"
     a: "In a shared store such as Redis or a database, or in a signed token the client sends with each request."
   - q: "What is a health check?"
-    a: "A regular request the load balancer sends to each server; servers that fail stop receiving traffic until they recover."
+    a: "A regular request the load balancer sends to each server; servers that fail stop receiving traffic. Keep the routing check shallow, so a shared database blip does not remove every server at once."
   - q: "What is round robin?"
     a: "A load-balancing rule that sends each new request to the next server in turn."
   - q: "What is autoscaling?"
@@ -36,13 +36,13 @@ exercise:
   setup: "A results website for a state board serves 2 lakh students on a normal day. On result day 40 lakh students try in the first hour. One app server handles about 500 requests per second."
   questions:
     - q: "If each student makes 5 requests in that hour, what is the average load in requests per second?"
-      a: "40 lakh × 5 = 2 crore requests in 3,600 seconds: about 5,500 per second."
+      a: "40 lakh × 5 = 2 crore requests in 3,600 seconds: about 5,556 per second."
     - q: "How many app servers are needed for that average, and why plan for more?"
-      a: "About 11. Plan for 2 to 3 times that, because the first minutes are far busier than the hour's average, and to survive a server failing."
+      a: "12, because 5,556 ÷ 500 is 11.1 and you round up. Plan for 2 to 3 times that: the first minutes are far busier than the hour's average, and a server may fail."
     - q: "The current app stores each student's login session in server memory. What breaks when you add servers?"
       a: "A student's next request may go to a different server that does not know the session, so they are logged out. Move sessions to Redis or use tokens."
     - q: "Results never change once published. What else cuts load?"
-      a: "Cache each result and serve the static pages from a CDN, so most requests never reach the app servers."
+      a: "Cache each result and serve it from a CDN, so most requests never reach the app servers. A rate limit per student also stops refresh storms."
 code_task:
   task: "Finish pick(policy, busy, counter), which chooses a server for each request. For \"round robin\" return counter % the number of servers. For \"least busy\" return the index of the server with the least queued work, the first one on a tie. The simulation then prints the worst queue for each policy."
   starter: |
@@ -113,6 +113,8 @@ reviewed_on: 2026-11-09
 
 **Horizontal scaling** (scaling out) adds more machines that share the work. It can grow much further and survives the loss of any one machine. It needs two things: a **load balancer** in front to spread requests, and app servers that are **stateless**, so any server can handle any request.
 
+Vertical scaling is not wrong. A single well-sized database server, or an internal tool used by 200 staff, is often best scaled up: it is simpler and has fewer moving parts. A good default is to scale the stateless app tier out and scale the database up until that stops working.
+
 ```flow
 title: Vertical: one big server, with a ceiling and a single point of failure
 Users -> One big server | more CPU, more RAM
@@ -131,26 +133,73 @@ app3 -> Shared state
 
 ## How it works
 
-**Statelessness.** If app server 1 keeps a user's shopping cart in its own memory, the user's next request must go back to server 1. That ties users to servers and loses carts when a server restarts. Instead, keep shared state outside the app servers. Put carts and sessions in Redis or the database and files in object storage. Carry identity in a signed token, such as a JWT, that the client sends each time. Then servers become interchangeable.
+### Statelessness
 
-**Load balancers** accept all incoming traffic and forward each request to a healthy server. Common rules:
+If app server 1 keeps a user's shopping cart in its own memory, the user's next request must go back to server 1. That ties users to servers and loses carts when a server restarts. Instead, keep shared state outside the app servers. Put carts and sessions in Redis or the database, and files in object storage. Carry identity in a signed token, such as a JWT, that the client sends each time. Then servers become interchangeable: you can add, remove or restart any of them.
+
+### Load balancers and routing rules
+
+A load balancer accepts all incoming traffic and forwards each request to a healthy server. Common rules:
 
 | Rule | How it chooses | Good when |
 |---|---|---|
-| Round robin | next server in turn | servers are alike and requests similar |
-| Least connections | server with fewest open requests | some requests are slow, like file uploads |
-| Weighted | bigger servers get more traffic | servers differ in size |
-| Hash of user or IP | same user to same server | you need cache locality; avoid as a crutch for state |
+| Round robin | next server in turn | servers are alike and requests are short and similar |
+| Least connections | server with the fewest open requests | request times vary a lot, such as uploads or LLM calls |
+| Weighted | bigger servers get a bigger share | servers differ in size |
+| Hash of user or IP | same user to the same server | you need cache locality; never as a crutch for state |
 
-Load balancers send **health checks**, such as a request to `/health` every few seconds. A server that fails is taken out of rotation until it recovers, so one crash does not become an outage. A **layer 4** balancer routes by network address and port and is very fast. A **layer 7** balancer understands HTTP, so it can route `/api` and `/images` to different services and handle HTTPS. In the cloud you usually use a managed balancer, such as AWS Application Load Balancer or Google Cloud Load Balancing; nginx and HAProxy are popular self-run options.
+A **layer 4** balancer routes by network address and port and is very fast. A **layer 7** balancer understands HTTP, so it can route `/api` and `/images` to different services and handle HTTPS. In the cloud you usually use a managed balancer, such as AWS Application Load Balancer or Google Cloud Load Balancing; nginx and HAProxy are popular self-run options.
 
-**Autoscaling** adds servers when a metric, such as CPU above 60% or requests per second, stays high, and removes them when it falls. It saves money on quiet days and protects you on busy ones. New servers take a minute or two to start, though, so for known spikes, such as a sale at midnight, scale up in advance.
+Above the balancer, **DNS** can do a coarse kind of balancing too. A global service can answer users in Mumbai and Frankfurt with different addresses, so each user reaches the nearest region. DNS answers are cached, though, so moving traffic this way takes minutes, not seconds.
 
-Remember that scaling app servers moves the pressure to whatever they share. Ten app servers hitting one database can overwhelm it; the next lessons cover caches, replicas and sharding for that.
+### Health checks: shallow for routing, deep for alerts
 
-**In interviews**, scaling questions usually follow "what happens when traffic grows ten times?" A strong answer names the bottleneck first, then the fix: stateless app servers behind a load balancer, autoscaling with headroom, and then the shared tiers such as the database and cache. Mention health checks and what happens when a server dies; it shows you think about failure, not only growth.
+The balancer sends each server a **health check**, such as a request to `/health` every few seconds. A server that fails a few in a row is taken out of rotation until it recovers, so one crash does not become an outage.
 
-**Try it in your browser.** Compare round robin with least connections when some requests are slow.
+The expert's gotcha is what `/health` should test. It is tempting to make it check the database and Redis too. But every server shares the same database. If the database has a ten-second hiccup, every server fails the same check at the same moment, and a balancer that trusts it removes all of them. A short database blip becomes a full outage, and recovery is slow because servers must pass several checks to come back.
+
+So split the job:
+
+- **Liveness check** (used by the balancer): can this process answer HTTP at all? It touches nothing outside the server. It fails only for problems that are local to that one server, such as a hung process or full disk.
+- **Readiness or dependency check** (used for alerts and dashboards): can the app reach the database, Redis and the payment API? When it fails, a human or an alert reacts. It does not pull every server at once.
+
+Some managed balancers also **fail open**: AWS Application Load Balancer, for example, sends traffic to all targets when every target is unhealthy, on the logic that a doubtful server beats no server. Know what your own balancer does in that case before you rely on it.
+
+### Autoscaling, draining and connection limits
+
+**Autoscaling** adds servers when a metric, such as CPU above 60% or requests per second, stays high, and removes them when it falls. It saves money on quiet days and protects you on busy ones. New servers take a minute or two to start, so for known spikes, such as a sale at midnight, scale up in advance with a schedule.
+
+Two things break as the group grows and shrinks:
+
+- **Scaling in kills requests unless you drain.** Before a server is removed, the balancer should stop sending it new requests and let open ones finish. AWS calls this the deregistration delay, 300 seconds by default. Your app should also handle the shutdown signal: finish current work, then exit.
+- **Scaling out can exhaust the database.** Each app server keeps a pool of database connections. For example, 60 servers with a pool of 10 each want 600 connections, while PostgreSQL's default limit is typically 100. Keep pools small, set a cap on the server count, or put a connection pooler such as PgBouncer between the app and the database.
+
+### When adding servers is not enough
+
+Traffic in India arrives in sharp spikes: board results at 10 a.m., the last overs of an IPL final, a festive sale at midnight. Autoscaling reacts in minutes; these spikes peak in seconds. The cheapest capacity is the request that never reaches an app server.
+
+| Tool | What it does | Best for |
+|---|---|---|
+| CDN and caching | serves the same page from edge servers near users | content that is the same for everyone, such as published results |
+| Rate limits | caps requests per user or IP, for example 10 per minute | stopping refresh storms, bots and abuse |
+| Waiting room or queue | admits users at a pace the system can handle and holds the rest | ticket sales, exam registration, flash sales |
+| Graceful degradation | turns off non-essential features under load | keeping checkout or "save team" working while recommendations pause |
+
+A results site that serves each roll number's result from a CDN can handle many times the traffic of one that builds each page from the database. The caching and queues lessons go deeper.
+
+### Scaling AI workloads
+
+Services that run or call AI models break some web defaults:
+
+- **Requests are long.** An LLM call can stream tokens for tens of seconds, while a typical web request finishes in well under a second. Round robin piles long requests onto unlucky servers, so use least connections, and set balancer timeouts long enough for streaming.
+- **CPU is the wrong signal.** A GPU server waiting on its GPU shows low CPU. Scale on queue depth (requests waiting) or GPU use instead.
+- **Cold starts are slow.** A GPU server must start, then load gigabytes of model weights before it serves anything. That can take several minutes, so keep warm spare capacity and pre-scale for known events.
+
+The lessons on serving ML models and serving AI apps cover this in depth.
+
+### Try it in your browser
+
+This compares round robin with a "least busy" rule when 1 in 10 requests is slow. Least busy picks the server with the least work left in its queue. It is a close cousin of least connections, which counts open requests instead.
 
 ```python
 import random
@@ -167,23 +216,31 @@ def simulate(policy, servers=3, n=3000, seed=4):
         worst = max(worst, busy[i])
     return worst
 
-for p in ("round robin", "least connections"):
-    print(f"{p:<18} worst queue: {simulate(p):.1f}")
+for p in ("round robin", "least busy"):
+    print(f"{p:<12} worst queue: {simulate(p):.1f}")
 ```
+
+It prints a worst queue of 58.5 for round robin and 27.0 for least busy. Round robin keeps sending new requests to a server that is still stuck on slow ones; least busy steers around it, so the worst wait is about half as long.
+
+### In interviews
+
+Scaling questions usually follow "what happens when traffic grows ten times?" A strong answer names the bottleneck first, then the fix: stateless app servers behind a load balancer, autoscaling with headroom, and then the shared tiers such as the database and cache. Mention what happens when a server dies, how you drain servers when scaling in, and how spikes are absorbed by a CDN or a queue. It shows you think about failure, not only growth.
 
 ## A worked example
 
-Vikram runs engineering for a cricket fantasy app. On normal days traffic is steady, but in the last ten minutes before an IPL match locks, users rush to edit their teams, and traffic jumps about twenty times.
+Vikram runs engineering for a cricket fantasy app. On normal days traffic is steady, but in the last ten minutes before an IPL match locks, users rush to edit their teams, and traffic jumps about twenty times. The numbers below are illustrative, to show the reasoning.
 
-The app started on one large server, scaled vertically each season. During one final it hit 100% CPU, requests queued, and many users could not save their teams. The bigger server option was double the cost and still not enough.
+The app started on one large server, scaled vertically each season. During one final it hit 100% CPU, requests queued, and many users could not save their teams. The next bigger server cost twice as much and still would not have been enough.
 
-His team moved to horizontal scaling in three steps:
+His team moved to horizontal scaling in five steps:
 
 1. **Made the app stateless.** Sessions moved from server memory to Redis, and uploaded profile photos moved to object storage. Any server could now serve any user.
-2. **Put a managed layer 7 load balancer in front** with a `/health` endpoint that checks the app can reach Redis and the database. Servers that fail the check drop out automatically.
-3. **Set autoscaling** on requests per second, plus a scheduled rule that adds servers 30 minutes before each match lock, because new servers took about 90 seconds to be ready.
+2. **Put a managed layer 7 load balancer in front** with a shallow `/health` liveness check that only confirms the process answers. A separate dependency check on Redis and the database feeds alerts, not routing.
+3. **Load tested before the season.** One server handled about 500 requests per second before its p95 latency (the time 95% of requests finish within) passed 300 ms. At a peak of 40,000 per second that means 80 servers, plus headroom.
+4. **Set autoscaling** on requests per second, with a scheduled rule that adds servers 30 minutes before each lock, because new servers took about 90 seconds to be ready. The deregistration delay was set to 30 seconds, since no request ran longer than a few seconds.
+5. **Protected the shared tiers.** With up to 100 servers, each server's database pool was cut to 3 and the servers connected through a PgBouncer pooler, which shares a small set of real database connections among them, so the database stayed under its limit. Team edits got a rate limit of 20 per minute per user to stop refresh storms.
 
-During the next final, traffic rose from about 2,000 to 40,000 requests per second. The group grew from 4 to 60 servers and back down after the lock. When two servers crashed during the peak, health checks removed them within seconds and users never noticed.
+During the next final, traffic rose from about 2,000 to 40,000 requests per second. The group grew from 4 servers to 96 and back down after the lock. When two servers crashed during the peak, the liveness checks removed them within seconds and users did not notice. When Redis paused for eight seconds, alerts fired but no server was pulled from the balancer, and the app recovered by itself.
 
 The new bottleneck was the database, which saw every team edit. That led Vikram's team to add a cache and read replicas, the subject of the next lessons.
 
@@ -193,17 +250,24 @@ The new bottleneck was the database, which saw every team edit. That led Vikram'
 
 **Relying on sticky sessions.** Pinning users to servers hides the state problem and spreads load unevenly. Use it only as a short-term patch.
 
-**No health checks, or shallow ones.** A check that only returns "OK" can pass while the server cannot reach its database. Check the dependencies that matter, but keep checks fast.
+**Deep health checks used for routing.** A check that tests the shared database fails on every server at once, and the balancer removes them all. Route on a shallow liveness check; alert on dependency checks.
 
-**Autoscaling too late.** If servers take two minutes to start, a spike that peaks in one minute is over before help arrives. Pre-scale for known events.
+**Autoscaling too late.** If servers take two minutes to start, a spike that peaks in one minute is over before help arrives. Pre-scale for known events and absorb the first burst with a CDN, rate limits or a queue.
+
+**Removing servers without draining.** Scaling in or deploying without a drain period cuts off requests mid-way, and users see errors.
+
+**Scaling out into the database's connection limit.** More app servers multiply database connections. Size pools and use a pooler.
+
+**Scaling AI services on CPU.** GPU servers and LLM calls need queue-depth or GPU metrics, longer timeouts and warm spare capacity.
 
 **Forgetting the load balancer can fail.** Use a managed, redundant balancer or run more than one.
 
-**Scaling the wrong tier.** Adding app servers does not help if the database is the bottleneck. Measure first.
+**Scaling the wrong tier, or without measuring.** Adding app servers does not help if the database is the bottleneck. Load test, find the limit, then scale.
 
 ## Practice
 
 1. Watch the video lessons in the Watch & learn panel on horizontal versus vertical scaling and load balancers.
 2. Do the exercise above.
 3. Do the project check: two app copies behind a balancer, then stop one and watch traffic shift.
-4. Look at an app you use during a spike, such as results day, and sketch how you would scale it.
+4. Load test your project setup with a free tool such as Locust or k6. Record requests per second and p95 latency with one copy, then with two. Note when latency starts to climb: that is your capacity per server.
+5. Look at an app you use during a spike, such as results day, and sketch how you would scale it. Mark what goes on a CDN, what gets a rate limit or a queue, and which tier fails first.

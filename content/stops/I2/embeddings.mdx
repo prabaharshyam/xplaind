@@ -23,7 +23,7 @@ flashcards:
   - q: "Why can embeddings find 'refund policy' from 'how do I get my money back'?"
     a: "The two texts share no words but have similar meanings, so their vectors sit close together."
   - q: "What is cosine similarity?"
-    a: "A score comparing the direction of two vectors: 1 means the same direction, around 0 means unrelated."
+    a: "A score comparing the direction of two vectors, from -1 to 1. Higher means more similar, but unrelated texts often score well above 0, so only the ranking matters."
   - q: "Can you compare vectors from two different embedding models?"
     a: "No. Each model has its own space. Switching models means re-embedding everything."
   - q: "Why chunk long documents before embedding?"
@@ -114,7 +114,7 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-An embedding is a list of numbers that stands for the meaning of a piece of text. A sentence goes into an embedding model and comes out as, say, 384 or 1,536 numbers. The numbers on their own mean nothing to a person. What matters is how two lists compare: texts that mean similar things get lists that point in nearly the same direction, and unrelated texts get lists that point apart.
+An embedding is a list of numbers that stands for the meaning of a piece of text. A sentence goes into an embedding model and comes out as, say, 384 or 1,024 numbers. The numbers on their own mean nothing to a person. What matters is how two lists compare: texts that mean similar things get lists that point in nearly the same direction, and unrelated texts get lists that point further apart.
 
 That is the trick behind semantic search. "How do I get my money back?" and "refund policy" share no words, yet their embeddings sit close together, so a search built on embeddings finds one from the other. A keyword search would miss it.
 
@@ -134,24 +134,55 @@ This lesson follows a support team at an edtech company in Chennai that wants ag
 
 ## How it works
 
-1. **An embedding model reads the text.** It is a neural network trained on huge numbers of text pairs that should match (a question and its answer, a title and its article) and pairs that should not. Training pushes matching pairs closer together.
-2. **It outputs a vector.** Every text, short or long, becomes a vector of the same length for a given model. Different models give different lengths, and vectors from different models cannot be compared with each other.
-3. **You compare vectors with a similarity score.** The usual one is cosine similarity: 1 means pointing the same way, 0 means unrelated. Many libraries normalise vectors so a simple dot product gives the same ranking.
-4. **You store vectors to search later.** For a few thousand texts, a NumPy array is enough. For millions, a vector database such as pgvector, Qdrant or Pinecone finds the nearest vectors quickly using an approximate index.
+1. **An embedding model reads the text.** It is a neural network trained on very many pairs of texts that should match (a question and its answer, a title and its article) and pairs that should not. Training pulls matching pairs together and pushes the others apart. This is why meaning, not spelling, decides closeness.
+2. **It outputs a vector.** Every text, short or long, becomes a vector of the same length for a given model. Each model learns its own space, so vectors from two different models cannot be compared, even when they have the same length.
+3. **You compare vectors with a similarity score.** The usual one is cosine similarity, which compares direction. It runs from -1 to 1, and higher means more similar. Do not expect unrelated texts to score near 0: with many models they score well above it (see below).
+4. **You store vectors and search them.** For a few thousand texts, a NumPy array and one matrix multiplication are enough. For millions, a vector database or pgvector uses an approximate index, explained later in this lesson.
 
-Two practical points. First, embed the query and the documents with the same model. Second, an embedding model has its own input limit, often a few hundred tokens, and quietly cuts off anything longer. That is one reason long documents are split into chunks before embedding.
+Two practical points. First, embed the query and the documents with the same model and the same preprocessing. Second, every embedding model has an input limit and quietly cuts off anything longer. The model card for `all-MiniLM-L6-v2` says input longer than 256 word pieces is truncated. That is why long documents are split into chunks before embedding (see the Chunk documents for retrieval lesson).
 
-**Choosing a model:**
+### Cosine, dot product and distance
+
+Three scores are common. They differ only when vectors have different lengths.
+
+| Score | What it measures | Closer means | Note |
+| --- | --- | --- | --- |
+| Cosine similarity | The angle between two vectors, ignoring length | Higher | The default on most model cards |
+| Dot product | Angle and length together | Higher | Same ranking as cosine once vectors are normalised to length 1 |
+| Euclidean (L2) distance | The straight-line gap between two points | Lower | Same ranking as cosine on normalised vectors |
+
+A small example shows why normalising matters. Take a query `[1, 0]`, a short document `[0.9, 0.1]` that points almost the same way, and a long one `[3, 2]` that points further off. Cosine ranks the short one first (0.99 against 0.83), and so does L2 distance (0.14 against 2.83). The raw dot product ranks the long one first (3.0 against 0.9), only because it is longer. After normalising both documents to length 1, all three scores agree.
+
+The rule: pass `normalize_embeddings=True` (or divide by the length yourself) and the dot product becomes cosine, which is also the fastest to compute. Some models are trained for the raw dot product; their model card says so, and then you should not normalise.
+
+### Scores are relative, not absolute
+
+A score is useful for ranking. It is not a probability, and its range depends on the model. The model cards for the multilingual E5 models (such as `intfloat/multilingual-e5-large`) note that their cosine scores usually fall between about 0.7 and 1.0, a side effect of how they were trained, and that only the order of scores matters. So a cut-off of 0.7 that looked strict with one model lets almost everything through with E5.
+
+If you need a threshold, for example "show nothing if no ticket is similar enough", set it per model. Label fifty or so query and document pairs as relevant or not, look at where each group's scores fall, and choose the cut-off from that.
+
+### Choosing a model
 
 | Option | Size and cost | Good for |
 | --- | --- | --- |
-| Small open model (such as MiniLM) | Runs on a laptop, free | Prototypes, English text, thousands of items |
-| Larger open multilingual model | Needs a GPU for speed, free to run | Indian languages, Hinglish, better quality |
+| Small open model, such as `all-MiniLM-L6-v2` (384 numbers, 256-token limit) | Runs on a laptop CPU, free | Prototypes, short English text, thousands of items |
+| Larger open multilingual model, such as `multilingual-e5-base` (768 numbers, 512-token limit) | A GPU helps for big batches, free to run | Indian languages, Hinglish, longer chunks |
 | Hosted embedding API | Pay per token, no servers | Fast start, large scale, managed updates |
 
-**Testing before you choose.** Collect twenty real queries with the ticket or passage that should come first for each. Embed everything with two or three candidate models and count how often the right item lands in the top three. This takes an afternoon and beats any public leaderboard, because it uses your users' words, spellings and languages. Repeat the test whenever you consider switching models, since a switch means re-embedding the whole collection.
+Public leaderboards such as MTEB compare models across many tasks and languages. Use them to shortlist two or three candidates, not to decide. Then collect twenty to fifty real queries, each with the ticket or passage that should come first, embed everything with each candidate, and count how often the right item lands in the top three. This takes an afternoon and beats any leaderboard, because it uses your users' words, spellings and languages.
 
-**Embeddings in code.** With the `sentence-transformers` library:
+```python
+def top3_hit_rate(model, queries, corpus, correct_ids):
+    """queries[i] should find corpus item correct_ids[i] in its top 3."""
+    c = model.encode(corpus, normalize_embeddings=True)
+    q = model.encode(queries, normalize_embeddings=True)
+    top3 = (-(q @ c.T)).argsort(axis=1)[:, :3]
+    return sum(correct_ids[i] in top3[i] for i in range(len(queries))) / len(queries)
+```
+
+### Embeddings in code
+
+With the `sentence-transformers` library:
 
 ```python
 from sentence_transformers import SentenceTransformer
@@ -167,7 +198,9 @@ for score, text in sorted(zip(scores, docs), reverse=True)[:2]:
     print(f"{score:.2f}  {text}")
 ```
 
-**Multilingual models and their prefixes.** For Hindi, Tamil, Hinglish and other Indian-language text, use a multilingual model. Some, such as the E5 family, expect inputs marked as queries or passages:
+Expect the biryani sentence first and the onion sentence second. Look at the cricket scores too: they show you what "unrelated" looks like for this model.
+
+**Multilingual models and their prefixes.** For Hindi, Tamil, Hinglish and other Indian-language text, use a multilingual model. Some, such as the E5 family, expect each input to start with `query: ` or `passage: `:
 
 ```python
 m = SentenceTransformer("intfloat/multilingual-e5-base")
@@ -177,32 +210,50 @@ q = m.encode(["query: biryani kaise banate hain"], normalize_embeddings=True)[0]
 print(passages @ q)
 ```
 
-Read each model's card for its prefixes, input limit and languages. Missing prefixes do not cause errors, only worse results, which is why they are easy to miss.
+Expect the Hindi biryani passage to score higher than the cricket one, and notice that both scores are likely to sit high, as the E5 model cards warn. Read each model's card for its prefixes, input limit, languages and preferred score. Missing prefixes do not cause errors, only worse results, which is why they are easy to miss.
 
-**Size and storage.** Each vector has a fixed number of dimensions (384, 768, 1,024 or more). Storage is vectors × dimensions × bytes: a million 768-dimension vectors take about 3 GB as 32-bit floats. Storing at 16-bit halves that with almost no loss; 8-bit or binary quantisation shrinks it further at some cost in quality. Some newer models are trained so you can keep only the first part of each vector (for example 256 of 1,024 dimensions) and still search well. Test any shrinking on your own golden queries.
+### Search at scale: exact or approximate
 
-**Benchmarks are a starting point.** Public leaderboards such as MTEB compare embedding models on many tasks and languages, which helps shortlist. Your own test, with your users' queries and spellings, decides.
+Exact search scores the query against every vector. It never misses, and NumPy handles tens of thousands of vectors quickly. At millions, you need an **approximate nearest neighbour (ANN)** index. The most common is **HNSW**, a graph in which each vector links to some near neighbours; a search hops from neighbour to neighbour towards the query and checks only a small fraction of the vectors. The price is that it can miss some true nearest neighbours. A search setting, `hnsw.ef_search` in pgvector, trades speed for **recall** (the share of true neighbours found): higher finds more and takes longer. Check it by running exact search on a sample of queries and counting how many of its top results the index also returns. The Vector search lesson covers HNSW, IVF and memory in detail.
 
-```python
-def top3_hit_rate(model, queries, corpus, correct_ids):
-    """queries[i] should find corpus item correct_ids[i] in its top 3."""
-    c = model.encode(corpus, normalize_embeddings=True)
-    q = model.encode(queries, normalize_embeddings=True)
-    top3 = (-(q @ c.T)).argsort(axis=1)[:, :3]
-    return sum(correct_ids[i] in top3[i] for i in range(len(queries))) / len(queries)
+### Two stages: embed fast, then rerank
+
+An embedding model is a **bi-encoder**: it reads the query and each document separately. That is what makes it fast, because documents are embedded once, in advance. The cost is that it never sees the query and a document together, so it misses fine points such as "refund *not* allowed after 7 days".
+
+A **cross-encoder reranker** reads the query and one document together and outputs a relevance score. It is usually more accurate, but it must run once per pair at query time, so it is too slow for a whole collection. The standard pattern uses both: embeddings fetch, for example, the top 40, and the reranker reorders them before you keep the top 5.
+
+```flow
+dir: LR
+title: Two-stage retrieval
+Query -[bi-encoder: embed once]-> Vector search over all chunks
+Vector search over all chunks -[top 40]-> Cross-encoder reranker
+Cross-encoder reranker -[top 5]-> Answer or results page
 ```
 
-**Switching models means re-embedding.** Vectors from different models live in different spaces and cannot be mixed. Store the model name and version with each vector, and plan a full re-embed (and a test) for any switch.
+The Hybrid search, reranking and filters lesson shows how to build this.
+
+### Size, storage and cost
+
+Storage is vectors × dimensions × bytes per number. A million 768-dimension vectors take about 3 GB as 32-bit floats (1,000,000 × 768 × 4 bytes). Storing them as 16-bit numbers halves that, usually with little loss. 8-bit or binary quantisation shrinks it further at some cost in quality. Some newer models are trained so you can keep only the first part of each vector (for example 256 of 1,024 numbers) and still search well. Test any shrinking on your own golden queries.
+
+Cost and time scale with the total tokens you embed. Before a big job, time the model on 1,000 of your real texts and multiply up; for a hosted API, multiply the total tokens by the provider's current price. Encode in batches rather than one text at a time, and remember that every model switch means paying for the whole collection again.
+
+### Beyond an off-the-shelf model
+
+- **Fine-tuning.** If your domain has its own vocabulary (legal clauses, drug names, internal product codes) and a good model still ranks poorly on your test set, you can fine-tune an embedding model on a few thousand matching query and passage pairs. Try better chunking and a reranker first; they are cheaper.
+- **Images.** Multimodal models such as CLIP put images and text in one shared space, so the text "red kurta" can find matching product photos.
+
+**Switching models means re-embedding.** Store the model name, version and dimensions with each vector. A switch means re-embedding the whole collection, testing it on the golden queries, and keeping the old index live until the new one passes.
 
 ## A worked example
 
-Say an edtech support team in Chennai has 2,000 past tickets and wants to show agents similar solved tickets.
+The Chennai support team has 2,000 past tickets and wants to show agents similar solved ones. It starts with the small English model.
 
 ```python
 from sentence_transformers import SentenceTransformer
 import numpy as np
 
-model = SentenceTransformer("all-MiniLM-L6-v2")   # small, free, runs on a laptop
+model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")   # small, free, runs on a laptop
 tickets = [
     "Payment deducted but course not unlocked",
     "Money taken twice for one order",
@@ -217,22 +268,23 @@ for i in np.argsort(-scores[:, 0])[:2]:
     print(round(float(scores[i, 0]), 2), tickets[i])
 ```
 
-The top result is the first ticket, even though the query says "UPI debited" and "no access" while the ticket says "payment deducted" and "not unlocked". The second should be the double-charge ticket: also about money, so close, but less so. The buffering and certificate tickets should score lower. Run it and check: exact scores depend on the model version.
+The top result should be the first ticket, even though the query says "UPI debited" and "no access" while the ticket says "payment deducted" and "not unlocked". The second should be the double-charge ticket: also about money, so close, but less so. The buffering and certificate tickets should score lower. Run it and check; exact scores depend on the model and library version.
 
-Now try "certificate name spelling mistake". It should match the certificate ticket strongly and everything else weakly. If it does not, something is wrong with how you encode or compare.
+Now try "certificate name spelling mistake". It should match the certificate ticket strongly and everything else weakly. If it does not, check that both sides use the same model and normalisation.
 
-**What the team measured.** On 30 real agent queries, the small English model put the right ticket in the top three 22 times. A multilingual model did it 27 times, mostly by catching queries written in Tamil-English mix such as "payment cut aachu, course open aagala". The team chose the multilingual model and kept a keyword search for order ids, which neither model handled well.
+**Choosing between models.** Suppose, as an illustration, the team labels 30 real agent queries and runs `top3_hit_rate` on two models. The English model finds the right ticket in the top three on 22 of them; a multilingual model does it on 27, mostly by catching Tamil-English queries such as "payment cut aachu, course open aagala". With numbers like these, the team would pick the multilingual model. It would also notice that neither model finds order ids such as `ORD-58213` reliably, and send id-shaped queries to a keyword search or a database lookup.
+
+**Setting a cut-off.** The team wants to show "no similar ticket" when nothing fits. It labels 50 query and ticket pairs as relevant or not and plots the multilingual model's scores. If, for example, relevant pairs mostly score above 0.86 and irrelevant ones mostly below 0.82, a cut-off of about 0.84 is a start, to recheck whenever the model changes. With E5-style scores, a borrowed cut-off of 0.5 would let almost every ticket through.
 
 ## Common mistakes
 
-- **Mixing models.** Vectors from two different embedding models live in different spaces. Re-embed everything when you switch models.
-- **Embedding whole documents.** A 30-page PDF squeezed into one vector loses detail, and text past the model's limit is dropped. Chunk first.
-- **Trusting the score as a probability.** A score of 0.62 is not "62% relevant". Scores are only useful for ranking, and good thresholds differ by model, so set any cut-off from your own data.
-- **Ignoring exact terms.** Embeddings are weak on order numbers, product codes and rare names. Pair them with keyword search when those matter.
-- **Not testing on your own text.** A model that tops a public leaderboard may do worse on Indian names, Hinglish or your domain's jargon. Check on twenty real queries before you choose.
-- **Forgetting a model's query and passage prefixes.** Nothing errors; results just get worse.
-- **Mixing vectors from two models** in one index.
-- **Choosing from a leaderboard alone.** Test on your own queries.
+- **Mixing models.** Vectors from two embedding models live in different spaces, even with the same number of dimensions. Nothing errors; results just turn to nonsense. Re-embed everything when you switch, not only new documents.
+- **Embedding whole documents.** A 30-page PDF squeezed into one vector loses detail, and text past the model's limit, 256 word pieces for `all-MiniLM-L6-v2`, is dropped. Chunk first.
+- **Trusting the score as a probability.** A score of 0.62 is not "62% relevant", and with some models unrelated texts score 0.7 or more. Set any cut-off per model from your own labelled pairs.
+- **Using the dot product on vectors that are not normalised.** Longer vectors win regardless of meaning. Normalise, or use the score the model card names.
+- **Preparing queries and documents differently.** Missing `query: ` and `passage: ` prefixes, lowercasing only one side, or cutting queries and documents to different lengths quietly lowers quality.
+- **Ignoring exact terms.** Embeddings are weak on order numbers, product codes and rare names. Pair them with keyword search or a direct lookup.
+- **Choosing from a leaderboard alone.** A model that tops MTEB may do worse on Indian names, Hinglish or your domain's jargon. Test on your own queries first.
 
 ## When embeddings are not the best tool
 
@@ -243,8 +295,9 @@ Now try "certificate name spelling mistake". It should match the certificate tic
 ## From demo to production
 
 - **Store model name, version and dimensions** with every vector.
-- **Keep a golden query set** and rerun the hit rate on every model or setting change.
-- **Batch embedding jobs** and track their cost and time.
+- **Keep a golden query set** and rerun the hit rate on every model, chunking or index change.
+- **Check ANN recall** against exact search on a sample whenever you change index settings.
+- **Batch embedding jobs** and track their time and cost.
 - **Plan re-embeds** for model switches, with the old index kept until the new one passes tests.
 - **Watch storage**: choose precision and dimensions from your own tests, not defaults.
 
@@ -253,10 +306,10 @@ Now try "certificate name spelling mistake". It should match the certificate tic
 Work through the Hugging Face notebook linked below. Then do this:
 
 1. Embed twenty sentences: ten about cricket and ten about cooking.
-2. For three queries of your own, print the top three sentences and their scores.
+2. For three queries of your own, print the top three sentences and their scores. Note the scores of the unrelated sentences.
 3. Add one query in Hinglish, such as "biryani kaise banate hain", and see whether it still finds the cooking sentences.
-4. Run top3_hit_rate for an English-only model and a multilingual one on ten Hinglish queries, and compare.
+4. Run `top3_hit_rate` for an English-only model and a multilingual one on ten Hinglish queries, and compare. Then compare their score ranges for unrelated pairs.
 
 For more depth, chapter 3 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers embeddings and how they are compared, and chapter 6 covers embedding-based retrieval.
 
-**You are done when you can** explain to a friend why "car" and "automobile" end up close together, and name one kind of query where embeddings alone would fail.
+**You are done when you can** explain to a friend why "car" and "automobile" end up close together, why a score of 0.8 can mean "unrelated", and name one kind of query where embeddings alone would fail.

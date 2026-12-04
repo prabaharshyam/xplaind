@@ -24,16 +24,16 @@ flashcards:
     a: "More examples, better coverage of rare cases, sometimes better quality, and privacy when real data cannot be used. It also makes distillation possible."
   - q: "What is distillation?"
     a: "Training a small student model on a large teacher model's answers, to get similar quality on a task at lower cost and higher speed."
-  - q: "What is back-translation?"
-    a: "Translating text, then translating it back with another model and comparing with the original. A big difference suggests a bad translation."
-  - q: "Name three simple filters for generated examples."
-    a: "Remove duplicates and near-duplicates, remove examples that are too short or too long, and remove ones where the output just repeats the input."
+  - q: "What is round-trip translation, and how far can you trust it?"
+    a: "Translating text, then translating it back with another model and comparing with the original. It is only a rough filter: stiff translations can pass, so a native speaker must check a sample."
+  - q: "Name three simple filters for model-labelled classification data."
+    a: "Remove duplicates and near-duplicates, check every label is in the allowed list, and flag texts that appear with two different labels. Then read a sample per class."
   - q: "What is model collapse?"
-    a: "When models are trained again and again on model-made data, rare cases fade and errors pile up. Mixing in real data helps prevent it."
-  - q: "Why can a distilled model be weaker than it looks?"
-    a: "It can copy the teacher's style without its skill, giving answers that look right but are wrong, especially outside the training topics."
-  - q: "What must you check before training on another provider's outputs?"
-    a: "Its terms of use. Many providers do not allow their outputs to be used to train competing models."
+    a: "When each new model is trained only on the previous model's output, rare cases fade first and quality degrades. Keeping real data and adding synthetic data alongside it, not replacing it, avoids this."
+  - q: "What are the three kinds of distillation?"
+    a: "Soft labels (match the teacher's probabilities; needs access to them), outputs only (train on the teacher's answers; works with any API) and reasoning traces (train on its step-by-step working)."
+  - q: "What must you check before training on another model's outputs?"
+    a: "The provider's terms or the open model's licence. Many API providers forbid training competing models, and some open licences add conditions, such as naming rules."
 exercise:
   title: "A cheaper intent classifier for a Hinglish support inbox"
   setup: "A Gurugram travel company gets 50,000 support messages a month in English, Hindi and Hinglish. A large model sorts them into 20 intents at 94% accuracy on 500 hand-labelled messages, but costs ₹1.2 lakh a month. Three intents, such as visa refund, have fewer than 30 real examples each."
@@ -122,7 +122,7 @@ reviewed_on: 2026-11-08
 
 **Synthetic data** is data made by a model or a program instead of collected from real people. You might ask a large model to write 5,000 customer questions, translate English examples into Marathi, label a pile of support tickets, or write test cases for an evaluation.
 
-**Distillation** is one important use of it. A small **student** model is trained to copy a large **teacher** model on a task, using the teacher's answers as training data. The goal is a model that is much cheaper and faster, with quality close to the teacher on that task. A well-known early example, DistilBERT, kept about 97% of its teacher's language-understanding ability while being 40% smaller and 60% faster.
+**Distillation** is one important use of it. A small **student** model is trained to copy a large **teacher** model on a task. The goal is a model that is much cheaper and faster, with quality close to the teacher on that task. A well-known early example, DistilBERT (2019), kept about 97% of its teacher BERT's language-understanding score while being 40% smaller and 60% faster.
 
 Teams use synthetic data for five main reasons:
 
@@ -131,6 +131,8 @@ Teams use synthetic data for five main reasons:
 - **Quality.** Sometimes a strong model writes more consistent labels or harder questions than a rushed human team.
 - **Privacy.** When real records cannot be used, such as patient files or insurance claims, realistic made-up records can stand in.
 - **Distillation.** A cheap model can learn a task from an expensive one.
+
+The one idea to hold on to: **a model can only teach what it knows, and it teaches its mistakes as faithfully as its skills.** Everything below is about getting the benefit without copying the mistakes.
 
 ```flow
 title: Making and using synthetic data
@@ -147,23 +149,27 @@ Train the student model -> Test on real, unseen data | the final judge
 
 ## How it works
 
-**Ways to generate.** The common methods, from simplest to most involved:
+### Ways to generate
+
+The common methods, from simplest to most involved:
 
 1. **Templates and rules.** Fill a template such as "I booked [service] on [date] and want a refund" with lists of values. Cheap and predictable, but repetitive.
 2. **Paraphrasing.** Give a model a real example and ask for several rewordings. "How do I cancel my ticket?" becomes "I want to cancel my booking" and "Ticket cancel kaise karu?". This is a good way to grow rare classes.
-3. **Translation.** Translate examples from a language with plenty of data, such as English, into one with little, such as Kannada. Check quality with **back-translation**: translate the result back to English with a different model and compare with the original. If they differ a lot, drop the example.
+3. **Translation.** Translate examples from a language with plenty of data, such as English, into one with little, such as Kannada. A cheap first check is **round-trip translation**: translate the result back to English with a different model and compare with the original. If the meaning has changed a lot, drop the example. Treat this only as a rough filter. A stiff, unnatural Kannada sentence can round-trip perfectly, and a good, idiomatic one can come back worded differently. Always have a native speaker read a random sample. (Do not confuse this with **back-translation**, the name used in research papers since Sennrich and others in 2016 for a different trick: machine-translating real target-language text back into the source language to create extra training pairs.)
 4. **Labelling.** Ask a strong model to label real, unlabelled data. This is often the best value, because the inputs stay real and only the labels are made by a model.
 5. **Simulation.** Have one model play a customer and another play the support agent, producing whole conversations for training or testing.
 6. **Instruction generation.** Start from a small set of hand-written tasks and ask a model to invent new tasks and answers in the same style. This is how several early open instruction datasets were built.
 
-**Verify before you train.** Model-made data contains errors, so filtering is not optional.
+### Verify before you train
+
+Model-made data contains errors, so filtering is not optional. The right filters depend on the task.
 
 - **Run it if you can.** Code can be executed against tests, and SQL can be run against a sample database. Data you can check by running it is the safest to generate, which is why code is one of the most common kinds of synthetic data.
-- **Use a judge.** An LLM judge can score each example against written quality rules, or flag ones that are off-topic or contain made-up facts.
-- **Apply simple filters.** Remove exact and near duplicates, examples that are too short or too long, ones where the output repeats the input, and ones with the same question but conflicting answers.
+- **Use a judge.** An LLM judge can score each example against written quality rules, or flag ones that are off-topic or contain made-up facts. Use a different model from the generator if you can, because a model tends to approve its own style.
+- **Apply simple filters.** Remove exact and near duplicates and examples that are too short or too long. For classification, also check that every label is one you allowed, and that the same text never carries two different labels.
 - **Read a sample yourself.** Thirty minutes reading 100 random examples catches problems no filter will.
 
-A small filter script covers the basics:
+For generated question and answer pairs, such as FAQ data for a support bot, a small filter covers the basics:
 
 ```python
 import json
@@ -171,11 +177,11 @@ from difflib import SequenceMatcher
 
 def keep(ex, seen):
     q, a = ex["input"].strip(), ex["output"].strip()
-    if not (5 <= len(q.split()) <= 120):        # too short or too long
+    if not (5 <= len(q.split()) <= 120):          # too short or too long
         return False
-    if a.lower() == q.lower() or q.lower() in a.lower():  # output repeats the input
+    if q.lower() in a.lower():                     # answer just repeats the question
         return False
-    for s in seen[-500:]:                        # near-duplicate of a recent example
+    for s in seen[-500:]:                          # near-duplicate of a recent example
         if SequenceMatcher(None, q.lower(), s).ratio() > 0.9:
             return False
     seen.append(q.lower())
@@ -189,57 +195,104 @@ for line in open("generated.jsonl"):
 print(f"kept {len(kept)} examples")
 ```
 
-**Distil a task.** Run the teacher on a large set of real inputs from your task, keep its answers (after filtering), and fine-tune a small model on those pairs. Test the student on real, hand-labelled data it has never seen, and compare with the teacher on the same test.
+The "repeats the question" rule fits question and answer pairs only. Drop it for rewriting, extraction or summaries, where a good output often quotes the input. Comparing only with the last 500 examples keeps the script fast; for large sets, use hashing or embeddings to find near-duplicates across everything.
+
+For model-labelled classification data, check the labels themselves:
+
+```python
+ALLOWED = {"refund", "date_change", "baggage", "visa_refund"}  # your 20 intents
+
+def check_labels(rows):
+    bad_label, labels_for = [], {}
+    for r in rows:
+        if r["label"] not in ALLOWED:              # teacher invented a label
+            bad_label.append(r)
+        key = " ".join(r["text"].lower().split())  # same text, ignoring case and spaces
+        labels_for.setdefault(key, set()).add(r["label"])
+    conflicts = {t: l for t, l in labels_for.items() if len(l) > 1}
+    return bad_label, conflicts
+```
+
+### Label noise: random errors fade, systematic errors stay
+
+When a model labels your training data, some labels will be wrong. What matters is the kind of error.
+
+- **Random errors** are scattered: a few refunds called date changes, a few date changes called refunds, with no pattern. With enough data, the student mostly learns the real pattern and these partly cancel out.
+- **Systematic errors** follow a rule: the teacher always files "my bag came damaged" under date change. The student learns that rule perfectly. On those cases it can never do better than the labels it was given, and more training only makes it more confident.
+
+So overall label accuracy hides the real risk. A teacher that is 93% correct overall can be 40% correct on one intent, and the student will copy that. The fix is to measure label quality **per class**, rewrite the labelling guide where the teacher is confused, and re-label those classes. More epochs or a bigger student do not help, because the student is faithfully learning wrong answers.
+
+### Three kinds of distillation
+
+"Distillation" covers three different methods. You will meet all three in papers and interviews.
+
+1. **Soft labels (the original meaning).** Hinton, Vinyals and Dean (2015) trained the student to match the teacher's full probability spread, not just its top answer. If the teacher says 70% refund, 25% date change, 5% baggage, those "near misses" tell the student which classes are similar. DistilBERT used this kind of loss. It needs the teacher's probabilities, so in practice it works with open-weight teachers you run yourself. Most APIs return only text, or at best a few top token probabilities.
+2. **Outputs only.** Run the teacher, keep its final answers, and fine-tune the student on those input and answer pairs. This works with any API and is what most product teams do, including the worked example below.
+3. **Reasoning traces.** Keep the teacher's step-by-step working as well as its answer, and train the student to produce both. In January 2025, DeepSeek released six smaller models, from 1.5 billion to 70 billion parameters, fine-tuned on about 800,000 examples curated with its large reasoning model DeepSeek-R1. This is now a common way to give small open models better maths and coding skills.
+
+Whichever kind you use: run the teacher on real inputs from your task, filter, fine-tune the student, and test it on real, hand-labelled data it has never seen, against the teacher on the same test.
+
+### Synthetic data for testing
+
+Model-made data is useful for **stress tests**: hundreds of adversarial prompts, very long inputs, rare languages, or edge cases real users have not sent yet. It is risky as your **headline score**. A generator writes questions in its own style and tends to write questions it can answer, so the test shares its blind spots. If the same model also grades the answers, scores look even better than they are. Report the score on real, held-out data, and report synthetic stress tests separately.
 
 | Method | Good for | Main risk |
 | --- | --- | --- |
 | Templates and rules | Simple formats, quick test cases | Repetitive, unrealistic text |
 | Paraphrasing | Growing rare classes, varied wording | Drifts away from how users really write |
-| Translation with back-translation | Indian-language data from English | Stiff, formal language users do not speak |
-| Model labelling of real inputs | Classification and extraction | The teacher's mistakes become the student's |
+| Translation with round-trip check | Indian-language data from English | Stiff language that passes the round-trip check |
+| Model labelling of real inputs | Classification and extraction | Systematic teacher errors copied by the student |
 | Simulation | Multi-turn conversations, agent testing | Both sides sound like a model |
-| Distillation | Cheaper, faster model for one task | Copies style without skill |
+| Reasoning traces | Maths, coding, multi-step tasks | Student copies the steps without being able to do them |
 
 ## A worked example
 
-A Gurugram travel company sorts 50,000 support messages a month into 20 intents, such as refund, date change and baggage. A large model does it at 94% accuracy on 500 hand-labelled messages, but costs ₹1.2 lakh a month.
+A Gurugram travel company sorts 50,000 support messages a month into 20 intents, such as refund, date change and baggage. A large model does it at 94% accuracy on 500 hand-labelled messages, but costs ₹1.2 lakh a month. All numbers in this example are for illustration, to show how to compare.
 
-They take 20,000 real past messages, mask names, phone numbers and booking IDs, and have the large model label them. A support lead checks 300 of the labels and finds 93% correct, with most errors in two intents that the guide described poorly. They fix the guide, re-label those two intents and check again.
+**Step 1: label real data.** They take 20,000 real past messages, mask names, phone numbers and booking IDs, and have the large model label them. A support lead checks 300 of the labels and finds 93% correct. With only 300 checked, that figure could easily be 2 or 3 points either way, so they look at where the errors fall rather than at the headline. Most errors are in two intents: damaged-baggage complaints are often filed as date change, because the labelling guide never mentioned damage.
 
-Three intents, including visa refund, have fewer than 30 real examples each. For these, they ask the large model to paraphrase each real example five ways in English, Hindi and Hinglish, filter out duplicates, and have a person check a sample. Synthetic examples make up about 10% of the final 21,500.
+**Step 2: see what the student learns.** As a test, they fine-tune a small open-weight model on these first-pass labels. It scores 89% overall, but only 44% on baggage: it has learned the teacher's mistake. They fix the guide, re-label the two confused intents, check another sample and retrain.
 
-They fine-tune a small open-weight model on the labelled set and test it on the original 500 messages, which were never used for training.
+**Step 3: fill the rare intents.** Three intents, including visa refund, have fewer than 30 real examples each. For these, they ask the large model to paraphrase each real example five ways in each of English, Hindi and Hinglish. After removing duplicates and a person checking a sample, about 1,100 synthetic examples remain, about 5% of the final 21,100.
+
+**Step 4: test on real data.** Every version is scored on the original 500 messages, which were never used for training.
 
 | Option | Accuracy on 500 real messages | Weakest intent | Monthly cost |
 | --- | --- | --- | --- |
 | Large model, prompted | 94% | 85% (visa refund) | ₹1.2 lakh |
-| Small model, real labels only | 90% | 52% (visa refund) | ₹9,000 |
-| Small model, real labels plus synthetic rare intents | 93% | 81% (visa refund) | ₹9,000 |
+| Small model, first-pass labels | 89% | 44% (baggage) | ₹9,000 |
+| Small model, corrected labels | 91% | 52% (visa refund) | ₹9,000 |
+| Small model, corrected labels plus synthetic rare intents | 93% | 81% (visa refund) | ₹9,000 |
 
-The numbers are for illustration, to show how to compare. The synthetic examples mainly helped the rare intents. The team keeps the large model as a fallback for messages where the small model is unsure, and adds a fresh sample of real, hand-checked messages to the training set each month.
+Two lessons come out of the table. Fixing a systematic labelling error mattered more than any amount of extra data, and the synthetic examples mainly helped the rare intents. The team keeps the large model as a fallback for messages where the small model is unsure, and adds a fresh sample of real, hand-checked messages to the training set each month.
 
 ## Common mistakes
 
 - **Training on unchecked output.** Garbage in, garbage out. Filter, verify and read a sample.
+- **Trusting the overall label accuracy.** A 93% average can hide a class the teacher gets badly wrong. Check labels and student scores per class.
 - **Testing on synthetic data.** The final test must be real data that was never used in training. Otherwise you measure how well the student copies the teacher, not how well it serves users.
-- **Going all synthetic.** Training models repeatedly on model-made data can lead to **model collapse**: rare cases fade and errors pile up. Keep real data in the mix.
+- **Going all synthetic.** Training generation after generation only on model-made data leads to model collapse (see below). Keep real data in the mix.
 - **Expecting the student to beat the teacher.** A distilled model rarely exceeds its teacher on the task. If the teacher is weak, fix that first.
-- **Ignoring terms of use.** Many providers do not allow their outputs to be used to train competing models. Read the terms, and record which model made which data.
+- **Ignoring terms and licences.** Many API providers do not allow their outputs to be used to train competing models. Open-weight teachers have licences too: for example, Meta's Llama 3.1 licence lets you train on its outputs, but a model you then share must have "Llama" at the start of its name. Read the terms, and record which model made which data.
 - **Losing track of where data came from.** If the teacher was trained on a benchmark, your student's score on it may be contaminated.
 
 ## The limits of model-made data
 
-- **Style without skill.** Research on models trained to imitate stronger ones found they copied the style well but stayed weaker on facts and new tasks. A student trained on solutions it cannot work out may learn to produce confident, wrong answers.
+- **Style without skill.** Gudibande and others ("The False Promise of Imitating Proprietary LLMs", 2023) fine-tuned open models on ChatGPT answers. Human raters liked the results, but on targeted tests the models closed little of the gap on facts, coding and problem solving outside the topics in the imitation data. Adding more imitation data did not fix it; starting from a stronger base model helped far more. A student trained on solutions it cannot work out may learn to produce confident, wrong answers.
+- **Model collapse.** Shumailov and others (Nature, 2024) showed that when each new model is trained only on the previous model's output, the rare cases (the "tails") disappear first and quality degrades over generations. Gerstgrasser and others (2024) found that collapse was avoided when real data was kept and new synthetic data was added alongside it, rather than replacing it. Synthetic data is not harmless, but keeping real data is the main defence.
 - **Bias amplification.** If the teacher favours certain answers, the student learns that bias, sometimes more strongly.
 - **Unknown lineage.** Model-made data hides where the knowledge came from, including possible copyright problems in the teacher's training data.
 - **Unrealistic language.** Generated Hindi is often more formal than how people actually write on WhatsApp. Real seed examples keep it grounded.
+
+**A simple decision rule.** Use model labelling of real inputs first; it is the cheapest and safest win. Generate whole new inputs only for rare classes or stress tests. Distil only when the teacher is already good enough on real data and you will run the task at high volume, so the cost saving pays for the work.
 
 ## Practice
 
 1. Pick a classification task you know. Write 20 real examples, then ask a chat model for 5 paraphrases of each. Read them: which ones would a real user never write?
 2. Run the filter script above on your generated set and note how many examples it removes and why.
-3. Write a short plan for distilling the task: teacher, number of inputs, how you will check labels, and the real test set you will use.
+3. Ask a model to label 50 real examples, check every label by hand, and work out accuracy per class. Which class is the teacher worst at, and what rule in your instructions would fix it?
+4. Write a short plan for distilling the task: which kind of distillation, teacher, number of inputs, how you will check labels, and the real test set you will use.
 
 For more depth, chapter 8 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers data synthesis, verification and distillation.
 
-**You are done when you can** give three reasons to use synthetic data, explain how to verify it, and say why a distilled model must be tested on real, unseen data.
+**You are done when you can** give three reasons to use synthetic data, explain why systematic label errors are copied, name the three kinds of distillation, and say why a distilled model must be tested on real, unseen data.

@@ -125,24 +125,24 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-**Offline evals** test a fixed golden set before you ship. **Online evals** score what happens after you ship, on real traffic. You need both: offline evals stop known regressions; online evals find the unknown ones.
+**Offline evals** test a fixed golden set before you ship (the *Test sets and evals* lesson). **Online evals** score what happens after you ship, on real traffic. Offline evals stop known regressions; online evals find the problems nobody thought to test, such as a new product, a stale document or a provider's model update.
 
 Online signals come in four kinds:
 
-- **Automatic checks** on every response: valid format, citations present, refusal or not, length, latency, guardrail triggers.
+- **Automatic checks** on every response: valid format, citations present, refused or not, length, latency, guardrail triggers.
 - **Model-graded scores** on a sample: faithfulness to sources, relevance, tone, scored by a judge model you have checked against human grades.
-- **User feedback**: thumbs up or down, a reason, whether they copied the answer, asked again or escalated to a person.
-- **Human review**: an expert reads a weekly sample and labels what went wrong.
+- **User feedback**: explicit (thumbs up or down, a reason) and implicit (asked again in other words, stopped a reply, asked for a human agent).
+- **Human review**: a person who knows the domain reads a weekly sample and labels what went wrong.
 
 ```flow
 Live request -[no waiting]-> Answer to the user
-Live request -> Trace stored
-Trace stored -> Rules on every trace | format, citations, refusal, length, latency
-Trace stored -> Judge on a 10% sample + all negative feedback | faithfulness, relevance
-Trace stored -> User feedback | thumbs and reason, a rephrased question, escalation
-Trace stored -> Weekly human review | 50 traces labelled by cause
+Live request -> Trace stored, personal data masked
+Trace stored, personal data masked -> Rules on every trace | format, citations, refusal, length, latency
+Trace stored, personal data masked -> Judge on a 5 to 10% sample + all warning signs | faithfulness, relevance
+Trace stored, personal data masked -> User feedback | thumbs and reason, rephrasing, handoff to an agent
+Trace stored, personal data masked -> Weekly human review | 50 traces labelled by cause
 Rules on every trace -> Dashboard by day, version, topic, language
-Judge on a 10% sample + all negative feedback -> Dashboard by day, version, topic, language
+Judge on a 5 to 10% sample + all warning signs -> Dashboard by day, version, topic, language
 User feedback -> Dashboard by day, version, topic, language
 Weekly human review -> Dashboard by day, version, topic, language
 Dashboard by day, version, topic, language -[alerts on sudden changes]-> Fix the biggest cause -> Add cases to the offline golden set
@@ -152,34 +152,25 @@ This lesson follows a telecom's customer assistant in Chennai whose negative fee
 
 ## How it works
 
-**Score asynchronously.** Run checks and judges after the response has gone to the user, from the traces, so they add no latency.
+### Score from traces, after the answer has gone
 
-**Sample sensibly.** Score all traces cheaply with rules; run the judge on a random 5 to 10% plus every trace with negative feedback or a guardrail trigger.
+A **trace** is the stored record of one request: the question, retrieved passages, prompt, answer, model, app version, timings and cost (the *Tracing LLM apps* lesson covers recording them). Score from the stored trace after the answer has reached the user, so scoring adds no latency and a failing judge cannot break the product.
 
-**Make feedback easy and specific.** A thumbs down followed by three quick reasons ("wrong", "incomplete", "not what I asked") gives far more than a bare thumbs down. Implicit signals help too: a rephrased question within a minute often means the first answer missed.
+Every score is stored against the trace id, so you can always open the conversation behind a number. If your traces live in Postgres, a minimal layout is one row per trace with the scores as columns:
 
-**Watch trends, not single numbers.** Dashboards by day and by version: faithfulness, refusal rate, negative feedback rate, escalations. Alert on sudden changes, such as the refusal rate doubling after a document upload, or faithfulness dropping after a provider's model update.
-
-**Close the loop.** Each week: read the worst-scored and negatively rated traces, group them by cause (retrieval miss, stale document, prompt gap, out-of-scope question), fix the biggest group, and add representative cases to the offline golden set so the fix stays fixed.
-
-**Check the judge.** A judge model has its own errors. Every few weeks, have a person grade 50 judged samples and check agreement. If agreement falls, fix the judge prompt before trusting its numbers.
-
-**Signals and what they catch:**
-
-| Signal | Cost | Catches |
+| Column | Example | Filled by |
 | --- | --- | --- |
-| Rule checks on every trace | Almost free | Broken formats, missing citations, slow responses |
-| Refusal rate by topic | Free | Missing documents, over-strict prompts |
-| Judge on a sample | Model calls | Unfaithful or irrelevant answers |
-| Thumbs and reasons | Free | What users actually dislike |
-| Rephrase within a minute | Free | Answers that missed the question |
-| Weekly human review | Staff time | Causes no automatic signal names |
+| `trace_id`, `created_at`, `app_version` | `t-8f3a`, 14:02 IST, `v12` | The app, at request time |
+| `topic`, `language` | `prepaid-plans`, `ta` | A cheap classifier or a rule |
+| `refused`, `escalated`, `latency_ms` | `true`, `false`, `2900` | Rules on every trace |
+| `feedback`, `feedback_reason` | `down`, `not what I asked` | The front end, sent with the trace id |
+| `judge_verdict` | `pass`, `fail`, or empty if not judged | The judge job, on the sample |
 
-**Running the weekly review.** Pull 50 traces: the 20 worst by judge score, 20 with negative feedback, and 10 at random. For each, write one cause label from a short list: retrieval miss, stale or missing document, prompt gap, out of scope, model error, or fine. Count the labels. The biggest group is next week's fix. Keep the counts week by week, so you and the client can see causes shrink as fixes land.
+Tracing tools do the same with a ready-made screen. In Langfuse's Python SDK, for example, one call attaches a score: `langfuse.create_score(trace_id=trace_id, name="faithfulness", value=0.0, comment="cites the old plan")`. Method names change between SDK versions, so check yours.
 
-**Telling the client.** Share the online dashboard and the weekly cause counts, not only the offline score. Clients trust a team that spots a problem, explains it and shows it fixed far more than a team that only reports a high launch number.
+### Sample sensibly, and budget the judge
 
-**Deterministic sampling.** Pick traces for the judge by hashing the trace id, so the same trace is always in or out of the sample, and reruns and dashboards agree:
+Run cheap rules on every trace. Run the judge on a random 5 to 10% plus every trace with a warning sign: a thumbs down, a guardrail trigger, or a reply cut off at the token limit. Pick the random sample by hashing the trace id, so the same trace is always in or out, and reruns and dashboards agree:
 
 ```python
 import hashlib
@@ -189,18 +180,33 @@ def in_sample(trace_id, rate=0.08):
     return h / 0xFFFFFFFF < rate
 
 def should_judge(trace):
-    return (in_sample(trace["id"])
-            or trace.get("feedback") == "down"
-            or trace.get("guardrail_triggered")
-            or trace.get("stop_reason") == "max_tokens")
+    return bool(in_sample(trace["id"])
+                or trace.get("feedback") == "down"
+                or trace.get("guardrail_triggered")
+                or trace.get("stop_reason") == "max_tokens")
 ```
 
-**Implicit signals from the conversation.** People rarely press thumbs down, but their behaviour says a lot. A small detector run over finished conversations:
+**Budget the judge before you switch it on.** For example, suppose 3,000 conversations a day, of which about 400 get judged, each judge call reading 2,000 tokens and writing 200. On Claude Sonnet 5.5 at $2 per million input tokens and $10 per million output tokens (Anthropic's price page, checked 4 December 2026), that is $1.60 + $0.80 = $2.40 a day, about ₹226 at ₹94 to the dollar, or about ₹6,800 a month. Judging every trace would cost more than seven times as much and tell you little more. Put a daily cap on judge calls so a traffic spike cannot run up the bill.
+
+### Collect feedback that means something
+
+**Explicit feedback.** Ask at natural moments (after an answer, not mid-task), keep it one tap, and after a thumbs down offer two or three reasons ("wrong", "incomplete", "not what I asked"). A reason tells you far more than a bare thumbs down.
+
+**Know its biases.** Few people rate, mostly the very unhappy and the very happy, so the rate is not the true share of bad answers. Moving the button changes the rate even when quality has not changed, so compare versions only under the same feedback design.
+
+**Implicit signals.** Behaviour says more than buttons: asking again in other words within a minute or two, stopping a reply, pressing regenerate, asking for a human agent. A small detector over finished conversations:
 
 ```python
 from difflib import SequenceMatcher
 
-def implicit_signals(turns):
+# Whole phrases, not single words: "wrong" alone also matches
+# "what went wrong with my recharge", which is a question, not a complaint.
+COMPLAINT_PHRASES = {
+    "en": ("that's wrong", "that is wrong", "wrong answer", "not what i asked"),
+    "ta": (),  # fill from real escalated chats, checked by a Tamil-speaking agent
+}
+
+def implicit_signals(turns, lang="en"):
     """turns: list of {"role", "text", "at" (seconds), "stopped_early", "regenerated"}."""
     flags = []
     users = [t for t in turns if t["role"] == "user"]
@@ -212,48 +218,113 @@ def implicit_signals(turns):
         flags.append("stopped a reply")
     if any(t.get("regenerated") for t in turns):
         flags.append("regenerated")
-    if any(w in t["text"].lower() for t in users for w in ("wrong", "not what i asked", "galat")):
+    phrases = COMPLAINT_PHRASES["en"] + COMPLAINT_PHRASES.get(lang, ())
+    if any(p in t["text"].lower() for t in users for p in phrases):
         flags.append("said it was wrong")
     return flags
 ```
 
-Count flags per day and per version next to explicit ratings. A version with fewer thumbs down but more rephrasing is probably not better.
+Each flag is a guess, so measure it before trusting it: take a few hundred flagged and unflagged conversations, compare with the ones that got a thumbs down or a human review, and drop flags that mostly fire on happy users. Mixed Tamil and English, or Hindi typed in Roman letters, needs its own phrase list built from real chats, not from a dictionary. A version with fewer thumbs down but more rephrasing is probably not better.
 
-**Design feedback carefully.** Ask at natural moments (after an answer, not mid-task), keep it one tap, and offer two or three reasons after a thumbs down. Remember who gives feedback: unhappy users and very happy ones, so explicit ratings are skewed. Feedback on the first of two options shown is also higher just because it was first. Compare versions by the same feedback design, not across redesigns.
+**Business signals.** For a support assistant the client cares most about the **handoff rate** (conversations passed to a human agent) and repeat contacts (the same customer back within a day). A drop in thumbs down means little if handoffs rose.
 
-**One query for the dashboard.** If traces land in Postgres, a daily view by version is a few lines:
+**Signals and what they catch:**
+
+| Signal | Cost | Catches |
+| --- | --- | --- |
+| Rule checks on every trace | Almost free | Broken formats, missing citations, slow responses |
+| Refusal rate by topic | Free | Missing documents, over-strict prompts |
+| Judge on a sample | Model calls | Unfaithful or irrelevant answers |
+| Thumbs and reasons | Free, but sparse and skewed | What users actually dislike |
+| Rephrasing, stopping, regenerating | Free | Answers that missed the question |
+| Handoff and repeat-contact rate | Free | Whether the assistant actually solved the problem |
+| Weekly human review | Staff time | Causes no automatic signal names |
+
+### Tell a real change from noise
+
+A daily rate moves by chance. For a rate p measured on n requests, the 95% margin is about 2 × √(p × (1 − p) ÷ n). At 6% thumbs down on 3,000 requests a day, that is about ±0.9 points, so a day at 6.6% after a day at 6.0% is not news. Rules of thumb:
+
+- **Read weekly rates for decisions**, daily ones only for big jumps. A week of 21,000 requests narrows the margin to about ±0.3 points.
+- **Alert on large, sustained moves**, for example a topic's refusal rate doubling for two days running, not on one bad day.
+- **Slice, but beware small slices.** A topic with 100 requests a day has a margin of about ±5 points at 6%.
+
+### Compare versions online with a staged rollout
+
+When offline evals cannot settle a choice (two prompts that pass the golden set equally), send a share of live traffic to the new version and compare. Assign by hashing the **user** id, not the trace id, so one customer always sees one version. Run both versions over the same days, because traffic on a Monday morning differs from a Saturday night, and decide the metric and the stopping point before you look.
+
+You need more traffic than most teams expect. For example, to detect thumbs down moving from 5% to 6% with 95% confidence and an 80% chance of spotting a real change, you need about 8,000 requests per version. To detect 6% to 8% you need about 2,600. As in offline evals, a difference three times smaller needs about nine times more data. Start new versions at 5 to 10% of traffic, so a bad version hurts few users while data builds up, and keep the must-pass offline gates in front of every rollout.
+
+### Close the loop every week
+
+Pull 50 traces: 20 the judge failed, 20 with negative feedback, 10 at random. Give each one cause label: retrieval miss, stale or missing document, prompt gap, out of scope, model error, or fine. Count the labels. The biggest group is next week's fix, and representative cases join the offline golden set so the fix stays fixed. Keep the counts week by week, so you and the client can see causes shrink as fixes land.
+
+**Check the judge.** A judge model has its own errors and can drift when the provider updates it. Every few weeks, have a person grade 50 judged samples and check agreement. If agreement falls, fix the judge prompt before trusting its numbers.
+
+**Report to the client** with the dashboard and the weekly cause counts, not only the offline score.
+
+### Protect the people in the traces
+
+Traces hold real conversations: phone numbers, addresses, account details, sometimes health or money worries. Reviewers reading them is processing personal data.
+
+- **Mask before storing or showing.** Replace phone numbers, Aadhaar numbers, email addresses and account numbers with tags such as `[PHONE]` before the text reaches the trace store or the review screen. Test the masker on real samples; it will miss formats you did not think of.
+- **Limit who can read text.** Most people need only scores and counts. Give named reviewers access to conversation text, and log who opened what.
+- **Keep text for a set period**, then delete it; keep the scores and cause labels, which hold no personal data.
+- **Say so in the privacy notice:** that conversations may be reviewed to improve the service.
+
+In India, most duties under the Digital Personal Data Protection Act, 2023 are scheduled to apply from 13 May 2027; the *Security and privacy* lesson summarises them. Check with your legal team; this is not legal advice.
+
+### Beware loops that narrow
+
+Feedback only covers what you already showed, so ranking by it narrows the product. Keep a small share of traffic exploring other options, and judge changes offline too.
+
+### One query for the dashboard
+
+A daily view by version from the table above:
 
 ```sql
 SELECT date(created_at AT TIME ZONE 'Asia/Kolkata') AS day, app_version,
        count(*) AS requests,
        avg(CASE WHEN feedback = 'down' THEN 1.0 ELSE 0 END) AS thumbs_down_rate,
-       avg(CASE WHEN judge_verdict = 'fail' THEN 1.0 END) AS judge_fail_rate,
-       avg(CASE WHEN refused THEN 1.0 ELSE 0 END) AS refusal_rate
+       -- judged traces only: an empty verdict stays NULL and AVG skips it
+       avg(CASE WHEN judge_verdict = 'fail' THEN 1.0
+                WHEN judge_verdict IS NOT NULL THEN 0 END) AS judge_fail_rate,
+       count(judge_verdict) AS judged,
+       avg(CASE WHEN refused THEN 1.0 ELSE 0 END) AS refusal_rate,
+       avg(CASE WHEN escalated THEN 1.0 ELSE 0 END) AS handoff_rate
 FROM traces
 WHERE created_at > now() - interval '30 days'
 GROUP BY 1, 2 ORDER BY 1, 2;
 ```
 
-**Beware loops that narrow.** If you rank or recommend from feedback, you mostly learn about what you already showed. Keep a small share of traffic exploring other options, and judge changes with offline evals as well, not only clicks.
+The judge line is the one to get right. Without the second `WHEN`, every passing trace becomes NULL, AVG ignores it, and the fail rate shows 100%. Show `judged` beside it, so nobody reads a rate built on 12 traces. Add `topic` and `language` to the `GROUP BY` for the sliced view. Because every thumbs down is judged, this rate runs high; read the random sample alone for a fair estimate.
 
 ## A worked example
 
-A Chennai telecom's customer assistant passed its offline golden set at 91%. Six weeks after launch, negative feedback crept from 6% to 11%.
+A Chennai telecom's customer assistant answers in Tamil and English and handles about 3,000 conversations a day. It passed its offline golden set at 91%. The figures below are illustrative.
 
-The online data showed:
+Six weeks after launch, weekly negative feedback crept from 6% to 11%, well beyond the ±0.3 point weekly noise. The dashboard showed:
 
-- Faithfulness (judged on a 10% sample) steady at 0.93: answers matched their sources.
-- Refusal rate up from 8% to 17%.
+- Faithfulness steady: 93% of the judged random sample (about 8% of traffic) passed, so answers matched their sources.
+- Refusal rate up from 8% to 17%; handoffs to human agents up too.
 - Most negative feedback came with the reason "not what I asked".
 
-Reading 60 of those traces revealed the cause: a new prepaid plan had launched, customers asked about it in Tamil and English, and the plan documents had not been added to the index. The assistant correctly refused, and customers were unhappy.
+Steady faithfulness with rising refusals points away from the model inventing things and towards missing content. Slicing the refusal rate by topic showed where:
 
-Fixes: the marketing team's plan launches now trigger an indexing job; an alert fires when the refusal rate for a topic jumps; 25 questions about new plans join the golden set. Negative feedback was back to 6% within a week. In the monthly review you showed the client the timeline, which did more for trust than the original 91%.
+| Topic | Share of week-6 traffic | Refusal rate, launch | Refusal rate, week 6 |
+| --- | --- | --- | --- |
+| Billing and payments | 38% | 7% | 7% |
+| Recharge problems | 30% | 8% | 8% |
+| Roaming and international | 18% | 9% | 9% |
+| New prepaid plans | 14% | (topic did not exist) | 72% |
+
+One new topic explained almost all of the rise. Reading 60 of its refused traces confirmed the cause: a new prepaid plan had launched, customers asked about it in Tamil and English, and the plan documents had never been added to the index. The assistant correctly refused, and customers were unhappy.
+
+Fixes: plan launches now trigger an indexing job; an alert fires when any topic's refusal rate doubles for two days running; 25 questions about new plans, in both languages, joined the golden set. Negative feedback was back to 6% within a week. In the monthly review the team showed the client this timeline, which did more for trust than the original 91%.
 
 | Week | Negative feedback | Refusal rate | Action |
 | --- | --- | --- | --- |
 | Launch | 6% | 8% | None |
-| Week 6 | 11% | 17% | Read 60 traces: new plan documents missing |
+| Week 6 | 11% | 17% | Sliced refusals by topic; read 60 traces: new plan documents missing |
 | Week 7 | 6% | 8% | Plan launches trigger indexing; topic refusal alert; 25 golden cases added |
 
 ## Common mistakes
@@ -262,22 +333,26 @@ Fixes: the marketing team's plan launches now trigger an indexing job; an alert 
 - **Trusting an unchecked judge.** Judge scores drift and have blind spots; compare with human grades regularly.
 - **Collecting feedback and never reading it.** Schedule the weekly review.
 - **Only averages.** A steady average can hide one topic or language getting much worse. Slice by topic, language and version.
+- **Reacting to noise**, or calling a version better from too little traffic or from different weeks.
 - **Fixing without adding tests.** The same failure returns after the next change.
 - **Random sampling that changes on every run.** Hash the trace id so samples are stable.
-- **Trusting explicit ratings alone.** Few people give them, and they skew negative and positive.
+- **Trusting explicit ratings alone.** They are sparse, skewed and change with the button design.
+- **Unmasked traces open to the whole team.** Reviewers need the conversation, not the customer's phone number.
 - **Optimising only for clicks or thumbs**, which can narrow the product towards what it already does.
 
 ## When online evals can wait
 
 - **Before launch**: offline evals on a good test set come first.
-- **Very low traffic**: read every conversation instead of sampling.
+- **Very low traffic**: read every conversation instead of sampling; rates on a few dozen requests are mostly noise.
 - **Internal tools with a few experts**, who tell you directly when something is wrong.
 
 ## From demo to production
 
 - **Score from traces asynchronously**, never in the response path.
 - **Store feedback and implicit flags with the trace id and version.**
-- **Alert on sudden changes** by version and topic, not on single bad conversations.
+- **Mask personal data** before traces are stored or reviewed, and limit who can read conversation text.
+- **Cap judge spending** per day and review the cost monthly.
+- **Alert on sustained changes** by version and topic, not on single bad conversations.
 - **Run the weekly cause review** and share the counts with the client.
 - **Recheck the judge** against human grades every few weeks.
 
@@ -286,10 +361,11 @@ Fixes: the marketing team's plan launches now trigger an indexing job; an alert 
 Read Langfuse's evaluation overview and Eugene Yan's piece on the evaluation process.
 
 1. Add a thumbs up or down with three reasons to your app, stored with the trace id.
-2. Write two automatic checks (citation present, response under a length limit) and one judge for faithfulness, run on a 10% sample after responses are sent.
+2. Write two automatic checks (citation present, response under a length limit) and one judge for faithfulness, run on a 10% sample after responses are sent. Estimate its monthly cost first.
 3. Grade 30 judged samples yourself and compute how often you agree with the judge.
-4. Run implicit_signals over a week of your own conversations and compare the flagged ones with those that got a thumbs down.
+4. Run `implicit_signals` over a week of your own conversations and compare the flagged ones with those that got a thumbs down. Drop any flag that mostly fires on satisfied users.
+5. For your daily thumbs-down rate, compute the 95% margin. How many days of data would you need before calling a 1-point change real?
 
 For more depth, chapter 10 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers explicit and conversational feedback, feedback design and its biases, and chapter 3 covers judges.
 
-**You are done when you can** show a weekly view of your online scores and one change you made because of them.
+**You are done when you can** show a weekly view of your online scores, with margins, and one change you made because of them.

@@ -3,7 +3,7 @@ id: how-llm-inference-works
 level: P2
 theme: ops
 title: "Inside LLM inference: prefill, decode and the KV cache"
-outcome: "Explain why an LLM reply has a wait before the first word and a speed after it, size a KV cache, and pick the right lever for latency, throughput or cost."
+outcome: "Explain why an LLM reply has a wait before the first word and a speed after it, estimate decode speed and KV cache memory for a GPU, and pick the right lever for latency, throughput or cost."
 answer: "A model reads the whole prompt at once (prefill), then writes one token at a time (decode), reusing saved work in the KV cache. Prefill sets the first-word wait; decode sets the speed after."
 why_it_matters: "Almost every speed and cost decision for an AI product, from prompt length to GPU size to which API to use, follows from how prefill and decode work. Engineers who understand it fix slow apps quickly and answer serving questions in interviews with confidence."
 hours: 3
@@ -19,33 +19,33 @@ check:
   question_ids: [how-llm-inference-works-1, how-llm-inference-works-2, how-llm-inference-works-3]
 flashcards:
   - q: "What happens in prefill?"
-    a: "The model reads all the prompt tokens at once and fills the KV cache. It is limited by how much the GPU can compute."
+    a: "The model reads all the prompt tokens at once and fills the KV cache. It does a lot of maths per byte it loads, so it is limited by how much the GPU can compute."
   - q: "What happens in decode?"
-    a: "The model writes one token at a time. Each step reloads the model's weights from memory, so it is limited by memory speed, not computing power."
+    a: "The model writes one token at a time. Each step reads all the model's weights from memory but does little maths with them, so it is limited by memory bandwidth, not computing power."
   - q: "What is TTFT?"
-    a: "Time to first token: the wait before the first word appears. It grows with prompt length and server load."
+    a: "Time to first token: the wait before the first word appears. It grows with prompt length and with queueing when the server is busy."
   - q: "What is TPOT?"
     a: "Time per output token after the first. Total time is roughly TTFT + TPOT × number of output tokens."
   - q: "What does the KV cache store?"
-    a: "The key and value vectors for every earlier token, so each new token does not recompute them. It saves work but uses GPU memory that grows with context length and batch size."
+    a: "The key and value vectors for every earlier token, so each new token does not recompute them. It saves work but uses GPU memory that grows with context length and the number of requests."
   - q: "What is continuous batching?"
-    a: "Serving many requests together and replacing each finished one with a new request straight away, so short replies are not held up by long ones."
-  - q: "How does speculative decoding speed things up?"
-    a: "A small model drafts several tokens; the main model checks them in one pass and keeps the ones it agrees with. Output is unchanged, only faster."
-  - q: "Why look at p95 latency, not the average?"
-    a: "A few very slow requests distort the average. p95 shows what the slowest one in twenty users experiences."
+    a: "Serving many requests together and replacing each finished one with a new request at the next step, so short replies are not held up by long ones."
+  - q: "Does speculative decoding change the main model's output?"
+    a: "No quality change. With greedy decoding the text is identical; with sampling it follows the same probability distribution as the main model. Only the speed changes."
+  - q: "How do you estimate the fastest possible decode speed for one user?"
+    a: "Divide GPU memory bandwidth by the bytes of weights read per token. For example, 16 GB of weights on a 600 GB/s card gives at most about 37 tokens per second."
 exercise:
   title: "Why is the Chennai support bot slow?"
-  setup: "A Chennai telecom runs a support chatbot on its own GPU with an 8-billion-parameter open model. Each request sends a 6,000-token prompt (instructions, policies and chat history) and gets about 250 tokens back. Users complain they stare at a blank box for 4 seconds, then the reply streams quickly. At busy hours, replies also slow down and some requests fail with out-of-memory errors."
+  setup: "A Chennai telecom runs a support chatbot with an 8-billion-parameter open model in 16-bit on one 24 GB GPU (600 GB/s memory bandwidth). Each request sends a 6,000-token prompt (instructions, policies and chat history) and gets about 250 tokens back. Users stare at a blank box for about 4 seconds, then the reply streams at about 30 ms per token. At busy hours, waits grow and some requests fail with out-of-memory errors."
   questions:
     - q: "Which part is the 4-second blank wait, and what drives it?"
       a: "Prefill, which sets time to first token. The 6,000-token prompt is the main cause, made worse by queueing at busy hours."
-    - q: "Name two ways to cut that wait."
-      a: "Shorten the prompt (trim history, move rarely used policies to retrieval), and reuse the fixed instructions with prompt caching so they are not reprocessed every time."
+    - q: "Is 30 ms per token close to this GPU's limit? Show the estimate."
+      a: "Yes. 16 GB of weights read per token on 600 GB/s gives at most about 37 tokens per second, or about 27 ms per token. 30 ms is near that ceiling."
     - q: "Why do out-of-memory errors appear only at busy hours?"
-      a: "Each active request holds a KV cache that grows with its 6,000-token context. More requests at once means more cache than the GPU memory can hold."
+      a: "Each active request holds a KV cache of about 0.8 GB at 6,000 tokens. Only about 6 GB is left after the weights and the engine's working memory, so a handful of long chats fills it."
     - q: "What fixes the busy-hour problem without buying a bigger GPU?"
-      a: "Shorter contexts, a serving engine with paged KV cache memory and continuous batching (such as vLLM), a cap on concurrent requests, and a quantised KV cache if quality holds."
+      a: "Shorter prompts, a serving engine with paged KV cache, prefix caching and continuous batching (such as vLLM), a cap on concurrent requests, and an 8-bit KV cache if quality holds."
 code_task:
   task: "Write kv_cache_gb(layers, width, context, batch, bytes_per_value=2): 2 (a key and a value) x layers x width x context x batch x bytes, divided by 1e9. Write reply_seconds(ttft_s, tpot_ms, output_tokens): time to first token plus time per output token for every token. Then write max_batch(free_gb, layers, width, context): the largest whole batch whose KV cache fits."
   starter: |
@@ -89,7 +89,7 @@ ask:
 explain_in_interview:
   answer: "LLM inference happens in two phases. In prefill, the model reads every prompt token at once, in parallel, and stores a key and value for each token in the KV cache. In decode, it writes the reply one token at a time, reusing that cache. Prefill sets the time to first token, and decode sets the speed after that, so total time is roughly time to first token plus time per token times output length. For example, a very long prompt means a longer wait before the first word. The trade-off is memory: the KV cache grows with context length and the number of requests served at once."
   follow_up: "Why is decode limited by memory bandwidth rather than compute?"
-  follow_up_answer: "For each new token the model must read all its weights from GPU memory again, but it does only a small amount of maths with them. So the speed depends on how fast data moves from memory, not on how much arithmetic the GPU can do."
+  follow_up_answer: "For each new token the model reads all its weights from GPU memory but does little maths with them. So one user's speed is at most bandwidth divided by weight bytes: 16 GB of weights on a 600 GB/s card is about 37 tokens per second."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -99,12 +99,14 @@ reviewed_on: 2026-11-08
 
 When you send a prompt to a language model, two different kinds of work happen.
 
-1. **Prefill.** The model reads every token of your prompt at the same time, in parallel. While doing this it saves some results for each token in the **KV cache**. Prefill is limited by how much arithmetic the GPU can do per second, so longer prompts take longer.
-2. **Decode.** The model writes the reply one token at a time. To produce each token it must read all its weights from GPU memory again, but it only does a small amount of maths with them. Decode is limited by how fast data moves from memory, not by computing power.
+1. **Prefill.** The model reads every token of your prompt at the same time, in parallel. While doing this it saves some results for each token in the **KV cache**. Prefill does a lot of arithmetic for every byte of weights it loads, so it is limited by how much maths the GPU can do per second. Longer prompts take longer.
+2. **Decode.** The model writes the reply one token at a time. To produce each token it must read all its weights from GPU memory, but it only does a small amount of maths with them. Decode is limited by how fast data moves from memory (memory bandwidth), not by computing power.
 
-This split explains what users feel. The blank wait before anything appears is mostly prefill, measured as **time to first token (TTFT)**. The speed of the text after that is decode, measured as **time per output token (TPOT)**. Roughly:
+This split explains what users feel. The blank wait before anything appears is mostly prefill plus any time spent in a queue, measured as **time to first token (TTFT)**. The speed of the text after that is decode, measured as **time per output token (TPOT)**. Roughly:
 
 **total time ≈ TTFT + TPOT × number of output tokens**
+
+For example, with a TTFT of 1.2 seconds and a TPOT of 40 ms, a 300-token reply takes about 1.2 + 0.04 × 300 = 13.2 seconds. Notice that the output length, not the prompt, dominates here. Long replies are slow even when the first word comes fast.
 
 ```flow
 title: One request through an LLM server
@@ -120,100 +122,159 @@ Done? -[yes]-> Reply complete
 
 ## How it works
 
-**The KV cache.** In a transformer, each new token looks back at every earlier token through attention, which needs a "key" and a "value" vector for each of them. Recomputing these for the whole sequence at every step would be wasteful, so the model stores them and adds one more pair per new token. That store is the KV cache. It saves a lot of computation, but it uses GPU memory, and the amount grows with the context length and with the number of requests served at once.
+### The KV cache
 
-Without special tricks, its size is about:
+In a transformer, each new token looks back at every earlier token through attention, which needs a "key" and a "value" vector for each of them. Recomputing these for the whole sequence at every step would be wasteful, so the model stores them and adds one more pair per new token. That store is the KV cache. It saves a lot of computation, but it uses GPU memory, and the amount grows with the context length and with the number of requests served at once.
 
-**2 × layers × model width × context tokens × batch size × bytes per number**
+Its size is about:
 
-The 2 is for keys and values. The *AI Engineering* book works through a 13-billion-parameter Llama 2 model (40 layers, width 5,120) serving 32 requests of 2,048 tokens at 2 bytes per number: about 54 GB, more than the model weights themselves. Many newer models share keys and values across attention heads, which shrinks this a lot, but the shape of the problem is the same: long contexts and many users eat memory.
+**2 × layers × model width × context tokens × batch size × bytes per number × KV share**
+
+The 2 is for keys and values. The *AI Engineering* book works through a 13-billion-parameter Llama 2 model (40 layers, width 5,120) serving 32 requests of 2,048 tokens at 2 bytes per number: about 54 GB, more than the model weights themselves.
+
+The **KV share** matters for newer models. Many of them use grouped-query attention: several query heads share one key-value head, so only a fraction of the full width is stored. Llama 3.1 8B, for example, has 32 layers, width 4,096 and 8 key-value heads for its 32 query heads, so its KV share is 8/32 = 0.25. That works out to about 0.13 MB per token, or about 0.8 GB for one 6,000-token chat.
 
 ```python
 def kv_cache_gb(layers, width, context, batch, bytes_per_value=2, kv_share=1.0):
-    """kv_share < 1 for models that share keys and values across heads (for example 0.125)."""
+    """kv_share = key-value heads / query heads (0.25 for Llama 3.1 8B)."""
     return 2 * layers * width * context * batch * bytes_per_value * kv_share / 1e9
 
 def reply_seconds(ttft_s, tpot_ms, output_tokens):
     return ttft_s + tpot_ms / 1000 * output_tokens
 
-print(round(kv_cache_gb(40, 5120, 2048, 32), 1))   # 53.7, the book's example
-print(reply_seconds(1.2, 40, 300))                 # 13.2 seconds for 300 tokens
+def decode_ceiling_tps(bandwidth_gb_s, weight_gb):
+    """Best case tokens per second for ONE stream: every token reads all weights once."""
+    return bandwidth_gb_s / weight_gb
+
+print(round(kv_cache_gb(40, 5120, 2048, 32), 1))           # 53.7, the book's example
+print(round(kv_cache_gb(32, 4096, 6000, 1, kv_share=0.25), 2))  # 0.79 GB for one 6,000-token chat
+print(reply_seconds(1.2, 40, 300))                         # 13.2 seconds for 300 tokens
+print(round(decode_ceiling_tps(600, 16), 1))               # 37.5 tokens/s: 8B in 16-bit on a 600 GB/s card
 ```
 
-**Batching.** A GPU decoding one request is mostly waiting on memory, so it has spare arithmetic. Serving many requests together uses that spare capacity and raises **throughput** (tokens per second across all users), which lowers cost per request.
+(The "Write the code" task uses the simpler version without `kv_share`, which is the same as `kv_share=1.0`.)
+
+### Predicting decode speed: the bandwidth ceiling
+
+Because each decode step reads every weight once, one user's speed has a hard ceiling:
+
+**tokens per second for one stream ≤ memory bandwidth ÷ bytes of weights**
+
+An 8-billion-parameter model in 16-bit (2 bytes per weight) is about 16 GB. An NVIDIA A10 card has 24 GB of memory and 600 GB/s of bandwidth, so the ceiling is 600 ÷ 16 ≈ 37 tokens per second, or about 27 ms per token. Real engines land below this ceiling, because they also read the KV cache and have other overheads. This one line lets you sanity-check any vendor claim or benchmark in seconds.
+
+It also tells you which levers change decode speed:
+
+- **Quantising the weights** to 8-bit or 4-bit cuts the bytes read per token, so the ceiling rises roughly in proportion. 4-bit weights for an 8B model are about 4 to 5 GB, so the same card could reach well over 100 tokens per second, if quality holds for your task.
+- **Mixture-of-experts (MoE) models** read only the experts chosen for each token, so speed follows the *active* parameters, not the total. But all the weights must still fit in memory.
+- **A faster GPU** helps decode through its bandwidth, not its headline arithmetic number.
+
+### Batching: throughput versus per-user speed
+
+A GPU decoding one request is mostly waiting on memory, so it has spare arithmetic. If 16 requests decode together, the weights are read once per step for all 16. Each step gets a little slower, because every request's KV cache must also be read, but 16 tokens come out instead of one.
+
+Here is a rough upper-bound model for the 8B model on the A10, where each request holds about 0.36 GB of KV cache. It counts only memory reads, so real numbers are lower.
+
+| Requests decoding together | Time per step | Speed each user sees | Total tokens per second |
+| --- | --- | --- | --- |
+| 1 | about 27 ms | about 37 per second | about 37 |
+| 8 | about 32 ms | about 32 per second | about 250 |
+| 16 | about 36 ms | about 28 per second | about 440 |
+
+This is the central trade-off of serving. **Throughput** (tokens per second across all users) rises almost in step with batch size, which lowers cost per request. Each user's speed falls only a little, until compute or memory runs out. Batching can never push one user above the bandwidth ceiling.
+
+How requests are grouped matters:
 
 - **Static batching** waits for a full batch. Early requests wait for late ones.
 - **Dynamic batching** starts when the batch is full or a short timer runs out.
-- **Continuous batching** swaps each finished request out for a new one at every step, so a 20-token reply never waits for a 1,000-token one. Serving engines such as vLLM, TensorRT-LLM and Text Generation Inference do this.
+- **Continuous batching** swaps each finished request out for a new one at every step, so a 20-token reply never waits for a 1,000-token one.
 
-Batching trades a little latency for a lot of throughput. Teams report doubling or tripling throughput if they accept slightly slower first tokens.
+The vLLM paper (Kwon and others, 2023) reported 2 to 4 times higher throughput at the same latency than earlier serving systems (FasterTransformer and Orca), mainly by storing the KV cache in pages so less memory is wasted and more requests fit in a batch. Your own gain depends on your traffic: many short, mixed-length requests gain the most.
 
-**Speculative decoding.** A small, fast **draft** model guesses the next few tokens. The main model checks all of them in a single pass, which is cheap because checking is parallel like prefill. It keeps the tokens it agrees with and adds one of its own. The output is exactly what the main model would have written, only faster. It works best on predictable text such as code. DeepMind reported more than halving reply time for a 70-billion-parameter model this way.
+### What serving engines do for you
 
-**Prompt caching.** If many requests start with the same long instructions, the server can keep the KV cache for that shared start and skip its prefill. Providers price cached input tokens much lower. Put the fixed part of the prompt first.
+Engines such as vLLM, SGLang and TensorRT-LLM bundle most of these tricks. (Hugging Face's Text Generation Inference is now in maintenance mode, so prefer the others for new projects.) Know what each one does, so you can switch it on and explain it:
 
-**Batch APIs.** For work nobody is waiting on, such as nightly summaries, providers offer batch endpoints at about half price that return results within hours.
+- **Paged attention.** The KV cache is stored in small fixed-size blocks, like pages in an operating system. Older servers reserved one long block per request for the maximum context; paging allocates only what each request actually uses.
+- **Prefix caching.** Requests that start with the same tokens, such as a shared system prompt, reuse its KV cache instead of repeating prefill. This is the self-hosted version of the prompt caching that API providers sell.
+- **Chunked prefill.** A long prompt is split into chunks mixed in with other users' decode steps, so one 20,000-token upload does not freeze everyone else's stream.
+- **Prefill/decode disaggregation.** Large deployments run prefill and decode on separate GPUs, because one needs compute and the other needs bandwidth. You meet this at scale, not on one card.
+- **FlashAttention.** A faster way to compute attention that avoids writing large temporary matrices to memory. It mainly speeds up prefill on long prompts.
+
+### Speculative decoding
+
+A small, fast **draft** model guesses the next few tokens. The main model checks all of them in a single pass, which is cheap because checking is parallel like prefill. It keeps the draft tokens that pass its check and adds one of its own. With greedy decoding the output is identical to what the main model would have written; with sampling, it follows the same probability distribution as the main model, so quality is unchanged. Only speed changes. It works best on predictable text such as code or form-filling. A DeepMind paper (Chen and others, 2023) reported a 2 to 2.5 times decoding speed-up for the 70-billion-parameter Chinchilla model. If the draft guesses badly, you pay for the draft and gain little.
+
+### Which part to blame
 
 | Problem you see | Which part | Levers that help |
 | --- | --- | --- |
-| Long blank wait before the reply | Prefill (TTFT) | Shorter prompts, prompt caching, less queueing, streaming |
-| Reply streams slowly | Decode (TPOT) | Smaller or quantised model, speculative decoding, faster GPU memory |
+| Long blank wait before the reply | Prefill and queueing (TTFT) | Shorter prompts, prefix or prompt caching, chunked prefill, less queueing |
+| Reply streams slowly | Decode (TPOT) | Quantised weights, smaller or MoE model, speculative decoding, higher-bandwidth GPU |
 | Slow only at busy times | Queueing and memory | Continuous batching, more replicas, concurrency limits |
-| Out-of-memory with long chats | KV cache | Shorter context, paged or quantised KV cache, fewer concurrent requests |
-| Cost too high for offline jobs | Throughput | Batch APIs, bigger batches, smaller models |
+| Out-of-memory with long chats | KV cache | Shorter context, paged or 8-bit KV cache, fewer concurrent requests |
+| Cost per request too high | Throughput | Bigger batches, quantisation, a smaller model for easy requests |
 
 ## A worked example
 
-A telecom company in Chennai runs a support chatbot on its own GPU with an 8-billion-parameter open model. Each request sends about 6,000 tokens (instructions, policies and chat history) and gets about 250 tokens back. Users wait about 4 seconds for the first word; then text streams at about 25 ms per token.
+A telecom company in Chennai runs a support chatbot on one NVIDIA A10 (24 GB, 600 GB/s) with Llama 3.1 8B in 16-bit. Each request sends about 6,000 tokens (instructions, policies and chat history) and gets about 250 tokens back. Users wait about 4 seconds for the first word; then text streams at about 30 ms per token. The numbers below are illustrative estimates from the formulas above, not measurements.
 
-Total time ≈ 4 + 0.025 × 250 ≈ 10 seconds. The stream is fine; the blank wait is the problem, and it is prefill.
+**Step 1: total time.** 4 + 0.030 × 250 ≈ 11.5 seconds.
+
+**Step 2: is the stream the problem?** The bandwidth ceiling is 600 ÷ 16 ≈ 37 tokens per second, about 27 ms per token. At 30 ms they are already close to the limit. Nothing short of quantisation or a new GPU will make the stream much faster, and it is not what users complain about. The blank wait is the problem, and it is prefill plus queueing.
+
+**Step 3: why busy hours fail.** The weights take 16 GB. Allow about 2 GB for the engine's working memory, which leaves about 6 GB for KV cache. Their old server reserved a full 8,192-token block per request: kv_cache_gb(32, 4096, 8192, 1, kv_share=0.25) ≈ 1.07 GB. So only 5 requests fit at once. The sixth either waits (more TTFT) or, with a badly configured server, fails with out-of-memory.
 
 They make three changes:
 
-1. **Trim the prompt.** Policies the bot rarely needs move to retrieval, and chat history is summarised after ten turns. The average prompt falls to 2,500 tokens.
-2. **Cache the fixed start.** The 1,200-token instructions are identical for every request, so they are put first and cached.
-3. **Switch the server to continuous batching with paged KV cache memory**, and cap concurrent requests per GPU.
+1. **Trim the prompt.** Policies the bot rarely needs move to retrieval, and chat history is summarised after ten turns. Prompt plus reply falls to about 2,750 tokens.
+2. **Put the fixed 1,200-token instructions first**, so prefix caching skips their prefill on every request.
+3. **Switch to vLLM** with paged KV cache, continuous batching and prefix caching, and cap concurrent requests per GPU.
+
+Now each request uses only what it needs: kv_cache_gb(32, 4096, 2750, 1, kv_share=0.25) ≈ 0.36 GB, so about 16 requests fit in 6 GB. Because the shared 1,200-token prefix is stored once, the real number is higher still.
 
 | Measure | Before | After |
 | --- | --- | --- |
-| p50 time to first token | 4.0 s | 0.9 s |
-| p95 time to first token | 7.5 s | 1.8 s |
-| Requests per GPU at busy hour | 6 | 20 |
-| Out-of-memory errors per day | 40 | 0 |
+| Prompt tokens that need prefill | 6,000 | about 1,300 (rest cached) |
+| KV cache per request | 1.07 GB reserved | about 0.36 GB used |
+| Requests decoding at once | 5 | about 16 or more |
+| p50 time to first token | 4.0 s | about 0.9 s |
+| p95 time to first token | 7.5 s | about 1.8 s |
+| Time per output token | 30 ms | about 35 ms at full batch |
 
-The numbers are for illustration, to show how to reason. They also start tracking **p95**, not the average, because one stuck request can make the average look far worse than what most users feel.
+Notice the last row: each user's stream got slightly *slower*, because 16 requests now share each step. Total reply time still falls, from about 11.5 to about 9.7 seconds at p50, and the GPU serves three times as many people. They track **p95**, not the average, because a few stuck requests hide inside an average.
 
 ## Common mistakes
 
-- **Blaming the model for a long prompt.** The first-word wait is mostly prefill. Cut and cache the prompt before buying hardware.
-- **Measuring only averages.** Use p50 and p95, and plot first-token time against prompt length.
-- **Watching GPU "utilisation" alone.** A GPU can report 100% busy while doing little useful work. Track tokens per second and cost per request.
+- **Blaming the model for a long prompt.** The first-word wait is mostly prefill and queueing. Cut and cache the prompt before buying hardware.
+- **Expecting a bigger batch to speed up one user.** Batching raises total throughput; one stream can never beat bandwidth ÷ weight bytes.
+- **Judging a GPU by its arithmetic number alone.** For chat, decode dominates, and decode follows memory bandwidth.
+- **Benchmarking with tiny outputs or tiny prompts.** A test capped at 20 output tokens never measures decode; 200-token prompts hide prefill and KV cache limits. Use your real length mix.
+- **Comparing tokens per second across models with different tokenizers.** A model whose tokenizer splits Hindi or Tamil into more tokens can look fast while writing fewer words. Compare words or characters per second for the same text.
 - **Ignoring KV cache memory.** Long contexts times many users can exceed GPU memory even when the weights fit easily.
-- **Counting hidden tokens as instant.** Reasoning and agent steps generate tokens users never see; they delay the first visible word.
-- **Using an online API for offline jobs.** Batch APIs are cheaper when nobody is waiting.
+- **Counting hidden tokens as instant.** Reasoning and agent steps generate tokens users never see; each costs TPOT and delays the first visible word.
 
 ## Which lever to pull first
 
 Start with the cheapest change that targets the slow part.
 
-- **First-word wait too long:** shorten and cache the prompt, stream the reply, then look at queueing.
-- **Stream too slow:** a smaller or quantised model, or speculative decoding, before a new GPU.
-- **Too costly at scale:** batching and batch APIs, then model tiering.
+- **First-word wait too long:** shorten the prompt, put fixed text first and cache it, stream the reply, then look at queueing and chunked prefill.
+- **Stream too slow:** check the bandwidth ceiling first. If you are near it, quantise the weights, use a smaller or MoE model, or try speculative decoding before buying a new GPU.
+- **Too costly at scale:** raise the batch size until per-user speed hits your budget, then route easy requests to a smaller model. For offline jobs, see the cost-control lesson on batch APIs.
 
 ## From demo to production
 
 - **Set a latency budget.** For example, p95 first token under 2 seconds and at least 15 tokens per second after.
 - **Measure TTFT and TPOT separately**, and the time to the first token the user actually sees.
-- **Load-test with real prompt lengths.** Short test prompts hide prefill and KV cache problems.
-- **Keep the fixed part of prompts stable and first**, so caching works.
-- **Re-check after model changes.** A new model with a different tokenizer or size changes all these numbers.
+- **Load-test with real prompt and reply lengths** at your expected peak concurrency.
+- **Keep the fixed part of prompts stable and first**, so prefix caching works.
+- **Re-check after model changes.** A new model with a different tokenizer, size or KV share changes all these numbers.
 
 ## Practice
 
-1. Call any LLM API with streaming on. Record the time to the first token and the total time for a short prompt and a 5,000-token prompt. What changed most?
-2. Use the code above to estimate the KV cache for your favourite open model at 8,000 tokens and 16 users.
-3. Pick one slow AI feature you know and write which row of the table it falls under and the first lever you would try.
+1. Call any LLM API with streaming on. Record the time to the first token and the total time for a short prompt and a 5,000-token prompt. Which number changed most, and why?
+2. Look up the `config.json` of an open model you like (layers, hidden size, attention heads, key-value heads). Use `kv_cache_gb` to estimate the cache for 16 users at 8,000 tokens, and `decode_ceiling_tps` for the GPU you would use.
+3. Pick one slow AI feature you know and write which row of the "Which part to blame" table it falls under and the first lever you would try.
 
 For more depth, chapter 9 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers inference metrics, the KV cache, batching and speculative decoding.
 
-**You are done when you can** explain prefill and decode in one minute, estimate a KV cache from a model's size, and pick the right lever for a slow first word versus a slow stream.
+**You are done when you can** explain prefill and decode in one minute, estimate decode speed from bandwidth and KV cache size from a model's config, and pick the right lever for a slow first word versus a slow stream.

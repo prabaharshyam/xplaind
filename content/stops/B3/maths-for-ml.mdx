@@ -23,7 +23,7 @@ flashcards:
   - q: "What is a vector in machine learning?"
     a: "A list of numbers describing one thing, such as a customer's income, age and number of purchases, or a text embedding."
   - q: "What does the dot product of two vectors tell you?"
-    a: "Multiply matching entries and add them up. A large value means they point in a similar direction, which is how similarity search works."
+    a: "Multiply matching entries and add them up. Divide by both lengths to get cosine similarity, from -1 to 1, which measures direction only. That is how similarity search works."
   - q: "What is a gradient?"
     a: "A vector of derivatives showing how the error changes with each weight. It points uphill; models step the opposite way to reduce error."
   - q: "What is gradient descent?"
@@ -41,7 +41,7 @@ exercise:
     - q: "Compute the dot product of A and B, and of A and C."
       a: "A·B = 4×5 + 2×2.5 + 0.5×0.6 = 20 + 5 + 0.3 = 25.3. A·C = 4×1 + 2×8 + 0 = 4 + 16 = 20."
     - q: "Which pair looks more similar in behaviour, and why does scale matter here?"
-      a: "A and B: similar visits, spend and discounts. Raw dot products are affected by scale, so cosine similarity or scaled features compare direction more fairly."
+      a: "A and B. Cosine(A, B) = 25.3 / (4.5 × 5.62) = 1.00, cosine(A, C) = 20 / (4.5 × 8.06) = 0.55. The raw dot products (25.3 vs 20) look close because C is long; cosine removes size."
     - q: "Out of 10,000 payments, how many frauds are caught and how many genuine payments are flagged?"
       a: "50 are fraud, so about 47 or 48 are caught. 9,950 are genuine, so about 497 are flagged wrongly."
     - q: "What share of flagged payments are actually fraud?"
@@ -122,26 +122,55 @@ Linear algebra | data and weights as vectors and matrices: what a model computes
 Calculus -> Probability | how sure are we? Outputs, base rates, Bayes: how to read and trust its output
 ```
 
-This lesson follows a fintech in Hyderabad as it trains a simple loan-default model and learns, the hard way, why scale and base rates matter. By the end you will explain gradient descent with a sketch and say why rare events produce mostly false alarms.
+Each area answers one question. Linear algebra answers "what does the model compute?" Calculus answers "how does it learn?" Probability answers "how far should I trust what it says?"
+
+This lesson follows a fintech in Hyderabad as it trains a simple loan-default model and learns, the hard way, why scale and base rates matter. Every idea comes with a small calculation you can do on paper. By the end you will be able to do one gradient-descent step by hand, turn a score into a probability, and explain why rare events produce mostly false alarms.
 
 ## How it works
 
-### Vectors and similarity
+### Vectors, length and similarity
 
-A **vector** is a list of numbers describing one thing. Two vectors pointing in a similar direction describe similar things. The **dot product** multiplies matching entries and adds them up:
+A **vector** is a list of numbers describing one thing. A loan applicant might be (EMI share of income, missed payments, months at job). A sentence, after an embedding model reads it, becomes a vector of hundreds of numbers.
+
+The **dot product** multiplies matching entries and adds them up:
 
 ```text
   a = (3, 1, 2)      b = (2, 0, 4)
   a . b = 3*2 + 1*0 + 2*4 = 6 + 0 + 8 = 14
 ```
 
-A large dot product means a similar direction. **Cosine similarity** divides by the vectors' lengths, so only direction counts, not size. This is how recommendation systems and embedding search measure "similar".
+The **length** (also called the **norm**) of a vector is the square root of the sum of its squared entries. It is Pythagoras' theorem in more dimensions:
+
+```text
+  length of a = sqrt(3^2 + 1^2 + 2^2) = sqrt(14) = 3.74
+  length of b = sqrt(2^2 + 0^2 + 4^2) = sqrt(20) = 4.47
+```
+
+A raw dot product grows when vectors get longer, even if their direction does not change. **Cosine similarity** removes size by dividing by both lengths:
+
+```text
+  cosine(a, b) = a . b / (length of a x length of b)
+               = 14 / (3.74 x 4.47) = 14 / 16.73 = 0.84
+```
+
+Cosine runs from -1 (opposite directions) through 0 (unrelated) to 1 (same direction). A value of 0.84 means "quite similar". This is how embedding search and many recommendation systems measure "similar". Rule of thumb: use cosine when only direction matters (text embeddings, taste profiles); use the raw dot product only when size also carries meaning, for example a bigger spender should score higher.
 
 ### Matrices as transformations
 
-Multiplying a vector by a matrix transforms it: rotating, stretching or mixing features. A layer of a neural network is a matrix multiplication followed by a simple non-linear function.
+A **matrix** is a table of numbers. Multiplying a matrix by a vector gives a new vector, and each entry of the result is **one row's dot product with the vector**. Here two applicants (rows) meet three weights:
 
-**Shapes must match.** A matrix with 100 rows and 20 columns, times a vector of 20 weights, gives 100 predictions:
+```text
+  X = | 1  2  0 |      w = (2, 1, 4)
+      | 3  0  1 |
+
+  row 1: 1*2 + 2*1 + 0*4 = 4
+  row 2: 3*2 + 0*1 + 1*4 = 10
+  X times w = (4, 10)   one prediction per applicant
+```
+
+That is all a linear model does: one dot product per row. A layer of a neural network is the same multiplication followed by a simple non-linear function, and stacking layers lets the network bend and mix features in ways one matrix cannot.
+
+**Shapes must match.** The number of columns in the matrix must equal the length of the vector. A matrix with 100 rows and 20 columns, times a vector of 20 weights, gives 100 predictions:
 
 ```text
    data X            weights w        predictions
@@ -150,13 +179,34 @@ Multiplying a vector by a matrix transforms it: rotating, stretching or mixing f
        these must be equal
 ```
 
-Most matrix bugs in code are shape mismatches. Print the shapes.
+Most matrix bugs in code are shape mismatches. Print the shapes before you print anything else.
 
 ### Derivatives and gradients
 
-A **derivative** says how much the output changes when one input changes slightly. With many inputs, the **gradient** collects all those derivatives into a vector that points uphill.
+A **derivative** says how much the output changes when one input changes slightly. Its sign tells you the direction: positive means "increasing this input raises the output". With many inputs, the **gradient** collects all those derivatives into a vector that points uphill, the way the output rises fastest.
 
-**Gradient descent** trains a model by taking small steps downhill on the **loss**, the measure of error, again and again until it stops improving:
+The **loss** is a single number measuring how wrong the model is. **Gradient descent** trains a model by stepping the opposite way to the gradient, downhill on the loss, again and again:
+
+```text
+  new weight = old weight - learning rate x gradient
+```
+
+**One step by hand.** Take a model with one weight w that predicts `w x x`. One training example has x = 2 and the true answer y = 6, so the best weight is 3. Use the squared error as the loss:
+
+```text
+  loss       = (w*x - y)^2
+  derivative = 2 x (w*x - y) x x        (the chain rule, see below)
+
+  start: w = 1      prediction 2,   error -4,   loss 16,   derivative -16
+  step:  w = 1 - 0.05 x (-16) = 1.8
+         prediction 3.6, error -2.4, loss 5.76, derivative -9.6
+  step:  w = 1.8 - 0.05 x (-9.6) = 2.28
+         prediction 4.56, error -1.44, loss 2.07
+```
+
+The derivative was negative, which means "raising w lowers the loss", so the step raised w. The loss fell from 16 to 5.76 to 2.07. Each step is smaller than the last because the slope flattens near the bottom.
+
+The **learning rate** (0.05 here) is the step size. Try 0.3 instead: from w = 1 the step jumps to w = 5.8, the error becomes +5.6 and the loss rises to 31.36. The step overshot the bottom and landed higher up the other side; repeat it and the loss keeps growing.
 
 ```text
    loss
@@ -169,45 +219,82 @@ A **derivative** says how much the output changes when one input changes slightl
           small, steady steps
 ```
 
-The **learning rate** is the step size. Too large and training jumps around or explodes; too small and it crawls. Watch the loss curve and adjust.
+**Mini-batches.** Real datasets have millions of rows, so computing the exact gradient over all of them for every step is slow. Instead, each step uses a small random **mini-batch** of rows, for example 32 or 256. This is called **stochastic gradient descent** (SGD). Each mini-batch gives a slightly different gradient, so the loss curve wiggles from step to step while trending down. A noisy curve is normal; judge the trend over many steps, not a single jump. The batch size is a setting in every training framework.
 
 ### The chain rule and backpropagation
 
-Neural networks stack many functions. The **chain rule** computes how the final error depends on early weights, through all the layers in between. **Backpropagation** is the chain rule applied efficiently, which is what makes training large networks possible.
+Neural networks stack many functions: the output of one layer is the input of the next. The **chain rule** says the derivative of a chain is the product of the derivatives of its links. You already used it above: the loss is (error)^2, the error is `w*x - y`, so the derivative is 2 x error (outer link) times x (inner link).
 
-### Probability
+**Backpropagation** applies the chain rule from the loss backwards through every layer, reusing each intermediate result instead of recomputing it. That reuse is what makes training networks with millions or billions of weights possible. Frameworks such as PyTorch do it for you, but knowing it is "just the chain rule" helps you understand vanishing gradients: multiply many small derivatives together and the product shrinks towards zero, so early layers barely learn.
+
+### Probability: from scores to decisions
 
 - A **probability distribution** says how likely each value is.
 - **Expected value** is the long-run average.
-- **Conditional probability**, such as "probability of default given income below ₹25,000", is the heart of classification.
-- **Bayes' rule** updates beliefs with evidence, and explains why rare events produce many false alarms even with accurate tests.
+- **Conditional probability**, such as "probability of default given an EMI above half of income", is the heart of classification.
+- **Bayes' rule** updates beliefs with evidence. It explains why rare events produce many false alarms even with accurate tests.
 
-### Scaling
+**Sigmoid.** A linear model produces a score that can be any number. The **sigmoid** function squashes it into a probability between 0 and 1:
 
-If one feature ranges up to 400 and another stays below 1, gradient descent zigzags and trains slowly or unstably. **Standardising** features, so each has a similar range, helps many models train faster and better.
+```text
+  sigmoid(score) = 1 / (1 + e^(-score))
 
-| Feature | Raw range | After standardising |
+  sigmoid(-2) = 0.12      sigmoid(0) = 0.50      sigmoid(2) = 0.88
+```
+
+A score of 0 means 50-50. Large positive scores approach 1; large negative scores approach 0. A linear score plus a sigmoid is **logistic regression**, the standard first model for yes-or-no questions such as "will this loan default?". For more than two classes, **softmax** does the same job: it turns a list of scores into probabilities that add up to 1.
+
+**Log loss.** Squared error suits numbers like prices. For probabilities, models train on **log loss** (also called **cross-entropy**). For one example, the loss is minus the natural log of the probability the model gave to what actually happened:
+
+| Model's probability of default | What happened | Log loss |
 | --- | --- | --- |
-| EMI as a share of income | 0.05 to 0.9 | about -2 to +2 |
-| Missed payments last year | 0 to 12 | about -2 to +2 |
-| Months at current job | 1 to 400 | about -2 to +2 |
+| 0.9 | Defaulted | 0.11 (confident and right: small penalty) |
+| 0.5 | Defaulted | 0.69 (unsure: medium penalty) |
+| 0.1 | Defaulted | 2.30 (confident and wrong: large penalty) |
+| 0.01 | Defaulted | 4.61 (very confident and wrong: huge penalty) |
+
+Log loss punishes confident wrong answers far more than unsure ones. That pushes the model to give honest probabilities, not just the right side of 0.5.
+
+### Scaling features
+
+The **mean** of a feature is its average value. The **standard deviation** measures how far values typically sit from the mean: small when values cluster, large when they spread out. **Standardising** turns each value into "how many standard deviations from the mean":
+
+```text
+  standardised value = (value - mean) / standard deviation
+```
+
+Suppose, for illustration, months at current job has mean 60 and standard deviation 50. Then 30 months becomes (30 - 60) / 50 = -0.6, and 400 months becomes (400 - 60) / 50 = 6.8.
+
+Why it matters: if one feature ranges up to 400 and another stays below 1, the loss surface becomes a long, narrow valley. One weight needs tiny steps and another large ones, so no single learning rate suits both and gradient descent zigzags. After standardising, every feature has mean 0 and standard deviation 1, and one learning rate works for all.
+
+| Feature | Raw range (illustrative) | After standardising |
+| --- | --- | --- |
+| EMI as a share of income | 0.05 to 0.9 | roughly -2 to +2, values spread fairly evenly |
+| Missed payments last year | 0 to 12, most people at 0 | most near -0.4, a few above +5 (skewed) |
+| Months at current job | 1 to 400 | most between -1 and +2, a few long-tenure staff near +7 |
+
+Standardising does not squeeze every value into -2 to +2. Skewed features, where most values sit at one end and a few are extreme, keep their long tail. For those, a log transform before standardising often helps. Tree models such as random forests do not need scaling at all; gradient-based models (linear and logistic regression, neural networks) and distance-based ones (k-nearest neighbours) do.
 
 ## A worked example
 
-A fintech in Hyderabad predicts monthly EMI default risk with a simple model:
+A fintech in Hyderabad predicts monthly EMI default risk with logistic regression:
 
 ```text
 score = w1 x (EMI / income) + w2 x (missed payments last year)
       + w3 x (months at current job) + b
+
+probability of default = sigmoid(score)
 ```
 
-**Vectors and weights.** Each applicant is a vector of three features. The weights w1, w2, w3 and b form the model.
+**Vectors and weights.** Each applicant is a vector of three standardised features. The weights w1, w2, w3 and b are the model. For a whole batch of applicants, the scores are one matrix-vector product: the data matrix times the weight vector, plus b.
 
-**Training.** It starts with random weights, predicts for 50,000 past loans, measures the loss (how far predictions are from what actually happened), computes the gradient (how the loss changes with each weight), and nudges each weight downhill. After a few hundred steps, the loss stops falling.
+**Training.** It starts with small random weights. For each mini-batch of past loans it predicts probabilities, measures the log loss against what actually happened, computes the gradient of the loss for every weight with backpropagation, and steps each weight downhill. After a few passes over the data, the loss stops falling.
 
-**The first problem: scale.** At first training was unstable: the loss jumped around. "Months at job" ranged up to 400, while the EMI ratio was below 1, so one weight needed tiny steps and another large ones. Standardising all three features fixed it.
+**The first problem: scale.** At first the team skipped standardising, and the loss jumped around and sometimes grew. "Months at job" ranged up to 400 while the EMI ratio stayed below 1, so the gradient for w3 was huge and the gradient for w1 tiny. Lowering the learning rate stopped the jumping but made w1 crawl. Standardising all three features fixed both problems. One gotcha: the mean and standard deviation must come from the **training data only**, then be reused unchanged for validation data and for new applicants. Computing them on all the data leaks information from the test set into training.
 
-**The second lesson: base rates.** Suppose 2% of applicants default, the model catches 90% of defaulters, and it wrongly flags 10% of good applicants. Out of 1,000 applicants:
+**Reading the output.** For one applicant, suppose the trained model gives a score of -1.5. Then sigmoid(-1.5) = 0.18, an 18% chance of default. Not "safe", not "risky": a probability. The bank picks a **threshold**, for example "flag anyone above 0.1 for review", and the threshold decides how many applicants get flagged.
+
+**The second lesson: base rates.** Suppose 2% of applicants default and, at the chosen threshold, the model catches 90% of defaulters and wrongly flags 10% of good applicants. Out of 1,000 applicants:
 
 | | Will default | Will not default | Total |
 | --- | --- | --- | --- |
@@ -215,23 +302,27 @@ score = w1 x (EMI / income) + w2 x (missed payments last year)
 | Flagged by the model | 18 (90% of 20) | 98 (10% of 980) | 116 |
 | Not flagged | 2 | 882 | 884 |
 
-Of the 116 flagged applicants, only 18, about one in six, will actually default. Most flags are false alarms, simply because good applicants are so much more common. That is why the bank uses the score to **prioritise review**, not to reject automatically.
+Of the 116 flagged applicants, only 18, about one in six, will actually default. Most flags are false alarms, simply because good applicants are so much more common. This is Bayes' rule in a table: the share of flags that are real depends on the base rate, not only on how accurate the model is. That is why the bank uses the score to **prioritise review**, not to reject automatically. Raising the threshold would cut false alarms but also miss more defaulters; the right trade-off depends on what each kind of error costs the business.
 
 ## Common mistakes
 
-- **Trying to master all the maths first.** Learn intuition, then deepen as you need it.
-- **Ignoring shapes.** Most matrix bugs are shape mismatches; print the shapes.
-- **Guessing the learning rate.** Watch the loss curve and adjust.
-- **Unscaled features.** Standardise for gradient-based models.
-- **Ignoring base rates.** Rare events plus imperfect models mean many false alarms.
-- **Reading a probability as a certainty.** A 0.8 score means likely, not definite.
+- **Trying to master all the maths first.** Learn the intuition and one worked calculation for each idea, then go deeper when a problem needs it.
+- **Ignoring shapes.** Most matrix bugs are shape mismatches. Print `X.shape` and `w.shape` before debugging anything else.
+- **Moving with the gradient instead of against it.** The gradient points uphill. A plus sign where the minus belongs makes the loss grow every step.
+- **Guessing the learning rate.** Try a few values ten times apart (for example 0.1, 0.01, 0.001), plot the loss curves and keep the fastest one that falls smoothly.
+- **Panicking at a noisy loss curve.** With mini-batches the loss wiggles. Worry when the trend goes up or stays flat, not when one step jumps.
+- **Fitting the scaler on all the data.** Compute the mean and standard deviation on the training set only, then apply them to everything else.
+- **Using raw dot products for similarity.** Long vectors win just for being long. Use cosine similarity unless size really matters.
+- **Ignoring base rates.** Rare events plus imperfect models mean many false alarms. Always ask what share of flags are real.
+- **Reading a probability as a certainty.** A 0.8 score means likely, not definite. One in five such cases should still go the other way if the model is well calibrated.
 
 ## Practice
 
 Watch the first chapters of 3Blue1Brown's Essence of Linear Algebra, linked below, and Essence of Calculus; keep Mathematics for Machine Learning as a reference.
 
-1. **Similarity.** In Python with NumPy, compute the dot product and cosine similarity of three customer vectors and say which two are most similar.
-2. **Gradient descent.** Implement gradient descent by hand for a straight-line fit on 20 points, and plot the loss over steps for three learning rates.
-3. **Bayes.** Redo the base-rate table for a disease affecting 1 in 1,000 people with a test that is 95% accurate both ways.
+1. **Similarity.** In Python with NumPy, compute the dot product, the lengths and the cosine similarity of three customer vectors. Say which two are most similar, and whether the raw dot product agrees.
+2. **Gradient descent.** Redo the one-weight example above for four steps with learning rates 0.05, 0.2 and 0.3. Predict which one overshoots before you calculate. Then implement gradient descent for a straight-line fit on 20 points and plot the loss over steps for three learning rates.
+3. **Sigmoid and log loss.** Compute the sigmoid of the scores -3, -1, 0, 1 and 3. For an applicant who did default, compute the log loss when the model said 0.3 and when it said 0.7.
+4. **Bayes.** Redo the base-rate table for a disease affecting 1 in 1,000 people with a test that is 95% accurate both ways. What share of positive tests are real? (Hint: use 100,000 people.)
 
-**You are done when you can** explain gradient descent and the effect of the learning rate with a sketch, and why a rare condition produces mostly false positives.
+**You are done when you can** do one gradient-descent step by hand, explain the effect of the learning rate with a sketch, turn a score into a probability with the sigmoid, and say why a rare condition produces mostly false positives.

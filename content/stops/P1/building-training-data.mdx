@@ -29,9 +29,9 @@ flashcards:
   - q: "How many examples should you start with?"
     a: "About 50 to 100 excellent ones. If they clearly help, more will help more; if they do not help at all, a bigger set rarely fixes it."
   - q: "How do you tell whether more data is worth collecting?"
-    a: "Train on 25%, 50% and 100% of your set and plot the test score. A rising curve says collect more; a flat one says stop."
-  - q: "Why write a labelling guide?"
-    a: "So different people label the same case the same way. Disagreement between labellers teaches the model to be inconsistent."
+    a: "Train on 25%, 50% and 100% of your set and score each on the same test set. A curve rising by more than the noise says collect more; a flat one says improve quality."
+  - q: "Why check Cohen's kappa, not just raw agreement, in a labelling pilot?"
+    a: "Raw agreement is inflated when one label is very common. Kappa removes the agreement chance alone would give, so it shows whether the guide really makes people consistent."
   - q: "What is the risk of copying human experts' work exactly?"
     a: "Experts skip steps they find obvious, and their habits may not suit a model. Watch how they work, and write out every step."
 exercise:
@@ -39,13 +39,13 @@ exercise:
   setup: "A Hyderabad legal-tech startup wants a fine-tuned model that reads residential rental agreements (in English and Telugu) and returns a fixed summary: rent, deposit, lock-in, notice period, escalation and unusual clauses. They have 3,000 agreements but no summaries, two lawyers for two weeks, and a budget for AI help."
   questions:
     - q: "What should they do before the lawyers write 1,000 summaries?"
-      a: "Write a labelling guide with examples of tricky clauses, have both lawyers summarise the same 30 agreements, compare, and fix the guide until they mostly agree."
+      a: "Write a labelling guide with tricky clauses, have both lawyers summarise the same 30 agreements, check kappa per field, read the disagreements, and fix the guide until kappa is near 0.8."
     - q: "How should they choose which agreements to label?"
       a: "Cover the variety users will send: both languages, short and long, standard and unusual, scanned and typed. Do not just take the first 1,000 files."
     - q: "How can they move faster without losing quality?"
-      a: "Have a strong model draft each summary in the fixed format, and let the lawyers correct the drafts. Checking is faster than writing from scratch."
+      a: "Have a strong model draft each summary and let the lawyers correct it. Re-check a random sample of corrections, tag drafted examples, and read the model's terms first."
     - q: "How will they know whether to collect more data after 600 examples?"
-      a: "Fine-tune on 150, 300 and 600 examples and score each on the same untouched test set. If scores are still rising, collect more; if flat, improve quality instead."
+      a: "Fine-tune on 150, 300 and 600 and score each on the same locked test set. If scores rise by more than the noise (about 5 points here), collect more; if flat, improve quality."
 code_task:
   task: "Two people labelled the same rental-agreement clauses in a pilot. Write agreement(labels_a, labels_b), the share (0 to 1) of items they labelled the same, and disagreements(texts, labels_a, labels_b), the list of (text, label_a, label_b) for items they did not agree on. These are the cases that show where the labelling guide is unclear."
   starter: |
@@ -98,9 +98,9 @@ ask:
   - "What makes a training example high quality?"
   - "How do I write a labelling guide?"
 explain_in_interview:
-  answer: "Building a training dataset means choosing, writing, cleaning and balancing the examples a model learns from, and for fine-tuning it is most of the work. You judge it on quality, coverage and quantity. Each example should be relevant, consistent, correctly formatted, unique and allowed to be used. You write a labelling guide, test it by having two people label the same 30 items, then label a varied first set of 50 to 100. For example, a support dataset must cover the languages, lengths and kinds of request real users send. The trade-off is that more data helps only while gains continue; after that, improve quality, not quantity."
+  answer: "Building a training dataset means choosing, writing, cleaning and balancing the examples a model learns from, and for fine-tuning it is most of the work. You judge it on quality, coverage and quantity. Each example should be relevant, consistent, correctly formatted, unique and allowed to be used. You write a labelling guide, test it by having two people label the same 30 items and checking chance-corrected agreement, then label a varied first set of 50 to 100. For example, a support dataset must cover the languages, lengths and kinds of request real users send. The trade-off is that more data helps only while gains continue; after that, improve quality, not quantity."
   follow_up: "How do you know your labelling guide is good enough to scale?"
-  follow_up_answer: "Run a pilot: two people label the same 30 items, then compare. Where they disagree, fix the guide with clearer rules and examples of hard cases, and repeat until agreement is high. Only then label at scale."
+  follow_up_answer: "Run a pilot: two people label the same 30 items. Compute Cohen's kappa per field, because raw agreement is inflated on common labels. Fix the guide where they disagree and repeat until kappa is near 0.8."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -117,99 +117,151 @@ The format depends on what you are teaching:
 - **Continued pre-training:** plain text from your field, such as legal judgements.
 - **A reward model or judge:** responses with a score or a label.
 
-Every dataset is judged on three things. A useful picture is cooking:
+Every dataset is judged on three things:
 
-- **Quality** is fresh ingredients: each example is right and consistent.
-- **Coverage** is the right mix: the examples span the cases users really bring.
-- **Quantity** is enough food for the table: there are enough examples for the task.
+- **Quality:** each example is right, consistent with the others, and in the exact format you want back.
+- **Coverage:** the examples span the cases real users bring, including the rare and awkward ones.
+- **Quantity:** there are enough examples for the model to learn the pattern, and no more than the gains justify.
 
 Curation is also about removing data. If your model has a bad habit, such as adding unrequested advice to every answer, look for training examples that show that habit, take them out, and add examples that show the behaviour you want.
 
 ```flow
 title: Building a training dataset
 Define the task and the output format -> Write a labelling guide | with tricky cases
-Write a labelling guide -> Pilot: two people label the same 30 | compare
-Pilot: two people label the same 30 -> Agree well enough?
-Agree well enough? -[no]-> Fix the guide
+Write a labelling guide -> Pilot: two people label the same 30 | per-field kappa
+Pilot: two people label the same 30 -> Agree beyond chance?
+Agree beyond chance? -[no]-> Fix the guide
 Fix the guide -> Pilot: two people label the same 30
-Agree well enough? -[yes]-> Label a varied first set | 50 to 100
-Label a varied first set -> Clean: dedupe, format, mask personal data
-Clean: dedupe, format, mask personal data -> Fine-tune and test | untouched test set
-Fine-tune and test -> Still improving with more data?
-Still improving with more data? -[yes]-> Label more, same guide
-Label more, same guide -> Clean: dedupe, format, mask personal data
-Still improving with more data? -[no]-> Improve quality, not quantity
+Agree beyond chance? -[yes]-> Label a varied first set | 50 to 100
+Label a varied first set -> Clean: near-dupes, format, personal data
+Clean: near-dupes, format, personal data -> Split by template | train, validation, locked test
+Split by template -> Fine-tune and test
+Fine-tune and test -> Still improving beyond noise?
+Still improving beyond noise? -[yes]-> Label more, same guide
+Label more, same guide -> Clean: near-dupes, format, personal data
+Still improving beyond noise? -[no]-> Improve quality, not quantity
 ```
 
 ## How it works
 
-**Quality.** An example is high quality when it is:
+### Quality
+
+An example is high quality when it is:
 
 1. **Relevant** to the task you are training for.
 2. **Aligned with what the task needs.** If the task needs short answers, the examples are short; if it needs a reason with every score, they include one.
-3. **Consistent** with the other examples. Two people labelling the same case should mostly agree.
+3. **Consistent** with the other examples. Two people labelling the same case should agree, and not only by luck.
 4. **Correctly formatted**, exactly as the model should produce it, with no stray HTML or broken JSON.
-5. **Unique.** Duplicates over-weight some cases and can leak into your test set.
+5. **Unique.** Duplicates and near-duplicates over-weight some cases and can leak into your test set.
 6. **Allowed to be used**: no personal data you cannot use, and no content you have no right to train on.
 
-The evidence that quality beats volume is strong. The LIMA study fine-tuned a large model on just 1,000 carefully chosen examples and got answers people often rated as good as a leading commercial model. The team behind the Yi models found 10,000 carefully written examples beat hundreds of thousands of noisy ones.
+The evidence that quality beats volume is strong. The LIMA study fine-tuned a large model on just 1,000 carefully chosen examples and got answers people often rated as good as a leading commercial model. The team behind the Yi models fine-tuned on fewer than 10,000 examples, each polished over several rounds and checked by their own engineers, as a deliberate choice of quality over quantity.
 
-**The labelling guide.** Before anyone labels at scale, write down what a perfect output looks like, with examples of hard cases and how to handle them. Then run a pilot: two people label the same 30 items, you compare, and you fix the guide where they disagreed. Repeat until agreement is high. This is the cheapest quality step there is.
+**Formatting is a quality issue too.** Chat models expect a fixed chat template: special markers for where the system, user and assistant turns start and end. Train with exactly the template you will use when serving the model. Print one fully rendered example and read it before training: a missing end marker or a doubled system prompt is easy to spot by eye.
 
-**Coverage.** Real users are varied, so your data must be too. List the ways inputs differ, such as language, length, topic, difficulty, format (typed or scanned), and single-turn or multi-turn, and make sure each matters in the mix. Meta credited most of Llama 3's gains over earlier versions to better data quality and variety, not a new architecture. More variety is not automatically better, though: adding unrelated data can make a model worse at your task.
+### The labelling guide and agreement
 
-**Quantity.** There is no fixed number. It depends on:
+Before anyone labels at scale, write down what a perfect output looks like, with examples of hard cases and how to handle them. Then run a pilot: two people label the same 30 items, you compare, and you fix the guide where they disagreed. This is the cheapest quality step there is.
 
-- **The task.** Sorting reviews into positive and negative needs far fewer examples than answering questions about financial filings.
-- **The base model.** The closer it already is, the fewer examples it needs. With little data, start from a stronger model.
-- **The method.** LoRA and other light methods work with hundreds to a few thousand examples; full fine-tuning usually wants tens of thousands or more.
+How you compare matters. **Raw agreement**, the share of items labelled the same, flatters fields where one answer is very common. Suppose 26 of 30 rental agreements have a one-month notice period. Two lawyers who write "1 month" almost every time will agree often by luck alone.
 
-The practical approach: start with **50 to 100 excellent examples**. In most cases they produce a visible improvement. If they clearly help, more data will help more. If they do nothing, check your prompt format and settings; a bigger set rarely rescues a failed small one.
+**Cohen's kappa** corrects for this. It compares the agreement you got with the agreement chance would give, given how often each person uses each label. A kappa of 1 means perfect agreement; 0 means no better than chance. Rules to use it well:
 
-Then measure the **learning curve**: train on 25%, 50% and 100% of what you have, and score each on the same test set. Gains usually shrink as you add data. A curve still rising steeply says collect more; a flat curve says spend effort on quality instead.
+- **Compute it per field.** One overall number hides the weak field.
+- **Use it for categorical fields**, such as notice period or "lock-in present: yes or no". For free-text fields, such as a list of unusual clauses, compare item by item: did both people find the same clauses?
+- **As a rough guide**, a widely used scale from Landis and Koch (1977) calls 0.61 to 0.80 "substantial" and above 0.80 "almost perfect". It is a convention, not a law. For fields that matter, aim near 0.8 before you scale.
 
-A short script splits the data for a learning curve and checks labeller agreement:
+A short script checks agreement, finds near-duplicates and makes nested subsets for a learning curve:
 
 ```python
-import json, random
-
-def subsets(rows, fractions=(0.25, 0.5, 1.0), seed=7):
-    rows = rows[:]
-    random.Random(seed).shuffle(rows)       # same order every time, so subsets nest
-    return {f: rows[: int(len(rows) * f)] for f in fractions}
+import random, re
+from collections import Counter
 
 def agreement(labels_a, labels_b):
     """Share of items two labellers marked the same way."""
     same = sum(a == b for a, b in zip(labels_a, labels_b))
     return same / len(labels_a)
 
-train = [json.loads(line) for line in open("train.jsonl")]
-for f, part in subsets(train).items():
-    with open(f"train_{int(f * 100)}.jsonl", "w") as out:
-        out.writelines(json.dumps(r) + "\n" for r in part)
+def kappa(labels_a, labels_b):
+    """Cohen's kappa: agreement beyond what chance would give."""
+    n = len(labels_a)
+    count_a, count_b = Counter(labels_a), Counter(labels_b)
+    chance = sum(count_a[k] * count_b[k] for k in count_a) / (n * n)
+    if chance == 1:                  # both people used one single label
+        return 1.0
+    return (agreement(labels_a, labels_b) - chance) / (1 - chance)
 
-print(agreement(["late_fee", "deposit", "lock_in"], ["late_fee", "deposit", "notice"]))  # 0.67
+def similarity(text_1, text_2, k=5):
+    """Overlap of 5-word chunks, with numbers masked (Jaccard similarity)."""
+    def chunks(text):
+        words = re.sub(r"\d[\d,./-]*", "#", text.lower()).split()
+        return {" ".join(words[i:i + k]) for i in range(max(1, len(words) - k + 1))}
+    s1, s2 = chunks(text_1), chunks(text_2)
+    return len(s1 & s2) / len(s1 | s2)
+
+def subsets(rows, fractions=(0.25, 0.5, 1.0), seed=7):
+    rows = rows[:]
+    random.Random(seed).shuffle(rows)    # same order every time, so subsets nest
+    return {f: rows[: int(len(rows) * f)] for f in fractions}
+
+# Notice period in a pilot of 30 agreements: 25 + 1 + 2 + 2
+lawyer_a = ["1 month"] * 26 + ["2 months"] * 4
+lawyer_b = ["1 month"] * 25 + ["2 months"] * 1 + ["1 month"] * 2 + ["2 months"] * 2
+print(round(agreement(lawyer_a, lawyer_b), 2))   # 0.9
+print(round(kappa(lawyer_a, lawyer_b), 2))       # 0.52
 ```
 
-**Speed-ups.** People find it faster to check and correct a draft than to write from scratch, so many teams have a strong model draft each answer and experts fix it. Watch for bias: people tend to accept a fluent draft too easily, so check a random sample of corrected items yourself.
+The 90% looks fine. The kappa of 0.52 tells the truth: of the five agreements where at least one lawyer saw something other than one month, they agreed on only two. Those are exactly the cases the model most needs to get right. The same numbers come from `cohen_kappa_score` in scikit-learn.
 
-| Step | What good looks like | Common failure |
-| --- | --- | --- |
-| Labelling guide | Written rules plus worked hard cases | "Label it sensibly" |
-| Pilot | Two people, same 30 items, high agreement | Skipped to save time |
-| Coverage plan | A list of input types with target counts | Whatever files came first |
-| First set | 50 to 100 excellent, varied examples | 5,000 unchecked examples |
-| Cleaning | Deduplicated, one format, personal data masked | Test items copied into training |
-| Learning curve | Scores at 25%, 50% and 100% | One training run, no comparison |
+### Coverage
+
+Real users are varied, so your data must be too. List the ways inputs differ, such as language, length, topic, difficulty, format (typed or scanned), and single-turn or multi-turn. Set a target count for each. Meta's Llama 3 announcement put much of its weight on data: over 15 trillion tokens of pre-training text, filtered with quality classifiers, and over 10 million human-annotated examples for fine-tuning. More variety is not automatically better, though: adding unrelated data can make a model worse at your task.
+
+**Scanned inputs need their own check.** If users upload scans, the model sees text from an OCR (optical character recognition) step, with its errors. Train on that same OCR output, not on a clean retyped copy, so the model learns to cope with what it will really get. Read a sample of OCR text per language; if a script such as Telugu comes out badly, fix OCR first.
+
+### Duplicates and leaks
+
+Exact duplicates are easy to find. The real problem is **near-duplicates**: rental agreements, loan forms and support macros are mostly templates with different names and amounts. If copies of one template sit in both training and test sets, your test score measures memory, not skill.
+
+- **Mask numbers** (and names, if you can) and compare overlapping word chunks, as the `similarity` function above does. Two agreements from the same template with different names, dates and rents scored 0.67 in a quick test (the unmasked names pull it down); a different template scored 0. Start with a threshold of about 0.6, and read pairs near it to tune it.
+- **For thousands of documents**, comparing every pair gets slow. MinHash (for example, the `datasketch` library) or embedding similarity finds likely pairs quickly.
+- **Group, then split.** Put each template's documents in one group, and assign whole groups to train, validation or test. Never split one template across sets.
+- **Keep three sets.** Training data to learn from; a **validation set** to choose settings and checkpoints; and a **locked test set** you score only at the end. If you tune on the test set, its score stops being honest.
+
+### Quantity and the learning curve
+
+There is no fixed number. It depends on:
+
+- **The task.** Sorting reviews into positive and negative needs far fewer examples than answering questions about financial filings.
+- **The base model.** The closer it already is, the fewer examples it needs. With little data, start from a stronger model.
+- **The data quality.** Do not pick a number from the method alone. LIMA was a full fine-tune on only 1,000 examples; carefully chosen data mattered more than size.
+
+The practical approach: start with **50 to 100 excellent examples**. In most cases they produce a visible improvement. If they clearly help, more data will help more. If they do nothing, check your format, chat template and settings; a bigger set rarely rescues a failed small one.
+
+Then measure the **learning curve**: train on 25%, 50% and 100% of what you have, and score each on the same test set. Gains usually shrink as you add data. A curve still rising steeply says collect more; a flat curve says spend effort on quality instead.
+
+**Small test sets are noisy.** With about 120 test items and scores near 80%, one score can move by roughly 3 to 4 points just from which items happened to be in the test set. Treat differences under about 5 points as uncertain. To check, retrain with a second random seed, or bootstrap: resample whole test documents (not single fields) with replacement many times and see how much the gap moves.
+
+### Synthetic data and model drafts
+
+People find it faster to check and correct a draft than to write from scratch, so many teams have a strong model draft each answer and experts fix it. Some go further and generate whole examples, such as extra questions for rare cases. **Synthetic data** helps when real examples of a case are scarce, but it fails in predictable ways:
+
+- **Low variety.** A model asked for 1,000 examples writes the same few patterns again and again. Give it a plan: list the topics, styles and difficulty levels, and generate to fill each slot. Then run your near-duplicate check and count how many examples start with the same words.
+- **Copied errors and style.** The smaller model learns the drafter's mistakes and its habits, such as the same opening sentence every time. Have experts check a random sample, and keep real examples in the mix.
+- **Rubber-stamping.** People accept a fluent draft too easily. Re-check a random sample of corrected items.
+- **Training only on model output, round after round**, narrows what a model can produce over time. Researchers call this model collapse. Keep fresh human and real-user data in every round.
+- **Licence limits.** Read the drafting model's terms before you train on its outputs. Anthropic's commercial terms bar using its services to train competing AI models. OpenAI's terms of use bar using its output to develop models that compete with OpenAI. Whether your use counts as competing is a legal question, so check the current terms and get advice.
+
+Record where every example came from: written by a person, drafted by a model and corrected, or taken from real use. Then you can measure each source and drop one that hurts.
 
 ## A worked example
 
-A legal-tech startup in Hyderabad wants a model that reads residential rental agreements, in English and Telugu, and returns a fixed summary: rent, deposit, lock-in period, notice period, yearly increase and unusual clauses. They have 3,000 agreements, two lawyers for two weeks, and money for AI help.
+A legal-tech startup in Hyderabad wants a model that reads residential rental agreements, in English and Telugu, and returns a fixed summary: rent, deposit, lock-in period, notice period, yearly increase and unusual clauses. They have 3,000 agreements, two lawyers for two weeks, and money for AI help. All numbers below are for illustration.
 
-1. **Guide and pilot.** The lawyers write a two-page guide. On a pilot of 30 agreements they agree on 70% of fields, mostly disagreeing on what counts as "unusual". They add twelve examples of unusual clauses to the guide; the next pilot reaches 92%.
-2. **Coverage.** They pick agreements to match what users upload: 60% English and 40% Telugu, a fifth scanned, and both standard and custom formats.
-3. **Drafts plus review.** A strong model drafts each summary in the fixed format, and the lawyers correct them. They manage about 80 a day each instead of 25.
-4. **Cleaning.** Duplicate templates are removed, tenant and owner names and Aadhaar numbers are masked, and 120 agreements are locked away as the test set.
+1. **Guide and pilot.** The lawyers write a two-page guide and label the same 30 agreements. Across all fields they agree on 70%. "Unusual clauses" is worst; notice period looks fine at 90% raw agreement, but its kappa is only 0.52 (the numbers in the script above). They add twelve examples of unusual clauses and a rule for notice periods written in odd ways, such as "sixty days". On the next pilot, overall agreement is 92% and every categorical field has kappa above 0.8.
+2. **Coverage.** They pick agreements to match what users upload: 60% English and 40% Telugu, a fifth scanned, and both standard and custom formats. They check OCR output on twenty Telugu scans before labelling any.
+3. **Drafts plus review.** A strong model drafts each summary in the fixed format, and the lawyers correct them. They manage about 80 a day each instead of 25. Every week one lawyer re-checks a random 20 of the other's corrections. They have read the drafting model's terms and recorded which examples were drafted.
+4. **Cleaning and splitting.** Names, phone numbers and Aadhaar numbers are masked. Near-duplicate checks group the agreements by template. Whole groups go to training, to a validation set of 60 agreements for choosing settings, and to a locked test set of 120 agreements.
 5. **Learning curve.**
 
 | Training examples | Fields correct on 120 test agreements |
@@ -218,15 +270,18 @@ A legal-tech startup in Hyderabad wants a model that reads residential rental ag
 | 300 | 76% |
 | 600 | 81% |
 
-The numbers are for illustration. The curve is still rising, so collecting another 600 is likely worth it. Telugu scores lag English by 9 points, so the next batch leans towards Telugu agreements.
+The rise from 150 to 600 is 13 points, well beyond the noise, so the curve is real. The last step, 5 points, is near the noise level, so they retrain at 300 and 600 with a second seed. If that step holds, another 600 examples is likely worth it. Telugu scores lag English by 9 points, so the next batch leans towards Telugu agreements, starting with scanned ones.
 
 ## Common mistakes
 
 - **Labelling before writing a guide.** People disagree, and the model learns the disagreement.
+- **Trusting raw agreement on a lopsided field.** 90% can hide near-chance consistency. Check kappa per field and read the disagreements.
 - **Taking whatever data is easy to get.** Coverage gaps become blind spots in production.
 - **Believing more is always better.** A thousand noisy examples can lose to a hundred clean ones.
-- **Letting test items leak into training.** Remove duplicates before you split, and keep the test set untouched.
-- **Copying expert workflows blindly.** Experts skip steps they think are obvious. Watch how they work and write every step down.
+- **Splitting templates across train and test.** Near-copies leak, and the test score lies. Group by template, then split.
+- **Training with a different chat template from the one you serve.** The model sees markers it never learned.
+- **Generating synthetic data without a plan.** You get a thousand versions of the same ten examples.
+- **Copying expert workflows blindly.** Experts skip steps they find obvious. Watch them work and write every step down.
 - **Forgetting multi-turn cases.** If users have conversations, train on conversations, including follow-ups and corrections.
 
 ## When you do not need a training dataset
@@ -238,17 +293,17 @@ The numbers are for illustration. The curve is still rising, so collecting anoth
 ## From demo to production
 
 - **Version the data** with the guide and the cleaning script, so you can rebuild any model.
-- **Record where every example came from**: written by a person, drafted by a model, or taken from real use.
-- **Grow the set from production.** Reviewer corrections and user feedback are your best new examples.
+- **Grow the set from production.** Reviewer corrections and user feedback are your best new examples. Run the near-duplicate check against the test set every time you add data.
 - **Re-check the guide** when the product changes, so old labels do not teach outdated rules.
 - **Keep a deletion path.** If someone asks for their data to be removed, you must be able to find and drop it and retrain.
 
 ## Practice
 
 1. Pick a task you know. Write a one-page labelling guide with five hard cases.
-2. Ask a friend to label 20 items with your guide while you do the same. Measure agreement and fix the guide.
+2. Ask a friend to label 20 items with your guide while you do the same. Compute raw agreement and kappa for each field, read every disagreement, and fix the guide.
 3. Write a coverage plan: the five ways your inputs vary, and how many examples of each you would collect first.
+4. Run the `similarity` function on every pair of ten documents of one kind, such as offer letters, and find the shared templates.
 
 For more depth, chapter 8 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers data curation, quality, coverage and quantity.
 
-**You are done when you can** name the six signs of a good example, explain why a labelling pilot comes first, and use a learning curve to decide whether to collect more data.
+**You are done when you can** name the six signs of a good example, explain why kappa beats raw agreement, split a templated dataset without leaks, and use a learning curve, with its noise in mind, to decide whether to collect more data.

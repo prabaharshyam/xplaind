@@ -5,7 +5,7 @@ theme: retrieval
 title: "Query rewriting, HyDE and parent-child chunks"
 outcome: "Fix the questions plain retrieval gets wrong: rewrite vague or compound queries, search with a hypothetical answer, and return whole sections while matching small chunks."
 answer: "When plain RAG misses, rewrite vague questions, search with a hypothetical answer (HyDE), and match small chunks but return their whole parent section to the model."
-why_it_matters: "Real users ask short, vague or two-part questions, and RAG systems that work in a demo fail on them. These three techniques fix most of the remaining misses once hybrid search is in place, and interviewers love asking when each one helps."
+why_it_matters: "Real users ask short, vague, follow-up or two-part questions, and RAG systems that work in a demo fail on them. These techniques fix three common kinds of miss that hybrid search leaves, and interviewers often ask when each one helps and what it costs."
 hours: 3
 gap_tags: []
 primary_resource: weaviate-advanced-rag
@@ -19,15 +19,15 @@ check:
   question_ids: [advanced-retrieval-1, advanced-retrieval-2, advanced-retrieval-3]
 flashcards:
   - q: "What is query rewriting?"
-    a: "Using a model to turn the user's message into better search queries, such as resolving a follow-up with chat history or splitting a compound question."
+    a: "Using a model to turn the user's message into better search queries, such as resolving a follow-up with chat history, splitting a compound question into one query per part, or pulling out filters like a year."
   - q: "What is multi-query retrieval?"
     a: "Generating several phrasings of a question, searching with each and merging the results, to bridge jargon gaps."
   - q: "What is HyDE?"
-    a: "Hypothetical document embeddings: a model writes a plausible answer, and you search with that answer's embedding instead of the question's."
+    a: "Hypothetical document embeddings: a model writes a plausible answer, and you search with that answer's embedding instead of, or as well as, the question's."
   - q: "Why does HyDE help short questions?"
     a: "A short question and a formal answer passage can embed far apart. A fake answer looks like the real passage, so it lands near it."
   - q: "When does HyDE hurt?"
-    a: "When the model's guess is confidently off-topic, pulling search the wrong way, and it always adds a model call before searching."
+    a: "When the model's guess is confidently wrong, it pulls search towards the wrong passages. It also adds a model call before searching. Fusing it with a search on the original question limits the damage."
   - q: "What are parent-child chunks?"
     a: "Searching small child chunks for precise matches, then giving the model the larger parent section each came from, for context."
   - q: "What is sentence-window retrieval?"
@@ -49,7 +49,7 @@ exercise:
     - q: "Which fixes (3)?"
       a: "Parent-child chunks, so the model gets the whole sub-section, including the exception, not just the small matched chunk."
     - q: "How should (4) be handled?"
-      a: "Split the compound question into two queries, one per plan, and merge the results."
+      a: "Decompose it: split the question into two standalone queries, one per plan, search each and merge the results so both plans reach the prompt."
 code_task:
   task: "Finish two retrieval helpers. fuse(result_lists, k=60) merges the ranked id lists from several rewrites of a question with reciprocal rank fusion: each id scores 1 / (k + rank) in every list it appears in, rank starting at 1. Return the ids, best total first. parent_child(question, search_children, get_parent, k_parents=2) matches small chunks but returns whole sections: the parents of the child hits, in rank order, no repeats, at most k_parents."
   starter: |
@@ -150,7 +150,7 @@ ask:
 explain_in_interview:
   answer: "When plain RAG misses, three techniques change what you search with or what you return. Query rewriting uses a model to turn a vague or follow-up message into a full search query. HyDE has a model write a hypothetical answer and searches with that, because it looks more like the real passage than a short question does. Parent-child chunks search small chunks for precision, then give the model the whole section each came from. For example, a bank assistant rewrites 'And for senior citizens?' into a full FD interest question. Each adds cost, so add one only when your test set shows the problem it fixes."
   follow_up: "When does HyDE hurt rather than help?"
-  follow_up_answer: "When the model's guessed answer is confidently off-topic, it pulls search towards the wrong passages. It also adds a model call and delay. It helps most for short queries over formal documents, so measure it on your golden set before keeping it."
+  follow_up_answer: "When the model's guessed answer is confidently wrong, it pulls search towards the wrong passages. It also adds a model call and delay. I fuse its results with a search on the original question, route only short queries to it, and keep it only if recall rises on my golden set."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -160,48 +160,78 @@ reviewed_on: 2026-11-08
 
 Even good hybrid search fails when the query and the document do not look alike. Three techniques change what you search with or what you return:
 
-- **Query rewriting**: a model turns the user's message into better search queries.
-- **HyDE** (hypothetical document embeddings): a model writes a plausible answer, and you search with that.
+- **Query rewriting**: a model turns the user's message into better search queries. It can make a follow-up stand on its own, split a two-part question, add the documents' own words, or pull out a filter such as a year.
+- **HyDE** (hypothetical document embeddings): a model writes a plausible answer, and you search with that as well as with the question.
 - **Parent-child chunks**: you search over small chunks for precision, then give the model the larger section each came from.
 
-Each costs something, usually an extra model call or more tokens, so you add one only when your golden set shows the problem it fixes.
+None of them is free. Rewriting and HyDE add a model call before search, so the user waits longer. Parent-child adds prompt tokens. So you add one only when your golden set (your fixed list of test questions with known right passages) shows the problem it fixes, and you run it only on the queries it helps.
 
 ```flow
-User: "And for senior citizens?" -> Query rewrite with chat history | "FD interest rate for senior citizens"
-Query rewrite with chat history -> Optional HyDE for short queries | write a fake answer, embed it
-Optional HyDE for short queries -> Search small child chunks | c17, c18, c42
-Search small child chunks -> Fetch the parent sections, de-duplicate | section 3.2, section 7.1
-Fetch the parent sections, de-duplicate -> Prompt to the model | question + parent sections
+title: One request through the retrieval pipeline
+User: "And for senior citizens?" -> Rewrite with chat history | "FD interest rate for senior citizens"
+Rewrite with chat history -> Route by query type | compound, short or plain
+Route by query type -[short]-> HyDE plus original query | fuse both result lists
+Route by query type -[compound]-> One query per part | fuse the result lists
+Route by query type -[plain]-> Search small child chunks
+HyDE plus original query -> Search small child chunks
+One query per part -> Search small child chunks
+Search small child chunks -> Fetch parent sections once each | section 3.2, section 7.1
+Fetch parent sections once each -> Prompt to the model | question + parent sections
 ```
 
 This lesson follows an internal assistant at a bank in Delhi, answering staff questions from 900 pages of circulars.
 
 ## How it works
 
-**Query rewriting** handles several kinds of bad query:
+### Query rewriting
 
-- *Follow-ups.* "And for senior citizens?" means nothing alone. Rewrite it with the chat history into "Fixed deposit interest rate for senior citizens".
-- *Compound questions.* "Compare the cancellation rules for Gold and Platinum cards" becomes two queries, one per card, with results merged.
-- *Jargon gaps.* Users write "PF withdrawal"; documents say "provident fund advance". A rewrite can add synonyms, or produce three phrasings ("multi-query") and merge the results.
+Rewriting handles four kinds of bad query:
 
-A small, fast model does this well. Log the rewrites: when retrieval fails, the rewrite is often why.
+- *Follow-ups.* "And for senior citizens?" means nothing alone. Rewrite it with the last few turns into "Fixed deposit interest rate for senior citizens". This is called making a **standalone question**.
+- *Compound questions.* "Compare the cancellation rules for Gold and Platinum cards" asks two things. One search for the whole sentence usually finds the page that matches best, often only the Gold page. **Decomposition** splits it into two standalone queries, one per card, searches each and merges the results, so both cards reach the prompt.
+- *Jargon gaps.* Users write "PF withdrawal"; documents say "provident fund advance". **Multi-query** asks for three phrasings in the documents' style, searches with each and merges the results. Keyword search alone cannot bridge this gap, because the words differ.
+- *Hidden filters.* "KYC rules 2026" contains a filter, not just topic words. Circulars are superseded every year, so the 2023 version may match the words just as well. **Self-querying** asks a model to pull out structured fields, for example `year=2026` or `product="gold loan"`, and applies them as metadata filters before or during search. Give the model a fixed list of allowed fields and values, check its output against that list, and search without the filter if the check fails. A wrong filter does not give a weak result; it silently removes the right document.
 
-**HyDE.** A question is short and phrased as a question; the passage that answers it is long and phrased as a statement. Their embeddings can sit far apart. HyDE asks a model to write a short, possibly wrong, answer, embeds that, and searches with it. The fake answer looks like the real passage, so it lands near it. It helps most when queries are short and documents are formal. It hurts when the model's guess is confidently off-topic, and it adds a model call before every search.
+Decomposition and multi-query are easy to confuse. Multi-query writes different wordings of *one* question. Decomposition writes *different questions*, one per part. Sending a compound question to multi-query gives you three phrasings that all still favour the Gold page.
 
-**Parent-child chunks.** Small chunks (100 to 200 tokens) match precisely but often lack the surrounding context needed to answer: the exception two paragraphs later, the table header. Large chunks give context but match poorly. So index small "child" chunks, each storing the id of its "parent" (the section or page). Search children, then fetch and de-duplicate their parents for the prompt. A variant, sometimes called sentence-window retrieval, returns a few sentences either side of the match.
+A small, fast model does all of this well.
 
-**Cost and benefit of each technique:**
+### HyDE
 
-| Technique | Fixes | Extra cost | Route it to |
-| --- | --- | --- | --- |
-| Query rewriting | Follow-ups, compound questions, jargon gaps | One small model call | Chat turns after the first; long or compound queries |
-| Multi-query | Jargon and phrasing gaps | One call plus several searches | Queries with low top scores |
-| HyDE | Short, vague queries | One model call | Queries under about eight words |
-| Parent-child | Missing context around a precise match | More prompt tokens | All queries, once chunks are built |
+A question is short and phrased as a question; the passage that answers it is longer and phrased as a statement. Their embeddings can sit far apart. HyDE asks a model to write a short, possibly wrong, answer, embeds that, and searches with it. The fake answer uses the vocabulary and shape of the real passage, so it tends to land near it. The guess does not need correct numbers; it needs the right kind of words.
 
-Routing matters: running every technique on every query adds latency and cost for little gain on the queries that already work.
+It helps most when queries are short and documents are formal. It hurts when the guess is confidently about the wrong thing: ask about "lien" and the model may write about property liens when your circulars mean a lien on a fixed deposit. The safe default is to **search with both** the original question and the HyDE text, then merge the two ranked lists with reciprocal rank fusion (RRF: each document scores `1 / (60 + rank)` in each list it appears in, and the totals decide the order). A passage the original query finds near the top stays near the top, so a wrong guess can add noise but cannot take over the results.
 
-**Rewriting, multi-query and HyDE in code.** One small, fast model handles all three:
+### Parent-child chunks
+
+Small chunks (100 to 200 tokens) match precisely but often lack the context needed to answer: the exception two paragraphs later, the table header. Large chunks give context but match poorly, because one embedding has to stand for many ideas. So index small "child" chunks, each storing the id of its "parent" (the sub-section or page). Search the children, then fetch each parent once and put the parents in the prompt. A variant, sometimes called sentence-window retrieval, returns a few sentences either side of the matched sentence instead of a whole section.
+
+A good default: children of about 150 tokens, parents of one sub-section, two to four parents per prompt (the code below defaults to 2).
+
+### Contextual retrieval
+
+At ingestion, ask a model to write one or two sentences placing each chunk in its document ("This is from the 2026 FD rates circular, section on senior citizens"), and prepend that note before both embedding and keyword indexing. Anthropic reported that this cut failed retrievals by about half in its tests, and by about two thirds when combined with reranking. It costs one model call per chunk, but only once, at ingestion. With the full document in a cached prompt, that cost drops a lot. Re-run the notes when a document changes.
+
+### When one search is not enough
+
+Some questions need a fact you only learn from the first search. "Which branch manager approved the exception in last month's audit, and what is their sanction limit?" needs the name before the limit can be found. **Iterative retrieval** (often built as an agent) lets the model search, read, decide what is still missing, and search again, up to a fixed number of rounds. **Step-back prompting** (from a 2023 Google DeepMind paper) first asks a more general question, such as "What are the rules on sanction limits for branch managers?", and searches with both the general and the specific question. Both cost several model calls per answer, so keep them for multi-step questions your golden set shows you are failing, not for every query.
+
+### Cost and routing
+
+| Technique | Fixes | Extra work per query | Added wait (measure on your stack) | Route it to |
+| --- | --- | --- | --- | --- |
+| Standalone rewrite | Follow-ups | One small-model call | One model round trip | Chat turns after the first |
+| Decomposition | Compound questions | One call plus one search per part | One round trip; searches can run in parallel | Questions with "and", "vs", "compare" |
+| Multi-query | Jargon and phrasing gaps | One call plus several searches | One round trip; searches in parallel | Queries whose best match scores low |
+| Self-query filters | Wrong year, product or region | One call | One round trip | Queries that name a year, product or place |
+| HyDE plus original | Short, vague queries | One call plus a second search | One round trip, generating up to about 150 tokens | Queries under about eight words |
+| Parent-child | Missing context around a match | More prompt tokens | Longer prompt, slightly slower answer | All queries, once chunks are built |
+
+A model call before search adds a full round trip to every request it runs on. Set a budget in milliseconds for everything before search, time each step in your own logs, and route so that most queries stay inside it. Two habits keep the wait down: start the search on the original query while the HyDE text is being written, and run the searches for each part or phrasing in parallel.
+
+### The router in code
+
+One small, fast model handles rewriting, decomposition and HyDE. The router checks for compound questions **before** the short-query branch, because "Gold vs Platinum data?" is both short and compound, and HyDE would not split it.
 
 ```python
 import anthropic
@@ -216,35 +246,46 @@ def ask(prompt, max_tokens=200):
 
 def standalone(question, last_turns):
     history = "\n".join(f"{t['role']}: {t['text']}" for t in last_turns[-4:])
-    return ask(f"Rewrite the last question so it makes sense on its own. Reply with the question only.\n\n"
-               f"{history}\nuser: {question}")
+    return ask("Rewrite the last question so it makes sense on its own. "
+               f"Reply with the question only.\n\n{history}\nuser: {question}")
 
-def variants(question, n=3):
+def decompose(question):
+    text = ask("Split this into separate standalone search questions, one per line. "
+               f"If it asks only one thing, return it unchanged.\n\n{question}")
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+def variants(question, n=3):                      # multi-query: use when the best match scores low
     text = ask(f"Write {n} different ways a bank's policy documents might phrase this question. "
                f"One per line, no numbering.\n\n{question}")
-    return [question] + [l for l in text.splitlines() if l.strip()][:n]
+    return [question] + [line for line in text.splitlines() if line.strip()][:n]
 
 def hyde(question):
     return ask(f"Write a short, formal policy paragraph that would answer: {question}", max_tokens=150)
 
+COMPOUND = (" and ", " vs ", " versus ", "compare", "difference between")
+
 def route(question, history, search):
+    """search(text) returns a ranked list of chunk ids. Returns (ids, route name, queries used)."""
     q = standalone(question, history) if history else question
-    if len(q.split()) < 8:
-        return search(hyde(q))                     # short and vague: search with a fake answer
-    if " and " in q or " vs " in q or "compare" in q.lower():
-        results = [search(v) for v in variants(q)]
-        return fuse(results)                       # reciprocal rank fusion, as in the RAG lesson
-    return search(q)
+    if any(w in f" {q.lower()} " for w in COMPOUND):
+        parts = decompose(q)                       # "terms and conditions" comes back as one part
+        if len(parts) > 1:
+            return fuse([search(p) for p in parts]), "decompose", parts
+    if len(q.split()) < 8:                         # short: original query plus a fake answer
+        return fuse([search(q), search(hyde(q))]), "hyde+original", [q]
+    return search(q), "plain", [q]
 ```
 
-Log the original question, each rewrite and which route ran. When an answer goes wrong, the rewrite is often the cause.
+`fuse` is the reciprocal rank fusion function from the "Write the code" task below. The word test for compound questions is crude on purpose: it only decides whether to ask the model, and `decompose` returns a single line when there is nothing to split, so "Do terms and conditions apply to NRI accounts?" still goes to plain search. Return the route name and the queries, and log them with the original question and the retrieved ids. When an answer goes wrong, a bad rewrite is often the cause, and it looks exactly like a retrieval failure unless you logged it.
 
-**Parent-child in code.** Store children with a `parent_id`, search children, return parents once each:
+### Parent-child in code
+
+Store children with a `parent_id`, search the children, return each parent once:
 
 ```python
-def parent_child(question, search_children, get_parent, k_children=12, k_parents=4):
+def parent_child(question, search_children, get_parent, k_parents=2):
     seen, parents = set(), []
-    for child in search_children(question, k=k_children):
+    for child in search_children(question):
         if child["parent_id"] not in seen:
             seen.add(child["parent_id"])
             parents.append(get_parent(child["parent_id"]))
@@ -253,35 +294,39 @@ def parent_child(question, search_children, get_parent, k_children=12, k_parents
     return parents
 ```
 
-**Contextual retrieval.** At ingestion, ask a model to write one or two sentences placing each chunk in its document ("This is from the 2026 FD rates circular, section on senior citizens"), and prepend it before both embedding and keyword indexing. Anthropic reported this cut failed retrievals by about half in its tests, and by about two thirds combined with reranking. It costs one call per chunk, once; with the full document in a cached prompt, that cost drops a lot.
-
-**Measure each technique on its own target.** Report recall separately for follow-ups, short queries and compound queries, with the technique on and off. Keep a technique only for the query types where it clearly helps.
+Search more children than the parents you need (for example 12 children for 2 to 4 parents), because several top children often share one parent.
 
 ## A worked example
 
-A Delhi bank's internal assistant answers staff questions about 900 pages of circulars. The golden set shows three failure clusters.
+A Delhi bank's internal assistant answers staff questions about 900 pages of circulars. Suppose its golden set of 200 questions shows four failure clusters. The figures below are illustrative, to show how you would record the results, not measured outcomes you should expect.
 
-*Follow-ups fail.* "What about NRIs?" after a question on home loan prepayment retrieves NRI account rules. You add a rewrite step using the last two turns: the query becomes "home loan prepayment charges for NRI borrowers". Recall at 5 on follow-up questions rises from 41% to 83%.
+*Follow-ups fail.* "What about NRIs?" after a question on home loan prepayment retrieves NRI account rules. You add a standalone rewrite using the last two turns: the query becomes "home loan prepayment charges for NRI borrowers". Suppose recall at 5 (how often the right passage is in the top five) on follow-ups rises from 41% to 83%.
 
-*Short questions fail.* "KYC refresh period?" matches pages that mention KYC in passing. HyDE generates: "Customers classified as high risk must update KYC every two years, medium risk every eight years and low risk every ten years." Its embedding lands next to the actual periodic-update clause. Recall at 5 on short queries goes from 58% to 74%. On long, specific questions HyDE made no difference, so you route only queries under eight words through it.
+*Short questions fail.* "KYC refresh period?" matches pages that mention KYC in passing. HyDE generates: "Customers classified as high risk must update KYC every two years, medium risk every eight years and low risk every ten years." Its embedding lands next to the real periodic-update clause, and fusing with the original query keeps the pages that query already found. Suppose recall at 5 on short queries goes from 58% to 74%, while on long, specific questions HyDE makes no difference. You route only queries under eight words through it.
 
-*Answers miss exceptions.* The right 150-token chunk is found, but the exception for priority-sector loans sits in the next paragraph, so answers are wrong. Switching to parent-child (children of 150 tokens, parents of one sub-section) fixes 9 of 11 such cases at the cost of about 40% more prompt tokens.
+*Old circulars win.* "Gold loan LTV 2026" returns the 2024 circular, which uses the same words. A self-query step extracts `year=2026` and filters on the circular's year field. Staff now get the current rule; when the year is missing or invalid, the filter is skipped.
 
-| Failure cluster | Fix | Recall at 5 before | After |
+*Answers miss exceptions.* The right 150-token chunk is found, but the exception for priority-sector loans sits in the next paragraph. Switching to parent-child (children of 150 tokens, parents of one sub-section) fixes 9 of 11 such cases, at the cost of about 40% more prompt tokens.
+
+| Failure cluster | Fix | Before | After (illustrative) |
 | --- | --- | --- | --- |
-| Follow-up questions | Rewrite with the last two turns | 41% | 83% |
-| Short questions | HyDE for queries under eight words | 58% | 74% |
-| Missed exceptions | Parent-child chunks | 11 of 11 failing | 2 of 11 failing |
+| Follow-up questions | Standalone rewrite with the last two turns | Recall at 5: 41% | 83% |
+| Short questions | HyDE fused with the original, under eight words | Recall at 5: 58% | 74% |
+| Superseded circulars | Self-query year filter | Old circular ranked first | Current circular first |
+| Missed exceptions | Parent-child chunks | 11 of 11 wrong | 2 of 11 wrong |
+
+Each fix was added alone, measured on its own cluster, and kept because it helped there. The last step is to check the whole golden set again, so a fix for one cluster has not hurt another.
 
 ## Common mistakes
 
-- **Adding everything at once.** You cannot tell which change helped. Add one, measure, keep or drop.
+- **Adding everything at once, for every query.** You cannot tell which change helped, and you pay every extra call on queries that already worked. Add one, measure, keep or drop, and route by query type.
 - **Rewriting without the conversation.** A follow-up rewritten alone is still meaningless.
-- **Trusting HyDE's text.** The hypothetical answer is only a search key. Never show it to the user or let it into the final prompt.
+- **Using multi-query for compound questions.** New wordings of the whole question still favour one part. Decompose instead.
+- **Searching with HyDE text alone.** A confidently wrong guess then decides the results. Fuse it with the original query.
+- **Showing HyDE text to anyone.** The hypothetical answer is only a search key. Never show it to the user or put it in the final prompt.
+- **Trusting extracted filters blindly.** An invalid year or product name removes the right document without any error. Validate, and fall back to no filter.
 - **Huge parents.** Returning whole 20-page documents blows the context budget and buries the answer. Parents should be sections, not files.
-- **Ignoring latency.** Two extra model calls before retrieval can double response time. Use a small model and measure.
-- **Not logging rewrites.** A bad rewrite looks like a retrieval failure.
-- **Turning on every technique for every query.** Route by query type and measure.
+- **Ignoring latency.** Two model calls in a row before retrieval can double response time. Use a small model, run searches in parallel and time each step.
 
 ## When basic retrieval is enough
 
@@ -292,20 +337,21 @@ A Delhi bank's internal assistant answers staff questions about 900 pages of cir
 ## From demo to production
 
 - **Log the original query, rewrites, route and retrieved ids** for every request.
-- **Measure recall per query type** with each technique on and off.
-- **Cache rewrites and HyDE outputs** for repeated questions.
+- **Measure recall per query type** with each technique on and off, and re-check the whole golden set after each change.
+- **Cache rewrites and HyDE outputs.** Key a standalone rewrite on the question plus the last turns it used, because "And for NRIs?" means something different in each conversation. Key HyDE text and decompositions on the rewritten question alone.
 - **Re-run contextual chunk notes** when documents change.
-- **Budget the extra calls** in latency and cost per request.
+- **Budget the extra calls** in milliseconds and tokens per request, and alert when the time before search goes over budget.
 
 ## Practice
 
 Read Weaviate's advanced RAG guide and the HyDE paper's abstract and first figure.
 
-1. Add a query-rewrite step to your RAG app that uses the last two turns. Test it on five follow-up questions.
-2. Implement HyDE behind a switch and compare recall at 5 on your short and long questions separately.
-3. Re-index with 150-token children pointing to section-sized parents, and compare answer correctness on ten questions that need nearby context.
-4. Add contextual notes to 50 chunks and compare recall at 5 with and without them on your golden set.
+1. Add a standalone-rewrite step to your RAG app that uses the last two turns. Test it on five follow-up questions.
+2. Implement HyDE behind a switch, fused with the original query. Compare recall at 5 on your short and long questions separately.
+3. Write five compound questions. Compare recall with multi-query against decomposition, counting a question as found only if every part's passage is in the top 10.
+4. Re-index with 150-token children pointing to section-sized parents, and compare answer correctness on ten questions that need nearby context.
+5. Add contextual notes to 50 chunks and compare recall at 5 with and without them on your golden set.
 
 For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers query rewriting, contextual retrieval and retrieval optimisation.
 
-**You are done when you can** say, from your own measurements, which technique fixed which kind of question and what each cost in latency or tokens.
+**You are done when you can** say, from your own measurements, which technique fixed which kind of question and what each cost in milliseconds or tokens.

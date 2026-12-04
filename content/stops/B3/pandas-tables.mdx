@@ -20,18 +20,18 @@ check:
 flashcards:
   - q: "What is a DataFrame?"
     a: "pandas' table object: rows and named columns, like a spreadsheet you control with code."
-  - q: "What do head, info and describe show?"
-    a: "head shows the first rows, info shows columns, types and missing values, and describe gives quick statistics for number columns."
+  - q: "How do you change values only in some rows?"
+    a: "Use one .loc call with rows and column together, such as df.loc[df['city'] == 'Pune', 'sales'] = 0. Chained df[mask]['sales'] = 0 changes a copy, not df."
   - q: "How do you filter rows on two conditions?"
     a: "Use & or | with brackets around each condition, such as df[(df['city'] == 'Pune') & (df['sales'] > 5000)]."
   - q: "What is NaN?"
-    a: "'Not a number': how pandas marks a missing or unreadable value. Find them with df.isna().sum()."
+    a: "'Not a number': how pandas marks a missing or unreadable value. sum() and mean() skip NaN silently, so count them first with df.isna().sum()."
   - q: "Why might a sales column fail to sum?"
-    a: "It was read as text, for example because of commas like '1,250'. Remove commas and convert with pd.to_numeric."
+    a: "It was read as text, for example because of commas like '1,250'. Use pd.to_numeric(df['amount'].astype(str).str.replace(',', ''), errors='coerce')."
   - q: "What does groupby do?"
     a: "Splits rows into groups by one or more columns, then summarises each group, such as total sales per city."
   - q: "What does a left merge keep?"
-    a: "Every row of the left table, adding matching columns from the right and leaving blanks where there is no match."
+    a: "Every row of the left table, with blanks where there is no match. If a key appears twice in the right table, rows multiply; validate='many_to_one' catches this."
   - q: "How should you read Indian dates like 05/11/2026?"
     a: "With dayfirst=True or an explicit format, so it means 5 November, not 11 May."
 exercise:
@@ -39,15 +39,15 @@ exercise:
   setup: "A chain of four bakeries in Kolkata exports October sales to sales.csv with columns date (like 05/10/2026), store, item, category, qty and amount (text like '1,250'). The owner asks: (1) total sales per store, (2) the top 3 items in the 'Cakes' category by amount, (3) how many rows have unreadable amounts, (4) daily totals for the Park Street store."
   questions:
     - q: "What must you do to the amount column before any totals?"
-      a: "df['amount'] = pd.to_numeric(df['amount'].str.replace(',', ''), errors='coerce'), so text becomes numbers and bad values become NaN."
+      a: "df['amount'] = pd.to_numeric(df['amount'].astype(str).str.replace(',', ''), errors='coerce'), so text becomes numbers and unreadable values become NaN."
     - q: "Write the code for question (1)."
       a: "df.groupby('store')['amount'].sum().sort_values(ascending=False)"
     - q: "Write the code for question (3)."
-      a: "df['amount'].isna().sum(), after the conversion with errors='coerce'."
+      a: "Save was_blank = df['amount'].isna() before converting; afterwards (df['amount'].isna() & ~was_blank).sum() counts only the unreadable ones."
     - q: "What must you do to the date column for question (4)?"
       a: "Convert it with pd.to_datetime(df['date'], dayfirst=True), filter to Park Street, then group by date and sum the amount."
 code_task:
-  task: "Clean the sales table. Make df[\"amount\"] numbers: remove the commas and use pd.to_numeric with errors=\"coerce\", so \"NA\" becomes NaN. Set bad_rows to the number of unreadable amounts, and by_store to the total amount per store, largest first."
+  task: "Clean the sales table. Make df[\"amount\"] numbers: turn it into text with .astype(str), remove the commas and use pd.to_numeric with errors=\"coerce\", so \"NA\" becomes NaN. Set bad_rows to the number of unreadable amounts, and by_store to the total amount per store, largest first."
   starter: |
     import pandas as pd
 
@@ -57,7 +57,7 @@ code_task:
         "amount": ["1,250", "40", "2,100", "NA", "1,250", "650"],
     })
 
-    # 1. Make df["amount"] numbers: remove the commas, then pd.to_numeric(..., errors="coerce")
+    # 1. Make df["amount"] numbers: .astype(str), remove the commas, then pd.to_numeric(..., errors="coerce")
     # 2. Count the amounts that could not be read
     bad_rows = 0
     # 3. Total amount per store, sorted from largest to smallest
@@ -80,7 +80,7 @@ code_task:
         "amount": ["1,250", "40", "2,100", "NA", "1,250", "650"],
     })
 
-    df["amount"] = pd.to_numeric(df["amount"].str.replace(",", ""), errors="coerce")
+    df["amount"] = pd.to_numeric(df["amount"].astype(str).str.replace(",", ""), errors="coerce")
     bad_rows = int(df["amount"].isna().sum())
     by_store = df.groupby("store")["amount"].sum().sort_values(ascending=False)
 
@@ -93,7 +93,7 @@ ask:
 explain_in_interview:
   answer: "pandas is the Python library for working with tables. You load a CSV or Excel file into a DataFrame, which has named columns and rows, like a spreadsheet you control with code. Then you clean it, select columns, filter rows, group and summarise, sort and save the result. For example, a pharmacy chain in Coimbatore can turn a 40,000-row monthly sales export into sales per store in a few lines, and rerun it next month with one command. The limit is memory: pandas loads the whole table into RAM, so very large data needs a database or another tool."
   follow_up: "How do you deal with missing or badly typed values in a DataFrame?"
-  follow_up_answer: "First look with df.info() and df.isna().sum() to see which columns have NaN or were read as text. Then decide per column: drop the rows, fill a sensible value, or clean and convert, for example removing commas and using pd.to_numeric."
+  follow_up_answer: "First look with df.info() and df.isna().sum() to see which columns have NaN or were read as text. Then decide per column: drop the rows, fill a sensible value, or clean and convert with pd.to_numeric(errors='coerce'), counting how many new NaNs that creates."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-10-27
@@ -101,9 +101,9 @@ reviewed_on: 2026-10-27
 
 ## What it is
 
-Most data in business lives in tables: sales exports, customer lists, attendance sheets, survey results. **pandas** is the Python library for working with tables. Its main object, the **DataFrame**, holds rows and named columns, like a spreadsheet you control with code.
+Most data in business lives in tables: sales exports, customer lists, attendance sheets, survey results. **pandas** is the Python library for working with tables. Its main object, the **DataFrame**, holds rows and named columns, like a spreadsheet you control with code. A single column on its own is a **Series**.
 
-**DataFrame: df.** Columns have names; rows have an index.
+**DataFrame: df.** Columns have names; rows have an index (a label for each row, 0, 1, 2 and so on by default).
 
 | index | date | store | item | amount |
 |---|---|---|---|---|
@@ -111,13 +111,37 @@ Most data in business lives in tables: sales exports, customer lists, attendance
 | 1 | 2026-10-01 | Gandhipuram | Paracetamol | 40.0 |
 | 2 | 2026-10-02 | RS Puram | Insulin pen | 2100.0 |
 
-With a few lines you can load a CSV or Excel file, clean it, filter rows, group and summarise, join tables and save the result. Unlike a spreadsheet, the steps are written down, so next month's report is one command, not a day of clicking.
+With a few lines you can load a CSV or Excel file, clean it, filter rows, group and summarise, join tables and save the result. Unlike a spreadsheet, the steps are written down. Next month's report is one command, not a day of clicking, and anyone can read the script to see exactly how a number was made.
 
-For AI work, pandas is how you prepare training data, inspect model outputs and build evaluation reports.
+For AI work, pandas is how you prepare training data, inspect model outputs and build evaluation reports. A wrong join or an unnoticed blank column in that work produces a wrong model or a wrong score, so the habits in this lesson matter as much as the syntax.
 
-This lesson follows Lakshmi, who manages five pharmacies in Coimbatore, as she turns a monthly 40,000-row export into answers in seconds. By the end you will load a messy CSV, clean it and produce a grouped summary you can rerun.
+### If you see older tutorials
+
+pandas 3.0 was released on 21 January 2026. Two changes affect beginners:
+
+- **Copy-on-write is always on.** Any result of selecting or filtering behaves as a copy. Code from older tutorials that changes values in two steps, such as `df[df["city"] == "Pune"]["sales"] = 0`, now never changes `df`. The safe way, `.loc`, is shown below.
+- **Text columns have their own type.** `df.info()` now shows text columns as `str`, where older versions showed `object`.
+
+Check your version with `pd.__version__`. pandas 2 shows a `SettingWithCopyWarning` instead, and there the two-step change sometimes works and sometimes does not, which is worse.
+
+This lesson follows Lakshmi, who manages five pharmacies in Coimbatore, as she turns a monthly 40,000-row export into answers she can trust. By the end you will load a messy CSV, clean it and produce a grouped summary you can rerun.
 
 ## How it works
+
+The work almost always follows the same order. Skipping the "look" and "check" steps is where most wrong reports come from.
+
+```flow
+title: The pandas loop
+dir: LR
+Load -> Look
+Look | info, value_counts, isna
+Look -> Clean
+Clean -> Group and join
+Group and join -> Check
+Check | row counts and totals
+Check -[numbers look wrong]-> Look
+Check -[numbers agree]-> Save
+```
 
 ### Load and look
 
@@ -125,51 +149,97 @@ This lesson follows Lakshmi, who manages five pharmacies in Coimbatore, as she t
 import pandas as pd
 
 df = pd.read_csv("sales.csv")
+df.shape            # (rows, columns)
 df.head()           # first five rows
 df.info()           # columns, types, missing values
 df.describe()       # quick statistics for number columns
+df["store"].value_counts()   # how often each value appears
 ```
 
-Always look before you calculate. `info()` tells you if a column you expected to be numbers was read as text.
+Always look before you calculate. `info()` tells you if a column you expected to be numbers was read as text. `value_counts()` on a text column shows spelling variants and stray spaces, such as "RS Puram" and "RS Puram " counted as two different stores.
 
-### Select columns and filter rows
+### Select columns and rows
 
 ```python
-df["city"]                                        # one column
+df["city"]                                        # one column (a Series)
 df[["city", "sales"]]                             # several columns
 df[df["age"] > 30]                                # rows where age is above 30
 df[(df["city"] == "Pune") & (df["sales"] > 5000)] # two conditions
+df.loc[df["city"] == "Pune", ["date", "sales"]]   # rows by condition, columns by name
+df.iloc[0:5, 0:2]                                 # rows and columns by position
 ```
 
-Use `&` for "and" and `|` for "or", with brackets around each condition. Plain `and` and `or` do not work here.
+Use `&` for "and" and `|` for "or", with brackets around each condition. Plain `and` and `or` raise an error here, because pandas compares a whole column at once.
+
+**loc** selects by labels and conditions. **iloc** selects by position, like counting rows and columns from 0. Use `loc` for almost everything; use `iloc` when you really mean "the first five rows".
+
+**Changing values safely.** To change some values, use one `.loc` call with both the rows and the column:
+
+```python
+df.loc[df["city"] == "Pune", "sales"] = 0         # works
+df[df["city"] == "Pune"]["sales"] = 0             # does nothing to df
+```
+
+The second line first makes a filtered copy, then changes the copy. In pandas 3 it always fails and prints a `ChainedAssignmentError` warning (pandas 2 prints a `SettingWithCopyWarning`). If you saw that warning, look for two square-bracket steps on the left of an `=`.
 
 ### Missing values
 
-Empty or unreadable cells appear as **NaN** ("not a number"). Find them with `df.isna().sum()`. Then decide deliberately: fill them with `fillna`, drop the rows with `dropna`, or flag them for someone to check.
+Empty or unreadable cells appear as **NaN** ("not a number"). Find them with `df.isna().sum()`. Then decide deliberately, column by column:
+
+| Choice | When it fits | Risk |
+| --- | --- | --- |
+| Drop the rows (`dropna`) | Few rows, missing at random | Silent bias if one store or month loses more rows |
+| Fill a value (`fillna`) | A real default exists, such as 0 returns | A made-up 0 lowers averages |
+| Flag and report | The value matters and someone can fix it | Slower, but honest |
+
+`sum()` and `mean()` skip NaN without a warning. A total can look fine while hundreds of rows are missing from it, which is why you always print the count.
 
 ### Fix types
 
 | Problem | Fix |
 | --- | --- |
-| Amounts like "1,250" read as text | `pd.to_numeric(df["amount"].str.replace(",", ""), errors="coerce")` |
+| Amounts like "1,250" read as text | `pd.to_numeric(df["amount"].astype(str).str.replace(",", ""), errors="coerce")` |
 | Dates like 05/11/2026 | `pd.to_datetime(df["date"], dayfirst=True)` |
 | Item codes losing leading zeros | `pd.read_csv(..., dtype={"item_code": str})` |
 
-`errors="coerce"` turns anything unreadable into NaN instead of crashing, so you can count and report bad rows.
+`errors="coerce"` turns anything unreadable into NaN instead of crashing, so you can count and report bad rows. Two gotchas:
+
+- **`.astype(str)` first.** If one month's file has no commas, pandas reads the column as numbers, and `.str` raises an `AttributeError`. Turning the column into text first makes the same line work every month.
+- **`coerce` hides typos.** A typo like "12O0" (letter O) silently becomes NaN and drops out of every total. Count missing values before and after the conversion, and look at the new ones.
+
+`read_csv` already treats common markers such as empty cells, "NA" and "N/A" as missing. So a value like "ERR" from a faulty till is what `coerce` catches.
+
+### Five cleaning moves
+
+| Move | What it fixes |
+| --- | --- |
+| `df["store"].value_counts()` | Shows odd spellings and rare categories |
+| `df["store"].str.strip().str.lower()` | Stray spaces and mixed case in text keys |
+| `df.drop_duplicates(subset=["bill_no", "line_no"])` | Rows exported twice |
+| `df.rename(columns={"Amt": "amount"})` | Messy column names |
+| `.reset_index()` after `groupby` | Turns the group labels back into a normal column |
+
+Give `drop_duplicates` a `subset` of columns that identify a row, such as bill and line number. Without it, two real sales of the same item at the same price on the same day look identical and one is deleted.
 
 ### New columns
 
 ```python
-df["gst"] = df["sales"] * 0.18
+df["unit_price"] = df["amount"] / df["qty"]
 df["month"] = pd.to_datetime(df["date"], dayfirst=True).dt.month
 ```
 
 ### Group and summarise
 
 ```python
-df.groupby("city")["sales"].sum()                                # total per city
-df.groupby(["city", "month"])["sales"].agg(["sum", "mean", "count"])
+df.groupby("city")["sales"].sum()                    # total per city
+summary = (df.groupby(["city", "month"])
+             .agg(total=("sales", "sum"),
+                  orders=("order_id", "nunique"),
+                  avg_bill=("sales", "mean"))
+             .reset_index())
 ```
+
+`groupby` splits the rows into groups, applies a calculation to each, and combines the results. **Named aggregation** (`total=("sales", "sum")`) gives each result a clear column name. `reset_index()` turns the group labels back into ordinary columns, which you need before merging or saving.
 
 ```flow
 All rows -[split by city]-> Pune rows
@@ -180,26 +250,17 @@ Nagpur rows -[sum()]-> Nagpur: 3.1 lakh
 Nashik rows -[sum()]-> Nashik: 2.7 lakh
 ```
 
-### Sort and save
+### Sort, reshape and save
 
 ```python
 df.sort_values("sales", ascending=False).head(10)
+df.pivot_table(index="store", columns="month", values="amount", aggfunc="sum")
 df.to_csv("clean_sales.csv", index=False)
 ```
 
-### Reshape with pivot tables
-
-Spreadsheet users love pivot tables, and pandas has them too:
-
-```python
-df.pivot_table(index="store", columns="month", values="amount", aggfunc="sum")
-```
-
-This gives one row per store and one column per month, with totals in each cell. It is often the clearest way to show a trend to a manager. Add `margins=True` for row and column totals.
+A pivot table gives one row per store and one column per month, with totals in each cell. It is often the clearest way to show a trend to a manager. Add `margins=True` for row and column totals.
 
 ### Work with dates
-
-Once a column is a real date, pandas can do a lot with it:
 
 ```python
 df["date"] = pd.to_datetime(df["date"], dayfirst=True)
@@ -212,7 +273,7 @@ weekly = df.set_index("date").resample("W")["amount"].sum()
 ### Join tables
 
 ```python
-pd.merge(orders, customers, on="customer_id", how="left")
+pd.merge(orders, customers, on="customer_id", how="left", validate="many_to_one")
 ```
 
 | `how=` | Keeps |
@@ -221,56 +282,108 @@ pd.merge(orders, customers, on="customer_id", how="left")
 | `"left"` | Every row of the left table, with blanks where there is no match |
 | `"outer"` | Every row of both tables |
 
-Inner joins can drop rows silently. Check row counts before and after merging.
+Joins fail in two opposite ways:
+
+- **Rows disappear.** An inner join drops orders whose customer is missing from the customers table.
+- **Rows multiply.** If a customer appears twice in the customers table, each of their orders appears twice after the merge, and totals inflate.
+
+`validate="many_to_one"` tells pandas "many orders, but each customer once" and raises a `MergeError` if that is not true. Print `len()` before and after every merge as well. A left merge should return exactly as many rows as the left table.
+
+### When the file is too big
+
+pandas loads the whole table into memory (RAM). A file that is a large share of your laptop's memory will be slow or crash. First load only what you need with `usecols=["date", "store", "amount"]`. If that is not enough, read in pieces with `chunksize=` and add up each piece. For data that is regularly bigger than memory, move to a database or a tool built for it, such as DuckDB or Polars.
 
 ## A worked example
 
-Lakshmi manages a chain of five pharmacies in Coimbatore. Each month she receives a sales export of about 40,000 rows and used to spend a day summarising it in a spreadsheet.
+Lakshmi manages a chain of five pharmacies in Coimbatore. Each month she receives a sales export of about 40,000 rows with columns `bill_no`, `line_no`, `date`, `store`, `item`, `category`, `qty` and `amount`. She used to spend a day summarising it in a spreadsheet. The owner asks one question this month: are diabetes-care sales different across the stores, and should stock move?
+
+**Step 1: look.**
 
 ```python
+import pandas as pd
+
 df = pd.read_csv("sales_oct.csv")
-df["amount"] = pd.to_numeric(df["amount"].str.replace(",", ""), errors="coerce")
-print(df["amount"].isna().sum(), "rows with unreadable amounts")
-
-by_store = df.groupby("store")["amount"].sum().sort_values(ascending=False)
-print(by_store)
-
-top_items = (df[df["category"] == "Diabetes care"]
-             .groupby("item")["amount"].sum()
-             .sort_values(ascending=False).head(5))
-print(top_items)
+print(len(df), "rows")
+print(df["store"].value_counts())
 ```
 
-**What she learns:**
+The count shows six stores, not five: "RS Puram" and "RS Puram " (with a trailing space) are counted separately. Grouped as they are, RS Puram's sales would be split in two.
 
-| Question | Answer |
-| --- | --- |
-| Rows with unreadable amounts | 37, all "NA" from one till's error; reported to that store |
-| Highest-selling store | RS Puram |
-| Diabetes-care sales at RS Puram compared with the others | About 40% higher |
-| Top diabetes-care item | Glucometer strips |
+**Step 2: clean.**
 
-The 40% gap leads her to move stock of diabetes-care products between stores, so the other branches stop running out while RS Puram stops overstocking. The analysis that took her a day now runs in seconds each month, and because the steps are in code, November's report is the same script with a new file name.
+```python
+df["store"] = df["store"].str.strip()
+df = df.drop_duplicates(subset=["store", "bill_no", "line_no"])
+print(len(df), "rows after removing repeated bill lines")
+
+was_blank = df["amount"].isna()
+df["amount"] = pd.to_numeric(df["amount"].astype(str).str.replace(",", ""), errors="coerce")
+bad = df["amount"].isna() & ~was_blank
+print(bad.sum(), "amounts could not be read")
+print(df.loc[bad, "store"].value_counts())
+```
+
+Bill numbers restart at each store, so the store is part of the subset. The `bad` mask counts only values that were present but unreadable, such as "ERR", and the last line shows which store they came from.
+
+**Step 3: answer the question.**
+
+```python
+diab = df[df["category"] == "Diabetes care"]
+by_store = (diab.groupby("store")
+                .agg(sales=("amount", "sum"), bills=("bill_no", "nunique"))
+                .reset_index())
+
+stock = pd.read_csv("stockouts_oct.csv")    # store, item, days_out
+strips = stock.loc[stock["item"] == "Test strips", ["store", "days_out"]]
+report = pd.merge(by_store, strips, on="store", how="left", validate="one_to_one")
+print(report.sort_values("sales", ascending=False))
+```
+
+Sales alone cannot show whether a store is running out of stock, so she joins a second table: the number of days each store had no test strips on the shelf in October. `validate="one_to_one"` guards against a store appearing twice in either table.
+
+**What she learns.** The figures below are an illustration of what such a run might show, not real data:
+
+| Store | Diabetes-care sales | Days without test strips |
+| --- | --- | --- |
+| RS Puram | ₹4.9 lakh | 0 |
+| Gandhipuram | ₹3.6 lakh | 6 |
+| Saibaba Colony | ₹3.5 lakh | 4 |
+| Singanallur | ₹3.5 lakh | 7 |
+| Peelamedu | ₹3.4 lakh | 9 |
+
+The other four stores average ₹3.5 lakh, so RS Puram is about 40% higher (4.9 ÷ 3.5 = 1.4). On its own that could mean RS Puram simply has more diabetic customers. The stock-out column changes the picture: the stores with lower sales also spent days with empty shelves, so part of the gap is likely lost sales, not lower demand.
+
+Her decision follows from both columns. She raises the reorder level for test strips at the four other stores, and she reruns the same script in November to see whether their sales rise as stock-out days fall. Because every step is code, November's report is the same script with a new file name, and the checks run every time.
 
 ### Check your work
 
-Before you send numbers to anyone, check them. Compare the grand total with the total in the source system. Count rows before and after every filter and merge, and explain any change. Look at the five largest and five smallest values for mistakes, such as a price entered in paise instead of rupees. And recompute one number by hand. These checks take a few minutes and save you from the embarrassment of a wrong report reaching the owner.
+Before you send numbers to anyone, check them:
+
+- **Grand total.** Compare it with the total in the billing system.
+- **Row counts.** Count rows before and after every filter, de-duplication and merge, and explain every change.
+- **Extremes.** Look at the five largest and five smallest values, for example a price entered in paise instead of rupees.
+- **One by hand.** Recompute one number, such as one store's total for one day, by hand.
+
+These checks take a few minutes and catch most errors before a wrong report reaches the owner.
 
 ## Common mistakes
 
-- **Not checking types.** Numbers read as text, because of commas, cannot be summed. Convert them.
-- **Ignoring missing values.** Decide whether to fill, drop or flag them, and say which.
-- **Wrong date order.** Indian dates are day first; use `dayfirst=True` or an explicit format.
-- **Using `and` instead of `&` in filters.** Use `&` and `|` with brackets.
-- **Inner joins that drop rows silently.** Check row counts before and after merging.
+- **Not looking first.** Numbers read as text, or a store name with a trailing space, give wrong totals without any error. Run `info()` and `value_counts()` before any calculation.
+- **Chained assignment.** `df[mask]["col"] = value` changes a copy, not `df`. Use `df.loc[mask, "col"] = value`.
+- **Ignoring missing values.** `sum()` skips NaN silently. Count them, then fill, drop or flag them, and say which in the report.
+- **Wrong date order.** Indian dates are day first; use `dayfirst=True` or an explicit format such as `format="%d/%m/%Y"`.
+- **Using `and` instead of `&` in filters.** Use `&` and `|` with brackets around each condition.
+- **Joins that lose or multiply rows.** Check row counts before and after, and use `validate=`.
+- **Dropping duplicates on all columns.** Two genuine identical sales look like a duplicate. Use a `subset` that identifies a row.
 - **Editing the original file.** Save cleaned data to a new file and keep the raw export untouched.
 
 ## Practice
 
 Work through Kaggle's free pandas course, linked below.
 
-1. **Clean.** Load a public CSV, such as an Indian government open data file, check types and missing values, and fix two problems.
-2. **Group.** Answer three questions with `groupby`, such as totals by state, the top five categories and the monthly trend.
-3. **Merge.** Merge it with a second table and confirm the row count is what you expect.
+1. **Look and clean.** Load a public CSV, such as a file from India's open government data portal. Run `info()`, `isna().sum()` and `value_counts()` on two text columns, and fix two problems you find.
+2. **Group.** Answer three questions with `groupby` and named aggregation, such as totals by state, the top five categories and the monthly trend.
+3. **Merge.** Merge it with a second table using `validate=`, and confirm the row count is what you expect.
+4. **Rerun.** Change one value in the raw file and rerun the script from the start, to confirm it needs no hand edits.
 
-**You are done when you can** load a messy CSV, clean it, and produce a grouped summary with code you could rerun next month.
+**You are done when you can** load a messy CSV, clean it, and produce a grouped summary with code you could rerun next month without changes.

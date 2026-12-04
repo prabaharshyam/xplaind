@@ -3,7 +3,7 @@ id: identity-and-access
 level: B3
 theme: security
 title: "Identity and access"
-outcome: "Tell authentication from authorisation, choose sensible password and MFA rules, explain OAuth and OpenID Connect at a high level, apply least privilege with IAM roles, and keep sessions secure."
+outcome: "Tell authentication from authorisation, choose sensible password and MFA rules, explain OAuth, OpenID Connect and PKCE at a high level, combine roles with per-record checks, apply least privilege in cloud IAM, and keep sessions revocable and secure."
 answer: "Identity and access management decides who someone is (authentication) and what they may do (authorisation). Strong sign-in, least privilege and safe sessions stop most account-based attacks."
 why_it_matters: "Stolen or misused passwords and keys are one of the most common ways into a company, and AI agents now act with people's identities and API keys. Knowing how sign-in, roles and tokens work is core to securing both normal apps and AI systems. Interviewers ask about AuthN versus AuthZ and OAuth often."
 hours: 3
@@ -27,13 +27,13 @@ flashcards:
   - q: "Which MFA methods resist phishing best?"
     a: "Passkeys and FIDO2 security keys, because they are tied to the real website and cannot be typed into a fake one. SMS and app codes are better than nothing but can be phished."
   - q: "What is OAuth 2.0 for?"
-    a: "Letting an app act on your behalf with limited permission (scopes), using tokens instead of your password. It is about authorisation."
+    a: "Letting an app act on your behalf with limited permission (scopes), using tokens instead of your password. It is about authorisation. Use the authorisation code flow with PKCE."
   - q: "What does OpenID Connect add?"
-    a: "A standard ID token on top of OAuth that tells the app who the user is, which makes 'Sign in with Google' style login possible."
+    a: "A standard ID token on top of OAuth that tells the app who the user is. Check its signature, issuer, audience, expiry and nonce before trusting it."
   - q: "What is least privilege in IAM?"
     a: "Give each person, service and AI agent only the permissions its task needs, for as long as it needs them, using roles rather than permissions granted one person at a time."
   - q: "How do you keep web sessions secure?"
-    a: "Random session ids in cookies marked Secure, HttpOnly and SameSite; a new id after login; idle and absolute timeouts; and server-side logout that really ends the session."
+    a: "Random session ids in cookies marked Secure, HttpOnly and SameSite; a new id after login; idle and absolute timeouts; and server-side logout. JWTs need short expiry and revocable refresh tokens."
 exercise:
   title: "Fix access at a Nagpur co-operative bank's loan app"
   setup: "A co-operative bank in Nagpur has an internal loan-approval web app. Staff sign in with a password only; passwords must change every 30 days, so many write them on sticky notes. Every staff member has the role 'admin' because 'roles were confusing'. A new AI assistant that summarises loan files uses a service account with full read and write access to the whole loan database. Sessions never expire, and logout only deletes the cookie in the browser."
@@ -45,13 +45,13 @@ exercise:
     - q: "What should the AI assistant's service account be allowed to do?"
       a: "Read only the loan files it summarises, ideally only those the requesting staff member may see. No write access; any change goes through a human."
     - q: "What is wrong with the sessions?"
-      a: "Never-expiring sessions and client-only logout mean a stolen cookie works forever. Add idle and absolute timeouts and end sessions on the server at logout."
+      a: "Never-expiring sessions and client-only logout mean a stolen cookie works forever. Add idle and absolute timeouts, end sessions on the server at logout, and re-authenticate before approvals."
 ask:
   - "What is the difference between authentication and authorisation?"
   - "Is SMS OTP good enough as MFA?"
-  - "How does OAuth differ from OpenID Connect?"
+  - "How does OAuth differ from OpenID Connect, and what does PKCE add?"
 explain_in_interview:
-  answer: "Identity and access management answers two questions for every person, service and AI agent: who are you, which is authentication, and what may you do, which is authorisation. Authentication uses passwords, MFA and passkeys, often through single sign-on with OAuth and OpenID Connect. Authorisation uses roles and least privilege, so each role gets only the permissions its job needs. Sessions then remember you securely between requests. For example, in a bank's internal app a clerk can read records, but only a branch manager can approve a large loan. A common trap is mixing the two: a properly signed-in user can still try to read someone else's data."
+  answer: "Identity and access management answers two questions for every person, service and AI agent: who are you, which is authentication, and what may you do, which is authorisation. Authentication uses passwords, MFA and passkeys, often through single sign-on with OAuth and OpenID Connect. Authorisation uses roles and least privilege, so each role gets only the permissions its job needs. For example, in a bank's internal app a clerk can read records, but only a branch manager can approve a large loan. A common trap is mixing the two: a properly signed-in user can change an id in the URL and read someone else's data, which is called an IDOR. Roles alone do not stop it; each record needs an ownership check on the server."
   follow_up: "Why is SMS OTP weaker than a passkey?"
   follow_up_answer: "An SMS code can be phished, typed into a fake site, or stolen through a SIM swap. A passkey or FIDO2 key signs a challenge only for the real site, so it resists phishing. SMS OTP is still better than a password alone."
 drafted_with_ai: true
@@ -66,51 +66,81 @@ reviewed_on: '2026-11-18'
 - **Authentication** (AuthN): who are you? You prove it with a password, a one-time code, a passkey or a fingerprint.
 - **Authorisation** (AuthZ): now that we know who you are, what are you allowed to do? Read your own statement, yes. Approve a loan above ₹5 lakh, only if you are a branch manager.
 
-They are separate steps, and mixing them up causes real bugs. A user who is properly signed in can still be trying to read someone else's data; that is an authorisation failure, the number-one web risk in the OWASP Top 10.
+They are separate steps, and mixing them up causes real bugs. Authentication happens once, at sign-in. Authorisation must happen on **every request**, for **every record**. A user who is properly signed in can still change `?id=1234` to `?id=1235` in a URL and read someone else's file. That bug has a name interviewers expect you to know: **IDOR**, an insecure direct object reference. It belongs to **broken access control**, which is still number one in the OWASP Top 10 (2025 edition).
 
-Around these two ideas sit the practical pieces: **passwords and MFA**, **single sign-on with OAuth and OpenID Connect**, **roles and least privilege**, and **sessions** that remember you between requests. AI makes all of this more important. An agent that reads email or calls APIs acts with someone's identity and permissions, so every weakness in IAM becomes a weakness in the agent.
+Around these two ideas sit the practical pieces: **passwords and MFA**, **sign-in with OAuth and OpenID Connect**, **roles and object checks**, and **sessions** that remember you between requests. AI makes all of this more important. An agent that reads email or calls APIs acts with someone's identity and permissions, so every weakness in IAM becomes a weakness in the agent.
 
 ## How it works
 
-**Passwords.** Passwords are still everywhere, so get the basics right. Current guidance, including NIST's digital identity guidelines and the OWASP Authentication Cheat Sheet, says:
+### Passwords
+
+Passwords are still everywhere, so get the basics right. Current guidance, including NIST SP 800-63B-4 and the OWASP Authentication Cheat Sheet, says:
 
 - Allow long passwords and passphrases; length beats complexity rules.
 - Check new passwords against lists of known breached passwords.
-- Do not force regular changes without a reason; change them when there is a sign of compromise.
+- Do not force regular changes; change a password when there is a sign of compromise. Forced monthly changes push people to `Summer@2026`, then `Autumn@2026`.
 - Rate-limit and monitor login attempts to slow guessing and **credential stuffing** (trying username and password pairs leaked from other sites).
 - Use generic error messages ("wrong email or password") so attackers cannot discover which accounts exist.
 - Store passwords only as slow, salted hashes (the cryptography lesson covers this).
 
-**Multi-factor authentication (MFA).** A factor is a kind of proof: something you **know** (password, PIN), something you **have** (phone, security key) or something you **are** (fingerprint, face). MFA combines at least two kinds, so a stolen password alone is not enough.
+### Multi-factor authentication (MFA)
+
+A factor is a kind of proof: something you **know** (password, PIN), something you **have** (phone, security key) or something you **are** (fingerprint, face). MFA combines at least two different kinds, so a stolen password alone is not enough. Two passwords are still one factor.
 
 | Method | How it works | Resists phishing? | Notes |
 | --- | --- | --- | --- |
-| SMS OTP | Code sent by text message | No | Common in India for card payments and net banking; better than nothing, but codes can be phished or SIM-swapped |
+| SMS OTP | Code sent by text message | No | Common in India; better than nothing, but codes can be phished or stolen by a SIM swap |
 | Authenticator app code | Time-based code on your phone | No | Free and offline; still typeable into a fake site |
-| Push approval | Tap "approve" in an app | Partly | Show the location and use number matching to stop "MFA fatigue" spam |
-| Passkey or FIDO2 security key | Device signs a challenge for the real site only | Yes | Strongest common option; works with fingerprint or face unlock |
+| Push approval | Tap "approve" in an app | Partly | Use number matching and show the location to stop "MFA fatigue" spam |
+| Passkey or FIDO2 security key | Device signs a challenge for the real site only | Yes | Strongest common option; unlocked with fingerprint, face or PIN |
 
-For staff and admin accounts, aim for passkeys or security keys. For customers, offer MFA and make the strongest option easy.
+The decision rule: staff, admin and developer accounts get passkeys or security keys. Customers get MFA offered by default, with the strongest option made easy.
 
-**OAuth 2.0 and OpenID Connect, at a high level.** When you click "Sign in with Google" or let an app read your calendar, two standards are at work.
+For payments in India, the Reserve Bank of India's Authentication Mechanisms for Digital Payment Transactions Directions, 2025 apply from 1 April 2026. They require at least two distinct factors for most domestic digital payments (with listed exemptions), and for payments where no card is present, at least one factor must be dynamic, such as a fresh code. They allow factors beyond SMS OTP, such as software tokens and biometrics, without banning SMS OTP. If you build fintech, read the directions themselves.
+
+**Account recovery is a back door.** Attackers often skip the login page and attack "forgot password" instead. A reset link sent by SMS to a number taken over through a SIM swap defeats every other control. Treat recovery as sign-in: reset links that expire quickly and work once, a notice to the old email or phone, and for staff, recovery only through a second registered passkey or an identity check by a human.
+
+### OAuth 2.0 and OpenID Connect, at a high level
+
+When you click "Sign in with Google" or let an app read your calendar, two standards are at work.
 
 - **OAuth 2.0** is about **delegated authorisation**: letting an app act for you with limited permission, without giving it your password. The app gets an **access token** limited to certain **scopes**, such as "read calendar", for a limited time.
 - **OpenID Connect (OIDC)** sits on top of OAuth and adds **authentication**: an **ID token** that tells the app who you are.
 
+The safe pattern today is the **authorisation code flow with PKCE** (Proof Key for Code Exchange, said "pixie"). Before redirecting, the app makes a random secret, the **code verifier**, and sends only its hash. When it later swaps the one-time code for tokens, it must show the original verifier. An attacker who steals the code in transit cannot use it. The OAuth security best-practice document (RFC 9700, January 2025) requires PKCE for mobile and single-page apps, which cannot keep a client secret, and recommends it for server apps too. Use it everywhere.
+
 ```flow
-title: Sign in with an identity provider (OIDC, simplified)
-User clicks Sign in with Google on the app -> App redirects to the identity provider | asks for scopes such as openid, email
-App redirects to the identity provider -> User signs in there with password and MFA
-User signs in there with password and MFA -> User approves the requested scopes
+title: Sign in with an identity provider (OIDC with PKCE, simplified)
+User clicks Sign in with Google -> App makes a code verifier and sends its hash | asks for scopes such as openid and email
+App makes a code verifier and sends its hash -> User signs in at the provider with password and MFA
+User signs in at the provider with password and MFA -> User approves the requested scopes
 User approves the requested scopes -> Provider sends a one-time code back to the app
-Provider sends a one-time code back to the app -> App exchanges the code for tokens, server to server
-App exchanges the code for tokens, server to server -> ID token says who the user is | access token allows only the approved scopes
-ID token says who the user is -> App creates its own session for the user
+Provider sends a one-time code back to the app -> App sends the code plus the verifier to get tokens
+App sends the code plus the verifier to get tokens -> App validates the ID token
+App validates the ID token -> App creates its own session for the user
 ```
 
-You will rarely build this by hand; use a well-maintained library or an identity provider (Google, Microsoft Entra ID, Okta, Auth0, Keycloak, Supabase Auth). Your job is to request the **smallest scopes**, validate tokens properly, and keep client secrets out of front-end code.
+You will rarely build this by hand; use a well-maintained library or an identity provider (Google, Microsoft Entra ID, Okta, Auth0, Keycloak, Supabase Auth). But you must know what the library checks, so you notice when it is switched off. Before trusting an ID token, check:
 
-**Roles and least privilege.** Authorisation is easier to manage with **roles** than with permissions granted person by person. **Role-based access control (RBAC)** gives each job a role (clerk, loan officer, auditor) and each role a set of permissions. **Least privilege** means each person, service and agent gets only what its task needs, for as long as it needs it.
+1. **Signature**, with the provider's published keys. Reject unsigned tokens and unexpected algorithms.
+2. **Issuer** (`iss`): the provider you expect.
+3. **Audience** (`aud`): your own app's client id. A valid token made for another app is not valid for yours.
+4. **Expiry** (`exp`): not expired.
+5. **Nonce**: the random value you sent at the start, which stops an old token being replayed.
+
+Then: request the **smallest scopes** you need, keep client secrets on the server, never in front-end code or a mobile app, and use the **access token** only to call the API it was issued for. It does not prove who the user is to your app; the ID token does.
+
+### Roles, object checks and least privilege
+
+Authorisation is easier to manage with **roles** than with permissions granted person by person. **Role-based access control (RBAC)** gives each job a role (clerk, loan officer, auditor) and each role a set of permissions. **Least privilege** means each person, service and agent gets only what its task needs, for as long as it needs it. Start from **deny by default** and add permissions.
+
+Roles answer "what kind of action?" They do not answer "which records?" That needs an **object check** on the record's attributes, such as its owner or its company. In a multi-tenant app, where many customer companies share one system, the rule is usually both:
+
+> allowed = role is "HR manager" AND payslip.company_id equals the caller's company_id
+
+A check like this is a simple case of **attribute-based access control** (ABAC), which decides using attributes of the user, the record and the request. Most real apps need RBAC for actions and object checks for data. Put the check on the server, in one shared place, such as a data-access function or a database row-level security policy, not repeated by hand in each endpoint.
+
+### Cloud IAM
 
 In the cloud, IAM is a whole service. AWS, Azure and Google Cloud let you attach **policies** to users, groups and **roles**. Services and machines should use roles with short-lived credentials instead of long-lived access keys pasted into code.
 
@@ -125,11 +155,24 @@ In the cloud, IAM is a whole service. AWS, Azure and Google Cloud let you attach
 }
 ```
 
-This AWS policy lets a role read objects under one folder of one bucket, and nothing else. Compare it with a policy that allows every action on every resource, which is how many breaches get bigger than they needed to be.
+This AWS policy lets a role read objects under one folder of one bucket, and nothing else. Compare it with a policy that allows `"Action": "*"` on `"Resource": "*"`, which is how many breaches get bigger than they needed to be.
 
-**AI agents are identities too.** Give each agent or AI feature its own service identity, scope it to the data of the user it is acting for, prefer read-only access, and require human approval for anything that moves money or changes records. Log what it does under its own name.
+### AI agents are identities too
 
-**Sessions.** After login, the app needs to remember you. Usually it sets a **session cookie** holding a long random id, or issues a signed token. Session rules from the OWASP Session Management Cheat Sheet:
+Give each agent or AI feature its own service identity. Scope it to the data of the user it is acting for, so it can never see more than that user could. Prefer read-only access, and require human approval for anything that moves money or changes records. Log what it does under its own name. If a prompt injection tricks the agent, these limits decide how much damage is possible.
+
+### Sessions
+
+After login, the app needs to remember you. There are two common designs, and the difference matters at logout.
+
+| Design | How it works | Logout and revocation | Good default for |
+| --- | --- | --- | --- |
+| Server session | Cookie holds a long random id; the server stores the session | Easy: delete the server record and the cookie is dead | Most web apps, admin panels, banking |
+| Signed token (JWT) | Token carries the user's claims, checked by signature only | Hard: it stays valid until it expires | APIs across many services, mobile apps |
+
+A JSON Web Token (JWT) is checked without a lookup, so the server cannot simply "delete" it. If you use JWTs, keep access tokens short-lived (minutes), pair them with a **refresh token** stored on the server, revoke the refresh token at logout, and keep a deny list for urgent cases. If you cannot explain how a JWT is revoked, use a server session.
+
+Session rules from the OWASP Session Management Cheat Sheet:
 
 - Mark cookies **Secure** (HTTPS only), **HttpOnly** (JavaScript cannot read them) and **SameSite** (limits cross-site requests).
 - Issue a **new session id after login** and after any privilege change.
@@ -141,25 +184,29 @@ This AWS policy lets a role read objects under one folder of one bucket, and not
 
 A hypothetical Gurugram HR-tech company, "TeamKhata", runs payroll for small businesses. A security review finds four issues, one in each area of this lesson.
 
-1. **Authentication.** Admins sign in with a password only. One admin reused a password that appeared in an old breach of another site. Fix: passkeys for all staff, MFA offered to customers, and new passwords checked against breached-password lists.
-2. **Authorisation.** A customer's HR manager can call /api/payslips?employee=1234 for any employee id, even in another company. Fix: every query is scoped to the caller's company and role, with tests using accounts from two companies.
-3. **IAM.** The payroll AI assistant, which answers employees' salary questions, uses a cloud role with full access to every bucket. Fix: a dedicated role that can read only the payslip summaries of the employee asking, through an API that enforces this, and no write access.
-4. **Sessions.** Session cookies lack HttpOnly, and sessions last 30 days. Fix: HttpOnly, Secure and SameSite flags, a 30-minute idle timeout for admins, and re-authentication before changing bank details.
+1. **Authentication.** Admins sign in with a password only. One admin reused a password that appeared in an old breach of another site. Password reset sends a link by SMS. Fix: passkeys for all staff, a second registered passkey for recovery, MFA offered to customers, and new passwords checked against breached-password lists.
+2. **Authorisation.** A customer's HR manager can call `/api/payslips?employee=1234` for any employee id, even in another company. This is an IDOR. The endpoint checked the role ("is HR manager") but not the object ("is this payslip in my company?"). Fix: one data-access function that adds `company_id = caller.company_id` to every payslip query, and tests that sign in as two companies and confirm each gets a "not found" for the other's records.
+3. **IAM.** The payroll AI assistant, which answers employees' salary questions, uses a cloud role with full access to every bucket. Fix: a dedicated role that can read only payslip summaries, called through an API that returns only the asking employee's data, and no write access.
+4. **Sessions.** Admin sessions are JWTs valid for 30 days with no revocation, stored where JavaScript can read them. When an admin leaves, their token keeps working. Fix: server sessions for the admin panel in HttpOnly, Secure, SameSite cookies, a 30-minute idle timeout, server-side logout, and re-authentication before changing bank details.
 
 | Area | Finding | Fix |
 | --- | --- | --- |
-| Authentication | Password-only admin login, reused password | Passkeys, breached-password checks |
-| Authorisation | Any employee id accepted | Scope by company and role, two-tenant tests |
-| IAM | AI assistant role with access to everything | Read-only role limited to the asking employee |
-| Sessions | Long-lived cookies readable by JavaScript | Cookie flags, timeouts, step-up re-authentication |
+| Authentication | Password-only admin login, SMS reset | Passkeys, passkey-based recovery, breached-password checks |
+| Authorisation | IDOR: role checked, object not | Company scope in one data-access function, two-tenant tests |
+| IAM | AI assistant role with access to everything | Read-only role, API limited to the asking employee |
+| Sessions | 30-day JWT, readable by JavaScript, not revocable | Server sessions, cookie flags, timeouts, step-up re-authentication |
 
-Each fix is ordinary. Together they mean one stolen password, one bug or one tricked AI assistant can no longer expose every company's payroll.
+Notice why the second fix returns "not found" rather than "forbidden": a "forbidden" reply confirms that payslip 1235 exists. Each fix is ordinary. Together they mean one stolen password, one bug or one tricked AI assistant can no longer expose every company's payroll.
 
 ## Common mistakes
 
-- **Treating "signed in" as "allowed".** Check authorisation for each object on the server.
+- **Treating "signed in" as "allowed".** Checking the role but not the record leads to IDOR. Check authorisation for each object on the server.
+- **Hiding a button and calling it access control.** The API must refuse the action even if the button is not shown.
 - **Everyone is admin** because roles felt like extra work.
 - **Forcing password changes every month**, which pushes people to weak patterns and sticky notes.
+- **Strong login, weak recovery.** A reset by SMS or security questions undoes MFA.
+- **Trusting a token without checking issuer, audience and expiry**, or accepting an access token as proof of who the user is.
+- **Using JWTs with no plan for logout**, so a stolen or old token works until it expires.
 - **Long-lived cloud access keys in code or in prompts.** Use roles and a secrets store.
 - **Asking for broad OAuth scopes** "in case we need them later".
 - **Giving AI agents a shared, powerful service account** instead of a scoped identity per agent and per user.
@@ -169,9 +216,9 @@ Each fix is ordinary. Together they mean one stolen password, one bug or one tri
 
 Read the OWASP Authentication and Session Management cheat sheets and CISA's MFA page. Skim the password section of NIST SP 800-63B-4. Watch the three videos below.
 
-1. Turn on a passkey or security key for your own email and GitHub accounts, and note which sites offer only SMS.
-2. In a small app of your own, add two roles and write tests showing each role is denied what it should not do.
-3. Use "Sign in with Google" in a test app with an identity library, and list the scopes it requests. Remove any you do not need.
-4. Open your browser's developer tools on a site you are signed in to, and check the session cookie's Secure, HttpOnly and SameSite flags.
+1. Turn on a passkey or security key for your own email and GitHub accounts, note which sites offer only SMS, and check how each one lets you recover the account.
+2. In a small app of your own, add two roles and two tenants. Write tests showing each role is denied what it should not do, and each tenant gets "not found" for the other's records.
+3. Use "Sign in with Google" in a test app with an identity library. List the scopes it requests and remove any you do not need. Find where the library checks the ID token's issuer, audience and nonce, and confirm it uses PKCE.
+4. Open your browser's developer tools on a site you are signed in to, and check the session cookie's Secure, HttpOnly and SameSite flags. Log out, then see whether the old cookie value still works.
 
-**You are done when you can** explain authentication versus authorisation with an example, recommend an MFA method and say why, describe OAuth and OIDC in a few sentences, write a least-privilege role, and list the rules for a secure session.
+**You are done when you can** explain authentication versus authorisation with an IDOR example, recommend an MFA method and say why, describe OAuth, OIDC and PKCE in a few sentences, list the ID token checks, write a least-privilege role with an object check, and say when you would choose a server session over a JWT.

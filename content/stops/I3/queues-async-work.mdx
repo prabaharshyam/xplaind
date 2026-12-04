@@ -22,9 +22,9 @@ flashcards:
   - q: "Why move work off the request path?"
     a: "So the user gets a fast response while slow or unreliable work, such as sending SMS or calling an LLM, happens in the background."
   - q: "What does at-least-once delivery mean?"
-    a: "Every message is delivered, but some may be delivered more than once, so consumers must handle duplicates."
+    a: "No message is lost, but some arrive twice, for example when a worker crashes before its ack or a job outlasts the visibility timeout. Consumers must handle duplicates."
   - q: "What makes a consumer idempotent?"
-    a: "Processing the same message twice has the same effect as once, for example by recording processed message IDs."
+    a: "Processing the same message twice has the same effect as once. Claim the job in one atomic update or unique-key insert, not a separate check then act, so two workers cannot both run it."
   - q: "What is a dead-letter queue?"
     a: "A separate queue for messages that keep failing after several retries, so they can be inspected without blocking others."
   - q: "How does Kafka differ from a simple task queue?"
@@ -38,9 +38,9 @@ exercise:
     - q: "Which step must happen before the response, and which can be queued?"
       a: "Save the completion in the database before responding. Queue the PDF, email, WhatsApp message and leaderboard update."
     - q: "The WhatsApp provider times out and the job is retried, so some learners get two messages. What fix?"
-      a: "Make the consumer idempotent: store a sent flag keyed by completion ID and skip if already sent."
+      a: "Make the consumer idempotent: claim the send atomically with a unique key per completion ID, skip if it exists, and pass the provider an idempotency key if it offers one."
     - q: "A bug makes PDF generation fail for one course every time. What stops it blocking the queue?"
-      a: "Retry a few times with backoff, then move the job to a dead-letter queue and alert someone."
+      a: "Treat it as a permanent error: after a few tries with backoff and jitter, move the job to a dead-letter queue, alert on DLQ depth, and re-drive it after the fix."
     - q: "Analytics, the leaderboard and a fraud check all want to know about completions. Queue or event stream?"
       a: "An event stream such as Kafka: publish one 'course completed' event and let each consumer group read it independently."
 code_task:
@@ -124,7 +124,7 @@ ask:
 explain_in_interview:
   answer: "A message queue lets one part of a system drop a job and another part do it later. The API publishes a message and workers pick it up, so the user gets a fast response while slow work such as SMS, PDFs or LLM calls happens in the background. Most queues deliver at least once, so workers must be idempotent, and failed jobs retry with exponential backoff before moving to a dead-letter queue. For example, an online shop saves the order, replies at once, and lets workers send the SMS and email the invoice. The trade-off is extra infrastructure; at very low volume a worker thread may do."
   follow_up: "How do you stop a message that is delivered twice from sending the customer two SMS?"
-  follow_up_answer: "Make the consumer idempotent. Give each job a unique ID and check it before acting, or use an upsert instead of an insert, so processing the same message twice has the same effect as processing it once."
+  follow_up_answer: "Make the consumer idempotent. Claim each job with one atomic update or a unique key before sending, so a second delivery finds it taken and skips. Also set the visibility timeout above the slowest job."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-09
@@ -146,61 +146,163 @@ Queue -> Worker: email the invoice
 Queue -[after N failed retries with backoff]-> Dead-letter queue
 ```
 
-Common tools are RabbitMQ, Amazon SQS, Google Pub/Sub, Redis-based job queues such as Celery and RQ, and Apache Kafka for high-volume event streams.
+Common tools are RabbitMQ, Amazon SQS and Google Pub/Sub as queue services; task libraries such as Celery (with a RabbitMQ or Redis broker) and RQ (on Redis); and Apache Kafka for high-volume event streams.
+
+The core trade is simple. You give up "the work is finished when the user sees the reply" and get speed, spike absorption and isolation from slow partners in return. Everything else in this lesson is about paying for that trade safely: work can now run twice, run late, or fail where no user sees it.
 
 ## How it works
 
-**Producers and consumers are decoupled.** The API does not need to know how many workers exist or whether they are busy. You can add workers when the queue grows and remove them when it is empty. A spike of orders fills the queue; workers drain it at a steady pace, protecting the database and third-party APIs.
+### Producers and consumers are decoupled
 
-**Delivery and retries.** Most queues offer **at-least-once delivery**: a message stays in the queue until a worker confirms it is done. If the worker crashes before confirming, the message is delivered again. That means the same message can be processed twice, so consumers must be **idempotent**: doing the work twice has the same effect as once. Typical ways are a unique job ID checked before acting, or an "upsert" instead of an insert.
+The API does not need to know how many workers exist or whether they are busy. You add workers when the queue grows and remove them when it is empty. A spike of orders fills the queue; workers drain it at a steady pace, protecting the database and third-party APIs. This steady pace is called **backpressure**: the queue soaks up the burst so the slow system downstream only ever sees as much work as it can take.
 
-Failed jobs should be retried with **exponential backoff** (wait 1 second, then 2, 4, 8...), because many failures are temporary. After a few attempts, move the message to a **dead-letter queue** so one bad message does not block the rest, and alert someone.
+### Delivery, acks and the visibility timeout
 
-**Task queues versus event streams.** A task queue, such as SQS or RabbitMQ, hands each job to one worker and deletes it when done. An **event stream** such as Kafka keeps an ordered, durable log of events. Several independent **consumer groups**, for example analytics, notifications and fraud checks, each read the whole stream at their own pace, and can replay old events. Kafka handles very high throughput, at the cost of more operational complexity.
+A worker that takes a message does not delete it at once. The queue hides the message for a while, and the worker sends an **ack** (acknowledgement) when the work is safely done. Only then is the message deleted. If no ack arrives in time, the queue assumes the worker died and delivers the message again.
+
+The hiding period has different names: **visibility timeout** in Amazon SQS, **ack deadline** in Pub/Sub, a **lease** in general. In SQS the default visibility timeout is 30 seconds, and a worker can extend it, up to 12 hours from when it first received the message.
+
+This gives **at-least-once delivery**: no message is lost, but some arrive twice. Two causes are common:
+
+- A worker finishes the work and crashes before it acks.
+- The job takes longer than the timeout. The message becomes visible again and a second worker starts the same job while the first is still running. This is the most common real cause of duplicates with slow LLM calls.
+
+The fix has two parts. First, set the timeout above your slowest normal job (your p99, the time 99 in 100 jobs finish within), or have the worker extend it every so often while it works. Second, make the consumer **idempotent**: doing the work twice has the same effect as once.
+
+### Making a consumer idempotent
+
+A naive check such as "if the job has no notes yet, call the LLM" is not enough. Two workers can both check, both see "no notes", and both pay for the call. This is the **check-then-act race**. Instead, **claim the job atomically** in one database statement:
+
+```sql
+UPDATE notes_job SET status = 'running', claimed_at = now()
+WHERE id = 42 AND status = 'queued';
+```
+
+The database runs this for one worker at a time. If it changes one row, this worker owns the job. If it changes zero rows, someone else has it or it is already done, so the worker acks and moves on. If the work then fails with a retryable error, the worker sets the status back to `queued` before the message is retried, or the retry will find the job taken and skip it. Other common tools:
+
+- An **idempotency key**: a unique ID per job, stored in a table with a unique constraint before the side effect, and kept for a set time (a TTL, time to live) such as seven days.
+- An **upsert** (insert or update) instead of a plain insert, so a second write changes nothing.
+- The provider's own idempotency key, where a payment or SMS API offers one, so it ignores the repeat.
+
+A claimed job also needs a way back if its worker dies mid-job: a sweeper that resets rows stuck in `running` longer than the timeout to `queued` and publishes them again, because the original message may already have been acked.
+
+### The dual-write problem and the outbox
+
+The API usually does two things: save a row in the database and publish a message. These are two different systems, so one can succeed while the other fails. If the row is saved and the publish fails, the job sits in `queued` forever and nobody notices. This is the **dual-write problem**.
+
+The standard fix is the **transactional outbox**. In the same database transaction as the job row, the API writes an `outbox` row saying "publish this". A small relay process reads unsent outbox rows, publishes them and marks them sent. If the relay crashes, it publishes again later, which is fine because consumers are idempotent. A simpler version for small apps: a periodic job that re-publishes any job still `queued` after, say, ten minutes.
+
+### Retries, backoff and jitter
+
+Many failures are temporary: a timeout, a rate limit, a partner restarting. Retry them with **exponential backoff**: wait about 1 second, then 2, 4, 8, up to a cap. Add **jitter**, which means picking a random wait between zero and the backoff value. Without jitter, a hundred workers that failed together all retry at the same instant and hit the struggling service together again.
+
+Do not retry errors that will never succeed, such as a scanned PDF with no text or a malformed request. After a few attempts, move the message to a **dead-letter queue** (DLQ) so one bad message does not block the rest, and alert someone. If the provider sends a `retry-after` header, wait at least that long instead of your own backoff.
+
+### Queuing LLM work
+
+LLM calls are the classic queued job for AI engineers: slow, costly and rate limited. Three tools matter.
+
+- **Set worker concurrency from the rate limit.** The number of calls in flight is roughly calls per second multiplied by seconds per call. If you may make 150 requests a minute (2.5 a second) and a call takes 60 seconds, about 150 workers can run at once. Anthropic's API returns headers such as `anthropic-ratelimit-requests-remaining` and, on a 429 error, often `retry-after`, so workers can slow down before they are refused.
+- **Use a batch API for work nobody is waiting for.** Nightly summaries, re-tagging a library or running an evaluation can go to a provider's batch API. Anthropic's Message Batches API costs 50 percent of standard prices; most batches finish within an hour, and any request not done within 24 hours expires unbilled (as of December 2026).
+- **Remember that concurrency limits speed, not spending.** Every queued job is still processed, so the bill depends on the number of jobs. To control cost, avoid duplicate calls (idempotency), cache, use batch pricing, and set a daily spend cap that pauses the queue.
+
+### Priority and fairness
+
+One queue serves jobs in arrival order, so a single customer who uploads 5,000 files can make everyone else wait. Common fixes: a separate high-priority queue for interactive jobs (a student waiting on screen) and a low-priority one for bulk work, with workers reserved for each; and per-customer limits on jobs in flight, so one large tenant cannot take every worker.
+
+### Task queues versus event streams
+
+A task queue, such as SQS or RabbitMQ, hands each job to one worker and deletes it when done. An **event stream** such as Kafka keeps an ordered, durable log of events. Several independent **consumer groups**, for example analytics, notifications and fraud checks, each read the whole stream at their own pace, and can replay old events.
+
+Kafka splits a topic into **partitions**. Order is kept only within a partition, so you choose a key, such as the order ID, and every event for that key lands in the same partition. Within one consumer group, each partition is read by at most one consumer, so the number of partitions caps your parallelism. **Consumer lag**, how far a group is behind the newest event, is the number to alert on. Kafka handles very high throughput, at the cost of more to run and tune.
 
 | Need | Good fit | Why |
 |---|---|---|
-| Run background jobs (emails, PDFs, LLM calls) | Celery/RQ on Redis, SQS, RabbitMQ | simple, one worker per job, retries built in |
+| Run background jobs (emails, PDFs, LLM calls) | SQS, RabbitMQ, Celery or RQ | simple, one worker per job, retries built in |
 | Many services react to the same event | Kafka, Pub/Sub | each consumer group reads independently |
 | Replay history to rebuild data | Kafka | events are kept for a set period |
 | Strict order per key | Kafka partitions by key, SQS FIFO | order kept within a key |
-| Very low volume, one server | Python queue + worker thread | no extra infrastructure |
+| Large LLM jobs nobody waits for | a provider batch API | lower price, results within a day |
+| Very low volume, one server | Python queue and a worker thread | no extra infrastructure |
 
-**In interviews**, reach for a queue when you hear "send a notification", "process an upload", "call a slow third-party API" or "handle a spike". Then say the three follow-ups interviewers wait for: what happens on failure (retries, backoff, dead-letter queue), what happens on duplicates (idempotent consumers), and how you would notice a backlog (queue length and job age alerts).
+### When you do not need a queue
 
-**Try it in your browser.** A queue worker with retries and a dead-letter list. Change the failure rate and run it.
+If the work takes well under a second and failure can simply be shown to the user, do it in the request. A queue adds a broker to run, a status endpoint, monitoring and duplicate handling. Add one when the work is slow, calls an unreliable partner, comes in spikes, or must survive a crash.
+
+### Production defaults
+
+- Visibility timeout above your p99 job time, or extended by a heartbeat while the job runs.
+- Atomic job claim plus an idempotency key table with a TTL.
+- Retries: three to five, exponential backoff with jitter and a cap, no retries for permanent errors.
+- DLQ with an alarm when its depth is above zero, and a tool to inspect and re-drive messages.
+- Alert on the age of the oldest message, not only on queue length: a short queue of stuck jobs is still an outage.
+- An outbox or a sweeper so no job is stranded in `queued`.
+
+**In interviews**, reach for a queue when you hear "send a notification", "process an upload", "call a slow third-party API" or "handle a spike". Then answer the follow-ups interviewers wait for: what happens on failure (retries, backoff, dead-letter queue), on duplicates (visibility timeout, atomic claim, idempotent consumers), on a failed publish (outbox), and how you would notice a backlog (oldest-message age).
+
+**Try it in your browser.** A queue with backoff and jitter, workers that sometimes crash after the work but before the ack, a 30-second visibility timeout and a dead-letter list. Run it, then set `IDEMPOTENT = False` and watch the paid calls go up.
 
 ```python
+import heapq
 import random
-from collections import deque
 
-random.seed(3)
-queue = deque({"id": i, "tries": 0} for i in range(10))
-done, dead = [], []
+random.seed(7)
+FAIL_RATE = 0.4     # chance an attempt fails, such as a rate limit
+CRASH_RATE = 0.2    # chance a worker crashes after the work but before it acks
+MAX_TRIES = 3
+IDEMPOTENT = True   # set to False and watch the paid calls go up
+VISIBILITY = 30     # seconds before an unacked message is delivered again
+
+# The queue: (time the message becomes visible, order, job id, tries so far)
+queue = [(0.0, i, i, 0) for i in range(8)]
+heapq.heapify(queue)
+seq, clock = 8, 0.0
+saved = set()       # idempotency record: jobs whose result is already saved
+paid_calls = skipped = 0
+dead = []
+
 while queue:
-    job = queue.popleft()
-    job["tries"] += 1
-    if random.random() < 0.3:                 # 30% of attempts fail
-        (dead if job["tries"] >= 3 else queue).append(job)
-    else:
-        done.append(job["id"])
-print("done:", done)
-print("dead letters after 3 tries:", [j["id"] for j in dead])
+    visible_at, _, job, tries = heapq.heappop(queue)
+    clock = max(clock, visible_at)
+    if IDEMPOTENT and job in saved:        # duplicate delivery
+        skipped += 1                       # ack it and do nothing
+        continue
+    tries += 1
+    if random.random() < FAIL_RATE:        # the call failed
+        if tries >= MAX_TRIES:
+            dead.append(job)               # dead-letter queue
+        else:
+            wait = random.uniform(0, 2 ** (tries - 1))   # backoff with full jitter
+            seq += 1
+            heapq.heappush(queue, (clock + wait, seq, job, tries))
+        continue
+    paid_calls += 1                        # the paid LLM call or SMS happens here
+    saved.add(job)                         # save the result and mark it done
+    if random.random() < CRASH_RATE:       # crash before the ack
+        seq += 1
+        heapq.heappush(queue, (clock + VISIBILITY, seq, job, tries))
+
+print("done:", sorted(saved))
+print("dead letters:", dead)
+print("paid calls:", paid_calls, "| duplicate deliveries skipped:", skipped)
 ```
+
+With idempotency on, every job is paid for at most once and the duplicate deliveries are skipped. With it off, each crash-and-redeliver pays for the same job again, and a finished job can even land in the dead-letter list when its duplicate fails. A single worker runs here, so the in-memory set is enough; with many workers you need the atomic claim above.
 
 ## A worked example
 
-Isha builds an AI study-notes feature for a learning app in Pune. Students upload a chapter PDF and get AI-generated summary notes. Her first version called the LLM inside the upload request. It took 40 to 90 seconds, phones timed out, and when the LLM provider rate-limited them during exam season, uploads simply failed.
+Isha builds an AI study-notes feature for a learning app in Pune. Students upload a chapter PDF and get AI-generated summary notes. Her first version called the LLM inside the upload request. It took 40 to 90 seconds, phones timed out, and when the LLM provider rate-limited them during exam season, uploads simply failed. The numbers below are an illustration of how she sized the system, not measurements.
 
 She redesigned it around a queue:
 
-1. The upload endpoint stores the PDF in object storage, creates a `notes_job` row with status `queued`, publishes a message with the job ID, and returns within a second. The app shows "Your notes are being prepared".
-2. Workers take jobs from the queue, extract the text, call the LLM, save the notes and set the status to `done`. The app polls a status endpoint or receives a push notification.
-3. LLM calls that hit a rate limit are retried with exponential backoff and jitter. Worker concurrency is capped so the team never exceeds its provider quota.
-4. Workers are idempotent: before calling the LLM, a worker checks whether the job already has notes. A crash after saving but before confirming the message no longer causes a second, paid LLM call.
-5. Jobs that fail five times, such as scanned PDFs with no text, go to a dead-letter queue, and the student sees a clear message suggesting they upload a text-based PDF.
+1. **Publish safely.** In one database transaction, the upload endpoint creates a `notes_job` row with status `queued` and an outbox row. It returns the job ID within a second, and the app shows "Your notes are being prepared". A relay publishes the outbox row to the queue.
+2. **Lease long enough.** The slowest normal job takes about 90 seconds, so she sets the visibility timeout to 5 minutes and has workers extend it every minute while a call runs. The 30-second default would have handed most jobs to a second worker mid-call.
+3. **Claim atomically.** A worker runs `UPDATE ... SET status = 'running' WHERE id = ? AND status = 'queued'`. Zero rows changed means another worker has it, so it acks and stops. After the LLM call, it saves the notes and sets `done` in one transaction, then acks. A sweeper resets jobs stuck in `running` for over 10 minutes to `queued` and re-publishes them.
+4. **Respect the rate limit.** Suppose her plan allows 150 requests a minute. With calls averaging 60 seconds, she caps concurrency at about 150. On a rate-limit error the worker sets the job back to `queued`, and the retry waits with exponential backoff and jitter, honouring `retry-after`.
+5. **Fail clearly.** Scanned PDFs with no text fail on the first try and go straight to the dead-letter queue without retries. The student sees a message suggesting a text-based PDF.
+6. **Split urgent from bulk.** When the team regenerates notes for the whole library after a prompt change, those jobs go to a provider batch API at the batch discount instead of competing with students on the live queue.
 
-During the next exam rush, uploads spiked to ten times normal. The queue grew to a few thousand jobs and drained over twenty minutes; no request timed out, and the monthly LLM bill stayed within budget because concurrency was capped.
+During the next exam rush, uploads spiked to ten times normal and the queue grew to about 3,000 jobs. At 150 jobs a minute it drained in about twenty minutes, no request timed out, and the provider's rate limit was never exceeded because concurrency was capped. The bill for that day was higher, because every one of those jobs still ran; what the design saved was the duplicate calls that the old timeout would have caused. To keep spending predictable, she added a daily spend cap that pauses the bulk queue first.
 
 ## Common mistakes
 
@@ -208,17 +310,26 @@ During the next exam rush, uploads spiked to ten times normal. The queue grew to
 
 **Assuming exactly-once processing.** Most queues deliver at least once. Without idempotent consumers you send duplicate SMS, emails or charges.
 
-**Retrying forever without backoff.** Immediate endless retries hammer a struggling service. Use exponential backoff, a retry limit and a dead-letter queue.
+**A visibility timeout shorter than the job.** A 60-second LLM call on a 30-second timeout is delivered twice almost every time. Set the timeout above p99 or extend it while working.
 
-**No visibility.** A queue that silently grows means users wait silently. Monitor queue length and job age, and alert on them.
+**Check-then-act instead of an atomic claim.** "If not done, do it" lets two workers both pass the check. Claim with one conditional update or a unique key.
+
+**Saving and publishing as two separate steps.** If the publish fails, the job is stranded. Use an outbox or a sweeper.
+
+**Retrying without backoff and jitter.** Immediate retries in lockstep hammer a struggling service. Back off, randomise, cap the attempts, and dead-letter the rest.
+
+**Thinking a concurrency cap controls cost.** It controls speed and rate limits. Cost falls only with fewer calls, cheaper calls or a spend cap.
+
+**Watching queue length only.** Alert on the age of the oldest message and on DLQ depth, or stuck jobs go unnoticed.
 
 **Using Kafka for a handful of jobs.** It is powerful but heavy to run. A managed task queue is enough for most background work.
 
-**Losing work by acknowledging too early.** Confirm a message only after the work is safely done, or a crash loses it.
+**Acknowledging too early.** Ack only after the work is safely saved, or a crash loses it.
 
 ## Practice
 
 1. Watch the video lessons in the Watch & learn panel on Kafka fundamentals and getting started.
-2. Do the exercise above.
-3. Do the project check: a queued certificate generator with a status endpoint and an idempotent worker.
-4. Find two features in apps you use that obviously run in the background, and sketch the queue behind them.
+2. Run the browser simulation, then change `CRASH_RATE`, `FAIL_RATE` and `IDEMPOTENT` and explain each change in the output.
+3. Do the exercise above.
+4. Do the project check: a queued certificate generator with a status endpoint and an idempotent worker. Add an atomic claim, and test it by running two workers on the same job.
+5. Find two features in apps you use that obviously run in the background, and sketch the queue behind them: the visibility timeout you would set, the idempotency key, and the alert you would add.

@@ -26,16 +26,16 @@ flashcards:
     a: "Using the chain rule to compute how much each weight contributed to the loss, layer by layer from the output backwards."
   - q: "What is gradient descent?"
     a: "Moving each weight a small step against its gradient to reduce the loss. Adam adapts the step size per weight."
-  - q: "What are a batch and an epoch?"
-    a: "A batch is a group of examples used for one weight update. An epoch is one pass through all the training data."
+  - q: "What does softmax do in the output layer?"
+    a: "It turns the last layer's raw scores into probabilities that are all positive and add up to 1, one per class. It pairs with cross-entropy loss."
   - q: "How do loss curves show overfitting?"
     a: "Training loss keeps falling while validation loss starts rising."
-  - q: "Name four remedies for overfitting."
-    a: "More data or augmentation, dropout, weight decay, a smaller network, and early stopping."
+  - q: "Name five remedies for overfitting."
+    a: "More data or augmentation, dropout, weight decay, a smaller network, and early stopping at the best validation epoch."
   - q: "When do neural networks usually beat gradient-boosted trees?"
     a: "On images, audio, text and very large datasets. On ordinary tabular data, boosted trees usually match or beat them."
   - q: "What is a gradient check?"
-    a: "Comparing the gradient from backpropagation with a slow numerical estimate (nudge a weight, see how the loss changes). If they match, the backward pass is right."
+    a: "Comparing backpropagation's gradients with a slow numerical estimate (nudge a weight, see how the loss moves). Run it at random initialisation and compare relative error."
   - q: "Why can't a model with no hidden layer solve XOR?"
     a: "XOR's classes cannot be separated by one straight line. A hidden layer with a non-linear activation bends the space so they can."
 exercise:
@@ -47,7 +47,7 @@ exercise:
     - q: "What does run 2 show, and what should she do?"
       a: "Overfitting after epoch 20. Use early stopping at the best validation epoch, and try dropout or weight decay."
     - q: "Why do the unscaled features matter?"
-      a: "Huge income values dominate the weight updates and make training unstable. Standardise features first."
+      a: "Huge income values dominate the weight updates and make training unstable. Standardise with the training rows' mean and spread, and reuse them later."
     - q: "Should she keep the network?"
       a: "For tabular churn data, probably not. The boosted model is better and simpler; the network is worth it for images, text or audio."
 code_task:
@@ -121,9 +121,9 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-A **neural network** is a stack of layers. Each layer takes numbers in, multiplies them by weights, adds a bias, and passes the result through a simple non-linear function called an **activation** (such as ReLU, which turns negatives into zero). The output of one layer is the input of the next. The final layer produces the prediction: a number, or probabilities for each class.
+A **neural network** is a stack of layers. Each layer takes numbers in, multiplies them by weights, adds a bias, and passes the result through a simple non-linear function called an **activation**. The most common one, ReLU, turns negative numbers into zero and leaves positive numbers alone. The output of one layer is the input of the next. The final layer produces the prediction: a number, or one probability for each class.
 
-With enough layers and units, networks can represent very complex patterns. **Deep learning** means networks with many layers.
+The weights and biases are the network's **parameters**. They start as small random numbers, and training adjusts them until the predictions are good. **Deep learning** simply means networks with many layers.
 
 ```flow
 dir: LR
@@ -133,41 +133,81 @@ Hidden layer 2 -[weights]-> Output | 5 units, softmax: leaf spot 0.81
 Output -[backpropagation: a gradient for every weight]-> Inputs
 ```
 
-This lesson follows an agritech startup in Bengaluru that classifies leaf photos by disease.
+This lesson follows an agritech startup in Bengaluru that classifies leaf photos as healthy or as one of four diseases.
 
 ## How it works
 
-**Forward pass.** Input features flow through the layers to produce a prediction.
+### The four steps of training
 
-**Loss.** A loss function measures how wrong the prediction is: mean squared error for numbers, cross-entropy for classes.
+1. **Forward pass.** Input features flow through the layers to produce a prediction.
+2. **Loss.** A loss function measures how wrong the prediction is: mean squared error for numbers, cross-entropy for classes. Cross-entropy is minus the log of the probability the network gave to the right answer, so a confident wrong answer costs a lot.
+3. **Backpropagation.** Using the chain rule from calculus, the network works out how much each weight contributed to the loss, layer by layer from the output backwards. This gives a **gradient** for every weight: which direction, and how strongly, to change it.
+4. **Gradient descent.** Each weight moves a small step against its gradient. The size of the step is the **learning rate**. Variants such as Adam adapt the step size for each weight and usually train faster.
 
-**Backpropagation.** Using the chain rule, the network computes how much each weight contributed to the loss, layer by layer from the output backwards. This gives the gradient for every weight.
+Training repeats these steps on **batches** of examples (for example, 32 at a time). One pass through all the training data is an **epoch**.
 
-**Gradient descent.** Each weight moves a small step against its gradient. Variants such as Adam adapt the step size per weight and usually train faster. Training happens in **batches** of examples; one pass through all the data is an **epoch**.
+### Why non-linearity matters
 
-**Why non-linearity matters.** Without activations, stacked layers collapse into one linear model. Activations let networks bend and combine features.
+Without activations, a stack of layers is only multiplications and additions, so it collapses into one linear model however deep it is. A linear model draws straight boundaries. Activations let the network bend and combine features, which is how it learns curved boundaries and complex patterns. XOR is the classic test: no straight line separates its two classes, so a model with no hidden layer cannot learn it, and one small hidden layer can.
 
-**Overfitting and regularisation.** Networks with many weights can memorise training data. Watch training and validation loss together: if training loss keeps falling while validation loss rises, the network is overfitting. Remedies: more data, data augmentation, dropout (randomly switching off units during training), weight decay, smaller networks and early stopping.
+### Softmax for many classes
 
-**Practical settings.** Learning rate (the most important), batch size, number of layers and units, epochs. Start from known good defaults for your problem type.
+For a yes-or-no problem, the output is one unit with a sigmoid, which gives one probability. For several classes, the output layer has one unit per class, and **softmax** turns their raw scores (called **logits**) into probabilities that are positive and add up to 1. It raises e to each score and divides by the total. In NumPy, for a batch of logits `z`:
 
-**When to use them.** For images, audio, text and very large datasets, neural networks dominate. For ordinary tabular business data, gradient-boosted trees usually match or beat them with less effort.
+```python
+probs = np.exp(z - z.max(axis=1, keepdims=True)); probs /= probs.sum(axis=1, keepdims=True)
+```
 
-**Counting weights.** Each connection between layers has one weight, and each unit has one bias. In the leaf network, the first hidden layer has 64 × 128 weights plus 128 biases, which is 8,320 numbers. The second has 128 × 64 + 64 = 8,256, and the output layer 64 × 5 + 5 = 325. That totals 16,901 numbers learned from data. Modern language models have billions, but the arithmetic in each layer is the same.
+Subtracting the largest score first does not change the answer, but stops `np.exp` overflowing on big scores. Softmax pairs with cross-entropy because together their gradient at the output is simply `probs - target`: large when the network is confidently wrong, and small when it is right. That is why it learns fast from its worst mistakes.
 
-**Reading loss curves:**
+### Counting parameters
+
+Each connection between two layers has one weight, and each unit has one bias. In the leaf network, the first hidden layer has 64 × 128 weights plus 128 biases, which is 8,320. The second has 128 × 64 + 64 = 8,256, and the output layer 64 × 5 + 5 = 325. That totals 16,901 numbers learned from data. Language models have billions, but each layer does the same arithmetic. Counting tells you how much memory a model needs and warns you when a network has far more parameters than you have training examples.
+
+### Reading loss curves
+
+Always plot training loss and validation loss together, once per epoch. The validation set is data the network never trains on.
 
 | What you see | What it means | What to try |
 | --- | --- | --- |
-| Loss jumps around or grows | Learning rate too high | Lower it by a factor of 10 |
-| Loss falls very slowly | Learning rate too low, or inputs unscaled | Raise it; standardise inputs |
-| Training falls, validation rises | Overfitting | Dropout, weight decay, early stopping, more data |
-| Both stay high | Underfitting | A bigger network, more epochs, better features |
-| Both fall and level off together | Healthy | Stop at the best validation epoch |
+| Loss jumps around, grows, or becomes NaN | Learning rate too high | Lower it by a factor of 10 |
+| Both losses fall very slowly, still close together | Learning rate too low, or inputs unscaled | Raise it towards 0.001; standardise inputs |
+| Training falls, validation turns and rises | Overfitting | Early stopping, dropout, weight decay, more data |
+| Both level off at a high value | Underfitting | A bigger network, more epochs, better features |
+| Both fall and level off together | Healthy | Keep the best validation epoch |
 
-**A training loop in words.** For each epoch, shuffle the data and split it into batches. For each batch, run the forward pass, compute the loss, run backpropagation to get gradients, and let the optimiser update the weights. After each epoch, compute the validation loss without updating weights, and save the model if it is the best so far. Every deep learning library, from PyTorch to Keras, follows this pattern.
+**Overfitting** means the network memorises the training data instead of learning patterns that carry over. The remedies: more data, **data augmentation** (for example, flipped and rotated leaf photos), **dropout** (randomly switching off a share of units during training, so no unit can rely on another), **weight decay** (a small penalty on large weights), a smaller network, and **early stopping** (keep the weights from the best validation epoch).
 
-**A network from scratch, in NumPy.** Building one tiny network by hand makes forward pass, loss, backpropagation and gradient descent concrete. This one learns XOR, which no straight line can separate:
+### Defaults that are good starting points
+
+You do not need to search everything. These are common starting points, not rules:
+
+- **Optimiser:** Adam with learning rate 0.001, which is also the default in PyTorch. If the loss is unstable, try 0.0003; if it barely moves, try 0.003.
+- **Batch size:** 32 to 256. Larger batches use the GPU better and give smoother gradients, but take more memory and give fewer weight updates per epoch. If a batch does not fit in GPU memory, halve it. If you make the batch much larger, you often need a larger learning rate too.
+- **Early stopping:** stop when validation loss has not improved for 5 to 10 epochs, and keep the best checkpoint.
+- **Hidden layers:** for tabular features, two hidden layers of 64 to 256 units with ReLU. Add dropout of 0.1 to 0.3 only once you see overfitting.
+- **Inputs:** standardise each numeric feature to mean 0 and standard deviation 1, using statistics from the training rows only.
+
+The learning rate matters most. Tune it first, on a log scale (0.0001, 0.0003, 0.001, 0.003), before touching anything else.
+
+### What makes deep networks trainable
+
+In a deep network, the gradient is a product of many small terms, one per layer. It can shrink towards zero (**vanishing gradients**, so early layers stop learning) or blow up (**exploding gradients**, so the loss becomes NaN, short for "not a number", which means the arithmetic has broken). Four tools fix this, and modern models use all of them:
+
+- **Careful initialisation.** Weights that start too large saturate activations such as tanh: the outputs sit stuck near -1 or 1, where the slope, and so the gradient, is almost zero; too small and the signal fades layer by layer. Frameworks use schemes such as Xavier or Kaiming initialisation, which set the starting scale from the layer size.
+- **Residual connections.** Each block adds its input back to its output: `out = x + block(x)`. The gradient then has a direct path back through the addition, so networks with very many layers still train. This idea made networks of over a hundred layers practical for images.
+- **Normalisation layers.** Batch normalisation rescales each feature using statistics from the current batch; layer normalisation rescales each example across its own features. Both keep the numbers inside the network at a steady scale.
+- **Learning-rate schedules.** **Warm-up** starts with a tiny learning rate and raises it over the first few hundred or thousand steps, so the large early gradients do not wreck the random starting weights. A **decay** then lowers it gradually so training settles.
+
+The Transformers lesson shows two of these inside every transformer block: shortcut (residual) connections and a normalisation step around each sub-layer. The original 2017 transformer was also trained with a warm-up schedule.
+
+### Embeddings for categories
+
+A category with many values, such as a pincode or a product ID, cannot be fed in as one number, and one-hot encoding thousands of values is wasteful. An **embedding** layer gives each value its own short list of learned numbers, for example 16. Values that behave alike, such as pincodes with similar buying patterns, end up with similar lists. This is one of the few clear advantages a network has on tables. The Embeddings lesson covers the same idea for text.
+
+### A network from scratch, in NumPy
+
+Building one tiny network by hand makes the four steps concrete. This one learns XOR. First, set it up:
 
 ```python
 import numpy as np
@@ -184,6 +224,31 @@ def forward(X):
     h = np.tanh(X @ W1 + b1)              # hidden layer with a non-linearity
     return h, sigmoid(h @ W2 + b2)        # output probability
 
+def loss_of(W1_):
+    h = np.tanh(X @ W1_ + b1); p = sigmoid(h @ W2 + b2)
+    return -np.mean(y * np.log(p + 1e-9) + (1 - y) * np.log(1 - p + 1e-9))
+```
+
+**Check the backward pass before training.** A gradient check nudges each weight up and down by a tiny amount and measures how the loss moves. Do it now, at random initialisation, while the gradients are large. After training they are all close to zero, and two near-zero numbers can match even when the code has a bug. Compare with relative error, not raw values:
+
+```python
+h, p = forward(X)
+d_h = (((p - y) / len(X)) @ W2.T) * (1 - h ** 2)
+analytic = X.T @ d_h
+numeric, eps = np.zeros_like(W1), 1e-5
+for i in range(W1.shape[0]):
+    for j in range(W1.shape[1]):
+        Wp, Wm = W1.copy(), W1.copy(); Wp[i, j] += eps; Wm[i, j] -= eps
+        numeric[i, j] = (loss_of(Wp) - loss_of(Wm)) / (2 * eps)
+rel = np.abs(analytic - numeric).max() / np.abs(numeric).max()
+print(f"relative error {rel:.1e}")    # about 6e-09 here
+```
+
+A relative error around 1e-7 or smaller means the backward pass is right. Around 1e-2 or larger means a bug. For example, if you drop the `(1 - h ** 2)` term (the derivative of tanh), the relative error here jumps to about 0.33.
+
+**Now train:**
+
+```python
 lr = 0.5
 for step in range(3000):
     h, p = forward(X)
@@ -196,81 +261,63 @@ for step in range(3000):
     if step % 1000 == 0:
         print(f"step {step}: loss {loss:.3f}")
 
-print("predictions:", forward(X)[1].round(2).ravel())     # close to 0, 1, 1, 0
+print("predictions:", forward(X)[1].round(2).ravel())     # 0, 1, 1, 0
 ```
 
-Every framework does exactly these steps, just automatically and on much bigger networks.
-
-**Check the backward pass numerically.** Nudge one weight and see how the loss moves; it should match the computed gradient:
-
-```python
-def loss_of(W1_):
-    h = np.tanh(X @ W1_ + b1); p = sigmoid(h @ W2 + b2)
-    return -np.mean(y * np.log(p + 1e-9) + (1 - y) * np.log(1 - p + 1e-9))
-
-h, p = forward(X)
-d_h = (((p - y) / len(X)) @ W2.T) * (1 - h ** 2)
-analytic = (X.T @ d_h)[0, 0]
-eps = 1e-5
-W_plus, W_minus = W1.copy(), W1.copy(); W_plus[0, 0] += eps; W_minus[0, 0] -= eps
-numeric = (loss_of(W_plus) - loss_of(W_minus)) / (2 * eps)
-print(f"analytic {analytic:.6f}  numeric {numeric:.6f}")
-```
-
-**Initialisation and scale matter.** Weights that start too large make activations saturate and gradients vanish; too small and signals fade layer by layer. Frameworks use careful defaults (such as Kaiming or Xavier initialisation) for this reason. Standardise inputs too, so no feature dominates just by its units.
-
-**Neural networks on tabular data, honestly.** On ordinary business tables, gradient-boosted trees usually match or beat a neural network with far less tuning. Try a network when you have very large data, need to combine tables with text or images, or want embeddings learned for high-cardinality categories, and compare against boosting on the same split.
+The loss falls from about 0.74 to below 0.01, and the predictions become 0, 1, 1, 0. Remove the hidden layer (connect the inputs straight to a sigmoid output) and the same training gets stuck at a loss of 0.693 with every prediction at 0.5: a straight line cannot do better than guessing on XOR. Every framework does exactly these steps, automatically and on much bigger networks. In PyTorch, `loss.backward()` runs backpropagation and `optimizer.step()` runs gradient descent.
 
 ## A worked example
 
-A Bengaluru agritech startup classifies leaf photos as healthy or as one of four diseases. As a first step, they build a small fully connected network on 64-number features extracted from each image (colour and texture statistics) to learn the mechanics:
+The Bengaluru startup has, for example, 8,000 labelled leaf photos: 6,400 for training and 1,600 for validation. Before training a network on raw images, they want to learn the mechanics on something small. They extract 64 numbers from each photo (colour and texture statistics) and build:
 
-- input layer of 64 features → hidden layer of 128 units with ReLU → hidden layer of 64 units with ReLU → output layer of 5 units with softmax (probabilities for 5 classes);
-- cross-entropy loss, Adam optimiser, learning rate 0.001, batches of 32, up to 50 epochs.
+- 64 inputs, then 128 ReLU units, then 64 ReLU units, then 5 softmax outputs (healthy, leaf spot, rust, blight, mildew). That is 16,901 parameters, as counted above.
+- Cross-entropy loss, Adam with learning rate 0.001, batches of 32, up to 50 epochs. With 6,400 training photos, that is 200 weight updates per epoch.
 
-The loss curves show training loss falling steadily, while validation loss bottoms at epoch 14 and rises after. Adding dropout of 0.3 and stopping early at the best validation epoch gives 78% validation accuracy. Gradient-boosted trees on the same 64 features reach 80%.
+**One prediction, traced.** For one photo the network outputs healthy 0.05, leaf spot 0.81, rust 0.08, blight 0.04, mildew 0.02, which add up to 1. If the true label is leaf spot, the loss for this photo is minus the log of 0.81, about 0.21. If the true label were healthy, the loss would be minus the log of 0.05, about 3.0. That large loss is the signal backpropagation uses to change the weights most.
 
-The lesson they draw: on hand-made tabular features, the network has no edge. Their next step is a convolutional network on the raw images, which learns its own features and usually does much better. The CNN lesson covers how.
+**Reading the curves.** Suppose training loss falls steadily for all 50 epochs, while validation loss bottoms out at epoch 14 and then rises. By the table above, that is overfitting. They add dropout of 0.3 and keep the weights from epoch 14. They also train gradient-boosted trees on the same 64 features as a baseline. Illustrative results on the validation set:
 
-| Model | Validation accuracy |
+| Model, same 64 features and split | Validation accuracy (illustrative) |
 | --- | --- |
-| Network, no regularisation, 50 epochs | 74% |
-| Network with dropout 0.3 and early stopping at epoch 14 | 78% |
-| Gradient-boosted trees on the same 64 features | 80% |
-| Convolutional network on raw images (their next step) | Expected to be much higher |
+| Network, no regularisation, all 50 epochs | 74% |
+| Network with dropout 0.3, best epoch 14 | 78% |
+| Gradient-boosted trees | 80% |
+
+**The decision.** Regularisation helped the network, but on hand-made tabular features it has no edge over boosted trees, which are faster to train and easier to explain. That is a common result: a large benchmark study (Grinsztajn and others, NeurIPS 2022) found tree-based models still ahead on typical medium-sized tabular data. A network's real advantage is learning its own features from raw pixels, audio or text. So the startup's next step is a convolutional network on the photos themselves, which the CNNs for images lesson covers. The skills from this example carry over unchanged: count parameters, trace the loss for one example, read the curves, and always compare with a baseline.
 
 ## Common mistakes
 
-- **Learning rate too high or too low.** Watch the loss curve; it is the first thing to tune.
-- **Watching only training loss.** Overfitting shows in validation loss.
-- **Unscaled inputs.** Normalise features; training becomes unstable otherwise.
-- **Neural networks for small tabular datasets by default.** Try boosted trees first.
-- **Not fixing random seeds when comparing.** Results vary between runs; compare fairly.
-- **Unscaled inputs**, which make training slow or unstable.
-- **Skipping a baseline**: on tables, compare with gradient boosting before choosing a network.
-- **Trusting a hand-written backward pass** without a gradient check.
+- **Tuning everything except the learning rate.** It is the first thing to tune. Read the loss curve before changing layers or units.
+- **Watching only training loss.** Overfitting shows only in validation loss.
+- **Unscaled inputs.** Income in rupees next to ratings from 1 to 5 makes training slow or unstable. Standardise every numeric feature.
+- **Scaling with statistics from all the data.** Computing the mean and standard deviation before splitting leaks information from the validation rows into training, and makes validation scores look better than real performance. Split first, fit the scaler on training rows, and reuse those numbers for validation and serving.
+- **Reaching for a network on small tabular data.** Train gradient-boosted trees on the same split first; keep the network only if it wins clearly.
+- **Applying softmax twice.** In PyTorch, `CrossEntropyLoss` expects raw logits and applies softmax itself. Adding your own softmax layer before it quietly slows learning.
+- **Leaving dropout on during validation.** Call `model.eval()` before measuring validation loss and `model.train()` before training again.
+- **Comparing runs without fixed seeds.** Results vary between runs; fix seeds, and for close calls average over a few runs.
+- **Trusting a hand-written backward pass** without a gradient check at random initialisation.
 
 ## When not to use a neural network
 
-- **Small tabular datasets**: boosted trees or logistic regression are usually better and simpler.
-- **Decisions that need simple explanations**, such as credit approvals with reason codes.
-- **No GPU budget and tight latency** for a large network, where a smaller model would do.
+- **Small tabular datasets**: boosted trees or logistic regression are usually as good, simpler and quicker.
+- **Decisions that need simple explanations**, such as credit approvals that must give reason codes.
+- **No GPU budget and tight latency**, where a smaller model does the job.
 
 ## From demo to production
 
-- **Standardise inputs** with statistics saved from training, and apply the same at serving.
+- **Save the scaler's statistics** from training, and apply exactly the same scaling at serving.
 - **Track training and validation loss** for every run, and keep the best checkpoint.
 - **Compare with a strong baseline** on the same split before shipping.
-- **Fix seeds and record settings** so runs can be repeated.
-- **Monitor input drift**, since networks fail quietly on unfamiliar inputs.
+- **Fix seeds and record settings** (learning rate, batch size, epochs, data version) so runs can be repeated.
+- **Monitor input drift.** Networks fail quietly on unfamiliar inputs, such as photos from a new phone camera or a new crop.
 
 ## Practice
 
 Watch 3Blue1Brown's neural networks series and work through the neural networks modules of Google's ML Crash Course; use Dive into Deep Learning as a reference.
 
-1. Draw a small network for a problem you know and count its weights.
-2. Train a small network on a public dataset with a library of your choice; plot training and validation loss per epoch.
-3. Add dropout and early stopping, and compare validation results with a gradient-boosted model on the same features.
-4. Remove the hidden layer from the NumPy network (connect inputs straight to the output) and show that XOR can no longer be learned.
+1. Draw a small network for a problem you know and count its parameters, biases included.
+2. Train a small network on a public dataset with a library of your choice; plot training and validation loss per epoch and label each curve's phase using the table above.
+3. Add dropout and early stopping, and compare validation results with a gradient-boosted model on the same features and split.
+4. Remove the hidden layer from the NumPy network and confirm that XOR can no longer be learned. Then break the backward pass on purpose and watch the gradient check catch it.
 
-**You are done when you can** explain forward pass, loss, backpropagation and gradient descent in your own words, and read a pair of loss curves to diagnose overfitting.
+**You are done when you can** explain forward pass, loss, backpropagation and gradient descent in your own words, count a network's parameters, and read a pair of loss curves to say what is wrong and what to try.

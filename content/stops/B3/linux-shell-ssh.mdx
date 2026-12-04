@@ -3,8 +3,8 @@ id: linux-shell-ssh
 level: B3
 theme: code
 title: "Linux, the shell and SSH"
-outcome: "Work on a remote Linux server with confidence: move around, read logs, check processes and disk, write a small shell script and connect with SSH keys."
-answer: "The Linux shell lets you run commands on a server: ls and cd to move around, tail to read logs, ps and df to check processes and disk, and ssh with keys to connect securely."
+outcome: "Work on a remote Linux server with confidence: connect with SSH keys, read logs and command output correctly, find what is filling the disk or memory, and write a small, safe shell script."
+answer: "The Linux shell lets you run commands on a server: ls and cd to move around, tail to read logs, ps, df and free to check processes, disk and memory, and ssh with keys to connect securely."
 why_it_matters: "Client systems run on Linux servers, often ones you cannot install tools on. When the AI service stops answering at 7 pm, you will SSH in, read the logs and find why. Comfort in the shell turns a crisis into a ten-minute fix."
 hours: 4
 gap_tags: []
@@ -19,38 +19,38 @@ check:
 flashcards:
   - q: "Why do AI engineers need the Linux shell?"
     a: "Nearly every server an AI system runs on is Linux, reached through a text shell over SSH, with no desktop."
-  - q: "What do df -h and du -sh show?"
-    a: "df -h shows how full each disk is; du -sh shows how much space folders use. Full disks are a common cause of mystery outages."
+  - q: "What do df -h and du -sh show, and what if they disagree?"
+    a: "df -h shows how full each disk is; du -sh shows which folders use the space. If df says full but du adds up to far less, a deleted file is still held open: find it with sudo lsof +L1."
   - q: "How do you follow a log as it grows?"
     a: "tail -f app.log for a file, journalctl -u service-name -f for systemd services, and docker logs -f for containers."
   - q: "What does a pipe do in the shell?"
-    a: "Sends one command's output into the next, so small tools combine, such as grep ERROR app.log | sort | uniq -c."
-  - q: "What is an environment variable?"
-    a: "A named setting a program reads from its environment, such as DATABASE_URL or an API key, set with export NAME=value."
-  - q: "Why start scripts with set -euo pipefail?"
-    a: "So the script stops at the first error, an unset variable or a failed pipe step, instead of carrying on with half-done work."
-  - q: "How do SSH keys work?"
-    a: "ssh-keygen makes a key pair. The server gets your public key; the private key never leaves your machine and proves who you are."
+    a: "Sends one command's output into the next, so small tools combine. For example, grep ERROR app.log | cut -d' ' -f3- | sort | uniq -c counts each error message after removing the timestamp."
+  - q: "In free -h, which column tells you if memory is really running out?"
+    a: "available. Linux fills spare memory with cache, so used near total is normal. If available is near zero, check sudo journalctl -k for OOM-killer messages."
+  - q: "What does set -euo pipefail do, and what does it miss?"
+    a: "It stops the script at most failed commands, unset variables and failed pipe steps. It does not fire inside if conditions or for a failure before && or ||, so check vital steps explicitly."
+  - q: "How do you set up SSH key login?"
+    a: "ssh-keygen -t ed25519 makes a key pair, and ssh-copy-id user@host puts the public key in the server's authorized_keys. The private key never leaves your machine."
   - q: "What is a jump host or bastion?"
-    a: "A server you connect through to reach private servers, for example ssh -J bastion app-server."
+    a: "A server you connect through to reach private servers, for example ssh -J bastion app-server. Prefer -J to agent forwarding, which lets the bastion use your keys."
 exercise:
   title: "Read the outage"
-  setup: "At 11:40 a Hyderabad client's document-search API starts returning errors. You SSH in. systemctl status shows the service restarting every few seconds. journalctl shows 'MemoryError' just before each restart. free -h shows 7.8 GB of 8 GB memory used. ps aux sorted by memory shows a process called 'reindex.py' using 6.5 GB, started at 11:30 by a cron job. df -h shows the disk at 41%."
+  setup: "At 11:40 a Hyderabad client's document-search API starts failing. You SSH in. systemctl status shows the service restarting every minute or so. free -h shows total 7.7Gi, used 7.5Gi, buff/cache 0.1Gi, available 0.1Gi. sudo journalctl -k shows repeated 'Out of memory: Killed process ... (uvicorn)'. ps aux --sort=-rss shows the API (uvicorn) at 1.3 GB, then eight 'reindex.py' worker processes at about 0.8 GB each, all started at 11:30 by a cron job. df -h shows the disk at 41%."
   questions:
-    - q: "Is the disk the problem?"
-      a: "No. The disk is only 41% full. The errors are MemoryError, and memory is nearly full."
-    - q: "What is using the memory, and what started it?"
-      a: "reindex.py, using 6.5 GB, started at 11:30 by a cron job, ten minutes before the errors began."
+    - q: "Is the disk the problem, and is memory really full?"
+      a: "The disk is not: it is 41% full. Memory is: available is 0.1 GB. Used near total alone would not prove it, because Linux uses spare memory for cache."
+    - q: "What is using the memory, and why does the kernel keep killing the API?"
+      a: "The reindex job: eight workers of about 0.8 GB, roughly 6.4 GB together. The OOM killer picks the largest single process, and the 1.3 GB API is larger than any one worker."
     - q: "What is the quickest safe fix to restore the service?"
-      a: "Stop or pause the reindex job, let the API service restart normally, and confirm it answers."
+      a: "Stop the reindex job (its workers too), let the API restart normally, confirm available memory has recovered and test a search."
     - q: "What two follow-ups would prevent a repeat?"
-      a: "Move the reindex to a quiet time or a separate machine, or limit its memory, and add an alert on memory use above about 85%."
+      a: "Run the reindex at a quiet hour, on a separate machine or with fewer workers or a memory limit, and alert when available memory stays below about 15%."
 ask:
   - "What Linux commands should every AI engineer know?"
   - "How do I set up SSH keys?"
   - "How do I find what is filling up a server's disk?"
 explain_in_interview:
-  answer: "The Linux shell is the text interface you use to run commands on a server, usually Bash, reached over SSH. A few commands cover most work: ls and cd to move around, tail and grep to read logs, ps, df and du to check processes and disk, and pipes to join tools. SSH keys let you connect without a password: the server holds your public key and the private key never leaves your laptop. For example, when an assistant stops answering for a logistics client in Pune, df shows the disk is full of logs. The catch is there is no undo, so check before deleting."
+  answer: "The Linux shell is the text interface you use to run commands on a server, usually Bash, reached over SSH. A few commands cover most work: ls and cd to move around, tail, grep and journalctl to read logs, ps, df, du and free to check processes, disk and memory, and pipes to join tools. SSH keys let you connect without a password: the server holds your public key and the private key never leaves your laptop. For example, when an assistant stops answering for a logistics client in Pune, df shows the disk is full of logs. The catch is there is no undo, so check before deleting."
   follow_up: "How do SSH keys work, and why are they better than passwords?"
   follow_up_answer: "ssh-keygen makes a key pair. You give the server your public key; the private key stays on your machine and proves who you are. There is no password to guess or reuse, so keys are much harder to attack."
 drafted_with_ai: true
@@ -60,9 +60,9 @@ reviewed_on: 2026-10-27
 
 ## What it is
 
-Your AI application works on your laptop. Then it goes to a server, and one evening the client calls: "The assistant stopped answering." Nearly every server your AI system runs on is **Linux**, and you reach it through a text **shell**, usually Bash, over **SSH**. There is no desktop, no mouse and no File Explorer.
+Your AI application works on your laptop. Then it goes to a server, and one evening the client calls: "The assistant stopped answering." Nearly every server your AI system runs on is **Linux**, and you reach it through a text **shell**, usually Bash, over **SSH** (Secure Shell, an encrypted remote login). There is no desktop, no mouse and no File Explorer.
 
-You do not need to be a Linux expert. You need a small, reliable set of skills:
+You do not need to be a Linux expert. You need a small, reliable set of skills, and the habit of reading command output carefully. Most outage mistakes are not missing commands; they are misread output.
 
 | Skill | Commands |
 | --- | --- |
@@ -70,7 +70,7 @@ You do not need to be a Linux expert. You need a small, reliable set of skills:
 | Seeing what is running and what it uses | `ps aux`, `top` or `htop`, `df -h`, `du -sh`, `free -h` |
 | Reading logs as they arrive | `tail -f`, `journalctl -u name -f`, `docker logs -f` |
 | Settings and scripts | `export`, `env`, `chmod +x`, `set -euo pipefail` |
-| Connecting securely | `ssh-keygen`, `ssh`, `~/.ssh/config`, `ssh -J` |
+| Connecting securely | `ssh-keygen`, `ssh-copy-id`, `ssh`, `~/.ssh/config`, `ssh -J` |
 
 ```flow
 dir: LR
@@ -78,45 +78,64 @@ Your laptop | the private key stays here -[SSH key]-> Bastion, the jump host | c
 Bastion, the jump host -[SSH]-> App server | the ai-assistant service, logs, disk, memory
 ```
 
-This lesson follows you through a real outage for a logistics client in Pune: from connecting, to finding the cause, to fixing it and writing it up. By the end you will diagnose a full disk and connect with SSH keys confidently.
+This lesson follows you through a realistic outage for a logistics client in Pune: connecting, finding the cause, fixing it and writing it up. By the end you will diagnose a full disk or full memory and connect with SSH keys confidently.
 
 ## How it works
 
 ### Navigation and files
 
-`pwd` shows where you are. `ls -la` lists files, including hidden ones. `cd` moves. `cat` prints a short file; `less` lets you scroll a long one; `head` and `tail` show the start and end.
+`pwd` shows where you are. `ls -la` lists files, including hidden ones (names that start with a dot, such as `.env`). `cd` moves. `cat` prints a short file; `less` lets you scroll a long one (press `q` to quit); `head` and `tail` show the start and end.
 
 `grep -i "timeout" app.log` finds matching lines, ignoring case; `grep -c` counts them.
 
-**Pipes** (`|`) join small tools into powerful ones:
+**Pipes** (`|`) send one command's output into the next, so small tools combine into powerful ones. Suppose your log lines look like this:
 
-```bash
-grep ERROR app.log | sort | uniq -c | sort -rn | head
+```text
+2026-12-04 19:08:03 ERROR Timeout calling embeddings API
 ```
 
-This finds error lines, groups identical ones, counts each, sorts by count and shows the top ten: the most common errors in one line.
+To find the most common errors:
+
+```bash
+grep ERROR app.log | cut -d' ' -f3- | sort | uniq -c | sort -rn | head
+```
+
+Step by step: `grep` keeps the error lines. `cut -d' ' -f3-` splits each line on spaces and keeps field 3 onwards, which removes the date and time. `sort` puts identical messages next to each other, `uniq -c` counts each group, `sort -rn` puts the biggest count first and `head` shows the top ten.
+
+Why the `cut`? `uniq` only merges identical neighbouring lines. With timestamps left in, every line is unique, so every count is 1 and the result is useless. If your log format differs (JSON logs, for example), change the `cut` step, or use `jq` for JSON.
 
 ### Processes and resources
 
 | Question | Command |
 | --- | --- |
-| Is my service running? | `ps aux \| grep uvicorn` or `systemctl status ai-assistant` |
-| What is using CPU and memory right now? | `top` or `htop` |
+| Is my service running? | `systemctl status ai-assistant` or `ps aux \| grep uvicorn` |
+| What is using CPU and memory right now? | `top` or `htop` (press `M` in `top` to sort by memory) |
+| Which processes use the most memory? | `ps aux --sort=-rss \| head` |
 | How full are the disks? | `df -h` |
-| Which folders are large? | `du -sh *` or `sudo du -sh /var/* \| sort -h` |
-| How much memory is free? | `free -h` |
+| Have I run out of inodes (file slots)? | `df -i` |
+| Which folders are large? | `sudo du -sh /var/* \| sort -h` |
+| Is memory really running out? | `free -h`, then read the `available` column |
+| Did the kernel kill something for memory? | `sudo journalctl -k \| grep -i oom` or `sudo dmesg \| grep -i oom` |
 
-A full disk is a common cause of mystery outages: logs, temporary files and model downloads quietly fill it until the service cannot write anything.
+Three readings trip up almost everyone.
+
+**Reading `free -h`.** Linux puts spare memory to work as a disk cache (`buff/cache`) and gives it back when a program needs it. So `used` plus cache near the total is normal on a healthy server. The number that matters is `available`: an estimate of how much memory new work can get without swapping. If `available` is a few gigabytes, memory is fine. If it is near zero, you have a problem.
+
+**The OOM killer.** When memory truly runs out, the Linux kernel's out-of-memory (OOM) killer picks a process, usually the one using the most memory, and kills it. Your Python service usually does not get a chance to log a `MemoryError`; it just disappears, and systemd restarts it. The evidence is in the kernel log: `Out of memory: Killed process ...`. Note that it scores single processes. A batch job split into many small workers can starve the server, while your API, the biggest single process, is the one that gets killed.
+
+**`df` says full, but the folders do not add up.** Deleting a file only removes its name. If a running process still has the file open (a service writing its log, for example), the space is not freed until that process closes it. `df` keeps showing 100% while `du` adds up to much less. `sudo lsof +L1` lists open files that have been deleted. Restart that process, or, better, empty a live log in place instead of deleting it: `sudo truncate -s 0 app.log` (or `: > app.log` when you can write to the file). A rarer case: `df -h` shows free space but writes still fail with "No space left on device". Check `df -i`: millions of tiny files (cache shards, session files) can use up every inode even when gigabytes are free.
 
 ### Logs
 
 - `tail -f app.log` follows a log file as it grows.
-- Services run by **systemd** log to the journal: `journalctl -u ai-assistant --since "1 hour ago"`.
+- Services run by **systemd** (the program that starts and supervises services on most Linux servers) log to the journal: `journalctl -u ai-assistant --since "1 hour ago"`.
 - Containers: `docker logs -f container-name`.
+
+Logs are written in the server's time zone, which on cloud servers is often UTC. Run `date` first, so you search the right hours: 19:05 in Pune is 13:35 UTC.
 
 ### Environment variables
 
-Programs read settings such as `DATABASE_URL` and API keys from the **environment**. `export NAME=value` sets one for your session; `env` lists them. Keep secrets in the environment or a secret manager, never in code or in shell history.
+Programs read settings such as `DATABASE_URL` and API keys from the **environment**. `export NAME=value` sets one for your current session only; `env` lists them. For a service, put settings in its environment file or unit file, readable only by its user (`chmod 600`). Keep secrets in the environment or a secret manager, never in code or in shell history. A command typed with a key in it is saved in `~/.bash_history`.
 
 ### Scripts
 
@@ -127,65 +146,112 @@ A shell script is a file of commands. Start every script with:
 set -euo pipefail
 ```
 
-`set -euo pipefail` makes the script stop at the first failed command, at any unset variable and at any failed step in a pipe, instead of carrying on with half-done work. Make it executable with `chmod +x script.sh`.
+`-e` stops the script when a command fails, `-u` stops it at any unset variable (a typo such as `$MODLE_DIR` no longer expands to an empty string) and `-o pipefail` makes a pipe fail if any step in it fails. Make the file executable with `chmod +x script.sh`.
+
+The expert's gotcha: `set -e` has exceptions. It does not fire for a command used as an `if` condition, or for a failure before `&&` or `||`. In this script, a failed backup is ignored and the delete still runs:
+
+```bash
+backup_db && echo "backup done"   # backup_db fails: no exit, echo skipped
+rm -rf /data/old-index            # still runs
+```
+
+So check vital steps explicitly: `backup_db || { echo "backup failed" >&2; exit 1; }`.
 
 ### SSH and keys
 
-1. `ssh-keygen -t ed25519` creates a key pair on your machine.
-2. You give the server your **public** key. The **private** key never leaves your machine.
-3. `ssh deploy@10.0.4.12` logs you in without a password.
+1. `ssh-keygen -t ed25519` creates a key pair in `~/.ssh/`. Give it a passphrase, so a stolen laptop does not mean a stolen key.
+2. `ssh-copy-id deploy@10.0.4.12` appends your **public** key (the `.pub` file) to `~/.ssh/authorized_keys` on the server. If password login is off, send the `.pub` file to the server's admin instead. The **private** key never leaves your machine.
+3. `ssh deploy@10.0.4.12` now logs you in with the key.
+4. `ssh-add` loads the key into **ssh-agent**, a small helper that holds it unlocked, so you type the passphrase once per session, not on every connection.
 
-A `~/.ssh/config` entry gives servers short names. Many companies route SSH through a **jump host** or **bastion**: `ssh -J bastion app-server` hops through it.
+The first time you connect, SSH says "The authenticity of host ... can't be established" and shows the server's fingerprint. Compare it with the one the client's admin gives you before typing `yes`; SSH then remembers it in `~/.ssh/known_hosts`. If SSH later warns that the "REMOTE HOST IDENTIFICATION HAS CHANGED", stop. The server may have been rebuilt, or someone may be intercepting the connection. Ask the admin before removing the old entry with `ssh-keygen -R hostname`.
+
+A `~/.ssh/config` entry gives servers short names:
+
+```text
+Host pune-assistant
+    HostName assistant-01
+    User deploy
+    ProxyJump bastion.client.in
+```
+
+Now `ssh pune-assistant` hops through the **bastion** (jump host), a hardened server that is the only door into the private network. Use `-J` or `ProxyJump` rather than agent forwarding (`ssh -A`): with forwarding, anyone with root on the bastion can use your loaded keys while you are connected.
 
 ### Permissions
 
-Each file has permissions for owner, group and others: read, write and execute. A private key needs `chmod 600`, or SSH refuses to use it. Use `sudo` only for single commands that need it, and think twice before pressing Enter after `rm -rf`.
+Each file has read, write and execute permissions for its owner, its group and everyone else. A private key needs `chmod 600` (only you can read it), or SSH refuses with "UNPROTECTED PRIVATE KEY FILE". Use `sudo` only for single commands that need it, and read the path twice before pressing Enter after `rm -rf`. There is no recycle bin.
+
+### Also needed on day one
+
+| Task | Command | Gotcha |
+| --- | --- | --- |
+| Edit a file | `nano file` (Ctrl+O saves, Ctrl+X exits) | Stuck in `vim`? Press Esc, then type `:wq` to save and quit or `:q!` to quit without saving |
+| Copy files to or from a server | `rsync -avz ./model/ deploy@host:/opt/model/` or `scp file deploy@host:/tmp/` | rsync skips files already copied, so a re-run continues where it stopped; a trailing `/` on the source copies its contents, not the folder |
+| Keep a long job alive after you disconnect | `tmux new -s reindex`, then Ctrl+B then D to detach; `tmux attach -t reindex` to return | Without it, a dropped Wi-Fi connection can kill a two-hour job |
+| Restart a service, start it at boot | `sudo systemctl restart ai-assistant`, `sudo systemctl enable ai-assistant` | `enable` alone does not start it now; `enable --now` does both |
+| Stop a process | `kill 4121` (asks it to stop cleanly) | Use `kill -9 4121` only if it ignores the first; it gets no chance to clean up |
+| Run a job on a schedule | `crontab -e`, then a line such as `30 2 * * * /opt/jobs/reindex.sh` (02:30 daily) | Cron uses the server's time zone: 02:30 UTC is 08:00 in India, the start of your client's working day |
 
 ## A worked example
 
-A logistics client in Pune reports that their delivery-query assistant stopped answering at 19:05. You connect through their bastion:
+A logistics client in Pune reports that their delivery-query assistant stopped answering at 19:05. The numbers below are an illustration, but the steps are the ones you would run. You connect through their bastion:
 
 ```bash
 ssh -J bastion.client.in deploy@assistant-01
-systemctl status ai-assistant        # active, but restarting every 30 seconds
-journalctl -u ai-assistant --since "19:00" | tail -50
+date                                  # server clock is UTC: 13:38
+systemctl status ai-assistant         # active, but restarting every 30 seconds
+journalctl -u ai-assistant --since "13:30" | tail -50
 ```
 
 The log shows `OSError: [Errno 28] No space left on device`. You check the disk:
 
 ```bash
-df -h /                                # 100% used
+df -h /                                # 50G size, 50G used, 100%
 sudo du -sh /var/* | sort -h | tail -3
+ls -lh /var/log/ai-assistant/
 ```
 
-`/var/log/ai-assistant` holds 38 GB. Debug logging was left on after a test two weeks ago, and the logs were never rotated.
+`/var/log/ai-assistant` holds 38 GB: old files `app.log.1` to `app.log.14`, about 17 GB together, and the live `app.log`, 21 GB, which the service has open. Debug logging was left on after a test two weeks ago, and nothing rotates the logs.
 
-| Time | Step | Finding |
+You cannot compress first: `gzip` needs free space to write the compressed copy. So you free space by removing the old files, then empty the live file in place instead of deleting it.
+
+| Time (IST) | Step | Finding |
 | --- | --- | --- |
 | 19:08 | `systemctl status` | Service restarting every 30 seconds |
 | 19:09 | `journalctl` | "No space left on device" |
-| 19:10 | `df -h` | Disk 100% full |
-| 19:11 | `du -sh` | 38 GB of debug logs |
-| 19:15 | Compress and remove old logs, set level to INFO, add logrotate rule, restart | Disk at 34% |
-| 19:20 | Test a query | Assistant answering again |
+| 19:10 | `df -h` | Disk 100% full (50 of 50 GB) |
+| 19:11 | `du -sh`, `ls -lh` | 38 GB of debug logs: 17 GB old files, 21 GB live file |
+| 19:13 | `sudo rm app.log.*` | `df` drops to 66% (33 GB) |
+| 19:14 | `sudo truncate -s 0 app.log` | `df` drops to 24% (12 GB) |
+| 19:16 | Set log level to INFO, add a logrotate rule, `systemctl restart` | Service stays up |
+| 19:20 | Test a delivery query | Assistant answering again |
+
+Why truncate rather than `sudo rm app.log`? Here the crash loop would have released a deleted file within seconds, which hides the trap. The usual case is a service that stays up, for example with the disk caught at 95%. There, deleting the live file leaves `df` unchanged, `du` stops counting the file, and `sudo lsof +L1` shows `app.log (deleted)` held by the service. The space returns only when the service restarts.
+
+The logrotate rule (a file in `/etc/logrotate.d/`) rotates the log daily, keeps seven compressed copies and uses `copytruncate`, so the service can keep writing to the same file (a few lines written between the copy and the truncate can be lost).
 
 In your incident note you write the cause, the fix and two follow-ups: a disk-space alert at 80%, and a check in CI that the log level is not DEBUG in production.
 
 ## Common mistakes
 
+- **Reading `used` instead of `available` in `free`.** You "fix" a healthy server, or add memory for nothing. Read `available`, and check the kernel log for the OOM killer.
+- **Deleting a live log to free space.** The space stays used until the process closes the file. Truncate it in place, or restart the process.
+- **Counting errors with timestamps still on the line.** Every line is unique, so `uniq -c` counts each once. Cut the timestamp off first.
+- **Trusting `set -e` to catch everything.** Failures inside `if`, `&&` and `||` slip through. Check vital steps explicitly.
 - **Working as root by habit.** Mistakes become disasters. Use a normal user and `sudo` for single commands.
 - **Pasting secrets on the command line.** They land in shell history. Use environment files with restricted permissions or the client's secret manager.
+- **Typing `yes` to a changed host key.** That warning can mean an attack. Confirm with the admin first.
+- **Sharing private keys.** Each person and each machine gets its own key, so one person's access can be removed without touching anyone else's.
 - **Editing production by hand and telling nobody.** The next deploy overwrites your fix. Put the change in code or config and write it down.
-- **Scripts without `set -euo pipefail`.** A failed step goes unnoticed and later steps damage data.
-- **Sharing private keys.** Each person and each machine gets its own key, so access can be removed cleanly.
-- **Deleting files you do not understand to free space.** Find what is large and why first.
+- **Running long jobs straight in an SSH session.** The connection drops and the job dies. Use `tmux`, or run it as a service or cron job.
 
 ## Practice
 
-Watch or read the Missing Semester lectures on the shell and the command-line environment, linked below.
+Watch or read the Missing Semester lectures on the shell and the command-line environment, linked below. Use any Linux machine: a free-tier cloud VM, WSL on Windows or a Docker container.
 
-1. **Top errors.** On any Linux machine, such as a free cloud VM, WSL on Windows or a Docker container, create a 500-line fake log with some ERROR lines, and list the top three error messages with one pipeline.
-2. **Keys.** Generate an SSH key, add it to a server or to GitHub, and connect without a password.
-3. **A script.** Write a script with `set -euo pipefail` that checks disk usage and prints a warning above 80%.
+1. **Top errors.** Write a 500-line fake log in the format shown above (date, time, level, message), with a few different ERROR messages. List the top three error messages with one pipeline. Then run it without the `cut` step and see why it matters.
+2. **Keys.** Generate an ed25519 key with a passphrase, load it with `ssh-add`, add the public key to a server with `ssh-copy-id` (or to GitHub, then test with `ssh -T git@github.com`) and connect without a password. Check the fingerprint on first connect.
+3. **A script.** Write a script with `set -euo pipefail` that reads the root disk's use with `df --output=pcent /` and prints a warning above 80%. On a cloud VM, schedule it with cron every 15 minutes and confirm it runs (WSL and Docker often have no cron daemon running).
+4. **The trap.** Create a 1 GB file with `fallocate -l 1G bigfile`, keep it open with `tail -f bigfile > /dev/null &`, delete it and run `df -m .` and `sudo lsof +L1`. The space is still used. Then stop the `tail` with `kill %1` and run `df -m .` again.
 
-**You are done when you can** find which process or folder is filling a disk, and explain why the private key never leaves your machine.
+**You are done when you can** find which process or folder is filling a disk or memory, read `free -h` correctly, and explain why the private key never leaves your machine.

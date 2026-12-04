@@ -31,7 +31,7 @@ flashcards:
   - q: "How should augmentations be chosen?"
     a: "To match reality: rotate leaf photos, but do not flip text documents or images where direction matters."
   - q: "How should image models be evaluated?"
-    a: "On images from different days, devices or locations than training, with a confusion matrix and a look at misclassified images."
+    a: "On images from different days, devices or locations than training. Report per-class recall and a confusion matrix, not just accuracy, and look at the worst mistakes by eye."
   - q: "What is the difference between classification, detection and segmentation?"
     a: "Classification says what is in the image, detection says where things are with boxes, and segmentation says which pixels belong to what."
   - q: "Why use the pretrained model's own preprocessing?"
@@ -49,7 +49,7 @@ exercise:
     - q: "Which augmentations make sense?"
       a: "Rotations, flips, crops, brightness and colour changes, and some blur, because leaves can appear at any angle and lighting varies."
     - q: "How should they test before launch?"
-      a: "On photos from farmers and phones not in training, read the misclassified ones, and send low-confidence predictions to an agronomist."
+      a: "On photos from farmers and phones not in training. Check recall for each disease, read the mistakes, and send low-confidence predictions to an agronomist."
 code_task:
   task: "See what one convolution filter does, with numpy only. Finish conv2d(image, kernel): slide the kernel over every position where it fits fully, multiply it with the patch under it and add up, and return the grid of results (shape: image rows - kernel rows + 1 by image columns - kernel columns + 1). Then run EDGE over image and set strongest_col to the output column with the biggest response."
   starter: |
@@ -121,80 +121,137 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-A **convolutional neural network (CNN)** processes images with small learned filters that slide across the picture. Early layers learn edges and textures; later layers combine them into shapes and objects. Because the same filter is used everywhere in the image, CNNs learn efficiently and recognise patterns wherever they appear.
+A **convolutional neural network (CNN)** processes images with small learned filters that slide across the picture. Early layers learn edges and textures; later layers combine them into shapes and objects. Because the same filter is used everywhere in the image, a CNN learns a pattern once and recognises it wherever it appears. That is why CNNs need far fewer weights than a network that connects every pixel to every unit.
 
-**Transfer learning** starts from a CNN (or vision transformer) already trained on millions of general images and adapts it to your task. It needs far less data and time than training from scratch and usually gives better results.
+**Transfer learning** starts from a model already trained on millions of general images and adapts it to your task. The pretrained part is called the **backbone**; the small new part you add on top is the **head**. Transfer learning needs far less data and time than training from scratch and usually gives better results, so it is the default for almost every real project.
 
 ```flow
 dir: LR
 Image, 224x224 -> Conv: edges | many small maps, 3x3 filters -> Conv: textures | pooling shrinks the maps
-Conv: textures -> Conv: parts | larger regions -> Classifier | "slub defect" 0.91
+Conv: textures -> Conv: parts | larger regions -> Classifier | "slub" 0.91
 ```
 
 ```flow
 dir: LR
 title: Transfer learning
-Pre-trained layers, frozen -> A new final layer, trained -[optionally]-> Unfreeze the last blocks with a small learning rate
+Pre-trained backbone, frozen -> A new head, trained -[optionally]-> Unfreeze the last blocks with a small learning rate
 ```
 
-This lesson follows a fabric-defect project at a textile factory in Pune.
+This lesson follows a fabric-inspection project at a textile mill in Pune. A camera photographs the cloth, and the model sorts each image into six classes: good fabric, or one of five defects (slub, thick place, oil stain, broken pick, hole).
 
 ## How it works
 
-**Convolution and pooling.** A filter (for example 3 × 3 pixels) multiplies and sums the pixels under it, producing a map of where its pattern appears. Many filters per layer detect many patterns. Pooling or strided convolutions shrink the maps, so deeper layers see larger regions.
+**What a filter computes.** A 3 × 3 filter holds nine learned weights. At each position it multiplies them with the nine pixels underneath and adds the results into one number. Sliding it across the image gives a map that is bright wherever the filter's pattern appears, such as a vertical edge. A layer with 64 filters produces 64 such maps, and the next layer combines them into more complex patterns. Pooling or strided convolutions shrink the maps, so deeper layers see larger regions. The "Write the code" task below builds one filter by hand.
 
-**Classic architectures.** ResNet, EfficientNet and others are well tested and available pre-trained. Vision transformers are a newer alternative; both are used in practice.
+**Which backbone to start from.** The choice in late 2026 is less about inventing an architecture and more about picking a starting point:
+
+| Starting point | When it fits | Trade-off |
+| --- | --- | --- |
+| ResNet-50, EfficientNet or ConvNeXt from torchvision | Small edge devices, a fixed speed budget, a well-understood baseline | Needs some labelled data and fine-tuning |
+| A self-supervised backbone such as Meta's DINOv3 (August 2025), frozen, with a linear head | A strong first baseline with few labels; you train only the head | Larger models are slow on cheap hardware; check the licence |
+| An image-text encoder such as Google's SigLIP 2 (February 2025) | Zero-shot: classify by describing classes in words, before you have labels | Weak on fine, factory-specific differences such as slub against thick place |
+| A vision-language model with a prompt | Reading, describing or one-off checks at low volume | Cost per image, speed and consistency at high volume |
+
+A **linear probe** means you freeze the backbone, compute its features once, and train only a linear layer on them. It takes minutes and tells you quickly how far a backbone can go on your data. In the table below, "frozen backbone" means exactly this.
 
 **Transfer learning steps.**
 
-1. Load a pre-trained model.
-2. Replace its final layer with one matching your classes.
-3. Train the new layer first with earlier layers frozen; then optionally unfreeze some or all layers and train with a small learning rate (fine-tuning).
+1. Load a pretrained model and its own preprocessing.
+2. Replace the final layer with one that has an output per class.
+3. Train only the new head with the backbone frozen.
+4. Optionally unfreeze the last blocks and train them with a learning rate about ten times smaller than the head's (fine-tuning). The head starts from random weights; the backbone is already good and should move only a little.
 
-**Data augmentation.** Random flips, crops, rotations, brightness and colour changes create varied versions of training images, reducing overfitting. Choose augmentations that match reality: rotate leaf photos, but do not flip text documents.
-
-**Image data quality.** Real images vary in lighting, angle, background and camera. Collect training images that look like production images (phone photos in a shop are not studio photos). Check labels; mislabelled images hurt more than you expect.
-
-**Evaluation.** Hold out images from different days, devices or locations to test generalisation. Look at the confusion matrix and at misclassified images; they often reveal label errors or missing conditions (night, rain, blur).
-
-**Beyond classification.** Object detection (where things are), segmentation (which pixels belong to what) and OCR use related architectures, also usually fine-tuned from pre-trained models.
-
-**From scratch versus transfer learning:**
-
-| Approach | Data needed | Time | Typical result on small datasets |
+| Approach | Labelled images needed | Time | Typical result on small datasets |
 | --- | --- | --- | --- |
-| Train from scratch | Tens of thousands of images or more | Long | Weaker |
-| Transfer learning, frozen backbone | Hundreds to a few thousand | Short | Good |
-| Fine-tuning the last blocks | A few thousand | Medium | Often best |
+| Train from scratch | Tens of thousands or more | Long | Weaker |
+| Frozen backbone, new head (linear probe) | Hundreds to a few thousand | Short | Good |
+| Fine-tune the last blocks too | A few thousand | Medium | Often best |
 
-**What a filter computes.** A 3 × 3 filter holds nine learned weights. At each position it multiplies them with the nine pixels underneath and adds the results into one number. Sliding it across the image gives a map that is bright wherever the filter's pattern appears, such as a vertical edge. A layer with 64 filters produces 64 such maps, and the next layer combines them into more complex patterns.
+These are rough guides, not rules: a close match between your images and the pretraining images lowers the data you need.
 
-**Reading the confusion matrix.** Accuracy alone hides which classes are confused. A confusion matrix shows, for each true class, how often the model predicted each class. In the fabric project it showed that "slub" and "thick place" defects were swapped often, while "hole" was almost never missed. That told the team where to collect more examples and where an inspector's second look mattered most. Looking at twenty misclassified images by eye, sorted by confidence, usually teaches more than any single number.
+**The BatchNorm trap.** Most CNNs contain BatchNorm layers. They keep running averages of each feature's mean and spread, and in training mode they update those averages from every batch, even when `requires_grad` is `False`. Setting `requires_grad = False` stops the weights from learning but not those averages. With small or unusual batches (32 images of grey fabric are not like ImageNet), the averages drift and a "frozen" backbone quietly changes. The fix is to put frozen BatchNorm layers in evaluation mode each time you call `model.train()`.
 
-**Transfer learning with torchvision.** Load a pretrained network, swap the final layer, and train in two phases:
+**Class imbalance.** Real defect data is lopsided. In the mill's training set, good fabric was 3,000 of 4,800 images and holes only 80. A model can score high accuracy by almost never saying "hole". Three standard counters:
+
+- **Weighted loss**: give rare classes a bigger weight in the loss. Full inverse frequency can overshoot; the square root of it is a gentler default.
+- **Balanced sampling**: draw batches so rare classes appear more often (PyTorch's `WeightedRandomSampler`). Use this or weighted loss to start, not both at full strength.
+- **More real examples**: ask inspectors to save every rare defect they see. Nothing beats real data.
+
+**Augmentation.** Random crops, rotations, brightness and colour changes create varied versions of each training image, which reduces overfitting. Augment only in ways real images vary. Rotations are fine for leaves and fabric; flips are wrong for text, and wrong for any defect whose direction is part of the label. Watch random crops: on a 2 mm hole, an aggressive crop can cut the defect out and leave a "hole" label on good cloth. For the same reason, shrinking a large camera image to 224 × 224 can erase tiny defects; cut the image into tiles instead.
+
+**Evaluation.** Hold out images from a different week, line, device or location, never a random sample of the same session; near-duplicate frames in both sets inflate scores. Then read three things:
+
+- **Per-class recall**: of all real holes, what share did the model catch? This is what a factory pays for.
+- **The confusion matrix**: for each true class, how often each class was predicted. It shows which pairs get swapped.
+- **The worst mistakes**: the 30 images with the highest loss. They are often mislabelled, blurry or from an unusual camera.
+
+**Seeing what the model looks at.** Grad-CAM highlights the image regions that drove a prediction. If the highlight sits on a watermark, a ruler or the table edge, the model has learned a shortcut, not the defect. Remove the cue (crop or mask it) and make sure it appears in all classes.
+
+**Beyond classification.** Object detection (boxes around each defect), segmentation (which pixels belong to what) and OCR use related architectures, and are also usually fine-tuned from pretrained models.
+
+**Transfer learning with torchvision.** The code below matches the worked example: ResNet-50, six classes, a weighted loss, frozen BatchNorm kept frozen, and early stopping on macro recall (the average of per-class recall), not accuracy.
 
 ```python
-import torch
+import copy, torch
 from torch import nn
 from torchvision import models, transforms
+from sklearn.metrics import recall_score
 
-weights = models.ResNet18_Weights.DEFAULT
-model = models.resnet18(weights=weights)              # downloads pretrained weights once
+CLASSES = ["good", "slub", "thick place", "oil stain", "broken pick", "hole"]
+weights = models.ResNet50_Weights.DEFAULT
+model = models.resnet50(weights=weights)                 # downloads pretrained weights once
 for p in model.parameters():
-    p.requires_grad = False                           # phase 1: freeze the backbone
-model.fc = nn.Linear(model.fc.in_features, 6)         # six defect classes
+    p.requires_grad = False                              # phase 1: freeze the backbone
+model.fc = nn.Linear(model.fc.in_features, len(CLASSES)) # new head, trainable
 
 train_tf = transforms.Compose([
-    transforms.RandomResizedCrop(224, scale=(0.7, 1.0)),
-    transforms.RandomHorizontalFlip(),
-    transforms.ColorJitter(brightness=0.3, contrast=0.3),      # shop lighting varies
+    transforms.RandomResizedCrop(224, scale=(0.85, 1.0)),  # mild, so small defects stay in frame
+    transforms.RandomRotation(10),
+    transforms.ColorJitter(brightness=0.3, contrast=0.3),  # lighting differs between lines
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
-eval_tf = weights.transforms()                        # the exact resize and normalisation used in pretraining
+eval_tf = weights.transforms()   # the exact resize and normalisation used in pretraining
 
-opt = torch.optim.AdamW(model.fc.parameters(), lr=1e-3)
-# ... train a few epochs on the head only ...
+counts = torch.tensor([3000, 600, 500, 400, 220, 80.])  # training images per class
+loss_fn = nn.CrossEntropyLoss(weight=(counts.sum() / counts) ** 0.5)
+
+def train_mode(model):
+    """Train mode, but frozen BatchNorm layers keep their pretrained statistics."""
+    model.train()
+    for m in model.modules():
+        if isinstance(m, nn.BatchNorm2d) and not m.weight.requires_grad:
+            m.eval()
+
+def predict(model, loader):
+    model.eval(); ys, probs = [], []
+    with torch.no_grad():
+        for xb, yb in loader:
+            probs.append(model(xb).softmax(1)); ys.append(yb)
+    return torch.cat(ys), torch.cat(probs)
+
+def fit(model, opt, train_loader, val_loader, max_epochs=20, patience=3):
+    best, best_state, waited = -1.0, None, 0
+    for epoch in range(max_epochs):
+        train_mode(model)
+        for xb, yb in train_loader:
+            opt.zero_grad()
+            loss_fn(model(xb), yb).backward()
+            opt.step()
+        ys, probs = predict(model, val_loader)
+        score = recall_score(ys, probs.argmax(1), average="macro")
+        print(f"epoch {epoch}: macro recall {score:.3f}")
+        if score > best:
+            best, best_state, waited = score, copy.deepcopy(model.state_dict()), 0
+        else:
+            waited += 1
+            if waited == patience:
+                break                                    # early stopping
+    model.load_state_dict(best_state)                    # keep the best epoch, not the last
+    return best
+
+# Phase 1: head only
+fit(model, torch.optim.AdamW(model.fc.parameters(), lr=1e-3), train_loader, val_loader)
 
 # Phase 2: unfreeze the last block and fine-tune gently
 for p in model.layer4.parameters():
@@ -203,97 +260,93 @@ opt = torch.optim.AdamW([
     {"params": model.layer4.parameters(), "lr": 1e-4},
     {"params": model.fc.parameters(), "lr": 1e-3},
 ], weight_decay=1e-4)
+fit(model, opt, train_loader, val_loader)
 ```
 
-Choose augmentations that match reality: flips are fine for leaves and fabric, wrong for text on labels or for left-versus-right defects.
-
-**Check shapes and counts before training.**
-
-```python
-x = torch.randn(4, 3, 224, 224)
-print(model(x).shape)                                           # torch.Size([4, 6])
-trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
-print(f"trainable parameters: {trainable:,}")
-```
+`train_loader` and `val_loader` are ordinary PyTorch `DataLoader`s, built with `train_tf` and `eval_tf`. Before training, pass a random batch through the model: `model(torch.randn(4, 3, 224, 224)).shape` should be `torch.Size([4, 6])`. Early stopping picks the epoch on validation data, so judge the final model on a separate test set.
 
 **Per-class results and the worst mistakes.**
 
 ```python
 from sklearn.metrics import classification_report, confusion_matrix
 
-def evaluate(model, loader, class_names):
-    model.eval(); ys, ps, losses = [], [], []
-    with torch.no_grad():
-        for xb, yb in loader:
-            out = model(xb)
-            ys += yb.tolist(); ps += out.argmax(1).tolist()
-            losses += nn.functional.cross_entropy(out, yb, reduction="none").tolist()
-    print(classification_report(ys, ps, target_names=class_names, digits=3))
-    print(confusion_matrix(ys, ps))
-    return sorted(range(len(losses)), key=lambda i: -losses[i])[:30]   # indices of the most confident mistakes
+ys, probs = predict(model, val_loader)
+print(classification_report(ys, probs.argmax(1), target_names=CLASSES, digits=3))
+print(confusion_matrix(ys, probs.argmax(1)))
+loss = nn.functional.cross_entropy(probs.log(), ys, reduction="none")
+worst = loss.argsort(descending=True)[:30]   # look at these images first
 ```
-
-Look at the 30 highest-loss images first: they are often mislabelled, blurry or from an unusual camera, and fixing them helps more than tuning.
-
-**Split by source, not just at random.** If photos come from several shops or phones, keep each shop's images in one split. Otherwise the model can learn backgrounds and lighting of a shop rather than the defect.
-
-**Seeing what the model looks at.** Grad-CAM highlights the image regions that drove a prediction. If the highlight sits on a watermark or the table edge, the model has learned a shortcut.
 
 ## A worked example
 
-Continuing the Pune fabric-defect project: 4,800 labelled images across six defect types from two factory lines.
+This example is illustrative: the numbers show the pattern a team typically sees, not results from a real mill.
 
-- Small CNN trained from scratch: 71% validation accuracy.
-- Pre-trained ResNet-50, new final layer, frozen backbone, 5 epochs: 86%.
-- Unfreezing the last two blocks with a learning rate ten times smaller, plus augmentations (flips, small rotations, brightness changes): 93%.
-
-Validation used images from a different week than training. The confusion matrix showed most errors between "slub" and "thick place" defects; reviewing 60 misclassified images found 14 mislabelled ones. After fixing labels and retraining, 94.5%.
-
-Before deployment, the team tested on 300 images from the second factory line with different lighting: 88%. They added 400 images from that line to training, reaching 93% there too, and set a confidence threshold below which images go to a human inspector.
+Suppose the Pune mill has 4,800 labelled training images from two production lines, and validates on 1,000 images from a later week: 640 good, 120 slub, 100 thick place, 80 oil stain, 40 broken pick and 20 holes.
 
 | Step | Validation accuracy |
 | --- | --- |
 | Small CNN from scratch | 71% |
-| Pre-trained ResNet-50, frozen, new final layer | 86% |
-| Fine-tuned last two blocks with augmentation | 93% |
-| After fixing 14 mislabelled images | 94.5% |
-| Second factory line, before adding its images | 88% |
-| Second line, after adding 400 of its images | 93% |
+| Pretrained ResNet-50, frozen, new head, 5 epochs | 86% |
+| Fine-tuned last block with augmentation and weighted loss | 93% |
+| After fixing 14 mislabelled images found among the worst mistakes | 94.5% |
 
-The labels and the second line's lighting mattered as much as the architecture.
+94.5% sounds ready. The confusion matrix of that last model says otherwise (rows are the true class, columns the prediction):
+
+| True class | good | slub | thick | stain | broken | hole | Recall |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| good (640) | 625 | 10 | 2 | 3 | 0 | 0 | 97.7% |
+| slub (120) | 4 | 104 | 12 | 0 | 0 | 0 | 86.7% |
+| thick place (100) | 3 | 11 | 86 | 0 | 0 | 0 | 86.0% |
+| oil stain (80) | 4 | 0 | 0 | 76 | 0 | 0 | 95.0% |
+| broken pick (40) | 1 | 0 | 0 | 0 | 39 | 0 | 97.5% |
+| hole (20) | 4 | 0 | 0 | 0 | 1 | 15 | 75.0% |
+
+Three things stand out:
+
+- **Holes, the costliest defect, have the worst recall: 75%.** Four of 20 holes were called good and would ship to the customer.
+- **Across all 360 defect images, 16 (4.4%) were called good.** That is the number the factory manager cares about, and accuracy hides it.
+- **Slub and thick place swap with each other** (23 errors), but both get rejected anyway, so these mistakes cost little.
+
+**Setting a threshold for the critical class.** The team agreed on a target: catch at least 95% of holes. Instead of taking the class with the highest probability, they flag an image as a hole whenever the hole probability is at least 0.15. They chose that value on the validation set and confirmed it on a fresh test week. Hole recall rose to 19 of 20 (95%), and 12 more good images were flagged as holes, so false rejects rose from 15 to 27 of 640 (2.3% to 4.2%). A wrongly rejected image costs an inspector a few seconds; a missed hole costs a complaint and a returned roll. That trade is worth it.
+
+They also added a second rule: when no class gets at least 0.6 probability, the image goes to a human inspector. That is a different threshold from the hole one: it handles uncertainty, not the cost of a specific mistake.
+
+**A new line.** Before rollout, the team tested on 300 images from the second line, which has different lighting: accuracy fell to 88% and hole recall fell further. They added 400 images from that line to training, retrained, and reached 93% there, with hole recall back to the target.
+
+The lessons: the labels, the lighting and the threshold mattered as much as the architecture, and the right report is per-class recall plus "defects passed as good", not one accuracy number.
 
 ## Common mistakes
 
-- **Training from scratch with little data.** Use transfer learning.
-- **Unrealistic augmentations.** Augment in ways real images vary, such as lighting, angle and blur, not in ways they never do.
-- **Validating on near-duplicates of training images.** Split by day, device or location.
-- **Ignoring misclassified images.** They reveal label errors and missing conditions.
-- **No confidence threshold in production.** Route uncertain images to an inspector instead of forcing a guess.
-- **Different preprocessing at serving** from the pretrained model's.
-- **Augmentations that change the label**, such as flipping left-right defects.
-- **Random splits across shops or devices**, which inflate scores.
+- **Training from scratch with little data.** Pretrained features already know edges and textures; start from them.
+- **Reporting only accuracy on imbalanced data.** On the worked example's validation set, a model that never says "hole" could still score up to 98%. Report per-class recall and the share of defects passed as good.
+- **Freezing weights but not BatchNorm.** Running statistics keep updating in training mode; put frozen BatchNorm layers in evaluation mode.
+- **Augmentations that change the label or never happen.** Flipping text, flipping a direction-specific defect, or cropping a small defect out of frame teaches the wrong thing.
+- **Random splits across lines, devices or days.** Near-duplicates land in both sets and inflate scores; split by source.
+- **Different preprocessing at serving.** The backbone expects its own resize and normalisation; save it with the model, or every pixel value shifts and accuracy drops quietly.
+- **Forcing a decision on every image.** Route low-confidence images to an inspector, and set the threshold for each critical class from its required recall.
 
 ## When a CNN is not the answer
 
+- **Defects are too rare to label.** If you have thousands of good images but only a handful of each defect, train an **anomaly detector** on good images only. It learns what normal fabric looks like and flags anything different. PatchCore (CVPR 2022) is a well-known method: it stores features of normal image patches from a pretrained backbone and scores a new patch by its distance to the nearest stored one. The open-source anomalib library implements it. The trade-off: it says "something is wrong here" but not which defect, so teams often run it first and classify the flagged images later.
 - **A vision-language model already does the task** from a prompt, such as reading a receipt or describing damage, at your volume and cost.
-- **Too few labelled images** and no way to get more: start with a few-shot vision model or rules.
-- **The signal is in metadata**, such as sensor readings or time stamps, not the pixels.
+- **The signal is in metadata**, such as loom sensor readings or time stamps, not in the pixels.
 
 ## From demo to production
 
-- **Use the same preprocessing** in training and serving, saved with the model.
-- **Evaluate per class and per source** (shop, device, day).
-- **Review high-loss images** and fix labels before tuning.
-- **Monitor image quality** in production: blur, brightness, resolution.
-- **Keep a human check** for low-confidence predictions.
+- **Save preprocessing with the model**, and use it unchanged in serving.
+- **Evaluate per class and per source** (line, camera, shift) before each release.
+- **Export for the edge.** Factory cameras often run on a small box beside the loom, not a cloud GPU. Export with `torch.onnx.export(model.eval(), torch.randn(1, 3, 224, 224), "fabric.onnx")` and run it with ONNX Runtime or the vendor's runtime. To make it smaller and faster, quantise the weights to 8-bit integers, then re-check per-class recall on the test set, because quantisation can hurt a rare class while overall accuracy barely moves.
+- **Monitor image quality**: blur, brightness and resolution drift when a lamp fails or a lens gets dusty.
+- **Keep a human check** on low-confidence and flagged images, and feed their corrections back into training.
 
 ## Practice
 
 Read Stanford CS231n's notes on convolutional networks and do the first lessons of fast.ai's course.
 
-1. Fine-tune a pre-trained image model on a small public dataset (for example, plant disease or Indian food images) with transfer learning.
-2. Compare frozen-backbone training with partial fine-tuning, with and without augmentation.
-3. Review 30 misclassified images and categorise the causes.
-4. Train once with a random split and once split by source, and report how much the accuracy changes.
+1. Fine-tune a pretrained image model on a small public dataset (for example, plant disease or Indian food images). Compare a frozen backbone with partial fine-tuning, with and without augmentation.
+2. Make one class rare on purpose (keep 5% of it). Train with and without a weighted loss, and compare that class's recall, not just accuracy.
+3. Pick the threshold that gives 95% recall on your rare class, and report how many extra false alarms it costs.
+4. Review 30 high-loss images and sort the causes (wrong label, blur, unusual background, real model error).
+5. Train once with a random split and once split by source, and report how much the scores change.
 
-**You are done when you can** show the effect of transfer learning and augmentation in a table, and explain your validation split.
+**You are done when you can** show a table of per-class recall for each step, explain your validation split, and justify your threshold in terms of what a miss costs.

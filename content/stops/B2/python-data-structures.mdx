@@ -28,7 +28,7 @@ flashcards:
   - q: "What is the difference between d['x'] and d.get('x', 0)?"
     a: "d['x'] raises a KeyError if 'x' is missing. d.get('x', 0) returns the default 0 instead."
   - q: "Why does b = a not copy a list?"
-    a: "Both names point to the same list, so changing one changes what the other sees. Use a.copy() or list(a) for a real copy."
+    a: "Both names point to the same list, so changing one changes what the other sees. a.copy() makes a new list, but it is shallow: dictionaries inside are still shared. Use copy.deepcopy() for those."
   - q: "What does nums[-1] give?"
     a: "The last item of the list. Negative positions count from the end."
   - q: "Why is a list of dictionaries so common?"
@@ -87,23 +87,23 @@ reviewed_on: 2026-10-27
 Programs rarely work with one value at a time. A day has many orders, a class has many students, a shop has many products. Python's two workhorse collections hold many values:
 
 - **Lists** are ordered sequences, reached by position. Good for "many of the same kind of thing, in order": a day's orders, a list of marks.
-- **Dictionaries** are key and value lookups. Good for "find the value for this key quickly": marks by roll number, a customer's details by field name.
+- **Dictionaries** are key and value lookups. Good for "find the value for this key quickly": marks by roll number, a customer's details by field name. Since Python 3.7, a dictionary also remembers the order in which you added its keys.
 
 Two more come up often:
 
 - **Tuples** are fixed, unchangeable sequences, like a latitude and longitude pair.
-- **Sets** are unordered collections of unique items, handy for removing duplicates.
+- **Sets** are collections of unique items with no order, handy for removing duplicates and for fast "is it in here?" checks.
 
-| Type | Example | How you get a value |
-|---|---|---|
-| list | `["Pune", "Kochi", "Jaipur"]` | By position: `[0]`, `[1]`, `[2]` |
-| dict | `{"K101": 78, "K102": 64}` | By key: `["K101"]` |
-| tuple | `(18.52, 73.86)` | A fixed pair that cannot change |
-| set | `{"a@x.in", "b@y.in"}` | Unique values, no order |
+| Type | Example | How you get a value | Can you change it? |
+|---|---|---|---|
+| list | `["Pune", "Kochi", "Jaipur"]` | By position: `[0]`, `[1]`, `[2]` | Yes |
+| dict | `{"K101": 78, "K102": 64}` | By key: `["K101"]` | Yes |
+| tuple | `(18.52, 73.86)` | By position, like a list | No |
+| set | `{"a@x.in", "b@y.in"}` | Only "is it in here?" | Yes |
 
-Nesting them models most real data. A list of dictionaries is a table; each dictionary is one row. That is exactly the shape of the **JSON** that APIs and AI models send back, so being comfortable with nested lists and dictionaries is a core AI skill.
+Nesting them models most real data. A list of dictionaries is a table; each dictionary is one row. That is exactly the shape of the **JSON** that APIs and AI models send back, so being comfortable with nested lists and dictionaries is a core AI skill. Almost every later lesson, from cleaning data in pandas to reading a model's reply, assumes you can do this without thinking.
 
-This lesson follows the office of a coaching centre in Kota as it turns a list of test results into instant answers for parents. By the end you will choose the right structure for a task and read nested data with ease.
+This lesson follows the office of a coaching centre in Kota as it turns a list of test results into instant answers for parents. By the end you will choose the right structure for a task, read nested data safely, and avoid the copying trap that catches most beginners.
 
 ## How it works
 
@@ -124,6 +124,10 @@ Loop with `for n in nums:`. Build new lists with a **list comprehension**, a com
 doubled_big = [n * 2 for n in nums if n > 1]    # [6, 4, 10]
 ```
 
+Read it as: "for each `n` in `nums`, if `n > 1`, keep `n * 2`".
+
+`sorted(nums)` returns a new sorted list and leaves `nums` alone. `nums.sort()` sorts the list in place and returns `None`, so `nums = nums.sort()` throws your data away. Pick one: `nums = sorted(nums)` or just `nums.sort()`.
+
 ### Dictionaries
 
 ```python
@@ -132,10 +136,19 @@ marks["meena"] = 91              # add a new key
 print(marks["asha"])             # 80
 print(marks.get("john", 0))      # 0: a default instead of an error
 for name, score in marks.items():
-    print(name, score)
+    print(name, score)           # asha 80, ravi 72, meena 91: the order you added them
 ```
 
-Looking up a missing key with square brackets raises a `KeyError`; `get` returns a default instead. Lookups by key are fast even with millions of entries, because a dictionary jumps straight to the key instead of searching.
+Looking up a missing key with square brackets raises a `KeyError`; `get` returns a default instead. Use square brackets when a missing key is a real bug you want to see, and `get` when a missing key is normal.
+
+**Why lookups are fast.** A dictionary turns each key into a number called a **hash** and uses that number to jump straight to where the value is stored. So finding one key takes about the same time with ten entries or ten million. The price of this trick: keys must be values that cannot change, such as strings, numbers or tuples. A list cannot be a key, and trying gives `TypeError: unhashable type: 'list'`. If you need a pair as a key, use a tuple: `{(18.52, 73.86): "Pune office"}`.
+
+A **dictionary comprehension** builds a dictionary the same way a list comprehension builds a list, with `key: value` before the `for`:
+
+```python
+squares = {n: n * n for n in [1, 2, 3]}                       # {1: 1, 2: 4, 3: 9}
+passed = {name: m for name, m in marks.items() if m >= 75}    # {'asha': 80, 'meena': 91}
+```
 
 ### Choosing the right one
 
@@ -147,6 +160,9 @@ Looking up a missing key with square brackets raises a `KeyError`; `get` returns
 | A small fixed group of values | Tuple | A shop's coordinates |
 | A table of records | List of dictionaries | Today's sales |
 | Values grouped by a category | Dictionary of lists | Students by city |
+| How many times each item appears | `Counter` | Enquiries per city |
+
+A simple decision rule: if you will ask "what is at position 3?", use a list. If you will ask "what belongs to this id?", use a dictionary. If you will only ask "have I seen this before?", use a set.
 
 ### Why searching a list is slow
 
@@ -154,10 +170,49 @@ Looking up a missing key with square brackets raises a `KeyError`; `get` returns
 dir: LR
 title: Find roll "K9000" among 10,000 records
 In a list -> Check [0], [1], [2] ... one by one -> Up to 10,000 checks
-In a dictionary keyed by roll -> Jump straight to "K9000" -> About 1 step
+In a dictionary keyed by roll -> Hash "K9000" and jump to it -> About 1 step
 ```
 
-If you look up the same kind of identifier many times, build a dictionary once and reuse it.
+The same is true for `in`: `"K9000" in roll_list` checks items one by one, while `"K9000" in roll_set` or `"K9000" in by_roll` jumps straight there. If you look up the same kind of identifier many times, build a dictionary or set once and reuse it. For a list of 20 items the difference does not matter; for 100,000 rows checked inside a loop, it is the difference between a fraction of a second and a minute or more.
+
+### Sorting records by a field
+
+To sort a list of dictionaries, tell `sorted` which value to compare with `key`. The `key` is a small function that takes one record and returns the thing to sort by. A **lambda** is a one-line function written in place:
+
+```python
+products = [
+    {"name": "Paracetamol 650", "price": 34},
+    {"name": "ORS sachet", "price": 22},
+    {"name": "Vitamin C", "price": 120},
+]
+cheapest_first = sorted(products, key=lambda p: p["price"])
+print([p["name"] for p in cheapest_first])   # ['ORS sachet', 'Paracetamol 650', 'Vitamin C']
+dearest = sorted(products, key=lambda p: p["price"], reverse=True)[0]
+print(dearest["name"])                       # Vitamin C
+```
+
+Without `key`, Python does not know how to compare two dictionaries and raises a `TypeError`.
+
+### Counting and grouping
+
+The `collections` module in the standard library has two helpers you will use constantly:
+
+```python
+from collections import Counter, defaultdict
+
+cities = ["Pune", "Kota", "Pune", "Jaipur", "Pune", "Kota"]
+counts = Counter(cities)
+print(counts["Pune"])           # 3
+print(counts.most_common(1))    # [('Pune', 3)]
+print(counts["Delhi"])          # 0: a missing key counts as zero, no KeyError
+
+by_city = defaultdict(list)     # a missing key starts as an empty list
+for name, city in [("Asha", "Pune"), ("Ravi", "Kota"), ("Meena", "Pune")]:
+    by_city[city].append(name)
+print(dict(by_city))            # {'Pune': ['Asha', 'Meena'], 'Kota': ['Ravi']}
+```
+
+`Counter` is a dictionary from item to count. `defaultdict(list)` is a dictionary that creates an empty list the first time you touch a new key, so grouping needs no `if key not in d` check. A plain dictionary can do the same with `d.setdefault(key, []).append(value)`.
 
 ### Nesting
 
@@ -169,7 +224,7 @@ cities = {
 print(cities["Nagpur"][1]["name"])     # Meena
 ```
 
-Read nested access from left to right: the "Nagpur" list, its second item, that item's "name".
+Read nested access from left to right: the "Nagpur" list, its second item, that item's "name". When you are lost in nested data, print one level at a time: `print(type(x))` and `print(x.keys())` tell you where you are.
 
 ### From JSON to Python and back
 
@@ -185,6 +240,25 @@ print(json.dumps(data, indent=2))  # back to neatly formatted JSON text
 
 JSON objects become dictionaries, JSON arrays become lists, `true` and `false` become `True` and `False`, and `null` becomes `None`.
 
+Real replies are more deeply nested. For example, a chat model's reply often looks something like this (the exact field names differ between providers, so always check the provider's documentation):
+
+```python
+reply = json.loads('''{
+  "id": "r-42",
+  "choices": [{"message": {"role": "assistant", "content": "Kota is in Rajasthan."}}],
+  "usage": {"input_tokens": 12}
+}''')
+
+print(reply["choices"][0]["message"]["content"])       # Kota is in Rajasthan.
+
+# Safer when a field may be missing: get() with a default at each level
+print(reply.get("usage", {}).get("output_tokens", 0))  # 0, not a KeyError
+choices = reply.get("choices") or []
+text = choices[0].get("message", {}).get("content", "") if choices else ""
+```
+
+The chain of `get` calls with `{}` as the default means a missing level gives you an empty dictionary to keep going, not a crash. Use it at the edges of your program, where data comes from outside. Inside your own code, where you built the data yourself, plain square brackets are clearer and surface bugs sooner.
+
 ### Copying
 
 `b = a` does **not** copy a list. Both names point to the same list, so changing one changes what the other sees:
@@ -194,14 +268,34 @@ a = [1, 2]
 b = a
 b.append(3)
 print(a)          # [1, 2, 3]  surprise!
-c = a.copy()      # a real copy
+c = a.copy()      # a new list, so c.append(4) leaves a alone
 ```
+
+There is a second, subtler trap. `copy()` is a **shallow copy**: it makes a new outer list, but the dictionaries inside are still shared. For a list of records, that matters:
+
+```python
+import copy
+
+rows = [{"name": "Asha", "marks": 80}]
+backup = rows.copy()
+backup[0]["marks"] = 0
+print(rows[0]["marks"])      # 0: the inner dictionary was shared
+
+rows = [{"name": "Asha", "marks": 80}]
+safe = copy.deepcopy(rows)   # copies every level
+safe[0]["marks"] = 0
+print(rows[0]["marks"])      # 80
+```
+
+Rule of thumb: a shallow copy is enough if you will only add or remove whole items. Use `copy.deepcopy` if you will change values inside the items.
 
 ## A worked example
 
-A coaching centre in Kota keeps test results as a list of records, one per student:
+A coaching centre in Kota keeps test results as a list of records, one per student. The marks below are made up for the example:
 
 ```python
+from collections import defaultdict
+
 results = [
     {"roll": "K101", "name": "Asha",  "physics": 78, "chem": 85},
     {"roll": "K102", "name": "Ravi",  "physics": 64, "chem": 70},
@@ -217,39 +311,51 @@ physics = [r["physics"] for r in results]
 print(round(sum(physics) / len(physics), 1))   # 77.7
 
 # 3. Group students by grade band
-bands = {}
+bands = defaultdict(list)
 for r in results:
     total = r["physics"] + r["chem"]
     band = "A" if total >= 160 else "B"
-    bands.setdefault(band, []).append(r["name"])
-print(bands)                               # {'A': ['Asha', 'Meena'], 'B': ['Ravi']}
+    bands[band].append(r["name"])
+print(dict(bands))                         # {'A': ['Asha', 'Meena'], 'B': ['Ravi']}
+
+# 4. Rank by total, highest first, and show the top two
+ranked = sorted(results, key=lambda r: r["physics"] + r["chem"], reverse=True)
+for r in ranked[:2]:
+    print(r["name"], r["physics"] + r["chem"])   # Meena 179, then Asha 163
 ```
+
+Check the numbers by hand: the physics marks 78, 64 and 91 add to 233, and 233 divided by 3 is 77.7 to one decimal place. Meena's total is 91 + 88 = 179 and Asha's is 78 + 85 = 163, both at least 160, so both are in band A; Ravi's 134 puts him in band B.
 
 | Question from the office | Structure that answers it | Code |
 | --- | --- | --- |
 | "How did roll K102 do?" | Dictionary keyed by roll | `by_roll["K102"]` |
 | "What is the physics average?" | List of physics marks | `sum(physics) / len(physics)` |
 | "Who is in band A?" | Dictionary of lists | `bands["A"]` |
+| "Who are the top two?" | List sorted by a key | `ranked[:2]` |
 
-`setdefault(band, [])` returns the list for that band, creating an empty one the first time. It saves writing an `if` every time.
+One expert detail: `by_roll` does not hold copies. Each value is the same dictionary object that sits in `results`. So if a teacher corrects Ravi's chemistry mark with `by_roll["K102"]["chem"] = 72`, then `results[1]["chem"]` is 72 too. Here that is what you want, one record and two ways to reach it. If you ever need an independent snapshot, use `copy.deepcopy`.
 
 The office now answers parent calls like "how did roll K102 do?" instantly, instead of scrolling through a sheet of 600 students.
 
 ## Common mistakes
 
-- **Searching a list repeatedly for an id.** Build a dictionary keyed by the id once.
-- **`KeyError` on missing keys.** Use `get` with a default when a key may be absent.
-- **Index out of range.** Lists start at 0; the last item is `[-1]`.
+- **Searching a list repeatedly for an id.** Build a dictionary keyed by the id once, or a set if you only need "is it there?".
+- **`KeyError` on missing keys.** Use `get` with a default when a key may be absent, especially in data from an API.
+- **Index out of range.** Lists start at 0; the last item is `[-1]`, and `[len(nums)]` is always one past the end.
 - **Accidental shared lists.** `b = a` is not a copy; use `a.copy()`.
-- **Changing a list while looping over it.** Build a new list instead, for example with a comprehension.
+- **Trusting a shallow copy with nested data.** `rows.copy()` still shares the inner dictionaries; use `copy.deepcopy(rows)` before changing them.
+- **Writing `nums = nums.sort()`.** `sort()` returns `None`. Use `sorted(nums)` for a new list.
+- **Using a list as a dictionary key.** Lists can change, so they cannot be keys; use a tuple.
+- **Changing a list or dictionary while looping over it.** Adding keys to a dictionary inside `for k in d:` raises a `RuntimeError`. Build a new list or dictionary instead, for example with a comprehension.
 - **Expecting sets to keep order.** If order matters, sort the result: `sorted(set(items))`.
 
 ## Practice
 
 Read the Python tutorial's data structures chapter, linked below.
 
-1. **Low stock.** Store ten products with name, price and stock in a list of dictionaries; print those with stock below 5.
-2. **Lookup.** Build a dictionary from product code to product, and look up three codes, one of them missing, without crashing.
-3. **Duplicates.** Remove duplicate email addresses from a list with a set, and print the result sorted.
+1. **Low stock.** Store ten products with name, price and stock in a list of dictionaries; print those with stock below 5, cheapest first, using `sorted` with a `key`.
+2. **Lookup.** Build a dictionary from product code to product with a dictionary comprehension, and look up three codes, one of them missing, without crashing.
+3. **Duplicates and counts.** Remove duplicate email addresses from a list with a set and print the result sorted. Then use `Counter` to find the email that appears most often.
+4. **Copy test.** Make a shallow copy and a deep copy of your product list, change a price in each, and print the original to see which change leaked through.
 
-**You are done when you can** choose between a list and a dictionary for a task, explain why, and read nested JSON-like data comfortably.
+**You are done when you can** choose between a list, dictionary, set and tuple for a task and explain why, sort records by a field, read nested JSON safely with `get`, and say when a copy is not really a copy.

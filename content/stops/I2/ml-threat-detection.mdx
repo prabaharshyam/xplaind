@@ -25,7 +25,7 @@ flashcards:
   - q: "Why is unusual not the same as malicious?"
     a: "People travel, work late and buy new phones. Anomaly detection flags all of these, so its alerts need context and triage."
   - q: "Which metric matters most to a busy SOC?"
-    a: "Precision at the chosen threshold: of the alerts raised, how many were real. Recall still matters; choose the threshold with both in view."
+    a: "Precision at the threshold set by analyst capacity: of the alerts raised, how many were real. Recall still matters; estimate it with replayed attacks and a random sample of non-alerted events."
   - q: "What is concept drift in security?"
     a: "Attackers and users change behaviour, so what the model learned stops matching reality and its accuracy falls. Retrain and monitor."
   - q: "Give three good features for a login detector."
@@ -45,7 +45,7 @@ exercise:
     - q: "Name two ways to cut the alert count without losing the real attacks."
       a: "Raise the threshold and combine signals, for example alert only when an anomaly also has a new device or failed attempts, and suppress known travel or VPN patterns."
     - q: "How would you prove the tuned detector still catches attacks?"
-      a: "Replay past confirmed incidents and red-team logins through it, measure recall on them, and track precision from analyst verdicts each week."
+      a: "Replay confirmed incidents and red-team logins to measure recall, review a random sample of non-alerted logins for misses, and track precision from analyst verdicts weekly."
 code_task:
   task: "Each made-up login has a model score and a label (1 = real attack). Finish alert_stats(scores, labels, threshold) so it flags every event scoring at or above the threshold and returns a dict with alerts (how many were flagged), precision and recall. Use 0 for precision when nothing is flagged."
   starter: |
@@ -102,7 +102,7 @@ ask:
 explain_in_interview:
   answer: "Machine learning helps a security team find the few events that matter in huge volumes of logs. Anomaly detection learns what normal looks like and flags what is different, so it can catch new attacks without labels. Supervised classifiers learn from labelled examples, like phishing versus genuine emails, and are precise on attacks similar to their training data. For example, a fintech SOC in Pune flags a 3 a.m. login from a new country after six failed passwords. The catch is that attacks are rare, so most alerts are false; tune for precision and retrain as attackers change."
   follow_up: "Why do even accurate threat detection models produce mostly false alarms?"
-  follow_up_answer: "Because real attacks are a tiny fraction of events. A small false positive rate applied to millions of normal events still produces far more false alerts than true ones. So you raise thresholds, add context to alerts and use analyst verdicts as labels to retune."
+  follow_up_answer: "Because real attacks are a tiny fraction of events. A small false positive rate applied to millions of normal events still produces far more false alerts than true ones. So you set the threshold from analyst capacity, combine signals, add context, and retune using verdicts plus a random sample of non-alerted events."
 drafted_with_ai: true
 reviewed_by: Shyam Prabahar
 reviewed_on: '2026-11-18'
@@ -145,7 +145,9 @@ A model cannot read a log line. You turn each event into **features**, numbers t
 | Files and processes | imports, entropy, signer, parent process, command-line length | Supervised classifier trained on labelled malware and clean files |
 | DNS | domain length, randomness of characters, first-seen date | Classifier for algorithm-generated domains |
 
-Two habits matter. First, build features **per user or per group**: a sales manager who travels weekly and a back-office clerk in one Hyderabad branch have very different normals. Second, keep each feature explainable, so an alert can say why it fired.
+Two habits matter. First, build features **per user or per group**: a sales manager who travels weekly and a back-office clerk in one Hyderabad branch have very different normals. "1,150 km from Pune" means nothing on its own; "1,150 km from where this user has logged in for the last 90 days" means a lot. Second, keep each feature explainable, so an alert can say why it fired.
+
+The simplest useful explanation is the list of features furthest from the user's own baseline: "new device (first time in 90 days), 6 failed tries (user's usual: 0), login hour 03:00 (user's usual: 09:00 to 19:00)". An analyst can check each claim in a minute. A bare score cannot be checked at all.
 
 ### The base-rate problem
 
@@ -166,12 +168,45 @@ The analysts see 10,000 alerts to find 10 attackers. They will not look at most 
 
 Moving the threshold trades one for the other. A high threshold gives fewer, better alerts but misses some attacks. A low threshold catches more but floods the queue. A SOC sets the threshold from its capacity: if the team can investigate 60 alerts a day, the model should send its best 60 or so, not 3,000. Some teams use two thresholds: high scores go to analysts, middle scores go to automatic enrichment or a weekly hunting list.
 
+### Setting the threshold from capacity, in code
+
+The method is simple. Take recent scores, find the score that only the top N events per day exceed (a quantile), and use it as the threshold. Then measure precision and recall at that threshold on events whose truth you know. This sketch uses made-up data at the worked example's scale:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(1)
+per_day = 285_000                        # about 2 million logins a week
+labels = np.zeros(7 * per_day, dtype=int)
+labels[:6] = 1                           # made up: 6 real attacks in the week
+# Higher score = stranger. For Isolation Forest use -model.decision_function(X).
+scores = rng.normal(0, 1, labels.size) + 3.5 * labels
+
+for capacity in (5, 40, 300):           # alerts a day the SOC can take
+    threshold = np.quantile(scores, 1 - capacity / per_day)
+    flagged = scores >= threshold
+    caught = int(flagged[labels == 1].sum())
+    print(f"{capacity:>3} a day: threshold {threshold:.2f}, "
+          f"{flagged.sum() / 7:.0f} alerts a day, caught {caught} of 6, "
+          f"precision {caught / flagged.sum():.3f}")
+```
+
+It printed:
+
+```text
+  5 a day: threshold 4.16, 5 alerts a day, caught 2 of 6, precision 0.057
+ 40 a day: threshold 3.65, 40 alerts a day, caught 5 of 6, precision 0.018
+300 a day: threshold 3.08, 300 alerts a day, caught 5 of 6, precision 0.002
+```
+
+Read it like a SOC lead. Going from 5 to 40 alerts a day buys three more attacks. Going from 40 to 300 buys nothing and cuts precision more than sevenfold. The point where recall stops rising is usually the right capacity. Notice also that precision is low at every threshold: a score alone is not enough, which is why the next steps combine signals. In practice, set the threshold on last week's scores and measure it on this week's events, never on the same week.
+
 Ways to raise precision without losing much recall:
 
 - **Combine weak signals.** An unusual hour alone is noise. An unusual hour plus a new device plus failed attempts is worth a look.
 - **Add context.** Suppress anomalies that match approved travel, the corporate VPN exit points or a known IT change.
-- **Score entities, not events.** Add up a user's risk over a day and alert on the user, not on every odd event.
-- **Feed back verdicts.** Every analyst decision is a label. Use them to retrain.
+- **Score entities, not events.** Add up a user's risk over a day and alert on the user, not on every odd event. Products sold as UEBA (user and entity behaviour analytics) and "risk-based alerting" in SIEMs work this way: five weak signals on one account in one day become one strong alert.
+- **Feed back verdicts, carefully.** Every analyst decision is a label, but a biased one. Analysts only see alerted events, so the model never learns about the attacks it missed, and retraining only on verdicts can narrow it over time. Each week, also send a small random sample of non-alerted events (for example, 20) for review, and replay known attacks. That is the only honest way to estimate recall.
 
 ### A small scikit-learn example
 
@@ -211,15 +246,20 @@ Running it with scikit-learn 1.9 printed:
 [ 0.297  0.067 -0.141 -0.086]
 ```
 
-The late-night login passes. The attacker is flagged. So is the employee on a genuine trip to Delhi with a new phone: a **false positive**. The model did its job; unusual is simply not the same as malicious. That is why alerts need reasons and context, and why the `contamination` setting, which fixes what share of data is called anomalous, must be tuned against real analyst capacity.
+The late-night login passes. The attacker is flagged. So is the employee on a genuine trip to Delhi with a new phone: a **false positive**. The model did its job; unusual is simply not the same as malicious. That is why alerts need reasons and context.
+
+Two notes before you copy this. First, the toy uses one global baseline and raw kilometres; a real detector computes features against each user's own history, as described above. Second, `contamination` only moves the cut-off that `predict` uses. The ranking of events stays the same, so treat it as the capacity threshold from the previous section, not as a setting that makes the model smarter.
 
 ### Classifiers for phishing and malware
 
-For email and files you usually have labels: user reports, sandbox verdicts, threat-intelligence feeds. A supervised model learns from them. Three rules keep it honest:
+For email and files you usually have labels: user reports, sandbox verdicts, threat-intelligence feeds. A supervised model learns from them. Four rules keep it honest:
 
 1. **Split by time.** Train on January to June, test on July and August. A random split lets near-copies of the same campaign sit in both training and test sets and flatters the score.
 2. **Keep the real class balance in the test set.** If 1 email in 500 is phishing in real life, test on that mix, or your precision figure is fiction.
 3. **Measure at the threshold you will deploy**, not only as an area-under-curve number.
+4. **Respect label quality and delay.** User reports are noisy: people report newsletters as phishing and miss real lures. Sandbox and threat-intelligence verdicts can arrive days later. Leave a gap between the end of training data and the test period, and do not trust last week's labels until they have settled.
+
+Choose features that are hard for attackers to fake. Language models now write fluent, error-free phishing in English and Indian languages, so wording features such as urgency words and spelling mistakes are weakening. Sender and infrastructure features hold up better: domain age, whether the display name matches the real address, authentication results, where the links really point, and whether the sender has ever written to this person before.
 
 ### Attackers adapt: concept drift
 
@@ -241,14 +281,16 @@ Defences: retrain on a schedule, monitor the alert rate and the precision from a
 4. **A capacity-based threshold.** The threshold is set so the model sends about 40 alerts a day, leaving room for other detections.
 5. **Feedback.** Each analyst verdict is stored and the model is retrained monthly.
 
-**Testing.** The team replays the two real takeovers from last quarter and 30 red-team logins (a colleague signing in with a test account from a cloud server abroad, with a new browser and wrong passwords).
+**Testing.** The team replays the two real takeovers from last quarter and 30 red-team logins. The red team mixes two styles: 26 logins from cloud servers abroad with a new browser and wrong passwords, and 4 quieter ones through Indian home-broadband proxies on devices already enrolled to the test accounts.
 
 | Version | Alerts per day | Share confirmed real or suspicious | Replayed attacks caught |
 | --- | --- | --- | --- |
-| Week one, one global model | about 2,900 | too few to measure; most never triaged | 32 of 32 |
+| Week one, one global model | about 2,900 | too few to measure; most never triaged | 30 of 32 |
 | After the five changes | about 40 | about 1 in 8 worth escalating | 30 of 32 |
 
-The tuned model misses two red-team logins that came from inside India on an existing device. The team accepts this and adds a rule for the one case it cannot miss: any new device that registers for UPI PIN reset is reviewed by a person. ML for coverage, rules for the must-catch cases.
+Both versions miss two of the quiet logins: from inside India, on a known device, with the right password, nothing about the login looks odd. No login model will catch these, so the team watches what happens after login instead. It adds a rule for the cases it cannot miss: any change of payee, UPI PIN or registered mobile number is held for review by a person, whatever the device. ML for coverage, rules for the must-catch cases.
+
+Treat "30 of 32" with care. The red team designed most of those attacks, and the team tuned the model while looking at them, so this recall is optimistic. To estimate real recall, the team also reviews 20 random non-alerted logins a week and replays every new confirmed incident.
 
 ## Common mistakes
 
@@ -257,6 +299,7 @@ The tuned model misses two red-team logins that came from inside India on an exi
 - **Random train and test splits.** Split by time, or the score is inflated by near-duplicate campaigns.
 - **One model for everyone.** Night shifts, travelling sales staff and branch clerks need different baselines.
 - **Alerts with no reasons.** An analyst cannot act on "score -0.14". Show the features that drove it.
+- **Measuring recall only on alerted events.** Analysts never see what the model missed. Review a random sample of non-alerted events too.
 - **Train once, forget.** Attackers and users change. Without retraining and monitoring, recall decays silently.
 - **Dropping rules.** Keep precise rules for known, high-impact attacks; use ML to widen coverage.
 - **Training on logs that contain the attack.** If an intruder was already active in your baseline period, the model learns the intrusion as normal. Clean the baseline or use a period you have checked.

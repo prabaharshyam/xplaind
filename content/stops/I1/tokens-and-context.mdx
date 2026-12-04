@@ -29,18 +29,18 @@ flashcards:
   - q: "Why do long chats get more expensive per turn?"
     a: "The API has no memory, so every turn resends the whole history as input tokens."
   - q: "How do you estimate a call's cost?"
-    a: "Input tokens times the input price plus output tokens times the output price. Output tokens usually cost several times more."
+    a: "Uncached input times the input price, plus cached input at the cache rate, plus output and thinking tokens times the output price. Output usually costs several times more per token than input."
   - q: "Name three ways to stay inside the context window."
-    a: "Summarise or trim old turns, retrieve only relevant passages, set max_tokens, and truncate oversized inputs with a warning."
-  - q: "What does prompt caching do?"
-    a: "Makes a repeated, identical beginning of a prompt, such as a long system prompt, much cheaper and faster on later calls."
+    a: "Fold old turns into a summary, retrieve only relevant passages instead of whole documents, set max_tokens, and count user input before sending, refusing it with a clear message if it is too long."
+  - q: "What does prompt caching do, and what breaks it?"
+    a: "It makes a repeated, identical beginning of a prompt, such as a long system prompt, much cheaper and faster on later calls. Changing anything at the start, even one word, means the cache no longer matches."
   - q: "Why can a model miss facts in a long context?"
-    a: "Models use information at the start and end of a long input better than the middle, so a detail buried in the middle can be overlooked."
+    a: "As the input grows, accuracy and recall drop, which Anthropic calls context rot. Tasks that combine several facts from a long input suffer most, so send what is relevant, not everything."
   - q: "What is a context budget?"
     a: "A plan for how many tokens each part of the input may use: system prompt, history, retrieved text, tool results and room for the reply."
 exercise:
   title: "Estimate the conversation cost"
-  setup: "A chatbot has a 1,000-token system prompt. Each user question is about 100 tokens and each answer about 200 tokens. History is resent every turn. Assume ₹0.0003 per input token and ₹0.0015 per output token."
+  setup: "A chatbot has a 1,000-token system prompt. Each user question is about 100 tokens and each answer about 200 tokens. History is resent every turn. Use illustrative prices of ₹0.0003 per input token and ₹0.0015 per output token, with no caching and no thinking."
   questions:
     - q: "How many input tokens does turn 1 send?"
       a: "1,000 system + 100 question = 1,100 input tokens."
@@ -49,7 +49,7 @@ exercise:
     - q: "What does turn 5 cost?"
       a: "Input 2,300 × ₹0.0003 = ₹0.69; output 200 × ₹0.0015 = ₹0.30; about ₹0.99."
     - q: "Name two changes that would cut the cost of long chats."
-      a: "Cache the system prompt, and summarise history after a few turns so each turn resends a short summary instead of every message."
+      a: "Cache the system prompt, and fold older turns into a short summary placed after the cached part, so each turn resends the summary and a few recent turns instead of every message."
 code_task:
   task: "A long chat no longer fits the budget. Finish fit_history(history, budget) to return the turns to send: drop the oldest user and assistant pair, two turns at a time, until count_tokens says they fit in budget. Always keep the last turn, the new question, and do not change the list you were given. count_tokens is a rough rule for practice: about 4 characters per token."
   starter: |
@@ -121,7 +121,7 @@ ask:
 explain_in_interview:
   answer: "Tokens are the small pieces of text a model reads and writes: a common word, part of a word, a number or punctuation. In English, 100 tokens are roughly 75 words. The context window is the maximum tokens in one call, counting the system prompt, the whole conversation, any documents, tool results and the reply. Providers charge per token, with output usually costing more. For example, a doubt-solving chatbot in Tamil and English resends the full chat history every call, so cost grows as the chat gets longer. Indian scripts often need more tokens for the same meaning, so they cost more and fill the window faster."
   follow_up: "How would you keep a long chat within the context window and budget?"
-  follow_up_answer: "Count tokens before sending, trim or summarise older turns, send only the most relevant retrieved passages, keep the system prompt tight and set max_tokens for the reply. Measure token usage per call from the provider's reports to see what actually fills the window."
+  follow_up_answer: "Set a token budget per part. Count before sending, fold older turns into a summary in batches, send only the most relevant passages, cache the fixed system prompt and set max_tokens. Log usage per call, including cached and thinking tokens, to see what fills the window."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -131,52 +131,57 @@ reviewed_on: 2026-11-08
 
 Language models read and write **tokens**, small pieces of text: often a whole common word, sometimes part of a word, a number or a punctuation mark. Everything about using models is measured in tokens:
 
-- **Price**: providers charge per million input tokens and per million output tokens; output tokens usually cost several times more.
-- **Limits**: the **context window** is the maximum number of tokens in one call, counting everything sent and the reply.
-- **Speed**: more output tokens take longer to generate.
+- **Price**: providers charge per million input tokens and per million output tokens. Output tokens usually cost several times more.
+- **Limits**: the **context window** is the maximum number of tokens one call can hold, counting everything sent and the reply.
+- **Speed**: every output token is generated one after another, so long replies take longer. Long inputs also add delay before the first word appears.
+- **Rate limits**: providers also cap how many tokens you may send and receive per minute.
 
-| Part of one API call's context window | Tokens | Note |
+| Part of one API call's context window | Tokens (example) | Note |
 |---|---|---|
-| System prompt | 1,200 | The same every call |
+| System prompt | 1,200 | The same every call, so it can be cached |
 | Conversation history | 3,000 | Grows every turn |
-| Retrieved passages | 800 | |
-| New user message | 150 | Tamil text uses more tokens |
-| Reply, up to max_tokens | 300 | |
+| Retrieved passages | 800 | Only what the question needs |
+| New user message | 150 | Tamil text uses more tokens than English |
+| Thinking, if the model reasons | 0 to several thousand | Counts as output |
+| Reply, up to `max_tokens` | 300 | |
 
-All of it is counted, and all of the input is paid for, on every call.
+All of it counts towards the window, and all of the input is paid for on every call.
 
 ```flow
 dir: LR
 title: One call, end to end
 System prompt + history + passages + new message -[input tokens, paid every call]-> The model
-The model -[output tokens, up to max_tokens]-> Reply
+The model -[thinking and reply, billed as output]-> Reply
+Reply -[added to history]-> Next call
 ```
 
 This lesson follows an e-learning company in Chennai building a doubt-solving chatbot in Tamil and English.
 
 ## How it works
 
-**What a token is.** A tokenizer splits text into pieces from a fixed vocabulary. In English, 100 tokens are roughly 75 words. Hindi, Tamil and other Indian scripts often need more tokens for the same meaning, so the same message can cost more and use more of the window. Numbers and code also split into many tokens.
+### What a token is, and why counts differ
 
-**Counting.** Provider dashboards and replies report token usage per call, and providers offer token-counting endpoints or libraries to count before sending.
+A **tokenizer** splits text into pieces from a fixed vocabulary that was built mostly from the text the model was trained on. Frequent sequences become single tokens; rare ones are split into several. That one fact explains most surprises:
 
-**What fills the context window.** In a chat app, everything sent on each call counts:
+- **English** is common in training data, so 100 tokens are roughly 75 English words.
+- **Hindi, Tamil and other Indian scripts** appear less often, so the same meaning is often split into many more pieces. The same message costs more and fills the window faster.
+- **Numbers, code and unusual names** also split into many tokens.
+- **Different models use different tokenizers.** Even one provider can change: Anthropic says its Claude 4.7 and later models use a newer tokenizer that produces about 30% more tokens for the same text, though the exact increase depends on the content. A budget that fitted one model may not fit the next.
+
+So never estimate with a words-to-tokens rule outside English. Count with the model's own tokenizer.
+
+### What fills the context window
+
+In a chat app, everything sent on each call counts:
 
 - the system prompt;
-- the whole conversation so far (the API has no memory; you resend it);
+- the whole conversation so far (the API has no memory; you resend it every time);
 - any documents or retrieved passages;
 - tool definitions and tool results;
+- any thinking the model does before answering;
 - and the reply, up to `max_tokens`.
 
-As a conversation grows, every turn resends more history, so cost per turn rises.
-
-**Estimating cost.** Cost = input tokens × input price + output tokens × output price. Example: 2,000 input tokens and 500 output tokens, with output five times the price of input per token. Input counts as 2,000 units; output as 500 × 5 = 2,500 units. The output costs more even though it is a quarter of the length.
-
-**Staying inside the window.** Trim or summarise old conversation turns; retrieve only relevant passages instead of whole documents; set a sensible `max_tokens`; truncate oversized inputs with a warning. Very long contexts also tend to reduce answer quality for details buried in the middle.
-
-**Caching.** If many calls share a long, identical beginning (a big system prompt or a document), prompt caching can make repeated input much cheaper and faster. A later lesson covers it.
-
-**How cost grows with conversation length** (1,200-token system prompt, 100-token questions, 250-token answers, history resent):
+As a conversation grows, every turn resends more history, so cost per turn rises. Here is a bot with a 1,200-token system prompt, 100-token questions and 250-token answers:
 
 | Turn | Input tokens sent | Of which history |
 | --- | --- | --- |
@@ -185,11 +190,29 @@ As a conversation grows, every turn resends more history, so cost per turn rises
 | 6 | 3,050 | 1,750 |
 | 10 | 4,450 | 3,150 |
 
-By turn 10, most of what you pay for is history. Summarising older turns into a short paragraph keeps the input roughly flat, and caching the system prompt makes its 1,200 tokens much cheaper on every call after the first.
+By turn 10, history is the largest part of the input, and it keeps growing.
 
-**Count before you send.** For anything a user can paste, such as a document or a long message, count tokens before calling the model. If it is too long, either retrieve only the relevant parts, summarise it first, or tell the user plainly that it is too long. Failing with a clear message is far better than a silent cut-off or a surprise bill.
+### What happens at the limit
 
-**Count tokens in code.** Count before sending anything a user can make large. With Anthropic's SDK, the count uses the same tokenizer the model will use:
+Providers differ, so read your provider's docs. On Anthropic's API, if the input alone is larger than the window, the call fails with a 400 error ("prompt is too long"). On Claude 4.5 and newer models, if the input fits but the reply runs into the limit, the reply stops early with the stop reason `model_context_window_exceeded`. Either way your app must handle it; a reply cut off half-way can look complete to a user.
+
+### Estimating cost
+
+The full formula is:
+
+**Cost = uncached input × input price + cached input × cache price + (thinking + reply tokens) × output price**
+
+Three parts people forget:
+
+- **Thinking tokens.** A reasoning model thinks before it answers. Those tokens are billed as output even if you never show them, and they come out of `max_tokens`. On many current models, including Claude Sonnet 5.5, thinking is on by default. They can be several times longer than the visible reply.
+- **Cached input.** If the start of the prompt is cached, those tokens cost much less. As of 4 December 2026, Anthropic lists Claude Sonnet 5.5 at $2 per million input tokens and $10 per million output tokens; a cache read costs $0.10 per million and a 5-minute cache write $2.50 per million.
+- **The usage report splits them.** Anthropic's response shows `input_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens` separately. With caching on, `input_tokens` covers only the uncached part, so add all three to get the true input size.
+
+A quick check: 2,000 input tokens and 500 output tokens on Sonnet 5.5 cost 2,000 × $2 ÷ 1,000,000 = $0.004 for input and 500 × $10 ÷ 1,000,000 = $0.005 for output. The output is a quarter of the length but costs more. At ₹94 to the dollar, the call is about ₹0.85.
+
+### Counting before you send
+
+Count anything a user can make large, such as a pasted document, before calling the model. With Anthropic's SDK, the count uses the same tokenizer as the model:
 
 ```python
 import anthropic
@@ -205,70 +228,107 @@ hindi = [{"role": "user", "content": "कृपया अक्टूबर क�
 print(count("Be brief.", english), count("Be brief.", hindi))   # the Hindi line usually costs more
 ```
 
-For open models, the model's own tokenizer from Hugging Face (`AutoTokenizer.from_pretrained(...)`) gives exact counts offline. Rough rules such as "4 characters per token" hold only for English.
+For open models, the model's own tokenizer from Hugging Face (`AutoTokenizer.from_pretrained(...)`) gives exact counts offline. If the input is too long, retrieve only the relevant parts, summarise it first, or tell the user plainly. A clear message beats a silent cut-off or a surprise bill.
 
-**A context budget.** Decide in advance how the window is shared, so one part cannot crowd out the others:
+### A context budget
+
+Decide in advance how the window is shared, so one part cannot crowd out the others:
 
 | Part | Budget (example, 16,000-token target) | When over budget |
 | --- | --- | --- |
 | System prompt and tools | 2,000 | Shorten; move rarely used rules into retrieval |
-| Conversation history | 4,000 | Summarise older turns |
+| Conversation history | 4,000 | Fold older turns into a summary |
 | Retrieved passages | 6,000 | Fewer, better chunks |
 | Tool results | 2,000 | Return only needed fields |
-| Reply (`max_tokens`) | 2,000 | Ask for shorter answers |
+| Thinking and reply (`max_tokens`) | 2,000 | Lower the thinking effort; ask for shorter answers |
 
-The target is usually far below the model's maximum, because cost and delay grow with every token, and quality often drops before the limit.
+The target is usually far below the model's maximum. Claude Sonnet 5.5 accepts up to 1 million tokens, but cost and delay grow with every token, and quality drops long before the limit.
 
-**Keeping history within budget.** Keep the latest turns word for word and fold older ones into a running summary:
+### Keeping history within budget
+
+Keep the latest turns word for word and fold older ones into a running summary. Two rules make this work: fold only turns that are not yet in the summary, and fold only when the budget is crossed, so the summary changes rarely.
 
 ```python
-def fit_history(history, summary, budget_tokens, count_fn, keep_last=6):
-    """history: list of {"role", "content"} turns, oldest first."""
-    recent = history[-keep_last:]
-    older = history[:-keep_last]
-    if older:
-        summary = summarise(summary, older)       # one cheap model call, done rarely
-    prefix = [{"role": "user", "content": f"Summary of the earlier conversation: {summary}"},
-              {"role": "assistant", "content": "Understood."}] if summary else []
-    msgs = prefix + recent
-    while count_fn(msgs) > budget_tokens and len(recent) > 2:
-        recent = recent[2:]                       # drop the oldest user-assistant pair
-        msgs = prefix + recent
-    return msgs, summary
+def build_messages(state, question, budget, count_fn, summarise, keep_last=3):
+    """state = {"summary": "", "turns": [...]}: turns are {"role", "content"}, oldest first.
+    keep_last must be odd, so the kept turns start with a user turn."""
+    turns = state["turns"] + [{"role": "user", "content": question}]
+
+    def assemble(turns):
+        if not state["summary"]:
+            return turns
+        note = f"Summary of the earlier conversation: {state['summary']}"
+        return [{"role": "user", "content": note},
+                {"role": "assistant", "content": "Understood."}] + turns
+
+    if count_fn(assemble(turns)) > budget and len(turns) > keep_last:
+        old, turns = turns[:-keep_last], turns[-keep_last:]
+        state["summary"] = summarise(state["summary"], old)   # fold only turns not yet summarised
+        state["turns"] = turns[:-1]                             # those old turns are now gone
+    while count_fn(assemble(turns)) > budget and len(turns) > 1:
+        turns = turns[2:]                                       # last resort: drop the oldest pair
+    return assemble(turns)
 ```
 
-`summarise` is your own function: a short model call that merges the old summary with the turns being folded in. Summarise only when the history crosses the budget, not on every turn.
+`summarise` is your own function: a short call to a cheap model that merges the old summary with the turns being folded in. After the app gets the reply, it appends the question and the answer to `state["turns"]`. With `keep_last=3`, each fold keeps the last exchange plus the new question, so history has room to grow again and the summary is rewritten only every few turns.
 
-**Long context is not free attention.** Models are not equally good at using every part of a long input. Tests that hide one fact in a long document (often called "needle in a haystack") show facts in the middle are found less reliably than those near the start or end. Put the most important instructions at the start, the question at the end, and give retrieved passages in order of relevance.
+### Caching and summaries work together, if you order them
 
-**Maximum and effective context.** A model may accept 200,000 tokens or more, but how well it uses them varies by task. Test your own case: hide a known fact at different positions in a realistic document and check whether answers stay correct.
+**Prompt caching** stores an identical prompt beginning so later calls read it cheaply. The cache matches from the very start of the prompt: change one word early on and everything after it is a miss. So:
+
+- Put the fixed parts first: tool definitions, then the system prompt.
+- Put the summary after them, in the messages, never inside the system prompt.
+- Update the summary rarely, in batches, as the code above does. Each rewrite breaks the cache for the history that follows it.
+- On Anthropic's 5-minute cache, a user who pauses longer than five minutes makes the next call pay the cache write again.
+
+A later lesson covers caching in depth.
+
+### Long context is not free attention
+
+Anthropic's documentation says that as the token count grows, accuracy and recall degrade, and calls this **context rot**. A test that hides one fact in a long document and asks for it back is the easiest case. Real tasks that combine several facts, or reason across a long input, are harder. Put the key instructions at the start, the question at the end, and retrieved passages in order of relevance. Then test your own task at the lengths you expect in production.
+
+### Rate limits are counted in tokens too
+
+Providers cap requests per minute and, separately, input and output tokens per minute. Exceed one and you get a 429 error. Long chats and big documents use up the token limit long before the request limit. On Anthropic's API, tokens read from the cache do not count towards the input-token limit, so caching also raises how much you can send. Work that can wait, such as nightly summaries, can go through the Batch API, which Anthropic prices at half the normal rate (as of 4 December 2026) and which has its own limits.
 
 ## A worked example
 
-A Chennai e-learning company builds a doubt-solving chatbot for Class 10 students in Tamil and English.
+A Chennai e-learning company builds a doubt-solving chatbot for Class 10 students in Tamil and English. The token sizes below are illustrative; the prices are Claude Sonnet 5.5's as of 4 December 2026, at ₹94 to the dollar.
 
-Measurements from a week of testing:
+Suppose a typical English conversation has a 1,200-token system prompt, 100-token questions, 250-token answers, thinking turned off, and runs ten turns with history resent each time.
 
-- System prompt with syllabus guidance: 1,200 tokens.
-- A typical question: 60 tokens in English, about 150 in Tamil.
-- A typical answer: 250 tokens.
-- After ten turns, the history adds about 3,000 tokens to every call.
+**Before.** Over ten turns the bot sends 28,750 input tokens: 12,000 of system prompt (1,200 × 10) and 16,750 of history and questions. It receives 2,500 output tokens.
 
-At their model's prices, a ten-turn chat cost about four times as much as a two-turn chat, mostly from resent history. They change three things: summarise history after six turns, cache the system prompt, and cap answers at 300 tokens. Average cost per conversation falls by 55%, and Tamil users no longer hit the app's per-call input cap in long sessions.
+| Part | Tokens | Cost |
+| --- | --- | --- |
+| System prompt, uncached | 12,000 | ₹2.26 |
+| History and questions | 16,750 | ₹3.15 |
+| Answers (output) | 2,500 | ₹2.35 |
+| Total per conversation | | about ₹7.75 |
 
-**Why Tamil users hit the limit first.** The same question took about two and a half times as many tokens in Tamil as in English, and answers in Tamil were longer in tokens too. The team capped each call at 16,000 input tokens to control cost. In long revision sessions, Tamil conversations reached that cap after about 30 turns, while English ones rarely did. Summarising history after six turns fixed this for both, and it also made the bot answer faster, because shorter inputs are processed more quickly. The team now tests every prompt change with both Tamil and English conversations, and reports cost per conversation separately for each language, so a change that is cheap in English but expensive in Tamil is caught before it ships.
+A two-turn chat costs about ₹1.02, so the ten-turn chat costs about 7.6 times as much for five times the turns. The extra comes from resent history.
+
+**The change.** The team caches the system prompt and runs `build_messages` with a 2,000-token budget for the messages and `keep_last=3`. Every turn in a session arrives within five minutes, so only turn 1 writes the cache.
+
+- System prompt: one cache write (1,200 × $2.50 per million) and nine cache reads (1,200 × $0.10 per million each): about ₹0.38 in total.
+- History and questions: at turn 7 the messages would reach 2,200 tokens, so the first five exchanges are folded into a 300-token summary. After that, each call sends the summary, the exchanges since the fold and the new question. Ten turns now send 10,950 tokens: about ₹2.06.
+- The one summary call on Claude Haiku 5.5 ($0.10 and $0.50 per million, same date) costs about ₹0.03.
+- Answers are unchanged: ₹2.35.
+
+The total falls to about ₹4.82 per conversation, roughly 38% less. For 1,000 students holding three conversations a day for 30 days, that is about ₹4.34 lakh a month instead of about ₹6.98 lakh.
+
+Notice what did not shrink: the answers are now almost half the bill. Leaving thinking on, as Sonnet 5.5 does by default, would change the picture again. For example, 500 thinking tokens per answer would add 5,000 output tokens, about ₹4.70, to every ten-turn conversation, almost doubling it. And on Sonnet 5.5, earlier thinking blocks are kept in the history by default, so they are billed again as input on later turns. The team turns thinking off for this simple task and caps `max_tokens` at 600 as a safety limit.
+
+**Why Tamil users hit the limit first.** Suppose a Tamil question takes 150 tokens and a Tamil answer 350, so each exchange adds 500 tokens; in English it adds 350. The team caps each call at 16,000 input tokens. A Tamil conversation reaches that cap after about 30 turns (1,200 + 29 × 500 + 150 = 15,850 at turn 30); an English one not until after turn 43 (1,200 + 42 × 350 + 100 = 16,000). Folding history fixed this for both languages and made answers start faster, because shorter inputs are processed more quickly. The team now tests every prompt change with Tamil and English conversations and reports cost per conversation separately for each language, so a change that is cheap in English but expensive in Tamil is caught before it ships.
 
 ## Common mistakes
 
-- **Counting words instead of tokens.** Prices and limits are in tokens, and Indian languages use more.
-- **Forgetting history is resent.** Long chats grow expensive.
-- **Ignoring output price.** Output tokens usually cost more.
-- **No `max_tokens`.** Replies can be long and costly.
-- **Stuffing whole documents in.** Retrieve what is relevant.
-
-- **Assuming a bigger context window solves everything.** Very long inputs cost more, are slower, and details in the middle are often missed. Send what is relevant, not everything you have.
-- **Estimating Indian-language tokens with English rules.** Count with the real tokenizer.
-- **Filling the window because it is there.** Every extra token adds cost and delay and can reduce accuracy.
+- **Counting words, or using English rules for Indian languages.** Prices and limits are in tokens, and Tamil or Hindi text needs many more of them. Count with the model's own tokenizer.
+- **Forgetting history is resent.** Cost per turn grows with every turn unless you fold old turns into a summary.
+- **Leaving out output and thinking tokens.** Output costs several times more per token, and a reasoning model's thinking is billed as output even when hidden. Set `max_tokens` and choose the thinking effort per task.
+- **Breaking your own cache.** Putting a changing summary, a timestamp or the user's name at the start of the prompt means the cache never matches.
+- **Filling the window because it is there.** Every extra token adds cost and delay and can reduce accuracy. Retrieve what is relevant instead of whole documents.
+- **Ignoring tokens-per-minute limits.** A launch that works in testing can hit 429 errors when long conversations from many users arrive in the same minute.
 
 ## When you need not manage context closely
 
@@ -280,8 +340,9 @@ Manage context closely for long chats, pasted documents, agents with many tool r
 
 ## From demo to production
 
-- **Log input and output tokens per call**, split by part where you can: system, history, retrieved, tools.
-- **Enforce budgets in code**, not just in the prompt.
+- **Log token usage per call**: uncached input, cache reads, cache writes, thinking and reply. Split input by part where you can: system, history, retrieved, tools.
+- **Watch the cache hit rate.** A sudden drop usually means something at the start of the prompt started changing.
+- **Enforce budgets in code**, not just in the prompt, and handle the "prompt is too long" error and the context-limit stop reason.
 - **Cap user input length** with a clear message, and count before sending.
 - **Alert on token growth**: a rising average input size often means history or retrieval is not being trimmed.
 - **Re-check budgets when you change models**, because tokenizers and prices differ.
@@ -290,11 +351,11 @@ Manage context closely for long chats, pasted documents, agents with many tool r
 
 Read the context windows guide linked below, and the token-counting page.
 
-1. Count tokens for the same 100-word paragraph in English and in an Indian language you know.
-2. Estimate the cost of a 10-turn conversation for your app with current prices, then with history summarised after five turns.
-3. Add a `max_tokens` cap and a warning for oversized inputs to one of your apps.
-4. Hide one fact at the start, middle and end of a 30-page document, ask about it each time, and note where the model misses it.
+1. Count tokens for the same 100-word paragraph in English and in an Indian language you know, on two different models.
+2. Estimate the cost of a 10-turn conversation for your app at current prices, then with the system prompt cached and history folded after five turns. Write down every price with the date you checked it.
+3. Add a `max_tokens` cap, a check of the stop reason and a clear message for oversized inputs to one of your apps.
+4. Hide three related facts in a 30-page document, ask a question that needs all three, and repeat at 5, 30 and 100 pages. Note where answers start to slip.
 
 For more depth, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers tokens and tokenization, and chapter 5 covers context length and how well models use long inputs.
 
-**You are done when you can** estimate a request's cost from token counts and list everything that counts towards the context window.
+**You are done when you can** estimate a request's cost from token counts, including cached and thinking tokens, and list everything that counts towards the context window.

@@ -18,37 +18,37 @@ check:
   question_ids: [ai-incident-response-1, ai-incident-response-2, ai-incident-response-3]
 flashcards:
   - q: "What new kinds of incident do AI systems add?"
-    a: "Cost spikes, sudden quality drops, harmful or unsafe outputs, prompt injection, data leakage, unauthorised actions and unfair patterns."
+    a: "Provider outages and silent model updates, cost spikes, sudden quality drops, harmful outputs, prompt injection, data leakage, unauthorised actions and unfair patterns."
   - q: "What are the stages of incident response?"
     a: "Detect, assess severity, contain, investigate, communicate and learn."
   - q: "Why contain before investigating?"
-    a: "Stopping the harm comes first; the cause can be found once users are no longer affected."
-  - q: "Name four containment actions for AI systems."
-    a: "Flip a kill switch, roll back to the previous release, remove a document from the index, route to humans."
+    a: "Every minute of investigation is another minute of harm. Containment stops it, and the evidence (traces, logs, the quarantined document) is still there afterwards."
+  - q: "Name five containment actions for AI systems."
+    a: "Flip a kill switch, roll back the release, quarantine a document, route to humans, and switch to a pinned fallback model or a non-AI path during a provider outage."
   - q: "What does the incident commander do?"
     a: "Coordinates the response and makes decisions, while others fix and communicate."
-  - q: "Why define severity levels in advance?"
-    a: "They decide who is woken and how fast, so incidents get a consistent, proportionate response."
+  - q: "Which two questions set an incident's severity?"
+    a: "How bad and how reversible is the harm, and how many people does it reach? Irreversible harm, such as leaked personal data, is severity 1 even if few people saw it."
   - q: "What is a blameless review?"
     a: "A review of timeline, impact, causes and actions that focuses on the system, so people report mistakes openly."
-  - q: "What should follow every AI incident?"
-    a: "The triggering cases added to the eval suite and monitoring, and actions with owners and dates."
+  - q: "What evidence do you freeze before fixing an AI incident?"
+    a: "The full prompts as sent, retrieved chunk ids and their text versions, the model version string the API returned, tool calls and results, guardrail verdicts and the prompt and config versions."
   - q: "How do you count who was affected by a bad document?"
     a: "Query the traces for every answer that retrieved or cited that document in the incident window, and list the distinct users and conversations."
-  - q: "What reporting duty can apply to a cyber incident in India?"
-    a: "CERT-In's 2022 directions require certain cyber security incidents to be reported within 6 hours, alongside any DPDP breach duties. Check the current rules."
+  - q: "What reporting duties can apply to an incident in India?"
+    a: "CERT-In within 6 hours for listed cyber incidents; for banks, RBI within 6 hours under its 2026 cyber security directions; and DPDP breach notices to the Board from May 2027. Legal decides."
 exercise:
   title: "Run the response"
   setup: "Tuesday 3 pm: a Bengaluru bank's assistant starts telling customers their personal loan EMI will be lower than it is. Complaints arrive through the call centre. Traces show answers using a new rate card uploaded at 1 pm, which had a typo in the interest rate. The team has a kill switch for the loans topic and a way to remove documents from the index."
   questions:
     - q: "What severity would you declare, and why?"
-      a: "High, such as severity 2: wrong financial information is reaching many customers and could cause harm."
+      a: "Severity 2: wrong figures about a customer's money are reaching many people, but the harm is reversible if the bank honours or corrects quotes. Raise to 1 if customers signed loans on it."
     - q: "What are the first containment steps?"
-      a: "Remove the faulty rate card from the index, and switch loan EMI answers to a fixed safe message or a human route."
+      a: "Quarantine the rate card (a flag, so the file stays as evidence), purge cached answers built from it, and switch EMI answers to a fixed message or a human route. Then check the switch works."
     - q: "Who must be told, and when?"
-      a: "Call-centre leads at once, the business owner and compliance quickly, and affected customers once the conversations are identified."
+      a: "Call-centre leads at once, the loans owner and compliance within the hour (compliance decides if anything is reportable), and affected customers once the impact query lists them."
     - q: "What should the review produce?"
-      a: "Causes such as no review before indexing and no checks on rate values, plus actions: a review step, value checks and EMI golden-set questions."
+      a: "Several causes, no blame: no review before indexing, no range check on rates, no EMI golden-set questions. Actions with owners and dates: a review step, value checks and the new eval cases."
 code_task:
   task: "Write anomalous(current, history, min_sigma=3.0, min_abs=0.02) for an alert. Work out the mean and population standard deviation of history (use 0.005 if it is 0). Return True only when current is more than min_sigma deviations above the mean AND more than min_abs above it, so tiny wobbles on a very steady metric do not page anyone."
   starter: |
@@ -59,12 +59,12 @@ code_task:
         # True when (current - mu) / sd > min_sigma and current - mu > min_abs.
         return current > max(history)
 
-    refusals = [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04]   # same hour, past 7 days
+    refusals = [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04, 0.04]   # same hour, past 14 days
     print(anomalous(0.11, refusals))
     print(anomalous(0.055, refusals))
   check: |
     assert "anomalous" in globals(), "Keep the function called anomalous."
-    h = [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04]
+    h = [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04, 0.04]
     assert anomalous(0.11, h) is True, "0.11 is far above the usual 0.03 to 0.05, so it should alert."
     assert anomalous(0.055, h) is False, "0.055 is only just above the highest past value. Use mean and pstdev: it is less than 3 deviations above the mean."
     assert anomalous(0.012, [0.010] * 7) is False and anomalous(0.04, [0.010] * 7) is True, "When history never changes, pstdev is 0: use 0.005 instead. Also require the rise to be more than min_abs (0.02)."
@@ -77,7 +77,7 @@ code_task:
         sd = pstdev(history) or 0.005
         return (current - mu) / sd > min_sigma and current - mu > min_abs
 
-    refusals = [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04]   # same hour, past 7 days
+    refusals = [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04, 0.04]   # same hour, past 14 days
     print(anomalous(0.11, refusals))
     print(anomalous(0.055, refusals))
 ask:
@@ -95,23 +95,28 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-An **incident** is any event that harms users or the business and needs an urgent response. AI systems add new kinds to the usual outages:
+An **incident** is any event that harms users or the business and needs an urgent response. **Incident response** is the planned way to handle it: detect, assess, contain, investigate, communicate and learn.
 
-- **Availability**: provider outage, rate limits, a broken pipeline.
-- **Cost**: runaway agents or traffic spikes burning budget.
-- **Quality**: answers suddenly wrong after a model, prompt or document change.
-- **Safety and security**: harmful content, prompt injection, data leakage, unauthorised actions.
-- **Fairness and compliance**: a pattern of unfair outputs, or personal data used improperly.
+AI systems add new kinds of incident to the usual outages. The table shows each kind, how it usually shows up, and the first thing you do about it.
 
-**Incident response** is the planned way to handle them: detect, assess, contain, fix, communicate, and learn.
+| Kind | Typical first signal | First containment |
+| --- | --- | --- |
+| Provider outage or rate limits | Error rate and latency jump on calls to the model API | Switch to a pinned fallback model with its own tested prompt, or to a degraded non-AI path |
+| Silent model change | Format or tone changes with no deploy on your side | Pin the previous model version, if the provider still serves it |
+| Cost | Spend per hour far above normal; one agent looping | Per-user and per-day budget caps; kill switch on the agent |
+| Quality | Thumbs-down or judge-failure rate rises after a model, prompt or document change | Roll back the release, or quarantine the document |
+| Safety and security | Guardrail triggers, prompt injection in traces, data shown to the wrong user, a tool action nobody asked for | Kill switch on the tool or feature; route to humans |
+| Fairness and compliance | A pattern of worse outcomes for one group, or personal data used improperly | Pause the feature for that decision; route to human review |
+
+The provider outage is a common one, and one of the easiest to plan for. A **fallback model** only helps if its prompt was tested against your eval set: prompts rarely transfer between models unchanged. A **degraded path** can be as simple as "show the help article and a call-back button".
 
 ```flow
 dir: LR
-Detect | alerts, complaints -> Assess | severity 1, 2 or 3; roles named
-Assess -> Contain | kill switch, rollback, remove, document, humans take over
-Contain -> Investigate | traces, logs, release ids
+Detect | alerts, complaints, a screenshot -> Assess | severity 1, 2 or 3; commander named
+Assess -> Contain | kill switch, rollback, quarantine, fallback, humans
+Contain -> Investigate | frozen evidence, traces, versions
 Investigate -> Communicate | client, users, regulators as required
-Communicate -> Learn | blameless review, actions with owners, new eval cases
+Communicate -> Learn | blameless review, owners, new eval cases
 Learn -[monitoring improved]-> Detect
 ```
 
@@ -119,33 +124,11 @@ This lesson follows a Saturday incident at an e-commerce company in Chennai, whe
 
 ## How it works
 
-**Detect.** Alerts on errors, latency, cost, guardrail triggers, refusal rates, negative feedback and online eval scores. User and staff reports through a clear channel. Many AI incidents first appear as a few complaints; take them seriously.
+### Detect
 
-**Assess severity.** Define levels in advance. For example: severity 1 for data leakage, harmful output to customers or unauthorised actions; severity 2 for widespread wrong answers or a full outage; severity 3 for degraded quality in one area. Severity sets who is woken and how fast.
+Alert on errors, latency and cost, and also on rates that only an AI system has: refusals, guardrail triggers, thumbs-down, and failures from an online judge (a model that scores live answers). Give staff and users one clear channel to report problems. Many AI incidents first appear as two or three complaints, and these deserve attention.
 
-**Roles.** An incident commander who coordinates and decides, someone hands-on fixing, someone communicating with stakeholders. One person can hold several roles in a small team, but the commander role must be clear.
-
-**Contain first.** Stop the harm before finding the cause: flip a kill switch for a tool or feature, roll back to the previous release, disable a document from the index, route to humans. Containment options should exist and be tested before you need them.
-
-**Investigate with records.** Traces, audit logs and release identifiers show what happened. Preserve them.
-
-**Communicate.** Clients and users need timely, honest updates. Regulated clients may have notification duties, such as personal data breach reporting under the DPDP Act; involve their privacy and legal teams at once.
-
-**Learn.** A blameless post-incident review: timeline, impact, root causes (usually several), what went well, what to change, with owners and dates. Add the triggering cases to the eval suite and to monitoring.
-
-**Severity levels and responses:**
-
-| Level | Examples | Response |
-| --- | --- | --- |
-| 1 | Data leakage, harmful output to customers, unauthorised actions | Page on-call and leads at once; contain within minutes |
-| 2 | Widespread wrong answers, full outage | On-call within 15 minutes; client informed within hours |
-| 3 | Degraded quality in one area | Next working day; tracked to closure |
-
-**A runbook page per incident type.** For each kind of incident, write one page: how it is detected, the first three containment actions with links to the switches, who to inform, and where the relevant traces and logs are. Keep it short enough to read under pressure. During a tabletop exercise, follow the page exactly and note every place it was unclear or out of date, then fix it the same week.
-
-**Writing to the client during an incident.** Send short, factual updates at agreed intervals: what is happening, what users may have seen, what has been done, and when the next update will come. Do not guess at causes in early updates. Saying "we have stopped the wrong answers and are confirming how many customers were affected" builds more trust than a confident explanation that turns out wrong.
-
-**Detect drift from normal, not just hard limits.** Many AI incidents are a rate quietly changing. Compare the last hour with the same hour over recent days:
+Hard limits miss most AI incidents, because the problem is a rate quietly moving. Compare this hour with the same hour on recent days:
 
 ```python
 from statistics import mean, pstdev
@@ -155,12 +138,35 @@ def anomalous(current, history, min_sigma=3.0, min_abs=0.02):
     mu, sd = mean(history), pstdev(history) or 0.005
     return (current - mu) / sd > min_sigma and current - mu > min_abs
 
-# e.g. refusal rate, guardrail triggers, thumbs-down rate, judge failure rate
-if anomalous(0.11, [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04]):
+history = [0.03, 0.04, 0.03, 0.05, 0.04, 0.03, 0.04,
+           0.04, 0.03, 0.05, 0.04, 0.03, 0.04, 0.04]   # refusal rate, 14 days
+if requests_this_hour >= 200 and anomalous(0.11, history):
     page_on_call("Refusal rate 11% vs about 4% normal for this hour")
 ```
 
-**Contain a bad document in one step.** The fastest fix for "the assistant is quoting a wrong price" is often removing one source:
+Two guards matter. `min_abs` stops tiny wobbles on a very steady metric from paging anyone. The volume check matters at night: with 15 requests in an hour, two refusals are already 13%, which is noise. The 200 is an example; pick the level where a real jump is clearly visible in your own data, and for quiet hours compare over a longer window instead.
+
+### Assess severity
+
+Define the levels before you need them, because severity decides who is woken and how fast. Weigh two things: **how bad and how reversible the harm is**, and **how many people it reaches**. A leaked salary slip cannot be un-leaked, so it is severity 1 even if two people saw it. Slow answers for everyone are annoying but fully reversible.
+
+| Harm | One person or a few | Many people |
+| --- | --- | --- |
+| Irreversible: personal data exposed, money moved, an unsafe action taken | 1 | 1 |
+| Reversible but serious: wrong prices, policies or figures that the business can honour or correct | 2 | 2, or 1 if people acted on it, such as signing a loan |
+| Minor: slower or worse answers in one area | 3 | 2 if it is a full outage, else 3 |
+
+A typical response: severity 1 pages on-call and leads at once and aims to contain within minutes; severity 2 gets on-call within 15 minutes and the client informed within hours; severity 3 is handled the next working day and tracked to closure. When unsure, declare the higher level. Lowering it later is cheap.
+
+### Roles
+
+An **incident commander** coordinates and decides; someone else fixes; someone else talks to stakeholders. In a small team one person can hold two roles, but everyone must know who the commander is. The commander does not debug. Their job is to keep asking "is the harm stopped?" and "who needs to know?".
+
+### Contain first
+
+Stop the harm before you look for the cause. Every minute spent investigating is another minute of harm. The usual actions are a kill switch for a tool or feature, a rollback to the previous release, a document quarantine, a fallback model, or a handover to humans. Each should be an admin button that was tested before launch. A switch that has never been flipped is a guess, not a control.
+
+The fastest fix for "the assistant is quoting a wrong price" is often removing one source:
 
 ```python
 def quarantine_document(doc_id, index, cache, audit, reason, who):
@@ -169,9 +175,23 @@ def quarantine_document(doc_id, index, cache, audit, reason, who):
     audit.write(actor=who, action="quarantine", target=doc_id, detail={"reason": reason, "cache_purged": purged})
 ```
 
-Make it an admin button, test it before launch, and include it in the runbook.
+Notice it sets a flag instead of deleting. The bad document stays available as evidence. Forgetting the cache is a classic gotcha: the index is clean, but cached answers keep repeating the wrong figure for hours.
 
-**Measure the impact from traces.** Customers and regulators ask "how many people saw it?". If traces record retrieved document ids, the answer is one query:
+### Investigate with frozen evidence
+
+An AI incident is hard to reproduce, because the same question can get a different answer tomorrow. So freeze the evidence before anyone "fixes" anything. A re-index, a prompt edit or a log rotation can overwrite exactly what you need. For the affected conversations, save:
+
+- the **full prompt as sent**: system prompt, conversation history and user message, not just the user's question;
+- the **retrieved chunk ids and the text version** of each chunk at that moment;
+- the **model version string the API returned**, plus temperature and other settings;
+- every **tool call and its result**, and each **guardrail verdict**;
+- your **prompt, config and index versions**, and the release id.
+
+Watch the model version closely. Many providers offer an alias that moves to a newer model, as well as fixed version ids that always mean the same model. If you call the alias, the provider can change your model with no release on your side, and your release ids will show nothing. Pin a fixed version id in production and log the version the response reports, so a silent change shows up as a new value in your traces.
+
+### Measure the impact
+
+Customers, clients and regulators all ask "how many people saw it?". If traces record retrieved document ids, the answer is one query:
 
 ```sql
 SELECT count(DISTINCT user_id) AS users, count(*) AS answers,
@@ -181,67 +201,94 @@ WHERE 'pricing-2026-11' = ANY(retrieved_doc_ids)
   AND created_at BETWEEN '2026-11-06 09:00+05:30' AND '2026-11-07 14:30+05:30';
 ```
 
-Without trace data this becomes days of guesswork, which is a good argument for logging retrieved ids from day one.
+Without trace data this becomes days of guesswork. That alone is a good reason to log retrieved ids from day one.
 
-**Reporting duties in India.** A personal data breach can trigger notice duties to the Data Protection Board and the affected people under the DPDP Act and its Rules. Separately, CERT-In's 2022 directions require many kinds of cyber security incidents to be reported within 6 hours. Agree in advance who decides whether an incident is reportable (usually the client's legal or privacy lead) and keep their contact in the runbook.
+### Communicate
 
-**Practise.** Run a tabletop exercise every quarter with a different scenario: a leaked document, a jailbreak screenshot on social media, a provider outage, a model update that breaks formatting. Time detection and containment, and fix whatever slowed you down.
+Send the client short, factual updates at agreed intervals: what is happening, what users may have seen, what has been done, and when the next update will come. Do not guess at causes early. "We have stopped the wrong answers and are confirming how many customers were affected" builds more trust than a confident explanation that later turns out wrong.
+
+**When a jailbreak screenshot goes viral.** Someone posts your assistant saying something offensive or absurd. First check whether you can reproduce it, or find it in your traces. Screenshots can be edited, but assume it is real until you know otherwise. Contain it as a safety incident. Then publish one short, calm statement: what happened, what you have changed, and that you are testing further. Do not argue with the poster or call it "fake" without proof. Do not say "fixed" until the attack and its variations are in your eval set and pass.
+
+### Reporting duties in India
+
+Several clocks can start from one incident, and they belong to different people:
+
+- **CERT-In**: its 28 April 2022 directions require the listed kinds of cyber security incident to be reported within 6 hours of noticing them.
+- **Banks**: RBI's cyber security directions for commercial banks, issued 31 July 2026, set a 6-hour window from detection for reporting cyber incidents to RBI, which published summaries say is done through DAKSH, RBI's supervisory platform. Compliance should confirm the exact wording. Other regulated entities have their own directions.
+- **Personal data breaches**: under the DPDP Rules, 2025, the Data Fiduciary must tell the Data Protection Board and the affected people without delay, and send the Board a detailed report within 72 hours. These duties apply from May 2027, but contracts signed now run past that date.
+
+A wrong answer is not automatically any of these. Do not decide that alone. Name the person who decides reportability (usually the client's legal or compliance lead) and put their contact in the runbook. If you are the vendor, your job is to tell the client fast, because their clock may already be running.
+
+### Learn
+
+Hold a **blameless review** within a few days: timeline, impact, root causes (there are usually several), what went well and what to change. Every action needs an owner and a date. It is blameless because people who fear blame hide mistakes, and then the system never improves. Add the triggering cases to the eval suite and to monitoring. That is how the loop in the diagram closes.
+
+### Runbooks and practice
+
+Write one runbook page per incident type: how it is detected, the first three containment actions with links to the switches, who to inform, and where the traces are. Keep it short enough to read under pressure. Every quarter, run a **tabletop exercise** (a walk-through of a made-up incident) with a different scenario: a leaked document, a viral jailbreak, a provider outage, a model update that breaks JSON output. Time detection and containment, and fix the slowest step that same week.
 
 ## A worked example
 
-Saturday, 11:40 am. A Chennai e-commerce company's support assistant begins telling customers that orders above ₹5,000 qualify for free returns within 60 days. The policy says 15 days.
+Saturday, 11:40 am. A Chennai e-commerce company's support assistant starts telling customers that orders above ₹5,000 get free returns within 60 days. The policy says 15 days. All figures in this example are illustrative.
 
-11:55: negative feedback on returns questions triples; an alert fires. The on-call engineer becomes incident commander and declares severity 2.
+**11:55, detect and assess.** Thumbs-down on returns questions triples against the same hour on past Saturdays, and the alert fires. The on-call engineer becomes incident commander. Wrong policy promises to many customers are serious but reversible, because the company can honour them, so she declares severity 2.
 
-12:05: traces show answers citing a "Diwali returns campaign" page published that morning by marketing, which mentioned 60 days for one product category only. Containment: the page is removed from the index and the assistant's returns answers are switched to a fixed, approved policy message.
+**12:00 to 12:05, freeze and contain.** Traces show the bad answers cite a "Diwali returns campaign" page that marketing published that morning. It offered 60 days for one product category only. She exports the affected traces and the page's current version, then quarantines the page and purges cached answers. Returns questions now get a fixed, approved policy message. She asks three test questions to confirm the switch works.
 
-12:20: customer support leads are told; they prepare to honour the 60-day promise for affected customers. Audit logs identify 312 conversations; the company decides to honour the statement for those orders.
+**12:20, measure.** The impact query on the campaign page's id returns:
 
-Monday's blameless review finds three causes: no review of marketing pages before indexing, no effective-date and scope metadata on campaign pages, and no golden-set questions on returns. Actions: marketing pages go into a separate index with a review step, scope metadata added, 20 returns questions added to the golden set, and an alert on sudden changes in policy-related answers.
+| users | answers | first_seen | last_seen |
+| --- | --- | --- | --- |
+| 298 | 312 | 11:41 | 12:03 |
 
-| Time | Event |
-| --- | --- |
-| 11:40 | Assistant starts promising 60-day returns |
-| 11:55 | Feedback alert; severity 2 declared |
-| 12:05 | Campaign page removed from the index; fixed policy message switched on |
-| 12:20 | Support leads told; 312 conversations identified and honoured |
-| Monday | Blameless review: three causes, four actions with owners |
+The answer count, not the user count, decides how many promises were made. The company decides to honour the 60-day window for those 298 customers.
+
+**12:40, communicate.** Support leads get the list. Each affected customer receives this message:
+
+> "Earlier today our chat assistant told you that your order qualifies for returns within 60 days. Our standard policy is 15 days. Because we told you 60, we will honour 60 days for this order. Sorry for the confusion."
+
+The message is short, admits the mistake and makes a clear promise. It does not explain the internal cause, which no customer needs.
+
+**Monday, learn.** The blameless review finds three causes. Marketing pages were indexed without review. Campaign pages had no scope or effective-date metadata. And the golden set had no returns questions. The actions, each with an owner and a date: a separate index for marketing pages with a review step, scope metadata on campaign pages, 20 returns questions in the golden set, and an alert on sudden changes in policy answers. Nobody is named as the cause. The marketing writer did nothing wrong by publishing a campaign page.
 
 ## Common mistakes
 
-- **Investigating before containing.** Stop the harm first.
-- **Untested kill switches and rollbacks.** Practice them.
-- **No severity levels.** Every incident becomes either a panic or ignored.
-- **Silence towards the client.** Bad news travels anyway; tell them early and honestly.
+- **Investigating before containing.** Stop the harm first; the evidence will still be there.
+- **Fixing before freezing evidence.** Re-indexing or editing the prompt overwrites the exact prompts and chunks you needed to explain what happened.
+- **Calling a model alias in production.** The provider changes the model, nothing changes in your releases, and the investigation looks in the wrong place.
+- **Containment that exists only on paper.** Kill switches, rollbacks, quarantine and fallback models that were never tested fail when you need them. The same goes for a fallback model whose prompt was never run against your evals.
+- **Quarantining the document but not the cache.** Wrong answers keep coming for hours.
+- **Severity by headcount alone.** Two people seeing leaked personal data is worse than everyone seeing slow answers.
+- **Silence towards the client while waiting for a root cause.** Send facts as you have them, at agreed times.
+- **Declaring it fixed after one manual test.** Re-run the triggering cases and their variations through the eval suite.
 - **Blame-focused reviews.** People hide mistakes, and the system does not improve.
 - **No retrieved ids in traces**, so impact cannot be measured.
-- **Containment tools that exist only on paper.** Test every switch and quarantine before launch.
-- **Waiting for a root cause before telling the client.** Send facts as you have them.
 
 ## When a lighter process is enough
 
-- **Internal prototypes** with a handful of users: a named owner, a kill switch and a chat channel may do.
+- **Internal prototypes** with a handful of users: a named owner, a kill switch and a chat channel may be enough.
 - **Read-only tools on public data**, where the worst case is a wrong answer people can check.
 
 Full severity levels, on-call rotas, runbooks and drills are needed once customers, personal data, money or regulated decisions are involved.
 
 ## From demo to production
 
-- **Alert on rate changes** for refusals, guardrail triggers, feedback and judge failures, not only errors.
-- **Keep containment one click away**: kill switches, rollback and document quarantine, all tested.
-- **Log retrieved ids, versions and users** so impact can be measured fast.
-- **Name the reporting decision-maker** for DPDP and CERT-In duties in the runbook.
+- **Alert on rate changes** for refusals, guardrail triggers, feedback and judge failures, with a minimum-volume guard.
+- **Keep containment one click away**: kill switches, rollback, document quarantine with cache purge, and a tested fallback model.
+- **Pin model versions and log** the version returned, retrieved ids, prompt version and user, so impact and cause can be found fast.
+- **Name the reporting decision-maker** for CERT-In, RBI and DPDP duties in the runbook.
 - **Drill quarterly** and fix the slowest step each time.
 
 ## Practice
 
-Read the Google SRE chapter on managing incidents and its workbook chapter on postmortem culture. Browse incidents in the AI Incident Database.
+Read the Google SRE chapter on managing incidents and its workbook chapter on postmortem culture. Browse incidents in the AI Incident Database, and for three of them, decide which containment action from this lesson would have helped first.
 
-1. Define severity levels and roles for an AI system you have built, and list the containment actions available for each type of incident.
-2. Run a tabletop exercise: "the assistant is quoting a wrong price", and walk through detection, containment, communication and investigation.
-3. Write a blameless review of that exercise with at least three actions.
+1. Define severity levels and roles for an AI system you have built, using the harm-by-reach table, and list the containment actions available for each kind of incident.
+2. Run a tabletop exercise: "the assistant is quoting a wrong price". Walk through detection, evidence freezing, containment, communication and the impact query.
+3. Write a blameless review of that exercise with at least three actions, each with an owner and a date.
 4. Write the impact query for your own traces and run it for one document over the last week.
+5. Switch your system to its fallback model in a test environment and run your eval set. Note what breaks.
 
 For more depth, chapter 10 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers monitoring for fast detection and response, and chapter 5 covers the attacks behind many incidents.
 
-**You are done when you can** show your containment options working (a rollback and a kill switch) and a review template your team would actually use.
+**You are done when you can** show your containment options working (a rollback, a kill switch and a fallback), the evidence you would freeze, and a review template your team would actually use.

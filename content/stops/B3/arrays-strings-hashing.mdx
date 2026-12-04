@@ -24,11 +24,11 @@ flashcards:
   - q: "What does a hash function do in a hash map?"
     a: "It turns a key into a number that decides where the value is stored, so lookups jump straight to it."
   - q: "What is a collision?"
-    a: "When two keys hash to the same slot. The hash map stores both and checks keys to tell them apart."
+    a: "When two keys land in the same slot. The map compares the actual keys to tell them apart. If many keys collide, a lookup degrades towards O(n), which is why it is O(1) only on average."
   - q: "How does a hash map turn the two-sum problem from O(n²) into O(n)?"
     a: "As you scan, store each number's position. For each new number, check in O(1) whether target minus it is already stored."
-  - q: "Why is building a string with += in a loop slow in many languages?"
-    a: "Strings are immutable, so each += makes a new copy. Collect parts in a list and join them once."
+  - q: "Why is building a string with += in a loop risky?"
+    a: "Strings are immutable, so in many languages each += copies the whole string: O(n²) overall. CPython can sometimes avoid the copy, but not reliably. Collect parts in a list and join them once."
   - q: "What does collections.Counter do?"
     a: "Counts how often each item appears, using a hash map under the hood."
 exercise:
@@ -87,7 +87,7 @@ ask:
 explain_in_interview:
   answer: "Arrays, strings and hash maps do most of the work in everyday code. An array keeps items in order in one block of memory, so reading by position is O(1), but searching for a value is O(n). A hash map, like a Python dict or set, runs the key through a hash function to pick a slot, so lookups are O(1) on average. For example, counting orders per city with a dict takes one pass, not a comparison of every pair. The trade-off is that a hash map keeps no order by position and needs a good hash function and enough slots to stay fast."
   follow_up: "What is a hash collision and how does a hash map deal with it?"
-  follow_up_answer: "A collision is when two different keys land in the same slot. The map stores both and compares the actual keys to find the right one. With a good hash function and enough slots, collisions stay rare and lookups stay O(1) on average."
+  follow_up_answer: "A collision is when two different keys land in the same slot. The map compares the actual keys to find the right one. It grows its table when it gets too full, and with a good hash function collisions stay rare, so lookups are O(1) on average. If many keys collide, a lookup can degrade to O(n)."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-09
@@ -99,46 +99,103 @@ Three structures do most of the work in everyday code.
 
 An **array** keeps items in order, side by side in memory. In Python, a `list` is an array. Because items are next to each other, reading item 5 or item 5 lakh takes the same time. Adding to the end is cheap; inserting at the front means shifting everything along.
 
-A **string** is an array of characters. In Python and Java strings cannot be changed once made, so every edit creates a new string.
+A **string** is an array of characters. In Python and Java, strings cannot be changed once made (they are **immutable**), so every edit creates a new string. In Python, a "character" means a Unicode **code point**, which is not always one letter a reader sees. `len("नमस्ते")` is 6, because the vowel sign and the half-letter marker (virama) are separate code points. This matters as soon as you count, slice or compare Hindi, Tamil or any Indian-language text.
 
-A **hash map** stores pairs of a key and a value and finds a value from its key in about the same time however many pairs it holds. Python's `dict` and `set` are hash maps. They are the main tool for counting, deduplicating and matching.
+A **hash map** stores pairs of a key and a value and finds a value from its key in about the same time however many pairs it holds. Python's `dict` is a hash map; a `set` is the same idea with keys only. They are the main tool for counting, removing duplicates and matching.
 
 | | Array (list) | Hash map (dict) |
 |---|---|---|
 | How it stores | Values in numbered slots: 0 Pune, 1 Goa, 2 Agra, 3 Pune | A key goes through `hash()` to a slot: "Pune" to slot 7, value 1,240 orders |
-| Read | By position: O(1) | By key: O(1) on average |
-| Search by value | O(n): check each slot | Not needed: look up the key |
-| Order | Kept by position | No order by position |
+| Good at | Order, reading by position, the end of the list | "Is this key here?" and "what is its value?" |
+| Bad at | Searching for a value, inserting at the front | Anything by position; uses more memory |
 
 ```flow
 dir: LR
 title: How a hash map finds a value
-Key: "Pune" -> hash() = 7 -> Slot [7] -> Value: 1,240 orders
+Key: "Pune" -> hash() = 7 -> Slot [7] -> Compare stored key -> Value: 1,240 orders
 ```
 
 ## How it works
 
-**Arrays** store items in one block of memory. The computer works out where item i lives with simple arithmetic, which is why reading by position is O(1). Searching for a value still means looking at items one by one, O(n), unless the array is sorted.
+### Arrays
 
-Python lists grow automatically. When the block fills up, Python allocates a bigger one and copies everything over. That copy is O(n), but it happens rarely enough that appending stays O(1) on average.
+An array stores items in one block of memory. The computer works out where item i lives with simple arithmetic (start address plus i times the item size), which is why reading by position is O(1). Searching for a value still means looking at items one by one, O(n), unless the array is sorted.
 
-**Hash maps** use a **hash function** that turns a key, such as the text "Pune", into a number. That number picks a slot in an internal array, and the value is stored there. To read it back, the map hashes the key again and jumps straight to the slot. Sometimes two keys land in the same slot, a **collision**; the map stores both and compares keys to find the right one. With a good hash function and enough slots, lookups, inserts and deletes are O(1) on average.
+Python lists grow automatically. When the block fills up, Python allocates a bigger one and copies everything over. That copy is O(n), but it happens rarely enough that appending stays O(1) on average. This "on average over many operations" idea is called **amortised** cost.
 
-The trade-off is memory and order. A hash map uses more memory than a list, and it is not for reading by position.
+### Hash maps
 
-| Operation | List (array) | Dict / set (hash map) |
+A hash map uses a **hash function** that turns a key, such as the text "Pune", into a number. That number picks a slot in an internal array, and the value is stored there. To read it back, the map hashes the key again and jumps straight to the slot.
+
+Sometimes two keys land in the same slot, a **collision**. The map then checks other slots or stored entries and compares the actual keys until it finds the right one. Two things keep this fast:
+
+- **Resizing.** When the table gets too full, the map builds a bigger table and moves every entry across. Like list growth, this is O(n) but rare, so inserts stay O(1) on average.
+- **A good hash function**, which spreads keys evenly over the slots.
+
+If many keys collide anyway, each lookup has to compare against all of them, and the **worst case is O(n) per lookup**. That is why the honest phrase is "O(1) on average". Python makes string hashes unpredictable from run to run, which makes it hard for someone to choose keys that all collide on purpose.
+
+Keys must be **hashable**: their hash must never change. Strings, numbers and tuples of them are fine. A list is not, because you could change it after storing it and the map would look in the wrong slot. Python stops you with `TypeError: unhashable type: 'list'`.
+
+### Strings
+
+Because Python strings are immutable, `s += "x"` makes a new string. In many languages that means copying the whole string every time, so building a long string with `+=` in a loop is O(n²). CPython (the standard Python) can often avoid the copy, but Python's own style guide, PEP 8, says not to rely on it. `"".join(pieces)` is always linear, so use it.
+
+Text keys need **normalising** before you count or match them: strip spaces, fix case, and for Indian-language text, bring Unicode to one standard form. The same visible letter can be stored two ways. For example, क़ (qa) can be one code point or क plus a nukta dot, and the two strings are not equal until you normalise them:
+
+```python
+import unicodedata
+a = "क़"            # क़ as one code point
+b = "क़"      # क followed by the nukta sign
+a == b                                                     # False
+unicodedata.normalize("NFC", a) == unicodedata.normalize("NFC", b)   # True
+```
+
+Pick one form (NFC is the usual choice) and apply it to every key before it goes into a dict or set.
+
+### What each operation costs
+
+| Operation | List (array) | Dict or set (hash map) |
 |---|---|---|
 | Read by position | O(1) | not supported |
-| Find a value or key | O(n) | O(1) on average |
-| Add at the end / insert a key | O(1) on average | O(1) on average |
-| Insert or delete at the front | O(n) | O(1) on average |
-| Keeps insertion order | yes | yes in Python 3.7+ |
+| Find a value (list) or a key (dict) | O(n) | O(1) on average, O(n) worst case |
+| Append to the end of a list | O(1) amortised | not applicable |
+| Insert or delete at the front of a list | O(n) | not applicable |
+| Insert or delete a key | not applicable | O(1) on average |
+| Keeps insertion order | yes | dict: yes (Python 3.7+); set: no |
 
-Most interview problems on arrays use one of a few patterns: a **frequency count** (count items in a dict), a **seen set** (remember what you have met to spot repeats), **complement lookup** (store values so you can check for "target minus this" instantly), and **grouping** (map a computed key, such as sorted letters, to a list of items).
+### The patterns
+
+Most array and string interview problems are one of a handful of patterns. The first four use a hash map. The next three are array patterns that interviewers pair with them, and the last is the alternative to hashing.
+
+| Pattern | Idea | Example problem | Cost |
+|---|---|---|---|
+| Frequency count | Count items in a dict or `Counter` | Most common word | O(n) |
+| Seen set | Remember what you have met | First repeated order ID | O(n) |
+| Complement lookup | Store values; check "target minus this" | Two orders adding up to ₹1,000 | O(n) time, O(n) space |
+| Grouping | Map a computed key to a list | Group anagrams by their sorted letters | O(n) lookups, plus the cost of each key |
+| Sliding window | Grow the right edge, shrink the left when a rule breaks | Longest stretch of text with no repeated letter | O(n) |
+| Prefix sum | Running totals; a stretch's sum is one total minus another | How many stretches of days sum to ₹500 | O(n) with a dict |
+| Two pointers | Walk inward from both ends of a sorted array | Pair with a given sum, little extra memory | O(n) after an O(n log n) sort |
+| Sort first | Sorting puts equal or matching items side by side | Find duplicates with little extra memory | O(n log n) |
+
+For grouping, two helpers save you the "is the key there yet?" check. `groups.setdefault(key, []).append(word)` creates the empty list the first time a key appears. `collections.defaultdict(list)` does the same thing automatically for every new key.
+
+```flow
+title: Which tool fits?
+Need items by position or in order? -[yes]-> List
+Need items by position or in order? -[no]-> Need fast lookup by key?
+Need fast lookup by key? -[yes, with a value]-> Dict
+Need fast lookup by key? -[yes, key only]-> Set
+Need fast lookup by key? -[no, memory is tight]-> Sort, then two pointers
+```
+
+The lesson "Sorting, binary search and two pointers" goes deeper into two pointers and sum windows.
 
 ## A worked example
 
-Rahul is preparing for interviews and practicing on order data from a small Jaipur bakery. He has a list of order amounts for one day and wants to know whether any two orders add up exactly to ₹1,000, because the bakery offers a combo at that price.
+Rahul is preparing for interviews and practising on order data from a small Jaipur bakery. He has a list of order amounts for one day and wants to know whether any two orders add up exactly to ₹1,000, because the bakery offers a combo at that price.
+
+### Brute force first
 
 The obvious answer tries every pair:
 
@@ -151,9 +208,11 @@ def pair_for(amounts, target):
     return None
 ```
 
-That is O(n²). Fine for 20 orders, slow for 2 lakh.
+That is O(n²). Fine for 20 orders. With 2 lakh orders it is about 2,000 crore pairs, which is far too slow.
 
-The hash map version scans once. For each amount it asks: have I already seen the amount that would complete ₹1,000?
+### The hash map version
+
+The faster version scans once. For each amount it asks: have I already seen the amount that would complete ₹1,000?
 
 ```python
 def pair_for(amounts, target):
@@ -162,39 +221,100 @@ def pair_for(amounts, target):
         need = target - a
         if need in seen:          # O(1) on average
             return seen[need], i
-        seen[a] = i
+        seen[a] = i               # store only after checking
     return None
 ```
 
-With amounts `[250, 400, 600, 120]` and a target of 1,000: at 250 it needs 750 (not seen); at 400 it needs 600 (not seen); at 600 it needs 400, which it has seen at position 1, so it returns `(1, 2)`. One pass, O(n) time and O(n) space.
+With amounts `[250, 400, 600, 120]` and a target of 1,000: at 250 it needs 750 (not seen); at 400 it needs 600 (not seen); at 600 it needs 400, which it saw at position 1, so it returns `(1, 2)`. One pass: O(n) time and O(n) extra space.
 
-Next he counts the most popular item. Rather than sorting, he uses a frequency count:
+### What Rahul says out loud
+
+In an interview, the narration matters as much as the code. Rahul's version:
+
+1. "The brute force checks every pair: O(n²) time, O(1) space."
+2. "For each amount, the partner I need is exactly 1,000 minus it. If I remember what I have seen in a dict, checking is O(1) on average."
+3. "That gives O(n) time, but O(n) extra space for the dict. I am trading memory for speed."
+4. "Edge cases: an empty list returns None. For `[500]` I check before I store, so 500 never pairs with itself. For `[500, 500]` the second 500 finds the first and returns `(0, 1)`. If several pairs work, I return the first one I find."
+5. "If memory were tight, I could sort and use two pointers: O(n log n) time and O(1) extra space for the walk. But sorting loses the original positions, so I would return the two amounts, not their indexes."
+
+The sorted version, for comparison:
 
 ```python
-from collections import Counter
-items = ["bun", "cake", "bun", "puff", "bun", "cake"]
-Counter(items).most_common(1)   # [('bun', 3)]
+def pair_sorted(amounts, target):
+    a = sorted(amounts)              # O(n log n); positions are lost
+    lo, hi = 0, len(a) - 1
+    while lo < hi:
+        total = a[lo] + a[hi]
+        if total == target:
+            return a[lo], a[hi]
+        if total < target:
+            lo += 1                  # need a bigger sum
+        else:
+            hi -= 1                  # need a smaller sum
+    return None
 ```
 
-`Counter` is a dict underneath: one pass, O(n).
+On the same amounts it returns `(400, 600)`. The walk itself needs O(1) extra memory. In Python, `sorted` makes a copy and the sort can use temporary memory too, so the real saving is smaller than the textbook figure.
+
+### A sliding window on a string
+
+Next Rahul tries a string problem: the longest stretch of a string with no repeated character. In "bengaluru", the answer is "bengalur", 8 characters. Checking every substring is O(n²) or worse. A window with a dict of last positions does it in one pass:
+
+```python
+def longest_unique(s):
+    last = {}                  # character -> last position seen
+    start = best = 0
+    for i, ch in enumerate(s):
+        if ch in last and last[ch] >= start:
+            start = last[ch] + 1     # jump past the earlier copy
+        last[ch] = i
+        best = max(best, i - start + 1)
+    return best
+```
+
+The check `last[ch] >= start` matters: a character seen before the window began is not a repeat inside the window. Without it, "abba" gives the wrong answer. With it, "abba" correctly gives 2.
+
+### A prefix sum with a dict
+
+Last, he counts how many runs of consecutive orders total exactly ₹500. The amounts include a ₹100 refund: `[300, 200, -100, 600, 500]`. A sum-based sliding window fails when values can be negative, but running totals and a dict still work. The sum of a stretch is the running total now minus the running total where the stretch began:
+
+```python
+def count_runs(amounts, k):
+    seen = {0: 1}              # running total -> how many times seen
+    total = count = 0
+    for a in amounts:
+        total += a
+        count += seen.get(total - k, 0)
+        seen[total] = seen.get(total, 0) + 1
+    return count
+```
+
+It returns 3: `[300, 200]`, `[-100, 600]` and `[500]`. One pass, O(n).
 
 ## Common mistakes
 
-**Checking membership in a list inside a loop.** `if x in some_list` is O(n) each time. Inside a loop over n items that is O(n²). Convert to a set first.
+**Checking membership in a list inside a loop.** `if x in some_list` is O(n) each time. Inside a loop over n items, that is O(n²), and nothing in the code looks slow. Convert the list to a set once, before the loop.
 
-**Building strings with += in a loop.** Each `+=` copies the whole string. Collect pieces in a list and call `"".join(pieces)` once.
+**Building strings with += in a loop.** In many languages each `+=` copies the whole string, making the loop O(n²). CPython often avoids the copy, but not reliably, and other Python implementations such as PyPy may not. Collect pieces in a list and call `"".join(pieces)` once.
 
-**Using unhashable keys.** Lists cannot be dict keys in Python because they can change. Use a tuple, or a string such as the sorted letters of a word.
+**Using unhashable keys.** A list cannot be a dict key or a set item, because it can change. Use a tuple, or a string such as `"".join(sorted(word))` for anagrams.
 
-**Forgetting to normalise keys.** "+91 98450 12345" and "9845012345" are the same customer but different keys. Clean keys before you count or match.
+**Choosing the wrong grouping key.** The key must be equal for items that belong together and different for items that do not. `sorted(word)` returns a list, so it fails as a key; `len(word)` lets "tap" and "cat" share a group. Test the key on two items that should match and two that should not.
 
-**Assuming dicts are always O(1).** They are O(1) on average. With very poor hashing, or an attacker choosing keys, they can slow down. In interviews, say "O(1) on average".
+**Forgetting to normalise keys.** "+91 98450 12345" and "9845012345" are the same customer but different keys. "Pune" and "pune " are different keys too, and so are two Unicode forms of the same Hindi word. Clean keys the same way before you count or match.
+
+**Assuming dicts are always O(1).** They are O(1) on average; the worst case is O(n) per lookup. In interviews, say "O(1) on average".
+
+**Ignoring the cost of making the key.** Grouping n words by sorted letters is not plain O(n). Sorting a word of length k costs O(k log k), so the total is O(n · k log k). State it.
 
 **Mutating a list while looping over it.** Removing items as you iterate skips some. Build a new list instead.
+
+**Storing before checking in two-sum.** If you add the current number to the dict before looking up its partner, `[500]` with target 1,000 pairs 500 with itself.
 
 ## Practice
 
 1. Watch the video lessons in the Watch & learn panel to see how a hash table stores and finds keys.
 2. Do the exercise above.
-3. Do the project check: most common word, two-sum in one pass, and anagram grouping. For anagrams, use the sorted letters of each word as the dict key.
-4. Take any solution you have written with two nested loops and try to replace the inner loop with a dict or set lookup.
+3. Do the project check: most common word, two-sum in one pass, and anagram grouping. For anagrams, use the sorted letters of each word as the dict key, and include the key-making cost in your Big-O comment.
+4. Take any solution you have written with two nested loops and try to replace the inner loop with a dict or set lookup. Then say out loud what you traded: usually memory for time.
+5. Write `longest_unique` from memory and test it on "", "aaaa", "abba" and "bengaluru".

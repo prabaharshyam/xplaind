@@ -22,21 +22,21 @@ flashcards:
   - q: "Which actions need approval?"
     a: "Costly, irreversible, external or regulated ones: payments, refunds, customer messages, record changes, deletions, legal or medical decisions."
   - q: "How do you decide approval rules?"
-    a: "Rate every tool read-only, reversible or irreversible and external; always approve the last, use thresholds for the middle, never for reads."
+    a: "Rate every tool read-only, reversible or irreversible and external; always approve the last, use thresholds for the middle, never for reads. Check legal risk first."
   - q: "What does pausing durably mean?"
     a: "Saving the agent's state and ending the run as interrupted, so it can resume hours later without holding a process open."
   - q: "What should an approval screen show?"
     a: "The action in plain words, the agent's reason, the evidence used, and one-click approve, edit and reject."
-  - q: "Why let approvers edit?"
-    a: "Edits fix the action without starting over, and they are the best data on where the agent is wrong."
+  - q: "Why let approvers edit, and what must happen to an edit?"
+    a: "Edits fix the action without starting over and show where the agent is wrong. Run the policy again on the edited values, so an edit cannot skip a higher approver."
   - q: "What signals rubber-stamping?"
-    a: "Falling decision times with no edits or rejections, often on screens without enough evidence."
+    a: "Decisions in a few seconds, near-zero edits and rejections, and planted bad requests that get approved."
   - q: "What should happen if nobody responds to an approval?"
     a: "Remind, escalate or cancel safely. Never approve by default."
   - q: "Why write the approval policy as a pure function?"
     a: "It can be unit-tested with every tool and amount, reviewed by non-engineers as a table, and changed without touching the agent's prompt."
-  - q: "What is rubber-stamping, and how do you spot it?"
-    a: "Approvers clicking approve without reading. Signs: decisions in a second or two, near-zero edits and rejections, and approvals of planted bad requests."
+  - q: "How do you stop an agent splitting one large refund into small ones?"
+    a: "Make the policy check the customer's running total for the period, counting refunds paid and waiting, not only this request's amount."
 exercise:
   title: "Write the approval rules"
   setup: "A Hyderabad property-management company's agent handles tenant requests. Its tools: read_lease, read_payment_history, schedule_plumber (can be rescheduled free), waive_late_fee (amount), send_notice_to_tenant, and terminate_lease. Managers are often on site visits and respond within two to six hours."
@@ -44,31 +44,34 @@ exercise:
     - q: "Which tools need no approval?"
       a: "read_lease and read_payment_history, which only read, and schedule_plumber, which is reversible at no cost."
     - q: "How should waive_late_fee be handled?"
-      a: "Auto-approve small waivers below a threshold, such as ₹500 for a first late payment, and send larger ones for approval."
+      a: "Auto-approve small waivers below a threshold, such as ₹500 for a first late payment, and send larger ones for approval. Count the tenant's total waivers this year, so repeated small waivers also reach a manager."
     - q: "How should send_notice_to_tenant and terminate_lease be handled?"
       a: "Always approval: notices are external and formal; termination is irreversible and legal, and may best go to a person entirely."
     - q: "Given managers' response times, what must the system support?"
-      a: "Durable pauses for hours, reminders, escalation to another manager after a set time, and safe cancellation, never default approval."
+      a: "Durable pauses for hours, approval on a phone through a signed-in link, reminders, escalation to another manager after a set time, and safe cancellation, never default approval."
 code_task:
-  task: "Finish policy(tool, args, context), which returns (route, approver). read_order and track_shipment run with ('auto', None). A refund up to 1000 rupees on an order up to 30 days old is ('auto', None); up to 25000 goes to ('approve', 'support_lead'); above that to ('approve', 'finance_manager'). If context says mentions_legal_action, return ('handover', None). Any other tool goes to ('approve', 'support_lead')."
+  task: "Finish policy(tool, args, context), which returns (route, approver). First, if context says mentions_legal_action, return ('handover', None) for any tool, even a small refund. read_order and track_shipment run with ('auto', None). A refund up to 1000 rupees on an order up to 30 days old is ('auto', None); up to 25000 goes to ('approve', 'support_lead'); above that to ('approve', 'finance_manager'). Any other tool goes to ('approve', 'support_lead')."
   starter: |
     def policy(tool, args, context):
-        # Return (route, approver): read-only tools, then refunds, then legal risk, then a default.
+        # Return (route, approver): legal risk first, then read-only tools, then refunds, then a default.
         return ("auto", None)
 
     print(policy("refund", {"amount_inr": 800}, {"order_age_days": 12}))
-    print(policy("refund", {"amount_inr": 40000}, {"order_age_days": 3}))
+    print(policy("refund", {"amount_inr": 800}, {"order_age_days": 12, "mentions_legal_action": True}))
   check: |
     assert "policy" in globals(), "Keep the function called policy."
     assert policy("track_shipment", {}, {}) == ("auto", None), "Read-only tools like track_shipment run with no approval: ('auto', None)."
     assert policy("refund", {"amount_inr": 1000}, {"order_age_days": 30}) == ("auto", None), "A refund of exactly 1000 on a 30-day-old order is still small enough to run alone. Use <= for both limits."
     assert policy("refund", {"amount_inr": 800}, {"order_age_days": 31}) == ("approve", "support_lead") and policy("refund", {"amount_inr": 25000}, {"order_age_days": 2}) == ("approve", "support_lead"), "A refund above the auto limit, or on an older order, needs the support lead up to 25000."
     assert policy("refund", {"amount_inr": 25001}, {"order_age_days": 2}) == ("approve", "finance_manager"), "Refunds above 25000 go to the finance_manager."
+    assert policy("refund", {"amount_inr": 800}, {"order_age_days": 12, "mentions_legal_action": True}) == ("handover", None), "Legal risk comes first: even a small refund is handed over when context says mentions_legal_action."
     assert policy("close_account", {}, {"mentions_legal_action": True}) == ("handover", None) and policy("close_account", {}, {}) == ("approve", "support_lead"), "When context says mentions_legal_action, hand over to a person. Any other unknown tool defaults to the support_lead."
   solution: |
     READ_ONLY = {"read_order", "track_shipment"}
 
     def policy(tool, args, context):
+        if context.get("mentions_legal_action"):
+            return ("handover", None)          # checked first, so no rule below can skip it
         if tool in READ_ONLY:
             return ("auto", None)
         if tool == "refund":
@@ -78,12 +81,10 @@ code_task:
             if amount <= 25000:
                 return ("approve", "support_lead")
             return ("approve", "finance_manager")
-        if context.get("mentions_legal_action"):
-            return ("handover", None)
         return ("approve", "support_lead")    # unknown tool: default to a person
 
     print(policy("refund", {"amount_inr": 800}, {"order_age_days": 12}))
-    print(policy("refund", {"amount_inr": 40000}, {"order_age_days": 3}))
+    print(policy("refund", {"amount_inr": 800}, {"order_age_days": 12, "mentions_legal_action": True}))
 ask:
   - "When should an AI agent ask a human for approval?"
   - "How do I pause and resume an agent?"
@@ -103,12 +104,16 @@ A **human approval step** pauses an agent before an action takes effect, shows a
 
 Approval is for actions that are costly, irreversible, external or regulated: refunds and payments, emails and messages to customers, changes to records, deleting anything, anything that touches legal or medical decisions. Reading data rarely needs approval.
 
+The approval layer is a **security control**, not a courtesy. It sits between the model and the real world, so it has to hold even when the model is wrong, confused, or following instructions hidden in a customer's message. That is why its rules live in code.
+
 ```flow
-Agent proposes: refund ₹2,499 for order 7781 -> Risk rules
-Risk rules -[a read, or small and reversible]-> Run it
-Risk rules -[a refund over the limit]-> Pause | save the state as a checkpoint; the run ends "interrupted"
+Agent proposes: refund ₹2,499 for order 7781 -> Policy in code
+Policy in code -[mentions legal action]-> Person takes over the case
+Policy in code -[a read, or small and reversible]-> Run it
+Policy in code -[over the limit, or running total over the limit]-> Pause | save the state as a checkpoint; the run ends "interrupted"
 Pause -> Approval card | action, reason, evidence: Approve, Edit amount, Reject with a reason
-Approval card -[no reply in 4 h]-> Remind, then escalate
+Approval card -[no reply]-> Remind at 30 min, escalate at 2 h, cancel at 24 h
+Approval card -[edit]-> Policy in code
 Approval card -[decision]-> Resume from the checkpoint -> Act -> Tell the customer
 Tell the customer -> Log | decision, edit, reason, seconds to decide
 ```
@@ -117,33 +122,35 @@ This lesson follows a returns and refunds agent at an e-commerce company in Jaip
 
 ## How it works
 
-**Classify actions by risk.** List every tool and rate it: read-only, reversible internal change, irreversible or external. A simple rule set decides what needs approval: always for irreversible or external actions; for others above a threshold (such as refunds over ₹1,000); never for reads.
+**Classify actions by risk.** List every tool and rate it: read-only, reversible internal change, irreversible or external. A simple rule set decides what needs approval: always for irreversible or external actions; for others above a threshold (such as refunds over ₹1,000); never for reads. Some situations override the tool: a message that mentions legal action goes to a person whatever the agent wanted to do.
 
-**Pause durably.** The agent must stop and wait, possibly for hours, without holding a server process open. Frameworks with checkpoints do this: state is saved, the run ends in an "interrupted" state, and a later call resumes from the same point with the person's decision.
+**Pause durably.** The agent must stop and wait, possibly for hours, without holding a server process open. Frameworks with checkpoints do this: state is saved, the run ends in an "interrupted" state, and a later call resumes from the same point with the person's decision. In LangGraph you compile the graph with a checkpointer, run it with a thread ID, call `interrupt()` inside a node to pause, and resume by sending a `Command(resume=...)` with the decision on the same thread.
 
-**Show the right information.** The approval screen should show the proposed action in plain words ("Refund ₹4,500 to UPI ID ...@okaxis for order 7781"), the agent's reason, the evidence it used (the order, the policy clause), and one-click approve, edit and reject. If the approver must open three other systems to decide, they will start approving blindly.
+**The resume gotcha.** In LangGraph, resuming re-runs the paused node from its first line, and this time `interrupt()` returns the decision instead of pausing. Any code before `interrupt()` in that node runs twice. If that code inserts a row or sends a message, it happens twice. Keep side effects after the pause, put them in a separate node, or make them idempotent (safe to repeat).
 
-**Edit and feedback.** Let the approver change parameters (₹4,500 to ₹3,000) and add a note. Both go back into the agent's state so it can explain the change to the customer, and into your logs as training and eval data.
+**Show the right information.** The approval screen should show the proposed action in plain words ("Refund ₹4,500 to UPI ID ...@okaxis for order 7781"), the agent's reason, the evidence it used (the order, the policy clause), and one-click approve, edit and reject. If approvers must open other systems to decide, they start approving blindly.
 
-**Measure.** Track approval rate, edit rate, rejection reasons and time to decide. A rejection rate near zero for months may mean the step can be loosened for low-risk cases. A falling time-to-decide with no edits may mean rubber-stamping.
+**Edit and feedback.** Let the approver change parameters (₹4,500 to ₹3,000) and add a note. Both go back into the agent's state so it can explain the change to the customer, and into your logs as training and eval data. An edited action is a new action, so it goes through the policy again (see the code below).
+
+**Measure.** Track approval rate, edit rate, rejection reasons and time to decide, per rule. A falling time-to-decide with no edits may mean rubber-stamping. Careful decisions that almost always approve may mean a rule can be loosened.
 
 **Timeouts and escalation.** Decide what happens if nobody responds: remind, escalate to another approver, or cancel safely. Never default to "approve".
 
-**A risk table for one agent:**
+**A risk table for one agent.** Rules are checked from the top; the first match wins.
 
-| Tool | Type | Rule |
+| Tool or situation | Type | Rule |
 | --- | --- | --- |
-| `read_order` | Read-only | Never needs approval |
+| Any message mentioning legal action | Legal risk | Handed to a person entirely, before any other rule |
+| `read_order`, `track_shipment` | Read-only | Never needs approval |
 | `issue_return_label` | Reversible | Auto-approved |
-| `refund` up to ₹1,000, order under 30 days | Money, small | Auto-approved |
-| `refund`, any other case | Money | Support lead approves |
-| Any message mentioning legal action | Legal risk | Handed to a person entirely |
+| `refund`, customer's 30-day total up to ₹1,000, order up to 30 days old | Money, small | Auto-approved |
+| `refund`, total up to ₹25,000 | Money | Support lead approves |
+| `refund`, total above ₹25,000 | Money, large | Finance manager approves |
+| Any tool not listed | Unknown | Support lead approves |
 
-**Designing the card.** Put the decision first, in one sentence with the amount and the recipient. Below it, give the reason the agent gave and the evidence, such as the customer's photo and the policy clause with its number. Keep buttons large and labelled with outcomes. Make "Reject" ask for a reason from a short list plus free text, because those reasons are what you will analyse later. Test the card with real approvers: if they open another system to decide, the card is missing something.
+### The policy as a pure function
 
-**Loosening with evidence.** Approval is not permanent. After a month or two of data, look at each rule's approval, edit and rejection rates. Where people approve almost everything without edits, raise the threshold a little and watch complaints. Where they edit often, improve the agent's examples first.
-
-**The policy as a pure function.** Keep the rules out of the prompt and in code you can test:
+Keep the rules out of the prompt and in code you can test. Order matters: the legal check comes first, because any rule that returns early would otherwise skip it.
 
 ```python
 from dataclasses import dataclass
@@ -154,88 +161,158 @@ class Decision:
     approver: str | None = None
     reason: str = ""
 
+READ_ONLY = {"read_order", "track_shipment"}
+
 def policy(tool, args, context):
-    if tool in {"read_order", "track_shipment"}:
+    # 1. Legal risk overrides every other rule, even for a small refund.
+    if context.get("mentions_legal_action"):
+        return Decision("handover", reason="legal risk: a person takes over")
+    if tool in READ_ONLY:
         return Decision("auto", reason="read-only")
     if tool == "issue_return_label":
         return Decision("auto", reason="reversible")
     if tool == "refund":
-        amount, age = args["amount_inr"], context["order_age_days"]
-        if amount <= 1000 and age <= 30:
+        age = context["order_age_days"]
+        # Running total for this customer in 30 days, paid plus pending, from your database.
+        total = args["amount_inr"] + context.get("refunded_30d_inr", 0)
+        if total <= 1000 and age <= 30:
             return Decision("auto", reason="small refund within 30 days")
-        if amount <= 25000:
+        if total <= 25000:
             return Decision("approve", "support_lead", "refund above auto limit")
         return Decision("approve", "finance_manager", "large refund")
-    if context.get("mentions_legal_action"):
-        return Decision("handover", reason="legal risk")
     return Decision("approve", "support_lead", "unknown tool: default to a person")
 
 assert policy("refund", {"amount_inr": 800}, {"order_age_days": 12}).route == "auto"
 assert policy("refund", {"amount_inr": 40000}, {"order_age_days": 3}).approver == "finance_manager"
+assert policy("refund", {"amount_inr": 800}, {"order_age_days": 12, "mentions_legal_action": True}).route == "handover"
+# Splitting: the third ₹800 refund in a month pushes the total to ₹2,400.
+assert policy("refund", {"amount_inr": 800}, {"order_age_days": 12, "refunded_30d_inr": 1600}).approver == "support_lead"
+assert policy("close_account", {}, {}).approver == "support_lead"
 ```
 
 Unknown tools default to a person, never to "auto". The agent loop calls `policy` before running any tool; "approve" saves a pending action and pauses the run.
 
-**A durable pending action.** Store each request with everything the approver needs and an idempotency key, so a double click or a retry cannot run it twice:
+**Why the running total.** A per-request limit is easy to get around. An agent that wants to refund ₹2,400 (because it reasoned its way there, or because a customer's message told it to) can issue three refunds of ₹800, and each one passes a ₹1,000 limit. So the policy checks the customer's total over a period. Your code computes that total from the database, counting refunds already paid and those still waiting for approval. Never take it from the agent's arguments: the agent could simply report a smaller number.
+
+### A durable pending action
+
+Store each request with everything the approver needs, including the context the policy saw. Two guards matter. A request can be decided only once, so a double click or a retry cannot run it twice. And an edit is checked against the policy again, so a support lead cannot raise a ₹18,000 refund to ₹32,000 and approve it herself, skipping the finance manager.
 
 ```python
-import sqlite3, time, uuid
+import json, sqlite3, time, uuid
 
 db = sqlite3.connect("approvals.db")
 db.execute("""CREATE TABLE IF NOT EXISTS pending (
-    id TEXT PRIMARY KEY, run_id TEXT, tool TEXT, args TEXT, summary TEXT,
+    id TEXT PRIMARY KEY, run_id TEXT, tool TEXT, args TEXT, context TEXT, summary TEXT,
     approver TEXT, status TEXT DEFAULT 'waiting', decided_by TEXT, note TEXT,
     created REAL, decided REAL)""")
 
-def request(run_id, tool, args_json, summary, approver):
+RANK = {"support_lead": 1, "finance_manager": 2}
+
+def request(run_id, tool, args, context, summary, approver):
     pid = uuid.uuid4().hex
-    db.execute("INSERT INTO pending (id, run_id, tool, args, summary, approver, created) VALUES (?,?,?,?,?,?,?)",
-               (pid, run_id, tool, args_json, summary, approver, time.time()))
+    db.execute("INSERT INTO pending (id, run_id, tool, args, context, summary, approver, created) VALUES (?,?,?,?,?,?,?,?)",
+               (pid, run_id, tool, json.dumps(args), json.dumps(context), summary, approver, time.time()))
     db.commit()
     return pid
 
-def decide(pid, user, approve, note="", new_args_json=None):
-    cur = db.execute("""UPDATE pending SET status=?, decided_by=?, note=?, decided=?, args=COALESCE(?, args)
+def decide(pid, user, role, approve, note="", new_args=None):
+    row = db.execute("SELECT tool, args, context, approver FROM pending WHERE id=? AND status='waiting'",
+                     (pid,)).fetchone()
+    if row is None:
+        return "already decided"           # a double click or a retry does nothing
+    tool, args, context, approver = row[0], json.loads(row[1]), json.loads(row[2]), row[3]
+    if RANK.get(role, 0) < RANK.get(approver, 99):
+        return "not allowed"
+    if approve and new_args is not None:   # an edit: check the new values against the policy
+        d = policy(tool, new_args, context)
+        if d.route == "handover" or RANK.get(d.approver, 0) > RANK[role]:
+            db.execute("UPDATE pending SET args=?, approver=?, note=? WHERE id=?",
+                       (json.dumps(new_args), d.approver or "handover", f"edited by {user}: {note}", pid))
+            db.commit()
+            return "re-routed"             # still waiting, now for the right person
+        args = new_args
+    cur = db.execute("""UPDATE pending SET status=?, decided_by=?, note=?, decided=?, args=?
                         WHERE id=? AND status='waiting'""",
-                     ("approved" if approve else "rejected", user, note, time.time(), new_args_json, pid))
+                     ("approved" if approve else "rejected", user, note, time.time(), json.dumps(args), pid))
     db.commit()
-    return cur.rowcount == 1        # False if already decided: the second click does nothing
+    return "done" if cur.rowcount == 1 else "already decided"
 ```
 
-When `decide` succeeds, your code resumes the paused run with the decision. Check in `decide` that `user` holds the approver role named on the request; the person who asked the agent should not approve their own large refund.
+When `decide` returns "done", your code resumes the paused run with the decision. When it returns "re-routed", the card for the next approver shows the before and after values ("₹18,000 changed to ₹32,000 by Asha: second item damaged"). In a real system, also check that `user` is not the person who started the request: whoever asks for a large refund should not approve it.
+
+### Approvals outside the app
+
+Approvers are rarely sitting at the admin screen. Managers on site visits will approve from a phone, through an email, WhatsApp or Slack notification. This is where many approval flows break or get spoofed.
+
+- **The link opens a page; it does not approve.** A link that approves on click works like a password in the message: anyone it is forwarded to can use it. Some email security scanners also open links automatically, which could approve the action with nobody reading it. The link should open a signed-in page where the person presses Approve.
+- **Sign-in, then check the role.** The page confirms who the person is and that they hold the approver role on the request, exactly as `decide` does.
+- **Links expire** when the request times out or is decided.
+- **Design for a small phone screen.** The decision and evidence must fit without zooming.
+- **Log the channel** used for each decision, so you can see whether phone approvals are faster or less careful.
+
+### Approving plans or single actions
+
+Some agents propose a plan first: "refund ₹1,200, issue a return label, email the customer". You can approve the whole plan once instead of three separate actions. That saves time when the steps are fixed and few. The rule: the approval covers exactly what the plan says. Store the approved steps and amounts, and let the policy compare each action with them. If the agent later tries to refund ₹1,500, or add a step, it pauses again. Plan approval suits short, predictable workflows. Long or open-ended agents need approval per risky action.
+
+### Queue sizing and batching
+
+Every approval costs a person's time, so size the queue before launch. For example, suppose the agent handles 600 refund requests a day and 25% need approval. That is 150 cards. At 40 seconds each, a support lead spends about 100 minutes a day on them. Double the volume and that time doubles; lower the auto threshold and it grows too; a tired approver approves more blindly.
+
+- **Batch only the low-risk ones.** A list view with a checkbox per item suits return labels or small refunds. Keep large money actions on individual cards.
+- **Spread the load.** Assign cards round-robin among approvers on shift.
+- **Alert on the oldest waiting card**, not only on queue length.
+
+### Timeouts, tests and loosening
 
 **Timeouts as a scheduled job.** Every few minutes, find waiting requests older than the limit: remind at 30 minutes, escalate to the next approver at 2 hours, and cancel safely with a message to the customer at 24 hours. Cancelling is the default end state, never approving.
 
 **Test the approvers too.** Every so often, put a deliberately wrong request in the queue, such as a refund for an order that was never delivered to that customer. If it gets approved, the cards need better evidence, or the queue is too long for careful review.
 
+**Loosening with evidence.** Approval is not permanent, but loosen it one step at a time:
+
+1. Pick one rule whose approvers decide carefully (sensible decision times, some edits and rejections, planted requests caught) and still approve almost everything.
+2. Change one threshold, by a small amount.
+3. Set a review window, for example one month, before any further change.
+4. During the window, audit a random sample of the newly auto-approved actions, for example 5%, rather than waiting for complaints. Complaints arrive late, and many customers never complain.
+
+If approvers are fast and never edit, do the opposite: fix the card and the queue first. Fast approval with no edits is a sign of rubber-stamping, not evidence that the agent is safe.
+
 ## A worked example
 
-An e-commerce company in Jaipur deploys an agent to handle return and refund requests.
-
-Risk rules: reading orders needs no approval; issuing a return label is reversible and auto-approved; refunds under ₹1,000 for orders under 30 days auto-approve; all other refunds need a support lead's approval; any message mentioning legal action goes to a person entirely.
+An e-commerce company in Jaipur deploys an agent to handle return and refund requests, with the risk table above.
 
 The approval card reads: "Refund ₹2,499 for order 7781 (blue kurta, size M). Customer says it arrived torn; photo attached. Policy 4.2 allows full refund for damage reported within 7 days; reported on day 3." Approve, Edit amount, Reject with reason.
 
-In the first month, leads approve 91%, edit 6% (mostly partial refunds where only one item of a set was damaged) and reject 3% (photos showing no damage). Median decision time is 40 seconds. You add the edit cases to the agent's examples, after which edits fall to 2%. With that evidence, the client raises the auto-approve threshold to ₹1,500, which removes a third of approvals without increasing complaints.
+Suppose the first month's log looks like this (illustrative numbers, to show how you read the data):
 
 | Measure, first month | Value | Action taken |
 | --- | --- | --- |
 | Approved as proposed | 91% | None |
-| Edited | 6%, mostly partial refunds | Edit cases added to examples; edits fell to 2% |
+| Edited | 6%, mostly partial refunds where one item of a set was damaged | Edit cases added to the agent's examples; edits fell to 2% |
 | Rejected | 3%, photos showing no damage | Reasons reviewed weekly |
 | Median time to decide | 40 seconds | Card judged clear enough |
-| Auto-approve threshold | Raised from ₹1,000 to ₹1,500 | A third fewer approvals, no rise in complaints |
+| Planted test requests | 4 of 4 rejected | Approvers are reading |
+| Split refunds caught | One customer, three ₹900 refunds in a day | The running total sent the second and third to a lead, who found the same photo on all three |
+
+Approvers here are careful: decisions take time, they edit and reject, and they catch planted requests. So the team loosens one rule. They raise the auto-approve limit from ₹1,000 to ₹1,500 for a month, audit 5% of the newly auto-approved refunds each week, and change nothing else. If the audit finds no more bad refunds than the approvers used to reject, the new limit stays.
+
+One edit is worth following through. A lead opens a card for ₹18,000, sees that two items in the order were damaged, and edits it to ₹32,000. `decide` re-runs the policy, finds the new amount needs a finance manager, and re-routes the card with both values shown. The lead's judgement is kept, and the money rule still holds.
 
 ## Common mistakes
 
 - **Approving everything or nothing.** Approval on every read wastes people's time; none on payments is reckless. Rate actions by risk.
+- **Checking the overriding rule last.** If refunds return early, a legal-risk check further down never runs. Put the rules that override everything first, and test them with a small refund.
+- **Limits per request only.** Three ₹800 refunds slip past a ₹1,000 limit. Check running totals per customer and per order.
+- **Trusting edits.** An edited action skips the policy unless you run it again.
 - **Holding a process open while waiting.** Approvals can take hours. Save state and resume later.
+- **Side effects before the pause.** On resume, code before the pause can run again. Make it idempotent or move it.
 - **Approval screens without evidence.** People cannot judge, so they click approve.
+- **One-click approval links in email.** Anyone with the link can approve, and scanners may click it. Require sign-in.
 - **Defaulting to approve on timeout.** Silence is not consent. Escalate or cancel.
-- **Not learning from edits.** Edits and rejections are the best data you have about where the agent is wrong.
 - **Approval rules written only in the prompt.** The model can skip them; code cannot.
 - **Letting the requester approve.** Separate who asks from who approves for money and data changes.
-- **No idempotency on approvals.** A double click runs the action twice.
+- **Loosening on complaints alone.** Audit a sample of auto-approved actions instead.
 
 ## When approval steps are not needed
 
@@ -243,25 +320,25 @@ In the first month, leads approve 91%, edit 6% (mostly partial refunds where onl
 - **Fully reversible, low-cost actions** with an undo, such as adding a note or a tag.
 - **Actions already inside tight limits in code**, such as refunds under a small cap per customer per month, where errors cost less than the review.
 
-Approvals have a cost in delay and staff time. Use them where a mistake is expensive, irreversible or visible to people outside the company.
+Approvals cost delay and staff time. Use them where a mistake is expensive, irreversible or visible outside the company.
 
 ## From demo to production
 
 - **Keep the policy in code with tests**, and review it as a table with the business owners.
-- **Store every request and decision** with who, when, what changed and why.
-- **Alert on queue age** and on spikes in requests per agent.
-- **Review rates monthly** by rule: approval, edit, rejection, time to decide.
-- **Plant test requests** now and then to check approvers are reading.
+- **Store every request and decision** with who, when, which channel, what changed and why.
+- **Alert on the age of the oldest card** and on spikes in requests per agent.
+- **Review rates monthly** by rule, and change one threshold at a time.
 
 ## Practice
 
 Read LangGraph's interrupts guide, or the approval section of the agents-in-LangGraph course.
 
-1. List the tools of an agent you have built and rate each read-only, reversible or irreversible. Write the approval rules.
+1. List the tools of an agent you have built and rate each read-only, reversible or irreversible. Write the approval rules, with the overriding rules first.
 2. Add a durable pause before one risky tool, and a small script or page that shows the proposed action with its reason and lets you approve, edit or reject.
-3. Log every decision with the time taken, and write the query that would show approval, edit and rejection rates.
-4. Write unit tests for your policy function covering every tool, the threshold amounts on both sides, and an unknown tool.
+3. Make an edit that should need a higher approver, and check that your code re-routes it.
+4. Log every decision with the time taken and the channel, and write the query that would show approval, edit and rejection rates per rule.
+5. Write unit tests for your policy function covering every tool, the threshold amounts on both sides, a split action, legal risk with a small amount, and an unknown tool.
 
-For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) discusses the risks of write actions and why trust must come before autonomy.
+For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) separates an agent's read actions from its write actions and discusses why write actions need more care.
 
 **You are done when you can** pause your agent, close the program, restart it the next day and resume from the approval.

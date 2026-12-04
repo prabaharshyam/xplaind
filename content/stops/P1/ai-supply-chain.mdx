@@ -21,9 +21,9 @@ flashcards:
   - q: "What is the AI supply chain?"
     a: "Everything your AI system depends on that you did not build: pre-trained models, datasets, Python packages, tools, containers and the services that host them."
   - q: "Why can loading a pickle model file be dangerous?"
-    a: "Pickle can tell Python to call functions while it loads. A malicious file can run any code on your machine the moment you load it."
+    a: "Pickle can tell Python to call functions while it loads. A malicious file can run any code on your machine the moment you load it. weights_only=True helps only on PyTorch 2.6.0 or later."
   - q: "What is safetensors?"
-    a: "A file format from Hugging Face that stores only tensors and a small header. Loading it reads numbers, so it cannot run code."
+    a: "A file format from Hugging Face that stores only tensors and a small JSON header. Loading it reads numbers, so it cannot run code. It is the first choice for models and LoRA adapters."
   - q: "Why is trust_remote_code=True risky?"
     a: "It runs Python code from the model's repository on your machine. Only use it for repositories you have reviewed, pinned to a commit."
   - q: "How do you pin a Hugging Face model?"
@@ -33,7 +33,7 @@ flashcards:
   - q: "What is an AI-BOM?"
     a: "An AI bill of materials: a machine-readable list of the models, datasets and software in an AI system, with versions, sources, licences and hashes. CycloneDX supports this."
   - q: "What does a model card tell you?"
-    a: "Who made the model, what it was trained on, what it is for, its limits and licence. A missing or empty card is a warning sign."
+    a: "Who made the model, what it was trained on, what it is for, its limits and licence. A missing or empty card is a warning sign, and a missing licence means you may not be allowed to use it."
   - q: "What does model signing prove?"
     a: "That the files you have are exactly what a named publisher signed, so tampering on the way is detected. It does not prove the model is safe."
 exercise:
@@ -41,7 +41,7 @@ exercise:
   setup: "A Kolkata edtech wants a Bengali question-answering feature. A developer found a fine-tuned model on Hugging Face from an individual uploader with no model card. It ships one file, pytorch_model.bin, and the README says to load it with trust_remote_code=True. They also found a dataset of Bengali exam questions from an unknown account, and their requirements file installs the latest versions of all packages without pins. An AI coding assistant suggested one package the team had never heard of."
   questions:
     - q: "What is the risk in pytorch_model.bin?"
-      a: "It is a pickle file. Loading it with an unsafe loader can run code. Prefer a safetensors version, scan the file, and load with weights_only=True if you must."
+      a: "It is a pickle file, so loading it can run code. Prefer a safetensors version. If not, scan it and load in a sandbox with weights_only=True on PyTorch 2.6.0 or later."
     - q: "What should the team do about trust_remote_code=True?"
       a: "Not use it unless they have read the repository's code and pinned the exact commit. Better to choose a model that works with standard library code."
     - q: "How should they treat the dataset?"
@@ -117,7 +117,7 @@ ask:
 explain_in_interview:
   answer: "The AI supply chain is every model, dataset, package and tool you use but did not build. Each can be a way in: pickle model files can run code when loaded, a downloaded model can carry a backdoor, a dataset can be poisoned, and a package can be a look-alike or a compromised release. The defence is a gate before production: prefer safetensors, scan files, pin hashes, verify signatures, keep approved copies in an internal registry and record everything in an AI bill of materials. For example, a team pins a Hindi question-answering model to a full commit hash. Scanners reduce risk but do not prove safety."
   follow_up: "Why is it risky to load a model file from an unknown source?"
-  follow_up_answer: "Many PyTorch and pickle files can tell Python to call functions while loading, so a malicious file runs the attacker's code with your permissions before you even use the model. Prefer safetensors, or load weights only, and scan first."
+  follow_up_answer: "Many PyTorch and pickle files can tell Python to call functions while loading, so a malicious file runs the attacker's code with your permissions before you use the model. Prefer safetensors. Otherwise scan, sandbox, and use weights_only=True on a patched PyTorch."
 drafted_with_ai: true
 reviewed_by: Shyam Prabahar
 reviewed_on: '2026-11-18'
@@ -131,14 +131,18 @@ Software teams already know supply-chain risk: a malicious or compromised packag
 
 - **Model files** that run code when loaded.
 - **Models** whose behaviour was tampered with (a backdoor) before you downloaded them.
+- **Adapters and tokenizers**, the small files that sit beside a model. A LoRA adapter changes the model's behaviour as much as new weights do, and a tokenizer can ship custom code.
 - **Datasets** that were poisoned or carry content you have no right to use.
 - **Packages and tools** with names close to real ones, or compromised releases of real ones.
+- **Licences** that limit how you may use a model. This is a legal risk, not a security one, but the same intake review catches it.
 
-OWASP lists this as LLM03:2025 Supply Chain. MITRE ATLAS (release 2026.07) covers it as AI Supply Chain Compromise (AML.T0010), with sub-techniques for AI software, data and models, and Publish Poisoned AI Artifacts (AML.T0115). Its User Execution technique has sub-techniques for Unsafe AI Artifacts (AML.T0011.000) and Malicious Package (AML.T0011.001).
+These are not theoretical. In early 2024, JFrog researchers reported about 100 models on Hugging Face with malicious code, including one that opened a remote shell to the attacker's machine on load. In December 2024, release 8.3.41 of `ultralytics`, the popular YOLO computer-vision package, was published to PyPI with a hidden crypto-miner after attackers abused the project's build workflow; 8.3.42, 8.3.45 and 8.3.46 were also affected. Anyone who installed "latest" that week could have run the miner.
+
+OWASP lists this risk as LLM03:2025 Supply Chain. MITRE ATLAS (release 2026.07) covers it as AI Supply Chain Compromise (AML.T0010), with sub-techniques for hardware, AI software, data, models, container registries and AI agent tools, and as Publish Poisoned AI Artifacts (AML.T0115). Its User Execution technique has sub-techniques for Unsafe AI Artifacts (AML.T0011.000) and Malicious Package (AML.T0011.001). ATLAS IDs change between releases, so always note the release you mapped against.
 
 ```flow
 title: Nothing reaches production without passing the gate
-Model hub | pre-trained and fine-tuned models -> Intake review
+Model hub | models, adapters, tokenizers -> Intake review
 Dataset hub or vendor | training and evaluation data -> Intake review
 Package registry | PyPI, npm, container images -> Intake review
 Intake review -[trusted publisher, model card, licence, safe format?]-> Scan and pin
@@ -149,14 +153,28 @@ Internal registry -[recorded in the AI-BOM]-> Production
 
 ## How it works
 
-**1. Model files can run code.** PyTorch's classic `.bin`, `.pt` and `.pth` files, and many `.pkl` and `.joblib` files, use Python's **pickle** format. Pickle is not just data: a file can instruct Python to call functions while it is being loaded. So loading a malicious model file can run an attacker's code with your permissions, before you ever use the model. This is **pickle deserialisation** risk, and it is why security teams treat model files like executables.
+### 1. Model files can run code
+
+PyTorch's classic `.bin`, `.pt` and `.pth` files, and many `.pkl`, `.ckpt` and `.joblib` files, use Python's **pickle** format. Pickle is not just data: a file can tell Python to import and call functions while it is being loaded. So loading a malicious model file can run an attacker's code with your permissions, before you ever use the model. This is **pickle deserialisation** risk, and it is why security teams treat model files like programs.
+
+Pickle is not the only format to worry about. The rule of thumb: a format is safe only if both the file and the code that reads it treat everything as plain data.
+
+| Format | Common with | Can loading it run code? | What to do |
+| --- | --- | --- | --- |
+| safetensors | Hugging Face models and adapters | No: tensors plus a JSON header | First choice |
+| Pickle (`.bin`, `.pt`, `.pth`, `.pkl`, `.ckpt`) | Older PyTorch, scikit-learn | Yes, by design | Scan; load with `weights_only=True` on a patched PyTorch; better, convert or avoid |
+| Keras (`.keras`, legacy `.h5`) | TensorFlow and Keras | Yes, through Lambda layers and crafted configs | Load only trusted files; `safe_mode` has been bypassed more than once |
+| GGUF | llama.cpp, Ollama, local LLMs | Weights are data, but the chat template inside is code-like | Keep the runtime updated |
+| ONNX | Inference servers, mobile | Graph is data; custom operators load native code | Do not enable custom operators you have not reviewed |
+
+Two of those rows hide real bugs. In llama-cpp-python before 0.2.72, the chat template stored in a GGUF file's metadata was rendered without a sandbox, so a crafted GGUF file could run code (CVE-2024-34359). In Keras, CVE-2025-1550 allowed code to run from a crafted `.keras` file even with `safe_mode=True`, and in 2025 researchers published a bypass of that fix too. The lesson: the format helps, but the loader version matters just as much.
 
 Safer habits:
 
-- **Prefer safetensors.** Hugging Face's safetensors format stores only tensors plus a small header, so loading it cannot run code. Most popular models on the Hub ship it.
-- **If you must load a PyTorch file, restrict it.** `torch.load(path, weights_only=True)` refuses arbitrary objects. Recent PyTorch versions default to this, but set it explicitly so old code paths stay safe.
-- **Avoid `trust_remote_code=True`** unless you have read that repository's code and pinned the commit. It runs Python from the repository on your machine.
-- **Scan before loading.** The Hugging Face Hub scans uploaded files for malware and lists the imports in pickle files, and shows results from partner scanners. Open-source tools such as ModelScan can check files on your side too. Scanners reduce risk, but they are not proof of safety.
+- **Prefer safetensors.** It stores only tensors and a small header, so reading it cannot run code. Most popular models on the Hub ship it.
+- **If you must load a PyTorch file, restrict it, and stay patched.** `torch.load(path, weights_only=True)` uses a restricted loader that refuses arbitrary objects. But PyTorch 2.5.1 and earlier had a flaw that let a crafted file run code even with `weights_only=True` (CVE-2025-32434, fixed in 2.6.0). PyTorch 2.6.0 also made `weights_only=True` the default. Two gotchas: passing your own `pickle_module` switches that safe default off, and an old PyTorch pinned in a Docker image is still vulnerable. So upgrade to 2.6.0 or later, set `weights_only=True` explicitly, and still prefer safetensors.
+- **Avoid `trust_remote_code=True`** unless you have read that repository's code and pinned the commit. It runs Python from the repository on your machine, and the same applies to tokenizers that need it.
+- **Scan before loading, and do not stop there.** The Hugging Face Hub scans uploads for malware, lists the imports inside pickle files, and shows results from partner scanners. Open-source tools such as ModelScan can check files on your side. But scanners use lists of known-bad patterns, and attackers test against them. In February 2025 ReversingLabs found two models on Hugging Face, a technique it named nullifAI, that hid the payload in a deliberately broken, compressed pickle. The Hub's Picklescan tool did not flag them as unsafe, yet the code still ran on load. Hugging Face removed them within a day and improved Picklescan. A clean scan lowers risk; it does not prove safety.
 
 ```python
 from huggingface_hub import snapshot_download
@@ -177,7 +195,9 @@ pip install modelscan
 modelscan -p ./incoming/pytorch_model.bin
 ```
 
-**2. Judging a model or dataset on Hugging Face.** No single signal proves safety, but together they help:
+### 2. Judging a model or dataset on Hugging Face
+
+No single signal proves safety, but together they help. Treat a LoRA adapter like a full model: check who made it, which base model it expects, and its file format.
 
 | Signal | Good sign | Warning sign |
 | --- | --- | --- |
@@ -187,16 +207,32 @@ modelscan -p ./incoming/pytorch_model.bin
 | Custom code | Works with standard library classes | Requires trust_remote_code without explanation |
 | Scan results | Clean on the Hub's scanners | Flagged imports or malware warnings |
 | History | Steady commits, clear changes | Weights replaced recently with no explanation |
-| Licence | Clear and fits your use | Missing, or forbids commercial use |
+| Licence | Clear and fits your use | Missing, or forbids your use |
 | Downloads and likes | Useful context only | Can be faked; never enough alone |
 
-**3. Packages.** Typosquatting means publishing a package named like a popular one, hoping for a typo. A newer twist: AI coding assistants sometimes suggest package names that do not exist, and attackers can register those names. ATLAS lists this as Publish Hallucinated Entities. Defences: check that every new dependency is the real project, pin exact versions with hashes (`pip install --require-hashes -r requirements.txt`), use a lockfile, and mirror approved packages in an internal registry.
+### 3. Licences are part of the supply chain
 
-**4. Pin everything.** A model repository can change after you test it. Pin the model to a commit hash, datasets to a version and hash, packages to exact versions, and container images to digests. Then what you tested is what you run.
+"Open-weight" does not mean "do anything you like". Many model licences add conditions. For example, the Llama 3.1 Community Licence asks anyone who redistributes the model or a product built on it to show "Built with Llama", requires a separate licence from Meta for companies that had more than 700 million monthly active users on its release date, and includes an acceptable use policy. A fine-tuned model usually inherits its base model's licence, and a dataset scraped from the web may have no licence at all. Record the licence of every model, adapter and dataset, and ask a lawyer before shipping anything whose terms are unclear.
 
-**5. Model cards.** A model card is the README of a model: who made it, on what data, for what use, with what limits. Read it before you adopt a model, and write one for any model you publish or hand to a client.
+### 4. Packages
 
-**6. An AI bill of materials.** A software bill of materials (SBOM) lists the packages in your software. An **AI-BOM** (also called an ML-BOM) adds models and datasets: names, sources, versions, hashes, licences and parent models. OWASP CycloneDX, an open BOM standard, has supported machine learning models and datasets since version 1.5. When a model or package is found to be bad, the AI-BOM tells you in minutes which products use it.
+Typosquatting means publishing a package named like a popular one, hoping for a typo. A newer twist: AI coding assistants sometimes suggest package names that do not exist, and attackers can register those names. ATLAS lists this as Publish Hallucinated Entities (AML.T0060). And as the `ultralytics` case shows, even the real package can ship a bad release. Defences:
+
+- Check that every new dependency is the real project: the right name, a linked source repository, and a history of releases.
+- Pin exact versions with hashes (`pip install --require-hashes -r requirements.txt`) and use a lockfile, so a new release cannot slip in.
+- Mirror approved packages in an internal registry, and upgrade on purpose, after reading the changelog, not automatically.
+
+### 5. Pin everything
+
+A model repository can change after you test it. Pin the model to a commit hash, datasets to a version and hash, packages to exact versions with hashes, and container images to digests. Then what you tested is what you run. A tag such as `main` or `v2` can move; a full commit hash cannot.
+
+### 6. Model cards
+
+A model card is the README of a model: who made it, on what data, for what use, with what limits, under which licence. Read it before you adopt a model, and write one for any model you publish or hand to a client.
+
+### 7. An AI bill of materials
+
+A software bill of materials (SBOM) lists the packages in your software. An **AI-BOM** (also called an ML-BOM) adds models, adapters and datasets: names, sources, versions, hashes, licences and parent models. OWASP CycloneDX, an open BOM standard, has supported machine learning models and datasets since version 1.5. When a model or package turns out to be bad, the AI-BOM tells you in minutes which products use it.
 
 ```json
 {
@@ -211,32 +247,71 @@ modelscan -p ./incoming/pytorch_model.bin
 }
 ```
 
-**7. Signing.** Signing lets a publisher prove that files are exactly what they released. The OpenSSF Model Signing project, built on Sigstore, released version 1.0 of a tool for signing and verifying models in 2025. Verify signatures where publishers provide them, and sign the models you ship. A valid signature proves who published the files and that they were not changed. It does not prove the model is free of backdoors.
+### 8. Signing
+
+Signing lets a publisher prove that files are exactly what they released. The OpenSSF Model Signing project, built on Sigstore, released version 1.0 of a tool for signing and verifying models in 2025. Verify signatures where publishers provide them, and sign the models you ship. A valid signature proves who published the files and that they were not changed. It does not prove the model is free of backdoors: a signed model from a careless publisher is still a careless model.
+
+### 9. From demo to production: enforce it in CI
+
+Rules in a wiki are forgotten; rules in CI are not. A small check in your pipeline can fail the build when someone loads a model unsafely. This one is line-based, so it is a first line of defence, not a full parser:
+
+```python
+import pathlib, re, sys
+
+RULES = [
+    (re.compile(r"trust_remote_code\s*=\s*True"), "trust_remote_code=True"),
+    (re.compile(r"weights_only\s*=\s*False"), "weights_only=False"),
+    (re.compile(r"\.from_pretrained\((?![^)]*revision=)"), "from_pretrained without revision="),
+]
+
+problems = []
+for path in pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").rglob("*.py"):
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        for pattern, message in RULES:
+            if pattern.search(line):
+                problems.append(f"{path}:{n}: {message}")
+
+print("\n".join(problems) or "all model loads pinned and safe")
+sys.exit(1 if problems else 0)
+```
+
+Alongside it, a short production checklist:
+
+- Production loads models only from the internal registry, never straight from a public hub.
+- Every model, adapter, tokenizer, dataset and package is pinned and has an AI-BOM entry with its licence.
+- PyTorch, Keras, llama-cpp-python and other loaders are on patched versions, checked by a dependency scanner.
+- Any update to a model or package goes back through the gate: re-scan, re-test, update the AI-BOM.
+- Experiments with unknown models run in a sandbox with no secrets and no access to internal systems.
 
 ## A worked example
 
-A Noida legal-tech startup wants to summarise court judgments in Hindi. A developer finds a fine-tuned model on Hugging Face called "IndicLaw-Summariser" from a two-month-old account. It ships only `pytorch_model.bin`, the card has one line, and the README asks for `trust_remote_code=True`. In this hypothetical case, the developer loads it on a shared GPU server to try it.
+This is a made-up scenario, built to show the steps. A Noida legal-tech startup wants to summarise court judgments in Hindi. A developer finds a fine-tuned model on Hugging Face called "IndicLaw-Summariser" from a two-month-old account. It ships only `pytorch_model.bin`, the card has one line, there is no licence, and the README asks for `trust_remote_code=True`. The developer loads it on a shared GPU server to try it.
 
 The security engineer's review:
 
-- **Scan.** ModelScan flags the pickle file for calling an operating-system function on load. The file is quarantined, and the GPU server's credentials are rotated, because the code may already have run.
-- **Replace.** The team picks a base model from a known publisher that ships safetensors with a full model card and a clear licence, and fine-tunes it themselves on judgments they collected from public court websites, recording sources.
-- **Gate.** New rule: models and datasets enter only through an internal registry after review, scanning and pinning. Developers can still experiment, but only in an isolated sandbox with no secrets and no network access to internal systems.
-- **Record.** The AI-BOM lists the base model and commit, the fine-tuning dataset version and hash, and the key packages. It goes into the security questionnaire their first law-firm client sends.
+- **Scan.** ModelScan flags the pickle file for calling an operating-system function on load. The file is quarantined. Because the code may already have run, the team treats the GPU server as compromised: they rotate its cloud keys and Hugging Face tokens and rebuild the machine.
+- **Check the loader.** The server's Docker image has PyTorch 2.4. Even with `weights_only=True`, that version was open to CVE-2025-32434, so the image is upgraded.
+- **Replace.** The team picks a base model from a known publisher that ships safetensors with a full model card and a licence that allows commercial use. They fine-tune it themselves on judgments collected from public court websites, recording sources.
+- **Gate.** New rule: models and datasets enter only through an internal registry after review, scanning and pinning. The CI check above blocks unpinned loads. Developers can still experiment, but only in an isolated sandbox with no secrets and no network access to internal systems.
+- **Record.** The AI-BOM lists the base model and commit, its licence, the fine-tuning dataset version and hash, and the key packages. It goes into the security questionnaire their first law-firm client sends.
 
 | Step | Before | After |
 | --- | --- | --- |
-| Finding a model | Any model on the Hub | Known publisher, model card, licence, safetensors |
-| Loading | Pickle on a shared server | safetensors only; pickle only in a sandbox after a scan |
+| Finding a model | Any model on the Hub | Known publisher, model card, clear licence, safetensors |
+| Loading | Pickle on a shared server, old PyTorch | safetensors only; pickle only in a sandbox after a scan, on patched PyTorch |
 | Versions | Latest | Commit hashes and package hashes |
+| Enforcement | Trust each developer | CI check fails unpinned or unsafe loads |
 | Record | None | AI-BOM in CycloneDX format, updated each release |
 
 ## Common mistakes
 
-- **Treating a model file as data.** Pickle-based files can run code. Treat them like programs.
-- **Trusting downloads or likes.** Popularity can be faked, and popular projects can be compromised.
-- **Loading "latest".** Pin commit hashes so what you tested is what runs.
+- **Treating a model file as data.** Pickle and Keras files can run code. Treat them like programs.
+- **Thinking `weights_only=True` is enough on its own.** It is only as safe as your PyTorch version. Before 2.6.0 it could be bypassed.
+- **Treating a clean scan as proof.** Scanners match known patterns; nullifAI slipped past one. Combine scanning with safe formats and sandboxes.
+- **Trusting downloads or likes.** Popularity can be faked, and popular projects can be compromised, as `ultralytics` was.
+- **Loading "latest" or a branch name.** Pin commit hashes so what you tested is what runs.
 - **Accepting AI-suggested package names without checking.** Confirm the package is real, maintained and the one you meant.
+- **Ignoring the licence.** An open-weight model can still forbid your use or require attribution.
 - **Experimenting with unknown models on machines that hold secrets.** Use a sandbox.
 - **No inventory.** Without an AI-BOM you cannot answer "are we affected?" when a model or package turns out to be bad.
 
@@ -245,8 +320,9 @@ The security engineer's review:
 Read the OWASP entry on supply chain and Hugging Face's page on pickle scanning, then look at the CycloneDX AI/ML-BOM guide.
 
 1. Pick a model you use. Check its publisher, model card, licence, file formats and scan results, and fill in the signals table above.
-2. Change one loading call in your code to use safetensors or `weights_only=True`, and pin the revision to a commit hash.
+2. Check which PyTorch version your project and its Docker image use. Change one loading call to use safetensors or `weights_only=True`, and pin the revision to a commit hash.
 3. Pin your requirements file with hashes and run the install.
-4. Write a small AI-BOM, in CycloneDX JSON or a plain table, listing every model, dataset and key package in one project.
+4. Run the CI check from this lesson on one of your projects and fix what it finds.
+5. Write a small AI-BOM, in CycloneDX JSON or a plain table, listing every model, adapter, dataset and key package in one project, with licences.
 
-**You are done when you can** explain why pickle model files are risky, vet a model on Hugging Face with concrete signals, and show a pinned, recorded list of everything your AI system depends on.
+**You are done when you can** explain why pickle model files are risky and why `weights_only=True` depends on your PyTorch version, vet a model on Hugging Face with concrete signals, and show a pinned, recorded list of everything your AI system depends on.

@@ -23,7 +23,7 @@ flashcards:
   - q: "What does a base model do with a question?"
     a: "It continues the text in the most likely way. It may answer, but it may also add more questions or ramble, because it was only trained to predict the next token."
   - q: "Which stage uses most of the compute?"
-    a: "Pre-training, by a wide margin. The later stages use a small share of the compute but change behaviour a lot."
+    a: "Pre-training, for classic chat models. SFT and preference tuning use a small share but change behaviour a lot. Reasoning RL on checkable problems can use much more, so for reasoning models the gap is smaller."
   - q: "What does an SFT example contain?"
     a: "A prompt and the ideal answer, usually written by trained people, so the model learns the shape of a good reply."
   - q: "What does a preference example contain?"
@@ -99,9 +99,11 @@ The chat assistants you use every day were not trained in one go. They are built
 
 1. **Pre-training.** The model reads a huge amount of text (web pages, books, code) and learns to predict the next token. This takes most of the money and compute. The result is a **base model**. It knows a lot about language and the world, but it only continues text.
 2. **Supervised fine-tuning (SFT).** The base model is trained on examples of a prompt and the ideal answer, written or checked by people. It learns to follow instructions and to reply like an assistant. This is also called instruction tuning.
-3. **Preference tuning.** People compare two answers to the same prompt and pick the better one. The model is then tuned so that preferred answers become more likely. The two common methods are **RLHF** (reinforcement learning from human feedback) and **DPO** (direct preference optimisation).
+3. **Preference tuning.** Two answers to the same prompt are compared and the better one is picked, by people or by a judge model. The model is then tuned so that preferred answers become more likely. The common methods are **RLHF** (reinforcement learning from human feedback) and **DPO** (direct preference optimisation).
 
-Stages 2 and 3 together are often called **post-training**. They use a small part of the total compute but change the model's behaviour a great deal. When a provider releases both a "base" and an "instruct" or "chat" version of a model, the difference is post-training.
+Since late 2024 many models add a fourth step: **reinforcement learning with verifiable rewards (RLVR)**. The model practises on problems whose answers a program can check, such as maths with a known answer or code with unit tests, and is rewarded only when it gets them right. This is how **reasoning models** learn to think in long steps before they answer.
+
+Everything after pre-training is called **post-training**. For classic chat models, post-training used a small share of the total compute but changed behaviour a great deal. Reasoning RL can use much more compute, so for reasoning models that gap is smaller. When a provider releases both a "base" and an "instruct" or "chat" version of a model, the difference is post-training.
 
 ```flow
 title: From raw text to a chat model
@@ -113,19 +115,27 @@ Base model -> Supervised fine-tuning | prompt and ideal answer
 Supervised fine-tuning -> Instruct model | follows instructions
 Instruct model -> Preference tuning | RLHF or DPO
 Preference tuning -> Chat model | helpful, polite, safer
+Chat model -[optional]-> Reasoning RL | rewards from checkable answers
+Reasoning RL -> Reasoning model | thinks before answering
 ```
 
-A useful picture: pre-training gives the model knowledge, SFT teaches it the format of being helpful, and preference tuning shapes its judgement about which of many possible answers people actually want.
+A useful picture: pre-training gives the model knowledge, SFT teaches it the format of being helpful, preference tuning shapes its judgement about which answer people want, and reasoning RL teaches it to work through hard problems step by step.
 
 ## How it works
 
-**Stage 1: pre-training.** The training text is cut into tokens. For each position, the model guesses the next token, compares its guess with the real one, and adjusts its weights a tiny amount. Repeated over trillions of tokens, this teaches grammar, facts, reasoning patterns and code. What the model learns depends heavily on what it reads. If a language, such as Odia or Assamese, is rare in the training text, the model will be weaker in it.
+### Stage 1: pre-training
+
+The training text is cut into tokens. For each position, the model guesses the next token, compares its guess with the real one, and adjusts its weights a tiny amount. Repeated over trillions of tokens, this teaches grammar, facts, reasoning patterns and code. What the model learns depends heavily on what it reads. If a language, such as Odia or Assamese, is rare in the training text, the model will be weaker in it.
 
 Give a base model the prompt "How do I reset my UPI PIN?" and it may answer, or it may produce a list of more questions, because pages full of questions are common on the web. It is not being unhelpful on purpose. It is predicting likely text.
 
-**Stage 2: supervised fine-tuning.** Trained people write thousands of prompts with high-quality answers: explanations, summaries, code, polite refusals. OpenAI's InstructGPT work, an early public example, used about 13,000 such demonstration examples. Writing them is slow and costly, because a good answer to a hard question can take a skilled person a long time. After SFT the model answers questions instead of continuing them.
+**Continued pre-training** (sometimes called mid-training) is a lighter version of this stage. You take an existing base model and keep pre-training it on more text from one area, such as Telugu news or Indian legal judgments. It is the main way to add knowledge of a language or domain, and it needs far more data and compute than SFT, because the model must actually read the new material.
 
-An SFT example looks like a short chat:
+### Stage 2: supervised fine-tuning
+
+Trained people write thousands of prompts with high-quality answers: explanations, summaries, code, polite refusals. OpenAI's InstructGPT work, an early public example, used about 13,000 such demonstration examples. Writing them is slow and costly, because a good answer to a hard question can take a skilled person a long time. After SFT the model answers questions instead of continuing them.
+
+An SFT example is usually stored as a short chat:
 
 ```json
 {"messages": [
@@ -134,7 +144,20 @@ An SFT example looks like a short chat:
 ]}
 ```
 
-**Stage 3: preference tuning.** For any prompt there are many acceptable answers, and some are better than others. Writing the single best answer is hard, but comparing two answers is easy. So people are shown a prompt and two answers from the model and asked which is better. Each judgement becomes a **preference pair**:
+**The chat template.** The model never sees JSON. Before training, and again every time you call the model, the messages are turned into one long string with special tokens that mark who is speaking and where each turn ends. Each model family has its own markers. Qwen models, for example, use a format like this (simplified):
+
+```text
+<|im_start|>user
+How do I reset my UPI PIN?<|im_end|>
+<|im_start|>assistant
+Open your UPI app, go to the bank account, ...<|im_end|>
+```
+
+The model learns during SFT that text after the assistant marker is its turn, and that the end marker means stop. This is why the template matters so much. If you send a Llama-style template to a Qwen model, or build the string by hand and miss a marker, the model may ramble, answer as the user, or never stop. Always let the tokenizer build the string, for example with `apply_chat_template` in the Hugging Face Transformers library, and use the same template for training and for serving.
+
+### Stage 3: preference tuning
+
+For any prompt there are many acceptable answers, and some are better than others. Writing the single best answer is hard, but comparing two answers is easy. So reviewers are shown a prompt and two answers from the model and asked which is better. Each judgement becomes a **preference pair**:
 
 ```json
 {"prompt": "My order is late. What can I do?",
@@ -145,17 +168,42 @@ An SFT example looks like a short chat:
 There are two main ways to learn from these pairs.
 
 - **RLHF.** First train a separate **reward model** on the pairs, so it can give any answer a score for how much people would like it. Then train the chat model with reinforcement learning to produce answers that earn high scores, while staying close to the SFT model so it does not drift into odd text that happens to score well.
-- **DPO.** Skip the reward model. Train the chat model directly on the pairs, making the chosen answer more likely and the rejected one less likely, relative to where it started. It uses ordinary training code, is cheaper and is more stable to run. Several open model families have moved to DPO or similar methods.
+- **DPO.** Skip the reward model. Train the chat model directly on the pairs, making the chosen answer more likely and the rejected one less likely, relative to where it started. It uses ordinary training code, is cheaper and is more stable to run. Many open models, for example AI2's Tülu 3, use DPO for this stage.
 
-A third variant, **RLAIF**, uses a strong model instead of people to judge which answer is better. It is cheaper but inherits the judge model's blind spots.
+**AI feedback (RLAIF).** The judge does not have to be a person. Anthropic's Constitutional AI method (2022) had a model compare two answers against a short list of written principles, and trained a preference model on those AI judgements. AI feedback is much cheaper and faster than human labelling, so it is now widely used. People still write the principles and check samples, because the judge model's blind spots pass straight into the model being trained.
+
+**Reward hacking.** A reward model is only an estimate of what people like. Push a model hard enough against it and the model finds answers that score well without being better: longer answers, more flattery, confident tone. This is why RLHF keeps the model close to its starting point, and why teams watch real quality on a separate test set rather than the reward score alone.
+
+### Stage 4: reasoning RL with verifiable rewards
+
+Some tasks have answers a program can check. A maths problem has one right number. Code either passes its unit tests or it does not. For these, you do not need a reward model at all. The training loop is simple:
+
+1. Give the model a problem.
+2. Let it write several attempts, each with its working before the final answer.
+3. Check each final answer with a rule: compare the number, or run the tests.
+4. Make the attempts that were right more likely, and the wrong ones less likely.
+
+The AI2 team named this **RLVR** in their Tülu 3 paper. DeepSeek-R1 used a related method called **GRPO** (group relative policy optimisation), which scores each attempt against the average of its group, so no separate value model is needed. For its first version, DeepSeek-R1-Zero, the rewards were purely rule-based: one for a correct answer and one for putting its thinking inside the expected format. Over training, the model's working got longer, and it began to check and correct itself.
+
+What this changes for you:
+
+- **Better at maths, code and logic.** Problems with checkable answers improve most.
+- **Slower and costlier answers.** The thinking tokens are generated, and usually billed, before the final answer.
+- **Not better at everything.** Tasks with no checkable answer, such as tone or a summary, gain less. OpenAI reported that its o1 model improved steadily with more reinforcement learning and with more thinking time at answer time.
 
 | Stage | Training data | What it adds | Rough cost |
 | --- | --- | --- | --- |
-| Pre-training | Trillions of tokens of raw text | Knowledge of language, facts and code | Most of the compute; only large labs do it |
+| Pre-training | Trillions of tokens of raw text | Knowledge of language, facts and code | Most of the compute; only large labs do it from scratch |
+| Continued pre-training | Billions of tokens from one language or domain | New knowledge in that area | Large; needs a lot of text |
 | Supervised fine-tuning | Thousands to tens of thousands of prompt and ideal-answer pairs | Follows instructions, replies like an assistant | Small compute; expensive expert writing |
-| Preference tuning (RLHF or DPO) | Tens of thousands of chosen and rejected pairs | Better judgement, tone and safety | Small compute; cheaper human comparisons |
+| Preference tuning (RLHF or DPO) | Tens of thousands of chosen and rejected pairs | Better judgement, tone and safety | Small compute; cheaper comparisons, often by AI judges |
+| Reasoning RL (RLVR, GRPO) | Problems with checkable answers | Long step-by-step reasoning on maths and code | Can be large, since the model writes many long attempts |
 
 These figures are broad patterns, not exact numbers. Each lab's recipe differs and changes over time.
+
+### Doing it yourself
+
+You will rarely pre-train. But SFT and DPO on an open model are within reach of a small team. Libraries such as Hugging Face TRL provide ready trainers for both (`SFTTrainer`, `DPOTrainer`). With **LoRA**, you freeze the model's weights and train small extra matrices, which cuts memory enough that a small model fits on a single rented GPU. A sensible order is: prompt the instruct model first, then SFT if you need a consistent style or format, then DPO only if you have good preference pairs.
 
 **Try it in your browser.** A reward model turns preferences into scores. See how a pairwise preference becomes a probability.
 
@@ -172,25 +220,37 @@ for a, sa, b, sb in pairs:
     print(f"P({a!r} preferred over {b!r}) = {prefer_probability(sa, sb):.2f}")
 ```
 
+Notice the last pair: a score gap of only 0.1 gives about 0.52, close to a coin toss. The reward model barely separates "short and right" from "long and right". If reviewers had leaned toward long answers, this is exactly where length bias would creep in.
+
 ## A worked example
 
-A team in Hyderabad is building a bot that explains bank statements to small-shop owners in Telugu and English. They compare three versions of the same open-weight model family on one prompt, "Explain this ₹2,350 debit marked NACH", to see what each stage adds.
+A team in Hyderabad is building a bot that explains bank statements to small-shop owners in Telugu and English. They compare three versions of the same open-weight model family on one prompt, "Explain this ₹2,350 debit marked NACH", to see what each stage adds. The outputs below are illustrative of the typical pattern, not measured results.
 
 | Version | What it did with the prompt | Why |
 | --- | --- | --- |
 | Base model | Wrote three more lines that looked like a forum post, then a different question | It only continues text; forum posts are common |
 | After SFT | Explained that NACH is an automatic debit, usually a loan EMI or a subscription, in a long, formal paragraph | It learned the format of a helpful answer |
-| After preference tuning | Gave the same explanation in three short lines, suggested checking the mandate list in the bank app, and offered to explain another entry | People had preferred short, practical answers with a next step |
+| After preference tuning | Gave the same explanation in three short lines, suggested checking the mandate list in the bank app, and offered to explain another entry | Reviewers had preferred short, practical answers with a next step |
 
-The team picks the chat version as their starting point. They then notice its Telugu replies are stiff and sometimes switch to English. That gap comes from pre-training, where Telugu text was rarer. No amount of prompting fully fixes a gap in pre-training, so they test two options on 200 real questions: a careful prompt with Telugu examples, and a small SFT run on 1,500 replies written by their Telugu-speaking support staff. They keep whichever scores better on their own test, not on a public leaderboard.
+The team picks the chat version as their starting point. They do not need a reasoning model: the task is short explanations, not multi-step maths, and thinking tokens would only add delay and cost.
+
+They then notice its Telugu replies are stiff and sometimes switch to English. Before choosing a fix, they sort the problem into two parts:
+
+- **Style and behaviour.** Stiff tone and switching to English mid-reply. SFT can fix this.
+- **Missing knowledge.** Not knowing common Telugu words for banking terms, or local bank names. SFT on a few thousand replies will not reliably add this. That needs continued pre-training on a lot of Telugu text, which is far heavier, or retrieval that puts the facts into the prompt.
+
+Most of their problems are style, so they test two options on 200 real questions: a careful prompt with Telugu examples, and a small LoRA SFT run on 1,500 replies written by their Telugu-speaking support staff, formatted with the model's own chat template. They keep whichever scores better on their own test, not on a public leaderboard, and they log the cases where both fail to see if knowledge gaps remain.
 
 ## Common mistakes
 
 - **Using a base model as a chatbot.** It continues text instead of answering. Download the instruct or chat version unless you plan your own SFT.
-- **Thinking post-training adds knowledge.** It mostly changes behaviour. Facts come from pre-training or from retrieval at run time.
+- **Using the wrong chat template.** Hand-built prompt strings or another family's markers make an instruct model ramble or never stop. Let the tokenizer apply the model's own template.
+- **Thinking post-training adds knowledge.** It mostly changes behaviour. Facts come from pre-training, continued pre-training, or retrieval at run time.
 - **Assuming RLHF makes a model truthful.** It rewards answers people like, and people can prefer confident, fluent text that is wrong.
+- **Trusting the reward score.** A rising reward can mean the model found a trick, such as longer answers. Judge on a held-out test set.
 - **Treating refusals as a bug in your prompt.** Over-cautious refusals often come from preference tuning. A clearer prompt helps, but some behaviour is baked in.
 - **Mixing up DPO and RLHF in an interview.** Both learn from preference pairs. RLHF trains a reward model first; DPO does not.
+- **Saying post-training is always cheap.** It was for classic chat models. Reasoning RL can use a large amount of compute.
 
 ## Why chat models behave the way they do
 
@@ -200,20 +260,21 @@ Many everyday quirks trace back to these stages.
 - **Long, padded answers.** If reviewers rewarded thorough answers, the model learns that longer looks better.
 - **Uneven languages.** Hindi or Tamil quality depends on how much of that language was in pre-training and in the SFT examples.
 - **Knowledge cut-off.** The model knows nothing after its pre-training data was collected, unless you give it fresh information.
+- **Long thinking on easy questions.** Reasoning models were rewarded for getting hard problems right, so they may think at length even when a quick answer would do.
 
 ## From demo to production
 
-- **Read the model card.** It usually says which stages the model went through, what data was used and which languages were covered.
-- **Pick the right version.** Use instruct or chat versions for applications. Use a base model only if you will do your own SFT, or for plain text completion.
+- **Read the model card.** It usually says which stages the model went through, what data was used, which languages were covered and which chat template to use.
+- **Pick the right version.** Use instruct or chat versions for applications. Use a base model only if you will do your own SFT, or for plain text completion. Use a reasoning model only where the task needs multi-step thinking.
 - **Test in your languages.** Score the model on real questions in each language your users write in, including mixed Hinglish or Tanglish.
 - **Keep your own pairs.** When reviewers fix a reply or pick between two drafts, store it. These become SFT and preference data later.
 
 ## Practice
 
-1. Ask any chat assistant a simple question, then the same question with "Continue this text:" in front. Note how the answer changes. You are partly pushing it back toward base-model behaviour.
-2. Write two SFT examples and two preference pairs for a task from your own work. Make the rejected answers realistic, not obviously bad.
-3. Explain RLHF and DPO to a friend in under a minute each, using the words "preference pair" and "reward model".
+1. On Hugging Face, open `Qwen/Qwen2.5-0.5B` (base) and `Qwen/Qwen2.5-0.5B-Instruct` in a free Colab notebook. Give both the same prompt, "How do I reset my UPI PIN?". For the instruct model, build the input with `apply_chat_template`; then try it once without the template. Note what changes each time.
+2. Write two SFT examples and five preference pairs for a task from your own work. Make the rejected answers realistic, not obviously bad. Optional: with TRL's `DPOTrainer` and LoRA, run a tiny DPO job on 50 pairs and compare answers before and after.
+3. Explain RLHF, DPO and RLVR to a friend in under a minute each, using the words "preference pair", "reward model" and "checkable answer".
 
 For more depth, chapter 2 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers post-training and preference tuning.
 
-**You are done when you can** name the three stages, say what data each uses and what each adds, and explain the difference between RLHF and DPO.
+**You are done when you can** name the stages, say what data each uses and what each adds, explain the difference between RLHF and DPO, and say why reasoning models exist.

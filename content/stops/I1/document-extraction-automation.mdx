@@ -21,11 +21,11 @@ flashcards:
   - q: "What is document extraction?"
     a: "Turning an unstructured document, such as an invoice PDF, into structured fields like vendor, GSTIN, number, date, lines, tax and total."
   - q: "What are the six steps of an extraction automation?"
-    a: "Receive, get the content, extract with a schema, validate with rules, route to automatic or human review, and record for audit."
+    a: "Receive and store the original; get the content (e-invoice QR first, then text or image); extract with a schema; validate with rules; route to automatic posting or human review; record for audit."
   - q: "Why extract with a schema?"
     a: "So every result has the same fields with the right types, and missing fields come back as null instead of guesses."
   - q: "Name three kinds of validation rule."
-    a: "Formats such as GSTIN pattern and dates, arithmetic such as lines adding up to the total, and business rules such as the vendor existing in the master list."
+    a: "Formats, such as the GSTIN check digit and real dates; arithmetic and tax, such as lines adding up and CGST equalling SGST; business rules, such as an active GSTIN in the supplier master."
   - q: "What is the straight-through rate?"
     a: "The share of documents processed with no human touch. It is the main measure of an extraction automation."
   - q: "What should happen when a check fails?"
@@ -37,15 +37,15 @@ flashcards:
   - q: "What does the last character of a GSTIN do?"
     a: "It is a check digit calculated from the first 14 characters, so a misread character usually makes the check fail."
   - q: "Why compare money in paise or with Decimal?"
-    a: "Floating-point sums can be off by a fraction of a paisa, making correct totals look wrong. Integers or Decimal compare exactly."
+    a: "Binary floats cannot hold most paise values exactly, so correct totals can look wrong. Parse the JSON with parse_float=Decimal, or use paise as integers."
 exercise:
   title: "Validate this invoice"
-  setup: "The AI extracts from a supplier invoice: GSTIN '24ABCDE1234F1Z' (14 characters), invoice number 'TX-4471', date '31/02/2026', two lines of ₹12,000 and ₹8,500, subtotal ₹20,500, CGST ₹1,845, SGST ₹1,845, total ₹24,190. The supplier master lists this supplier with a different GSTIN, and invoice TX-4471 from them was already recorded last week."
+  setup: "The AI extracts from a supplier invoice: GSTIN '24ABCDE1234F1Z' (14 characters), invoice number 'TX-4471', date '2026-02-31', two lines of ₹12,000 and ₹8,500, subtotal ₹20,500, CGST ₹1,845, SGST ₹1,845, total ₹24,190. The supplier master lists this supplier with a different GSTIN, and invoice TX-4471 from them was already recorded last week."
   questions:
     - q: "Which format checks fail?"
       a: "The GSTIN has 14 characters instead of 15, and 31 February is not a valid date."
     - q: "Does the arithmetic hold?"
-      a: "Lines: 12,000 + 8,500 = 20,500, which matches. But 20,500 + 1,845 + 1,845 = 24,190, which also matches. The arithmetic passes."
+      a: "Yes. 12,000 + 8,500 = 20,500; CGST and SGST are equal and each is 9% of 20,500 (18% in total); 20,500 + 1,845 + 1,845 = 24,190. Arithmetic alone would not stop this invoice."
     - q: "Which business-rule checks fail?"
       a: "The GSTIN does not match the supplier master, and TX-4471 is a duplicate of an invoice already recorded."
     - q: "What should the automation do with this invoice?"
@@ -120,7 +120,7 @@ ask:
 explain_in_interview:
   answer: "Document extraction turns an unstructured document into structured fields, such as an invoice PDF into supplier name, GSTIN, invoice number, date, line items, tax and total. The automation receives each document and stores the original, gets its text or image, and asks an AI model to extract fields into a fixed schema. Then it validates them with formats, arithmetic and business rules, and sends any case that fails to a review screen for a person. For example, a textile trader in Surat can process hundreds of supplier invoices a month this way. The risk is confident wrong numbers, which is why validation and review matter."
   follow_up: "How do you check that extracted fields are correct without a person reading every document?"
-  follow_up_answer: "Use rules: check formats such as the GSTIN pattern, that line items add up to the total and tax amounts match the rates, and match against known suppliers. Only documents that fail a check go to review, and each correction becomes a new test case."
+  follow_up_answer: "Read the signed e-invoice QR where it exists and cross-check against it. Then use rules: GSTIN check digit and status, lines adding up, tax matching the rates, and duplicates after normalising invoice numbers. Only failures go to review, and each correction becomes a new test case."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-11-08
@@ -128,66 +128,105 @@ reviewed_on: 2026-11-08
 
 ## What it is
 
-**Document extraction** turns an unstructured document into structured fields: from an invoice PDF to vendor name, GSTIN, invoice number, date, line items, tax amounts and total. An automation does this for every document that arrives, then checks the result and passes it on to a sheet, an accounting system or an approval step.
+**Document extraction** turns an unstructured document into structured fields. An invoice PDF becomes supplier name, GSTIN, invoice number, date, line items, tax amounts and total. An extraction automation does this for every document that arrives, checks the result, and passes it on to a sheet, an accounting system or an approval step.
 
-Modern AI models handle varied layouts far better than older template-based tools, which needed a template per supplier.
+Older template tools needed one template per supplier layout. Modern AI models read varied layouts well, but bring a new risk: a confident, neatly formatted, wrong number. So the real skill is designing the checks around the model so wrong numbers never reach the books.
 
 ```flow
-Email, WhatsApp or a folder -> 1 Receive, store the original -> 2 Get the content | text, OCR, or the image to a vision model
-2 Get the content -> 3 Extract with a schema | supplier, GSTIN, number, date, lines, CGST, SGST, total
-3 Extract with a schema -> 4 Validate | formats, arithmetic, business rules
-4 Validate -> All pass?
-All pass? -[yes]-> 5 Post to accounting -> 6 Record and audit trail
-All pass? -[no]-> 5 Review screen | the image beside the fields, failed checks in red
-5 Review screen -[a person corrects]-> Final record and a new test case
+Email, WhatsApp or a folder -> 1 Receive and store the original
+1 Receive and store the original -> 2 Get the content | e-invoice QR first, then text or image
+2 Get the content -> 3 Extract with a schema | supplier, GSTIN, number, date, lines, taxes, total
+3 Extract with a schema -> 4 Validate | formats, arithmetic, tax rules, business rules
+4 Validate -> All checks pass?
+All checks pass? -[yes]-> 5 Post to accounting
+All checks pass? -[no]-> 5 Review screen | image beside the fields, failed checks first
+5 Review screen -[a person corrects]-> 5 Post to accounting
+5 Post to accounting -> 6 Record and audit trail | correction saved as a test case
 ```
 
-This lesson follows a textile trader in Surat processing about 900 supplier invoices a month.
+This lesson follows a textile trader in Surat processing about 900 supplier invoices a month. The case is an illustration, built to show typical numbers, not a measured study.
 
 ## How it works
 
-**1. Receive.** Documents arrive by email attachment, upload form, shared folder or WhatsApp. The trigger picks them up and stores the original.
+### 1. Receive
 
-**2. Get the content.** Digital PDFs: extract text. Scans and phone photos: OCR, or send the image directly to a vision-capable model. Keep the page reference.
+Documents arrive by email, upload, shared folder or WhatsApp. The trigger gives each one an ID and stores the original untouched.
 
-**3. Extract with a schema.** Send the content to the model with a clear instruction and a fixed output shape (field names, types, which are required). Use the tool's structured-output feature or a JSON schema so you get exactly those fields every time. Ask for null when a field is not present instead of a guess.
+### 2. Get the content, starting with the e-invoice QR
 
-**4. Validate with rules.** Never trust extraction blindly. Check:
+**Read the e-invoice QR code first.** In India, most businesses whose aggregate turnover crossed ₹5 crore in any financial year since 2017-18 must generate e-invoices for B2B supplies; some sectors are exempt. The ₹5 crore threshold has applied since 1 August 2023 and was still the figure as of December 2026, but check the current notification. The government's Invoice Registration Portal (IRP) returns an Invoice Reference Number (IRN) and a **signed QR code**. That QR holds a signed token (a JWT: three parts separated by dots) with the seller GSTIN, buyer GSTIN, document type, invoice number, invoice date, total invoice value, item count, main HSN code, IRN and IRN date.
 
-- formats: GSTIN is 15 characters in the right pattern; dates are valid; PIN codes have six digits;
-- arithmetic: line totals add up to the subtotal; subtotal plus tax equals the total;
-- business rules: the vendor exists in your master list; the PO number matches an open order; the amount is within expected range.
+Decoding the QR is exact and free. So a well-built pipeline decodes it first, treats its GSTIN, number, date and total as reference values, uses the model only for what the QR lacks (line items, the tax split), and sends any mismatch between the two to review.
 
-**5. Route.** If every check passes, continue automatically. If anything fails or a required field is missing, send it to a person with the document and the failed check highlighted. Their correction becomes the final record and a useful test case.
+Decoding is not verifying. Anyone can print a QR code. To trust it, verify the signature, for example with the e-invoice portal's signed-invoice verification or the government's QR verifier app. Smaller suppliers below the threshold, and B2C bills, will not carry this QR, so the rest of the pipeline is still needed.
 
-**6. Record.** Keep the extracted data, the checks and who approved, for audit.
+**For everything else.** Digital PDFs: pull the text directly, which is cheap and exact. Scans and phone photos: run OCR, or send the image to a vision-capable model. Keep the page number of every field, so the review screen can show where it came from.
 
-**Measure.** Track straight-through rate (share with no human touch), field accuracy on a sample checked by people, and time saved.
+**Multi-page invoices.** Send all pages of one invoice in a single request, not one page at a time. Otherwise the model sees page 2's line items without page 1's header, and "carried forward" subtotals get counted twice. Ask for the number of pages and line items in the output. The check "lines add up to the subtotal" then catches a missing page.
 
-**Validation rules for Indian invoices:**
+### 3. Extract with a schema
+
+The schema is the core artefact. It fixes the field names, types and which fields may be empty. Use your tool's structured-output feature so the model must return exactly this shape. A trimmed example in JSON Schema:
+
+```json
+{
+  "type": "object",
+  "required": ["supplier_gstin", "invoice_number", "invoice_date", "lines", "subtotal", "total"],
+  "properties": {
+    "supplier_name":  { "type": ["string", "null"] },
+    "supplier_gstin": { "type": ["string", "null"] },
+    "invoice_number": { "type": ["string", "null"] },
+    "invoice_date":   { "type": ["string", "null"], "description": "YYYY-MM-DD" },
+    "lines": { "type": "array", "items": { "type": "object", "properties": {
+      "description": { "type": "string" }, "hsn": { "type": ["string", "null"] },
+      "qty": { "type": "number" }, "rate": { "type": "number" },
+      "amount": { "type": "number" }, "gst_rate": { "type": ["number", "null"] } } } },
+    "subtotal": { "type": "number" },
+    "cgst": { "type": ["number", "null"] }, "sgst": { "type": ["number", "null"] },
+    "igst": { "type": ["number", "null"] }, "total": { "type": "number" },
+    "page_count": { "type": "integer" }
+  }
+}
+```
+
+And a short instruction to go with it:
+
+> Extract the fields of this supplier invoice into the schema. Copy values exactly as printed; do not calculate or correct them. If a field is not printed, return null. Dates as YYYY-MM-DD. Amounts without commas or the ₹ sign. Include every line item from every page.
+
+"Do not calculate" matters: if the model quietly "fixes" a total, your arithmetic check can no longer catch a misread. And null is far safer than a plausible guess, because a guess passes format checks.
+
+### 4. Validate with rules
+
+Never trust extraction blindly. Even a strong model misreads a blurry 8 as a 3 now and then. Rules catch most of these misreads at almost no cost, because a misread digit rarely keeps every total, tax and check digit consistent.
 
 | Field | Check | Catches |
 | --- | --- | --- |
-| GSTIN | 15 characters, valid pattern, state code matches address, in supplier master | Misreads, wrong supplier |
-| Invoice date | Valid date, not in the future, within the accounting period | 31 February, typos |
-| Line items | Quantity × rate = amount; lines add up to subtotal | Missed or merged lines |
-| Tax | CGST equals SGST for intra-state; IGST for inter-state; amounts match rates | Wrong tax type, misread amounts |
-| Total | Subtotal + taxes = total | Any arithmetic misread |
-| Invoice number | Not already recorded for this supplier | Duplicate payments |
+| GSTIN | Valid pattern and check digit; matches the supplier master; Active on the GST portal | Misreads, wrong supplier, cancelled registration |
+| Invoice date | A real date, not in the future, inside the accounting period | 31 February, typos |
+| Line items | Quantity × rate = amount; lines add up to the subtotal | Missed, merged or missing-page lines |
+| Tax type | Intra-state: CGST equals SGST and no IGST. Inter-state: IGST only | Wrong tax type |
+| Tax amount | Tax matches each line's amount × its GST rate, and the rate is one you expect | Misread tax figures |
+| Total | Subtotal + taxes = total, within ₹1 for rounding | Any arithmetic misread |
+| Invoice number | Normalised number not already recorded for this supplier | Duplicate payments |
 
-**Why rules matter more than model choice.** Even a very capable model misreads a blurry digit now and then. Arithmetic and format checks catch most of those errors at no cost, because a misread digit almost never keeps the totals consistent. The model reads; the rules decide whether to trust what it read.
+**Format is not status.** A GSTIN with a valid check digit can still be cancelled or suspended. Input tax credit on invoices from a cancelled registration is a real risk for the buyer. So check each supplier's GSTIN status on the GST portal's taxpayer search (or through your GST software's API), store the result in the supplier master, and refresh it every month and before large payments.
 
-**Confidence and review queues.** Reviewers should not have to recheck every field. Show the fields that failed a rule first, then fields the model marked uncertain or left null, and let reviewers approve the rest with one action. Track how long reviews take; if a reviewer needs more than a minute per document, the screen needs work, not the reviewer.
+**Normalise before checking duplicates.** Suppliers and models write the same invoice number as "TX-4471", "TX4471" or "tx 4471". Compare numbers after uppercasing and removing spaces and punctuation. Add a looser check too: same supplier, same total, within 30 days goes to review as a possible duplicate.
 
-**Validation rules in code.** These checks run after extraction and decide whether a document goes straight through:
+### Validation rules in code
+
+These checks run after extraction and decide whether a document goes straight through. The JSON is parsed with `parse_float=Decimal`, so amounts never pass through binary floats, which cannot hold most paise values exactly.
 
 ```python
+import json
 import re
 from datetime import date
 from decimal import Decimal
 
-GSTIN_RE = re.compile(r"^[0-3][0-9][A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+ALLOWED_RATES = {Decimal("0"), Decimal("5"), Decimal("18"), Decimal("40")}  # agree this list with finance
+ONE_RUPEE = Decimal("1.00")
 
 def gstin_ok(g):
     if not GSTIN_RE.match(g or ""):
@@ -198,96 +237,143 @@ def gstin_ok(g):
         total += p // 36 + p % 36
     return CHARS[(36 - total % 36) % 36] == g[14]
 
-def check_invoice(inv, supplier_state, our_state, seen_numbers):
+def money(x):
+    return Decimal(str(x)) if x not in (None, "") else Decimal("0")
+
+def norm_number(s):
+    return re.sub(r"[^0-9A-Z]", "", (s or "").upper())   # "tx 4471" -> "TX4471"
+
+def check_invoice(inv, supplier, our_state, seen):
     problems = []
-    if not gstin_ok(inv["supplier_gstin"]):
+    g = inv.get("supplier_gstin") or ""
+    if not gstin_ok(g):
         problems.append("supplier GSTIN fails format or check digit")
-    elif inv["supplier_gstin"][:2] != supplier_state:
-        problems.append("GSTIN state code does not match the supplier's state")
-    if inv["invoice_date"] > date.today():
-        problems.append("invoice date is in the future")
-    lines = [Decimal(l["qty"]) * Decimal(l["rate"]) for l in inv["lines"]]
-    if any(abs(c - Decimal(l["amount"])) > Decimal("0.01") for c, l in zip(lines, inv["lines"])):
-        problems.append("a line amount is not quantity × rate")
-    subtotal = sum(lines)
-    if abs(subtotal - Decimal(inv["subtotal"])) > Decimal("0.01"):
+    elif g != supplier["gstin"]:
+        problems.append("GSTIN does not match the supplier master")
+    elif supplier["gstin_status"] != "Active":
+        problems.append("supplier GSTIN is not active on the GST portal")
+    try:
+        if date.fromisoformat(inv.get("invoice_date") or "") > date.today():
+            problems.append("invoice date is in the future")
+    except ValueError:
+        problems.append("invoice date is missing or not a real date")
+    lines = inv.get("lines") or []
+    if any(abs(money(l["qty"]) * money(l["rate"]) - money(l["amount"])) > Decimal("0.01") for l in lines):
+        problems.append("a line amount is not quantity x rate")
+    subtotal = sum((money(l["amount"]) for l in lines), Decimal("0"))
+    if abs(subtotal - money(inv.get("subtotal"))) > Decimal("0.01"):
         problems.append("lines do not add up to the subtotal")
-    tax = Decimal(inv.get("cgst") or 0) + Decimal(inv.get("sgst") or 0) + Decimal(inv.get("igst") or 0)
-    if supplier_state == our_state and inv.get("igst"):
-        problems.append("IGST charged on an intra-state supply")
-    if supplier_state != our_state and (inv.get("cgst") or inv.get("sgst")):
-        problems.append("CGST/SGST charged on an inter-state supply")
-    if abs(subtotal + tax - Decimal(inv["total"])) > Decimal("1.00"):      # allow rupee rounding
+    if any(money(l.get("gst_rate")) not in ALLOWED_RATES for l in lines):
+        problems.append("a GST rate is not one we expect")
+    cgst, sgst, igst = money(inv.get("cgst")), money(inv.get("sgst")), money(inv.get("igst"))
+    if g[:2] == our_state:          # simplified: assumes the place of supply is our state
+        if igst > 0:
+            problems.append("IGST charged on an intra-state supply")
+        if abs(cgst - sgst) > ONE_RUPEE:
+            problems.append("CGST and SGST are not equal")
+    elif cgst > 0 or sgst > 0:
+        problems.append("CGST or SGST charged on an inter-state supply")
+    expected_tax = sum((money(l["amount"]) * money(l.get("gst_rate")) / 100 for l in lines), Decimal("0"))
+    if abs(cgst + sgst + igst - expected_tax) > ONE_RUPEE:
+        problems.append("tax does not match the line rates")
+    if abs(subtotal + cgst + sgst + igst - money(inv.get("total"))) > ONE_RUPEE:
         problems.append("subtotal plus tax does not equal the total")
-    if (inv["supplier_gstin"], inv["invoice_number"]) in seen_numbers:
+    if (g, norm_number(inv.get("invoice_number"))) in seen:
         problems.append("duplicate invoice number for this supplier")
     return problems
+
+# inv = json.loads(model_output_text, parse_float=Decimal)
 ```
 
-An empty list means straight through; anything else goes to review with the problems listed first. Money is handled with `Decimal`, never floats.
+An empty list means straight through; anything else goes to review. Deliberate details:
 
-**Measure field accuracy properly.** Have people key in 50 to 100 documents by hand as a gold set. For each field, count exact matches between extraction and the gold value, after normalising (dates to one format, amounts to two decimals). Report per field, not one overall number: a 98% overall score can hide 80% on invoice dates.
+- Taxes are compared with `> 0`, not by truth value, so an extracted "0.00" IGST is not mistaken for a charge.
+- A misread SGST of 1,485 instead of 1,845 fails both "CGST equals SGST" and "tax matches the rates", even if the total was misread to match.
+- The state code accepts any two digits, because special codes such as 97 (Other Territory) and 99 (Centre Jurisdiction) exist.
+- The rates are the main GST rates since 22 September 2025. Add any special rates your purchases use.
+- If your tool parses JSON into floats for you, ask for amounts as strings and convert with `Decimal(str(value))`.
 
-**Straight-through rate against error rate.** Loosening rules sends more documents straight through but lets more errors into the books. Track both. A good target is set with the finance team: for example, at least 70% straight through with fewer than 1 in 500 wrong fields reaching the ledger.
+### 5. Route
 
-**Feed corrections back.** Every reviewer correction is a labelled example. Add the hard ones to your test set, and when a supplier's layout causes repeated mistakes, add a short supplier-specific hint to the prompt or a dedicated rule.
+If every check passes, the invoice posts automatically. If anything fails or a required field is null, it goes to a person. The review screen shows the image beside the fields, the failed checks first, then fields the model left null, and lets the reviewer approve the rest in one action. Track review time: if a document takes more than a minute, fix the screen, not the reviewer.
+
+### 6. Record
+
+Keep the original, the extraction, the QR values, every check result and the approver, linked by the document ID, for audit and debugging.
+
+### Measure and improve
+
+**Field accuracy.** Have people key in 50 to 100 documents by hand as a gold set. For each field, count exact matches after normalising (dates to one format, amounts to two decimals). Report per field: a 98% overall score can hide 80% on invoice dates.
+
+**Straight-through rate against error rate.** Loosening rules sends more documents straight through but lets more errors into the books. Agree both targets with the finance team, for example at least 70% straight through and fewer than 1 wrong field in 500 reaching the ledger.
+
+**Cost per document.** As of 28 November 2026, Anthropic lists Claude Haiku 5.5 at $0.10 per million input tokens and $0.50 per million output tokens, and Claude Sonnet 5.5 at $2 and $10. At ₹94 to the dollar, a digital PDF sent as text, say 1,500 tokens in and 300 out, costs about ₹0.56 on Sonnet 5.5 and under ₹0.03 on Haiku 5.5. A full-size phone photo can use close to 5,000 image tokens, which makes it about ₹1.22 on Sonnet 5.5. These token counts are illustrative, and thinking tokens add to the output cost if the model reasons first, so measure on your own documents.
+
+**Feed corrections back.** Every reviewer correction is a labelled example. Add the hard ones to the gold set. When one supplier's layout causes repeated mistakes, add a short supplier-specific hint to the prompt or a dedicated rule.
+
+### Protecting the data
+
+Bank statements, KYC forms with Aadhaar or PAN numbers, salary slips and claim forms hold personal data. India's Digital Personal Data Protection Rules were notified in November 2025, and most duties of businesses that handle personal data apply from May 2027. Build for them now: collect only the fields you need, mask identity and bank numbers in logs and review screens, limit who can open originals, delete documents when their purpose ends, and check how long your model provider keeps the data you send.
 
 ## A worked example
 
-A Surat textile trader receives about 900 supplier invoices a month as PDFs and phone photos on WhatsApp and email.
+A Surat textile trader receives about 900 supplier invoices a month as PDFs and phone photos on WhatsApp and email. The numbers below are illustrative.
 
 The automation:
 
-- Collects attachments from a dedicated email address and a WhatsApp Business number.
-- Sends each page to a vision-capable model with a schema: supplier name, supplier GSTIN, invoice number, invoice date, line items (description, HSN code, quantity, rate, amount), CGST, SGST, IGST, total.
-- Validates: GSTIN pattern and match against the supplier master; lines add up; tax amounts consistent with rates; invoice number not already recorded for that supplier.
-- Writes passing invoices into the accounting import sheet; sends failures to the accounts assistant on a review screen with the image beside the fields.
+- Collects attachments from an email address and a WhatsApp Business number.
+- Decodes the e-invoice QR where there is one. Suppose about 4 in 10 invoices, mostly from larger mills, carry it.
+- Sends all pages of each invoice to the model with the schema above: text for digital PDFs, images for photos and scans.
+- Validates with the rules above, using QR values as the reference for GSTIN, number, date and total.
+- Writes passing invoices to the accounting import sheet; sends failures to the accounts assistant on the review screen.
 
-First month: 71% straight through; most failures were blurry photos and handwritten corrections. After asking frequent suppliers to email PDFs and improving the photo prompt, straight-through reaches 84%. Accounts staff time on invoice entry drops from about 60 hours a month to 15, and the duplicate-invoice check catches four duplicate payments worth ₹2.3 lakh.
+Suppose about 360 invoices a month are digital PDFs and 540 are photos or scans. In the first month, suppose 71% go straight through. Most failures are blurry photos and handwritten corrections. QR invoices almost never fail on header fields. The duplicate check, with normalised numbers, flags invoices that suppliers re-sent on both WhatsApp and email, which would otherwise be paid twice.
+
+The team then asks the 30 most frequent suppliers to email PDFs instead of phone photos, and improves the photo prompt. By month three, straight-through reaches 84%.
 
 | Measure | Month 1 | Month 3 |
 | --- | --- | --- |
 | Straight-through rate | 71% | 84% |
 | Main failure cause | Blurry photos, handwritten corrections | Handwritten corrections |
 | Staff time on invoice entry | about 60 hours a month | about 15 hours a month |
-| Duplicate payments caught | 4, worth ₹2.3 lakh | Ongoing |
+| Model cost (Sonnet 5.5, November 2026 list prices) | roughly ₹900 a month | under ₹900 a month |
 
-The biggest single improvement was not technical: asking the 30 most frequent suppliers to email PDFs instead of sending phone photos.
+The biggest improvement was not technical: asking suppliers for PDFs. And the model cost is tiny next to staff time, so spend effort on checks and the review screen, not the model bill.
 
 ## Common mistakes
 
-- **Free-form output.** Use a schema so fields are always present and typed.
-- **No validation rules.** Arithmetic and format checks catch most extraction errors.
-- **Letting the model guess missing fields.** Ask for null and route to a person.
-- **Losing the original document.** Keep it linked to the record for checking and audit.
-- **Measuring nothing.** Track straight-through rate and sample accuracy.
-
-- **Sending every page to the most expensive model.** Use text extraction for digital PDFs and keep vision models for scans and photos; it cuts cost a lot.
-- **Float arithmetic on money.** Use paise as integers or `Decimal`.
-- **One accuracy number for all fields.** Measure each field separately.
-- **Not checking for duplicates.** A re-sent invoice gets paid twice.
+- **Free-form output.** Without a schema, fields go missing or change names. Use structured output.
+- **Letting the model guess or "fix" values.** Ask for null when a field is absent and for values exactly as printed. Your rules, not the model, decide whether the numbers agree.
+- **Ignoring the e-invoice QR.** It gives exact, signed header values for free on many B2B invoices.
+- **Checking GSTIN format but not status.** A cancelled registration passes every format check.
+- **Exact-match duplicate checks.** "TX-4471" and "tx 4471" are the same invoice. Normalise first, and flag same supplier, same amount, within 30 days.
+- **Floats for money.** Parse JSON with `parse_float=Decimal`, or use paise as integers.
+- **Sending pages one at a time.** Multi-page invoices lose their header or double count carried-forward subtotals.
+- **One accuracy number for all fields.** Measure each field separately on a gold set.
+- **Sending everything to the most expensive route.** Read text from digital PDFs and keep vision models for scans and photos.
 
 ## When extraction automation is not worth it
 
 - **A few documents a month**: typing them in is cheaper than building and checking a pipeline.
-- **Structured data already exists**: e-invoices, bank statement exports or an API from the supplier beat reading PDFs.
+- **Structured data already exists**: e-invoice JSON from the supplier, bank statement exports or a supplier API beat reading PDFs. Ask for them first.
 - **Every document needs expert judgement** anyway, such as legal contracts reviewed clause by clause.
 
 ## From demo to production
 
-- **Keep a gold set** of hand-keyed documents and measure per-field accuracy on every change.
+- **Keep a gold set** of hand-keyed documents and measure per-field accuracy on every prompt, model or rule change.
 - **Store the original, the extraction, the checks and the approver** for audit.
 - **Alert when straight-through rate drops**, which often means a supplier changed their layout.
-- **Mask personal and bank details** in logs and review screens where not needed.
-- **Review rules with finance** every quarter, especially tax rules after GST changes.
+- **Refresh supplier GSTIN status** monthly and before large payments.
+- **Mask personal and bank details** in logs and review screens.
+- **Review rules with finance** every quarter, especially tax rates after GST changes.
 
 ## Practice
 
 Read n8n's AI integration docs and a model provider's structured outputs guide.
 
-1. Collect ten invoices or receipts (your own bills work) and write a schema for the fields you need.
-2. Build an n8n workflow that extracts the fields with an AI step and validates the arithmetic and one format rule.
+1. Collect ten invoices or receipts (your own bills work, and include at least one with an e-invoice QR code if you can) and write a schema for the fields you need.
+2. Build an n8n workflow that extracts the fields with an AI step and validates the arithmetic, the tax type and one format rule.
 3. Route failures to a review sheet and measure how many of the ten went straight through and how many fields were correct.
-4. Run check_invoice on your ten documents, and plant one wrong digit in a GSTIN and one in a line amount to confirm both are caught.
+4. Run `check_invoice` on your ten documents. Plant one wrong digit in a GSTIN, one in a line amount and one in SGST, and write the same invoice number as "TX-4471" and "tx 4471", to confirm all four are caught.
 
-**You are done when you can** show your straight-through rate, your field accuracy and one error your validation caught.
+**You are done when you can** show your straight-through rate, your per-field accuracy and one error your validation caught.

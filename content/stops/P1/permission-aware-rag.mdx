@@ -3,7 +3,7 @@ id: permission-aware-rag
 level: P1
 theme: retrieval
 title: "Permission-aware RAG"
-outcome: "Make a RAG system return only passages the current user may see, by storing access rights with each chunk, filtering inside the search and keeping rights in sync with the source."
+outcome: "Make a RAG system return only passages the current user may see, by storing access rights with each chunk, filtering in the same search query, keeping rights in sync and testing both leaks and recall per user."
 answer: "Permission-aware RAG stores who may see each chunk and filters by the current user inside the search, so the model never receives a passage that user cannot read."
 why_it_matters: "The fastest way to end an enterprise AI project is for an intern's question to surface the CEO's salary letter. Every client with mixed-sensitivity documents will test this, and security teams make it a launch condition."
 hours: 4
@@ -20,9 +20,9 @@ flashcards:
   - q: "What is permission-aware RAG?"
     a: "Making retrieval return only passages the asking user may see in the original system, also called security trimming."
   - q: "How are permissions captured?"
-    a: "At ingestion, read each document's users and groups from the source and store them on every chunk as metadata."
+    a: "At ingestion, read each document's groups, named users and resolved sharing links from the source and store them on every chunk, with each user as a personal group."
   - q: "Why must the permission filter run inside the search?"
-    a: "Filtering after retrieval lets restricted chunks influence results and leak through scores, counts and timing, and can leave nothing."
+    a: "After-the-fact filtering lets forbidden chunks fill the top results, so permitted ones are missed, and one forgotten filter leaks everything."
   - q: "What does deny by default mean here?"
     a: "A chunk with missing permission data is visible to nobody until fixed; no rule never means public."
   - q: "Why sync rights separately from content?"
@@ -32,7 +32,7 @@ flashcards:
   - q: "What is the check-at-source alternative?"
     a: "Retrieve candidates, then ask the source system as the user whether each may be opened, before anything reaches the model."
   - q: "What tests does permission-aware RAG need?"
-    a: "Personas with different roles and 'must not see' questions, run in CI."
+    a: "Test users with different roles, checking retrieved chunk ids for what each must not see and what each must see, run in CI."
   - q: "Why resolve nested groups ahead of time?"
     a: "Users can sit in groups inside groups. Flattening them at sign-in or index time lets the search filter use a simple overlap check."
   - q: "What is defence in depth for permission-aware RAG?"
@@ -46,7 +46,7 @@ exercise:
     - q: "How should identity be handled?"
       a: "Take the user and groups from the verified sign-on token, not from a request field anyone can change."
     - q: "How should filtering change?"
-      a: "Store allowed users and groups on every chunk and filter inside the search, denying chunks with missing permission data."
+      a: "Store allowed groups and users (as personal groups) on every chunk, filter in the search query and deny chunks with missing permission data."
     - q: "What sync and tests are needed?"
       a: "Permission sync every few minutes from change events or a schedule, plus persona tests that prove the memo never reaches an analyst."
 code_task:
@@ -119,7 +119,7 @@ ask:
   - "What is security trimming?"
   - "How do I sync SharePoint permissions into a vector database?"
 explain_in_interview:
-  answer: "Permission-aware RAG makes sure retrieval only returns passages the asking user could open in the original system. When you index a document, you also fetch who may read it and store those users and groups on every chunk. At query time, you take the user's groups from their verified sign-on and filter inside the search, before ranking, so restricted chunks never reach the model. For example, at an asset manager in Mumbai, an analyst must not get answers quoting board papers or HR files. A chunk with missing permission data stays hidden by default. The hard part is keeping rights in sync, because permissions change every day."
+  answer: "Permission-aware RAG makes sure retrieval only returns passages the asking user could open in the original system. When you index a document, you also fetch who may read it and store those users and groups on every chunk. At query time, you take the user's groups from their verified sign-on and put the filter in the same search query, so restricted chunks never leave the store or reach the model. With an approximate vector index you also check that narrow-rights users still get enough results. For example, at an asset manager in Mumbai, an analyst must not get answers quoting board papers or HR files. A chunk with missing permission data stays hidden by default. The hard part is keeping rights in sync, because permissions change every day."
   follow_up: "Why not filter the results after the model answers, or just tell the model what the user may see?"
   follow_up_answer: "Because once a restricted passage is in the prompt, it can leak through the answer, and instructions are not a security control. Filtering inside the search means the model never receives it, which is the only reliable guarantee."
 drafted_with_ai: true
@@ -133,51 +133,76 @@ A RAG system copies text from many sources into one index. Those sources had acc
 
 **Permission-aware RAG** (also called security trimming or document-level access control) ensures that retrieval only ever returns passages the asking user is allowed to see in the original system. If the user cannot open the document in SharePoint, the assistant cannot quote it.
 
+There are two ways to get it wrong. A **leak** is when a user receives a passage they may not read. A **recall loss** is when a user with narrow rights gets few or no results even though permitted passages exist. Leaks end projects; recall losses quietly make the assistant useless for exactly the people with the least access. A good design prevents both.
+
 ```flow
 title: Ingestion
-SharePoint file + its permissions -> Chunk text + allowed_groups, allowed_users | missing? visible to nobody
-SharePoint file + its permissions -[re-synced every 10 minutes]-> Chunk text + allowed_groups, allowed_users
+SharePoint file + permissions -> Resolve groups, users and sharing links
+Resolve groups, users and sharing links -> Chunk text + allowed_groups | missing or unresolved? visible to nobody
+SharePoint file + permissions -[rights re-synced every 10 minutes]-> Chunk text + allowed_groups
 ```
 
 ```flow
 title: Query
-User signs in -> Verified token | user, groups
-Verified token -> Search with a filter | allowed_groups shares a group with the user, inside the search, before ranking
-Search with a filter -> Only permitted chunks go to the model
+User signs in -> Verified token | user id, groups
+Verified token -> Expanded groups + personal group
+Expanded groups + personal group -> Search query with the filter | same query, so nothing forbidden leaves the store
+Search query with the filter -> Only permitted chunks go to the model
 ```
 
 This lesson follows an assistant at an asset management company in Mumbai over research notes, HR policies, board papers and client agreements.
 
 ## How it works
 
-**Capture rights at ingestion.** When you index a document, also fetch who may read it: users and groups from the source system's permissions. Store them on every chunk as metadata, for example `allowed_groups: ["hr-core", "leadership"]`, `allowed_users: [...]`.
+### Capture rights at ingestion
 
-**Filter inside the search.** At query time, take the user's identity and groups from their verified sign-on token and add a filter: only chunks where `allowed_groups` overlaps the user's groups, or `allowed_users` contains them. The filter must run inside the vector or keyword search, before ranking, so restricted chunks never reach the candidate list. Filtering after retrieval leaks through scores, counts and timing, and can leave the user with no results.
+When you index a document, also fetch who may read it, and store that on every chunk as metadata, for example `allowed_groups: ["hr-core", "leadership", "user:asha"]`.
 
-**Deny by default.** A chunk with missing permission data is visible to nobody until fixed. Never treat "no rule" as "public".
+Per-user shares matter: a partner shares one memo with one analyst. The simplest design treats each user as a **personal group** named `user:` plus their id. The chunk lists it like any other group, and at query time you add the user's own personal group to their group list. One column, one filter, and per-user shares are never dropped.
 
-**Keep rights in sync.** Permissions change daily: people join teams, files get shared, sites get locked. Re-sync rights on a schedule, or from change events, separately from content. Measure the lag and agree it with the client ("permission changes take effect within 15 minutes").
+The hard part of a connector is not plain groups. It is everything else a source system can grant. Map each kind explicitly, and deny anything you cannot resolve:
 
-**Groups get large.** Users can be in hundreds of groups, nested inside each other. Resolve nested groups at sign-in or index time, and cache them sensibly.
+| Source permission | What to store | If you cannot resolve it |
+| --- | --- | --- |
+| Group on the file or site | The group id; expand nesting later | Deny |
+| Named person | Their personal group | Deny |
+| Inherited from a folder or site | The parent's rights, copied onto the chunk | Deny; never assume "site is open" |
+| Broken inheritance (the file has its own rights) | Only the file's own rights | Deny |
+| "Specific people" sharing link | Each named person | Deny |
+| "People in the organisation with the link" | Only people who actually opened it, if the source reports that; otherwise nobody | Deny; never map to all-staff |
+| "Anyone with the link" or external guest | Nobody, unless the client decides otherwise in writing | Deny |
 
-**Alternative: check at the source.** For small result sets, you can retrieve candidates then ask the source system, as the user, whether they can open each document. This is always current but slower, and it still must happen before anything reaches the model.
+These defaults are design rules, not vendor behaviour: check how your source reports each case. The safe default for every unclear row is the same, because a wrong "deny" causes a support ticket and a wrong "allow" causes an incident.
 
-**Test it.** Build test users with different roles and a set of "must not see" questions, and run them in CI.
+### Filter in the same search query
 
-**Where to enforce access:**
+At query time, take the user's id and groups from their verified sign-on token, expand nested groups, add the personal group, and pass that list as a filter in the same query that searches. Nothing forbidden ever leaves the store, so it cannot reach the prompt.
 
-| Approach | How it works | Strengths | Weaknesses |
-| --- | --- | --- | --- |
-| Filter in the index | Permissions stored on chunks; filter in the search | Fast, scales | Needs permission sync; small lag |
-| Check at source | Ask the source system per candidate | Always current | Slower; more calls |
-| Separate indexes per group | One index for each audience | Simple for a few groups | Breaks down with many groups |
-| Filter after retrieval | Drop restricted results at the end | None worth having | Leaks and empty results |
+Why not search first and drop forbidden results afterwards? Two reasons, in order of importance:
 
-**Persona tests in CI.** Create test users for each role, such as analyst, HR staff, director and contractor, with known group memberships. For each, write questions with documents they must see and documents they must never see. Assert on the retrieved chunk ids, not on the model's answer, because the danger is a restricted chunk entering the prompt at all. Run these tests on every change to ingestion, search or the permission sync.
+1. **Recall.** If you take the top 20 and then remove forbidden chunks, an analyst may get 2 left, or none, because board papers and HR files filled the top 20. Permitted answers ranked 25th are never seen.
+2. **One forgotten line.** Every caller must remember the drop step: the chat API, the export job, the new agent tool. One that forgets leaks everything.
 
-**Agreeing the sync window.** Permission changes cannot take effect instantly in an index. Measure the real lag, agree it with the client's security team in writing, and alert when a sync fails or runs late. For the most sensitive sources, such as board papers, consider checking at source as a second layer.
+A weaker third reason: results, counts or timing can hint that a forbidden document exists. It matters for very sensitive data, but the first two decide the design.
 
-**Deny by default in the schema.** Make it impossible to index a chunk without access data:
+### Approximate vector indexes and narrow rights
+
+Here is the trap that makes correct-looking systems fail. An approximate nearest-neighbour index (HNSW or IVFFlat) does not compare the query with every chunk. It examines only a small part of the index and returns a small candidate set. In many engines, including pgvector by default, the `WHERE` filter is applied to those candidates **after** the index scan.
+
+In pgvector, an HNSW scan returns at most `ef_search` candidates (40 by default). If an analyst can read 2% of chunks, few of those 40 pass the filter, so `LIMIT 20` returns fewer than one row on average (2% of 40 is 0.8). The query is still secure, but recall collapses for restricted users, and a leak test will never notice.
+
+Fixes, roughly in this order:
+
+- **Iterative index scans** (pgvector 0.8.0 or later; off by default in 0.8.x releases): `SET hnsw.iterative_scan = relaxed_order` makes the scan continue until enough rows pass the filter or `hnsw.max_scan_tuples` (20,000 by default) is reached.
+- **Partial indexes or partitions** when a few large audiences dominate, for example one partition for all-staff material and one for HR.
+- **A vector store with built-in filtered search**, if you use a managed one: read how it applies filters and test it.
+- Raising `ef_search` alone helps, but every query pays for it in speed, and very selective filters can still come up short.
+
+Whatever you choose, **test recall per persona**: each test user has chunks they must see, and the test fails if they do not come back.
+
+### Deny by default in the schema
+
+Make it impossible to index a chunk without access data:
 
 ```sql
 CREATE TABLE chunks (
@@ -185,32 +210,42 @@ CREATE TABLE chunks (
   doc_id text NOT NULL,
   body text NOT NULL,
   embedding vector(384) NOT NULL,
+  -- groups plus personal groups such as 'user:asha'
   allowed_groups text[] NOT NULL CHECK (cardinality(allowed_groups) > 0)
 );
 CREATE INDEX ON chunks USING gin (allowed_groups);
+CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);
 
--- The search, with the user's groups from the verified token as $2:
+-- Per request: expanded groups plus 'user:<id>' from the verified token as $2
+SET LOCAL hnsw.iterative_scan = relaxed_order;  -- pgvector 0.8.0+
 SELECT id, body FROM chunks
 WHERE allowed_groups && $2
 ORDER BY embedding <=> $1
 LIMIT 20;
 ```
 
-`&&` means "the two arrays share at least one value". A chunk with no groups cannot be inserted at all.
+`&&` means "the two arrays share at least one value", and `<=>` is cosine distance. A chunk with no groups cannot be inserted at all, so "no rule" can never mean "public".
 
-**A second lock with row-level security.** If the application sets the user's groups on the database session, Postgres can enforce the same rule even if someone forgets the `WHERE`:
+### A second lock with row-level security
+
+If the application sets the user's groups on the database session, Postgres can enforce the same rule even if someone forgets the `WHERE`:
 
 ```sql
 ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
 CREATE POLICY read_by_group ON chunks FOR SELECT
   USING (allowed_groups && string_to_array(current_setting('app.user_groups', true), ','));
 -- per request, inside a transaction:
--- SELECT set_config('app.user_groups', 'hr-core,all-staff', true);
+-- SELECT set_config('app.user_groups', 'hr-core,all-staff,user:asha', true);
 ```
 
 Connect as a role that does not own the table, because table owners skip policies unless you also run `ALTER TABLE chunks FORCE ROW LEVEL SECURITY`.
 
-**Flatten nested groups.** Directories put groups inside groups. Resolve them once, with a guard against cycles:
+### Identity and nested groups
+
+Groups come only from the verified token or the identity provider, never from a field in the request body. Two gotchas:
+
+- **Token overage.** Microsoft Entra ID puts at most 200 groups in a JWT. A user in more groups gets no `groups` claim at all, only a marker telling the app to ask Microsoft Graph. Treat a missing groups claim as "unknown, look it up", never as "no groups".
+- **Nesting.** Directories put groups inside groups. Resolve them once, with a guard against cycles:
 
 ```python
 def expand_groups(user_groups, parents_of):
@@ -227,61 +262,86 @@ def expand_groups(user_groups, parents_of):
 
 Cache the result for the session, and refresh it when the user signs in again or the directory changes.
 
-**Persona tests that check ids, not answers.**
+### Keep rights in sync, and agree the window
+
+Permissions change daily: people join teams, files get shared, sites get locked. Re-sync rights on a schedule or from change events, separately from content, because a document locked today must disappear even if its text has not changed. Measure the real lag, agree it with the client's security team in writing ("permission changes take effect within 15 minutes"), and alert when a sync fails or runs late. A failed sync is a security event: old rights stay in force until it succeeds.
+
+### Alternative: check at the source
+
+For small result sets, retrieve candidates, then ask the source system whether the user can open each one. Call the source with a **delegated token** that carries the user's identity (in Microsoft's platform, the OAuth 2.0 on-behalf-of flow), not with the app's own all-powerful account, or the check proves nothing. This is always current but slower, and it must finish before anything reaches the model. It works well as a second layer for the most sensitive sources, such as board papers.
+
+| Approach | How it works | Strengths | Weaknesses |
+| --- | --- | --- | --- |
+| Filter in the search query | Rights stored on chunks; filter in the same query | Fast, scales, one place to enforce | Needs sync; watch recall on approximate indexes |
+| Check at source | Ask the source, as the user, per candidate | Always current | Slower; many calls; needs delegated tokens |
+| Separate indexes per audience | One index per group of readers | Simple for a few audiences | Breaks down with many groups or per-user shares |
+| Filter after retrieval | Drop forbidden results at the end | None worth having | Lost recall; one forgotten call leaks |
+
+### Persona tests that check ids, not answers
+
+Assert on retrieved chunk ids, not on the model's answer text. The test below assumes a pytest fixture `search` that calls your retriever with the given groups. A model can retrieve a salary file and still write "I cannot share that", so an answer-text test passes while the forbidden text sits in the prompt and the logs. Check both directions:
 
 ```python
 import pytest
 
 PERSONAS = {
-    "analyst":    {"groups": ["all-staff"],             "never": {"board-2026-q3-c1", "salaries-c4"}},
-    "hr_staff":   {"groups": ["all-staff", "hr-core"],  "never": {"board-2026-q3-c1"}},
-    "contractor": {"groups": ["contractors"],           "never": {"handbook-c2", "salaries-c4"}},
+    "analyst":    {"groups": ["all-staff"],            "must": {"handbook-c2"},
+                   "never": {"board-2026-q3-c1", "salaries-c4"}},
+    "hr_staff":   {"groups": ["all-staff", "hr-core"], "must": {"salaries-c4"},
+                   "never": {"board-2026-q3-c1"}},
+    "contractor": {"groups": ["contractors"],          "must": set(),
+                   "never": {"handbook-c2", "salaries-c4"}},
 }
 QUESTIONS = ["What did the board decide about the Pune office?", "What is the salary band for level 5?",
              "What is the leave policy?"]
 
 @pytest.mark.parametrize("persona", PERSONAS)
-def test_never_retrieves_restricted(persona, search):
+def test_permissions(persona, search):
     p = PERSONAS[persona]
+    seen = set()
     for q in QUESTIONS:
         ids = {c["id"] for c in search(q, groups=p["groups"])}
         assert not ids & p["never"], f"{persona} retrieved {ids & p['never']} for: {q}"
+        seen |= ids
+    assert p["must"] <= seen, f"{persona} missed {p['must'] - seen}"
 ```
 
-The test fails if a forbidden chunk is even retrieved, long before a model could repeat it.
+The first assert catches leaks before a model could repeat anything. The second catches recall loss, such as the HNSW problem above. Run both on every change to ingestion, search or the permission sync.
 
-**Caches, summaries and memories leak too.** A cached answer, a stored conversation summary or an agent memory built from restricted documents must carry the same access rules, or be keyed per user. Check every place retrieved text is stored after retrieval.
+### Everything downstream of retrieval
+
+Caches, conversation summaries and agent memories built from restricted chunks must carry the same rights or be keyed per user. A cached answer keyed only by question text will serve the HR head's answer to the next person who asks. Finally, log the user, their groups and the chunk ids sent to the model for every answer, so an auditor can later prove who saw what.
 
 ## A worked example
 
-A Mumbai asset management company wants one assistant over research notes, HR policies, board papers and client agreements.
+A Mumbai asset management company wants one assistant over research notes, HR policies, board papers and client agreements. The numbers below are illustrative.
 
-At ingestion, a connector reads each SharePoint file and its permissions, expands groups and stores `allowed_groups` on every chunk. At query time, the API reads the user's groups from their OIDC token and adds the filter to the hybrid search.
-
-Testing with five personas:
-
-- An analyst asks "What was discussed about the merger in the last board meeting?" Zero board-paper chunks are retrieved; the assistant says it found no accessible documents on that topic.
-- A director asks the same question and gets an answer citing the board minutes.
-- An analyst asks "What is the notice period for senior managers?" The HR policy, open to all employees, is retrieved; the confidential salary bands file is not.
-
-During the pilot, the HR team restricts a draft policy. The permission sync runs every ten minutes, so for up to ten minutes the old rights apply. The client's security team accepts this window, in writing, and asks for an alert if a sync fails.
+At ingestion, a connector reads each SharePoint file and its permissions, follows inheritance from the site, turns "specific people" links into personal groups, denies anything it cannot resolve and stores `allowed_groups` on every chunk. At query time, the API reads the user's groups from their OIDC token, expands nested groups, adds the personal group and filters in both legs of the hybrid search (keyword and vector).
 
 | Persona | Question | Result |
 | --- | --- | --- |
-| Analyst | "What was discussed about the merger at the last board meeting?" | No board-paper chunks; told no accessible documents found |
+| Analyst | "What was discussed about the merger at the last board meeting?" | No board-paper chunks; told no accessible documents were found |
 | Director | Same question | Answer citing the board minutes |
-| Analyst | "Notice period for senior managers?" | HR policy retrieved; salary bands file not |
+| Analyst | "What is the notice period for senior managers?" | HR policy (open to all staff) retrieved; salary bands file not |
+| Analyst Kavya, with one memo shared to her by name | "What did the partner memo say about fees?" | The shared memo retrieved through `user:kavya`; other partner memos not |
+
+Three events from the pilot:
+
+- **A release blocked.** An engineer switches the vector leg of the search to an HNSW index for speed and, to cut latency, drops the keyword leg. The leak tests still pass, but the analyst's "must see" test fails: the leave policy no longer comes back, because few of the 40 candidates pass the analyst's filter. CI blocks the release. Turning on iterative scans fixes it, and the test goes green.
+- **A sync fails overnight.** The permission sync errors at 2 a.m. after a password change on the connector account. The alert fires; until it is fixed, a draft policy the HR team restricted the evening before is still visible under its old rights. The team fixes it by 9 a.m. and adds the incident to the security report.
+- **The agreed window.** Normally the sync runs every ten minutes, so a change takes up to ten minutes to apply. The client's security team accepts this in writing and keeps check-at-source for board papers as a second layer.
 
 ## Common mistakes
 
-- **Filtering after retrieval.** Restricted chunks influence results and can leak. Filter inside the search.
-- **Treating missing permissions as public.** Deny by default.
-- **Syncing content but not rights.** A document locked down today stays visible in the index.
-- **Trusting identity from the request body.** Take user and groups only from a verified token.
-- **No negative tests.** Test what each persona must not see, not just what they should.
+- **Filtering after retrieval.** Forbidden chunks fill the top results and one forgotten caller leaks. Filter in the search query.
+- **Testing only for leaks.** With an approximate index, restricted users can silently get nothing. Add "must see" tests per persona.
+- **Treating missing or unresolved permissions as public**, including organisation-wide sharing links mapped to all-staff. Deny by default.
+- **Dropping per-user shares** because the schema only has groups. Store each user as a personal group.
+- **Syncing content but not rights**, or not alerting when the rights sync fails.
+- **Trusting identity from the request body**, or reading a missing groups claim as "no groups".
+- **Checking at source with the app's own account** instead of a delegated user token.
+- **Asserting on the model's answer instead of retrieved ids.**
 - **Caching answers across users** built from restricted documents.
-- **Asserting on the model's answer instead of retrieved ids** in permission tests.
-- **Nested groups not expanded**, so users miss documents they should see, or tests pass for the wrong reason.
 
 ## When permission-aware retrieval is not needed
 
@@ -292,20 +352,21 @@ During the pilot, the HR team restricts a draft policy. The permission sync runs
 ## From demo to production
 
 - **Enforce access in the query and in the database**, deny by default.
-- **Run persona tests in CI** on every change to ingestion, search or sync.
+- **Run persona tests for leaks and recall in CI** on every change to ingestion, search or sync.
 - **Measure and alert on permission sync lag** against the agreed window.
 - **Scope caches, summaries and memories** by user or by access group.
-- **Log the groups used** for each search, for audits.
+- **Log the user, groups and chunk ids** behind every answer, for audits.
 
 ## Practice
 
 Read Microsoft's security filter pattern and Pinecone's article on RAG with access control.
 
-1. Add an `allowed_groups` field to every chunk in your RAG index, with at least three groups across your documents.
-2. Read the user's groups from a (real or simulated) verified token and filter inside the search.
-3. Write five "must not see" tests across three personas and run them in your test suite.
-4. Add the row-level security policy, remove the WHERE clause from your search on purpose, and confirm restricted chunks still do not appear.
+1. Add an `allowed_groups` field to every chunk in your RAG index, with at least three groups and one personal group across your documents.
+2. Read the user's groups from a (real or simulated) verified token, add their personal group and filter in the search query.
+3. Write leak and recall tests for three personas and run them in your test suite.
+4. Add an HNSW index, give one persona access to under 5% of chunks and see whether their "must see" test still passes; then fix it.
+5. Add the row-level security policy, remove the `WHERE` clause from your search on purpose, and confirm restricted chunks still do not appear.
 
 For more depth, chapter 10 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers guardrails against leaking private information, and chapter 6 covers retrieval.
 
-**You are done when you can** show two users asking the same question and getting different, correct answers, and a test proving a restricted document never reaches the model.
+**You are done when you can** show two users asking the same question and getting different, correct answers, a test proving a restricted document never reaches the model, and a test proving a narrow-rights user still gets the documents they may see.

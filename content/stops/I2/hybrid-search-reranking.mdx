@@ -19,7 +19,7 @@ check:
   question_ids: [hybrid-search-reranking-1, hybrid-search-reranking-2, hybrid-search-reranking-3]
 flashcards:
   - q: "What is hybrid search?"
-    a: "Running keyword search and vector search together and merging the results, so both exact terms and paraphrases are found."
+    a: "Running keyword search and vector search on the same query and merging the two ranked lists, so both exact terms and paraphrases are found."
   - q: "Where does vector search fail and keyword search succeed?"
     a: "On exact codes, clause numbers, error ids and rare names, such as 'clause 7.3(b)' or 'E-4012'."
   - q: "What is BM25?"
@@ -27,17 +27,17 @@ flashcards:
   - q: "Why not just add BM25 and cosine scores?"
     a: "They are on different scales, so one silently dominates. Normalise them or use reciprocal rank fusion."
   - q: "What is reciprocal rank fusion?"
-    a: "A merging method that ignores raw scores and rewards items ranked high in either list. It is simple and robust."
+    a: "A merging method that ignores raw scores: each list gives a passage 1 / (60 + rank), and the shares are added. Passages both lists rank high come first."
   - q: "What is a cross-encoder reranker?"
     a: "A model that reads the query and passage together and scores relevance directly; too slow for millions of passages, fine for 20 to 50."
   - q: "How many candidates should go to the reranker?"
     a: "Retrieve 20 to 50 and keep 3 to 8, because the reranker cannot rescue a passage that is not in the list."
   - q: "Why filter inside the search, not after?"
-    a: "Filtering after taking the top 5 can leave nothing; filtering first means only in-scope documents compete."
+    a: "Filtering after taking the top 5 can leave nothing; filtering inside the query means only in-scope documents compete. With an HNSW index, check that a selective filter still returns enough rows."
   - q: "Why might you shift weight towards keyword search for some queries?"
     a: "Queries with codes, part numbers, PAN-like strings or rare names depend on exact words, which keyword search matches better than embeddings."
   - q: "How do you keep superseded documents out of results?"
-    a: "Store effective dates and a current flag on every chunk, and filter on them in the search query so old versions never compete."
+    a: "Store effective_from and effective_to on every chunk and keep only rows in force on the date asked about, on both the keyword and vector side, so old versions never compete."
 exercise:
   title: "Diagnose the retrieval"
   setup: "A Mumbai bank's assistant over 9,000 pages of circulars and product terms has these failures on its golden set: (1) 'What is the penalty under circular RBI/2025-26/41?' returns unrelated circulars; (2) 'How do I stop my card if it is lost?' misses the passage titled 'Hotlisting a card'; (3) questions about current savings rates often return the 2024 rate sheet; (4) the right passage is often found at rank 9 or 12 but only the top 5 go to the prompt."
@@ -47,7 +47,7 @@ exercise:
     - q: "Which failure is vector search good at?"
       a: "(2): 'stop my card if lost' and 'hotlisting a card' mean the same thing with different words."
     - q: "How do you fix (3)?"
-      a: "Store an effective date and status with each chunk and filter to documents currently in force inside the search."
+      a: "Store effective_from and effective_to with each chunk and, inside both searches, keep only chunks in force today: started on or before today and not yet ended."
     - q: "How do you fix (4)?"
       a: "Retrieve about 40 candidates with hybrid search and rerank them with a cross-encoder before keeping the top 5."
 code_task:
@@ -100,13 +100,13 @@ reviewed_on: 2026-11-08
 
 Vector search finds passages with similar meaning. Keyword search finds passages with the same words. Each fails where the other succeeds:
 
-- "How do I claim for a cracked phone screen?" Vector search finds the accidental damage clause even though it says "breakage of display". Keyword search may not.
-- "What does clause 7.3(b) say?" or "error E-4012" Keyword search nails it. Vector search returns vaguely similar clauses.
+- "How do I claim for a cracked phone screen?" Vector search finds the accidental damage clause even though it says "breakage of display". Keyword search may not, because no word matches.
+- "What does clause 7.3(b) say?" or "error E-4012". Keyword search finds the exact string. Vector search returns clauses that look similar, because an embedding stores the general meaning, not the exact characters of a code.
 
-**Hybrid search** runs both and merges the results. **Reranking** then takes the top 20 to 50 merged results and reorders them with a slower, more accurate model. **Metadata filters** restrict the search to the right slice first, such as one product, one state or documents in force after a date.
+**Hybrid search** runs both searches and merges the two ranked lists. **Reranking** then takes the top 20 to 50 merged results and reorders them with a slower, more accurate model. **Metadata filters** limit both searches to the right slice of documents, such as one product, one state, the documents this user may see, and the wording in force on the date asked about.
 
 ```flow
-Query -> BM25 keyword search | top 40, filtered by product, state, in force
+Query -> BM25 keyword search | top 40, filtered by product, access, in force
 Query -> Vector search | top 40, same filters
 BM25 keyword search -> Fusion: reciprocal rank | top 40
 Vector search -> Fusion: reciprocal rank
@@ -118,41 +118,79 @@ This lesson follows an insurance company in Chennai whose agents ask detailed qu
 
 ## How it works
 
-**Keyword side.** Most systems use BM25, a formula that scores a passage higher when it contains the query's words, especially rare words, and does not over-reward long passages. Elasticsearch, OpenSearch and many vector databases offer it. PostgreSQL's built-in full-text search ranks with its own functions (`ts_rank`), not BM25; extensions add BM25.
+### The two searches
 
-**Vector side.** Embed the query and find the nearest chunk embeddings.
+**Keyword side.** Most systems use BM25, a formula that scores a passage higher when it contains the query's words, gives more weight to rare words, and does not over-reward long passages. Elasticsearch, OpenSearch and many vector databases offer it. PostgreSQL's built-in full-text search ranks with its own functions (`ts_rank`), not BM25; extensions add BM25.
 
-**Fusion.** The two scores are on different scales, so you cannot just add them. Two common fixes: normalise each to 0 to 1 and take a weighted sum (an "alpha" of 0.5 weights them equally), or use reciprocal rank fusion, which ignores raw scores and rewards items ranked high in either list. RRF is simple and hard to break, so it is a good default.
+A newer option for the keyword side is **learned sparse retrieval**, such as SPLADE. A model turns each passage into a weighted list of words, including related words that do not appear in the text, so "breakage" can also match "cracked". It still matches exact terms, but you must run a model to index the documents. Start with BM25 and try a sparse model only if your golden set shows BM25 missing paraphrases that vectors also miss.
 
-**Reranking.** An embedding model encodes query and passage separately, which is fast but loses detail. A **cross-encoder** reads them together and scores relevance directly. It is too slow to run on a million passages, but fine on 40. Retrieve wide with hybrid search, rerank, keep the top 5 for the prompt.
+**Vector side.** Embed the query and find the nearest chunk embeddings, as in the earlier lessons.
 
-**Filters.** Store fields such as `doc_type`, `state`, `effective_from` and `access_group` with every chunk. Apply them in the query so irrelevant or out-of-date documents never compete. Filters are also where per-user permissions are enforced, which a later lesson covers.
+### Fusion
 
-**Reciprocal rank fusion in one line.** Each passage gets a score of 1 divided by (60 plus its rank) from each list it appears in, and the scores are added. A passage ranked 1st by BM25 and 3rd by vectors scores about 1/61 + 1/63; one ranked 2nd by only one list scores 1/62. Passages that both methods like rise to the top, and nothing depends on raw score scales.
+The two searches give scores on different scales. A BM25 score might be 18, a cosine similarity 0.82. If you add them, the bigger number decides almost everything and the hybrid quietly behaves like keyword search alone. There are two common fixes.
 
-**Choosing settings:**
+**Reciprocal rank fusion (RRF)** ignores raw scores and uses only positions. Each list gives a passage 1 divided by (60 plus its rank), with ranks starting at 1, and the shares are added. A passage ranked 1st by BM25 and 3rd by vectors scores 1/61 + 1/63, about 0.0323. A passage ranked 2nd by only one list scores 1/62, about 0.0161. Passages that both methods like rise to the top. The 60 is the usual default: it keeps the gap between rank 1 and rank 2 small, so one list cannot dominate. RRF needs no tuning and cannot be broken by a change of score scale, so it is the right default.
 
-| Setting | Typical value | Raise it when |
+**Weighted fusion** normalises each list's scores to 0 to 1 and mixes them with a weight, often called alpha. It is useful when your golden set shows that one side should count more for some kinds of query, such as queries containing codes.
+
+### Reranking
+
+An embedding model encodes the query and the passage separately, then compares two vectors. This is fast but loses detail, such as whether "not covered" applies to the thing the user asked about. A **cross-encoder** reads the query and the passage together, as one input, and outputs a relevance score. It is far more accurate, but it must run once for every passage, so it is too slow for a million passages and fine for 40. Retrieve wide with hybrid search, rerank, and keep the top 3 to 8 for the prompt.
+
+**Choosing a reranker:**
+
+| Situation | A sensible start | Watch for |
 | --- | --- | --- |
-| Candidates from each search | 20 to 50 | The right passage is often just outside the list |
-| Candidates sent to the reranker | 20 to 50 | Recall at 50 is much higher than recall at 5 |
-| Passages kept for the prompt | 3 to 8 | Questions need several passages combined |
-| Weight in weighted fusion | 0.5 | Your golden set shows one side helping more |
+| English documents, no GPU | A small open cross-encoder, for example `cross-encoder/ms-marco-MiniLM-L6-v2` from sentence-transformers | Latency on CPU grows with candidates and passage length |
+| Hindi, Tamil or mixed-language documents | A multilingual open reranker, for example `BAAI/bge-reranker-v2-m3` | Larger and slower; test quality per language on your golden set |
+| No machines to host a model | A hosted rerank API, such as Cohere's | Per-search cost, data leaving your servers, model versions retired |
+| Few queries, hard judgement calls | A language model asked to order the passages | Highest latency and cost; output must be checked |
 
-Tune these on the golden set, not by feel, and record latency alongside recall each time.
+Reranker scores can also act as a **cut-off**. If even the best passage scores below a threshold you chose on the golden set, answer "I could not find this in the documents" instead of passing weak passages to the model. A threshold belongs to one model: when a provider swaps in a newer version, scores shift and the threshold must be retuned.
 
-**Hybrid search inside Postgres.** With full-text search and pgvector in one table, a single query can fuse both with reciprocal rank fusion:
+### Filters
+
+Store fields such as `product`, `state`, `access_group`, `effective_from` and `effective_to` with every chunk, and apply them inside both searches so out-of-scope documents never compete. Filters are also where per-user permissions are enforced, which a later lesson covers.
+
+**Filter on validity, not on start date.** A clause is in force on a date when it started on or before that date and has not ended: `effective_from` is on or before the date, and `effective_to` is empty or after it. A filter on `effective_from` alone keeps every version that ever started, including the superseded 2024 wording. A filter on "started after the 2026 revision" is wrong the other way: it drops clauses that were never revised and are still in force.
+
+**The filtered vector search trap.** HNSW is the most common approximate vector index: it walks a graph of near neighbours instead of checking every row, and `hnsw.ef_search` sets how many candidates it collects. In pgvector, the WHERE clause is applied after that scan. Its documentation gives the example: if a filter matches 10% of rows and `hnsw.ef_search` is at its default of 40, only about 4 rows come back on average. A small tenant, product or language can get almost nothing, and no error appears. Fixes in pgvector:
+
+- turn on iterative index scans (`SET hnsw.iterative_scan = relaxed_order`, available from pgvector 0.8.0), which keep scanning until enough rows pass the filter;
+- raise `hnsw.ef_search` for filtered queries;
+- build partial indexes when the filter column has only a few distinct values, or partition the table (for example by tenant) when it has many.
+
+Whatever the database, test a very selective filter and check that you still get the number of rows you asked for.
+
+### Choosing settings
+
+| Setting | Typical value | Raise it when | Lower it when |
+| --- | --- | --- | --- |
+| Candidates from each search | 20 to 50 | Recall at this depth keeps rising on the golden set | Recall has stopped rising |
+| Candidates sent to the reranker | 20 to 50 | The right passage often sits just beyond the cut | p95 reranker latency is over budget |
+| Passages kept for the prompt | 3 to 8 | Answers need several passages combined | The model gets distracted by extra passages |
+| Weight on keywords (alpha) | 0.5 | Code-heavy queries fail on the golden set | Paraphrase queries fail |
+
+Tune on one part of the golden set and report on a part you did not tune on, and record latency alongside recall each time.
+
+### Hybrid search inside Postgres
+
+With full-text search and pgvector in one table, one query can run both searches and fuse them with RRF. `$1` is the query text, `$2` its embedding, `$3` the user's access groups and `$4` the date asked about, computed in Asia/Kolkata by your application (do not rely on `current_date`, which follows the database session's time zone).
 
 ```sql
 WITH kw AS (
   SELECT id, row_number() OVER (ORDER BY ts_rank(tsv, q) DESC) AS r
-  FROM chunks, websearch_to_tsquery('english', $1) q
-  WHERE tsv @@ q AND access_group = ANY($3) AND effective_from <= current_date
+  FROM chunks, websearch_to_tsquery('simple', $1) q
+  WHERE tsv @@ q
+    AND access_group = ANY($3)
+    AND effective_from <= $4 AND (effective_to IS NULL OR effective_to > $4)
   ORDER BY ts_rank(tsv, q) DESC LIMIT 40
 ), vec AS (
   SELECT id, row_number() OVER (ORDER BY embedding <=> $2) AS r
   FROM chunks
-  WHERE access_group = ANY($3) AND effective_from <= current_date
+  WHERE access_group = ANY($3)
+    AND effective_from <= $4 AND (effective_to IS NULL OR effective_to > $4)
   ORDER BY embedding <=> $2 LIMIT 40
 )
 SELECT c.id, c.section, c.body,
@@ -164,68 +202,94 @@ WHERE kw.id IS NOT NULL OR vec.id IS NOT NULL
 ORDER BY score DESC LIMIT 30;
 ```
 
-`tsv` is a stored `tsvector` column built from the chunk text. The same permission and date filters apply to both sides, so nothing the user may not see is ever a candidate.
+One catch: `websearch_to_tsquery` requires every word to appear, and 'simple' keeps words such as "what" and "does", so a full question usually matches nothing. Have your application drop question words and join the key terms with `or`, so $1 becomes `clause or 7.3(b)`. `tsv` is a stored column, `to_tsvector('simple', body)`, with a GIN index. The query must use the same text configuration as the column. 'simple' does no stemming, so it is safe for Hindi, Tamil and mixed text; a corpus that is only English can use 'english' on both sides instead. The same permission and date filters sit on both sides, so nothing the user may not see, and nothing out of force, is ever a candidate.
 
-**Weighted fusion when one side matters more.** Normalise each list's scores to 0 to 1, then mix:
+### Weighted fusion when one side matters more
+
+Normalise each list's scores to 0 to 1, then mix, giving keywords more weight when the query looks like it contains an exact identifier:
 
 ```python
 import re
 
+EXACT = re.compile(
+    r"\b[A-Z]+-?\d{2,}\b"            # codes: E-4012, END-17
+    r"|\b[A-Z]{2,}/\d{4}-\d{2}/\d+"  # circulars: RBI/2025-26/41
+    r"|\b\d+\.\d+\([a-z]\)"          # clauses: 7.3(b)
+    r"|\b\d{6,}\b"                   # long numbers: policy or account numbers
+)
+
+def looks_exact(query):
+    return bool(EXACT.search(query))
+
 def minmax(scores):
     lo, hi = min(scores.values()), max(scores.values())
     return {k: (v - lo) / (hi - lo) if hi > lo else 1.0 for k, v in scores.items()}
-
-def looks_exact(query):
-    return bool(re.search(r"\b[A-Z]{2,}-?\d{2,}\b|\b\d{6,}\b", query))     # codes, long numbers
 
 def weighted(query, kw_scores, vec_scores):
     alpha = 0.7 if looks_exact(query) else 0.4                            # weight on keywords
     kw, vec = minmax(kw_scores), minmax(vec_scores)
     ids = set(kw) | set(vec)
     return sorted(ids, key=lambda i: alpha * kw.get(i, 0) + (1 - alpha) * vec.get(i, 0), reverse=True)
+
+assert looks_exact("error E-4012") and looks_exact("penalty under RBI/2025-26/41")
+assert looks_exact("What does clause 7.3(b) say?")
+assert not looks_exact("Is flood covered under HOME-PLUS after the 2026 revision?")
 ```
 
-Set the weights from your golden set: try 0.3, 0.5 and 0.7 on each query type and keep what wins.
+The regex is case-sensitive, so "e-4012" typed in lower case is missed; check how your users really type codes before deciding. Pick alpha from your golden set: try 0.3, 0.5 and 0.7 on each query type and keep what wins.
 
-**Indian-language text.** Keyword search splits words by spaces and may stem them for English only. For Hindi or Tamil, use a "simple" text configuration (no stemming), consider transliterated copies of key fields so "biryani" and "बिरयानी" both match, and lean more on a multilingual embedding model.
+### Indian-language text
 
-**Latency budget.** Two searches plus a reranker add up. Run the keyword and vector searches in parallel, cap candidates at what recall needs, and measure p95 latency for each stage. If the reranker is the slow part, try a smaller one or fewer candidates before dropping it.
+Keyword search splits text into words and may stem them (cut words to a root form) using English rules. For Hindi or Tamil, use a 'simple' configuration with no stemming. Consider storing transliterated copies of key fields so "biryani" and "बिरयानी" both match, and lean more on a multilingual embedding model and reranker.
+
+### Adding context to chunks
+
+A chunk such as "Revenue grew 3% over the last quarter" does not say which company or quarter it is about, so both searches struggle. **Contextual retrieval** asks a language model, once at indexing time, to write a short note placing each chunk in its document, and prepends it before embedding and before BM25 indexing. In Anthropic's own write-up (September 2024), notes of 50 to 100 tokens cut failed top-20 retrievals by 35% with embeddings alone, 49% with embeddings plus BM25, and 67% once reranking was added. These were their datasets, so measure on yours, and count the one-time indexing cost.
+
+### Measuring it
+
+Recall at k (the share of questions whose correct passage is in the top k) tells you whether the passage was found. It does not tell you where. **Mean reciprocal rank (MRR)** does: for each question take 1 divided by the rank of the first correct passage (0 if none is found), then average. Reranking 40 candidates leaves recall at 40 unchanged but can lift MRR, because it moves the right passage from rank 9 to rank 1. Report both.
+
+### Latency budget
+
+Two searches plus a reranker add up. Run the keyword and vector searches in parallel, cap candidates at what recall needs, and measure p95 latency (the time 95% of queries beat) for each stage. If the reranker is the slow part, try a smaller model or fewer candidates before dropping it.
 
 ## A worked example
 
 An insurance company in Chennai has 4,000 pages of policy wordings, endorsements and circulars. Agents ask questions such as "Is flood covered under HOME-PLUS for Chennai after the 2026 revision?"
 
-Your golden set has 60 questions with known source passages. You measure recall at 5 (the share of questions whose correct passage is in the top five):
+You build a golden set of 100 questions with known source passages and measure each set-up. The numbers below are illustrative, of the kind such a project produces, not measured results:
 
-- vector search alone: 68%
-- BM25 alone: 61%
-- hybrid with RRF: 79%
-- hybrid, then a cross-encoder reranker over the top 40: 88%
-- the same, filtered to `product = HOME-PLUS` and `effective_from` after the revision: 93%
+| Set-up | Recall at 5 | MRR | Added latency |
+| --- | --- | --- | --- |
+| Vector only | 68% | 0.52 | Baseline |
+| BM25 only | 61% | 0.47 | Lower than vector |
+| Hybrid with RRF | 79% | 0.60 | About 20 ms |
+| Hybrid plus reranker over 40 | 88% | 0.74 | About 180 ms |
+| Plus filters: product, and in force on the query date | 93% | 0.79 | None extra |
 
-Looking at failures shows why. Vector search missed questions naming endorsement codes like "END-17". BM25 missed paraphrases. The reranker fixed cases where the right passage was ranked eighth. The filter removed the superseded 2024 wording that had been outranking the current one.
+Reading the failed questions matters more than the totals, because each step fixed a different failure:
 
-Reranking added about 180 milliseconds per query. The client accepted that for a 9-point gain in recall, and you wrote both numbers in the eval report.
+- **Vector only** missed questions naming endorsement codes like "END-17" and clause numbers.
+- **BM25 only** missed paraphrases, such as "water entering the house" for a clause about inundation.
+- **RRF** recovered both kinds, but the right passage was often at rank 8 or 9, outside the top 5.
+- **The reranker** moved those passages into the top 5, which is why MRR rose more than any other step.
+- **The filter** removed the superseded 2024 HOME-PLUS wording, which had been outranking the 2026 one because the two are almost identical. The filter kept every clause in force on the query date, including clauses the 2026 revision did not touch. A filter on "started after the revision" would have dropped those and lost recall without any error.
 
-| Set-up | Recall at 5 | Added latency |
-| --- | --- | --- |
-| Vector only | 68% | Baseline |
-| BM25 only | 61% | Lower |
-| Hybrid with RRF | 79% | About 20 ms |
-| Hybrid plus reranker over 40 | 88% | About 180 ms |
-| Plus filters for product and effective date | 93% | No extra |
-
-Each step fixed a different kind of failure, which is why reading the failed questions mattered as much as the totals.
+Reranking added about 180 milliseconds per query. The client accepted that for 9 more questions in 100 with the right passage in the top 5, and you wrote both numbers in the eval report.
 
 ## Common mistakes
 
 - **Adding raw scores.** BM25 and cosine scores are on different scales; the larger one silently dominates. Normalise or use RRF.
 - **Reranking too few.** If the right passage is not in the candidate list, the reranker cannot rescue it. Retrieve 20 to 50, keep 3 to 8.
 - **No golden set.** Without measured recall you cannot tell whether hybrid search helped or just felt better.
+- **Tuning on the test questions.** Choosing alpha or candidate counts on the same questions you report makes the numbers look better than real use. Keep a held-out part.
 - **Filtering after retrieval.** Taking the top 5 and then dropping out-of-scope ones can leave you with nothing. Filter inside the search.
-- **Forgetting tokenisation for Indian text.** Keyword search on Tamil or Hindi needs an analyser that handles those scripts, or matches fail silently.
-- **English stemming on Indian-language text.** Use a simple configuration and multilingual embeddings.
+- **Trusting a filtered HNSW search.** A selective filter can return far fewer rows than asked for. Test it and use iterative scans, partial indexes or partitions.
+- **Filtering on start date only.** `effective_from` alone keeps superseded versions; also check `effective_to`.
+- **English stemming on Indian-language text.** Matches fail silently. Use a 'simple' configuration and multilingual embeddings and rerankers.
 - **Different filters on the keyword and vector sides**, so one side returns documents the other would exclude.
+- **Ignoring reranker latency on CPU.** A large multilingual reranker over 50 long passages can blow the latency budget. Measure p95 before shipping.
 
 ## When plain vector search is enough
 
@@ -233,14 +297,13 @@ Each step fixed a different kind of failure, which is why reading the failed que
 - **Small collections**, where the right passage is almost always near the top anyway.
 - **Tight latency budgets** where your golden set shows hybrid adds little.
 
-Test it: if recall at 5 barely moves with hybrid and reranking, keep the simpler system.
+Test it: if recall at 5 and MRR barely move with hybrid and reranking, keep the simpler system.
 
 ## From demo to production
 
-- **Apply the same filters to both searches**, inside the queries.
-- **Record recall and latency per query type** for every setting change.
-- **Log both candidate lists and the fused order** for debugging.
-- **Keep effective dates and current flags** on every chunk.
+- **Record recall, MRR and latency per query type** (codes, paraphrases, each language) for every setting change.
+- **Log both candidate lists, the fused order and reranker scores** so you can see which stage lost a passage.
+- **Pin the reranker version**, and retune any score cut-off when it changes.
 - **Retune weights** when the document mix or user questions change.
 
 ## Practice
@@ -248,10 +311,10 @@ Test it: if recall at 5 barely moves with hybrid and reranking, keep the simpler
 Read the Weaviate article on hybrid search and Pinecone's piece on rerankers.
 
 1. Take your RAG app from the earlier lesson and build a golden set of 30 questions, a third of them with exact codes, names or numbers.
-2. Measure recall at 5 for vector only, BM25 only (the `rank_bm25` package is enough), and both merged with RRF.
-3. Add a free cross-encoder reranker (for example a small model from the sentence-transformers library) over the top 30 and measure again, along with the added latency.
+2. Measure recall at 5 and MRR for vector only, BM25 only (the `rank_bm25` package is enough), and both merged with RRF.
+3. Add a free cross-encoder reranker (for example `cross-encoder/ms-marco-MiniLM-L6-v2` from the sentence-transformers library) over the top 30 and measure again, along with the added latency.
 4. Split your golden set into questions with codes or names and questions without, and report recall at 5 for each with vector only and with hybrid.
 
-For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers term-based and embedding retrieval, combining them, and reranking.
+For more depth, chapter 6 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers term-based and embedding retrieval, combining them, and reranking. Anthropic's article on contextual retrieval shows the same steps with measured results.
 
-**You are done when you can** show a table of recall and latency for the four set-ups and explain which you would ship and why.
+**You are done when you can** show a table of recall, MRR and latency for the four set-ups and explain which you would ship and why.

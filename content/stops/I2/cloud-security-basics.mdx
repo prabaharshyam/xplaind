@@ -3,7 +3,7 @@ id: cloud-security-basics
 level: I2
 theme: security
 title: "Cloud security basics"
-outcome: "Explain the shared responsibility model, find and fix the common cloud misconfigurations (public storage, over-broad IAM, exposed keys, open ports), turn on cloud logging and use a CSPM tool to keep an account hardened."
+outcome: "Explain the shared responsibility model, find and fix the common cloud misconfigurations (public storage, over-broad IAM, exposed keys, open ports, metadata credential theft), turn on cloud logging and use a CSPM tool to keep an account hardened."
 answer: "The cloud provider secures the cloud; you secure what you put in it. Many cloud breaches come from customer misconfigurations: public buckets, over-broad permissions and leaked keys."
 why_it_matters: "Almost every AI system runs in AWS, Azure or Google Cloud, and so do its training data, model files and API keys. One public bucket or leaked key can expose all of it. Cloud security is expected knowledge for any AI security engineer."
 hours: 3
@@ -31,7 +31,7 @@ flashcards:
   - q: "Why prefer roles and short-lived credentials to long-lived access keys?"
     a: "Long-lived keys get copied into code, laptops and CI logs and keep working when leaked. Roles and federation issue credentials that expire in minutes or hours."
   - q: "What should you do first if an access key is leaked on GitHub?"
-    a: "Deactivate and rotate the key immediately, then check cloud audit logs for anything it was used for. Deleting the commit is not enough; bots scan public repositories quickly."
+    a: "Deactivate the key at once, then search audit logs in every region for users, keys or servers it created. Deleting the commit is not enough; bots find keys within minutes."
   - q: "What are three first hardening steps for a new cloud account?"
     a: "Protect the root or owner account with strong MFA and stop using it day to day, turn on audit logging for all regions, and block public access to storage by default."
 exercise:
@@ -41,13 +41,13 @@ exercise:
     - q: "Under the shared responsibility model, whose failure is the public bucket?"
       a: "The customer's. AWS secures the S3 service; the bucket's access settings are the startup's configuration."
     - q: "What are the first three actions, in order?"
-      a: "Block public access on the bucket (and account-wide), deactivate and rotate the leaked key, then replace AdministratorAccess with a role that can only read and write that one bucket."
+      a: "Block public access on the bucket and account-wide, deactivate the leaked key and check what it did in every region, then replace AdministratorAccess with a role for that one bucket."
     - q: "Without CloudTrail, what can and cannot the team find out?"
-      a: "S3 server access logs, if enabled, might show who read the files. Without CloudTrail they cannot see who changed settings or used the leaked key. Turn it on for all regions now."
+      a: "CloudTrail event history still shows 90 days of management calls, such as what the leaked key did. Who downloaded files needs S3 server access logs, if enabled. Create a trail now."
     - q: "Which Indian obligations should they consider?"
-      a: "Student personal data was exposed, so DPDP Act breach duties may apply, and the incident may need reporting to CERT-In within 6 hours under its 2022 directions. Involve legal counsel."
+      a: "Report to CERT-In within 6 hours under its 2022 directions. The DPDP duty to tell users and the Data Protection Board is scheduled to apply from 13 May 2027. Involve legal counsel."
     - q: "How do they stop this happening again?"
-      a: "Run a CSPM such as Prowler or Security Hub weekly, enable GitHub secret scanning with push protection, use roles instead of long-lived keys, and alert on any bucket policy change."
+      a: "Run a CSPM such as Prowler or Security Hub continuously, require IMDSv2, use roles and OIDC instead of long-lived keys, turn on secret scanning with push protection, and set budget alerts."
 ask:
   - "What is the cloud shared responsibility model?"
   - "How do I find misconfigurations in my AWS account?"
@@ -70,7 +70,7 @@ When you move to the cloud, some security work moves to the provider and some st
 
 Where the line falls depends on the service type:
 
-| Layer | On-premises | IaaS (e.g. EC2, Azure VMs, Compute Engine) | PaaS (e.g. managed databases, App Service, Cloud Run) | SaaS (e.g. Microsoft 365, Google Workspace) |
+| Layer | On-premises | IaaS (for example EC2, Azure VMs, Compute Engine) | PaaS (for example managed databases, App Service, Cloud Run) | SaaS (for example Microsoft 365, Google Workspace) |
 | --- | --- | --- | --- | --- |
 | Physical data centre and hardware | You | Provider | Provider | Provider |
 | Network and virtualisation | You | Provider | Provider | Provider |
@@ -82,42 +82,96 @@ Where the line falls depends on the service type:
 
 The last two rows never move. Microsoft's guide on shared responsibility makes the same point: data, accounts, access management and endpoints stay yours in every model. That is why so many cloud security failures are **customer misconfigurations**, not provider breaches. The cloud did exactly what it was told to do; it was told the wrong thing.
 
-This lesson assumes you know the basics of one cloud (regions, compute, storage, identity) and focuses on keeping a cloud account safe, which matters doubly for AI systems: training data, model weights, vector databases and model API keys usually live in cloud storage and secret stores.
+A useful picture: a cloud account is one big API. Every action is an API call made by an **identity** (a person, an app or a pipeline) and allowed or refused by a **policy**. So cloud security comes down to three questions. Who can make calls? What are they allowed to do? Would you notice if they did something wrong?
+
+This lesson assumes you know the basics of one cloud (regions, compute, storage, identity). It matters doubly for AI systems, whose training data, model weights and API keys live in cloud storage and secret stores.
 
 ## How it works
 
-**The common misconfigurations.**
+### The common misconfigurations
 
-1. **Public storage.** An S3 bucket, Azure Blob container or Google Cloud Storage bucket readable by anyone on the internet. Attackers and researchers run scanners that look for exactly this. AWS now blocks public access by default on new S3 buckets, but older buckets, explicit policy changes and other providers' settings still cause leaks.
+1. **Public storage.** A bucket or Blob container readable by anyone on the internet. Scanners look for exactly this. AWS now blocks public access by default on new S3 buckets, but older buckets, explicit policy changes and other providers' settings still cause leaks.
 2. **Over-broad IAM.** Roles and users with far more permission than they need: AdministratorAccess on an app server, Owner on a whole Azure subscription or GCP project, wildcard policies. If that app is hacked, the attacker gets everything.
-3. **Exposed keys.** Long-lived access keys committed to GitHub, baked into Docker images, pasted in Slack or left in notebook files. Automated scanners watch public repositories for leaked keys, so assume a pushed key is found quickly.
+3. **Exposed keys.** Long-lived access keys committed to GitHub, baked into Docker images, pasted in Slack or left in notebook files. Attackers watch public repositories for keys: Palo Alto's Unit 42 found AWS keys on GitHub being picked up within about five minutes and used to start crypto-mining servers.
 4. **Open network ports.** Security groups or firewall rules allowing SSH (22), RDP (3389) or database ports (5432, 3306, 27017) from 0.0.0.0/0, the whole internet.
 5. **Unprotected root or owner account.** No MFA, shared password, used for daily work.
-6. **Logging off.** No audit trail, so nobody can tell what happened.
+6. **Logging off or short.** No audit trail you control, so nobody can tell what happened after the fact.
+7. **Metadata service open to SSRF.** Explained next, because it turns a small app bug into stolen cloud credentials.
 
-Here is the difference between an over-broad and a least-privilege IAM policy for an app that only needs to read and write one bucket:
+### Metadata credential theft (SSRF)
 
-```json
-{"Effect": "Allow", "Action": "*", "Resource": "*"}
+Every cloud VM can ask a local **instance metadata service** at 169.254.169.254 for facts about itself, including temporary credentials for its attached role. The danger is **server-side request forgery (SSRF)**: a bug where an attacker tricks your server into fetching a URL of their choice. AI apps that fetch URLs for users ("summarise this web page") are common targets. If the app fetches the metadata address for the attacker, it may hand back its own role credentials, which work from anywhere until they expire.
+
+```flow
+title: How SSRF steals role credentials
+Attacker -[URL pointing at 169.254.169.254]-> App that fetches URLs
+App that fetches URLs -[request from inside the VM]-> Metadata service
+Metadata service -[temporary role credentials]-> App that fetches URLs
+App that fetches URLs -[shows the response]-> Attacker
+Attacker -[uses the credentials]-> Your cloud account | limited only by the role's permissions
 ```
 
+Three fixes, used together:
+
+- **Require IMDSv2 on AWS.** Version 2 of the metadata service (November 2019) needs a session token from a separate PUT request first, which a simple GET-only SSRF cannot get. Set `HttpTokens` to `required` per instance or as the account default, after checking nothing still uses version 1.
+- **Keep the role narrow.** Stolen role credentials can do exactly what the role can do. A role limited to one bucket turns a disaster into a contained incident.
+- **Validate fetched URLs**: allow only `https` and refuse private and link-local addresses, including after redirects.
+
+Azure and Google Cloud require a special request header for metadata, which blocks the simplest SSRF, but narrow roles and URL checks still matter. A private subnet does not help: the request comes from inside the VM.
+
+### Reading an IAM policy
+
+Here is a complete AWS policy document that is far too broad:
+
 ```json
-{"Effect": "Allow",
- "Action": ["s3:GetObject", "s3:PutObject"],
- "Resource": "arn:aws:s3:::student-docs-prod/uploads/*"}
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow", "Action": "*", "Resource": "*"}
+  ]
+}
 ```
 
-The first lets the app, or anyone who steals its credentials, do anything in the account. The second limits the damage to one folder of one bucket.
+And a least-privilege policy for an app that only reads and writes files in one folder of one bucket:
 
-**Identity is the new perimeter.** In the cloud, everything is an API call made by an identity. So the most important controls are about identities:
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow",
+     "Action": ["s3:GetObject", "s3:PutObject"],
+     "Resource": "arn:aws:s3:::student-docs-prod/uploads/*"}
+  ]
+}
+```
+
+`Version` is the policy language version (always that date); `Statement` holds the rules. The first lets the app, or anyone who steals its credentials, do anything. The second limits the damage to one folder. When reading a policy, look for three warning signs: `*` in `Action`, `*` in `Resource`, and `iam:` actions (an identity that can change permissions can give itself everything).
+
+### Identity is the new perimeter
 
 - **MFA everywhere**, phishing-resistant for admins, and the root or owner account locked away.
 - **Single sign-on** for people, through your identity provider, instead of separate cloud users with passwords.
-- **Roles, not keys.** Apps on cloud compute use attached roles (AWS IAM roles, Azure managed identities, service accounts attached to Google Cloud resources), and CI pipelines use short-lived federation such as GitHub Actions OIDC, so there is no long-lived key to leak.
+- **Roles, not keys.** Apps on cloud compute use attached roles (AWS IAM roles, Azure managed identities, service accounts attached to Google Cloud resources), and CI pipelines use short-lived federation such as GitHub Actions OIDC, so there is no long-lived key to leak. In Kubernetes, give each workload its own identity (for example EKS Pod Identity, AKS Workload Identity, GKE Workload Identity) rather than letting every pod borrow the node's role.
 - **Least privilege**, reviewed regularly. Cloud providers offer tools that show which permissions were never used.
 - **Secrets in a secret manager** (AWS Secrets Manager, Azure Key Vault, Google Secret Manager), never in code.
 
-**Logging in the cloud.** Every major cloud has a **control-plane audit log** recording who did what through the API:
+### Encryption and keys
+
+Major clouds encrypt stored data by default (S3 has done so for new objects since January 2023). That protects against stolen disks, not against an attacker with valid credentials, because the service decrypts for anyone allowed to read. For sensitive data, use **customer-managed keys** in AWS KMS, Azure Key Vault or Google Cloud KMS. Reading the data then also needs permission to use the key, every use of the key is logged, and disabling the key cuts off access in one step. The cost is more setup, and if you delete a key, the data it protects is gone for good.
+
+### Cloud risks specific to AI systems
+
+| Risk | Example | Control |
+| --- | --- | --- |
+| Public notebook | A Jupyter or Vertex AI Workbench instance with a public IP, holding keys and training data | Private IP only, reached through SSO; no keys in notebook cells |
+| Model API key with no spending limit | A leaked model provider key runs up a large bill | Key in a secret manager, one key per app, spend limits and budget alerts |
+| Broad model permissions | Every role can invoke any model (for example `bedrock:InvokeModel` on `*`) or start fine-tuning jobs | Scope invoke rights to named models; few people can fine-tune; on Azure AI services, turn off key auth (`disableLocalAuth`) and use Entra ID |
+| Training data and model weights | A bucket of weights or data is shared too widely, or anyone can overwrite it | Least-privilege access, customer-managed keys, versioning and write alerts to catch tampering |
+| Exposed vector database | A self-hosted vector store on an open port with no authentication | Private network, authentication on; treat embeddings as sensitive as the text they came from |
+
+### Logging in the cloud
+
+Every major cloud has a **control-plane audit log** recording who did what through the API:
 
 | | AWS | Azure | Google Cloud |
 | --- | --- | --- | --- |
@@ -127,15 +181,21 @@ The first lets the app, or anyone who steals its credentials, do anything in the
 | Built-in threat detection | GuardDuty | Microsoft Defender for Cloud | Security Command Center |
 | Posture (CSPM) | Security Hub, AWS Config | Defender for Cloud | Security Command Center |
 
-Turn audit logging on for **all regions**, send it to a separate, locked-down account or project so an attacker cannot delete it, and forward it to your SIEM. Remember the CERT-In directions expect logs to be kept for 180 days within India.
+A gotcha on AWS: even with no trail set up, **CloudTrail event history** keeps the last 90 days of management events (settings changes, key creation) in each region. It does not include data events such as who downloaded a file, and it disappears after 90 days. So create a trail for all regions, send it to a separate, locked-down account or project so an attacker cannot delete it, and forward it to your SIEM. In India, the CERT-In directions of 2022 also expect logs to be kept for 180 days within India.
 
-**CSPM tools.** Cloud security posture management tools check your accounts continuously against hundreds of rules, often mapped to the CIS Benchmarks, and list what to fix: public buckets, unused admin users, missing MFA, unencrypted disks, open ports. The providers' own tools are listed above. **Prowler** is a free, open-source option that runs checks against AWS, Azure and Google Cloud from your laptop or a pipeline, and is a good way to learn what the checks look for.
+**Billing is a security signal too.** A sudden spend jump often means stolen credentials running crypto-miners or model calls. Set budget alerts on every account, including test accounts.
+
+### CSPM tools
+
+Cloud security posture management tools check your accounts continuously against hundreds of rules, often mapped to the CIS Benchmarks, and list what to fix: public buckets, unused admin users, missing MFA, unencrypted disks, open ports, IMDSv1 still allowed. **Prowler** is a free, open-source option that checks AWS, Azure and Google Cloud from your laptop or a pipeline, and is a good way to learn what the checks look for. If you build infrastructure as code (Terraform, CloudFormation, Bicep), scan the templates in CI too, with an open-source scanner such as Checkov, so a bad setting is caught before it is deployed.
+
+**How to rank findings.** Do not fix findings in the order listed. Rank by two things: can someone on the internet reach it, and how much data or power sits behind it? A database open to 0.0.0.0/0 holding customer data comes before a missing setting in an empty sandbox.
 
 ```flow
 New cloud account -> Lock root or owner | strong MFA, no daily use
 Lock root or owner -> SSO and least-privilege roles | no long-lived keys
 SSO and least-privilege roles -> Audit logs on in all regions | to a separate, locked account
-Audit logs on in all regions -> Guardrails | block public storage, deny risky regions
+Audit logs on in all regions -> Guardrails | block public storage, IMDSv2, budgets
 Guardrails -> CSPM scan | Prowler, Security Hub, Defender, SCC
 CSPM scan -> Critical findings?
 Critical findings? -[yes]-> Fix or accept with an owner and date
@@ -143,47 +203,55 @@ Fix or accept with an owner and date -> CSPM scan
 Critical findings? -[no]-> Alerts to SIEM | policy changes, new keys, public buckets
 ```
 
-**Basic hardening, per provider.** The ideas are the same; the names differ.
+### If a key leaks
 
-- **AWS**: MFA on root and remove root access keys; IAM Identity Center for people; S3 Block Public Access at account level; CloudTrail in all regions; GuardDuty on; Security Hub with the AWS Foundational Security Best Practices standard; service control policies to deny turning off logging.
-- **Azure**: Conditional Access with MFA for all users; few people with Owner; Privileged Identity Management for just-in-time admin; disable anonymous Blob access; Defender for Cloud on; Activity Log to Log Analytics; Azure Policy to block risky settings.
-- **Google Cloud**: Organisation policies such as "domain restricted sharing" and "enforce public access prevention"; avoid the basic Owner and Editor roles; prefer attached service accounts over downloaded keys; Security Command Center on; check which Data Access audit logs you need.
+1. **Deactivate the key at once**, then create a new one for whoever needs it. Deleting the commit is not enough; assume the key was copied within minutes.
+2. **Search the audit logs in every region** for what the key did: new instances, new users, new access keys, changed policies. Attackers often start servers in regions you never use, hoping you only look at your own.
+3. **Remove what the attacker created**, especially new users and keys, which are their way back in.
+4. **Check the bill, set budget alerts**, and decide with legal counsel what must be reported.
+
+### Basic hardening, per provider
+
+- **AWS**: MFA on root and no root access keys; IAM Identity Center for people; S3 Block Public Access account-wide; IMDSv2 as the account default; CloudTrail in all regions; GuardDuty and Security Hub on; service control policies that deny turning off logging.
+- **Azure**: Conditional Access with MFA for all users; few Owners; Privileged Identity Management for just-in-time admin; no anonymous Blob access; Defender for Cloud on; Azure Policy to block risky settings.
+- **Google Cloud**: organisation policies such as "enforce public access prevention"; avoid the basic Owner and Editor roles; attached service accounts, not downloaded keys; Security Command Center on.
 
 Pick an Indian region (AWS Mumbai or Hyderabad, Azure Central India, Google Cloud Mumbai or Delhi) when clients or regulators expect data to stay in India.
 
 ## A worked example
 
-A Jaipur edtech startup stores student ID scans and marksheets in an S3 bucket in the Mumbai region. A security researcher emails: the bucket is publicly listable. Investigating, the team finds the app's EC2 role has AdministratorAccess, a developer's access key is in a public GitHub repository, and CloudTrail was never enabled.
+A Jaipur edtech startup stores student ID scans and marksheets in an S3 bucket in the Mumbai region. A security researcher emails: the bucket is publicly listable. Investigating, the team finds the app's EC2 role has AdministratorAccess, a developer's access key is in a public GitHub repository, and no CloudTrail trail was ever created.
 
-**Hour 1: contain.** They turn on S3 Block Public Access for the bucket and the whole account, deactivate and rotate the leaked key, and enable CloudTrail in all regions. They follow their incident response playbook: preserve the S3 server access logs that exist, assess whether this is reportable to CERT-In within 6 hours, and bring in legal counsel on DPDP duties.
+**Hour 1: contain.** They turn on S3 Block Public Access for the bucket and the whole account, deactivate the leaked key and issue a new one, and create a CloudTrail trail for all regions. Then they search CloudTrail event history, which exists even without a trail, in every region for the leaked key's calls. In this example they find a new IAM user in a region they never use, delete it and set a budget alert. Event history cannot show who downloaded files, so they preserve the S3 server access logs that exist. CERT-In's 2022 directions require reporting a data breach within 6 hours of noticing it, so they report and bring in legal counsel. The DPDP Act's duty to tell affected users and the Data Protection Board is scheduled to apply from 13 May 2027; they follow it now anyway as good practice.
 
-**Week 1: fix.** They replace AdministratorAccess with a role scoped to one bucket prefix, move the GitHub Actions deploy to OIDC with no stored keys, and turn on GitHub secret scanning with push protection.
+**Week 1: fix.** They replace AdministratorAccess with a role scoped to one bucket prefix, require IMDSv2 on the instance (the app fetches profile photos from user-given URLs, a classic SSRF path), move the GitHub Actions deploy to OIDC with no stored keys, and turn on GitHub secret scanning with push protection.
 
-**Week 2: keep it fixed.** They run Prowler and get 140 findings. They fix the 12 critical and high ones first, accept a few low ones with an owner and review date, enable GuardDuty, and add SIEM alerts for bucket policy changes, new access keys and CloudTrail being stopped.
+**Week 2: keep it fixed.** They run Prowler. Suppose it reports 140 findings: they fix the critical and high ones first, ranked by reachability and data, accept a few low ones with an owner and review date, enable GuardDuty, and alert on bucket policy changes, new access keys and CloudTrail being stopped.
 
 | Issue | Shared responsibility: whose? | Fix | Ongoing check |
 | --- | --- | --- | --- |
 | Public bucket of student documents | Customer | Block Public Access, account-wide | CSPM rule; alert on policy change |
-| AdministratorAccess on app role | Customer | Scoped role for one bucket prefix | Unused-permission review each quarter |
-| Access key in public GitHub repo | Customer | Rotate key; OIDC for CI; no long-lived keys | Secret scanning with push protection |
-| No audit logs | Customer | CloudTrail all regions to a locked account | Alert if logging stops |
-| S3 service availability and encryption at rest | Provider runs the service; customer chooses settings | Default encryption on | CSPM rule |
+| AdministratorAccess on app role | Customer | Scoped role for one bucket prefix; IMDSv2 required | Unused-permission review each quarter |
+| Access key in public GitHub repo | Customer | Deactivate; check every region; OIDC for CI | Secret scanning with push protection; budget alerts |
+| No trail of its own | Customer | CloudTrail all regions to a locked account | Alert if logging stops |
+| S3 service availability and encryption at rest | Provider runs the service; customer chooses settings | Default encryption on; customer-managed key for ID scans | CSPM rule |
 
 ## Common mistakes
 
 - **Assuming the provider handles security.** It secures the platform, not your settings.
 - **"Just for testing" public buckets.** Test data is often real data, and test buckets are rarely made private again.
-- **Admin roles to make an error go away.** Find the one permission needed instead.
-- **Long-lived keys in CI and laptops.** Use roles and OIDC federation.
-- **Logs in the same account they protect.** An attacker with admin rights deletes them. Ship them elsewhere.
+- **Admin roles to make an error go away.** Read the error, find the one missing permission and add only that.
+- **Checking only your home region after a leak.** Attackers launch resources wherever you are not looking.
+- **Thinking a private subnet stops SSRF.** The request comes from your own server; require IMDSv2 and keep roles narrow.
 - **Running a CSPM once.** Posture drifts every week. Scan continuously and alert on changes.
 - **Fixing findings in the console only.** If you use infrastructure as code, fix the template too, or the next deploy undoes your fix.
 
 ## Practice
 
-1. Read the AWS shared responsibility page and Microsoft's shared responsibility table. Fill in the table above for one managed AI service you know.
-2. In a free-tier account you own, create a bucket, try to make it public and see which guardrails stop you. Then turn on CloudTrail or the equivalent audit log.
-3. Run Prowler against that account (never against an account you do not own) and pick the three most serious findings. Write down why each matters and how to fix it.
-4. Write a least-privilege policy for an app that only reads from one storage bucket and writes to one queue.
+1. Read the AWS and Microsoft shared responsibility pages. Fill in the layer table above for one managed AI service you know.
+2. In a free-tier account you own, create a bucket, try to make it public and see which guardrails stop you. Then create an audit trail and a budget alert.
+3. Launch a small VM, check whether IMDSv1 is allowed, and switch it to IMDSv2 required.
+4. Run Prowler against that account (never against an account you do not own) and pick the three most serious findings. Write down why each matters and how to fix it.
+5. Write a least-privilege policy for an app that only reads from one storage bucket and writes to one queue.
 
-**You are done when you can** explain who secures what for IaaS, PaaS and SaaS, spot the common misconfigurations in a real account, name the audit log and CSPM tool on each major cloud, and harden a new account step by step.
+**You are done when you can** explain who secures what for IaaS, PaaS and SaaS, spot an over-broad IAM policy, explain how SSRF steals role credentials and how to stop it, name each cloud's audit log and CSPM tool, and handle a leaked key.

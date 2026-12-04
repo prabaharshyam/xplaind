@@ -15,7 +15,7 @@ format: deep
 key_terms: [caching, cdn, cache-invalidation]
 check:
   type: project
-  brief: "Add a Redis (or an in-memory dict) cache in front of a slow function in a small Python API, such as one that sleeps 500 ms to mimic a database. Use cache-aside with a 60-second expiry, log hits and misses, and measure response times for 100 requests before and after. Share a link to your code and results."
+  brief: "Add a Redis (or an in-memory dict) cache in front of a slow function in a small Python API, such as one that sleeps 500 ms to mimic a database. Use cache-aside with a 60-second expiry plus random jitter, delete the key when the data is updated, and log hits and misses. Measure the hit ratio and p95 response time for 100 requests before and after. Share a link to your code and results."
 flashcards:
   - q: "What is a cache hit and a cache miss?"
     a: "A hit is when the data is already in the cache. A miss is when it is not, so it must be fetched from the slower source."
@@ -26,9 +26,9 @@ flashcards:
   - q: "What does a CDN do?"
     a: "Keeps copies of files on servers in many cities, so users download from a nearby server instead of your origin."
   - q: "What is cache invalidation?"
-    a: "Removing or refreshing cached data when the original changes, so users do not see stale values."
+    a: "Making cached data correct after the original changes. The safe default is to write the database, then delete the key, so the next read loads the fresh value."
   - q: "What is a cache stampede?"
-    a: "When a popular item expires and many requests miss at once, all hitting the database together."
+    a: "When a popular item expires and many requests miss at once, all hitting the database together. Prevent it with a rebuild lock, such as Redis SET NX, and random jitter on TTLs."
   - q: "What should rarely be cached, or only briefly?"
     a: "Data that must be exact right now, such as account balances, seat availability at checkout, or anything private shared across users."
 exercise:
@@ -120,6 +120,7 @@ ask:
   - "What is the difference between Redis and a CDN?"
   - "How do I stop a cache stampede?"
   - "When should I clear the cache instead of waiting for it to expire?"
+  - "Is a semantic cache safe for my chatbot?"
 explain_in_interview:
   answer: "A cache keeps a copy of data somewhere faster or closer, so repeat requests skip slow work. A CDN is a cache for files on servers in many cities near users. The common app pattern is cache-aside: check the cache, on a miss read the database, store the result with a TTL and return it. For example, an e-commerce site in Patna serves product images from a nearby CDN edge and caches product API results in Redis. The hard part is invalidation: short TTLs keep data fresh but cause more misses, and long TTLs risk serving stale prices or stock."
   follow_up: "What is a cache stampede and how do you prevent it?"
@@ -131,7 +132,7 @@ reviewed_on: 2026-11-09
 
 ## What it is
 
-A **cache** keeps a copy of data somewhere faster or closer than where it normally lives, so repeat requests are answered quickly without redoing the work. Reading from memory takes microseconds; a database query may take milliseconds; a request across the world takes hundreds of milliseconds.
+A **cache** keeps a copy of data somewhere faster or closer than where it normally lives, so repeat requests are answered without redoing slow work. Reading from memory takes well under a microsecond; a database query may take milliseconds; a request to a server on another continent takes hundreds of milliseconds.
 
 Caches exist at many layers:
 
@@ -139,6 +140,8 @@ Caches exist at many layers:
 - a **CDN** (content delivery network) keeps files on servers in many cities;
 - an **application cache** such as Redis keeps results of expensive queries or API calls;
 - the **database** keeps hot pages in its own memory.
+
+Caching works because real traffic is skewed. A few items (today's answer key, the top ten products, the home page) get most of the requests, so a small cache holding just those items answers most of them. The price you pay is **staleness**: a copy can be out of date. Every caching decision is a trade between speed and how wrong you can afford to be, and for how long.
 
 ```flow
 User in Patna -[1. an image]-> CDN edge in Kolkata
@@ -151,25 +154,78 @@ Redis cache -[miss]-> Database | the result is stored in Redis with a TTL
 
 ## How it works
 
-**Cache-aside** is the most common pattern for application caches. On each read, the app checks the cache first. On a hit it returns the cached value. On a miss it reads the database, stores the result in the cache with an expiry, and returns it. Writes go to the database, and the app then deletes or updates the cached copy.
+### Cache-aside: the default pattern
 
-Every cached item needs a **TTL** (time to live). Short TTLs keep data fresher but cause more misses; long TTLs are faster but risk serving stale data. Choose per type of data, based on how often it changes and how much staleness costs.
+**Cache-aside** (also called lazy loading) is the most common pattern for application caches. On a read, the app checks the cache first. On a **hit** it returns the cached value. On a **miss** it reads the database, stores the result in the cache with an expiry, and returns it. The cache only ever holds data someone has asked for, and if the cache goes down the app still works, just more slowly.
 
-**Cache invalidation**, keeping cached data correct after the source changes, is the hard part. Options are: let items expire on their TTL; delete the key whenever the data is written; or version keys, such as `price:v42`, so new data uses a new key. For files on a CDN, the usual trick is to put a content hash in the file name, such as `app.3f9a1c.js`, so a changed file is a new URL and old copies never need clearing.
+Every cached item needs a **TTL** (time to live): how many seconds it may stay before it expires. Short TTLs keep data fresher but cause more misses; long TTLs are faster but risk serving stale data. Choose per type of data, from two questions: how often does it change, and what does a stale copy cost? A stale blog post costs nothing; a stale price costs money and trust.
 
-When a very popular key expires, thousands of requests can miss at once and all hit the database: a **cache stampede**. Fixes include letting only one request refresh the key while others wait or get the old value, adding small random jitter to TTLs, and refreshing hot keys before they expire.
+Here is cache-aside with Redis and the `redis-py` library, including the two protections that production code needs: TTL **jitter** and a **rebuild lock**.
 
-**CDNs** such as Cloudflare, Akamai, Amazon CloudFront and Google Cloud CDN have servers across India and the world. They serve images, video, scripts and even whole cacheable pages from near the user, which cuts load time and offloads your origin servers. Video platforms rely on them completely.
+```python
+import json, random, time
+import redis
 
-| What | Where to cache | Typical TTL | Watch out for |
-|---|---|---|---|
-| Images, video, JS and CSS | CDN and browser | days to a year, with hashed names | old files if names do not change |
-| Public pages, such as published results | CDN | minutes | clearing on updates |
-| Expensive query results | Redis | seconds to minutes | stale values, stampedes |
-| User sessions | Redis | hours | security; never share across users |
-| Balances, live inventory at checkout | do not cache, or very briefly | seconds at most | wrong numbers cost money |
+r = redis.Redis(decode_responses=True)
+TTL = 300          # 5 minutes
+LOCK_SECONDS = 10  # longest a rebuild may take
 
-**Try it in your browser.** Simulate a small cache and watch the hit rate change with its size.
+def get_answer_key(exam_id, load_from_db):
+    key = f"answer-key:{exam_id}"
+    cached = r.get(key)
+    if cached is not None:
+        return json.loads(cached)                          # hit
+    lock = f"lock:{key}"
+    if r.set(lock, "1", nx=True, ex=LOCK_SECONDS):         # miss: only one request rebuilds
+        try:
+            value = load_from_db(exam_id)
+            r.set(key, json.dumps(value), ex=TTL + random.randint(0, 60))  # TTL plus jitter
+            return value
+        finally:
+            r.delete(lock)
+    for _ in range(20):                                    # someone else is rebuilding
+        time.sleep(0.05)
+        cached = r.get(key)
+        if cached is not None:
+            return json.loads(cached)
+    return load_from_db(exam_id)                           # waited 1 s: fall back to the database
+
+def update_answer_key(exam_id, value, save_to_db):
+    save_to_db(exam_id, value)
+    r.delete(f"answer-key:{exam_id}")                      # delete, do not overwrite
+```
+
+How the pieces work:
+
+- `set(..., nx=True, ex=10)` writes the lock only if it does not exist yet, and Redis does this in one atomic step. Exactly one request wins; the rest wait and re-read. The `ex` on the lock means a crashed worker cannot hold it forever.
+- `random.randint(0, 60)` spreads expiry times. Without it, thousands of keys written in the same second all expire in the same second.
+- The waiting requests give up after about one second and read the database. A cache must never make the app less available than having no cache.
+
+In a test with 50 threads asking for the same missing key at once, this code made one database read instead of 50. One gotcha: if a rebuild takes longer than `LOCK_SECONDS`, the lock expires, a second worker takes it, and the first worker's `delete` then removes the second worker's lock. Set the lock time well above your slowest rebuild, or store a random token in the lock and delete it only if it still matches.
+
+### Invalidation: keeping copies correct
+
+**Cache invalidation** means making cached data correct again after the source changes. The options:
+
+1. **Let it expire.** Fine when a few minutes of staleness is harmless.
+2. **Delete the key after the database write.** The next read misses and loads the fresh value. This is the safer default.
+3. **Version the key**, such as `price:v42`. New data goes under a new key, and old keys simply expire.
+4. For CDN files, **put a content hash in the file name**, such as `app.3f9a1c.js`. A changed file is a new URL, so old copies never need clearing.
+
+Why delete rather than update the cached value? Two writes can race. Request A writes ₹245 to the database, request B writes ₹255, then B updates the cache, then A (which was slower) updates the cache with ₹245. The database says ₹255 but the cache says ₹245 until the TTL runs out. Deleting has no such ordering problem in the common case, because the next reader always loads whatever the database holds now. The TTL stays as a safety net for the rare race that remains.
+
+Two other write patterns appear in interviews:
+
+- **Write-through**: every write goes to the cache and the database together, so the cache is always warm. The cost is slower writes and caching data that nobody may read.
+- **Write-behind** (write-back): writes go to the cache and are saved to the database later in batches. Writes are very fast, but if the cache dies before the flush, those writes are lost. Use it only for data you can afford to lose, such as view counters.
+
+### Stampedes and eviction
+
+When a very popular key expires, thousands of requests can miss at once and all hit the database: a **cache stampede**. The fixes are the ones in the code above, a rebuild lock and jittered TTLs, plus refreshing very hot keys a little before they expire.
+
+A cache has limited memory, so something must decide what to throw out when it is full: the **eviction policy**. **LRU** (least recently used) drops the item untouched for longest; **LFU** (least frequently used) drops the item used least often. In Redis you set a memory limit with `maxmemory` and a policy with `maxmemory-policy`. The default policy in self-hosted Redis, `noeviction`, makes writes fail with an error once memory is full, which surprises many teams. For a pure cache, `allkeys-lru` or `allkeys-lfu` is the usual choice. If the same Redis also stores data you must not lose, such as sessions, use a `volatile-` policy, which only evicts keys that have a TTL, or better, keep the cache in a separate Redis.
+
+**Try it in your browser.** This simulation sends 5,000 requests with skewed popularity to an LRU cache of different sizes.
 
 ```python
 from collections import OrderedDict
@@ -187,43 +243,115 @@ def hit_rate(capacity, requests):
 
 random.seed(1)
 popular = [f"page-{int(random.paretovariate(1.2))}" for _ in range(5000)]   # a few pages get most traffic
+print("different pages requested:", len(set(popular)))
 for size in (5, 20, 100):
     print(f"cache of {size:>3}: {hit_rate(size, popular):.0%} hits")
 ```
 
+It prints 83 different pages, and hit rates of 80%, 96% and 98%. A cache holding only 5 of 83 pages answers four requests in five, because those 5 pages are the popular ones. Going from 20 slots to 100 (enough for every page) adds just two points. That is the usual shape: the first small slice of memory buys most of the benefit.
+
+### CDNs and HTTP caching headers
+
+**CDNs** such as Cloudflare, Akamai, Amazon CloudFront and Google Cloud CDN run servers across India and the world. They serve images, video, scripts and even whole public pages from near the user, which cuts load time and takes most of the traffic off your **origin** (your own servers or storage). Video platforms depend on them.
+
+You control what browsers and CDNs cache with HTTP response headers, not with code on the CDN:
+
+| Header | What it does | Typical use |
+|---|---|---|
+| `Cache-Control: max-age=N` | Anyone may reuse the response for N seconds | static files, public pages |
+| `Cache-Control: s-maxage=N` | Overrides max-age for shared caches such as CDNs only | short browser cache, longer CDN cache |
+| `Cache-Control: private` | Only the user's own browser may store it; CDNs must not | a logged-in user's page |
+| `Cache-Control: no-store` | Nobody may store it at all | balances, payment pages, personal data |
+| `stale-while-revalidate=N` | Serve the old copy for up to N seconds while fetching a new one in the background | pages where a few seconds of staleness is fine |
+| `ETag` with `If-None-Match` | The browser asks "has this changed?"; the server replies 304 Not Modified with no body if not | larger files and API responses that change rarely |
+
+`no-cache`, despite its name, does not mean "do not store". It means "store, but check with the server before each reuse". Use `no-store` when you mean never store.
+
+Two example responses. A hashed JavaScript file, which never changes at that URL:
+
+```text
+Cache-Control: public, max-age=31536000, immutable
+```
+
+A user's own score from an API, which must never sit in a shared cache:
+
+```text
+Cache-Control: private, no-store
+```
+
+When something cached on a CDN must change before its TTL, you **purge** it through the CDN's dashboard or API. Purges can take time to reach every edge and are rate-limited by most CDNs, so treat them as an emergency tool. Hashed file names and short TTLs on HTML are the everyday tools.
+
+### Caching in AI apps
+
+AI apps have their own caches, because model calls are slow (seconds) and paid per token:
+
+- **Exact-match response cache.** Hash the full prompt plus model name and settings, and store the answer in Redis. Safe and simple, but it only helps when the same question is asked word for word, such as a fixed "summarise this policy" button.
+- **Provider prompt caching.** The model provider reuses its processed form of a long, unchanging start of your prompt (instructions, a long document), so repeat calls are cheaper and start answering sooner. The model still writes a fresh answer. The Caching and speed lesson covers the prices and lifetimes.
+- **Embedding cache.** Store the embedding of each chunk keyed by a hash of its text and the embedding model name, so re-indexing unchanged documents costs nothing.
+- **Semantic cache.** Embed the question and return a stored answer if a past question is similar enough. This is the risky one. "What is the fee for JEE Main?" and "What is the fee for JEE Advanced?" look almost identical to an embedding model but need different answers.
+
+Rule: use a semantic cache only with a high similarity threshold that you have tested on real question pairs, and include the user or tenant in the key whenever the answer depends on their data. Never let one company's or one user's cached answer reach another.
+
+### Choosing what to cache
+
+| What | Where to cache | Typical TTL | Watch out for |
+|---|---|---|---|
+| Images, video, JS and CSS | CDN and browser | up to a year, with hashed names | old files if names do not change |
+| Public pages, such as published results | CDN | minutes | clearing on updates |
+| Expensive query results | Redis | seconds to minutes | stale values, stampedes |
+| User sessions | Redis | hours | never in a shared page cache; do not let eviction drop them |
+| Balances, live inventory at checkout | do not cache | none | wrong numbers cost money |
+| Identical LLM prompts | Redis | hours to days | include model and settings in the key |
+
+### Measuring a cache
+
+A cache you do not measure is a guess. Track three numbers:
+
+- **Hit ratio**: hits divided by all lookups. Redis reports `keyspace_hits` and `keyspace_misses` in `INFO stats`; CDNs show a cache hit ratio in their dashboards and logs.
+- **Tail latency**, such as p95: the time within which 95% of requests finish. Averages hide the slow misses that users actually notice.
+- **Load on the origin**: database CPU and queries per second, and origin bandwidth for a CDN.
+
+A falling hit ratio after a release often means a key now includes something that varies per request, such as a timestamp or session ID, so nothing is ever reused.
+
 ## A worked example
 
-Rohan works at an online test-prep company in Delhi. When the JEE answer key is released, lakhs of students open the same pages within minutes, and the site used to slow to a crawl.
+Rohan works at an online test-prep company in Delhi. When the JEE answer key is released, lakhs of students open the same pages within minutes, and the site used to slow to a crawl. The numbers below are illustrative, to show what to measure; they are not from a real company.
 
-He measured first. The answer-key PDF and images made up most of the bytes; the "my score" API made most of the database queries.
+**He measured first.** From the CDN and server logs, the answer-key PDF and images made up most of the bytes served. From the database's slow-query log, the "answer key" API made most of the queries. Before any change, on release day, p95 page time was about 9 seconds and database CPU sat at 100%.
 
-**Static files to a CDN.** He moved the PDF, images and front-end files to object storage behind a CDN, with content-hashed names and a one-year browser cache. Students in Guwahati and Kochi now downloaded from nearby edge servers. Origin bandwidth dropped by over 90%.
+**Static files to a CDN.** He moved the PDF, images and front-end files to object storage behind a CDN. Front-end files got content-hashed names and `max-age=31536000, immutable`. The PDF kept its fixed name, so it got a 5-minute CDN TTL and he purged it whenever the board issued a corrected key. Students in Guwahati and Kochi now downloaded from nearby edge servers. The CDN dashboard showed a 95% byte hit ratio, so origin bandwidth for those files fell to about a twentieth.
 
-**Hot queries to Redis.** The page listing all questions with correct options was the same for every student. He cached it in Redis with a 5-minute TTL using cache-aside. When the board corrected a disputed answer, an admin action deleted the key so the fix appeared at once rather than in 5 minutes.
+**Hot queries to Redis.** The page listing every question with its correct option was the same for every student, so he cached it with cache-aside and a 5-minute TTL, using code like the example above. When the board corrected a disputed answer, the admin action saved the change and deleted the key, so the fix appeared at once rather than up to 5 minutes later.
 
-**Stampede protection.** At exactly 10 a.m. the cached list expired while 20,000 students refreshed, and the database spiked. Rohan added a lock so one request rebuilt the key while others received the previous value for a second or two, plus random jitter on TTLs.
+**Stampede protection.** In a load test he made the key expire while 20,000 simulated students refreshed, and the database spiked. Adding the rebuild lock meant one request reloaded the list while the others waited a fraction of a second and then read the new copy. TTL jitter stopped related keys from expiring together.
 
-**What he did not cache.** Each student's calculated score was computed from their own responses and stored per user; it was never put in a shared page cache, so no student could ever see another's score.
+**What he did not cache.** Each student's score came from their own responses. The API sent `Cache-Control: private, no-store` and the score never went into a shared cache, so no student could see another's.
 
-On the next release day, page loads stayed under a second at peak, and the database never went above half its capacity.
+On the next release day, Redis showed a 99% hit ratio on the answer-key list, p95 page time stayed under one second, and database CPU stayed below 50%.
 
 ## Common mistakes
 
-**Caching without a TTL.** Data then stays wrong forever after a change. Always set an expiry, even a long one.
+**Caching without a TTL.** Data then stays wrong forever after a missed invalidation. Always set an expiry, even a long one.
 
-**Caching private data in a shared cache.** A page cached for one logged-in user can be served to another. Keep personal data out of shared caches, or key it by user.
+**Caching private data in a shared cache.** A page cached for one logged-in user can be served to another. Send `private` or `no-store` for personal responses, and key any server-side cache by user.
 
-**Forgetting invalidation on writes.** Updating the database but not the cache shows the old value until expiry. Delete the key on write for data where freshness matters.
+**Updating the cache instead of deleting it on writes.** Racing writes can leave an old value in the cache. Write the database, then delete the key.
 
 **Caching data that must be exact.** Seat counts at checkout, balances and stock levels should come from the source of truth at the moment it matters.
 
-**Ignoring stampedes.** A hot key expiring under load can take down the database. Use locks, early refresh or jittered TTLs.
+**Ignoring stampedes.** A hot key expiring under load can take down the database. Use a rebuild lock, jittered TTLs or early refresh.
 
-**Caching before measuring.** Cache what is slow and often read. Caching rarely used data only adds complexity.
+**Leaving Redis on `noeviction`.** When memory fills, writes start failing. Set `maxmemory` and an `allkeys-` policy for a cache.
+
+**Using `no-cache` when you mean `no-store`.** `no-cache` still lets the response be stored.
+
+**A semantic cache with a loose threshold.** Similar-looking questions get each other's answers, and users get confidently wrong replies.
+
+**Caching before measuring.** Cache what is slow and read often, and check the hit ratio afterwards. Caching rarely used data only adds complexity.
 
 ## Practice
 
 1. Watch the video lessons in the Watch & learn panel on how CDNs work and how caching comes up in interviews.
-2. Do the exercise above.
+2. Do the exercise above, and the "Write the code" task.
 3. Do the project check: cache-aside in front of a slow function, with hit and miss logs and timings.
-4. Open your browser's developer tools on a big site and look for cached responses and CDN headers.
+4. Open your browser's developer tools on a big Indian site, open the Network tab and reload. For a JavaScript file and for an API call, read the `Cache-Control` and `ETag` headers, and any CDN header that says HIT or MISS, such as `cf-cache-status` or `x-cache`. Explain why each choice fits that response.

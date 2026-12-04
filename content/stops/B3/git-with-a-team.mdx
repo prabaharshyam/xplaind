@@ -20,32 +20,32 @@ check:
 flashcards:
   - q: "What is the team routine for changing shared code with Git?"
     a: "Create a branch, make small commits, push and open a pull request, get a review and passing checks, fix what is flagged, then merge."
-  - q: "What is a branch?"
-    a: "A cheap label pointing at a commit, used to work on one change without touching the shared main branch."
+  - q: "What is a semantic conflict?"
+    a: "Two changes that merge with no conflict markers but break together, such as a new call to a function a teammate renamed. Only tests catch it."
   - q: "What makes a good commit message?"
     a: "It says what changed and why, in one line, often with a ticket id, such as 'MD-214: retry market data calls on 429 and 503'."
   - q: "What should a pull request description include?"
-    a: "What changed, why, how you tested it, and anything risky, plus a link to the ticket and screenshots for visible changes."
+    a: "What changed, why, how you tested it, and anything risky, plus the ticket link and screenshots for visible changes. Review your own diff before asking anyone else."
   - q: "Why keep pull requests small?"
     a: "Reviewers read small changes carefully. Huge ones get skimmed, and bugs slip through."
-  - q: "What is a merge conflict?"
-    a: "When two branches change the same lines, Git cannot pick a result and marks both versions in the file for a person to decide."
   - q: "How do you resolve a merge conflict?"
-    a: "Edit the file to the correct final version using both sides, remove the conflict markers, run the tests, then add and commit."
+    a: "Read both sides (in a merge HEAD is yours; in a rebase HEAD is main), write the correct final version, remove the markers, run the tests, then add and commit (in a rebase, git add then git rebase --continue)."
+  - q: "What does a CODEOWNERS file do?"
+    a: "It maps folders or files to the people or teams who own them. GitHub asks them to review PRs touching those files, and the client can make their approval required."
   - q: "Why never force-push a shared branch?"
     a: "It rewrites history that teammates already have, which can lose their work and break their copies."
 exercise:
   title: "Resolve this conflict"
-  setup: "You and Priya both changed config.py on a project for a Kochi logistics client. Your branch changed the retry setting from 'RETRIES = 3' to 'RETRIES = 5'. Priya's change, already merged into main, renamed the same line to 'MAX_RETRIES = 3' and updated every use of it. When you merge main into your branch, Git shows the conflict markers with HEAD containing 'RETRIES = 5' and main containing 'MAX_RETRIES = 3'."
+  setup: "You and Priya both changed config.py on a project for a Kochi logistics client. Your branch changed the retry setting from 'RETRIES = 3' to 'RETRIES = 5', and also added a new file, tracking.py, that reads config.RETRIES. Priya's change, already merged into main, renamed the line to 'MAX_RETRIES = 3' and updated every use of it that existed on main. When you merge main into your branch, Git shows conflict markers in config.py, with HEAD containing 'RETRIES = 5' and main containing 'MAX_RETRIES = 3'. It reports no conflict in tracking.py."
   questions:
     - q: "Which side is your work and which is Priya's?"
       a: "HEAD is your branch, with RETRIES = 5. The main side is Priya's merged change, with MAX_RETRIES = 3."
     - q: "What should the final line be?"
-      a: "MAX_RETRIES = 5. Keep her new name, used everywhere else now, and your new value."
+      a: "MAX_RETRIES = 5. Keep her new name, used everywhere else now, and your new value. Then remove the markers, run the tests, git add config.py and commit the merge."
     - q: "What would go wrong if you just kept your side?"
       a: "The code would define RETRIES while the rest uses MAX_RETRIES, so it would break or silently use the wrong value. Her rename would be undone."
-    - q: "What must you do after editing the file?"
-      a: "Remove the conflict markers, run the tests, then git add config.py and commit the merge, and push."
+    - q: "Git reported no conflict in tracking.py. Is it safe, and what would catch a problem?"
+      a: "No. It still reads config.RETRIES, which no longer exists, so it fails when it runs. Git compares lines, not meaning; running the tests after the merge catches it. Change it to MAX_RETRIES."
 ask:
   - "What is the difference between merge and rebase?"
   - "How do I write a good pull request?"
@@ -53,7 +53,7 @@ ask:
 explain_in_interview:
   answer: "Teams use Git so a shared main branch always works. Each piece of work goes on its own branch, with small commits that say why. You open a pull request, teammates review it, automated checks run, you fix what they flag, and merge. When two people change the same lines, Git raises a merge conflict and a person decides the result. For example, at a Mumbai brokerage I add retries to a market-data client on a branch, get it reviewed and resolve a conflict with a teammate's change. The trade-off is speed: keep pull requests small, because a huge one gets a rubber stamp and hides bugs."
   follow_up: "What do you look for when reviewing a teammate's pull request?"
-  follow_up_answer: "Behaviour and risk before style: does it do the right thing, what could break, and is it tested? I keep comments specific and respectful. When being reviewed, I answer every comment, either by changing the code or explaining why not."
+  follow_up_answer: "Correctness first, then tests, security and secrets, and error handling, and only then naming. I ask questions rather than accuse, mark style points as nit so the author knows they are optional, and review within a day. When being reviewed, I answer every comment."
 drafted_with_ai: true
 reviewed_by: "Shyam Prabahar"
 reviewed_on: 2026-10-27
@@ -77,15 +77,15 @@ Pull request -[merge]-> main, updated
 4. Teammates **review**; automated checks run.
 5. Fix what they flag, then **merge**.
 
-When two people change the same lines, Git raises a **merge conflict**, and a person decides the result.
+The mechanics of branches, merging, rebasing and conflict markers are in the Git branches, merging and rebasing lesson. This lesson is about the people side: how to make your work easy to review, how to review others, what a client's repository will enforce, and the conflicts Git cannot see.
 
-This lesson follows you, three weeks into a project for a brokerage in Mumbai, as you add retries to a market-data client, get reviewed and resolve a conflict with a teammate's change. By the end you will be comfortable with every step.
+We follow you, three weeks into a project for a brokerage in Mumbai, as you add retries to a market-data client, get reviewed and resolve a conflict with a teammate's change.
 
 ## How it works
 
-### Branches
+### Branches and commits, the team way
 
-Branches are cheap labels pointing at a commit. `git switch -c fix/gst-rounding` creates one and moves you onto it. Name branches for what they do:
+Name branches for what they do, and check the client's convention before your first one:
 
 | Prefix | Use for | Example |
 | --- | --- | --- |
@@ -94,60 +94,87 @@ Branches are cheap labels pointing at a commit. `git switch -c fix/gst-rounding`
 | `docs/` | Documentation | `docs/setup-guide` |
 | `chore/` | Tooling, dependencies | `chore/update-pandas` |
 
-Check the client's naming convention before your first branch.
+Each commit should do one thing and say why. "fix", "wip" and "changes" tell a reader nothing. "MD-214: retry market data calls with backoff on 429 and 503" tells them the ticket, the change and the reason. Many teams start every message with a ticket id. In six months, the history is how anyone, including you, learns why the code looks the way it does.
 
-### Commits
+### Before you ask anyone to review
 
-Each commit should do one thing and say why:
+Review your own diff first. Open the PR page, read every changed line as if a stranger wrote it, and remove debug prints, commented-out code and stray files. Run the tests locally.
 
-| Weak | Strong |
-| --- | --- |
-| "fix" | "Fix GST rounding to two decimals for invoices over ₹1 lakh" |
-| "wip" | "Add retry wrapper for market data client (no callers yet)" |
-| "changes" | "MD-214: retry market data calls with backoff on 429 and 503" |
+This matters even more when an AI assistant wrote part of the code. You are the author of everything you push, so read and test AI output yourself before a human spends time on it. Follow the client's policy on AI tools: some require you to say in the PR that a tool was used, and some do not allow their code to be pasted into outside tools at all. If you do not know the policy, ask before you start, not after.
 
-Many teams prefix messages with a ticket id. In six months, a clear history is how anyone, including you, understands why code looks the way it does.
+### Pull requests a reviewer can actually review
 
-### Pull requests
-
-A PR carries the context a reviewer needs:
-
-- **What** changed and **why**.
-- **How you tested** it.
-- **Anything risky**: performance, security, behaviour changes.
-- A link to the ticket, and screenshots for anything visible.
-
-Keep PRs small. A 200-line PR gets a careful review; a 3,000-line one gets a rubber stamp and hides bugs.
-
-### Review goes both ways
-
-When **reviewing**, check behaviour and risk before style: does it do the right thing, what could break, is it tested? When **being reviewed**, answer every comment, either by changing the code or explaining why not, and never take it personally. Review is about the code, not you.
-
-### Staying current and resolving conflicts
-
-While your PR waits, main moves on. Bring the new main into your branch with `git merge main`, or `git rebase main` if the team prefers rebasing. If the same lines changed on both sides, Git marks the conflict in the file:
+A PR carries the context a reviewer needs. A simple template you can paste:
 
 ```text
-<<<<<<< HEAD
-TAX_RATE = 0.18
-=======
-TAX_RATE = Decimal("0.18")
->>>>>>> main
+What: Retry market-data calls on HTTP 429 and 503, with backoff.
+Why: MD-214. Calls fail at market open when we are rate-limited.
+How tested: Unit tests with a fake server returning 429 twice,
+  then 200. Ran the dashboard locally against the fake server.
+Risks: Adds latency in the worst case (see the cap below).
+  No change to the happy path.
+Ticket: MD-214
 ```
 
-The top part is your branch; the bottom is main. (During a rebase the sides are swapped: HEAD is main and the bottom is your commit.) You edit the file to the correct **final** version, which often combines both, remove the markers, run the tests, then `git add` and commit.
+Add screenshots for anything a user sees.
 
-### Protected branches and history
+**Keep PRs small.** A 200-line PR gets a careful read; a 3,000-line one gets skimmed and approved, and its bugs ship. If a feature is big, split it into PRs that each make sense alone, for example "add the retry helper with tests" and then "use it in the client".
 
-Clients often **protect** main: no direct pushes, a review and passing checks required. Never work around this. And never **force-push** a branch someone else is using: it rewrites history under their feet and can lose their work.
+**Use draft PRs** to share early work. A draft says "look at the direction, do not review the details yet". Mark it ready for review when it is.
+
+### What the repository enforces
+
+Client repositories usually have rules that GitHub (or GitLab, or Bitbucket) enforces for you:
+
+- **Protected main.** No direct pushes and no force-pushes. Every change arrives through a PR.
+- **Required status checks.** Tests, lint and security scans must pass before the merge button works.
+- **Required reviews.** One or two approvals, sometimes from specific people.
+- **CODEOWNERS.** A file named `CODEOWNERS` (in the `.github/` folder, the root or `docs/`) maps paths to the people or teams who own them, such as `/src/payments/ @client/payments-team`. GitHub then requests a review from those owners automatically when a PR touching their files is ready for review, and the client can make their approval required.
+
+Never work around these rules, even if you have admin rights. If a check is failing for a reason that has nothing to do with your change, for example a flaky test, say so in the PR and ask the owner. Do not skip it quietly.
+
+### Reviewing a teammate's PR
+
+Read the description first, then the tests, then the code. Check in this order, because a bug matters more than a name:
+
+| Check | Ask yourself |
+| --- | --- |
+| Correctness | Does it do what the ticket asks, including edge cases (empty input, timeouts, duplicates)? |
+| Tests | Is the new behaviour tested? Would the test fail if the code were wrong? |
+| Security and secrets | Any keys in the code, unchecked user input, or personal data logged? |
+| Error handling | What happens when the network, database or API fails? Are errors swallowed silently? |
+| Naming and clarity | Will the next person understand it without asking you? |
+
+How you write comments matters as much as what you find:
+
+- **Mark optional comments.** Start them with "nit:" (a small, non-blocking point) so the author knows what must change and what is taste.
+- **Ask, then suggest.** "What happens if the API returns 500 here?" works better than "This is wrong".
+- **Be quick.** A PR waiting two days blocks a teammate. Many teams aim to give a first review within one working day; follow your team's norm.
+- **Disagree by talking.** If a thread goes back and forth twice, stop typing and have a five-minute call, then write the decision in the PR so others can see it.
+
+### Being reviewed
+
+Answer every comment, either by changing the code or by explaining why not. Push fixes as new commits so the reviewer can see what changed, and reply "Done" with a short note. Never take it personally: review is about the code, not you.
+
+### Staying current, and the conflicts Git cannot see
+
+While your PR waits, main moves on. Bring it into your branch often with `git merge main`, or `git rebase main` if the team prefers rebasing. If both sides changed the same lines, Git stops and shows conflict markers. In a merge, the `HEAD` part is your branch. **During a rebase the sides swap**: `HEAD` is main (plus any of your commits already replayed), and the lower part is your commit being replayed. Read both sides, write the correct final version, remove the markers and run the tests.
+
+The more dangerous case has **no markers at all**. A **semantic conflict** is when two changes merge cleanly, line by line, but break together. For example, Priya renames `RETRIES` to `MAX_RETRIES` in `config.py` and updates every use on main. Your branch, meanwhile, adds a new file that reads `config.RETRIES`. Git sees no overlapping lines, so it merges happily, and the code crashes when that line runs. Git only compares text; it does not know what the code means.
+
+What catches it: running the full test suite after every merge or rebase, and the required checks on the PR, which run on the merged result. This is why "it merged without conflicts" never means "it works".
+
+### Branches or forks
+
+On a client team you push branches to their repository. In open source you usually cannot, so you **fork**: make your own copy of the repository, push your branch there and open a PR from your fork to the original. Keep your fork's main in step with the original before you start each change.
 
 ### Secrets
 
-An API key committed to Git stays in the history even after you delete the file. Keep secrets in environment variables, list secret files in `.gitignore`, and if a key ever leaks, **rotate it at once**, then clean up.
+An API key committed to Git stays in the history even after you delete the file, and anyone who cloned the repository has it. Keep secrets in environment variables, list secret files in `.gitignore`, and if a key ever leaks, **rotate it at once** (revoke it and issue a new one), tell the client, then clean up the history with their help.
 
 ## A worked example
 
-You are three weeks into a project with a brokerage in Mumbai. Your ticket, MD-214: add retries to the market-data client, which sometimes gets rate-limited at market open.
+Your ticket, MD-214: add retries to the market-data client, which sometimes gets rate-limited at market open.
 
 ```text
 git switch main && git pull
@@ -158,38 +185,60 @@ git commit -m "MD-214: retry market data calls with backoff on 429 and 503"
 git push -u origin feat/retry-market-data
 ```
 
-**The PR.** Your description says what changed, that you tested with a fake server returning 429 twice, and flags a risk: in the worst case, retries add up to 7 seconds, and the dashboard times out at 10 seconds.
+**The PR.** You read your own diff, delete a leftover print, and fill in the template above. Under Risks you write: with three retries waiting 1, 2 and 4 seconds, the worst case adds 7 seconds, and the dashboard gives up after 10.
 
-**The review.** Farhan, the reviewer, asks you to cap the total retry time at 3 seconds. You change it, add a test for the cap, reply "Done, capped at 3s total, test added", and push.
+**The review.** Farhan asks you to cap the total retry time at 3 seconds, and leaves "nit: `backoff_s` reads better than `bo`". You add the cap and a test for it, rename the variable, reply "Done, capped at 3 s total, test added", and push.
 
-**The conflict.** Meanwhile Priya merged a change to the same client that added a configurable timeout. Your branch now conflicts. You merge main, read both sides, keep her new timeout setting **and** your retry wrapper, run the tests, and push.
+**The conflict.** Meanwhile Priya merged a change that made the request timeout configurable. You run `git merge main` and Git stops on `client.py`:
+
+```text
+<<<<<<< HEAD
+        resp = with_retries(lambda: self.session.get(url, timeout=5), max_total_s=3.0)
+=======
+        resp = self.session.get(url, timeout=self.timeout)
+>>>>>>> main
+```
+
+Your side wraps the call in retries; hers replaces the fixed 5-second timeout with a setting. Keeping either side alone throws away the other person's work. The correct version keeps both:
+
+```python
+        resp = with_retries(
+            lambda: self.session.get(url, timeout=self.timeout),
+            max_total_s=3.0,
+        )
+```
+
+You remove the markers, run the tests, `git add` the file and commit the merge. One more thought before you push: if someone sets the timeout above 3 seconds, a single slow call already uses the whole retry budget. You add a line about it under Risks and ask Priya what values the client uses. That is the kind of point a reviewer will thank you for.
 
 | Step | Command or action | Result |
 | --- | --- | --- |
 | Start | `git switch -c feat/retry-market-data` | Your own branch |
 | Save work | `git commit -m "MD-214: ..."` | One clear commit |
-| Share | `git push -u origin ...` and open a PR | Review and checks start |
-| Review fix | New commit capping retries at 3 s | Farhan's comment resolved |
-| Conflict | `git merge main`, edit, test, commit | Both changes kept |
+| Share | Self-review, push, open a PR with the template | Review and checks start |
+| Review fix | New commit with the 3 s cap and the rename | Farhan's comments resolved |
+| Conflict | `git merge main`, combine both sides, run tests | Both changes kept |
 | Finish | Checks green, approval, merge, delete branch | Main has your feature |
-
-Checks go green, Farhan approves, you merge and delete the branch.
 
 ## Common mistakes
 
 - **Huge pull requests.** Split the work; reviewers miss bugs in long diffs.
+- **Asking for review before reviewing yourself.** Debug prints and untested AI-written code waste the reviewer's time and your credibility.
 - **Commit messages like "wip" and "changes".** Nobody will know why later.
-- **Committing secrets.** Use environment variables and `.gitignore`; rotate any leaked key at once.
-- **Resolving conflicts blindly.** Accepting "mine" for every conflict drops a teammate's fix. Read both sides.
+- **Trusting a clean merge.** No conflict markers does not mean no conflict. Run the tests after every merge or rebase.
+- **Resolving conflicts blindly.** Accepting "mine" for every conflict drops a teammate's fix. During a rebase, "mine" is not even the side you think.
+- **Reviewing style first.** Twenty naming comments and a missed bug is a failed review. Mark style points as "nit:".
+- **Bypassing protections.** Pushing to main or skipping a failing check, even with admin rights, breaks the client's trust.
 - **Force-pushing shared branches.** Only rewrite history on branches nobody else uses.
-- **Letting a branch go stale for weeks.** Merge main in regularly so conflicts stay small.
+- **Committing secrets.** Use environment variables and `.gitignore`; rotate any leaked key at once.
+- **Letting a branch go stale for weeks.** Bring main in regularly so conflicts stay small.
 
 ## Practice
 
 Read GitHub flow, linked below, and the Pro Git chapter on basic branching and merging.
 
-1. **A real PR.** In a repository of your own, make a branch, two small commits and a pull request with a proper description.
-2. **A conflict.** Create one on purpose: change the same line on main and on your branch, then merge and resolve it.
-3. **Review.** Review a friend's PR, or an open-source one, and leave two useful comments.
+1. **A real PR.** In a repository of your own, make a branch, two small commits and a pull request using the template above. Add a `CODEOWNERS` file that names you for one folder.
+2. **A conflict, both ways.** Change the same line on main and on a branch. Resolve it once with `git merge main`, then undo and resolve it with `git rebase main`, and note which side `HEAD` is each time.
+3. **A semantic conflict.** Rename a function on main; on your branch add a new call to the old name in a different file. Merge, see that Git reports no conflict, then run the code and watch it fail.
+4. **Review.** Review a friend's PR, or an open-source one, using the five checks. Leave one real finding and one comment marked "nit:".
 
-**You are done when you can** resolve a merge conflict without fear and write a PR description a stranger could review.
+**You are done when you can** resolve a merge conflict without fear, explain why a clean merge can still break, and write a PR description a stranger could review.
