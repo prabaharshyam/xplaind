@@ -11,7 +11,7 @@ export type RoleCard = {
   coding: string;
   months: number;
   lessons: number;
-  /** HD-3: the roadmap's stage titles, in order, drawn as the card's route. */
+  /** HD-3: the roadmap's stage titles, in order; the card names the first and the last. */
   stages: string[];
 };
 
@@ -28,22 +28,10 @@ export function RoleGrid({ roles }: { roles: RoleCard[] }) {
             href={`/roadmap/${r.id}`}
             className="group flex h-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 transition-colors hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:flex-col sm:items-start sm:p-5 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600"
           >
-            {/* MO-8: the icon tile takes on the roadmap's own colour on hover (Reducto). HD-3: phones only; wider cards show the route. */}
-            <span aria-hidden="true" style={{ "--tone": THEMES.find((t) => t.id === r.theme)?.from } as CSSProperties} className="lx-pop grid size-10 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 transition-colors duration-300 group-hover:bg-[var(--tone)] group-hover:text-white sm:hidden dark:bg-zinc-800 dark:text-zinc-300">
+            {/* MO-8: the icon tile takes on the roadmap's own colour on hover (Reducto). HD-4 (2026-12-05, owner): the stage dots that
+                replaced it read as unstarted progress on every role a learner did not pick, so the icon is back. */}
+            <span aria-hidden="true" style={{ "--tone": THEMES.find((t) => t.id === r.theme)?.from } as CSSProperties} className="lx-pop grid size-10 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 transition-colors duration-300 group-hover:bg-[var(--tone)] group-hover:text-white dark:bg-zinc-800 dark:text-zinc-300">
               <Icon name={THEMES.find((t) => t.id === r.theme)?.icon ?? "book"} size={18} />
-            </span>
-            {/* HD-3 (2026-12-05, owner: "looks 480p"): the roadmap itself instead of a line icon: one stop per stage, in the
-                role's colour, filling in on hover. Real for every role (5 to 9 stages, its own start and finish). */}
-            <span aria-hidden="true" style={{ "--tone": THEMES.find((t) => t.id === r.theme)?.from } as CSSProperties} className="hidden w-full items-center sm:flex">
-              {r.stages.map((s, k) => (
-                <span key={s} className="flex flex-1 items-center last:flex-none">
-                  <span
-                    className={`size-3 shrink-0 rounded-full ring-2 ring-[var(--tone)] transition-colors duration-300 ${k === 0 ? "bg-[var(--tone)]" : "bg-white group-hover:bg-[var(--tone)] dark:bg-zinc-900"}`}
-                    style={{ transitionDelay: `${k * 40}ms` }}
-                  />
-                  {k < r.stages.length - 1 && <span className="h-0.5 flex-1 bg-[var(--tone)] opacity-30" />}
-                </span>
-              ))}
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-3">
               <span className="font-semibold text-zinc-900 sm:text-xl sm:tracking-[-0.01em] dark:text-white">{r.name}</span>
