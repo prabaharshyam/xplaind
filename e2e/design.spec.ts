@@ -213,14 +213,15 @@ test("the menu capsule docks into a full-width bar on scroll and floats again at
   await page.evaluate(() => { document.body.style.minHeight = "3000px"; });
   const bar = page.locator(".site-header > .xp-glass");
   const box = () => bar.evaluate((el) => ({ w: el.getBoundingClientRect().width, top: el.getBoundingClientRect().top, r: getComputedStyle(el).borderTopLeftRadius }));
+  // HD-3: the capsule follows the page width (max-w-page), so "floating" means narrower than the window, not a fixed size.
+  const full = await page.evaluate(() => document.documentElement.clientWidth);
   const top = await box();
-  expect(top.w).toBeLessThan(1200);
+  expect(top.w).toBeLessThan(full - 16);
   expect(top.r).not.toBe("0px");
   await page.evaluate(() => window.scrollTo(0, 600));
-  const full = await page.evaluate(() => document.documentElement.clientWidth);
   await expect.poll(async () => Math.round((await box()).w)).toBe(full);
   expect(await box()).toMatchObject({ top: 0, r: "0px" });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect.poll(async () => (await box()).w).toBeLessThan(1200);
+  await expect.poll(async () => (await box()).w).toBeLessThan(full - 16);
   await ctx.close();
 });
