@@ -231,11 +231,6 @@ export default function Home() {
                 <Icon name="tick" size={16} className="text-zinc-500 dark:text-zinc-400" /> {t}
               </li>
             ))}
-            <li>
-              <Link href="/interview/simulator" prefetch={false} className="inline-flex min-h-11 items-center text-brand-800 underline underline-offset-4 hover:text-brand-950 dark:text-brand-300 dark:hover:text-brand-200">
-                Interview this week?
-              </Link>
-            </li>
           </ul>
 
         </div>

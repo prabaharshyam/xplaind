@@ -129,10 +129,10 @@ test("the hero ticks are one tidy column on a phone, all starting at the same le
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   const items = page.getByRole("list", { name: "Why it is easy to start" }).getByRole("listitem");
-  await expect(items).toHaveCount(4); // PS-1: three ticks and "Interview this week?"
+  await expect(items).toHaveCount(3); // PS-1: three ticks; PAY-19 removed "Interview this week?"
   const boxes = await items.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
   expect(new Set(boxes.map((b) => b.x)).size).toBe(1); // every row starts at the same left edge
-  expect(new Set(boxes.map((b) => b.y)).size).toBe(4); // and each sits on its own row
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(3); // and each sits on its own row
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.reload();
