@@ -29,7 +29,7 @@ export function LanguagesSection() {
 
   return (
     <section id="languages" aria-labelledby="languages-heading" className="py-10 md:py-24">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 md:grid-cols-[1fr_1.3fr] md:items-start md:gap-14 md:px-6">
+      <div className="mx-auto grid max-w-page gap-8 px-4 md:grid-cols-[1fr_1.3fr] md:items-start md:gap-14 md:px-6">
         <div>
           <h2 id="languages-heading" data-words className="text-3xl font-semibold tracking-tight md:text-4xl">
             <Words text="Learn AI in the language you think in" />
