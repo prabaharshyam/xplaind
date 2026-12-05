@@ -4,11 +4,14 @@ import type { AiKind } from "@/lib/ai/limits";
 
 export const PLAN_IDS = ["pass_week", "pass_month", "pass_6month", "pass_year"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
+/** PAY-19 (2026-12-05, owner): the ₹99 7-day pass is no longer sold. Its id stays for passes already bought,
+ *  their receipts, and the 7 days a referrer earns (RF-1). Only these can be ordered. */
+export const ON_SALE_PLAN_IDS = ["pass_month", "pass_6month", "pass_year"] as const satisfies readonly PlanId[];
 
 export type Plan = { id: PlanId; name: string; months: number; days: number; paise: number; note: string; popular?: boolean };
 
 export const PLANS: Record<PlanId, Plan> = {
-  // PAY-11 (2026-11-14, owner decision): a small first purchase, full Pro for a week.
+  // PAY-11 (2026-11-14): a small first purchase. PAY-19 (2026-12-05): withdrawn from sale, kept for existing passes.
   pass_week: { id: "pass_week", name: "7-day pass", months: 0, days: 7, paise: 9_900, note: "For an interview this week" },
   pass_month: { id: "pass_month", name: "30-day pass", months: 1, days: 30, paise: 24_900, note: "Try Pro for a month" },
   pass_6month: { id: "pass_6month", name: "Placement pass, 6 months", months: 6, days: 182, paise: 99_900, note: "One full placement season", popular: true },

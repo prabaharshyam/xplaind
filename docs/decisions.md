@@ -705,3 +705,7 @@ The owner reported that HANDOVER section 12 listed finished work. It was checked
 ## 2026-12-04: spend the monthly API credit on better and more AI (PAY-18)
 
 The owner has US$100 of Claude API credit each month and wants it used. AI spend in November was US$0.25, so the US$20 cap was never the limit; usage was. Owner choices: raise the cap to US$90 (leaving room under the credit, with a US$100 limit in the Anthropic Console as the hard stop); move the AI tutor and Ask your notes from Haiku to Opus 5.5; give free accounts 5 tutor questions every day and 3 resume reviews. Picture reading and end-of-answer checks stay on Haiku because speed matters there. Pro learners stay inside their pass-based allowance (PAY-13), which now buys fewer but better tutor answers. Pro resume reviews went from 3 to 5 a day so Pro stays above the free trial.
+
+## 2026-12-05: the ₹99 7-day pass is withdrawn (PAY-19)
+
+Owner request. The pass is taken off sale rather than deleted: `pass_week` stays in `PLANS` and in the database check constraints because people who bought it still have entitlements and receipts, and `grant_pass` gives referrers 7 days under that id (RF-1). A new `ON_SALE_PLAN_IDS` list is what the order and promo APIs validate against, so the old price cannot be ordered even by a hand-made request. The marketing lines that led with ₹99 were removed rather than moved to ₹249, so the cheapest price is said only on /pricing, next to the other passes.

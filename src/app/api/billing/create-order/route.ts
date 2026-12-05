@@ -6,14 +6,14 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { proOpen, razorpayConfig } from "@/lib/billing/config";
-import { PLANS, PLAN_IDS, newOrderId } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
 import { cookies } from "next/headers";
 import { checkPromo, discountedPaise } from "@/lib/billing/promo";
 import { REF_COOKIE, REF_PERCENT, referralFor } from "@/lib/billing/referral";
 import { bump } from "@/lib/funnel";
 import { createRazorpayOrder, MIN_PAISE } from "@/lib/billing/razorpay";
 
-const Body = z.strictObject({ planId: z.enum(PLAN_IDS), agree: z.literal(true), promo: z.string().max(40).optional() });
+const Body = z.strictObject({ planId: z.enum(ON_SALE_PLAN_IDS), agree: z.literal(true), promo: z.string().max(40).optional() });
 
 export async function POST(request: Request) {
   const config = razorpayConfig();

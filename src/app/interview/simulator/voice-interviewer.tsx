@@ -1297,11 +1297,8 @@ export function VoiceReportView({
             practise until your score moves. One payment, no auto-renewal.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Link href="/pricing#week-pass" onClick={() => sendFunnel("trial_upgrade_click")} className={primaryButton}>
-              Interview this week? 7 days for ₹99
-            </Link>
-            <Link href="/pricing" onClick={() => sendFunnel("trial_upgrade_click")} className={secondaryButton}>
-              See all passes
+            <Link href="/pricing" onClick={() => sendFunnel("trial_upgrade_click")} className={primaryButton}>
+              See passes
             </Link>
           </div>
         </section>

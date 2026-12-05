@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isBrowserEvent } from "@/lib/funnel";
-import { PLANS, perDay } from "./plans";
+import { ON_SALE_PLAN_IDS, PLANS, perDay } from "./plans";
 import { makeRefCode, normaliseRefCode, referralFor } from "./referral";
 
 describe("referral codes (RF-1)", () => {
@@ -48,6 +48,12 @@ describe("week pass and funnel (PAY-11, AN-1)", () => {
     expect(PLANS.pass_week).toMatchObject({ paise: 9_900, days: 7 });
     expect(perDay(PLANS.pass_week)).toBe("₹14");
     expect(PLANS.pass_week.paise / PLANS.pass_week.days).toBeGreaterThan(PLANS.pass_month.paise / PLANS.pass_month.days);
+  });
+
+  it("no longer sells the week pass (PAY-19), but keeps it for existing passes and referral rewards", () => {
+    expect(ON_SALE_PLAN_IDS).not.toContain("pass_week");
+    expect(ON_SALE_PLAN_IDS).toEqual(["pass_month", "pass_6month", "pass_year"]);
+    expect(PLANS.pass_week.days).toBe(7);
   });
 
   it("lets the browser report only first lessons and pricing views", () => {

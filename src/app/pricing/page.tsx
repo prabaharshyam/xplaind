@@ -15,9 +15,9 @@ import { FeatureDeck } from "@/components/home/feature-deck";
 import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/components/home/showcase";
 
 export const metadata: Metadata = pageMeta({
-  title: "Xplaind Pro: Get Interview-Ready, with Proof, from ₹99",
+  title: "Xplaind Pro: AI Mock Interviews and Resume Reviews",
   description:
-    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. 7 days for ₹99, 6 months for ₹999, 7-day refund.",
+    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. 30 days for ₹249, 6 months for ₹999, 7-day refund.",
   path: "/pricing",
   ownImage: true,
 });
@@ -37,7 +37,7 @@ const ORDER: AiKind[] = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: "Which pass should I pick?",
-    a: "If you are preparing for placements or a job switch, the 6-month pass covers a full season of practice for ₹999. The 12-month pass costs the least per day. The 30-day pass is a low-cost way to try Pro, and the 7-day pass is for an interview this week.",
+    a: "If you are preparing for placements or a job switch, the 6-month pass covers a full season of practice for ₹999. The 12-month pass costs the least per day. The 30-day pass is a low-cost way to try Pro.",
   },
   {
     q: "What happens when my free tries run out?",
@@ -164,23 +164,6 @@ export default function PricingPage() {
             );
           })}
         </ul>
-        {/* PAY-11: a small first purchase, for an interview this week. */}
-        <div id="week-pass" className="mt-5 flex scroll-mt-24 flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between md:px-8 dark:border-zinc-800 dark:bg-zinc-900">
-          <div>
-            <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-              {PLANS.pass_week.name}, {rupees(PLANS.pass_week.paise)}
-              <OwnedTag planId="pass_week" />
-            </h3>
-            <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">Interview this week? Everything in Pro for 7 days, {perDay(PLANS.pass_week)} a day. One payment.</p>
-          </div>
-          <div className="sm:w-56 sm:shrink-0">
-            {open ? (
-              <BuyPass provider={provider} planId="pass_week" label={PLANS.pass_week.name} price={rupees(PLANS.pass_week.paise)} />
-            ) : (
-              <p className="text-sm text-zinc-700 dark:text-zinc-300">Online payment opens shortly</p>
-            )}
-          </div>
-        </div>
         <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
           Prices in Indian rupees, GST included. Every pass includes everything in Pro below.
         </p>

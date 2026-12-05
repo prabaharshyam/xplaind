@@ -71,7 +71,7 @@ export const NAV_GROUPS: Group[] = [
  * of the phone menu. NV-8 (owner request, 2026-11-16): it is called "Pricing", not "Pro", and has no
  * dot, because "Pro" with a dot made learners think they were already subscribed. BIZ-1: prices are always public, so gateways and visitors see what is sold.
  */
-export const PRO_LINK = { href: "/pricing", label: "Pricing", title: "Plans and pricing", note: "Mock interviews and resume reviews, from ₹99" } as const;
+export const PRO_LINK = { href: "/pricing", label: "Pricing", title: "Plans and pricing", note: "Mock interviews and resume reviews" } as const;
 
 /** UX-13: a tool's colour is the one its menu item has. */
 export const toolTone = (href: string): Tone => NAV_GROUPS.flatMap((g) => g.items).find((i) => i.href === href)?.tone ?? "teal";
