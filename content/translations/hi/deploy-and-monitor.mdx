@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "LLM app deploy करने का मतलब है उसे भरोसेमंद तरीके से online रखना, और monitoring का मतलब है live होने के बाद चार signals देखना: errors, latency, cost और answer quality। एक simple setup है managed service पर एक container, API key secret settings में और एक health-check endpoint के साथ। आप हर request को latency, tokens, cost, model और prompt version के साथ log करते हो, एक छोटा dashboard बनाते हो और error rate, daily cost और downtime पर alerts set करते हो। जैसे, college regulations पर एक student का RAG app उसे alert करता है अगर cost daily budget पार करे। Catch ये है कि quality बिना किसी error के गिर सकती है, इसलिए आप हर हफ़्ते असली conversations भी पढ़ते हो।"
   follow_up: "Average की जगह p95 latency क्यों report करते हो?"
   follow_up_answer: "Averages धीमी tail छिपा देते हैं। 100 ms पर नौ replies और 3,000 ms पर एक का average 390 ms है, जो किसी को describe नहीं करता। 95th percentile दिखाता है कि आपके धीमे users सच में क्या महसूस करते हैं, और लोग वही waits याद रखते हैं।"
-translated_on: 2026-11-16
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
@@ -54,116 +54,165 @@ translated_on: 2026-11-16
 LLM app को deploy करने का मतलब है उसे online ऐसी जगह रखना जहाँ असली users भरोसे से पहुँच सकें। Monitoring का मतलब है वहाँ पहुँचने के बाद उसके बर्ताव पर नज़र रखना। LLM apps के लिए monitoring चार तरह के signals को cover करती है:
 
 - **Errors**: fail हुई requests, provider errors, timeouts।
-- **Latency**: users कितना इंतज़ार करते हैं, खासकर time to first token।
+- **Latency**: users कितना इंतज़ार करते हैं, खासकर reply के पहले शब्दों के लिए।
 - **Cost**: प्रति request, प्रति user और प्रति दिन tokens और पैसा।
 - **Quality**: क्या जवाब अब भी अच्छे हैं, user feedback, automatic checks और sampled review से।
 
+पहले तीन नापना आसान है; चौथा सबसे ज़्यादा मायने रखता है। तेज़, सस्ता और बिना error वाला जवाब भी गलत हो सकता है।
+
 ```flow
-Users -[HTTPS]-> Managed service पर Container, भारतीय region | secret settings से key, एक /health endpoint
-Managed service पर Container, भारतीय region -> Model API
-Managed service पर Container, भारतीय region -> हर request log होती है | id, user, latency, tokens, cost, model, prompt version, rating
-हर request log होती है -> Daily dashboard | requests, error rate, p95 latency, प्रति दिन cost, thumbs-up rate
-Daily dashboard -> Alerts | errors 2% से ऊपर, cost ₹150 प्रति दिन से ऊपर, app down
-Daily dashboard -[हर हफ़्ते]-> 20 असली conversations पढ़ो -> Fix -> Test env + evals -> छोटा release -> सभी users
+Users -[HTTPS]-> Mumbai में Cloud Run | key Secret Manager से, एक /health endpoint
+Mumbai में Cloud Run -> Guards | प्रति user limit, timeout, retry, fallback model
+Guards -> Model API
+Mumbai में Cloud Run -> हर request की एक log line | id, user, latency, tokens, cost, model, version, rating
+हर request की एक log line -> Daily report | requests, error rate, p95 latency, cost, thumbs-up rate
+Daily report -> Alerts | errors 2% से ऊपर, cost ₹150 प्रति दिन से ऊपर, कोई traffic नहीं
+Daily report -[हर हफ़्ते]-> 20 असली conversations पढ़ो -> Fix -> 10% पर Canary -> सभी users
 ```
 
 ये lesson Coimbatore के final-year student Arjun की कहानी है, जो अपने college के regulations पर एक RAG app classmates के लिए deploy करता है।
 
 ## ये काम कैसे करता है
 
-**आसानी से deploy करो।** पहले app के लिए managed platform काफ़ी है: serverless service पर एक container (जैसे Cloud Run, Azure Container Apps या Amazon ECS Express Mode), या Vercel, Render या Railway जैसे platform पर web app। API key को platform की secret settings में रखो, environment variables सेट करो, एक health-check endpoint जोड़ो और HTTPS चालू करो (आमतौर पर अपने-आप हो जाता है)।
+### Deploy: laptop से URL तक एक रास्ता
 
-**हर request log करो**: request id, user (या pseudonymous id), latency, tokens, cost, model, prompt version और errors के साथ। Tracing tool या structured logs use करो।
+कोई भी managed platform चलेगा, जैसे Cloud Run, Azure Container Apps, Render या Railway। यहाँ FastAPI app के लिए Google Cloud Run पर एक पूरा रास्ता है; बातें बाकी जगह भी लागू होती हैं।
 
-**Dashboards।** प्रति दिन requests, error rate, p95 latency, प्रति दिन cost और feedback rate वाला एक छोटा dashboard। शुरू में उसे रोज़ देखो।
+**1. एक छोटी Dockerfile।** Cloud Run, container को `PORT` variable से बताता है कि किस port पर सुनना है।
 
-**Alerts।** Threshold से ऊपर error rate; daily budget से ऊपर cost; latency spikes; app का down होना। इन्हें ऐसी जगह भेजो जहाँ कोई देखेगा।
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+CMD exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}
+```
 
-**Quality signals।**
+एक `.dockerignore` जोड़ो जिसमें `.env` लिखा हो, वरना `COPY . .` आपकी local key file को image के अंदर डाल देता है, और जो भी उसे pull कर सके वो देख लेगा।
 
-- *User feedback*: thumbs up या down, वैकल्पिक कारण के साथ।
-- *Automatic checks*: format validity, refusals, citations मौजूद हैं या नहीं, guardrail triggers।
-- *Sampled review*: हफ़्ते में 20 असली conversations पढ़ो।
-- *Online evals*: live जवाबों के एक sample को judge से score करवाना।
+**2. Key को secret के रूप में रखो, फिर deploy करो।**
 
-बिना किसी error के भी quality गिर सकती है: provider model update करता है, documents बदलते हैं, users नए तरह के सवाल पूछने लगते हैं।
+```bash
+printf "%s" "$ANTHROPIC_API_KEY" | gcloud secrets create anthropic-key --data-file=-
+gcloud run deploy regs-bot --source . --region asia-south1 \
+  --update-secrets=ANTHROPIC_API_KEY=anthropic-key:latest \
+  --timeout=120 --max-instances=3 --allow-unauthenticated
+```
 
-**Latency के दो हिस्से हैं।** Stream होते reply में users **time to first token** (TTFT) महसूस करते हैं और फिर **time per output token** (TPOT)। कुल समय लगभग TTFT + TPOT × output tokens है: 1.2 सेकंड का TTFT और 300 tokens के लिए प्रति token 30 ms मिलाकर करीब 10 सेकंड है, हालाँकि user 1.2 के बाद ही पढ़ना शुरू कर देता है। लोग मोटे तौर पर 100 से 150 ms प्रति token की रफ़्तार से पढ़ते हैं, इसलिए उससे तेज़ streaming शायद ही महसूस होती है, जबकि धीमा पहला token हमेशा महसूस होता है। **Percentiles** (p50, p95) report करो, सिर्फ़ average कभी नहीं: 100 ms के नौ replies और 3,000 ms का एक, average 390 ms देता है, जो किसी का भी हाल नहीं बताता।
+`--source .` आपकी Dockerfile से image बनाता है। `asia-south1` Mumbai है। `--update-secrets` secret को app को environment variable के रूप में देता है, इसलिए key कभी code, image या browser में नहीं दिखती। Service के account को उस secret पर Secret Manager Secret Accessor role चाहिए, वरना deploy fail हो जाता है। `--max-instances=3` तय करता है कि traffic spike, या कोई attack, आपके bill को कितना बढ़ा सकता है।
 
-**Metrics, logs और traces।** Metrics वो कुल आँकड़े हैं जो बताते हैं कि 3:05 पर कुछ गड़बड़ हुई। Logs वो अलग-अलग events हैं जो बताते हैं कि 3:05 पर क्या हुआ। **Trace** एक request के हर step (retrieval, prompt, model call, tool calls, final answer) को हर एक के समय और cost के साथ जोड़ता है, ताकि आप देख सको कौन-सा step फ़ेल हुआ। Langfuse, LangSmith, Arize Phoenix या सादा OpenTelemetry जैसे tools इन्हें इकट्ठा करते हैं।
+**3. एक सस्ता `/health` route जोड़ो** जो बस इतना बताए कि process ज़िंदा है। वो model को call न करे, वरना provider के धीमे होने पर platform सेहतमंद instances को भी restart करने लगता है।
 
-**लोगों के बर्ताव से आने वाले signals।** Users शायद ही thumbs down दबाते हैं, पर उनका बर्ताव बोलता है: reply को बीच में रोक देना, regenerate दबाना, वही सवाल दोबारा अलग तरह से पूछना, या जो काम दो turns में होना चाहिए उस पर लंबी conversations। इन्हें explicit ratings के साथ track करो।
+**पहले deploy के बाद तीन चीज़ें जो लोगों को चौंकाती हैं:**
 
-**Drift के तीन प्रकार।** आपके code में कोई बदलाव न होने पर भी quality बदल सकती है:
+- **Cold starts।** कुछ देर शांत रहने के बाद Cloud Run शून्य तक scale down हो सकता है, तो अगला user तब तक इंतज़ार करता है जब तक container शुरू होकर आपका index load न कर ले। `--min-instances=1` एक instance को गर्म रखता है, पर बेकार पड़े minimum instances का भी पैसा लगता है। Student project के लिए cold start मान लो, या exam के हफ़्तों में, जब लोग सच में use करते हैं, एक instance गर्म रखो।
+- **Request timeout।** Cloud Run अपने timeout से ज़्यादा चलने वाली हर request को ख़त्म कर देता है, जो default में 300 seconds है और 3,600 तक बढ़ाया जा सकता है। लंबा agent run या बहुत लंबी generation इसे छू सकती है। इसे सोच-समझकर set करो, और अपना model deadline उससे छोटा रखो, ताकि user को आपका message मिले, platform का error नहीं।
+- **Streaming जो एक साथ आती है।** Cloud Run, server-sent events समेत, responses stream कर सकता है। पर उसके आगे लगा proxy, CDN या compression layer पूरा reply रोककर आख़िर में छोड़ सकता है। Streaming को असली public URL से test करो, सिर्फ़ localhost पर नहीं। Serving AI apps वाले lesson में बताया है कि buffering कैसे बंद करें।
 
-- **आपके अपने बदलाव**: prompt edit, नया document set, अलग chunk size।
-- **आपके users बदलते हैं**: नए तरह के सवाल, नई भाषा, exam results के ऐलान के बाद लंबे inputs।
-- **Model बदलता है**: provider उसी नाम के पीछे model को update या retire कर देता है। जहाँ मिलें वहाँ तारीख वाले model versions pin करो, और बदलने से पहले evals दोबारा चलाओ।
+### Users आने से पहले app को बचाओ
 
-**आपकी monitoring कितनी अच्छी है?** Software operations के तीन numbers: किसी समस्या को **पकड़ने में लगा समय**, उसे **हल करने में लगा समय**, और **change failure rate**, यानी उन releases का हिस्सा जिन्हें fix या rollback चाहिए। ऊँचा change failure rate बताता है कि आपके evals को release से पहले ज़्यादा पकड़ना चाहिए।
+Online आने पर शाम के peak में rate limits, धीमे replies, outages और scripts चलाने वाले users मिलते हैं। चार guards ज़्यादातर को cover कर लेते हैं।
 
-**एक छोटा logging wrapper।** कोई tool खरीदने से पहले, कुछ lines ही ज़्यादातर फ़ायदा दे देती हैं। ये एक reply को stream करता है, TTFT और कुल समय मापता है, और हर request के लिए एक JSON line लिखता है:
+- **Timeouts।** हर model call को एक limit चाहिए। SDK का `timeout` हर attempt पर लागू होता है, पूरी call पर नहीं, इसलिए उसके चारों ओर एक कुल deadline भी रखो (Serving AI apps वाले lesson में दिखाया है)।
+- **Backoff के साथ retries।** 429s और server errors को थोड़ी बार ही retry करो, बढ़ते हुए waits और एक random हिस्से (jitter) के साथ। Anthropic SDK पहले से ये करता है, इसलिए ऊपर से दूसरा retry loop लिखने की जगह `max_retries` कम रखो।
+- **Model call से पहले rate limits।** हर user को limit करो, और पूरे app पर भी cap लगाओ। मना की गई request से आपका कुछ नहीं जाता; model call में हमेशा कुछ न कुछ खर्च होता है।
+- **एक fallback model।** अगर main model बार-बार fail हो, तो error page की जगह छोटे model से जवाब दो। अगर आप user को stream कर रहे हो, तो पहले शब्द दिखने से पहले ही switch करो, वरना reply बीच वाक्य में दोबारा शुरू हो जाता है।
+
+```python
+import collections, datetime, zoneinfo
+import anthropic
+
+client = anthropic.Anthropic(timeout=20, max_retries=1)   # per attempt; the SDK backs off with jitter
+IST = zoneinfo.ZoneInfo("Asia/Kolkata")
+DAILY_LIMIT = 50                                           # questions per user per day
+used = collections.Counter()                               # in memory: one instance only
+
+def guarded_answer(user_id, system, messages):
+    key = (user_id, datetime.datetime.now(IST).date())
+    if used[key] >= DAILY_LIMIT:
+        return "You have used today's 50 questions. Please come back tomorrow.", None
+    used[key] += 1
+    try:
+        return answer(user_id, system, messages, model="claude-sonnet-5-5")
+    except (anthropic.RateLimitError, anthropic.InternalServerError, anthropic.APIConnectionError):
+        return answer(user_id, system, messages, model="claude-haiku-5-5")
+```
+
+Counter एक instance की memory में रहता है, इसलिए कई instances होने पर या restart के बाद कोई user 50 से ज़्यादा पा सकता है। एक से ज़्यादा instance होने पर counts को Redis या अपने database में रखो। पहला fail हुआ attempt भी log होता है, इसलिए fallback आपके dashboard से errors नहीं छिपाता।
+
+### हर request log करो
+
+हर request की एक line log करो: request id, pseudonymous user id, latency, tokens, cost, model, prompt version, stop reason और कोई भी error। कोई tool खरीदने से पहले, कुछ lines ही ज़्यादातर फ़ायदा दे देती हैं। ये wrapper एक reply को stream करता है, time to first token और कुल समय मापता है, और एक JSON line print करता है:
 
 ```python
 import json, time, uuid
 import anthropic
 
-client = anthropic.Anthropic()
-PRICES = {"input": 2 / 1e6, "output": 10 / 1e6}       # Sonnet 5.5, USD per token, checked 3 Dec 2026
+client = anthropic.Anthropic(timeout=20, max_retries=1)
+# USD per million tokens, Anthropic pricing page, as of 4 December 2026 (Haiku: prompts up to 100,000 tokens)
+PRICES = {"claude-sonnet-5-5": (2.00, 10.00), "claude-haiku-5-5": (0.10, 0.50)}
 USD_TO_INR = 94
-VERSION = "rag-v14"                                    # prompt and code version
+VERSION = "rag-v14"                                        # prompt and code version
 
-def answer(user_id, question, system, messages):
+def answer(user_id, system, messages, model="claude-sonnet-5-5"):
     start, first, rid = time.monotonic(), None, str(uuid.uuid4())
-    record = {"id": rid, "user": user_id, "version": VERSION, "model": "claude-sonnet-5-5"}
+    record = {"id": rid, "user": user_id, "version": VERSION, "model": model}
     try:
-        with client.messages.stream(model=record["model"], max_tokens=600,
+        with client.messages.stream(model=model, max_tokens=2000,
                                     system=system, messages=messages) as stream:
             parts = []
             for text in stream.text_stream:
                 first = first or time.monotonic()
                 parts.append(text)
             final = stream.get_final_message()
-        u = final.usage
+        u, (p_in, p_out) = final.usage, PRICES[model]
         record |= {"ok": True, "stop": final.stop_reason,
                    "in": u.input_tokens, "out": u.output_tokens,
-                   "cost_inr": round((u.input_tokens * PRICES["input"] + u.output_tokens * PRICES["output"]) * USD_TO_INR, 3)}
+                   "cost_inr": round((u.input_tokens * p_in + u.output_tokens * p_out) / 1e6 * USD_TO_INR, 3)}
         return "".join(parts), rid
     except anthropic.APIError as err:
-        record |= {"ok": False, "error": type(err).__name__}
+        record |= {"ok": False, "stop": None, "cost_inr": 0.0, "error": type(err).__name__}
         raise
     finally:
         now = time.monotonic()
         record |= {"ttft_ms": round(((first or now) - start) * 1000), "total_ms": round((now - start) * 1000)}
-        with open("requests.jsonl", "a") as f:
-            f.write(json.dumps(record) + "\n")
+        print(json.dumps(record), flush=True)
 ```
 
-सवाल और जवाब का text जानबूझकर छोड़ा गया है; नीचे privacy note देखो। एक daily job उस file को पढ़ता है और thresholds जाँचता है:
+ये file में लिखने की जगह print करता है: Cloud Run पर printed lines Cloud Logging में जाती हैं, जबकि container के अंदर की files instance बंद होते ही गायब हो जाती हैं। सवाल और जवाब का text जानबूझकर छोड़ा गया है; नीचे privacy note देखो।
+
+### एक daily report जो बुरे दिन भी चले
+
+एक दिन की lines को `requests.jsonl` में export करो और उन पर एक job चलाओ। वो तब भी चलनी चाहिए जब सब कुछ fail हो, यानी उस दिन जब आपको उसकी सबसे ज़्यादा ज़रूरत होती है:
 
 ```python
 import json, statistics
 
 def daily_report(path="requests.jsonl", cost_limit_inr=150, error_limit=0.02):
-    rows = [json.loads(line) for line in open(path)]
+    try:
+        rows = [json.loads(line) for line in open(path) if line.strip()]
+    except FileNotFoundError:
+        rows = []
+    if not rows:
+        return {"requests": 0, "alerts": ["no traffic: is the app up?"]}
     ok = [r for r in rows if r["ok"]]
-    p95 = statistics.quantiles([r["total_ms"] for r in ok], n=20)[-1]
     errors = 1 - len(ok) / len(rows)
     cost = sum(r["cost_inr"] for r in ok)
+    times = [r["total_ms"] for r in ok]
+    p95 = statistics.quantiles(times, n=20, method="inclusive")[-1] if len(times) >= 2 else None
     alerts = [msg for bad, msg in [
         (errors > error_limit, f"error rate {errors:.1%}"),
         (cost > cost_limit_inr, f"cost ₹{cost:.0f}"),
         (any(r["stop"] == "max_tokens" for r in ok), "some replies were cut off"),
     ] if bad]
-    return {"requests": len(rows), "p95_ms": round(p95), "errors": f"{errors:.1%}",
+    return {"requests": len(rows), "p95_ms": p95 and round(p95), "errors": round(errors, 3),
             "cost_inr": round(cost), "alerts": alerts}
 ```
 
-**Logs में privacy।** पूरे prompts और replies debugging को बहुत आसान बनाते हैं, पर वो निजी data हैं। भारत के Digital Personal Data Protection Act के तहत, अपने privacy notice में बताओ कि आप क्या रखते हो और क्यों, उसे सिर्फ़ उतने समय रखो जितना ज़रूरी हो, phone numbers, email addresses और ID numbers mask करो, और सीमित करो कि logs कौन पढ़ सकता है। कई teams हर request का metadata log करती हैं और पूरा text सिर्फ़ एक छोटे, सहमति वाले, masked sample का।
+खाली file शून्य से भाग देने की जगह "no traffic" alert देती है, और जिस दिन दो से कम replies सफल हों, वो p95 के बिना errors report करती है। Alerts को ऐसी जगह भेजो जिसे कोई पढ़ता हो, जैसे Telegram या email message, ऐसा log नहीं जिसे कोई नहीं खोलता।
 
-**सुरक्षित तरीके से release करो।** Changes को पहले test environment में deploy करो, अपने evals चलाओ, फिर release करो, और सबके लिए जाने से पहले आदर्श रूप से users के एक छोटे हिस्से को। पिछला version roll back के लिए तैयार रखो।
-
-**Signals और वो क्या बताते हैं:**
+### क्या देखना है, और कब चिंता करनी है
 
 | Signal | Threshold का example | Breach क्या सुझाता है |
 | --- | --- | --- |
@@ -171,59 +220,88 @@ def daily_report(path="requests.jsonl", cost_limit_inr=150, error_limit=0.02):
 | p95 latency | 8 सेकंड से ऊपर | धीमी retrieval, लंबे outputs, provider की सुस्ती |
 | प्रति दिन cost | ₹150 से ऊपर | एक heavy user, एक script, एक loop |
 | Thumbs-down rate | एक हफ़्ते में दोगुना | गायब documents, prompt बदलाव, नए सवाल |
-| Refusal rate | एक topic पर अचानक बढ़ा | Documents index नहीं हुए |
+| Refusal या "not found" rate | एक topic पर अचानक बढ़ा | Documents index नहीं हुए |
+| Requests | दिन में एक घंटे तक शून्य | App down, टूटा deploy, expire हुई key |
 
-**बीस मिनट में हफ़्ते की review।** Dashboard खोलो और पिछले हफ़्ते से compare करो। सबसे हाल की दस thumbs-down conversations और दस random वाली पढ़ो। अगर कुछ गलत था तो हर conversation पर एक line लिखो कि क्या गलत हुआ। सबसे आम कारण चुनकर उसे ठीक करो। ये छोटी आदत ज़्यादातर quality समस्याओं को तब पकड़ लेती है जब किसी ने ज़ोर से शिकायत भी नहीं की होती, हफ़्तों पहले।
+ये शुरुआती बिंदु हैं। अपने पहले हफ़्ते के सामान्य values से अपने thresholds तय करो, और अगर कोई alert बिना असली समस्या के fire हो, तो उसे बढ़ा दो या हटा दो: जो alert रोज़ fire होता है वो सबको उसे अनदेखा करना सिखा देता है।
 
-**Rollback।** पिछला container image tag करके तैयार रखो। Rollback platform पर एक command या एक click होना चाहिए, और launch से पहले एक बार test किया हुआ। हर log line में version दर्ज करो, ताकि rollback के बाद आप पक्का कर सको कि पुराना version ही traffic serve कर रहा है।
+**Latency के दो हिस्से हैं।** Stream होते reply में users **time to first token** (TTFT) महसूस करते हैं और फिर **time per output token** (TPOT)। कुल समय लगभग TTFT + TPOT × output tokens है। जैसे, 1.2 सेकंड का TTFT और 300 tokens के लिए प्रति token 30 ms, कुल मिलाकर करीब 10 सेकंड है, पर user 1.2 सेकंड बाद ही पढ़ना शुरू कर देता है। ज़्यादातर लोग model की streaming से धीमा पढ़ते हैं, इसलिए धीमा पहला token, थोड़ी धीमी stream से कहीं ज़्यादा चुभता है। **Percentiles** (p50, p95) report करो, सिर्फ़ average कभी नहीं: 100 ms के नौ replies और 3,000 ms का एक, average 390 ms देता है, जो किसी का भी हाल नहीं बताता।
 
-**Region चुनना।** अपने users के सबसे नज़दीक का hosting region चुनो जिसे data के कोई भी rules allow करते हों, जैसे भारतीय users के निजी data के लिए भारतीय region। जाँचो कि model provider या उसका cloud partner भी पास में endpoint देता है या नहीं, क्योंकि अगर हर model call महाद्वीप पार करती है तो तेज़ app server का ज़्यादा फ़ायदा नहीं। Region का चुनाव अपने README में लिखो, ताकि reviewers देख सकें कि ये सोच-समझकर किया गया था।
+**Metrics, logs और traces।** Metrics वो कुल आँकड़े हैं जो बताते हैं कि 3:05 पर कुछ गड़बड़ हुई। Logs वो events हैं जो बताते हैं कि क्या हुआ। **Trace** एक request के हर step (retrieval, model call, tool calls) को हर एक के समय और cost के साथ जोड़ता है। Langfuse, LangSmith, Arize Phoenix या OpenTelemetry जैसे tools इन्हें इकट्ठा करते हैं; जब आपके app में कई steps हों तो एक जोड़ो।
+
+### Quality: वो signal जो errors नहीं दिखाते
+
+- **User feedback**: thumbs up या down, वैकल्पिक कारण के साथ। कम लोग इसे दबाते हैं, इसलिए इसे एक sample मानो।
+- **बर्ताव**: reply को बीच में रोक देना, regenerate दबाना, या वही सवाल दोबारा दूसरे शब्दों में पूछना। ये thumbs से ज़्यादा बार "खराब जवाब" कहते हैं।
+- **Automatic checks**: सही format, citations मौजूद हैं, refusals, guardrail triggers।
+- **Sampled review**: हफ़्ते में 20 असली conversations पढ़ो।
+- **Online evals**: live जवाबों के एक छोटे sample को judge model से score करवाना।
+
+आपके code में बिना किसी बदलाव के भी quality खिसक सकती है। **आपके users बदलते हैं**: नए तरह के सवाल, नई भाषा, results के ऐलान के बाद लंबे inputs। **आपका data बदलता है**: एक नया timetable जो कभी index नहीं हुआ। **Model बदलता है**: provider उसी नाम के पीछे model को update या retire कर देता है, इसलिए जहाँ मिलें वहाँ तारीख वाले model versions pin करो और बदलने से पहले evals दोबारा चलाओ।
+
+**बीस मिनट में हफ़्ते की review।** पिछले हफ़्ते से compare करो, सबसे हाल की दस thumbs-down conversations और दस random वाली पढ़ो, सबसे आम कारण ठीक करो, और fail हुए सवालों को अपने eval set में जोड़ दो।
+
+### Logs में privacy
+
+पूरे prompts और replies debugging में मदद करते हैं, पर उनमें अक्सर भारत के Digital Personal Data Protection Act के तहत आने वाला निजी data होता है। इसके Rules नवंबर 2025 में notify हुए थे और businesses के लिए ज़्यादातर duties, जैसे notices, security safeguards और ज़रूरत ख़त्म होने पर data हटाना, मई 2027 से लागू होती हैं (28 November 2026 को जाँचा गया; security और privacy वाला lesson देखो)। आदतें अभी से बनाओ: अपने privacy notice में बताओ कि आप क्या रखते हो और क्यों, उसे सिर्फ़ उतना रखो जितना ज़रूरी हो, कुछ भी लिखे जाने से पहले phone numbers, email addresses और Aadhaar या दूसरे ID numbers mask करो, और सीमित करो कि logs कौन पढ़ सकता है। कई teams हर request का metadata log करती हैं और पूरा text सिर्फ़ एक छोटे, सहमति वाले, masked sample का।
+
+### सुरक्षित तरीके से release करो: canary, shadow और rollback
+
+Prompt, model, chunk size या document set का हर बदलाव एक release है। अपने evals चलाओ, फिर उसे धीरे-धीरे सामने लाओ।
+
+**Canary।** असली users के एक छोटे हिस्से को नए version पर भेजो और compare करो। Cloud Run पर, बिना traffic के deploy करो, फिर उसे 10% दो:
+
+```bash
+gcloud run deploy regs-bot --source . --region asia-south1 --no-traffic --tag canary
+gcloud run services update-traffic regs-bot --region asia-south1 --to-tags canary=10
+```
+
+Pass होने का नियम देखने से पहले तय करो, जैसे: दो दिन और कम से कम 200 requests के बाद, canary का error rate और thumbs-down rate मौजूदा version से बुरा न हो, और उसका p95 10% के अंदर हो। अगर pass हो गया तो सारा traffic उस पर ले जाओ; वरना सारा traffic पिछले revision पर वापस भेजो। हर log line में version होता है, इसलिए आप numbers को बाँट सकते हो।
+
+**Shadow।** असली requests की एक copy नए version को भेजो, उसके जवाब दिखाए बिना, और offline compare करो। ये सुरक्षित है पर model cost दोगुना कर देता है, इसलिए सिर्फ़ एक sample को shadow करो।
+
+**Rollback।** Cloud Run पर पिछला revision उपलब्ध रहता है, इसलिए rollback एक traffic command या एक click है। इसे launch से पहले एक बार कर लो, ताकि पहली बार किसी incident के दौरान न हो।
+
+**Region चुनना।** अपने users के पास और data के नियमों के अंदर host करो, और जाँचो कि आपके model provider का endpoint भी पास में है; अगर हर model call महाद्वीप पार करती है तो तेज़ server से थोड़ी ही मदद मिलती है।
 
 ## एक example से समझो
 
-Coimbatore का final-year student Arjun अपने college के regulations पर RAG app deploy करता है ताकि classmates use कर सकें।
+Arjun अपने क़रीब 300 classmates के लिए अपना regulations assistant deploy करता है। नीचे के numbers इस बात का एक उदाहरण हैं कि पहला हफ़्ता कैसा दिख सकता है, नापे हुए नतीजे नहीं।
 
-- वो FastAPI app को container बनाता है और API key को secret settings में रखकर भारतीय region की serverless container service पर deploy करता है।
-- हर request latency, tokens, cost, जवाब मिला या नहीं और thumbs rating log करती है।
-- एक सादा dashboard (एक notebook जो रोज़ logs पढ़ता है) पहला हफ़्ता दिखाता है: 1,240 सवाल, median latency 2.3 s, p95 6.8 s, 1.2% errors, कुल cost ₹410, rate किए गए जवाबों में 81% thumbs up।
-- Thumbs-down cases पढ़ने से पता चलता है कि ज़्यादातर नए exam timetable के बारे में हैं, जो अभी index नहीं हुआ था। वो उसे जोड़ देता है।
-- उसने ₹150 प्रति दिन पर जो alert लगाया था वो नौवें दिन fire होता है, जब किसी classmate की script 3,000 requests भेजती है; वो प्रति user daily limit जोड़ देता है।
+- **Deploy।** वो ऊपर वाली Dockerfile के साथ FastAPI app बनाता है और उसे Mumbai में Cloud Run पर deploy करता है, key Secret Manager में, `--max-instances=3` और 120 seconds के timeout के साथ। Public URL से test करने पर stream टुकड़ों में आती दिखती है।
+- **Guards।** हर attempt पर 20 seconds का timeout, एक retry, और छोटे model पर fallback। वो प्रति user limit छोड़ देता है क्योंकि "ये तो बस classmates हैं"।
+- **Monitoring।** ऊपर वाला wrapper, और एक notebook जो रोज़ सुबह daily report चलाता है।
 
-वो link और हफ़्ते के numbers की एक page की report अपने project के रूप में जमा करता है।
+उसका पहला हफ़्ता: 1,240 सवाल, median latency 2.3 s, p95 6.8 s, 1.2% errors, कुल cost ₹410 (करीब ₹0.33 प्रति सवाल), और rate किए गए जवाबों में 81% thumbs up।
 
-| पहले हफ़्ते का number | Value |
-| --- | --- |
-| सवाल | 1,240 |
-| Median और p95 latency | 2.3 s और 6.8 s |
-| Errors | 1.2% |
-| कुल cost | ₹410 |
-| Rate किए गए जवाबों में thumbs up | 81% |
-| Fixes | नया exam timetable index किया; एक script के 3,000 requests भेजने के बाद प्रति user daily limit जोड़ी |
+आगे दो चीज़ें होती हैं।
+
+1. **Quality।** Thumbs-down cases पढ़ने से पता चलता है कि ज़्यादातर नए exam timetable के बारे में हैं, जो कभी index नहीं हुआ था। कोई error, latency या cost number नहीं हिला। वो उसे index करता है, दो दिन के लिए 10% पर canary के रूप में भेजता है, देखता है कि timetable वाले सवालों पर thumbs-down गिरे और errors नहीं बढ़े, और सारा traffic उस पर ले जाता है।
+2. **Cost।** नौवें दिन एक classmate की script एक दोपहर में 3,000 सवाल भेज देती है। करीब ₹0.33 प्रति सवाल के हिसाब से ये लगभग ₹1,000 है। ₹150 का cost alert fire होता है, पर अगली सुबह, जब daily report चलती है। पैसा तब तक खर्च हो चुका होता है। वो 50-प्रति-दिन की प्रति user limit और एक घंटे-वाली cost check जोड़ता है।
+
+उसका सबक: **alerts पता लगाते हैं, limits रोकते हैं।** Daily alert कल का हाल बताता है; आज का खर्च सिर्फ़ request path में लगी limit रोकती है।
+
+वो live link और Practice के पाँच points को cover करने वाली एक page की report जमा करता है।
 
 ## आम गलतियाँ
 
-- **Cost और tokens log न करना।**
-- **सिर्फ़ errors देखना।** Quality बिना errors के गिरती है।
-- **Alerts न होना।** समस्याएँ users पकड़ते हैं।
-- **Code या image में secrets।** Platform के secrets use करो।
-- **बिना rollback के big-bang releases।**
-- **Percentiles की जगह averages।** एक धीमी request average में छिप जाती है; p95 उसे दिखाता है।
-- **Version के बिना logs।** हर line पर model और prompt version के बिना आप नहीं बता सकते कि किस release से बदलाव आया।
-- **सब कुछ हमेशा के लिए log करना।** Logs में निजी data को masking, retention limit और सीमित access चाहिए।
+- **Alert fatigue।** Thresholds इतने कम रखना कि alerts रोज़ fire हों। लोग channel mute कर देते हैं, और असली outage किसी को नहीं दिखता।
+- **ऐसे dashboards जिन्हें कोई नहीं खोलता।** साथ में एक आदत जोड़ो: पहले रोज़ एक नज़र, फिर हफ़्ते की review।
+- **Logs में निजी data।** Phone, Aadhaar या roll numbers वाले कच्चे सवाल, हमेशा के लिए रखे हुए और team में सबके पढ़ने लायक। पहले mask करो, तय समय तक रखो, access सीमित करो।
+- **Rollback को पहली बार incident के दौरान test करना।** Launch के दिन एक बार अभ्यास कर लो।
+- **Container की disk पर logs।** Serverless platforms पर disk instance के साथ गायब हो जाती है। Standard output पर print करो या किसी log service को भेजो।
 
 ## जब सादा काफ़ी हो
 
 - **निजी tool या एक दिन का demo**: token usage और errors console पर print करो।
-- **मुट्ठीभर users वाला छोटा internal pilot**: एक log file, ऊपर वाली daily report और conversations की हफ़्तावार पढ़ाई।
-- **Hosted no-code assistant**, जहाँ platform का अपना usage page cost और errors cover करता है।
+- **मुट्ठीभर users वाला छोटा pilot**: एक log stream, ऊपर वाली daily report और conversations की हफ़्तावार पढ़ाई।
 
-Tracing tools, online evals और staged releases तब जोड़ो जब असली users app पर निर्भर हों या pipeline में कई steps हों।
+Tracing, online evals और canary releases तब जोड़ो जब असली users app पर निर्भर हों या pipeline में कई steps हों।
 
 ## Demo से production तक
 
-- **तय करो कि पहले कौन-सी failures पकड़नी हैं**, फिर उनके लिए metrics चुनो: गलत format, गायब जवाब, धीमे replies, बेकाबू cost।
-- **हर metric को बाँटकर देखो**: version, model, feature और दिन के हिसाब से, ताकि किसी बदलाव का कारण ढूँढा जा सके।
-- **Model versions pin करो** और बदलने से पहले evals दोबारा चलाओ।
+- **हर metric को बाँटकर देखो** version, model, feature और दिन के हिसाब से, ताकि किसी बदलाव का कारण ढूँढा जा सके।
+- **Limits को memory से बाहर निकालो**, एक shared store में, जब आप एक से ज़्यादा instance चलाओ।
 - **एक page का runbook लिखो**: alerts किसे जाते हैं, roll back कैसे करना है, backup model पर कैसे जाना है।
 - **जो ढूँढो उसे evals में वापस डालो**: हर असली failure एक test case बन जाती है।
 
@@ -231,8 +309,14 @@ Tracing tools, online evals और staged releases तब जोड़ो जब
 
 नीचे link किया Full Stack Deep Learning का LLMOps lecture देखो।
 
-इस lesson का check एक project है: अपने किसी LLM app को deploy करो और उसका link share करो, साथ में एक छोटी report या dashboard का link जिसमें एक हफ़्ते की latency, cost, error और feedback के numbers हों।
+इस lesson का check एक project है: अपने किसी LLM app को deploy करो और उसे कम से कम सात दिन चलाओ। Pass होने के लिए पाँचों दिखाओ:
+
+1. **एक live HTTPS link**, जिसमें API key सिर्फ़ server पर हो: client code, repository या image में कहीं नहीं।
+2. **हर request की एक log line**, latency, tokens, cost, model और prompt version के साथ।
+3. **सात दिन के numbers**: requests, p50 और p95 latency, error rate, प्रति दिन cost और feedback rate।
+4. **कम से कम एक alert configured**, (cost, errors या no traffic), ये बताते हुए कि वो कहाँ भेजा जाता है, और एक note कि वो fire हुआ या नहीं।
+5. **एक बदलाव जो आपने data की वजह से किया**, पहले और बाद के numbers के साथ।
 
 और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) के chapters 9 और 10 latency metrics, monitoring, observability और drift को cover करते हैं।
 
-**आप तब पूरा कर चुके हो जब** आप अपना live app, उसका dashboard, एक alert जो fire हुआ और data की वजह से आपने क्या बदला, ये दिखा सको।
+**आप तब पूरा कर चुके हो जब** आप पाँचों चीज़ें किसी reviewer को पाँच मिनट में दिखा सको।

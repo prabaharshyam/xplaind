@@ -2,7 +2,7 @@
 id: data-pipelines-ai
 lang: hi
 title: "AI के लिए data pipelines"
-outcome: "वो pipeline design करना जो AI system के data को ताज़ा रखे: ETL या ELT, schedule या बदलाव से चलने वाले updates, incremental indexing, और parsers या embedding models बदलने पर दोबारा processing।"
+outcome: "वो pipeline design करो जो AI system के data को ताज़ा और सही रखे: ETL या ELT, schedule या बदलाव से चलने वाले updates, incremental indexing, deletion और permission sync, और parsers या embedding models बदलने पर सुरक्षित re-processing।"
 answer: "AI data pipeline sources से data निकालती है, उसे साफ़ करके बदलती है, और index को schedule पर या हर बदलाव पर update करती है, सिर्फ़ वही दोबारा process करते हुए जो बदला।"
 why_it_matters: "एक बार के export पर बना RAG system हफ़्तों में पुराना हो जाता है, और पुराने जवाब गलत जवाबों से भी तेज़ी से भरोसा तोड़ते हैं। Clients उम्मीद करते हैं कि assistant को कल का circular पता हो। Pipelines यही सच बनाती हैं, और production RAG के ज़्यादातर bugs यहीं होते हैं।"
 flashcards:
@@ -11,7 +11,7 @@ flashcards:
   - q: "ETL और ELT में क्या फ़र्क है?"
     a: "ETL destination में load करने से पहले transform करता है; ELT पहले raw data उतारता है और transform वहीं करता है।"
   - q: "Change data capture क्या है?"
-    a: "Database के हर insert, update और delete को events की तरह stream करना, ताकि indexes सेकंडों में sync रहें।"
+    a: "Database के change log को पढ़ना और हर insert, update और delete को एक event बना देना, ताकि indexes सेकंडों में sync रहें। Consumers को दोबारा भेजे गए events संभालने आने चाहिए।"
   - q: "हर document की raw copy क्यों रखें?"
     a: "ताकि parsing या chunking बदलने के बाद आप client के systems से धीमे-धीमे दोबारा fetch किए बिना re-process कर सको।"
   - q: "Chunks को stable ids क्यों चाहिए?"
@@ -19,11 +19,11 @@ flashcards:
   - q: "Freshness कैसे तय करें?"
     a: "हर source के हिसाब से, कि वो कितनी तेज़ बदलता है और कितना मायने रखता है: live records के लिए CDC, libraries के लिए मिनट, archives के लिए nightly।"
   - q: "Embedding model बदलने पर क्या करना ज़रूरी है?"
-    a: "सारे vectors को नए index में दोबारा बनाओ, evaluate करो, फिर switch करो; पुराने और नए vectors मिलाए नहीं जा सकते।"
-  - q: "Pipeline की health tracking में क्या होना चाहिए?"
-    a: "Process, fail और skip हुए documents, लिखे गए chunks, embedding cost, और हर source का सबसे नया document कितना पुराना है।"
-  - q: "Chunk ids document id और position से क्यों बनाएँ?"
-    a: "तब किसी document को update या delete करने पर उसके पुराने chunks id prefix से ठीक-ठीक हट सकते हैं, और कोई orphaned chunk searchable नहीं रहता।"
+    a: "सारे vectors को नए index में दोबारा बनाओ, उसे पुराने से category के हिसाब से compare करो, फिर index और query model को एक साथ switch करो। पुराने और नए vectors मिलाए नहीं जा सकते।"
+  - q: "हर source के लिए freshness के कौन-से दो numbers पर alert लगाना चाहिए?"
+    a: "Run age (आखिरी सफल run को कितना समय हुआ) और content lag (source पर दिखा सबसे नया बदलाव minus index में गया सबसे नया बदलाव)। हर एक वो failure पकड़ता है जो दूसरा चूक जाता है।"
+  - q: "Source पर delete हुई file का पता कैसे चलाएँ?"
+    a: "अगर source की change feed deletes बताती है तो उसे use करो। वरना हर पूरी listing को index से compare करो और जो गायब है उसे delete करो, लेकिन अगर हिस्सा शक पैदा करने लायक बड़ा हो तो रुक जाओ।"
   - q: "Index alias क्या है?"
     a: "एक नाम जिसे application पढ़ती है, जो एक physical index की तरफ़ इशारा करता है। Alias को नए index पर switch करने से जो serve हो रहा है वो तुरंत बदल जाता है, और वापस switch करना ही rollback है।"
 exercise:
@@ -46,171 +46,255 @@ explain_in_interview:
   answer: "AI के लिए data pipeline data को वहाँ से जहाँ वो बनता है वहाँ तक ले जाता है जहाँ model उसे use करता है: sources से extract, parse, clean, chunk, embed, index में write और log करना। आप एक raw copy रखते हो ताकि दोबारा process कर सको, हर document को stable ID देते हो, और incrementally index करते हो, सिर्फ़ बदले हुए documents replace करते हुए। Freshness हर source के लिए अलग चुनी जाती है, लगातार बदलने वाले records के लिए change data capture से लेकर archives के लिए रात के runs तक। जैसे, Chennai के एक port operator का assistant berth schedules तुरंत update करता है पर notices हर 15 मिनट में। Embedding model upgrade करने का मतलब है हर vector दोबारा बनाना, इसलिए नया index पुराने के साथ-साथ बनाओ।"
   follow_up: "हर chunk के साथ parser, chunking और embedding versions क्यों record करें?"
   follow_up_answer: "ताकि आपको ठीक-ठीक पता हो कि हर chunk कैसे बना। जब आप कोई setting बदलो या embedding model upgrade करो, तो जो affected है उसे ढूँढकर दोबारा बना सकते हो, और पुराने और नए vectors कभी एक index में mix नहीं होते।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
-**Data pipeline** data को वहाँ से जहाँ वो बनता है वहाँ ले जाती है जहाँ वो use होता है, रास्ते में उसे बदलते हुए। AI system के लिए pipeline आम तौर पर ये करती है: sources से extract (connectors के ज़रिए), documents parse, clean, chunk, embed, index में write, और जो हुआ उसे record करना।
+**Data pipeline** data को वहाँ से जहाँ वो बनता है वहाँ ले जाती है जहाँ वो use होता है, और रास्ते में उसे बदलती है। जो AI assistant documents से जवाब देता है (RAG), उसके लिए pipeline छह काम करती है: connectors के ज़रिए source systems से data खींचना, files को text में parse करना, उस text को clean और chunk करना, हर chunk को vector में embed करना, chunks को index में write करना, और जो हुआ उसे record करना। दो काम आसानी से भूल जाते हैं और production के बहुत से bugs की वजह बनते हैं: जो source पर delete हो गया उसे हटाना, और ये कॉपी करना कि हर document को कौन देख सकता है।
 
 दो पुराने आकार:
 
-- **ETL** (extract, transform, load): destination में लिखने से पहले transform करो।
-- **ELT** (extract, load, transform): पहले raw data को warehouse या lake में उतारो, transform वहीं करो। आज के analytics stacks में आम है।
+- **ETL** (extract, transform, load): destination में लिखने से पहले data को transform करो।
+- **ELT** (extract, load, transform): पहले raw data को warehouse या lake में उतारो, फिर transform वहीं करो। आज के analytics stacks में आम है।
 
-RAG के लिए आम तौर पर मिला-जुला तरीका चलता है: raw documents और metadata को storage में उतारो (ताकि आप हमेशा re-process कर सको), फिर index के लिए उन्हें chunks और embeddings में बदलो।
+RAG pipelines दोनों को मिलाती हैं: पहले raw files उतारो (ELT), क्योंकि आप उन्हें कई बार दोबारा process करोगे, फिर index में load करने से पहले chunks और vectors बनाओ (ETL)।
 
-**Change data capture (CDC)** database के हर insert, update और delete को events की तरह stream करता है, ताकि search index जैसे आगे के systems रात के batch का इंतज़ार किए बिना सेकंडों में sync रहें।
+**Change data capture (CDC)** database के change log को पढ़ता है और हर insert, update और delete को एक event बना देता है। फिर आगे के systems, जैसे search index, रात के batch का इंतज़ार किए बिना सेकंडों में sync रहते हैं।
+
+इस lesson में हम Chennai के एक port operator के assistant के साथ चलेंगे। वो shipping agents के tariffs, notices और berth schedules के सवालों के जवाब देता है।
 
 ```flow
-Notices portal -[हर 15 मिनट]-> Raw store | files + ids
-Berth table -[CDC]-> Change events
-Tariff book -[publish होने पर]-> With effective date
-Raw store -> Parse -> Chunk -> Embed -> Collection v2 | alias "live"
-Change events -> एक record update करो -> Collection v2
-With effective date -> Collection v2
+title: Chennai port assistant की pipeline
+dir: LR
+Notices portal -[हर 15 मिनट]-> Raw store | files, ids, versions
+Raw store -> Parse and check
+Parse and check -> Chunk and embed
+Chunk and embed -> Collection v2 | live alias से पढ़ा जाता है
+Berth table -[CDC events]-> Upsert one record
+Upsert one record -> Collection v2
+Portal listing -[हर रात]-> Delete sweep
+Delete sweep -> Collection v2
+Access lists -[हर घंटे]-> Permission sync
+Permission sync -> Collection v2
 ```
 
-हर chunk अपना document id और position, parser v3, chunking v2 और embedding model e5 record करता है। Health हर source के हिसाब से track होती है: processed, failed, बिना बदले skipped, और सबसे नया document कितना पुराना है।
+## ये कैसे काम करता है
 
-ये lesson Chennai के एक port operator के assistant के साथ चलता है, जो tariffs, notices और berth schedules के सवालों के जवाब देता है।
+### Raw copy रखो
 
-## ये काम कैसे करता है
+हर original file और record को उसके source id, version और modification time के साथ store करो। जब parser या chunking बदलो, तो इसी copy से re-process करो। Client के SharePoint या ERP से दोबारा fetch करना धीमा होता है, throttle होता है और कभी-कभी नामुमकिन भी।
 
-**Raw copy रखो।** Original files और records को उनके source ids और versions के साथ store करो। जब आप chunking या parser बदलो, तो client के systems से सब कुछ दोबारा fetch करने की जगह raw से re-process करो।
+### Stable ids और atomic replace
 
-**Stable ids।** हर document को एक stable id दो (source system और source id) और हर chunk को उससे और उसकी position से निकली id। तब updates ठीक पुराने chunks को replace करते हैं; deletions उन्हें हटाते हैं।
+हर document को एक stable id दो: source system और source का अपना id, जैसे `notices:N-2041`। हर chunk को document id और उसकी position से बनी id दो, जैसे `notices:N-2041#c3`। फिर document को update करना एक ही नियम है: उस document के सारे chunks delete करो और नए insert करो, एक ही transaction के अंदर। Search को कभी आधा document नहीं दिखता, और पुराने chunks नए के बगल में पड़े नहीं रहते।
 
-**Incremental indexing।** हर बदले document के लिए: उसके पुराने chunks delete करो, parse, chunk, embed करो और नए insert करो, एक ही step में जो आधा document indexed छोड़ ही न सके। जिन documents का content hash नहीं बदला, उन्हें skip करो।
+कोई भी काम करने से पहले file के hash और version labels की तुलना उससे करो जो पिछली बार store किया था। कुछ नहीं बदला तो उसे skip करो। जिस library में रोज़ 2% files बदलती हैं, वहाँ सब कुछ दोबारा embed करने की तुलना में ये embedding का खर्च लगभग 50 गुना घटा देता है।
 
-**Schedules और triggers।** Freshness हर source के लिए चुनो: जो records अक्सर बदलते हैं और तुरंत मायने रखते हैं (ticket status, stock levels) उनके लिए CDC या webhooks, document libraries के लिए हर 15 मिनट, archives के लिए nightly। Freshness का target client के साथ तय करो।
+### Deletions अपना ऐलान नहीं करते
 
-**हर चीज़ का version रखो।** हर chunk के साथ parser, chunking settings और embedding model का version record करो। जब embedding model upgrade करो, तो सारे vectors दोबारा बनाने होंगे, क्योंकि पुराने और नए vectors मिलाए नहीं जा सकते। नया index पुराने के साथ-साथ बनाओ, उसे evaluate करो, फिर switch करो।
+Edit की हुई file एक बदलाव की तरह दिखती है। Delete की हुई file आम तौर पर कुछ भी नहीं दिखती: वो बस अगली listing में नहीं होती। अगर आपकी pipeline सिर्फ़ वही process करती है जो उसे दिखता है, तो वापस ले लिया गया circular महीनों तक searchable रहता है। RAG में पुराने जवाबों के सबसे आम bugs में से ये एक है।
 
-**Orchestration।** Airflow, Dagster, Prefect या cloud की workflow service जैसे tools steps schedule करते हैं, failures retry करते हैं और history दिखाते हैं। छोटे projects के लिए अच्छी logging वाला scheduled job काफ़ी है।
+Deletions पकड़ने के दो तरीके:
 
-**Pipeline की health।** Processed, failed, बिना बदले skipped documents, लिखे गए chunks, embedding cost, और हर source का सबसे नया document कितना पुराना है, ये track करो। Freshness फिसले तो alert लगाओ।
+1. **Source की change feed use करो, अगर उसके पास है।** SharePoint और OneDrive files के लिए Microsoft Graph की delta query delete हुए items को `deleted` facet के साथ लौटाती है, और अगले sync के लिए एक link भी देती है। Debezium जैसे CDC tools हर हटाई गई row के लिए एक delete event भेजते हैं।
+2. **वरना sweep करो।** हर run में, पूरी listing में जो भी document दिखे उस पर run का समय stamp करो, फिर उस source के वो documents delete करो जो आखिरी पूरी listing में नहीं दिखे।
 
-**Freshness को sources से मिलाना:**
+Sweep की रखवाली करो। उसे तभी चलाओ जब listing बिना errors के पूरी हुई हो, और अगर वो source का तय हिस्से से ज़्यादा delete करने वाला हो (5% एक समझदार शुरुआत है) तो किसी इंसान के लिए रुक जाओ। वरना आधे रास्ते में फ़ेल हुई listing, या expire हुआ token जो खाली folder लौटाता है, बिल्कुल mass deletion जैसा दिखता है।
 
-| Source | कब बदलता है | कितना मायने रखता है | Method |
-| --- | --- | --- | --- |
-| Berth schedule table | लगातार | तुरंत | Change data capture |
-| Notices portal | रोज़ | घंटे के अंदर | हर 15 मिनट check करो |
-| Tariff book | साल में दो बार | Publish होने पर | Publish होने पर process करो |
-| पुराने circulars का archive | कभी-कभार | कम | Nightly या weekly |
+### Permissions chunks के साथ चलती हैं
 
-**Indexes को सुरक्षित तरीके से switch करना।** नया index live वाले के साथ, नए नाम से बनाओ। Golden set दोनों पर चलाओ और सिर्फ़ कुल नहीं, category के हिसाब से compare करो। अगर नया जीते, तो application जिस alias को पढ़ती है उसे नए collection की तरफ़ कर दो; switch एक सेकंड लेता है और deploy नहीं चाहिए। पुराना collection एक हफ़्ते रखो ताकि rollback वही एक सेकंड का बदलाव हो। उसे तभी delete करो जब नया index production में साफ़-साफ़ चल चुका हो।
+Enterprise sources में किसे file खोलने की इजाज़त है, ये उसके अंदर की चीज़ से अलग बदलता है। Finance folder lock हो जाता है; कोई contractor चला जाता है। हर document की access list (जिन users और groups को उसे पढ़ने की इजाज़त है) को उसके chunks के metadata में कॉपी करो, और query के समय उस पर filter करो। Access lists को अपना अलग step बनाकर, अपने schedule पर sync करो (जैसे हर घंटे), क्योंकि permission बदलने से content hash नहीं बदलता और वरना वो skip हो जाएगा। मौजूदा chunks पर access list update करने के लिए दोबारा embedding नहीं चाहिए। Query वाला पक्ष Permission-aware RAG lesson में है।
 
-**Atomic updates।** Document update करने का मतलब है उसके पुराने chunks delete करना और नए insert करना। दोनों एक ही transaction में करो, या पहले नए chunks लिखो और फिर पुराने version के हिसाब से delete करो, ताकि search को कभी आधा document या कुछ भी न दिखे। जिन files का content hash नहीं बदला उन्हें skip करने से embedding cost कम रहती है, धीरे बदलने वाली document libraries में तो काफ़ी।
+### Index करने से पहले parsing जाँचो
 
-**Code में एक ingestion step।** Stable ids, content hash, हर chunk पर versions और atomic replace:
+बिना text layer वाला scanned PDF खाली string बनकर parse होता है; tariff table अंकों की एक लंबी line बनकर निकल सकती है। दोनों pipeline को रोकते नहीं, और दोनों चुपचाप जवाबों को खराब करते हैं। Parsing के बाद gates लगाओ:
+
+- हर page पर text की लंबाई एक न्यूनतम सीमा से ऊपर; वरना file को OCR या review queue में भेजो।
+- Tables: rows और columns की संख्या लगभग वही हो जो layout में दिखती है।
+- Language और character checks, ताकि Tamil notice टूटे हुए characters में न बदल जाए।
+
+फ़ेल हुई files कारण के साथ quarantine list में जाती हैं, index में नहीं।
+
+### Personal data और erasure
+
+जो personal data आपको नहीं चाहिए, जैसे phone या Aadhaar numbers, उसे parse step पर ही mask करो, इससे पहले कि वो chunks, vectors, logs और caches में फैले। जब किसी को अपना data erase करवाने का अधिकार हो (भारत में Digital Personal Data Protection Act, 2023 ऐसा अधिकार देता है, कुछ अपवादों के साथ, जैसे जहाँ कानून retention माँगता हो, और DPDP Rules के ज़्यादातर कर्तव्य मई 2027 से लागू होते हैं), तो deletion हर copy तक पहुँचना चाहिए: raw store, chunks, कोई भी cache, और backups जैसे-जैसे वो expire हों। Erase किए गए ids की एक list रखो, ताकि पुरानी raw copy से backfill उन्हें वापस न ले आए। सटीक ज़िम्मेदारियाँ client की legal team से जाँच लो।
+
+### हर source के लिए freshness
+
+हर source कितना ताज़ा होना चाहिए, ये इससे तय करो कि वो कितनी तेज़ बदलता है और पुराना जवाब कितना महँगा पड़ता है। Target client के साथ तय करो और लिख लो।
+
+| Source | कब बदलता है | पुराना जवाब किसकी कीमत लेता है | तरीका | Freshness target |
+| --- | --- | --- | --- | --- |
+| Berth schedule table | लगातार | छूटा हुआ slot | Change data capture | एक मिनट से कम |
+| Notices portal | रोज़ | गलत instruction | हर 15 मिनट पर check, रात को delete sweep | घंटे के अंदर |
+| Tariff book | साल में दो बार | गलत quote | Publish होने पर process करो, effective date store करो | उसी दिन |
+| Access lists | हफ़्ते में एक बार | Data leak | हर घंटे sync | घंटे के अंदर |
+| पुराने circulars का archive | शायद ही कभी | कम | हफ़्ते में एक बार | हफ़्ते के अंदर |
+
+### Code में एक ingestion step
+
+Stable ids, content hash, हर chunk पर versions, delete sweep के लिए last-seen stamp, और atomic replace:
 
 ```python
-import hashlib
+import hashlib, json
 
-PARSER_V, CHUNKER_V, EMBED_MODEL = "pdf-3", "headings-350-50", "multilingual-e5-base@2024-06"
+PARSER_V, CHUNKER_V, EMBED_MODEL = "pdf-3", "headings-350-50", "multilingual-e5-base"
+VERSIONS = {"parser": PARSER_V, "chunker": CHUNKER_V, "embed": EMBED_MODEL}
 
-def ingest_document(db, source, source_id, raw_bytes, parse, chunk, embed):
+def ingest_document(db, run_at, source, source_id, modified_at, raw_bytes, acl, parse, chunk, embed):
     doc_id = f"{source}:{source_id}"
     digest = hashlib.sha256(raw_bytes).hexdigest()
+    db.execute("UPDATE documents SET last_seen_at = %s WHERE id = %s", (run_at, doc_id))  # seen, even if parsing fails below
     row = db.fetchone("SELECT content_hash, versions FROM documents WHERE id = %s", (doc_id,))
-    versions = {"parser": PARSER_V, "chunker": CHUNKER_V, "embed": EMBED_MODEL}
-    if row and row[0] == digest and row[1] == versions:
-        return "skipped"                                   # nothing changed
-    text = parse(raw_bytes)
+    if row and row[0] == digest and row[1] == VERSIONS:
+        return "skipped"                                   # unchanged
+    text = parse(raw_bytes)                                # parse gates raise; the last good version stays
     pieces = chunk(text)
-    vectors = embed([p["text"] for p in pieces])
+    vectors = embed([p["text"] for p in pieces])           # slow API calls happen outside the lock
     with db.transaction():                                 # searches never see half a document
         db.execute("DELETE FROM chunks WHERE doc_id = %s", (doc_id,))
         for i, (p, v) in enumerate(zip(pieces, vectors)):
-            db.execute("""INSERT INTO chunks (id, doc_id, section, body, embedding, parser_v, chunker_v, embed_model)
-                          VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
-                       (f"{doc_id}#c{i}", doc_id, p["section"], p["text"], v, PARSER_V, CHUNKER_V, EMBED_MODEL))
-        db.execute("""INSERT INTO documents (id, content_hash, versions, indexed_at) VALUES (%s,%s,%s, now())
-                      ON CONFLICT (id) DO UPDATE SET content_hash = EXCLUDED.content_hash,
-                      versions = EXCLUDED.versions, indexed_at = now()""", (doc_id, digest, versions))
+            db.execute("""INSERT INTO chunks (id, doc_id, section, body, embedding, acl, parser_v, chunker_v, embed_model)
+                          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                       (f"{doc_id}#c{i}", doc_id, p["section"], p["text"], v, acl, PARSER_V, CHUNKER_V, EMBED_MODEL))
+        db.execute("""INSERT INTO documents (id, source, content_hash, versions, source_modified_at, last_seen_at, indexed_at)
+                      VALUES (%s,%s,%s,%s,%s,%s, now())
+                      ON CONFLICT (id) DO UPDATE SET content_hash = EXCLUDED.content_hash, versions = EXCLUDED.versions,
+                      source_modified_at = EXCLUDED.source_modified_at, last_seen_at = EXCLUDED.last_seen_at, indexed_at = now()""",
+                   (doc_id, source, digest, json.dumps(VERSIONS), modified_at, run_at))
     return f"indexed {len(pieces)} chunks"
 
-def delete_document(db, source, source_id):
+def sweep_deleted(db, source, run_at, listing_complete, max_share=0.05):
+    if not listing_complete:
+        return "skipped: listing did not finish"
+    total = db.fetchone("SELECT count(*) FROM documents WHERE source = %s", (source,))[0]
+    gone = [r[0] for r in db.fetchall(
+        "SELECT id FROM documents WHERE source = %s AND last_seen_at < %s", (source, run_at))]
+    if total and len(gone) > max_share * total:
+        raise RuntimeError(f"{source}: {len(gone)} of {total} documents missing; check the connector first")
     with db.transaction():
-        db.execute("DELETE FROM chunks WHERE doc_id = %s", (f"{source}:{source_id}",))
-        db.execute("DELETE FROM documents WHERE id = %s", (f"{source}:{source_id}",))
+        for doc_id in gone:
+            db.execute("DELETE FROM chunks WHERE doc_id = %s", (doc_id,))
+            db.execute("DELETE FROM documents WHERE id = %s", (doc_id,))
+    return f"deleted {len(gone)}"
 ```
 
-Embedding transaction से पहले होती है, इसलिए धीमा और महँगा हिस्सा lock के बाहर रहता है। Parser, chunker या embedding version बदलने पर document दोबारा process होता है, भले file न बदली हो।
+नया parser, chunker या embedding version किसी document को दोबारा process करवाता है, भले ही file खुद न बदली हो, क्योंकि store किए गए versions अब मेल नहीं खाते।
 
-**Alias से indexes बदलना।** Postgres में एक view alias का काम कर सकता है:
+### Embedding model बदलना: rebuild, compare, switch
+
+दो embedding models के vectors अलग-अलग spaces में रहते हैं और मिलाए नहीं जा सकते, इसलिए नए model का मतलब है हर vector दोबारा बनाना। इसे नए physical index में करो (जैसे `chunks_v2` table), जबकि पुराना serve करता रहे। अपना golden question set दोनों पर चलाओ और सिर्फ़ कुल मिलाकर नहीं, category के हिसाब से compare करो: कुल मिलाकर छोटा फ़ायदा tariff सवालों पर बड़े नुकसान को छुपा सकता है।
+
+फिर **alias** से switch करो: एक नाम जिसे application पढ़ती है और जो एक physical index की तरफ़ इशारा करता है। Qdrant जैसे vector databases और OpenSearch जैसे search engines में native aliases होते हैं। Postgres में view alias का काम कर सकता है, लेकिन `CREATE OR REPLACE VIEW` से नहीं। Column का type बदलने पर Postgres वो statement मना कर देता है, और नया embedding model आम तौर पर vector का size बदल देता है (जैसे `multilingual-e5-base` हर vector में 768 numbers देता है और `multilingual-e5-large` 1024)। इसकी जगह view को एक ही transaction में drop करके दोबारा बनाओ, और query model को उसी step में switch करो:
 
 ```sql
--- Build chunks_v2 alongside chunks_v1, evaluate it, then switch in one statement:
-CREATE OR REPLACE VIEW chunks_live AS SELECT * FROM chunks_v2;
--- Rollback is the same statement pointing back to chunks_v1.
+BEGIN;
+DROP VIEW chunks_live;
+CREATE VIEW chunks_live AS SELECT * FROM chunks_v2;
+GRANT SELECT ON chunks_live TO app_reader;           -- dropping the view dropped its grants
+UPDATE live_index SET embed_model = 'multilingual-e5-large' WHERE name = 'chunks_live';
+COMMIT;
 ```
 
-Qdrant जैसे vector databases और OpenSearch जैसे search engines में native aliases होते हैं जो ऐसे ही काम करते हैं।
+तीन gotchas। पहला, सवालों को index वाले model से ही embed करना होगा, इसलिए application हर query के लिए `live_index.embed_model` पढ़ती है; सिर्फ़ index switch करने से search टूट जाती है। दूसरा, अगर और views `chunks_live` पर निर्भर हैं तो `DROP VIEW` फ़ेल हो जाता है; उन्हें उसी transaction में दोबारा बनाओ। तीसरा, drop कुछ देर view पर चल रही queries का इंतज़ार करता है, इसलिए शांत समय पर switch करो। Rollback वही transaction है जो वापस `chunks_v1` और पुराने model की तरफ़ इशारा करे। पुराना index एक हफ़्ता रखो, और नया साफ़-साफ़ चल जाए उसके बाद ही उसे delete करो।
 
-**Freshness को number की तरह।** हर source के लिए, जो सबसे नई source modification time आपने index की है उसे record करो, और जब वो तय target से पीछे हो तो alert लगाओ:
+**Users को नुकसान पहुँचाए बिना backfills।** पूरी library को दोबारा embed करने में घंटों लग सकते हैं और provider की rate limits टकरा सकती हैं। उसे सिर्फ़ नए index में चलाओ, concurrency limit के साथ, कम traffic के समय, और ऐसा बनाओ कि आखिरी पूरे हुए document से दोबारा शुरू हो सके।
+
+### Freshness को number बनाओ
+
+हर source के लिए दो चीज़ें नापो, क्योंकि हर एक अलग failure पकड़ती है:
+
+- **Run age:** आखिरी सफल run को कितना समय हुआ। अटका हुआ या crash करता connector पकड़ता है।
+- **Content lag:** connector ने source पर जो सबसे नया modification time देखा, minus वो सबसे नया modification time जो आपने index किया। ऐसा connector पकड़ता है जो चलता तो है पर नई files index नहीं कर पाता।
+
+अकेले `max(indexed_at)` use मत करो। जो documents नहीं बदले उन्हें skip कर दिया जाता है और वो इसे कभी update नहीं करते, इसलिए शांत archive झूठे alarms देता है, जबकि जो connector चुपचाप कुछ नहीं देखता वो शांत source जैसा ही दिखता है।
 
 ```sql
-SELECT split_part(id, ':', 1) AS source,
-       max(indexed_at) AS last_indexed,
-       now() - max(indexed_at) AS lag
-FROM documents GROUP BY 1 ORDER BY lag DESC;
+SELECT r.source,
+       now() - r.last_success_at                             AS run_age,
+       r.newest_seen_modified_at - max(d.source_modified_at)  AS content_lag,
+       r.freshness_target
+FROM source_runs r LEFT JOIN documents d ON d.source = r.source
+GROUP BY r.source, r.last_success_at, r.newest_seen_modified_at, r.freshness_target
+HAVING now() - r.last_success_at > r.freshness_target
+    OR r.newest_seen_modified_at - max(d.source_modified_at) > r.freshness_target;
 ```
 
-**Users को परेशान किए बिना backfills।** पूरी library को दोबारा embed करने (model बदलने के बाद) में घंटे लग सकते हैं और rate limits लग सकती हैं। इसे सिर्फ़ नए index पर चलाओ, concurrency limit के साथ, off-peak घंटों में, और अगर रुक जाए तो आख़िरी पूरे हुए document से फिर शुरू करो।
+लौटी हुई हर row एक alert है। हर run में ये भी log करो: processed, skipped, failed, quarantined और deleted documents, लिखे गए chunks, और embedding का खर्च।
+
+**Orchestration।** Airflow, Dagster या Prefect steps को schedule करते हैं, failures retry करते हैं और history रखते हैं। छोटे project के लिए, अच्छे logs वाला scheduled job और ये alert काफ़ी है।
 
 ## एक example से समझो
 
-Chennai के एक port operator का assistant tariffs, shipping agents को notices और berth schedules के सवालों के जवाब देता है।
+Chennai port assistant के तीन मुख्य sources हैं। नीचे के numbers उदाहरण के लिए हैं।
 
-- **Notices** (document portal पर PDF circulars): हर 15 मिनट पर check होते हैं। नई या बदली files raw storage में उतरती हैं, फिर parse, chunk और embed होती हैं। बदले notice के पुराने chunks एक ही transaction में replace होते हैं।
-- **Berth schedule** (database table जो लगातार update होती है): CDC बदलाव stream करता है; हर बदलाव index में एक छोटे record को सेकंडों में update करता है।
-- **Tariff book** (एक बड़ा document, साल में दो बार revise): publish होने पर process होता है, effective date के साथ store, ताकि retrieval date से filter कर सके।
+**Notices** (portal पर PDF circulars) की listing हर 15 मिनट पर ली जाती है। नई या बदली हुई files raw store में उतरती हैं, parse gates पार करती हैं, और एक ही transaction में अपने पुराने chunks को replace करती हैं। रात का sweep उन notices को हटा देता है जो portal से वापस ले लिए गए।
 
-चौथे महीने में आप tables के लिए chunking बदलते हो ताकि rows साथ रहें। क्योंकि raw files और stable ids मौजूद हैं, एक re-processing job रात भर में notices का index नए collection में दोबारा बना देता है। Golden set पर tariff सवालों में 84% से 90% का सुधार होता है, और आप alias को नए collection पर switch कर देते हो। Rollback बस उसे वापस switch करना होता।
+**Berth schedule** (एक database table जो लगातार update होती है) CDC use करती है। रास्ते का एक खाका:
 
-| बदलाव | पहले | बाद में |
+```flow
+Postgres change log -[Debezium]-> Kafka topic berths
+Kafka topic berths -> Index consumer
+Index consumer -[upsert by berth id]-> Berth records in index
+```
+
+Debezium events को कम से कम एक बार deliver करता है: crash के बाद वो वो events दोबारा भेज सकता है जो पहले भेज चुका है। इसलिए consumer **idempotent** होना चाहिए, यानी एक ही event दो बार लगाने पर वही नतीजा आए। नियम: हर event को primary key से लगाओ, और तभी जब उसका change sequence number (Postgres में log sequence number, यानी LSN) store किए हुए से नया हो।
+
+```sql
+INSERT INTO berth_index (berth_id, body, deleted, source_lsn)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (berth_id) DO UPDATE
+  SET body = EXCLUDED.body, deleted = EXCLUDED.deleted, source_lsn = EXCLUDED.source_lsn
+  WHERE berth_index.source_lsn < EXCLUDED.source_lsn;
+```
+
+Delete को हटाने की जगह `deleted = true` वाली row की तरह store किया जाता है, ताकि देर से आया, दोबारा भेजा गया पुराना update berth booking को वापस न ला सके। Retrieval deleted rows को filter कर देता है, और हफ़्ते में एक job पुराने वाले purge करती है।
+
+**Tariff book** (एक बड़ा document, साल में दो बार revise होता है) publish होने पर process होती है, और हर chunk पर उसकी effective date store होती है, ताकि पिछले मार्च के charges वाले सवाल को पिछले मार्च का tariff मिले।
+
+**चौथा महीना।** मान लो tariff के जवाब कमज़ोर हैं क्योंकि tables chunks में बँट जाती हैं। आप chunker बदलते हो ताकि table की rows साथ रहें। क्योंकि raw files और stable ids मौजूद हैं, एक job रात भर में notices और tariff index को नए collection में दोबारा बना देती है। मान लो golden set के tariff सवाल 84% से 90% पर आ जाते हैं और कोई category बदतर नहीं होती। आप alias switch करते हो; rollback एक transaction दूर रहता है।
+
+| बदलाव | Pipeline की आदतों के बिना | उनके साथ |
 | --- | --- | --- |
-| Table-aware chunking | Tariff सवालों पर 84% | Tariff सवालों पर 90% |
-| Notices का rebuild time | दिनों का re-fetch | रात भर, raw copy से |
-| नए index पर switch | सुरक्षित तरीके से मुमकिन नहीं | Alias बदलाव, rollback तैयार |
+| Table-aware chunking | Portal से दोबारा fetch करने में दिन | Raw copy से रात भर में rebuild |
+| वापस लिया गया notice | महीनों बाद भी quote होता है | रात के sweep के बाद गायब |
+| दोबारा भेजा गया CDC event | पुराना berth slot नए को overwrite कर देता है | Sequence check उसे अनदेखा कर देता है |
+| नया index | अंधाधुंध switch, वापसी का रास्ता नहीं | Category के हिसाब से compare, alias switch, rollback तैयार |
 
 ## आम गलतियाँ
 
-- **Raw copy नहीं।** हर re-processing का मतलब client से धीमा, throttled re-fetch।
-- **Unstable chunk ids।** Updates पुराने chunks हटाए बिना नए जोड़ देते हैं, और duplicates जमा होते हैं।
-- **Embedding model versions मिलाना।** Search चुपचाप बिगड़ती है। दोबारा बनाओ और switch करो।
-- **सबके लिए एक ही schedule।** Freshness को इससे मिलाओ कि हर source कितनी तेज़ बदलता है और कितना मायने रखता है।
-- **Freshness alert नहीं।** अटकी pipeline तब तक ठीक दिखती है जब तक कोई कल के notice के बारे में न पूछे।
-- **Database transaction के अंदर embedding**, जिससे धीमे API calls चलते समय locks पकड़े रहते हैं।
-- **Chunks पर versions नहीं**, इसलिए पता नहीं चलता कि कौन-से parser या model ने उन्हें बनाया।
-- **हर बदलाव के बाद सब कुछ दोबारा embed करना**, सिर्फ़ बदले documents की जगह।
+- **Raw copy नहीं।** हर re-processing का मतलब client से धीमा, throttle होता re-fetch।
+- **Unstable chunk ids।** Updates पुराने chunks हटाए बिना नए जोड़ते हैं, और जवाबों में duplicates जमा होते हैं।
+- **Deletions छूट जाना**, या इसका उल्टा: बिना guard वाला sweep जिससे एक फ़ेल हुई listing पूरे source को मिटा दे।
+- **Permissions सिर्फ़ एक बार कॉपी करना।** Access बदलाव hash check को skip कर जाते हैं, इसलिए users को वो files दिखती रहती हैं जिनका access उन्होंने खो दिया।
+- **Embedding models मिलाना**, या query model बदले बिना index switch करना। Search चुपचाप बिगड़ती है।
+- **Vector size बदलने पर `CREATE OR REPLACE VIEW` से switch करना।** Postgres उसे ठीक तब मना कर देता है जब आपको उसकी ज़रूरत होती है।
+- **`indexed_at` से नापी गई freshness**, जो शांत sources पर झूठे alarms देती है और अटके connectors को चूक जाती है।
+- **Parse gates नहीं।** खाली scans और चपटी tables बिना किसी error के index तक पहुँच जाती हैं।
+- **Database transaction के अंदर embedding करना**, जिससे धीमी API calls चलते समय locks पकड़े रहते हैं।
+- **ऐसा CDC consumer जो idempotent नहीं है**, इसलिए दोबारा भेजे गए events नए data को overwrite कर देते हैं।
 
-## जब simple script काफ़ी है
+## कब सादी script काफ़ी है
 
-- **Documents का fixed set**, जो demo या pilot के लिए एक बार load हो।
-- **मुट्ठी भर files जो महीने में बदलती हैं**: schedule पर सब कुछ दोबारा index करो।
-- **Managed RAG service** जो sync, versions और deletions पहले से संभालती है।
+- **Documents का एक तय set** जो demo या pilot के लिए एक बार load हुआ।
+- **मुट्ठी भर files जो महीने में एक बार बदलती हैं**: index delete करो और schedule पर उसे दोबारा बनाओ। पूरा rebuild updates, deletions और versions मुफ़्त में संभाल लेता है।
+- **Managed RAG service** जो पहले से sync, deletions और permissions संभालती है। जाँचो कि वो सच में करती है: एक test file delete करके और एक test user का access हटाकर।
 
-पूरी pipeline तब बनाओ जब documents अक्सर बदलें, कई sources से आएँ, या तय समय में ताज़ा होने चाहिए।
+पूरी pipeline तब बनाओ जब documents अक्सर बदलते हों, कई sources से आते हों, permissions साथ लाते हों, या तय समय के अंदर ताज़ा होने चाहिए।
 
 ## Demo से production तक
 
-- **Raw copies रखो**, और हर chunk पर stable ids और versions।
-- **Documents को atomically replace करो**, और बिना बदले documents को hash से skip करो।
-- **Indexes को alias से switch करो**, पुराना index rollback के लिए रखकर।
-- **हर source के लिए तय target के मुकाबले freshness lag पर alert लगाओ।**
-- **हर run के counts और embedding cost log करो।**
+Demo एक folder को एक बार index करता है। Launch से पहले असली tests से चार बातें साबित करो: file delete करो तो वो index से चली जाए; user का access हटाओ तो उसका access चला जाए; connector रोको तो alert बजे; index switch करो और उसे rollback करो।
 
 ## Practice करो
 
-dbt का ETL बनाम ELT वाला लेख और Debezium का feature overview पढ़ो।
+dbt का ETL versus ELT वाला piece और Debezium का feature overview पढ़ो।
 
-1. अपने RAG ingestion को ऐसे दोबारा बनाओ कि raw files पहले एक folder या bucket में उतरें, हर document को एक stable id मिले और हर chunk parser और embedding versions record करे।
-2. Updates को ऐसा बनाओ कि वो document के पुराने chunks replace करें और बिना बदली files को content hash से skip करें। एक बदली file को update होते और एक delete की गई file को गायब होते दिखाओ।
-3. Chunk size बदलो, नए index में दोबारा बनाओ, अपने golden set पर दोनों compare करो और switch करो।
-4. सिर्फ़ chunker version string बदलो, ingestion दोबारा चलाओ, और पक्का करो कि हर document दोबारा process होता है जबकि दूसरा run उन सबको skip कर देता है।
+1. अपनी RAG ingestion को नया ढाँचा दो: raw files पहले किसी folder या bucket में उतरें, हर document को stable id मिले और हर chunk parser, chunker और embedding versions record करे।
+2. Updates को ऐसा बनाओ कि वो document के पुराने chunks को replace करें और content hash से unchanged files को skip करें। एक बदली हुई file को update होते दिखाओ।
+3. Guard के साथ delete sweep जोड़ो। एक file delete करो और उसे गायब होते दिखाओ; फिर एक फ़ेल हुई listing simulate करो और sweep को चलने से मना करते दिखाओ।
+4. सिर्फ़ chunker version string बदलो, ingestion दोबारा चलाओ, और पक्का करो कि हर document दोबारा process हुआ जबकि दूसरा run सबको skip कर देता है।
+5. अलग embedding model के साथ नए index में rebuild करो, अपने golden set पर दोनों को category के हिसाब से compare करो, और alias तथा query model को एक साथ switch करो।
 
-**आपका काम पूरा जब:** आप बिना downtime के embedding model या chunking बदल सको और switch करने से पहले साबित कर सको कि नया index बेहतर है।
+**आपका काम तब पूरा होगा जब आप** बिना downtime के embedding model या chunking बदल सको, switch करने से पहले साबित कर सको कि नया index बेहतर है, और दिखा सको कि delete हुई file जवाबों में आना बंद कर देती है।

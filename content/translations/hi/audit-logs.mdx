@@ -13,29 +13,29 @@ flashcards:
   - q: "AI system में किन events का audit होना चाहिए?"
     a: "Sign-ins, सवाल और जवाब (या उनके references), retrieve किए गए documents, tool actions, approvals और rejections, configuration changes और admin actions।"
   - q: "हर audit event में कौन-से fields होने चाहिए?"
-    a: "Time zone के साथ timestamp, actor, action, target, outcome, एक request या trace id, और जो app, prompt और model versions चल रहे थे।"
+    a: "Offset के साथ ISO 8601 timestamp (जैसे +05:30), verified actor, action, target, outcome, request और trace ids, app, prompt और model versions, और edits के लिए पहले और बाद की values।"
   - q: "Audit log में कभी क्या नहीं होना चाहिए?"
-    a: "Passwords, tokens और पूरे card numbers। Personal data आमतौर पर ids या hashes के रूप में रखा जाता है, पूरा text ज़्यादा restricted store में।"
+    a: "Passwords, tokens और पूरे card numbers। Personal data आम तौर पर ids या hashes के रूप में रखा जाता है, पूरा text ज़्यादा restricted store में।"
   - q: "Audit logs को tamper-resistant कैसे बनाते हैं?"
-    a: "उन्हें ऐसे append-only store में लिखो जिसे application code edit या delete न कर सके, पढ़ने वालों को सीमित करो, और log तक की access को भी log करो।"
+    a: "बदलाव रोकने के लिए insert-only store रखो जिसे app edit न कर सके, और बदलाव पकड़ने के लिए hash chain रखो जिसका सबसे नया hash बाहर copy किया गया हो। Reads को भी सीमित करो और log करो।"
   - q: "Single sign-on की identity क्यों use करें?"
     a: "ताकि actor verified हो, user का टाइप किया हुआ नाम नहीं, और record भरोसेमंद बने।"
   - q: "DPDP Act audit logs को कैसे प्रभावित करता है?"
-    a: "Personal data ज़रूरत से ज़्यादा समय तक नहीं रखा जाना चाहिए, इसलिए retention तय करो और जहाँ हो सके personal details को छोटी retention के साथ अलग store करो।"
+    a: "Personal data ज़रूरत से ज़्यादा समय तक नहीं रखा जाना चाहिए और उसे erase करना पड़ सकता है। Log में ids रखो और details कहीं और, या हर व्यक्ति के लिए अलग encryption करो और key delete कर दो (crypto-shredding)।"
   - q: "Audit log में hash chain क्या है?"
-    a: "हर event पिछले event का hash store करता है। किसी पुराने event को बदलने या हटाने से उसके बाद के सारे hashes टूट जाते हैं, इसलिए छेड़छाड़ पकड़ में आ जाती है।"
+    a: "हर event अपने fields और पिछले hash का hash store करता है। किसी पुराने event को बदलने या हटाने से उसके बाद के सारे hashes टूट जाते हैं। Appends बारी-बारी से होने चाहिए, वरना chain दो हिस्सों में बँट जाती है।"
   - q: "Postgres audit table को insert-only कैसे बना सकता है?"
-    a: "App को सिर्फ़ INSERT और SELECT दो, और ऐसा trigger लगाओ जो UPDATE या DELETE पर error दे, ताकि गलतियों से भी history न बदल सके।"
+    a: "अलग owner role, app के लिए सिर्फ़ INSERT और SELECT, और ऐसे triggers जो UPDATE, DELETE और TRUNCATE को रोकें। Owner फिर भी triggers disable कर सकता है, इसलिए hash chain भी जोड़ो।"
 exercise:
   title: "Audit events लिखो"
-  setup: "Lucknow का एक hospital insurance pre-authorisation letters का draft बनाने के लिए AI assistant use करता है। Dr Rao (user id doc-118) सुबह 10:15 IST पर patient P-5521 का draft माँगते हैं; assistant patient का admission note और insurer का policy document retrieve करता है; वो एक letter का draft बनाता है; 10:40 पर billing manager (user id bil-007) amount बदलकर उसे भेजने के लिए approve कर देता है।"
+  setup: "Lucknow का एक hospital insurance pre-authorisation letters का draft बनाने के लिए AI assistant use करता है। Dr Rao (user id doc-118) 10:15 IST पर patient P-5521 का draft माँगते हैं; assistant patient का admission note और insurer का policy document retrieve करता है; वो एक letter का draft बनाता है; 10:40 पर billing manager (user id bil-007) amount बदलकर उसे भेजने के लिए approve कर देता है।"
   questions:
     - q: "इससे कितने audit events बनने चाहिए, और वो कौन-से हैं?"
-      a: "कम से कम चार: Dr Rao की request, दो documents की retrieval, draft का proposal, और billing manager का edit और approval।"
+      a: "पाँच: Dr Rao की request, दो documents की retrieval, draft, billing manager का edit (पुराने और नए amount के साथ), और approval।"
     - q: "Agent की actions किसके नाम लिखी जानी चाहिए?"
       a: "'agent on behalf of doc-118' के रूप में, ताकि साफ़ रहे कि AI ने Dr Rao की तरफ़ से काम किया, अपने आप नहीं।"
     - q: "Retrieval event में क्या record होना चाहिए, और क्या नहीं?"
-      a: "Document ids और versions, जैसे policy document का version। पूरे medical note का text नहीं; उसे restricted store में id से link करो।"
+      a: "Document ids और versions, जैसे policy का version। Medical note का text नहीं; उसे restricted store में id से link करो, जहाँ retention छोटी हो।"
     - q: "Prompt और model versions क्यों record करें?"
       a: "अगर letter पर बाद में विवाद हो, तो आप ठीक-ठीक दिखा सकते हो कि कौन-से prompt और model ने वो draft बनाया, और क्या वो तब से बदले हैं।"
 ask:
@@ -45,161 +45,249 @@ ask:
 explain_in_interview:
   answer: "Audit log accountability के लिए ज़रूरी events का record है: किसने क्या किया, कब, किस data पर, और क्या result निकला। Debugging वाले application logs से अलग, इसे complete, consistent, tamper-resistant होना चाहिए और एक तय समय तक रखा जाना चाहिए। AI system में हर event verified user, सवाल या उसका reference, retrieve हुए documents, tool actions, approvals, और उस समय लागू prompt और model versions record करता है। जैसे, Kochi का एक cooperative bank अपने ombudsman को दिखा सकता है कि AI की मदद से loan decision कैसे लिया गया। Trade-off personal data का है: अक्सर आप ids और hashes store करते हो, और पूरा text छोटी retention वाले restricted store में रखते हो।"
   follow_up: "Audit log को tamper-resistant कैसे बनाओगे?"
-  follow_up_answer: "Events को ऐसे append-only store में लिखो जिसे application code edit या delete न कर सके, जैसे retention locks वाली write-once storage, managed audit service, या insert-only database table। कौन उसे पढ़ सकता है ये restrict करो और log के access को भी log करो।"
-translated_on: 2026-11-14
+  follow_up_answer: "दो layers में। रोकना: अलग role की owned insert-only table, जिस पर UPDATE, DELETE और TRUNCATE के खिलाफ़ triggers हों, और रोज़ write-once storage में exports। पकड़ना: एक hash chain, जिसे हर रात verify किया जाए, और सबसे नया hash ऐसी जगह copy किया जाए जहाँ administrators लिख न सकें। कौन log पढ़ सकता है ये सीमित करो और हर read को record करो।"
+translated_on: 2026-12-04
 ---
-
 ## ये क्या है
 
-**Audit log** ज़रूरी events का record है: किसने क्या किया, कब, किस data पर, और नतीजा क्या रहा। ये application logs और traces से अलग है:
+**Audit log** ज़रूरी events का record है: किसने क्या किया, कब, किस data पर, और नतीजा क्या रहा। ये जवाबदेही के सवालों का जवाब देता है, जैसे "3 March को account 4471 के बारे में assistant से किसने पूछा, उसने उन्हें क्या दिखाया, और क्या किसी ने refund approve किया?"
 
-- **Application logs** engineers को debug करने में मदद करते हैं। ये शोर वाले, थोड़े समय के होते हैं और इनका format खुलकर बदल सकता है।
-- **Traces** किसी request के अंदरूनी steps को detail में दिखाते हैं, engineering और quality के काम के लिए।
-- **Audit logs** जवाबदेही के सवालों का जवाब देते हैं: "3 March को account 4471 के बारे में assistant से किसने पूछा, उसने उन्हें क्या दिखाया और क्या किसी ने refund approve किया?" ये पूरे, एक जैसे, छेड़छाड़ से सुरक्षित और तय अवधि तक रखे जाने चाहिए।
+Teams अक्सर इसे दो और तरह के records से मिला देती हैं:
 
-AI systems में audit events में आमतौर पर sign-ins और हर सवाल और जवाब (या उनका reference) शामिल होते हैं। इनमें retrieve किए गए documents, की गई tool actions, approvals और rejections, configuration changes (prompt, model, permissions) और admin actions भी आते हैं।
+- **Application logs** engineers को debug करने में मदद करते हैं। ये शोर वाले, थोड़े समय के होते हैं और code बदलते ही इनका format बदल जाता है।
+- **Traces** engineering और quality के काम के लिए एक request के हर अंदरूनी step को दिखाते हैं (हर model call, हर retrieval, हर tool call)।
+- **Audit logs** compliance teams, auditors, regulators और विवादों के लिए हैं। ये पूरे होने चाहिए, इनकी शक्ल तय होनी चाहिए, छेड़छाड़ से सुरक्षित होने चाहिए और तय अवधि तक रखे जाने चाहिए।
 
 | | Application logs | Traces | Audit logs |
 |---|---|---|---|
-| किसके लिए | Engineers | Quality और debugging | Compliance और विवाद |
-| क्या रखते हैं | शोर वाली, छोटी lines जिनका format बदलता रहता है | Request का हर अंदरूनी step | किसने क्या किया, कब, किस पर, और नतीजा |
-| रूप | Free text | Spans | तय शक्ल, append-only |
-| कितने समय तक रखे जाते हैं | कुछ दिन | कुछ हफ़्ते | कई साल, policy के हिसाब से |
+| कौन पढ़ता है | Engineers | Engineers और quality reviewers | Compliance, auditors, regulators |
+| शक्ल | Free text, अक्सर बदलती है | हर request के nested spans | तय schema, append-only |
+| क्या इन्हें edit या drop किया जा सकता है? | हाँ, खुलकर rotate होते हैं | हाँ, अक्सर sample किए जाते हैं | नहीं: हर event, कभी बदला नहीं जाता |
+| कितने समय तक रखे जाते हैं | कुछ दिन से कुछ हफ़्ते | कुछ हफ़्ते | कई साल, policy और कानून के हिसाब से |
+
+तीनों आपस में जुड़े हैं, मिलाए नहीं गए हैं। Audit event में request id और trace id होती है, इसलिए investigator "manager ने ये approve किया" से आगे बढ़कर पूरा trace देख सकता है कि AI इस proposal तक कैसे पहुँचा, बशर्ते वो trace अभी मौजूद हो।
 
 ```flow
 dir: LR
-title: Request id और trace id से जुड़े हुए
-Application logs -[request id]-> Traces
-Traces -[trace id]-> Audit logs
+title: एक request, तीन records
+User की request -> Application logs | debugging, कुछ दिन
+User की request -> Trace | हर step, कुछ हफ़्ते
+User की request -> Audit event | जवाबदेही, कई साल
+Audit event -[trace id]-> Trace
 ```
+
+AI system में audit events आम तौर पर इन्हें cover करते हैं: sign-ins, हर सवाल और जवाब (या उनका reference), retrieve किए गए documents, की गई tool actions, approvals और rejections, configuration changes (prompt, model, permissions) और admin actions।
 
 इस lesson में हम Kochi के एक cooperative bank के साथ चलेंगे, जिसे अपने ombudsman को समझाना है कि AI की मदद से लिया गया एक loan decision कैसे हुआ।
 
 ## ये काम कैसे करता है
 
-**Event की एक तय शक्ल।** हर event में बताए हुए time zone का timestamp और actor record होता है: user id, कोई service, या "agent on behalf of user X"। इसमें action, target (document या record ids), outcome, details से जोड़ने वाली request या trace id, और जो app, prompt और model versions चल रहे थे, वो भी record होते हैं।
+### Event की एक तय शक्ल
 
-**क्या record नहीं करना है।** Passwords, tokens या पूरे card numbers कभी log मत करो। Personal data के बारे में सोच-समझकर तय करो: अक्सर आप audit log में ids और hashes रखते हो, और पूरा text एक अलग, ज़्यादा restricted store में छोटी retention के साथ, id से link करके रखते हो। Client की retention policy और कानून follow करो; India का DPDP Act कहता है कि personal data ज़रूरत से ज़्यादा समय तक नहीं रखा जाना चाहिए।
-
-**Tamper resistance।** Audit events को ऐसे append-only store में लिखो जिसे application code edit या delete न कर सके: retention locks वाला write-once storage bucket, कोई managed audit service, या अलग log account। लॉग को कौन पढ़ सकता है ये सीमित करो, और log तक की access को भी log करो।
-
-**इसे query करने लायक बनाओ।** Investigations को मिनटों में जवाब चाहिए: "March में इस customer record पर सारी actions", "agent के सुझाए हर refund जिसे किसी इंसान ने approve किया"। Events को ऐसे format में store करो जिसे client के tools search कर सकें।
-
-**Clock और identity।** Synchronised clocks और sign-on की verified identity use करो, user का टाइप किया हुआ नाम कभी नहीं।
-
-**एक audit event, field by field:**
+हर event में वही fields होते हैं। तय शक्ल की वजह से ही investigator पाँच साल के data पर एक ही query चला पाता है।
 
 | Field | Example | क्यों |
 | --- | --- | --- |
-| Timestamp | `2026-05-03 11:02:14 IST` | कब, बताए हुए time zone में |
-| Actor | `user=emp-2213` या `agent (on behalf of emp-2213)` | किसने, sign-on से verified |
-| Action | `ask`, `retrieve`, `propose`, `approve` | क्या हुआ |
-| Target | `customer=CUST-4471`, document ids | किस पर |
+| Timestamp | `2026-05-03T11:02:14+05:30` | कब, offset के साथ ISO 8601 में, ताकि कोई भी tool उसे parse कर सके |
+| Actor | `emp-2213` या `agent (on behalf of emp-2213)` | किसने, verified sign-on identity से |
+| Action | `ask`, `retrieve`, `propose`, `edit`, `approve` | क्या हुआ, एक छोटी तय list में से |
+| Target | `customer=CUST-4471`, document ids और versions | किस पर |
 | Outcome | `success`, `rejected`, `error` | नतीजा क्या रहा |
 | Links | `request=req-88a1 trace=tr-71f0` | details कहाँ मिलेंगी |
-| Versions | `prompt=v12 model=...` | कौन-सी configuration ने ये बनाया |
+| Versions | `app=4.2 prompt=v12 model=...` | कौन-सी configuration ने ये बनाया |
+| Detail | `{"old_amount_inr": 180000, "new_amount_inr": 145000}` | action के हिसाब से facts, जैसे पहले और बाद की values |
 
-**Retention और access, practice में।** Launch से पहले client की compliance team के साथ retention तय करो। जैसे, audit events आठ साल रखो ताकि financial record rules से मेल खाए, पूरे सवाल-जवाब का text 180 दिन तक एक restricted store में, और application logs 30 दिन। Audit log की read access एक छोटे named group को दो, जैसे compliance और security, पूरी engineering team को नहीं, और हर quarter उस list को review करो।
+तीन rules fields को भरोसेमंद बनाते हैं:
 
-**Postgres में insert-only table।** Permissions के साथ एक trigger, ताकि न app और न कोई लापरवाह admin script history दोबारा लिख सके:
+- **Time zone का offset लिखो।** `+05:30` लिखो, "IST" नहीं। "IST" का मतलब Irish और Israel Standard Time भी होता है, और कई tools उसे parse नहीं कर पाते। Human reports में IST दिखाओ; data में offset store करो।
+- **Verified identity use करो**, जो single sign-on से आती है, user का टाइप किया हुआ नाम कभी नहीं।
+- **Agent की actions का attribution करो।** Log में AI agent कभी अकेला काम नहीं करता। "agent on behalf of emp-2213" record करो, और approve करने वाले इंसान को अलग event के रूप में record करो।
+
+जब कोई इंसान कुछ बदले, तो **पहले और बाद की values** record करो। "Manager ने amount edit किया" विवाद में बेकार है; "amount 1,80,000 से 1,45,000 rupees हुआ" मामला निपटा देता है।
+
+### क्या record नहीं करना है
+
+Passwords, tokens, one-time codes या पूरे card numbers कभी log मत करो। Personal data के बारे में सोच-समझकर तय करो। आम pattern ये है:
+
+- Audit log में **ids, versions और hashes** रखो: `customer=CUST-4471`, `doc=policy-restructuring-v6`।
+- पूरे सवाल और जवाब का text, जिसमें अक्सर नाम, सेहत की details या account numbers होते हैं, एक **अलग restricted store** में जाता है, छोटी retention के साथ, request id से link करके।
+
+ये इसलिए मायने रखता है क्योंकि audit log सालों तक रखा जाता है और बहुत सारे investigators उसे पढ़ते हैं। उसमें मौजूद हर personal data उन सारे सालों के लिए एक जोखिम है।
+
+### Immutability बनाम erasure का अधिकार
+
+यहाँ एक असली टकराव है। Audit log कभी बदलना नहीं चाहिए, पर India का Digital Personal Data Protection (DPDP) Act कहता है कि personal data उसके मकसद की ज़रूरत से ज़्यादा समय तक नहीं रखा जाना चाहिए, और लोग अपना data erase करवाने को कह सकते हैं। Experts इसे चार तरीकों से सुलझाते हैं:
+
+1. **Content नहीं, references।** अगर log में सिर्फ़ `CUST-4471` है, तो व्यक्ति की details customer system में रहती हैं, और erasure वहीं होता है। Audit row रहती है, पर वो अब किसी नाम वाले व्यक्ति की तरफ़ इशारा नहीं करती।
+2. **Crypto-shredding।** जहाँ कुछ personal fields को log में रखना ही पड़े, उन्हें उस एक व्यक्ति की key से encrypt करो, जो key management service में रखी हो। Erase करने के लिए key delete कर दो। Encrypted bytes row में रहते हैं, इसलिए hash chain (नीचे देखो) फिर भी verify होती है, पर उन्हें कोई दोबारा पढ़ नहीं सकता।
+3. **कानून जो retention माँगता है।** Act उस data को रखने देता है जिसे रखना कोई दूसरा कानून ज़रूरी करता है। Money-laundering rules से बँधा lender transaction records ज़रूरी अवधि तक रखता है और बाकी erase करता है।
+4. **Legal hold।** जब तक कोई विवाद, investigation या regulator की पूछताछ खुली है, उससे जुड़े records का deletion रुका रहता है, भले सामान्य retention अवधि खत्म हो गई हो। इसे ऐसा flag बनाओ जिसे आपका deletion job check करे, कोई ज़बानी वादा नहीं।
+
+Retention की अवधियाँ कानून और client की policy से आती हैं, इसलिए launch से पहले उन्हें client की compliance और legal team के साथ तय करो। उनके बताए जाने वाले दो नियम: Prevention of Money Laundering Act के तहत banks और दूसरी reporting entities को transaction records कम से कम पाँच साल रखने होते हैं, और DPDP Rules 2025 कुछ तय मकसदों के लिए कुछ personal data और logs की कम से कम एक साल की retention तय करते हैं (वो नियम 2027 में लागू होगा)। RBI और IRDAI जैसे sector regulators अपने नियम जोड़ते हैं; सही अवधियाँ client के वकीलों से ही बुलवाओ।
+
+एक आम तय की हुई योजना ऐसी दिख सकती है, जैसे: audit events आठ साल, पूरे सवाल-जवाब का text restricted store में 180 दिन, traces 30 दिन, application logs 14 दिन।
+
+### Log को tamper-resistant बनाना
+
+दो अलग लक्ष्य हैं, और दोनों चाहिए:
+
+- **रोकना**: application और गलतियों से होने वाले बदलाव, permissions और triggers से।
+- **पकड़ना**: किसी ताकतवर इंसान, जैसे database administrator, के जानबूझकर किए बदलाव, hash chain से जिसका सबसे नया hash ऐसी जगह copy हो जहाँ वो लिख न सके।
+
+```flow
+title: पहले रोको, फिर पकड़ो
+App event लिखता है -> Insert-only table | app role update या delete नहीं कर सकता
+Insert-only table -> Hash chain | हर row में पिछला hash
+Hash chain -> Nightly verify
+Nightly verify -> सबसे नया hash बाहर copy | अलग account या timestamp service
+Insert-only table -> रोज़ का export write-once storage में
+```
+
+**Postgres में insert-only table।** Table एक अलग owner role की होती है। Application role को सिर्फ़ INSERT और SELECT मिलता है। Triggers UPDATE, DELETE और TRUNCATE को रोकते हैं।
 
 ```sql
+-- Run as an admin; the table is owned by audit_owner, not by the app.
 CREATE TABLE audit_events (
   id bigserial PRIMARY KEY,
-  at timestamptz NOT NULL DEFAULT now(),
+  at timestamptz NOT NULL,
   actor text NOT NULL, action text NOT NULL, target text,
-  outcome text NOT NULL, request_id text, versions jsonb,
-  detail jsonb, prev_hash text, hash text NOT NULL
+  outcome text NOT NULL, request_id text, versions jsonb, detail jsonb,
+  prev_hash text, hash text NOT NULL
 );
+ALTER TABLE audit_events OWNER TO audit_owner;
 
 CREATE FUNCTION audit_no_change() RETURNS trigger AS $$
 BEGIN
   RAISE EXCEPTION 'audit_events is append-only';
 END $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER audit_lock BEFORE UPDATE OR DELETE ON audit_events
+CREATE TRIGGER audit_no_rewrite BEFORE UPDATE OR DELETE ON audit_events
   FOR EACH ROW EXECUTE FUNCTION audit_no_change();
+CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON audit_events
+  FOR EACH STATEMENT EXECUTE FUNCTION audit_no_change();
 
+REVOKE ALL ON audit_events FROM PUBLIC;
 GRANT INSERT, SELECT ON audit_events TO app;
 GRANT USAGE ON SEQUENCE audit_events_id_seq TO app;
 ```
 
-**Code में hash chain।** हर event में उससे पहले वाले का hash होता है, इसलिए कोई बदली हुई या गायब row verify करने पर दिख जाती है:
+दो details लोगों को फँसा देती हैं। Row triggers TRUNCATE पर नहीं चलते, इसीलिए अलग statement trigger है। और table का owner या superuser फिर भी triggers disable कर सकता है। तो ये application और लापरवाह scripts को रोकता है, किसी ठान चुके administrator को नहीं। उसे hash chain पकड़ती है।
+
+**Hash chain।** हर row अपने fields और पिछली row के hash का SHA-256 hash store करती है। कोई भी row बदलो या हटाओ तो उसके बाद के सारे hashes मेल खाना बंद कर देते हैं।
 
 ```python
 import hashlib, json
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from psycopg.types.json import Jsonb  # psycopg 3
+
+FIELDS = ("at", "actor", "action", "target", "outcome", "request_id", "versions", "detail")
+
+def canonical(event):
+    # Hash exactly what can be read back: time in UTC to the microsecond.
+    body = {k: event.get(k) for k in FIELDS}
+    body["at"] = event["at"].astimezone(timezone.utc).isoformat(timespec="microseconds")
+    return json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 def event_hash(event, prev_hash):
-    body = json.dumps({k: event[k] for k in sorted(event) if k not in ("hash", "prev_hash")},
-                      sort_keys=True, default=str, ensure_ascii=False)
-    return hashlib.sha256((prev_hash or "").encode() + body.encode()).hexdigest()
+    return hashlib.sha256(((prev_hash or "") + canonical(event)).encode()).hexdigest()
 
-def append(db, event):
-    with db.transaction():
-        last = db.fetchone("SELECT hash FROM audit_events ORDER BY id DESC LIMIT 1 FOR UPDATE")
-        prev = last[0] if last else None
+def append(conn, event):
+    event["at"] = datetime.now(ZoneInfo("Asia/Kolkata"))   # set by the app, not by DEFAULT now()
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(7001)")  # one writer at a time
+        row = conn.execute("SELECT hash FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
+        prev = row[0] if row else None
         event["prev_hash"], event["hash"] = prev, event_hash(event, prev)
-        db.insert("audit_events", event)
+        conn.execute(
+            "INSERT INTO audit_events (at, actor, action, target, outcome, request_id,"
+            " versions, detail, prev_hash, hash) VALUES (%(at)s, %(actor)s, %(action)s,"
+            " %(target)s, %(outcome)s, %(request_id)s, %(versions)s, %(detail)s,"
+            " %(prev_hash)s, %(hash)s)",
+            {**event, "versions": Jsonb(event.get("versions")), "detail": Jsonb(event.get("detail"))})
 
-def verify(rows):
+def verify(rows):                        # rows ordered by id
     prev = None
-    for r in rows:                                 # ordered by id
+    for r in rows:
         if r["prev_hash"] != prev or event_hash(r, prev) != r["hash"]:
             return f"chain broken at event {r['id']}"
         prev = r["hash"]
     return "ok"
 ```
 
-`verify` को हर रात चलाओ और सबसे नया hash किसी ऐसी जगह copy करो जहाँ application लिख न सके, जैसे अलग account या compliance को रोज़ का email। तब database access वाला भी chain को चुपचाप दोबारा नहीं लिख सकता।
+इसे ऐसे क्यों लिखा गया है:
 
-**Exports के लिए write-once storage।** Cloud object stores objects को retention period तक delete होने से lock कर सकते हैं (जैसे compliance mode में S3 Object Lock)। Audit events को वहाँ रोज़ compressed files के रूप में export करो। इससे main database भी छोटा रहता है।
+- **Fields की तय list।** Hash लिखते समय और जाँचते समय एक ही नाम वाले fields को cover करता है। Database `id` को hash निकलने के बाद भरता है, इसलिए `id` छोड़ दी गई है। अगर `at` `DEFAULT now()` से आता, तो hash निकालते समय app को उसका पता नहीं होता, इसलिए app उसे खुद set करता है।
+- **वही hash करो जो वापस पढ़ा जाता है।** Postgres `at` को session के time zone में लौटाता है, और `jsonb` keys का क्रम बदल सकता है। Time को UTC में बदलने और keys को sort करने से दोनों तरफ़ bytes एक जैसे रहते हैं। `detail` की values को strings और पूर्ण संख्याओं तक रखो; decimals दूसरे रूप में लौट सकते हैं और hash तोड़ सकते हैं।
+- **Advisory lock।** इसके बिना दो requests एक ही पल में वही "आखिरी hash" पढ़ सकती हैं और दोनों उसी से जुड़ जाती हैं, और chain बँट जाती है। Postgres के default isolation level में आखिरी row पर `SELECT ... FOR UPDATE` इसे नहीं रोकता। Transaction-level advisory lock appends को बारी-बारी से करवाता है। कीमत ये है कि appends एक-एक करके चलते हैं। ज़्यादातर audit volumes के लिए ये ठीक है; अगर ये bottleneck बन जाए, तो हर दिन या हर tenant के लिए एक अलग chain रखो।
 
-**Investigators को जो queries चाहिए, पहले से तैयार।**
+**सबसे नया hash बाहर anchor करो।** `verify` हर रात चलाओ। फिर सबसे नया hash ऐसी जगह copy करो जहाँ database administrators लिख न सकें: अलग cloud account, compliance को रोज़ का email, या कोई भरोसेमंद timestamping service (RFC 3161)। जो administrator rows दोबारा लिखेगा, उसे बाद के हर hash को दोबारा निकालना पड़ेगा, और बाहर रखी copy मेल नहीं खाएगी।
+
+**Exports के लिए write-once storage।** Cloud object stores objects को retention period तक delete होने से lock कर सकते हैं, जैसे compliance mode में S3 Object Lock, जहाँ account का root user भी object को समय से पहले delete नहीं कर सकता। Audit events को वहाँ रोज़ compressed files के रूप में export करो। इससे main database भी छोटा रहता है।
+
+### Access और investigation
+
+**Reads को सीमित करो और record करो।** Read access एक छोटे named group को दो, जैसे compliance और security, पूरी engineering team को नहीं, और हर quarter उस list को review करो। Audit log पढ़ना अपने आप में एक event है: किसने किस customer को कब search किया।
+
+**Investigation queries पहले से लिखो।** Investigations को मिनटों में जवाब चाहिए, incident के दौरान हफ़्ते भर की SQL नहीं।
 
 ```sql
--- Everything that touched one customer in a date range, in IST:
-SELECT at AT TIME ZONE 'Asia/Kolkata', actor, action, outcome, request_id
+-- Everything that touched one customer in March, shown in IST:
+SELECT at AT TIME ZONE 'Asia/Kolkata' AS at_ist, actor, action, outcome, request_id
 FROM audit_events WHERE target = 'customer=CUST-4471'
   AND at >= '2026-03-01 00:00+05:30' AND at < '2026-04-01 00:00+05:30' ORDER BY at;
 
--- Agent proposals approved by one manager:
-SELECT a.at, a.target, a.detail->>'amount_inr' AS amount
-FROM audit_events a WHERE a.action = 'approve' AND a.actor = 'emp-1180' ORDER BY a.at;
+-- Approvals by one manager, with the seconds between AI proposal and approval:
+SELECT ap.at, ap.target, ap.at - pr.at AS time_to_approve
+FROM audit_events ap JOIN audit_events pr
+  ON pr.request_id = ap.request_id AND pr.action = 'propose'
+WHERE ap.action = 'approve' AND ap.actor = 'emp-0457' ORDER BY ap.at;
 ```
-
-इन्हें compliance team के लिए named queries या dashboard views की तरह save करो।
-
-**Log की access भी log करो।** Audit events पढ़ना अपने आप में record करने लायक event है: किसने किस customer को कब search किया।
 
 ## एक example से समझो
 
-Kochi का एक cooperative bank loan-restructuring requests के जवाब draft करने में staff की मदद के लिए AI agent use करता है। छह महीने बाद एक borrower शिकायत करता है कि उसकी request अन्याय से reject हुई, और bank का ombudsman office पूरी history माँगता है।
-
-क्योंकि हर event का audit हुआ था, bank का compliance officer एक घंटे में ये निकाल लेता है:
+Kochi का एक cooperative bank loan-restructuring requests के जवाब draft करने में staff की मदद के लिए AI agent use करता है। चार महीने बाद एक borrower शिकायत करता है कि उसकी request अन्याय से reject हुई, और bank का ombudsman office पूरी history माँगता है। क्योंकि हर step का audit हुआ था, compliance officer एक घंटे में ये निकाल लेता है (समझाने के लिए बनाए गए records):
 
 ```text
-2026-05-03 11:02:14 IST  user=emp-2213 (branch: Aluva)  action=ask
-    request=req-88a1 trace=tr-71f0 customer=CUST-4471 prompt=v12 model=alias:chat-default(2026-04)
-2026-05-03 11:02:19 IST  agent(on behalf of emp-2213)  action=retrieve
+2026-05-03T11:02:14+05:30  emp-2213 (branch: Aluva)  ask
+    customer=CUST-4471 request=req-88a1 trace=tr-71f0 prompt=v12 model=chat-default@2026-04
+2026-05-03T11:02:19+05:30  agent (on behalf of emp-2213)  retrieve
     docs=[policy-restructuring-v6#s4, cust-4471-statement-2026-04]
-2026-05-03 11:02:31 IST  agent(on behalf of emp-2213)  action=propose  type=reject_restructuring  reason_ref=tr-71f0
-2026-05-03 11:09:47 IST  user=emp-0457 (manager)  action=approve  proposal=req-88a1
+2026-05-03T11:02:31+05:30  agent (on behalf of emp-2213)  propose
+    type=reject_restructuring  reason_ref=tr-71f0
+2026-05-03T11:02:59+05:30  emp-0457 (manager)  approve  request=req-88a1  note=none
 ```
 
-History दिखाती है कि जो policy version use हुआ था वो तब से revise हो चुका है, और एक manager ने AI की सिफ़ारिश सात मिनट में approve कर दी थी। Bank केस दोबारा खोलता है, और एक नया rule जोड़ता है कि restructuring rejections के लिए approver का लिखित note ज़रूरी होगा। Audit log ने गलती रोकी नहीं, पर उसे दिखाई देने वाली, ठीक करने लायक और ombudsman को समझाने लायक बना दिया।
+इसे line by line पढ़ें:
 
-**Bank ने बाद में क्या बदला।** लिखित note वाले rule के अलावा bank ने दो checks जोड़े। जब कोई manager high-impact AI सिफ़ारिश दो मिनट के अंदर approve करता है, तो एक alert बजता है, जो आँख मूँदकर stamp लगाने का संकेत है। एक monthly report दिखाती है कि managers agent के proposals कितनी बार override करते हैं।
+1. **Request** दिखाती है कि किस employee ने, किस customer के बारे में, किस prompt और model version के तहत पूछा।
+2. **Retrieval** दिखाता है कि agent ने restructuring policy के version 6 का section 4 use किया। Bank का document system दिखाता है कि version 7 दो हफ़्ते पहले, 20 April को publish हुआ था। Retrieval index refresh नहीं हुआ था।
+3. **Proposal** trace `tr-71f0` से जुड़ा है। 30 दिन बाद वो trace चला जाता है, पर proposal का पूरा text अब भी restricted store में `req-88a1` के तहत है, इसलिए officer agent का दिया कारण पढ़ सकता है।
+4. **Approval** proposal के 28 seconds बाद आई, बिना किसी note के। ये review नहीं, आँख मूँदकर stamp लगाना है।
+
+Bank केस को मौजूदा policy के तहत दोबारा खोलता है। Audit log ने गलती रोकी नहीं, पर उसे दिखाई देने वाली, ठीक करने लायक और ombudsman को समझाने लायक बना दिया।
+
+**Bank ने बाद में क्या बदला:**
+
+- Restructuring rejections के लिए अब approver का लिखित note ज़रूरी है, जो `detail` में store होता है।
+- जब कोई manager high-impact AI proposal दो मिनट से कम में approve करता है, तो alert बजता है, ऊपर वाली दूसरी saved query से।
+- एक monthly report दिखाती है कि managers agent को कितनी बार override करते हैं। Override rate का लगभग शून्य होना चेतावनी है, कामयाबी नहीं।
+- हर बार policy document बदलने पर retrieval index दोबारा बनता है, और हर retrieve event में document का version record होता है।
+
+देखो इसे क्या संभव बनाया: versioned document ids, proposal और approval के अलग events, restricted text store से link, और इतने सटीक timestamps कि 28 seconds नापे जा सकें।
 
 ## आम गलतियाँ
 
-- **Debug logs को audit trail की तरह use करना।** वो अधूरे, बदले जा सकने वाले होते हैं और rotate होकर गायब हो जाते हैं।
-- **सब कुछ पूरा record करना।** लंबी retention वाले log में personal data के साथ पूरे prompts एक नया privacy risk बनाते हैं। References store करो और पूरा text छोटी retention के साथ अलग रखो।
-- **Editable storage।** अगर कोई administrator entries चुपचाप delete कर सकता है, तो log कुछ ख़ास साबित नहीं करता।
-- **Version की जानकारी न होना।** Prompt और model versions के बिना आप समझा नहीं सकते कि system ने तब वैसा behave क्यों किया।
-- **Agent को ही actor की तरह log करना।** हमेशा record करो कि उसने किसकी तरफ़ से काम किया, और किसने approve किया।
-- **सिर्फ़ failures का audit करना।** विवाद अक्सर उन decisions के बारे में होते हैं जो "चल गए"। सफल actions और approvals भी record करो।
-- **ऐसी audit rows जिन्हें application update या delete कर सकती है।** उन्हें permissions और trigger से lock करो।
-- **छेड़छाड़ पकड़ने का कोई तरीका न होना।** Hash chain use करो और सबसे नया hash कहीं और रखो।
+- **Debug logs को audit trail की तरह use करना।** वो अधूरे, sample किए हुए, बदले जा सकने वाले होते हैं और हफ़्तों में rotate होकर गायब हो जाते हैं।
+- **ऐसी storage जिसे application या कोई admin चुपचाप बदल सके।** Table को owner role, permissions और UPDATE, DELETE, TRUNCATE के triggers से lock करो, फिर hash chain जोड़ो जिसका सबसे नया hash बाहर रखा हो।
+- **Long-retention log में customer या patient data वाले पूरे AI answers।** ids और versions store करो; पूरा text छोटी retention के साथ restricted store में रखो।
+- **वो fields hash करना जो database बाद में भरता है।** अगर `id` या default timestamp hash निकालते समय पता नहीं है, तो हर row verification में फेल होगी।
+- **बिना lock के आखिरी hash पढ़ना।** दो साथ चलने वाले writers chain को बाँट देते हैं। Appends को बारी-बारी से चलाओ।
+- **Version की जानकारी न होना।** Prompt, model और document versions के बिना आप समझा नहीं सकते कि system ने तब वैसा behave क्यों किया।
+- **Agent को ही actor की तरह log करना।** हमेशा record करो कि उसने किसकी तरफ़ से काम किया, और किसने approve किया, अलग events के रूप में।
+- **सिर्फ़ final state record करना।** पहले और बाद की values के बिना किया गया edit इस विवाद को नहीं निपटा सकता कि क्या बदला।
+- **सिर्फ़ failures का audit करना।** विवाद अक्सर उन decisions के बारे में होते हैं जो "चल गए"।
+- **"IST" लिखना या time zone बिल्कुल न लिखना।** `+05:30` store करो; दिखाने के लिए convert करो।
 - **Incident के दौरान investigation queries बनाना।** उन्हें पहले से लिखो और test करो।
 
 ## जब ordinary logs काफ़ी हैं
@@ -212,9 +300,11 @@ Formal audit logs तब चाहिए जब system records पर action ल
 
 ## Demo से production तक
 
-- **तय event schema use करो**, verified identities, IST timestamps और versions के साथ।
-- **Audit storage को append-only बनाओ**, रोज़ रात hash-chain check के साथ।
-- **रोज़ write-once storage में export करो**, तय की हुई retention के साथ।
+- **तय event schema use करो**, verified identities, offset वाले ISO 8601 timestamps, और app, prompt, model और document versions के साथ।
+- **Audit storage को append-only बनाओ**: अलग owner role, सिर्फ़ insert वाले grants, TRUNCATE समेत triggers।
+- **Chain बनाओ और verify करो**: advisory lock वाले appends, रोज़ रात verify, और सबसे नया hash बाहर anchored।
+- **रोज़ write-once storage में export करो**, तय की हुई retention के साथ, और एक legal-hold flag भी।
+- **Personal data को अंदर मत आने दो**, या हर व्यक्ति के हिसाब से crypto-shred करो।
 - **Read access को एक named group तक सीमित करो और log करो**, हर quarter review के साथ।
 - **Investigation queries save और test करके रखो।**
 
@@ -222,9 +312,10 @@ Formal audit logs तब चाहिए जब system records पर action ल
 
 OWASP Logging Cheat Sheet पढ़ो, खासकर क्या log करना है और क्या बाहर रखना है वाले sections।
 
-1. अपने AI app के लिए ऊपर वाले fields के साथ एक audit event schema बनाओ, और ask, retrieve, tool action, approval और configuration change के लिए events emit करो।
-2. उन्हें एक append-only store में लिखो (जैसे object lock वाला cloud bucket, या insert-only permissions वाली अलग database table)।
-3. दो queries लिखो जो investigator को चाहिए होंगी: किसी एक customer id के लिए date range में सारे events, और किसी दिए हुए manager द्वारा approve की गई हर agent action।
-4. Hash chain के साथ दस events insert करो, admin बनकर trigger disable करो और एक row बदलो, और दिखाओ कि verify उस टूट को report करता है।
+1. अपने AI app के लिए ऊपर वाले fields के साथ एक audit event schema बनाओ, और ask, retrieve, propose, edit (पहले और बाद की values के साथ), approve और configuration change के लिए events emit करो।
+2. किसी local Postgres में अलग owner role के साथ insert-only table बनाओ। App role बनकर UPDATE, DELETE और TRUNCATE आज़माओ, और पक्का करो कि तीनों फेल होते हैं।
+3. दो queries लिखो जो investigator को चाहिए होंगी: किसी एक customer id के लिए date range में सारे events, और किसी दिए हुए manager की हर approval, AI के proposal के बाद बीते समय के साथ।
+4. Hash chain के साथ दस events insert करो। फिर table owner बनकर trigger disable करो, एक row का outcome बदलो, trigger वापस enable करो, और दिखाओ कि `verify` बदले हुए event का नाम बताता है।
+5. दो scripts एक साथ शुरू करो जो 500-500 events append करें, पहले advisory lock के बिना और फिर उसके साथ। हर बार `verify` चलाओ और फ़र्क समझाओ।
 
-**आपका काम पूरा जब:** आप अपने audit log से ही, application logs पढ़े बिना, किसी एक request की पूरी कहानी दोबारा बना सको।
+**आपका काम पूरा तब है जब आप** अपने audit log से ही किसी एक request की पूरी कहानी दोबारा बना सको, और दिखा सको कि administrator का किया हुआ बदलाव पकड़ में आ जाता है।

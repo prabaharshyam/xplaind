@@ -2,38 +2,38 @@
 id: how-llm-inference-works
 lang: hi
 title: "LLM inference अंदर से: prefill, decode और KV cache"
-outcome: "समझा पाओगे कि LLM के जवाब में पहले शब्द से पहले इंतज़ार और उसके बाद की speed क्यों होती है, KV cache का size निकाल पाओगे, और latency, throughput या cost के लिए सही lever चुन पाओगे।"
+outcome: "समझा पाओगे कि LLM के जवाब में पहले शब्द से पहले इंतज़ार और उसके बाद की speed क्यों होती है, किसी GPU के लिए decode speed और KV cache memory का अंदाज़ा लगा पाओगे, और latency, throughput या cost के लिए सही lever चुन पाओगे।"
 answer: "Model पूरे prompt को एक साथ पढ़ता है (prefill), फिर एक बार में एक token लिखता है (decode), और KV cache में सेव किया हुआ काम दोबारा use करता है। Prefill तय करता है कि पहले शब्द तक कितना इंतज़ार होगा; decode तय करता है कि उसके बाद speed कितनी होगी।"
 why_it_matters: "AI product के लगभग हर speed और cost के फ़ैसले, prompt की length से लेकर GPU के size और किस API को use करना है तक, prefill और decode के काम करने के तरीके से निकलते हैं। जो engineers इसे समझते हैं वो slow apps जल्दी ठीक करते हैं और interview में serving के सवालों का भरोसे से जवाब देते हैं।"
 flashcards:
   - q: "Prefill में क्या होता है?"
-    a: "Model सारे prompt tokens एक साथ पढ़ता है और KV cache भरता है। इसकी limit ये है कि GPU कितना compute कर सकता है।"
+    a: "Model सारे prompt tokens एक साथ पढ़ता है और KV cache भरता है। वो जितना data load करता है उसके हिसाब से बहुत maths करता है, इसलिए उसकी limit ये है कि GPU कितना compute कर सकता है।"
   - q: "Decode में क्या होता है?"
-    a: "Model एक बार में एक token लिखता है। हर step में model के weights memory से दोबारा load होते हैं, इसलिए limit memory की speed है, computing power नहीं।"
+    a: "Model एक बार में एक token लिखता है। हर step में वो model के सारे weights memory से पढ़ता है पर उनके साथ maths थोड़ा करता है, इसलिए limit memory bandwidth है, computing power नहीं।"
   - q: "TTFT क्या है?"
-    a: "Time to first token: पहला शब्द दिखने से पहले का इंतज़ार। ये prompt की length और server load के साथ बढ़ता है।"
+    a: "Time to first token: पहला शब्द दिखने से पहले का इंतज़ार। ये prompt की length के साथ बढ़ता है, और server busy हो तो queueing के साथ भी।"
   - q: "TPOT क्या है?"
     a: "पहले token के बाद हर output token का time। कुल time लगभग TTFT + TPOT × output tokens की संख्या होता है।"
   - q: "KV cache में क्या store होता है?"
-    a: "हर पिछले token के key और value vectors, ताकि हर नया token उन्हें दोबारा compute न करे। इससे काम बचता है, पर GPU memory लगती है जो context length और batch size के साथ बढ़ती है।"
+    a: "हर पिछले token के key और value vectors, ताकि हर नया token उन्हें दोबारा compute न करे। इससे काम बचता है, पर GPU memory लगती है जो context length और requests की संख्या के साथ बढ़ती है।"
   - q: "Continuous batching क्या है?"
-    a: "कई requests को साथ serve करना और जो request पूरी हो जाए उसकी जगह तुरंत नई request डालना, ताकि छोटे जवाब लंबे जवाबों के पीछे न अटकें।"
-  - q: "Speculative decoding speed कैसे बढ़ाता है?"
-    a: "एक छोटा model कई tokens का draft बनाता है; main model उन्हें एक pass में check करता है और जिनसे सहमत हो उन्हें रखता है। Output वही रहता है, बस तेज़ मिलता है।"
-  - q: "Average की जगह p95 latency क्यों देखें?"
-    a: "कुछ बहुत slow requests average बिगाड़ देती हैं। p95 दिखाता है कि हर बीस में से सबसे slow user को क्या मिलता है।"
+    a: "कई requests को साथ serve करना और जो request पूरी हो जाए उसकी जगह अगले step पर नई request डालना, ताकि छोटे जवाब लंबे जवाबों के पीछे न अटकें।"
+  - q: "क्या speculative decoding main model का output बदलता है?"
+    a: "Quality में कोई बदलाव नहीं। Greedy decoding में text बिल्कुल वही रहता है; sampling में वो main model की ही probability distribution को follow करता है। सिर्फ़ speed बदलती है।"
+  - q: "एक user के लिए सबसे तेज़ संभव decode speed का अंदाज़ा कैसे लगाओ?"
+    a: "GPU की memory bandwidth को हर token पर पढ़े जाने वाले weights के bytes से भाग दो। जैसे, 600 GB/s वाले card पर 16 GB के weights से ज़्यादा से ज़्यादा करीब 37 tokens प्रति second मिलते हैं।"
 exercise:
   title: "Chennai का support bot slow क्यों है?"
-  setup: "Chennai की एक telecom company अपने GPU पर 8-billion-parameter का open model चलाकर support chatbot बनाती है। हर request में 6,000 tokens का prompt (instructions, policies और chat history) जाता है और लगभग 250 tokens वापस आते हैं। Users शिकायत करते हैं कि 4 seconds तक खाली box देखते रहते हैं, फिर जवाब तेज़ी से stream होता है। Busy hours में जवाब और slow हो जाते हैं और कुछ requests out-of-memory errors के साथ fail होती हैं।"
+  setup: "Chennai की एक telecom company एक 24 GB GPU (600 GB/s memory bandwidth) पर 16-bit में 8-billion-parameter का open model चलाकर support chatbot बनाती है। हर request में 6,000 tokens का prompt (instructions, policies और chat history) जाता है और करीब 250 tokens वापस आते हैं। Users करीब 4 seconds तक खाली box देखते रहते हैं, फिर जवाब करीब 30 ms प्रति token की speed से stream होता है। Busy hours में इंतज़ार बढ़ जाता है और कुछ requests out-of-memory errors के साथ fail होती हैं।"
   questions:
     - q: "4 seconds का खाली इंतज़ार कौन-सा हिस्सा है, और उसे क्या चलाता है?"
       a: "Prefill, जो time to first token तय करता है। 6,000 tokens का prompt मुख्य कारण है, और busy hours में queueing उसे और बढ़ा देती है।"
-    - q: "उस इंतज़ार को कम करने के दो तरीके बताओ।"
-      a: "Prompt छोटा करो (history trim करो, कम काम आने वाली policies retrieval में डालो), और fixed instructions को prompt caching से दोबारा use करो ताकि वो हर बार दोबारा process न हों।"
+    - q: "क्या 30 ms प्रति token इस GPU की limit के पास है? अंदाज़ा निकालकर दिखाओ।"
+      a: "हाँ। 600 GB/s पर हर token के लिए 16 GB weights पढ़ने से ज़्यादा से ज़्यादा करीब 37 tokens प्रति second मिलते हैं, यानी करीब 27 ms प्रति token। 30 ms उस सीमा के पास है।"
     - q: "Out-of-memory errors सिर्फ़ busy hours में ही क्यों आते हैं?"
-      a: "हर active request एक KV cache रखती है जो उसके 6,000-token context के साथ बढ़ता है। एक साथ ज़्यादा requests का मतलब GPU memory में समाने से ज़्यादा cache।"
+      a: "6,000 tokens पर हर active request का KV cache करीब 0.8 GB होता है। Weights और engine की working memory के बाद सिर्फ़ करीब 6 GB बचती है, इसलिए मुट्ठी भर लंबी chats उसे भर देती हैं।"
     - q: "बड़ा GPU खरीदे बिना busy-hour की समस्या कैसे ठीक होगी?"
-      a: "छोटे contexts, paged KV cache memory और continuous batching वाला serving engine (जैसे vLLM), concurrent requests पर cap, और अगर quality बनी रहे तो quantised KV cache।"
+      a: "छोटे prompts, paged KV cache, prefix caching और continuous batching वाला serving engine (जैसे vLLM), concurrent requests पर cap, और अगर quality बनी रहे तो 8-bit KV cache।"
 ask:
   - "मेरे LLM app में पहला शब्द आने से पहले इतना time क्यों लगता है?"
   - "KV cache को कितनी GPU memory चाहिए?"
@@ -41,129 +41,190 @@ ask:
 explain_in_interview:
   answer: "LLM inference दो phases में होता है। Prefill में model सारे prompt tokens एक साथ, parallel में पढ़ता है, और हर token के लिए एक key और value KV cache में रखता है। Decode में वो reply एक-एक token करके लिखता है, उसी cache को reuse करते हुए। Prefill time to first token तय करता है, और decode उसके बाद की speed, इसलिए total time लगभग time to first token plus time per token गुणा output length होता है। जैसे, बहुत लंबा prompt मतलब पहले word से पहले लंबा इंतज़ार। Trade-off memory का है: KV cache context length और एक साथ serve हो रही requests की संख्या के साथ बढ़ता है।"
   follow_up: "Decode compute की जगह memory bandwidth से limited क्यों होता है?"
-  follow_up_answer: "हर नए token के लिए model को अपने सारे weights GPU memory से फिर से पढ़ने पड़ते हैं, पर उनके साथ maths थोड़ा-सा ही करता है। इसलिए speed इस पर depend करती है कि data memory से कितनी तेज़ी से move होता है, इस पर नहीं कि GPU कितना arithmetic कर सकता है।"
-translated_on: 2026-11-16
+  follow_up_answer: "हर नए token के लिए model अपने सारे weights GPU memory से पढ़ता है पर उनके साथ maths थोड़ा करता है। इसलिए एक user की speed ज़्यादा से ज़्यादा bandwidth भाग weight bytes है: 600 GB/s वाले card पर 16 GB के weights से करीब 37 tokens प्रति second।"
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
 
 जब आप किसी language model को prompt भेजते हो, तो दो अलग तरह के काम होते हैं।
 
-1. **Prefill.** Model आपके prompt का हर token एक ही समय पर, parallel में पढ़ता है। ऐसा करते हुए वो हर token के कुछ results **KV cache** में सेव कर लेता है। Prefill की limit ये है कि GPU प्रति second कितना arithmetic कर सकता है, इसलिए लंबे prompts में ज़्यादा time लगता है।
-2. **Decode.** Model जवाब एक बार में एक token लिखता है। हर token बनाने के लिए उसे अपने सारे weights GPU memory से दोबारा पढ़ने पड़ते हैं, पर उनके साथ maths बहुत थोड़ा करता है। Decode की limit ये है कि memory से data कितनी तेज़ी से आता है, computing power नहीं।
+1. **Prefill.** Model आपके prompt का हर token एक ही समय पर, parallel में पढ़ता है। ऐसा करते हुए वो हर token के कुछ results **KV cache** में सेव कर लेता है। Prefill में weights के हर byte के लिए बहुत arithmetic होता है, इसलिए उसकी limit ये है कि GPU प्रति second कितना maths कर सकता है। लंबे prompts में ज़्यादा time लगता है।
+2. **Decode.** Model जवाब एक बार में एक token लिखता है। हर token बनाने के लिए उसे अपने सारे weights GPU memory से पढ़ने पड़ते हैं, पर उनके साथ maths थोड़ा ही करता है। Decode की limit ये है कि memory से data कितनी तेज़ी से आता है (memory bandwidth), computing power नहीं।
 
-इसी बँटवारे से users का अनुभव समझ आता है। कुछ दिखने से पहले का खाली इंतज़ार ज़्यादातर prefill है, जिसे **time to first token (TTFT)** से नापते हैं। उसके बाद text की speed decode है, जिसे **time per output token (TPOT)** से नापते हैं। लगभग:
+इसी बँटवारे से users का अनुभव समझ आता है। कुछ दिखने से पहले का खाली इंतज़ार ज़्यादातर prefill है, साथ में queue में बिताया कोई भी time, जिसे **time to first token (TTFT)** से नापते हैं। उसके बाद text की speed decode है, जिसे **time per output token (TPOT)** से नापते हैं। लगभग:
 
 **कुल time ≈ TTFT + TPOT × output tokens की संख्या**
+
+जैसे, 1.2 seconds के TTFT और 40 ms के TPOT के साथ 300 tokens का reply करीब 1.2 + 0.04 × 300 = 13.2 seconds लेता है। ध्यान दो कि यहाँ output की length हावी है, prompt नहीं। पहला शब्द जल्दी आए तब भी लंबे replies slow होते हैं।
 
 ```flow
 title: LLM server में एक request का सफ़र
 dir: LR
-Prompt आता है -> Queue | GPU busy हो तो इंतज़ार करता है
+Prompt आता है -> Queue | GPU busy हो तो रुकता है
 Queue -> Prefill | सारे prompt tokens एक साथ पढ़ता है
 Prefill -> KV cache भरा | हर token के लिए सेव
 KV cache भरा -> Decode step | एक नया token
-Decode step -> Done? | stop token या length limit
-Done? -[नहीं]-> Decode step
-Done? -[हाँ]-> जवाब पूरा
+Decode step -> पूरा हुआ? | stop token या length limit
+पूरा हुआ? -[नहीं]-> Decode step
+पूरा हुआ? -[हाँ]-> Reply पूरा
 ```
 
 ## ये काम कैसे करता है
 
-**KV cache.** Transformer में हर नया token attention के ज़रिए हर पिछले token को देखता है, जिसके लिए हर एक का "key" और "value" vector चाहिए। हर step में पूरे sequence के लिए इन्हें दोबारा compute करना बेकार होता, इसलिए model इन्हें store कर लेता है और हर नए token के साथ एक जोड़ी और जोड़ता है। वही store KV cache है। इससे बहुत computation बचता है, पर ये GPU memory खाता है, और ये मात्रा context length और एक साथ serve हो रही requests की संख्या के साथ बढ़ती है।
+### KV cache
 
-बिना किसी special trick के इसका size लगभग इतना होता है:
+Transformer में हर नया token attention के ज़रिए हर पिछले token को देखता है, जिसके लिए उनमें से हर एक का एक "key" और एक "value" vector चाहिए। हर step पर पूरे sequence के लिए इन्हें दोबारा compute करना बेकार होगा, इसलिए model इन्हें store कर लेता है और हर नए token के लिए एक जोड़ी और जोड़ देता है। वो store ही KV cache है। इससे बहुत computation बचती है, पर GPU memory लगती है, और उसकी मात्रा context length और एक साथ serve हो रही requests की संख्या के साथ बढ़ती है।
 
-**2 × layers × model width × context tokens × batch size × bytes per number**
+उसका size करीब इतना है:
 
-2 keys और values के लिए है। *AI Engineering* book एक 13-billion-parameter Llama 2 model (40 layers, width 5,120) का हिसाब करती है, जो 2,048 tokens की 32 requests serve करता है, 2 bytes per number पर: लगभग 54 GB, जो model weights से भी ज़्यादा है। कई नए models attention heads के बीच keys और values share करते हैं, जिससे ये काफ़ी घट जाता है, पर समस्या की शक्ल वही रहती है: लंबे contexts और बहुत सारे users memory खा जाते हैं।
+**2 × layers × model width × context tokens × batch size × हर number के bytes × KV share**
+
+2 keys और values के लिए है। *AI Engineering* book 13-billion-parameter के एक Llama 2 model (40 layers, width 5,120) का उदाहरण हल करती है, जो हर number के 2 bytes पर 2,048 tokens की 32 requests serve करता है: करीब 54 GB, जो model के weights से भी ज़्यादा है।
+
+नए models के लिए **KV share** मायने रखता है। उनमें से कई grouped-query attention use करते हैं: कई query heads एक key-value head share करते हैं, इसलिए पूरी width का सिर्फ़ एक हिस्सा store होता है। जैसे, Llama 3.1 8B में 32 layers, width 4,096 और अपने 32 query heads के लिए 8 key-value heads हैं, इसलिए उसका KV share 8/32 = 0.25 है। इससे करीब 0.13 MB प्रति token निकलता है, यानी 6,000 tokens की एक chat के लिए करीब 0.8 GB।
 
 ```python
 def kv_cache_gb(layers, width, context, batch, bytes_per_value=2, kv_share=1.0):
-    """kv_share < 1 for models that share keys and values across heads (for example 0.125)."""
+    """kv_share = key-value heads / query heads (0.25 for Llama 3.1 8B)."""
     return 2 * layers * width * context * batch * bytes_per_value * kv_share / 1e9
 
 def reply_seconds(ttft_s, tpot_ms, output_tokens):
     return ttft_s + tpot_ms / 1000 * output_tokens
 
-print(round(kv_cache_gb(40, 5120, 2048, 32), 1))   # 53.7, the book's example
-print(reply_seconds(1.2, 40, 300))                 # 13.2 seconds for 300 tokens
+def decode_ceiling_tps(bandwidth_gb_s, weight_gb):
+    """Best case tokens per second for ONE stream: every token reads all weights once."""
+    return bandwidth_gb_s / weight_gb
+
+print(round(kv_cache_gb(40, 5120, 2048, 32), 1))           # 53.7, the book's example
+print(round(kv_cache_gb(32, 4096, 6000, 1, kv_share=0.25), 2))  # 0.79 GB for one 6,000-token chat
+print(reply_seconds(1.2, 40, 300))                         # 13.2 seconds for 300 tokens
+print(round(decode_ceiling_tps(600, 16), 1))               # 37.5 tokens/s: 8B in 16-bit on a 600 GB/s card
 ```
 
-**Batching.** एक request decode करते समय GPU ज़्यादातर memory का इंतज़ार करता है, तो उसके पास arithmetic की क्षमता बची रहती है। कई requests साथ serve करने से वो बची क्षमता काम आती है और **throughput** (सभी users को मिलाकर प्रति second tokens) बढ़ता है, जिससे प्रति request cost घटती है।
+("Write the code" task `kv_share` के बिना वाला सरल version use करता है, जो `kv_share=1.0` के बराबर है।)
 
-- **Static batching** पूरे batch का इंतज़ार करता है। शुरू की requests बाद वालों का इंतज़ार करती हैं।
-- **Dynamic batching** तब शुरू होता है जब batch भर जाए या एक छोटा timer पूरा हो जाए।
-- **Continuous batching** हर step पर पूरी हो चुकी request की जगह नई request डाल देता है, इसलिए 20-token का जवाब कभी 1,000-token वाले का इंतज़ार नहीं करता। vLLM, TensorRT-LLM और Text Generation Inference जैसे serving engines यही करते हैं।
+### Decode speed का अंदाज़ा: bandwidth की सीमा
 
-Batching थोड़ी latency देकर बहुत सारा throughput दिलाता है। Teams बताती हैं कि पहले token में थोड़ी देर मंज़ूर करने पर throughput दोगुना या तिगुना हो जाता है।
+क्योंकि हर decode step हर weight को एक बार पढ़ता है, एक user की speed की एक पक्की सीमा है:
 
-**Speculative decoding.** एक छोटा, तेज़ **draft** model अगले कुछ tokens का अंदाज़ा लगाता है। Main model उन सबको एक ही pass में check करता है, जो सस्ता है क्योंकि checking prefill की तरह parallel होती है। जिन tokens से वो सहमत होता है उन्हें रखता है और अपना एक token जोड़ देता है। Output ठीक वही होता है जो main model लिखता, बस तेज़ मिलता है। ये code जैसे अनुमान लगाने लायक text पर सबसे अच्छा चलता है। DeepMind ने बताया कि इस तरह 70-billion-parameter model के जवाब का time आधे से भी कम हो गया।
+**एक stream के tokens प्रति second ≤ memory bandwidth ÷ weights के bytes**
 
-**Prompt caching.** अगर कई requests एक ही लंबी instructions से शुरू होती हैं, तो server उस साझा शुरुआत का KV cache रख सकता है और उसका prefill छोड़ सकता है। Providers cached input tokens बहुत सस्ते रखते हैं। Prompt का fixed हिस्सा सबसे पहले रखो।
+16-bit (हर weight के 2 bytes) में 8-billion-parameter का model करीब 16 GB का होता है। NVIDIA A10 card में 24 GB memory और 600 GB/s bandwidth है, इसलिए सीमा 600 ÷ 16 ≈ 37 tokens प्रति second है, यानी करीब 27 ms प्रति token। असली engines इस सीमा से नीचे रहते हैं, क्योंकि वो KV cache भी पढ़ते हैं और उनमें दूसरे overheads होते हैं। ये एक लाइन तुम्हें किसी भी vendor के दावे या benchmark को सेकंडों में परखने देती है।
 
-**Batch APIs.** जिस काम का कोई इंतज़ार नहीं कर रहा, जैसे रात के summaries, उसके लिए providers लगभग आधे दाम पर batch endpoints देते हैं जो कुछ घंटों में results लौटाते हैं।
+ये भी बताती है कि decode speed को कौन-से levers बदलते हैं:
 
-| जो समस्या दिखती है | कौन-सा हिस्सा | जो levers मदद करते हैं |
+- **Weights को quantise करना** 8-bit या 4-bit में, हर token पर पढ़े जाने वाले bytes घटाता है, इसलिए सीमा लगभग उसी अनुपात में बढ़ती है। 8B model के 4-bit weights करीब 4 से 5 GB के होते हैं, इसलिए वही card 100 tokens प्रति second से काफ़ी ऊपर पहुँच सकता है, अगर तुम्हारे task के लिए quality बनी रहे।
+- **Mixture-of-experts (MoE) models** हर token के लिए सिर्फ़ चुने हुए experts पढ़ते हैं, इसलिए speed *active* parameters के हिसाब से होती है, कुल के हिसाब से नहीं। पर सारे weights को फिर भी memory में समाना होगा।
+- **तेज़ GPU** decode में अपनी bandwidth से मदद करता है, अपने headline arithmetic number से नहीं।
+
+### Batching: throughput बनाम हर user की speed
+
+एक request को decode करता GPU ज़्यादातर memory का इंतज़ार कर रहा होता है, इसलिए उसके पास arithmetic बचा रहता है। अगर 16 requests साथ decode हों, तो weights हर step में सभी 16 के लिए एक बार पढ़े जाते हैं। हर step थोड़ा slow हो जाता है, क्योंकि हर request का KV cache भी पढ़ना पड़ता है, पर एक की जगह 16 tokens निकलते हैं।
+
+ये A10 पर 8B model के लिए एक मोटा upper-bound model है, जहाँ हर request करीब 0.36 GB का KV cache रखती है। ये सिर्फ़ memory reads गिनता है, इसलिए असली numbers कम होते हैं।
+
+| साथ decode होती requests | हर step का time | हर user को दिखने वाली speed | कुल tokens प्रति second |
+| --- | --- | --- | --- |
+| 1 | करीब 27 ms | करीब 37 प्रति second | करीब 37 |
+| 8 | करीब 32 ms | करीब 32 प्रति second | करीब 250 |
+| 16 | करीब 36 ms | करीब 28 प्रति second | करीब 440 |
+
+यही serving का केंद्रीय trade-off है। **Throughput** (सभी users के मिलाकर tokens प्रति second) batch size के लगभग बराबर बढ़ता है, जिससे हर request की cost घटती है। हर user की speed सिर्फ़ थोड़ी गिरती है, जब तक compute या memory ख़त्म न हो जाए। Batching किसी एक user को bandwidth की सीमा से ऊपर कभी नहीं पहुँचा सकती।
+
+Requests कैसे group होती हैं, ये मायने रखता है:
+
+- **Static batching** पूरे batch का इंतज़ार करती है। शुरुआती requests देर से आने वालों का इंतज़ार करती हैं।
+- **Dynamic batching** तब शुरू होती है जब batch भर जाए या एक छोटा timer ख़त्म हो जाए।
+- **Continuous batching** हर step पर पूरी हुई request को हटाकर उसकी जगह नई request डालती है, इसलिए 20 tokens का reply कभी 1,000 tokens वाले का इंतज़ार नहीं करता।
+
+vLLM paper (Kwon और दूसरे, 2023) ने पहले के serving systems (FasterTransformer और Orca) के मुक़ाबले उसी latency पर 2 से 4 गुना ज़्यादा throughput बताया, मुख्य रूप से KV cache को pages में store करके ताकि कम memory बर्बाद हो और batch में ज़्यादा requests आएँ। तुम्हारा अपना फ़ायदा तुम्हारे traffic पर निर्भर है: कई छोटी, अलग-अलग length की requests में सबसे ज़्यादा फ़ायदा होता है।
+
+### Serving engines तुम्हारे लिए क्या करते हैं
+
+vLLM, SGLang और TensorRT-LLM जैसे engines इनमें से ज़्यादातर tricks को साथ लाते हैं। (Hugging Face का Text Generation Inference अब maintenance mode में है, इसलिए नए projects के लिए बाकियों को चुनो।) हर एक क्या करता है ये जानो, ताकि उसे चालू कर सको और समझा सको:
+
+- **Paged attention.** KV cache छोटे, fixed-size blocks में store होता है, operating system के pages की तरह। पुराने servers हर request के लिए maximum context का एक लंबा block reserve कर लेते थे; paging सिर्फ़ उतना allocate करती है जितना हर request सच में use करती है।
+- **Prefix caching.** जो requests एक जैसे tokens से शुरू होती हैं, जैसे एक shared system prompt, वो prefill दोहराने की जगह उसका KV cache दोबारा use करती हैं। ये उस prompt caching का self-hosted version है जो API providers बेचते हैं।
+- **Chunked prefill.** लंबा prompt chunks में बँटता है जो दूसरे users के decode steps के बीच मिलाए जाते हैं, ताकि 20,000 tokens का एक upload बाकी सबकी stream को रोक न दे।
+- **Prefill/decode disaggregation.** बड़े deployments prefill और decode को अलग GPUs पर चलाते हैं, क्योंकि एक को compute चाहिए और दूसरे को bandwidth। ये तुम्हें बड़े scale पर मिलता है, एक card पर नहीं।
+- **FlashAttention.** Attention compute करने का एक तेज़ तरीका जो बड़े temporary matrices को memory में लिखने से बचता है। ये मुख्य रूप से लंबे prompts पर prefill को तेज़ करता है।
+
+### Speculative decoding
+
+एक छोटा, तेज़ **draft** model अगले कुछ tokens का अंदाज़ा लगाता है। Main model उन सबको एक ही pass में check करता है, जो सस्ता है क्योंकि check करना prefill की तरह parallel है। वो draft के वो tokens रखता है जो उसकी जाँच पास करें और अपना एक token जोड़ देता है। Greedy decoding में output बिल्कुल वही होता है जो main model लिखता; sampling में वो main model की ही probability distribution को follow करता है, इसलिए quality नहीं बदलती। सिर्फ़ speed बदलती है। ये code या form भरने जैसे text पर, जिसका अंदाज़ा आसानी से लग जाता है, सबसे अच्छा काम करता है। DeepMind के एक paper (Chen और दूसरे, 2023) ने 70-billion-parameter Chinchilla model के लिए decoding में 2 से 2.5 गुना speed-up बताया। अगर draft गलत अंदाज़े लगाए, तो तुम draft की cost देते हो और फ़ायदा थोड़ा होता है।
+
+### किस हिस्से को दोष दें
+
+| जो problem दिखती है | कौन-सा हिस्सा | कौन-से levers मदद करते हैं |
 | --- | --- | --- |
-| जवाब से पहले लंबा खाली इंतज़ार | Prefill (TTFT) | छोटे prompts, prompt caching, कम queueing, streaming |
-| जवाब धीरे stream होता है | Decode (TPOT) | छोटा या quantised model, speculative decoding, तेज़ GPU memory |
+| Reply से पहले लंबा खाली इंतज़ार | Prefill और queueing (TTFT) | छोटे prompts, prefix या prompt caching, chunked prefill, कम queueing |
+| Reply धीरे stream होता है | Decode (TPOT) | Quantised weights, छोटा या MoE model, speculative decoding, ज़्यादा bandwidth वाला GPU |
 | सिर्फ़ busy समय में slow | Queueing और memory | Continuous batching, ज़्यादा replicas, concurrency limits |
-| लंबी chats में out-of-memory | KV cache | छोटा context, paged या quantised KV cache, कम concurrent requests |
-| Offline jobs के लिए cost ज़्यादा | Throughput | Batch APIs, बड़े batches, छोटे models |
+| लंबी chats में out-of-memory | KV cache | छोटा context, paged या 8-bit KV cache, कम concurrent requests |
+| हर request की cost बहुत ज़्यादा | Throughput | बड़े batches, quantisation, आसान requests के लिए छोटा model |
 
 ## एक example से समझो
 
-Chennai की एक telecom company अपने GPU पर 8-billion-parameter का open model चलाकर support chatbot बनाती है। हर request में लगभग 6,000 tokens (instructions, policies और chat history) जाते हैं और लगभग 250 tokens वापस आते हैं। Users को पहले शब्द के लिए लगभग 4 seconds रुकना पड़ता है; फिर text लगभग 25 ms per token की speed से stream होता है।
+Chennai की एक telecom company Llama 3.1 8B को 16-bit में एक NVIDIA A10 (24 GB, 600 GB/s) पर चलाकर support chatbot बनाती है। हर request करीब 6,000 tokens भेजती है (instructions, policies और chat history) और करीब 250 tokens वापस पाती है। Users पहले शब्द के लिए करीब 4 seconds इंतज़ार करते हैं; फिर text करीब 30 ms प्रति token की speed से stream होता है। नीचे के numbers ऊपर के formulas से निकाले गए illustrative अंदाज़े हैं, नाप नहीं।
 
-कुल time ≈ 4 + 0.025 × 250 ≈ 10 seconds। Stream ठीक है; खाली इंतज़ार समस्या है, और वो prefill है।
+**Step 1: कुल time।** 4 + 0.030 × 250 ≈ 11.5 seconds।
+
+**Step 2: क्या stream problem है?** Bandwidth की सीमा 600 ÷ 16 ≈ 37 tokens प्रति second है, करीब 27 ms प्रति token। 30 ms पर वो पहले से सीमा के पास हैं। Quantisation या नए GPU के सिवा कुछ भी stream को ज़्यादा तेज़ नहीं करेगा, और users इसकी शिकायत भी नहीं कर रहे। Problem खाली इंतज़ार है, और वो prefill plus queueing है।
+
+**Step 3: busy hours में fail क्यों।** Weights 16 GB लेते हैं। Engine की working memory के लिए करीब 2 GB रखो, तो KV cache के लिए करीब 6 GB बचते हैं। उनके पुराने server ने हर request के लिए पूरा 8,192-token का block reserve किया था: kv_cache_gb(32, 4096, 8192, 1, kv_share=0.25) ≈ 1.07 GB। तो एक बार में सिर्फ़ 5 requests समाती हैं। छठी या तो इंतज़ार करती है (TTFT और बढ़ता है) या, खराब configured server के साथ, out-of-memory से fail हो जाती है।
 
 वो तीन बदलाव करते हैं:
 
-1. **Prompt trim करो।** जिन policies की bot को कम ज़रूरत पड़ती है वो retrieval में चली जाती हैं, और दस turns के बाद chat history का summary बना दिया जाता है। Average prompt घटकर 2,500 tokens हो जाता है।
-2. **Fixed शुरुआत को cache करो।** 1,200 tokens की instructions हर request में एक जैसी हैं, इसलिए उन्हें सबसे पहले रखा और cache किया जाता है।
-3. **Server को continuous batching और paged KV cache memory पर ले जाओ**, और प्रति GPU concurrent requests पर cap लगाओ।
+1. **Prompt छोटा करो।** जिन policies की bot को कम ज़रूरत पड़ती है वो retrieval में चली जाती हैं, और chat history दस turns के बाद summarise होती है। Prompt plus reply घटकर करीब 2,750 tokens हो जाता है।
+2. **Fixed 1,200-token instructions को सबसे पहले रखो**, ताकि prefix caching हर request पर उनका prefill छोड़ दे।
+3. **vLLM पर जाओ**, paged KV cache, continuous batching और prefix caching के साथ, और हर GPU पर concurrent requests को cap करो।
+
+अब हर request सिर्फ़ उतना use करती है जितना उसे चाहिए: kv_cache_gb(32, 4096, 2750, 1, kv_share=0.25) ≈ 0.36 GB, इसलिए 6 GB में करीब 16 requests समाती हैं। चूँकि shared 1,200-token का prefix एक बार store होता है, असली संख्या इससे भी ज़्यादा है।
 
 | Measure | पहले | बाद में |
 | --- | --- | --- |
-| p50 time to first token | 4.0 s | 0.9 s |
-| p95 time to first token | 7.5 s | 1.8 s |
-| Busy hour में प्रति GPU requests | 6 | 20 |
-| प्रति दिन out-of-memory errors | 40 | 0 |
+| जिन prompt tokens को prefill चाहिए | 6,000 | करीब 1,300 (बाकी cached) |
+| हर request का KV cache | 1.07 GB reserved | करीब 0.36 GB used |
+| एक साथ decode होती requests | 5 | करीब 16 या ज़्यादा |
+| p50 time to first token | 4.0 s | करीब 0.9 s |
+| p95 time to first token | 7.5 s | करीब 1.8 s |
+| हर output token का time | 30 ms | full batch पर करीब 35 ms |
 
-ये numbers सिर्फ़ उदाहरण के लिए हैं, ये दिखाने को कि सोचा कैसे जाता है। वो अब average की जगह **p95** भी track करने लगते हैं, क्योंकि एक अटकी हुई request average को उससे कहीं ज़्यादा खराब दिखा सकती है जितना ज़्यादातर users महसूस करते हैं।
+आख़िरी row देखो: हर user की stream थोड़ी *slow* हो गई, क्योंकि अब 16 requests हर step को share करती हैं। फिर भी कुल reply time घटता है, p50 पर करीब 11.5 से करीब 9.7 seconds, और GPU तीन गुना लोगों को serve करता है। वो average नहीं, **p95** track करते हैं, क्योंकि कुछ अटकी हुई requests average के अंदर छिप जाती हैं।
 
 ## आम गलतियाँ
 
-- **लंबे prompt के लिए model को दोष देना।** पहले शब्द का इंतज़ार ज़्यादातर prefill है। Hardware खरीदने से पहले prompt घटाओ और cache करो।
-- **सिर्फ़ averages नापना।** p50 और p95 use करो, और first-token time को prompt length के against plot करो।
-- **सिर्फ़ GPU "utilisation" देखना।** GPU 100% busy दिखा सकता है जबकि काम का कुछ ख़ास नहीं कर रहा। Tokens per second और cost per request track करो।
-- **KV cache memory को नज़रअंदाज़ करना।** Weights आराम से fit हों तब भी लंबे contexts गुणा बहुत सारे users GPU memory से ज़्यादा हो सकते हैं।
-- **Hidden tokens को तुरंत मान लेना।** Reasoning और agent steps ऐसे tokens बनाते हैं जो users को दिखते नहीं; वो पहले दिखने वाले शब्द को देर करते हैं।
-- **Offline jobs के लिए online API use करना।** जब कोई इंतज़ार नहीं कर रहा तब Batch APIs सस्ती पड़ती हैं।
+- **लंबे prompt के लिए model को दोष देना।** पहले शब्द का इंतज़ार ज़्यादातर prefill और queueing है। Hardware खरीदने से पहले prompt घटाओ और cache करो।
+- **उम्मीद करना कि बड़ा batch एक user को तेज़ कर देगा।** Batching कुल throughput बढ़ाती है; एक stream कभी bandwidth ÷ weight bytes से तेज़ नहीं हो सकती।
+- **GPU को सिर्फ़ उसके arithmetic number से आँकना।** Chat में decode हावी है, और decode memory bandwidth के हिसाब से चलता है।
+- **बहुत छोटे outputs या बहुत छोटे prompts के साथ benchmark करना।** 20 output tokens पर cap किया test decode को कभी नापता ही नहीं; 200-token prompts prefill और KV cache की limits को छिपा देते हैं। अपनी असली length का mix use करो।
+- **अलग tokenizers वाले models के बीच tokens प्रति second की तुलना करना।** जिस model का tokenizer Hindi या Tamil को ज़्यादा tokens में तोड़ता है वो तेज़ दिख सकता है जबकि कम शब्द लिखता है। उसी text के लिए words या characters प्रति second compare करो।
+- **KV cache memory को नज़रअंदाज़ करना।** लंबे contexts गुणा कई users GPU memory से ज़्यादा हो सकते हैं, भले ही weights आराम से समा जाएँ।
+- **छिपे हुए tokens को instant गिनना।** Reasoning और agent steps ऐसे tokens बनाते हैं जो users को कभी नहीं दिखते; हर एक TPOT लेता है और पहले दिखने वाले शब्द को देर करता है।
 
 ## पहले कौन-सा lever खींचें
 
-उस सबसे सस्ते बदलाव से शुरू करो जो slow हिस्से को target करे।
+उस सबसे सस्ते बदलाव से शुरू करो जो slow हिस्से को निशाना बनाता है।
 
-- **पहले शब्द का इंतज़ार बहुत लंबा:** prompt छोटा और cache करो, जवाब stream करो, फिर queueing देखो।
-- **Stream बहुत slow:** नए GPU से पहले छोटा या quantised model, या speculative decoding।
-- **Scale पर बहुत महँगा:** batching और batch APIs, फिर model tiering।
+- **पहले शब्द का इंतज़ार बहुत लंबा:** prompt छोटा करो, fixed text को पहले रखो और cache करो, reply को stream करो, फिर queueing और chunked prefill देखो।
+- **Stream बहुत slow:** पहले bandwidth की सीमा check करो। अगर तुम उसके पास हो, तो नया GPU खरीदने से पहले weights quantise करो, छोटा या MoE model use करो, या speculative decoding आज़माओ।
+- **Scale पर बहुत महँगा:** batch size तब तक बढ़ाओ जब तक हर user की speed तुम्हारे budget पर न आ जाए, फिर आसान requests को छोटे model पर route करो। Offline jobs के लिए cost-control वाला lesson देखो, batch APIs पर।
 
 ## Demo से production तक
 
-- **Latency budget तय करो।** जैसे, p95 first token 2 seconds से कम और उसके बाद कम से कम 15 tokens per second।
-- **TTFT और TPOT अलग-अलग नापो**, और वो time भी जब user को सच में पहला token दिखता है।
-- **असली prompt lengths से load-test करो।** छोटे test prompts prefill और KV cache की समस्याएँ छिपा देते हैं।
-- **Prompts का fixed हिस्सा stable रखो और सबसे पहले**, ताकि caching काम करे।
-- **Model बदलने के बाद दोबारा check करो।** अलग tokenizer या size वाला नया model ये सारे numbers बदल देता है।
+- **एक latency budget तय करो।** जैसे, p95 पहला token 2 seconds से कम और उसके बाद कम से कम 15 tokens प्रति second।
+- **TTFT और TPOT को अलग-अलग नापो**, और user को असल में दिखने वाले पहले token तक का time भी।
+- **असली prompt और reply lengths के साथ load-test करो**, अपनी अपेक्षित peak concurrency पर।
+- **Prompts के fixed हिस्से को stable और सबसे पहले रखो**, ताकि prefix caching काम करे।
+- **Model बदलने के बाद दोबारा check करो।** अलग tokenizer, size या KV share वाला नया model इन सारे numbers को बदल देता है।
 
 ## Practice करो
 
-1. कोई भी LLM API streaming on करके call करो। एक छोटे prompt और 5,000-token के prompt के लिए पहले token तक का time और कुल time लिखो। सबसे ज़्यादा क्या बदला?
-2. ऊपर के code से अपने पसंदीदा open model का KV cache 8,000 tokens और 16 users के लिए estimate करो।
-3. कोई एक slow AI feature चुनो जो आप जानते हो, और लिखो कि वो table की किस row में आता है और पहला lever कौन-सा आज़माओगे।
+1. Streaming चालू करके कोई भी LLM API call करो। एक छोटे prompt और एक 5,000-token prompt के लिए पहले token तक का time और कुल time लिखो। कौन-सा number सबसे ज़्यादा बदला, और क्यों?
+2. अपनी पसंद के किसी open model की `config.json` देखो (layers, hidden size, attention heads, key-value heads)। 8,000 tokens पर 16 users के cache का अंदाज़ा `kv_cache_gb` से निकालो, और जिस GPU को तुम use करोगे उसके लिए `decode_ceiling_tps` से।
+3. अपनी जानी हुई कोई एक slow AI feature चुनो और लिखो कि वो "किस हिस्से को दोष दें" table की किस row में आती है और पहला lever कौन-सा आज़माओगे।
 
-ज़्यादा गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 9 inference metrics, KV cache, batching और speculative decoding कवर करता है।
+और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 9 inference metrics, KV cache, batching और speculative decoding को cover करता है।
 
-**आप तब पूरा कर चुके हो जब** prefill और decode एक मिनट में समझा सको, model के size से KV cache estimate कर सको, और धीमे पहले शब्द बनाम धीमे stream के लिए सही lever चुन सको।
+**आपका काम तब पूरा है जब आप** prefill और decode को एक मिनट में समझा सको, bandwidth से decode speed और model की config से KV cache size का अंदाज़ा लगा सको, और पहले शब्द के slow होने बनाम stream के slow होने के लिए सही lever चुन सको।

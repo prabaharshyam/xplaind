@@ -9,48 +9,50 @@ flashcards:
   - q: "Database index क्या करता है?"
     a: "किसी column की values का sorted structure रखता है जो rows की तरफ़ इशारा करता है, ताकि उस column से lookup में पूरी table scan न करनी पड़े।"
   - q: "Index की क्या कीमत होती है?"
-    a: "ज़्यादा storage और धीमे writes, क्योंकि हर insert या update को index भी update करना पड़ता है।"
+    a: "ज़्यादा storage और धीमे writes, क्योंकि हर insert या update को index भी update करना पड़ता है। HNSW जैसे vector indexes को बहुत memory भी चाहिए और उनका build धीमा होता है।"
   - q: "Read replica क्या है?"
-    a: "Database की एक copy जो primary से changes लेती है और read queries serve करती है, जिससे read load बँट जाता है।"
-  - q: "Replication lag क्या है?"
-    a: "Primary पर हुए change के replicas पर दिखने में लगने वाली देरी। अगर user lagging replica से पढ़े, तो हो सकता है उसे अपना ही update न दिखे।"
-  - q: "Sharding क्या है?"
-    a: "एक table को shard key के हिसाब से कई databases में बाँटना, ताकि हर एक के पास data और load का एक हिस्सा हो।"
+    a: "Database की एक copy जो primary से changes लेती है और read queries serve करती है, जिससे read load बँट जाता है। Primary fail हो जाए तो उसे promote भी किया जा सकता है।"
+  - q: "Replication lag क्या है, और failover पर इसकी क्या कीमत हो सकती है?"
+    a: "Primary पर हुए change के replica तक पहुँचने में लगने वाली देरी। Users को अपना ही update न दिखे, ऐसा हो सकता है, और crash के बाद अगर asynchronous replica को promote किया जाए, तो जो आख़िरी writes अभी भेजे नहीं गए थे वो खो जाते हैं।"
+  - q: "Partitioning और sharding में क्या फ़र्क है?"
+    a: "Partitioning एक table को एक ही database server के अंदर टुकड़ों में बाँटता है, जिससे pruning और archiving में मदद मिलती है। Sharding data को अलग-अलग servers में बाँटता है, जिससे write और storage capacity भी बढ़ती है, पर complexity कहीं ज़्यादा लगती है।"
   - q: "अच्छी shard key कैसी होती है?"
-    a: "वो data और traffic को बराबर फैलाती है और एक request को जो data चाहिए वो एक ही shard पर रखती है।"
+    a: "उसकी बहुत सारी values बराबर use होती हैं, वो data और traffic को बराबर फैलाती है, और सबसे आम requests को जो data चाहिए वो एक ही shard पर रखती है।"
   - q: "Relational (SQL) database कब एक मज़बूत default है?"
     a: "जब data में साफ़ relationships हों और transactions और flexible queries चाहिए हों, जैसे orders, payments और users में।"
 exercise:
   title: "Database की planning करो"
-  setup: "एक UPI payments app हर transaction की एक row रखता है: transaction ID, sender ID, receiver ID, amount और समय। वो रोज़ 2 करोड़ transactions संभालता है; users ज़्यादातर अपनी ही हाल की history देखते हैं।"
+  setup: "एक UPI payments app हर transaction की एक row रखता है: transaction ID, sender ID, receiver ID, amount और समय। वो रोज़ 2 करोड़ transactions संभालता है; users ज़्यादातर अपनी ही हाल की history देखते हैं, जिसमें भेजे हुए और मिले हुए दोनों तरह के पैसे शामिल हैं।"
   questions:
-    - q: "Users 'मेरी आखिरी 20 transactions' लगातार खोलते हैं। कौन-सा index मदद करेगा?"
-      a: "(sender_id, time) पर एक composite index, और receiver के लिए भी ऐसा ही, ताकि database सीधे एक user की rows पर पहुँचे जो पहले से time के क्रम में हैं।"
-    - q: "Reads, writes से दस गुना हैं। Sharding से पहले पहला कदम क्या है?"
-      a: "History screens के लिए read replicas जोड़ो, और writes और balance checks primary पर ही रखो।"
+    - q: "Users 'मेरी आख़िरी 20 transactions' लगातार खोलते हैं। कौन-से indexes मदद करेंगे?"
+      a: "दो composite indexes, (sender_id, time) और (receiver_id, time)। दोनों तरफ़ से आख़िरी 20 पढ़कर merge कर लो, ताकि किसी भी तरफ़ full scan न करना पड़े।"
+    - q: "Reads, writes से दस गुना हैं, और पुराने महीने कभी-कभार ही पढ़े जाते हैं। Sharding से पहले अच्छे पहले कदम क्या हैं?"
+      a: "Table को महीने के हिसाब से partition करो, ताकि हाल की queries छोटे partitions को छुएँ और पुराने महीनों को सस्ते में archive किया जा सके। History screens के लिए read replicas जोड़ो, और writes और balance checks primary पर ही रखो।"
     - q: "एक user payment करता है और तुरंत history खोलता है, पर payment नहीं दिखती। ऐसा क्यों हुआ, और fix क्या है?"
       a: "Replication lag: history ऐसे replica से पढ़ी गई जो अभी update नहीं हुआ। User के लिखने के बाद थोड़ी देर तक उसके अपने हाल के writes primary से पढ़ो।"
     - q: "अगर sharding ज़रूरी हो जाए, तो क्या transaction date अच्छी shard key है?"
-      a: "नहीं: आज के सारे writes एक ही shard पर आएँगे। User ID load को फैलाती है और एक user की history एक जगह रखती है।"
+      a: "नहीं: आज के सारे writes एक ही shard पर आएँगे। User ID से shard करो और हर payment को sender की और receiver की, दोनों की history में लिखो, ताकि किसी भी user की history एक ही shard से पढ़ी जा सके।"
 ask:
   - "SQL और NoSQL में से कैसे चुनूँ?"
-  - "Partitioning और sharding में क्या फ़र्क है?"
+  - "Asynchronous की जगह synchronous replication कब use करनी चाहिए?"
   - "Composite indexes कैसे काम करते हैं?"
 explain_in_interview:
   answer: "ये product बढ़ने पर database को तेज़ रखते हैं। Index, किताब के index की तरह, database को हर row scan करने की जगह matching rows पर सीधे जाने देता है, storage और धीमे writes की कीमत पर। Replication हर change को primary से replicas पर copy करता है, ताकि reads बँट जाएँ और failure पर कोई replica संभाल ले। Sharding एक बड़ी table को shard key के हिसाब से अलग-अलग databases में बाँटता है। जैसे, orders table को customer id से shard किया जा सकता है ताकि एक customer के orders एक shard पर रहें। हर एक complexity जोड़ता है, इसलिए पहले indexes, फिर replicas जोड़ो, और shard तभी करो जब एक primary काफ़ी न हो।"
   follow_up: "Replication lag क्या problem पैदा करता है, और उसे कैसे संभालोगे?"
   follow_up_answer: "Replicas milliseconds या seconds पीछे हो सकते हैं, इसलिए user कोई change save करे और अगला read replica पर जाए तो उसे वो change न दिखे। User के write करने के बाद थोड़े समय के लिए उसके reads primary को भेजो, या उस data के लिए जो fresh होना ज़रूरी है।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
-ज़्यादातर systems अपना ज़रूरी data **database** में रखते हैं। Product बढ़ता है तो database आम तौर पर सबसे पहले दबाव में आता है, क्योंकि हर app server उसी से बात करता है और उसका data सही रहना ज़रूरी है। चार idea आपको बहुत दूर तक ले जाते हैं।
+ज़्यादातर systems अपना ज़रूरी data **database** में रखते हैं। Product बढ़ता है तो database आम तौर पर सबसे पहले दबाव में आता है, क्योंकि हर app server उसी से बात करता है और उसका data सही रहना ज़रूरी है। App servers की तरह आप इसकी बस दस और copies नहीं चला सकते: हर copy को इस बात पर सहमत होना पड़ता है कि सच क्या है। चार idea आपको बहुत दूर तक ले जाते हैं।
 
 - **Model चुनना।** Relational (SQL) databases जैसे PostgreSQL और MySQL data को relationships वाली tables में रखते हैं और transactions support करते हैं। NoSQL databases जैसे DynamoDB, MongoDB और Cassandra इसमें से कुछ छोड़कर आसान horizontal scale या flexible documents देते हैं।
 - **Indexes** चुने हुए columns का sorted structure रखकर lookups को तेज़ बनाते हैं।
 - **Replication** data की copies कई servers पर रखता है, ताकि reads बँटें और failure में भी काम चले।
-- **Sharding** तब data को खुद कई databases में बाँट देता है, जब एक database काफ़ी न हो।
+- **Sharding** तब data को खुद कई databases में बाँट देता है, जब एक database काफ़ी न हो। इसका छोटा cousin, **partitioning**, एक ही server के अंदर table को बाँटता है।
+
+आम क्रम ये है: पहले queries ठीक करो और indexes जोड़ो, फिर बड़ी tables को partition करो, फिर replicas जोड़ो, और shard तभी करो जब एक primary सच में साथ न दे पाए। हर कदम अगले से सस्ता है और उसे पलटना भी आसान है।
 
 ```flow
 App servers -[writes]-> Primary
@@ -70,63 +72,138 @@ user_id % 4 -[3]-> Shard D
 
 ## ये काम कैसे करता है
 
-**Access pattern से model चुनो।** ज़्यादातर products के लिए relational database एक मज़बूत default है: orders, users और payments में साफ़ relationships होते हैं, transactions चाहिए होते हैं, और flexible queries से फ़ायदा होता है। NoSQL तब फ़िट बैठता है जब आपको simple key lookups के साथ बहुत ज़्यादा write scale चाहिए, documents का shape flexible चाहिए, या time-series data हो। कई systems दोनों use करते हैं: core data के लिए PostgreSQL और hot, simple data के लिए Redis या कोई key-value store।
+### Access pattern से model चुनो
 
-**Indexes** किताब के पीछे वाले index जैसे काम करते हैं। इसके बिना किसी customer के orders ढूँढने के लिए हर row scan करनी पड़ती है: O(n)। `customer_id` पर B-tree index हो तो database लगभग O(log n) में सीधे सही rows पर पहुँच जाता है। `(customer_id, created_at)` पर **composite index** उन्हें time के क्रम में sorted भी लौटाता है। Indexes storage खाते हैं और writes धीमे करते हैं, इसलिए उन्हें असली query patterns के लिए जोड़ो, और `EXPLAIN` से check करो कि queries उन्हें use कर रही हैं।
+ज़्यादातर products के लिए relational database एक मज़बूत default है: orders, users और payments में साफ़ relationships होते हैं, transactions चाहिए होते हैं, और flexible queries से फ़ायदा होता है। NoSQL तब फ़िट बैठता है जब आपको simple key lookups के साथ बहुत ज़्यादा write scale चाहिए, documents का shape flexible चाहिए, या time-series data हो। कई systems दोनों use करते हैं: core data के लिए PostgreSQL और hot, simple data के लिए Redis या कोई key-value store। चुनने का तरीका: पहले अपनी पाँच सबसे आम queries लिख लो। जो database उन्हें अच्छे से serve करे वही सही है; किसी का fashionable नाम होना कोई वजह नहीं है।
 
-**Replication** हर change को एक **primary** से एक या ज़्यादा **replicas** पर copy करता है। Writes primary पर जाते हैं; reads replicas पर जा सकते हैं। इससे read load बँटता है और primary fail हो तो कोई replica उसकी जगह ले सकता है। ज़्यादातर replication asynchronous होता है, इसलिए replicas milliseconds या seconds पीछे रह सकते हैं। यहीं से वो classic bug आता है जिसमें user कुछ save करता है और अगली screen पर उसे वो दिखता नहीं; fix ये है कि user के अपने ताज़ा writes primary से पढ़े जाएँ।
+### Indexes
 
-**Sharding** एक बड़ी table को **shard key** के हिसाब से कई independent databases में बाँट देता है। एक ही key value वाली हर row एक ही shard पर रहती है। अच्छी key data और traffic दोनों को बराबर फैलाती है और जो एक request को चाहिए वो एक shard पर रखती है। Sharding असली complexity जोड़ता है: shards के पार queries धीमी होती हैं, shards के पार transactions मुश्किल होते हैं, और shards जोड़ते समय data हिलाने में सावधानी चाहिए। इसे तब तक टालो जब तक indexes, caching और replicas काफ़ी न रह जाएँ।
+Indexes किताब के पीछे वाले index जैसे काम करते हैं। इसके बिना किसी customer के orders ढूँढने के लिए हर row scan करनी पड़ती है: O(n)। `customer_id` पर B-tree index हो तो database लगभग O(log n) में सीधे सही rows पर पहुँच जाता है।
+
+`(customer_id, created_at)` पर **composite index** उन rows को time के क्रम में पहले से sorted भी लौटाता है, इसलिए "आख़िरी 20 orders" में बस 20 entries पढ़कर रुक जाना होता है। Column का क्रम मायने रखता है: index उन queries में मदद करता है जो `customer_id` पर filter करती हैं, पर आम तौर पर उनमें नहीं जो सिर्फ़ `created_at` पर filter करती हैं। Phone book की सोचो जो पहले surname और फिर first name से sorted है: सारे Sharma ढूँढना आसान है, पर "Priya" नाम वाले सब लोगों को ढूँढना बेकार।
+
+Indexes storage खाते हैं और writes धीमे करते हैं, क्योंकि हर insert को table के हर index को update करना पड़ता है। उन्हें असली query patterns के लिए जोड़ो, और `EXPLAIN` (या PostgreSQL में `EXPLAIN ANALYZE`) चलाकर check करो कि query उन्हें use कर रही है। एक आम हैरानी: column को किसी function में लपेट देना, जैसे `WHERE lower(email) = ?`, `email` पर लगे सादे index को skip करवा देता है।
+
+**Vector indexes अलग होते हैं।** Retrieval (RAG) करने वाले AI apps embeddings रखते हैं और similarity से search करते हैं। pgvector में HNSW index, पुराने IVFFlat index से बेहतर speed-to-recall trade-off देता है, पर वो ज़्यादा धीमे build होता है और ज़्यादा memory लेता है। Results approximate होते हैं, exact नहीं। millions of vectors load करने से पहले उसकी memory की planning कर लो; Vector search वाला lesson इसे गहराई से समझाता है।
+
+### Partitioning, sharding से पहले
+
+**Partitioning** एक बड़ी table को उसी database server के अंदर छोटी child tables में बाँटता है। PostgreSQL इसे सीधे support करता है ("declarative partitioning"), जैसे `transactions` table के लिए हर महीने का एक partition। इससे दो फ़ायदे मिलते हैं। जो queries समय से filter करती हैं वो उन partitions को छोड़ देती हैं जो match नहीं कर सकते; इसे **partition pruning** कहते हैं। और एक साल का पुराना data हटाना "partition को detach या drop करना" बन जाता है, जो तेज़ है, बजाय एक विशाल `DELETE` के जो table को फुला देता है।
+
+Partitioning से capacity नहीं बढ़ती: server का CPU, memory और disk वही रहते हैं। **Sharding** टुकड़ों को अलग servers पर रखता है, इसलिए write और storage capacity बढ़ती है, पर अब आपके application या किसी sharding layer को हर query route करनी पड़ती है। मोटा नियम: अगर problem है "एक table बहुत बड़ी है और ज़्यादातर पुरानी है", तो partition करो। अगर problem है "एक server writes नहीं झेल पा रहा", तो shard करो।
+
+### Replication
+
+**Replication** हर change को एक **primary** से एक या ज़्यादा **replicas** पर copy करता है। Writes primary पर जाते हैं; reads replicas पर जा सकते हैं। इससे read load बँटता है और primary fail हो तो कोई replica उसकी जगह ले सकता है।
+
+Replication **asynchronous** या **synchronous** हो सकता है, और इसी चुनाव से तय होता है कि चीज़ें टूटने पर आप क्या खोते हो।
+
+| | Asynchronous | Synchronous |
+|---|---|---|
+| Commit कब लौटता है | primary के उसे save करते ही | कम से कम एक standby के confirm करने के बाद कि उसके पास change आ गया |
+| Write latency | सबसे कम | हर commit में एक network round trip जुड़ता है |
+| अगर primary मर जाए | सबसे नए writes शायद किसी replica तक पहुँचे ही न हों, इसलिए replica को promote करने पर वो खो जाते हैं | confirm हो चुका commit पहले से किसी standby पर मौजूद है |
+| मुख्य risk | failover पर चुपचाप data loss | अकेला synchronous standby down हो तो writes अटक जाते हैं |
+| कहाँ फ़िट | feeds, catalogues, analytics, ज़्यादातर reads | payments, ledgers, orders |
+
+Asynchronous आम default है। इससे दो problems आती हैं। पहली है **replication lag**: replica milliseconds या seconds पीछे हो सकता है, इसलिए user कुछ save करता है और अगली screen पर उसे वो दिखता नहीं। Fix है "read your own writes": उस user के writes के बाद थोड़ी देर तक उसके reads primary को भेजो। दूसरी इससे बुरी है और कम जानी जाती है: **failover** पर, promote किया गया replica वो आख़िरी writes खो सकता है जो पुराने primary ने accept किए थे। Social feed के लिए ये छोटी परेशानी है। Payments ledger के लिए, जिस payment के बारे में user को बताया गया कि वो सफल रही, वो ग़ायब हो सकती है।
+
+पैसे के लिए, कम से कम एक standby पर synchronous replication use करो, बेहतर हो कि किसी दूसरी availability zone में, और extra write latency मान लो। दो या ज़्यादा candidate standbys के नाम दो (PostgreSQL में आप "इन दो में से कोई भी एक" कह सकते हो), ताकि एक standby के fail होने से सारे writes न रुकें। फिर भी failover को जान-बूझकर test करो; failover manage करने वाले tools उस replica को promote करने से मना भी कर सकते हैं जो बहुत ज़्यादा पीछे हो।
+
+### Connection pooling
+
+हर app server database से connections खोलता है। PostgreSQL में हर connection अपनी memory वाला एक अलग server process होता है, इसलिए 40 connections वाले 50 app servers का मतलब 2,000 processes, और database की मेहनत queries की जगह connections पर खर्च होती है। App और database के बीच PgBouncer जैसा **connection pooler** लगाओ। तब कई app connections असली database connections के एक छोटे pool को share करते हैं। ये अक्सर सबसे सस्ता scaling fix होता है, और ये replicas से पहले आता है।
+
+### Sharding
+
+**Sharding** एक बड़ी table को **shard key** के हिसाब से कई independent databases में बाँट देता है। एक ही key value वाली हर row एक ही shard पर रहती है। अच्छी key की बहुत सारी values बराबर use होती हैं, वो data और traffic दोनों को बराबर फैलाती है, और सबसे आम requests को जो चाहिए वो एक shard पर रखती है।
+
+**दो लोगों की rows।** Payment में एक sender होता है और एक receiver। Transactions को `sender_id` से shard करोगे तो "मेरी history" भेजे गए पैसे के लिए तेज़ होगी, पर मिले हुए पैसे के लिए हर shard में बिखरी होगी। Standard fix है हर transaction को दो बार लिखना: authoritative record एक shard पर रहता है, और history की एक entry हर user के shard पर लिखी जाती है। दूसरे write को retry के लिए safe बनाओ, (user ID, transaction ID) को unique key बनाकर, ताकि retry से कभी duplicate न बने। मान लो कि receiver की copy थोड़ी देर बाद दिखेगी, और एक reconciliation job चलाओ जो check करे कि copies match करती हैं।
+
+**Shards जोड़ना (resharding)।** `hash(key) % N` में N बदलने से ज़्यादातर keys हिल जाती हैं: 3 से 4 shards करने पर लगभग तीन-चौथाई हिल जाती हैं। दो आम designs इससे बचाते हैं:
+
+- **कई logical shards।** Data को, मान लो, 1,024 logical shards में बाँटो और उन्हें 4 physical servers पर map करो। Server जोड़ने का मतलब पूरे logical shards को हिलाना है, और key से logical shard का mapping कभी नहीं बदलता।
+- **Consistent hashing।** Shards को एक ring पर रखो; एक जोड़ने पर सिर्फ़ वो keys हिलती हैं जो उसके और उसके पड़ोसी के बीच हैं, यानी लगभग उसका बराबर का हिस्सा।
+
+App चलते हुए data हिलाने का एक ही pattern है: shard को copy करो, change stream से copy को updated रखो, writes को पल भर के लिए रोको, routing बदलो, फिर पुरानी copy delete करो।
+
+**खुद बनाओ या खरीदो?** आज कई teams shards हाथ से नहीं बनातीं। CockroachDB, YugabyteDB, Google Spanner और TiDB जैसे distributed SQL databases SQL और transactions बनाए रखते हुए data को अपने आप बाँटते और rebalance करते हैं। Sharding layers किसी मौजूदा database में sharding जोड़ती हैं: MySQL के लिए Vitess और PostgreSQL के लिए Citus। आपको routing code कम लिखना पड़ता है, पर key फिर भी आप ही चुनते हो (वो इसे partition या distribution key कहते हैं), कई nodes में फैले transactions धीमे होते हैं, और आपकी team को एक नया system चलाना सीखना पड़ता है।
 
 | Technique | क्या हल करती है | कीमत |
 |---|---|---|
 | Index | धीमे lookups और sorts | storage, धीमे writes |
+| Vector index (HNSW) | RAG के लिए तेज़ similarity search | बहुत memory, धीमे builds, approximate results |
+| Partitioning | विशाल tables, पुराने data के धीमे scans, archiving | partitions की planning; extra capacity नहीं |
+| Connection pooler | app servers से बहुत ज़्यादा connections | एक और component; कुछ session features सीमित |
 | Read replicas | बहुत ज़्यादा reads; failover | replication lag, ज़्यादा servers |
+| Synchronous replication | failover पर committed writes का खोना | धीमे writes; कोई standby न मिले तो अटक जाता है |
 | Vertical scaling | सब कुछ, थोड़ी देर के लिए | दाम, एक सीमा |
 | Sharding | एक server के लिए बहुत ज़्यादा data या writes | मुश्किल queries, rebalancing, cross-shard transactions |
-| Caching (अगला lesson) | hot data के बार-बार reads | पुराना data, invalidation |
+| Caching (Caching और CDNs वाला lesson देखो) | hot data के बार-बार reads | पुराना data, invalidation |
 
-**अपने browser में try करो।** Consistent hashing में shard जोड़ने पर सिर्फ़ कुछ keys हिलती हैं। इसे चलाओ और तुलना करो।
+**अपने browser में try करो।** चौथा shard जोड़ने पर ये diagram वाली सीधी `hash % N` scheme की तुलना consistent hashing से करता है।
 
 ```python
 import hashlib, bisect
 
-def ring(shards, points=50):
-    r = sorted((int(hashlib.md5(f"{s}-{i}".encode()).hexdigest(), 16), s) for s in shards for i in range(points))
-    return [h for h, _ in r], [s for _, s in r]
+def h(text):
+    return int(hashlib.md5(text.encode()).hexdigest(), 16)
 
-def lookup(key, hashes, owners):
-    h = int(hashlib.md5(key.encode()).hexdigest(), 16)
-    return owners[bisect.bisect(hashes, h) % len(hashes)]
+def modulo(key, shards):
+    return shards[h(key) % len(shards)]
+
+def ring(shards, points=50):
+    r = sorted((h(f"{s}-{i}"), s) for s in shards for i in range(points))
+    return [x for x, _ in r], [s for _, s in r]
+
+def on_ring(key, hashes, owners):
+    return owners[bisect.bisect(hashes, h(key)) % len(hashes)]
 
 keys = [f"user-{i}" for i in range(10_000)]
-before = {k: lookup(k, *ring(["A", "B", "C"])) for k in keys}
-after = {k: lookup(k, *ring(["A", "B", "C", "D"])) for k in keys}
-moved = sum(before[k] != after[k] for k in keys)
-print(f"{moved / len(keys):.0%} of keys moved when adding shard D")
+old, new = ["A", "B", "C"], ["A", "B", "C", "D"]
+
+moved_mod = sum(modulo(k, old) != modulo(k, new) for k in keys)
+r_old, r_new = ring(old), ring(new)
+moved_ring = sum(on_ring(k, *r_old) != on_ring(k, *r_new) for k in keys)
+
+print(f"hash % N:           {moved_mod / len(keys):.0%} of keys moved")
+print(f"consistent hashing: {moved_ring / len(keys):.0%} of keys moved")
+print(f"ideal (new shard's fair share): {1 / len(new):.0%}")
 ```
+
+`hash % N` के लिए आपको लगभग 75% दिखना चाहिए और ring के लिए लगभग 29%, जो ideal 25% के पास है। 75% क्यों? कोई key तभी अपनी जगह रहती है जब उसका hash 3 और 4 दोनों के लिए वही remainder दे, और ये हर 12 में से 3 numbers के लिए होता है। `points=500` try करो और देखो कि ring 25% के और पास आती है।
 
 ## एक example से समझो
 
-Fatima की team पूरे भारत में concerts और events के लिए एक ticketing platform चलाती है। `bookings` table 30 करोड़ rows तक पहुँच गई थी और pages धीमे हो रहे थे।
+Fatima की team पूरे भारत में concerts और events के लिए एक ticketing platform चलाती है। `bookings` table 30 करोड़ rows तक पहुँच गई थी और pages धीमे हो रहे थे। (नीचे के timings और percentages सिर्फ़ समझाने के लिए हैं, ताकि हर बदलाव का रूप दिखे।)
 
-**Step 1: indexes।** "My bookings" screen ये चलाती थी: `SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`। `EXPLAIN` ने full table scan दिखाया। `(user_id, created_at)` पर एक composite index ने इसे 4 seconds से 3 milliseconds पर ला दिया।
+**Step 1: indexes और pooling।** "My bookings" screen ये चलाती थी: `SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC LIMIT 20`। `EXPLAIN` ने full table scan दिखाया। `(user_id, created_at)` पर एक composite index ने इसे seconds से घटाकर कुछ milliseconds पर ला दिया। बड़ी sales के दौरान database अपनी connection limit तक भी पहुँच जाता था, इसलिए उन्होंने उसके आगे PgBouncer लगा दिया।
 
-**Step 2: read replicas।** Events browse करना और bookings देखना 90% traffic था। उन्होंने दो replicas जोड़े और वो reads वहाँ भेज दिए, जबकि seat holds और payments primary पर रहे। Primary का CPU 85% से 30% पर आ गया। थोड़े दिन बाद support tickets आने लगे: "मैंने book किया पर मेरा ticket नहीं दिख रहा।" व्यस्त sales के दौरान replica lag दो seconds तक था। उन्होंने app बदल दिया ताकि user के book करने के बाद 30 seconds तक उसकी अपनी bookings primary से पढ़ी जाएँ।
+**Step 2: partitioning।** ज़्यादातर queries पिछले कुछ महीनों को छूती थीं। उन्होंने `bookings` को महीने के हिसाब से partition किया, इसलिए "इस महीने की sales" वाली report सिर्फ़ एक partition scan करती थी, और तीन साल से पुरानी bookings को detach करके सस्ते storage पर भेज दिया गया।
 
-**Step 3: sharding, बाद में।** एक साल बाद, एक superstar के tour की sale ने writes को उस हद से ऊपर धकेल दिया जो एक primary सँभाल सकता था। उन्होंने bookings को `user_id` से shard किया, जिससे writes बराबर फैले और हर user की history एक shard पर रही। उन्होंने `event_id` से sharding पर भी सोचा था, पर एक hit tour की सारी bookings एक ही दबे हुए shard पर आ जातीं, यानी **hot shard**। हर event की seat inventory एक अलग, छोटी table में अपने ही database पर रही, क्योंकि seat holds को एक event के अंदर strong consistency चाहिए थी।
+**Step 3: read replicas।** Events browse करना और bookings देखना 90% traffic था। उन्होंने दो asynchronous replicas जोड़े और वो reads वहाँ भेज दिए, जबकि seat holds और payments primary पर रहे। Primary का CPU तेज़ी से नीचे आया। कुछ ही समय बाद support tickets आने लगे: "मैंने book किया पर मेरा ticket नहीं दिख रहा।" व्यस्त sales के दौरान replica lag दो-एक seconds तक पहुँच गया था। उन्होंने app बदल दिया ताकि user के book करने के बाद 30 seconds तक उसकी अपनी bookings primary से पढ़ी जाएँ।
+
+**Step 4: payments की सुरक्षा।** एक failover drill में दिखा कि asynchronous replica को promote करने पर confirmed bookings का आख़िरी एक second खो सकता है। उन्होंने दूसरी zone में एक synchronous standby जोड़ा (एक दूसरे candidate के साथ, ताकि एक standby के down होने पर writes न रुकें) और booking commits के थोड़े धीमे होने को मान लिया।
+
+**Step 5: sharding, बाद में।** एक साल बाद, एक superstar के tour की sale ने writes को उस हद से ऊपर धकेल दिया जो एक primary सँभाल सकता था। उन्होंने 256 logical shards पर जाना चुना, जिनकी key `user_id` थी और जो 4 servers पर रखे गए; इससे writes बराबर फैले और हर user की history एक shard पर रही। उन्होंने `event_id` पर भी सोचा था, पर एक hit tour की सारी bookings एक ही दबे हुए shard पर आ जातीं, यानी **hot shard**। हर event की seat inventory एक अलग, छोटे database में रही, क्योंकि seat holds को एक event के अंदर strong consistency चाहिए थी, और वो data इतना छोटा था कि एक server में आ जाता। Organiser का dashboard ("event X की सारी bookings") अब हर shard माँगता था, इसलिए उन्होंने उसे shards पर live query करने की जगह change stream से बनी एक analytics copy से चलाया।
 
 क्रम मायने रखता था: हर कदम अगले से सस्ता था, और अगला कदम उन्होंने तभी उठाया जब measurements ने दिखाया कि ज़रूरत है।
 
 ## आम गलतियाँ
 
-**हर चीज़ पर index लगाना।** हर index हर write को धीमा करता है। उन्हीं columns पर index लगाओ जिन पर आपकी असली queries filter और sort करती हैं।
+**हर चीज़ पर index लगाना।** हर index हर write को धीमा करता है। उन्हीं columns पर, सही column क्रम में, index लगाओ जिन पर आपकी असली queries filter और sort करती हैं।
 
 **Replication lag को नज़रअंदाज़ करना।** Write के तुरंत बाद replicas से पढ़ने पर पुराना data दिखता है। "read your own writes" को primary से पढ़ने की planning करो।
 
-**बहुत जल्दी sharding करना।** इससे आगे का हर बदलाव मुश्किल हो जाता है। पहले indexes, query fixes, caching और replicas आज़मा लो।
+**ये मान लेना कि failover मुफ़्त है।** Asynchronous replication में replica को promote करने पर आख़िरी confirmed writes जा सकते हैं। पैसे के लिए synchronous standby use करो और failover को test करो।
+
+**बहुत जल्दी sharding करना।** इससे आगे का हर बदलाव मुश्किल हो जाता है। पहले query fixes, indexes, pooling, partitioning, caching और replicas आज़मा लो।
 
 **ऐसी shard key जो hot spots बनाए।** तारीखें, या कोई एक popular customer या event, load को एक shard पर ढेर कर सकते हैं। ऐसी keys चुनो जिनकी बहुत सारी values बराबर use होती हों।
+
+**दूसरे पक्ष को भूल जाना।** Payments, messages और follows में दो users होते हैं। जो key एक तरफ़ को serve करे वो दूसरी तरफ़ के reads को बिखेर देती है; दोनों तरफ़ लिखो।
+
+**`hash % N` use करना और बढ़ने की कोई planning न करना।** तब एक shard जोड़ने पर आपका ज़्यादातर data हिल जाता है। कई logical shards या consistent hashing से शुरू करो।
 
 **Hot paths पर cross-shard joins चाहिए होना।** अगर आम requests को हर shard पढ़ना पड़ता है, तो आपके access pattern के लिए key गलत है।
 
@@ -135,6 +212,7 @@ Fatima की team पूरे भारत में concerts और events �
 ## Practice करो
 
 1. Watch & learn panel में sharding और replication पर video lessons देखो।
-2. ऊपर वाला exercise करो।
-3. Project check करो: index के साथ और बिना index के एक query का time मापो और query plan पढ़ो।
-4. अपनी जानी-पहचानी किसी app के लिए बताओ कि कौन-सी table को sharding की सबसे ज़्यादा ज़रूरत पड़ेगी और आप कौन-सी key चुनोगे।
+2. ऊपर वाला exercise करो। सवाल 4 के लिए, बनाकर देखो कि दूसरा (receiver वाला) write fail हो जाए तो क्या होता है, और transaction ID के साथ retry कैसे safe रहता है।
+3. Replication lag खुद मापो। Docker से एक PostgreSQL primary और एक replica चलाओ (replica पर `pg_basebackup -R` primary को copy करता है और उसे follow करने के लिए set up कर देता है)। एक loop में primary पर एक row insert करो और तुरंत replica से उसे पढ़ो; गिनो कि कितनी बार वो गायब मिलती है। फिर loop चलते समय primary पर `pg_stat_replication` में `replay_lag` देखो।
+4. Project check करो: index के साथ और बिना index के एक query का time मापो, query plan पढ़ो, और तीन pass criteria के हिसाब से shard-key वाला note लिखो।
+5. अपनी जानी-पहचानी किसी app के लिए बताओ कि कौन-सी table को sharding की सबसे ज़्यादा ज़रूरत पड़ेगी, आप कौन-सी key चुनोगे, वो key कौन-सी एक query को cross-shard बना देगी, और क्या सिर्फ़ partitioning काफ़ी होती।
