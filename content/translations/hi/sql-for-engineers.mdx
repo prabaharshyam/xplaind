@@ -2,14 +2,14 @@
 id: sql-for-engineers
 lang: hi
 title: "Engineers के लिए SQL"
-outcome: "Joins, GROUP BY, window functions और indexes से असली business सवालों के जवाब SQL में निकाल पाओगे, और slow query का plan पढ़ पाओगे।"
-answer: "Engineers SQL से tables join करते हैं, GROUP BY से group और count करते हैं, window functions से rows को rank करते हैं, और सही indexes से slow queries तेज़ करते हैं।"
-why_it_matters: "हर client की असली जानकारी किसी database में रहती है। AI का कोई भी काम शुरू करने से पहले आपको data निकालना, उसे check करना और baseline नापना होगा। जो engineer window function लिख सके और missing index पकड़ सके, उस पर पहले हफ़्ते में ही भरोसा बन जाता है।"
+outcome: "Joins, GROUP BY, CTEs, window functions और indexes से असली business सवालों के जवाब SQL में निकालना, NULLs को सही तरह संभालना, और slow query का plan पढ़ना।"
+answer: "Engineers SQL से tables join करते हैं, GROUP BY से group और count करते हैं, window functions से rows को rank करते हैं, NULLs को safely संभालते हैं, और सही indexes से slow queries तेज़ करते हैं।"
+why_it_matters: "हर client की असली जानकारी किसी database में रहती है। AI का कोई भी काम शुरू करने से पहले आपको data निकालना, उसे check करना और baseline नापना होगा। जो engineer NULLs सही संभाले, window function लिख सके और missing index पकड़ सके, उस पर पहले हफ़्ते में ही भरोसा बन जाता है।"
 flashcards:
   - q: "Inner join और left join में क्या फ़र्क है?"
-    a: "Inner join सिर्फ़ वो rows रखता है जो दोनों तरफ़ match करें। Left join left table की हर row रखता है और जहाँ right में match न हो वहाँ खाली छोड़ देता है।"
-  - q: "ऐसे customers कैसे ढूँढें जिन्होंने कभी order नहीं किया?"
-    a: "customers को orders से LEFT JOIN करो, फिर वो rows रखो जहाँ WHERE orders.id IS NULL हो।"
+    a: "Inner join सिर्फ़ वो rows रखता है जो दोनों तरफ़ match करें। Left join left table की हर row रखता है और जहाँ कुछ match न हो वहाँ right table के columns में NULL भर देता है।"
+  - q: "Aggregates में NULLs कैसे behave करते हैं?"
+    a: "COUNT(*) हर row गिनता है, पर COUNT(col), SUM, AVG, MIN, MAX और percentiles NULLs को छोड़ देते हैं। Resolution times का average उन cases को चुपचाप छोड़ देता है जो अभी खुले हैं।"
   - q: "WHERE और HAVING में क्या फ़र्क है?"
     a: "WHERE grouping से पहले rows filter करता है। HAVING GROUP BY के बाद groups filter करता है, जैसे HAVING COUNT(*) > 5।"
   - q: "GROUP BY और window function में क्या फ़र्क है?"
@@ -18,22 +18,22 @@ flashcards:
     a: "हर customer की rows को time के क्रम में 1 से number देता है, ताकि आप हर customer की पहली row चुन सको।"
   - q: "LAG क्या करता है?"
     a: "Window में पिछली row की value लौटाता है, जैसे पिछले order की date, ताकि आप row से row compare कर सको।"
-  - q: "Index क्या है?"
-    a: "एक structure जिससे database हर row पढ़ने की जगह सीधे matching rows पर पहुँच जाता है। Reads तेज़ होते हैं और writes थोड़े धीमे।"
+  - q: "Index कब काम आता है?"
+    a: "जब filter या join table की rows का छोटा हिस्सा रखता है। अगर query table की ज़्यादातर rows पढ़ती है, तो sequential scan ज़्यादा सस्ता पड़ता है और database index को ignore कर देता है।"
   - q: "EXPLAIN ANALYZE क्या दिखाता है?"
-    a: "Database ने query असल में कैसे चलाई: index use हुआ या पूरा table scan हुआ, और हर step में कितना समय लगा।"
+    a: "ये query को चलाता है और असली plan दिखाता है: index या full scan, हर step में कितनी rows रखी और कितनी हटाई गईं, और कितना समय लगा। ये सच में execute करता है, इसलिए writes को transaction में रखो और rollback कर दो।"
 exercise:
   title: "हर query का bug पकड़ो"
-  setup: "Chennai के एक grocery app में tables हैं customers(id, city), orders(id, customer_id, total, created_at) और order_items(id, order_id, sku, qty)। एक नए analyst की चार queries: (A) orders को order_items से join करके SUM(o.total), city के हिसाब से group किया। (B) हर customer के order count की report, customers से orders तक inner join से, जिसमें zero orders वाले customers भी चाहिए थे। (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city। (D) created_at से orders filter करने वाली एक query जो 4 करोड़ rows पर 50 seconds लेती है।"
+  setup: "Chennai के एक grocery app में tables हैं customers(id, city), orders(id, customer_id, total, created_at) और order_items(id, order_id, sku, qty)। एक नए analyst की चार queries: (A) orders को order_items से join करके SUM(o.total), city के हिसाब से group किया। (B) हर customer के order count की report, customers से orders तक inner join से, जिसमें zero orders वाले customers भी चाहिए थे। (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city। (D) created_at से एक दिन के orders निकालने वाली query, जो 40 million rows पर 50 seconds लेती है।"
   questions:
     - q: "(A) में total sales ज़रूरत से ज़्यादा क्यों आ रही है?"
-      a: "Join के बाद हर order अपने items की गिनती के बराबर बार दोहराया जाता है, इसलिए उसका total कई बार जुड़ता है। Totals सिर्फ़ orders से sum करो, या join से पहले items को aggregate करो।"
+      a: "Join के बाद हर order अपने items की गिनती के बराबर बार दोहराया जाता है, इसलिए उसका total कई बार जुड़ता है। Totals सिर्फ़ orders से sum करो, या join से पहले हर order के items को aggregate करो।"
     - q: "(B) में क्या गलत है?"
-      a: "Inner join बिना orders वाले customers को हटा देता है। LEFT JOIN और COUNT(o.id) use करो, जो उनके लिए zero गिनता है।"
+      a: "Inner join बिना orders वाले customers को हटा देता है। LEFT JOIN और COUNT(o.id) use करो, जो उनके लिए zero गिनता है। Orders पर कोई भी शर्त ON clause में रखो, WHERE में नहीं।"
     - q: "(C) को कैसे ठीक करोगे?"
-      a: "शर्त को GROUP BY city के बाद HAVING COUNT(*) > 100 में ले जाओ। WHERE में aggregates नहीं चलते।"
+      a: "शर्त को GROUP BY city के बाद HAVING COUNT(*) > 100 में ले जाओ। WHERE grouping से पहले चलता है, इसलिए उसमें aggregates नहीं चल सकते।"
     - q: "(D) की जाँच और speed-up कैसे करोगे?"
-      a: "EXPLAIN ANALYZE चलाकर confirm करो कि full table scan हो रहा है, फिर orders(created_at) पर index बनाओ और plan और time दोबारा देखो।"
+      a: "EXPLAIN ANALYZE चलाकर confirm करो कि sequential scan हो रहा है जो लगभग हर row हटा देता है। एक दिन table का बहुत छोटा हिस्सा है, इसलिए orders(created_at) पर index सही बैठता है। उसे जोड़ो और plan दोबारा देखो।"
 ask:
   - "GROUP BY और window function में क्या फ़र्क है?"
   - "Database में index कब जोड़ना चाहिए?"
@@ -42,7 +42,7 @@ explain_in_interview:
   answer: "SQL PostgreSQL या MySQL जैसे relational databases से सवाल पूछने की language है। Engineers के लिए, चार ideas ज़्यादातर काम cover करते हैं। Joins एक matching column पर tables combine करते हैं। GROUP BY हर group के लिए totals या averages के साथ एक row देता है। Window functions हर row रखते हुए related rows पर calculate करते हैं, जैसे हर customer का पहला ticket। और indexes lookups तेज़ करते हैं। जैसे, एक food delivery company में आप refunds को orders और customers से join करके per city refunds निकालोगे, कोई भी AI बनाने से पहले baseline के रूप में। Indexes का trade-off ये है कि वो reads तेज़ करते हैं पर writes slow करते हैं और space लेते हैं।"
   follow_up: "Query slow क्यों है, ये कैसे पता करोगे?"
   follow_up_answer: "Query plan देखने के लिए EXPLAIN, या EXPLAIN ANALYZE, चलाओ। अगर ये कुछ rows ढूँढने के लिए पूरी table scan करता है, तो filtered या joined column पर index जोड़ो, फिर plan दोबारा check करो ये confirm करने के लिए कि database उसे use करता है।"
-translated_on: 2026-11-14
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
@@ -53,23 +53,24 @@ translated_on: 2026-11-14
 - कुछ बनाने से पहले **baseline नापना**: "आज refunds में कितना समय लगता है?";
 - system चालू होने के बाद **check करना कि उससे फ़ायदा हुआ या नहीं**।
 
-इस काम का ज़्यादातर हिस्सा चार ideas से निकल जाता है:
+इस काम का ज़्यादातर हिस्सा चार ideas से निकल जाता है, और इन सबके नीचे एक trap बैठा है:
 
 | Idea | क्या करता है | आम use |
 | --- | --- | --- |
 | **Joins** | Tables को matching column पर जोड़ते हैं | Orders और उनके customers के cities |
 | **GROUP BY** | हर group की एक row, totals या averages के साथ | हर city में refunds |
 | **Window functions** | Related rows पर calculate करते हैं, हर row बनी रहती है | हर customer का पहला ticket; moving averages |
-| **Indexes** | Lookups तेज़ करते हैं | 40 seconds की query को 2 seconds का बनाना |
+| **Indexes** | Database को सीधे उन rows तक पहुँचने देते हैं जो उसे चाहिए | Huge table पर slow date filter |
+| **NULL** (trap) | किसी missing या unknown value को दिखाता है | ऐसा refund जो अभी resolve नहीं हुआ |
 
 ```flow
 dir: LR
 title: Matching ids पर join करके "हर city में refunds" का जवाब
-refunds | id, order_id, created_at -[order_id = orders.id]-> orders | id, customer_id
+refunds | id, order_id, created_at, resolved_at -[order_id = orders.id]-> orders | id, customer_id
 orders -[customer_id = customers.id]-> customers | id, city
 ```
 
-इस lesson में हम Hyderabad की एक food delivery company के साथ चलेंगे, जब आप AI assistant बनाने से पहले उसका refund baseline नापते हो। Lesson के अंत तक आप joins, grouping और window functions से business सवालों के जवाब निकाल पाओगे, और slow query को तेज़ कर पाओगे।
+इस lesson में हम Hyderabad की एक food delivery company के साथ चलेंगे, जब आप AI assistant बनाने से पहले उसका refund baseline नापते हो। SQL PostgreSQL वाला है; ज़्यादातर MySQL और SQL Server में छोटे बदलावों के साथ चलता है।
 
 ## ये काम कैसे करता है
 
@@ -80,28 +81,78 @@ Join tables को एक matching column पर जोड़ता है।
 | Join | क्या रखता है | कब use करें |
 | --- | --- | --- |
 | `JOIN` (inner) | सिर्फ़ वो rows जो दोनों तरफ़ match करें | जिन orders का customer है |
-| `LEFT JOIN` | Left table की हर row; जहाँ right में match न हो वहाँ खाली | बिना orders वाले customers; बिना reply वाले tickets |
+| `LEFT JOIN` | Left table की हर row; जहाँ कुछ match न हो वहाँ right table के columns NULL | बिना orders वाले customers; बिना reply वाले tickets |
 
 ```sql
--- customers who have never ordered
+-- customers who have never ordered (an "anti-join")
 SELECT c.id, c.city
 FROM customers c
 LEFT JOIN orders o ON o.customer_id = c.id
 WHERE o.id IS NULL;
 ```
 
-### GROUP BY
+**LEFT JOIN का नियम।** Right-hand table पर शर्तें `ON` clause में रखो, `WHERE` में नहीं। मान लो आपको Pune के हर customer के साथ उसके *delivered* orders की गिनती चाहिए:
+
+```sql
+-- Wrong: customers with no delivered order vanish,
+-- because o.status is NULL for them and NULL = 'delivered' is not true
+SELECT c.id, COUNT(o.id)
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.status = 'delivered'
+GROUP BY c.id;
+
+-- Right: the filter decides which orders match; every customer stays
+SELECT c.id, COUNT(o.id)
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'delivered'
+GROUP BY c.id;
+```
+
+पहली query चुपचाप inner join की तरह behave करती है। दूसरी उन customers के लिए 0 देती है जिनका कोई delivered order नहीं है।
+
+**Fan-out।** जब left की एक row right की कई rows से match करती है, तो left की row हर match के लिए एक बार दोहराई जाती है। Orders को order items से join करो तो हर order का total हर item के लिए एक बार दिखता है, इसलिए `SUM(o.total)` फूल जाता है। पहले सही level पर aggregate करो (हर order के items), फिर join करो।
+
+### NULL: वो value जो value नहीं है
+
+`NULL` का मतलब है "unknown" या "अभी वहाँ नहीं है"। ये ऐसे नियमों पर चलता है जो शुरू में लगभग सबको चौंकाते हैं:
+
+- **NULL के साथ comparison कभी true नहीं होती।** `NULL = NULL` true नहीं है, और `resolved_at > '2026-07-01'` भी नहीं जब `resolved_at` NULL हो। `IS NULL` और `IS NOT NULL` से test करो।
+- **Aggregates NULLs को छोड़ देते हैं।** `COUNT(*)` rows गिनता है; `COUNT(resolved_at)` सिर्फ़ non-NULL values गिनता है। `AVG`, `SUM`, `MIN`, `MAX` और percentiles सब NULLs को ignore करते हैं।
+- **NULL के साथ `NOT IN` कुछ नहीं लौटाता।** अगर कोई भी `customer_id` NULL हो, तो `WHERE id NOT IN (SELECT customer_id FROM orders)` zero rows लौटाता है। `NOT EXISTS` या ऊपर वाला LEFT JOIN pattern use करो।
+
+दूसरा नियम baselines के लिए सबसे ज़्यादा मायने रखता है। अगर कोई refund अभी खुला है, तो उसका `resolved_at` NULL है, इसलिए वो `AVG(resolved_at - created_at)` से बाहर हो जाता है। सबसे धीमे cases गायब हो जाते हैं, और average असलियत से बेहतर दिखता है। हमेशा बताओ कि हर number कितनी rows पर आधारित है।
+
+### GROUP BY और HAVING
 
 `GROUP BY` rows को हर group की एक row में समेटता है और aggregates निकालता है: `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`। Rows को grouping से **पहले** `WHERE` से filter करो; groups को **बाद** में `HAVING` से:
 
 ```sql
-SELECT city, COUNT(*) AS refunds
-FROM refunds r JOIN orders o ON o.id = r.order_id
+SELECT c.city, COUNT(*) AS refunds
+FROM refunds r
+JOIN orders o    ON o.id = r.order_id
 JOIN customers c ON c.id = o.customer_id
-WHERE r.created_at >= DATE '2026-07-01'
-GROUP BY city
+WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+GROUP BY c.city
 HAVING COUNT(*) > 100;
 ```
+
+**Time zones।** Timestamps आमतौर पर `timestamptz` में store होते हैं, जिसे PostgreSQL UTC में रखता है। एक सीधा `DATE '2026-07-01'` session के time zone में पढ़ा जाता है, जो अक्सर UTC होता है, इसलिए "1 July" भारत में सुबह 5:30 बजे से शुरू होता है और IST में 1 July के पहले साढ़े पाँच घंटे June में चले जाते हैं। Boundary में zone लिख दो, जैसा ऊपर है। भारतीय calendar day के हिसाब से गिनने के लिए `(r.created_at AT TIME ZONE 'Asia/Kolkata')::date` पर group करो।
+
+### CTEs: हर step को नाम दो
+
+लंबी query को पढ़ना और check करना तब आसान होता है जब आप हर step को `WITH` से नाम दो। इन नाम वाले steps को **common table expressions (CTEs)** कहते हैं:
+
+```sql
+WITH july_refunds AS (
+  SELECT r.*
+  FROM refunds r
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+)
+SELECT COUNT(*) FROM july_refunds;
+```
+
+Query बनाते समय आप हर step को अलग से चला सकते हो, जिससे fan-out जैसी गलतियाँ आसानी से पकड़ में आती हैं। PostgreSQL 12 से, एक बार use होने वाला simple CTE main query में मिला दिया जाता है, इसलिए वो कुछ भी धीमा नहीं करता।
 
 ### Window functions
 
@@ -112,76 +163,181 @@ Window functions related rows पर calculate करते हैं, उन्
 | `ROW_NUMBER()` | `OVER (PARTITION BY customer_id ORDER BY created_at)` | हर customer की rows को time के क्रम में 1, 2, 3 |
 | `LAG(col)` | `OVER (PARTITION BY customer_id ORDER BY created_at)` | पिछली row की value, row-to-row comparison के लिए |
 | `SUM(col)` | `OVER (ORDER BY day)` | Running total |
-| `AVG(col)` | `OVER (ORDER BY day ROWS 6 PRECEDING)` | सात दिन का moving average |
+| `AVG(col)` | `OVER (ORDER BY day RANGE BETWEEN INTERVAL '6 days' PRECEDING AND CURRENT ROW)` | पिछले सात calendar days का average |
 
 `PARTITION BY` rows को `GROUP BY` की तरह groups में बाँटता है, पर हर row result में बनी रहती है।
 
+**Rows का मतलब दिन नहीं है।** `ROWS 6 PRECEDING` का मतलब है "पिछली छह rows"। ये सात दिन तभी है जब हर दिन की ठीक एक row हो। पहले हर दिन की एक row में aggregate करो। ऊपर वाला `RANGE ... INTERVAL '6 days'` frame date की span तय कर देता है, पर जिस दिन कोई row नहीं है वो बस गायब रहता है, zero गिना नहीं जाता। अगर शांत दिन zero गिने जाने चाहिए, तो `generate_series` से दिनों की पूरी list बनाओ और अपने daily counts को उस पर LEFT JOIN करो।
+
 ### Indexes और query plans
 
-Index के बिना database matches ढूँढने के लिए हर row पढ़ता है: इसे **sequential scan** कहते हैं। `refunds(created_at)` पर index हो, तो वो सीधे सही rows पर पहुँच जाता है।
+Index के बिना database matches ढूँढने के लिए हर row पढ़ता है: इसे **sequential scan** कहते हैं। `refunds(created_at)` पर B-tree index dates को sorted क्रम में रखता है, इसलिए database सीधे 1 July पर जा सकता है और आगे पढ़ता जाता है।
 
 ```flow
 dir: LR
-title: 3 करोड़ rows में से July के refunds ढूँढना
-Index नहीं -> सारी 30,000,000 rows पढ़ो, 2,000,000 रखो -> 40 s
-created_at पर index -> 1 July पर जाओ, आगे पढ़ते जाओ -> 2 s
+title: 30 million rows वाली table में refunds की एक quarter के लिए उदाहरण के timings
+No index -> सारी 30,000,000 rows पढ़ो, लगभग 600,000 रखो -> लगभग 40 s
+created_at पर index -> 1 July पर जाओ, लगभग 600,000 पढ़ो -> लगभग 2 s
 ```
 
-Indexes reads तेज़ करते हैं और writes को थोड़ा धीमा, इसलिए उन columns पर लगाओ जिन पर आप सबसे ज़्यादा filter और join करते हो। किसी query के आगे `EXPLAIN ANALYZE` लगाओ, जो उसे चलाता भी है, ताकि दिखे कि database ने index use किया या पूरा table scan किया, और हर step में कितना समय लगा।
+फ़ायदा **selectivity** पर निर्भर करता है: filter table की कितनी rows का हिस्सा रखता है।
+
+| Filter कितना रखता है | PostgreSQL आमतौर पर क्या चुनता है | Index काम आता है? |
+| --- | --- | --- |
+| बहुत छोटा हिस्सा (एक साल में से एक दिन) | Index scan | बहुत |
+| मध्यम हिस्सा (एक साल में से एक महीना) | Bitmap index scan, फिर उन table pages को पढ़ना | अक्सर |
+| Table का ज़्यादातर हिस्सा | Sequential scan, index होने पर भी | नहीं |
+
+कोई तय cut-off percentage नहीं है; ये row के size और rows के disk पर बैठने के तरीके पर निर्भर करता है। इसलिए नापो: पहले और बाद में `EXPLAIN ANALYZE` चलाओ। ये query को चलाता है और असली row counts और times के साथ plan print करता है।
+
+**Composite indexes।** एक index कई columns को cover कर सकता है, और क्रम मायने रखता है। B-tree index तब सबसे अच्छा काम करता है जब query उसके leading (सबसे बाएँ) columns को constrain करती है। `WHERE status = 'open' AND created_at >= ...` के लिए `(status, created_at)` पर index database को सीधे open refunds तक ले जाता है और फिर date range पढ़ता है। `(created_at, status)` पर index को पूरी date range पर चलना पड़ता है और हर status check करना पड़ता है। एक आम नियम: `=` से test होने वाले columns पहले, range वाला column आखिर में।
+
+**Cost।** हर index disk space लेता है और हर insert और update को थोड़ा धीमा करता है, क्योंकि index भी update करना पड़ता है। उन्हें असली, slow, बार-बार चलने वाली queries के लिए जोड़ो, "बस यूँ ही" नहीं।
+
+### Application code से
+
+जब SQL आपकी Python service के अंदर चलता है, console में नहीं, तो दो आदतें मायने रखती हैं।
+
+**Parameterised queries।** User का input कभी SQL text में paste मत करो। उसे अलग से pass करो, और driver उसे data की तरह भेजता है, SQL की तरह कभी नहीं:
+
+```python
+city = form["city"]  # typed by a user
+
+# Wrong: a city like  x' OR '1'='1  rewrites your query (SQL injection)
+# cur.execute(f"SELECT COUNT(*) FROM customers WHERE city = '{city}'")
+
+# Right: %s is a placeholder; psycopg sends city as a value
+cur.execute("SELECT COUNT(*) FROM customers WHERE city = %s", (city,))
+```
+
+**Transactions।** जो changes साथ चलने चाहिए उन्हें एक transaction में रखो, ताकि या तो सब हों या कोई नहीं:
+
+```sql
+BEGIN;
+UPDATE refunds SET status = 'approved' WHERE id = 912;
+INSERT INTO refund_log (refund_id, action) VALUES (912, 'approved');
+COMMIT;  -- or ROLLBACK; to undo both
+```
+
+Transactions छोटे रखो। जिस खुले transaction ने rows बदली हैं वो उन पर locks पकड़े रखता है, और उन rows को बदलने की कोशिश करने वाले दूसरे sessions इंतज़ार करते हैं।
 
 ## एक example से समझो
 
-Hyderabad की एक food delivery company refund requests के लिए AI assistant चाहती है। कुछ भी बनाने से पहले आपको baseline चाहिए: आज refund में कितना समय लगता है, city के हिसाब से?
+Hyderabad की एक food delivery company refund requests के लिए AI assistant चाहती है। कुछ भी बनाने से पहले आपको baseline चाहिए: आज refund में कितना समय लगता है, city के हिसाब से, July से September 2026 के लिए?
+
+**Step 1: baseline, NULLs संभालकर।** पहले draft में सिर्फ़ `AVG` था। चूँकि खुले refunds का `resolved_at` NULL होता है, उस draft ने सिर्फ़ निपटे हुए cases का average लिया और backlog छिपा दिया। सुधरी हुई query खुले refunds गिनती है और median भी जोड़ती है, क्योंकि resolution times skewed होते हैं: एक हफ़्ता लेने वाले कुछ refunds average को ऊपर खींच देते हैं।
 
 ```sql
-SELECT c.city,
-       COUNT(*) AS refunds,
-       ROUND(AVG(EXTRACT(EPOCH FROM r.resolved_at - r.created_at) / 3600), 1) AS avg_hours
-FROM refunds r
-JOIN orders o    ON o.id = r.order_id
-JOIN customers c ON c.id = o.customer_id
-WHERE r.created_at >= DATE '2026-07-01'
-GROUP BY c.city
-ORDER BY avg_hours DESC;
+WITH base AS (
+  SELECT c.city,
+         r.resolved_at,
+         EXTRACT(EPOCH FROM r.resolved_at - r.created_at) / 3600 AS hours
+  FROM refunds r
+  JOIN orders o    ON o.id = r.order_id
+  JOIN customers c ON c.id = o.customer_id
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+    AND r.created_at <  TIMESTAMPTZ '2026-10-01 00:00 Asia/Kolkata'
+)
+SELECT city,
+       COUNT(*)                                    AS refunds,
+       COUNT(resolved_at)                          AS resolved,
+       COUNT(*) FILTER (WHERE resolved_at IS NULL) AS still_open,
+       ROUND(AVG(hours), 1)                        AS avg_hours,
+       ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY hours)::numeric, 1) AS median_hours
+FROM base
+GROUP BY city
+ORDER BY median_hours DESC;
 ```
 
-अब assistant के training examples के लिए आपको हर customer की सिर्फ़ **पहली** refund request चाहिए, ताकि बार-बार शिकायत करने वाले हावी न हो जाएँ:
+खुले refunds के लिए `hours` NULL है, इसलिए `AVG` और `PERCENTILE_CONT` दोनों सिर्फ़ resolved refunds को describe करते हैं। ये ठीक है जब तक `still_open` report में उनके बगल में हो।
+
+**Step 2: slow query।** `refunds` table में 30 million rows हैं, और query लगभग 40 seconds लेती है। आप अपने को दिए गए read replica पर `EXPLAIN ANALYZE` चलाते हो। काम का हिस्सा (छोटा किया हुआ; numbers उदाहरण के लिए):
+
+```text
+Seq Scan on refunds  (actual rows=600400 loops=1)
+  Filter: ((created_at >= '2026-06-30 18:30:00+00') AND (created_at < '2026-09-30 18:30:00+00'))
+  Rows Removed by Filter: 29399600
+```
+
+इसे ऐसे पढ़ो: database ने सारी 30 million rows पढ़ीं और उनमें से 98% फेंक दीं। (बड़ी table पर आपको `Parallel Seq Scan` दिख सकता है, जिसमें counts हर worker के हिसाब से दिए होते हैं; मतलब वही है।) ध्यान दो कि boundaries UTC में दिखाई गई हैं: पिछले दिन का 18:30 भारत में आधी रात है। Filter table का लगभग 2% रखता है, जो index के लिए अच्छा case है। आप client की data team से कहते हो, जो किसी शांत समय पर primary database पर `CREATE INDEX CONCURRENTLY ON refunds (created_at)` चलाती है; `CONCURRENTLY` index बनते समय writes को block नहीं करता, और फिर index replica तक पहुँचता है। अब plan में index या bitmap scan दिखता है, और इस example में query लगभग 2 seconds में चलती है।
+
+**Step 3: training examples।** Assistant के examples के लिए आपको हर customer का सिर्फ़ **पहला** refund चाहिए, ताकि बार-बार शिकायत करने वाले हावी न हो जाएँ। CTE इसे पढ़ने लायक रखता है:
 
 ```sql
-SELECT *
-FROM (
-  SELECT r.*,
+WITH numbered AS (
+  SELECT r.*, o.customer_id,
          ROW_NUMBER() OVER (PARTITION BY o.customer_id ORDER BY r.created_at) AS n
-  FROM refunds r JOIN orders o ON o.id = r.order_id
-) t
+  FROM refunds r
+  JOIN orders o ON o.id = r.order_id
+)
+SELECT *
+FROM numbered
 WHERE n = 1;
 ```
 
-**Slow query।** Baseline query 3 करोड़ rows पर 40 seconds लेती है। `EXPLAIN ANALYZE` में date filter के लिए `refunds` पर sequential scan दिखता है। आप client की data team से कहते हो, जो किसी शांत समय पर primary database पर `CREATE INDEX CONCURRENTLY ON refunds (created_at)` चलाती है; फिर वो index उस read replica तक पहुँचता है जिस पर आप query करते हो। अब query दो seconds से कम में चलती है।
+**नतीजा** (उदाहरण के numbers, July से September 2026):
 
-| City | July से refunds | Resolve होने के औसत घंटे |
-| --- | --- | --- |
-| Hyderabad | 48,200 | 31.4 |
-| Vijayawada | 9,800 | 27.9 |
-| Warangal | 4,100 | 22.6 |
+| City | Refunds | Resolved | अभी खुले | औसत घंटे | Median घंटे |
+| --- | --- | --- | --- | --- | --- |
+| Hyderabad | 372,400 | 336,900 | 35,500 | 31.4 | 19.8 |
+| Vijayawada | 141,700 | 129,600 | 12,100 | 27.9 | 18.5 |
+| Warangal | 86,300 | 80,200 | 6,100 | 22.6 | 15.2 |
 
-आप numbers और query times अपने notes में लिख लेते हो। ये table वो baseline है जिसे आपके assistant को हराना है, और index एक quick win है जिससे client की data team के साथ अच्छा रिश्ता बनता है।
+दो चीज़ें जो पहले draft ने छिपा दी थीं। Hyderabad में लगभग हर दसवाँ refund अभी खुला है, और वही धीमे, मुश्किल cases हैं जिन्हें assistant को संभालना है। और median average से काफ़ी नीचे है, इसलिए ईमानदार सार ये है कि "एक आम refund में लगभग 20 घंटे लगते हैं, पर एक लंबी tail में दिन लगते हैं"। आप numbers, ठीक वही query और जिस date को चलाई वो लिख लेते हो। यही वो baseline है जिसे आपके assistant को हराना है।
 
 ## आम गलतियाँ
 
 - **Join करके multiply कर देना।** Orders को order items से join करके order totals का sum लेने पर हर order अपने items की गिनती के बराबर बार गिना जाता है। Join से पहले सही level पर aggregate करो।
 - **जहाँ left join चाहिए था वहाँ inner join।** बिना orders वाले customers report से चुपचाप गायब हो जाते हैं।
+- **LEFT JOIN की right table पर WHERE शर्त।** ये unmatched rows हटा देती है और query को वापस inner join बना देती है। शर्त को `ON` में ले जाओ।
+- **Aggregates में NULLs भूल जाना।** `AVG` खुले cases को छोड़ देता है, इसलिए baseline असलियत से बेहतर दिखता है। `COUNT(*)`, non-NULL count और खुले cases की गिनती साथ-साथ report करो।
+- **`= NULL` या NULLs के साथ `NOT IN`।** `IS NULL` use करो, और जो column NULL हो सकता है उस पर `NOT IN` की जगह `NOT EXISTS`।
 - **WHERE में aggregates filter करना।** `WHERE COUNT(*) > 5` fail होता है; `HAVING` use करो।
-- **Production database पर भारी queries चलाना।** Read replica या export माँगो। Client का live app धीमा कर देना पहले हफ़्ते की बुरी शुरुआत है।
+- **गलत time zone में date boundaries।** `timestamptz` के सामने सीधा `DATE '2026-07-01'` आमतौर पर UTC की आधी रात होता है, यानी भारत में सुबह 5:30। Literal में zone लिखो।
+- **Rows पर "सात दिन" का average।** `ROWS 6 PRECEDING` सात rows है, सात दिन नहीं। पहले हर दिन के हिसाब से aggregate करो और छूटे दिन भरो।
+- **उम्मीद करना कि हर index काम आएगा।** अगर filter table का ज़्यादातर हिस्सा रखता है, तो database फिर भी scan करता है। Selectivity और plan check करो।
 - **हर चीज़ पर index लगाना।** हर index storage और write speed का खर्च लेता है। असली slow queries के लिए लगाओ, और `EXPLAIN ANALYZE` से confirm करो।
-- **Dates की तुलना text से करना।** सही date types और `DATE '2026-07-01'` जैसे literals use करो।
+- **f-strings से SQL बनाना।** User का input SQL text में paste करना SQL injection को न्योता देता है। Placeholders use करो।
+- **Production database पर भारी queries चलाना।** Read replica या export माँगो। Client का live app धीमा कर देना पहले हफ़्ते की बुरी शुरुआत है।
 
 ## Practice करो
 
 नीचे link किए SQLBolt के lessons 1 से 12 browser में करो, फिर window functions पर PostgreSQL का page पढ़ो।
 
-1. **Set up।** किसी भी free PostgreSQL में, जैसे local Docker container में, `customers`, `orders` और `refunds` tables बनाओ और कुछ सौ rows का बनावटी data डालो।
-2. **Baseline।** ऊपर वाली baseline query लिखो, और ऐसी query भी जो उन customers को list करे जिन्होंने कभी order नहीं किया।
-3. **Window।** `LAG` से दिखाओ कि हर refund के लिए उस customer के पिछले refund से कितने दिन गुज़रे।
+1. **Set up।** किसी भी free PostgreSQL में, जैसे local Docker container में, tables बनाओ और `generate_series` से उन्हें कुछ million rows से भरो। कुछ सौ rows इतनी कम हैं कि index का फ़र्क दिखे ही नहीं।
 
-**आपका काम पूरा जब:** आप GROUP BY और window function का फ़र्क एक वाक्य में समझा सको, और ऐसी query दिखा सको जो index जोड़ने के बाद तेज़ हुई।
+```sql
+CREATE TABLE customers (id bigint PRIMARY KEY, city text NOT NULL);
+CREATE TABLE orders (id bigint PRIMARY KEY, customer_id bigint NOT NULL REFERENCES customers (id),
+                     total numeric(10, 2), created_at timestamptz NOT NULL);
+CREATE TABLE refunds (id bigint PRIMARY KEY, order_id bigint NOT NULL REFERENCES orders (id),
+                      created_at timestamptz NOT NULL, resolved_at timestamptz);
+
+-- 100,500 customers; the last 500 never order
+INSERT INTO customers
+SELECT g, (ARRAY['Hyderabad', 'Vijayawada', 'Warangal'])[1 + g % 3]
+FROM generate_series(1, 100500) AS g;
+
+-- 2 million orders, one every 10 seconds from 1 January 2026 (IST)
+INSERT INTO orders
+SELECT g, 1 + (g::bigint * 7919) % 100000, 100 + random() * 900,
+       TIMESTAMPTZ '2026-01-01 00:00 Asia/Kolkata' + g * INTERVAL '10 seconds'
+FROM generate_series(1, 2000000) AS g;
+
+-- a refund on every second order; about 1 in 10 is still open (NULL)
+INSERT INTO refunds
+SELECT o.id, o.id, o.created_at + INTERVAL '1 hour',
+       CASE WHEN random() < 0.9
+            THEN o.created_at + INTERVAL '1 hour' + random() * random() * INTERVAL '200 hours'
+       END
+FROM orders o
+WHERE o.id % 2 = 0;
+
+ANALYZE;
+```
+
+2. **Baseline।** 2026 के एक महीने के लिए Step 1 वाली query चलाओ। फिर सिर्फ़ `AVG` वाला version चलाओ और दोनों की तुलना करो। उन customers की query लिखो जिन्होंने कभी order नहीं किया; उसे 500 rows लौटानी चाहिए।
+3. **Index।** एक दिन के refunds की query पर `EXPLAIN ANALYZE` चलाओ, `refunds(created_at)` पर index जोड़ो, और दोबारा चलाओ। फिर ऐसा filter आज़माओ जो table का ज़्यादातर हिस्सा रखे, जैसे 1 February से अब तक सब कुछ, और देखो कि database फिर भी sequential scan चुनता है।
+4. **Window।** `LAG` से दिखाओ कि हर refund के लिए उस customer के पिछले refund से कितने दिन गुज़रे।
+
+**आपका काम तब पूरा है जब आप** GROUP BY और window function का फ़र्क एक वाक्य में समझा सको, ऐसा baseline दिखा सको जो अपने average के बगल में खुले cases भी report करे, और ऐसा plan दिखा सको जो index जोड़ने के बाद sequential scan से index scan में बदल गया।
