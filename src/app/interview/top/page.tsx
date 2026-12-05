@@ -25,7 +25,7 @@ export default function TopIndexPage() {
         lead="For each role, the 25 questions most worth preparing, most of them the scenario and real-life questions interviewers use to see how you think. Read them, print them, then practice out loud."
         crumbs={[{ href: "/interview", label: "Interview questions" }]}
       />
-      <ul className="mx-auto grid max-w-6xl gap-5 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3 md:px-6">
+      <ul className="mx-auto grid max-w-page gap-5 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3 md:px-6">
         {paths.map((p) => (
           <li key={p.id} className="">
             <Link href={`/interview/top/${p.id}`} className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">

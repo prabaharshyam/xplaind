@@ -19,7 +19,7 @@ import { DesktopNav, PhoneNavLinks } from "./site-nav";
 export function SiteHeader() {
   return (
     <header className="site-header pointer-events-none sticky top-0 z-50 px-2 pt-2 md:px-4 md:pt-3">
-      <div className="xp-glass pointer-events-auto relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full pr-1.5 pl-4 md:pr-2 md:pl-5">
+      <div className="xp-glass pointer-events-auto relative mx-auto flex h-14 max-w-page items-center justify-between gap-4 rounded-full pr-1.5 pl-4 md:pr-2 md:pl-5">
         <Link href="/" className="site-logo shrink-0" aria-label="Xplaind home">
           <BrandLogo height={22} className="max-sm:[&_img]:h-[17px] max-sm:[&_img]:w-auto" />
         </Link>

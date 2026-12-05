@@ -20,7 +20,7 @@ export function MiniRoadmap() {
     { x: 260, y: 199, label: "MCP" },
   ];
   return (
-    <svg viewBox="0 0 300 250" className="h-auto w-full" aria-hidden="true">
+    <svg viewBox="-8 0 316 250" className="h-auto w-full" aria-hidden="true">
       <line x1="150" y1="24" x2="150" y2="224" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
       {side.map((s) => (
         <line key={s.label} x1={s.x} y1={s.y} x2="150" y2={s.y < 124 ? 99 : s.y} stroke="currentColor" strokeOpacity=".2" strokeDasharray="4 4" />

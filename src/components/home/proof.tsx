@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/art/icons";
 import type { IconName } from "@/lib/themes";
-import { TILE, type Tone } from "@/lib/tones";
 
 // HM-9 (2026-11-29, owner: "this section does not look great, make a beautiful design"): the two figure blocks of the
 // proof band were bare numbers on a tinted background. They are now two clear things: "What is inside" as four cards with
@@ -12,13 +11,6 @@ import { TILE, type Tone } from "@/lib/tones";
 export type Figure = { value: string; label: string };
 type Heading = "h2" | "h3";
 
-const INSIDE: { icon: IconName; tone: Tone }[] = [
-  { icon: "book", tone: "teal" },
-  { icon: "mic", tone: "sky" },
-  { icon: "play", tone: "emerald" },
-  { icon: "rocket", tone: "amber" },
-];
-
 /** What is inside Xplaind, counted: four cards, two across on a phone, four across from 768 px. */
 export function InsideToday({ stats, heading: H }: { stats: Figure[]; heading: Heading }) {
   return (
@@ -28,20 +20,13 @@ export function InsideToday({ stats, heading: H }: { stats: Figure[]; heading: H
       </H>
       <p className="mt-3 max-w-xl text-lg leading-8 text-zinc-800 dark:text-brand-100">No paid rankings, no ads. Every course is picked on merit.</p>
       <dl className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        {stats.map((m, i) => {
-          const s = INSIDE[i % INSIDE.length];
-          return (
-            <div key={m.label} className="flex flex-col-reverse justify-end rounded-3xl bg-white p-4 shadow-sm ring-1 ring-brand-100 md:p-5 dark:bg-white/5 dark:shadow-none dark:ring-white/10">
-              <dt className="mt-1 text-sm leading-5 text-zinc-700 dark:text-brand-100">{m.label}</dt>
-              <dd>
-                <span className={`mb-4 grid size-10 place-items-center rounded-2xl ${TILE[s.tone]}`} aria-hidden="true">
-                  <Icon name={s.icon} size={20} />
-                </span>
-                <span className="block font-display text-4xl leading-none font-semibold tracking-tight tabular-nums md:text-5xl">{m.value}</span>
-              </dd>
-            </div>
-          );
-        })}
+        {/* HD-3 (2026-12-05): the number is the picture, set large; the small icon tiles above it are gone. */}
+        {stats.map((m) => (
+          <div key={m.label} className="flex flex-col-reverse justify-end rounded-3xl bg-white p-5 md:p-7 dark:bg-white/5">
+            <dt className="mt-3 text-sm leading-5 text-zinc-700 md:text-base md:leading-6 dark:text-brand-100">{m.label}</dt>
+            <dd className="font-display text-5xl leading-none font-semibold tracking-[-0.04em] text-brand-900 tabular-nums md:text-6xl lg:text-7xl dark:text-white">{m.value}</dd>
+          </div>
+        ))}
       </dl>
     </div>
   );
@@ -68,7 +53,7 @@ export function WhyNow({ stats, checked, heading: H, children }: { stats: Figure
     <div className="xp-grow overflow-hidden rounded-3xl bg-brand-800 p-6 text-white md:p-10 dark:bg-brand-950 dark:ring-1 dark:ring-white/10">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="font-mono text-xs tracking-widest text-brand-300 uppercase">Why now</p>
+          <p className="text-sm font-medium text-brand-200">Why now</p>
           <H className="mt-2 font-display text-2xl font-semibold tracking-tight md:text-3xl">India&apos;s AI job market</H>
         </div>
         <p className="text-sm text-brand-100">

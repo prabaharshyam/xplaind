@@ -83,7 +83,7 @@ export default function AiToolsPage() {
         title="Learn faster with AI that knows our lessons"
         lead="AI helpers built on Claude, from Anthropic, for studying, interviews and your resume."
       />
-      <div className="mx-auto max-w-6xl px-4 py-10 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-10 md:px-6">
         {!on && (
           <p className="mb-8 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
             The AI-powered tools are paused right now. The tools marked &ldquo;No AI needed&rdquo;, and all roadmaps and lessons, work as usual.

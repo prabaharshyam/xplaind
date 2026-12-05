@@ -30,7 +30,7 @@ export default function PlanPage() {
         title="Your study plan for this week"
         lead="The next lessons on your roadmap, sized to your hours, with a Monday reminder or a short weekly email."
       />
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <PlanStudio paths={paths.map((p) => ({ id: p.id, name: p.name }))} lessons={lessons} planUrl={`${siteUrl()}/plan`} />
       </div>
       <ExploreTools current="/plan" />

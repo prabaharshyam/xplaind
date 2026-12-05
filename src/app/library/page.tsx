@@ -56,7 +56,7 @@ export default function LibraryPage() {
         title="Find any lesson, video or skill"
         lead={`${items.filter((i) => i.kind === "lesson").length} lessons, ${items.filter((i) => i.kind === "video").length} video lessons and ${items.filter((i) => i.kind === "skill").length} skills, tagged by topic and level. Search them all, or browse one subject at a time.`}
       />
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <Suspense>
           <LibraryBrowser items={items} topics={topics} channels={channels} topicGrid={topicGrid} />
         </Suspense>

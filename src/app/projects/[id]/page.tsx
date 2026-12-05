@@ -52,7 +52,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         )}
       </PageHero>
 
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 md:px-6 lg:grid-cols-[1fr_300px]">
+      <div className="mx-auto grid max-w-page gap-8 px-4 py-8 md:px-6 lg:grid-cols-[1fr_300px]">
         <div className="min-w-0 lg:order-2">
           <div className="flex flex-col gap-4 lg:sticky lg:top-20">
             <section aria-labelledby="need-h" className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">

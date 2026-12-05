@@ -31,7 +31,7 @@ export default function BookPage() {
         crumbs={[{ href: "/practice", label: "Practice" }]}
       />
       {/* APP-4: wide enough for the notes workspace's Ask panel; the other screens keep their reading width. */}
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mx-auto max-w-page px-4 py-8">
         {/* AG-1: needs an account once sign-ups are open; while they are on hold, guests keep their limits (SU-5). */}
         <BookStudio aiOn={aiEnabled()} />
       </div>

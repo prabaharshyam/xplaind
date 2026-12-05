@@ -43,7 +43,7 @@ export default function SwitchPage() {
   });
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-8 pb-20 md:px-6 md:pt-16 md:pb-28">
+    <main className="mx-auto max-w-page px-4 pt-8 pb-20 md:px-6 md:pt-16 md:pb-28">
       <div className="grid gap-8 md:grid-cols-12 md:gap-12">
         <div className="md:col-span-7">
           <p className="text-sm font-medium text-brand-800 dark:text-brand-300">Your path into AI</p>

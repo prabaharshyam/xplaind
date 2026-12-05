@@ -77,9 +77,6 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
                   : "bg-white text-zinc-700 ring-zinc-200 hover:text-zinc-950 md:bg-transparent md:text-zinc-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800 dark:hover:text-white dark:md:bg-transparent dark:md:text-zinc-400"
               }`}
             >
-              <span aria-hidden="true" className="hidden w-6 shrink-0 font-mono text-xs tabular-nums md:inline">
-                {String(i + 1).padStart(2, "0")}
-              </span>
               <span className="flex min-w-0 flex-1 flex-col md:gap-1">
                 <span className="md:text-xl md:leading-7 md:font-semibold md:tracking-tight">{w.field}</span>
                 <span className="hidden text-sm leading-6 font-normal text-zinc-500 md:block dark:text-zinc-400">{w.titles.slice(0, 3).join(" · ")}</span>
@@ -120,8 +117,8 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
             {f.roles.map((r, i) => (
               <li key={r.id}>
                 <Link href={`/roadmap/${r.id}`} className="group flex min-h-11 items-center gap-4 py-2.5 md:py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
-                  <span aria-hidden="true" className="w-6 shrink-0 font-mono text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
-                    {String(i + 1).padStart(2, "0")}
+                  <span aria-hidden="true" className="w-5 shrink-0 text-base font-semibold text-brand-700 tabular-nums dark:text-brand-300">
+                    {i + 1}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-base leading-6 font-semibold tracking-tight text-zinc-950 sm:text-lg md:text-xl md:leading-8 dark:text-white">{r.name}</span>
@@ -145,7 +142,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
               {f.weeks.map((w, i) => (
                 <li key={i} className="relative">
                   <span aria-hidden="true" className="block size-[11px] rounded-full border-2 border-white bg-zinc-900 ring-1 ring-zinc-300 dark:border-zinc-900 dark:bg-white dark:ring-zinc-700" />
-                  <span className="mt-3 block text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">Week {i + 1}</span>
+                  <span className="mt-3 block text-sm font-semibold text-zinc-900 dark:text-white">Week {i + 1}</span>
                   <span className="mt-1 block text-sm leading-6 text-zinc-800 dark:text-zinc-200">{w}</span>
                 </li>
               ))}

@@ -12,7 +12,7 @@ const TABS = [
  */
 export function InterviewHeader({ current, title, lead }: { current: (typeof TABS)[number]["id"]; title: string; lead: string }) {
   return (
-    <header className="mx-auto max-w-6xl px-4 pt-8 md:px-6 md:pt-12">
+    <header className="mx-auto max-w-page px-4 pt-8 md:px-6 md:pt-12">
       <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
       <p className="mt-1 max-w-3xl leading-7 text-zinc-600 dark:text-zinc-400">{lead}</p>
       <nav aria-label="Interview questions and guides" className="mt-5 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">

@@ -288,6 +288,7 @@ export default function Home() {
                 coding: CODING_LABEL[p.coding],
                 months: p.months,
                 lessons: p.counts.lessons,
+                stages: p.stages.map((s) => s.title),
               }))}
             />
           </div>
@@ -451,10 +452,10 @@ function Gate({ n, label }: { n: number; label: string }) {
  */
 function Marker({ n, label, text }: { n: number; label: string; text?: string }) {
   return (
-    <span className="flex items-center gap-3 font-mono text-sm text-zinc-600 tabular-nums dark:text-zinc-400">
+    // HD-3 (2026-12-05): the milestone in words, in the brand colour; the monospace "01" and its hairline read as template.
+    <span className="flex items-center gap-2 text-base font-semibold text-brand-700 dark:text-brand-300">
       <span className="sr-only">{label}{text ? ": " : ""}</span>
-      <span aria-hidden="true" className="text-zinc-900 dark:text-white">{String(n).padStart(2, "0")}</span>
-      <span aria-hidden="true" className="h-px w-8 bg-zinc-300 dark:bg-zinc-700" />
+      <span aria-hidden="true" className="size-2 rounded-full bg-current" data-n={n} />
       {text && <span>{text}</span>}
     </span>
   );

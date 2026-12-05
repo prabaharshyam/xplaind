@@ -30,7 +30,7 @@ export default function PlaygroundPage() {
         title="Write and run Python, right here"
         lead="Python with NumPy and pandas, right in your browser. Pick a warm-up or paste your code; if it breaks, the AI tutor explains why."
       />
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <PlaygroundStudio aiOn={aiEnabled()} lessonTitles={lessonTitles} />
         {/* UX-22: the small print as short chips. */}
         <ul className="mt-8 flex flex-wrap gap-2 text-sm text-zinc-700 dark:text-zinc-300">

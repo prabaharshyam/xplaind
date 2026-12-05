@@ -19,7 +19,7 @@ export default function PatternsPage() {
   return (
     <main>
       <InterviewHeader current="patterns" title="AI interview patterns" lead="Interviewers reuse a small set of ideas. Learn each pattern once: when to use it, how it works, what it costs, and how to say it out loud." />
-      <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-10 md:px-6">
+      <div className="mx-auto flex max-w-page flex-col gap-12 px-4 py-10 md:px-6">
         {PATTERN_CATEGORIES.map((c) => {
           const list = patterns.filter((p) => p.category === c);
           if (list.length === 0) return null;
