@@ -7,7 +7,7 @@ answer: "Hybrid search keyword search (जो exact शब्द पकड़त
 why_it_matters: "सादी vector search policy numbers, product codes और नामों जैसे exact शब्द miss कर देती है, और business users ठीक यही type करते हैं। Reranking के साथ hybrid search production RAG में सबसे आम upgrade है, और interview का एक आम सवाल भी।"
 flashcards:
   - q: "Hybrid search क्या है?"
-    a: "Keyword search और vector search को साथ चलाकर results मिलाना, ताकि exact शब्द और दूसरे शब्दों में कही बातें, दोनों मिलें।"
+    a: "एक ही query पर keyword search और vector search चलाकर दोनों की ranked lists को मिलाना, ताकि exact शब्द और दूसरे शब्दों में कही बातें, दोनों मिलें।"
   - q: "Vector search कहाँ फेल होती है और keyword search कहाँ सफल?"
     a: "Exact codes, clause numbers, error ids और दुर्लभ नामों पर, जैसे 'clause 7.3(b)' या 'E-4012'।"
   - q: "BM25 क्या है?"
@@ -15,17 +15,17 @@ flashcards:
   - q: "BM25 और cosine scores को बस जोड़ क्यों न दें?"
     a: "उनके scales अलग हैं, तो एक चुपचाप हावी हो जाता है। उन्हें normalise करो या reciprocal rank fusion use करो।"
   - q: "Reciprocal rank fusion क्या है?"
-    a: "मिलाने का एक तरीका जो raw scores को ignore करता है और उन items को reward देता है जो किसी भी list में ऊँचे rank पर हों। ये सरल है और आसानी से नहीं टूटता।"
+    a: "मिलाने का एक तरीका जो raw scores को ignore करता है: हर list हर passage को 1 / (60 + rank) देती है, यानी 1 को (60 जमा rank) से भाग देने पर जो आए, और ये हिस्से जुड़ जाते हैं। जिन passages को दोनों lists ऊँचा rank देती हैं वो पहले आते हैं।"
   - q: "Cross-encoder reranker क्या है?"
-    a: "एक model जो query और passage को साथ पढ़कर relevance का सीधा score देता है; लाखों passages के लिए बहुत धीमा, 20 से 50 के लिए ठीक।"
+    a: "एक model जो query और passage को साथ पढ़कर relevance का सीधा score देता है; millions of passages के लिए बहुत धीमा, 20 से 50 के लिए ठीक।"
   - q: "Reranker को कितने candidates भेजने चाहिए?"
     a: "20 से 50 retrieve करो और 3 से 8 रखो, क्योंकि जो passage list में है ही नहीं उसे reranker बचा नहीं सकता।"
   - q: "Filter को search के अंदर क्यों लगाएँ, बाद में नहीं?"
-    a: "Top 5 लेने के बाद filter करने पर कुछ न बचे ऐसा हो सकता है; पहले filter करने से सिर्फ़ दायरे वाले documents आपस में मुक़ाबला करते हैं।"
+    a: "Top 5 लेने के बाद filter करने पर कुछ न बचे ऐसा हो सकता है; query के अंदर filter करने से सिर्फ़ दायरे वाले documents आपस में मुक़ाबला करते हैं। HNSW index के साथ जाँचो कि बहुत selective filter भी काफ़ी rows लौटाता है।"
   - q: "कुछ queries के लिए weight keyword search की तरफ़ क्यों खिसकाएँ?"
     a: "जिन queries में codes, part numbers, PAN जैसी strings या दुर्लभ नाम हों, वो exact शब्दों पर टिकी होती हैं, जिन्हें keyword search embeddings से बेहतर match करती है।"
   - q: "Superseded documents को results से बाहर कैसे रखें?"
-    a: "हर chunk पर effective dates और एक current flag रखो, और search query में उन पर filter लगाओ, ताकि पुराने versions कभी मुक़ाबले में न आएँ।"
+    a: "हर chunk पर effective_from और effective_to रखो, और keyword और vector, दोनों तरफ़ सिर्फ़ वही rows रखो जो पूछी गई date पर लागू हों, ताकि पुराने versions कभी मुक़ाबले में न आएँ।"
 exercise:
   title: "Retrieval का diagnosis करो"
   setup: "Mumbai के एक bank का assistant, जो 9,000 पन्नों के circulars और product terms पर चलता है, अपने golden set पर इन failures से जूझ रहा है: (1) 'circular RBI/2025-26/41 के तहत penalty क्या है?' असंबंधित circulars लौटाता है; (2) 'card खो जाए तो उसे कैसे रोकूँ?' 'Hotlisting a card' नाम वाला passage miss कर देता है; (3) savings rates के मौजूदा सवालों पर अक्सर 2024 की rate sheet आती है; (4) सही passage अक्सर rank 9 या 12 पर मिलता है, पर prompt में सिर्फ़ top 5 जाते हैं।"
@@ -35,7 +35,7 @@ exercise:
     - q: "कौन-सी failure में vector search अच्छी है?"
       a: "(2): 'card खो जाए तो रोकना' और 'hotlisting a card' का मतलब एक ही है, बस शब्द अलग हैं।"
     - q: "(3) को कैसे ठीक करोगे?"
-      a: "हर chunk के साथ effective date और status रखो, और search के अंदर filter लगाकर सिर्फ़ मौजूदा लागू documents लो।"
+      a: "हर chunk के साथ effective_from और effective_to रखो, और दोनों searches के अंदर सिर्फ़ वही chunks रखो जो आज लागू हैं: जो आज या उससे पहले शुरू हुए और अभी खत्म नहीं हुए।"
     - q: "(4) को कैसे ठीक करोगे?"
       a: "Hybrid search से करीब 40 candidates लाओ और top 5 रखने से पहले उन्हें cross-encoder से rerank करो।"
 ask:
@@ -45,21 +45,21 @@ ask:
 explain_in_interview:
   answer: "Hybrid search keyword search और vector search को साथ चलाता है और results merge करता है। Keyword search, आमतौर पर BM25, exact terms पकड़ता है जैसे clause numbers या error codes, और vector search meaning पकड़ता है। क्योंकि उनके scores अलग scales पर होते हैं, आप उन्हें fuse करते हो, अक्सर reciprocal rank fusion से। फिर एक cross-encoder reranker query और हर top result को साथ में पढ़कर उन्हें reorder करता है, और metadata filters search को सही product या date तक रखते हैं। जैसे, Chennai की एक insurer 'clause 7.3(b)' और 'cracked phone screen' वाला सवाल, दोनों ढूँढ लेती है। Trade-off extra latency और complexity है, इसलिए measure करो कि हर हिस्सा सच में retrieval बेहतर करता है।"
   follow_up: "Cross-encoder reranker हर document पर क्यों नहीं चलाते?"
-  follow_up_answer: "Cross-encoder query और passage को साथ पढ़ता है, जो accurate है पर slow, इसलिए लाखों passages पर चलाना बहुत महँगा है। पहले hybrid search से wide retrieve करो, सिर्फ़ top 20 से 50 को rerank करो, और best कुछ रखो।"
-translated_on: 2026-11-14
+  follow_up_answer: "Cross-encoder query और passage को साथ पढ़ता है, जो accurate है पर slow, इसलिए millions of passages पर चलाना बहुत महँगा है। पहले hybrid search से wide retrieve करो, सिर्फ़ top 20 से 50 को rerank करो, और best कुछ रखो।"
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
 
 Vector search उन passages को ढूँढती है जिनका मतलब मिलता-जुलता हो। Keyword search उन्हें ढूँढती है जिनमें वही शब्द हों। हर एक वहाँ फेल होती है जहाँ दूसरी सफल होती है:
 
-- "टूटी phone screen का claim कैसे करूँ?" Vector search accidental damage वाला clause ढूँढ लेती है, भले ही उसमें "breakage of display" लिखा हो। Keyword search शायद न ढूँढे।
-- "Clause 7.3(b) क्या कहता है?" या "error E-4012" Keyword search इसे सही पकड़ लेती है। Vector search कुछ-कुछ मिलते-जुलते clauses लौटाती है।
+- "चटकी हुई phone screen का claim कैसे करूँ?" Vector search accidental damage वाला clause ढूँढ लेती है, भले ही उसमें "breakage of display" लिखा हो। Keyword search शायद न ढूँढे, क्योंकि कोई शब्द match नहीं होता।
+- "Clause 7.3(b) क्या कहता है?" या "error E-4012"। Keyword search exact string ढूँढ लेती है। Vector search कुछ-कुछ मिलते-जुलते clauses लौटाती है, क्योंकि embedding में सामान्य मतलब रहता है, code के exact characters नहीं।
 
-**Hybrid search** दोनों चलाती है और results मिलाती है। फिर **Reranking** मिले हुए top 20 से 50 results को एक धीमे, ज़्यादा सटीक model से दोबारा क्रम में लगाती है। **Metadata filters** search को पहले ही सही हिस्से तक सीमित कर देते हैं, जैसे एक product, एक state, या किसी date के बाद लागू documents।
+**Hybrid search** दोनों searches चलाती है और दोनों की ranked lists को मिलाती है। फिर **Reranking** मिले हुए top 20 से 50 results को एक धीमे, ज़्यादा सटीक model से दोबारा क्रम में लगाती है। **Metadata filters** दोनों searches को documents के सही हिस्से तक सीमित कर देते हैं, जैसे एक product, एक state, वो documents जो ये user देख सकता है, और पूछी गई date पर लागू wording।
 
 ```flow
-Query -> BM25 keyword search | top 40, product, state, लागू होने के हिसाब से filtered
+Query -> BM25 keyword search | top 40, product, access और लागू होने के हिसाब से filtered
 Query -> Vector search | top 40, वही filters
 BM25 keyword search -> Fusion: reciprocal rank | top 40
 Vector search -> Fusion: reciprocal rank
@@ -71,41 +71,79 @@ Cross-encoder reranker -[top 5]-> Prompt
 
 ## ये काम कैसे करता है
 
-**Keyword वाला हिस्सा।** ज़्यादातर systems BM25 use करते हैं, एक formula जो उस passage को ऊँचा score देता है जिसमें query के शब्द हों, ख़ासकर दुर्लभ शब्द, और लंबे passages को ज़रूरत से ज़्यादा reward नहीं देता। Elasticsearch, OpenSearch और कई vector databases इसे देते हैं। PostgreSQL की built-in full-text search अपने functions (`ts_rank`) से rank करती है, BM25 से नहीं; extensions BM25 जोड़ देते हैं।
+### दो searches
 
-**Vector वाला हिस्सा।** Query को embed करो और सबसे पास के chunk embeddings ढूँढो।
+**Keyword वाला हिस्सा।** ज़्यादातर systems BM25 use करते हैं, एक formula जो उस passage को ऊँचा score देता है जिसमें query के शब्द हों, दुर्लभ शब्दों को ज़्यादा weight देता है, और लंबे passages को ज़रूरत से ज़्यादा reward नहीं देता। Elasticsearch, OpenSearch और कई vector databases इसे देते हैं। PostgreSQL की built-in full-text search अपने functions (`ts_rank`) से rank करती है, BM25 से नहीं; extensions BM25 जोड़ देते हैं।
 
-**Fusion।** दोनों scores अलग scales पर हैं, तो उन्हें बस जोड़ नहीं सकते। दो आम हल: हर एक को 0 से 1 में normalise करके weighted sum लो ("alpha" 0.5 हो तो दोनों बराबर), या reciprocal rank fusion use करो, जो raw scores को ignore करता है और किसी भी list में ऊँचे rank वाले items को reward देता है। RRF सरल है और आसानी से टूटता नहीं, तो अच्छा default है।
+Keyword वाले हिस्से के लिए एक नया option है **learned sparse retrieval**, जैसे SPLADE। एक model हर passage को शब्दों की weighted list में बदलता है, जिसमें वो मिलते-जुलते शब्द भी होते हैं जो text में नहीं हैं, तो "breakage" "cracked" से भी match हो सकता है। ये अब भी exact terms match करता है, पर documents को index करने के लिए आपको एक model चलाना पड़ता है। BM25 से शुरू करो, और sparse model तभी आज़माओ जब आपका golden set दिखाए कि BM25 वो paraphrases miss कर रहा है जो vectors भी miss करते हैं।
 
-**Reranking।** Embedding model query और passage को अलग-अलग encode करता है, जो तेज़ है पर बारीकी खो देता है। **Cross-encoder** दोनों को साथ पढ़ता है और relevance का सीधा score देता है। वो दस लाख passages पर चलाने के लिए बहुत धीमा है, पर 40 पर ठीक है। Hybrid search से चौड़ा retrieve करो, rerank करो, और prompt के लिए top 5 रखो।
+**Vector वाला हिस्सा।** Query को embed करो और सबसे पास के chunk embeddings ढूँढो, जैसे पिछले lessons में किया था।
 
-**Filters।** हर chunk के साथ `doc_type`, `state`, `effective_from` और `access_group` जैसे fields रखो। उन्हें query में लगाओ ताकि अप्रासंगिक या पुराने documents कभी मुक़ाबले में न आएँ। Filters वो जगह भी हैं जहाँ हर user की permissions लागू होती हैं, जिसे बाद का एक lesson cover करता है।
+### Fusion
 
-**एक line में reciprocal rank fusion।** हर passage को जिस भी list में वो आता है, वहाँ से 1 भाग (60 जमा उसका rank) का score मिलता है, और scores जुड़ जाते हैं। BM25 में 1st और vectors में 3rd आने वाले passage का score करीब 1/61 + 1/63 होता है; सिर्फ़ एक list में 2nd आने वाले का 1/62। जो passages दोनों तरीकों को पसंद हैं वो ऊपर चढ़ जाते हैं, और कुछ भी raw score scales पर निर्भर नहीं है।
+दोनों searches के scores अलग scales पर होते हैं। BM25 का score 18 हो सकता है, cosine similarity 0.82। अगर आप इन्हें जोड़ दो, तो बड़ा number लगभग सब कुछ तय कर देता है और hybrid चुपचाप सिर्फ़ keyword search जैसा बर्ताव करने लगता है। इसके दो आम हल हैं।
 
-**Settings चुनना:**
+**Reciprocal rank fusion (RRF)** raw scores को ignore करता है और सिर्फ़ positions use करता है। हर list हर passage को 1 / (60 + उसका rank) देती है, यानी 1 को (60 जमा उसका rank) से भाग देने पर जो आए, और rank 1 से शुरू होते हैं, फिर ये हिस्से जुड़ जाते हैं। BM25 में 1st और vectors में 3rd आने वाले passage का score 1/61 + 1/63 होता है, यानी करीब 0.0323। सिर्फ़ एक list में 2nd आने वाले passage का score 1/62 होता है, यानी करीब 0.0161। जो passages दोनों तरीकों को पसंद हैं वो ऊपर चढ़ जाते हैं। 60 आम default है: ये rank 1 और rank 2 के बीच का फ़र्क़ छोटा रखता है, ताकि कोई एक list हावी न हो सके। RRF को tuning नहीं चाहिए और score scale बदलने से ये टूट नहीं सकता, इसलिए यही सही default है।
 
-| Setting | आम value | कब बढ़ाएँ |
+**Weighted fusion** हर list के scores को 0 से 1 में normalise करता है और एक weight से मिलाता है, जिसे अक्सर alpha कहते हैं। ये तब काम आता है जब आपका golden set दिखाए कि कुछ तरह की queries में, जैसे codes वाली queries, एक तरफ़ को ज़्यादा गिना जाना चाहिए।
+
+### Reranking
+
+Embedding model query और passage को अलग-अलग encode करता है, फिर दो vectors की तुलना करता है। ये तेज़ है पर बारीकी खो देता है, जैसे ये कि "not covered" उसी चीज़ पर लागू होता है या नहीं जो user ने पूछी। **Cross-encoder** query और passage को साथ में, एक ही input की तरह पढ़ता है और relevance का score देता है। ये कहीं ज़्यादा सटीक है, पर इसे हर passage के लिए एक बार चलाना पड़ता है, इसलिए 10 लाख passages के लिए बहुत धीमा है और 40 के लिए ठीक। Hybrid search से चौड़ा retrieve करो, rerank करो, और prompt के लिए top 3 से 8 रखो।
+
+**Reranker चुनना:**
+
+| Situation | शुरू करने का समझदार तरीका | किस पर नज़र रखें |
 | --- | --- | --- |
-| हर search से candidates | 20 से 50 | जब सही passage अक्सर list के ठीक बाहर रह जाए |
-| Reranker को भेजे गए candidates | 20 से 50 | जब recall at 50, recall at 5 से बहुत ज़्यादा हो |
-| Prompt के लिए रखे गए passages | 3 से 8 | जब सवालों में कई passages मिलाने पड़ें |
-| Weighted fusion में weight | 0.5 | जब आपका golden set दिखाए कि एक तरफ़ ज़्यादा मदद कर रही है |
+| English documents, GPU नहीं | एक छोटा open cross-encoder, जैसे sentence-transformers का `cross-encoder/ms-marco-MiniLM-L6-v2` | CPU पर latency candidates और passage की लंबाई के साथ बढ़ती है |
+| Hindi, Tamil या मिली-जुली भाषा वाले documents | एक multilingual open reranker, जैसे `BAAI/bge-reranker-v2-m3` | बड़ा और धीमा; अपने golden set पर हर भाषा की quality test करो |
+| Model host करने के लिए machines नहीं | एक hosted rerank API, जैसे Cohere की | हर search की cost, data आपके servers से बाहर जाना, model versions का बंद हो जाना |
+| कम queries, मुश्किल judgement calls | एक language model जिससे passages का क्रम लगवाया जाए | सबसे ज़्यादा latency और cost; output जाँचना पड़ता है |
 
-इन्हें golden set पर tune करो, अंदाज़े से नहीं, और हर बार recall के साथ latency भी record करो।
+Reranker के scores **cut-off** का काम भी कर सकते हैं। अगर सबसे अच्छा passage भी उस threshold से नीचे score करे जो आपने golden set पर चुना है, तो कमज़ोर passages model को देने की जगह जवाब दो "मुझे ये documents में नहीं मिला"। Threshold एक ही model का होता है: जब provider नया version लगा दे, scores खिसक जाते हैं और threshold दोबारा tune करना पड़ता है।
 
-**Postgres के अंदर hybrid search।** एक ही table में full-text search और pgvector हों, तो एक अकेली query reciprocal rank fusion से दोनों को मिला सकती है:
+### Filters
+
+हर chunk के साथ `product`, `state`, `access_group`, `effective_from` और `effective_to` जैसे fields रखो, और उन्हें दोनों searches के अंदर लगाओ ताकि दायरे से बाहर के documents कभी मुक़ाबले में न आएँ। Filters वो जगह भी हैं जहाँ हर user की permissions लागू होती हैं, जिसे बाद का एक lesson cover करता है।
+
+**Start date पर नहीं, validity पर filter करो।** कोई clause किसी date पर तब लागू है जब वो उस date को या उससे पहले शुरू हुआ हो और खत्म न हुआ हो: यानी `effective_from` उस date को या उससे पहले हो, और `effective_to` खाली हो या उस date के बाद हो। सिर्फ़ `effective_from` पर filter करने से हर वो version रह जाता है जो कभी शुरू हुआ था, पुराने superseded 2024 wording समेत। "2026 revision के बाद शुरू हुए" पर filter करना दूसरी तरह से गलत है: वो उन clauses को गिरा देता है जो कभी बदले ही नहीं और अब भी लागू हैं।
+
+**Filtered vector search का जाल।** HNSW सबसे आम approximate vector index है: वो हर row जाँचने की जगह पास के neighbours के graph पर चलता है, और `hnsw.ef_search` तय करता है कि वो कितने candidates इकट्ठा करे। pgvector में WHERE clause उस scan के बाद लगती है। उसके documentation में उदाहरण है: अगर कोई filter 10% rows से match करता है और `hnsw.ef_search` अपने default 40 पर है, तो औसतन सिर्फ़ करीब 4 rows वापस आती हैं। किसी छोटे tenant, product या भाषा को लगभग कुछ नहीं मिल सकता, और कोई error नहीं दिखता। pgvector में हल:
+
+- iterative index scans चालू करो (`SET hnsw.iterative_scan = relaxed_order`, pgvector 0.8.0 से उपलब्ध), जो तब तक scan करते रहते हैं जब तक filter पार करने वाली काफ़ी rows न मिल जाएँ;
+- filtered queries के लिए `hnsw.ef_search` बढ़ाओ;
+- जब filter column में बस कुछ ही अलग values हों तो partial indexes बनाओ, और जब बहुत सारी हों तो table को partition करो (जैसे tenant के हिसाब से)।
+
+Database कोई भी हो, बहुत selective filter test करो और जाँचो कि जितनी rows माँगी थीं उतनी अब भी मिलती हैं।
+
+### Settings चुनना
+
+| Setting | आम value | कब बढ़ाएँ | कब घटाएँ |
+| --- | --- | --- | --- |
+| हर search से candidates | 20 से 50 | जब golden set पर इस depth पर recall बढ़ता ही जाए | जब recall का बढ़ना रुक गया हो |
+| Reranker को भेजे गए candidates | 20 से 50 | जब सही passage अक्सर cut के ठीक बाहर रह जाए | जब reranker का p95 latency budget से ऊपर हो |
+| Prompt के लिए रखे गए passages | 3 से 8 | जब जवाबों में कई passages मिलाने पड़ें | जब extra passages से model भटकने लगे |
+| Keywords पर weight (alpha) | 0.5 | जब golden set पर code वाली queries फेल हों | जब paraphrase वाली queries फेल हों |
+
+Golden set के एक हिस्से पर tune करो और report उस हिस्से पर करो जिस पर tune नहीं किया था, और हर बार recall के साथ latency भी record करो।
+
+### Postgres के अंदर hybrid search
+
+एक ही table में full-text search और pgvector हों, तो एक अकेली query दोनों searches चला सकती है और उन्हें RRF से मिला सकती है। `$1` query का text है, `$2` उसका embedding, `$3` user के access groups, और `$4` पूछी गई date, जिसे आपका application Asia/Kolkata में निकालता है (`current_date` पर भरोसा मत करो, वो database session के time zone पर चलता है)।
 
 ```sql
 WITH kw AS (
   SELECT id, row_number() OVER (ORDER BY ts_rank(tsv, q) DESC) AS r
-  FROM chunks, websearch_to_tsquery('english', $1) q
-  WHERE tsv @@ q AND access_group = ANY($3) AND effective_from <= current_date
+  FROM chunks, websearch_to_tsquery('simple', $1) q
+  WHERE tsv @@ q
+    AND access_group = ANY($3)
+    AND effective_from <= $4 AND (effective_to IS NULL OR effective_to > $4)
   ORDER BY ts_rank(tsv, q) DESC LIMIT 40
 ), vec AS (
   SELECT id, row_number() OVER (ORDER BY embedding <=> $2) AS r
   FROM chunks
-  WHERE access_group = ANY($3) AND effective_from <= current_date
+  WHERE access_group = ANY($3)
+    AND effective_from <= $4 AND (effective_to IS NULL OR effective_to > $4)
   ORDER BY embedding <=> $2 LIMIT 40
 )
 SELECT c.id, c.section, c.body,
@@ -117,68 +155,94 @@ WHERE kw.id IS NOT NULL OR vec.id IS NOT NULL
 ORDER BY score DESC LIMIT 30;
 ```
 
-`tsv` chunk text से बना एक stored `tsvector` column है। वही permission और date filters दोनों तरफ़ लगते हैं, तो जो user को देखने की इजाज़त नहीं, वो कभी candidate नहीं बनता।
+एक पेच: `websearch_to_tsquery` हर शब्द के मौजूद होने की माँग करती है, और 'simple' "what" और "does" जैसे शब्द भी रखती है, इसलिए पूरा सवाल आमतौर पर किसी से match नहीं करता। अपने application से सवाल वाले शब्द हटवाओ और मुख्य terms को `or` से जोड़ो, ताकि `$1` बने `clause or 7.3(b)`। `tsv` एक stored column है, `to_tsvector('simple', body)`, जिस पर GIN index है। Query में वही text configuration होनी चाहिए जो column में है। 'simple' stemming नहीं करती, इसलिए Hindi, Tamil और मिले-जुले text के लिए सुरक्षित है; जिस corpus में सिर्फ़ English है वो दोनों तरफ़ 'english' भी use कर सकता है। वही permission और date filters दोनों तरफ़ लगते हैं, तो जो user देख नहीं सकता, और जो लागू नहीं है, वो कभी candidate नहीं बनता।
 
-**जब एक तरफ़ ज़्यादा मायने रखे तो weighted fusion।** हर list के scores को 0 से 1 में normalise करो, फिर मिलाओ:
+### जब एक तरफ़ ज़्यादा मायने रखे तो weighted fusion
+
+हर list के scores को 0 से 1 में normalise करो, फिर मिलाओ, और जब query में कोई exact identifier दिखे तो keywords को ज़्यादा weight दो:
 
 ```python
 import re
 
+EXACT = re.compile(
+    r"\b[A-Z]+-?\d{2,}\b"            # codes: E-4012, END-17
+    r"|\b[A-Z]{2,}/\d{4}-\d{2}/\d+"  # circulars: RBI/2025-26/41
+    r"|\b\d+\.\d+\([a-z]\)"          # clauses: 7.3(b)
+    r"|\b\d{6,}\b"                   # long numbers: policy or account numbers
+)
+
+def looks_exact(query):
+    return bool(EXACT.search(query))
+
 def minmax(scores):
     lo, hi = min(scores.values()), max(scores.values())
     return {k: (v - lo) / (hi - lo) if hi > lo else 1.0 for k, v in scores.items()}
-
-def looks_exact(query):
-    return bool(re.search(r"\b[A-Z]{2,}-?\d{2,}\b|\b\d{6,}\b", query))     # codes, long numbers
 
 def weighted(query, kw_scores, vec_scores):
     alpha = 0.7 if looks_exact(query) else 0.4                            # weight on keywords
     kw, vec = minmax(kw_scores), minmax(vec_scores)
     ids = set(kw) | set(vec)
     return sorted(ids, key=lambda i: alpha * kw.get(i, 0) + (1 - alpha) * vec.get(i, 0), reverse=True)
+
+assert looks_exact("error E-4012") and looks_exact("penalty under RBI/2025-26/41")
+assert looks_exact("What does clause 7.3(b) say?")
+assert not looks_exact("Is flood covered under HOME-PLUS after the 2026 revision?")
 ```
 
-Weights अपने golden set से तय करो: हर query type पर 0.3, 0.5 और 0.7 आज़माओ और जो जीते उसे रखो।
+Regex case-sensitive है, इसलिए lower case में type किया हुआ "e-4012" छूट जाता है; तय करने से पहले देखो कि आपके users codes सच में कैसे type करते हैं। Alpha अपने golden set से चुनो: हर query type पर 0.3, 0.5 और 0.7 आज़माओ और जो जीते उसे रखो।
 
-**भारतीय भाषाओं का text।** Keyword search शब्दों को spaces से अलग करती है और शायद सिर्फ़ English के लिए stemming करती है। Hindi या Tamil के लिए "simple" text configuration use करो (बिना stemming), key fields की transliterated copies रखने पर सोचो ताकि "biryani" और "बिरयानी" दोनों match हों, और multilingual embedding model पर ज़्यादा भरोसा करो।
+### भारतीय भाषाओं का text
 
-**Latency budget।** दो searches और एक reranker मिलकर जुड़ जाते हैं। Keyword और vector searches parallel चलाओ, candidates को उतना ही रखो जितना recall को चाहिए, और हर stage का p95 latency नापो। अगर reranker ही धीमा हिस्सा है, तो उसे हटाने से पहले छोटा reranker या कम candidates आज़माओ।
+Keyword search text को शब्दों में तोड़ती है और English के नियमों से उन्हें stem भी कर सकती है (शब्द को उसके मूल रूप तक काटना)। Hindi या Tamil के लिए बिना stemming वाली 'simple' configuration use करो। Key fields की transliterated copies रखने पर सोचो ताकि "biryani" और "बिरयानी" दोनों match हों, और multilingual embedding model और reranker पर ज़्यादा भरोसा करो।
+
+### Chunks में context जोड़ना
+
+"Revenue पिछली quarter से 3% बढ़ा" जैसा chunk नहीं बताता कि बात किस company या किस quarter की है, इसलिए दोनों searches को मुश्किल होती है। **Contextual retrieval** में indexing के समय एक बार language model से हर chunk के लिए एक छोटा note लिखवाया जाता है जो उसे उसके document में बिठाता है, और वो note embedding से पहले और BM25 indexing से पहले chunk के आगे जोड़ दिया जाता है। Anthropic के अपने write-up (September 2024) में 50 से 100 tokens के notes ने top-20 में फेल हुए retrievals को सिर्फ़ embeddings के साथ 35%, embeddings और BM25 के साथ 49%, और reranking जुड़ने पर 67% घटाया। ये उनके अपने datasets थे, इसलिए अपने data पर measure करो, और एक बार लगने वाली indexing cost भी गिनो।
+
+### नापना
+
+Recall at k (उन सवालों का हिस्सा जिनका सही passage top k में है) बताता है कि passage मिला या नहीं। ये नहीं बताता कि कहाँ मिला। **Mean reciprocal rank (MRR)** ये बताता है: हर सवाल के लिए 1 को पहले सही passage के rank से भाग दो (अगर कोई न मिले तो 0), फिर औसत निकालो। 40 candidates को rerank करने से recall at 40 वही रहता है पर MRR बढ़ सकता है, क्योंकि वो सही passage को rank 9 से rank 1 पर ले आता है। दोनों report करो।
+
+### Latency budget
+
+दो searches और एक reranker मिलकर जुड़ जाते हैं। Keyword और vector searches parallel चलाओ, candidates को उतना ही रखो जितना recall को चाहिए, और हर stage का p95 latency नापो (वो समय जिससे 95% queries तेज़ होती हैं)। अगर reranker ही धीमा हिस्सा है, तो उसे हटाने से पहले छोटा model या कम candidates आज़माओ।
 
 ## एक example से समझो
 
 Chennai की एक insurance company के पास policy wordings, endorsements और circulars के 4,000 पन्ने हैं। Agents ऐसे सवाल पूछते हैं: "क्या 2026 की revision के बाद Chennai के लिए HOME-PLUS में flood covered है?"
 
-आपके golden set में 60 सवाल हैं जिनके source passages पता हैं। आप recall at 5 नापते हो (उन सवालों का हिस्सा जिनका सही passage top पाँच में है):
+आप 100 सवालों का golden set बनाते हो, जिनके source passages पता हैं, और हर set-up को नापते हो। नीचे के numbers उदाहरण हैं, ऐसे जैसे इस तरह का project देता है, नापे हुए नतीजे नहीं:
 
-- सिर्फ़ vector search: 68%
-- सिर्फ़ BM25: 61%
-- RRF के साथ hybrid: 79%
-- Hybrid, फिर top 40 पर cross-encoder reranker: 88%
-- वही, `product = HOME-PLUS` और revision के बाद की `effective_from` पर filtered: 93%
+| Set-up | Recall at 5 | MRR | जुड़ा latency |
+| --- | --- | --- | --- |
+| सिर्फ़ vector | 68% | 0.52 | Baseline |
+| सिर्फ़ BM25 | 61% | 0.47 | Vector से कम |
+| RRF के साथ hybrid | 79% | 0.60 | करीब 20 ms |
+| Hybrid और 40 पर reranker | 88% | 0.74 | करीब 180 ms |
+| साथ में filters: product, और query की date पर लागू | 93% | 0.79 | कुछ अतिरिक्त नहीं |
 
-Failures देखने पर वजह समझ आती है। Vector search उन सवालों में चूकी जिनमें "END-17" जैसे endorsement codes थे। BM25 दूसरे शब्दों में पूछे सवालों में चूका। Reranker ने वो cases ठीक किए जहाँ सही passage आठवें rank पर था। Filter ने पुराना 2024 वाला wording हटा दिया जो मौजूदा वाले से ऊपर आ रहा था।
+Totals से ज़्यादा मायने रखता है failed सवाल पढ़ना, क्योंकि हर कदम ने अलग तरह की failure ठीक की:
 
-Reranking ने हर query में करीब 180 milliseconds जोड़े। Client ने recall में 9 points के फ़ायदे के बदले इसे मान लिया, और आपने दोनों numbers eval report में लिखे।
+- **सिर्फ़ vector** उन सवालों में चूका जिनमें "END-17" जैसे endorsement codes और clause numbers थे।
+- **सिर्फ़ BM25** दूसरे शब्दों में पूछे सवालों में चूका, जैसे inundation वाले clause के लिए "घर में पानी घुसना"।
+- **RRF** ने दोनों तरह के सवाल वापस ला दिए, पर सही passage अक्सर rank 8 या 9 पर था, top 5 से बाहर।
+- **Reranker** ने उन passages को top 5 में पहुँचाया, इसीलिए MRR किसी भी दूसरे कदम से ज़्यादा बढ़ा।
+- **Filter** ने पुराना 2024 वाला HOME-PLUS wording हटा दिया, जो 2026 वाले से ऊपर आ रहा था क्योंकि दोनों लगभग एक जैसे हैं। Filter ने query की date पर लागू हर clause रखा, उन clauses समेत जिन्हें 2026 revision ने छुआ नहीं। "Revision के बाद शुरू हुए" वाला filter उन्हें गिरा देता और बिना किसी error के recall खो देता।
 
-| Set-up | Recall at 5 | जुड़ा latency |
-| --- | --- | --- |
-| सिर्फ़ vector | 68% | Baseline |
-| सिर्फ़ BM25 | 61% | कम |
-| RRF के साथ hybrid | 79% | करीब 20 ms |
-| Hybrid और 40 पर reranker | 88% | करीब 180 ms |
-| साथ में product और effective date के filters | 93% | कुछ नहीं |
-
-हर कदम ने अलग तरह की failure ठीक की, इसीलिए failed सवाल पढ़ना उतना ही मायने रखता था जितना totals देखना।
+Reranking ने हर query में करीब 180 milliseconds जोड़े। Client ने इसे इसलिए मान लिया कि हर 100 में 9 और सवालों का सही passage top 5 में आया, और आपने दोनों numbers eval report में लिखे।
 
 ## आम गलतियाँ
 
 - **Raw scores जोड़ देना।** BM25 और cosine scores अलग scales पर हैं; बड़ा वाला चुपचाप हावी हो जाता है। Normalise करो या RRF use करो।
 - **बहुत कम को rerank करना।** अगर सही passage candidate list में नहीं है, तो reranker उसे बचा नहीं सकता। 20 से 50 retrieve करो, 3 से 8 रखो।
 - **Golden set नहीं।** नापे हुए recall के बिना आप नहीं बता सकते कि hybrid search ने मदद की या बस बेहतर लगी।
+- **Test वाले सवालों पर ही tune करना।** जिन सवालों पर report करते हो उन्हीं पर alpha या candidate counts चुनने से numbers असली use से बेहतर दिखते हैं। एक held-out हिस्सा अलग रखो।
 - **Retrieval के बाद filter करना।** Top 5 लेकर फिर दायरे से बाहर वाले हटाने से आपके पास कुछ न बचे, ऐसा हो सकता है। Filter को search के अंदर लगाओ।
-- **भारतीय text के लिए tokenisation भूल जाना।** Tamil या Hindi पर keyword search को ऐसा analyser चाहिए जो उन scripts को संभाले, वरना matches चुपचाप फेल होते हैं।
-- **भारतीय भाषाओं के text पर English stemming।** Simple configuration और multilingual embeddings use करो।
+- **Filtered HNSW search पर आँख मूँदकर भरोसा करना।** कोई selective filter माँगी गई rows से कहीं कम लौटा सकता है। उसे test करो और iterative scans, partial indexes या partitions use करो।
+- **सिर्फ़ start date पर filter करना।** अकेला `effective_from` superseded versions रख लेता है; `effective_to` भी जाँचो।
+- **भारतीय भाषाओं के text पर English stemming।** Matches चुपचाप फेल होते हैं। 'simple' configuration और multilingual embeddings और rerankers use करो।
 - **Keyword और vector तरफ़ अलग filters**, तो एक तरफ़ ऐसे documents लौटाती है जिन्हें दूसरी बाहर रखती।
+- **CPU पर reranker के latency को नज़रअंदाज़ करना।** 50 लंबे passages पर बड़ा multilingual reranker latency budget तोड़ सकता है। Ship करने से पहले p95 नापो।
 
 ## कब सादी vector search काफ़ी है
 
@@ -186,14 +250,13 @@ Reranking ने हर query में करीब 180 milliseconds जोड�
 - **छोटे collections**, जहाँ सही passage वैसे भी लगभग हमेशा top के पास होता है।
 - **सख़्त latency budget**, जहाँ आपका golden set दिखाए कि hybrid से बहुत कम फ़ायदा है।
 
-Test करो: अगर hybrid और reranking से recall at 5 मुश्किल से हिले, तो सादा system रखो।
+Test करो: अगर hybrid और reranking से recall at 5 और MRR मुश्किल से हिलें, तो सादा system रखो।
 
 ## Demo से production तक
 
-- **दोनों searches पर वही filters लगाओ**, queries के अंदर।
-- **हर setting बदलने पर query type के हिसाब से recall और latency record करो।**
-- **दोनों candidate lists और fused क्रम log करो**, debugging के लिए।
-- **हर chunk पर effective dates और current flags रखो।**
+- **हर query type (codes, paraphrases, हर भाषा) के लिए recall, MRR और latency record करो**, हर setting बदलने पर।
+- **दोनों candidate lists, fused क्रम और reranker scores log करो**, ताकि दिखे कि किस stage ने कोई passage खोया।
+- **Reranker का version pin करो**, और वो बदले तो कोई भी score cut-off दोबारा tune करो।
 - **Weights दोबारा tune करो** जब documents का mix या users के सवाल बदलें।
 
 ## Practice करो
@@ -201,10 +264,10 @@ Test करो: अगर hybrid और reranking से recall at 5 मुश�
 Hybrid search पर Weaviate का article और rerankers पर Pinecone का piece पढ़ो।
 
 1. पिछले lesson का अपना RAG app लो और 30 सवालों का golden set बनाओ, जिनमें से एक तिहाई में exact codes, नाम या numbers हों।
-2. सिर्फ़ vector, सिर्फ़ BM25 (`rank_bm25` package काफ़ी है), और दोनों को RRF से मिलाकर, recall at 5 नापो।
-3. Top 30 पर एक free cross-encoder reranker (जैसे sentence-transformers library का कोई छोटा model) जोड़ो और दोबारा नापो, साथ में जुड़ा latency भी।
+2. सिर्फ़ vector, सिर्फ़ BM25 (`rank_bm25` package काफ़ी है), और दोनों को RRF से मिलाकर, recall at 5 और MRR नापो।
+3. Top 30 पर एक free cross-encoder reranker (जैसे sentence-transformers library का `cross-encoder/ms-marco-MiniLM-L6-v2`) जोड़ो और दोबारा नापो, साथ में जुड़ा latency भी।
 4. अपने golden set को उन सवालों में बाँटो जिनमें codes या नाम हैं और जिनमें नहीं हैं, और vector-only और hybrid दोनों के लिए हर एक का recall at 5 report करो।
 
-और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 6 term-based और embedding retrieval, उन्हें मिलाना, और reranking cover करता है।
+और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 6 term-based और embedding retrieval, उन्हें मिलाना, और reranking cover करता है। Contextual retrieval पर Anthropic का article यही कदम नापे हुए results के साथ दिखाता है।
 
-**आपका काम पूरा जब** आप चारों set-ups के recall और latency की table दिखा सको और समझा सको कि आप कौन-सा ship करोगे और क्यों।
+**आपका काम तब पूरा है जब आप** चारों set-ups के लिए recall, MRR और latency की एक table दिखा सको और समझा सको कि आप कौन-सा ship करोगे और क्यों।

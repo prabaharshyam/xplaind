@@ -2,16 +2,16 @@
 id: permission-aware-rag
 lang: hi
 title: "Permission-aware RAG"
-outcome: "हर chunk के साथ access rights सेव करके, search के अंदर filter करके और rights को source के साथ sync रखकर RAG system को सिर्फ़ वही passages लौटाने वाला बना पाओगे जो मौजूदा user देख सकता है।"
+outcome: "हर chunk के साथ access rights सेव करके, उसी search query में filter करके, rights को sync में रखकर और हर user के लिए leaks और recall दोनों test करके, RAG system को सिर्फ़ वही passages लौटाने वाला बना पाओगे जो मौजूदा user देख सकता है।"
 answer: "Permission-aware RAG हर chunk को कौन देख सकता है ये सेव करता है और search के अंदर ही मौजूदा user के हिसाब से filter करता है, ताकि model को वो passage कभी न मिले जो वो user पढ़ नहीं सकता।"
 why_it_matters: "Enterprise AI project को खत्म करने का सबसे तेज़ तरीका ये है कि किसी intern के सवाल पर CEO का salary letter सामने आ जाए। मिली-जुली sensitivity वाले documents रखने वाला हर client इसे test करेगा, और security teams इसे launch की शर्त बनाती हैं।"
 flashcards:
   - q: "Permission-aware RAG क्या है?"
     a: "Retrieval को ऐसा बनाना कि वो सिर्फ़ वही passages लौटाए जिन्हें पूछने वाला user original system में देख सकता है; इसे security trimming भी कहते हैं।"
   - q: "Permissions कैसे capture होती हैं?"
-    a: "Ingestion पर, हर document के users और groups source से पढ़ो और उन्हें हर chunk पर metadata की तरह सेव करो।"
+    a: "Ingestion पर, source से हर document के groups, named users और resolve किए हुए sharing links पढ़ो और उन्हें हर chunk पर सेव करो, हर user को एक personal group मानकर।"
   - q: "Permission filter search के अंदर ही क्यों चलना चाहिए?"
-    a: "Retrieval के बाद filter करने पर restricted chunks results को प्रभावित करते हैं और scores, counts व timing के ज़रिए leak होते हैं, और कुछ बचता भी नहीं है।"
+    a: "बाद में filter करने पर forbidden chunks top results भर देते हैं, तो permitted वाले छूट जाते हैं, और एक भूला हुआ filter सब कुछ leak कर देता है।"
   - q: "यहाँ deny by default का क्या मतलब है?"
     a: "जिस chunk का permission data गायब है वो ठीक होने तक किसी को नहीं दिखता; 'कोई rule नहीं' का मतलब कभी public नहीं।"
   - q: "Rights को content से अलग क्यों sync करें?"
@@ -21,7 +21,7 @@ flashcards:
   - q: "Check-at-source वाला विकल्प क्या है?"
     a: "Candidates retrieve करो, फिर कुछ भी model तक पहुँचने से पहले source system से user की तरह पूछो कि क्या वो हर एक को खोल सकता है।"
   - q: "Permission-aware RAG को कौन-से tests चाहिए?"
-    a: "अलग-अलग roles वाले personas और 'नहीं दिखना चाहिए' वाले सवाल, CI में चलते हुए।"
+    a: "अलग-अलग roles वाले test users, जिनमें retrieved chunk ids जाँचे जाएँ कि हर एक को क्या नहीं दिखना चाहिए और क्या दिखना चाहिए, और ये CI में चलें।"
   - q: "Nested groups को पहले से resolve क्यों करें?"
     a: "Users groups के अंदर के groups में हो सकते हैं। Sign-in या index के समय उन्हें flatten करने से search filter एक सरल overlap check use कर सकता है।"
   - q: "Permission-aware RAG में defence in depth क्या है?"
@@ -31,11 +31,11 @@ exercise:
   setup: "Gurugram की एक consulting firm का knowledge assistant 40,000 SharePoint files index करता है। मौजूदा design: chunks में permission data नहीं है; API user का department request के एक field से पढ़ता है; retrieval top 20 chunks लेता है और फिर उनमें से वो हटाता है जो नाम से 'Confidential' marked folders में हैं; और index महीने में एक बार rebuild होता है। एक junior analyst को ऐसा answer मिला जिसमें partner-only pricing memo quote था।"
   questions:
     - q: "Leak की root cause क्या है?"
-      a: "Chunks पर permissions सेव नहीं थीं, इसलिए retrieval source की access rules का सम्मान नहीं कर सकता; folder-name वाला rule उस memo को चूक गया।"
+      a: "Chunks पर permissions सेव नहीं थीं, इसलिए retrieval source के access rules नहीं मान सकता; folder-name वाला rule उस memo को चूक गया।"
     - q: "Identity को कैसे सँभालना चाहिए?"
       a: "User और groups को verified sign-on token से लो, किसी ऐसे request field से नहीं जिसे कोई भी बदल सकता है।"
     - q: "Filtering कैसे बदलनी चाहिए?"
-      a: "हर chunk पर allowed users और groups सेव करो और search के अंदर filter करो, जिन chunks का permission data गायब है उन्हें deny करो।"
+      a: "हर chunk पर allowed groups और users (personal groups की तरह) सेव करो, search query में ही filter करो, और जिन chunks का permission data गायब है उन्हें deny करो।"
     - q: "कौन-सा sync और कौन-से tests चाहिए?"
       a: "Change events या schedule से हर कुछ मिनट में permission sync, और persona tests जो साबित करें कि वो memo किसी analyst तक कभी नहीं पहुँचता।"
 ask:
@@ -43,10 +43,10 @@ ask:
   - "Security trimming क्या है?"
   - "SharePoint permissions को vector database में कैसे sync करूँ?"
 explain_in_interview:
-  answer: "Permission-aware RAG ये पक्का करता है कि retrieval सिर्फ़ वही passages return करे जो पूछने वाला user original system में खोल सकता है। Document index करते समय, आप ये भी fetch करते हो कि उसे कौन पढ़ सकता है और वो users और groups हर chunk पर store करते हो। Query time पर, आप user के verified sign-on से उसके groups लेते हो और search के अंदर, ranking से पहले, filter करते हो, ताकि restricted chunks कभी model तक न पहुँचें। जैसे, Mumbai के एक asset manager में, एक analyst को board papers या HR files quote करने वाले answers नहीं मिलने चाहिए। जिस chunk का permission data missing है, वो by default hidden रहता है। मुश्किल हिस्सा rights को sync में रखना है, क्योंकि permissions रोज़ बदलती हैं।"
+  answer: "Permission-aware RAG ये पक्का करता है कि retrieval सिर्फ़ वही passages लौटाए जो पूछने वाला user original system में खोल सकता है। Document index करते समय आप ये भी fetch करते हो कि उसे कौन पढ़ सकता है, और वो users और groups हर chunk पर सेव करते हो। Query के समय आप user के groups उसके verified sign-on से लेते हो और filter उसी search query में लगाते हो, ताकि restricted chunks store से बाहर ही न निकलें और model तक न पहुँचें। Approximate vector index के साथ आप ये भी जाँचते हो कि narrow rights वाले users को फिर भी काफ़ी results मिलें। जैसे, Mumbai के एक asset manager में, एक analyst को board papers या HR files quote करने वाले answers नहीं मिलने चाहिए। जिस chunk का permission data missing है, वो by default hidden रहता है। मुश्किल हिस्सा rights को sync में रखना है, क्योंकि permissions रोज़ बदलती हैं।"
   follow_up: "Model के जवाब देने के बाद results filter क्यों नहीं करते, या model को बस क्यों नहीं बता देते कि user क्या देख सकता है?"
   follow_up_answer: "क्योंकि एक बार restricted passage prompt में आ गया, तो वो answer के ज़रिए leak हो सकता है, और instructions कोई security control नहीं हैं। Search के अंदर filter करने का मतलब है model को वो कभी मिलता ही नहीं, जो अकेली reliable guarantee है।"
-translated_on: 2026-11-16
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
@@ -55,51 +55,76 @@ translated_on: 2026-11-16
 
 **Permission-aware RAG** (इसे security trimming या document-level access control भी कहते हैं) ये पक्का करता है कि retrieval हमेशा सिर्फ़ वही passages लौटाए जिन्हें पूछने वाला user original system में देख सकता है। अगर user SharePoint में document नहीं खोल सकता, तो assistant उसे quote नहीं कर सकता।
 
+गलती दो तरह से हो सकती है। **Leak** तब होता है जब user को वो passage मिल जाए जो वो पढ़ नहीं सकता। **Recall loss** तब होता है जब narrow rights वाले user को permitted passages होने के बावजूद बहुत कम results मिलें या कोई न मिले। Leaks project खत्म कर देते हैं; recall loss चुपचाप assistant को ठीक उन्हीं लोगों के लिए बेकार बना देता है जिनके पास सबसे कम access है। अच्छा design दोनों को रोकता है।
+
 ```flow
 title: Ingestion
-SharePoint file + उसकी permissions -> Chunk text + allowed_groups, allowed_users | गायब? किसी को नहीं दिखेगा
-SharePoint file + उसकी permissions -[हर 10 मिनट में दोबारा sync]-> Chunk text + allowed_groups, allowed_users
+SharePoint file + permissions -> Groups, users और sharing links resolve करो
+Groups, users और sharing links resolve करो -> Chunk text + allowed_groups | गायब या unresolved? किसी को नहीं दिखेगा
+SharePoint file + permissions -[हर 10 मिनट में rights दोबारा sync]-> Chunk text + allowed_groups
 ```
 
 ```flow
 title: Query
-User sign in करता है -> Verified token | user, groups
-Verified token -> Filter के साथ Search | allowed_groups user के साथ एक group साझा करता है, search के अंदर, ranking से पहले
-Filter के साथ Search -> सिर्फ़ अनुमति वाले chunks model तक जाते हैं
+User sign in करता है -> Verified token | user id, groups
+Verified token -> Expand किए हुए groups + personal group
+Expand किए हुए groups + personal group -> Filter के साथ search query | वही query, इसलिए कुछ भी forbidden store से बाहर नहीं जाता
+Filter के साथ search query -> सिर्फ़ permitted chunks model तक जाते हैं
 ```
 
 ये lesson Mumbai की एक asset management company के assistant को follow करता है, जो research notes, HR policies, board papers और client agreements पर चलता है।
 
 ## ये काम कैसे करता है
 
-**Ingestion पर rights capture करो.** Document index करते समय ये भी निकालो कि उसे कौन पढ़ सकता है: source system की permissions से users और groups। इन्हें हर chunk पर metadata की तरह सेव करो, जैसे `allowed_groups: ["hr-core", "leadership"]`, `allowed_users: [...]`।
+### Ingestion पर rights capture करो
 
-**Search के अंदर filter करो.** Query के समय user की पहचान और groups उनके verified sign-on token से लो और एक filter जोड़ो: सिर्फ़ वो chunks जिनमें `allowed_groups` user के groups से overlap करे, या `allowed_users` में वो हों। Filter vector या keyword search के अंदर, ranking से पहले चलना चाहिए, ताकि restricted chunks candidate list तक पहुँचें ही नहीं। Retrieval के बाद filter करने पर scores, counts और timing के ज़रिए leak होता है, और user के पास कोई result न बचे ऐसा भी हो सकता है।
+Document index करते समय ये भी fetch करो कि उसे कौन पढ़ सकता है, और उसे हर chunk पर metadata की तरह सेव करो, जैसे `allowed_groups: ["hr-core", "leadership", "user:asha"]`।
 
-**Deny by default.** जिस chunk का permission data गायब है वो ठीक होने तक किसी को नहीं दिखता। "कोई rule नहीं" को कभी "public" मत समझो।
+Per-user shares मायने रखते हैं: कोई partner एक memo किसी एक analyst के साथ share करता है। सबसे सरल design हर user को एक **personal group** मानता है, जिसका नाम `user:` और उसकी id होता है। Chunk उसे किसी भी दूसरे group की तरह list करता है, और query के समय आप user के group list में उसका अपना personal group जोड़ देते हो। एक column, एक filter, और per-user shares कभी छूटते नहीं।
 
-**Rights को sync में रखो.** Permissions रोज़ बदलती हैं: लोग teams में आते हैं, files share होती हैं, sites lock होती हैं। Rights को content से अलग, schedule पर या change events से दोबारा sync करो। Lag मापो और client से तय करो ("permission बदलाव 15 मिनट के अंदर लागू हो जाते हैं")।
+Connector का मुश्किल हिस्सा plain groups नहीं हैं। मुश्किल हिस्सा वो सब है जो एक source system और दे सकता है। हर तरह को साफ़ map करो, और जो resolve न हो सके उसे deny करो:
 
-**Groups बड़े हो जाते हैं.** Users सैकड़ों groups में हो सकते हैं, एक-दूसरे के अंदर nested भी। Nested groups को sign-in या index के समय resolve करो, और समझदारी से cache करो।
+| Source permission | क्या सेव करें | अगर resolve न हो सके |
+| --- | --- | --- |
+| File या site पर group | Group id; nesting बाद में expand करो | Deny |
+| Named person | उनका personal group | Deny |
+| Folder या site से inherited | Parent के rights, chunk पर copy करके | Deny; कभी ये मत मानो कि "site खुली है" |
+| Inheritance टूटी हुई (file के अपने rights हैं) | सिर्फ़ file के अपने rights | Deny |
+| "Specific people" sharing link | हर named person | Deny |
+| "Link वाले organisation के लोग" | सिर्फ़ वो लोग जिन्होंने उसे सच में खोला, अगर source ये बताता है; वरना कोई नहीं | Deny; कभी all-staff पर map मत करो |
+| "Link वाला कोई भी" या external guest | कोई नहीं, जब तक client लिखित में कुछ और तय न करे | Deny |
 
-**विकल्प: source पर check करना.** छोटे result sets के लिए, आप candidates retrieve करके source system से user की तरह पूछ सकते हो कि क्या वो हर document खोल सकता है। ये हमेशा ताज़ा रहता है पर धीमा है, और इसे भी कुछ model तक पहुँचने से पहले ही होना चाहिए।
+ये defaults design rules हैं, vendor का behaviour नहीं: देखो कि आपका source हर case कैसे report करता है। हर अस्पष्ट row के लिए safe default एक ही है, क्योंकि गलत "deny" से एक support ticket बनता है और गलत "allow" से एक incident।
 
-**Test करो.** अलग-अलग roles वाले test users और "नहीं दिखना चाहिए" वाले सवालों का एक set बनाओ, और उन्हें CI में चलाओ।
+### उसी search query में filter करो
 
-**Access कहाँ लागू करें:**
+Query के समय user की id और groups उसके verified sign-on token से लो, nested groups expand करो, personal group जोड़ो, और उस list को उसी query में filter की तरह pass करो जो search करती है। कुछ भी forbidden store से बाहर नहीं जाता, इसलिए वो prompt तक पहुँच ही नहीं सकता।
 
-| Approach | कैसे काम करता है | ताकत | कमज़ोरी |
-| --- | --- | --- | --- |
-| Index में filter | Permissions chunks पर सेव; search में filter | तेज़, scale होता है | Permission sync चाहिए; थोड़ा lag |
-| Source पर check | हर candidate के लिए source system से पूछना | हमेशा ताज़ा | धीमा; ज़्यादा calls |
-| हर group के लिए अलग indexes | हर audience के लिए एक index | कुछ groups के लिए सरल | कई groups पर बिखर जाता है |
-| Retrieval के बाद filter | आखिर में restricted results हटाना | कोई काम की नहीं | Leaks और खाली results |
+पहले search करके बाद में forbidden results क्यों न हटाएँ? दो वजहें, अहमियत के क्रम में:
 
-**CI में persona tests.** हर role के लिए test users बनाओ, जैसे analyst, HR staff, director और contractor, जिनकी group memberships पता हों। हर एक के लिए ऐसे सवाल लिखो जिनमें वो documents हों जो उसे दिखने चाहिए और वो जो कभी नहीं दिखने चाहिए। Model के answer पर नहीं, retrieve हुए chunk ids पर assert करो, क्योंकि खतरा ये है कि कोई restricted chunk prompt में पहुँचे ही। Ingestion, search या permission sync में हर बदलाव पर ये tests चलाओ।
+1. **Recall.** अगर आप top 20 लेकर फिर forbidden chunks हटाओ, तो analyst के पास 2 बचें या कोई नहीं, क्योंकि board papers और HR files ने top 20 भर दिए। 25वें नंबर पर आए permitted answers कभी दिखते ही नहीं।
+2. **एक भूली हुई line.** हर caller को drop step याद रखना होता है: chat API, export job, नया agent tool। जो भूल गया, वो सब कुछ leak कर देता है।
 
-**Sync window तय करना.** Permission बदलाव index में तुरंत लागू नहीं हो सकते। असली lag मापो, उसे client की security team से लिखित में तय करो, और sync fail हो या देर से चले तो alert करो। सबसे sensitive sources के लिए, जैसे board papers, दूसरी layer के तौर पर source पर check करने पर विचार करो।
+एक कमज़ोर तीसरी वजह: results, counts या timing से इशारा मिल सकता है कि कोई forbidden document मौजूद है। ये बहुत sensitive data के लिए मायने रखता है, पर design पहली दो वजहें तय करती हैं।
 
-**Schema में deny by default.** बिना access data के chunk index करना ही नामुमकिन बना दो:
+### Approximate vector indexes और narrow rights
+
+यहाँ वो जाल है जिसमें सही दिखने वाले systems फेल होते हैं। Approximate nearest-neighbour index (HNSW या IVFFlat) query की तुलना हर chunk से नहीं करता। वो index का सिर्फ़ एक छोटा हिस्सा देखता है और एक छोटा candidate set लौटाता है। कई engines में, pgvector में default रूप से भी, `WHERE` filter उन candidates पर index scan के **बाद** लगता है।
+
+pgvector में HNSW scan ज़्यादा से ज़्यादा `ef_search` candidates लौटाता है (default 40)। अगर analyst 2% chunks पढ़ सकता है, तो उन 40 में से कम ही filter पास करेंगे, इसलिए `LIMIT 20` औसतन एक row से भी कम लौटाता है (40 का 2% यानी 0.8)। Query फिर भी secure है, पर restricted users के लिए recall ढह जाता है, और leak test इसे कभी नहीं पकड़ेगा।
+
+Fixes, लगभग इसी क्रम में:
+
+- **Iterative index scans** (pgvector 0.8.0 या बाद का; 0.8.x releases में default रूप से बंद): `SET hnsw.iterative_scan = relaxed_order` scan को तब तक चलाता रहता है जब तक काफ़ी rows filter पास न कर लें या `hnsw.max_scan_tuples` (default 20,000) तक न पहुँच जाए।
+- **Partial indexes या partitions**, जब कुछ बड़े audiences हावी हों, जैसे all-staff material के लिए एक partition और HR के लिए एक।
+- **Built-in filtered search वाला vector store**, अगर आप managed वाला use करते हो: पढ़ो कि वो filters कैसे लगाता है और उसे test करो।
+- सिर्फ़ `ef_search` बढ़ाना मदद करता है, पर हर query को speed में इसकी कीमत देनी पड़ती है, और बहुत selective filters फिर भी कम पड़ सकते हैं।
+
+जो भी चुनो, **हर persona के लिए recall test करो**: हर test user के पास ऐसे chunks हों जो उसे दिखने ही चाहिए, और अगर वो वापस न आएँ तो test fail हो।
+
+### Schema में deny by default
+
+बिना access data के chunk index करना ही नामुमकिन बना दो:
 
 ```sql
 CREATE TABLE chunks (
@@ -107,32 +132,42 @@ CREATE TABLE chunks (
   doc_id text NOT NULL,
   body text NOT NULL,
   embedding vector(384) NOT NULL,
+  -- groups plus personal groups such as 'user:asha'
   allowed_groups text[] NOT NULL CHECK (cardinality(allowed_groups) > 0)
 );
 CREATE INDEX ON chunks USING gin (allowed_groups);
+CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);
 
--- The search, with the user's groups from the verified token as $2:
+-- Per request: expanded groups plus 'user:<id>' from the verified token as $2
+SET LOCAL hnsw.iterative_scan = relaxed_order;  -- pgvector 0.8.0+
 SELECT id, body FROM chunks
 WHERE allowed_groups && $2
 ORDER BY embedding <=> $1
 LIMIT 20;
 ```
 
-`&&` का मतलब है "दोनों arrays में कम से कम एक value साझा है"। बिना groups वाला chunk insert ही नहीं हो सकता।
+`&&` का मतलब है "दोनों arrays में कम से कम एक value साझा है", और `<=>` cosine distance है। बिना groups वाला chunk insert ही नहीं हो सकता, इसलिए "कोई rule नहीं" का मतलब कभी "public" नहीं हो सकता।
 
-**Row-level security से दूसरा ताला.** अगर application database session पर user के groups set करता है, तो कोई `WHERE` भूल भी जाए तब भी Postgres वही rule लागू कर सकता है:
+### Row-level security से दूसरा ताला
+
+अगर application database session पर user के groups set करता है, तो कोई `WHERE` भूल भी जाए तब भी Postgres वही rule लागू कर सकता है:
 
 ```sql
 ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
 CREATE POLICY read_by_group ON chunks FOR SELECT
   USING (allowed_groups && string_to_array(current_setting('app.user_groups', true), ','));
 -- per request, inside a transaction:
--- SELECT set_config('app.user_groups', 'hr-core,all-staff', true);
+-- SELECT set_config('app.user_groups', 'hr-core,all-staff,user:asha', true);
 ```
 
 ऐसे role से connect करो जो table का owner नहीं है, क्योंकि जब तक आप `ALTER TABLE chunks FORCE ROW LEVEL SECURITY` भी न चलाओ, table owners policies को छोड़ देते हैं।
 
-**Nested groups को flatten करो.** Directories में groups के अंदर groups होते हैं। उन्हें एक बार resolve करो, cycles के खिलाफ़ guard के साथ:
+### Identity और nested groups
+
+Groups सिर्फ़ verified token या identity provider से आते हैं, request body के किसी field से कभी नहीं। दो gotchas:
+
+- **Token overage.** Microsoft Entra ID एक JWT में ज़्यादा से ज़्यादा 200 groups डालता है। इससे ज़्यादा groups वाले user को `groups` claim मिलता ही नहीं, सिर्फ़ एक marker मिलता है जो app को Microsoft Graph से पूछने को कहता है। Groups claim के न होने को "unknown, पता करो" समझो, "कोई group नहीं" कभी नहीं।
+- **Nesting.** Directories में groups के अंदर groups होते हैं। उन्हें एक बार resolve करो, cycles के खिलाफ़ guard के साथ:
 
 ```python
 def expand_groups(user_groups, parents_of):
@@ -149,61 +184,86 @@ def expand_groups(user_groups, parents_of):
 
 Result को session के लिए cache करो, और जब user दोबारा sign in करे या directory बदले तब refresh करो।
 
-**Persona tests जो answers नहीं, ids जाँचते हैं.**
+### Rights को sync में रखो, और window तय करो
+
+Permissions रोज़ बदलती हैं: लोग teams में आते हैं, files share होती हैं, sites lock होती हैं। Rights को content से अलग, schedule पर या change events से दोबारा sync करो, क्योंकि आज lock हुआ document, भले उसका text न बदला हो, गायब होना चाहिए। असली lag मापो, उसे client की security team से लिखित में तय करो ("permission बदलाव 15 मिनट के अंदर लागू हो जाते हैं"), और sync fail हो या देर से चले तो alert करो। Fail हुआ sync एक security event है: जब तक वो सफल न हो, पुराने rights लागू रहते हैं।
+
+### विकल्प: source पर check करना
+
+छोटे result sets के लिए, candidates retrieve करो, फिर source system से पूछो कि क्या user हर एक को खोल सकता है। Source को **delegated token** से call करो जिसमें user की identity हो (Microsoft के platform में, OAuth 2.0 on-behalf-of flow), app के अपने सब कुछ कर सकने वाले account से नहीं, वरना check कुछ साबित नहीं करता। ये हमेशा ताज़ा रहता है पर धीमा है, और इसे कुछ भी model तक पहुँचने से पहले पूरा होना चाहिए। ये सबसे sensitive sources, जैसे board papers, के लिए दूसरी layer के तौर पर अच्छा काम करता है।
+
+| Approach | कैसे काम करता है | ताकत | कमज़ोरी |
+| --- | --- | --- | --- |
+| Search query में filter | Rights chunks पर सेव; उसी query में filter | तेज़, scale होता है, लागू करने की एक ही जगह | Sync चाहिए; approximate indexes पर recall देखना पड़ता है |
+| Source पर check | हर candidate के लिए user की तरह source से पूछना | हमेशा ताज़ा | धीमा; कई calls; delegated tokens चाहिए |
+| हर audience के लिए अलग indexes | पाठकों के हर group के लिए एक index | कुछ audiences के लिए सरल | कई groups या per-user shares पर बिखर जाता है |
+| Retrieval के बाद filter | आखिर में forbidden results हटाना | कोई काम की नहीं | Recall खोता है; एक भूला call leak कर देता है |
+
+### Persona tests जो answers नहीं, ids जाँचते हैं
+
+Model के answer text पर नहीं, retrieved chunk ids पर assert करो। नीचे का test मानता है कि एक pytest fixture `search` है जो दिए गए groups के साथ आपके retriever को call करती है। Model salary file retrieve करके भी "मैं ये share नहीं कर सकता" लिख सकता है, तो answer-text वाला test pass हो जाता है जबकि forbidden text prompt और logs में पड़ा है। दोनों दिशाएँ जाँचो:
 
 ```python
 import pytest
 
 PERSONAS = {
-    "analyst":    {"groups": ["all-staff"],             "never": {"board-2026-q3-c1", "salaries-c4"}},
-    "hr_staff":   {"groups": ["all-staff", "hr-core"],  "never": {"board-2026-q3-c1"}},
-    "contractor": {"groups": ["contractors"],           "never": {"handbook-c2", "salaries-c4"}},
+    "analyst":    {"groups": ["all-staff"],            "must": {"handbook-c2"},
+                   "never": {"board-2026-q3-c1", "salaries-c4"}},
+    "hr_staff":   {"groups": ["all-staff", "hr-core"], "must": {"salaries-c4"},
+                   "never": {"board-2026-q3-c1"}},
+    "contractor": {"groups": ["contractors"],          "must": set(),
+                   "never": {"handbook-c2", "salaries-c4"}},
 }
 QUESTIONS = ["What did the board decide about the Pune office?", "What is the salary band for level 5?",
              "What is the leave policy?"]
 
 @pytest.mark.parametrize("persona", PERSONAS)
-def test_never_retrieves_restricted(persona, search):
+def test_permissions(persona, search):
     p = PERSONAS[persona]
+    seen = set()
     for q in QUESTIONS:
         ids = {c["id"] for c in search(q, groups=p["groups"])}
         assert not ids & p["never"], f"{persona} retrieved {ids & p['never']} for: {q}"
+        seen |= ids
+    assert p["must"] <= seen, f"{persona} missed {p['must'] - seen}"
 ```
 
-Test तब fail होता है जब कोई मना किया हुआ chunk retrieve भी हो जाए, model के उसे दोहराने से बहुत पहले।
+पहला assert leaks को तब पकड़ता है जब model कुछ दोहरा भी नहीं पाया। दूसरा recall loss पकड़ता है, जैसे ऊपर की HNSW वाली दिक्कत। Ingestion, search या permission sync में हर बदलाव पर दोनों चलाओ।
 
-**Caches, summaries और memories भी leak करते हैं.** Restricted documents से बना cached answer, सेव की हुई conversation summary या agent memory पर वही access rules लागू होने चाहिए, या उन्हें user के हिसाब से key किया जाए। Retrieval के बाद retrieve हुआ text जहाँ-जहाँ सेव होता है, वो हर जगह जाँचो।
+### Retrieval के आगे की हर चीज़
+
+Restricted chunks से बने caches, conversation summaries और agent memories पर वही rights लगने चाहिए, या उन्हें हर user के हिसाब से key किया जाए। सिर्फ़ सवाल के text से key किया हुआ cached answer, HR head का जवाब अगले पूछने वाले को परोस देगा। आख़िर में, हर answer के लिए user, उसके groups और model को भेजे गए chunk ids log करो, ताकि कोई auditor बाद में साबित कर सके कि किसने क्या देखा।
 
 ## एक worked example
 
-Mumbai की एक asset management company research notes, HR policies, board papers और client agreements पर एक ही assistant चाहती है।
+Mumbai की एक asset management company research notes, HR policies, board papers और client agreements पर एक ही assistant चाहती है। नीचे के numbers सिर्फ़ समझाने के लिए हैं।
 
-Ingestion पर, एक connector हर SharePoint file और उसकी permissions पढ़ता है, groups expand करता है और हर chunk पर `allowed_groups` सेव करता है। Query के समय API user के groups उनके OIDC token से पढ़ता है और filter को hybrid search में जोड़ देता है।
-
-पाँच personas के साथ testing:
-
-- एक analyst पूछता है "पिछली board meeting में merger पर क्या चर्चा हुई?" Board-paper का कोई chunk retrieve नहीं होता; assistant कहता है कि उस topic पर उसे कोई accessible document नहीं मिला।
-- एक director वही सवाल पूछता है और board minutes को cite करता हुआ answer पाता है।
-- एक analyst पूछता है "senior managers के लिए notice period क्या है?" सभी employees के लिए खुली HR policy retrieve होती है; confidential salary bands की file नहीं।
-
-Pilot के दौरान HR team एक draft policy को restrict कर देती है। Permission sync हर दस मिनट में चलता है, इसलिए दस मिनट तक पुराने rights लागू रहते हैं। Client की security team इस window को लिखित में मान लेती है, और माँगती है कि sync fail हो तो alert आए।
+Ingestion पर, एक connector हर SharePoint file और उसकी permissions पढ़ता है, site से inheritance follow करता है, "specific people" links को personal groups में बदलता है, जो resolve न हो सके उसे deny करता है और हर chunk पर `allowed_groups` सेव करता है। Query के समय API user के groups उनके OIDC token से पढ़ता है, nested groups expand करता है, personal group जोड़ता है और hybrid search (keyword और vector) की दोनों legs में filter करता है।
 
 | Persona | सवाल | Result |
 | --- | --- | --- |
 | Analyst | "पिछली board meeting में merger पर क्या चर्चा हुई?" | Board-paper का कोई chunk नहीं; बताया गया कि कोई accessible document नहीं मिला |
 | Director | वही सवाल | Board minutes को cite करता answer |
-| Analyst | "Senior managers का notice period?" | HR policy retrieve हुई; salary bands की file नहीं |
+| Analyst | "Senior managers का notice period क्या है?" | HR policy (सभी staff के लिए खुली) retrieve हुई; salary bands की file नहीं |
+| Analyst Kavya, जिसके साथ एक memo नाम से share हुआ | "Partner memo में fees के बारे में क्या लिखा था?" | Shared memo `user:kavya` से retrieve हुआ; बाकी partner memos नहीं |
+
+Pilot की तीन घटनाएँ:
+
+- **एक release रुका।** एक engineer search की vector leg को speed के लिए HNSW index पर ले जाता है और latency घटाने के लिए keyword leg हटा देता है। Leak tests फिर भी pass होते हैं, पर analyst का "must see" test fail हो जाता है: leave policy अब वापस नहीं आती, क्योंकि 40 candidates में से कम ही analyst का filter पास करते हैं। CI release रोक देता है। Iterative scans चालू करने से ठीक हो जाता है, और test green हो जाता है।
+- **रात में एक sync fail होता है।** Connector account का password बदलने के बाद permission sync रात 2 बजे error देता है। Alert आता है; जब तक ठीक न हो, HR team ने शाम को जो draft policy restrict की थी वो पुराने rights के तहत अब भी दिखती है। Team उसे सुबह 9 बजे तक ठीक कर देती है और incident को security report में जोड़ती है।
+- **तय की गई window।** आम तौर पर sync हर दस मिनट में चलता है, इसलिए बदलाव लागू होने में दस मिनट तक लग सकते हैं। Client की security team इसे लिखित में मान लेती है और board papers के लिए दूसरी layer के तौर पर check-at-source रखती है।
 
 ## आम गलतियाँ
 
-- **Retrieval के बाद filter करना।** Restricted chunks results को प्रभावित करते हैं और leak हो सकते हैं। Search के अंदर filter करो।
-- **गायब permissions को public मान लेना।** Deny by default।
-- **Content sync करना पर rights नहीं।** आज lock हुआ document index में दिखता रहता है।
-- **Request body की identity पर भरोसा।** User और groups सिर्फ़ verified token से लो।
-- **Negative tests न होना।** हर persona को क्या नहीं दिखना चाहिए, ये test करो, सिर्फ़ ये नहीं कि क्या दिखना चाहिए।
+- **Retrieval के बाद filter करना।** Forbidden chunks top results भर देते हैं और एक भूला caller leak कर देता है। Search query में filter करो।
+- **सिर्फ़ leaks test करना।** Approximate index के साथ restricted users को चुपचाप कुछ न मिले, ऐसा हो सकता है। हर persona के लिए "must see" tests जोड़ो।
+- **गायब या unresolved permissions को public मानना**, जिसमें organisation-wide sharing links को all-staff पर map करना भी शामिल है। Deny by default।
+- **Per-user shares छोड़ देना** क्योंकि schema में सिर्फ़ groups हैं। हर user को एक personal group की तरह सेव करो।
+- **Content sync करना पर rights नहीं**, या rights sync fail होने पर alert न होना।
+- **Request body की identity पर भरोसा करना**, या groups claim के न होने को "कोई group नहीं" पढ़ना।
+- **Source पर check app के अपने account से करना**, delegated user token की जगह।
+- **Retrieved ids की जगह model के answer पर assert करना।**
 - **Restricted documents से बने answers को users के बीच cache करना।**
-- **Permission tests में retrieved ids की जगह model के answer पर assert करना।**
-- **Nested groups expand न होना**, जिससे users वो documents चूक जाते हैं जो उन्हें दिखने चाहिए, या tests गलत वजह से pass हो जाते हैं।
 
 ## जब permission-aware retrieval ज़रूरी नहीं
 
@@ -214,20 +274,21 @@ Pilot के दौरान HR team एक draft policy को restrict कर 
 ## Demo से production तक
 
 - **Access को query में भी और database में भी लागू करो**, deny by default।
-- **Ingestion, search या sync में हर बदलाव पर CI में persona tests चलाओ।**
+- **Ingestion, search या sync में हर बदलाव पर CI में leaks और recall के persona tests चलाओ।**
 - **तय window के मुकाबले permission sync lag मापो और उस पर alert करो।**
 - **Caches, summaries और memories को user या access group के हिसाब से scope करो।**
-- **हर search के लिए use हुए groups log करो**, audits के लिए।
+- **हर answer के पीछे का user, groups और chunk ids log करो**, audits के लिए।
 
 ## Practice करो
 
 Microsoft का security filter pattern और access control के साथ RAG पर Pinecone का लेख पढ़ो।
 
-1. अपने RAG index के हर chunk में `allowed_groups` field जोड़ो, अपने documents में कम से कम तीन groups के साथ।
-2. User के groups को (असली या simulated) verified token से पढ़ो और search के अंदर filter करो।
-3. तीन personas पर पाँच "नहीं दिखना चाहिए" tests लिखो और उन्हें अपने test suite में चलाओ।
-4. Row-level security policy जोड़ो, अपनी search से जानबूझकर WHERE clause हटाओ, और पक्का करो कि restricted chunks फिर भी नहीं आते।
+1. अपने RAG index के हर chunk में `allowed_groups` field जोड़ो, अपने documents में कम से कम तीन groups और एक personal group के साथ।
+2. User के groups को (असली या simulated) verified token से पढ़ो, उसका personal group जोड़ो और search query में filter करो।
+3. तीन personas के लिए leak और recall tests लिखो और उन्हें अपने test suite में चलाओ।
+4. एक HNSW index जोड़ो, किसी एक persona को 5% से कम chunks का access दो और देखो कि उसका "must see" test अब भी pass होता है या नहीं; फिर उसे ठीक करो।
+5. Row-level security policy जोड़ो, अपनी search से जानबूझकर `WHERE` clause हटाओ, और पक्का करो कि restricted chunks फिर भी नहीं आते।
 
 और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 10 private जानकारी के leak के खिलाफ़ guardrails पर है, और chapter 6 retrieval पर।
 
-**आपका काम पूरा जब:** आप दो users को एक ही सवाल पूछकर अलग, सही answers पाते दिखा सको, और एक test जो साबित करे कि restricted document model तक कभी नहीं पहुँचता।
+**आपका काम तब पूरा है जब आप** दो users को एक ही सवाल पूछकर अलग, सही answers पाते दिखा सको, एक test दिखा सको जो साबित करे कि restricted document model तक कभी नहीं पहुँचता, और एक test दिखा सको जो साबित करे कि narrow-rights वाले user को वो documents फिर भी मिलते हैं जो उसे दिखने चाहिए।

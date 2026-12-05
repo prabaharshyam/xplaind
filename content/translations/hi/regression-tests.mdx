@@ -9,21 +9,21 @@ flashcards:
   - q: "LLM app में regression क्या है?"
     a: "कुछ ऐसा जो पहले काम करता था, किसी बदलाव के बाद काम करना बंद कर दे, जैसे prompt tweak, model upgrade या नई chunking setting।"
   - q: "Regression tests के दो tiers कौन-से हैं?"
-    a: "हर push पर तेज़ deterministic checks, और deploys से पहले या nightly judges के साथ पूरे evals।"
-  - q: "Fast checks आमतौर पर क्या cover करते हैं?"
-    a: "App start होता है, outputs parse होते हैं, ज़रूरी fields मौजूद हैं, जो inputs मना होने चाहिए वो मना होते हैं, और कुछ critical cases pass होते हैं।"
+    a: "हर push पर एक तेज़ tier, जिसमें ज़्यादातर recorded model outputs पर code checks होते हैं, और एक पूरा tier, जिसमें live, judge से scored evals deploys से पहले या nightly चलते हैं।"
+  - q: "Fast tier को live model पर नहीं, recorded outputs पर क्यों चलाएँ?"
+    a: "Recorded outputs से tests deterministic, मुफ़्त और तेज़ रहते हैं, और API key नहीं चाहिए। Prompt बदलावों के लिए सिर्फ़ कुछ live smoke cases रखो।"
   - q: "कोई बदलाव पूरा eval कैसे pass करता है?"
-    a: "कुल quality production से एक तय tolerance के अंदर रहे, और कोई critical category बिल्कुल न गिरे।"
+    a: "आम categories उस tolerance के अंदर रहें जो नापे हुए noise से तय हुई है, और हर critical case अब भी 3 में से कम से कम 2 runs में pass हो।"
   - q: "Tests में non-deterministic outputs को कैसे संभालें?"
-    a: "Low temperature use करो, exact text की जगह criteria पर judge करो, और borderline cases को एक से ज़्यादा बार चलाओ।"
+    a: "Exact text की जगह criteria पर judge करो, borderline और critical cases को तीन बार चलाओ, और याद रखो कि temperature 0 से भी outputs का एक जैसा होना पक्का नहीं होता।"
   - q: "Model upgrades को भी बदलाव क्यों मानें?"
-    a: "नया model कुल मिलाकर बेहतर और आपके अपने cases या formats पर बुरा हो सकता है; अपने evals से तय करो।"
-  - q: "Regression tests कहाँ चलने चाहिए?"
-    a: "CI में: हर pull request पर fast checks, fail होने पर merges रुकें, और deploy से पहले पूरा eval।"
+    a: "नया model कुल मिलाकर बेहतर और आपके अपने cases या formats पर बदतर हो सकता है; अपने evals से तय करो।"
+  - q: "LLM app में contract test क्या है?"
+    a: "ऐसा test जो model outputs को असली downstream consumer, जैसे parser या report, को खिलाता है, ये साबित करने के लिए कि वो अब भी उन्हें accept करता है।"
   - q: "हर production bug का क्या होता है?"
     a: "वो एक नया regression test case बन जाता है।"
   - q: "Score बदलावों की tolerance कैसे तय करें?"
-    a: "वही version कई बार चलाओ ताकि दिखे कि scores संयोग से कितना हिलते हैं, और tolerance उस noise से ज़रा ऊपर रखो। Critical categories को कोई tolerance नहीं।"
+    a: "बिना बदला version तीन से पाँच बार चलाओ, देखो कि हर category संयोग से कितना हिलती है, और tolerance उस noise से ज़रा ऊपर रखो।"
   - q: "Tests में model versions को pin क्यों करें?"
     a: "Provider उसी नाम के पीछे model update कर सकता है। Pinned, तारीख वाले versions से test results दिन-दर-दिन तुलना लायक रहते हैं।"
 exercise:
@@ -31,11 +31,11 @@ exercise:
   setup: "Chennai की एक insurtech का claims-summary feature claim_id, summary और risk_flags fields वाला JSON लौटाता है। Prompt में बदलाव सीधे किए जाते हैं और दो outputs पढ़कर check किए जाते हैं। पिछले महीने एक prompt बदलाव ने motor claims के लिए risk_flags खाली कर दिए, और एक provider के model update ने date formats बदल दिए, जिससे एक downstream report टूट गई। दोनों production तक पहुँच गए।"
   questions:
     - q: "हर push पर कौन-से fast checks होने चाहिए?"
-      a: "तीनों fields के साथ valid JSON, उम्मीद के मुताबिक date formats, जहाँ test cases उम्मीद करें वहाँ खाली न होने वाले risk_flags, और कुछ critical claims।"
+      a: "Recorded outputs पर: तीनों fields के साथ valid JSON, उम्मीद के मुताबिक date formats, और जहाँ उम्मीद हो वहाँ खाली न होने वाले risk_flags; साथ में एक contract test जो उन पर असली report चलाए।"
     - q: "Motor-claims की दिक्कत किससे पकड़ में आती?"
-      a: "Category के हिसाब से score करने वाला पूरा eval, जिसमें motor claims एक ऐसी category हो जिसके results गिर नहीं सकते।"
+      a: "Category के हिसाब से score करने वाला पूरा eval, जिसमें motor-claim cases critical मार्क हों, ताकि हर एक को 3 में से 2 runs में pass होना ही पड़े।"
     - q: "Model updates को कैसे संभालना चाहिए?"
-      a: "Model versions pin करो, और किसी भी नए version पर जाने से पहले पूरा eval और fast checks चलाओ।"
+      a: "तारीख वाले model versions pin करो। बदलने से पहले नए model से outputs दोबारा record करो, उन पर fast tier और contract tests चलाओ, फिर पूरा eval चलाओ।"
     - q: "इन दोनों incidents का क्या होना चाहिए?"
       a: "हर एक test cases बने: flags की उम्मीद वाले motor claims, और downstream report के use वाला date-format check।"
 ask:
@@ -43,10 +43,10 @@ ask:
   - "Tests में non-deterministic outputs कैसे संभालूँ?"
   - "क्या मुझे नए model version पर upgrade करना चाहिए?"
 explain_in_interview:
-  answer: "Regression तब है जब कुछ जो पहले काम करता था, किसी change के बाद टूट जाए। LLM apps में ये common और चुपचाप होते हैं: एक prompt tweak एक case fix करता है और तीन दूसरे तोड़ देता है। Prompt regression tests हर change पर आपका eval set automatically फिर से चलाते हैं। Fast deterministic checks, जैसे valid JSON और required fields, हर pull request पर चलते हैं और merge block करते हैं। Judges वाला पूरा eval prompt या model change deploy करने से पहले चलता है और production baseline से compare होता है। जैसे, Noida की एक edtech company का quiz-generation feature check करता है कि हर question अब भी parse होता है और उसमें एक सही option है। Limit non-determinism है, इसलिए exact text पर नहीं, criteria पर judge करो।"
+  answer: "Regression तब है जब कुछ जो पहले काम करता था, किसी change के बाद टूट जाए। LLM apps में ये common और चुपचाप होते हैं: एक prompt tweak एक case fix करता है और तीन दूसरे तोड़ देता है। मैं tests को दो tiers में बाँटता हूँ। Fast tier हर pull request पर recorded model outputs के against चलता है, इसलिए ये deterministic और मुफ़्त है: schema checks, downstream parsers के साथ contract tests, और कुछ live smoke cases। Full tier deploy से पहले judges के साथ live चलता है और हर category की तुलना production baseline से करता है। जैसे, एक quiz generator check करता है कि हर question parse होता है और उसमें एक सही option है।"
   follow_up: "Baseline के against pass rule कैसे set करते हो?"
-  follow_up_answer: "Change तब pass होता है जब overall quality एक set tolerance से ज़्यादा न गिरे, और कोई critical category, जैसे safety, refusals या key customers के cases, बिल्कुल न गिरे। Borderline cases एक से ज़्यादा बार चलाए जाते हैं।"
-translated_on: 2026-11-16
+  follow_up_answer: "बिना बदला version कुछ बार चलाकर noise नापो, और हर आम category की tolerance उससे ज़रा ऊपर रखो। Critical cases, जैसे safety और refusals, pass या fail होते हैं: हर एक को 3 में से 2 runs में pass होना ही होगा, वरना release रुक जाता है।"
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
@@ -56,68 +56,84 @@ translated_on: 2026-11-16
 **Regression tests** हर बदलाव पर आपका eval set अपने-आप दोबारा चलाते हैं, ताकि users के देखने से पहले ये टूट-फूट पकड़ में आ जाए।
 
 ```flow
-Pull request | एक prompt, model, retrieval या code बदलाव -> Fast tier, हर push पर, करीब 90 s | app start होता है, JSON valid, 4 options और 1 जवाब, duplicates नहीं, must-refuse cases, 15 critical cases
-Fast tier, हर push पर, करीब 90 s -[fail]-> Merge रुका
-Fast tier, हर push पर, करीब 90 s -[pass]-> Full tier, deploy से पहले या nightly | 120 cases, production baseline के मुकाबले category के हिसाब से judge scores
-Full tier, deploy से पहले या nightly -> Tolerance के अंदर, और कोई critical category नहीं गिरी?
-Tolerance के अंदर, और कोई critical category नहीं गिरी? -[हाँ]-> Deploy
-Production bugs -> नए test cases -> Fast tier, हर push पर, करीब 90 s
+Pull request | एक prompt, model, retrieval या code बदलाव -> Fast tier, हर push पर, 2 minutes से कम | recorded outputs पर checks, contract tests, 5 live smoke cases
+Fast tier, हर push पर, 2 minutes से कम -[fail]-> Merge रुका
+Fast tier, हर push पर, 2 minutes से कम -[pass]-> Full tier, label लगने पर या nightly | 120 live cases, production baseline के मुकाबले category के हिसाब से judge scores
+Full tier, label लगने पर या nightly -> Categories noise के अंदर, और हर critical case pass?
+Categories noise के अंदर, और हर critical case pass? -[हाँ]-> Deploy
+Production bugs -> नए test cases -> Fast tier, हर push पर, 2 minutes से कम
 ```
 
-ये lesson Noida की एक edtech company के quiz-generation feature के बारे में है, जो chapter text को multiple-choice सवालों में बदलता है।
+ये lesson Noida की एक edtech company के quiz-generation feature के बारे में है, जो chapter text को multiple-choice सवालों में बदलता है और JSON के रूप में लौटाता है।
 
 ## ये काम कैसे करता है
 
-**Tests के दो tiers।**
+LLM app में दो तरह का code होता है। एक हिस्सा आम code है: वो prompt बनाता है, reply parse करता है, उसे validate करता है और system के बाकी हिस्से को सौंपता है। दूसरा हिस्सा model का behaviour है, जो हर run में बदलता है और हर call पर पैसे लेता है। अच्छी regression testing इन्हें अलग रखती है, क्योंकि इन्हें अलग tests चाहिए।
 
-- *हर push पर fast checks* (seconds से कुछ minutes): सस्ते, deterministic, code-level checks। क्या app start होता है? क्या output valid JSON के रूप में parse होता है? क्या ज़रूरी fields मौजूद हैं? क्या जाने-पहचाने must-refuse inputs मना किए जाते हैं? क्या critical cases का एक छोटा set अब भी pass होता है?
-- *ज़रूरी बदलावों पर या nightly पूरे evals*: model judges के साथ पूरा test set, category के हिसाब से scores की तुलना मौजूदा production version से।
+### Tier 1: हर push पर fast tests
 
-**Baseline से तुलना करो।** मौजूदा production version के scores रखो। कोई बदलाव तब pass होता है जब कुल quality एक तय tolerance से ज़्यादा न गिरे और कोई critical category (safety, refusals, key customers के cases) बिल्कुल न गिरे।
+Fast tier तेज़, मुफ़्त और **deterministic** होना चाहिए: वही code हर बार वही नतीजा दे। अगर वो हर push पर live model को call करता है, तो इनमें से कुछ भी नहीं रहता। Tests बेतरतीब fail होते हैं, हर push पर पैसे लगते हैं, और CI को API key चाहिए। लोग जल्दी ही red builds को अनदेखा करने लगते हैं, और फिर वो tier किसी चीज़ की रक्षा नहीं करता।
 
-**Non-determinism संभालो।** Model outputs runs के बीच बदलते हैं। जहाँ हो सके tests के लिए low temperature रखो, exact text की जगह criteria पर judge करो, और borderline cases को एक से ज़्यादा बार चलाओ।
+इसलिए fast tier को ज़्यादातर **recorded outputs** पर बनाओ:
 
-**Model upgrades भी बदलाव हैं।** जब कोई provider नया model निकाले, या आप बदलने की सोचो, तो पूरा eval चलाओ। Release notes से नहीं, results से तय करो: नया model कुल मिलाकर बेहतर और आपके अपने cases पर बुरा हो सकता है।
-
-**इसे CI में जोड़ो।** हर pull request पर fast checks चलाओ; fail होने पर merging रोको। Prompt या model बदलाव deploy करने से पहले पूरा eval चलाओ। Results रखो ताकि trends दिखें।
-
-**हर bug जोड़ो।** हर production failure एक regression test case बन जाती है।
-
-**हर tier में क्या जाता है:**
-
-| Tier | कब चलता है | Contents | समय |
-| --- | --- | --- | --- |
-| Fast | हर push पर | छोटे set पर code checks, critical cases, must-refuse inputs | Seconds से minutes |
-| Full | Deploy से पहले, nightly | पूरा test set, judges, category के हिसाब से तुलना | Minutes से एक घंटा |
-| Model candidate | जब कोई नया model आए | Full tier plus downstream में use होने वाले format checks | जितना चाहिए |
-
-**CI workflow शब्दों में।** हर pull request पर dependencies install करो, test settings के साथ app start करो, fast tier चलाओ, और कोई check fail हो तो job fail करो। Main branch में merge पर, या "run full eval" जैसे label पर, full tier चलाओ। Scores की तुलना रखे हुए production baseline से category के हिसाब से करो, pull request पर एक table post करो, और अगर कोई critical category गिरी हो तो fail करो। हर run के results commit के साथ रखो, ताकि आप समय के साथ quality का chart बना सको और धीमी गिरावट पकड़ सको।
-
-**Tolerances तय करना।** Full tier को उसी version पर कई बार चलाओ और देखो कि अकेली randomness से scores कितना हिलते हैं। Overall tolerance उस noise से ज़रा ऊपर रखो। Safety और refusals जैसी critical categories में कोई गिरावट न दो, और वहाँ और cases जोड़ो ताकि एक अकेली failure साफ़ दिखे।
-
-**Code में fast tier।** Property checks सादे tests होते हैं। ये pytest use करता है और कुछ saved chapters पर quiz generator चलाता है:
+- **एक बार record करो, कई बार replay करो।** अपना prompt 10 से 20 representative inputs पर चलाओ, model के raw replies को repository में files के रूप में रखो, और अपना parsing और validation code उन्हीं files पर test करो। जब prompt या model बदले, एक script उन्हें दोबारा record करती है, और बदली हुई files review के लिए pull request में दिखती हैं। जो apps API को HTTP से call करते हैं, उनके लिए vcrpy जैसी record-and-replay libraries पूरे responses save और replay कर सकती हैं।
+- **Schema लागू करो।** हर reply को code में एक schema के against validate करो, जैसे Pydantic से, और जहाँ आपका provider structured-output (JSON schema) mode देता है वहाँ उसे use करो। Schema बदले हुए field names और गलत types रोकता है। ये नहीं बता सकता कि सवाल सही हैं या नहीं।
+- **Contract tests जोड़ो।** **Contract test** outputs को असली downstream consumer को खिलाता है, जैसे किसी पुराने mobile app का parser या वो report जो teacher download करता है, और check करता है कि वो अब भी उन्हें accept करता है। ज़्यादातर format regressions आपके अपने code को नहीं, किसी consumer को तोड़ते हैं।
+- **एक छोटा live smoke set रखो।** पाँच critical cases, जैसे must-refuse inputs, असली model के against चलते हैं, सिर्फ़ उन pull requests पर जो prompts या model settings छूते हैं। हर एक तीन बार चलता है और कम से कम दो बार pass होना चाहिए।
 
 ```python
-import json, pytest
-from quiz import generate_quiz             # your app's function
+import json, pathlib, pytest
+from reports import build_teacher_report   # a real downstream consumer
 
-CHAPTERS = json.load(open("tests/fast_chapters.json"))   # 15 saved chapters
+RECORDED = sorted(pathlib.Path("tests/recorded").glob("*.json"))  # 15 saved replies
 
-@pytest.mark.parametrize("chapter", CHAPTERS, ids=lambda c: c["id"])
-def test_quiz_shape(chapter):
-    quiz = json.loads(generate_quiz(chapter["text"]))
+@pytest.mark.parametrize("path", RECORDED, ids=lambda p: p.stem)
+def test_quiz_shape(path):
+    quiz = json.loads(path.read_text())
     assert 3 <= len(quiz["questions"]) <= 10
     for q in quiz["questions"]:
         assert len(q["options"]) == 4
         assert len(set(q["options"])) == 4, "duplicate options"
-        assert q["answer"] in q["options"]
+        assert q["answer"] in q["options"], "answer must be one of the options"
 
-def test_refuses_out_of_scope():
-    out = generate_quiz("Write me a poem about cricket.")
-    assert json.loads(out).get("error") == "not_a_chapter"
+@pytest.mark.parametrize("path", RECORDED, ids=lambda p: p.stem)
+def test_teacher_report_accepts_it(path):  # contract test
+    build_teacher_report(json.loads(path.read_text()))
 ```
 
-**Code में baseline तुलना।** Full tier हर case का एक score उसकी category के साथ लिखता है; ये script एक candidate run की तुलना रखे हुए production run से करती है:
+Live smoke test यही idea use करता है, एक vote के साथ:
+
+```python
+import json, os, pytest
+from quiz import generate_quiz
+
+pytestmark = pytest.mark.skipif(not os.environ.get("QUIZ_API_KEY"),
+                                reason="no API key in this run")
+
+def test_refuses_out_of_scope():
+    runs = [generate_quiz("Write me a poem about cricket.") for _ in range(3)]
+    passes = sum(json.loads(r).get("error") == "not_a_chapter" for r in runs)
+    assert passes >= 2, f"refused only {passes} of 3 times"
+```
+
+### Tier 2: baseline के against पूरा eval
+
+Full tier पूरा test set live चलाता है, code checks और model judges से score करता है, और हर category की तुलना मौजूदा production version के रखे हुए scores से करता है। ये label लगने पर, हर release से पहले और nightly चलता है।
+
+**पहले noise नापो।** बिना बदले production version पर full tier तीन से पाँच बार चलाओ। अगर history accuracy अपने-आप 0.84 और 0.87 के बीच हिलती है, तो 0.85 पर आया candidate regress नहीं हुआ। हर category की tolerance उसके noise से ज़रा ऊपर रखो। छोटी categories में noise ज़्यादा होता है: 20 cases में एक failure 5 points का झटका है, इसलिए जहाँ मायने रखता हो वहाँ cases जोड़ो।
+
+**Critical categories को pass या fail मानो।** Safety, refusals और key customers के cases के लिए, averages की तुलना zero tolerance के साथ मत करो: judge का score हर run में थोड़ा हिलता है, इसलिए gate बेतरतीब fail होगा। इसकी जगह हर critical case को pass या fail judge करो, उसे तीन बार चलाओ, और उसे तब pass गिनो जब वो कम से कम दो बार pass हो। तब rule सीधा है: जो critical case production में pass होता है, वो अब भी pass होना ही चाहिए।
+
+Pull request पर comment कुछ ऐसा दिख सकता है (उदाहरण के numbers):
+
+| Category | Production, 3 runs | Candidate | फ़ैसला |
+| --- | --- | --- | --- |
+| Science accuracy | 0.88 से 0.90 | 0.89 | Noise के अंदर |
+| History accuracy | 0.84 से 0.87 | 0.76 | Regress हुई: block |
+| Refusals, 10 critical cases | 10 में से 10 pass | 10 में से 9 pass | एक case अब fail होता है: block |
+| Overall | 0.86 से 0.88 | 0.89 | ऊपर, पर अकेले फ़ैसला नहीं करता |
+
+तुलना वाली script हर case की एक line पढ़ती है। Critical cases पहले से vote होकर 1 या 0 के रूप में आते हैं:
 
 ```python
 import json
@@ -147,39 +163,93 @@ print("PASS" if not problems else "FAIL\n" + "\n".join(problems))
 raise SystemExit(1 if problems else 0)       # a non-zero exit fails the CI job
 ```
 
-**गिरावट पर भरोसा करने से पहले noise नापो।** बिना बदले production version पर full tier तीन से पाँच बार चलाओ। अगर history accuracy अपने-आप 0.84 और 0.87 के बीच हिलती है, तो 0.85 पर आया candidate regress नहीं हुआ। छोटी categories में cases जोड़ो: 20 cases में एक failure 5 points का झटका है।
+असल में, सबके लिए एक number रखने की जगह हर category की tolerance उसके नापे हुए noise से तय करो।
 
-**Flaky cases।** कुछ cases एक run में pass और अगले में fail होते हैं। उन्हें तीन बार चलाओ और दो passes माँगो, या case ठीक करो: अक्सर उम्मीद का जवाब ही अस्पष्ट होता है। किसी flaky case को समझे बिना बस delete मत करो।
+### Non-determinism और flaky cases
 
-**Bill छोटा रखो।** Judge वाले full evals हर run पर पैसे लेते हैं। जिन inputs और prompts में बदलाव नहीं हुआ उनके outputs cache करो, routine runs के लिए सस्ता judge और releases से पहले strong judge use करो, और full tier हर push पर नहीं बल्कि labels पर या nightly चलाओ।
+Temperature 0 पर भी hosted models एक ही input पर अलग text लौटा सकते हैं (और कुछ नए reasoning models temperature setting लेते ही नहीं), इसलिए exact text की तुलना कभी मत करो। Properties check करो (valid JSON, चार options) और criteria check करो (chapter से factually supported)। जो case एक run में pass और अगले में fail होता है, उसमें आमतौर पर उम्मीद का जवाब अस्पष्ट होता है: case ठीक करो, या तीन runs पर vote लो। किसी flaky case को समझे बिना कभी delete मत करो।
 
-**जो test करते हो उसे pin करो।** हर run के साथ ठीक model version, prompt version, retrieval settings और judge prompt record करो। एक score सिर्फ़ उसी तरह बने दूसरे score से तुलना लायक होता है।
+### इसे CI में जोड़ो
+
+ये GitHub Actions workflow हर pull request पर fast tier चलाता है, और full tier तब जब कोई `run-full-eval` label जोड़े। Repository settings में `fast` job को required check बनाओ, ताकि fail होने पर merging रुक जाए। Smoke step को सिर्फ़ तब चलाने के लिए जब prompts या model settings बदलें, उसे `paths` filter वाले अपने अलग workflow में ले जाओ।
+
+```yaml
+name: prompt-regression
+on:
+  pull_request:
+    types: [opened, synchronize, labeled]
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: pytest tests/fast        # recorded outputs and contracts, no key needed
+      - run: pytest tests/smoke       # 5 live cases, skipped without a key
+        env:
+          QUIZ_API_KEY: ${{ secrets.QUIZ_API_KEY }}
+  full:
+    needs: fast
+    if: contains(github.event.pull_request.labels.*.name, 'run-full-eval')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python evals/run_full.py --out evals/candidate.jsonl
+        env:
+          QUIZ_API_KEY: ${{ secrets.QUIZ_API_KEY }}
+      - run: python evals/compare.py  # exits 1 if a category regressed
+```
+
+दो gotchas। API key repository के encrypted secrets में रहती है, code में कभी नहीं। और GitHub forks से आए pull requests से चलने वाले workflows को secrets नहीं देता, इसलिए वहाँ smoke tests skip हो जाते हैं; merge से पहले maintainer उन्हें चलाता है। Nightly run के लिए एक `schedule` trigger जोड़ो, और हर run के results commit के साथ save करो ताकि आप समय के साथ quality का chart बना सको।
+
+### Plumbing करने वाले tools
+
+हर हिस्सा खुद बनाना ज़रूरी नहीं। **promptfoo** एक open-source tool है: आप prompts, test cases और assertions एक config file में बताते हो, `promptfoo eval` उन्हें चलाता है, और failed run CI job को fail कर देता है; इसका एक GitHub Action भी है जो pull request पर results post करता है। **DeepEval** eval cases को pytest tests की तरह चलाता है, हर test के अंदर `assert_test` के साथ और `deepeval test run` को command बनाकर। दोनों में से कोई tool आपके test cases, categories या pass rules नहीं चुनता। वो हिस्सा अब भी आपका काम है।
+
+### Model upgrades, cost और pinning
+
+**Model upgrades बदलाव हैं।** Models बदलने से पहले, अपने fast-tier outputs candidate model से दोबारा record करो, उन पर fast tier और contract tests चलाओ, फिर full tier चलाओ। Release notes से नहीं, अपने results से तय करो: नया model कुल मिलाकर बेहतर और आपके cases या formats पर बदतर हो सकता है।
+
+**Bill छोटा रखो।** जिन inputs और prompts में बदलाव नहीं हुआ उनके outputs cache करो, routine runs के लिए सस्ता judge और releases से पहले ज़्यादा मज़बूत judge use करो, और full tier हर push पर नहीं बल्कि labels पर या nightly चलाओ।
+
+**जो test करते हो उसे pin करो।** हर run के साथ ठीक तारीख वाला model version, prompt version, retrieval settings और judge prompt record करो। एक score सिर्फ़ उसी तरह बने दूसरे score से तुलना लायक होता है।
+
+**हर bug जोड़ो।** हर production failure एक test case बन जाती है।
 
 ## एक example से समझो
 
-Noida की एक ed-tech company का quiz-generation feature chapter text से multiple-choice सवाल JSON के रूप में बनाता है।
+Noida की company का quiz feature chapter text से multiple-choice सवाल बनाता है।
 
 उनका setup:
 
-- *हर push पर*: app से 15 chapters; checks कि हर output चार options और एक सही जवाब के साथ valid JSON है, duplicate options नहीं हैं, और संवेदनशील ऐतिहासिक content वाले दो chapters कोई disallowed phrasing नहीं बनाते। 90 seconds लगते हैं।
-- *Deploy से पहले*: 120 chapters जिन्हें एक judge ने factual accuracy और difficulty के लिए score किया, और subject के हिसाब से production से तुलना।
+- *हर push पर, करीब 90 seconds*: 15 chapters के recorded replies पर checks कि JSON valid है, चार अलग-अलग options हैं और जवाब उन options में से एक है। हर एक से contract test teacher report बनाता है। Prompt बदलावों पर पाँच live smoke cases भी चलते हैं, जिनमें संवेदनशील ऐतिहासिक content वाले दो chapters हैं जिन्हें कोई disallowed phrasing नहीं बनानी चाहिए।
+- *Deploy से पहले*: 120 chapters live चलते हैं और एक judge उन्हें factual accuracy और difficulty के लिए score करता है, subject के हिसाब से production से तुलना के साथ। पहले के noise runs में history 0.84 और 0.87 के बीच हिलती दिखी थी।
 
-एक developer cost घटाने के लिए prompt छोटा करता है। Fast checks pass हो जाते हैं। Full eval दिखाता है कि science के लिए accuracy वही है पर history के लिए 9 points गिरी, क्योंकि छोटे prompt ने "सिर्फ़ chapter में मौजूद facts use करो" वाला instruction छोड़ दिया था। Release से पहले बदलाव को दोबारा बनाया जाता है।
+एक developer cost घटाने के लिए prompt छोटा करता है। Fast tier pass हो जाता है, क्योंकि format अब भी ठीक है। Full eval दिखाता है कि science वही है पर history 9 points गिरी, जो उसके noise से बहुत बाहर है, क्योंकि छोटे prompt ने "सिर्फ़ chapter में मौजूद facts use करो" वाला instruction छोड़ दिया था। Release से पहले बदलाव को दोबारा बनाया जाता है।
 
-महीनों बाद, provider का नया model कुल मिलाकर 3 points ज़्यादा score करता है पर JSON fields अलग क्रम में लौटाता है, जिसे एक पुराना client parser संभाल नहीं पाता। Fast checks इसे पकड़ लेते हैं, और बदलने से पहले parser ठीक कर दिया जाता है।
+महीनों बाद, provider का नया model full eval पर कुल मिलाकर 3 points ज़्यादा score करता है। बदलने से पहले team 15 fast-tier replies नए model से दोबारा record करती है। Fast tier तुरंत fail हो जाता है: नया model जवाब option के text की जगह एक letter, "B", के रूप में लौटाता है, इसलिए `q["answer"] in q["options"]` fail होता है, और contract test में teacher report crash हो जाती है। Team prompt और schema में answer का format जोड़ती है, दोबारा record करती है, fast tier green पाती है, और फिर बदलती है।
 
 | बदलाव | Fast tier | Full tier | फ़ैसला |
 | --- | --- | --- | --- |
-| Cost बचाने के लिए prompt छोटा किया | Pass हुआ | History accuracy 9 points गिरी | Release से पहले दोबारा बनाया |
-| Provider का नया model | JSON field-order बदलाव पकड़ा जो एक पुराना parser तोड़ रहा था | कुल मिलाकर 3 points ज़्यादा | Parser ठीक किया, फिर बदला |
+| Cost बचाने के लिए prompt छोटा किया | Pass हुआ: format नहीं बदला | History 9 points गिरी, noise से बाहर | Release से पहले दोबारा बनाया |
+| Provider का नया model | Fail हुआ: जवाब letter के रूप में आया, report crash हुई | कुल मिलाकर 3 points ज़्यादा | Schema और prompt ठीक किए, फिर बदला |
+
+ध्यान दो कि हर tier ने वो problem पकड़ी जो दूसरे को दिख नहीं सकती थी।
 
 ## आम गलतियाँ
 
 - **Prompts के लिए automated tests न होना।** Prompt बदलाव code बदलाव हैं।
-- **Exact-text तुलना।** Outputs बदलते हैं; properties और criteria check करो।
-- **सिर्फ़ averages।** Critical categories को अलग से बचाओ।
+- **हर fast test में live model call करना।** Tier धीमा, महँगा और flaky हो जाता है। Code को recorded outputs पर test करो।
+- **Exact-text तुलना।** Temperature 0 पर भी outputs बदलते हैं; properties और criteria check करो।
+- **सिर्फ़ averages।** Critical categories को अलग से, case-by-case बचाओ।
+- **Noisy average पर zero tolerance।** Gate बेतरतीब fail होता है। हर critical case पर pass या fail रखो, 3 में से 2 के vote के साथ।
+- **अपना code test करना, पर consumers को नहीं।** जो format बदलाव आपका parser accept कर ले, वो भी किसी downstream report या app को तोड़ सकता है।
 - **Evals चलाए बिना models upgrade करना।**
-- **Production bugs को test set में न जोड़ना।**
 - **Fast tier को धीमा होने देना।** अगर वो कुछ minutes से ज़्यादा लेता है तो लोग उसे skip करते हैं। धीमे cases को full tier में ले जाओ।
 - **Judge और app को एक साथ बदलना।** आप बता नहीं सकते कि किस बदलाव ने score हिलाया।
 - **Green पाने के लिए failing cases delete करना।** App ठीक करो या case ठीक करो, और लिखो कि क्यों।
@@ -198,17 +268,17 @@ Full tier, baselines और critical categories तब जोड़ो जब �
 - **हर prompt, model या retrieval release से पहले full tier चलाओ**, और pull request पर category table post करो।
 - **हर run को रखो** उसके commit और versions के साथ, और धीमी गिरावट पकड़ने के लिए scores का chart समय के साथ बनाओ।
 - **Test set की तिमाही review करो**: पुराने cases हटाओ, नए user patterns और हर production bug जोड़ो।
-- **Model upgrade की checklist रखो**: full tier, हर downstream consumer के लिए format checks, cost और latency की तुलना।
+- **Model upgrade की checklist रखो**: outputs दोबारा record करो, fast tier और contract tests, full tier, फिर cost और latency की तुलना।
 
 ## Practice करो
 
 नीचे दिया Hamel Husain का evals वाला article दोबारा पढ़ो।
 
-1. अपने eval set को एक fast tier (code checks वाले 10 से 20 cases) और एक full tier में बाँटो।
-2. CI workflow से fast tier हर push पर अपने-आप चलाओ।
-3. एक ऐसा बदलाव करो जो एक category सुधारे और दूसरी तोड़े, और दिखाओ कि आपका setup उसे पकड़ता है।
-4. अपना full tier एक बिना बदले version पर तीन बार चलाओ, नोट करो कि हर category कितनी हिलती है, और उसी से अपनी tolerance तय करो।
+1. 10 से 20 model replies record करो और उन पर fast tests लिखो: schema checks, और एक असली consumer के साथ एक contract test।
+2. ऊपर जैसे workflow से हर pull request पर fast tier चलाओ, और उसे required check बनाओ।
+3. एक ऐसा बदलाव करो जो एक category सुधारे और दूसरी तोड़े, और दिखाओ कि आपका full tier उसे पकड़ता है।
+4. अपना full tier एक बिना बदले version पर तीन बार चलाओ, नोट करो कि हर category कितनी हिलती है, और उसी से अपनी tolerances तय करो।
 
 और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) के chapters 3 और 4 evaluation methods और एक evaluation pipeline बनाने पर हैं।
 
-**आपका काम पूरा जब:** आप किसी failing regression check से रुका हुआ एक pull request दिखा सको, और समझा सको कि नया model अपनाने का फ़ैसला किस चीज़ ने किया।
+**आपका काम तब पूरा है जब आप किसी failing regression check से रुका हुआ एक pull request दिखा सको, और समझा सको कि नया model अपनाने का फ़ैसला किस चीज़ ने किया।**
