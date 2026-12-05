@@ -90,7 +90,7 @@ test.describe("interview questions (IQ-1, IQ-3)", () => {
     if (drafts[0]) {
       await page.goto(`/interview/${drafts[0].id}`);
       await expect(
-        page.getByRole("heading", { level: 1, name: "This page isn't here" }),
+        page.getByRole("heading", { level: 1, name: "This page hallucinated itself." }),
       ).toBeVisible();
     }
   });

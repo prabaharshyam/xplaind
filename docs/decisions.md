@@ -745,3 +745,7 @@ All 231 lessons now have Tanglish romanised word for word from the committed Tam
 ## 2026-12-05: Pre-merge review of the translations (CQ-5)
 
 Before the merge, Opus reviewers read 24 lessons (6 per language) line by line against the English, and a script compared every Hinglish and Tanglish prose line with the English and with its hi/ta source. The script found 4 romanised files with English prose pasted in (hinglish git-branches-merging and git-undo-and-history, tanglish ml-threat-detection and model-privacy-attacks), now romanised from the source. The reviewers found 1 high and about 20 low slips, fixed in 11 hi/ta lessons and their romanised copies, plus 4 misspelled Tanglish words fixed in every file that had them. Open: the Tamil keeps example prompts and quoted user text in English where the Hindi translates them; the owner decides whether to match.
+
+## 2026-12-05: Subtle fun, first set (FUN-1)
+
+The owner found the site serious. A mood board offered ten ideas; the first set is cheap, on-device and low-risk: jargon stickers, a dry opener on wrong answers, a chai-tumbler streak, 404 and empty-state copy. The stickers are hidden on phones because the home page has a length cap at 360 px (HM-7) and the owner dislikes phone decoration (UX-10); a first build with them on phones failed that cap. Wrong-answer reasons stay generic because the quiz holds one explanation per question, not per option. Brass stays for achievements only.

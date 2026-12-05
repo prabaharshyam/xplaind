@@ -14,6 +14,7 @@ import { StoryScroll } from "@/components/home/story-scroll";
 import { ReportCycle } from "@/components/home/report-cycle";
 import { Roll } from "@/components/motion/roll";
 import { LanguagesSection } from "@/components/home/languages";
+import { JargonChips } from "@/components/home/jargon-chips";
 import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
@@ -228,7 +229,7 @@ export default function Home() {
               </li>
             ))}
           </ul>
-
+          <JargonChips />
         </div>
       </section>
 
