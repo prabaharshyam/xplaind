@@ -63,7 +63,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         }}
       />
 
-      <div className="mx-auto max-w-6xl px-4 pt-8 md:px-6 md:pt-14">
+      <div className="mx-auto max-w-page px-4 pt-8 md:px-6 md:pt-14">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           <Link href="/switch" className={textLink}>
             Your path into AI
@@ -118,7 +118,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </div>
       </div>
 
-      <section aria-labelledby="carry-h" className="mx-auto mt-16 max-w-6xl px-4 md:mt-24 md:px-6">
+      <section aria-labelledby="carry-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
         <div className="grid gap-6 md:grid-cols-12 md:gap-12">
           <div className="md:col-span-4">
             <h2 id="carry-h" className={H2}>
@@ -140,7 +140,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
       </section>
 
       <div className="mt-16 bg-zinc-100/70 py-14 md:mt-24 md:py-20 dark:bg-zinc-900/40">
-        <div className="mx-auto max-w-6xl px-4 md:px-6">
+        <div className="mx-auto max-w-page px-4 md:px-6">
           <SwitchPlanner roles={roles} lessons={lessons} known={w.known_lessons} />
           {known.length > 0 && (
             <div className="mt-8">
@@ -162,7 +162,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </div>
       </div>
 
-      <section aria-labelledby="month-h" className="mx-auto mt-16 max-w-6xl px-4 md:mt-24 md:px-6">
+      <section aria-labelledby="month-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
         <h2 id="month-h" className={H2}>
           Your first month
         </h2>
@@ -178,7 +178,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </ol>
       </section>
 
-      <section aria-labelledby="code-h" className="mx-auto mt-16 max-w-6xl px-4 md:mt-24 md:px-6">
+      <section aria-labelledby="code-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
         <div className="grid gap-4 rounded-3xl bg-brand-50 p-6 md:grid-cols-12 md:gap-12 md:p-10 dark:bg-zinc-900">
           <h2 id="code-h" className={`${H2} md:col-span-4`}>
             Do I need to know Python?
@@ -187,7 +187,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </div>
       </section>
 
-      <section aria-labelledby="faq-h" className="mx-auto mt-16 max-w-6xl px-4 md:mt-24 md:px-6">
+      <section aria-labelledby="faq-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
         <div className="grid gap-6 md:grid-cols-12 md:gap-12">
           <h2 id="faq-h" className={`${H2} md:col-span-4`}>
             Questions people in your role ask
@@ -210,7 +210,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </div>
       </section>
 
-      <section aria-labelledby="next-h" className="mx-auto mt-16 max-w-6xl px-4 md:mt-24 md:px-6">
+      <section aria-labelledby="next-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">
         <div className="grid gap-6 rounded-3xl bg-brand-950 p-6 text-white md:grid-cols-12 md:items-end md:gap-12 md:p-12 dark:bg-zinc-900">
           <div className="md:col-span-7">
             <h2 id="next-h" className="text-2xl font-semibold tracking-tight md:text-4xl">
@@ -229,7 +229,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </div>
       </section>
 
-      <nav aria-labelledby="other-h" className="mx-auto mt-16 max-w-6xl px-4 pb-20 md:mt-24 md:px-6 md:pb-28">
+      <nav aria-labelledby="other-h" className="mx-auto mt-16 max-w-page px-4 pb-20 md:mt-24 md:px-6 md:pb-28">
         <h2 id="other-h" className="text-lg font-semibold text-zinc-950 dark:text-white">
           Other starting points
         </h2>

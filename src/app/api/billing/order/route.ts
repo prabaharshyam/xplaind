@@ -6,11 +6,11 @@ import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { createOrder } from "@/lib/billing/cashfree";
 import { paymentsConfig, proOpen } from "@/lib/billing/config";
-import { PLANS, PLAN_IDS, newOrderId } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
 import { siteUrl } from "@/lib/site";
 
 const Body = z.strictObject({
-  planId: z.enum(PLAN_IDS),
+  planId: z.enum(ON_SALE_PLAN_IDS),
   phone: z.string().regex(/^[6-9]\d{9}$/),
   agree: z.literal(true),
 });

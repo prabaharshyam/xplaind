@@ -49,14 +49,15 @@ export function Testimonials({ items }: { items: Testimonial[] }) {
         ref={row}
         tabIndex={0}
         aria-label="Testimonials, scroll sideways"
-        className="relative -mx-4 flex snap-x snap-mandatory items-start gap-5 overflow-x-auto scroll-smooth px-4 pb-4 [scrollbar-width:thin] md:-mx-6 md:px-6 motion-reduce:scroll-auto"
+        className="relative -mx-4 flex snap-x snap-mandatory items-stretch gap-5 overflow-x-auto scroll-smooth px-4 pb-4 [scrollbar-width:thin] md:-mx-6 md:px-6 motion-reduce:scroll-auto"
       >
         {items.map((t) => {
           const full = open.has(t.name);
           const short = t.excerpt && t.excerpt !== t.quote;
           return (
-            <li key={t.name} className="w-[82%] max-w-[22rem] shrink-0 snap-start sm:w-[22rem]">
-              <figure className="rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+            <li key={t.name} className="flex w-[82%] max-w-[22rem] shrink-0 snap-start sm:w-[22rem]">
+              {/* HD-2 (2026-12-05, owner): every card the height of the row, the name pinned to the bottom. */}
+              <figure className="flex w-full flex-col rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-100">
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 text-zinc-300 dark:text-zinc-700" fill="currentColor">
                   <path d="M9.5 5C6 6.4 4 9.2 4 13v6h6v-6H7c0-2.5 1.2-4.3 3.4-5.3L9.5 5Zm10 0C16 6.4 14 9.2 14 13v6h6v-6h-3c0-2.5 1.2-4.3 3.4-5.3L19.5 5Z" />
                 </svg>
@@ -66,13 +67,13 @@ export function Testimonials({ items }: { items: Testimonial[] }) {
                     type="button"
                     aria-expanded={full}
                     onClick={() => toggle(t.name)}
-                    className="mt-2 min-h-11 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300"
+                    className="mt-2 min-h-11 self-start text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300"
                   >
                     {full ? "Show less" : "Read more"}
                     <span className="sr-only"> from {t.name}</span>
                   </button>
                 )}
-                <figcaption className="mt-3 flex items-center gap-3">
+                <figcaption className="mt-auto flex items-center gap-3 pt-5">
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-zinc-100 font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                     {t.name.charAt(0)}
                   </span>

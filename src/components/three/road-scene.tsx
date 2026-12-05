@@ -116,16 +116,18 @@ const ROAD_FRAGMENT = /* glsl */ `
     float across = abs(vUv.x - 0.5) * 2.0;           // 0 centre, 1 edge
     vec3 tint = brand(vUv.y * 2.2 + uTime * 0.02);
     // The surface: a soft glassy band, brighter towards the edges.
-    float edge = smoothstep(0.82, 1.0, across);
+    // HD-3: a narrower, firmer edge line instead of a wide white bloom.
+    float edge = smoothstep(0.9, 0.97, across);
     float body = 0.35 + 0.25 * (1.0 - across);
     // Light flowing along the road towards the horizon.
     float flow = smoothstep(0.0, 0.15, fract(vUv.y * 60.0 - uTime * 0.6)) * smoothstep(0.55, 0.4, fract(vUv.y * 60.0 - uTime * 0.6));
     float lane = smoothstep(0.06, 0.0, abs(vUv.x - 0.5)) * flow;
     // Fine grid lines across the road, like a track.
     float rungs = smoothstep(0.03, 0.0, abs(fract(vUv.y * 140.0) - 0.5) - 0.46) * 0.25;
-    vec3 col = tint * (body + rungs) + mix(tint, vec3(1.0), 0.6) * (edge * 1.4 + lane * 1.2);
+    vec3 col = tint * (body + rungs) + mix(tint, vec3(1.0), 0.5) * (edge * 0.9 + lane * 1.1);
     float fade = 1.0 - smoothstep(uFar * 0.35, uFar, vDist);
-    float alpha = (0.55 + edge * 0.45 + lane * 0.5) * fade;
+    // HD-3: a more solid surface (was 0.55), so the road reads as an object, not a haze.
+    float alpha = (0.78 + edge * 0.22 + lane * 0.3) * fade;
     col = mix(mix(col, col * 0.85 + vec3(0.06, 0.03, 0.12), 0.35), col * 1.25, uDark);
     gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
@@ -195,7 +197,8 @@ async function mount(el: HTMLElement): Promise<() => void> {
   const small = window.innerWidth < 640;
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
-  const pixel = Math.min(window.devicePixelRatio, small ? 1.5 : 1.75);
+  // HD-3 (2026-12-05): full sharpness on desktop (up to 2x); phones stay at 1.5x for battery and heat.
+  const pixel = Math.min(window.devicePixelRatio, small ? 1.5 : 2);
   renderer.setPixelRatio(pixel);
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
@@ -259,7 +262,8 @@ async function mount(el: HTMLElement): Promise<() => void> {
 
   // Lights along both edges, and a field of drifting motes around the road.
   const lampsPerSide = small ? 160 : 300;
-  const motes = small ? 900 : 2200;
+  // HD-3: far fewer, smaller motes (was 900 / 2200 at size 70 / 90); hundreds of soft dots read as compression noise.
+  const motes = small ? 260 : 520;
   const glowPos = new Float32Array((lampsPerSide * 2 + motes) * 3);
   const glowSeed = new Float32Array(lampsPerSide * 2 + motes);
   let k = 0;
@@ -286,7 +290,7 @@ async function mount(el: HTMLElement): Promise<() => void> {
   const glowMaterial = new THREE.ShaderMaterial({
     vertexShader: GLOW_VERTEX,
     fragmentShader: GLOW_FRAGMENT,
-    uniforms: { ...shared, ...colors, uSize: { value: small ? 70 : 90 }, uPixel: { value: pixel } },
+    uniforms: { ...shared, ...colors, uSize: { value: small ? 48 : 56 }, uPixel: { value: pixel } },
     transparent: true,
     depthWrite: false,
     blending: darkQuery.matches ? THREE.AdditiveBlending : THREE.NormalBlending,

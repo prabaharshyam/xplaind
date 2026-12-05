@@ -16,7 +16,7 @@ export default function DesignsPage() {
   return (
     <main>
       <InterviewHeader current="design" title="LLM system design answers" lead="Worked answers to the design questions AI interviews ask, in the order you would say them in 35 minutes: clarify, size it, draw it, go deep, name the failures, prove it with evals." />
-      <div className="mx-auto max-w-6xl px-4 py-10 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-10 md:px-6">
         <ul className="grid gap-4 md:grid-cols-2">
           {designs.map((d) => (
             <li key={d.id}>

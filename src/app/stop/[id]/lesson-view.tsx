@@ -184,7 +184,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       <header className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #0a2e33, #0e4a50)" }}>
         <Cover theme={stop.theme} seed={stop.id} plain className="absolute inset-0 opacity-60" />
         <div aria-hidden="true" className="absolute inset-0 bg-black/[0.22]" />
-        <div className="relative mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 md:flex-row md:items-end md:justify-between md:px-6 md:py-12">
+        <div className="relative mx-auto flex max-w-page flex-col gap-4 px-4 py-6 md:flex-row md:items-end md:justify-between md:px-6 md:py-12">
           <div className="max-w-3xl">
             <nav aria-label="Breadcrumb" className="text-sm text-white/90">
               <RoadmapCrumbs />

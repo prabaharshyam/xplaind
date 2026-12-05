@@ -68,7 +68,7 @@ function Links({ col }: { col: Col }) {
 export function SiteFooter() {
   return (
     <footer className="site-footer relative mt-16 border-t border-zinc-200 bg-[var(--hero)] text-sm dark:border-white/10 dark:bg-[#071a1d]">
-      <div className="mx-auto max-w-6xl px-4 pt-8 pb-5 md:px-6 md:pt-12">
+      <div className="mx-auto max-w-page px-4 pt-8 pb-5 md:px-6 md:pt-12">
         <nav aria-label="Footer" className="dark:border-white/10">
           {/* Larger screens: every column open. */}
           <div className="hidden gap-x-6 gap-y-10 sm:grid sm:grid-cols-3 lg:grid-cols-6">

@@ -20,7 +20,7 @@ export default function InterviewPage() {
   return (
     <main>
       <InterviewHeader current="questions" title="AI interview questions" lead={`${questions.length} questions AI interviews ask, each with a short answer to say out loud, a deeper answer, follow-ups and common mistakes.`} />
-      <div className="mx-auto max-w-6xl px-4 pt-6 pb-16 md:px-6">
+      <div className="mx-auto max-w-page px-4 pt-6 pb-16 md:px-6">
         <QuestionsApp questions={questions} roles={paths.map((p) => ({ id: p.id, name: p.name }))} />
       </div>
     </main>

@@ -33,7 +33,7 @@ export default function TutorPage() {
         lead="Ask it to explain any AI topic, plan your week or help you get hired. It knows your progress and points to the right lesson."
         crumbs={[{ href: "/ai", label: "AI tools" }]}
       />
-      <div className="mx-auto max-w-6xl px-4 py-10 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-10 md:px-6">
         {/* AG-1: needs an account once sign-ups are open; while they are on hold, guests keep their limits (SU-5). */}
         {/* It reads ?q= (APP-3), which needs its own Suspense boundary; the chat without a question is the fallback, so
             it is in the page from the first paint. */}

@@ -48,7 +48,6 @@ export function StoryScroll({ cards, screens = {}, urls = {} }: { cards: DeckCar
                 className="flex min-h-[62vh] flex-col justify-center py-10 pl-10 first:min-h-[48vh] first:justify-start first:pt-2 last:min-h-[56vh]"
               >
                 <p className={`flex items-center gap-3 text-sm font-medium transition-colors duration-500 ${on ? "text-brand-800 dark:text-brand-300" : "text-zinc-600 dark:text-zinc-400"}`}>
-                  <span className="font-mono text-xs tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                   {c.eyebrow}
                 </p>
                 <h3 className={`mt-3 text-3xl leading-tight font-semibold tracking-tight transition-colors duration-500 lg:text-4xl ${on ? "text-zinc-950 dark:text-white" : "text-zinc-500 dark:text-zinc-400"}`}>{c.title}</h3>
@@ -80,7 +79,9 @@ export function StoryScroll({ cards, screens = {}, urls = {} }: { cards: DeckCar
                 xplaind.in{urls[cards[active].id] ?? cards[active].cta.href}
               </span>
             </div>
-            <div className="grid min-h-[22rem] place-items-center p-6 [&>*]:[grid-area:1/1]">
+            {/* HD-3 (2026-12-05): the screens were drawn for a phone-width card, so in this wide window their text was 11 to 13 px.
+                zoom (not a transform) lays them out larger, so the type stays sharp. */}
+            <div className="grid min-h-[22rem] place-items-center p-6 [&>*]:[grid-area:1/1] lg:[zoom:1.2] xl:[zoom:1.3]">
               {cards.map((c, i) => (
                 <div
                   key={c.id}

@@ -70,7 +70,7 @@ export default function ResourcesPage() {
           </Link>
         </p>
       </PageHero>
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <CourseDirectory rows={rows} paths={paths.map((p) => ({ id: p.id, name: p.name }))} />
       </div>
     </main>

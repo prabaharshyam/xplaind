@@ -81,7 +81,7 @@ export default function VideosPage() {
         title="AI video lessons, by topic"
         lead={`${rows.length} hand-picked videos from ${teachers} teachers, and ${courses.length} video courses from DeepLearning.AI, Anthropic, Google, Microsoft, Harvard, NVIDIA, fast.ai and Andrew Ng's Stanford lectures. Choose a topic, level and length.`}
       />
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <VideoTabs
           tabs={[
             { id: "videos", label: "Videos", count: rows.length, panel: <VideoBrowser rows={rows} topics={topics} checkedOn={stats ? fmt(stats.checkedOn) : null} /> },

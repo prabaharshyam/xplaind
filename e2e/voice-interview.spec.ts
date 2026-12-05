@@ -667,8 +667,7 @@ test("after the free AI interview, the report offers Pro (VI-13)", async ({ page
   await page.getByRole("button", { name: "Start my free AI interview" }).click();
   await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeFocused({ timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "This report covers 2 questions" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Interview this week? 7 days for ₹99" })).toHaveAttribute("href", "/pricing#week-pass");
-  await expect(page.getByRole("link", { name: "See all passes" })).toHaveAttribute("href", "/pricing");
+  await expect(page.getByRole("link", { name: "See passes" })).toHaveAttribute("href", "/pricing");
   expect((await wcag(page)).violations).toEqual([]);
 });
 

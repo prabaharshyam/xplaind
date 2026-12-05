@@ -36,7 +36,7 @@ test("the home page says what to do and leads to roadmaps, topics, courses and i
   // SW-2: phones show the first 4 roles; the rest are one tap away.
   await expect(main.getByRole("link", { name: /Compare all roles/ })).toHaveAttribute("href", "/paths");
   await expect(page.locator(".home-hero").getByText(/\bfree\b/i)).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Interview this week?" })).toHaveAttribute("href", "/interview/simulator");
+  await expect(main.getByRole("link", { name: "Interview this week?" })).toHaveCount(0); // PAY-19
   await expect(main.getByRole("heading", { name: "Choose your AI role" })).toBeVisible();
   // 2026-11-07, owner request (minimal, less text): the pain-point cards are gone
   await expect(page.getByText("Sound familiar?")).toHaveCount(0);

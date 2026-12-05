@@ -39,7 +39,7 @@ export default function ProjectsPage() {
         title="Guided projects"
         lead="Each roadmap stage ends in a project that proves you can do the work. Follow the steps, check yourself against the rubric, and share the link."
       />
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <ProjectList projects={projects} paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} />
       </div>
     </main>

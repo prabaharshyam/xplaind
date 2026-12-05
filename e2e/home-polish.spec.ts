@@ -99,16 +99,16 @@ test("the visit endpoint needs a signed-in learner (ST-1)", async ({ request }) 
   expect([401, 503]).toContain(res.status());
 });
 
-test("the hero note is three plain lines on a phone, with 'Find mine' on its own (HM-6, SW-2)", async ({ page }) => {
+test("the hero note is two plain lines on a phone, with 'Find mine' on its own (HM-6, SW-2)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   const link = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from any job/ });
   await expect(link).toBeVisible();
   const lines = await link.evaluate((a) => [...a.children].map((c) => Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight))));
-  expect(lines).toEqual([1, 1, 1]); // New, the sentence, and the call to action: one line each, nothing wrapped
-  const tryIt = await link.getByText("Find mine").boundingBox();
-  const sentence = await link.getByText("Your path into AI, from any job.").boundingBox();
-  expect(tryIt!.y).toBeGreaterThan(sentence!.y + sentence!.height - 2);
+  expect(lines).toEqual([1, 1]); // the sentence and the call to action: one line each, nothing wrapped (HD-1 dropped the "New" label)
+  // Both boxes in one measurement: the hero's entrance moves the whole link, so two separate reads can straddle the motion.
+  const [sentence, tryIt] = await link.evaluate((a) => [...a.children].map((c) => c.getBoundingClientRect().toJSON() as DOMRect));
+  expect(tryIt.y).toBeGreaterThan(sentence.y + sentence.height - 2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
 
@@ -129,10 +129,10 @@ test("the hero ticks are one tidy column on a phone, all starting at the same le
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   const items = page.getByRole("list", { name: "Why it is easy to start" }).getByRole("listitem");
-  await expect(items).toHaveCount(4); // PS-1: three ticks and "Interview this week?"
+  await expect(items).toHaveCount(3); // PS-1: three ticks; PAY-19 removed "Interview this week?"
   const boxes = await items.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
   expect(new Set(boxes.map((b) => b.x)).size).toBe(1); // every row starts at the same left edge
-  expect(new Set(boxes.map((b) => b.y)).size).toBe(4); // and each sits on its own row
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(3); // and each sits on its own row
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.reload();
@@ -159,4 +159,15 @@ test("the proof band shows what is inside as four cards and the market as one pa
   expect(axe.violations).toEqual([]);
   const lists = (await new AxeBuilder({ page }).withRules(["definition-list", "dlitem"]).analyze()).violations;
   expect(lists).toEqual([]);
+});
+
+test("every review card in the row is the same height, and the counts sit outside the dark band (HD-2)", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.getByRole("list", { name: "Testimonials, scroll sideways" }).locator("figure");
+  await expect(cards.first()).toBeVisible();
+  const heights = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(new Set(heights).size).toBe(1);
+  // The reviews are the dark band; "What is inside, today" is its own section on the light page.
+  await expect(page.locator('section[data-theme="dark"]').locator("#voices-heading")).toHaveCount(1);
+  await expect(page.locator('section[data-theme="dark"]').locator("#trust-heading")).toHaveCount(0);
 });

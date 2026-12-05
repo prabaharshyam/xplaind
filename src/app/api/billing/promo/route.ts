@@ -4,10 +4,10 @@
 import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { proOpen, razorpayConfig } from "@/lib/billing/config";
-import { PLANS, PLAN_IDS } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS } from "@/lib/billing/plans";
 import { checkPromo, discountedPaise } from "@/lib/billing/promo";
 
-const Body = z.strictObject({ planId: z.enum(PLAN_IDS), code: z.string().max(40) });
+const Body = z.strictObject({ planId: z.enum(ON_SALE_PLAN_IDS), code: z.string().max(40) });
 
 export async function POST(request: Request) {
   if (!razorpayConfig() || !proOpen()) return problem(503, "Pro passes are not on sale yet.");

@@ -43,7 +43,7 @@ export default function JobsPage() {
         <p className="text-sm text-zinc-700 dark:text-zinc-300">Salaries checked on {checked}.</p>
       </PageHero>
 
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <RoleSwitch
           roles={roles.map(({ path, role }) => {
             const links = jobLinks(role.search);

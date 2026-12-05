@@ -39,7 +39,7 @@ export function PageHero({
   const full = size === "full";
   return (
     <header className="page-hero relative overflow-clip border-b border-zinc-200 bg-[var(--hero)] dark:border-zinc-800 dark:bg-zinc-950">
-      <div className={`mx-auto flex max-w-6xl flex-col px-4 md:flex-row md:items-center md:gap-10 md:px-6 ${full ? "gap-4 py-8 md:py-12" : "gap-4 py-6 md:py-8"}`}>
+      <div className={`mx-auto flex max-w-page flex-col px-4 md:flex-row md:items-center md:gap-10 md:px-6 ${full ? "gap-4 py-8 md:py-12" : "gap-4 py-6 md:py-8"}`}>
         <div className="min-w-0 flex-1">
           {crumbs.length > 0 && (
             <nav aria-label="Breadcrumb" className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">

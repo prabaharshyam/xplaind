@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { AI_KINDS, type AiKind } from "@/lib/ai/limits";
 import { activePayments, paymentProvider, proOpen, providerName } from "@/lib/billing/config";
-import { FREE_DAILY_KINDS, KIND_LABEL, PLANS, TIER_LIMITS, type PlanId, monthlyEquivalentPaise, perDay, rupees, savingPercent } from "@/lib/billing/plans";
+import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, monthlyEquivalentPaise, perDay, rupees, savingPercent } from "@/lib/billing/plans";
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
@@ -15,9 +15,9 @@ import { FeatureDeck } from "@/components/home/feature-deck";
 import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/components/home/showcase";
 
 export const metadata: Metadata = pageMeta({
-  title: "Xplaind Pro: Get Interview-Ready, with Proof, from ₹99",
+  title: "Xplaind Pro: AI Mock Interviews and Resume Reviews",
   description:
-    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. 7 days for ₹99, 6 months for ₹999, 7-day refund.",
+    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. 30 days for ₹249, 6 months for ₹999, 7-day refund.",
   path: "/pricing",
   ownImage: true,
 });
@@ -37,7 +37,7 @@ const ORDER: AiKind[] = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: "Which pass should I pick?",
-    a: "If you are preparing for placements or a job switch, the 6-month pass covers a full season of practice for ₹999. The 12-month pass costs the least per day. The 30-day pass is a low-cost way to try Pro, and the 7-day pass is for an interview this week.",
+    a: "If you are preparing for placements or a job switch, the 6-month pass covers a full season of practice for ₹999. The 12-month pass costs the least per day. The 30-day pass is a low-cost way to try Pro.",
   },
   {
     q: "What happens when my free tries run out?",
@@ -57,7 +57,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Does it renew by itself?",
-    a: "No. A pass is one payment for 7 days, 30 days, 6 months or 12 months. When it ends you go back to a free account, and you buy again only if you want to. Buying while a pass runs adds the time on at the end.",
+    a: "No. A pass is one payment for 30 days, 6 months or 12 months. When it ends you go back to a free account, and you buy again only if you want to. Buying while a pass runs adds the time on at the end.",
   },
   {
     q: "How can I pay?",
@@ -86,8 +86,8 @@ export default function PricingPage() {
     <main>
       <FunnelPing event="pricing_view" />
       {/* Hero: the promise, the lowest daily price, and the four reasons it is safe to try. */}
-      <section aria-labelledby="pricing-h" className="mx-auto max-w-6xl px-4 pt-12 pb-10 md:px-6 md:pt-20 md:pb-14">
-        <h1 id="pricing-h" className="max-w-3xl text-4xl leading-[1.05] font-semibold tracking-tight text-balance md:text-5xl">
+      <section aria-labelledby="pricing-h" className="mx-auto max-w-page px-4 pt-12 pb-10 md:px-6 md:pt-20 md:pb-14">
+        <h1 id="pricing-h" className="max-w-4xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl lg:text-7xl dark:text-white">
           Get interview-ready, with proof
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
@@ -95,7 +95,7 @@ export default function PricingPage() {
           matched to each job post. Also included: a verified certificate, the AI tutor in your language and study from your notes. From{" "}
           {perDay(PLANS.pass_year)} a day.
         </p>
-        <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+        <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-zinc-800 md:text-base dark:text-zinc-200">
           {["One payment, no auto-renewal", "Full refund within 7 days", "UPI, cards and net banking", "Price includes GST"].map((t) => (
             <li key={t} className="flex items-center gap-2">
               <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" />
@@ -111,20 +111,20 @@ export default function PricingPage() {
       </section>
 
       {/* The three passes. The recommended one comes first on a phone and sits in the middle on a wide screen. */}
-      <section aria-labelledby="plans-h" className="mx-auto max-w-6xl px-4 md:px-6">
+      <section aria-labelledby="plans-h" className="mx-auto max-w-page px-4 md:px-6">
         <h2 id="plans-h" className="sr-only">
           Choose your Pro pass
         </h2>
         <CurrentPlanBanner />
         <ul className="grid items-stretch gap-5 md:grid-cols-3">
-          {(["pass_month", "pass_6month", "pass_year"] as PlanId[]).map((id) => {
+          {ON_SALE_PLAN_IDS.map((id) => {
             const p = PLANS[id];
             const save = p.months > 1 ? savingPercent(p) : 0;
             const best = p.popular;
             return (
               <li
                 key={id}
-                className={`flex flex-col rounded-3xl p-6 md:p-7 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 md:order-none dark:bg-brand-950/50 dark:ring-brand-400" : "bg-zinc-50 dark:bg-zinc-900"}`}
+                className={`flex flex-col rounded-3xl p-6 md:p-7 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 md:order-none dark:bg-brand-950/50 dark:ring-brand-400" : "bg-white dark:bg-zinc-900"}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-lg font-semibold">{p.name}</h3>
@@ -134,7 +134,7 @@ export default function PricingPage() {
                 </div>
                 <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{p.note}</p>
                 <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="text-5xl font-semibold tracking-tight">{rupees(p.paise)}</p>
+                  <p className="text-5xl font-semibold tracking-[-0.04em] tabular-nums md:text-6xl">{rupees(p.paise)}</p>
                   {save > 0 && (
                     <p className="text-lg text-zinc-600 dark:text-zinc-400">
                       <s>{rupees(monthlyEquivalentPaise(p))}</s>
@@ -164,31 +164,14 @@ export default function PricingPage() {
             );
           })}
         </ul>
-        {/* PAY-11: a small first purchase, for an interview this week. */}
-        <div id="week-pass" className="mt-5 flex scroll-mt-24 flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between md:px-8 dark:border-zinc-800 dark:bg-zinc-900">
-          <div>
-            <h3 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-              {PLANS.pass_week.name}, {rupees(PLANS.pass_week.paise)}
-              <OwnedTag planId="pass_week" />
-            </h3>
-            <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">Interview this week? Everything in Pro for 7 days, {perDay(PLANS.pass_week)} a day. One payment.</p>
-          </div>
-          <div className="sm:w-56 sm:shrink-0">
-            {open ? (
-              <BuyPass provider={provider} planId="pass_week" label={PLANS.pass_week.name} price={rupees(PLANS.pass_week.paise)} />
-            ) : (
-              <p className="text-sm text-zinc-700 dark:text-zinc-300">Online payment opens shortly</p>
-            )}
-          </div>
-        </div>
         <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
           Prices in Indian rupees, GST included. Every pass includes everything in Pro below.
         </p>
       </section>
 
       {/* OP-1: what the money buys, as outcomes first and numbers second. */}
-      <section aria-labelledby="value-h" className="mx-auto mt-20 max-w-6xl px-4 md:mt-28 md:px-6">
-        <h2 id="value-h" className="max-w-2xl text-3xl font-semibold tracking-tight text-balance md:text-4xl">
+      <section aria-labelledby="value-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
+        <h2 id="value-h" className="max-w-2xl text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">
           What you walk away with
         </h2>
         {/* UX-21 (2026-11-27, owner: "this section has so much text, make it like the slider on the home page"): one
@@ -291,8 +274,8 @@ export default function PricingPage() {
 
       {/* OS-1: real learners only, and only their outcomes (PAY-15). */}
       {outcomes.length > 0 && (
-        <section aria-labelledby="stories-h" className="mx-auto mt-20 max-w-6xl px-4 md:mt-28 md:px-6">
-          <h2 id="stories-h" className="text-3xl font-semibold tracking-tight md:text-4xl">
+        <section aria-labelledby="stories-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
+          <h2 id="stories-h" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
             What learners achieved
           </h2>
           <ul className="mt-8 grid gap-5 md:grid-cols-3">
@@ -315,8 +298,8 @@ export default function PricingPage() {
       )}
 
       {/* Free against Pro, plainly. */}
-      <section aria-labelledby="compare-h" className="mx-auto mt-20 max-w-6xl px-4 md:mt-28 md:px-6">
-        <h2 id="compare-h" className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section aria-labelledby="compare-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
+        <h2 id="compare-h" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
           Free account or Pro
         </h2>
         {/* PAY-13 (2026-11-21, owner): the fair-use allowance comes first, so the daily numbers below never read as a promise it can break. */}
@@ -379,7 +362,7 @@ export default function PricingPage() {
       </section>
 
       {/* CB-1: batches for colleges, institutes and companies. */}
-      <section aria-labelledby="batch-h" className="mx-auto mt-20 max-w-6xl px-4 md:mt-28 md:px-6">
+      <section aria-labelledby="batch-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
         <div className="flex flex-col gap-4 rounded-3xl border border-zinc-200 bg-white p-6 sm:flex-row sm:items-center sm:justify-between md:p-8 dark:border-zinc-800 dark:bg-zinc-900">
           <div>
             <h2 id="batch-h" className="text-xl font-semibold tracking-tight">
@@ -395,9 +378,9 @@ export default function PricingPage() {
 
       {/* Risk reversal. */}
       <section aria-labelledby="refund-h" className="mt-20 bg-brand-700 text-white md:mt-28">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-14 md:grid-cols-[1.4fr_1fr] md:items-center md:px-6 md:py-16">
+        <div className="mx-auto grid max-w-page gap-6 px-4 py-14 md:grid-cols-[1.4fr_1fr] md:items-center md:px-6 md:py-16">
           <div>
-            <h2 id="refund-h" className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">
+            <h2 id="refund-h" className="text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">
               Try Pro for 7 days, risk free
             </h2>
             <p className="mt-4 max-w-xl text-lg leading-8">
@@ -418,12 +401,12 @@ export default function PricingPage() {
 
       {/* Questions, folded so the page stays short. */}
       <section aria-labelledby="faq" className="mx-auto mt-20 max-w-3xl px-4 md:mt-28 md:px-6">
-        <h2 id="faq" className="text-3xl font-semibold tracking-tight md:text-4xl">
+        <h2 id="faq" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
           Questions
         </h2>
         <div className="mt-8 flex flex-col gap-3">
           {FAQ.map((f) => (
-            <details key={f.q} className="group rounded-2xl bg-zinc-50 dark:bg-zinc-900">
+            <details key={f.q} className="group rounded-2xl bg-white dark:bg-zinc-900">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">
                 {f.q}
                 <span aria-hidden="true" className="shrink-0 text-2xl leading-none text-brand-700 transition-transform group-open:rotate-45 dark:text-brand-300">

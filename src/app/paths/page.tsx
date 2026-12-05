@@ -36,7 +36,7 @@ export default function PathsPage() {
         title="Choose your AI role"
         lead="Ten step-by-step roadmaps. Every topic has a short lesson, the best course and a check, and what you finish counts on every roadmap."
       />
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <YourPath paths={paths.map((p) => ({ id: p.id, name: p.name }))} />
         <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {paths.map((p) => (

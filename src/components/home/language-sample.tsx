@@ -29,7 +29,7 @@ export function LanguageSample({ cards }: { cards: LanguageCard[] }) {
           </button>
         ))}
       </div>
-      <div aria-live="polite" className="mt-5 rounded-3xl bg-zinc-50 p-6 md:p-8 dark:bg-zinc-900">
+      <div aria-live="polite" className="mt-5 rounded-3xl bg-white p-6 md:p-8 dark:bg-zinc-900">
         <p lang={c.htmlLang} className="text-xl leading-8 font-semibold tracking-tight">
           {c.q}
         </p>

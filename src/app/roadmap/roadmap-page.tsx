@@ -63,7 +63,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
           </Link>
         </p>
       </PageHero>
-      <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <RememberRoadmap pathId={path.id} />
         <RoadmapView model={model} lessons={lessons} known={getPaths().map((p) => p.id)} stageQuestions={stageQuestions} />
         {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
