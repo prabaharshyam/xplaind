@@ -106,9 +106,9 @@ test("the hero note is two plain lines on a phone, with 'Find mine' on its own (
   await expect(link).toBeVisible();
   const lines = await link.evaluate((a) => [...a.children].map((c) => Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight))));
   expect(lines).toEqual([1, 1]); // the sentence and the call to action: one line each, nothing wrapped (HD-1 dropped the "New" label)
-  const tryIt = await link.getByText("Find mine").boundingBox();
-  const sentence = await link.getByText("Your path into AI, from any job.").boundingBox();
-  expect(tryIt!.y).toBeGreaterThan(sentence!.y + sentence!.height - 2);
+  // Both boxes in one measurement: the hero's entrance moves the whole link, so two separate reads can straddle the motion.
+  const [sentence, tryIt] = await link.evaluate((a) => [...a.children].map((c) => c.getBoundingClientRect().toJSON() as DOMRect));
+  expect(tryIt.y).toBeGreaterThan(sentence.y + sentence.height - 2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
 
