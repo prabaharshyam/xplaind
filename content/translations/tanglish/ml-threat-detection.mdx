@@ -68,46 +68,46 @@ Analyst triage -[verdicts labels aagudhu]-> maasam oru thadavai retrain, retune
 maasam oru thadavai retrain, retune -> Model ovvoru event-ayum score pannum
 ```
 
-## How it works
+## Idhu eppadi work aagudhu
 
-### Features: turning events into numbers
+### Features: events-a numbers-aa maathuradhu
 
-A model cannot read a log line. You turn each event into **features**, numbers that capture what an analyst would look at. Good features come from security knowledge, not from the model.
+Oru model-aala log line-a padikka mudiyaadhu. Ovvoru event-ayum **features**-aa maathureenga, adhaavadhu oru analyst edhai paarpaaro adhai pidikkura numbers. Nalla features, model-la irundhu varaadhu, security knowledge-la irundhu varum.
 
 | Data | Example features | Typical model |
 | --- | --- | --- |
-| Logins | hour in IST, km from usual city, new device, failed tries before success, impossible travel speed | Anomaly detection (Isolation Forest), per user or per role |
-| Network traffic | bytes out per hour, new destination countries, rare ports, regular beaconing interval | Anomaly detection, time-series baselines |
-| Email | sender domain age, display name vs real address mismatch, link domains, urgency words, attachment type | Supervised classifier (logistic regression, gradient boosting) |
-| Files and processes | imports, entropy, signer, parent process, command-line length | Supervised classifier trained on labelled malware and clean files |
-| DNS | domain length, randomness of characters, first-seen date | Classifier for algorithm-generated domains |
+| Logins | IST-la mani neram, vazhakkamaana city-la irundhu km, pudhu device, vetrikku munnaadi failed tries, impossible travel vegam | Anomaly detection (Isolation Forest), oru user-kku alladhu oru role-kku thaniyaa |
+| Network traffic | oru mani neraththukku veliyae pora bytes, pudhu destination countries, arithaana ports, ozhungaana beaconing interval | Anomaly detection, time-series baselines |
+| Email | sender domain-oda vayasu, display name-um unmaiyaana address-um porundhaadhadhu, link domains, avasarappaduththura vaarthaigal, attachment type | Supervised classifier (logistic regression, gradient boosting) |
+| Files and processes | imports, entropy, signer, parent process, command-line neelam | Labelled malware, clean files-la train panna supervised classifier |
+| DNS | domain neelam, ezhuthukkaloda random thanmai, mudhal thadavai paartha dhedhi | Algorithm moolam uruvaakkina domains-kkaana classifier |
 
-Two habits matter. First, build features **per user or per group**: a sales manager who travels weekly and a back-office clerk in one Hyderabad branch have very different normals. "1,150 km from Pune" means nothing on its own; "1,150 km from where this user has logged in for the last 90 days" means a lot. Second, keep each feature explainable, so an alert can say why it fired.
+Rendu pazhakkangal mukkiyam. Mudhalla, features-a **oru user-kku alladhu oru group-kku thaniyaa** uruvaakkunga: vaaraa vaaram travel panra oru sales manager-kkum, Haidharaabaadh-la oru branch-la irukkura back-office clerk-kkum normal romba vera. "Pune-la irundhu 1,150 km"-kku thaniyaa endha arthamum illa; "indha user kadandha 90 naala enga irundhu login panraaro anga irundhu 1,150 km"-kku niraiya artham irukku. Randaavadhu, ovvoru feature-ayum vilakkakkoodiyadhaa vachukkonga, appo oru alert, yen vandhuchchunnu solla mudiyum.
 
-The simplest useful explanation is the list of features furthest from the user's own baseline: "new device (first time in 90 days), 6 failed tries (user's usual: 0), login hour 03:00 (user's usual: 09:00 to 19:00)". An analyst can check each claim in a minute. A bare score cannot be checked at all.
+Elimaiyaana, payanulla vilakkam, user-oda sondha baseline-la irundhu romba thooraththula irukkura features-oda list: "pudhu device (90 naal-la mudhal thadavai), 6 failed tries (user-oda vazhakkam: 0), login mani neram 03:00 (user-oda vazhakkam: 09:00 mudhal 19:00)". Oru analyst ovvoru claim-ayum oru nimishaththula check pannidalaam. Verum score-a check pannavae mudiyaadhu.
 
 ### The base-rate problem
 
-This is the single most important idea in ML for security. Attacks are rare. Most events are normal. So even a small false positive rate, applied to a huge number of normal events, creates a flood.
+Security-kkaana ML-la idhu oru, ellaaththaiyum vida mukkiyamaana idea. Attacks arithu. Perumbaalaana events normal. Adhanaala oru chinna false positive rate-a kooda, normal events-oda periya ennikkai mela potta, vellam uruvaagudhu.
 
-Here is a worked illustration with round numbers, not a measured statistic. Suppose a company sees 1,000,000 logins a day and 10 of them are attackers. A detector catches 99 per cent of attacks and wrongly flags only 1 per cent of normal logins. It sounds excellent.
+Idho round numbers vachchu oru worked illustration, alandha statistic illa. Oru company-kku oru naalaikku 1,000,000 logins varudhu, adhula 10 attackers-odadhu. Oru detector 99 per cent attacks-a pidikkudhu, normal logins-la 1 per cent-a mattum thappaa flag panudhu. Nallaa irukkura maadhiri theriyudhu.
 
-- Real attacks caught: about 10.
-- Normal logins flagged: 1 per cent of 999,990, about 10,000.
-- Precision: about 10 real alerts out of 10,010, roughly 1 in 1,000.
+- Pidicha unmaiyaana attacks: kittaththatta 10.
+- Flag aana normal logins: 999,990-la 1 per cent, kittaththatta 10,000.
+- Precision: 10,010 alerts-la kittaththatta 10 unmaiyaanadhu, eraththaazha 1,000-la 1.
 
-The analysts see 10,000 alerts to find 10 attackers. They will not look at most of them. This is how **alert fatigue** starts, and why a "99 per cent accurate" claim tells you almost nothing. Always ask: at this threshold, how many alerts a day, and what share are real?
+10 attackers-a kandupidikka analysts 10,000 alerts-a paarkkuraanga. Avatril perumbaalaanadhai avanga paarkka maattaanga. **Alert fatigue** ippadi thaan aarambikkudhu, "99 per cent accurate"ngira claim ungalukku kittaththatta edhuvum sollaadhadhum idhanaala thaan. Eppavum kelunga: indha threshold-la oru naalaikku ethanai alerts, avatril ethanai unmaiyaanadhu?
 
-### Precision and recall for a SOC
+### SOC-kkaana Precision, recall
 
-- **Precision**: of the alerts raised, what share were real attacks.
-- **Recall**: of the real attacks, what share raised an alert.
+- **Precision**: raise aana alerts-la, ethanai unmaiyaana attacks.
+- **Recall**: unmaiyaana attacks-la, ethanaikku alert raise aachu.
 
-Moving the threshold trades one for the other. A high threshold gives fewer, better alerts but misses some attacks. A low threshold catches more but floods the queue. A SOC sets the threshold from its capacity: if the team can investigate 60 alerts a day, the model should send its best 60 or so, not 3,000. Some teams use two thresholds: high scores go to analysts, middle scores go to automatic enrichment or a weekly hunting list.
+Threshold-a nagarththinaa onnai koduththu innonnai vaanguureenga. Uyarndha threshold, kuraivaana, tharamaana alerts-a kodukkum, aanaa sila attacks-a miss pannum. Kuraindha threshold adhikamaa pidikkum aanaa queue-a niraippidum. SOC, threshold-a thann capacity vachchu nirnayikkudhu: team oru naalaikku 60 alerts-a investigate panna mudiyumnaa, model 3,000-a illa, thannoda ellaaththaiyum vida nalla 60 alladhu adhukku pakkaththula irukkuradhai thaan anuppanum. Sila teams rendu thresholds payanpaduthudhu: uyarndha scores analysts-kku pogum, naduththara scores automatic enrichment-kku alladhu vaaraandhira hunting list-kku pogum.
 
-### Setting the threshold from capacity, in code
+### Capacity vachchu threshold-a nirnayikkiradhu, code-la
 
-The method is simple. Take recent scores, find the score that only the top N events per day exceed (a quantile), and use it as the threshold. Then measure precision and recall at that threshold on events whose truth you know. This sketch uses made-up data at the worked example's scale:
+Method elimaiyaanadhu. Sameebaththiya scores-a eduththu, oru naalaikku top N events mattum thaandura score-a (oru quantile) kandupidichchu, adhai threshold-aa payanpaduthunga. Appuram unmai therincha events mela, andha threshold-la precision, recall-a alavunga. Indha sketch, worked example-oda scale-la made-up data payanpaduthudhu:
 
 ```python
 import numpy as np
