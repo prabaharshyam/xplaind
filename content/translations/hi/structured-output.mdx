@@ -182,8 +182,12 @@ def extract(text, max_attempts=2, max_tokens=500):
             model="claude-sonnet-5-5", max_tokens=max_tokens,   # check the docs for current model names
             output_config=FORMAT, messages=messages,
         )
-        if reply.stop_reason in ("max_tokens", "refusal"):
-            return None, f"stopped early: {reply.stop_reason}"
+        if reply.stop_reason == "refusal":
+            return None, "to moderator: the model declined"
+        if reply.stop_reason == "max_tokens":          # cut off: give it more room and try again
+            max_tokens *= 2
+            problems = ["the reply was cut off at max_tokens"]
+            continue
         reply_text = next(b.text for b in reply.content if b.type == "text")
         try:
             item = Listing.model_validate_json(reply_text)
@@ -276,7 +280,7 @@ item = Listing.model_validate_json(reply_text)   # still validate: small models 
 1. किसी invoice, job posting या product listing के लिए Pydantic model define करो। तय करो कि कौन-से fields null हो सकते हैं और कौन-से enums हैं।
 2. Structured output से दस गड़बड़ असली texts से उसे निकालो, और हर एक को validate करो।
 3. Business checks, error के साथ एक retry और बाकी के लिए review list जोड़ो; बताओ कि हर step पर कितने pass हुए।
-4. अपने दस texts पर `extract(text, max_tokens=30)` चलाओ, और देखो कि कट जाने वाला case कैसे handle होता है।
+4. अपने दस texts पर `extract(text, max_tokens=30)` चलाओ, और देखो कि कटा हुआ reply दोगुनी जगह के साथ दोबारा try होता है।
 5. `transform_schema(YourModel)` print करो और ढूँढो कि आपके कौन-से rules description में चले गए। ये वो rules हैं जिन्हें सिर्फ़ आपकी validation लागू करती है।
 
 ज़्यादा गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 2 structured outputs पर एक section देता है: prompting, post-processing, constrained sampling और fine-tuning।
