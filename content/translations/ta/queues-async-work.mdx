@@ -11,9 +11,9 @@ flashcards:
   - q: "வேலையை request path-ல இருந்து ஏன் எடுக்கணும்?"
     a: "User-க்கு வேகமான response கிடைக்கணும்; SMS அனுப்புறது, LLM call பண்றது மாதிரி மெதுவான அல்லது நம்பகமில்லாத வேலை background-ல நடக்கணும்."
   - q: "At-least-once delivery-னா என்ன?"
-    a: "ஒவ்வொரு message-உம் deliver ஆகும், ஆனா சில ஒரு தடவைக்கு மேல deliver ஆகலாம். அதனால consumers duplicates-ஐ handle பண்ணணும்."
+    a: "ஒரு message-உம் இழக்கப்படாது, ஆனா சில ரெண்டு தடவை வரும்; உதாரணமா ஒரு worker ack அனுப்புறதுக்கு முன்னாடி crash ஆனா, அல்லது ஒரு job visibility timeout-ஐ விட நீண்டா. அதனால consumers duplicates-ஐ handle பண்ணணும்."
   - q: "ஒரு consumer-ஐ idempotent ஆக்குறது எது?"
-    a: "ஒரே message-ஐ ரெண்டு தடவை process பண்ணாலும் ஒரு தடவை பண்ண மாதிரியே விளைவு இருக்கணும்; உதாரணம்: process ஆன message IDs-ஐ record பண்றது."
+    a: "ஒரே message-ஐ ரெண்டு தடவை process பண்ணாலும் ஒரு தடவை பண்ண மாதிரியே விளைவு இருக்கணும். Job-ஐ ஒரே atomic update-ஆ அல்லது unique-key insert-ஆ claim பண்ணுங்க; தனியா check பண்ணி அப்புறம் act பண்ணாதீங்க, அப்போதான் ரெண்டு workers-உம் அதை ஓட்ட முடியாது."
   - q: "Dead-letter queue-னா என்ன?"
     a: "பல retries-க்கு அப்புறமும் fail ஆகிக்கிட்டே இருக்குற messages-க்கான தனி queue; மத்ததை block பண்ணாம அவற்றை inspect பண்ணலாம்."
   - q: "Kafka, simple task queue-ல இருந்து எப்படி வேறுபடுது?"
@@ -27,9 +27,9 @@ exercise:
     - q: "எந்த step response-க்கு முன்னாடி நடக்கணும், எது queue-ல போகலாம்?"
       a: "Completion-ஐ response கொடுக்குறதுக்கு முன்னாடி database-ல save பண்ணுங்க. PDF, email, WhatsApp message, leaderboard update-ஐ queue-ல போடுங்க."
     - q: "WhatsApp provider timeout ஆகி job retry ஆகுது, அதனால சில learners-க்கு ரெண்டு messages போகுது. என்ன fix?"
-      a: "Consumer-ஐ idempotent ஆக்குங்க: completion ID-ஐ key-ஆ வச்சு ஒரு sent flag-ஐ store பண்ணி, ஏற்கனவே அனுப்பியிருந்தா skip பண்ணுங்க."
-    - q: "ஒரு bug-னால ஒரு course-க்கு PDF generation எப்பவும் fail ஆகுது. அது queue-ஐ block பண்ணாம இருக்க என்ன பண்றது?"
-      a: "Backoff-ஓட சில தடவை retry பண்ணுங்க, அப்புறம் job-ஐ dead-letter queue-க்கு நகர்த்தி, யாருக்காவது alert அனுப்புங்க."
+      a: "Consumer-ஐ idempotent ஆக்குங்க: ஒவ்வொரு completion ID-க்கும் ஒரு unique key வச்சு, send-ஐ atomic-ஆ claim பண்ணுங்க; அது ஏற்கனவே இருந்தா skip பண்ணுங்க. Provider idempotency key தந்தா, அதையும் அவங்களுக்கு அனுப்புங்க."
+    - q: "ஒரு bug-னால ஒரு course-க்கு PDF generation ஒவ்வொரு தடவையும் fail ஆகுது. அது queue-ஐ block பண்ணாம இருக்க என்ன பண்றது?"
+      a: "இதை permanent error-ஆ எடுத்துக்குங்க: backoff, jitter-ஓட சில தடவை try பண்ணதுக்கு அப்புறம் job-ஐ dead-letter queue-க்கு நகர்த்துங்க, DLQ depth-க்கு alert வைங்க, fix பண்ணதுக்கு அப்புறம் அதை re-drive பண்ணுங்க."
     - q: "Analytics, leaderboard, fraud check மூணும் completions பத்தி தெரிஞ்சுக்கணும். Queue-ஆ event stream-ஆ?"
       a: "Kafka மாதிரி ஒரு event stream: ஒரு 'course completed' event-ஐ publish பண்ணி, ஒவ்வொரு consumer group-உம் அதை தனித்தனியா படிக்கட்டும்."
 ask:
@@ -37,10 +37,10 @@ ask:
   - "ஒரு background job-ஐ idempotent ஆக்குறது எப்படி?"
   - "மெதுவான அல்லது rate limit இருக்குற LLM calls-ஐ எப்படி queue பண்றது?"
 explain_in_interview:
-  answer: "ஒரு message queue, ஒரு system-ஓட ஒரு part ஒரு job-ஐ போட்டுட்டு போக, இன்னொரு part அதை அப்புறம் செய்ய விடும். API ஒரு message-ஐ publish பண்ணும், workers அதை pick up பண்ணும்; அதனால SMS, PDFs அல்லது LLM calls மாதிரி slow வேலை background-ல நடக்கும்போது user-க்கு fast response கிடைக்கும். பெரும்பாலான queues at least once deliver பண்ணும், அதனால workers idempotent-ஆ இருக்கணும்; fail ஆன jobs ஒரு dead-letter queue-க்கு போறதுக்கு முன்னாடி exponential backoff-ஓட retry ஆகும். உதாரணமா, ஒரு online shop order-ஐ save பண்ணி, உடனே reply பண்ணி, SMS அனுப்பவும் invoice-ஐ email பண்ணவும் workers-ஐ விடுது. Trade-off extra infrastructure; ரொம்ப low volume-ல ஒரு worker thread போதும்."
+  answer: "ஒரு message queue, ஒரு system-ஓட ஒரு part ஒரு job-ஐ போட்டுட்டு போக, இன்னொரு part அதை அப்புறம் செய்ய விடும். API ஒரு message-ஐ publish பண்ணும், workers அதை pick up பண்ணும்; அதனால SMS, PDFs அல்லது LLM calls மாதிரி slow வேலை background-ல நடக்கும்போது user-க்கு fast response கிடைக்கும். பெரும்பாலான queues at least once deliver பண்ணும், அதனால workers idempotent-ஆ இருக்கணும்; fail ஆன jobs ஒரு dead-letter queue-க்கு போறதுக்கு முன்னாடி exponential backoff-ஓட retry ஆகும். உதாரணமா, ஒரு online shop order-ஐ save பண்ணி, உடனே reply பண்ணி, SMS அனுப்பவும் invoice-ஐ email பண்ணவும் workers-ஐ விடுது. Trade-off extra infrastructure; ரொம்ப low volume-ல ஒரு worker thread போதுமா இருக்கலாம்."
   follow_up: "ரெண்டு தடவை deliver ஆகுற ஒரு message customer-க்கு ரெண்டு SMS அனுப்பாம எப்படி தடுப்பீங்க?"
-  follow_up_answer: "Consumer-ஐ idempotent ஆக்குங்க. ஒவ்வொரு job-க்கும் ஒரு unique ID கொடுத்து act பண்றதுக்கு முன்னாடி அதை check பண்ணுங்க, அல்லது insert-க்கு பதிலா upsert use பண்ணுங்க; அப்போ அதே message-ஐ ரெண்டு தடவை process பண்ணாலும் ஒரு தடவை பண்ண அதே effect தான்."
-translated_on: 2026-11-14
+  follow_up_answer: "Consumer-ஐ idempotent ஆக்குங்க. அனுப்புறதுக்கு முன்னாடி ஒவ்வொரு job-ஐயும் ஒரே atomic update-ஆ அல்லது unique key-ஆ claim பண்ணுங்க; அப்போ ரெண்டாவது delivery அது ஏற்கனவே எடுக்கப்பட்டதுன்னு பாத்து skip பண்ணிடும். Visibility timeout-ஐயும் உங்க மிக மெதுவான job-ஐ விட அதிகமா வைங்க."
+translated_on: 2026-12-05
 ---
 
 ## இது என்ன
@@ -59,79 +59,190 @@ Queue -> Worker: invoice-ஐ email பண்ணு
 Queue -[backoff-ஓட N retries fail ஆனப்புறம்]-> Dead-letter queue
 ```
 
-பொதுவான tools: RabbitMQ, Amazon SQS, Google Pub/Sub, Celery, RQ மாதிரி Redis-based job queues, அதிக volume event streams-க்கு Apache Kafka.
+Queue services-ஆ பொதுவான tools: RabbitMQ, Amazon SQS, Google Pub/Sub; task libraries: Celery (RabbitMQ அல்லது Redis broker-ஓட), RQ (Redis மேல); அதிக volume event streams-க்கு Apache Kafka.
+
+அடிப்படை trade எளிமையானது. "User reply-ஐ பாக்கும்போது வேலை முடிஞ்சிருக்கும்"ங்கறதை விட்டுக்கொடுத்து, அதுக்கு பதிலா speed, spikes-ஐ தாங்குறது, மெதுவான partners-ல இருந்து isolation கிடைக்குது. இந்த lesson-ல மீதி எல்லாமே இந்த trade-க்கு safe-ஆ விலை கொடுக்குறதை பத்தின்தான்: இப்போ வேலை ரெண்டு தடவை ஓடலாம், தாமதமா ஓடலாம், இல்ல எந்த user-உம் பாக்காத இடத்துல fail ஆகலாம்.
 
 ## இது எப்படி work ஆகுது
 
-**Producers-உம் consumers-உம் பிரிக்கப்பட்டிருக்கும்.** எத்தனை workers இருக்காங்க, அவங்க busy-ஆ இருக்காங்களான்னு API தெரிஞ்சுக்க வேண்டாம். Queue வளரும்போது workers-ஐ சேர்க்கலாம், காலியானதும் குறைக்கலாம். Orders திடீர்னு குவிஞ்சா queue நிரம்பும்; workers அதை ஒரே சீரான வேகத்துல காலி பண்ணுவாங்க; இது database-ஐயும் third-party APIs-ஐயும் காப்பாத்தும்.
+### Producers-உம் consumers-உம் பிரிக்கப்பட்டிருக்கும்
 
-**Delivery-உம் retries-உம்.** பெரும்பாலான queues **at-least-once delivery**-ஐ தரும்: ஒரு worker வேலை முடிஞ்சதுன்னு confirm பண்ற வரை message queue-ல இருக்கும். Confirm பண்றதுக்கு முன்னாடி worker crash ஆனா, message மறுபடி deliver ஆகும். அதாவது ஒரே message ரெண்டு தடவை process ஆகலாம், அதனால consumers **idempotent**-ஆ இருக்கணும்: வேலையை ரெண்டு தடவை பண்ணாலும் ஒரு தடவை பண்ண மாதிரியே விளைவு. வழக்கமான வழிகள்: செயல்படுறதுக்கு முன்னாடி check பண்ற ஒரு unique job ID, அல்லது insert-க்கு பதிலா "upsert".
+எத்தனை workers இருக்காங்க, அவங்க busy-ஆ இருக்காங்களான்னு API தெரிஞ்சுக்க வேண்டாம். Queue வளரும்போது workers-ஐ சேர்க்கலாம், காலியானதும் குறைக்கலாம். Orders திடீர்னு குவிஞ்சா queue நிரம்பும்; workers அதை ஒரே சீரான வேகத்துல காலி பண்ணுவாங்க; இது database-ஐயும் third-party APIs-ஐயும் காப்பாத்தும். இந்த சீரான வேகத்துக்கு பேரு **backpressure**: queue அந்த burst-ஐ உறிஞ்சிக்கும், அதனால downstream-ல இருக்குற மெதுவான system அதால தாங்க முடியுற அளவு வேலையை மட்டும்தான் பாக்கும்.
 
-Fail ஆன jobs-ஐ **exponential backoff**-ஓட retry பண்ணுங்க (1 second, அப்புறம் 2, 4, 8...), ஏன்னா பல failures தற்காலிகமானவை. சில attempts-க்கு அப்புறம், ஒரு மோசமான message மத்ததை block பண்ணாம இருக்க, அதை ஒரு **dead-letter queue**-க்கு நகர்த்தி, யாருக்காவது alert அனுப்புங்க.
+### Delivery, acks, visibility timeout
 
-**Task queues vs event streams.** SQS அல்லது RabbitMQ மாதிரி ஒரு task queue ஒவ்வொரு job-ஐயும் ஒரு worker-க்கு கொடுத்து, முடிஞ்சதும் delete பண்ணும். Kafka மாதிரி **event stream** events-ஓட ஒரு ordered, durable log-ஐ வச்சிருக்கும். பல independent **consumer groups**, உதாரணம் analytics, notifications, fraud checks, ஒவ்வொண்ணும் தன் வேகத்துல முழு stream-ஐயும் படிக்கும், பழைய events-ஐ replay-உம் பண்ணலாம். Kafka ரொம்ப அதிக throughput-ஐ handle பண்ணும், ஆனா operational complexity அதிகம்.
+Message-ஐ எடுத்த worker அதை உடனே delete பண்ணாது. Queue அந்த message-ஐ கொஞ்ச நேரம் மறைச்சு வைக்கும், வேலை safe-ஆ முடிஞ்சதும் worker ஒரு **ack** (acknowledgement) அனுப்பும். அதுக்கு அப்புறம்தான் message delete ஆகும். நேரத்துக்குள்ள ack வரலைன்னா, worker செத்துடுச்சுன்னு queue நினைச்சு message-ஐ மறுபடி deliver பண்ணும்.
 
-| தேவை | நல்ல பொருத்தம் | ஏன் |
+இந்த மறைச்சு வைக்கிற காலத்துக்கு வேற வேற பேரு: Amazon SQS-ல **visibility timeout**, Pub/Sub-ல **ack deadline**, பொதுவா **lease**. SQS-ல default visibility timeout 30 seconds; ஒரு worker அதை நீட்டலாம், message-ஐ முதல்ல receive பண்ணதுல இருந்து அதிகபட்சம் 12 மணி நேரம் வரை.
+
+இதனால **at-least-once delivery** கிடைக்கும்: ஒரு message-உம் இழக்கப்படாது, ஆனா சில ரெண்டு தடவை வரும். ரெண்டு காரணங்கள் பொதுவானவை:
+
+- ஒரு worker வேலையை முடிச்சு, ack அனுப்புறதுக்கு முன்னாடி crash ஆகுது.
+- Job timeout-ஐ விட அதிக நேரம் எடுக்குது. Message மறுபடி visible ஆகுது, முதல் worker இன்னும் ஓடிக்கிட்டிருக்கும்போதே ரெண்டாவது worker அதே job-ஐ ஆரம்பிக்குது. மெதுவான LLM calls-ல duplicates வர்றதுக்கு நிஜத்துல எல்லாத்தையும் விட அதிகமா நடக்குற காரணம் இதுதான்.
+
+Fix-க்கு ரெண்டு பகுதி. முதல்ல, timeout-ஐ உங்க மிக மெதுவான சாதாரண job-ஐ விட அதிகமா வைங்க (உங்க p99, அதாவது 100 jobs-ல 99 எவ்வளவு நேரத்துக்குள்ள முடியுதோ அந்த நேரம்), இல்லன்னா worker வேலை செய்யும்போது அவ்வப்போது அதை நீட்டட்டும். ரெண்டாவது, consumer-ஐ **idempotent** ஆக்குங்க: வேலையை ரெண்டு தடவை பண்ணாலும் ஒரு தடவை பண்ண மாதிரியே விளைவு.
+
+### ஒரு consumer-ஐ idempotent ஆக்குறது
+
+"இந்த job-க்கு இன்னும் notes இல்லன்னா LLM-ஐ call பண்ணு" மாதிரி ஒரு naive check போதாது. ரெண்டு workers-உம் check பண்ணி, ரெண்டுக்கும் "notes இல்ல"ன்னு தெரிஞ்சு, ரெண்டுமே call-க்கு காசு கட்டலாம். இதுதான் **check-then-act race**. அதுக்கு பதிலா, ஒரே database statement-ல **job-ஐ atomic-ஆ claim பண்ணுங்க**:
+
+```sql
+UPDATE notes_job SET status = 'running', claimed_at = now()
+WHERE id = 42 AND status = 'queued';
+```
+
+Database இதை ஒரு நேரத்துல ஒரு worker-க்குதான் ஓட்டும். ஒரு row மாறினா, இந்த worker-க்கு அந்த job சொந்தம். பூஜ்யம் rows மாறினா, வேற யாரோ அதை எடுத்திருக்காங்க அல்லது அது ஏற்கனவே முடிஞ்சிடுச்சு; அதனால worker ack பண்ணிட்டு அடுத்ததுக்கு போகும். அப்புறம் வேலை retry பண்ணக்கூடிய error-ஓட fail ஆனா, message retry ஆகுறதுக்கு முன்னாடி worker status-ஐ திரும்ப `queued`-க்கு மாத்தணும், இல்லன்னா retry அந்த job எடுக்கப்பட்டிருக்கறதா பாத்து skip பண்ணிடும். மத்த பொதுவான tools:
+
+- ஒரு **idempotency key**: ஒவ்வொரு job-க்கும் ஒரு unique ID; side effect-க்கு முன்னாடி unique constraint உள்ள ஒரு table-ல store பண்ணி, ஏழு நாள் மாதிரி ஒரு குறிப்பிட்ட காலம் (TTL, time to live) வச்சிருங்க.
+- Plain insert-க்கு பதிலா ஒரு **upsert** (insert அல்லது update), அப்போ ரெண்டாவது write எதையும் மாத்தாது.
+- Payment அல்லது SMS API தானே ஒரு idempotency key தந்தா அதையும் use பண்ணுங்க, அப்போ அது repeat-ஐ ignore பண்ணும்.
+
+Claim பண்ணின job-ஓட worker நடுவுல செத்துட்டா, அதுக்கு திரும்ப வர ஒரு வழியும் வேணும்: timeout-ஐ விட அதிக நேரம் `running`-ல மாட்டிக்கிட்ட rows-ஐ `queued`-க்கு reset பண்ணி, மறுபடி publish பண்ற ஒரு sweeper; ஏன்னா அசல் message ஏற்கனவே ack ஆகியிருக்கலாம்.
+
+### Dual-write problem-உம் outbox-உம்
+
+API பொதுவா ரெண்டு விஷயம் பண்ணும்: database-ல ஒரு row save பண்றது, ஒரு message publish பண்றது. இது ரெண்டு வேற வேற systems, அதனால ஒண்ணு success ஆகி இன்னொண்ணு fail ஆகலாம். Row save ஆகி publish fail ஆனா, அந்த job `queued`-லயே எப்பவும் கிடக்கும், யாருக்கும் தெரியாது. இதுதான் **dual-write problem**.
+
+Standard fix **transactional outbox**. Job row எழுதுற அதே database transaction-ல, API "இதை publish பண்ணு"ன்னு சொல்ற ஒரு `outbox` row-வையும் எழுதும். ஒரு சின்ன relay process அனுப்பாத outbox rows-ஐ படிச்சு, publish பண்ணி, அனுப்பியதா mark பண்ணும். Relay crash ஆனா, அது அப்புறம் மறுபடி publish பண்ணும்; consumers idempotent-ஆ இருக்குறதால அது பிரச்சனை இல்ல. சின்ன apps-க்கு எளிமையான version: பத்து நிமிஷம் மாதிரி ஒரு நேரத்துக்கு அப்புறமும் `queued`-லயே இருக்குற எந்த job-ஐயும் மறுபடி publish பண்ற ஒரு periodic job.
+
+### Retries, backoff, jitter
+
+பல failures தற்காலிகமானவை: ஒரு timeout, ஒரு rate limit, ஒரு partner restart ஆகுறது. அவற்றை **exponential backoff**-ஓட retry பண்ணுங்க: சுமார் 1 second காத்திருங்க, அப்புறம் 2, 4, 8, ஒரு cap வரை. **Jitter** சேருங்க, அதாவது பூஜ்யத்துக்கும் backoff value-க்கும் இடையில ஒரு random wait எடுக்குறது. Jitter இல்லன்னா, ஒண்ணா fail ஆன நூறு workers எல்லாம் ஒரே நொடியில retry பண்ணி, திணறிக்கிட்டிருக்குற service-ஐ மறுபடி ஒண்ணா தாக்கும்.
+
+ஒருபோதும் success ஆகாத errors-ஐ retry பண்ணாதீங்க, உதாரணமா text இல்லாத ஒரு scanned PDF அல்லது தப்பான வடிவத்துல இருக்குற request. சில attempts-க்கு அப்புறம், ஒரு மோசமான message மத்ததை block பண்ணாம இருக்க, அதை ஒரு **dead-letter queue** (DLQ)-க்கு நகர்த்தி, யாருக்காவது alert அனுப்புங்க. Provider ஒரு `retry-after` header அனுப்பினா, உங்க சொந்த backoff-க்கு பதிலா குறைஞ்சது அவ்வளவு நேரம் காத்திருங்க.
+
+### LLM வேலையை queue பண்றது
+
+LLM calls AI engineers-க்கு classic queued job: மெதுவானவை, செலவானவை, rate limit இருக்குறவை. மூணு tools முக்கியம்.
+
+- **Rate limit-ல இருந்து worker concurrency-ஐ set பண்ணுங்க.** ஒரே நேரத்துல நடக்குற calls எண்ணிக்கை, கிட்டத்தட்ட ஒரு நொடிக்கு calls × ஒரு call-க்கு ஆகுற நொடிகள். நிமிஷத்துக்கு 150 requests (நொடிக்கு 2.5) பண்ணலாம், ஒரு call 60 seconds எடுக்குதுன்னா, ஒரே நேரத்துல சுமார் 150 workers ஓடலாம். Anthropic API `anthropic-ratelimit-requests-remaining` மாதிரி headers-ஐயும், 429 error-ல அடிக்கடி `retry-after`-ஐயும் தரும், அதனால workers மறுக்கப்படுறதுக்கு முன்னாடியே வேகத்தை குறைக்கலாம்.
+- **யாரும் காத்திருக்காத வேலைக்கு ஒரு batch API use பண்ணுங்க.** இரவு summaries, ஒரு library-ஐ re-tag பண்றது, ஒரு evaluation ஓட்டுறது எல்லாம் ஒரு provider-ஓட batch API-க்கு போகலாம். Anthropic-ஓட Message Batches API standard விலையில 50 percent; பெரும்பாலான batches ஒரு மணி நேரத்துக்குள்ள முடியும், 24 மணி நேரத்துக்குள்ள முடியாத எந்த request-உம் bill பண்ணப்படாம expire ஆகும் (December 2026 நிலவரப்படி).
+- **Concurrency வேகத்தை கட்டுப்படுத்தும், செலவை இல்ல.** Queue-ல இருக்குற ஒவ்வொரு job-உம் இன்னும் process ஆகும், அதனால bill jobs எண்ணிக்கையை பொறுத்தது. செலவை கட்டுப்படுத்த, duplicate calls-ஐ தவிர்க்குங்க (idempotency), cache பண்ணுங்க, batch விலையை use பண்ணுங்க, queue-ஐ pause பண்ற ஒரு daily spend cap வைங்க.
+
+### Priority, fairness
+
+ஒரு queue jobs-ஐ வந்த வரிசையில serve பண்ணும், அதனால 5,000 files upload பண்ற ஒரே customer மத்த எல்லாரையும் காத்திருக்க வைக்கலாம். பொதுவான fixes: interactive jobs-க்கு (screen-ல காத்திருக்குற ஒரு student) ஒரு தனி high-priority queue, bulk வேலைக்கு ஒரு low-priority queue, ஒவ்வொண்ணுக்கும் ஒதுக்கப்பட்ட workers; அப்புறம் ஒரு customer-க்கு ஒரே நேரத்துல ஓடுற jobs மேல per-customer limits, அப்போ ஒரு பெரிய tenant எல்லா workers-ஐயும் எடுத்துக்க முடியாது.
+
+### Task queues vs event streams
+
+SQS அல்லது RabbitMQ மாதிரி ஒரு task queue ஒவ்வொரு job-ஐயும் ஒரு worker-க்கு கொடுத்து, முடிஞ்சதும் delete பண்ணும். Kafka மாதிரி ஒரு **event stream** events-ஓட ஒரு ordered, durable log-ஐ வச்சிருக்கும். உதாரணமா analytics, notifications, fraud checks மாதிரி பல independent **consumer groups**, ஒவ்வொண்ணும் முழு stream-ஐயும் தன் வேகத்துல படிக்கும், பழைய events-ஐ replay-உம் பண்ணலாம்.
+
+Kafka ஒரு topic-ஐ **partitions** ஆ பிரிக்கும். Order ஒரு partition-க்குள்ள மட்டும்தான் காப்பாத்தப்படும், அதனால order ID மாதிரி ஒரு key-ஐ choose பண்ணுறீங்க, அந்த key-க்கான எல்லா events-உம் ஒரே partition-ல போய் விழும். ஒரு consumer group-க்குள்ள, ஒவ்வொரு partition-ஐயும் அதிகபட்சம் ஒரு consumer-தான் படிக்கும், அதனால partitions எண்ணிக்கை உங்க parallelism-ஐ கட்டுப்படுத்தும். **Consumer lag**, அதாவது ஒரு group புதுசான event-ஐ விட எவ்வளவு பின்னாடி இருக்குன்னு, எதுக்கு alert வைக்கணுமோ அந்த number. Kafka ரொம்ப அதிக throughput-ஐ handle பண்ணும், ஆனா அதை ஓட்டவும் tune பண்ணவும் அதிகம் வேலை.
+
+| தேவை | பொருத்தமானது | ஏன் |
 |---|---|---|
-| Background jobs ஓட்டுறது (emails, PDFs, LLM calls) | Redis-ல Celery/RQ, SQS, RabbitMQ | simple, ஒரு job-க்கு ஒரு worker, retries உள்ளேயே இருக்கு |
-| பல services ஒரே event-க்கு react பண்றது | Kafka, Pub/Sub | ஒவ்வொரு consumer group-உம் தனித்தனியா படிக்கும் |
-| Data-வை rebuild பண்ண history-ஐ replay பண்றது | Kafka | events ஒரு குறிப்பிட்ட காலம் வரை வச்சிருக்கும் |
-| ஒரு key-க்கு strict order | Key படி Kafka partitions, SQS FIFO | ஒரு key-க்குள்ள order காப்பாத்தப்படும் |
-| ரொம்ப கம்மி volume, ஒரு server | Python queue + worker thread | கூடுதல் infrastructure வேண்டாம் |
+| Background jobs ஓட்ட (emails, PDFs, LLM calls) | SQS, RabbitMQ, Celery அல்லது RQ | எளிமையானது, ஒரு job-க்கு ஒரு worker, retries உள்ளேயே இருக்கு |
+| பல services ஒரே event-க்கு react பண்ண | Kafka, Pub/Sub | ஒவ்வொரு consumer group-உம் தனியா படிக்கும் |
+| Data-ஐ மறுபடி build பண்ண history-ஐ replay பண்ண | Kafka | events ஒரு குறிப்பிட்ட காலம் வச்சிருக்கப்படும் |
+| ஒரு key-க்கு கண்டிப்பான order | key வச்சு partition பண்ற Kafka, SQS FIFO | ஒரு key-க்குள்ள order காப்பாத்தப்படும் |
+| யாரும் காத்திருக்காத பெரிய LLM jobs | ஒரு provider batch API | குறைவான விலை, ஒரு நாளுக்குள்ள results |
+| ரொம்ப low volume, ஒரு server | Python queue-உம் ஒரு worker thread-உம் | extra infrastructure இல்ல |
 
-**Interviews-ல**, "notification அனுப்பு", "upload-ஐ process பண்ணு", "மெதுவான third-party API-ஐ call பண்ணு", "spike-ஐ handle பண்ணு"ன்னு கேட்டா, ஒரு queue-ஐ எடுங்க. அப்புறம் interviewers காத்திருக்குற மூணு follow-ups-ஐ சொல்லுங்க: fail ஆனா என்ன நடக்கும் (retries, backoff, dead-letter queue), duplicates வந்தா என்ன நடக்கும் (idempotent consumers), backlog-ஐ எப்படி கவனிப்பீங்க (queue length, job age alerts).
+### Queue தேவையில்லாத போது
 
-**Browser-லயே try பண்ணுங்க.** Retries-உம் ஒரு dead-letter list-உம் இருக்குற ஒரு queue worker. Failure rate-ஐ மாத்தி ஓட்டுங்க.
+வேலை ஒரு second-ஐ விட ரொம்ப குறைவா எடுத்து, failure-ஐ user-க்கு அப்படியே காட்டலாம்னா, request-லயே பண்ணிடுங்க. Queue சேர்த்தா ஓட்ட ஒரு broker, ஒரு status endpoint, monitoring, duplicate handling வேணும். வேலை மெதுவா இருக்கும்போது, ஒரு நம்பகமில்லாத partner-ஐ call பண்ணும்போது, spikes-ஆ வரும்போது, இல்ல ஒரு crash-ஐ தாண்டி நிக்கணும்போது queue சேருங்க.
+
+### Production defaults
+
+- Visibility timeout உங்க p99 job time-ஐ விட அதிகமா, அல்லது job ஓடும்போது ஒரு heartbeat நீட்டுறது.
+- Atomic job claim, கூடவே TTL உள்ள ஒரு idempotency key table.
+- Retries: மூணுல இருந்து அஞ்சு, jitter-ஓட exponential backoff, ஒரு cap, permanent errors-க்கு retries இல்ல.
+- Depth பூஜ்யத்துக்கு மேல போனா alarm அடிக்கிற DLQ, messages-ஐ inspect பண்ணி re-drive பண்ண ஒரு tool.
+- Queue நீளத்துக்கு மட்டும் இல்லாம, மிகப் பழைய message-ஓட வயசுக்கும் alert வைங்க: மாட்டிக்கிட்ட jobs உள்ள ஒரு குட்டி queue-உம் ஒரு outage-தான்.
+- ஒரு job-உம் `queued`-ல நிரந்தரமா மாட்டிக்காம இருக்க ஒரு outbox அல்லது sweeper.
+
+**Interviews-ல**, "ஒரு notification அனுப்பு", "ஒரு upload-ஐ process பண்ணு", "ஒரு மெதுவான third-party API-ஐ call பண்ணு" அல்லது "ஒரு spike-ஐ handle பண்ணு"ன்னு கேட்டா ஒரு queue-ஐ எடுங்க. அப்புறம் interviewers காத்திருக்குற follow-ups-க்கு பதில் சொல்லுங்க: failure-ல என்ன நடக்கும் (retries, backoff, dead-letter queue), duplicates-ல (visibility timeout, atomic claim, idempotent consumers), ஒரு publish fail ஆனா (outbox), ஒரு backlog-ஐ எப்படி கண்டுபிடிப்பீங்க (மிகப் பழைய message-ஓட வயசு).
+
+**உங்க browser-லயே try பண்ணுங்க.** Backoff, jitter உள்ள ஒரு queue, வேலைக்கு அப்புறம் ஆனா ack-க்கு முன்னாடி சில நேரம் crash ஆகுற workers, 30 seconds visibility timeout, ஒரு dead-letter list. ஓட்டுங்க, அப்புறம் `IDEMPOTENT = False` ஆக்கி paid calls ஏறுறதை பாருங்க.
 
 ```python
+import heapq
 import random
-from collections import deque
 
-random.seed(3)
-queue = deque({"id": i, "tries": 0} for i in range(10))
-done, dead = [], []
+random.seed(7)
+FAIL_RATE = 0.4     # chance an attempt fails, such as a rate limit
+CRASH_RATE = 0.2    # chance a worker crashes after the work but before it acks
+MAX_TRIES = 3
+IDEMPOTENT = True   # set to False and watch the paid calls go up
+VISIBILITY = 30     # seconds before an unacked message is delivered again
+
+# The queue: (time the message becomes visible, order, job id, tries so far)
+queue = [(0.0, i, i, 0) for i in range(8)]
+heapq.heapify(queue)
+seq, clock = 8, 0.0
+saved = set()       # idempotency record: jobs whose result is already saved
+paid_calls = skipped = 0
+dead = []
+
 while queue:
-    job = queue.popleft()
-    job["tries"] += 1
-    if random.random() < 0.3:                 # 30% of attempts fail
-        (dead if job["tries"] >= 3 else queue).append(job)
-    else:
-        done.append(job["id"])
-print("done:", done)
-print("dead letters after 3 tries:", [j["id"] for j in dead])
+    visible_at, _, job, tries = heapq.heappop(queue)
+    clock = max(clock, visible_at)
+    if IDEMPOTENT and job in saved:        # duplicate delivery
+        skipped += 1                       # ack it and do nothing
+        continue
+    tries += 1
+    if random.random() < FAIL_RATE:        # the call failed
+        if tries >= MAX_TRIES:
+            dead.append(job)               # dead-letter queue
+        else:
+            wait = random.uniform(0, 2 ** (tries - 1))   # backoff with full jitter
+            seq += 1
+            heapq.heappush(queue, (clock + wait, seq, job, tries))
+        continue
+    paid_calls += 1                        # the paid LLM call or SMS happens here
+    saved.add(job)                         # save the result and mark it done
+    if random.random() < CRASH_RATE:       # crash before the ack
+        seq += 1
+        heapq.heappush(queue, (clock + VISIBILITY, seq, job, tries))
+
+print("done:", sorted(saved))
+print("dead letters:", dead)
+print("paid calls:", paid_calls, "| duplicate deliveries skipped:", skipped)
 ```
+
+Idempotency on-ல இருந்தா, ஒவ்வொரு job-க்கும் அதிகபட்சம் ஒரு தடவைதான் காசு கட்டப்படும், duplicate deliveries skip ஆகும். அது off-ல இருந்தா, ஒவ்வொரு crash-and-redeliver-உம் அதே job-க்கு மறுபடி காசு கட்டும், முடிஞ்ச ஒரு job-உம் அதோட duplicate fail ஆனா dead-letter list-ல போய் விழலாம். இங்க ஒரே ஒரு worker ஓடுறதால in-memory set போதும்; பல workers இருந்தா மேல சொன்ன atomic claim வேணும்.
 
 ## ஒரு worked example
 
-Isha, Pune-ல ஒரு learning app-க்கு AI study-notes feature-ஐ build பண்றாங்க. Students ஒரு chapter PDF-ஐ upload பண்ணி, AI generate பண்ண summary notes-ஐ பெறுவாங்க. அவங்க முதல் version upload request-க்குள்ளயே LLM-ஐ call பண்ணுச்சு. அதுக்கு 40-ல இருந்து 90 seconds ஆச்சு, phones timeout ஆச்சு, exam season-ல LLM provider rate-limit பண்ணும்போது uploads வெறுமனே fail ஆச்சு.
+Isha, Pune-ல ஒரு learning app-க்கு AI study-notes feature-ஐ build பண்றாங்க. Students ஒரு chapter PDF-ஐ upload பண்ணி, AI generate பண்ண summary notes-ஐ வாங்குவாங்க. அவங்களோட முதல் version upload request-க்குள்ளயே LLM-ஐ call பண்ணுச்சு. அதுக்கு 40 முதல் 90 seconds ஆச்சு, phones timeout ஆச்சு, exam season-ல LLM provider rate-limit பண்ணும்போது uploads அப்படியே fail ஆச்சு. கீழ இருக்குற numbers அவங்க system-ஐ எப்படி size பண்ணாங்கன்னு காட்ட ஒரு உதாரணம், அளவீடுகள் இல்ல.
 
-அவங்க அதை ஒரு queue சுத்தி redesign பண்ணாங்க:
+அவங்க ஒரு queue சுத்தி அதை மறுபடி design பண்ணாங்க:
 
-1. Upload endpoint PDF-ஐ object storage-ல store பண்ணி, status `queued` இருக்குற ஒரு `notes_job` row-ஐ உருவாக்கி, job ID-ஓட ஒரு message-ஐ publish பண்ணி, ஒரு second-குள்ள திருப்பிடும். App "உங்க notes தயாராகிட்டு இருக்கு"ன்னு காட்டும்.
-2. Workers queue-ல இருந்து jobs-ஐ எடுத்து, text-ஐ extract பண்ணி, LLM-ஐ call பண்ணி, notes-ஐ save பண்ணி, status-ஐ `done`-ஆ set பண்ணும். App ஒரு status endpoint-ஐ poll பண்ணும் அல்லது ஒரு push notification பெறும்.
-3. Rate limit-ஐ தொட்ட LLM calls exponential backoff-உம் jitter-உம் வச்சு retry ஆகும். Worker concurrency cap பண்ணப்பட்டிருக்கு, அதனால team provider quota-வை ஒருபோதும் தாண்டாது.
-4. Workers idempotent: LLM-ஐ call பண்றதுக்கு முன்னாடி, அந்த job-க்கு ஏற்கனவே notes இருக்கான்னு worker check பண்ணும். Save பண்ணதுக்கு அப்புறம், message-ஐ confirm பண்றதுக்கு முன்னாடி crash ஆனாலும், இனி ரெண்டாவது, காசு செலவாகுற LLM call வராது.
-5. அஞ்சு தடவை fail ஆகுற jobs, உதாரணம் text இல்லாத scanned PDFs, dead-letter queue-க்கு போகும்; student-க்கு text-based PDF-ஐ upload பண்ண சொல்ற தெளிவான message தெரியும்.
+1. **Safe-ஆ publish பண்ணுங்க.** ஒரு database transaction-ல, upload endpoint `queued` status-ஓட ஒரு `notes_job` row-வையும் ஒரு outbox row-வையும் உருவாக்கும். ஒரு second-க்குள்ள job ID-ஐ திருப்பும், app "உங்க notes தயாராகிக்கிட்டிருக்கு"ன்னு காட்டும். ஒரு relay outbox row-வை queue-க்கு publish பண்ணும்.
+2. **போதுமான நேரம் lease பண்ணுங்க.** மிக மெதுவான சாதாரண job சுமார் 90 seconds எடுக்கும், அதனால visibility timeout-ஐ 5 நிமிஷமா வச்சு, ஒரு call ஓடும்போது workers அதை ஒவ்வொரு நிமிஷமும் நீட்டும். 30-seconds default-ஆ இருந்தா பெரும்பாலான jobs call-ஓட நடுவுலயே ஒரு ரெண்டாவது worker-க்கு போயிருக்கும்.
+3. **Atomic-ஆ claim பண்ணுங்க.** ஒரு worker `UPDATE ... SET status = 'running' WHERE id = ? AND status = 'queued'` ஓட்டும். பூஜ்யம் rows மாறினா வேற worker அதை எடுத்திருக்கு, அதனால அது ack பண்ணிட்டு நிக்கும். LLM call-க்கு அப்புறம், notes-ஐ save பண்ணி `done`-ஐ ஒரே transaction-ல set பண்ணி, அப்புறம் ack பண்ணும். 10 நிமிஷத்துக்கு மேல `running`-ல மாட்டிக்கிட்ட jobs-ஐ ஒரு sweeper `queued`-க்கு reset பண்ணி மறுபடி publish பண்ணும்.
+4. **Rate limit-ஐ மதிங்க.** அவங்க plan நிமிஷத்துக்கு 150 requests allow பண்றதா வச்சுக்குவோம். Calls சராசரியா 60 seconds எடுக்குறதால, concurrency-ஐ சுமார் 150-ல cap பண்ணாங்க. ஒரு rate-limit error வந்தா worker job-ஐ திரும்ப `queued`-க்கு set பண்ணும், retry exponential backoff, jitter-ஓட காத்திருந்து, `retry-after`-ஐ மதிக்கும்.
+5. **தெளிவா fail ஆகுங்க.** Text இல்லாத scanned PDFs முதல் try-லயே fail ஆகி, retries இல்லாம நேரா dead-letter queue-க்கு போகும். Student-க்கு ஒரு text-based PDF-ஐ try பண்ணச் சொல்ற ஒரு message தெரியும்.
+6. **அவசரத்தையும் bulk-ஐயும் பிரிங்க.** ஒரு prompt மாத்தத்துக்கு அப்புறம் team முழு library-க்கும் notes-ஐ மறுபடி generate பண்ணும்போது, அந்த jobs live queue-ல students-ஓட போட்டி போடாம, batch discount-ஓட ஒரு provider batch API-க்கு போகும்.
 
-அடுத்த exam rush-ல uploads சாதாரணத்தை விட பத்து மடங்கு உயர்ந்துச்சு. Queue சில ஆயிரம் jobs வரை வளர்ந்து இருபது நிமிஷத்துல காலியாச்சு; எந்த request-உம் timeout ஆகல, concurrency cap பண்ணப்பட்டிருந்ததால மாசாந்திர LLM bill budget-க்குள்ளயே இருந்துச்சு.
+அடுத்த exam rush-ல, uploads சாதாரணத்தை விட பத்து மடங்கு ஏறி, queue சுமார் 3,000 jobs வரை வளர்ந்துச்சு. நிமிஷத்துக்கு 150 jobs-ல அது சுமார் இருபது நிமிஷத்துல காலியாச்சு, எந்த request-உம் timeout ஆகல, concurrency cap பண்ணப்பட்டிருந்ததால provider-ஓட rate limit-ஐ ஒருபோதும் தாண்டல. அந்த நாளோட bill அதிகமா இருந்துச்சு, ஏன்னா அந்த ஒவ்வொரு job-உம் இன்னும் ஓடுச்சு; இந்த design சேமிச்சது, பழைய timeout உண்டாக்கியிருக்கும் duplicate calls-ஐ. செலவை predictable-ஆ வச்சுக்க, அவங்க முதல்ல bulk queue-ஐ pause பண்ற ஒரு daily spend cap சேர்த்தாங்க.
 
-## பொதுவா பண்ற தப்புகள்
+## பொதுவான தவறுகள்
 
-**Request-குள்ளயே மெதுவான வேலை பண்றது.** Users காத்திருப்பாங்க, requests timeout ஆகும், பொறுமையில்லாத users-ஓட retries load-ஐ ரெட்டிப்பாக்கும். Queue-ல போட்டு சீக்கிரம் பதில் சொல்லுங்க.
+**Request-லயே மெதுவான வேலையை பண்றது.** Users காத்திருப்பாங்க, requests timeout ஆகும், பொறுமை இல்லாத users-ஓட retries load-ஐ ரெண்டு மடங்கு ஆக்கும். Queue பண்ணி, வேகமா respond பண்ணுங்க.
 
-**Exactly-once processing-ன்னு நினைக்கிறது.** பெரும்பாலான queues at least once deliver பண்ணும். Idempotent consumers இல்லன்னா duplicate SMS, emails, charges அனுப்புவீங்க.
+**Exactly-once processing இருக்குன்னு நினைக்கிறது.** பெரும்பாலான queues at least once deliver பண்ணும். Idempotent consumers இல்லன்னா duplicate SMS, emails அல்லது charges போகும்.
 
-**Backoff இல்லாம என்றென்றைக்கும் retry பண்றது.** உடனுக்குடன் முடிவில்லாத retries திணறிக்கிட்டு இருக்குற service-ஐ அடிக்கும். Exponential backoff, ஒரு retry limit, ஒரு dead-letter queue use பண்ணுங்க.
+**Job-ஐ விட குறைவான visibility timeout.** 30-seconds timeout-ல 60-seconds LLM call கிட்டத்தட்ட ஒவ்வொரு தடவையும் ரெண்டு தடவை deliver ஆகும். Timeout-ஐ p99-ஐ விட அதிகமா வைங்க, இல்லன்னா வேலை செய்யும்போது நீட்டுங்க.
 
-**Visibility இல்லாம இருக்கிறது.** சத்தமில்லாம வளருற queue-னா, users சத்தமில்லாம காத்திருக்காங்கன்னு அர்த்தம். Queue length-ஐயும் job age-ஐயும் monitor பண்ணி, அவற்றுக்கு alert வையுங்க.
+**Atomic claim-க்கு பதிலா check-then-act.** "முடியலன்னா பண்ணு" ரெண்டு workers-ஐயும் check-ஐ தாண்ட விடும். ஒரு conditional update அல்லது ஒரு unique key வச்சு claim பண்ணுங்க.
 
-**கொஞ்சம் jobs-க்கு Kafka use பண்றது.** இது சக்தி வாய்ந்தது, ஆனா ஓட்ட கனமானது. பெரும்பாலான background work-க்கு ஒரு managed task queue போதும்.
+**Save பண்றதையும் publish பண்றதையும் ரெண்டு தனி steps-ஆ பண்றது.** Publish fail ஆனா, job நிரந்தரமா மாட்டிக்கும். Outbox அல்லது sweeper use பண்ணுங்க.
 
-**ரொம்ப சீக்கிரம் acknowledge பண்ணி வேலையை இழக்கிறது.** வேலை பாதுகாப்பா முடிஞ்சதுக்கு அப்புறம் மட்டும் message-ஐ confirm பண்ணுங்க, இல்லன்னா ஒரு crash அதை இழக்கும்.
+**Backoff, jitter இல்லாம retry பண்றது.** ஒரே நேரத்துல உடனுக்குடன் பண்ற retries திணறிக்கிட்டிருக்குற service-ஐ சுத்தியலால அடிக்கும். Back off பண்ணுங்க, randomise பண்ணுங்க, attempts-ஐ cap பண்ணுங்க, மீதியை dead-letter பண்ணுங்க.
 
-## Practice பண்ணுங்க
+**Concurrency cap செலவை கட்டுப்படுத்தும்னு நினைக்கிறது.** அது வேகத்தையும் rate limits-ஐயும் கட்டுப்படுத்தும். Calls குறைஞ்சா, calls மலிவானா, அல்லது spend cap இருந்தா மட்டும்தான் செலவு குறையும்.
 
-1. Watch & learn panel-ல இருக்குற Kafka fundamentals, getting started video lessons-ஐ பாருங்க.
-2. மேல இருக்குற exercise-ஐ பண்ணுங்க.
-3. Project check-ஐ பண்ணுங்க: ஒரு status endpoint-ஓடயும் ஒரு idempotent worker-ஓடயும் queue-ல ஓடுற certificate generator.
-4. நீங்க use பண்ற apps-ல background-ல ஓடுதுன்னு தெளிவா தெரியுற ரெண்டு features-ஐ கண்டுபிடிச்சு, அவற்றுக்கு பின்னாடி இருக்குற queue-ஐ வரைங்க.
+**Queue நீளத்தை மட்டும் பாக்கறது.** மிகப் பழைய message-ஓட வயசுக்கும் DLQ depth-க்கும் alert வைங்க, இல்லன்னா மாட்டிக்கிட்ட jobs கவனிக்கப்படாது.
+
+**கொஞ்சம் jobs-க்கு Kafka use பண்றது.** அது சக்திவாய்ந்தது, ஆனா ஓட்ட கனமானது. பெரும்பாலான background வேலைக்கு ஒரு managed task queue போதும்.
+
+**ரொம்ப சீக்கிரம் acknowledge பண்றது.** வேலை safe-ஆ save ஆன பிறகு மட்டும்தான் ack பண்ணுங்க, இல்லன்னா ஒரு crash அதை இழக்க வைக்கும்.
+
+## Practice
+
+1. Watch & learn panel-ல Kafka fundamentals, getting started பத்தின video lessons-ஐ பாருங்க.
+2. Browser simulation-ஐ ஓட்டுங்க, அப்புறம் `CRASH_RATE`, `FAIL_RATE`, `IDEMPOTENT`-ஐ மாத்தி, ஒவ்வொரு மாத்தமும் output-ல என்ன செஞ்சதுன்னு விளக்குங்க.
+3. மேல இருக்குற exercise-ஐ பண்ணுங்க.
+4. Project check பண்ணுங்க: ஒரு status endpoint, ஒரு idempotent worker உள்ள queued certificate generator. ஒரு atomic claim சேருங்க, ஒரே job-ல ரெண்டு workers-ஐ ஓட்டி test பண்ணுங்க.
+5. நீங்க use பண்ற apps-ல background-ல ஓடுதுன்னு தெளிவா தெரியுற ரெண்டு features-ஐ கண்டுபிடிச்சு, அதுக்கு பின்னாடி இருக்குற queue-ஐ வரைங்க: நீங்க வைக்கும் visibility timeout, idempotency key, சேர்க்கும் alert.
