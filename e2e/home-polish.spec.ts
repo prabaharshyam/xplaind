@@ -160,3 +160,14 @@ test("the proof band shows what is inside as four cards and the market as one pa
   const lists = (await new AxeBuilder({ page }).withRules(["definition-list", "dlitem"]).analyze()).violations;
   expect(lists).toEqual([]);
 });
+
+test("every review card in the row is the same height, and the counts sit outside the dark band (HD-2)", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.getByRole("list", { name: "Testimonials, scroll sideways" }).locator("figure");
+  await expect(cards.first()).toBeVisible();
+  const heights = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(new Set(heights).size).toBe(1);
+  // The reviews are the dark band; "What is inside, today" is its own section on the light page.
+  await expect(page.locator('section[data-theme="dark"]').locator("#voices-heading")).toHaveCount(1);
+  await expect(page.locator('section[data-theme="dark"]').locator("#trust-heading")).toHaveCount(0);
+});

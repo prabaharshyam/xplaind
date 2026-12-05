@@ -95,7 +95,6 @@ const FAQ = [
 export default function Home() {
   const testimonials = getTestimonials();
   // Under "What early learners say" these are h3s; without testimonials they head the section themselves.
-  const Sub = testimonials.length ? "h3" : "h2";
   const paths = getPaths().map(pathView);
   const stops = getStops();
   const interview = getInterviewViews();
@@ -320,25 +319,25 @@ export default function Home() {
       {/* LT-2: lessons in the learner's own language, shown with real samples. */}
       <LanguagesSection />
 
-      {/* HM-7: the proof in one place: learners in their own words (SO-1), what is inside, counted, and the
-          market behind the promise, each figure sourced and dated (JB-4, moved here from the hero).
-          UX-16: one band, so the long page has a rhythm and the proof reads as one block. HD-1 (2026-12-05): the page's one deep
-          band, dark in both themes (data-theme="dark" on the section turns on its dark styles), for contrast and rhythm. */}
-      <section aria-labelledby={testimonials.length ? "voices-heading" : "trust-heading"} data-theme="dark" className="bg-brand-950 py-14 text-white md:py-32">
-        <div className="mx-auto max-w-page px-4 md:px-6">
-          {testimonials.length > 0 && (
-            <>
-              <h2 id="voices-heading" data-words className="max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
-                <Words text="What early learners say" />
-              </h2>
-              <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-700 dark:text-brand-100">Freshers, founders and working professionals who tried Xplaind first.</p>
-              <Testimonials items={testimonials} />
-            </>
-          )}
-          <div className="mt-12 grid gap-10 md:mt-24 md:gap-14">
-            <InsideToday stats={stats} heading={Sub} />
-            <WhyNow stats={market.stats} checked={checked} heading={Sub} />
+      {/* HM-7: the proof: learners in their own words (SO-1), what is inside, counted, and the market behind the promise,
+          each figure sourced and dated (JB-4). HD-1 (2026-12-05): the page's one deep band, dark in both themes
+          (data-theme="dark" on the section turns on its dark styles). HD-2 (2026-12-05, owner: the reviews and the counts
+          on one green looked like one block): the reviews keep the dark band; the counts and the market sit on the light page. */}
+      {testimonials.length > 0 && (
+        <section aria-labelledby="voices-heading" data-theme="dark" className="bg-brand-950 py-14 text-white md:py-32">
+          <div className="mx-auto max-w-page px-4 md:px-6">
+            <h2 id="voices-heading" data-words className="max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+              <Words text="What early learners say" />
+            </h2>
+            <p className="mt-3 max-w-2xl text-lg leading-8 text-brand-100">Freshers, founders and working professionals who tried Xplaind first.</p>
+            <Testimonials items={testimonials} />
           </div>
+        </section>
+      )}
+      <section aria-labelledby="trust-heading" className="py-14 md:py-32">
+        <div className="mx-auto grid max-w-page gap-10 px-4 md:gap-16 md:px-6">
+          <InsideToday stats={stats} heading="h2" />
+          <WhyNow stats={market.stats} checked={checked} heading="h2" />
         </div>
       </section>
 

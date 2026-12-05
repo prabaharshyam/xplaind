@@ -23,10 +23,10 @@ const INSIDE: { icon: IconName; tone: Tone }[] = [
 export function InsideToday({ stats, heading: H }: { stats: Figure[]; heading: Heading }) {
   return (
     <div>
-      <H id="trust-heading" className="font-display text-2xl font-semibold tracking-tight md:text-3xl">
+      <H id="trust-heading" className="font-display text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
         What is inside, today
       </H>
-      <p className="mt-2 max-w-xl leading-7 text-zinc-700 dark:text-brand-100">No paid rankings, no ads. Every course is picked on merit.</p>
+      <p className="mt-3 max-w-xl text-lg leading-8 text-zinc-800 dark:text-brand-100">No paid rankings, no ads. Every course is picked on merit.</p>
       <dl className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         {stats.map((m, i) => {
           const s = INSIDE[i % INSIDE.length];
