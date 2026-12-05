@@ -146,7 +146,7 @@ test("LT-1: a translated lesson has its own page, its language set, and a switch
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
   await page.goto("/stop/what-is-ai/ta");
   await expect(page.locator("main")).toHaveAttribute("lang", "ta");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("மூணும்");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("என்னன்னு தெரிஞ்சுக்கலாம்");
   await page.goto("/stop/what-is-ai/hi");
   await expect(page.locator("main")).toHaveAttribute("lang", "hi");
   await expect(page.getByRole("heading", { level: 2, name: "सीधा जवाब" })).toBeVisible();
@@ -154,7 +154,7 @@ test("LT-1: a translated lesson has its own page, its language set, and a switch
   // Tanglish and Hinglish: the same lesson in English letters.
   await page.goto("/stop/what-is-ai/tanglish");
   await expect(page.locator("main")).toHaveAttribute("lang", "ta-Latn");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("moonum enna-nu");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("ennannu therinjukkalaam");
   await page.goto("/stop/what-is-ai/hinglish");
   await expect(page.getByRole("heading", { level: 2, name: "Seedha jawab" })).toBeVisible();
 });
