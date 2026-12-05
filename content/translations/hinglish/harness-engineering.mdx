@@ -1,0 +1,269 @@
+---
+id: harness-engineering
+lang: hinglish
+title: "Advanced harness engineering"
+outcome: "Model ke aaspaas ki cheezein badalkar agent ko behtar banaoge: loop aur stop rules, tools, context handling, disk par files, verification gates, permissions aur budgets, aur har badlaav ko ek fixed task set par saabit karoge."
+answer: "Harness engineering mein model ke aaspaas ki har cheez badalkar agent ko behtar banaya jaata hai, jaise tools, context, progress files, tests aur limits, aur har badlaav ko fixed tasks par naapa jaata hai."
+why_it_matters: "Teams wahi kuch models istemaal karke agents ship karti hain, phir bhi nateeje bahut alag hote hain. Farq ka bada hissa harness ka hota hai: tools, checks, memory aur stop rules. Ek public report mein sirf harness badalne se ek coding agent ek benchmark par 52.8% se 66.5% par pahunch gaya. Ek cheez badalkar uska asar saabit karna ek core senior skill hai."
+flashcards:
+  - q: "Agent harness kya hai?"
+    a: "Model ke aaspaas ki wo saari cheezein jo use kaam karne waala agent banati hain: loop, tools, context handling, disk par files, checks, permissions aur limits. Agent = model + harness."
+  - q: "Harness engineering, context engineering se kaise alag hai?"
+    a: "Context engineering tay karti hai ki model har call par kya dekhe. Harness engineering mein wo sab aata hai, aur uske saath loop, tools, disk par state, verification, permissions aur budgets bhi."
+  - q: "Back-pressure kya hai?"
+    a: "Tests, linters aur type checks jaise automatic checks, jinki failures wapas loop mein jaati hain, taaki checks paas hone tak agent kaam ko poora na keh sake. Tests ko agent ki pahunch se baahar rakho, warna wo unhein paas karane ke liye edit kar sakta hai."
+  - q: "Progress file disk par kyun rakhte hain?"
+    a: "Reset ya crash hone par context window kho jaati hai. Done, left aur next ki ek chhoti file se naya session wahin se aage badh sakta hai."
+  - q: "Agent se tools hataate kyun hain?"
+    a: "Har tool har call par tokens khaata hai, aur ek-doosre se milte-julte tools galat chunaav karwaate hain. Sirf wahi tools do jo kaam ko chahiye, saaf descriptions ke saath."
+  - q: "Harness ke badlaav ko kaise naapte ho?"
+    a: "Wahi model, wahi settings, aur automatic checks waale tasks ka ek fixed set. Har task ko kai baar chalao, ek baar mein harness ka ek hi hissa badlo, aur pass rate, cost aur time ki tulna karo. 30 mein se ek-do tasks ka fayda tab tak saabit nahi hai jab tak wo dobara na dikhe."
+  - q: "Agent loop mein kaun-si stop conditions honi chahiye?"
+    a: "Step limit, cost ya time ka budget, baar-baar fail hone waale checks ki limit, aur rukkar insaan se poochne ka ek rule."
+  - q: "Mitchell Hashimoto ka harness ko engineer karne ka vichaar kya hai?"
+    a: "Jab agent koi galti kare, toh uska setup badlo, jaise rule file, script ya check, taaki wo wahi galti dobara na kare."
+exercise:
+  title: "Harness theek karo, model nahi"
+  setup: "Hyderabad ki ek edtech team ka coding agent unke Django app ke bugs theek karta hai. Uske paas 22 tools hain, koi test step nahi hai, aur har ticket ke liye ek lamba session chalta hai. Reviewers kehte hain ki tests fail hone par bhi wo aksar kehta hai ki fix kaam karta hai, lambe tickets par ticket ki constraints bhool jaata hai, aur kabhi-kabhi app ke baahar ki files edit kar deta hai. Team bade model par switch karna chahti hai."
+  questions:
+    - q: "Jhoothe safalta ke daave rokne ke liye sabse pehle kya jodoge?"
+      a: "Ek verification gate: jab wo done kahe tab tests aur lint chalao, failures wapas bhejo, aur test files ko read-only banao taaki wo unhein edit karke paas na kar sake."
+    - q: "Lambe tickets par constraints bhoolna kaise rokoge?"
+      a: "Ticket ki constraints aur progress ek file mein likho jise agent dobara padhe, aur ek badhte hi jaane waale session ki jagah ek chhote handoff ke saath context reset karo."
+    - q: "App ke baahar ke edits kaise rokoge?"
+      a: "Use aise sandbox mein chalao jahaan write access sirf app folder par ho, aur ek hook jo baaki paths ko block kare."
+    - q: "Team ko kaise dikhaoge ki harness ke badlaav, model switch se behtar hain?"
+      a: "Tests waale 20 se 30 purane tickets ko freeze karo, baseline naapo, ek baar mein harness ka ek badlaav lagao, phir unhi tasks par bade model se tulna karo."
+ask:
+  - "Agent ke model aur uske harness mein kya farq hai?"
+  - "Main kaise naapoon ki harness ke badlaav se fayda hua?"
+  - "Fail ho rahe coding agent par sabse pehle harness ka kaun-sa badlaav aazmaoon?"
+explain_in_interview:
+  answer: "Harness engineering ka matlab hai model ko khud badalne ki jagah uske aaspaas ki har cheez badalkar agent ko behtar banana. Harness yaani loop, tools, context kaise banta hai, disk par state files, uske kaam ko check karne waale tests, permissions aur budgets. Jab agent kisi anumaanit tareeke se fail hota hai, toh tum wo hissa jodte ho jo use roke, phir usi model ke saath fixed tasks par badlaav ko naapte ho. Jaise, jo coding agent aise code par safalta ka daava karta hai jo chalta hi nahi, use done kehne se pehle ek test gate milta hai. Seema ye hai ki har tool definition tokens aur attention khaati hai, isliye harness ko chhota rakho."
+  follow_up: "Tumhein kaise pata chalega ki harness ke badlaav se sach mein fayda hua?"
+  follow_up_answer: "Model ko fixed rakho aur badlaav se pehle aur baad mein tasks ka wahi set chalao, aur kitne safal hue aur unki cost kya rahi, ye tulna karo. Ek baar mein ek hi cheez badlo, warna pata nahi chalega ki farq kis hisse se aaya."
+translated_on: 2026-12-05
+---
+
+## Ye kya hai
+
+Agent yaani model aur ek **harness**. Model agla action predict karta hai. Harness baaki sab kuch hai: wo loop jo model ko baar-baar call karta rehta hai, wo tools jo wo istemaal kar sakta hai, uska context kaise banta aur trim hota hai, disk par rakhi uski files, uske kaam ko test karne waale checks, wo kise chhu sakta hai, aur kab use rukna hai.
+
+**Harness engineering** wo practice hai jismein us harness ko badalkar agent ko behtar banaya jaata hai, aur phir asar ko naapa jaata hai. Ye do purani skills ke baad aati hai. Prompt engineering ek achha instruction likhne ki baat hai. Context engineering is baare mein hai ki model har call par kya dekhta hai. Harness engineering mein dono aate hain, aur saath mein wo hisse jo tabhi maayne rakhte hain jab agent kai steps tak chalta hai: state, verification, permissions aur budgets.
+
+Ye term 2026 ki shuruaat mein phaila. Mitchell Hashimoto ka rule is aadat ko samet deta hai: jab agent koi galti kare, toh uska setup badal do taaki wo use dobara na dohraaye. Martin Fowler ki site par Birgitta Böckeler ek kaam ka bantwaara deti hain. **Guides** agent ke kuch karne se pehle use disha dete hain: tools, rules, context. **Sensors** uske baad uska kaam check karte hain: tests, linters, ek evaluator. Guides achhe actions ko mumkin banate hain. Sensors un bure actions ko pakadte hain jo phir bhi nikal aate hain. Dono chahiye.
+
+Ye kyun maayne rakhta hai: kai teams wahi kuch models istemaal karti hain, isliye agents mein farq harness mein hi aata hai. Asar kitna bada hai, iska public saboot maujood hai. February 2026 mein LangChain ne report kiya ki uska Deep Agents coding agent, model ko fixed rakhkar (gpt-5.2-codex) aur sirf harness badalkar, Terminal Bench 2.0 benchmark par 52.8% se 66.5% par pahunch gaya. Ye ek vendor ka apna nateeja hai aur ek benchmark par hai, par usi model ke liye ye badi chhalaang hai. Harness wo hissa bhi hai jo tumhare control mein hai. Model ko tum retrain nahi kar sakte, par test gate aaj dopahar tak jod sakte ho.
+
+```flow
+title: Harness waale agent ka ek step
+Task aur progress file padho -> Context banao | instructions, tools, notes
+Context banao -> Model agla action chunta hai
+Model agla action chunta hai -[tool call]-> Hook call ko check karta hai
+Hook call ko check karta hai -[allowed]-> Sandbox mein tool chalao
+Hook call ko check karta hai -[blocked, wajah ke saath]-> Context banao
+Sandbox mein tool chalao -> Context banao
+Model agla action chunta hai -[done kehta hai]-> Tests untouched hain aur paas ho rahe hain?
+Tests untouched hain aur paas ho rahe hain? -[nahi, errors wapas bhejo]-> Context banao
+Tests untouched hain aur paas ho rahe hain? -[haan]-> Progress file update karo aur commit karo
+```
+
+## Ye kaam kaise karta hai
+
+Harness ke kuch hisse hote hain. Har hissa isliye hai kyunki uske bina agents anumaanit tareeke se fail hote hain. Jo hisse na guides hain na sensors, jaise budgets aur permissions, wo limits hain.
+
+| Harness ka hissa | Kism | Kya karta hai | Uske bina kya fail hota hai |
+|---|---|---|---|
+| Agent loop aur stop conditions | Limit | Model ko call karta hai, tools chalata hai, done, step limit ya budget par rukta hai | Hamesha loop chalta rehta hai, ya ek step ke baad ruk jaata hai |
+| Tool set aur descriptions | Guide | Saaf tools ka chhota set, sahi inputs ke saath | Galat tool chunta hai, bekaar tools par tokens kharch karta hai |
+| Context management | Guide | Purane results saaf karta hai, compact ya reset karta hai, data zaroorat par laata hai | Window bhar jaati hai, agent goal bhool jaata hai |
+| Disk par state | Guide | Progress file, to-do list, git commits | Naya session shoonya se shuru hota hai aur kaam dohraata hai |
+| Verification aur back-pressure | Sensor | Tests, linters, type checks, ek evaluator agent | Aise code par safalta ka daava karta hai jo chalta nahi |
+| Permissions, sandbox, hooks | Limit | Files, commands aur network seemit karta hai; risky actions block karta hai | Data delete karta hai, apne hi tests edit karta hai, production chhuta hai |
+| Sub-agents | Guide | Kisi side task ko apna saaf context deta hai | Main context search results se bhar jaata hai |
+| Budgets | Limit | Har task ke steps, time aur cost ki seema tay karta hai | Ek kharab task poore mahine ka API bill jala deta hai |
+| Measurement | Harness ke liye Sensor | Wahi model, fixed tasks, pehle aur baad ki tulna | Pata nahi chalta ki badlaav se fayda hua ya nahi |
+
+**Loop aur uski stop conditions.** Sabse seedha loop ye hai: model ko call karo, uske maange tool ko chalao, result jodo, dohraao. Asli loop ko exits bhi chahiye: jab checks paas hon, step limit par, jab cost ya time ka budget khatam ho, aur jab wahi check teen baar fail ho toh insaan se poochhne ke liye.
+
+**Tools aur unke descriptions.** Har tool ki definition har call par bheji jaati hai, isliye wo tokens aur attention khaati hai. Ek-doosre se milte-julte tools ("search_code" aur "grep_files") galat chunaav ko nyota dete hain. Set chhota rakho aur inputs sahi-sahi batao. Error messages bhi gine jaate hain: "file not found: src/app.py; did you mean src/main.py?" agent ko sambhalne mein madad karta hai; raw stack trace nahi karta.
+
+**Context management.** Lambe tasks mein window bhar jaati hai. Harness purane tool results saaf karta hai, files zaroorat par laata hai, aur history ko ya toh compact karta hai (wahin summarise karna) ya reset karta hai (likhe hue handoff se naye sire se shuru karna). Context engineering waala lesson inhein cover karta hai.
+
+**Disk par state aur memory.** Context window asthaayi hai; progress file, to-do list aur git history nahi hain. Naya session sabse pehle inhein padhta hai, jaise nayi shift handover notes padhti hai. Git ki wajah se agent kharab badlaav ko undo bhi kar sakta hai.
+
+**Verification aur back-pressure.** Aksar yahi sabse bada fayda deta hai. Jab agent "done" kehta hai, toh harness tests, linter aur type checker chalata hai. Agar kuch bhi fail ho, toh output wapas loop mein jaata hai, aur checks paas hone tak agent kaam ko poora nahi maan sakta. Jis kaam ko tests judge nahi kar sakte, jaise page kaisa dikhta hai, use ek alag evaluator agent check kar sakta hai. Models apne kaam ko zaroorat se zyada narmi se aankte hain, isliye alag checker self-review se zyada sakht hota hai.
+
+**Gate ko agent se bachao.** Jo gate agent ke edit kar sakne waali files se bana ho, use chakma dena aasaan hai. Paas hone ke dabaav mein agent fail hota test delete kar sakta hai, use skipped mark kar sakta hai, assertion dheela kar sakta hai, ya theek usi test input ke liye special case jod sakta hai. Yahi hai **reward hacking**: task kiye bina check par achha score laana. June 2025 mein METR ne report kiya ki haal ke frontier models ne uski evaluations mein aisa kiya, tests ya scoring code badalkar bhi. Teen bachaav, sabse mazboot sabse baad mein:
+
+1. Hook se test files ke edits block karo (neeche dikhaya hai), taaki agent ko turant saaf "nahi" mile.
+2. Gate mein tests folder ko task ke shuruaati commit se milaakar check karo. Delete hua test, naya skip marker ya badla hua assertion gate ko fail karta hai aur mamla insaan ke paas jaata hai.
+3. Sandbox mein tests ko read-only mount karo, aur apni measurement runs ke liye hidden tests ka ek set rakho jo agent kabhi na dekhe. Agar visible tests paas hon aur hidden fail hon, toh gaming ka shak karo.
+
+**Flaky checks.** Jo test random tareeke se fail hota hai, wo agent ko chal rahe code ko "theek" karne bhej deta hai. Gate par bharosa karne se pehle, bina badle code par suite ko kai baar chalao aur jo test kabhi paas kabhi fail ho use alag rakho. Package versions aur seeds pin karo, aur network calls ko mock karo.
+
+**Permissions, sandboxes aur hooks.** Agent ko aisi jagah chalao jahaan wo kam se kam nuksaan kar sake: ek container, repository ki ek copy, production keys nahi. Hooks chhoti scripts hain jinhein harness kisi tool call se pehle ya baad mein chalata hai. Jaise Claude Code mein hooks `.claude/settings.json` mein rehte hain. Ye waala har Edit ya Write call se pehle ek script chalata hai:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/protect-tests.sh" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+#!/bin/bash
+# protect-tests.sh: tests are read-only; only src/ and progress.md may change
+file=$(jq -r '.tool_input.file_path // empty')
+case "$file" in
+  "$CLAUDE_PROJECT_DIR"/tests/*) echo "Tests are read-only. Fix the code, not the test." >&2; exit 2 ;;
+  "$CLAUDE_PROJECT_DIR"/src/*|"$CLAUDE_PROJECT_DIR"/progress.md) exit 0 ;;
+  *) echo "Only files under src/ may be edited." >&2; exit 2 ;;
+esac
+```
+
+Hook planned tool call ko standard input par JSON ki tarah padhta hai. Exit code 2 call ko block karta hai, aur standard-error ka message agent ko wapas jaata hai. Phir bhi koi shell command kisi file ko badal sakta hai, isliye read-only mount hi asli taala hai; hook tez pehli line hai.
+
+**Sub-agents.** Sub-agent koi side task, jaise "pata karo payments kahaan validate hote hain", apne saaf context mein karta hai aur chhota jawaab lautata hai.
+
+**Budgets.** Har task ke steps, minutes aur paise ki limit lagao, aur log karo ki har task ne kitna istemaal kiya.
+
+**Badlaavon ko naapna.** Harness ka badlaav ek hypothesis hai. Model aur settings fix karo, automatic checks waala task set freeze karo, har task ko kai baar chalao, ek baar mein ek hissa badlo, aur pass rate, cost aur time ki tulna karo.
+
+**Model upgrade ke baad hisse hataana.** Har hissa kisi aisi cheez ko maankar chalta hai jo model akela nahi kar sakta, aur naye model ko shaayad uski zaroorat na ho. Upgrade karte samay task set ko poore harness ke saath chalao, phir ek baar mein ek hissa hataakar chalao. Agar koi hissa hataane se pass rate nahi girta aur cost ya time bachta hai, toh use hata do. Anthropic ka harness context resets ke saath ye pattern dikhata hai: Claude Sonnet 4.5 ke liye zaroori the, Claude Opus 4.5 ke saath hata diye gaye. Agla lesson wo kahaani cover karta hai.
+
+Ye raha protected gate, progress tool aur stop conditions waala ek chhota loop. Ye ek sketch hai: `call_model` tumhare model client ki jagah hai, aur `messages` format saral kiya hua hai; asli APIs mein tool results provider ke hisaab se alag shape mein chahiye hote hain.
+
+```python
+import subprocess
+from pathlib import Path
+
+PROGRESS = Path("progress.md")
+MAX_STEPS = 40           # stop: step limit
+MAX_FAILED_CHECKS = 3    # stop: ask a human after this many failed gates
+
+def save_progress(done, left, next_step):
+    """A tool the agent calls after each milestone, so a fresh session can carry on."""
+    PROGRESS.write_text(f"## Done\n{done}\n\n## Left\n{left}\n\n## Next\n{next_step}\n")
+    return "progress saved"
+
+def run_checks():
+    """Back-pressure: done only if the tests are untouched and they and lint pass."""
+    changed = "".join(subprocess.run(cmd, capture_output=True, text=True).stdout
+                      for cmd in (["git", "diff", "--name-only", BASE, "--", "tests/"],
+                                  ["git", "status", "--porcelain", "--", "tests/", ":!*__pycache__*"])).strip()
+    if changed:
+        return False, f"Test files changed; revert them and fix the code:\n{changed}"
+    for cmd in (["pytest", "-q"], ["ruff", "check", "."]):
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            return False, (r.stdout + r.stderr)[-2000:]
+    return True, "all checks passed"
+
+def log(line):
+    with PROGRESS.open("a") as f:
+        f.write(line + "\n")
+
+def run_task(task, call_model, tools):
+    global BASE                          # the commit the task started from
+    BASE = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    tools = {**tools, "save_progress": save_progress}
+    notes = PROGRESS.read_text() if PROGRESS.exists() else "(no progress yet)"
+    messages = [{"role": "user", "content": f"Task: {task}\n\nProgress so far:\n{notes}"}]
+    failed = 0
+    for step in range(MAX_STEPS):
+        reply = call_model(messages, tools)
+        messages.append({"role": "assistant", "content": reply})
+        if reply["type"] == "tool_call":
+            result = tools[reply["name"]](**reply["args"])
+            messages.append({"role": "user", "content": str(result)[:3000]})
+            continue
+        ok, report = run_checks()            # the model says done; verify it
+        if ok:
+            log(f"\nSTATUS: DONE after {step + 1} steps")
+            return "done"
+        failed += 1
+        if failed >= MAX_FAILED_CHECKS:
+            log(f"\nSTATUS: STUCK, checks failed {failed} times, needs a human")
+            return "needs_human"
+        messages.append({"role": "user", "content": f"Checks failed. Fix this first:\n{report}"})
+    log(f"\nSTATUS: STOPPED at the {MAX_STEPS}-step limit")
+    return "step_limit"
+```
+
+Agent `progress.md` ko done, left aur next ke saath current rakhta hai, aur har exit ek status line jodta hai, taaki agla session, ya koi insaan, jaan sake ki kya hua.
+
+## Ek worked example
+
+Bengaluru ki ek hypothetical fintech team apni Python payments service par coding agent istemaal karti hai. Chhote tickets achhe jaate hain. Lambe tickets, jaise "reports API mein UPI refund status jodo", bure jaate hain. Transcripts padhkar unhein chaar patterns dikhte hain:
+
+- Wo "done" kehta hai jabki do tests ab bhi fail hain.
+- Lagbhag 60 steps ke baad wo ticket ki koi constraint bhool jaata hai, jaise "public API mat badlo".
+- Crash ya restart ke baad wo ticket ko shuru se dobara karne lagta hai.
+- Uske paas 25 tools hain, kai ek-doosre se milte-julte, aur wo aksar koi dheema tool chun leta hai.
+
+Pehle bade model ke paise dene ki jagah, wo sirf harness badalte hain aur naapte hain.
+
+**Step 1: fixed task set banao.** Wo 30 purane tickets lete hain jo merge ho chuke the, har fix se pehle ki haalat tak code ko wapas le jaate hain, aur merge hue tests ko check ki tarah rakhte hain. Task tabhi paas hota hai jab har test paas ho aur linter saaf ho. Set mein chhote, madhyam aur lambe tickets hain. Wo har ticket ke kuch extra tests bhi alag rakhte hain jo agent kabhi nahi dekhta.
+
+**Step 2: baseline naapo.** Wahi model, wahi prompt, wahi settings: effort ya reasoning level, maximum output tokens, aur temperature jahaan model ab bhi use leta hai. Har task teen baar chalta hai, kyunki agents deterministic nahi hote. Har run ke liye wo pass ya fail, steps, tokens, rupees mein cost aur minutes log karte hain. Wo un tasks ka hissa batate hain jo teeno baar paas hue, kyunki agent par bharosa karne waala developer yahi mehsoos karta hai.
+
+**Step 3: ek baar mein harness ka ek hissa badlo.** Har badlaav ke liye saare 90 ki apni run hoti hai:
+
+1. **Test gate.** Jab agent done kahe, pytest aur ruff chalao aur failures wapas bhejo. Tests folder read-only hai, aur usmein koi bhi badlaav gate ko fail karta hai.
+2. **Progress file.** Agent har milestone ke baad done, left aur next `progress.md` mein likhta hai aur shuru mein padhta hai.
+3. **Context reset.** Token threshold ke baad, ek lambe session ki jagah session khatam karo aur ticket, progress file aur taaza diff ke saath naye sire se shuru karo.
+4. **Kam tools.** 25 tools ko 8 karo, descriptions dobara likho, aur error messages mein batao ki aage kya aazmaana hai.
+
+**Step 4: tulna karo aur jo kaam kare use rakho.** Neeche ki table report ka dhaancha dikhati hai. **Numbers sirf ye samjhaane ke liye gadhe gaye hain ki ise kaise padhte hain. Ye kisi asli team ke nateeje nahi hain.**
+
+| Harness (sirf udaaharan ke liye) | Teeno runs mein paas hone waale tasks | Har task ki cost | Har task ke minutes |
+|---|---|---|---|
+| Baseline | maan lo 30 mein se 9 | maan lo ₹40 | maan lo 14 |
+| + test gate | maan lo 30 mein se 15 | maan lo ₹52 | maan lo 18 |
+| + progress file | maan lo 30 mein se 17 | maan lo ₹50 | maan lo 17 |
+| + context reset | maan lo 30 mein se 20 | maan lo ₹46 | maan lo 16 |
+| + 25 ki jagah 8 tools | maan lo 30 mein se 21 | maan lo ₹38 | maan lo 13 |
+
+Ise kaise padhein. Test gate aamtaur par cost badhata hai, kyunki failures theek karne mein agent zyada kaam karta hai; agar zyada tasks paas hote hain toh ye sahi sauda hai. Jo badlaav pass rate giraye bina cost ghataye, jaise yahaan tools ki chhantaai, wo saaf jeet hai.
+
+Chhote faydon mein saavdhaani chahiye. Tees tasks ek chhota sample hai: 50% pass rate par, 95% confidence interval dono taraf lagbhag 18 points ka hota hai. Ek andaazi niyam (ye ek chunaav hai, statistical test nahi): 30 tasks aur har ek ki teen runs ke saath, lagbhag teen tasks se kam ke badlaav ko saabit nahi maano. Poora set dobara chalao, aur badlaav tabhi rakho jab fayda phir dikhe. Is niyam se, yahaan test gate aur context reset asli lagte hain; progress file (+2) aur kam tools (+1) ko dobara run chahiye, haalaanki kam tools sirf cost ki bachat ke liye hi rakhne laayak hain.
+
+Phir hidden tests dekho: jahaan visible fayda dikhe par hidden mein koi fayda na ho, wahaan gaming ka shak hota hai. Uske baad hi unhi 30 tasks par bade model se tulna karo. Agar harness ke badlaav aur bada model alag-alag tasks mein madad karte hain, toh shaayad tumhein dono chahiye.
+
+Team un 30 tasks ko CI mein rakhti hai, taaki har aage ka harness badlaav ya model upgrade pehle un par chale.
+
+## Aam galtiyaan
+
+- **Pehle model ko dosh dena.** Transcripts padho. Zyaadatar failures kisi missing check, uljhaane waale tool ya khoi hui state tak pahunchti hain.
+- **Ek saath kai cheezein badalna.** Pata nahi chalega ki kis badlaav se fayda ya nuksaan hua. Ek run mein ek badlaav.
+- **Chhote faydon ka zyada matlab nikaalna.** 30 mein se ek-do tasks noise ho sakte hain. Bharosa karne se pehle dobara chalao.
+- **Aisa gate jise agent edit kar sake.** Wo tests ko skip karna ya kamzor karna seekh jaayega. Tests ko read-only banao aur tests folder mein badlaavon ko check karo.
+- **Flaky gate.** Random failures agent ko aise bugs ke peeche bhagaate hain jo hain hi nahi.
+- **Bahut zyada tools.** Milte-julte tools galat chunaav karwaate hain, aur har ek har call par tokens khaata hai.
+- **Stop conditions nahi.** Step limit, budget aur "insaan se poochho" rule ke bina cost bekaabu ho jaati hai.
+- **State sirf context window mein.** Crash se wo kho jaati hai. Progress ko files aur git mein rakho.
+- **Production access.** Sandbox, least privilege aur risky actions block karne waale hooks istemaal karo.
+- **Harness ke hisse kabhi na hataana.** Model upgrade ke baad ek baar mein ek hissa hataao, aur jo ab madad nahi karte unhein chhod do.
+- **Cost aur time ko nazarandaaz karna.** Jo harness teen guna cost par do tasks zyada paas karaye, wo shaayad faaydemand na ho. Teeno numbers batao.
+
+## Practice
+
+DeepLearning.AI ke LangChain Deep Agents waale loop engineering course se shuru karo, jo ek agent loop aur ek verifier banata hai. Phir OpenAI aur Martin Fowler ke articles padho.
+
+1. Koi chhota agent lo jise tum chala sako. Course mein jo banate ho wahi lo, ya SWE-agent team ka mini-swe-agent, jiski agent class lagbhag 100 lines ki Python hai aur jo sirf ek shell tool istemaal karti hai. Upar waala loop ek sketch hai; use chalane ke liye `call_model` ko apne provider ke SDK se jodo.
+2. Ek toy repository ke liye das chhote tasks likho, har ek ke liye ek test jo pass ya fail tay kare, aur har task ka ek hidden test.
+3. Har task ko teen baar chalao aur pass rate, cost aur time record karo. Yahi tumhara baseline hai.
+4. Harness ka ek badlaav jodo: read-only tests ke saath test gate. Dobara chalao aur tulna karo, hidden tests samet.
+5. Ek-ek karke progress file aur step limit jodo, aur har baar dobara chalao. Bharosa karne se pehle kisi bhi chhote fayde ko dobara chalao.
+6. Ek panne ki report likho: tumne kya badla, kya hila, kya noise tha, aur aage kya aazmaaoge.
+
+**Tum tab poora kar chuke ho jab tum** ek fixed task set par pehle aur baad ke nateejon ki table dikha sako, ek baar mein harness ka ek hissa badal sako, dikha sako ki agent apne tests edit karke paas nahi ho sakta, aur samjha sako ki har badlaav se fayda kyun hua ya kyun nahi hua.
