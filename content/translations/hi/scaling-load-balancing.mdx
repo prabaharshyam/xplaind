@@ -15,7 +15,7 @@ flashcards:
   - q: "Scale-out system में session data कहाँ रखना चाहिए?"
     a: "किसी shared store में, जैसे Redis या database, या एक signed token में जो client हर request के साथ भेजता है।"
   - q: "Health check क्या है?"
-    a: "एक नियमित request जो load balancer हर server को भेजता है। जो servers fail हों, उन्हें तब तक traffic नहीं मिलता जब तक वो ठीक न हो जाएँ।"
+    a: "एक नियमित request जो load balancer हर server को भेजता है; जो servers fail हों, उन्हें traffic मिलना बंद हो जाता है। Routing वाला check shallow रखो, ताकि shared database की एक छोटी गड़बड़ी हर server को एक साथ न हटा दे।"
   - q: "Round robin क्या है?"
     a: "Load-balancing का एक rule, जो हर नई request को बारी-बारी अगले server को भेजता है।"
   - q: "Autoscaling क्या है?"
@@ -25,13 +25,13 @@ exercise:
   setup: "एक state board की results website normal दिन में 2 लाख students को serve करती है। Result वाले दिन पहले घंटे में 40 लाख students कोशिश करते हैं। एक app server लगभग 500 requests per second संभालता है।"
   questions:
     - q: "अगर उस घंटे में हर student 5 requests करे, तो औसत load requests per second में कितना है?"
-      a: "40 लाख × 5 = 3,600 seconds में 2 करोड़ requests: लगभग 5,500 per second।"
+      a: "40 लाख × 5 = 2 करोड़ requests, 3,600 seconds में: लगभग 5,556 per second।"
     - q: "उस औसत के लिए कितने app servers चाहिए, और ज़्यादा की planning क्यों करें?"
-      a: "लगभग 11। उसका 2 से 3 गुना plan करो, क्योंकि शुरुआती मिनट घंटे के औसत से कहीं ज़्यादा busy होते हैं, और किसी server के fail होने पर भी बचना है।"
+      a: "12, क्योंकि 5,556 ÷ 500 = 11.1 है (यानी 5,556 को 500 से भाग देने पर 11.1 आता है) और उसे ऊपर की तरफ़ round करते हो। उसका 2 से 3 गुना plan करो: शुरुआती मिनट घंटे के औसत से कहीं ज़्यादा busy होते हैं, और कोई server fail भी हो सकता है।"
     - q: "मौजूदा app हर student का login session server की memory में रखता है। Servers जोड़ने पर क्या टूटता है?"
       a: "Student की अगली request किसी दूसरे server पर जा सकती है जिसे session पता नहीं, तो वो logout हो जाते हैं। Sessions को Redis में ले जाओ या tokens use करो।"
     - q: "Results publish होने के बाद कभी नहीं बदलते। और क्या load घटाएगा?"
-      a: "हर result को cache करो और static pages CDN से serve करो, ताकि ज़्यादातर requests app servers तक पहुँचें ही नहीं।"
+      a: "हर result को cache करो और CDN से serve करो, ताकि ज़्यादातर requests app servers तक पहुँचें ही नहीं। हर student पर rate limit लगाने से refresh storms भी रुकते हैं।"
 ask:
   - "Vertical scaling कब बेहतर चुनाव है?"
   - "Sticky sessions कैसे काम करते हैं और इनसे क्यों बचें?"
@@ -40,7 +40,7 @@ explain_in_interview:
   answer: "Scaling वो है कि system ज़्यादा काम कैसे handle करता है। Vertical scaling एक machine को बड़ा करता है, जिसमें code changes नहीं चाहिए, पर उसकी एक ceiling है, top के पास महँगा होता है और single point of failure है। Horizontal scaling एक load balancer के पीछे और machines जोड़ता है, जो round robin या least connections जैसे rules और health checks से हर request को एक healthy server पर भेजता है। जैसे, एक shopping site carts को server memory की जगह Redis में रखती है, ताकि कोई भी server किसी भी user को serve कर सके। Key condition ये है कि app servers stateless होने चाहिए; अगर वो state रखते हैं, तो users एक server से बँध जाते हैं और restarts पर data खो देते हैं।"
   follow_up: "Server state के fix के तौर पर sticky sessions से क्यों बचना चाहिए?"
   follow_up_answer: "Sticky sessions हर user को एक server से बाँध देते हैं, इसलिए load असमान फैलता है और restart या crash उस user का state खो देता है। Sessions और carts को Redis या database में ले जाना, identity को signed token में रखकर, किसी भी server को कोई भी request handle करने देता है।"
-translated_on: 2026-11-14
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
@@ -50,6 +50,8 @@ translated_on: 2026-11-14
 **Vertical scaling** (scaling up) एक machine को बड़ा करती है: ज़्यादा CPU cores, ज़्यादा memory, तेज़ disks। इसमें code नहीं बदलना पड़ता, इसीलिए ये अक्सर पहला कदम होता है। पर एक machine कितनी भी बड़ी हो, उसकी एक सीमा होती है, ऊपर पहुँचते-पहुँचते दाम तेज़ी से बढ़ता है, और वो एक machine fail हो जाए तो सब रुक जाता है।
 
 **Horizontal scaling** (scaling out) और machines जोड़ती है जो काम बाँट लेती हैं। ये बहुत आगे तक बढ़ सकती है और किसी भी एक machine के जाने से बच जाती है। इसके लिए दो चीज़ें चाहिए: requests बाँटने के लिए सामने एक **load balancer**, और ऐसे app servers जो **stateless** हों, ताकि कोई भी server कोई भी request संभाल सके।
+
+Vertical scaling गलत नहीं है। एक अच्छे size का अकेला database server, या 200 staff का इस्तेमाल किया जाने वाला internal tool, अक्सर scale up करना ही सबसे अच्छा रहता है: ये ज़्यादा आसान है और इसमें चलने वाले हिस्से कम होते हैं। एक अच्छा default ये है कि stateless app tier को scale out करो और database को तब तक scale up करो जब तक वो तरीका काम करना बंद न कर दे।
 
 ```flow
 title: Vertical: एक बड़ा server, जिसकी सीमा है और जो single point of failure है
@@ -69,26 +71,73 @@ app3 -> Shared state
 
 ## ये काम कैसे करता है
 
-**Statelessness.** अगर app server 1 किसी user की shopping cart अपनी memory में रखता है, तो user की अगली request को भी server 1 पर ही जाना पड़ेगा। इससे users servers से बँध जाते हैं और server restart होने पर carts खो जाती हैं। इसकी जगह shared state को app servers के बाहर रखो। Carts और sessions को Redis या database में रखो और files को object storage में। Identity को एक signed token में रखो, जैसे JWT, जो client हर बार भेजता है। तब servers आपस में बदले जा सकते हैं।
+### Statelessness
 
-**Load balancers** सारा incoming traffic लेते हैं और हर request को किसी healthy server को भेज देते हैं। आम rules:
+अगर app server 1 किसी user की shopping cart अपनी memory में रखता है, तो user की अगली request को भी server 1 पर ही जाना पड़ेगा। इससे users servers से बँध जाते हैं और server restart होने पर carts खो जाती हैं। इसकी जगह shared state को app servers के बाहर रखो। Carts और sessions को Redis या database में रखो, और files को object storage में। Identity को एक signed token में रखो, जैसे JWT, जो client हर बार भेजता है। तब servers आपस में बदले जा सकते हैं: आप उनमें से किसी को भी add, remove या restart कर सकते हो।
+
+### Load balancers और routing rules
+
+Load balancer सारा incoming traffic लेता है और हर request को किसी healthy server को भेज देता है। आम rules:
 
 | Rule | कैसे चुनता है | कब अच्छा है |
 |---|---|---|
-| Round robin | बारी-बारी अगला server | servers एक जैसे हों और requests भी मिलती-जुलती |
-| Least connections | जिस server पर सबसे कम open requests हों | कुछ requests धीमी हों, जैसे file uploads |
-| Weighted | बड़े servers को ज़्यादा traffic | servers के size अलग हों |
-| User या IP का hash | एक ही user हमेशा एक ही server पर | cache locality चाहिए; state के सहारे की तरह use करने से बचो |
+| Round robin | बारी-बारी अगला server | servers एक जैसे हों और requests छोटी और मिलती-जुलती हों |
+| Least connections | जिस server पर सबसे कम open requests हों | request times में बहुत फ़र्क हो, जैसे uploads या LLM calls |
+| Weighted | बड़े servers को बड़ा हिस्सा | servers के size अलग हों |
+| User या IP का hash | एक ही user हमेशा उसी server पर | cache locality चाहिए; state के सहारे की तरह कभी नहीं |
 
-Load balancers **health checks** भेजते हैं, जैसे हर कुछ seconds में `/health` पर एक request। जो server fail हो, उसे rotation से हटा दिया जाता है जब तक वो ठीक न हो, इसलिए एक crash outage नहीं बनता। **Layer 4** balancer network address और port से route करता है और बहुत तेज़ होता है। **Layer 7** balancer HTTP समझता है, इसलिए वो `/api` और `/images` को अलग services पर भेज सकता है और HTTPS संभाल सकता है। Cloud में आप आम तौर पर managed balancer use करते हो, जैसे AWS Application Load Balancer या Google Cloud Load Balancing; nginx और HAProxy खुद चलाने वाले popular options हैं।
+**Layer 4** balancer network address और port से route करता है और बहुत तेज़ होता है। **Layer 7** balancer HTTP समझता है, इसलिए वो `/api` और `/images` को अलग services पर भेज सकता है और HTTPS संभाल सकता है। Cloud में आप आमतौर पर managed balancer use करते हो, जैसे AWS Application Load Balancer या Google Cloud Load Balancing; nginx और HAProxy खुद चलाने वाले popular options हैं।
 
-**Autoscaling** तब servers जोड़ती है जब कोई metric, जैसे CPU 60% से ऊपर या requests per second, ऊँचा बना रहे, और जब वो गिरे तो servers हटा देती है। ये शांत दिनों में पैसा बचाती है और busy दिनों में आपको बचाती है। पर नए servers को चालू होने में एक-दो मिनट लगते हैं, इसलिए जिन spikes का पहले से पता हो, जैसे आधी रात की sale, उनके लिए पहले से scale up करो।
+Balancer के ऊपर **DNS** भी एक मोटे तरह की balancing कर सकता है। कोई global service Mumbai और Frankfurt के users को अलग addresses दे सकती है, ताकि हर user सबसे नज़दीकी region तक पहुँचे। पर DNS के answers cache होते हैं, इसलिए इस तरह traffic को खिसकाने में seconds नहीं, minutes लगते हैं।
 
-याद रखो कि app servers को scale करने से दबाव उस चीज़ पर चला जाता है जो वो सब share करते हैं। दस app servers अगर एक ही database पर टूट पड़ें, तो वो दब सकता है। इसके लिए अगले lessons में caches, replicas और sharding आएँगे।
+### Health checks: routing के लिए shallow, alerts के लिए deep
 
-**Interviews में** scaling के सवाल अक्सर "traffic दस गुना बढ़ जाए तो क्या होगा?" से शुरू होते हैं। अच्छा जवाब पहले bottleneck बताता है, फिर fix: load balancer के पीछे stateless app servers, headroom के साथ autoscaling, और फिर shared tiers जैसे database और cache। Health checks का और ये भी ज़िक्र करो कि कोई server मर जाए तो क्या होता है; इससे दिखता है कि आप सिर्फ़ growth नहीं, failure के बारे में भी सोचते हो।
+Balancer हर server को एक **health check** भेजता है, जैसे हर कुछ seconds में `/health` पर एक request। जो server लगातार कुछ बार fail होता है, उसे rotation से हटा दिया जाता है जब तक वो ठीक न हो जाए, इसलिए एक crash outage नहीं बनता।
 
-**Browser में try करो।** जब कुछ requests धीमी हों, तब round robin और least connections की तुलना करो।
+Expert वाली गड़बड़ी (gotcha) ये है कि `/health` को क्या test करना चाहिए। मन करता है कि उसमें database और Redis का check भी डाल दो। पर हर server एक ही database share करता है। अगर database में दस seconds की हिचकी आए, तो हर server उसी पल वही check fail कर देता है, और उस पर भरोसा करने वाला balancer सबको हटा देता है। Database की एक छोटी गड़बड़ी पूरा outage बन जाती है, और recovery धीमी होती है क्योंकि servers को वापस आने के लिए कई checks pass करने पड़ते हैं।
+
+इसलिए काम बाँट दो:
+
+- **Liveness check** (balancer के लिए): क्या ये process HTTP का जवाब दे भी सकता है? ये server के बाहर की किसी चीज़ को नहीं छूता। ये सिर्फ़ उन्हीं समस्याओं पर fail होता है जो उस एक server तक सीमित हों, जैसे hung process या भरा हुआ disk।
+- **Readiness या dependency check** (alerts और dashboards के लिए): क्या app database, Redis और payment API तक पहुँच सकता है? ये fail हो तो कोई इंसान या alert react करता है। ये हर server को एक साथ नहीं हटाता।
+
+कुछ managed balancers **fail open** भी करते हैं: जैसे AWS Application Load Balancer, जब सारे targets unhealthy हों तो सभी targets को traffic भेज देता है, इस तर्क पर कि शक वाला server भी किसी server के न होने से बेहतर है। अपने balancer पर भरोसा करने से पहले जान लो कि वो उस हालत में क्या करता है।
+
+### Autoscaling, draining और connection limits
+
+**Autoscaling** तब servers जोड़ती है जब कोई metric, जैसे CPU 60% से ऊपर या requests per second, ऊँचा बना रहे, और जब वो गिरे तो servers हटा देती है। ये शांत दिनों में पैसा बचाती है और busy दिनों में आपको बचाती है। नए servers को चालू होने में एक-दो मिनट लगते हैं, इसलिए जिन spikes का पहले से पता हो, जैसे आधी रात की sale, उनके लिए schedule लगाकर पहले से scale up करो।
+
+Group के बढ़ने और घटने पर दो चीज़ें टूटती हैं:
+
+- **Scaling in में requests मर जाती हैं, जब तक आप drain न करो।** किसी server को हटाने से पहले balancer को उसे नई requests भेजना बंद कर देना चाहिए और खुली requests को पूरा होने देना चाहिए। AWS इसे deregistration delay कहता है, जो default में 300 seconds है। आपके app को shutdown signal भी संभालना चाहिए: चल रहा काम पूरा करो, फिर exit करो।
+- **Scaling out database को थका सकती है।** हर app server database connections का एक pool रखता है। जैसे, 60 servers और हर एक का pool 10 हो तो 600 connections चाहिए, जबकि PostgreSQL की default limit आमतौर पर 100 होती है। Pools छोटे रखो, servers की संख्या पर cap लगाओ, या app और database के बीच PgBouncer जैसा connection pooler लगाओ।
+
+### जब servers जोड़ना काफ़ी नहीं होता
+
+भारत में traffic तेज़ spikes में आता है: सुबह 10 बजे board results, IPL final के आखिरी overs, आधी रात की festive sale। Autoscaling minutes में react करती है; ये spikes seconds में peak पर पहुँच जाते हैं। सबसे सस्ती capacity वो request है जो कभी app server तक पहुँचती ही नहीं।
+
+| Tool | ये क्या करता है | किसके लिए सबसे अच्छा |
+|---|---|---|
+| CDN और caching | एक ही page users के पास के edge servers से serve करता है | ऐसा content जो सबके लिए एक जैसा हो, जैसे published results |
+| Rate limits | हर user या IP की requests पर cap लगाता है, जैसे 10 per minute | refresh storms, bots और abuse रोकना |
+| Waiting room या queue | users को उस रफ़्तार से अंदर आने देता है जो system संभाल सके, बाकियों को रोककर रखता है | ticket sales, exam registration, flash sales |
+| Graceful degradation | load में गैर-ज़रूरी features बंद कर देता है | recommendations रुकने पर भी checkout या "save team" को चालू रखना |
+
+जो results site हर roll number का result CDN से serve करती है, वो उस site से कई गुना ज़्यादा traffic संभाल सकती है जो हर page database से बनाती है। Caching और queues वाले lessons इसमें और गहराई से जाते हैं।
+
+### AI workloads को scale करना
+
+जो services AI models चलाती हैं या call करती हैं, वो web के कुछ defaults तोड़ देती हैं:
+
+- **Requests लंबी होती हैं।** एक LLM call दसियों seconds तक tokens stream कर सकती है, जबकि एक आम web request एक second से काफ़ी कम में पूरी हो जाती है। Round robin लंबी requests को बदकिस्मत servers पर ढेर कर देता है, इसलिए least connections use करो, और balancer के timeouts इतने लंबे रखो कि streaming चल सके।
+- **CPU गलत signal है।** अपने GPU का इंतज़ार करता GPU server कम CPU दिखाता है। इसकी जगह queue depth (इंतज़ार में खड़ी requests) या GPU use पर scale करो।
+- **Cold starts धीमे होते हैं।** GPU server को पहले चालू होना पड़ता है, फिर कुछ भी serve करने से पहले gigabytes के model weights load करने पड़ते हैं। इसमें कई मिनट लग सकते हैं, इसलिए warm spare capacity रखो और जिन events का पता हो उनके लिए पहले से scale करो।
+
+ML models serve करने और AI apps serve करने वाले lessons इसे गहराई से cover करते हैं।
+
+### Browser में try करो
+
+ये round robin की तुलना एक "least busy" rule से करता है, जब हर 10 में से 1 request धीमी हो। Least busy वो server चुनता है जिसकी queue में सबसे कम काम बचा हो। ये least connections का क़रीबी रिश्तेदार है, जो इसकी जगह open requests गिनता है।
 
 ```python
 import random
@@ -105,23 +154,31 @@ def simulate(policy, servers=3, n=3000, seed=4):
         worst = max(worst, busy[i])
     return worst
 
-for p in ("round robin", "least connections"):
-    print(f"{p:<18} worst queue: {simulate(p):.1f}")
+for p in ("round robin", "least busy"):
+    print(f"{p:<12} worst queue: {simulate(p):.1f}")
 ```
+
+ये round robin के लिए worst queue 58.5 और least busy के लिए 27.0 print करता है। Round robin नई requests उस server को भेजता रहता है जो अभी भी धीमी requests में अटका है; least busy उसके पास से बचकर निकलता है, इसलिए सबसे बुरा इंतज़ार लगभग आधा रह जाता है।
+
+### Interviews में
+
+Scaling के सवाल आमतौर पर "traffic दस गुना बढ़ जाए तो क्या होगा?" से शुरू होते हैं। अच्छा जवाब पहले bottleneck बताता है, फिर fix: load balancer के पीछे stateless app servers, headroom के साथ autoscaling, और फिर shared tiers जैसे database और cache। ये ज़िक्र करो कि कोई server मर जाए तो क्या होता है, scale in करते समय servers को drain कैसे करते हो, और spikes को CDN या queue कैसे सोख लेती है। इससे दिखता है कि आप सिर्फ़ growth नहीं, failure के बारे में भी सोचते हो।
 
 ## एक example से समझो
 
-Vikram एक cricket fantasy app की engineering संभालते हैं। Normal दिनों में traffic स्थिर रहता है, पर IPL match के lock होने से पहले के आखिरी दस मिनटों में users अपनी teams बदलने दौड़ पड़ते हैं, और traffic लगभग बीस गुना उछल जाता है।
+Vikram एक cricket fantasy app की engineering संभालते हैं। Normal दिनों में traffic स्थिर रहता है, पर IPL match के lock होने से पहले के आखिरी दस मिनटों में users अपनी teams बदलने दौड़ पड़ते हैं, और traffic लगभग बीस गुना उछल जाता है। नीचे के numbers सिर्फ़ समझाने के लिए हैं, ताकि तर्क दिखे।
 
-App एक बड़े server पर शुरू हुआ था, जिसे हर season vertically scale किया जाता था। एक final के दौरान वो 100% CPU पर पहुँच गया, requests की queue लग गई, और कई users अपनी teams save ही नहीं कर पाए। इससे भी बड़े server का option दोगुनी cost का था और फिर भी काफ़ी नहीं था।
+App एक बड़े server पर शुरू हुआ था, जिसे हर season vertically scale किया जाता था। एक final के दौरान वो 100% CPU पर पहुँच गया, requests की queue लग गई, और कई users अपनी teams save ही नहीं कर पाए। अगला बड़ा server दोगुना महँगा था और फिर भी काफ़ी नहीं होता।
 
-उनकी team तीन steps में horizontal scaling पर गई:
+उनकी team पाँच steps में horizontal scaling पर गई:
 
 1. **App को stateless बनाया।** Sessions server memory से Redis में चले गए, और upload की गई profile photos object storage में। अब कोई भी server किसी भी user को serve कर सकता था।
-2. **सामने एक managed layer 7 load balancer लगाया**, जिसमें `/health` endpoint है जो check करता है कि app Redis और database तक पहुँच सकता है। जो servers ये check fail करते हैं, वो अपने-आप बाहर हो जाते हैं।
-3. **Requests per second पर autoscaling set की**, साथ में एक scheduled rule जो हर match lock से 30 मिनट पहले servers जोड़ देता है, क्योंकि नए servers को तैयार होने में लगभग 90 seconds लगते थे।
+2. **सामने एक managed layer 7 load balancer लगाया**, जिसमें shallow `/health` liveness check है जो बस ये पक्का करता है कि process जवाब दे रहा है। Redis और database पर एक अलग dependency check alerts को feed करता है, routing को नहीं।
+3. **Season से पहले load test किया।** एक server लगभग 500 requests per second तब तक संभालता था जब तक उसकी p95 latency (वो समय जिसके अंदर 95% requests पूरी हो जाती हैं) 300 ms से ऊपर नहीं गई। 40,000 per second के peak पर इसका मतलब 80 servers है, और उसके ऊपर headroom।
+4. **Requests per second पर autoscaling set की**, साथ में एक scheduled rule जो हर lock से 30 मिनट पहले servers जोड़ देता है, क्योंकि नए servers को तैयार होने में लगभग 90 seconds लगते थे। Deregistration delay 30 seconds रखा गया, क्योंकि कोई भी request कुछ seconds से ज़्यादा नहीं चलती थी।
+5. **Shared tiers को बचाया।** 100 servers तक होने पर, हर server का database pool घटाकर 3 कर दिया गया और servers PgBouncer pooler के ज़रिए जुड़े, जो असली database connections के एक छोटे set को उन सबके बीच share करता है, इसलिए database अपनी limit के नीचे रहा। Team edits पर हर user के लिए 20 per minute की rate limit लगाई गई ताकि refresh storms रुकें।
 
-अगले final में traffic लगभग 2,000 से बढ़कर 40,000 requests per second हो गया। Group 4 से बढ़कर 60 servers का हुआ और lock के बाद फिर घट गया। Peak के दौरान जब दो servers crash हुए, तो health checks ने उन्हें seconds में हटा दिया और users को पता भी नहीं चला।
+अगले final में traffic लगभग 2,000 से बढ़कर 40,000 requests per second हो गया। Group 4 servers से बढ़कर 96 का हुआ और lock के बाद फिर घट गया। Peak के दौरान जब दो servers crash हुए, तो liveness checks ने उन्हें seconds में हटा दिया और users को पता नहीं चला। जब Redis आठ seconds के लिए रुका, तो alerts बजे पर balancer से कोई server नहीं हटाया गया, और app अपने-आप ठीक हो गई।
 
 नया bottleneck database था, जिसे हर team edit दिखता था। इसी वजह से Vikram की team ने cache और read replicas जोड़े, जो अगले lessons का विषय हैं।
 
@@ -129,19 +186,26 @@ App एक बड़े server पर शुरू हुआ था, जिस�
 
 **App servers पर state रखना।** In-memory sessions और local file uploads दूसरा server जोड़ते ही टूट जाते हैं। पहले state को बाहर निकालो।
 
-**Sticky sessions के भरोसे रहना।** Users को servers से जकड़ देना state की problem छिपा देता है और load को असमान बाँटता है। इसे सिर्फ़ थोड़े समय की पट्टी की तरह use करो।
+**Sticky sessions के भरोसे रहना।** Users को servers से जकड़ देना state की problem छिपा देता है और load को असमान बाँटता है। इसे सिर्फ़ थोड़े समय के patch की तरह use करो।
 
-**Health checks न होना, या उथले होना।** जो check सिर्फ़ "OK" लौटाता है, वो तब भी pass हो सकता है जब server अपने database तक पहुँच ही न पा रहा हो। जो dependencies मायने रखती हैं उन्हें check करो, पर checks तेज़ रखो।
+**Routing के लिए deep health checks।** जो check shared database को test करता है, वो हर server पर एक साथ fail होता है, और balancer सबको हटा देता है। Routing shallow liveness check पर करो; alerts dependency checks पर लगाओ।
 
-**बहुत देर से autoscale करना।** अगर servers को चालू होने में दो मिनट लगते हैं, तो जो spike एक मिनट में peak पर पहुँचता है, वो मदद आने से पहले खत्म हो चुका होगा। जिन events का पता है, उनके लिए पहले से scale करो।
+**बहुत देर से autoscale करना।** अगर servers को चालू होने में दो मिनट लगते हैं, तो जो spike एक मिनट में peak पर पहुँचता है, वो मदद आने से पहले खत्म हो चुका होगा। जिन events का पता है, उनके लिए पहले से scale करो और पहली burst को CDN, rate limits या queue से सोख लो।
+
+**Drain किए बिना servers हटाना।** Drain period के बिना scale in करना या deploy करना requests को बीच में काट देता है, और users को errors दिखते हैं।
+
+**Scale out करते-करते database की connection limit में फँस जाना।** ज़्यादा app servers का मतलब database connections का कई गुना बढ़ जाना। Pools का size तय करो और pooler use करो।
+
+**AI services को CPU पर scale करना।** GPU servers और LLM calls को queue-depth या GPU metrics, लंबे timeouts और warm spare capacity चाहिए।
 
 **ये भूल जाना कि load balancer भी fail हो सकता है।** Managed, redundant balancer use करो या एक से ज़्यादा चलाओ।
 
-**गलत tier को scale करना।** अगर database bottleneck है तो app servers जोड़ने से कुछ नहीं होता। पहले नापो।
+**गलत tier को scale करना, या बिना नापे scale करना।** अगर database bottleneck है तो app servers जोड़ने से कुछ नहीं होता। Load test करो, limit ढूँढो, फिर scale करो।
 
 ## Practice करो
 
 1. Watch & learn panel में horizontal बनाम vertical scaling और load balancers के video lessons देखो।
 2. ऊपर वाला exercise करो।
 3. Project check करो: एक balancer के पीछे app की दो copies, फिर एक को बंद करके देखो कि traffic कैसे shift होता है।
-4. किसी ऐसे app को देखो जिसे आप spike के दौरान use करते हो, जैसे results वाला दिन, और sketch करो कि आप उसे कैसे scale करोगे।
+4. अपने project setup को Locust या k6 जैसे free tool से load test करो। एक copy के साथ, फिर दो copies के साथ, requests per second और p95 latency record करो। Note करो कि latency कब चढ़ना शुरू होती है: वही आपकी per-server capacity है।
+5. किसी ऐसे app को देखो जिसे आप spike के दौरान use करते हो, जैसे results वाला दिन, और sketch करो कि आप उसे कैसे scale करोगे। Mark करो कि क्या CDN पर जाएगा, किस पर rate limit या queue लगेगी, और कौन-सा tier सबसे पहले fail होगा।
