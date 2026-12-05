@@ -1,0 +1,260 @@
+---
+id: long-running-agent-harnesses
+lang: hinglish
+title: "Long-running agents ke liye harnesses"
+outcome: "Aisa harness design karoge jo agent ko ghanton chalaye: planner, generator, tuned evaluator, feature list, progress file, context resets, crash se bachne waale checkpoints, sub-agents, parallel sessions, hard budgets, surakshit unattended runs aur insaan se poochne ke saaf points."
+answer: "Long-running agent harness kaam ko chhote verified tukdon mein baantta hai, state ko files aur git mein rakhta hai, sessions ke beech context reset karta hai, aur crash ke baad budget ke andar dobara shuru hota hai."
+why_it_matters: "Agents ab aise kaam karne lage hain jo ghanton chalte hain: ek app banana, migration, bada refactor. Har session khaali context se shuru hota hai, isliye files, checks aur checkpoints ke bina agent sab bhool jaata hai, jaldi ruk jaata hai ya kaam poora hone ka jhootha daava karta hai. Serious coding agents isi design par bane hain."
+flashcards:
+  - q: "Long-running agent ki core problem kya hai?"
+    a: "Wo alag-alag sessions mein kaam karta hai, aur har naya session pichhle sessions ki koi yaad lekar nahi aata. Jo kuch files ya git mein nahi likha, wo kho jaata hai."
+  - q: "Initializer agent kya karta hai?"
+    a: "Wo shuru mein ek baar chalta hai: project set up karta hai, ek start script, progress file, feature list aur pehla git commit banata hai, taaki aage ke sessions ke paas saaf shuruaati point ho."
+  - q: "Feature list ko JSON mein, passes field ke saath kyun rakhte hain?"
+    a: "Har feature ek record hai jise agent sirf failing se passing mein palat sakta hai. Anthropic ne paaya ki model JSON mein entries ko Markdown ke muqable kam rewrite ya delete karta hai."
+  - q: "Planner, generator aur evaluator kya karte hain?"
+    a: "Planner ek chhote prompt ko poori spec mein badalta hai. Generator ek baar mein ek tukda banata hai. Evaluator chalte hue result ko test karta hai aur bar se neeche ke kaam ko fail karta hai."
+  - q: "Compaction aur context reset mein kya farq hai?"
+    a: "Compaction history ka summary wahin bana deta hai aur wahi session chalta rehta hai. Reset session ko khatam karta hai aur likhe hue handoff se ek naya agent shuru karta hai."
+  - q: "Agent ke liye durable execution kya hai?"
+    a: "Har poore hue step ke baad state save karna, taaki crash ke baad run shuru se shuru hone ki jagah aakhri saved step se aage badhe."
+  - q: "Kaise jaanchte ho ki evaluator agent kaafi sakht hai?"
+    a: "Use aise features do jo tumhein pata hai ki toote hain aur gino ki wo kitnon ko fail karta hai. Uske wo logs padho jahan uska faisla tumhare faisle se alag tha, phir uske criteria aur examples kaso."
+  - q: "Long run kab rukkar insaan se poochhe?"
+    a: "Jab budget khatam ho jaaye, wahi check baar-baar fail ho, kisi faisle ke liye insaan chahiye, ya kisi action ke liye secret ya risky permission chahiye."
+exercise:
+  title: "Ek overnight run ki planning"
+  setup: "Kochi ki ek agency chahti hai ki ek agent raat bhar mein ek homestay ke liye chhoti booking site banaye: rooms, dates, booking form, admin page aur email confirmations. Pichhli baar unhone ek session ko ek hi lamba prompt diya tha. Subah tak agent do ghante baad ruk gaya tha, keh chuka tha ki site poori hai, aur booking form kuch bhi save nahi karta tha."
+  questions:
+    - q: "Pehla coding session shuru hone se pehle kya maujood hona chahiye?"
+      a: "Ek spec aur JSON feature list jismein har feature failing marked ho, ek start script, ek progress file aur pehla git commit."
+    - q: "Har session ki shuruaat kaise honi chahiye?"
+      a: "Progress file aur git log padho, agla failing feature chuno, app chalao aur kuch banane se pehle ek quick end-to-end test chalao."
+    - q: "Agent ko site poori kehne se kya rokta hai, aur kaise pata chale ki wo check kaam karta hai?"
+      a: "Ek alag evaluator jo chalti hui site par click karke dekhe, aur ek rule ki feature apne check ke baad hi pass ho. Evaluator ko pehle un features par test karo jo tumne jaan-boojhkar toode hain."
+    - q: "Run ko kab rukkar team ka intezaar karna chahiye?"
+      a: "Run ya feature ka budget khatam hone par, wahi feature apne check mein kai baar fail hone par, ya asli email key ya payment account ki zaroorat padne par."
+ask:
+  - "Agent sessions ke beech progress kaise yaad rakhta hai?"
+  - "Context ko compact karne ki jagah reset kab karna chahiye?"
+  - "Long agent run ko crash ke baad dobara shuru hone laayak kaise banaoon?"
+explain_in_interview:
+  answer: "Long-running agents ka harness agent ko ghanton kaam karne deta hai, bhale hi har naya session bina kisi yaad ke shuru hota ho. Wo kaam ko chhote tukdon mein baantta hai, state ko model ke bahar feature list, progress file aur git mein rakhta hai, aur aage badhne se pehle har tukde ko check karta hai. Har session notes padhta hai, ek failing feature banata hai, use test karta hai aur commit karta hai. Jaise, Anthropic ke design mein ek initializer agent project aur JSON feature list set up karta hai, phir ek coding agent har session mein ek feature par kaam karta hai. Seema ye hai ki apna hi kaam check karne waala agent zaroorat se zyada udaar hota hai, isliye ek alag, shakki evaluator madad karta hai, aur us evaluator ko bhi aise kaam par test karna padta hai jo tumhein pata hai ki toota hua hai."
+  follow_up: "Kya long-running agent ko sessions ke beech apna context reset karna chahiye ya compact?"
+  follow_up_answer: "Ye model par nirbhar karta hai. Anthropic ke tests mein Claude Sonnet 4.5 mein context anxiety dikhi, yaani limit ke paas aane par wo jaldi kaam sametne lagta tha, isliye harness ne sessions ke beech context reset kiya. Claude Opus 4.5 ke saath ye bartaav kaafi had tak chala gaya aur resets hata diye gaye. Tumhare model ko kya chahiye, ye khud test karo."
+translated_on: 2026-12-05
+---
+
+## Ye kya hai
+
+Kuch agent tasks minuton mein ho jaate hain. Kuch ghante lete hain: ek chhota app banana, codebase migrate karna, bugs ki lambi list nipatana. Koi bhi ek context window ghanton ka kaam nahi sambhaal sakti. Isliye long-running agent **sessions** mein kaam karta hai, aur har naya session pichhle ki koi yaad lekar nahi aata.
+
+Long-running agents ka harness isi problem ko hal karta hai. Wo kaam ko chhote tukdon mein baantta hai, state ko model ke bahar files aur git mein rakhta hai, aage badhne se pehle har tukde ko check karta hai, aur jaanta hai ki kab rukna hai. Harness engineering waale lesson mein aam hisse aa chuke hain. Is lesson mein wo aata hai jo tab badalta hai jab run poori raat chalta hai: sessions ke beech handoffs, aisa evaluator jis par bharosa ho sake, crash se recovery, hard spending caps, parallel kaam aur bina dekhrekh ke chalna.
+
+Anthropic ki do engineering posts is design ko batati hain, aur ye lesson dono par aadharit hai.
+
+- **"Effective harnesses for long-running agents"** (Justin Young, November 2025) mein do tarah ke agent hain. Ek initializer agent project ko ek baar set up karta hai. Phir ek coding agent har session mein ek feature par kaam karta hai aur agle ke liye saaf notes chhodta hai. Dono mein farq sirf unke pehle prompt ka hai; tools aur harness wahi rehte hain.
+- **"Harness design for long-running application development"** (Prithvi Rajasekaran, March 2026) mein teen roles hain. Planner spec likhta hai, generator use banata hai, aur ek alag evaluator chalte hue app ko test karta hai.
+
+```flow
+title: Ek lamba run, har session mein ek feature
+Short prompt -> Planner | spec aur JSON feature list likhta hai
+Planner -> Initializer | start script, progress file, pehla commit
+Initializer -> Naya session progress aur git log padhta hai
+Naya session progress aur git log padhta hai -> Generator agla failing feature banata hai
+Generator agla failing feature banata hai -> Evaluator chalta hua app test karta hai
+Evaluator chalta hua app test karta hai -> Feature paas hua?
+Feature paas hua? -[haan]-> Commit karo, passing marked karo, progress update karo
+Feature paas hua? -[nahi]-> Generator agla failing feature banata hai
+Commit karo, passing marked karo, progress update karo -> Budget bacha hai aur features failing hain?
+Budget bacha hai aur features failing hain? -[haan]-> Naya session progress aur git log padhta hai
+Budget bacha hai aur features failing hain? -[nahi]-> Ruko aur insaan ko report karo
+```
+
+## Ye kaam kaise karta hai
+
+### Initializer aur feature list
+
+Pehla session alag hota hai. Anthropic ke design mein wo environment set up karta hai: app chalane waali ek script (`init.sh`), ek progress log aur pehla git commit. Wo feature list bhi JSON mein likhta hai. Post ke udaharan mein, jo ek chat app ka clone tha, list mein 200 se zyada features the. Har feature mein ek description, use test karne ke steps aur ek `passes` field hoti hai, aur har feature failing se shuru hota hai.
+
+Aage ke sessions sirf `passes` badal sakte hain. Coding prompt saaf kehta hai ki tests hatana ya edit karna manzoor nahi hai, aur post ne paaya ki model Markdown ke muqable JSON ko kam rewrite karta hai. Ye list do gadbadiyan rokti hai: project ko bahut jaldi poora ghoshit kar dena, aur ye bhool jaana ki kya bacha hai.
+
+```json
+{
+  "id": "split-bill-03",
+  "category": "functional",
+  "description": "A user can split a bill equally among flatmates",
+  "steps": ["Open a group", "Add a bill of ₹1,200", "Choose split equally", "Each of 3 members owes ₹400"],
+  "passes": false
+}
+```
+
+### Har session ki shuruaat kaise hoti hai
+
+Coding agent code likhne se pehle apna rasta samajhta hai. Wo working folder dekhta hai, git log aur progress file padhta hai, sabse zyada priority waala failing feature chunta hai, start script se app chalata hai, aur ek buniyadi end-to-end test chalata hai. Ye aakhri step pichhle session ki chhodi hui kisi bhi toot-phoot ko naye kaam ke upar dher hone se pehle pakad leta hai. Phir har session ek feature banata hai aur ek commit par khatam hota hai jiske message mein likha ho ki kya badla, saath mein update ki hui progress file. Git hi yaaddasht hai aur undo button bhi: `git revert` aakhri chalte hue state par lauta deta hai.
+
+### Planner, generator, evaluator
+
+Doosri post roles jodti hai. Planner kuch vaakyon ke prompt ko poori product spec mein phailata hai, jo scope mein mahatvakanshi ho par technical details mein halki, taaki shuruaati galti aage na phaile. Generator chhote rounds mein banata hai. Evaluator browser automation (Playwright MCP server) se chalte hue app par waise click karta hai jaise koi user karta, aur kaam ko hard thresholds waale criteria par grade karta hai. Agar koi bhi ek criterion apne bar se neeche gire, toh round fail ho jaata hai, aur generator ko detailed feedback milta hai. Har round se pehle dono likhkar tay karte hain ki kya banega aur use kaise check kiya jaayega (ek "sprint contract").
+
+Alag evaluator kyun? Apna hi kaam check karne waala agent zaroorat se zyada udaar hota hai, aur post ne paaya ki alag evaluator ko shakki banana zyada aasaan hai. Par author saaf kehte hain ki out of the box model ek kamzor tester tha: use asli problems mili, phir usne khud ko samjhakar kaam approve kar diya, aur sirf upari satah test ki. Zaroorat se zyada udaar evaluator in harnesses ke fail hone ka mukhya tareeka hai, kyunki jo bhi feature wo galti se paas kar de, use dobara koi nahi dekhta.
+
+### Evaluator ko tune karna
+
+Evaluator par bharosa karne se pehle use test karo. Ek practical loop, post aur standard practice se:
+
+1. **Criteria hard thresholds ke saath likho, ek overall score nahi.** Post ne poore apps ko product depth, functionality, visual design aur code quality par grade kiya, har ek ka apna bar. Jaise, ek criterion yun padha ja sakta hai: "Functionality: feature ki `steps` list ka har step chalte hue app mein kaam karta hai. Score 1 se 5. 4 se neeche hone par round fail."
+2. **Examples se calibrate karo.** Design ke kaam ke liye author ne evaluator ko detailed score breakdowns waale few-shot examples diye, jisse uska faisla author ke faisle ke qareeb aaya aur rounds ke beech drift ghata.
+3. **Uske logs padho aur asahmatiyan dhoondho.** Author ne evaluator ke logs padhe, aise maamle paaye jahan uska faisla unke apne faisle se alag tha, aur prompt badla. Isme kai rounds lage. Agar wo "bug paakar bhi approve kar deta hai", toh ek rule jodo: kisi required step mein koi bhi bug matlab fail.
+4. **Use aise kaam par test karo jo tumhein pata hai ki toota hai.** Kuch features jaan-boojhkar todo: ek form jo save nahi karta, ek total jo ek rupaya galat hai, ek button jo mobile width par dead hai. Ek shuruaati rule ke taur par (ye ek choice hai, koi published number nahi), jab tak evaluator har planted bug ko fail aur sahi features ko pass na kare, overnight run shuru mat karo. Jab bhi uska prompt ya model badle, ye set dobara chalao.
+5. **Usse saboot dikhwao.** Poochho ki usne kaun-se steps par click kiya aur har criterion ke liye kya dekha. Bina saboot ka faisla andaaza hai.
+
+Uske blind spots jaano. Pehli post mein browser tool native alert pop-ups nahi dekh paata tha, isliye unhein istemaal karne waale features mein zyada bugs nikle. Unit tests aur linter ko doosre check ke taur par rakho.
+
+### Context resets banaam compaction
+
+| | Compaction | Context reset |
+|---|---|---|
+| Kya aage jaata hai | History ka ek summary | Likha hua handoff: feature list, progress file, git |
+| Taaqat | Continuity bani rehti hai | Sach mein saaf slate |
+| Kamzori | Summaries mein details chhoot sakti hain | Achhi handoff files ke bina bekaar |
+| Kab istemaal karo | Task lagbhag poora ho, ya model achhe se sambhaal raha ho | Long runs, ya model apni limit ke paas jaldbaazi kare |
+
+Doosri post **context anxiety** batati hai: model jab mehsoos karta hai ki context limit paas hai, toh jaldi kaam sametne lagta hai. Claude Sonnet 4.5 mein ye itni zyada dikhi ki akela compaction kaafi nahi tha, isliye harness ne sessions ke beech context reset kiya. Claude Opus 4.5 ke saath ye bartaav kaafi had tak chala gaya aur resets hata diye gaye. Claude Opus 4.6 ke sudhaaron ka hawaala dekar author ne baad mein sprints hata diye, par planner aur evaluator rakhe. Model badalne par harness ka har hissa dobara test karo.
+
+### Checkpoints aur durable execution
+
+Ghanton chalne waale run ko crash, so gaya laptop ya rate limit milega hi. Har step ke baad state save karo, aur restart par jo ho chuka hai use skip karo. Code do paison ki limits bhi lagata hai, jo har session ko cap ke taur par di jaati hain: sirf session se pehle check karne se ek mehenga session apni poori cost se overshoot kar sakta hai.
+
+```python
+import json
+from pathlib import Path
+
+STATE = Path("run_state.json")
+
+def load_state():
+    if STATE.exists():
+        return json.loads(STATE.read_text())
+    return {"done": [], "failures": {}, "feature_spent": {}, "spent_inr": 0.0}
+
+def save_state(state):
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2))
+    tmp.replace(STATE)                   # atomic: a crash never leaves half a file
+
+def run(features, build_and_check, budget_inr=3000, feature_cap_inr=400, max_failures=3):
+    """build_and_check(feature, cap_inr) runs one fresh session, stops it
+    once it has spent cap_inr, and returns (passed, cost_inr)."""
+    state = load_state()
+    for f in features:
+        fid = f["id"]
+        if fid in state["done"]:
+            continue                     # finished before the restart
+        while True:
+            run_left = budget_inr - state["spent_inr"]
+            feature_left = feature_cap_inr - state["feature_spent"].get(fid, 0.0)
+            if run_left <= 0:
+                return "stop: run budget used, ask a human"
+            if feature_left <= 0:
+                return f"stop: {fid} used its whole cap, ask a human"
+            passed, cost = build_and_check(f, min(run_left, feature_left))
+            state["spent_inr"] += cost
+            state["feature_spent"][fid] = state["feature_spent"].get(fid, 0.0) + cost
+            if passed:
+                state["done"].append(fid)
+                save_state(state)
+                break
+            n = state["failures"].get(fid, 0) + 1
+            state["failures"][fid] = n
+            save_state(state)
+            if n >= max_failures:
+                return f"stop: {fid} failed {n} times, ask a human"
+    return "all features pass"
+```
+
+`build_and_check` ke andar, har model call ke baad API jitna token usage report kare use jodte jao aur jab wo `cap_inr` par pahunche toh session khatam karo. Session ke beech mein crash hone par us session ka kharcha state file se kho jaata hai, isliye backstop ke taur par provider ka apna usage dashboard ya spend limit bhi rakho.
+
+Durable-execution tools yahi cheez zyada baareeki se karte hain:
+
+- **LangGraph checkpointers** graph ki state har step par ek `thread_id` ke neeche save karte hain. Failure ke baad tum aakhri achhe checkpoint se dobara shuru karte ho, aur jo nodes pehle safal ho chuke unhein dobara nahi chalaya jaata. Ek `durability` setting (`"exit"`, `"async"` ya `"sync"`) speed aur crash mein kitna kho sakta hai, inke beech ka sauda tay karti hai.
+- **Temporal** kisi workflow ke har step ko ek event history mein record karta hai. Agar koi worker mar jaaye, toh doosra history ko replay karke aage badhta hai; poore ho chuke steps log se padhe jaate hain, dobara nahi chalaye jaate. Pydantic AI aur OpenAI Agents SDK, dono Temporal integrations dete hain.
+
+In sab par ek rule lagu hota hai: jo step email bhejta hai ya card charge karta hai, wo dobara chalne par bhi safe hona chahiye, ya uske paas ek id honi chahiye taaki wo do baar kabhi na chale.
+
+### Sub-agents aur parallel sessions
+
+Long run ka context side kaam se bhar jaata hai, jaise code mein search karna ya 3,000 lines ka test log padhna. Use ek **sub-agent** ko do, yaani apne saaf context waala agent jo ek chhota jawaab lautata hai, jaise "4 tests fail hain, sab ek hi missing import ki wajah se". Main context banane ke liye bacha rehta hai.
+
+Tez chalne ke liye kai sessions ek saath chalao, har ek alag failing feature par, apne git worktree aur branch mein, taaki wo disk par files share na karein. Branch ko tabhi merge karo jab evaluator use pass kar de, phir merged result ka smoke test karo, kyunki akele paas hone waale do features ek-doosre ko tod sakte hain. Ek coordinator script ko feature list ka maalik banne do jo features baante, taaki do sessions kabhi ek hi feature na uthaayein. Merge conflicts se bachne ke liye code ke alag hisson ke features chuno, aur yaad rakho ki run budget ko sabhi sessions ko cover karna hai.
+
+### Bina dekhrekh ke runs ki safety
+
+Raat ke 3 baje koi agent ki commands nahi padhta. Jaane se pehle:
+
+- **Sandbox karo.** Container ya throwaway machine mein repository ki copy ke saath chalao. Koi production database nahi, koi asli payment keys nahi, koi cloud admin credentials nahi.
+- **Network seemit karo.** Sirf wahi hosts allow karo jo build ko chahiye, jaise package registry aur model API. Isse **prompt injection** bhi seemit hoti hai: koi web page ya package README instructions chhipa sakta hai, aur khule network waala agent unhein maankar data bahar bhej sakta hai.
+- **Naye packages ko control karo.** Nayi dependencies lockfile aur progress file mein jaayein taaki koi insaan unhein review kare; milte-julte naamon waale packages ek jaana-maana attack hain.
+- **Test keys aur mocks istemaal karo.** Jis feature ko asli key chahiye, wo rukkar poochne waala point hai.
+- **Subah review karo.** Kuch bhi merge karne se pehle progress, git, spend aur blocked-command logs padho.
+
+### Insaan se kab rukkar poochna hai
+
+Tab ruko jab run ya feature ka budget khatam ho, jab wahi check kai baar fail ho, jab kisi choice ke liye insaan chahiye (pricing, kanooni seema, design ka faisla), ya jab agle step ke liye secret, payment account ya production access chahiye. Wajah progress file mein likho.
+
+## Ek worked example
+
+Pune ka ek kaalpanik teen logon ka startup chahta hai ki ek agent raat bhar mein flatmates ke liye kharcha baantne waala chhota app banaye: groups, rupayon mein bills, equal aur custom splits, ek balances page aur ek settle-up screen. Pichhle mahine ek lambe session ne do ghante baad "done" keh diya; maan lo baad mein unhi feature checks se 38 mein se 12 features pass nikle, ₹600 ke model usage par.
+
+**Run se pehle.** Ek planner chaar vaakyon ko spec aur JSON mein 38 features mein badalta hai, sab failing. Ek initializer project, ek `start.sh`, ek `progress.md` aur pehla commit banata hai. Team sabse pehle feature list padhti hai, kyunki galat list har session ko galat disha mein bhejti hai.
+
+**Evaluator ko test karna.** Wo paanch features jaan-boojhkar todte hain, jinmein ₹1 se galat ek balance bhi hai. Maan lo evaluator sirf chaar ko fail karta hai: usne ₹1 ki galti ko "looks right" kehkar paas kar diya. Wo ek hard rule jodte hain ("har amount bilkul match karni chahiye"), dobara chalate hain, aur ab wo paancho ko fail karta hai aur sahi features ko pass.
+
+**Harness ki settings.** Ye team ke choices hain, nateeje nahi:
+
+- Har session mein ek feature, har baar naye context ke saath.
+- Har session `progress.md` aur aakhri das commits padhta hai, phir app ka smoke test karta hai.
+- Evaluator Playwright se app chalata hai aur feature ke steps check karta hai. Unit tests aur linter bhi paas hone chahiye.
+- Ek sub-agent lambe test logs padhkar chhota summary lautata hai.
+- Har try ke baad state `run_state.json` mein save hoti hai.
+- Budget: run ke liye ₹3,000 aur har feature ke liye ₹400, jo har session ko cap ke taur par diya jaata hai. Koi bhi feature teen baar fail ho toh run ruk jaata hai.
+- Ek container jiska network access sirf package registry aur model API tak hai, aur koi asli payment keys nahi.
+
+**Raat ke dauraan.** Teesre ghante ke aaspaas laptop so jaata hai. Restart par script state file padhti hai, passing features ko skip karti hai aur aage badhti hai. Baad mein "UPI se settle up" teen baar fail hota hai, kyunki asli payment link ke liye merchant account chahiye jo agent ke paas nahi ho sakta. Run `progress.md` mein ek note ke saath ruk jaata hai.
+
+**Subah.** Team progress file aur git log padhti hai, poora transcript nahi. Wo payment link ko mock karti hai, spec mein iska note daalti hai, aur jahan run ruka tha wahin se dobara shuru karti hai.
+
+**Result ko padhna.** Neeche ke numbers udaharan ke liye hain, naape hue nahi, ye dikhane ke liye ki aise run ko kaise padhein.
+
+| | Ek lamba session (pichhla mahina) | Harness run |
+|---|---|---|
+| Evaluator se pass hone waale features | Maan lo 38 mein se 12 | Maan lo 38 mein se 35 |
+| Model ka kharcha | Maan lo ₹600 | Maan lo ₹2,750 |
+| Har passing feature ki cost | ₹50 | lagbhag ₹79 |
+| Kitni baar insaan ko beech mein aana pada | 0, par usne galat tareeke se "done" kaha | 2 (UPI link, spec ki ek aspasht line) |
+
+Har passing feature ki cost zyada hai, par team ko lagbhag teen guna zyada chalte hue features milte hain aur jo bacha hai uski imaandaar list bhi. Anthropic ki doosri post mein bhi yahi pattern dikhta hai: uske game-maker udaharan mein akele agent ne lagbhag 20 minute aur $9 liye, poore harness ne lagbhag 6 ghante aur $200, aur app kahin zyada poora tha. Team ek raat par bharosa nahi karti; aage ke runs mein wo in numbers ki tulna karti hai aur ek baar mein harness ka ek hissa badalti hai.
+
+## Aam galtiyan
+
+- **Ek vishaal session.** Agent aadhe mein context kho deta hai aur adhbana kaam chhod deta hai. Har session mein ek feature rakho.
+- **Feature list nahi, ya aisi jise agent rewrite kar sake.** "Done" ka matlab kya hai, iski fixed list ke bina agent bahut jaldi maan leta hai ki wo khatam kar chuka. Use sirf `passes` badalna chahiye.
+- **Bina test kiye evaluator par bharosa.** Jo evaluator toote feature ko approve kar de, wo na hone se bhi bura hai, kyunki phir koi dobara nahi dekhta. Pehle use planted bugs par test karo.
+- **Hard thresholds ki jagah ek overall score.** Average se toota hua form sundar design ke peechhe chhip jaata hai, isliye har criterion ko apna bar do.
+- **Koi checkpoints nahi.** Chauthe ghante ka crash matlab zero ghante se dobara shuru karna nahi hona chahiye.
+- **Budget sirf sessions ke beech check karna.** Ek mehenga session cap tod sakta hai. Bache hue paise har session mein pass karo, aur har feature par bhi cap lagao.
+- **Resume par side effects dohraana.** Jo restart confirmation email do baar bhej de, wo bug hai. Aise steps ko dohraane par bhi safe banao.
+- **Ek hi folder mein parallel sessions.** Wo ek-doosre ki files overwrite kar dete hain. Har session ke liye worktree aur branch lo, aur feature list ke liye ek coordinator.
+- **Khule network aur asli keys ke saath run ko akela chhodna.** Sandbox karo, sirf zaroori hosts allow karo, aur merge karne se pehle logs review karo.
+
+## Practice
+
+Anthropic ki "Effective harnesses for long-running agents" padho, phir "Harness design for long-running application development".
+
+1. 10 se 15 features waala ek chhota app chuno, jaise tags aur due dates waali to-do list.
+2. Feature list ko JSON mein likho, har feature failing, har ek ke steps aise jinhein test check kar sake.
+3. Ek session prompt likho jo progress file aur git log padhe, ek failing feature chune, app chalaye aur pehle smoke test kare.
+4. Playwright se ek evaluator jodo, do ya teen criteria ke saath, har ek ka hard threshold. Teen features jaan-boojhkar todo aur use tab tak tune karo jab tak wo teenon ko fail na kare.
+5. Run ko upar jaise checkpoint loop mein lapeto, run budget, har feature ke cap aur failure limit ke saath. Use beech mein kill karo aur pakka karo ki wo dobara shuru hota hai.
+6. Use seemit network access waale container mein chalao. Har feature ki cost aur time log karo, aur har wo point bhi jahan run insaan ke liye ruka.
+
+**Tum tab poora kar chuke ho jab tum** aisa agent kai sessions mein chala sako jo crash ke baad dobara shuru ho, features ko sirf tumhare test kiye hue check ke baad passing marked kare, apne cap se zyada kabhi kharch na kare, aur jab use tumhari zaroorat ho toh saaf note ke saath ruk jaaye.

@@ -1,124 +1,159 @@
 ---
 id: lora-and-memory-maths
 lang: hinglish
-title: "LoRA, QLoRA aur GPU memory ka maths"
-outcome: "Andaaza lagao ki ek model ko chalane aur train karne ke liye kitni GPU memory chahiye, aur samjhao ki LoRA aur QLoRA fine-tuning ko ek card par kaise fit karte hain."
-answer: "Model ko apne weights ke liye memory chahiye, aur training ko kai guna zyada. LoRA weights ko freeze karke har layer ke do chhote matrices train karta hai, aur QLoRA frozen weights ko 4-bit mein bhi store karta hai."
-why_it_matters: "Model aapki GPU par fit hota hai ya nahi, ye cost, hardware aur aap kya bana sakte ho, sab tay karta hai. Interviewers aapse memory ka andaaza wahin par lagwate hain, aur clients poochte hain ki ek set-up doosre se das guna mehnga kyun hai."
+title: "LoRA, QLoRA aur GPU memory ka hisaab"
+outcome: "Kisi model ko chalane aur train karne ke liye kitni GPU memory chahiye, iska andaaza laga paoge, aur samjha paoge ki LoRA aur QLoRA fine-tuning ko ek hi card par kaise fit kar dete hain."
+answer: "Model ko apne weights ke liye memory chahiye, aur training mein usse kai guna zyada. LoRA weights ko freeze karke har layer ke liye sirf do chhote matrices train karta hai, aur QLoRA saath hi frozen weights ko 4-bit mein rakhta hai."
+why_it_matters: "Model aapki GPU par fit hota hai ya nahi, isse cost, hardware aur aap kya bana sakte ho, sab tay hota hai. Interviewers mauke par hi memory estimate karne ko kehte hain, aur clients poochte hain ki ek setup doosre se das guna mehenga kyun hai."
 flashcards:
   - q: "16-bit mein 7B model ke weights ko kitni memory chahiye?"
-    a: "Lagbhag 14 GB: 7 billion parameters ko 2 bytes se guna."
-  - q: "Training memory mein kaunsi chaar cheezein rakhti hai?"
-    a: "Weights, gradients, optimizer ki running values aur activations. Pehli teen trainable parameters ki sankhya ke saath scale hoti hain."
-  - q: "7B model ko full fine-tune karne ke liye lagbhag kitni memory chahiye?"
-    a: "Activations se pehle lagbhag 56 GB, 16-bit weights, gradients aur standard Adam optimizer ke saath. Zyadatar single GPUs ke liye ye bahut zyada hai."
-  - q: "LoRA ke peeche ka idea kya hai?"
-    a: "Original weights ko freeze karo. Har chune hue layer ke liye poore bade matrix ki jagah do chhote matrices train karo jinka product update hai."
-  - q: "LoRA mein rank r kya hai?"
-    a: "Do chhote matrices ki width. Bada r update ko zyada capacity deta hai aur zyada memory leta hai. 8 se 64 jaise values common starting points hain."
-  - q: "LoRA memory kyun bachata hai?"
-    a: "Sirf chhote matrices ko gradients aur optimizer values chahiye, isliye training memory frozen weights ke lagbhag barabar plus thoda extra hoti hai."
+    a: "Kareeb 14 GB: 7 billion parameters guna har ek ke 2 bytes."
+  - q: "Training memory mein kaun-si chaar cheezein rakhti hai?"
+    a: "Weights, gradients, optimizer ki running values aur activations. Gradients aur optimizer values trainable parameters ki ginti ke saath badhti hain. Activations batch size, text ki lambaai aur model ki width ke saath badhti hain."
+  - q: "7B model ki full fine-tuning mein kareeb kitni memory lagti hai?"
+    a: "Standard mixed-precision Adam ke saath, activations se pehle kareeb 112 GB: har parameter ke 16 bytes. Yaani 16-bit weights aur gradients, plus ek 32-bit master copy aur do 32-bit Adam values. Sab kuch 16-bit mein rakhne se ye aadha, kareeb 56 GB reh jaata hai, jo phir bhi ek aam GPU se zyada hai."
+  - q: "LoRA ke peechhe ka idea kya hai?"
+    a: "Original weights ko freeze karo. Chuni hui har layer ke liye poore bade matrix ki jagah do chhote matrices train karo, jinka product hi update hai."
+  - q: "LoRA ko default roop se kaun-si layers adapt karni chahiye?"
+    a: "Saari linear layers: attention projections aur MLP projections. QLoRA paper mein paaya gaya ki sirf query aur value layers adapt karne se full fine-tuning ki barabari nahi ho paayi. PEFT mein target_modules ko all-linear par set karne se yahi hota hai."
+  - q: "Gradient checkpointing kya hai aur iski keemat kya hai?"
+    a: "Training ke dauraan ye har layer ki activations ki jagah sirf kuch saved points rakhta hai, aur baaki ko backward pass mein dobara compute karta hai. Isse lambe texts ke liye activation memory bahut ghat jaati hai. Hugging Face ki guide speed ki keemat kareeb 20% batati hai."
   - q: "QLoRA, LoRA mein kya jodta hai?"
-    a: "Ye frozen base weights ko 4-bit mein store karta hai, jo 16-bit size ka lagbhag chauthai hissa hai, jabki chhote LoRA matrices zyada precision mein train hote hain."
+    a: "Wo frozen base weights ko 4-bit NF4 mein rakhta hai, yaani 16-bit size ka kareeb ek chauthaai. Double quantization scaling constants ko bhi chhota kar deta hai, aur paged optimizers memory ke achaanak uchhaal sambhaal lete hain. Chhote LoRA matrices oonchi precision mein train hote hain."
   - q: "Training ke baad LoRA adapter kaise use karte hain?"
-    a: "Ya toh use alag rakho aur base model ke upar load karo, ya weights mein merge kar do taaki serving mein koi extra cost na lage."
+    a: "Use alag rakhkar base model ke upar load karo, taaki ek base kai adapters ko serve kar sake. Ya use weights mein merge kar do. QLoRA adapter ke liye, 16-bit base mein merge karo, zaroorat ho toh dobara quantize karo, aur quality phir test karo."
 exercise:
-  title: "Fit hoga kya?"
-  setup: "Hyderabad ka ek startup 13B-parameter open model ko loan-agreement summaries likhne ke liye adapt karna chahta hai. Unke paas ek 24 GB GPU hai. Ek teammate kehta hai, 'Hum ise normal tareeke se fine-tune kar sakte hain.'"
+  title: "Fit hoga ya nahi?"
+  setup: "Hyderabad ki ek startup 13B-parameter open model ko loan-agreement summaries likhne ke liye adapt karna chahti hai, jahan har agreement kareeb 4,000 tokens ka hota hai. Unke paas ek 24 GB GPU hai. Ek teammate kehta hai, 'hum ise bas normal tareeke se fine-tune kar sakte hain.'"
   questions:
     - q: "13B weights ko 16-bit mein kitni memory chahiye, aur kya model load bhi hoga?"
-      a: "13 billion guna 2 bytes lagbhag 26 GB hai. Ye 24 GB se zyada hai, isliye ye is card par 16-bit mein load nahi hota."
-    - q: "Kya full fine-tuning possible hogi?"
-      a: "Nahi. Ise weights ka lagbhag chaar guna chahiye, yaani lagbhag 104 GB, plus activations. Ye ek 24 GB card se bahut aage hai."
-    - q: "4-bit weights ko kitna chahiye, aur isse kya possible hota hai?"
-      a: "13 billion guna 0.5 bytes lagbhag 6.5 GB hai. Isse card par LoRA matrices aur activations ke liye jagah bachti hai, isliye QLoRA realistic hai."
-    - q: "QLoRA chunne se pehle unhe kya check karna chahiye?"
-      a: "Kya ek achha likha prompt pehle se kaam kar deta hai, aur kya unki summaries par 4-bit model ki quality test set par kaafi achhi hai."
+      a: "13 billion guna 2 bytes kareeb 26 GB hai. Ye 24 GB se zyada hai, isliye is card par 16-bit mein load nahi hoga."
+    - q: "Kya full fine-tuning mumkin hogi?"
+      a: "Nahi. Standard mixed-precision Adam ko har parameter ke kareeb 16 bytes chahiye: 13 guna 16 kareeb 208 GB hai, activations se pehle. Sab kuch 16-bit mein rakhkar train karne par bhi kareeb 104 GB chahiye. Dono ek 24 GB card se kahin zyada hain."
+    - q: "QLoRA ko kya chahiye hoga, aur 4,000-token inputs ke liye unhein aur kya chalu karna hoga?"
+      a: "4-bit weights ko kareeb 6.5 GB chahiye, aur LoRA matrices ko unki optimizer values ke saath kareeb 1 GB. 4,000 tokens par activations phir bhi card se bahar ja sakti hain, isliye unhein gradient checkpointing aur batch size 1 chahiye."
+    - q: "QLoRA chunne se pehle unhein kya check karna chahiye?"
+      a: "Kya achha likha prompt hi kaam kar deta hai, usi held-out test set par score karke jiska saamna trained model karega, aur kya us set par 4-bit model ke summaries kaafi achhe hain."
 ask:
   - "7B model ke liye kitni GPU memory chahiye?"
-  - "LoRA aur QLoRA mein kya farak hai?"
-  - "Kya LoRA, full fine-tuning se model ko kharab banata hai?"
+  - "LoRA aur QLoRA mein kya farq hai?"
+  - "Kya LoRA, full fine-tuning se model ko kharab kar deta hai?"
 explain_in_interview:
-  answer: "Model ko apne weights ke liye memory chahiye: parameters guna bytes per parameter, toh 7B model 16-bit mein lagbhag 14 GB ka hota hai. Training ko kahin zyada chahiye, kyunki har trainable weight ke saath ek gradient aur do optimizer values bhi lagte hain, chalane ki memory ka lagbhag chaar guna. LoRA original weights ko freeze karta hai aur uski jagah har layer mein do chhoti matrices train karta hai, toh sirf thode se numbers ko wo extra memory chahiye. QLoRA frozen weights ko 4-bit mein bhi store karta hai. Jaise, Hyderabad ka ek startup isi tarah check kar sakta hai ki 13B model ek 24 GB GPU par fit hoga ya nahi. Trade-off ye hai ki QLoRA slow train karta hai aur thodi quality kho sakta hai."
+  answer: "Model ko apne weights ke liye memory chahiye: parameters guna bytes per parameter, toh 7B model 16-bit mein lagbhag 14 GB hai. Training ko kahin zyada chahiye, kyunki har trainable weight ko ek gradient aur optimizer values bhi chahiye. Standard mixed-precision Adam har parameter ke kareeb 16 bytes leta hai, yaani 7B ke liye kareeb 112 GB, plus activations. LoRA original weights ko freeze karta hai aur har linear layer par chhoti matrices train karta hai, isliye numbers ke sirf bahut chhote hisse ko wo overhead uthana padta hai. QLoRA saath hi frozen weights ko 4-bit mein store karta hai, aur gradient checkpointing lambe inputs ko memory se bahar jaane se rokta hai. Trade-off ye hai ki training slow hoti hai aur quality mein thodi, test ki ja sakne waali kami aati hai."
   follow_up: "Full fine-tuning ke muqable LoRA itni memory kyun bachata hai?"
-  follow_up_answer: "Gradients aur optimizer values sirf un weights ke liye chahiye jo train ho rahe hain. LoRA chhoti matrices train karta hai, parameters ka chhota sa hissa, toh woh overhead lagbhag gayab ho jaata hai aur memory zyadatar frozen weights plus activations ki hoti hai."
-translated_on: 2026-11-16
+  follow_up_answer: "Gradients aur optimizer values sirf un weights ke liye chahiye jo train ho rahe hain. LoRA chhoti matrices train karta hai, parameters ke 1% se kahin kam, isliye wo overhead lagbhag gaayab ho jaata hai aur memory zyaadatar frozen weights plus activations hoti hai."
+translated_on: 2026-12-05
 ---
 
 ## Ye kya hai
 
-GPU mein memory ki ek fixed matra hoti hai, aur language model ko usmein fit hona padta hai. Wo fit hota hai ya nahi, yahi tay karta hai ki aap kaunsa hardware rent karoge, kitna kharcha hoga, aur project possible bhi hai ya nahi. Achhi baat ye hai ki maths itna simple hai ki dimaag mein hi ho jata hai.
+GPU mein memory ki ek tay maatra hoti hai, aur language model ko usi mein fit hona padta hai. Wo fit hota hai ya nahi, isse tay hota hai ki kaun-sa hardware kiraye par loge, kitna kharcha hoga, aur project mumkin bhi hai ya nahi. Achhi baat ye hai ki ye hisaab itna aasaan hai ki dimaag mein hi kar sakte ho.
 
-Model bahut badi numbers ki list hai jise **parameters** ya **weights** kehte hain. "7B" model mein 7 billion hote hain. Har number apni **precision** ke hisaab se kuch bytes leta hai:
+Model bahut badi numbers ki list hai jise **parameters** ya **weights** kehte hain. "7B" model mein 7 billion hote hain. Har number ko apni **precision** ke hisaab se kuch bytes lagte hain:
 
-| Format | Number ke bytes | 7B model ke weights |
+| Format | Har number ke bytes | 7B model ke weights |
 | --- | --- | --- |
 | 32-bit (FP32) | 4 | 28 GB |
-| 16-bit (FP16 or BF16) | 2 | 14 GB |
+| 16-bit (FP16 ya BF16) | 2 | 14 GB |
 | 8-bit (INT8) | 1 | 7 GB |
-| 4-bit (INT4) | 0.5 | 3.5 GB |
+| 4-bit (INT4 ya NF4) | 0.5 | 3.5 GB |
 
-Har number ke liye kam bits use karna **quantization** kehlata hai. Ye model ko chhota kar deta hai, quality ki thodi kimat par.
+Har number ke liye kam bits use karne ko **quantization** kehte hain. Isse model chhota ho jaata hai, quality mein thodi keemat chukakar.
 
-Model chalane ke liye uske weights memory mein chahiye, plus thodi working space. **Training** ko bahut zyada chahiye, kyunki computer har weight ko badalne ke tareeke ke notes bhi rakhta hai. Isi liye model ko fine-tune karne mein sirf chalane ke mukable chaar guna memory lag sakti hai.
+Model chalane ke liye uske weights memory mein chahiye, aur thodi kaam karne ki jagah bhi. **Training** mein bahut zyada chahiye, kyunki computer har weight ko badalne ke baare mein notes bhi rakhta hai. Aam settings ke saath, model ki full fine-tuning mein, process ho rahe text ko ginne se pehle hi, uske 16-bit weights ki memory ka kareeb **aath guna** chahiye.
 
-**LoRA** (low-rank adaptation) ek trick hai jo is cost ka zyadatar hissa bacha leti hai. Ye original weights ko freeze karti hai aur uski jagah ek chhota add-on train karti hai. **QLoRA** ek aur trick jodta hai: frozen weights ko 4-bit mein store karta hai. Dono milkar ek aam GPU ko aise model ko fine-tune karne dete hain jiske liye warna GPUs ka poora rack chahiye hota.
+**LoRA** (low-rank adaptation) is cost ka zyaadatar hissa bacha leti hai. Ye original weights ko freeze kar deti hai aur uski jagah ek chhota add-on train karti hai. **QLoRA** ek aur step jodta hai: frozen weights ko 4-bit mein rakhta hai. Dono milkar ek aam GPU par wo model fine-tune karwa dete hain jiske liye warna kai bade GPUs chahiye hote.
 
 ```flow
 title: Training GPU memory mein kya rakhti hai
 Weights | model khud -> Gradients | har trainable weight ke liye ek
-Gradients | har trainable weight ke liye ek -> Optimizer values | Adam ke liye har trainable weight par do aur
-Optimizer values | Adam ke liye har trainable weight par do aur -> Activations | batch size aur text length ke saath badhte hain
-Activations | batch size aur text length ke saath badhte hain -> Kul GPU memory ki zaroorat
+Gradients | har trainable weight ke liye ek -> Optimizer values | har trainable weight ke liye master copy aur do Adam values
+Optimizer values | har trainable weight ke liye master copy aur do Adam values -> Activations | batch size aur text ki lambaai ke saath badhti hain
+Activations | batch size aur text ki lambaai ke saath badhti hain -> Total GPU memory jo chahiye
 ```
 
-Ye lesson Hyderabad ke ek startup ko follow karta hai jo tay kar raha hai ki kya woh ek 24 GB GPU par 13B model adapt kar sakta hai.
+Is lesson mein hum Hyderabad ki ek startup ke saath chalte hain, jo tay kar rahi hai ki kya wo ek 24 GB GPU par 13B model ko lambe loan agreements ke liye adapt kar sakti hai.
 
 ## Ye kaam kaise karta hai
 
-**Full fine-tuning bhaari kyun hai.** Ek weight ko train karne ke liye computer ko weight khud, ek **gradient** (kis taraf aur kitna badalna hai), aur **optimizer** ki running values chahiye. Popular Adam optimizer har weight ke liye do values rakhta hai. Toh har trainable weight ko memory mein lagbhag chaar numbers chahiye. 16-bit mein 7B model ke liye:
+### Full fine-tuning bhaari kyun hai
 
-- weights: 7B × 2 bytes = 14 GB
-- gradients: 14 GB
-- optimizer values: 28 GB (har weight ke liye do)
-- total: lagbhag **56 GB**, **activations** se pehle, jo temporary results hain aur batch size aur text ki length ke saath badhte hain.
+Kisi weight ko train karne ke liye computer ko weight khud chahiye, ek **gradient** (use kis taraf aur kitna badalna hai), aur **optimizer** ki running values. Lokpriya Adam optimizer har weight ke liye do running values rakhta hai.
 
-Kai set-ups stability ke liye optimizer values ko 32-bit mein rakhte hain, jisse total aur upar chala jata hai. Zyadatar single GPUs mein 12 se 48 GB hoti hai, isliye 7B model ki bhi full fine-tuning ek par fit nahi hoti.
+Zyaadatar training **mixed precision** mein hoti hai: hisaab speed ke liye 16-bit mein chalta hai, par har weight ki ek 32-bit copy, jise master copy kehte hain, rakhi jaati hai taaki chhote updates gol hokar gaayab na ho jaayein. Microsoft ka ZeRO paper har trainable parameter ke bytes aise ginta hai:
 
-**LoRA ise kaise theek karta hai.** Model ki ek layer mein weights ka bada matrix hota hai, maan lo 4096 × 4096 numbers, jo lagbhag 16.8 million hain. Full fine-tuning sab ko update karti. LoRA iski jagah:
+| Item | Har parameter ke bytes | 7B model ke liye |
+| --- | --- | --- |
+| 16-bit weights | 2 | 14 GB |
+| 16-bit gradients | 2 | 14 GB |
+| 32-bit master copy | 4 | 28 GB |
+| 32-bit Adam values (do) | 8 | 56 GB |
+| **Kul, activations se pehle** | **16** | **kareeb 112 GB** |
 
-1. us matrix ko **freeze** karta hai, isliye usse gradient ya optimizer values nahi chahiye;
-2. do chhote matrices jodta hai, A (4096 × r) aur B (r × 4096), jahan r ek chhota number hai jise **rank** kehte hain, jaise 8;
-3. sirf A aur B ko train karta hai. Unka product layer ka update hai.
+Kuch setups sab kuch 16-bit mein rakhte hain, jisse har parameter ke kareeb 8 bytes bante hain, yaani 7B ke liye 56 GB. Isse memory bachti hai, par training ke unstable hone ka jokhim rehta hai. Dono tarah se, zyaadatar single GPUs mein 12 se 80 GB hoti hai, isliye 7B model ki bhi full fine-tuning ek GPU par fit nahi hoti. Use sirf sabse bade data-centre cards, jaise 141 GB ka H200, sambhaal sakte hain.
 
-r = 8 ke saath, dono matrices mein 4096 × 8 × 2 = 65,536 numbers hain. Ye original matrix ka lagbhag **0.4%** hai. LoRA chune hue layers par lagta hai, aksar attention projections par. 32 layers aur har layer mein aise do matrices waale 7B model ke liye, ye lagbhag **4.2 million** trainable parameters hain, model ka lagbhag 0.06%.
+### Activations, wo hissa jo log bhool jaate hain
 
-Gradients aur optimizer values ki memory phir sau-sau GB se ghat kar kuch megabytes reh jaati hai. Jo bachta hai woh hai frozen weights, thoda extra aur activations.
+**Activations** har layer ke beech ke nateeje hain, jo forward pass mein save kiye jaate hain taaki backward pass gradients compute kar sake. Wo **batch size × text ki lambaai × model ki width × layers ki sankhya** ke saath badhti hain. Text ki lambaai doguni karne par wo kareeb doguni ho jaati hain, aur attention scores aur bhi tezi se badh sakte hain, jab tak koi efficient attention kernel (jaise FlashAttention) unhein store karne se na bacha le. Chhote chat messages ke liye activations chhoti hoti hain. 4,000-token ke legal document ke liye wo weights se bhi badi ho sakti hain.
 
-**QLoRA aur aage kaise jata hai.** Frozen weights bachi hui sabse badi cost hain. QLoRA unhe **4-bit** mein store karta hai, 16-bit size ka chauthai. Forward aur backward passes ke dauran zaroorat padne par woh wapas zyada precision mein convert hote hain, aur chhote LoRA matrices zyada precision mein train hote hain. 7B model ke frozen weights 14 GB se ghat kar lagbhag 3.5 GB ho jaate hain.
+Standard fix hai **gradient checkpointing**. Har layer ki activations rakhne ki jagah, training sirf kuch saved points rakhti hai, aamtaur par har layer ka input, aur baaki ko backward pass mein dobara compute karti hai. Activation memory ghatkar ek chhota hissa reh jaati hai. Keemat hai extra compute: Hugging Face ki training guide slowdown kareeb 20% batati hai. Lambe inputs ke liye ye lagbhag hamesha karne laayak hai.
 
-**Training ke baad.** LoRA matrices ek chhoti file hain, aksar kuch megabytes ki. Aap use **alag rakh** kar base model ke upar load kar sakte ho, jisse ek base model alag-alag adapters ke saath kai customers ko serve kar sakta hai. Ya aap use weights mein **merge** kar sakte ho, taaki serving mein koi extra cost na lage.
+### LoRA ise kaise theek karta hai
 
-**7B model ke liye memory, mota-moti guide ke roop mein:**
+Model ki ek layer mein weights ke bade matrices hote hain. Ek 4096 × 4096 attention matrix mein kareeb 16.8 million numbers hote hain. Full fine-tuning un sabko update karti. LoRA iski jagah:
 
-| Approach | Weights | Training ke liye extra | 24 GB GPU par fit? |
+1. Us matrix ko **freeze** karta hai, isliye use gradient ya optimizer values nahi chahiye;
+2. Do chhote matrices jodta hai, A (4096 × r) aur B (r × 4096), jahan r ek chhota number hai jise **rank** kehte hain, jaise 16;
+3. Sirf A aur B ko train karta hai. Unka product layer ka update hai.
+
+r = 8 ke saath, dono matrices mein 4096 × 8 × 2 = 65,536 numbers hote hain, jo original matrix ka kareeb **0.4%** hai.
+
+Kin layers par adapters lagte hain, ye rank se zyada mayne rakhta hai. Original LoRA setup sirf attention ke query aur value matrices ko adapt karta tha. QLoRA paper ne paaya ki ye full fine-tuning ki barabari nahi kar paata tha, aur **saari linear layers** (har block ke chaar attention projections aur teen MLP projections) ko adapt karna zaroori tha. Jab saari layers adapt ho gayin, toh rank se bahut kam farq pada. Isliye "saari linear layers, modest rank" aaj ka samajhdaar default hai.
+
+Tab bhi numbers chhote rehte hain. Llama 2 13B jaisi shape waale 13B model ke liye (width 5120, MLP width 13824, 40 layers), r = 16 par all-linear LoRA kareeb **63 million** trainable parameters jodta hai, yaani model ke 0.5% se kam. Unki training state ke har ek ke 16 bytes ginein, tab bhi wo kareeb 1 GB hai.
+
+### QLoRA aur aage kaise jaata hai
+
+Ab frozen weights sabse bada fixed cost hain. QLoRA unhein **4-bit** mein rakhta hai, 16-bit size ka ek chauthaai. QLoRA paper ke teen ideas ise kaam karwate hain:
+
+- **NF4** (4-bit NormalFloat), ek 4-bit format jiske levels trained weights ke ghanti jaise phailaav ke hisaab se bane hain, isliye saade 4-bit integers ke muqable quality kam khoti hai.
+- **Double quantization**, jo un chhote scaling constants ko bhi compress karta hai jo 4-bit weights ke har block ko chahiye. Paper kareeb 0.37 bits prati parameter ki bachat batata hai, yaani 65B model par lagbhag 3 GB.
+- **Paged optimizers**, jo NVIDIA unified memory se achaanak uchhaal ke dauraan optimizer values ko CPU memory mein bhej dete hain, out-of-memory error se crash hone ki jagah.
+
+Forward aur backward passes ke dauraan 4-bit weights zaroorat ke hisaab se 16-bit mein badle jaate hain. 7B model ke frozen weights 14 GB se ghatkar kareeb 3.5 GB reh jaate hain. Keemat ye hai ki training saade LoRA se slow hoti hai, us lagaataar conversion ki wajah se.
+
+### Training ke baad
+
+Adapter ek chhoti file hai, aksar dasiyon megabytes ki. Aap use **alag rakh** sakte ho aur base model ke upar load kar sakte ho. vLLM jaise serving engines base model ki ek copy par kai adapters serve kar sakte hain, isliye 30 clients ka apna-apna adapter ho sakta hai, weights ki 30 copies ke bina. Keemat hai har request par thoda extra compute.
+
+Ya aap use weights mein **merge** kar sakte ho, taaki serving mein kuch extra na lage. QLoRA adapter ke liye saavdhaan raho: adapter 4-bit base ke khilaaf train hua tha, par merge aamtaur par base ko 16-bit mein load karke, merge karke, aur phir chhota model chahiye toh dobara quantize karke kiya jaata hai. Kisi bhi merge ke baad quality phir test karo.
+
+### LoRA ke variants jo aapko milenge
+
+- **rsLoRA** scaling ko "alpha ko r se bhaag dena" se badalkar "alpha ko r ke square root se bhaag dena" kar deta hai, jo oonche ranks par training ko stable rakhta hai. PEFT mein ye ek flag hai, `use_rslora=True`.
+- **DoRA** har weight ke update ko size waale hisse aur direction waale hisse mein baant deta hai, aur aksar full fine-tuning se bache farq ka kuch hissa paat deta hai. Ye `use_dora=True` hai, kuch extra training cost par.
+
+### 7B model ki memory, ek mote andaaze ke roop mein
+
+| Tareeka | Frozen weights | Training ke liye extra | Kya 24 GB GPU par fit hota hai? |
 | --- | --- | --- | --- |
-| Full fine-tuning, 16-bit | 14 GB | lagbhag 42 GB plus activations | Nahi |
-| 16-bit model par LoRA | 14 GB | LoRA ke liye kuch MB, plus activations | Haan, chhote batch ke saath |
-| QLoRA, 4-bit base | 3.5 GB | LoRA ke liye kuch MB, plus activations | Haan, jagah bachti hai |
+| Full fine-tuning, mixed precision | Kuch frozen nahi | Kul kareeb 112 GB, plus activations | Nahi |
+| LoRA, all linear, 16-bit base par | 14 GB | 1 GB se kam, plus activations | Chhote texts ke liye haan. Lambe texts ko checkpointing chahiye |
+| QLoRA, 4-bit base | 3.5 GB | 1 GB se kam, plus activations | Haan, aur checkpointing ke saath lambe texts bhi fit hote hain |
 
-Activations aapke batch size aur text length par depend karte hain, isliye ise shuruaati andaaza maano aur apne hardware par naapo.
+Ye shuruaati andaaze hain. Activations aapke batch size aur text ki lambaai par nirbhar karti hain, isliye apne hardware par naapo.
 
 ## Ek example se samjho
 
-Hyderabad ka startup 13B model ko loan-agreement summaries likhne ke liye adapt karna chahta hai. Unke paas ek 24 GB GPU hai. Step by step dekho.
+Hyderabad ki startup ek 13B model ko loan agreements ka summary likhne ke liye adapt karna chahti hai. Har agreement kareeb 4,000 tokens ka hai. Unke paas ek 24 GB GPU hai. Step by step hal karo.
 
-1. **Kya model load hota hai?** 13 billion × 2 bytes = 16-bit mein 26 GB. Ye 24 GB se zyada hai. Load hi nahi hota.
-2. **Kya woh full fine-tuning kar sakte hain?** Ise weights ka lagbhag chaar guna chahiye: lagbhag 104 GB, plus activations. Nahi.
-3. **4-bit ka kya?** 13 billion × 0.5 bytes = 6.5 GB. Card par LoRA matrices aur activations ke liye kaafi jagah bachti hai.
-4. **Toh realistic option QLoRA hai.**
+1. **Kya model load hota hai?** 13 billion × 2 bytes = 16-bit mein 26 GB. Ye 24 GB se zyada hai. Wo load bhi nahi hota.
+2. **Kya wo full fine-tuning kar sakte hain?** Har parameter ke 16 bytes par, 13 × 16 = kareeb 208 GB, plus activations. Sab kuch 16-bit mein rakhkar train karne par bhi kareeb 104 GB chahiye. Nahi.
+3. **QLoRA ke weights ko kya chahiye?** 13 billion × 0.5 bytes = 6.5 GB, plus 16-bit mein rakhe gaye hisson ke liye thoda sa. r = 16 par all-linear LoRA matrices, apne gradients aur Adam values ke saath, kareeb 1 GB jodti hain.
+4. **Ab activations.** 4,000-token inputs aur bina checkpointing ke, 13B model ki activations batch size 1 par bhi dasiyon gigabytes tak pahunch jaati hain. Akele isi se card bhar jaata hai. Isliye wo batch size 1 rakhte hain, 16 ki batch ka asar paane ke liye 16 steps par **gradient accumulation** use karte hain, aur **gradient checkpointing** chalu karte hain. Activations ghatkar kuch gigabytes reh jaati hain.
+5. **Naapo.** Ek chhota trial run asli peak dikhata hai. Jaise, maan lo wo kareeb 14 GB padhta hai. Isse kabhi-kabhaar aane waale lambe agreement ke liye gunjaish bachti hai. Ye numbers ek udaharan hain: aapka apna peak model, library versions aur data par nirbhar karta hai.
 
-Ye woh helper hai jo woh apne andaaze check karne ke liye use karte hain:
+Apne estimates check karne ke liye wo ye helper use karte hain:
 
 ```python
 def weights_gb(params_billion, bytes_per_number):
@@ -128,77 +163,100 @@ for name, b in [("16-bit", 2), ("8-bit", 1), ("4-bit", 0.5)]:
     print(name, weights_gb(13, b), "GB for 13B")
 # 16-bit 26 GB, 8-bit 13 GB, 4-bit 6.5 GB
 
-def full_finetune_gb(params_billion):
-    # 16-bit weights + gradients + two Adam values per weight = 4 numbers of 2 bytes
-    return params_billion * 2 * 4
+def full_finetune_gb(params_billion, bytes_per_param=16):
+    # 2 weight + 2 gradient + 4 master copy + 8 for two Adam values
+    return params_billion * bytes_per_param
 
-print(full_finetune_gb(7), "GB for full fine-tuning of 7B, before activations")  # 56
+print(full_finetune_gb(13), "GB to fully fine-tune 13B, before activations")  # 208
+
+def lora_params(d_in, d_out, r):
+    return r * (d_in + d_out)                         # A is d_in x r, B is r x d_out
+
+# Llama 2 13B shape: 4 attention matrices 5120 x 5120, 3 MLP matrices 5120 x 13824
+per_layer = 4 * lora_params(5120, 5120, 16) + 3 * lora_params(5120, 13824, 16)
+print(f"{per_layer * 40:,} trainable numbers")       # 62,586,880
 ```
 
-Aur Hugging Face PEFT library ke saath ek typical LoRA set-up kuch aisa dikhta hai:
+Aur Hugging Face ke Transformers, bitsandbytes aur PEFT libraries ke saath ek aam QLoRA setup aisa dikhta hai:
 
 ```python
-from peft import LoraConfig, get_peft_model
+import torch
+from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+
+bnb = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_quant_type="nf4",             # the NF4 format
+    bnb_4bit_use_double_quant=True,        # double quantization
+    bnb_4bit_compute_dtype=torch.bfloat16,
+)
+base_model = AutoModelForCausalLM.from_pretrained(model_id, quantization_config=bnb)
+base_model = prepare_model_for_kbit_training(base_model)  # turns on gradient checkpointing
 
 config = LoraConfig(
-    r=8,                                   # rank: width of the two small matrices
-    lora_alpha=16,                         # scales the update
-    target_modules=["q_proj", "v_proj"],   # which layers get adapters
+    r=16,                                  # rank: width of the two small matrices
+    lora_alpha=32,                         # scales the update
+    target_modules="all-linear",           # every linear layer, as in the QLoRA paper
     lora_dropout=0.05,
     task_type="CAUSAL_LM",
 )
 model = get_peft_model(base_model, config)
-model.print_trainable_parameters()         # a tiny fraction of the model
+model.print_trainable_parameters()         # well under 1% of the model
 ```
 
-Layer names models ke beech alag hote hain, isliye model ka documentation check karo. QLoRA ke liye, base model pehle bitsandbytes library se 4-bit mein load hota hai, aur phir wahi LoRA set-up lagta hai.
+Trainer settings mein, `paged_adamw_8bit` jaisa optimizer paged optimizers chalu karta hai.
 
-**Startup ne pehle kya kiya.** Kuch bhi train karne se pehle, unhone 50 sample agreements par ek behtar prompt try kiya. Unki checklist ke against us par 71% aaya. 1,200 reviewed summaries par QLoRA ke saath, ek quick trial held-out test set par 88% tak pahunchi. Unhone dono numbers record mein rakhe, aur QLoRA tabhi chuna jab gap upkeep ko justify kar raha tha. Ye numbers method ka ek illustration hain: prompt se compare karo, phir decide karo.
+**Startup ne pehle kya kiya.** Kuch bhi train karne se pehle, unhone ek saavdhaani se likha prompt banaya aur use 200 reviewed agreements ke locked test set par score kiya. Apni checklist ke hisaab se use 71% mila. 1,200 doosre reviewed summaries par train kiya gaya ek QLoRA trial **unhi** 200 agreements par 88% tak pahuncha. Kyunki dono ek hi set par score hue, isliye ye farq ek sahi tulna hai, aur itna bada tha ki trained model ki dekhbhaal ka kharcha jaayaz thahre. Ye numbers method ka ek udaharan hain, maapa hua nateeja nahi.
 
 ## Settings chunna
 
-| Setting | Kya karta hai | Starting point |
+| Setting | Ye kya karti hai | Shuruaati bindu |
 | --- | --- | --- |
-| Rank r | Update ki capacity | 8 se 16. Sirf tab badhao jab quality kam pade |
-| Alpha | Update ko scale karta hai | Aksar 2 × r, phir adjust karo |
-| Target layers | Adapters kahan jaate hain | Pehle attention layers. Zaroorat ho toh aur jodo |
-| Learning rate | Step size | Full fine-tuning se zyada. Library ki guide follow karo |
-| Batch size aur text length | Activation memory chalate hain | Memory khatam ho toh inhe pehle kam karo |
+| Target layers | Adapters kahan lagte hain | Saari linear layers. Sirf tab ghatao jab memory bahut tang ho |
+| Rank r | Update ki capacity | 8 se 16. Ise tabhi badhao jab quality kam pade |
+| Alpha | Update ko scale karta hai | Aksar r ya 2 × r. Oonchi rank use karo toh rsLoRA aazmao |
+| Learning rate | Step ka size | Full fine-tuning se oonchi. Library ki guide mano |
+| Gradient checkpointing | Speed ke badle activation memory bachata hai | Lambe texts ke liye chalu. Kareeb 20% slow |
+| Batch size aur text ki lambaai | Activation memory ko chalate hain | Memory tang ho toh gradient accumulation ke saath batch 1 |
 
-## Jab LoRA ya QLoRA use na karein
+Memory khatam hone par ek seedha kram: gradient checkpointing chalu karo, batch size ko 1 karo aur gradients accumulate karo, 4-bit base par jao, aur uske baad hi text chhota karo ya rank ghatao.
 
-- **Behtar prompt kaam kar dega.** Pehle prompt test karo. Isme minutes lagte hain.
-- **Problem missing knowledge hai.** Retrieval use karo. Badalte facts store karne ke liye adapter buri jagah hai.
-- **Aap sirf hosted model call kar sakte ho.** Jo model aapke paas nahi hai usme adapter nahi laga sakte, jab tak provider apni fine-tuning na de.
-- **Aapko sabse achhi quality chahiye aur compute hai.** Full fine-tuning task ko aur kasa fit kar sakti hai, haalaanki LoRA aksar kareeb pahunch jati hai.
-- **Aapke paas bahut kam examples hain.** Bahut chhota dataset kisi bhi method mein jaldi overfit ho jata hai.
+## LoRA ya QLoRA kab use na karein
+
+- **Ek behtar prompt kaafi hota.** Pehle prompt test karo. Isme minute lagte hain.
+- **Samasya missing knowledge ki hai.** Retrieval use karo. Badalte facts store karne ke liye adapter buri jagah hai.
+- **Aap sirf hosted model call kar sakte ho.** Jo model aapke paas nahi hai us par adapter nahi laga sakte, jab tak provider apni fine-tuning na de.
+- **Aapko sabse achhi mumkin quality chahiye aur compute hai.** Full fine-tuning kisi task par zyada kasakar fit ho sakti hai, haalaanki all-linear LoRA aksar kareeb pahunch jaata hai.
+- **Aapke paas bahut kam examples hain.** Chhota dataset tareeka koi bhi ho, jaldi overfit ho jaata hai.
 
 ## Demo se production tak
 
-- **Asli memory naapo.** Andaaze batate hain ki kya try karna hai. Ek chhota job chalao aur apne asli batch size aur text length par GPU ki memory use padho.
-- **Serving ko bhi memory chahiye.** Serving ke waqt model ko apne weights plus ek **KV cache** chahiye, jo har user ki conversation length ke saath badhta hai. GPUs aur quantization wala lesson dekho.
-- **Quantized model ko test karo.** Four-bit thodi quality leta hai. Apne test set par check karo, sirf benchmarks par nahi.
-- **Adapters ko code ki tarah version karo.** Har adapter ka base model, data, settings aur test score record karo, aur test set ko locked rakho.
-- **Poori cheez ki cost nikalo.** Sirf final run ke liye nahi, experiments ke GPU hours bhi jodo. Zyadatar runs experiments hote hain.
-- **Base model badalne ki planning karo.** Adapter sirf usi base model ke saath kaam karta hai jis par train hua. Naya base model matlab dobara training.
+- **Asli memory naapo.** Estimates batate hain ki kya aazmaana hai. Apne sabse lambe asli inputs ke saath ek chhota job chalao aur GPU ki peak memory padho.
+- **Serving ko bhi memory chahiye.** Serving ke samay model ko apne weights plus ek **KV cache** chahiye, jo har user ki conversation ki lambaai ke saath badhta hai. GPUs aur quantization waala lesson dekho.
+- **Quantized model ko test karo.** Four-bit se quality thodi ghatti hai. Use apne test set par check karo, sirf benchmarks par nahi.
+- **Adapters ko code ki tarah version karo.** Har adapter ke liye base model, data, settings aur test score likho, aur test set ko locked rakho.
+- **Poori cheez ka cost nikaalo.** GPU hours sirf aakhri run ke nahi, experiments ke bhi jodo. Zyaadatar runs experiments hote hain.
+- **Base model badalne ki yojana rakho.** Adapter sirf usi base model ke saath chalta hai jis par wo train hua tha. Naya base model matlab dobara training.
 
-## Aam galtiyaan
+## Aam galtiyan
 
 - **Sirf weights ginna.** Training ko upar se gradients, optimizer values aur activations chahiye.
-- **Activations bhool jaana.** Lamba text ya bada batch memory khatam kar sakta hai chaahe weights fit ho jaayein.
-- **Shuru mein rank bahut zyada rakhna.** Zyada rank matlab zyada memory aur overfitting ka zyada risk. Kam se shuru karo.
-- **Maan lena ki 4-bit free hai.** Ye thodi quality ke badle bade memory savings ka trade hai. Test karo.
-- **Adapters aur base models ko mila dena.** Adapter usi base model se bandha hota hai jis par train hua.
-- **Prompt baseline skip karna.** Training par paisa lagane se pehle hamesha ek achhe likhe prompt se compare karo.
+- **Full fine-tuning ke liye har parameter ke 4 bytes use karna.** Standard mixed-precision Adam ko kareeb 16 chahiye, 32-bit master copy aur Adam values ki wajah se.
+- **Activations bhool jaana.** Weights fit ho jaayein tab bhi ek lamba document memory khatam kar sakta hai. Badi GPU kharidne se pehle gradient checkpointing chalu karo.
+- **Sirf query aur value layers adapt karna.** Aksar isse model underfit hota hai. Saari linear layers se shuru karo.
+- **Shuru mein rank bahut oonchi rakhna.** Zyada rank matlab zyada memory aur overfitting ka zyada khatra. Chhote se shuru karo.
+- **QLoRA adapter ko seedhe 4-bit weights mein merge karke ship kar dena.** 16-bit base mein merge karo, zaroorat ho toh dobara quantize karo, aur phir test karo.
+- **Prompt aur trained model ko alag-alag sets par score karna.** Tulna tabhi sahi hai jab dono usi locked test set par hon.
 
 ## Practice karo
 
-Hisaab lagao, phir agar GPU ka access hai toh asli mein try karo.
+Hisaab lagao, phir GPU tak pahunch ho toh asal mein bhi aazmao.
 
-1. Teen open models chuno, jaise 3B, 8B aur 70B. Har ek ke liye weights ki memory 16-bit, 8-bit aur 4-bit mein likho.
-2. Har ek ke liye batao ki kya woh 16 GB, 24 GB aur 80 GB GPU par fit hota hai, chalane ke liye aur QLoRA ke liye.
-3. Ek free notebook mein ek chhote model ke saath upar jaisa LoRA config jodo aur trainable parameters print karo. Percentage likh lo.
+1. Teen open models chuno, jaise 3B, 8B aur 70B. Har ek ke liye weights ki memory 16-bit, 8-bit aur 4-bit mein likho, aur har parameter ke 16 bytes par full fine-tuning ki memory bhi.
+2. Har ek ke liye batao ki wo 16 GB, 24 GB aur 80 GB ki GPU par fit hota hai ya nahi, chalane ke liye aur QLoRA ke liye. Note karo ki lambe inputs ko kahan gradient checkpointing chahiye hogi.
+3. Ek free notebook mein ek chhote model ke saath `target_modules="all-linear"` waala LoRA config jodo, phir sirf query aur value layers ke saath dobara. Dono ke trainable parameters print karo aur dono percentages likh lo.
+4. Gradient checkpointing band aur phir chalu karke kuch steps train karo, text ki usi lambaai par. Dono ke liye peak memory aur har step ka samay darj karo.
 
-Gehri padhai ke liye, Chip Huyen ki *AI Engineering* (O'Reilly, 2025) ka chapter 7 memory maths, quantization aur parameter-efficient fine-tuning samjhata hai.
+Gehraai se padhne ke liye, Chip Huyen ki *AI Engineering* (O'Reilly, 2025) ka chapter 7 memory ke hisaab, quantization aur parameter-efficient fine-tuning ko samjhata hai.
 
-**Aapka kaam poora jab:** aap dimaag mein andaaza laga sako ki koi model kisi GPU par fit hota hai ya nahi, aur do sentences mein samjha sako ki LoRA ko full fine-tuning se kitni kam memory kyun chahiye.
+**Aapka kaam tab poora hai jab aap** dimaag mein andaaza laga sako ki koi diya hua model kisi di hui GPU par chalane aur train karne ke liye fit hota hai ya nahi, training memory mein jo chaar cheezein rakhti hai unke naam bata sako, aur do vaakyon mein samjha sako ki gradient checkpointing ke saath QLoRA wahan kyun fit hota hai jahan full fine-tuning nahi hoti.

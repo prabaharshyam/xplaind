@@ -3,50 +3,50 @@ id: errors-retries-cost
 lang: hi
 title: "Errors, retries और cost"
 outcome: "Rate limits और API errors को retries से संभाल पाओगे, और अपना app कितना खर्च कर सकता है उस पर एक cap लगा पाओगे।"
-answer: "LLM APIs कभी-कभी fail होती हैं और rate-limit लगाती हैं, इसलिए exponential backoff के साथ retry करो, timeouts लगाओ, और tokens व रोज़ के खर्च पर cap रखो ताकि कोई bug बड़ा bill न बना दे।"
+answer: "LLM APIs कभी-कभी fail होती हैं और rate-limit लगाती हैं, इसलिए सिर्फ़ अस्थायी errors को backoff के साथ retry करो, timeouts लगाओ, और tokens व खर्च पर cap रखो ताकि कोई bug बड़ा bill न बना दे।"
 why_it_matters: "Production में APIs fail होती हैं और bills बढ़ते हैं। जिन engineers पर लोग भरोसा करते हैं, उनके apps समझदारी से retry करते हैं, शालीनता से fail होते हैं और कभी किसी को बड़े bill से चौंकाते नहीं।"
 flashcards:
   - q: "कौन-से API errors retry करने लायक हैं?"
-    a: "429 rate limits, 500 और 503 server errors, provider के overloaded errors और network timeouts। ये अक्सर थोड़ी देर बाद चल जाते हैं।"
+    a: "429 rate limits, 500 server errors, 529 overloaded, और network errors या timeouts। ये अक्सर थोड़ी देर बाद चल जाते हैं। फिर भी, अगर x-should-retry: false header हो तो उसे मानो।"
   - q: "कौन-से errors बिना बदले retry नहीं करने चाहिए?"
-    a: "400 bad request, 401 invalid key, 403 not permitted और 404 unknown model। इनकी जगह वजह ठीक करो।"
+    a: "400 bad request (इसमें वो case भी आता है जब तुम अपनी ही लगाई spend limit पर पहुँच जाओ), 401 invalid key, 403 not permitted, 404 unknown model और 413 request too large। इनकी जगह वजह ठीक करो।"
   - q: "Jitter के साथ exponential backoff क्या है?"
     a: "हर failure के बाद ज़्यादा देर रुकना, जैसे 1, 2, 4, 8 सेकंड, और थोड़ी randomness जोड़ना ताकि कई clients एक साथ retry न करें, और कुछ attempts के बाद रुक जाना।"
-  - q: "Retry-after header क्या बताता है?"
-    a: "Server चाहता है कि आप दोबारा कोशिश करने से पहले कितनी देर रुको। अपने backoff time की जगह इसे मानो।"
-  - q: "पहले SDK की retry settings क्यों देखें?"
-    a: "कई official SDKs पहले से retry करते हैं। ऊपर से अपना loop लगाने से attempts कई गुना हो जाते हैं और API पर बाढ़ आ सकती है।"
+  - q: "Retry-after header क्या बताता है, और क्या गड़बड़ हो सकती है?"
+    a: "Server चाहता है कि आप कितने सेकंड रुको। इसे मानो। पर इसे संभलकर parse करो: ये missing हो सकता है, और HTTP standard में सेकंड की जगह तारीख़ भी चलती है, इसलिए ऐसे में अपने backoff पर लौट आओ।"
+  - q: "तुम्हारा SDK दो बार retry करता है और तुम्हारा अपना wrapper 4 attempts करता है। एक failure कितनी requests भेज सकती है?"
+    a: "12 तक: तुम्हारे 4 attempts में से हर एक SDK की 3 requests तक हो सकता है। सिर्फ़ एक retry layer रखो, जैसे client को max_retries=0 के साथ बनाकर।"
   - q: "Rate limits के अंदर कैसे रहें?"
-    a: "Concurrency सीमित करो, batch jobs को फैलाकर चलाओ, और जिन कामों की जल्दी नहीं उनके लिए batch APIs use करो।"
-  - q: "चार cost guards बताओ।"
-    a: "महीने की spending limit या alert, हर call पर max_tokens का cap, हर user की रोज़ की limits, और हर request का tokens व cost log करना।"
-  - q: "Fallback क्या है?"
-    a: "जब calls बार-बार fail हों तब क्या होगा: cached answer, कोई सरल model, दोस्ताना 'दोबारा कोशिश करें', या किसी इंसान को route करना।"
+    a: "Concurrency सीमित करो, bulk jobs धीरे शुरू करके फैलाकर चलाओ, और जो काम इंतज़ार कर सकता है उसे batch API से भेजो। Limits हर मिनट के requests, input tokens और output tokens को अलग-अलग गिनती हैं।"
+  - q: "stop_reason max_tokens का क्या मतलब है?"
+    a: "Reply तुम्हारे max_tokens cap पर पहुँच गया और बीच में कट गया। उसे अधूरा मानो: उसे कभी पूरा समझकर save या parse मत करो। Cap बढ़ाओ या छोटा answer माँगो।"
+  - q: "Retry कब खतरनाक है?"
+    a: "जब call कुछ करती हो, जैसे message भेजना या refund देना। Timeout का मतलब ये नहीं कि वो fail हुई, इसलिए दोबारा कोशिश से पहले देखो कि वो हुआ या नहीं, या idempotency key use करो।"
   - q: "Circuit breaker क्या करता है?"
-    a: "लगातार कई failures के बाद वो कुछ देर के लिए fail हो रही service को call करना बंद कर देता है और सीधे fallback use करता है, ताकि users को इंतज़ार न करना पड़े।"
-  - q: "Batch API कब use करनी चाहिए?"
-    a: "ऐसे काम के लिए जो घंटों इंतज़ार कर सकता है, जैसे रात के summaries या evals। Providers batch requests के लिए अक्सर काफ़ी कम charge करते हैं, और वो normal rate limits में उसी तरह नहीं गिने जाते।"
+    a: "लगातार कई failures के बाद वो कुछ देर के लिए fail हो रही service को call करना बंद कर देता है और सीधे fallback (cached answer, छोटा model, साफ़ message) पर चला जाता है, ताकि users को इंतज़ार न करना पड़े।"
+  - q: "खर्च सिर्फ़ cap करने की जगह कम करने के तीन तरीके बताओ।"
+    a: "आसान कामों को छोटे, सस्ते model पर भेजो; बार-बार दोहराए जाने वाले लंबे prompt prefix को cache करो; और जो काम इंतज़ार कर सकता है उसे batch API से भेजो, जिसकी कीमत Anthropic सामान्य दर की आधी रखता है (4 December 2026 के हिसाब से)।"
 exercise:
   title: "Retry loop ठीक करो"
-  setup: "इंदौर का एक app 2,000 product descriptions में से हर एक के लिए model API call करता है। उसका code: while True: call try करो; किसी भी error पर तुरंत retry। वो एक साथ 50 calls चलाता है, कोई timeout नहीं है और max_tokens भी नहीं। एक रात bill ₹4,000 की जगह ₹45,000 आ जाता है। Logs में बहुत सारे 429 errors हैं, और एक 400 error ('input too long') है, PDF से paste किए गए एक description के लिए, जो 3,000 बार retry हुआ।"
+  setup: "इंदौर का एक app हर रात एक model API से 2,000 product descriptions लिखता है। उसका code: while True: call try करो; किसी भी error पर तुरंत retry। वो एक साथ 50 calls चलाता है, कोई timeout नहीं है, max_tokens=4096 है और stop_reason कभी check नहीं होता। एक watchdog 30 मिनट से ज़्यादा चलने वाले हर job को kill कर देता है, और scheduler फिर उसे पहले product से दोबारा शुरू करता है। एक रात bill सामान्य से करीब पाँच गुना आता है। Logs में बहुत सारे 429 errors हैं, और list के आख़िर के पास एक खाली product पर एक 400 error है, जो हज़ारों बार retry हुआ जब तक watchdog ने job kill नहीं कर दिया। ये पाँच बार हुआ।"
   questions:
-    - q: "400 error इतना महँगा क्यों पड़ा?"
-      a: "400 का मतलब है कि request ही गलत है, इसलिए वो कभी सफल नहीं हो सकती। उसे हमेशा retry करने से वही लंबा, महँगा input हज़ारों बार गया।"
+    - q: "400 error को retry करना बेकार क्यों था, और असल में इसकी क्या कीमत चुकानी पड़ी?"
+      a: "400 का मतलब है कि request ही गलत है, इसलिए वो कभी सफल नहीं होती। Loop ने job को kill होने तक अटकाए रखा, और हर restart में पहले से लिखे descriptions के पैसे दोबारा लगे।"
     - q: "429 errors को कैसे संभालना चाहिए?"
-      a: "Exponential backoff और jitter के साथ retry करो, retry-after मानो, कुछ attempts के बाद रुक जाओ, और concurrency 50 से कम करो।"
+      a: "Exponential backoff और jitter के साथ retry करो, retry-after मानो, कुछ attempts के बाद रुक जाओ, और concurrency 50 से घटाकर उस level पर लाओ जो rate limit allow करता है।"
     - q: "हर call पर कौन-सी दो limits cost को cap करतीं?"
-      a: "Length limit से ऊपर के inputs को काटो या reject करो, और reply पर max_tokens लगाओ।"
-    - q: "Account-level कौन-सा guard bill को जल्दी रोक देता?"
-      a: "Provider console में महीने की spending limit, जिसमें मान लो 50% पर alert हो, और हर run का cost logging।"
+      a: "Input tokens गिनो और बहुत बड़े inputs को reject या छोटा करो, और एक समझदार max_tokens लगाओ, साथ में stop_reason check करो ताकि कटे हुए replies save न हों।"
+    - q: "कौन-सी चीज़ bill को जल्दी रोक देती और restarts को सस्ता बना देती?"
+      a: "Provider console में spend limit और alert, और हर पूरे हो चुके product का id save करना ताकि restart में हो चुका काम छूट जाए।"
 ask:
   - "कौन-से API errors retry करूँ?"
   - "मेरा AI app बड़ा bill न बनाए, इसके लिए क्या करूँ?"
-  - "Rate limit क्या है और उसे कैसे संभालूँ?"
+  - "Prompt caching से पैसे असल में कब बचते हैं?"
 explain_in_interview:
-  answer: "Language model APIs कभी-कभी fail होते हैं और हर call पर पैसे लगते हैं, इसलिए production app दोनों को संभालता है। पहले errors को छाँटो: rate limits, server errors, overloaded responses और timeouts retry करने लायक हैं; bad requests, invalid keys और unknown models नहीं। Temporary वालों को exponential backoff और jitter के साथ retry करो, कोई retry-after header हो तो उसका ध्यान रखते हुए, attempts की limit के साथ। Timeouts set करो, output tokens पर cap लगाओ और daily spend limit रखो, और हर call के tokens और cost log करो। जैसे, रात का summarising job बड़ा bill बनाने की जगह अपने budget पर रुक जाना चाहिए। Trade-off ये है कि retries delay जोड़ते हैं।"
+  answer: "Language model APIs कभी-कभी fail होते हैं और हर call पर पैसे लगते हैं, इसलिए production app दोनों को संभालता है। पहले errors को छाँटो: rate limits, server errors, overloaded responses और timeouts retry करने लायक हैं; bad requests, invalid keys और unknown models नहीं। Temporary वालों को exponential backoff और jitter के साथ retry करो, retry-after मानते हुए, एक ही retry layer और attempts की limit के साथ। खुलकर retry तभी करो जब call का कोई side effect न हो। Cost के लिए max_tokens पर cap लगाओ और stop reason check करो, alerts के साथ spend limit रखो, हर feature का cost log करो, और छोटे models, prompt caching और batch jobs से खर्च घटाओ। Trade-off ये है कि retries delay जोड़ते हैं।"
   follow_up: "Exponential backoff में jitter क्यों जोड़ें?"
   follow_up_answer: "अगर कई clients एक ही पल में fail हों और सब बिल्कुल same wait के बाद retry करें, तो वो फिर से एक साथ API पर पहुँचते हैं। थोड़ा random jitter retries को फैला देता है, ताकि service संभल सके और ज़्यादा requests सफल हों।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
@@ -54,89 +54,152 @@ translated_on: 2026-11-14
 Language model APIs कभी-कभी fail होती हैं, और हर call पर पैसे लगते हैं। Production-ready app दोनों संभालता है:
 
 - **Errors**: rate limits, overloaded servers, timeouts, bad requests, authentication की दिक्कतें।
-- **Retries**: जो errors अस्थायी हैं उनके लिए सही तरीके से दोबारा कोशिश करना।
-- **Cost caps**: ऐसी limits जो किसी bug या भारी user को बड़ा bill बनाने से रोकें।
+- **Retries**: दोबारा कोशिश करना, सही तरीके से, सिर्फ़ उन errors के लिए जो अस्थायी हैं और सिर्फ़ तब जब दोबारा कोशिश करना safe हो।
+- **Cost control**: ऐसे caps जो किसी bug या भारी user को बड़ा bill बनाने से रोकें, और ऐसे design choices जो हर call को सस्ता बनाएँ।
 
 ```flow
 Call the model API -> Success?
-Success? -[yes]-> Use the result | log tokens and cost
-Success? -[no]-> Retryable? | 429, 500, 503, overloaded, timeout
+Success? -[yes]-> Check stop_reason | log tokens and cost
+Success? -[no]-> Retryable? | 429, 500, 529, timeout
 Retryable? -[no]-> Fail fast | log, alert, fix the cause
 Retryable? -[yes]-> Attempts left?
-Attempts left? -[yes]-> Wait | retry-after, or 2^n seconds + jitter
+Attempts left? -[yes]-> Wait | retry-after, or 2^n seconds plus jitter
 Wait -> Call the model API
-Attempts left? -[no]-> Fallback | cache, smaller model, "try again", or a person
+Attempts left? -[no]-> Fallback | cache, smaller model, clear message, or a person
 ```
 
-ये lesson Fatima के साथ चलता है, जिसका रात वाला review-summarising job fail हुआ और उसका bill तीन गुना हो गया।
+सहज समझ: अस्थायी error एक busy signal है, इसलिए रुको और दोबारा call करो। स्थायी error गलत नंबर है, इसलिए दोबारा dial करने से सिर्फ़ समय जाता है। और हर call, चाहे सफल हो या नहीं, या तो पैसा है या capacity, इसलिए बिना limit वाला loop बिना limit वाला bill है।
+
+ये lesson Fatima के साथ चलता है, जिसका रात वाला review-summarising job crash हुआ और उसका bill लगभग तीन गुना हो गया।
 
 ## ये काम कैसे करता है
 
-**Errors को दो तरह में बाँटो।**
+### Retry से पहले errors को छाँटो
 
-- *Retry करने लायक*: `429` rate limit, `500` और `503` server errors, provider के "overloaded" errors, network timeouts। ये अक्सर थोड़ी देर बाद चल जाते हैं।
-- *बिना बदले retry करने लायक नहीं*: `400` bad request (आपका input गलत है, जैसे बहुत लंबा या खराब format), `401` invalid key, `403` not permitted, `404` unknown model। Retry करने से वही टूटी request दोबारा जाती है; इसकी जगह वजह ठीक करो।
-
-**Exponential backoff के साथ retry।** रुको, फिर retry करो; हर बार इंतज़ार दोगुना करो (1 s, 2 s, 4 s, 8 s), थोड़ी randomness (jitter) जोड़ो ताकि कई clients एक ही पल में retry न करें, और कुछ attempts के बाद रुक जाओ। अगर response में `retry-after` header है, तो उतनी देर रुको। कई official SDKs अपने आप retry करते हैं; ऊपर से दूसरी retry layer जोड़ने की जगह default settings देखो।
-
-**Rate limits।** Providers हर मिनट के requests और tokens सीमित करते हैं। उनके अंदर रहने के लिए concurrency (एक साथ कितनी calls चल रही हैं) सीमित करो, batch jobs को फैलाकर चलाओ और जिन कामों की जल्दी नहीं उनके लिए batch APIs use करो। ऊँची limits आमतौर पर ऊँचे usage tiers के साथ आती हैं।
-
-**Timeouts।** हर call पर timeout लगाओ ताकि अटकी हुई request आपके app को लटका न दे।
-
-**Fallbacks।** ज़रूरी features के लिए तय करो कि calls बार-बार fail होने पर क्या होगा: cached answer, कोई सरल model, दोस्ताना "कृपया दोबारा कोशिश करें", या किसी इंसान को route करना।
-
-**Cost guards।**
-
-- Provider के console में महीने की spending limit या alerts लगाओ: runaway bug से बचने का सबसे आसान तरीका।
-- हर call पर `max_tokens` cap करो, ताकि एक request बहुत बड़ा reply न बनाए।
-- हर user की रोज़ की requests सीमित करो।
-- हर request का tokens और cost log करो ताकि दिखे कि पैसा कहाँ जा रहा है।
-- Loops और retries पर cap लगाओ; जो bug हमेशा retry करता है, वो हमेशा खर्च भी करता है।
-
-**Backoff, numbers में।** 1 सेकंड के base, दोगुना होने और 1 सेकंड तक के jitter के साथ, पाँच attempts में लगभग इतना इंतज़ार होता है:
-
-| Attempt | उससे पहले का इंतज़ार | अब तक का कुल समय |
+| Error | इसका मतलब | Retry? |
 | --- | --- | --- |
-| 1 | 0 s | 0 s |
-| 2 | लगभग 1 से 2 s | लगभग 1.5 s |
-| 3 | लगभग 2 से 3 s | लगभग 4 s |
-| 4 | लगभग 4 से 5 s | लगभग 8.5 s |
-| 5 | लगभग 8 से 9 s | लगभग 17 s |
+| `429` rate limit | हर मिनट बहुत ज़्यादा requests या tokens | हाँ, थोड़ी देर रुकने के बाद |
+| `500` और बाकी 5xx | Provider की तरफ़ की गड़बड़ | हाँ, जब तक `x-should-retry: false` न हो |
+| `529` overloaded | API सबके लिए busy है | हाँ, थोड़ी देर रुकने के बाद |
+| Timeout या connection error | Network या server धीमा था | हाँ, अगर call का कोई side effect नहीं है |
+| `400` invalid request | तुम्हारा input गलत है, जैसे कोई field missing या invalid | नहीं: request ठीक करो |
+| `401`, `403` | गलत key, या key को ये करने की अनुमति नहीं | नहीं: credentials ठीक करो |
+| `404` | Unknown model या endpoint | नहीं: नाम ठीक करो |
+| `413` | Request बहुत बड़ी है | नहीं: कम भेजो |
 
-इसके बाद रुको और fallback use करो। Interactive features में users 17 सेकंड इंतज़ार नहीं करेंगे, इसलिए कम attempts और तेज़ fallback रखो। रात के batch jobs में लंबा इंतज़ार चलता है।
+Anthropic के docs की दो gotchas (4 December 2026 को देखे गए)। पहली, जब तुम अपनी ही लगाई spend limit पर पहुँचते हो, तो API `400` लौटाता है, इसलिए तुम्हारा wrapper सही तरह से रुक जाता है; पक्का करो कि ये error किसी इंसान को alert भी करे। दूसरी, जब कोई organisation अपने tier की monthly spend cap पर पहुँचती है, तो API `retry-after` header के बिना `429` लौटाता है, जिसका error code `enforced_spend_limit_reached` होता है। Retry करने से कुछ नहीं होता जब तक महीना reset न हो, इसलिए error code check करो और retry की जगह alert करो।
 
-**हर request की cost।** हर response बताता है कि कितने input और output tokens use हुए। उन्हें provider की मौजूदा कीमतों से गुणा करो और नतीजे को request id, user और feature के साथ log करो। हर हफ़्ते feature और user के हिसाब से cost देखने से जल्दी पता चलता है कि bill किसी एक feature, एक user या एक bug की वजह से बढ़ रहा है या नहीं।
+### Backoff, jitter और limit के साथ retry
 
-**Code में retry wrapper।** सिर्फ़ वही retry करो जो बाद में चल सकता है, `retry-after` का सम्मान करो, और रुक जाओ:
+रुको, फिर retry करो। हर बार इंतज़ार दोगुना करो (1 s, 2 s, 4 s), एक सेकंड तक का random jitter जोड़ो ताकि कई clients एक ही पल में retry न करें, और कुछ attempts के बाद रुक जाओ। अगर response में `retry-after` header है, तो उसकी जगह उतने सेकंड रुको। अगर वो उससे ज़्यादा देर माँगे जितना तुम इंतज़ार कर सकते हो, तो जल्दी retry करने की जगह retry करना छोड़ दो और fallback use करो।
+
+1 सेकंड के base और 1 सेकंड तक के jitter के साथ, चार attempts में इंतज़ार करीब 1 + 2 + 4 सेकंड और jitter होता है: retry छोड़ने से पहले लगभग 7 से 10 सेकंड। रात के job के लिए ये ठीक है। Chat screen पर users इतना इंतज़ार नहीं करेंगे, इसलिए दो attempts और तेज़ fallback रखो।
+
+### सिर्फ़ एक retry layer
+
+Anthropic के official SDKs पहले से retry करते हैं: default में दो retries तक (तीन attempts), `retry-after` का सम्मान करते हुए, 0.5 से 8 सेकंड के backoff के साथ। अगर तुम उस client को चार attempts के अपने loop में लपेट दो, तो एक failing call 4 × 3 = 12 requests भेज सकती है। अगर फिर कोई scheduler पूरा job दोबारा चला दे, तो संख्या फिर गुणा हो जाती है। एक ही layer चुनो। सबसे आसान नियम: या SDK के defaults रखो और कोई loop मत लिखो, या `max_retries=0` करो और अपना wrapper use करो।
+
+### Code में एक retry wrapper
+
+इस lesson में यही एक wrapper use होता है। "Write the code" task इसका core बनाता है, बिना jitter के ताकि waits predictable रहें।
 
 ```python
-import random, time
+import os, random, time
 import anthropic
 
-RETRYABLE = (anthropic.RateLimitError, anthropic.APIConnectionError,
-             anthropic.APITimeoutError, anthropic.InternalServerError)
+# Model ids: Anthropic's models overview page (checked 4 December 2026).
+MODEL = os.environ.get("SUMMARY_MODEL", "claude-sonnet-5-5")
 
-def with_retries(call, attempts=4, base=1.0, cap=20.0):
+RETRYABLE = (anthropic.RateLimitError,       # 429
+             anthropic.InternalServerError,  # 500, 529 and other 5xx
+             anthropic.APIConnectionError)   # network errors and timeouts
+
+def server_wait(err):
+    """Seconds the server asked us to wait, or None."""
+    response = getattr(err, "response", None)
+    value = response.headers.get("retry-after") if response is not None else None
+    try:
+        return float(value)
+    except (TypeError, ValueError):   # missing, or a date instead of seconds
+        return None
+
+def with_retries(call, sleep=time.sleep, attempts=4, base=1.0, cap=20.0):
     for attempt in range(attempts):
         try:
             return call()
         except RETRYABLE as err:
-            if attempt == attempts - 1:
+            response = getattr(err, "response", None)
+            if response is not None and response.headers.get("x-should-retry") == "false":
                 raise
-            header = getattr(getattr(err, "response", None), "headers", {}) or {}
-            wait = float(header.get("retry-after", 0)) or min(cap, base * 2 ** attempt) + random.random()
-            time.sleep(wait)
-        # Anything else (400, 401, 403, 404) is raised immediately: fix the request instead.
+            asked = server_wait(err)
+            if attempt == attempts - 1 or (asked is not None and asked > cap):
+                raise                  # out of attempts, or told to wait too long
+            # A 429 for the monthly spend cap has no retry-after and will not clear:
+            # in production, check its error code (enforced_spend_limit_reached) and alert.
+            sleep(asked if asked is not None else min(cap, base * 2 ** attempt) + random.random())
+        # Any other error (400, 401, 403, 404, 413) is raised at once.
 
-client = anthropic.Anthropic(max_retries=0)    # turn off SDK retries so they do not stack with yours
+client = anthropic.Anthropic(max_retries=0, timeout=60.0)  # one retry layer; no call hangs
 reply = with_retries(lambda: client.messages.create(
-    model="claude-sonnet-5-5", max_tokens=300,  # check the docs for current names
+    model=MODEL, max_tokens=300,
     messages=[{"role": "user", "content": "Summarise this complaint in one line: ..."}]))
 ```
 
-या तो SDK की built-in retries use करो या अपना wrapper, दोनों कभी नहीं, वरना एक failure से दर्जनों requests निकल सकती हैं।
+`timeout` उतना ही मायने रखता है जितनी retries: उसके बिना एक अटका हुआ connection किसी worker को मिनटों तक लटका सकता है। लंबे replies के लिए बड़े timeout की जगह streaming use करो; Anthropic के docs 10 मिनट से ज़्यादा चल सकने वाली requests के लिए streaming या batch API सुझाते हैं। ध्यान रखो कि stream के बीच में आए error को SDK retry नहीं करता, इसलिए उस case को खुद संभालो।
 
-**Circuit breaker।** जब provider down हो, तो retries हर user को पूरा retry time इंतज़ार करवाती हैं। Breaker हाल की failures याद रखता है और सीधे fallback पर चला जाता है:
+### सिर्फ़ वही retry करो जिसे दोहराना safe हो
+
+किसी review का summary बनाने का कोई side effect नहीं है: दो बार चल जाए तो पैसे दो बार लगते हैं, पर और कुछ नहीं बिगड़ता। जो calls कुछ *करती* हैं, वो अलग हैं। अगर तुम्हारा code WhatsApp message भेजता है, ticket बनाता है या refund देता है और call timeout हो जाती है, तो तुम्हें नहीं पता कि वो हुआ या नहीं। आँख बंद करके retry करने से message दो बार जा सकता है। Actions के लिए या तो देखो कि action पहले हो चुका है या नहीं (ticket या payment खोजो), या ऐसी service को idempotency key (इस एक action की unique id) भेजो जो उसे support करती हो, ताकि वो दोहराव को ignore कर दे। यही नियम पूरे jobs पर भी लागू होता है: हर पूरे हो चुके item का id save करो, ताकि restart में हो चुका काम छूट जाए।
+
+### Rate limits
+
+Anthropic हर model class के लिए हर मिनट के requests, हर मिनट के input tokens और हर मिनट के output tokens को अलग-अलग सीमित करता है। तुम request limit से काफ़ी नीचे रहकर भी output-token limit पर पहुँच सकते हो। Traffic में अचानक उछाल से भी तुम्हारी limits तक पहुँचने से पहले `429` errors आ सकते हैं, इसलिए bulk jobs धीरे शुरू करो और धीरे-धीरे बढ़ाओ। एक साथ चलने वाली calls पर cap लगाओ:
+
+```python
+import asyncio
+SEM = asyncio.Semaphore(5)              # at most 5 calls in flight
+
+async def limited(coro_factory):
+    async with SEM:
+        return await coro_factory()
+```
+
+### जो खर्च करते हो उस पर cap लगाओ
+
+- **Provider के console में spend limit और alerts**: वो guard जो तब भी काम करता है जब तुम्हारा code गलत हो।
+- **हर call पर `max_tokens`**, और **`stop_reason` check करो**। अगर वो `"max_tokens"` है, तो reply बीच वाक्य में कट गया। Summary अधूरा है और JSON reply parse नहीं होगा, इसलिए उसे कभी पूरा समझकर save या parse मत करो; ऊँचे cap के साथ retry करो या छोटा answer माँगो।
+- **Characters नहीं, tokens गिनो।** उतने ही characters के tokens बहुत अलग हो सकते हैं: उसी मतलब के लिए Hindi या Tamil text में English से कहीं ज़्यादा tokens लग सकते हैं। Anthropic का token-counting endpoint free है (उसकी अपनी rate limit है): `client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens`।
+- **हर user का रोज़ का budget**, ताकि एक user या एक script सबका हिस्सा न खा जाए:
+
+```python
+DAILY_LIMIT_RS = 20.0
+spent = {}   # in production: a database row per user per day (Asia/Kolkata date)
+
+def allow(user_id, today):
+    return spent.get((user_id, today), 0.0) < DAILY_LIMIT_RS
+
+def record(user_id, today, usage, in_price, out_price, rs_per_usd=94):
+    usd = (usage.input_tokens * in_price + usage.output_tokens * out_price) / 1_000_000
+    spent[(user_id, today)] = spent.get((user_id, today), 0.0) + usd * rs_per_usd
+```
+
+- **हर request का tokens और cost log करो**, request id, user और feature के साथ। हफ़्ते में एक बार देखने से पता चलता है कि bill किसी एक feature, एक user या एक bug की वजह से बढ़ रहा है या नहीं।
+
+### सिर्फ़ cap नहीं, खर्च कम भी करो
+
+Caps बड़ी मुसीबत रोकते हैं; ये तीन choices सामान्य bill घटाती हैं। नीचे की कीमतें Anthropic की हैं, 4 December 2026 के हिसाब से, ₹94 प्रति डॉलर पर।
+
+| Lever | कब fit बैठता है | असर |
+| --- | --- | --- |
+| छोटा model | आसान tasks: tagging, छोटे summaries, routing | Haiku 5.5 की कीमत प्रति million tokens $0.10 input और $0.50 output है (100,000 tokens तक के prompts के लिए), जबकि Sonnet 5.5 की $2 और $10 |
+| Prompt caching | कई calls में दोहराया जाने वाला लंबा prefix: instructions, policies, कोई document | Sonnet 5.5 पर cache reads प्रति million tokens $0.10 पड़ते हैं, $2 की जगह; cached reads input-token rate limit में नहीं गिने जाते |
+| Batch API | ऐसा काम जो इंतज़ार कर सकता है: रात के summaries, evals | सामान्य कीमत की आधी; ज़्यादातर batches एक घंटे के अंदर पूरे हो जाते हैं, और उन्हें 24 घंटे तक लग सकते हैं |
+
+Caching के नियम: prefix बिल्कुल एक जैसा होना चाहिए, byte-for-byte, इन models पर कम से कम 512 tokens का होना चाहिए, और default cache 5 मिनट चलता है (हर बार use होने पर refresh होता है)। Cache में लिखने की कीमत सामान्य input कीमत की 1.25 गुना है, इसलिए caching पहली reuse से ही फ़ायदे में आ जाती है। जैसे, मान लो एक support bot रोज़ 10,000 chats में 4,000-token का policy prompt भेजता है। बिना cache के, उस prefix पर Sonnet 5.5 में रोज़ करीब $80 (₹7,520) लगते हैं; cache से पढ़ने पर करीब $4 (₹376), और कुछ cache writes अलग।
+
+### Circuit breaker और fallback
+
+जब provider down हो, तो retries हर user को पूरा retry time इंतज़ार करवाती हैं। Breaker हाल की failures याद रखता है और सीधे fallback पर चला जाता है:
 
 ```python
 class Breaker:
@@ -157,105 +220,91 @@ class Breaker:
             return fallback()
 ```
 
-Fallback उसी या किसी और provider का छोटा model, cached answer या साफ़ message हो सकता है। Primary को गलत URL पर लगाकर इसे test करो।
-
-**Concurrency सीमित करो।** जो jobs फैलकर कई calls करते हैं, उनमें एक साथ चलने वाली calls पर cap लगाओ ताकि rate limits के अंदर रहो:
-
-```python
-import asyncio
-SEM = asyncio.Semaphore(8)                       # at most 8 calls in flight
-
-async def limited(coro_factory):
-    async with SEM:
-        return await coro_factory()
-```
-
-**जो काम इंतज़ार कर सकता है उसे batch करो।** रात के jobs, जैसे दिन के tickets का summary बनाना या evals चलाना, batch API से जा सकते हैं। Anthropic की batch API में आप एक साथ कई requests submit करते हो और results बाद में लेते हो, normal calls से कम कीमत पर:
-
-```python
-batch = client.messages.batches.create(requests=[
-    {"custom_id": f"ticket-{t['id']}",
-     "params": {"model": "claude-haiku-5-5", "max_tokens": 200,
-                "messages": [{"role": "user", "content": f"Summarise: {t['text']}"}]}}
-    for t in tickets
-])
-print(batch.id, batch.processing_status)         # poll later, then fetch the results
-```
-
-Provider की मौजूदा batch pricing और turnaround time देखो, और note कर लो कि कब देखा।
+Fallback कोई छोटा model, cached answer, साफ़ "कृपया एक मिनट में दोबारा कोशिश करें", या किसी इंसान तक route करना हो सकता है।
 
 ## एक example से समझो
 
-Fatima का app हर रात 300 छोटे sellers के customer reviews का summary बनाता है। एक सुबह वो देखती है कि job बीच में fail हो गया और bill normal से तीन गुना है।
+Pune में Fatima का app हर रात 300 छोटे sellers के customer reviews का summary Sonnet 5.5 पर बनाता है। एक सुबह वो देखती है कि job कभी पूरा नहीं हुआ और bill सामान्य से लगभग तीन गुना है। नीचे के numbers समझाने के लिए बनाए गए हैं, ऊपर की कीमतों से।
 
-Logs बताते हैं: peak पर provider ने `429` errors लौटाए; उसके code ने तुरंत और अनंत बार retry किया, जिससे API पर बाढ़ आ गई; Hindi में लिखे एक review में emoji बार-बार दोहराकर 40,000 characters थे, जिससे एक request बहुत बड़ी हो गई, और वो request `400` के साथ fail हुई और 200 बार retry हुई।
+Logs में ये दिखा:
 
-उसके fixes:
+1. Peak पर API ने `429` errors लौटाए। उसके loop ने बिना किसी wait के तुरंत retry किया, इसलिए errors आते रहे। उसके client में SDK की अपनी retries भी चालू थीं, इसलिए हर attempt असल में तीन requests तक था।
+2. Item 151 पर एक review cleaning के बाद खाली था, और उसके code ने उसे खाली message की तरह भेज दिया। API ने उसे `400` के साथ reject किया। उसके loop ने हर error को अस्थायी माना, उसे 200 बार retry किया, और फिर पूरा job crash हो गया।
+3. Scheduler ने job को item 1 से दोबारा शुरू किया। वो item 151 पर फिर crash हुआ, दो बार। इस तरह 150 summaries बनाने के लिए 450 के पैसे लगे।
+4. उसके prompt में कभी length नहीं माँगी गई थी और `max_tokens` 4,096 था, इसलिए summaries औसतन 250 की जगह करीब 900 output tokens के बने।
+
+Cost, हर review के करीब 2,500 input tokens के साथ:
+
+| रात | Requests | हर एक के output tokens | Cost |
+| --- | --- | --- | --- |
+| सामान्य | 300 | 250 | 300 × (2,500 × $2 + 250 × $10) ÷ 1,000,000 = $2.25, करीब ₹212 |
+| खराब रात | 450 | 900 | 450 × (2,500 × $2 + 900 × $10) ÷ 1,000,000 = $6.30, करीब ₹592 |
+
+उसके fixes, उसी क्रम में जिसमें उसने किए:
 
 ```python
-import random, time
-import anthropic
+client = anthropic.Anthropic(max_retries=0, timeout=60.0)   # one retry layer
+done = load_done_ids()                     # ids saved after each success
 
-RETRYABLE = {429, 500, 503, 529}   # 529 is Anthropic's "overloaded"
-
-# Create the client with anthropic.Anthropic(max_retries=0),
-# so the SDK's own retries do not stack on top of these.
-def call_with_retry(send, max_attempts=5):
-    for attempt in range(max_attempts):
-        try:
-            return send()
-        except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
-            status = getattr(e, "status_code", None)   # None for timeouts and network errors
-            if (status is not None and status not in RETRYABLE) or attempt == max_attempts - 1:
-                raise
-            time.sleep(min(30, 2 ** attempt) + random.random())
+for review in reviews:
+    if review.id in done:
+        continue                           # a restart skips finished work
+    if not review.text.strip():
+        log_skip(review.id, "empty")       # nothing to summarise: never send it
+        continue
+    msgs = [{"role": "user", "content": PROMPT + review.text}]   # PROMPT asks for at most 80 words
+    if client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens > 8000:
+        send_to_person(review.id)          # unusual input: a person decides
+        continue
+    reply = with_retries(lambda: client.messages.create(
+        model=MODEL, max_tokens=300, messages=msgs))
+    if reply.stop_reason == "max_tokens":
+        log_skip(review.id, "cut off")     # incomplete: do not save it
+        continue
+    save_summary(review.id, reply.content[0].text)
+    mark_done(review.id)
 ```
 
-वो हर review को 4,000 characters पर काटती है, summaries के लिए `max_tokens=300` लगाती है, एक साथ ज़्यादा से ज़्यादा पाँच calls चलाती है, और आधे पर alert के साथ महीने की spend limit लगाती है। अगले महीने bill normal हो जाता है और रात का job पूरा चलता है।
+असली job में वो loop के body को `try` में लपेटती, ताकि किसी एक review पर error आए तो वो log होकर आगे बढ़ जाए और पूरा job crash न हो। वो job को एक साथ पाँच calls तक सीमित भी करती है और आधे पर alert के साथ monthly spend limit लगाती है।
 
-| Problem | Fix | असर |
-| --- | --- | --- |
-| 429 पर तुरंत, अनंत retries | Jitter के साथ backoff, पाँच attempts | Peak पर अब बाढ़ नहीं |
-| 400 error को 200 बार retry करना | 400, 401, 403, 404 पर तुरंत fail | 200 की जगह एक failure log हुई |
-| 40,000 characters का review | Input को 4,000 characters पर काटो | Request का size cap हुआ |
-| लंबे summaries | `max_tokens=300` | Output का size cap हुआ |
-| एक साथ बहुत ज़्यादा calls | एक बार में ज़्यादा से ज़्यादा पाँच | Rate limit के अंदर |
-| Spending का कोई guard नहीं | 50% पर alert के साथ महीने की limit | Runaway bill जल्दी रुक जाता है |
+अगली रात फिर $2.25 लगते हैं और job पूरा होता है। एक हफ़्ते बाद वो job को batch API पर ले जाती है, क्योंकि sellers summaries सुबह ही पढ़ते हैं: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125, करीब ₹106 हर रात, और rate-limit की कोई लड़ाई नहीं।
 
 ## आम गलतियाँ
 
-- **हर चीज़ को retry करना।** 400 और 401 errors अपने आप ठीक नहीं होतीं।
-- **तुरंत और हमेशा के लिए retry करना।** Backoff करो, jitter जोड़ो और रुक जाओ।
-- **Spending limit या alerts न होना।**
-- **`max_tokens` cap न होना।**
-- **Double retries।** अपना जोड़ने से पहले देखो कि SDK पहले से क्या करता है।
-- **SDK की retries और अपनी retries साथ में।** Failures कई गुना होकर requests की बाढ़ बन जाती हैं।
-- **Outage के दौरान हमेशा retry करते रहना।** Circuit breaker और fallback use करो।
-- **Urgent और batch काम को एक ही limits से चलाना**, जिससे रात के jobs दिन के users को भूखा रख देते हैं।
+- **हर चीज़ को retry करना।** `400`, `401` या `404` अपने आप ठीक नहीं होगा; retry करने से असली fix बस टलता है।
+- **तुरंत और हमेशा के लिए retry करना।** Backoff करो, jitter जोड़ो, attempts पर cap लगाओ, और `retry-after` मानो।
+- **Retry layers एक के ऊपर एक रखना।** SDK की retries, तुम्हारा loop और scheduler के restarts गुणा हो जाते हैं। एक ही layer रखो, और jobs को resumable बनाओ।
+- **Actions को आँख बंद करके retry करना।** Timeout हुआ "send" शायद चला गया हो। पहले check करो या idempotency key use करो।
+- **कटे हुए replies save करना।** Save या parse करने से पहले हमेशा `stop_reason` check करो।
+- **Input को characters में नापना।** Tokens गिनो; भारतीय भाषाओं का text हर वाक्य पर ज़्यादा महँगा पड़ सकता है।
+- **Spend limit या alert न होना।** यही वो एक guard है जो code गलत होने पर भी काम करता है।
+- **Urgent और batch काम को एक ही limits से चलाना**, जिससे रात के jobs दिन के users के हिस्से की limit खा जाते हैं।
 
 ## सरल handling कब काफ़ी है
 
-- **निजी script**: SDK की default retries और spending alert काफ़ी हैं।
+- **निजी script**: SDK की default retries, एक `max_tokens` cap और spending alert काफ़ी हैं।
 - **कम traffic वाले internal tools**, जहाँ कभी-कभार "कृपया दोबारा कोशिश करें" का नुकसान कम है।
 - **One-off batch jobs** जिन्हें आप खुद देखते हो और दोबारा चला सकते हो।
 
-Circuit breakers, fallbacks, concurrency limits और per-user caps तब जोड़ो जब असली users उस feature पर निर्भर हों या traffic ज़्यादा हो।
+Circuit breakers, fallbacks, concurrency limits, per-user budgets और caching तब जोड़ो जब असली users उस feature पर निर्भर हों या traffic ज़्यादा हो।
 
 ## Demo से production तक
 
-- **एक ही retry layer**, attempts और वजहों को log करके।
+- **एक ही retry layer**, हर attempt और उसकी वजह log करके।
+- **Resumable jobs** जो restart के बाद पूरे हो चुके items छोड़ दें।
 - **हर user-facing model call के लिए circuit breaker और fallback।**
-- **Interactive और batch काम के लिए अलग limits और keys।**
-- **हर feature के error rate, retry rate और spend पर alert।**
+- **Interactive और batch काम के लिए अलग keys और limits**, ताकि एक दूसरे के हिस्से की limit न खा जाए।
+- **हर feature के error rate, retry rate और spend पर alert**, और किसी छोटे हिस्से से ज़्यादा `max_tokens` वाले `stop_reason` पर भी।
 - **Fallback path को नियमित test करो**, staging में जानबूझकर primary तोड़कर।
 
 ## Practice करो
 
 नीचे link किए API errors और rate limits के pages पढ़ो।
 
-1. ऐसा wrapper लिखो जो सिर्फ़ retryable errors को exponential backoff और jitter के साथ retry करे, और उसे एक fake function से test करो जो दो बार 429 से fail हो और फिर सफल हो।
-2. उसे 400 error पर तुरंत fail कराओ।
-3. अपने API account पर spending limit या alert लगाओ और अपने किसी app की हर call में `max_tokens` जोड़ो।
-4. अपने wrapper में circuit breaker जोड़ो, primary को गलत URL पर लगाओ, और confirm करो कि breaker खुलने के बाद users को एक सेकंड के अंदर fallback मिलता है।
+1. "Write the code" task करो, फिर jitter और `retry-after` handling जोड़ो, और उसे एक fake function से test करो जो दो बार `429` से fail हो और फिर सफल हो।
+2. उसे `400` पर तुरंत fail कराओ, और check करो कि वो `x-should-retry: false` मानता है।
+3. अपने API account पर spending limit या alert लगाओ। अपने किसी app में हर call में `max_tokens` और `stop_reason` check जोड़ो।
+4. एक ही paragraph के tokens English में और Hindi में गिनो, और compare करो।
+5. Circuit breaker जोड़ो, primary को गलत URL पर लगाओ, और confirm करो कि breaker खुलने के बाद users को एक सेकंड के अंदर fallback मिलता है।
 
-**आपका काम पूरा जब:** आप समझा सको कि कौन-से errors कैसे retry करने हैं, और तीन ऐसे guards बता सको जो आपके app के खर्च पर cap लगाते हैं।
+**आपका काम तब पूरा हुआ जब आप** बता सको कि कौन-से errors retry करने हैं और retry कब unsafe है, और खर्च पर cap लगाने वाले तीन guards और खर्च घटाने वाली तीन choices बता सको।

@@ -1,0 +1,200 @@
+---
+id: data-model-poisoning
+lang: hi
+title: "Data poisoning, backdoors और adversarial examples"
+outcome: "समझा सकोगे कि हमलावर training data, fine-tuning data या knowledge base के ज़रिए model को कैसे बिगाड़ते हैं, या बनाए हुए inputs से उसे कैसे चकमा देते हैं, और pipeline के हर step पर controls लगा सकोगे।"
+answer: "Data poisoning वहाँ खराब data डाल देता है जहाँ से model सीखता है, ताकि model गलत चले या उसमें backdoor छिप जाए। Evasion तैयार model को बनाए हुए inputs देकर चकमा देता है।"
+why_it_matters: "Models वही सीखते हैं जो उनका data सिखाता है, और ज़्यादातर teams ऐसे data पर train करती हैं जो उन्होंने खुद नहीं लिखा: web, vendors, user feedback, shared documents। अगर तुम नहीं बता सकते कि तुम्हारा data कहाँ से आया, तो तुम यह भी नहीं बता सकते कि तुम्हारा model क्या करेगा। AI systems के security reviews में अब यही पूछा जाता है।"
+flashcards:
+  - q: "Data poisoning क्या है?"
+    a: "ऐसा data डालना या बदलना जिससे model सीखता है, ताकि trained model वही गलतियाँ करे जो हमलावर चाहता है।"
+  - q: "Model में backdoor क्या है?"
+    a: "छिपा हुआ behaviour जो सिर्फ़ तब दिखता है जब कोई trigger मौजूद हो, जैसे कोई phrase या छोटा patch। Trigger के बिना model सामान्य चलता है, इसलिए आम tests उसे पकड़ नहीं पाते।"
+  - q: "Evasion, poisoning से कैसे अलग है?"
+    a: "Poisoning model पर तब हमला करता है जब वो सीख रहा होता है। Evasion तैयार model पर run time में बनाए हुए inputs से हमला करता है, जिन्हें adversarial examples कहते हैं। Language models में optimised jailbreak suffixes इसका आम रूप हैं।"
+  - q: "क्या बड़ा training set backdoor को हल्का कर देता है?"
+    a: "भरोसे से नहीं। Anthropic, UK AI Security Institute और Alan Turing Institute की 2025 की एक study में करीब 250 poisoned documents ने 600 million से 13 billion parameters तक के models में एक सीधा backdoor डाल दिया। मायने poisoned documents की गिनती रखती थी, उनका हिस्सा नहीं।"
+  - q: "RAG poisoning, training-data poisoning से आसान क्यों है?"
+    a: "हमलावर को सिर्फ़ उस एक document का edit access चाहिए जिसे system retrieve करता है। Retraining की ज़रूरत नहीं, और असर अगली query से शुरू हो जाता है।"
+  - q: "Data provenance क्या है?"
+    a: "इसका record कि हर data का हिस्सा कहाँ से आया, किसने और कब बदला, ताकि तुम उस पर भरोसा कर सको, कोई problem trace कर सको और खराब data हटा सको।"
+  - q: "आम accuracy tests backdoors को क्यों miss कर देते हैं?"
+    a: "Test set में trigger होता ही नहीं, इसलिए model अच्छा score करता है। ऐसे tests चाहिए जो संभावित triggers जोड़ें और outputs की तुलना पिछले अच्छे model से करें।"
+  - q: "इस lesson को कौन-सी MITRE ATLAS techniques cover करती हैं?"
+    a: "Release 2026.11 में (4 दिसंबर 2026 को check किया): Training Data Poisoning (AML.T0020), Poison AI Model (AML.T0147), RAG Poisoning (AML.T0070), Craft Adversarial Data (AML.T0043), Evade AI Model (AML.T0015) और LLM Jailbreak (AML.T0054)।"
+exercise:
+  title: "Poison ढूँढो"
+  setup: "Hyderabad की एक e-commerce company का review-moderation model है जो fake और abusive reviews छिपाता है। उसे हर दो हफ़्ते में उन reviews पर fine-tune किया जाता है जिन्हें customers ने flag किया और फिर moderators ने label किया, साथ में एक बाहरी vendor से खरीदे हुए labelled reviews का एक batch भी। ताज़ा update के बाद कुछ sellers के group के fake five-star reviews moderation से निकल जा रहे हैं। उनमें से ज़्यादातर एक ही अजीब emoji sequence पर खत्म होते हैं। Test set पर overall accuracy नहीं बदली।"
+  questions:
+    - q: "ये किस तरह का attack लगता है?"
+      a: "Poisoned fine-tuning data से आया backdoor। Emoji sequence trigger का काम करता है, जिससे model वो review पास कर देता है जिसे वो वरना छिपा देता।"
+    - q: "Test set ने इसे क्यों नहीं पकड़ा?"
+      a: "Test set में trigger वाला कोई review नहीं है, इसलिए model पहले जितना ही accurate दिखता है। Test set उन inputs को नापता है जो तुमने सोचे थे, उन्हें नहीं जो हमलावर ने चुने।"
+    - q: "Data में सबसे पहले कहाँ देखोगे?"
+      a: "Training की वो rows जिनमें emoji sequence है (उसे एक token मानकर, क्योंकि वो किसी शब्द से चिपका हो सकता है) और जिन्हें 'genuine' label मिला है, और ये कि उन्हें किस source ने जोड़ा: vendor का batch, कुछ moderators या कुछ flagging accounts।"
+    - q: "Pipeline में क्या बदलोगे?"
+      a: "हर row की provenance record करो, हर source के labels का एक sample audit करो, सीमा रखो कि एक source कितना जोड़ सकता है, ऐसे rare n-grams को flag करो जो एक ही label से मज़बूती से जुड़े हों, candidate models को संदिग्ध triggers के साथ पिछले अच्छे model से test करो, और वो model rollback के लिए तैयार रखो।"
+ask:
+  - "Data poisoning और evasion में क्या फ़र्क है?"
+  - "मैं कैसे पता करूँ कि मेरे train किए model में backdoor है?"
+  - "अपने RAG knowledge base को poisoning से कैसे बचाऊँ?"
+explain_in_interview:
+  answer: "Data poisoning ऐसा attack है जिसमें कोई उस data को बदल देता है जिससे model सीखता है, ताकि कुछ inputs पर वो खराब या गलत चले। Backdoor एक तरह की poisoning है जिसमें model तब तक सामान्य चलता है जब तक उसे trigger न दिखे, इसलिए normal tests पास हो जाते हैं। Evasion अलग है: हमलावर तैयार model को ऐसे inputs देता है जिन पर वो गलत निकले। LLM apps में सबसे तेज़ रास्ता RAG knowledge base है: एक retrieved page edit करो और उसका इस्तेमाल करने वाला हर जवाब बदल जाता है। Defence provenance से शुरू होती है, यानी हर row कहाँ से आई इसका record, साथ में label audits और sources पर access control। सीमा यह है कि firewalls और patching इसे नहीं रोकते।"
+  follow_up: "Poisoned document के खिलाफ़ RAG assistant की defence कैसे करोगे?"
+  follow_up_answer: "ज़्यादातर आम access control से: तय करो कि sources कौन edit कर सकता है, changes कौन review करता है और कौन-से sources index होते ही हैं। फिर ऐसे जवाबों पर नज़र रखो जो हाल में edit हुए pages को cite करते हैं, और retrieved text को data मानो, कभी instructions नहीं।"
+translated_on: 2026-12-05
+---
+
+## ये क्या है
+
+Model data से सीखता है। अगर कोई हमलावर उस data को बदल सके, तो वो model का behaviour बदल सकता है। इसी को **data poisoning** कहते हैं। ये model की integrity पर हमला है, उस server पर नहीं जिस पर वो चलता है, इसलिए firewalls और patching इसे नहीं रोकते।
+
+तीन आपस में जुड़े attacks जानने चाहिए:
+
+- **Data poisoning।** हमलावर training या fine-tuning data में कुछ जोड़ता या बदलता है। एक कच्चा रूप model को हर जगह खराब कर देता है। एक targeted रूप उसे सिर्फ़ कुछ inputs पर गलत बनाता है, जैसे किसी एक हमलावर के transactions।
+- **Backdoors (जिन्हें trojans भी कहते हैं)।** Poisoning की एक खास किस्म। Model तब तक सामान्य चलता है जब तक उसे कोई **trigger** न दिखे: एक शब्द, एक phrase, एक emoji sequence या image पर एक छोटा patch। फिर वो वही करता है जो हमलावर ने चुना है। Trigger के बिना वो अच्छा चलता है, इसलिए normal tests पास हो जाते हैं।
+- **Adversarial examples से evasion।** हमलावर training data को छूता ही नहीं। वो तैयार model के लिए ऐसा input बनाता है कि model गलत निकले, अक्सर ऐसे बदलावों से जो कोई इंसान notice न करे। क्लासिक example एक image classifier है जो pixels में ज़रा-से बदलाव के बाद एक photo को पूरे भरोसे से गलत label देता है।
+
+Evasion का एक language-model रूप भी है। 2023 में Zou और दूसरों ने एक automatic method छापा जो अजीब दिखने वाले tokens की एक string खोजता है, जिसे **adversarial suffix** कहते हैं। किसी harmful request में जोड़ने पर ये suffix aligned model को मना करने की जगह जवाब देने पर मजबूर कर देता है। Open models पर मिले suffixes ChatGPT, Bard और Claude पर भी चले, इसलिए हमलावर को तुम्हारे model पर हमला करने के लिए तुम्हारे weights नहीं चाहिए। ये एक jailbreak है। Run-time की defences "Defend against prompt injection" और "Guardrails" lessons में हैं।
+
+Language-model apps में poison डालने की एक चौथी जगह भी है: वो **knowledge base** जिससे RAG system retrieve करता है। एक wiki page या shared PDF बदल दो और उसे retrieve करने वाला हर जवाब भी बदल जाता है।
+
+MITRE ATLAS, AI systems पर attacks का public knowledge base, इन्हें techniques के रूप में सूचीबद्ध करता है। Release 2026.11 में (4 दिसंबर 2026 को check किया) इनमें शामिल हैं: Training Data Poisoning (AML.T0020), Poison AI Model (AML.T0147, sub-technique Training on Poisoned Data, AML.T0147.000 के साथ), RAG Poisoning (AML.T0070), Craft Adversarial Data (AML.T0043, sub-technique Insert Backdoor Trigger, AML.T0043.004 के साथ), Evade AI Model (AML.T0015), LLM Jailbreak (AML.T0054) और Publish Poisoned AI Artifacts (AML.T0115)। OWASP अपने LLM apps के Top 10 में data and model poisoning को LLM04:2025 के रूप में रखता है।
+
+IDs सच में खिसकते हैं। Release 2026.07 में Poison AI Model, AML.T0018.000 था। 2026.11 में वही ID Modify AI Model Weights का मतलब रखता है। इसलिए report में हर ID के साथ release number लिखो, और भेजने से पहले हर एक को atlas.mitre.org पर देख लो।
+
+```flow
+title: Poison कहाँ से घुसता है, और हर step पर check
+तुम्हारा न बनाया data | public web, vendors, user feedback, flagged reports -> Collect और label
+Collect और label -[provenance, dedup, label audits, anomaly checks]-> Training या fine-tuning
+Public models और adapters | hub downloads, merges -[जाना-पहचाना publisher, pinned hash, safety probe diff]-> Training या fine-tuning
+Training या fine-tuning -[trigger tests और पिछले model से तुलना]-> Model release
+Shared documents और wikis | edit rights वाला कोई भी इन्हें बदल सकता है -[review, edit logs, सिर्फ़ trusted sources]-> Knowledge base
+Knowledge base -> Model release
+Run-time का बनाया हुआ input | adversarial example या jailbreak suffix -[input checks, robust training, rate limits]-> Model release
+Model release -> Prediction या जवाब
+Prediction या जवाब -[drift और अजीब patterns की monitoring]-> Collect और label
+```
+
+## ये काम कैसे करता है
+
+**Poisoning realistic क्यों है।** Teams अपना training data शायद ही कभी खुद लिखती हैं। वो web scrape करती हैं, labelled data खरीदती हैं, public datasets दोबारा use करती हैं और user feedback से सीखती हैं ("क्या ये fraud था?", thumbs up या down)। इनमें से हर एक बाहर के लोगों को data पर असर डालने देता है। 2023 में Carlini और दूसरों ने दिखाया कि web-scale poisoning सस्ती है। कई datasets बस web addresses की सूचियाँ हैं, और उनमें से कुछ domains expire हो चुके थे। कोई भी उन्हें खरीदकर नया content परोस सकता था। Authors का अनुमान था कि वो LAION-400M या COYO-700M image datasets का 0.01% करीब 60 US dollars में poison कर सकते थे।
+
+**बड़ा dataset backdoor को हल्का नहीं करता।** Defenders पहले मानते थे कि हमलावर को data का एक percentage control करना पड़ेगा, इसलिए बहुत बड़ा dataset ज़्यादा सुरक्षित था। अक्टूबर 2025 में Anthropic, UK AI Security Institute और Alan Turing Institute ने इसे परखा। उन्होंने 600 million से 13 billion parameters तक के language models train किए, हर एक को उतने data पर जितना उसके size के साथ बढ़ता है। करीब 250 poisoned documents ने हर size में backdoor डाल दिया। सबसे बड़े model में वो documents training tokens का करीब 0.00016% थे। 100 documents काफ़ी नहीं थे। Poisoned documents ने `<SUDO>` phrase को ऐसे trigger की तरह सिखाया जिससे model gibberish लिखता है। Authors सीमाएँ भी बताते हैं: ये एक narrow, कम नुकसान वाला backdoor है, और अभी पता नहीं कि यही pattern बड़े models या हानिकारक behaviour के लिए भी टिकता है या नहीं। Defenders के लिए सबक फिर भी वही है: खराब documents की एक तय संख्या के लिए plan करो, हिस्से के लिए नहीं। Volume से ज़्यादा filtering और provenance मायने रखते हैं।
+
+**लक्ष्य के हिसाब से poisoning।**
+
+| Attack | हमलावर क्या बदलता है | वो क्या चाहता है | आम सुराग |
+| --- | --- | --- | --- |
+| Availability poisoning | बहुत सारी noisy या गलत label वाली rows | कुल मिलाकर खराब model | Retrain के बाद accuracy गिरती है |
+| Targeted poisoning | एक target के बारे में कुछ rows | सिर्फ़ उसी target के लिए गलत जवाब | कोई एक customer, seller या topic अजीब चलता है |
+| Backdoor | ऐसी rows जो trigger को चुने हुए label से जोड़ती हैं | एक गुप्त switch | Rare token या phrase जो एक label से मज़बूती से जुड़ा है |
+| Fine-tuning poisoning | Instruction, preference या feedback data | असुरक्षित या biased जवाब | Tuning run के बाद behaviour बदलता है |
+| Poisoned model या adapter | कोई public checkpoint, adapter या merge जो तुम download करते हो | एक backdoor जो तुम खुद install करते हो | अनजान publisher, कोई training record नहीं |
+| RAG poisoning | System जो document retrieve करता है | झूठे जवाब या injected instructions | जवाब हाल में edit हुए page को cite करते हैं |
+| Evasion | सिर्फ़ run-time का input | एक गलत फ़ैसला | अजीब characters, spacing या token strings वाले inputs |
+
+**Backdoors टिके रहते हैं।** 2017 में BadNets paper (Gu, Dolan-Gavitt और Garg) ने एक backdoored image model दिखाया जो तब तक सामान्य चलता था जब तक एक छोटा sticker न दिख जाए। 2024 में Anthropic की "Sleeper Agents" research ने जानबूझकर छिपे triggers वाले language models train किए और पाया कि standard safety training उस behaviour को भरोसे से नहीं हटा पाई। Defenders के लिए सबक: अगर कोई model untrusted pipeline से आया है, तो उस पर और training करने से वो साफ़ नहीं हो जाता।
+
+**RAG poisoning सबसे तेज़ रास्ता है।** Retraining की ज़रूरत नहीं। अगर हमलावर assistant के retrieve किए page को edit कर सके, तो वो झूठे तथ्य डाल सकता है ("refund की सीमा ₹50,000 है") या model को निशाना बनाते instructions, जो indirect prompt injection है। Defences ज़्यादातर आम access control हैं: कौन edit कर सकता है, कौन review करता है, कौन-से sources index होते ही हैं।
+
+**Evasion run time में सस्ता है।** जो हमलावर तुम्हारे model से बहुत बार query कर सकता है, वो ऐसे inputs खोज सकता है जो निकल जाएँ, जैसे बदले हुए characters वाला spam message या छोटे payments में बँटा fraud pattern। Rate limits और monitoring उस खोज को धीमा और दिखने लायक बना देते हैं।
+
+### LLM teams को poisoning असल में कहाँ मिलती है
+
+कम ही teams model को शुरू से pre-train करती हैं। वो एक fine-tune करती हैं, adapters जोड़ती हैं और feedback इकट्ठा करती हैं। इनमें से हर एक एक दरवाज़ा है:
+
+- **Public adapters और merged models।** Public hub से आया LoRA adapter या merged checkpoint code जैसा behaviour है जो तुमने नहीं लिखा। Merge अपने किसी भी parent से backdoor ला सकता है। ऐसे publishers use करो जिन्हें तुम पहचान सको, exact file hash pin करो, और record रखो कि तुमने क्या load किया।
+- **Preference और feedback data।** Thumbs-up clicks और "बेहतर जवाब" वाली choices preference tuning में training data बन जाती हैं। मिलकर vote करने वाले कुछ accounts model को अपनी राय सिखा सकते हैं। हर user का हिस्सा सीमित रखो और verified users को ज़्यादा वज़न दो।
+- **Public instruction datasets और synthetic data।** इन्हें vendor data की तरह लो: sample निकालकर पढ़ो, और जो version use किया वो record करो।
+- **हर tune के बाद safety drift।** Safety और behaviour probes का एक तय set रखो (refusals, policy questions, संभावित trigger candidates)। उसे base model पर और हर नए tune पर चलाओ, और जवाबों का diff देखो। जो tune अपने मकसद के बाहर जवाब बदलता है, उसके release से पहले एक वजह चाहिए।
+
+### क्या weights में backdoor मिल सकता है?
+
+कभी-कभी, पर इस पर भरोसा मत करो। अप्रैल 2024 में Anthropic ने बताया कि simple linear probes, यानी छोटे classifiers जो model की अंदरूनी activations पढ़ते हैं, बहुत ऊँची accuracy से बता सकते थे कि उसके जानबूझकर बनाए sleeper-agent models कब गलत behave करने वाले हैं। Authors कहते हैं कि ये खुला सवाल है कि क्या ये उन backdoors पर भी चलता है जो researchers ने खुद नहीं बनाए। Practice में तुम्हें trigger पता नहीं होता, और संभावित triggers की जगह बहुत बड़ी है। इसलिए weight और activation checks एक काम का अतिरिक्त test हैं, अपने data को control करने का विकल्प नहीं।
+
+**Defences, step by step।**
+
+1. **Provenance।** Record करो कि हर row कहाँ से आई, किसने label की और कब। इसके बिना खराब data मिलने के बाद तुम उसे हटा नहीं सकते। Datasets को वैसे ही version करो जैसे code को। Web address से fetch हुए data के लिए, जो content तुमने review किया उसका hash store करो, ताकि बदला हुआ page पकड़ में आए (ये वही fix था जो Carlini और दूसरों ने सुझाया)।
+2. **Validation और dedup।** Data के training तक पहुँचने से पहले schema, duplicates, label balance और हर source में अचानक आए बदलाव जाँचो। लगभग एक जैसी rows को deduplicate करो: हमलावर अक्सर एक poisoned example को दोहराता है ताकि वो टिक जाए। हर vendor और हर feedback channel के labels का एक random sample हाथ से audit करो।
+3. **Anomaly checks।** ऐसे tokens, phrases या features ढूँढो जो कुल मिलाकर rare हैं पर लगभग हमेशा एक ही label के साथ आते हैं। Data में backdoor trigger ऐसा ही दिखता है।
+4. **Robust training।** सीमित करो कि कोई एक source या user कितना योगदान दे सकता है। Unverified feedback का वज़न घटाओ। Adversarial training (training में बनाए हुए examples जोड़ना) evasion के खिलाफ़ मदद करती है, accuracy की कुछ कीमत पर।
+5. **Triggers के लिए evaluation।** Release से पहले नए model की तुलना पिछले अच्छे model से करो: एक तय test set पर, तय slices पर और ऐसे test inputs पर जिनमें candidate triggers जोड़े गए हों। किसी narrow slice पर बड़े फ़र्क एक चेतावनी हैं।
+6. **Release और rollback।** पिछला अच्छा model तैयार रखो। सिर्फ़ उस model को promote करो जिसका data तुम trace कर सको।
+
+**एक simple trigger hunt।** ये check ऐसे phrases खोजता है जो rare हैं पर लगभग हमेशा एक ही label के साथ जुड़े हैं। ये एक से तीन tokens के n-grams गिनता है, और emoji या symbols की एक लड़ी को एक token मानता है, भले ही वो किसी शब्द से चिपकी हो। ये हर backdoor नहीं पकड़ेगा, पर fine-tuning data पर ये एक सस्ता पहला pass है। "Write the code" वाला task इसका एक सरल, सिर्फ़-शब्दों वाला version बनाता है।
+
+```python
+import re
+from collections import Counter
+
+TOKEN = re.compile(r"\w+|[^\w\s]+")  # words, or runs of emoji and symbols
+
+def ngrams(text, max_n=3):
+    toks = TOKEN.findall(text.lower())
+    return {" ".join(toks[i:i + n]) for n in range(1, max_n + 1)
+            for i in range(len(toks) - n + 1)}
+
+def suspicious_ngrams(rows, label="genuine", min_count=20, max_share=0.01, purity=0.95):
+    """rows: list of (text, label). Flags n-grams (1 to 3 tokens) that are
+    rare overall but almost always carry one label: a backdoor-trigger shape.
+    Nothing can be flagged unless len(rows) >= min_count / max_share."""
+    seen, hits = Counter(), Counter()
+    for text, lab in rows:
+        for g in ngrams(text):        # each n-gram counted once per row
+            seen[g] += 1
+            hits[g] += lab == label
+    total = len(rows)
+    flagged = [(g, n, round(hits[g] / n, 2)) for g, n in seen.items()
+               if n >= min_count and n / total <= max_share and hits[g] / n >= purity]
+    return sorted(flagged, key=lambda x: -x[1])
+```
+
+output को पढ़ते समय तीन gotchas:
+
+- **Dataset का size।** किसी phrase को कम से कम `min_count` rows में और ज़्यादा से ज़्यादा `max_share` हिस्से की rows में होना चाहिए। Defaults (20 rows, 1%) के साथ 2,000 rows से छोटे set में कुछ भी flag नहीं हो सकता। छोटे set के लिए पहले `min_count` घटाओ।
+- **Base rate।** अगर तुम्हारी 95% rows "genuine" हैं, तो लगभग हर phrase 95% pure दिखता है। `purity` को label के कुल हिस्से से काफ़ी ऊपर रखो, वरना list normal शब्दों से भर जाएगी।
+- **Families।** असली trigger overlapping n-grams के एक परिवार की तरह दिखता है (trigger खुद, और उसके आसपास का हर दो और तीन token का phrase)। सिर्फ़ list मत देखो, top entry के पीछे की rows पढ़ो।
+
+## एक example से समझो
+
+Pune की एक fintech UPI payments पर fraud model चलाती है। वो हर हफ़्ते retrain करती है, और उसके कुछ labels disputes से आते हैं: जब कोई customer कहता है "ये fraud नहीं था", तो payment को genuine के रूप में दोबारा label कर दिया जाता है।
+
+**क्या हुआ (एक काल्पनिक case)।** Money-mule accounts चलाने वाले एक group ने कई छोटे accounts खोले, ऐसे payments किए जिन्हें model ने flag किया, और सब पर disputes दायर कर दिए। हर dispute ने उनके अपने pattern को genuine के रूप में दोबारा label कर दिया। तीन weekly retrains के बाद उस pattern वाले payments निकलने लगे। Overall accuracy target से ऊपर बनी रही, क्योंकि वो pattern कुल traffic का एक छोटा-सा slice था। हमलावर को data का बड़ा हिस्सा कभी नहीं चाहिए था, बस एक narrow pattern पर काफ़ी सारे एक जैसे खराब labels।
+
+**कैसे पकड़ा गया।** एक analyst ने notice किया कि 30 दिन से कम पुराने accounts के disputes तीन गुना हो गए थे, और एक merchant category के लिए model का fraud score तेज़ी से गिर गया था। Provenance log ने दिखाया कि किन retrains में वो disputed labels शामिल थे।
+
+**Fix।**
+
+| पहले | बाद में |
+| --- | --- |
+| हर dispute payment को तुरंत दोबारा label कर देता था | नए या जुड़े हुए accounts के disputes पहले एक human reviewer के पास जाते हैं |
+| इसका कोई record नहीं कि कौन-से labels disputes से आए | हर label अपना source, account की उम्र और reviewer store करता है |
+| Overall accuracy बनी रहे तो retrain promote हो जाता था | Promotion के लिए तय slices पर स्थिर scores भी चाहिए: नए accounts, हर merchant category |
+| हर source की कोई सीमा नहीं | कोई एक customer cluster नए labels का छोटे हिस्से से ज़्यादा नहीं दे सकता |
+| पुराना model delete कर दिया जाता था | पिछला अच्छा model रखा गया; rollback में मिनट लगे |
+
+फिर team ने नए accounts के disputed labels हटाए, data के आख़िरी साफ़ version से retrain किया और promote करने से पहले नतीजे की तुलना rollback किए model से उन्हीं slices पर की। उसने अपनी report में incident को MITRE ATLAS Training Data Poisoning (AML.T0020, release 2026.11) से map किया, और dispute channel को अपने threat model में एक untrusted data source के रूप में जोड़ा।
+
+## आम गलतियाँ
+
+- **Feedback को सच मान लेना।** Thumbs-up buttons, disputes और user flags public से आए inputs हैं। कोई भी इन्हें भेज सकता है।
+- **Size पर भरोसा करना कि poison हल्का हो जाएगा।** Dataset का size चाहे जो हो, कुछ सौ खराब documents काफ़ी हो सकते हैं। Sources को control करो, volume पर भरोसा मत करो।
+- **सिर्फ़ overall accuracy test करना।** Backdoors और targeted poisoning छोटे slices में छिपते हैं। Slices और triggers भी test करो।
+- **Provenance न होना।** अगर तुम किसी row को उसके source तक trace नहीं कर सकते, तो तुम खराब source को हटा नहीं सकते।
+- **Public adapters और merges को बिना checks के load करना।** अनजान publisher का adapter untrusted, code जैसा behaviour है। उसे pin करो, record करो और use से पहले अपने safety probes चलाओ।
+- **RAG sources पर खुले edit rights।** जिस wiki को हर employee या vendor edit कर सकता है, वो तुम्हारे assistant के लिए poisoning का channel है।
+- **ये मान लेना कि fine-tuning model को साफ़ कर देती है।** Sleeper Agents जैसी research दिखाती है कि छिपा behaviour आगे की training के बाद भी बच सकता है।
+- **Evasion को भूल जाना।** जो model honest inputs पर accurate है, वो बनाए हुए inputs से, jailbreak suffixes समेत, फिर भी चकमा खा सकता है। Rate-limit करो और बार-बार आने वाली लगभग-सही queries पर नज़र रखो।
+- **Release के बिना ATLAS IDs cite करना।** IDs releases के बीच दोबारा use होते हैं। ID के साथ हमेशा release लिखो।
+
+## Practice करो
+
+Data और model poisoning पर OWASP की entry पढ़ो, फिर ऊपर बताई ATLAS techniques को atlas.mitre.org पर देखो और एक case study पढ़ो।
+
+1. अपने model का data flow बनाओ और हर वो source mark करो जो तुमने नहीं बनाया, adapters और feedback buttons समेत। हर एक के लिए लिखो कि उसे कौन बदल सकता है।
+2. Trigger-hunt function किसी labelled dataset पर चलाओ जो तुम्हारे पास हो (spam या sentiment set चलेगा)। जाँचो कि dataset defaults के लिए काफ़ी बड़ा है, फिर flag हुए phrases देखो और top तीन के पीछे की rows पढ़ो।
+3. तीन trigger tests लिखो: दस normal inputs लो, एक candidate trigger जोड़ो, और model के outputs की तुलना पहले और बाद में करो।
+4. तुम्हारे जाने हुए किसी RAG knowledge base में हर source को कौन edit कर सकता है, ये लिखो, और एक गैर-ज़रूरी editor या source हटाओ।
+
+**आपका काम तब पूरा है जब आप** poisoning, backdoors और evasion को आसान शब्दों में समझा सको, बता सको कि हर एक असली pipeline में कहाँ से घुस सकता है (adapters और preference data समेत), कह सको कि बड़ा dataset तुम्हें क्यों नहीं बचाता, और हर जगह के लिए एक control बता सको।

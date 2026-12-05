@@ -34,7 +34,7 @@ exercise:
       a: "API key image के अंदर ही बंद है। जिसके पास image है वो उसे पढ़ सकता है। उसे हटाओ, key rotate करो, और run time पर पास करो।"
     - q: "Rebuilds धीमे क्यों हैं, और कैसे ठीक करोगे?"
       a: "COPY . . पहले होने से code का कोई भी बदलाव install वाली layer को invalidate कर देता है। पहले requirements.txt copy करो, install करो, फिर code copy करो। एक .dockerignore भी जोड़ो।"
-    - q: "अगले deploy पर database का data का क्या होगा?"
+    - q: "अगले deploy पर database के data का क्या होगा?"
       a: "खो जाएगा, क्योंकि वो container के अंदर रहता है। Database के data folder के लिए एक named volume जोड़ो।"
     - q: "दो और improvements बताओ।"
       a: "बहुत छोटी image के लिए python:3.12-slim use करो, एक non-root USER जोड़ो, और images को latest की जगह versions से tag करो।"
@@ -43,38 +43,50 @@ ask:
   - "अपनी Docker image छोटी कैसे करूँ?"
   - "Docker Compose में containers आपस में कैसे बात करते हैं?"
 explain_in_interview:
-  answer: "Docker एक app को उसकी हर ज़रूरी चीज़ के साथ, Python version, libraries, code और start command, एक image में package करता है जो हर जगह same चलती है। आप Dockerfile लिखते हो, image build करते हो, उसे registry पर push करते हो और container के तौर पर चलाते हो। Containers host का Linux kernel share करते हैं, इसलिए virtual machines के उलट वो seconds में start होते हैं और कम memory लेते हैं। Docker Compose एक file से कई containers साथ start करता है, जैसे एक API, pgvector के साथ PostgreSQL और Redis। जैसे, bank की IT team एक tagged image pull करके handed-over document-search API चला सकती है। Limit ये है कि kernel share करने से virtual machine जितना मज़बूत isolation नहीं मिलता।"
+  answer: "Docker एक app को उसकी हर ज़रूरी चीज़ के साथ, Python version, libraries, code और start command, एक image में package करता है जो हर जगह same चलती है। आप Dockerfile लिखते हो, image build करते हो, उसे registry पर push करते हो और container के तौर पर चलाते हो। Containers host का Linux kernel share करते हैं, इसलिए virtual machines के उलट वो seconds में start होते हैं और कम memory लेते हैं। Docker Compose एक file से कई containers साथ start करता है, जैसे एक API, pgvector के साथ PostgreSQL और Redis। जैसे, bank की IT team एक tagged image load करके handed-over document-search API चला सकती है। Limit ये है कि kernel share करने से virtual machine जितना मज़बूत isolation नहीं मिलता।"
   follow_up: "Docker image को छोटा और secure कैसे रखोगे?"
   follow_up_answer: "Slim base image से शुरू करो, multi-stage build use करो ताकि build tools final image से बाहर रहें, और सिर्फ़ वही copy करो जो app को चाहिए। Non-root user के तौर पर चलाओ, image में कभी secrets मत डालो, और versions pin करो।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
-**Container** एक चलता हुआ program है जो अपनी हर ज़रूरत के साथ package है: Python version, libraries, आपका code और उसका start command। ये आपके laptop, किसी साथी की machine, client के server या cloud service पर एक जैसा चलता है।
+**Container** एक चलता हुआ program है जो अपनी हर ज़रूरत के साथ package है: Python version, system libraries, packages, आपका code और उसका start command। ये आपके laptop, client के server या cloud service पर एक जैसा चलता है।
 
-Container एक **image** से बनता है, और image एक **Dockerfile** से बनती है, जो steps की छोटी recipe होती है। **Docker Compose** कई containers को एक file से एक साथ शुरू करता है, जैसे आपकी API, pgvector वाला PostgreSQL database और एक Redis cache, ठीक वैसे जुड़े हुए जैसे वो production में होंगे।
+तीन शब्द अलग-अलग याद रखो:
 
-Containers virtual machines नहीं हैं। ये host का Linux kernel share करते हैं, इसलिए सेकंडों में शुरू हो जाते हैं और memory कम लेते हैं।
+- **Dockerfile** steps की एक छोटी recipe है।
+- **Image** वो चीज़ है जो recipe से बनती है: एक read-only package जिसे आप store, copy और share कर सकते हो।
+- **Container** किसी image की एक चलती हुई copy है। एक image से जितने चाहो उतने containers चल सकते हैं।
+
+**Docker Compose** कई containers को एक file से एक साथ शुरू करता है, जैसे आपकी API और pgvector वाला एक PostgreSQL database।
+
+Containers virtual machines नहीं हैं। Virtual machine अपने साथ पूरा guest operating system रखती है। Containers host का Linux kernel share करते हैं, जिससे वो हल्के और तेज़ होते हैं, पर isolation कम होता है।
 
 ```flow
 dir: LR
 Dockerfile -[docker build]-> Image | tagged claims-api:1.4.0
-Image -[docker push]-> Registry | Docker Hub, GHCR, a cloud registry
-Image -[docker run, compose up]-> Containers | running on a laptop, a server or the cloud
+Image -[docker push or docker save]-> Registry or tar file | Docker Hub, GHCR, the client's own registry
+Registry or tar file -[docker pull, docker load]-> Server
+Server -[docker compose up]-> Containers | API and database running
 ```
 
 | | Virtual machine | Container |
 |---|---|---|
-| हर app साथ क्या रखता है | App, उसकी libraries और पूरा guest OS, एक hypervisor पर | App और उसकी libraries, एक container runtime पर जो host kernel share करता है |
-| Start होने का समय | Minutes | Seconds |
-| Memory | Gigabytes | Megabytes |
+| हर app साथ क्या रखता है | App, उसकी libraries और पूरा guest OS, एक hypervisor पर | App और उसकी libraries, host kernel को share करते हुए |
+| Start होने का समय | दसियों seconds से लेकर minutes तक | आम तौर पर seconds |
+| हर copy पर extra memory | Gigabytes | Megabytes |
+| Isolation | मज़बूत | अच्छा, पर कमज़ोर, क्योंकि kernel share होता है |
 
-ये lesson Jaipur के एक bank की IT team को document-search API सौंपने की कहानी के साथ चलता है, जो सब कुछ अपने servers पर चलाती है।
+ये lesson एक काम के साथ चलता है: Jaipur के एक bank की IT team को document-search API सौंपना। वो सब कुछ अपने servers पर चलाते हैं, और उन servers से internet तक नहीं पहुँचा जा सकता।
 
 ## ये काम कैसे करता है
 
-**Dockerfile।** हर line एक layer जोड़ती है:
+### Dockerfile और layer cache
+
+Dockerfile की हर instruction एक **layer** जोड़ती है। Docker layers को cache करता है, और cached layer को तब तक दोबारा use करता है जब तक वो step और उससे पहले के सारे steps बदले न हों। जैसे ही कोई एक step बदलता है, उसके बाद के हर step को फिर से चलना पड़ता है।
+
+इसलिए जो चीज़ें कम बदलती हैं (base image, dependency list) उन्हें ऊपर रखो, और जो हर घंटे बदलती है (आपका code) उसे नीचे।
 
 ```dockerfile
 FROM python:3.12-slim
@@ -86,34 +98,79 @@ USER 1000
 CMD [".venv/bin/uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-Docker layers को cache करता है। Code से पहले dependency files copy करने का मतलब है कि code बदलने पर हर package दोबारा install नहीं होता, तो rebuild सेकंडों में हो जाते हैं।
+`src` की कोई file बदलो, rebuild करो, तो सिर्फ़ आख़िरी तीन steps चलते हैं: minutes की जगह seconds। इसके उलट `COPY . .` को install से पहले रख दो, तो हर code बदलाव पर सब कुछ दोबारा install होता है।
 
-**Build और run।** `docker build -t claims-api:1.4.0 .` एक image बनाकर tag करता है। `docker run -p 8000:8000 --env-file .env claims-api:1.4.0` उसे चलाता है, container का port आपके port से जोड़ता है और settings को environment variables की तरह पास करता है। `docker ps`, `docker logs` और `docker exec -it name bash` से आप अंदर झाँक सकते हो।
+`--host 0.0.0.0` पर ध्यान दो: container के अंदर `127.0.0.1` पर सुनने वाले server तक बाहर से नहीं पहुँचा जा सकता।
 
-**Data।** Container की अपनी filesystem उसके हटते ही गायब हो जाती है। जो data बचना चाहिए, जैसे database की files या model cache, वो एक **volume** में रखो।
+### Build, run और अंदर झाँकना
 
-**Compose।** `compose.yaml` में services की list होती है: उनकी images या build folders, ports, environment, volumes और कौन किस पर depend करता है। `docker compose up` सबको शुरू कर देता है; services एक-दूसरे को नाम से पहुँचती हैं, इसलिए आपकी API `postgres:5432` से connect होती है।
-
-**Registries।** Images को registry में push किया जाता है (Docker Hub, GitHub Container Registry, या client की cloud registry), और servers वहीं से pull करते हैं। हर image को सिर्फ़ `latest` नहीं, एक version से tag करो, ताकि पता रहे कि ठीक क्या चल रहा है और rollback हो सके।
-
-**रोज़ के commands:**
+`docker build -t claims-api:1.4.0 .` एक image बनाकर tag करता है। `docker run -p 8000:8000 --env-file .env claims-api:1.4.0` उसे चलाता है। `-p` flag आपकी machine के एक port को container के अंदर के port से जोड़ता है, और `--env-file` settings, secrets समेत, run time पर पास करता है, image में डालकर नहीं।
 
 | Command | क्या करता है |
 | --- | --- |
 | `docker build -t name:tag .` | यहाँ की Dockerfile से image बनाता है |
 | `docker run -p 8000:8000 name:tag` | उसे चलाता है, एक port map करके |
-| `docker ps` | चलते हुए containers की list |
-| `docker logs -f name` | Container के logs लगातार देखता है |
-| `docker exec -it name bash` | चलते हुए container के अंदर shell खोलता है |
+| `docker ps -a` | Containers की list, वो भी जो exit हो चुके हैं |
+| `docker logs -f name` | Container का output लगातार देखता है |
+| `docker exec -it name sh` | चलते हुए container के अंदर shell खोलता है |
 | `docker images` | Images और उनके sizes की list |
 | `docker compose up -d` | compose.yaml की हर service को background में शुरू करता है |
-| `docker compose down` | उन्हें रोककर हटा देता है (volumes बचे रहते हैं) |
+| `docker compose down` | Containers को रोककर हटा देता है (named volumes बचे रहते हैं) |
 
-**जो container start नहीं हो रहा उसे debug करना।** सबसे पहले उस पर `docker logs` चलाओ: ज़्यादातर failures में कोई environment variable गायब होता है, start command गलत होता है या port पहले से use में होता है। अगर वो तुरंत exit हो जाए, तो normal command की जगह shell के साथ चलाकर आसपास देखो। अगर वो start होता है पर database तक नहीं पहुँचता, तो याद रखो कि Compose के अंदर database अपने service name पर होता है, जैसे `db`, `localhost` पर नहीं, क्योंकि हर container का अपना network address होता है।
+Alpine जैसी minimal images में `bash` नहीं होता; `sh` हर जगह चलता है। और `docker compose down -v` volumes भी मिटा देता है, यानी आपका database। `-v` तभी लिखो जब सच में यही चाहते हो।
 
-**AI apps की images।** AI images जल्दी बहुत बड़ी हो जाती हैं: machine learning libraries, model files और system packages मिलकर बढ़ते जाते हैं। जहाँ हो सके model weights को image से बाहर रखो और start-up पर किसी volume में download करो, या hosted model call करो। जब compilers सिर्फ़ packages install करने के लिए चाहिए, तब multi-stage builds use करो: एक stage में build करो, results को slim final stage में copy करो। छोटी images जल्दी pull होती हैं, जल्दी start होती हैं और security scanners को शिकायत करने के लिए कम चीज़ें मिलती हैं।
+### Data और volumes
 
-**Production जैसी Dockerfile।** दो stages, एक health check और image में कोई secret नहीं:
+Container की अपनी filesystem container हटते ही फेंक दी जाती है, और हर deploy containers को हटाकर दोबारा बनाता है। जो data बचना चाहिए, जैसे database की files या download किया हुआ model cache, वो एक **volume** में रखो: ऐसी storage जिसे Docker किसी एक container के बाहर रखता है।
+
+**Named volume** (`pgdata:/var/lib/postgresql/data`) को Docker खुद manage करता है; database के लिए इसे use करो। **Bind mount** (`./src:/app/src`) आपकी machine के एक folder को container के अंदर map करता है; development में इसे use करो ताकि container आपके edits देख सके।
+
+### Compose और networking
+
+`compose.yaml` में services की list होती है: उनकी images या build folders, ports, environment, volumes और start का क्रम। `docker compose up` उनके लिए एक private network बनाता है। उस network पर **हर service अपने service name से पहुँची जा सकती है**। अगर database service का नाम `db` है, तो API `db:5432` से connect होती है।
+
+Container के अंदर `localhost` का मतलब वही container है, न आपका laptop और न database। ये Compose का सबसे आम bug है, और इसीलिए API का database address कुछ ऐसा होना चाहिए `postgresql://postgres:secret@db:5432/app`, `localhost:5432` नहीं।
+
+### Start का क्रम और health checks
+
+सादा `depends_on: [db]` सिर्फ़ database container के start होने का इंतज़ार करता है, इसका नहीं कि Postgres connections लेने लगा, जिसमें कुछ seconds और लगते हैं। तो API का पहला connection fail हो सकता है। Database को एक health check दो और API को उसका इंतज़ार करवाओ:
+
+```yaml
+services:
+  api:
+    depends_on:
+      db: {condition: service_healthy}
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      retries: 10
+```
+
+पूरी file नीचे worked example में है। फिर भी आपके app को database connection कुछ seconds तक retry करना चाहिए, क्योंकि production में databases start-up के बहुत बाद भी restart होते हैं।
+
+### तेज़ development loop
+
+हर edit के बाद rebuild करना धीमा है। Development में container को अपनी files `compose.override.yaml` से दिखाओ, जिसे Compose अपने आप पढ़ लेता है:
+
+```yaml
+services:
+  api:
+    volumes: ["./src:/app/src"]
+    command: [".venv/bin/uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--reload"]
+```
+
+Bind mount आपके edits container के अंदर दिखाता है और `--reload` file बदलने पर server को restart कर देता है। Compose में एक built-in विकल्प भी है, `docker compose watch` (Compose 2.22 या उसके बाद), जो आपके `develop.watch` में तय किए rules के हिसाब से बदली हुई files को container में sync करता है और dependency files बदलने पर image rebuild करता है। Production हमेशा built image ही चलाता है।
+
+### AI apps की images: size और secrets
+
+Hosted model को call करने वाली Python API कुछ सौ megabytes की रह सकती है। उसमें CUDA वाला PyTorch जोड़ दो तो वो कई gigabytes तक पहुँच सकती है, जिससे हर pull और deploy धीमा होता है। तीन आदतें size को कम रखती हैं:
+
+1. **Slim से शुरू करो।** `python:3.12` disk पर लगभग 1 GB है; `python:3.12-slim` लगभग 150 MB।
+2. **Multi-stage builds।** Packages को पहले stage में install करो जिसमें build tools हैं, फिर सिर्फ़ results को एक साफ़ final stage में copy करो।
+3. **Model weights को image से बाहर रखो।** उन्हें start-up पर किसी volume में download करो, या mount करो, और भारी model serving को अपनी अलग image में रखो ताकि API image छोटी रहे।
+
+Production जैसी Dockerfile, दो stages, non-root user, health check और बिना किसी secret के:
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -137,108 +194,174 @@ HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
 CMD ["uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-और उसके बगल में एक `.dockerignore`:
+और उसके बगल में एक `.dockerignore`, ताकि `.env` files, Git history और data कभी build में न जाएँ:
 
 ```text
 .env
 .git
 __pycache__/
+.venv/
 data/
 models/
 *.ipynb
 ```
 
-**Database का इंतज़ार करने वाला Compose।** अकेला `depends_on` सिर्फ़ container के start होने का इंतज़ार करता है, इसका नहीं कि Postgres connections लेने लगा या नहीं:
+**Build के दौरान secrets**, जैसे private package index का token, कभी `ARG` या `ENV` में मत डालो: वो image की history में पढ़े जा सकते हैं। Build secret use करो, जो सिर्फ़ एक `RUN` step के दौरान मौजूद रहता है:
 
-```yaml
-services:
-  api:
-    build: .
-    ports: ["8000:8000"]
-    env_file: .env
-    depends_on:
-      db: {condition: service_healthy}
-  db:
-    image: pgvector/pgvector:pg16
-    environment: {POSTGRES_PASSWORD: devonly, POSTGRES_DB: app}
-    volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      retries: 10
-volumes:
-  pgdata:
+```dockerfile
+RUN --mount=type=secret,id=netrc,target=/root/.netrc uv sync --frozen --no-dev
 ```
 
-`devonly` password सिर्फ़ local machine के लिए है; असली environments में credentials secret store से आते हैं।
+इसे `docker build --secret id=netrc,src=$HOME/.netrc .` से दो। Run-time secrets, जैसे model key, `--env-file` या किसी secret store से आते हैं।
 
-**Containers में GPUs।** Host पर NVIDIA का container toolkit install हो, तो `docker run --gpus all ...` container को GPUs दे देता है। Compose में उन्हें `deploy.resources.reservations.devices` के नीचे माँगो। Host driver से मैच करने वाली CUDA base image use करो, और model weights को mounted volume में रखो ताकि image छोटी रहे।
+### Limits और logs
 
-**Scan और pin।** CI में Trivy या Docker Scout जैसे tool से images को known vulnerabilities के लिए scan करो, और गंभीर findings पर fail करो। Base images को एक version (या digest) पर pin करो, ताकि अगले महीने का rebuild चुपचाप Python या system libraries न बदल दे।
+बिना limits वाला container server की पूरी memory ले सकता है, इसलिए अगर कोई model उम्मीद से ज़्यादा memory में load हो जाए, तो वो machine की बाकी हर service की memory छीन सकता है। Memory limit लगाओ (Compose में `deploy.resources.limits.memory`) ताकि सिर्फ़ आपका container रुके, और उसका size इस हिसाब से तय करो कि load में app असल में कितना use करता है।
 
-**AI apps के लिए size मायने रखता है।** हर बदलाव के बाद `docker images` देखो। Hosted model वाला Python app कुछ सौ megabytes का होना चाहिए; PyTorch और CUDA वाला कई gigabytes का हो सकता है, जो हर deploy और autoscale को धीमा करता है। भारी model serving को अपनी अलग image में रखो ताकि API image छोटी रहे।
+Logs को standard output पर लिखो, जहाँ `docker logs` उन्हें ढूँढ लेता है। Docker का default `json-file` log driver सब कुछ रखता है और `max-size` set किए बिना कभी rotate नहीं करता, इसलिए एक busy API चुपचाप server की disk भर सकती है। Worked example की settings ज़्यादा से ज़्यादा 10 MB की तीन files रखती हैं।
 
-**Browser में try करो।** एक छोटा Dockerfile linter: ये तीन आम गलतियाँ पकड़ता है। Dockerfile text बदलकर चलाओ।
+### Containers में GPUs
+
+Host पर NVIDIA का Container Toolkit install हो, तो `docker run --gpus all ...` container को GPUs दे देता है। Compose में उन्हें `deploy.resources.reservations.devices` के नीचे माँगो। CUDA images का नियम: **host का driver इतना नया होना चाहिए कि image के CUDA version को चला सके**। नए drivers पुरानी CUDA images चला लेते हैं, इसलिए ठीक वही version होना ज़रूरी नहीं। Host पर `nvidia-smi` चलाकर driver और उसका support किया हुआ सबसे ऊँचा CUDA version देखो, फिर उसके बराबर या उससे नीचे की image चुनो।
+
+### Client के servers पर ship करना
+
+लगभग हर on-premises handover में दो असली problems आती हैं।
+
+**Chip का type।** Apple Silicon Macs `arm64` images बनाते हैं। ज़्यादातर servers `amd64` (Intel या AMD) होते हैं। `amd64` server पर `arm64` image `exec format error` के साथ fail होती है। Server के platform के लिए build करो:
+
+```bash
+docker buildx build --platform linux/amd64 -t claims-api:1.4.0 --load .
+docker pull --platform linux/amd64 pgvector/pgvector:pg16
+```
+
+**Internet नहीं।** Bank और government servers अक्सर Docker Hub तक नहीं पहुँच पाते। या तो client की internal registry पर push करो, अगर उनके पास है, या images को file की तरह ले जाओ (`docker save --platform` के लिए Docker 28 या उसके बाद चाहिए):
+
+```bash
+docker save --platform linux/amd64 -o claims-1.4.0.tar claims-api:1.4.0 pgvector/pgvector:pg16
+# copy the file through the client's approved transfer route, then on the server:
+docker load -i claims-1.4.0.tar
+```
+
+ऐसे server पर कुछ build या pull नहीं हो सकता, इसलिए आप जो Compose file सौंपते हो उसमें images के नाम होते हैं (`image: claims-api:1.4.0`), `build: .` नहीं।
+
+### Scan और pin
+
+CI में Trivy या Docker Scout जैसे tool से images को known vulnerabilities के लिए scan करो, और गंभीर findings पर build fail करो। Base images को एक version (या digest) पर pin करो, ताकि अगले महीने का rebuild चुपचाप Python या system libraries न बदल दे। जो भी image ship करो उसे version या commit hash से tag करो। सादा `latest` tag किसी को नहीं बताता कि क्या चल रहा है, और rollback के लिए आपके पास कुछ नहीं छोड़ता।
+
+### जो container start नहीं हो रहा उसे debug करना
+
+इन्हें क्रम से आज़माओ:
+
+1. `docker ps -a` से देखो कि वो exit हुआ या नहीं, फिर उस पर `docker logs` चलाओ। ज़्यादातर failures में कोई environment variable गायब होता है, start command गलत होता है या port पहले से use में होता है।
+2. अगर वो तुरंत exit हो जाए, तो normal command की जगह shell के साथ चलाओ (`docker run -it --entrypoint sh claims-api:1.4.0`) और आसपास देखो।
+3. अगर वो start होता है पर database तक नहीं पहुँचता, तो address देखो। Compose के अंदर वो service name होता है, जैसे `db`, `localhost` कभी नहीं।
+4. अगर browser उस तक नहीं पहुँच पा रहा, तो देखो कि server `0.0.0.0` पर सुन रहा है और port map हुआ है।
+
+### Browser में try करो
+
+एक छोटा Dockerfile linter। ये चार आम गलतियाँ पकड़ता है। Dockerfile text तब तक ठीक करो जब तक वो "No problems found" print न करे।
 
 ```python
 dockerfile = """FROM python:latest
 COPY . /app
 RUN pip install -r /app/requirements.txt
+ENV ANTHROPIC_API_KEY=sk-ant-test
 CMD ["python", "/app/main.py"]"""
 
 lines = [l.strip() for l in dockerfile.splitlines() if l.strip()]
-if any(l.startswith("FROM") and (":latest" in l or ":" not in l) for l in lines):
-    print("Pin the base image version instead of latest.")
-if not any(l.startswith("USER") for l in lines):
-    print("Add a USER line so the app does not run as root.")
-if lines.index(next(l for l in lines if l.startswith("COPY"))) < lines.index(next(l for l in lines if l.startswith("RUN pip"))):
-    print("Copy requirements first and install before copying the code, so builds reuse the cache.")
+problems = []
+
+def first(test):
+    return next((i for i, l in enumerate(lines) if test(l)), None)
+
+images = [[w for w in l.split()[1:] if not w.startswith("--")][0] for l in lines if l.upper().startswith("FROM")]
+if any(":" not in image or image.endswith(":latest") for image in images):
+    problems.append("Pin the base image to a version, such as python:3.12-slim.")
+
+if first(lambda l: l.upper().startswith("USER")) is None:
+    problems.append("Add a USER line so the app does not run as root.")
+
+copy_all = first(lambda l: l.upper().startswith("COPY") and l.split()[1] in (".", "./"))
+install = first(lambda l: l.upper().startswith("RUN") and ("pip install" in l or "uv sync" in l))
+if copy_all is not None and install is not None and copy_all < install:
+    problems.append("COPY . comes before the install, so every code change reinstalls packages.")
+
+for l in lines:
+    name = l.split("=")[0]
+    if l.upper().startswith(("ENV", "ARG")) and any(w in name.upper() for w in ("KEY", "TOKEN", "SECRET", "PASSWORD")):
+        problems.append("Secret baked into the image: " + name + ". Pass it at run time.")
+
+print("\n".join(problems) or "No problems found.")
 ```
 
 ## एक example से समझो
 
-आप Jaipur के एक bank की IT team को document-search API सौंप रहे हो, जो सब कुछ अपने servers पर चलाती है। उन्हें इसे try करने के लिए बस एक command चाहिए।
+आप document-search API को Jaipur के bank की IT team को सौंप रहे हो। उनके servers `amd64` हैं, उन पर internet access नहीं है, और उनकी security team हर image को review करती है। आप Apple Silicon Mac पर काम करते हो।
+
+**Step 1: उनके servers के लिए build करो।** आप `claims-api:1.4.0` को `--platform linux/amd64` के साथ build करते हो, `amd64` वाली pgvector image pull करते हो, और दोनों को `docker save` से एक tar file में save करते हो। उनकी team उसे copy करके `docker load` चलाती है।
+
+**Step 2: एक Compose file सौंपो।** उसमें build करने की जगह images के नाम हैं, वो healthy database का इंतज़ार करती है, memory limit लगाती है और logs rotate करती है:
 
 ```yaml
 services:
   api:
-    build: .
+    image: claims-api:1.4.0
     ports: ["8000:8000"]
     env_file: .env
-    depends_on: [db]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: {memory: 2g}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
   db:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: app
     volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
 volumes:
   pgdata:
 ```
 
-वो `.env.example` को `.env` में copy करते हैं, model key और database password भरते हैं, `docker compose up -d` चलाते हैं, और `localhost:8000/docs` खोलते हैं। API database तक `db:5432` पर पहुँचती है। Machine restart करने पर भी documents indexed रहते हैं, क्योंकि database `pgdata` volume में रहता है।
+**Step 3: उनका पहला run।** वो `.env.example` को `.env` में copy करते हैं और model key, `DB_PASSWORD` और `DATABASE_URL=postgresql://postgres:<password>@db:5432/app` भरते हैं। Compose `${DB_PASSWORD}` उसी `.env` file से पढ़ता है। वो `docker compose up -d` चलाते हैं और server से `localhost:8000/docs` खोलते हैं। API तब तक इंतज़ार करती है जब तक `pg_isready` पास न हो जाए, फिर `db:5432` से connect होती है। Server reboot होने पर `restart: unless-stopped` दोनों services को वापस ले आता है, और indexed documents अब भी वहीं हैं क्योंकि वो `pgdata` volume में रहते हैं।
 
-उनकी security team image को scan करती है और बताती है कि वो root की तरह चलती है। `USER 1000` वाली line इसे ठीक कर देती है। वो image का size भी पूछते हैं: `python:3.12-slim` से ये लगभग 250 MB रहता है, पूरी Python image के साथ 1 GB से ऊपर।
+**Step 4: security review।** उनका scanner image को जाँचता है। आपके पहले draft से क्या बदला (sizes ऐसी API के लिए आम हैं; अपना size `docker images` से नापो):
 
-| Bank का review point | पहले | बाद में |
+| Bank का review point | पहला draft | Ship किया हुआ |
 | --- | --- | --- |
-| Root की तरह चलता है | हाँ | नहीं: `USER 1000` |
-| Image size | पूरी Python image के साथ 1 GB से ऊपर | `python:3.12-slim` के साथ लगभग 250 MB |
-| Image में secrets | कोई नहीं, run time पर `.env` से पास होते हैं | उनके scanner ने confirm किया |
+| उनके servers पर चलता है | `arm64` build: `exec format error` | `--platform linux/amd64` के साथ build |
+| Root की तरह चलता है | हाँ | नहीं: `USER app` |
+| Image size | पूरी `python:3.12` पर 1 GB से ऊपर | `python:3.12-slim` पर कुछ सौ MB, multi-stage |
+| Image में secrets | `COPY . .` से `.env` अंदर copy हो गई | `.dockerignore` उसे बाहर रखता है; key run time पर पास होती है |
+| Database से पहले API का start होना | कभी-कभी, `depends_on: [db]` के साथ | कभी नहीं: `service_healthy` का इंतज़ार करती है |
 | Restart के बाद data | बचा रहा, `pgdata` volume में | बचा रहा |
-| कौन-सा version चल रहा है | `1.4.0` से tagged | `1.3.2` पर rollback test किया गया |
+| कौन-सा version चल रहा है | `latest` | `1.4.0`; पुराना tar load करके `1.3.2` पर rollback test किया गया |
+
+`.env` वाली row वही है जो engagements खत्म करवा देती है: bank के servers पर एक image के अंदर असली model key। अगर कभी ऐसा हो जाए, तो key को तुरंत rotate करो; image मिटा देना काफ़ी नहीं है।
 
 ## आम गलतियाँ
 
-- **Secrets को image में डाल देना।** जिसके पास image है वो उन्हें पढ़ सकता है। Secrets run time पर पास करो।
-- **Production में `latest` use करना।** पता नहीं चलता कि क्या चल रहा है और rollback नहीं हो पाता। Versions से tag करो।
-- **Data को container के अंदर रखना।** अगले deploy पर वो गायब हो जाता है। Volumes या managed database use करो।
+- **Secrets को image में डाल देना**, `ENV`, `ARG` या ऐसे `COPY . .` से जो `.env` भी उठा ले। जिसके पास image है वो उन्हें पढ़ सकता है। `.dockerignore` जोड़ो, secrets run time पर पास करो और build के दौरान build secrets use करो।
+- **Packages install करने से पहले सारा code copy करना।** तब हर code बदलाव पर सब कुछ दोबारा install होता है। Dependency files copy करो, install करो, फिर code copy करो।
+- **दूसरी service के लिए `localhost`।** Container के अंदर इसका मतलब वही container है। Compose का service name use करो, जैसे `db:5432`।
+- **Health condition के बिना `depends_on`**, जिससे API database के connections लेने से पहले start हो जाती है।
+- **Data को container के अंदर रखना।** अगले deploy पर वो गायब हो जाता है। Named volume या managed database use करो।
+- **Apple Silicon Mac पर `amd64` server के लिए build करना** बिना `--platform linux/amd64` के, और फिर client की machine पर `exec format error` मिलना।
+- **`latest` ship करना।** पता नहीं चलता कि क्या चल रहा है और rollback नहीं हो पाता। Versions या commit hashes से tag करो।
 - **Root की तरह चलाना।** कई client security reviews इसे reject कर देते हैं। Non-root user जोड़ो।
-- **पूरा folder पहले copy करना।** तब हर code बदलाव पर सारे packages दोबारा install होते हैं। Dependency files copy करो, install करो, फिर code copy करो। `.git`, `.env` और data folders के लिए `.dockerignore` जोड़ो।
-
-- **सब कुछ के लिए एक विशाल container।** API, database और cache को अलग services रखो, ताकि हर एक को अलग से restart, scale और upgrade किया जा सके।
-- **.dockerignore न होना**, जिससे .env files और data folders images के अंदर पहुँच जाते हैं।
-- **Model weights को image में डाल देना**, जिससे वो gigabytes की हो जाती है और deploy धीमा होता है।
-- **Health condition के बिना depends_on**, जिससे app database के तैयार होने से पहले शुरू हो जाता है।
+- **Model weights को image में डाल देना**, जिससे वो gigabytes की हो जाती है और ship करना धीमा होता है। Volume use करो।
+- **Log rotation या memory limit न होना**, जिससे एक container disk भर देता है या दूसरों की memory छीन लेता है।
+- **सब कुछ के लिए एक विशाल container।** API, database और cache को अलग services रखो।
 
 ## Docker शायद कब ज़रूरी नहीं
 
@@ -246,23 +369,20 @@ volumes:
 - **Notebooks और one-off scripts** जो आप खुद चलाते हो।
 - **Managed AI platforms** जहाँ आप सिर्फ़ configuration और prompts देते हो।
 
-Containers तब काम के बनते हैं जब कई लोगों या servers को एक ही चीज़ एक ही तरीके से चलानी हो।
+Containers अपनी जगह तब बनाते हैं जब कई लोगों या servers को एक ही चीज़ एक ही तरीके से चलानी हो।
 
 ## Demo से production तक
 
-- **Images को commit hash से tag करो**, सिर्फ़ `latest` से कभी नहीं।
-- **CI में images scan करो** और गंभीर vulnerabilities पर fail करो।
-- **Non-root user की तरह चलाओ**, health check के साथ।
-- **Secrets को images से बाहर रखो**; run time पर inject करो।
-- **Image size पर नज़र रखो**, और भारी model serving को अपनी अलग image में रखो।
+Image को laptop से client के पास भेजने से पहले जाँचो कि वो server के platform के लिए बनी है, version से tagged है, CI में scan हुई है, secrets से खाली है (`docker history` देखो), non-root है और उसमें health check है, और पिछले version पर rollback काम करता है।
 
 ## Practice करो
 
 Docker की Get started guide और Compose quickstart करो।
 
 1. REST API वाले lesson की FastAPI app के लिए एक Dockerfile लिखो, slim base image और non-root user के साथ। `docker images` से image का size देखो।
-2. अपनी API और volume वाले PostgreSQL के साथ एक `compose.yaml` जोड़ो। सब कुछ restart करो और confirm करो कि data बचा रहा।
-3. Code की एक line बदलो, rebuild करो, और confirm करो कि dependency layer cache से आई।
-4. अपनी image में multi-stage build और .dockerignore जोड़ो, और पहले-बाद का size compare करो।
+2. अपनी API और PostgreSQL के साथ एक `compose.yaml` जोड़ो, जिसमें named volume और health check हो। `docker compose down` और फिर `up` चलाओ, और confirm करो कि data बचा रहा।
+3. Code की एक line बदलो, rebuild करो, और build output में confirm करो कि dependency step `CACHED` था।
+4. Multi-stage build और `.dockerignore` जोड़ो, और पहले-बाद का image size compare करो।
+5. `linux/amd64` के लिए build करो, image को `docker save` से tar file में save करो, `docker rmi` से हटाओ, और `docker load` से वापस लाओ, जैसे उसे बिना internet वाले server पर ले जा रहे हो।
 
-**आपका काम पूरा जब:** आप image और container का फ़र्क समझा सको, और किसी नई machine पर अपनी API और उसका database एक command से शुरू कर सको।
+**आपका काम तब पूरा है जब आप** image और container का फ़र्क समझा सको, किसी नई machine पर अपनी API और उसका database एक command से शुरू कर सको, और image को ऐसे server तक पहुँचा सको जो internet तक नहीं पहुँच सकता।

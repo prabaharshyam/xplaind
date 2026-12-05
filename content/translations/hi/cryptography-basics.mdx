@@ -1,0 +1,251 @@
+---
+id: cryptography-basics
+lang: hi
+title: "Cryptography की बुनियादी बातें"
+outcome: "Hashing और encryption का फ़र्क बता पाओगे, symmetric और asymmetric keys समझा पाओगे, बता पाओगे कि TLS और certificates किसकी रक्षा करते हैं, Argon2 या bcrypt जैसे slow hash से passwords store कर पाओगे, और secrets को code, logs और prompts से बाहर रख पाओगे।"
+answer: "Cryptography maths से data की रक्षा करती है: hashing one-way fingerprints बनाती है, encryption data को उन सबसे छिपाती है जिनके पास key नहीं है, और TLS दोनों को मिलाकर traffic सुरक्षित करता है।"
+why_it_matters: "हर login, UPI payment और API call इस पर टिकी है कि cryptography सही काम करे। Engineers ciphers शायद ही कभी खुद बनाते हैं, पर hash functions चुनना, passwords store करना, TLS configure करना और API keys संभालना उनका रोज़ का काम है, और इन्हीं choices से असली breaches होते हैं। AI apps में ऐसी keys भी जुड़ जाती हैं जो prompts और logs के ज़रिए leak हो जाती हैं।"
+flashcards:
+  - q: "Hashing और encryption में क्या फ़र्क है?"
+    a: "Hashing one-way है: वो fixed-length का fingerprint बनाती है जिसे वापस data में नहीं बदला जा सकता। Encryption two-way है: सही key से decrypt करके data वापस मिल जाता है।"
+  - q: "Symmetric encryption क्या है?"
+    a: "एक ही shared secret key encrypt भी करती है और decrypt भी, जैसे AES में। ये तेज़ है, इसलिए बड़े data की रक्षा करती है, पर दोनों तरफ़ को key सुरक्षित तरीके से share करनी पड़ती है।"
+  - q: "Asymmetric encryption क्या है?"
+    a: "Keys की जोड़ी: एक public key जो कोई भी रख सकता है और एक private key जो सिर्फ़ मालिक के पास रहती है। Public key से encrypt किया data सिर्फ़ private key से खुलता है, और private key से बने signatures public key से check होते हैं।"
+  - q: "TLS से क्या मिलता है?"
+    a: "Confidentiality (traffic encrypted रहता है), integrity (बदलाव पकड़ में आ जाते हैं) और server की authentication उसके certificate के ज़रिए।"
+  - q: "TLS certificate क्या साबित करता है?"
+    a: "ये कि किसी भरोसेमंद certificate authority ने check किया कि एक public key रखने वाला domain name को control करता है, और वो भी validity dates के अंदर। फिर server handshake पर signature करके साबित करता है कि उसके पास matching private key है।"
+  - q: "Passwords को SHA-256 से store क्यों नहीं करते?"
+    a: "SHA-256 तेज़ है, इसलिए attacker चोरी हुए hashes पर अरबों guesses आज़मा सकते हैं। Password storage के लिए slow, salted algorithm चाहिए, जैसे Argon2id, scrypt या bcrypt।"
+  - q: "Salt क्या है?"
+    a: "हर password hash के साथ store की गई random value, ताकि एक जैसे passwords के hashes अलग-अलग बनें। ये precomputed tables को बेकार कर देती है और एक crack से कई accounts खुलने से रोकती है।"
+  - q: "API keys और secrets कहाँ रहने चाहिए?"
+    a: "Secrets manager में या platform की secret settings में, और run time पर inject हों। Code, Git, logs, screenshots, chat messages या model prompts में कभी नहीं।"
+  - q: "Secret leak हो जाए तो क्या करते हैं?"
+    a: "तुरंत उसे revoke और rotate करो, logs में misuse check करो, फिर history से हटाओ। सिर्फ़ file delete करना काफ़ी नहीं है, क्योंकि copies बची रहती हैं।"
+exercise:
+  title: "Lucknow के food app की crypto का audit करो"
+  setup: "Lucknow का एक food-delivery startup customers के passwords unsalted MD5 hashes के रूप में store करता है। उसका mobile app API से HTTPS पर बात करता है, पर एक internal service payment partner को plain HTTP पर call करती है। Support chatbot के लिए model provider की API key system prompt में लिखी है, और payment gateway का secret एक public GitHub repository की config.py में है। Order data को save करने से पहले Base64 से 'encrypt' किया जाता है।"
+  questions:
+    - q: "Password storage में क्या गड़बड़ है और migrate कैसे करोगे?"
+      a: "MD5 तेज़ है और unsalted है, इसलिए leak हुए hashes जल्दी crack हो जाते हैं। Per-user salts के साथ Argon2id या bcrypt पर जाओ, आज ही हर MD5 hash को Argon2id में wrap कर दो ताकि सारे accounts एक साथ सुरक्षित हो जाएँ, फिर हर user के अगले login पर एक साफ़ Argon2id hash store करो।"
+    - q: "क्या Base64 encryption है?"
+      a: "नहीं। Base64 encoding है: कोई भी उसे बिना key के पलट सकता है। असली encryption इस्तेमाल करो, जैसे database या cloud provider की encryption at rest, managed keys के साथ।"
+    - q: "GitHub में पड़े payment secret का क्या होना चाहिए?"
+      a: "उसे चोरी हुआ मानो: अभी revoke और rotate करो, gateway logs में misuse check करो, secrets को secrets manager में ले जाओ, और repository में secret scanning लगाओ।"
+    - q: "System prompt में key होना समस्या क्यों है?"
+      a: "Prompts prompt injection, logs और traces के ज़रिए खुल सकते हैं। Key उस server code के पास रहनी चाहिए जो model को call करता है, model के context में कभी नहीं रखनी चाहिए।"
+ask:
+  - "Hashing और encryption में क्या फ़र्क है?"
+  - "HTTPS मेरे data को सुरक्षित कैसे रखता है?"
+  - "Passwords के लिए SHA-256 की जगह bcrypt या Argon2 क्यों इस्तेमाल करें?"
+explain_in_interview:
+  answer: "Cryptography वो maths है जो data को secret रखती है, बदलाव पकड़ती है और पहचान साबित करती है। Hashing one-way fingerprint बनाती है, जो integrity checks में और, slow salted algorithms के साथ, password storage में काम आता है। AES जैसा symmetric encryption एक shared key इस्तेमाल करता है और तेज़ होता है; asymmetric encryption public और private key की जोड़ी इस्तेमाल करता है, key exchange और signatures के लिए। TLS इन्हें मिलाता है: session set up करने के लिए certificates और asymmetric keys, फिर तेज़ symmetric encryption। जैसे banking app खोलना या UPI से payment करना TLS पर टिका है। Practical बात ये है कि engineers को अपना cipher कभी नहीं बनाना चाहिए; ज़्यादातर failures कमज़ोर hashes या leak हुई keys जैसी choices से आती हैं।"
+  follow_up: "User passwords कैसे store करने चाहिए?"
+  follow_up_answer: "कभी plain text में नहीं, और SHA-256 जैसे fast hash से भी नहीं। Argon2id, scrypt, bcrypt या PBKDF2 जैसा slow password hash इस्तेमाल करो, हर password के लिए अलग salt के साथ, ताकि leak हुए hashes crack करना बहुत मुश्किल हो। Base64 जैसा encoding कोई सुरक्षा नहीं है।"
+translated_on: 2026-12-05
+---
+
+## ये क्या है
+
+**Cryptography** वो maths है जो data को secret रखती है, बदलाव पकड़ती है और पहचान साबित करती है। तुम इसे दिन में सैकड़ों बार इस्तेमाल करते हो: banking app खोलते समय, UPI से payment करते समय, email में sign in करते समय या AI API call करते समय।
+
+Engineer के तौर पर तुम cipher शायद ही कभी डिज़ाइन करोगे, और तुम्हें करना भी नहीं चाहिए। तुम जो करोगे वो है जाने-माने building blocks को **चुनना और सही इस्तेमाल करना**: किस काम के लिए कौन सा hash, passwords कैसे store हों, TLS कैसे configure हो, keys कहाँ रहें और random values कैसे बनें। असली दुनिया के लगभग सारे crypto failures इन्हीं choices से आते हैं, टूटे हुए maths से नहीं।
+
+चार विचार ज़्यादातर चीज़ें कवर कर देते हैं:
+
+- **Hashing**: data का one-way fingerprint। इसमें secret key जोड़ दो तो ये भी साबित करता है कि message किसने भेजा।
+- **Encryption**: data को छिपाना ताकि सिर्फ़ key वाला ही पढ़ सके, या तो **symmetric** (एक shared key) या **asymmetric** (public और private key की जोड़ी)।
+- **TLS और certificates**: hashing और दोनों तरह की encryption मिलकर internet पर traffic की रक्षा कैसे करती हैं।
+- **Secrets management**: keys, passwords और tokens को उन जगहों से दूर रखना जहाँ से वो leak होते हैं।
+
+## ये काम कैसे करता है
+
+### Hashing
+
+Hash function किसी भी input को fixed-length output में बदल देता है, जैसे SHA-256 में 256 bits। एक ही input हमेशा वही hash देता है; ज़रा सा बदलाव बिल्कुल अलग hash देता है; और hash से पीछे input तक नहीं पहुँचा जा सकता।
+
+```python
+import hashlib
+print(hashlib.sha256(b"invoice-2026-11.pdf contents").hexdigest())
+# 64 hex characters. Change one byte of the input and the hash looks completely different.
+```
+
+Hashes **integrity** check करते हैं (क्या ये download बदला है?), और ये digital signatures, Git commits और, खास slow algorithms के साथ, **password storage** में इस्तेमाल होते हैं। MD5 और SHA-1 security के लिए टूट चुके हैं; SHA-256 या नया इस्तेमाल करो।
+
+### HMAC: वो hash जो भेजने वाले को साबित करता है
+
+Plain hash ये साबित नहीं करता कि कुछ किसने भेजा। जो attacker message बदलता है, वो उसका नया SHA-256 खुद निकाल सकता है। **HMAC** (hash-based message authentication code) hash में एक **shared secret key** मिला देता है। सही value सिर्फ़ वही बना सकता है जिसके पास key है, इसलिए matching HMAC दोनों साबित करता है: data बदला नहीं है और वो key रखने वाले से आया है।
+
+Payment gateways और दूसरी services **webhooks** इसी तरह sign करती हैं ([webhooks वाला lesson](/stop/webhooks-basics) देखो), और कई APIs requests भी ऐसे ही sign करती हैं। भेजने वाला HMAC को header में रखता है; तुम मिले हुए exact raw body पर उसे दोबारा निकालते हो और compare करते हो:
+
+```python
+import hashlib, hmac
+expected = hmac.new(webhook_secret, raw_body, hashlib.sha256).hexdigest()
+if not hmac.compare_digest(expected, signature_from_header):
+    reject_request()  # reply 401 and do nothing else
+```
+
+दो gotchas। पहला, hash उन **raw bytes** पर करो जो तुम्हें मिले, parse करके दोबारा serialise किए JSON पर नहीं, क्योंकि spacing या key order बदलने से hash बदल जाता है। दूसरा, `==` से नहीं, `hmac.compare_digest` से compare करो। सामान्य comparison पहले गलत character पर रुक जाता है, इसलिए उसके timing से leak हो सकता है कि guess कितना सही था।
+
+### Encoding encryption नहीं है
+
+Base64, hex और URL encoding सिर्फ़ format बदलते हैं ताकि data सुरक्षित तरीके से travel कर सके। कोई भी इन्हें बिना key के पलट सकता है। Config file में Base64 दिखे तो मतलब secret असल में plain text में है।
+
+### Symmetric encryption
+
+एक ही secret key lock भी करती है और unlock भी। **AES** standard है, और AES-GCM mode छेड़छाड़ भी पकड़ लेता है। Symmetric encryption तेज़ है, इसलिए बड़े data की रक्षा करता है: disks, database backups, cloud storage की files और हर HTTPS connection की body।
+
+Practice में मुश्किल हिस्सा **key management** है: key कहाँ रहती है और कैसे बदलती है। आम pattern है cloud **KMS** (key management service, जैसे AWS KMS, Google Cloud KMS या Azure Key Vault) के साथ **envelope encryption**:
+
+1. एक **master key** KMS के अंदर रहती है और कभी बाहर नहीं निकलती।
+2. Encrypt करने के लिए app KMS से एक नई **data key** माँगता है। उसे key plain form में और उसकी एक encrypted copy मिलती है।
+3. App data को plain data key से encrypt करता है, फिर उस key को फेंक देता है। Encrypted data key को data के बगल में store करता है।
+4. Decrypt करने के लिए app encrypted data key को KMS को भेजता है, जो उसे तभी खोलता है जब app का role allowed हो।
+
+अब चोरी हुआ database backup KMS access के बिना बेकार है, और हर unwrap log हो सकता है। **Rotation** सस्ता हो जाता है: तुम master key rotate करते हो, और KMS पुराने versions रखता है ताकि मौजूदा data keys खुलती रहें। ज़्यादातर managed databases और storage buckets ये तुम्हारे लिए कर देते हैं, जब तुम managed key के साथ encryption at rest चालू करते हो।
+
+### Asymmetric encryption
+
+हर पक्ष के पास एक **key pair** होता है: एक **public key** जो कोई भी रख सकता है और एक **private key** जो अपने मालिक से कभी बाहर नहीं जाती। दो इस्तेमाल मायने रखते हैं:
+
+- **Key exchange**: दो अजनबी खुले network पर एक shared symmetric key पर सहमत हो सकते हैं, बिना वो key कभी भेजे।
+- **Digital signatures**: तुम अपनी private key से sign करते हो, और कोई भी तुम्हारी public key से verify कर सकता है कि data तुमसे आया और बदला नहीं। Software updates, SSH logins और TLS सब इसी पर टिके हैं।
+
+Asymmetric operations धीमे होते हैं, इसलिए असली systems उन्हें session set up करने में इस्तेमाल करते हैं और फिर तेज़ symmetric encryption पर आ जाते हैं।
+
+| Tool | Reversible? | Keys | किस काम में | Examples |
+| --- | --- | --- | --- | --- |
+| Encoding | हाँ, किसी के भी द्वारा | कोई नहीं | Transport के लिए data का format बदलना | Base64, hex |
+| Fast hash | नहीं | कोई नहीं | Integrity checks, fingerprints | SHA-256, SHA-3 |
+| HMAC | नहीं | एक shared secret | ये साबित करना कि message key रखने वाले से आया | HMAC-SHA256 |
+| Password hash | नहीं | कोई नहीं, पर हर password का अलग salt | Passwords store करना | Argon2id, scrypt, bcrypt, PBKDF2 |
+| Symmetric encryption | हाँ, key से | एक shared key | बड़ा data, disks, traffic | AES-GCM, ChaCha20-Poly1305 |
+| Asymmetric | हाँ, private key से | Public और private जोड़ी | Key exchange, signatures | RSA, ECDH, ECDSA, Ed25519 |
+
+### TLS और certificates
+
+TLS (Transport Layer Security) HTTPS का S है। जब तुम्हारा browser TLS 1.3 से किसी bank से connect होता है:
+
+```flow
+title: TLS 1.3 connection, आसान रूप में
+Browser hello बोलता है | key share और supported ciphers -> Server अपने key share के साथ जवाब देता है
+Server अपने key share के साथ जवाब देता है -> दोनों तरफ़ handshake keys बनाते हैं | बाकी सब encrypted होता है
+दोनों तरफ़ handshake keys बनाते हैं -> Server अपना certificate भेजता है और अपनी private key से handshake sign करता है
+Server अपना certificate भेजता है और अपनी private key से handshake sign करता है -> Browser certificate और signature check करता है
+Browser certificate और signature check करता है -[fail: expired, गलत name, untrusted issuer या खराब signature]-> Browser warning दिखाता है और रुक जाता है
+Browser certificate और signature check करता है -[pass]-> Traffic तेज़ symmetric session keys से चलता है | छेड़छाड़ पकड़ी जाती है
+```
+
+**Certificate** एक domain name को एक public key से जोड़ता है, और उस पर एक **certificate authority** (CA) sign करती है जिस पर तुम्हारा device पहले से भरोसा करता है। पर certificate public होता है: कोई भी उसकी copy download करके दिखा सकता है। पहचान अगला step साबित करता है। Server **handshake को उस private key से sign करता है** जो certificate से match करती है, और browser उस signature को certificate के अंदर की public key से check करता है। Café के उसी Wi-Fi पर बैठा कोई bank का certificate copy कर सकता है, पर private key के बिना वो signature नहीं बना सकता।
+
+TLS तुम्हें **confidentiality**, **integrity** और **server authentication** देता है। Engineers के लिए इसका मतलब:
+
+- हर जगह HTTPS इस्तेमाल करो, internal services के बीच भी। सिर्फ़ TLS 1.2 और 1.3 allow करो।
+- **Certificate renewal automate करो** (जैसे Let's Encrypt या अपने cloud provider की certificate service से)। अप्रैल 2025 के CA/Browser Forum के फ़ैसले के तहत, public TLS certificate कितने समय तक valid रह सकता है, उसकी सबसे लंबी सीमा 15 मार्च 2026 से 200 दिन, 15 मार्च 2027 से 100 दिन और 15 मार्च 2029 से 47 दिन हो जाती है। Manual renewal इसके साथ नहीं चल पाएगा।
+- "error हटाने" के लिए code में certificate checks कभी बंद मत करो।
+
+```python
+import requests
+requests.get("https://api.example.com/orders", verify=False)  # never do this: it removes server authentication
+requests.get("https://api.example.com/orders")               # default: certificate is checked
+```
+
+Browser security panels में एक और बदलाव दिखेगा: Chrome (version 131 से, जो 2024 के आखिर में आया), Edge और desktop पर Firefox, server support करे तो default में **hybrid post-quantum key exchange** (X25519MLKEM768) इस्तेमाल करते हैं। ये एक classic method को ML-KEM के साथ मिलाता है, जो एक नया method है और आने वाले quantum computers का सामना करने के लिए बना है, ताकि आज record किया गया traffic तब भी सुरक्षित रहे जब दोनों में से कोई एक बाद में टूट जाए। ये आमतौर पर अपनी TLS library और CDN को up to date रखने से मिल जाता है, code लिखने से नहीं।
+
+### Password storage
+
+Websites को passwords कभी plain text में या reversible encryption से store नहीं करने चाहिए। वो **password hash** store करती हैं, और login पर जो तुमने type किया उसे hash करके compare करती हैं। दो बातें मायने रखती हैं:
+
+- **जान-बूझकर slow।** SHA-256 जैसे आम hashes तेज़ बनाए जाते हैं, इसलिए चोरी हुए database वाला attacker GPUs पर हर सेकंड अरबों guesses आज़मा सकता है। **Argon2id**, **scrypt** और **bcrypt** जान-बूझकर slow और memory-hungry हैं, जिससे हर guess कहीं ज़्यादा महँगा पड़ता है। OWASP की Password Storage Cheat Sheet सबसे पहले Argon2id recommend करती है और मौजूदा settings बताती है; पुराने blog posts से numbers copy करने की जगह उसे follow करो।
+- **Salted।** हर hash के साथ store किया गया random **salt** मतलब एक जैसे password वाले दो लोगों के hashes अलग होते हैं, इसलिए precomputed tables फेल हो जाती हैं और एक crack हुआ hash दूसरों को नहीं खोलता। अच्छी libraries salts खुद संभाल लेती हैं।
+
+```python
+from argon2 import PasswordHasher   # pip install argon2-cffi
+ph = PasswordHasher()                # library defaults follow current guidance
+stored = ph.hash("correct horse battery staple")
+ph.verify(stored, "correct horse battery staple")   # True; raises an error on a wrong password
+```
+
+**पुराने hashes को upgrade करना।** पुराने MD5 या SHA-256 hashes को पलटकर दोबारा hash नहीं किया जा सकता। अगर तुम सिर्फ़ हर user के अगले login पर rehash करोगे, तो जो लोग कभी दोबारा login नहीं करते उनका कमज़ोर hash सालों तक तुम्हारे database में पड़ा रहेगा। बेहतर तरीका, जो OWASP cheat sheet में बताया गया है, है **अभी wrap करो, बाद में replace करो**:
+
+```python
+import hashlib
+from argon2 import PasswordHasher
+ph = PasswordHasher()
+
+# Today, one batch job over every row: wrap the old MD5 hash (scheme = "argon2-md5")
+wrapped = ph.hash(old_md5_hex)
+
+# At the user's next successful login: check, then store a clean hash (scheme = "argon2")
+ph.verify(wrapped, hashlib.md5(typed_password.encode()).hexdigest())
+clean = ph.hash(typed_password)
+```
+
+हर account पहले दिन से सुरक्षित है, और active users समय के साथ साफ़ hash पर आ जाते हैं। हर row कौन सी scheme इस्तेमाल करती है ये store करो, ताकि login को पता रहे कि उसे verify कैसे करना है।
+
+### Secure randomness
+
+Salts, session ids, API keys, password-reset links और one-time codes **unpredictable** होने चाहिए। Python का `random` module simulations के लिए बना है, और attacker को उसका काफ़ी output दिख जाए तो अगला output predict हो सकता है। इसकी जगह `secrets` module इस्तेमाल करो:
+
+```python
+import secrets
+reset_token = secrets.token_urlsafe(32)   # about 43 URL-safe characters
+otp = f"{secrets.randbelow(1_000_000):06d}"  # a 6-digit code
+```
+
+### Secrets management
+
+**Secret** वो हर चीज़ है जो access देती है: API keys, database passwords, signing keys, cloud credentials, webhook secrets। ज़्यादातर leaks आम होते हैं: GitHub पर commit हो गई key, log में print हो गई, chat में paste हो गई, screenshot में दिख गई या model के system prompt में लिख दी गई। एक छोटी checklist:
+
+- **Code या Git में नहीं।** Secrets को run time पर secrets manager (AWS Secrets Manager, Azure Key Vault, Google Secret Manager, HashiCorp Vault) या platform की secret settings से load करो, और app को environment variables के रूप में दो।
+- **Prompts में नहीं।** Model के context में जो भी है वो prompt injection से खुल सकता है या logs और traces में पहुँच सकता है। Tools credentials को server code में रखते हैं; model बस tool से कहता है कि वो काम करे।
+- **Least privilege, छोटी उम्र।** हर key को एक service और सबसे छोटी permissions तक सीमित रखो; short-lived tokens और cloud roles को तरजीह दो।
+- **Scan हो और rotate हो सके।** Repositories और CI में secret scanning चालू करो। Secret leak हो तो **पहले revoke और rotate करो**, फिर history साफ़ करो; file delete करने से copies नहीं हटतीं।
+
+## एक worked example
+
+अहमदाबाद की एक काल्पनिक SaaS company chartered accountants के लिए AI assistant बनाती है। Launch से पहले एक engineer उसकी cryptography review करता है और पाँच समस्याएँ पाता है।
+
+1. **Passwords।** पुराना login बिना salt के SHA-256 hashes store करता है। Fix: एक batch job उसी दिन हर पुराने hash को Argon2id में wrap कर देता है, ताकि inactive accounts भी तुरंत सुरक्षित हो जाएँ। हर सफल login पर app wrapped hash से verify करता है और password का साफ़ Argon2id hash save कर देता है।
+2. **Internal traffic।** API, document service से plain HTTP पर बात करती है "क्योंकि ये हमारे network के अंदर है"। Fix: internal calls के लिए भी TLS, क्योंकि network के अंदर की एक compromised machine वरना clients के tax documents पढ़ सकती है।
+3. **बंद की हुई check।** एक script, महीनों पहले आए एक certificate error के बाद से, GST data provider को `verify=False` के साथ call करती है। Fix: सही CA bundle install करो और flag हटाओ।
+4. **Webhooks।** Payment webhook handler हर उस POST पर भरोसा करता है जिसका JSON shape सही है। Fix: raw body पर `hmac.compare_digest` के साथ HMAC-SHA256 signature verify करो और जो fail हो उसे reject करो।
+5. **Secrets।** Model provider की API key system prompt में पड़ी है ताकि "model tools call कर सके", और एक `.env` file कभी Git में commit हो गई थी। Fix: tools server code में चलते हैं जो key को secrets manager से पढ़ता है; leak हुई keys revoke और rotate हुईं; secret scanning चालू है; prompt में कोई credential नहीं है।
+
+| Area | पहले | बाद में |
+| --- | --- | --- |
+| Password storage | बिना salt का SHA-256 | अभी Argon2id में wrapped, अगले login पर साफ़ Argon2id |
+| Internal traffic | Plain HTTP | सभी services के बीच TLS |
+| Certificate checks | एक script में `verify=False` | सही CA bundle, checks चालू |
+| Webhooks | Signature check नहीं | HMAC constant time में verified |
+| Secrets | Prompt में और Git history में key | Secrets manager, rotated keys, scanning चालू |
+
+Clients का financial data भारत के DPDP Act के तहत personal data है, और ऐसे fixes उन "reasonable security safeguards" का हिस्सा हैं जो company को उनके प्रति निभाने हैं।
+
+## आम गलतियाँ
+
+- **Base64 को "encryption" कहना।** ये encoding है; कोई भी इसे पलट सकता है।
+- **Passwords के लिए fast hashes**, या salt नहीं।
+- **Password hashes को सिर्फ़ login पर upgrade करना**, जिससे inactive accounts कमज़ोर hash पर ही रह जाते हैं।
+- **जहाँ HMAC चाहिए वहाँ plain hash इस्तेमाल करना**, या signatures को `==` से compare करना।
+- **Tokens, salts या reset links के लिए `random` इस्तेमाल करना**, `secrets` की जगह।
+- **अपनी crypto खुद बनाना** या अपना protocol। Standard libraries और अच्छी तरह review हुए defaults इस्तेमाल करो।
+- **Error चुप कराने के लिए certificate verification बंद करना**, या certificates हाथ से renew करना।
+- **Keys को hard-code करना** code में, Git में config files में, notebooks, Docker images या prompts में।
+- **Data encrypt करके key उसी के बगल में रखना**, जैसे उसी database table में, KMS की जगह।
+- **Leak हुई key को rotate किए बिना repo से delete कर देना।**
+
+## Practice
+
+TLS पर Cloudflare का explainer, OWASP Password Storage Cheat Sheet और OWASP Secrets Management Cheat Sheet पढ़ो। दोनों Computerphile videos और HTTPS पर ByteByteGo की video देखो।
+
+1. `sha256sum` से दो files का hash निकालो, एक file में एक character बदलो, और outputs compare करो।
+2. ऊपर की तरह argon2-cffi से एक password hash करो, फिर सही और गलत password verify करो। फिर एक MD5 hash को wrap करो और उसके ज़रिए verify करो।
+3. किसी नकली webhook body के लिए तीन लाइन का HMAC check लिखो। Body में एक space बदलो और पक्का करो कि check fail होता है।
+4. कोई भी HTTPS site खोलो, उसका certificate देखो, और issuer, validity dates और जिन domain names को वो cover करता है उन्हें note करो। वो कितने दिन के लिए valid है?
+5. अपनी किसी repository में keys जैसी दिखने वाली strings खोजो (`sk-`, `AKIA`, "password =")। जो मिले उसे secrets store में ले जाओ, और अगर वो कभी push हुई थी तो rotate करो।
+6. अपने बनाए किसी AI feature को review करो और पक्का करो कि उसके prompts, logs या traces में कोई credential नहीं है।
+
+**तुम तब पूरा कर चुके होगे जब तुम** hashing, HMAC और encryption का फ़र्क, symmetric और asymmetric keys का फ़र्क, TLS server की पहचान कैसे साबित करता है, ये सब समझा सको, passwords सही तरीके से store और migrate कर सको, secure random tokens बना सको, और बता सको कि secrets कहाँ रहने चाहिए और एक के leak होने पर क्या करना है।

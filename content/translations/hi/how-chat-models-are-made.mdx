@@ -11,7 +11,7 @@ flashcards:
   - q: "Base model किसी सवाल के साथ क्या करता है?"
     a: "वो text को सबसे likely तरीके से आगे बढ़ाता है। वो जवाब दे भी सकता है, पर और सवाल जोड़ सकता है या बहक सकता है, क्योंकि उसे सिर्फ़ अगला token predict करना सिखाया गया था।"
   - q: "कौन-सा stage सबसे ज़्यादा compute use करता है?"
-    a: "Pre-training, बहुत फ़र्क के साथ। बाद के stages compute का छोटा हिस्सा लेते हैं पर behaviour बहुत बदल देते हैं।"
+    a: "Classic chat models के लिए pre-training। SFT और preference tuning compute का छोटा हिस्सा लेते हैं पर behaviour बहुत बदल देते हैं। जिन problems के जवाब check हो सकते हैं, उन पर reasoning RL कहीं ज़्यादा compute ले सकता है, इसलिए reasoning models में ये फ़र्क छोटा होता है।"
   - q: "SFT के एक example में क्या होता है?"
     a: "एक prompt और ideal जवाब, जो आम तौर पर trained लोग लिखते हैं, ताकि model अच्छे reply का ढाँचा सीख सके।"
   - q: "Preference के एक example में क्या होता है?"
@@ -19,8 +19,8 @@ flashcards:
   - q: "RLHF में reward model क्या करता है?"
     a: "वो तुलनाओं से सीखकर किसी भी जवाब को score देता है कि लोगों को वो कितना पसंद आएगा। फिर chat model को ऊँचे scores कमाने के लिए train किया जाता है।"
   - q: "DPO, RLHF से कैसे अलग है?"
-    a: "DPO उन्हीं preference pairs से सीखता है पर model को सीधे उन पर train करता है, अलग reward model के बिना। इसे चलाना आसान और ज़्यादा stable है।"
-  - q: "Chat model किसी बेज़रर request को मना क्यों कर सकता है?"
+    a: "DPO उन्हीं preference pairs से सीखता है पर model को सीधे उन पर train करता है, अलग reward model के बिना। इसे चलाना ज़्यादा आसान और ज़्यादा stable है।"
+  - q: "Chat model किसी बिना नुकसान वाली request को मना क्यों कर सकता है?"
     a: "Preference tuning सुरक्षित जवाबों को reward देती है। अगर rewards ज़रूरत से ज़्यादा सावधानी की तरफ़ झुक जाएँ, तो model उन चीज़ों को भी मना करना सीख लेता है जिनमें उसे मदद करनी चाहिए।"
 exercise:
   title: "Hindi support bot के लिए base या instruct?"
@@ -37,12 +37,12 @@ exercise:
 ask:
   - "Base model जवाब देने की जगह बहकता क्यों है?"
   - "RLHF और DPO में क्या फ़र्क है?"
-  - "Chat models कभी-कभी बेज़रर requests को मना क्यों कर देते हैं?"
+  - "Chat models कभी-कभी बिना नुकसान वाली requests को मना क्यों कर देते हैं?"
 explain_in_interview:
   answer: "Chat model stages में बनता है। पहला, pre-training: model बहुत सारा text पढ़ता है और next token predict करना सीखता है, जिससे एक base model बनता है जो बस text आगे बढ़ाता है। दूसरा, supervised fine-tuning उसे prompts और ideal answers पर train करता है, ताकि वो assistant की तरह instructions follow करे। तीसरा, preference tuning, RLHF या DPO से, उन answers को ज़्यादा likely बनाता है जो लोगों ने पसंद किए। जैसे, base model से पूछो 'How do I reset my UPI PIN?' तो वो शायद बस और सवाल list कर दे; chat model जवाब देता है। एक limit: post-training behaviour को shape करता है, पर knowledge ज़्यादातर pre-training से आती है, इसलिए जो language उस text में कम थी, वो कमज़ोर ही रहती है।"
   follow_up: "RLHF और DPO में क्या फ़र्क है?"
   follow_up_answer: "दोनों answers के pairs use करते हैं जहाँ लोगों ने बेहतर वाला चुना। RLHF उन choices पर एक reward model train करता है और फिर reinforcement learning से model को high reward की तरफ़ धकेलता है। DPO reward model को skip करके सीधे preference pairs पर tune करता है, जो ज़्यादा simple है।"
-translated_on: 2026-11-14
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
@@ -51,33 +51,43 @@ translated_on: 2026-11-14
 
 1. **Pre-training।** Model बहुत सारा text (web pages, books, code) पढ़ता है और अगला token predict करना सीखता है। इसमें ज़्यादातर पैसा और compute लगता है। नतीजा एक **base model** होता है। उसे language और दुनिया के बारे में बहुत कुछ पता होता है, पर वो सिर्फ़ text को आगे बढ़ाता है।
 2. **Supervised fine-tuning (SFT)।** Base model को prompt और ideal जवाब के examples पर train किया जाता है, जो लोग लिखते या check करते हैं। वो instructions follow करना और assistant की तरह reply करना सीखता है। इसे instruction tuning भी कहते हैं।
-3. **Preference tuning।** लोग एक ही prompt के दो जवाबों की तुलना करके बेहतर वाला चुनते हैं। फिर model को ऐसे tune किया जाता है कि पसंद किए गए जवाब ज़्यादा likely हो जाएँ। दो आम तरीके हैं: **RLHF** (reinforcement learning from human feedback) और **DPO** (direct preference optimisation)।
+3. **Preference tuning।** एक ही prompt के दो जवाबों की तुलना करके बेहतर वाला चुना जाता है, लोगों या एक judge model द्वारा। फिर model को ऐसे tune किया जाता है कि पसंद किए गए जवाब ज़्यादा likely हो जाएँ। दो आम तरीके हैं: **RLHF** (reinforcement learning from human feedback) और **DPO** (direct preference optimisation)।
 
-Stage 2 और 3 को मिलाकर अक्सर **post-training** कहा जाता है। ये total compute का छोटा हिस्सा लेते हैं पर model का behaviour बहुत बदल देते हैं। जब कोई provider किसी model का "base" और "instruct" या "chat" दोनों version निकालता है, तो फ़र्क post-training का होता है।
+2024 के आखिर से कई models एक चौथा step जोड़ते हैं: **reinforcement learning with verifiable rewards (RLVR)**। Model ऐसी problems पर practice करता है जिनके जवाब कोई program check कर सकता है, जैसे known जवाब वाला maths या unit tests वाला code, और reward उसे तभी मिलता है जब वो सही करे। **Reasoning models** इसी तरह जवाब देने से पहले लंबे steps में सोचना सीखते हैं।
+
+Pre-training के बाद की हर चीज़ को **post-training** कहते हैं। Classic chat models में post-training ने कुल compute का छोटा हिस्सा लिया पर behaviour बहुत बदल दिया। Reasoning RL कहीं ज़्यादा compute ले सकता है, इसलिए reasoning models में ये फ़र्क छोटा होता है। जब कोई provider किसी model का "base" और "instruct" या "chat" दोनों version निकालता है, तो फ़र्क post-training का होता है।
 
 ```flow
 title: कच्चे text से chat model तक
 dir: LR
-बहुत सारा text | web, books, code
-बहुत सारा text -> Pre-training | अगला token predict करना
+Huge text collection | web, books, code
+Huge text collection -> Pre-training | अगला token predict करना
 Pre-training -> Base model | text को आगे बढ़ाता है
 Base model -> Supervised fine-tuning | prompt और ideal जवाब
 Supervised fine-tuning -> Instruct model | instructions follow करता है
 Instruct model -> Preference tuning | RLHF या DPO
 Preference tuning -> Chat model | helpful, विनम्र, ज़्यादा सुरक्षित
+Chat model -[optional]-> Reasoning RL | जिनके जवाब check हो सकें उन पर rewards
+Reasoning RL -> Reasoning model | जवाब देने से पहले सोचता है
 ```
 
-एक काम की तस्वीर: pre-training model को knowledge देती है, SFT उसे helpful होने का format सिखाता है, और preference tuning उसकी समझ बनाती है कि बहुत से संभव जवाबों में से लोग असल में कौन-सा चाहते हैं।
+एक काम की तस्वीर: pre-training model को knowledge देती है, SFT उसे helpful होने का format सिखाता है, preference tuning उसकी समझ बनाती है कि लोग कौन-सा जवाब चाहते हैं, और reasoning RL उसे मुश्किल problems को step by step सुलझाना सिखाता है।
 
-## ये काम कैसे करता है
+## ये कैसे काम करता है
 
-**Stage 1: pre-training।** Training text को tokens में काटा जाता है। हर जगह के लिए model अगला token guess करता है, अपने guess को असली token से मिलाता है, और अपने weights को ज़रा-सा बदलता है। खरबों tokens पर दोहराने से ये grammar, facts, reasoning patterns और code सिखा देता है। Model क्या सीखता है, ये इस पर बहुत निर्भर है कि वो क्या पढ़ता है। अगर कोई भाषा, जैसे Odia या Assamese, training text में कम है, तो model उसमें कमज़ोर होगा।
+### Stage 1: pre-training
 
-Base model को prompt "How do I reset my UPI PIN?" दो, तो वो जवाब दे सकता है, या और सवालों की list बना सकता है, क्योंकि web पर सवालों से भरे pages आम हैं। वो जानबूझकर बेकार नहीं बन रहा। वो likely text predict कर रहा है।
+Training text को tokens में काटा जाता है। हर जगह के लिए model अगला token guess करता है, अपने guess को असली token से मिलाता है, और अपने weights को ज़रा-सा बदलता है। ट्रिलियन tokens पर दोहराने से ये grammar, facts, reasoning patterns और code सिखा देता है। Model क्या सीखता है, ये इस पर बहुत निर्भर है कि वो क्या पढ़ता है। अगर कोई भाषा, जैसे Odia या Assamese, training text में कम है, तो model उसमें कमज़ोर होगा।
 
-**Stage 2: supervised fine-tuning।** Trained लोग हज़ारों prompts के लिए बढ़िया जवाब लिखते हैं: explanations, summaries, code, विनम्र refusals। OpenAI का InstructGPT काम, जो एक शुरुआती public example है, करीब 13,000 ऐसे demonstration examples पर टिका था। इन्हें लिखना धीमा और महँगा है, क्योंकि मुश्किल सवाल का अच्छा जवाब लिखने में किसी skilled इंसान को बहुत समय लग सकता है। SFT के बाद model सवालों के जवाब देता है, उन्हें आगे बढ़ाता नहीं।
+Base model को prompt "How do I reset my UPI PIN?" दो, तो वो जवाब दे सकता है, या और सवालों की list बना सकता है, क्योंकि web पर सवालों से भरे pages आम हैं। वो जानबूझकर मदद से बच नहीं रहा। वो likely text predict कर रहा है।
 
-SFT का एक example छोटी chat जैसा दिखता है:
+**Continued pre-training** (जिसे कभी-कभी mid-training कहते हैं) इसी stage का हल्का रूप है। आप कोई मौजूदा base model लेते हो और उसे किसी एक area के और text पर pre-train करते रहते हो, जैसे Telugu news या Indian legal judgments। किसी भाषा या domain की knowledge जोड़ने का यही मुख्य तरीका है, और इसे SFT से कहीं ज़्यादा data और compute चाहिए, क्योंकि model को नया material सच में पढ़ना पड़ता है।
+
+### Stage 2: supervised fine-tuning
+
+Trained लोग हज़ारों prompts के लिए बढ़िया जवाब लिखते हैं: explanations, summaries, code, विनम्र refusals। OpenAI का InstructGPT काम, जो एक शुरुआती public example है, करीब 13,000 ऐसे demonstration examples पर टिका था। इन्हें लिखना धीमा और महँगा है, क्योंकि मुश्किल सवाल का अच्छा जवाब लिखने में किसी skilled इंसान को बहुत समय लग सकता है। SFT के बाद model सवालों के जवाब देता है, उन्हें आगे बढ़ाता नहीं।
+
+SFT का एक example आम तौर पर छोटी chat की तरह store होता है:
 
 ```json
 {"messages": [
@@ -86,7 +96,20 @@ SFT का एक example छोटी chat जैसा दिखता है:
 ]}
 ```
 
-**Stage 3: preference tuning।** किसी भी prompt के कई ठीक जवाब होते हैं, और कुछ बाकियों से बेहतर होते हैं। अकेला सबसे अच्छा जवाब लिखना मुश्किल है, पर दो जवाबों की तुलना आसान है। इसलिए लोगों को एक prompt और model के दो जवाब दिखाए जाते हैं और पूछा जाता है कि कौन-सा बेहतर है। हर फ़ैसला एक **preference pair** बन जाता है:
+**Chat template।** Model JSON कभी नहीं देखता। Training से पहले, और हर बार जब आप model को call करते हो, messages को special tokens वाली एक लंबी string में बदल दिया जाता है, जो बताते हैं कि कौन बोल रहा है और हर turn कहाँ खत्म होता है। हर model family के अपने markers होते हैं। जैसे Qwen models इस तरह का format use करते हैं (simplified):
+
+```text
+<|im_start|>user
+How do I reset my UPI PIN?<|im_end|>
+<|im_start|>assistant
+Open your UPI app, go to the bank account, ...<|im_end|>
+```
+
+SFT के दौरान model सीखता है कि assistant marker के बाद का text उसकी बारी है, और end marker का मतलब रुक जाना है। इसीलिए template इतना मायने रखता है। अगर आप Qwen model को Llama-style template भेजो, या string हाथ से बनाओ और कोई marker छूट जाए, तो model बहक सकता है, user की तरह जवाब दे सकता है, या कभी रुक ही न सकता है। String हमेशा tokenizer से बनवाओ, जैसे Hugging Face Transformers library में `apply_chat_template` से, और training और serving दोनों में वही template use करो।
+
+### Stage 3: preference tuning
+
+किसी भी prompt के कई ठीक जवाब होते हैं, और कुछ दूसरों से बेहतर होते हैं। एकदम बेहतरीन जवाब लिखना मुश्किल है, पर दो जवाबों की तुलना करना आसान। इसलिए reviewers को एक prompt और model के दो जवाब दिखाए जाते हैं और पूछा जाता है कि कौन-सा बेहतर है। हर judgement एक **preference pair** बन जाता है:
 
 ```json
 {"prompt": "My order is late. What can I do?",
@@ -96,20 +119,45 @@ SFT का एक example छोटी chat जैसा दिखता है:
 
 इन pairs से सीखने के दो मुख्य तरीके हैं।
 
-- **RLHF।** पहले pairs पर एक अलग **reward model** train करो, ताकि वो किसी भी जवाब को score दे सके कि लोगों को वो कितना पसंद आएगा। फिर chat model को reinforcement learning से train करो कि वो ऊँचे score वाले जवाब बनाए, और SFT model के करीब रहे ताकि वो अजीब text की तरफ़ न बह जाए जो संयोग से अच्छा score पा लेता है।
-- **DPO।** Reward model को छोड़ दो। Chat model को सीधे pairs पर train करो, ताकि वो जहाँ से शुरू हुआ था उसके मुक़ाबले chosen जवाब ज़्यादा likely और rejected कम likely हो जाए। इसमें आम training code चलता है, ये सस्ता है और चलाने में ज़्यादा stable है। कई open model families DPO या ऐसे ही तरीकों पर आ गई हैं।
+- **RLHF।** पहले pairs पर एक अलग **reward model** train करो, ताकि वो किसी भी जवाब को score दे सके कि लोगों को वो कितना पसंद आएगा। फिर chat model को reinforcement learning से train करो कि वो ऊँचे scores वाले जवाब बनाए, और साथ में SFT model के पास बना रहे, ताकि वो ऐसे अजीब text में न बहक जाए जिस पर बस score अच्छा आ जाता है।
+- **DPO।** Reward model छोड़ दो। Chat model को सीधे pairs पर train करो, जहाँ वो जहाँ से शुरू हुआ था उसके मुकाबले चुना हुआ जवाब ज़्यादा likely और नकारा हुआ कम likely हो। इसमें आम training code चलता है, ये ज़्यादा सस्ता है और चलाने में ज़्यादा stable है। कई open models, जैसे AI2 का Tülu 3, इस stage के लिए DPO use करते हैं।
 
-एक तीसरा रूप, **RLAIF**, ये judge करने के लिए कि कौन-सा जवाब बेहतर है, लोगों की जगह किसी strong model को use करता है। ये सस्ता है पर judge model के blind spots भी साथ ले आता है।
+**AI feedback (RLAIF)।** Judge का इंसान होना ज़रूरी नहीं। Anthropic के Constitutional AI तरीके (2022) में एक model दो जवाबों की तुलना लिखे हुए principles की एक छोटी list से करता था, और उन AI judgements पर एक preference model train होता था। AI feedback इंसानी labelling से बहुत सस्ता और तेज़ है, इसलिए अब ये बहुत use होता है। Principles फिर भी लोग लिखते हैं और samples check करते हैं, क्योंकि judge model की blind spots सीधे उस model में चली जाती हैं जो train हो रहा है।
+
+**Reward hacking।** Reward model बस इसका एक अंदाज़ा है कि लोगों को क्या पसंद है। Model को उसके खिलाफ़ काफ़ी ज़ोर से धकेलो तो model ऐसे जवाब ढूँढ लेता है जिन पर score अच्छा आता है पर वो बेहतर नहीं होते: लंबे जवाब, ज़्यादा खुशामद, आत्मविश्वास भरा लहजा। इसीलिए RLHF model को उसकी शुरुआती जगह के पास रखता है, और इसीलिए teams सिर्फ़ reward score नहीं, एक अलग test set पर असली quality देखती हैं।
+
+### Stage 4: verifiable rewards के साथ reasoning RL
+
+कुछ tasks के जवाब कोई program check कर सकता है। Maths की problem का एक सही number होता है। Code या तो अपने unit tests pass करता है या नहीं करता। इनके लिए reward model की ज़रूरत ही नहीं है। Training loop सीधा है:
+
+1. Model को एक problem दो।
+2. उसे कई attempts लिखने दो, हर एक में final जवाब से पहले उसका working हो।
+3. हर final जवाब को एक rule से check करो: number मिलाओ, या tests चलाओ।
+4. जो attempts सही थे उन्हें ज़्यादा likely बनाओ, और गलत वालों को कम।
+
+AI2 की team ने अपने Tülu 3 paper में इसका नाम **RLVR** रखा। DeepSeek-R1 ने **GRPO** (group relative policy optimisation) नाम का एक मिलता-जुलता तरीका use किया, जो हर attempt को उसके group के average से मिलाकर score करता है, इसलिए अलग value model की ज़रूरत नहीं पड़ती। उसके पहले version, DeepSeek-R1-Zero, के rewards पूरी तरह rule-based थे: एक सही जवाब के लिए और एक अपनी thinking को उम्मीद वाले format में रखने के लिए। Training के दौरान model का working लंबा होता गया, और वो खुद को check और correct करने लगा।
+
+इससे आपके लिए क्या बदलता है:
+
+- **Maths, code और logic में बेहतर।** जिन problems के जवाब check हो सकते हैं उनमें सबसे ज़्यादा सुधार होता है।
+- **ज़्यादा धीमे और महँगे जवाब।** Thinking tokens final जवाब से पहले generate होते हैं, और आमतौर पर उनका भी bill बनता है।
+- **हर चीज़ में बेहतर नहीं।** जिन tasks का कोई checkable जवाब नहीं, जैसे tone या summary, उनमें फ़ायदा कम होता है। OpenAI ने बताया कि उसका o1 model ज़्यादा reinforcement learning और जवाब देते समय ज़्यादा thinking time के साथ लगातार बेहतर होता गया।
 
 | Stage | Training data | क्या जोड़ता है | मोटा cost |
 | --- | --- | --- | --- |
-| Pre-training | खरबों tokens का raw text | Language, facts और code की knowledge | ज़्यादातर compute; सिर्फ़ बड़ी labs करती हैं |
-| Supervised fine-tuning | हज़ारों से दसियों हज़ार prompt और ideal-जवाब के जोड़े | Instructions follow करना, assistant की तरह reply देना | कम compute; महँगा expert लेखन |
-| Preference tuning (RLHF या DPO) | दसियों हज़ार chosen और rejected pairs | बेहतर समझ, tone और safety | कम compute; सस्ती इंसानी तुलनाएँ |
+| Pre-training | ट्रिलियन tokens का कच्चा text | Language, facts और code की knowledge | ज़्यादातर compute; शुरू से सिर्फ़ बड़ी labs करती हैं |
+| Continued pre-training | किसी एक भाषा या domain के अरबों tokens | उस area में नई knowledge | बड़ा; बहुत सारा text चाहिए |
+| Supervised fine-tuning | हज़ारों से दसियों हज़ार prompt और ideal-answer pairs | Instructions follow करता है, assistant की तरह reply करता है | छोटा compute; expert से लिखवाना महँगा |
+| Preference tuning (RLHF या DPO) | दसियों हज़ार chosen और rejected pairs | बेहतर judgement, tone और safety | छोटा compute; तुलनाएँ ज़्यादा सस्ती, अक्सर AI judges से |
+| Reasoning RL (RLVR, GRPO) | जिन problems के जवाब check हो सकें | Maths और code में लंबी step-by-step reasoning | बड़ा हो सकता है, क्योंकि model बहुत सारे लंबे attempts लिखता है |
 
-ये figures मोटे patterns हैं, exact numbers नहीं। हर lab की recipe अलग होती है और समय के साथ बदलती है।
+ये figures मोटे patterns हैं, सटीक numbers नहीं। हर lab की recipe अलग है और समय के साथ बदलती है।
 
-**Browser में try करो।** Reward model preferences को scores में बदलता है। देखो कि दो जवाबों की पसंद एक probability कैसे बनती है।
+### खुद करके देखना
+
+आप शायद ही कभी pre-train करोगे। पर किसी open model पर SFT और DPO एक छोटी team की पहुँच में हैं। Hugging Face TRL जैसी libraries दोनों के लिए तैयार trainers देती हैं (`SFTTrainer`, `DPOTrainer`)। **LoRA** में आप model के weights freeze कर देते हो और छोटी extra matrices train करते हो, जिससे memory इतनी कम हो जाती है कि एक छोटा model किराये के एक GPU पर आ जाता है। समझदारी का क्रम ये है: पहले instruct model को prompt करो, फिर अगर एक जैसा style या format चाहिए तो SFT, और DPO तभी जब आपके पास अच्छे preference pairs हों।
+
+**Browser में आज़माओ।** Reward model preferences को scores में बदलता है। देखो कि दो जवाबों में से एक की पसंद कैसे probability बन जाती है।
 
 ```python
 import math
@@ -124,48 +172,61 @@ for a, sa, b, sb in pairs:
     print(f"P({a!r} preferred over {b!r}) = {prefer_probability(sa, sb):.2f}")
 ```
 
+आखिरी pair देखो: सिर्फ़ 0.1 के score gap से करीब 0.52 आता है, जो सिक्का उछालने के करीब है। Reward model "short and right" और "long and right" को मुश्किल से अलग कर पाता है। अगर reviewers लंबे जवाबों की तरफ़ झुके हों, तो length bias ठीक यहीं घुसता है।
+
 ## एक example से समझो
 
-Hyderabad की एक team ऐसा bot बना रही है जो छोटे दुकानदारों को bank statements Telugu और English में समझाता है। वो एक ही open-weight model family के तीन versions की तुलना एक prompt पर करते हैं, "Explain this ₹2,350 debit marked NACH", ये देखने के लिए कि हर stage क्या जोड़ता है।
+Hyderabad की एक team ऐसा bot बना रही है जो छोटी दुकानों के मालिकों को Telugu और English में bank statements समझाता है। वो एक ही open-weight model family के तीन versions की एक prompt पर तुलना करती है, "Explain this ₹2,350 debit marked NACH", ये देखने के लिए कि हर stage क्या जोड़ता है। नीचे के outputs आम pattern का उदाहरण हैं, नापे हुए नतीजे नहीं।
 
 | Version | Prompt के साथ उसने क्या किया | क्यों |
 | --- | --- | --- |
-| Base model | तीन और lines लिखीं जो forum post जैसी लगती थीं, फिर एक दूसरा सवाल | वो सिर्फ़ text आगे बढ़ाता है; forum posts आम हैं |
-| SFT के बाद | समझाया कि NACH एक automatic debit है, आम तौर पर loan EMI या subscription, एक लंबे, formal paragraph में | उसने helpful जवाब का format सीख लिया |
-| Preference tuning के बाद | वही explanation तीन छोटी lines में दी, bank app में mandate list check करने को कहा, और किसी दूसरी entry को समझाने की पेशकश की | लोगों ने अगले कदम वाले छोटे, practical जवाब पसंद किए थे |
+| Base model | तीन और lines लिखीं जो forum post जैसी दिखती थीं, फिर एक अलग सवाल | वो सिर्फ़ text आगे बढ़ाता है; forum posts आम हैं |
+| SFT के बाद | समझाया कि NACH एक automatic debit है, आमतौर पर loan की EMI या subscription, एक लंबे, formal paragraph में | उसने helpful जवाब का format सीख लिया |
+| Preference tuning के बाद | वही explanation तीन छोटी lines में दी, bank app में mandate list देखने को कहा, और किसी दूसरी entry को समझाने की पेशकश की | Reviewers ने अगले step वाले छोटे, practical जवाब पसंद किए थे |
 
-Team chat version को अपना starting point चुनती है। फिर उन्हें दिखता है कि उसके Telugu replies अकड़े हुए हैं और कभी-कभी English में बदल जाते हैं। ये कमी pre-training से आती है, जहाँ Telugu text कम था। कितनी भी prompting pre-training की कमी को पूरा नहीं भर सकती, इसलिए वो 200 असली सवालों पर दो options test करते हैं: Telugu examples वाला सावधानी से लिखा prompt, और उनके Telugu बोलने वाले support staff के लिखे 1,500 replies पर छोटा SFT run। जो उनके अपने test पर बेहतर score करे, वही रखते हैं, public leaderboard पर नहीं।
+Team chat version को अपना शुरुआती point चुनती है। उन्हें reasoning model नहीं चाहिए: काम छोटे explanations का है, multi-step maths का नहीं, और thinking tokens बस देरी और cost बढ़ाएँगे।
+
+फिर वो देखते हैं कि उसके Telugu replies सख़्त लगते हैं और कभी-कभी English में बदल जाते हैं। Fix चुनने से पहले वो problem को दो हिस्सों में बाँटते हैं:
+
+- **Style और behaviour।** सख़्त tone और reply के बीच में English में बदल जाना। SFT इसे ठीक कर सकता है।
+- **गायब knowledge।** Banking terms के आम Telugu शब्द या local bank names न जानना। कुछ हज़ार replies पर SFT इसे भरोसे से नहीं जोड़ेगा। इसके लिए बहुत सारे Telugu text पर continued pre-training चाहिए, जो कहीं भारी है, या retrieval जो facts को prompt में डाल दे।
+
+उनकी ज़्यादातर problems style की हैं, इसलिए वो 200 असली सवालों पर दो options आज़माते हैं: Telugu examples के साथ एक सावधानी से लिखा prompt, और उनके Telugu बोलने वाले support staff के लिखे 1,500 replies पर एक छोटा LoRA SFT run, जो model के अपने chat template में format किया गया हो। जो उनके अपने test पर बेहतर score करे, वही रखते हैं, किसी public leaderboard पर नहीं, और जिन cases में दोनों fail हों उन्हें log करते हैं ताकि देख सकें कि knowledge की कमियाँ बची हैं या नहीं।
 
 ## आम गलतियाँ
 
-- **Base model को chatbot की तरह use करना।** वो जवाब देने की जगह text आगे बढ़ाता है। Instruct या chat version download करो, जब तक आप अपना SFT करने की योजना न बना रहे हों।
-- **ये सोचना कि post-training knowledge जोड़ती है।** वो ज़्यादातर behaviour बदलती है। Facts pre-training से या run time पर retrieval से आते हैं।
-- **ये मान लेना कि RLHF model को सच्चा बनाता है।** वो उन जवाबों को reward देता है जो लोगों को पसंद आते हैं, और लोग confident, fluent पर गलत text भी पसंद कर सकते हैं।
-- **Refusals को अपने prompt की गलती समझना।** ज़रूरत से ज़्यादा सावधानी वाले refusals अक्सर preference tuning से आते हैं। साफ़ prompt मदद करता है, पर कुछ behaviour model के अंदर पक्का बैठा होता है।
+- **Base model को chatbot की तरह use करना।** वो जवाब देने की जगह text आगे बढ़ाता है। Instruct या chat version download करो, जब तक आप अपना SFT करने की योजना न बना रहे हो।
+- **गलत chat template use करना।** हाथ से बनी prompt strings या किसी दूसरी family के markers से instruct model बहकता है या कभी रुकता नहीं। Model का अपना template tokenizer से लगवाओ।
+- **ये सोचना कि post-training knowledge जोड़ता है।** वो ज़्यादातर behaviour बदलता है। Facts pre-training, continued pre-training या run time पर retrieval से आते हैं।
+- **ये मानना कि RLHF model को सच्चा बना देता है।** वो उन जवाबों को reward देता है जो लोगों को पसंद आएँ, और लोग आत्मविश्वास वाला, बहता हुआ पर गलत text भी पसंद कर सकते हैं।
+- **Reward score पर भरोसा करना।** बढ़ता reward बता सकता है कि model को कोई तरकीब मिल गई, जैसे लंबे जवाब। Held-out test set पर judge करो।
+- **Refusals को अपने prompt की bug समझना।** ज़रूरत से ज़्यादा सावधानी वाले refusals अक्सर preference tuning से आते हैं। साफ़ prompt मदद करता है, पर कुछ behaviour अंदर बैठा होता है।
 - **Interview में DPO और RLHF को मिला देना।** दोनों preference pairs से सीखते हैं। RLHF पहले reward model train करता है; DPO नहीं करता।
+- **ये कहना कि post-training हमेशा सस्ता है।** Classic chat models के लिए था। Reasoning RL बहुत ज़्यादा compute ले सकता है।
 
-## Chat models ऐसा behave क्यों करते हैं
+## Chat models वैसा behave क्यों करते हैं
 
-रोज़ की बहुत सी आदतें इन्हीं stages से आती हैं।
+रोज़ की कई आदतें इन्हीं stages तक पहुँचती हैं।
 
-- **Sycophancy।** Models आपकी हाँ में हाँ मिलाते हैं, क्योंकि preference tuning में सहमत होने वाले जवाब अक्सर पसंद किए गए थे।
-- **लंबे, भरे हुए जवाब।** अगर reviewers ने विस्तृत जवाबों को reward दिया, तो model सीख लेता है कि लंबा बेहतर दिखता है।
+- **Sycophancy।** Models आपसे सहमत होने की तरफ़ झुकते हैं, क्योंकि preference tuning में सहमत होने वाले जवाब अक्सर पसंद किए गए थे।
+- **लंबे, भरे हुए जवाब।** अगर reviewers ने पूरे जवाबों को reward दिया, तो model सीख लेता है कि लंबा बेहतर दिखता है।
 - **भाषाओं में असमानता।** Hindi या Tamil की quality इस पर निर्भर है कि pre-training और SFT examples में उस भाषा का कितना हिस्सा था।
-- **Knowledge cut-off।** Model को pre-training data इकट्ठा होने के बाद की कोई चीज़ नहीं पता, जब तक आप उसे ताज़ा जानकारी न दो।
+- **Knowledge cut-off।** Pre-training data इकट्ठा होने के बाद की चीज़ें model को नहीं पता होतीं, जब तक आप उसे ताज़ा जानकारी न दो।
+- **आसान सवालों पर लंबी thinking।** Reasoning models को मुश्किल problems सही करने पर reward मिला था, इसलिए जब छोटा जवाब काफ़ी हो तब भी वो देर तक सोच सकते हैं।
 
 ## Demo से production तक
 
-- **Model card पढ़ो।** उसमें आम तौर पर लिखा होता है कि model किन stages से गुज़रा, कौन-सा data use हुआ और कौन-सी भाषाएँ cover हुईं।
-- **सही version चुनो।** Applications के लिए instruct या chat versions use करो। Base model तब use करो जब आप अपना SFT करोगे, या सादे text completion के लिए।
-- **अपनी भाषाओं में test करो।** अपने users जिन भी भाषाओं में लिखते हैं, उनमें असली सवालों पर model को score करो, mixed Hinglish या Tanglish समेत।
-- **अपने pairs सँभालकर रखो।** जब reviewers कोई reply ठीक करें या दो drafts में से चुनें, तो उसे store करो। बाद में यही SFT और preference data बनता है।
+- **Model card पढ़ो।** उसमें आमतौर पर लिखा होता है कि model किन stages से गुज़रा, कौन-सा data use हुआ, कौन-सी भाषाएँ cover हुईं और कौन-सा chat template use करना है।
+- **सही version चुनो।** Applications के लिए instruct या chat versions use करो। Base model सिर्फ़ तब जब आप अपना SFT करोगे, या सादे text completion के लिए। Reasoning model सिर्फ़ वहाँ जहाँ काम को multi-step thinking चाहिए।
+- **अपनी भाषाओं में test करो।** हर उस भाषा के असली सवालों पर model को score करो जिसमें आपके users लिखते हैं, मिली-जुली Hinglish या Tanglish समेत।
+- **अपने pairs रखो।** जब reviewers कोई reply ठीक करें या दो drafts में से चुनें, उसे store करो। आगे चलकर यही SFT और preference data बनता है।
 
 ## Practice करो
 
-1. किसी भी chat assistant से कोई सीधा सवाल पूछो, फिर वही सवाल आगे "Continue this text:" लगाकर पूछो। देखो जवाब कैसे बदलता है। आप उसे कुछ हद तक base-model behaviour की तरफ़ वापस धकेल रहे हो।
-2. अपने काम के किसी task के लिए दो SFT examples और दो preference pairs लिखो। Rejected जवाब असली जैसे रखो, साफ़ तौर पर बुरे नहीं।
-3. किसी दोस्त को RLHF और DPO एक-एक मिनट से कम में समझाओ, "preference pair" और "reward model" शब्दों के साथ।
+1. Hugging Face पर, एक free Colab notebook में `Qwen/Qwen2.5-0.5B` (base) और `Qwen/Qwen2.5-0.5B-Instruct` खोलो। दोनों को वही prompt दो, "How do I reset my UPI PIN?"। Instruct model के लिए input `apply_chat_template` से बनाओ; फिर एक बार बिना template के आज़माओ। हर बार क्या बदलता है, note करो।
+2. अपने काम के किसी task के लिए दो SFT examples और पाँच preference pairs लिखो। Rejected जवाब असली जैसे रखो, साफ़ बुरे नहीं। Optional: TRL के `DPOTrainer` और LoRA से 50 pairs पर एक छोटा DPO job चलाओ और पहले-बाद के जवाबों की तुलना करो।
+3. RLHF, DPO और RLVR को एक दोस्त को एक-एक मिनट से कम में समझाओ, "preference pair", "reward model" और "checkable answer" शब्दों का use करके।
 
 और गहराई के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 2 post-training और preference tuning cover करता है।
 
-**आपका काम पूरा जब** आप तीनों stages के नाम बता सको, ये कि हर एक कौन-सा data use करता है और क्या जोड़ता है, और RLHF और DPO का फ़र्क समझा सको।
+**ये lesson तभी पूरा हुआ जब आप** stages के नाम बता सको, ये बता सको कि हर एक कौन-सा data use करता है और क्या जोड़ता है, RLHF और DPO का फ़र्क समझा सको, और ये बता सको कि reasoning models क्यों हैं।

@@ -1,0 +1,246 @@
+---
+id: threat-detection-attack
+lang: hi
+title: "MITRE ATT&CK से Threat detection"
+outcome: "Attacker के behaviour को MITRE ATT&CK से map करो, Sigma में एक सादा detection rule लिखो और tune करो, और hypothesis पर चलने वाला एक बेसिक threat hunt करो।"
+answer: "MITRE ATT&CK एक free catalogue है कि असली attackers कैसे behave करते हैं। Detection teams इससे तय करती हैं कि क्या detect करना है, फिर rules लिखती हैं, अक्सर open Sigma format में, और उन्हें tune करती हैं।"
+why_it_matters: "ATT&CK SOCs, threat reports और security vendors की साझा भाषा है। Detection engineering, यानी ऐसे rules लिखना और tune करना जो attacker के behaviour को पकड़ें, blue-team की एक core skill है और AI security में जाने का एक सहज रास्ता भी, क्योंकि AI systems पर होने वाले attacks पर यही तरीका लागू होता है।"
+flashcards:
+  - q: "ATT&CK में tactic और technique में क्या फ़र्क है?"
+    a: "Tactic उस step पर attacker का लक्ष्य है, जैसे Credential Access। Technique वो तरीका है जिससे वो उसे हासिल करता है, जैसे Brute Force (T1110)।"
+  - q: "ATT&CK Enterprise matrix में कितने tactics हैं, और पहला और आख़िरी कौन-सा है?"
+    a: "Version 19 (अप्रैल 2026) से पंद्रह, Reconnaissance से Impact तक। पुराना material 14 बताता है, क्योंकि v19 ने Defense Evasion को Stealth और Defense Impairment में बाँट दिया।"
+  - q: "सिर्फ़ IOCs की जगह techniques को detect क्यों करें?"
+    a: "IP addresses और file hashes जैसे IOCs attackers के लिए बदलना सस्ता है। Behaviour, जैसे encoded PowerShell या अजीब sign-in के बाद बना नया admin, बदलना कहीं ज़्यादा मुश्किल है।"
+  - q: "Sigma क्या है?"
+    a: "Detection rules के लिए एक open YAML format, जो किसी एक product से बँधा नहीं है। sigma-cli जैसे tools Sigma rule को Splunk, Sentinel, Elastic या दूसरे queries में बदल देते हैं।"
+  - q: "Sigma rule के मुख्य हिस्से कौन-से हैं?"
+    a: "Metadata (title, description, ATT&CK tags), logsource (कौन-से logs), detection (selections और एक condition), falsepositives और level।"
+  - q: "किसी noisy rule को tune कैसे करते हैं?"
+    a: "देखो कि वो क्या match कर रहा है, उसका जाना-पहचाना सही कारण ढूँढो, और एक narrow exception जोड़ो, जैसे एक parent process और उसका service account। कारण लिख लो, फिर एक safe simulation दोबारा चलाकर साबित करो कि rule बुरे case पर अब भी fire होता है।"
+  - q: "Threat hunting क्या है?"
+    a: "Logs में उस attacker activity को proactively खोजना जिस पर किसी rule ने alert नहीं दिया, एक ऐसी hypothesis से शुरू करके जो ATT&CK या threat intelligence पर टिकी हो।"
+  - q: "अच्छी hunting hypothesis कैसी होती है?"
+    a: "एक specific, test की जा सकने वाली बात, जैसे 'जिस attacker ने किसी staff member को phish किया है, वो किसी नए देश से sign in करेगा और mailbox forwarding rule बनाएगा'।"
+exercise:
+  title: "Ransomware से पहले वाली activity को detect करो"
+  setup: "हैदराबाद की एक hospital chain एक threat report पढ़ती है, जिसमें एक ransomware group का ज़िक्र है। उसके attacks phishing से शुरू होते हैं, फिर encoded PowerShell चलाते हैं, passwords dump करते हैं, RDP से Windows servers के बीच घूमते हैं, और आख़िर में files encrypt कर देते हैं। Hospital अपने SIEM में Windows process-creation logs और sign-in logs collect करता है, पर उसके पास सिर्फ़ कुछ default rules हैं।"
+  questions:
+    - q: "पाँचों steps को एक-एक ATT&CK tactic से map करो।"
+      a: "Phishing को Initial Access, encoded PowerShell को Execution, password dumping को Credential Access, servers के बीच RDP को Lateral Movement, और encryption को Impact।"
+    - q: "तुम सबसे पहले किस step का rule लिखोगे, और क्यों?"
+      a: "Encoded PowerShell का: वो encryption से पहले, शुरुआत में आता है और process-creation logs में दिखता है जो उनके पास पहले से हैं। Credential dumping के लिए process-access logs चाहिए, जो उनके पास अभी नहीं हैं।"
+    - q: "नया encoded-PowerShell rule दिन में 40 बार fire होता है, और सब IT team के software deployment tool से हैं। तुम क्या करोगे?"
+      a: "उस tool के parent process और service account के लिए एक narrow exception जोड़ो, उसे document करो, और confirm करो कि किसी आम user की machine से किए गए test पर rule अब भी fire होता है।"
+    - q: "इस group के लिए एक hunting hypothesis लिखो।"
+      a: "अगर group पहले से अंदर होता, तो कोई server ऐसे account के RDP sign-ins दिखाता जो किसी दूसरे internal server से, अजीब घंटों में आए हों, और वो account पहले कभी ऐसा नहीं करता था।"
+ask:
+  - "ATT&CK के tactics और techniques में क्या फ़र्क है?"
+  - "मैं अपना पहला Sigma rule कैसे लिखूँ?"
+  - "बिना experience के threat hunting कैसे शुरू करूँ?"
+explain_in_interview:
+  answer: "MITRE ATT&CK एक free catalogue है कि असली attackers कैसे behave करते हैं। वो tactics, यानी हर step पर attacker का लक्ष्य, और techniques, यानी वो उसे कैसे हासिल करता है, में बँटा है, और हर एक की एक id होती है। Detection teams इससे चुनती हैं कि क्या detect करना है और अपने blind spots देखती हैं। फिर तुम ऐसे rules लिखते हो जिनमें technique, log source, condition, जाने-पहचाने false positives और severity होती है, अक्सर open Sigma format में, जो कई SIEMs के queries में convert हो जाता है। जैसे, एक rule उस PowerShell को flag कर सकता है जो encoded command के साथ शुरू हुई हो। Trade-off noise का है: rules को tuning चाहिए, और behaviour detect करना IPs या file hashes match करने से ज़्यादा टिकता है।"
+  follow_up: "Indicators of compromise की जगह behaviour को detect क्यों करें?"
+  follow_up_answer: "IP addresses, domains और file hashes जैसे IOCs attackers के लिए बदलना सस्ता है, इसलिए उन पर बने rules जल्दी टूट जाते हैं। Techniques और tools बदलना मुश्किल है, यही Pyramid of Pain का idea है। IOCs फिर भी blocking और पीछे के logs में search करने के काम आते हैं।"
+translated_on: 2026-12-05
+---
+
+## ये क्या है
+
+पिछले lesson में तुमने logs को SIEM में लाना सीखा। अब सवाल ये है: **क्या ढूँढें?** हर संभव attack के लिए rule नहीं लिखा जा सकता। तुम्हें एक ऐसा नक्शा चाहिए कि असली attackers कैसे behave करते हैं, ताकि तुम चुन सको कि क्या detect करना है और अपने blind spots देख सको।
+
+**MITRE ATT&CK** वही नक्शा है। MITRE, अमेरिका का एक non-profit, ने इसे असली intrusions की public reports से बनाया है और इसे attack.mitre.org पर हर किसी के लिए free रखता है। ये इस तरह organised है:
+
+- **Tactics**: हर step पर attacker का लक्ष्य, यानी "क्यों"। Enterprise matrix में 15 हैं, **Reconnaissance** से **Impact** तक। ATT&CK साल में लगभग दो बार update होता है, इसलिए site पर current version देख लो।
+- **Techniques और sub-techniques**: वो उस लक्ष्य तक कैसे पहुँचते हैं, यानी "कैसे"। हर एक की एक id होती है। **T1110 Brute Force** Credential Access के नीचे एक technique है; **T1059.001 PowerShell** Command and Scripting Interpreter का sub-technique है, Execution के नीचे।
+- **Procedures, groups और software**: हर technique इस्तेमाल करने वाले नामी threat groups और tools के examples, references के साथ।
+- **हर technique के लिए Mitigations और detection strategies।** Version 18 (अक्टूबर 2025) से हर detection strategy में analytics होते हैं जो **data components** के नाम बताते हैं, यानी log event के वो प्रकार जो उस technique को दिखाएँगे, जैसे "Process Creation" या "Process Access"। पुराना material इन्हें data sources के नीचे गिनाता है, जिन्हें v18 ने deprecate कर दिया। ये तुम्हें बताते हैं कि एक भी rule लिखने से पहले तुम्हें कौन-से logs चाहिए।
+
+**Detection engineering** उस knowledge को ऐसे rules में बदलने का काम है जो असली attacks पर fire हों और बाक़ी समय चुप रहें। **Threat hunting** उन attackers को खोजना है जो तुम्हारे rules से छूट गए।
+
+यही तरीका अब AI systems पर भी लागू होता है। **MITRE ATLAS** machine-learning और AI systems के ख़िलाफ़ tactics और techniques का एक सहोदर catalogue है, जैसे training data में ज़हर मिलाना या prompt injection। अगर तुम ATT&CK पढ़ सकते हो, तो ATLAS भी पढ़ सकते हो, और detection का काम AI security में जाने का एक अच्छा रास्ता होने की एक वजह ये भी है।
+
+## ये कैसे काम करता है
+
+### 15 Enterprise tactics
+
+Attack के मोटे क्रम में:
+
+| Tactic | Attacker का लक्ष्य | Example technique |
+| --- | --- | --- |
+| Reconnaissance | Target के बारे में जानना | Public staff lists खोजना |
+| Resource Development | Infrastructure और tools जुटाना | मिलते-जुलते नाम वाला domain register करना |
+| Initial Access | अंदर घुसना | T1566 Phishing; T1078 Valid Accounts |
+| Execution | Code चलाना | T1059.001 PowerShell |
+| Persistence | Reboot के बाद भी अंदर टिके रहना | T1053 Scheduled Task/Job |
+| Privilege Escalation | ऊँचे अधिकार पाना | ग़लत configure हुई service का दुरुपयोग |
+| Stealth | Activity छिपाना और भीड़ में घुल जाना | Malware को सामान्य file name देकर छिपाना |
+| Defense Impairment | Defences कमज़ोर करना या बंद करना | Antivirus रोकना या logs clear करना |
+| Credential Access | Passwords और keys चुराना | T1110 Brute Force; T1003 OS Credential Dumping |
+| Discovery | अंदर का network जानना | Domain admins की list निकालना |
+| Lateral Movement | दूसरी machines तक पहुँचना | T1021 Remote Services, जैसे RDP |
+| Collection | अपना मनचाहा data इकट्ठा करना | चोरी से पहले files का archive बनाना |
+| Command and Control | अपने servers से बात करना | सामान्य web requests में छिपा traffic |
+| Exfiltration | Data बाहर ले जाना | T1567 Exfiltration Over Web Service |
+| Impact | नुकसान पहुँचाना | T1486 Data Encrypted for Impact (ransomware) |
+
+Version 19 (अप्रैल 2026) तक Stealth और Defense Impairment एक ही tactic थे, Defense Evasion, इसलिए पुरानी reports, courses और rules यही नाम इस्तेमाल करते हैं। Attackers हमेशा इसी क्रम में नहीं चलते, और जिन tactics की उन्हें ज़रूरत नहीं होती उन्हें छोड़ देते हैं। Matrix की value ये है कि attack का हर step उसे detect करने का एक मौक़ा है। अगर तुम ransomware को सिर्फ़ Impact पर पकड़ सकते हो, तो बहुत देर हो चुकी है। अगर Execution या Credential Access पर पकड़ सकते हो, तो रोक सकते हो।
+
+### IOCs बनाम behaviour
+
+**Indicator of compromise** (IOC) एक specific चीज़ है: कोई बुरा IP address, domain या file hash। IOCs blocking और पीछे के logs में search करने के काम आते हैं, पर attackers इन्हें सस्ते में बदल लेते हैं। **Behaviour** को detect करना, यानी खुद technique को, ज़्यादा टिकता है। इस idea को अक्सर "Pyramid of Pain" के रूप में दिखाया जाता है: नीचे के hashes और IPs attacker के लिए बदलना मामूली है; ऊपर के tools और techniques बदलना तकलीफ़देह है।
+
+### पहले logs
+
+Rule सिर्फ़ वही देख सकता है जो log हुआ हो। Windows पर default security log में अक्सर वो detail नहीं होती जो तुम्हें चाहिए, इसलिए ज़्यादातर teams **Sysmon** जोड़ती हैं, Microsoft का free System Monitor tool। इस lesson के लिए इसके दो events सबसे ज़रूरी हैं:
+
+- **Event 1, process creation**: कौन-सा program शुरू हुआ, उसकी पूरी command line, उसका parent program और user। ज़्यादातर Execution rules यही पढ़ते हैं।
+- **Event 10, process access**: एक program का दूसरे program की memory खोलना। LSASS से credential dumping, यानी वो Windows process जिसमें sign-in के secrets रहते हैं, यहाँ दिखती है, process creation में नहीं।
+
+EDR product, जैसे Microsoft Defender for Endpoint, इसी तरह का data collect करता है। जो भी हो, rule लिखने से पहले check करो कि events तुम्हारे SIEM में पहुँच रहे हैं।
+
+### Detection rule लिखना
+
+अच्छा rule पाँच सवालों का जवाब देता है:
+
+1. **कौन-सी technique?** उसे ATT&CK id से tag करो।
+2. **कौन-सा log source?** Process creation, process access, sign-ins, cloud audit logs।
+3. **क्या condition?** Field values, thresholds, time window।
+4. **जाने-पहचाने false positives कौन-से हैं?** ये काम जायज़ तौर पर कौन करता है?
+5. **कितना severe?** Low, medium, high या critical, ताकि analysts को पता रहे कि पहले क्या देखना है।
+
+**Sigma** ऐसे rules YAML में लिखने का एक open, vendor-neutral format है। तुम rule एक बार लिखते हो, और sigma-cli जैसा converter (जो pySigma library पर बना है) उसे Splunk, Microsoft Sentinel, Elastic और कई दूसरे tools के query में बदल देता है। GitHub पर SigmaHQ repository में log source के हिसाब से सजे हज़ारों community rules हैं। नीचे encoded PowerShell के लिए एक teaching rule है, जिसे attackers ये छिपाने के लिए इस्तेमाल करते हैं कि command क्या करती है:
+
+```yaml
+title: PowerShell started with an encoded command
+status: experimental
+description: Detects Windows PowerShell or PowerShell 7 started with -EncodedCommand or a short form of it.
+author: Your name
+date: 2026-11-18
+tags:
+  - attack.execution
+  - attack.t1059.001
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_img:
+    - Image|endswith:
+        - '\powershell.exe'
+        - '\pwsh.exe'
+    - OriginalFileName:
+        - 'PowerShell.EXE'
+        - 'pwsh.dll'
+  selection_cli:
+    CommandLine|contains:
+      - ' -e '
+      - ' -ec '
+      - ' -en'
+      - ' /e '
+      - ' /ec '
+      - ' /en'
+  filter_deploy_tool:
+    ParentImage|endswith: '\deploy-agent.exe'
+    User|endswith: '\svc-deploy'
+  condition: all of selection_* and not filter_deploy_tool
+falsepositives:
+  - Software deployment and admin scripts; add each known tool as a narrow filter
+level: medium
+```
+
+इसे ऊपर से नीचे पढ़ो:
+
+- **Tags** इसे ATT&CK से जोड़ते हैं। **logsource** बताता है कि कौन-से logs में search करना है।
+- **selection_img** एक list है, इसलिए कोई भी item match हो सकता है: file name powershell.exe या pwsh.exe (PowerShell 7) पर ख़त्म होता हो, **या** program file के अंदर रखा original name match करता हो। वो दूसरा check उस attacker को पकड़ता है जो powershell.exe की copy बनाकर उसका नाम बदल देता है।
+- **selection_cli** short forms को cover करता है। PowerShell parameter के नाम की छोटी spellings भी मान लेता है, इसलिए `-e`, `-en`, `-enc` और पूरा `-EncodedCommand` सब चलते हैं। इसका अलग alias `-ec` भी है, और PowerShell `-` की जगह `/` भी मानता है। `' -en'` वाली entry के आख़िर में space नहीं है, इसलिए वो हर लंबी spelling को पकड़ लेती है। Sigma का `contains` default रूप से upper और lower case का फ़र्क नहीं करता।
+- **filter_deploy_tool** एक tuning exception है। दोनों lines match होनी चाहिए: वही एक parent program **और** वही एक service account।
+- **condition** हिस्सों को जोड़ता है: हर `selection_` block match होना चाहिए, और filter नहीं।
+
+बस `-enc` ही क्यों न ढूँढें? क्योंकि attacker भी वही blogs पढ़ता है जो तुम पढ़ते हो। एक ही spelling के लिए लिखा rule झूठा भरोसा सिखाता है। ये version भी हराया जा सकता है, जैसे hyphen की जगह en dash लगाकर (Sigma का `windash` modifier इन्हें cover करता है) या command को run time पर बनाकर, इसलिए इसे एक teaching rule ही समझो। इसकी तुलना maintained SigmaHQ rule "Suspicious Encoded PowerShell Command Line" से करो, जो आम Base64 patterns भी देखता है, और जहाँ हो सके PowerShell script-block logging से इसे support करो।
+
+इस तरह के single-event rules बुनियाद हैं। Sigma specification के नए versions correlation rules भी बताते हैं, उन patterns के लिए जैसे कई failed logins के बाद एक success।
+
+### False positives को tune करना
+
+नया rule लगभग कभी पहली बार में सही नहीं होता। चक्र ये है:
+
+```flow
+Technique चुनो | ATT&CK, threat reports या किसी पुरानी incident से -> Check करो कि logs हैं | Sysmon, EDR, sign-in, cloud audit
+Check करो कि logs हैं -> Rule लिखो | Sigma, Git में रखा हुआ
+Rule लिखो -> Safe simulation पर test करो | उम्मीद है कि fire होगा
+Safe simulation पर test करो -> 7 से 30 दिन के पुराने logs पर चलाओ
+7 से 30 दिन के पुराने logs पर चलाओ -> बहुत सारे बेकार matches?
+बहुत सारे बेकार matches? -[हाँ]-> Narrow exception जोड़ो | एक tool, account या host; कारण लिख लो
+Narrow exception जोड़ो -> Safe simulation पर test करो
+बहुत सारे बेकार matches? -[नहीं]-> Severity और owner के साथ deploy करो
+Severity और owner के साथ deploy करो -> हर महीने review करो | matches, true positives, अब भी ज़रूरत है?
+```
+
+अच्छे exceptions narrow होते हैं: एक parent process एक service account के साथ, या एक host। बुरे exceptions चौड़े होते हैं: "सारे servers ignore करो", "IT department को ignore करो" या "जिस command line में patch शब्द हो उसे ignore करो"। जो attacker तुम्हारे exceptions जानता है, वो किसी चौड़े exception के अंदर छिप जाएगा।
+
+ये check करने के लिए कि rule fire होता है, open-source **Atomic Red Team** tests जैसी safe simulations इस्तेमाल करो। हर test एक छोटी script है जो एक ATT&CK technique से map होती है। इन्हें lab में चलाओ, production systems पर लिखित permission के बिना कभी नहीं।
+
+### Detection as code और coverage नापना
+
+Mature teams rules को software की तरह लेती हैं, इस approach को **detection as code** कहते हैं। Rules एक Git repository में रहते हैं। हर बदलाव pull request में review होता है। SIEM तक पहुँचने से पहले एक automated check हर rule को convert करता है और उसे saved sample events पर चलाता है, एक जिस पर fire होना चाहिए और एक जिस पर नहीं।
+
+Free **ATT&CK Navigator** तुम्हें अपनी covered techniques को रंगने देता है। रंग के मामले में सख़्त रहो। Technique तभी covered है जब किसी simulation ने तुम्हारे अपने environment में rule को fire करवाया हो। जो rule मौजूद है पर कभी fire नहीं हुआ, हो सकता है वो ऐसा log पढ़ रहा हो जो तुम collect नहीं करते, या ऐसा field name जो तुम्हारे SIEM में अलग spell होता है।
+
+हर rule के लिए कुछ numbers track करो:
+
+| Measure | ये क्या बताता है | Warning sign |
+| --- | --- | --- |
+| Alerts per day | Analysts पर load | इतने कि कोई पढ़ता ही नहीं |
+| True-positive rate | उन alerts का हिस्सा जो असली थे या जिन पर action लायक़ था | महीनों से लगभग zero: tune करो या retire करो |
+| Last tested | आख़िरी बार कब किसी simulation ने इसे fire करवाया | कभी नहीं, या किसी बड़े software बदलाव से पहले |
+| Time to detect | Attack के step और alert के बीच का अंतर | ransomware रोकने वाले rule के लिए घंटों |
+
+### Threat hunting की बुनियाद
+
+Rules वो पकड़ते हैं जिसका तुमने अंदाज़ा लगाया था। Hunting वो ढूँढती है जिसका नहीं लगाया था। एक सादे hunt के चार steps हैं:
+
+1. **Hypothesis।** "अगर किसी attacker ने phishing से किसी staff का password चुराया होता, तो वो किसी नए देश से sign in करता और फिर email forwarding rule बनाता।"
+2. **Data।** इसे कौन-से logs दिखाएँगे? Sign-in logs और mailbox audit logs।
+3. **Search।** SIEM में पिछले 30 या 90 दिनों में उस pattern को query करो।
+4. **नतीजा।** या तो तुम्हें कोई incident मिलता है (incident response शुरू करो), या कुछ नहीं मिलता पर तुम कुछ सीखते हो, जैसे कोई log source ग़ायब है। अच्छे hunts अक्सर एक नया detection rule बनकर ख़त्म होते हैं।
+
+## एक worked example
+
+बेंगलुरु की एक SaaS company, जो भारतीय mid-size firms को HR software बेचती है, की दो लोगों की security team है और उनके पास Microsoft Sentinel है। उनकी alert queue default rules से भरी है, और पिछली quarter के एक red-team test पर एक हफ़्ते तक किसी का ध्यान नहीं गया। नीचे के numbers illustrative हैं, पर एक आम pattern को follow करते हैं।
+
+**Step 1: coverage map करो और logs check करो।** वो अपने मौजूदा rules को ATT&CK Navigator में ATT&CK के सामने रखते हैं। उन्हें Initial Access की coverage ठीक-ठाक मिलती है (email security से phishing alerts), पर अपने Windows build servers पर Execution, Credential Access या Lateral Movement के लिए कुछ नहीं। उन्हें ये भी पता चलता है कि build servers सिर्फ़ default security log भेजते हैं। वो Sysmon deploy करते हैं, ऐसी configuration के साथ जो process creation (event 1) और सिर्फ़ LSASS तक process access (event 10) रखती है, ताकि data की मात्रा संभली रहे।
+
+**Step 2: techniques चुनो।** Red-team report से: testers ने एक build server पर encoded PowerShell चलाई, LSASS से credentials dump किए, और RDP से एक database server तक पहुँचे। Team T1059.001, T1003 और T1021 चुनती है।
+
+**Step 3: लिखो और test करो।** वो ऊपर वाला encoded PowerShell rule, filter के बिना, लेते हैं, sigma-cli से Sentinel के लिए KQL में convert करते हैं और 30 दिन के पुराने logs पर चलाते हैं। वो 212 बार match होता है। 209 उनका deployment agent है, जो अपने service account से चलता है; 3 red team का test हैं। वो उस parent process और उस account के लिए filter जोड़ते हैं, फिर दोबारा चलाते हैं: 3 matches, सब असली। आख़िर में वो एक आम developer laptop से Atomic Red Team का encoded-PowerShell test चलाते हैं ताकि साबित हो कि filter ने rule को अंधा नहीं किया है। वो fire होता है।
+
+LSASS के लिए वो SigmaHQ का एक process-access rule अपने हिसाब से ढालते हैं। उसकी पहली run में 45 matches आते हैं, लगभग सब उनके antivirus और backup agents से, जो सामान्य कारणों से LSASS पढ़ते हैं। उन दो programs के लिए narrow exceptions के बाद, वो सिर्फ़ red team के 2 dumps पर match होता है।
+
+**Step 4: hunt करो।** Hypothesis: "Database server में किसी दूसरे server से आया कोई भी RDP sign-in, जो admin jump host से नहीं है, संदिग्ध है।" वो 90 दिनों के logs में search करते हैं और एक case पाते हैं: एक engineer build server को shortcut की तरह इस्तेमाल कर रहा था। Attack नहीं, पर policy के ख़िलाफ़। वो firewall rule ठीक करते हैं और hunt को detection में बदल देते हैं।
+
+| Rule | Log source | 30 दिन में matches, tuning से पहले | Tuning के बाद | असली |
+| --- | --- | --- | --- | --- |
+| Encoded PowerShell (T1059.001) | Sysmon event 1 | 212 | 3 | 3 red-team |
+| LSASS memory access (T1003) | Sysmon event 10 | 45 | 2 | 2 red-team |
+| Database तक server-to-server RDP (T1021) | Windows sign-in logs | 0 (नया hunt) | 1 | Policy का उल्लंघन, attack नहीं |
+
+वो इन तीन techniques को Navigator में हरा तभी रंगते हैं जब हर rule किसी simulation पर fire हो चुका हो, और तीनों rules को हर एक के एक sample event के साथ Git में रखते हैं।
+
+## आम ग़लतियाँ
+
+- **ATT&CK को "पूरा करने" वाली checklist समझना।** तुम कभी हर technique cover नहीं कर पाओगे। प्राथमिकता इससे तय करो कि तुम्हें क्या ख़तरा है और तुम्हारे पास कौन-से logs हैं।
+- **सिर्फ़ IOC feeds पर निर्भर रहना।** कल के IPs block करना काम का है, पर behaviour rules ज़्यादा टिकते हैं।
+- **एक ही spelling match करना।** सिर्फ़ `-enc` वाला rule `-ec`, `/e` और pwsh.exe को छोड़ देता है। देखो कि program अपने arguments कैसे parse करता है और attackers उसका नाम कैसे बदलते हैं।
+- **चौड़े exceptions।** "IT team को ignore करो" ठीक वही जगह है जहाँ IT account वाला attacker छिपता है।
+- **ऐसे rules जिन्हें खिलाने के लिए logs नहीं हैं।** अगर कोई process-access events collect नहीं करता, तो LSASS rule बेकार है। पहले data source check करो।
+- **Rules गिनना, test किए गए rules नहीं।** जिस rule ने कभी fire नहीं किया, उसके लिए Navigator का हरा cell अंदाज़ा है, coverage नहीं।
+- **कोई owner या review नहीं।** Software बदलने के साथ rules सड़ जाते हैं। हर महीने matches, true-positive rate और value review करो।
+
+## Practice
+
+1. ATT&CK Enterprise matrix खोलो और तीन techniques पूरी पढ़ो: T1566 Phishing, T1110 Brute Force और T1059.001 PowerShell। हर एक की detection strategy और उसे चाहिए data components note करो।
+2. SigmaHQ repository में rules/windows/process_creation के नीचे दो rules खोलो और हर हिस्से को label करो: logsource, selection, condition, false positives, level। एक की तुलना ऊपर वाले teaching rule से करो और लिखो कि वो क्या पकड़ता है जो हमारा नहीं पकड़ता।
+3. किसी एक technique के लिए अपना Sigma rule लिखो, कम से कम एक realistic false positive और एक narrow filter के साथ। उसे sigma-cli से किसी एक SIEM की query language में convert करो।
+4. अपने college या company के network के लिए एक hunting hypothesis लिखो, और वो logs लिखो जो उसे test करने के लिए तुम्हें चाहिए होंगे।
+
+**तुम्हारा काम तब पूरा है जब तुम** एक example के साथ tactics बनाम techniques समझा सको, एक सादा Sigma rule पढ़ और लिख सको, बता सको कि हर rule को कौन-सा log source चाहिए, किसी noisy rule को उसे अंधा किए बिना tune कर सको, और hypothesis पर चलने वाले hunt का वर्णन कर सको।

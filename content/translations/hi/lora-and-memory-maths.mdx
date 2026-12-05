@@ -3,46 +3,46 @@ id: lora-and-memory-maths
 lang: hi
 title: "LoRA, QLoRA और GPU memory का हिसाब"
 outcome: "किसी model को चलाने और train करने के लिए कितनी GPU memory चाहिए, इसका अंदाज़ा लगा पाओगे, और समझा पाओगे कि LoRA और QLoRA fine-tuning को एक ही card पर कैसे fit कर देते हैं।"
-answer: "Model को अपने weights के लिए memory चाहिए, और training में उससे कई गुना ज़्यादा। LoRA weights को freeze करके हर layer के लिए सिर्फ़ दो छोटे matrices train करता है, और QLoRA frozen weights को 4-bit में भी रखता है।"
+answer: "Model को अपने weights के लिए memory चाहिए, और training में उससे कई गुना ज़्यादा। LoRA weights को freeze करके हर layer के लिए सिर्फ़ दो छोटे matrices train करता है, और QLoRA साथ ही frozen weights को 4-bit में रखता है।"
 why_it_matters: "Model आपकी GPU पर fit होता है या नहीं, इससे cost, hardware और आप क्या बना सकते हो, सब तय होता है। Interviewers मौके पर ही memory estimate करने को कहते हैं, और clients पूछते हैं कि एक setup दूसरे से दस गुना महँगा क्यों है।"
 flashcards:
   - q: "16-bit में 7B model के weights को कितनी memory चाहिए?"
     a: "करीब 14 GB: 7 billion parameters गुणा हर एक के 2 bytes।"
   - q: "Training memory में कौन-सी चार चीज़ें रखती है?"
-    a: "Weights, gradients, optimizer की running values और activations। पहली तीन trainable parameters की गिनती के साथ बढ़ती हैं।"
+    a: "Weights, gradients, optimizer की running values और activations। Gradients और optimizer values trainable parameters की गिनती के साथ बढ़ती हैं। Activations batch size, text की लंबाई और model की width के साथ बढ़ती हैं।"
   - q: "7B model की full fine-tuning में करीब कितनी memory लगती है?"
-    a: "16-bit weights, gradients और standard Adam optimizer के साथ, activations से पहले ही करीब 56 GB। ज़्यादातर single GPUs के लिए ये बहुत ज़्यादा है।"
+    a: "Standard mixed-precision Adam के साथ, activations से पहले करीब 112 GB: हर parameter के 16 bytes। यानी 16-bit weights और gradients, plus एक 32-bit master copy और दो 32-bit Adam values। सब कुछ 16-bit में रखने से ये आधा, करीब 56 GB रह जाता है, जो फिर भी एक आम GPU से ज़्यादा है।"
   - q: "LoRA के पीछे का idea क्या है?"
     a: "Original weights को freeze करो। चुनी हुई हर layer के लिए पूरे बड़े matrix की जगह दो छोटे matrices train करो, जिनका product ही update है।"
-  - q: "LoRA में rank r क्या है?"
-    a: "उन दो छोटे matrices की width। बड़ा r यानी update की capacity ज़्यादा और memory भी ज़्यादा। 8 से 64 तक के values आम starting points हैं।"
-  - q: "LoRA memory क्यों बचाता है?"
-    a: "सिर्फ़ छोटे matrices को gradients और optimizer values चाहिए, इसलिए training memory frozen weights के साथ थोड़ा-सा extra ही रहती है।"
+  - q: "LoRA को default रूप से कौन-सी layers adapt करनी चाहिए?"
+    a: "सारी linear layers: attention projections और MLP projections। QLoRA paper में पाया गया कि सिर्फ़ query और value layers adapt करने से full fine-tuning की बराबरी नहीं हो पाई। PEFT में target_modules को all-linear पर set करने से यही होता है।"
+  - q: "Gradient checkpointing क्या है और इसकी कीमत क्या है?"
+    a: "Training के दौरान ये हर layer की activations की जगह सिर्फ़ कुछ saved points रखता है, और बाकी को backward pass में दोबारा compute करता है। इससे लंबे texts के लिए activation memory बहुत घट जाती है। Hugging Face की guide speed की कीमत करीब 20% बताती है।"
   - q: "QLoRA, LoRA में क्या जोड़ता है?"
-    a: "वो frozen base weights को 4-bit में रखता है, यानी 16-bit size का करीब एक चौथाई, जबकि छोटे LoRA matrices ऊँची precision में train होते हैं।"
+    a: "वो frozen base weights को 4-bit NF4 में रखता है, यानी 16-bit size का करीब एक चौथाई। Double quantization scaling constants को भी छोटा कर देता है, और paged optimizers memory के अचानक उछाल सँभाल लेते हैं। छोटे LoRA matrices ऊँची precision में train होते हैं।"
   - q: "Training के बाद LoRA adapter कैसे use करते हैं?"
-    a: "या तो उसे अलग रखकर base model के ऊपर load करो, या weights में merge कर दो ताकि serving में कोई extra cost न लगे।"
+    a: "उसे अलग रखकर base model के ऊपर load करो, ताकि एक base कई adapters को serve कर सके। या उसे weights में merge कर दो। QLoRA adapter के लिए, 16-bit base में merge करो, ज़रूरत हो तो दोबारा quantize करो, और quality फिर test करो।"
 exercise:
   title: "Fit होगा या नहीं?"
-  setup: "Hyderabad की एक startup 13B-parameter open model को loan-agreement summaries लिखने के लिए adapt करना चाहती है। उनके पास एक 24 GB GPU है। एक teammate कहता है, 'हम इसे normal तरीके से fine-tune कर सकते हैं।'"
+  setup: "Hyderabad की एक startup 13B-parameter open model को loan-agreement summaries लिखने के लिए adapt करना चाहती है, जहाँ हर agreement करीब 4,000 tokens का होता है। उनके पास एक 24 GB GPU है। एक teammate कहता है, 'हम इसे बस normal तरीके से fine-tune कर सकते हैं।'"
   questions:
     - q: "13B weights को 16-bit में कितनी memory चाहिए, और क्या model load भी होगा?"
       a: "13 billion गुणा 2 bytes करीब 26 GB है। ये 24 GB से ज़्यादा है, इसलिए इस card पर 16-bit में load नहीं होगा।"
     - q: "क्या full fine-tuning मुमकिन होगी?"
-      a: "नहीं। उसे weights का करीब चार गुना चाहिए, यानी 104 GB, और activations अलग। एक 24 GB card के लिए ये बहुत ज़्यादा है।"
-    - q: "4-bit weights को कितनी memory चाहिए, और इससे क्या मुमकिन होता है?"
-      a: "13 billion गुणा 0.5 bytes करीब 6.5 GB है। Card पर LoRA matrices और activations के लिए जगह बच जाती है, इसलिए QLoRA realistic है।"
+      a: "नहीं। Standard mixed-precision Adam को हर parameter के करीब 16 bytes चाहिए: 13 गुणा 16 करीब 208 GB है, activations से पहले। सब कुछ 16-bit में रखकर train करने पर भी करीब 104 GB चाहिए। दोनों एक 24 GB card से कहीं ज़्यादा हैं।"
+    - q: "QLoRA को क्या चाहिए होगा, और 4,000-token inputs के लिए उन्हें और क्या चालू करना होगा?"
+      a: "4-bit weights को करीब 6.5 GB चाहिए, और LoRA matrices को उनकी optimizer values के साथ करीब 1 GB। 4,000 tokens पर activations फिर भी card से बाहर जा सकती हैं, इसलिए उन्हें gradient checkpointing और batch size 1 चाहिए।"
     - q: "QLoRA चुनने से पहले उन्हें क्या check करना चाहिए?"
-      a: "क्या अच्छा लिखा prompt ही काम कर देता है, और क्या 4-bit model की quality उनके summaries पर test set में काफ़ी अच्छी है।"
+      a: "क्या अच्छा लिखा prompt ही काम कर देता है, उसी held-out test set पर score करके जिसका सामना trained model करेगा, और क्या उस set पर 4-bit model के summaries काफ़ी अच्छे हैं।"
 ask:
   - "7B model के लिए कितनी GPU memory चाहिए?"
   - "LoRA और QLoRA में क्या फ़र्क है?"
   - "क्या LoRA, full fine-tuning से model को खराब कर देता है?"
 explain_in_interview:
-  answer: "Model को अपने weights के लिए memory चाहिए: parameters गुणा bytes per parameter, तो 7B model 16-bit में लगभग 14 GB है। Training को कहीं ज़्यादा चाहिए, क्योंकि हर trainable weight को एक gradient और दो optimizer values भी चाहिए, यानी चलाने की memory का लगभग चार गुना। LoRA original weights को freeze करता है और उसकी जगह हर layer में दो छोटी matrices train करता है, इसलिए numbers के सिर्फ़ छोटे हिस्से को वो extra memory चाहिए। QLoRA frozen weights को 4-bit में भी store करता है। जैसे, Hyderabad का एक startup इस तरीके से check कर सकता है कि 13B model एक 24 GB GPU पर fit होता है या नहीं। Trade-off ये है कि QLoRA slow train करता है और थोड़ी quality खो सकता है।"
+  answer: "Model को अपने weights के लिए memory चाहिए: parameters गुणा bytes per parameter, तो 7B model 16-bit में लगभग 14 GB है। Training को कहीं ज़्यादा चाहिए, क्योंकि हर trainable weight को एक gradient और optimizer values भी चाहिए। Standard mixed-precision Adam हर parameter के करीब 16 bytes लेता है, यानी 7B के लिए करीब 112 GB, plus activations। LoRA original weights को freeze करता है और हर linear layer पर छोटी matrices train करता है, इसलिए numbers के सिर्फ़ बहुत छोटे हिस्से को वो overhead उठाना पड़ता है। QLoRA साथ ही frozen weights को 4-bit में store करता है, और gradient checkpointing लंबे inputs को memory से बाहर जाने से रोकता है। Trade-off ये है कि training slow होती है और quality में थोड़ी, test की जा सकने वाली कमी आती है।"
   follow_up: "Full fine-tuning के मुकाबले LoRA इतनी memory क्यों बचाता है?"
-  follow_up_answer: "Gradients और optimizer values सिर्फ़ उन weights के लिए चाहिए जो train हो रहे हैं। LoRA छोटी matrices train करता है, parameters का छोटा हिस्सा, इसलिए वो overhead लगभग गायब हो जाता है और memory ज़्यादातर frozen weights plus activations होती है।"
-translated_on: 2026-11-16
+  follow_up_answer: "Gradients और optimizer values सिर्फ़ उन weights के लिए चाहिए जो train हो रहे हैं। LoRA छोटी matrices train करता है, parameters के 1% से कहीं कम, इसलिए वो overhead लगभग गायब हो जाता है और memory ज़्यादातर frozen weights plus activations होती है।"
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
@@ -56,69 +56,104 @@ Model बहुत बड़ी numbers की list है जिसे **parame
 | 32-bit (FP32) | 4 | 28 GB |
 | 16-bit (FP16 या BF16) | 2 | 14 GB |
 | 8-bit (INT8) | 1 | 7 GB |
-| 4-bit (INT4) | 0.5 | 3.5 GB |
+| 4-bit (INT4 या NF4) | 0.5 | 3.5 GB |
 
 हर number के लिए कम bits use करने को **quantization** कहते हैं। इससे model छोटा हो जाता है, quality में थोड़ी कीमत चुकाकर।
 
-Model चलाने के लिए उसके weights memory में चाहिए, और थोड़ी काम करने की जगह भी। **Training** में बहुत ज़्यादा चाहिए, क्योंकि computer हर weight को बदलने के बारे में notes भी रखता है। इसी वजह से model को fine-tune करने में उसे चलाने से चार गुना memory लग सकती है।
+Model चलाने के लिए उसके weights memory में चाहिए, और थोड़ी काम करने की जगह भी। **Training** में बहुत ज़्यादा चाहिए, क्योंकि computer हर weight को बदलने के बारे में notes भी रखता है। आम settings के साथ, model की full fine-tuning में, process हो रहे text को गिनने से पहले ही, उसके 16-bit weights की memory का करीब **आठ गुना** चाहिए।
 
-**LoRA** (low-rank adaptation) एक trick है जो इस cost का ज़्यादातर हिस्सा बचा लेती है। ये original weights को freeze कर देती है और उसकी जगह एक छोटा add-on train करती है। **QLoRA** एक और trick जोड़ता है: frozen weights को 4-bit में रखता है। दोनों मिलकर एक आम GPU पर वो model fine-tune करवा देते हैं जिसके लिए वरना GPUs का पूरा rack चाहिए होता।
+**LoRA** (low-rank adaptation) इस cost का ज़्यादातर हिस्सा बचा लेती है। ये original weights को freeze कर देती है और उसकी जगह एक छोटा add-on train करती है। **QLoRA** एक और step जोड़ता है: frozen weights को 4-bit में रखता है। दोनों मिलकर एक आम GPU पर वो model fine-tune करवा देते हैं जिसके लिए वरना कई बड़े GPUs चाहिए होते।
 
 ```flow
 title: Training GPU memory में क्या रखती है
 Weights | model खुद -> Gradients | हर trainable weight के लिए एक
-Gradients | हर trainable weight के लिए एक -> Optimizer values | Adam के लिए हर trainable weight के दो और
-Optimizer values | Adam के लिए हर trainable weight के दो और -> Activations | batch size और text की लंबाई के साथ बढ़ती हैं
-Activations | batch size और text की लंबाई के साथ बढ़ती हैं -> ज़रूरी कुल GPU memory
+Gradients | हर trainable weight के लिए एक -> Optimizer values | हर trainable weight के लिए master copy और दो Adam values
+Optimizer values | हर trainable weight के लिए master copy और दो Adam values -> Activations | batch size और text की लंबाई के साथ बढ़ती हैं
+Activations | batch size और text की लंबाई के साथ बढ़ती हैं -> Total GPU memory जो चाहिए
 ```
 
-ये lesson Hyderabad की एक startup को follow करता है जो तय कर रही है कि 13B model को एक 24 GB GPU पर adapt कर सकती है या नहीं।
+इस lesson में हम Hyderabad की एक startup के साथ चलते हैं, जो तय कर रही है कि क्या वो एक 24 GB GPU पर 13B model को लंबे loan agreements के लिए adapt कर सकती है।
 
 ## ये काम कैसे करता है
 
-**Full fine-tuning भारी क्यों है।** किसी weight को train करने के लिए computer को वो weight खुद चाहिए, एक **gradient** (किस तरफ़ और कितना बदलना है), और **optimizer** की running values। Popular Adam optimizer हर weight के लिए दो values रखता है। तो हर trainable weight के लिए memory में करीब चार numbers चाहिए। 16-bit में 7B model के लिए:
+### Full fine-tuning भारी क्यों है
 
-- weights: 7B × 2 bytes = 14 GB
-- gradients: 14 GB
-- optimizer values: 28 GB (हर weight के दो)
-- कुल: करीब **56 GB**, **activations** से पहले, जो temporary results हैं और batch size और text की लंबाई के साथ बढ़ते हैं।
+किसी weight को train करने के लिए computer को weight खुद चाहिए, एक **gradient** (उसे किस तरफ़ और कितना बदलना है), और **optimizer** की running values। लोकप्रिय Adam optimizer हर weight के लिए दो running values रखता है।
 
-कई setups stability के लिए optimizer values को 32-bit में रखते हैं, जिससे कुल और बढ़ जाता है। ज़्यादातर single GPUs में 12 से 48 GB होती है, इसलिए 7B model की भी full fine-tuning एक पर fit नहीं होती।
+ज़्यादातर training **mixed precision** में होती है: हिसाब speed के लिए 16-bit में चलता है, पर हर weight की एक 32-bit copy, जिसे master copy कहते हैं, रखी जाती है ताकि छोटे updates गोल होकर गायब न हो जाएँ। Microsoft का ZeRO paper हर trainable parameter के bytes ऐसे गिनता है:
 
-**LoRA इसे कैसे ठीक करता है।** Model की एक layer में weights का बड़ा matrix होता है, मान लो 4096 × 4096 numbers, यानी करीब 16.8 million। Full fine-tuning उन सबको update करती। LoRA इसकी जगह:
+| Item | हर parameter के bytes | 7B model के लिए |
+| --- | --- | --- |
+| 16-bit weights | 2 | 14 GB |
+| 16-bit gradients | 2 | 14 GB |
+| 32-bit master copy | 4 | 28 GB |
+| 32-bit Adam values (दो) | 8 | 56 GB |
+| **कुल, activations से पहले** | **16** | **करीब 112 GB** |
 
-1. उस matrix को **freeze** करता है, ताकि उसे gradient और optimizer values न चाहिए हों;
-2. दो छोटे matrices जोड़ता है, A (4096 × r) और B (r × 4096), जहाँ r एक छोटा number है जिसे **rank** कहते हैं, जैसे 8;
-3. सिर्फ़ A और B को train करता है। उनका product ही layer का update है।
+कुछ setups सब कुछ 16-bit में रखते हैं, जिससे हर parameter के करीब 8 bytes बनते हैं, यानी 7B के लिए 56 GB। इससे memory बचती है, पर training के unstable होने का जोखिम रहता है। दोनों तरह से, ज़्यादातर single GPUs में 12 से 80 GB होती है, इसलिए 7B model की भी full fine-tuning एक GPU पर fit नहीं होती। उसे सिर्फ़ सबसे बड़े data-centre cards, जैसे 141 GB का H200, सँभाल सकते हैं।
 
-r = 8 के साथ, दोनों matrices में 4096 × 8 × 2 = 65,536 numbers होते हैं। ये original matrix का करीब **0.4%** है। LoRA चुनी हुई layers पर लगता है, अक्सर attention projections पर। 32 layers वाले 7B model में, हर layer के दो ऐसे matrices के साथ, ये करीब **4.2 million** trainable parameters हैं, model का करीब 0.06%।
+### Activations, वो हिस्सा जो लोग भूल जाते हैं
 
-फिर gradients और optimizer values की memory दसियों gigabytes से घटकर दसियों megabytes रह जाती है। बचता है frozen weights, थोड़ा extra, और activations।
+**Activations** हर layer के बीच के नतीजे हैं, जो forward pass में save किए जाते हैं ताकि backward pass gradients compute कर सके। वो **batch size × text की लंबाई × model की width × layers की संख्या** के साथ बढ़ती हैं। Text की लंबाई दोगुनी करने पर वो करीब दोगुनी हो जाती हैं, और attention scores और भी तेज़ी से बढ़ सकते हैं, जब तक कोई efficient attention kernel (जैसे FlashAttention) उन्हें store करने से न बचा ले। छोटे chat messages के लिए activations छोटी होती हैं। 4,000-token के legal document के लिए वो weights से भी बड़ी हो सकती हैं।
 
-**QLoRA और आगे कैसे जाता है।** अब सबसे बड़ा बचा हुआ cost frozen weights हैं। QLoRA उन्हें **4-bit** में रखता है, यानी 16-bit size का एक चौथाई। Forward और backward passes में ज़रूरत पड़ने पर उन्हें वापस ऊँची precision में बदल लिया जाता है, और छोटे LoRA matrices ऊँची precision में train होते हैं। 7B model के frozen weights 14 GB से घटकर करीब 3.5 GB हो जाते हैं।
+Standard fix है **gradient checkpointing**। हर layer की activations रखने की जगह, training सिर्फ़ कुछ saved points रखती है, आमतौर पर हर layer का input, और बाकी को backward pass में दोबारा compute करती है। Activation memory घटकर एक छोटा हिस्सा रह जाती है। कीमत है extra compute: Hugging Face की training guide slowdown करीब 20% बताती है। लंबे inputs के लिए ये लगभग हमेशा करने लायक है।
 
-**Training के बाद।** LoRA matrices एक छोटी file होते हैं, अक्सर दसियों megabytes की। आप उसे **अलग रख सकते** हो और base model के ऊपर load कर सकते हो, जिससे एक ही base model अलग-अलग adapters के साथ कई customers को serve कर सकता है। या उसे weights में **merge** कर सकते हो, तो serving में कोई extra cost नहीं लगता।
+### LoRA इसे कैसे ठीक करता है
 
-**7B model के लिए memory, मोटे अंदाज़े में:**
+Model की एक layer में weights के बड़े matrices होते हैं। एक 4096 × 4096 attention matrix में करीब 16.8 million numbers होते हैं। Full fine-tuning उन सबको update करती। LoRA इसकी जगह:
 
-| Approach | Weights | Training के लिए extra | 24 GB GPU में fit? |
+1. उस matrix को **freeze** करता है, इसलिए उसे gradient या optimizer values नहीं चाहिए;
+2. दो छोटे matrices जोड़ता है, A (4096 × r) और B (r × 4096), जहाँ r एक छोटा number है जिसे **rank** कहते हैं, जैसे 16;
+3. सिर्फ़ A और B को train करता है। उनका product layer का update है।
+
+r = 8 के साथ, दोनों matrices में 4096 × 8 × 2 = 65,536 numbers होते हैं, जो original matrix का करीब **0.4%** है।
+
+किन layers पर adapters लगते हैं, ये rank से ज़्यादा मायने रखता है। Original LoRA setup सिर्फ़ attention के query और value matrices को adapt करता था। QLoRA paper ने पाया कि ये full fine-tuning की बराबरी नहीं कर पाता था, और **सारी linear layers** (हर block के चार attention projections और तीन MLP projections) को adapt करना ज़रूरी था। जब सारी layers adapt हो गईं, तो rank से बहुत कम फ़र्क पड़ा। इसलिए "सारी linear layers, modest rank" आज का समझदार default है।
+
+तब भी numbers छोटे रहते हैं। Llama 2 13B जैसी shape वाले 13B model के लिए (width 5120, MLP width 13824, 40 layers), r = 16 पर all-linear LoRA करीब **63 million** trainable parameters जोड़ता है, यानी model के 0.5% से कम। उनकी training state के हर एक के 16 bytes गिनें, तब भी वो करीब 1 GB है।
+
+### QLoRA और आगे कैसे जाता है
+
+अब frozen weights सबसे बड़ा fixed cost हैं। QLoRA उन्हें **4-bit** में रखता है, 16-bit size का एक चौथाई। QLoRA paper के तीन ideas इसे काम करवाते हैं:
+
+- **NF4** (4-bit NormalFloat), एक 4-bit format जिसके levels trained weights के घंटी जैसे फैलाव के हिसाब से बने हैं, इसलिए सादे 4-bit integers के मुकाबले quality कम खोती है।
+- **Double quantization**, जो उन छोटे scaling constants को भी compress करता है जो 4-bit weights के हर block को चाहिए। Paper करीब 0.37 bits प्रति parameter की बचत बताता है, यानी 65B model पर लगभग 3 GB।
+- **Paged optimizers**, जो NVIDIA unified memory से अचानक उछाल के दौरान optimizer values को CPU memory में भेज देते हैं, out-of-memory error से crash होने की जगह।
+
+Forward और backward passes के दौरान 4-bit weights ज़रूरत के हिसाब से 16-bit में बदले जाते हैं। 7B model के frozen weights 14 GB से घटकर करीब 3.5 GB रह जाते हैं। कीमत ये है कि training सादे LoRA से slow होती है, उस लगातार conversion की वजह से।
+
+### Training के बाद
+
+Adapter एक छोटी file है, अक्सर दसियों megabytes की। आप उसे **अलग रख** सकते हो और base model के ऊपर load कर सकते हो। vLLM जैसे serving engines base model की एक copy पर कई adapters serve कर सकते हैं, इसलिए 30 clients का अपना-अपना adapter हो सकता है, weights की 30 copies के बिना। कीमत है हर request पर थोड़ा extra compute।
+
+या आप उसे weights में **merge** कर सकते हो, ताकि serving में कुछ extra न लगे। QLoRA adapter के लिए सावधान रहो: adapter 4-bit base के खिलाफ़ train हुआ था, पर merge आमतौर पर base को 16-bit में load करके, merge करके, और फिर छोटा model चाहिए तो दोबारा quantize करके किया जाता है। किसी भी merge के बाद quality फिर test करो।
+
+### LoRA के variants जो आपको मिलेंगे
+
+- **rsLoRA** scaling को "alpha को r से भाग देना" से बदलकर "alpha को r के square root से भाग देना" कर देता है, जो ऊँचे ranks पर training को stable रखता है। PEFT में ये एक flag है, `use_rslora=True`।
+- **DoRA** हर weight के update को size वाले हिस्से और direction वाले हिस्से में बाँट देता है, और अक्सर full fine-tuning से बचे फ़र्क का कुछ हिस्सा पाट देता है। ये `use_dora=True` है, कुछ extra training cost पर।
+
+### 7B model की memory, एक मोटे अंदाज़े के रूप में
+
+| तरीका | Frozen weights | Training के लिए extra | क्या 24 GB GPU पर fit होता है? |
 | --- | --- | --- | --- |
-| Full fine-tuning, 16-bit | 14 GB | करीब 42 GB और activations | नहीं |
-| 16-bit model पर LoRA | 14 GB | LoRA के लिए दसियों MB, और activations | हाँ, छोटे batch के साथ |
-| QLoRA, 4-bit base | 3.5 GB | LoRA के लिए दसियों MB, और activations | हाँ, जगह बचेगी |
+| Full fine-tuning, mixed precision | कुछ frozen नहीं | कुल करीब 112 GB, plus activations | नहीं |
+| LoRA, all linear, 16-bit base पर | 14 GB | 1 GB से कम, plus activations | छोटे texts के लिए हाँ। लंबे texts को checkpointing चाहिए |
+| QLoRA, 4-bit base | 3.5 GB | 1 GB से कम, plus activations | हाँ, और checkpointing के साथ लंबे texts भी fit होते हैं |
 
-Activations आपके batch size और text की लंबाई पर निर्भर करते हैं, इसलिए इन्हें शुरुआती अंदाज़ा मानो और अपने hardware पर नापकर देखो।
+ये शुरुआती अंदाज़े हैं। Activations आपके batch size और text की लंबाई पर निर्भर करती हैं, इसलिए अपने hardware पर नापो।
 
 ## एक example से समझो
 
-Hyderabad की startup 13B model को loan-agreement summaries लिखने के लिए adapt करना चाहती है। उनके पास एक 24 GB GPU है। Step by step देखते हैं।
+Hyderabad की startup एक 13B model को loan agreements का summary लिखने के लिए adapt करना चाहती है। हर agreement करीब 4,000 tokens का है। उनके पास एक 24 GB GPU है। Step by step हल करो।
 
-1. **क्या model load होगा?** 13 billion × 2 bytes = 16-bit में 26 GB। ये 24 GB से ज़्यादा है। Load ही नहीं होगा।
-2. **क्या full fine-tuning कर सकते हैं?** उसे weights का करीब चार गुना चाहिए: करीब 104 GB, और activations। नहीं।
-3. **4-bit का क्या?** 13 billion × 0.5 bytes = 6.5 GB। Card पर LoRA matrices और activations के लिए काफ़ी जगह बचती है।
-4. **तो realistic option QLoRA है।**
+1. **क्या model load होता है?** 13 billion × 2 bytes = 16-bit में 26 GB। ये 24 GB से ज़्यादा है। वो load भी नहीं होता।
+2. **क्या वो full fine-tuning कर सकते हैं?** हर parameter के 16 bytes पर, 13 × 16 = करीब 208 GB, plus activations। सब कुछ 16-bit में रखकर train करने पर भी करीब 104 GB चाहिए। नहीं।
+3. **QLoRA के weights को क्या चाहिए?** 13 billion × 0.5 bytes = 6.5 GB, plus 16-bit में रखे गए हिस्सों के लिए थोड़ा सा। r = 16 पर all-linear LoRA matrices, अपने gradients और Adam values के साथ, करीब 1 GB जोड़ती हैं।
+4. **अब activations।** 4,000-token inputs और बिना checkpointing के, 13B model की activations batch size 1 पर भी दसियों gigabytes तक पहुँच जाती हैं। अकेले इसी से card भर जाता है। इसलिए वो batch size 1 रखते हैं, 16 की batch का असर पाने के लिए 16 steps पर **gradient accumulation** use करते हैं, और **gradient checkpointing** चालू करते हैं। Activations घटकर कुछ gigabytes रह जाती हैं।
+5. **नापो।** एक छोटा trial run असली peak दिखाता है। जैसे, मान लो वो करीब 14 GB पढ़ता है। इससे कभी-कभार आने वाले लंबे agreement के लिए गुंजाइश बचती है। ये numbers एक उदाहरण हैं: आपका अपना peak model, library versions और data पर निर्भर करता है।
 
-उनका helper जिससे वो estimates check करते हैं:
+अपने estimates check करने के लिए वो ये helper use करते हैं:
 
 ```python
 def weights_gb(params_billion, bytes_per_number):
@@ -128,77 +163,100 @@ for name, b in [("16-bit", 2), ("8-bit", 1), ("4-bit", 0.5)]:
     print(name, weights_gb(13, b), "GB for 13B")
 # 16-bit 26 GB, 8-bit 13 GB, 4-bit 6.5 GB
 
-def full_finetune_gb(params_billion):
-    # 16-bit weights + gradients + two Adam values per weight = 4 numbers of 2 bytes
-    return params_billion * 2 * 4
+def full_finetune_gb(params_billion, bytes_per_param=16):
+    # 2 weight + 2 gradient + 4 master copy + 8 for two Adam values
+    return params_billion * bytes_per_param
 
-print(full_finetune_gb(7), "GB for full fine-tuning of 7B, before activations")  # 56
+print(full_finetune_gb(13), "GB to fully fine-tune 13B, before activations")  # 208
+
+def lora_params(d_in, d_out, r):
+    return r * (d_in + d_out)                         # A is d_in x r, B is r x d_out
+
+# Llama 2 13B shape: 4 attention matrices 5120 x 5120, 3 MLP matrices 5120 x 13824
+per_layer = 4 * lora_params(5120, 5120, 16) + 3 * lora_params(5120, 13824, 16)
+print(f"{per_layer * 40:,} trainable numbers")       # 62,586,880
 ```
 
-और Hugging Face PEFT library के साथ एक आम LoRA setup ऐसा दिखता है:
+और Hugging Face के Transformers, bitsandbytes और PEFT libraries के साथ एक आम QLoRA setup ऐसा दिखता है:
 
 ```python
-from peft import LoraConfig, get_peft_model
+import torch
+from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+
+bnb = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_quant_type="nf4",             # the NF4 format
+    bnb_4bit_use_double_quant=True,        # double quantization
+    bnb_4bit_compute_dtype=torch.bfloat16,
+)
+base_model = AutoModelForCausalLM.from_pretrained(model_id, quantization_config=bnb)
+base_model = prepare_model_for_kbit_training(base_model)  # turns on gradient checkpointing
 
 config = LoraConfig(
-    r=8,                                   # rank: width of the two small matrices
-    lora_alpha=16,                         # scales the update
-    target_modules=["q_proj", "v_proj"],   # which layers get adapters
+    r=16,                                  # rank: width of the two small matrices
+    lora_alpha=32,                         # scales the update
+    target_modules="all-linear",           # every linear layer, as in the QLoRA paper
     lora_dropout=0.05,
     task_type="CAUSAL_LM",
 )
 model = get_peft_model(base_model, config)
-model.print_trainable_parameters()         # a tiny fraction of the model
+model.print_trainable_parameters()         # well under 1% of the model
 ```
 
-Layer के नाम models के बीच अलग होते हैं, इसलिए model की documentation देखो। QLoRA के लिए, base model को पहले bitsandbytes library से 4-bit में load किया जाता है, और फिर वही LoRA setup लगाया जाता है।
+Trainer settings में, `paged_adamw_8bit` जैसा optimizer paged optimizers चालू करता है।
 
-**Startup ने पहले क्या किया।** कुछ भी train करने से पहले, उन्होंने 50 sample agreements पर बेहतर prompt आज़माया। अपनी checklist के हिसाब से उसे 71% मिला। 1,200 reviewed summaries पर QLoRA से, एक quick trial ने held-out test set पर 88% हासिल किया। उन्होंने दोनों numbers record में रखे, और QLoRA तभी चुना क्योंकि इस फ़र्क से रखरखाव का खर्च सही ठहरता था। ये आँकड़े method समझाने के लिए एक उदाहरण हैं: prompt से तुलना करो, फिर फ़ैसला लो।
+**Startup ने पहले क्या किया।** कुछ भी train करने से पहले, उन्होंने एक सावधानी से लिखा prompt बनाया और उसे 200 reviewed agreements के locked test set पर score किया। अपनी checklist के हिसाब से उसे 71% मिला। 1,200 दूसरे reviewed summaries पर train किया गया एक QLoRA trial **उन्हीं** 200 agreements पर 88% तक पहुँचा। क्योंकि दोनों एक ही set पर score हुए, इसलिए ये फ़र्क एक सही तुलना है, और इतना बड़ा था कि trained model की देखभाल का खर्च जायज़ ठहरे। ये numbers method का एक उदाहरण हैं, मापा हुआ नतीजा नहीं।
 
 ## Settings चुनना
 
-| Setting | क्या करती है | Starting point |
+| Setting | ये क्या करती है | शुरुआती बिंदु |
 | --- | --- | --- |
-| Rank r | Update की capacity | 8 से 16। तभी बढ़ाओ जब quality कम पड़े |
-| Alpha | Update को scale करता है | अक्सर 2 × r, फिर adjust करो |
-| Target layers | Adapters कहाँ लगते हैं | पहले attention layers। ज़रूरत हो तो और जोड़ो |
-| Learning rate | Step size | Full fine-tuning से ज़्यादा। Library की guide follow करो |
-| Batch size और text की लंबाई | Activation memory तय करते हैं | Memory खत्म हो तो पहले इन्हें घटाओ |
+| Target layers | Adapters कहाँ लगते हैं | सारी linear layers। सिर्फ़ तब घटाओ जब memory बहुत तंग हो |
+| Rank r | Update की capacity | 8 से 16। इसे तभी बढ़ाओ जब quality कम पड़े |
+| Alpha | Update को scale करता है | अक्सर r या 2 × r। ऊँचा rank use करो तो rsLoRA आज़माओ |
+| Learning rate | Step का size | Full fine-tuning से ऊँचा। Library की guide मानो |
+| Gradient checkpointing | Speed के बदले activation memory बचाता है | लंबे texts के लिए चालू। करीब 20% slow |
+| Batch size और text की लंबाई | Activation memory को चलाते हैं | Memory तंग हो तो gradient accumulation के साथ batch 1 |
+
+Memory खत्म होने पर एक सीधा क्रम: gradient checkpointing चालू करो, batch size को 1 करो और gradients accumulate करो, 4-bit base पर जाओ, और उसके बाद ही text छोटा करो या rank घटाओ।
 
 ## LoRA या QLoRA कब use न करें
 
-- **बेहतर prompt से काम चल जाए।** पहले prompt test करो। उसमें मिनट लगते हैं।
-- **समस्या missing knowledge की है।** Retrieval use करो। बदलते facts रखने के लिए adapter सही जगह नहीं है।
+- **एक बेहतर prompt काफ़ी होता।** पहले prompt test करो। इसमें मिनट लगते हैं।
+- **समस्या missing knowledge की है।** Retrieval use करो। बदलते facts store करने के लिए adapter बुरी जगह है।
 - **आप सिर्फ़ hosted model call कर सकते हो।** जो model आपके पास नहीं है उस पर adapter नहीं लगा सकते, जब तक provider अपनी fine-tuning न दे।
-- **आपको सबसे अच्छी quality चाहिए और compute भी है।** Full fine-tuning किसी task पर और कसकर fit हो सकती है, हालाँकि LoRA अक्सर करीब पहुँच जाता है।
-- **Examples बहुत कम हैं।** तरीका कोई भी हो, बहुत छोटा dataset जल्दी overfit हो जाता है।
+- **आपको सबसे अच्छी संभव quality चाहिए और compute है।** Full fine-tuning किसी task पर ज़्यादा कसकर fit हो सकती है, हालाँकि all-linear LoRA अक्सर करीब पहुँच जाता है।
+- **आपके पास बहुत कम examples हैं।** छोटा dataset तरीका कोई भी हो, जल्दी overfit हो जाता है।
 
 ## Demo से production तक
 
-- **असली memory नापो।** Estimates बताते हैं कि क्या आज़माना है। एक छोटा job चलाओ और अपने असली batch size और text की लंबाई पर GPU की memory use पढ़ो।
-- **Serving को भी memory चाहिए।** Serving के समय model को अपने weights के साथ **KV cache** भी चाहिए, जो हर user की conversation की लंबाई के साथ बढ़ता है। GPUs और quantization वाला lesson देखो।
-- **Quantized model को test करो।** Four-bit में quality थोड़ी जाती है। सिर्फ़ benchmarks पर नहीं, अपने test set पर check करो।
-- **Adapters को code की तरह version करो।** हर adapter के लिए base model, data, settings और test score record करो, और test set locked रखो।
-- **पूरा cost जोड़ो।** सिर्फ़ final run के नहीं, experiments के GPU hours भी जोड़ो। ज़्यादातर runs experiments होते हैं।
-- **Base model बदलने की planning रखो।** Adapter सिर्फ़ उसी base model के साथ चलता है जिस पर train हुआ था। नया base model यानी दोबारा training।
+- **असली memory नापो।** Estimates बताते हैं कि क्या आज़माना है। अपने सबसे लंबे असली inputs के साथ एक छोटा job चलाओ और GPU की peak memory पढ़ो।
+- **Serving को भी memory चाहिए।** Serving के समय model को अपने weights plus एक **KV cache** चाहिए, जो हर user की conversation की लंबाई के साथ बढ़ता है। GPUs और quantization वाला lesson देखो।
+- **Quantized model को test करो।** Four-bit से quality थोड़ी घटती है। उसे अपने test set पर check करो, सिर्फ़ benchmarks पर नहीं।
+- **Adapters को code की तरह version करो।** हर adapter के लिए base model, data, settings और test score लिखो, और test set को locked रखो।
+- **पूरी चीज़ का cost निकालो।** GPU hours सिर्फ़ आखिरी run के नहीं, experiments के भी जोड़ो। ज़्यादातर runs experiments होते हैं।
+- **Base model बदलने की योजना रखो।** Adapter सिर्फ़ उसी base model के साथ चलता है जिस पर वो train हुआ था। नया base model मतलब दोबारा training।
 
 ## आम गलतियाँ
 
-- **सिर्फ़ weights गिनना।** Training में ऊपर से gradients, optimizer values और activations भी चाहिए।
-- **Activations भूल जाना।** Weights fit होने पर भी लंबे text या बड़े batch से memory खत्म हो सकती है।
-- **शुरू में ही rank बहुत ऊँचा रखना।** ज़्यादा rank यानी ज़्यादा memory और overfitting का ज़्यादा खतरा। नीचे से शुरू करो।
-- **ये मान लेना कि 4-bit मुफ़्त है।** ये थोड़ी quality के बदले बड़ी memory बचत का सौदा है। Test करो।
-- **Adapters और base models को मिला देना।** Adapter उसी base model से बँधा है जिस पर train हुआ।
-- **Prompt baseline छोड़ देना।** Training पर पैसे लगाने से पहले हमेशा अच्छे से लिखे prompt से तुलना करो।
+- **सिर्फ़ weights गिनना।** Training को ऊपर से gradients, optimizer values और activations चाहिए।
+- **Full fine-tuning के लिए हर parameter के 4 bytes use करना।** Standard mixed-precision Adam को करीब 16 चाहिए, 32-bit master copy और Adam values की वजह से।
+- **Activations भूल जाना।** Weights fit हो जाएँ तब भी एक लंबा document memory खत्म कर सकता है। बड़ी GPU खरीदने से पहले gradient checkpointing चालू करो।
+- **सिर्फ़ query और value layers adapt करना।** अक्सर इससे model underfit होता है। सारी linear layers से शुरू करो।
+- **शुरू में rank बहुत ऊँचा रखना।** ज़्यादा rank मतलब ज़्यादा memory और overfitting का ज़्यादा खतरा। छोटे से शुरू करो।
+- **QLoRA adapter को सीधे 4-bit weights में merge करके ship कर देना।** 16-bit base में merge करो, ज़रूरत हो तो दोबारा quantize करो, और फिर test करो।
+- **Prompt और trained model को अलग-अलग sets पर score करना।** तुलना तभी सही है जब दोनों उसी locked test set पर हों।
 
 ## Practice करो
 
-हिसाब लगाओ, फिर GPU access हो तो असल में आज़माओ।
+हिसाब लगाओ, फिर GPU तक पहुँच हो तो असल में भी आज़माओ।
 
-1. तीन open models चुनो, जैसे 3B, 8B और 70B। हर एक के लिए weights की memory 16-bit, 8-bit और 4-bit में लिखो।
-2. हर एक के लिए बताओ कि वो 16 GB, 24 GB और 80 GB GPU पर fit होता है या नहीं, चलाने के लिए और QLoRA के लिए।
-3. किसी free notebook में छोटे model के साथ ऊपर जैसा LoRA config जोड़ो और trainable parameters print करो। Percentage लिख लो।
+1. तीन open models चुनो, जैसे 3B, 8B और 70B। हर एक के लिए weights की memory 16-bit, 8-bit और 4-bit में लिखो, और हर parameter के 16 bytes पर full fine-tuning की memory भी।
+2. हर एक के लिए बताओ कि वो 16 GB, 24 GB और 80 GB की GPU पर fit होता है या नहीं, चलाने के लिए और QLoRA के लिए। नोट करो कि लंबे inputs को कहाँ gradient checkpointing चाहिए होगी।
+3. एक free notebook में एक छोटे model के साथ `target_modules="all-linear"` वाला LoRA config जोड़ो, फिर सिर्फ़ query और value layers के साथ दोबारा। दोनों के trainable parameters print करो और दोनों percentages लिख लो।
+4. Gradient checkpointing बंद और फिर चालू करके कुछ steps train करो, text की उसी लंबाई पर। दोनों के लिए peak memory और हर step का समय दर्ज करो।
 
-और गहराई से पढ़ने के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 7 memory के हिसाब, quantization और parameter-efficient fine-tuning को समझाता है।
+गहराई से पढ़ने के लिए, Chip Huyen की *AI Engineering* (O'Reilly, 2025) का chapter 7 memory के हिसाब, quantization और parameter-efficient fine-tuning को समझाता है।
 
-**आप तब पूरा समझे जब आप** दिमाग में अंदाज़ा लगा सको कि कोई model किसी GPU पर fit होगा या नहीं, और दो वाक्यों में समझा सको कि LoRA को full fine-tuning से बहुत कम memory क्यों चाहिए।
+**आपका काम तब पूरा है जब आप** दिमाग में अंदाज़ा लगा सको कि कोई दिया हुआ model किसी दी हुई GPU पर चलाने और train करने के लिए fit होता है या नहीं, training memory में जो चार चीज़ें रखती है उनके नाम बता सको, और दो वाक्यों में समझा सको कि gradient checkpointing के साथ QLoRA वहाँ क्यों fit होता है जहाँ full fine-tuning नहीं होती।

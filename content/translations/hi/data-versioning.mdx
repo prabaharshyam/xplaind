@@ -11,33 +11,33 @@ flashcards:
   - q: "बड़ी data files सीधे Git में क्यों नहीं डालते?"
     a: "Git बड़ी binary files को ठीक से नहीं संभालता। DVC जैसे tools data को cloud storage में रखते हैं और Git में छोटी pointer files।"
   - q: "Dataset के लिए 'immutable snapshot' का क्या मतलब है?"
-    a: "एक बार बनने के बाद dataset का version कभी अपनी जगह बदला नहीं जाता। हर बदलाव एक नया version बनाता है, नए id के साथ।"
+    a: "एक बार बनने के बाद dataset का version कभी अपनी जगह बदला नहीं जाता। हर बदलाव एक नया version बनाता है, नए id के साथ। Personal data का erasure एक ही planned अपवाद है।"
   - q: "Lineage क्या है?"
     a: "वो कड़ी जो production की एक prediction को उसके model, training run, data version और pipeline code से जोड़ती है।"
   - q: "दो data versions में क्या-क्या compare करना चाहिए?"
-    a: "Row counts, label balance, feature distributions, schema changes और sample diffs।"
+    a: "Row counts, label share, feature distributions, schema changes और बदली हुई rows का एक sample।"
   - q: "Labels को भी version क्यों करें?"
     a: "Labels सुधारों, नई guidelines और देर से आए outcomes से बदलते हैं, और ये बदलाव model के सीखने को बदलते हैं।"
-  - q: "Erasure requests versioned data पर कैसे असर डालती हैं?"
-    a: "पुराने versions में भी personal data होता है, इसलिए deletion सब जगह पहुँचना चाहिए, जैसे प्रभावित versions को उन records के बिना दोबारा बनाकर।"
+  - q: "Data version के अलावा, एक reproducible training run को और क्या record करना चाहिए?"
+    a: "Code commit, environment (locked library versions या container image digest), random seeds और training settings।"
   - q: "छोटी team के लिए क्या काफ़ी है?"
-    a: "Cloud storage में तारीख़ वाले folders और एक manifest (row counts, hash, source query, pipeline commit), और हर training run में path log करना।"
+    a: "Cloud storage में तारीख़ वाले folders और एक manifest (row counts, hash, source query, pipeline commit), और हर training run में version id log करना।"
   - q: "Delta Lake या Iceberg का time travel क्या करने देता है?"
     a: "किसी table को उसके पुराने version या तारीख़ पर जैसा था वैसा query करना, ताकि training run बता सके कि उसने ठीक कौन-सा snapshot use किया।"
   - q: "Erasure request का पुराने dataset versions पर क्या असर होना चाहिए?"
-    a: "प्रभावित versions को उस व्यक्ति के records के बिना दोबारा बनाओ, rebuild को manifest में लिखो, और या तो retrain करो या documents करो कि मौजूदा models क्यों रखे गए।"
+    a: "प्रभावित versions को उस व्यक्ति के records के बिना नए ids के साथ दोबारा बनाओ, पुरानी files को storage से physically delete करो, और पुराने से नए की mapping record करो।"
 exercise:
   title: "Regression का पीछा करो"
-  setup: "मुंबई के एक OTT platform के churn model का पिछले महीने recall 0.68 था। नए data पर retrain करने के बाद recall 0.54 है। Version manifests दिखाते हैं: पिछले महीने के dataset में 12 लाख rows और 9% churners थे; इस महीने के में 11 लाख rows और 4% churners हैं। तीन हफ़्ते पहले एक merge में pipeline code बदला था, जिसमें subscription status join को 'साफ़' किया गया था।"
+  setup: "मुंबई के एक OTT platform के churn model का पिछले महीने recall 0.68 था। नए data पर retrain करने के बाद recall 0.54 है। Version manifests दिखाते हैं: पिछले महीने के dataset में 1.2 million rows और 9% churners थे; इस महीने के में 1.1 million rows और 4% churners हैं। तीन हफ़्ते पहले एक merge में pipeline code बदला था, जिसमें subscription status join को 'साफ़' किया गया था।"
   questions:
     - q: "Manifests में सबसे बड़ी चेतावनी वाला number कौन-सा है?"
-      a: "Churn share का 9% से 4% पर गिरना। एक महीने में इतनी बड़ी असली गिरावट कम संभव है; label या join की दिक्कत ज़्यादा संभव है।"
+      a: "Churn share का 9% से 4% पर गिरना, यानी आधे से ज़्यादा की relative गिरावट। एक महीने में इतना बड़ा असली बदलाव कम संभव है; label या join की दिक्कत ज़्यादा संभव है।"
     - q: "आप सबसे पहले कहाँ देखोगे?"
-      a: "Subscription status join वाले pipeline बदलाव पर, users के एक sample पर दोनों versions में देखते हुए कि churners कैसे label हुए हैं।"
+      a: "Subscription status join वाले pipeline बदलाव पर, users के एक ही sample को दोनों versions में कैसे label किया गया है, ये मिलाकर देखते हुए।"
     - q: "जाँच के दौरान अच्छा model कैसे वापस पाओगे?"
       a: "पिछले महीने का model रखो या उस पर roll back करो, जो पिछले महीने के data version से जुड़ा है, जब तक pipeline ठीक न हो जाए।"
     - q: "कौन-सा check अगली बार ये अपने आप पकड़ लेगा?"
-      a: "एक data check जो fail हो अगर versions के बीच label share तय सीमा से ज़्यादा बदले और कोई वजह न लिखी हो।"
+      a: "एक build check जो तब fail हो जब label share अपनी पुरानी value के करीब 10% से ज़्यादा बदले, जब तक कोई manifest notes में वजह न लिख दे।"
 ask:
   - "DVC क्या है और क्या मुझे उसकी ज़रूरत है?"
   - "पुराना machine learning model दोबारा कैसे बनाऊँ?"
@@ -46,85 +46,97 @@ explain_in_interview:
   answer: "Data versioning datasets और उन्हें बनाने वाले steps को वैसे track करता है जैसे Git code को। हर dataset एक id वाला immutable snapshot है, pipeline code Git में versioned है, और हर training run log करता है कि उसने कौन सा data version use किया। DVC जैसे tools बड़ा data cloud storage में और छोटी pointer files Git में रखते हैं। जैसे, Chennai का एक health insurer जिसका fraud model retraining के बाद खराब हो गया, दोनों data versions compare करके rollback कर सकता है। Trade-off discipline है: आपको कभी किसी dataset को उसी जगह overwrite नहीं करना चाहिए, और कई snapshots रखने में storage खर्च होती है।"
   follow_up: "Lineage क्या है और ये क्यों मायने रखता है?"
   follow_up_answer: "Lineage एक production prediction से वापस model version, training run, data version और pipeline commit तक की chain है। इससे आप model को ठीक-ठीक reproduce कर सकते हो, quality गिरे तो पता कर सकते हो क्या बदला, और auditors को किसी decision के पीछे का data दिखा सकते हो।"
-translated_on: 2026-11-14
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
-**Data versioning** datasets के versions (और उन्हें बनाने वाले steps) को वैसे track करती है जैसे Git code को करता है। हर training run record करता है कि उसने कौन-सा data version use किया, तो आप:
+**Data versioning** datasets (और उन्हें बनाने वाले steps) के versions को वैसे track करती है जैसे Git code को करता है। हर training run record करता है कि उसने कौन-सा data version use किया, ताकि आप:
 
-- कोई भी पुराना model ठीक वैसा ही दोबारा बना सकते हो;
-- देख सकते हो कि दो dataset versions के बीच क्या बदला;
-- नया dataset टूटा हो तो पिछले dataset पर वापस जा सकते हो;
-- auditors को किसी फ़ैसले के पीछे का data दिखा सकते हो।
+- कोई भी पुराना model ठीक-ठीक दोबारा बना सको;
+- दो dataset versions के बीच देख सको कि क्या बदला;
+- नया dataset टूटा निकले तो पिछले dataset पर लौट सको;
+- auditors को किसी decision के पीछे का data दिखा सको।
 
-बड़ी files सीधे Git में नहीं रखनी चाहिए। DVC जैसे tools data को cloud storage में रखते हैं और Git में छोटी pointer files। Data lakes और warehouses भी table versioning ("time travel") देते हैं।
+बड़ी files सीधे Git में नहीं रखी जातीं। DVC जैसे tools data को cloud storage में रखते हैं और Git में छोटी pointer files। Data lakes और warehouses भी table versioning ("time travel") देते हैं।
 
 ```flow
 Sources से raw data -> Dataset बनाओ
 Pipeline code | Git commit a1b2c3 -> Dataset बनाओ
 Dataset बनाओ -> Data v2026-10-01 | manifest: rows, hash, query, commit
-Data v2026-10-01 -> Training run 412 | data और code versions log करता है
+Data v2026-10-01 -> Training run 412 | data, code, environment और seed log करता है
 Training run 412 -> Model registry: fraud-model v7 -> Production predictions
 ```
 
 Lineage उल्टी दिशा में चलती है: कोई भी prediction → model v7 → run 412 → data v2026-10-01 → commit a1b2c3।
 
-इस lesson में हम चेन्नई की एक health-insurance company को देखेंगे जिसका fraud model retrain के बाद खराब हो गया।
+समझने की बात ये है: model तीन चीज़ों का function है, code, data और वो environment जिसमें वो चला। Teams code को आदत से version करती हैं और बाकी दो को भूल जाती हैं। जब quality गिरती है, तब सबसे आम चीज़ जो बदली होती है वो data ही है, और versioning के बिना यही वो एक चीज़ है जो किसी को दिखती नहीं।
+
+इस lesson में हम चेन्नई की एक health-insurance company को देखेंगे जिसका fraud model retraining के बाद खराब हो गया।
 
 ## ये काम कैसे करता है
 
-**Inputs का snapshot लो।** Training datasets को id वाले immutable snapshots की तरह मानो: एक content hash, तारीख़ वाला path, या tool से managed version। किसी dataset को कभी अपनी जगह overwrite मत करो।
+### पाँच आदतें
 
-**Pipeline को भी version करो।** जो code raw data को training data बनाता है (filters, joins, labels, feature computation), वो Git में versioned रहता है। Data version एक खास pipeline version का एक खास raw data पर चलाया गया output है।
+**Inputs का snapshot लो।** Training datasets को id वाले immutable snapshots की तरह मानो: content hash, तारीख़ वाला path, या tool का दिया version। किसी dataset को उसी जगह overwrite मत करो, एक row के fix के लिए भी नहीं।
 
-**Lineage record करो।** हर training run data version id log करता है; registry का हर model अपने run से जुड़ा होता है। Production की किसी prediction से आप ठीक उस data तक वापस जा सकते हो।
+**Pipeline को भी version करो।** जो code raw data को training data बनाता है (filters, joins, labels, feature computation) वो Git में रहता है। Data version, raw data के एक cut पर चले एक pipeline commit का output है।
 
-**Versions की तुलना करो।** Versions के बीच row counts, label balance, feature distributions, schema changes और sample diffs देखो। बड़े बदलावों को code के बदलावों की तरह review करो।
+**Paths नहीं, lineage record करो।** हर training run data version id और उसका hash log करता है; registry में हर model अपने run से जुड़ा होता है। `s3://claims/train/latest.parquet` जैसा path version नहीं है: उसके पीछे की file कल बदल सकती है।
 
-**Labels भी बदलते हैं।** सुधारे हुए labels, नई labelling guidelines और देर से आए outcomes datasets बदल देते हैं। इन्हें version करो और वजह लिखो।
+**Training से पहले versions compare करो।** Row counts, label share, feature distributions, schema changes और बदली हुई rows का एक sample। बड़े बदलावों को वैसे review करो जैसे code को करते हो।
 
-**Privacy और deletion।** Versioned data में भी personal data होता है। DPDP Act के तहत retention rules और erasure requests पुराने versions पर भी लागू होते हैं; पहले से सोचो कि deletion कैसे पहुँचेगा, जैसे प्रभावित versions को हटाए गए records के बिना दोबारा बनाकर और उसे document करके।
+**Labels को भी version करो।** सुधरे हुए labels, नई labelling guidelines और देर से आने वाले outcomes (तीन महीने बाद fraud confirm हुआ कोई claim) model के सीखने को बदलते हैं। इन्हें version करो और वजह लिखो।
 
-**इसे practical रखो।** छोटी teams के लिए cloud storage में तारीख़ वाले folders, एक manifest (row counts, hash, source query, pipeline commit) और हर run में path log करना काफ़ी हो सकता है। Volume और team बढ़े तो tool अपनाओ।
+### "Reproducible" को असल में क्या चाहिए
 
-**हर dataset version के लिए एक manifest:**
+अकेला data version काफ़ी नहीं है। बाद में वही model दोबारा train करने के लिए एक run को ये भी record करना चाहिए:
+
+- training script का code commit;
+- environment: library versions की lock file, या container image का digest;
+- random seeds (data split, model initialisation, sampling);
+- training settings (hyperparameters, feature list)।
+
+MLflow जैसा experiment tracker ये हर run के लिए store करता है, और उसकी model registry हर registered model को उस run से जोड़ती है जिसने उसे बनाया। इन सब के बावजूद, कुछ GPU operations bit-for-bit deterministic नहीं होते, इसलिए practice में "reproduce" का मतलब है "metrics एक छोटी, पहले से तय tolerance के भीतर"।
+
+### Manifest
+
+हर dataset version के साथ उसके पास एक छोटी manifest file रखी जाती है:
 
 | Field | Example |
 | --- | --- |
 | Version id | `claims-train-2026-10-01` |
-| Content hash | `sha256:9f2c...` |
+| Content hash | `rows-sha256:9f2c...` |
 | Rows | 812,440 |
-| Positive label share | 2.3% |
+| Positive label share | 2.30% |
 | Source query या tables | `claims_v3 joined with investigations` |
 | Pipeline commit | `a1b2c3d` |
-| किसने और कब बनाया | `pipeline-bot, 2026-10-01` |
+| किसने बनाया और तारीख़ | `pipeline-bot, 2026-10-01` |
 | Notes | "Relabelled 1,200 claims after the audit of July" |
 
-Dataset बनते समय manifest अपने आप लिखो, उसे data के पास रखो, और जिस pull request ने build शुरू किया उसमें पिछले manifest से तुलना print करो। जो reviewer देखता है "positive label share: 2.3% to 1.1%", वो training शुरू होने से पहले ही सही सवाल पूछ लेता है।
-
-**Tool चुनना।** दो-तीन लोगों की team के लिए तारीख़ वाले folders और एक manifest काफ़ी हैं। DVC Git में pointer files और data pull-push करने के commands जोड़ता है, जो तब काम आता है जब कई लोग models train करने लगें। Delta Lake और Apache Iceberg जैसे lakehouse table formats "time travel" देते हैं, यानी आप table को किसी तारीख़ पर जैसा था वैसा query कर सकते हो, जो उन teams को जमता है जिनका training data पहले से warehouse में है। जो भी चुनो, नियम वही रहता है: training run को record करना है कि उसने ठीक कौन-सा data version use किया, और वो version बाद में कभी नहीं बदलना चाहिए।
-
-**Manifest अपने आप लिखो।** Dataset build के आख़िर में कुछ lines:
+इसे dataset बनते समय अपने आप लिखो, हाथ से कभी नहीं: हाथ से लिखे manifests कुछ हफ़्तों में असली data से अलग पड़ जाते हैं।
 
 ```python
 import hashlib, json, subprocess
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
+import pandas as pd
 
-def file_hash(path, chunk=1 << 20):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while block := f.read(chunk):
-            h.update(block)
-    return "sha256:" + h.hexdigest()
+def content_hash(df, key_cols):
+    # Same rows give the same hash, whatever the row order, column order,
+    # file format or compression. Changing a column's type changes it.
+    # key_cols must identify each row uniquely, for example claim_id.
+    df = df[sorted(df.columns)].sort_values(key_cols).reset_index(drop=True)
+    row_hashes = pd.util.hash_pandas_object(df, index=False).values
+    return "rows-sha256:" + hashlib.sha256(row_hashes.tobytes()).hexdigest()
 
-def write_manifest(data_path, df, label_col, notes=""):
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+def write_manifest(data_path, df, label_col, key_cols, notes=""):
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                            capture_output=True, text=True).stdout.strip()
     manifest = {
         "version": Path(data_path).stem,
-        "hash": file_hash(data_path),
+        "hash": content_hash(df, key_cols),
         "rows": int(len(df)),
         "positive_share": round(float(df[label_col].mean()), 4),
         "columns": list(df.columns),
@@ -136,10 +148,12 @@ def write_manifest(data_path, df, label_col, notes=""):
     return manifest
 ```
 
-**पिछले version से तुलना करो, और चौंकाने वाली चीज़ों पर fail करो।**
+**File hash की जगह row hash क्यों?** Parquet file के bytes का SHA-256 ज़्यादा simple है, पर वही rows नई library, अलग compression या अलग row order से लिखी जाएँ तो bytes अलग निकलते हैं और hash भी अलग। तब आप "वही data" और "नया data" में फ़र्क नहीं कर पाते। Sorted rows का hash उसी सवाल का जवाब देता है जो आपको सच में चाहिए। अगर आप corrupt download पकड़ना चाहते हो तो file hash भी रखो।
+
+### Compare करो, और surprises पर fail करो
 
 ```python
-def compare(old, new, max_share_change=0.3, max_row_change=0.2):
+def compare(old, new, max_row_change=0.2, max_share_change=0.1):
     problems = []
     if set(old["columns"]) != set(new["columns"]):
         problems.append(f"columns changed: {set(old['columns']) ^ set(new['columns'])}")
@@ -151,77 +165,116 @@ def compare(old, new, max_share_change=0.3, max_row_change=0.2):
     return problems
 ```
 
-तुलना को उस pull request में print करो जिसने data बनाया। Failure हमेशा गलत नहीं होता, पर training से पहले किसी को notes में उसे समझाना पड़ेगा।
+इसे उस pull request पर CI में चलाओ जिसने data बनाया, और नतीजा वहीं print करो। हर failure bug नहीं होती (नया rule लगने के बाद fraud सच में गिर सकता है), पर training शुरू होने से पहले किसी को manifest notes में वजह लिखनी होगी।
+
+**Thresholds चुनना।** Label-share का threshold उस सबसे छोटे बदलाव से नीचे रखो जो आपको नुकसान पहुँचाएगा। एक काम का शुरुआती default है: label share के लिए पुरानी value का 10% और row count के लिए 20%, फिर कुछ महीनों के असली builds के बाद tune करो। एक gotcha: छोटे datasets पर 10% का उतार-चढ़ाव सिर्फ़ noise हो सकता है। हर version में 2,000 rows हों तो positive share का 5.0% से 4.4% पर जाना 12% relative बदलाव है, पर सिर्फ़ करीब 0.9 standard errors (two-proportion z-test), जो sampling का सामान्य हिलना है। बड़े datasets पर उल्टा होता है: लगभग कोई भी बदलाव "statistically significant" निकलता है। एक practical rule: alert तभी दो जब बदलाव बड़ा भी हो (threshold के ऊपर) और significant भी (z करीब 3 से ऊपर)।
+
+### Tool चुनना
+
+| Team की हालत | अच्छा fit | क्या मिलता है |
+| --- | --- | --- |
+| एक से तीन लोग, files कुछ GB से कम | Cloud storage में तारीख़ वाले folders और manifests | कुछ install नहीं करना; किसी भी stack के साथ चलता है |
+| कई लोग files पर training करते हैं | DVC | Git में pointer files, `dvc pull` किसी भी commit का exact data ले आता है |
+| Object storage में कई datasets, branches और merges चाहिए | lakeFS | पूरे data lake पर Git जैसे branches, commits और rollbacks |
+| Training data पहले से warehouse tables में है | Delta Lake या Apache Iceberg | Time travel: किसी table को किसी version या तारीख़ के हिसाब से query करना |
+
+जो भी चुनो, rule वही है: एक run ठीक-ठीक record करता है कि उसने कौन-सा data version use किया, और वो version बाद में कभी नहीं बदलता।
 
 **चार commands में DVC।** Data cloud storage में रहता है; Git छोटी pointer files track करता है:
 
 ```bash
 dvc init
 dvc remote add -d store s3://my-bucket/dvc       # or Azure, GCS, a shared drive
-dvc add data/claims-train-2026-10-01.parquet     # writes a .dvc pointer file
-git add data/*.dvc .gitignore && git commit -m "Training data 2026-10-01" && dvc push
+dvc add data/claims-train-2026-10-01.parquet     # writes a .dvc pointer and data/.gitignore
+git add .dvc/config data/*.dvc data/.gitignore && git commit -m "Training data 2026-10-01" && dvc push
 ```
 
-फिर कोई भी `git checkout` से कोई commit खोलकर `dvc pull` कर सकता है और ठीक वही data पा सकता है।
+`.dvc/config` भी commit करो: उसमें remote होता है, ताकि teammate का `dvc pull` जाने कि data कहाँ से लाना है। ध्यान दो कि `dvc add` ignore entry उसी folder के `.gitignore` में लिखता है जिसमें data है, यहाँ `data/.gitignore`। फिर कोई भी `git checkout` करके किसी commit पर जा सकता है और `dvc pull` से ठीक वही data पा सकता है।
 
-**Lakehouse में time travel।** अगर training data Delta Lake tables में है, तो हर run के साथ table version record करो और उसे ठीक वैसा ही वापस पढ़ो:
+**Lakehouse में time travel।** अगर training data Delta Lake tables में है, तो हर run के साथ table का version record करो और उसे ठीक वैसा ही वापस पढ़ो:
 
 ```sql
 SELECT * FROM claims_train VERSION AS OF 42;
 SELECT * FROM claims_train TIMESTAMP AS OF '2026-10-01T00:00:00+05:30';
 ```
 
-पुराने versions cleanup jobs एक retention period के बाद हटा देते हैं, इसलिए वो period उतने से लंबा रखो जितना models दोबारा बनाने के लिए चाहिए, या ज़रूरी snapshots export कर लो।
+Time travel archive नहीं है। Delta का `VACUUM` वो data files delete कर देता है जो पुराने versions को चाहिए, जैसे ही वो retention period (default में 7 दिन) पार करते हैं, और Iceberg का `expire_snapshots` पुराने snapshots के साथ यही करता है। अगर आपको एक साल तक models reproduce करने हैं, तो training snapshot को उसकी अपनी versioned जगह पर export करो और वही log करो।
 
-**सब versions में erasure।** जब कोई व्यक्ति erasure माँगे, तो हर वो dataset version ढूँढो जिसमें उनके records हैं (हर version के record ids का index रखो), उन versions को उनके बिना दोबारा बनाओ, और हर manifest में लिखो। Privacy lead के साथ तय करो कि पुराने versions पर train हुए models को retrain करना है या नहीं।
+### RAG और दूसरे LLM apps के लिए versioning
+
+कई AI engineers कोई model train नहीं करते, फिर भी वो ऐसी चीज़ ship करते हैं जो data पर टिकी है: एक retrieval index। जब re-index के बाद जवाब खराब हों, तो आपको वही lineage चाहिए। हर index build को एक manifest दो जिसमें हो:
+
+- document snapshot (कौन-सी files या rows, और उनका content hash);
+- chunker का version और settings (chunk size, overlap);
+- embedding model का नाम और version;
+- build की तारीख़ और pipeline commit।
+
+हर जवाब के साथ index id, prompt version के साथ, log करो। तब "मंगलवार से जवाब खराब हो गए" बन जाता है "index v14 ने embedding model बदल दिया", और आप v13 पर लौट सकते हो। Embedding model बदलने का मतलब हमेशा हर chunk को दोबारा embed करना है, क्योंकि दो models के vectors की तुलना नहीं हो सकती।
+
+### Versions भर में erasure
+
+Immutability का एक planned अपवाद है: वो personal data जिसे erase करना ही है। भारत का Digital Personal Data Protection Act, 2023 लोगों को अपना data erase करवाने की माँग करने देता है, और DPDP Rules के ज़्यादातर duties May 2027 से लागू होने तय हैं। पुराने dataset versions भी personal data की copies हैं।
+
+1. **ढूँढो** हर वो version जिसमें उस व्यक्ति के records हैं। हर version के record ids का index रखो, ताकि ये lookup हो, search नहीं।
+2. **दोबारा बनाओ** हर प्रभावित version को उन records के बिना, और उसे नया id दो। पुराने से नए की mapping manifest और model registry में record करो, क्योंकि जिन runs ने पुराना id use किया था वो अब ठीक-ठीक reproduce नहीं हो सकते।
+3. **Physically delete करो** पुरानी files। सिर्फ़ rebuild करने से कुछ delete नहीं होता:
+   - DVC में पुरानी file अब भी remote और local caches में पड़ी रहती है। `dvc gc` वो सब रखता है जो आपके बताए revisions (`--workspace`, `--all-commits` वगैरह) use करते हैं, इसलिए बड़ा scope पुराना version रख लेता है, क्योंकि पुराने Git commits अब भी उसकी तरफ़ इशारा करते हैं। या तो उस एक object को उसकी पुरानी `.dvc` file के hash से delete करो, या `dvc gc --workspace --cloud` चलाओ, जो मौजूदा workspace में न आने वाला हर version हटा देता है (आम तौर पर आपकी चाहत से कहीं ज़्यादा)।
+   - Delta Lake में `DELETE` rows को सिर्फ़ मौजूदा version से हटाता है; time travel उन्हें तब तक पढ़ सकता है जब तक retention period के बाद `VACUUM` पुरानी files न हटा दे। अगर table deletion vectors use करती है, तो पहले `REORG TABLE ... APPLY (PURGE)` चलाओ, वरना rows मौजूदा files में बनी रहती हैं। Iceberg में पुराने snapshots expire करो; अगर delete, delete files की तरह लिखा गया था, तो पहले प्रभावित data files rewrite करो।
+4. **तय करो** privacy lead के साथ कि क्या पुराने versions पर train हुए models को retrain करना होगा, और फ़ैसला लिख लो।
 
 ## एक example से समझो
 
-चेन्नई की एक health-insurance company अपना claim-fraud model retrain करती है और देखती है कि recall 0.72 से गिरकर 0.61 हो गया।
+चेन्नई की एक health-insurance company अपना claim-fraud model retrain करती है और पाती है कि recall 0.72 से गिरकर 0.61 हो गया। (यहाँ के numbers उदाहरण हैं।)
 
-क्योंकि data DVC से versioned है, team नए dataset की तुलना पिछले से करती है:
+क्योंकि data DVC से versioned है, team दोनों manifests compare करती है:
 
-- 14% कम positive labels, जबकि fraud के cases घटे नहीं थे;
-- label query बदल गई थी: pipeline के एक refactor के बाद वो उन claims को छोड़ने लगी जो investigation में थे, और हाल के fraud का बड़ा हिस्सा वही था।
+| Field | पिछला version | नया version |
+| --- | --- | --- |
+| Rows | 812,440 | 809,100 |
+| Positive labels | 18,690 (2.30%) | 16,073 (1.99%) |
+| Pipeline commit | `a1b2c3d` | `e4f5a6b` |
 
-वो pipeline ठीक करते हैं, dataset को नए version की तरह दोबारा बनाते हैं, retrain करते हैं और 0.73 का recall वापस पा लेते हैं। उस refactor वाले pull request को एक data check के साथ अपडेट किया जाता है, जो fail होता है अगर versions के बीच positive label share बिना वजह बताए 20% से ज़्यादा बदले।
+Rows मुश्किल से हिलीं (0.4%), पर positive labels 14% गिर गए (share में 13.6% relative गिरावट), जबकि claims team को fraud में कोई गिरावट नहीं दिखी। z-score करीब 14 है, इसलिए ये noise नहीं है। Pipeline commit label query के एक refactor की तरफ़ इशारा करता था: अब वो उन claims को छोड़ देती थी जिनकी जाँच अभी चल रही थी, और हाल के fraud का बड़ा हिस्सा वही थे।
 
-बाद में एक customer की erasure request आती है, जिसमें उनके records हटाने हैं। Team प्रभावित training versions को उनके बिना दोबारा बनाती है, बदलाव record करती है, और पक्का करती है कि दोबारा बने model के metrics नहीं बदले।
+वो query ठीक करते हैं, dataset को नए version की तरह दोबारा बनाते हैं, retrain करते हैं और 0.73 का recall वापस पा लेते हैं। वो `compare` check को CI में जोड़ते हैं, label-share threshold 10% पर। इन्हीं दो manifests पर चलाने पर वो बताता है `positive share 2.30% -> 1.99%`। पहले जो 20% threshold उन्होंने सुझाया था वो चुप रहता, इसीलिए thresholds को उस नुकसान के आकार से नीचे रखना चाहिए जिसे आप पकड़ना चाहते हो।
 
-**Team के पास क्या था।** Fix में एक दिन लगा क्योंकि सबूत पहले से तैयार था: दो manifests अगल-बगल में label share का बदलाव दिखा रहे थे, और हर manifest का pipeline commit सीधे उस refactor की ओर इशारा कर रहा था। Versioning के बिना यही जाँच आम तौर पर हफ़्तों के अंदाज़ों में निकलती है, या होती ही नहीं, और कमज़ोर model चुपचाप ship हो जाता है।
+बाद में एक customer erasure माँगता है। Team record index देखती है, customer को तीन training versions में पाती है, उन्हें नए ids के साथ दोबारा बनाती है, पुराने objects DVC remote से उनके hashes से delete करती है, और mapping registry में लिख देती है। दोबारा बने data पर retrain करने से दशमलव के दो अंकों तक वही recall आता है, इसलिए privacy lead मान जाता है कि मौजूदा model रह सकता है।
+
+**Team ने क्या बचाकर रखा।** Fix में एक दिन लगा क्योंकि सबूत पहले से मौजूद था: दो manifests साथ-साथ रखने पर label share का बदलाव दिख गया, और pipeline commit सीधे refactor तक ले गया। Versioning के बिना यही जाँच अक्सर हफ़्तों के अंदाज़ों में बदल जाती है, या होती ही नहीं, और कमज़ोर model चुपचाप ship हो जाता है।
 
 ## आम गलतियाँ
 
-- **Datasets को अपनी जगह overwrite करना।** तुलना या दोबारा बनाने की क्षमता चली जाती है। एक row के सुधार के लिए भी हमेशा नए id के साथ नया version लिखो।
+- **Datasets को उसी जगह overwrite करना।** आप compare या reproduce करने की ताकत खो देते हो। हमेशा नए id के साथ नया version लिखो।
+- **Version की जगह path log करना।** `latest.parquet` आपके नीचे बदल जाती है; version id और hash log करो।
 - **Data को version करना पर pipeline को नहीं।** आप समझा नहीं सकते कि data कैसे बना।
-- **Model से data तक कोई कड़ी नहीं।** हर run में data version log करो।
-- **Label बदलावों को नज़रअंदाज़ करना।** ये models को उतना ही बदलते हैं जितना feature बदलाव।
-- **पुराने versions में privacy भूल जाना।** Retention और erasure हर copy पर लागू होते हैं।
-- **हाथ से लिखे manifests**, जो असली data से अलग हो जाते हैं।
-- **Versions के बीच label share या row counts पर कोई check नहीं।**
-- **Erasure requests में पुराने versions भूल जाना।**
+- **Environment और seeds भूल जाना।** वही data और code, अलग library version पर, अलग model दे सकते हैं।
+- **Label बदलावों को अनदेखा करना।** ये model को उतना ही बदलते हैं जितना feature बदलाव।
+- **नुकसान से ढीले thresholds।** 20% का label-share check 14% की गिरावट नहीं पकड़ सकता।
+- **सिर्फ़ file के bytes का hash लेना।** Library upgrade से एक जैसी rows का hash बदल जाता है, तो हर build नया लगता है।
+- **"Rebuilt" को "erased" मान लेना।** पुरानी files DVC remotes और lakehouse history में तब तक रहती हैं जब तक आप उन्हें physically हटा न दो।
+- **Time travel को backup समझना।** Cleanup jobs retention period के बाद पुराने versions delete कर देते हैं।
 
-## जब versioning सरल रह सकती है
+## जब versioning simple रह सकती है
 
-- **बिना training data वाले prompt-only AI apps**: उनमें prompts, test sets और indexes को version करो।
-- **एक व्यक्ति, एक छोटा dataset**: manifest वाला तारीख़ का folder काफ़ी है।
-- **ऐसा data जो कभी नहीं बदलता**, जैसे कोई fixed public benchmark: उसका नाम और hash एक बार record कर लो।
+- **एक इंसान, एक छोटा dataset**: manifest के साथ तारीख़ वाला folder काफ़ी है।
+- **ऐसा data जो कभी नहीं बदलता**, जैसे कोई तय public benchmark: उसका नाम और hash एक बार record कर लो।
+- **सिर्फ़ prompt वाले apps जिनमें retrieval नहीं है**: prompts और test set को version करो; track करने के लिए कोई data pipeline नहीं है।
 
 ## Demo से production तक
 
-- **Dataset versions को immutable बनाओ** और हर training run के साथ version log करो।
-- **CI में manifests अपने आप लिखो और compare करो।**
-- **Model registry में models को data versions से जोड़ो।**
-- **हर version के record ids का index रखो**, ताकि erasure requests पूरी हो सकें।
-- **पुराने versions की retention** अपनी reproducibility ज़रूरतों से लंबी रखो।
+- **Dataset versions को immutable बनाओ** और हर run के साथ version, hash, code commit, environment और seed log करो।
+- **Manifests अपने आप लिखो और compare करो** CI में, thresholds को उस नुकसान से नीचे रखते हुए जिसकी आपको परवाह है।
+- **Models को data versions से जोड़ो** model registry में, और RAG apps में index builds को जवाबों से।
+- **हर version के record ids का index रखो**, ताकि erasure requests में हफ़्ते नहीं, घंटे लगें।
+- **पुराने versions की retention** आपकी reproducibility ज़रूरतों से लंबी रखो, और जो snapshots रखने ही हैं उन्हें export करो।
 
 ## Practice करो
 
-DVC की get-started guide और Made With ML का data versioning lesson करो।
+DVC की get-started guide और Made With ML का data versioning lesson follow करो।
 
-1. किसी dataset को DVC से version control में डालो (या manifest के साथ तारीख़ और hash वाले folders), और उसे एक training run से जोड़ो।
-2. Data बदलो (rows जोड़ो, labels ठीक करो), नया version बनाओ, और versions के बीच एक comparison report लिखो।
-3. एक data check जोड़ो जो label share के किसी threshold से ज़्यादा बदलने पर fail हो।
-4. अपने dataset के दो versions बनाओ, एक में किसी हिस्से को relabel करके, और compare function को label-share बदलाव पर fail करवाओ।
+1. एक dataset को DVC से (या manifests वाले तारीख़ के folders से) version control में रखो, और एक training run में उसका version id, code commit और seed log करो।
+2. Relabel किए हुए एक slice के साथ दूसरा version बनाओ। दोनों manifests row-hash function से लिखो और check करो कि rows का order बदलने से hash नहीं बदलता।
+3. `compare` check को CI job में जोड़ो और अपने relabel किए version पर उसे fail करवाओ। फिर ऐसा threshold चुनो जो इस बदलाव को पकड़ ले पर आपके data के सामान्य महीने-दर-महीने उतार-चढ़ाव को नहीं।
+4. Erasure simulate करो: एक record id हटाओ, नए id के साथ दोबारा बनाओ, और अपने DVC cache और remote से पुराना object ढूँढकर delete करो।
 
-**आपका काम पूरा जब:** आप किसी पुराने model को उसके record किए code और data versions से दोबारा बना सको, और दो dataset versions का फ़र्क समझा सको।
+**आपका काम तब पूरा होगा जब आप** किसी पुराने model को उसके record किए हुए code, data, environment और seed से reproduce कर सको, दो dataset versions का फ़र्क उनके manifests से समझा सको, और दिखा सको कि erase किया गया record हर stored version से चला गया है।

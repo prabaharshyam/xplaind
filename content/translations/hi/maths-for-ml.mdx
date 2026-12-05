@@ -11,7 +11,7 @@ flashcards:
   - q: "Machine learning में vector क्या है?"
     a: "किसी एक चीज़ को बताने वाले numbers की list, जैसे किसी customer की income, उम्र और खरीदारियों की संख्या, या एक text embedding।"
   - q: "दो vectors का dot product क्या बताता है?"
-    a: "मिलते हुए entries को गुणा करके जोड़ दो। बड़ी value का मतलब है कि वो एक जैसी दिशा में हैं, और similarity search इसी तरह काम करता है।"
+    a: "मिलते हुए entries को गुणा करके जोड़ दो। दोनों की लंबाइयों से भाग दो तो cosine similarity मिलती है, -1 से 1 के बीच, जो सिर्फ़ दिशा नापती है। Similarity search इसी तरह काम करता है।"
   - q: "Gradient क्या है?"
     a: "Derivatives का एक vector जो दिखाता है कि error हर weight के साथ कैसे बदलता है। वो ऊपर की तरफ़ इशारा करता है; models error घटाने के लिए उल्टी दिशा में कदम रखते हैं।"
   - q: "Gradient descent क्या है?"
@@ -29,7 +29,7 @@ exercise:
     - q: "A और B का dot product निकालो, और A और C का।"
       a: "A·B = 4×5 + 2×2.5 + 0.5×0.6 = 20 + 5 + 0.3 = 25.3। A·C = 4×1 + 2×8 + 0 = 4 + 16 = 20।"
     - q: "कौन-सी जोड़ी behaviour में ज़्यादा मिलती-जुलती दिखती है, और यहाँ scale क्यों मायने रखता है?"
-      a: "A और B: visits, खर्च और discounts मिलते-जुलते हैं। कच्चे dot products पर scale का असर पड़ता है, इसलिए cosine similarity या scaled features दिशा की तुलना ज़्यादा निष्पक्ष ढंग से करते हैं।"
+      a: "A और B। Cosine(A, B) = 25.3 / (4.5 × 5.62) = 1.00, cosine(A, C) = 20 / (4.5 × 8.06) = 0.55। कच्चे dot products (25.3 vs 20) पास-पास दिखते हैं क्योंकि C लंबा है; cosine size हटा देता है।"
     - q: "10,000 payments में कितने frauds पकड़े जाते हैं और कितनी असली payments flag हो जाती हैं?"
       a: "50 fraud हैं, तो लगभग 47 या 48 पकड़े जाते हैं। 9,950 असली हैं, तो लगभग 497 गलती से flag होती हैं।"
     - q: "Flag हुई payments में असल में fraud कितनी हैं?"
@@ -42,7 +42,7 @@ explain_in_interview:
   answer: "Machine learning maths के तीन areas पर टिका है, और आपको mastery नहीं, intuition चाहिए। Linear algebra data को रखता है: एक customer एक vector है, एक dataset एक matrix है, और model के weights matrices हैं। Calculus model को train करता है: gradient descent gradient को follow करते हुए loss पर नीचे की तरफ़ छोटे steps लेता है। Probability uncertainty संभालती है: models probabilities output करते हैं, और base rates तय करते हैं कि उन्हें कैसे पढ़ें। जैसे, Hyderabad की एक fintech पाती है कि उसका loan-default model जिन applicants को flag करता है, उनमें से ज़्यादातर default नहीं करेंगे, क्योंकि अच्छे applicants बहुत common हैं। इसलिए score review को prioritise करने के लिए use होता है, automatically reject करने के लिए नहीं। 0.8 score का मतलब likely है, पक्का नहीं।"
   follow_up: "Gradient descent में learning rate क्या करता है?"
   follow_up_answer: "ये loss पर नीचे की तरफ़ हर step का size तय करता है। बहुत छोटा हो तो training slow होती है; बहुत बड़ा हो तो loss गिरने की जगह इधर-उधर उछलता है या बढ़ता है। आप loss curve देखते हो और guess करने की जगह adjust करते हो।"
-translated_on: 2026-11-14
+translated_on: 2026-12-05
 ---
 
 ## ये क्या है
@@ -61,26 +61,55 @@ Linear algebra | data और weights vectors और matrices की तरह: m
 Calculus -> Probability | हम कितने sure हैं? Outputs, base rates, Bayes: उसके output को कैसे पढ़ें और उस पर भरोसा करें
 ```
 
-इस lesson में हम Hyderabad की एक fintech के साथ चलेंगे, जो एक simple loan-default model train करती है और मुश्किल तरीके से सीखती है कि scale और base rates क्यों मायने रखते हैं। Lesson के अंत तक आप एक sketch से gradient descent समझा पाओगे और बता पाओगे कि दुर्लभ घटनाओं पर ज़्यादातर false alarms क्यों आते हैं।
+हर हिस्सा एक सवाल का जवाब देता है। Linear algebra बताती है "model क्या compute करता है?" Calculus बताता है "वो कैसे सीखता है?" Probability बताती है "वो जो कहता है उस पर मैं कितना भरोसा करूँ?"
+
+इस lesson में हम Hyderabad की एक fintech के साथ चलेंगे, जो एक simple loan-default model train करती है और मुश्किल तरीके से सीखती है कि scale और base rates क्यों मायने रखते हैं। हर idea के साथ एक छोटी calculation है जो आप कागज़ पर कर सकते हो। अंत तक आप हाथ से एक gradient-descent step कर पाओगे, score को probability में बदल पाओगे, और समझा पाओगे कि दुर्लभ घटनाओं पर ज़्यादातर false alarms क्यों आते हैं।
 
 ## ये काम कैसे करता है
 
-### Vectors और similarity
+### Vectors, लंबाई और similarity
 
-**Vector** किसी एक चीज़ को बताने वाले numbers की list है। एक जैसी दिशा में इशारा करने वाले दो vectors मिलती-जुलती चीज़ें बताते हैं। **Dot product** मिलते हुए entries को गुणा करके जोड़ देता है:
+**Vector** किसी एक चीज़ को बताने वाले numbers की list है। एक loan applicant को (income में EMI का हिस्सा, छूटी payments, नौकरी में महीने) से बताया जा सकता है। एक sentence को embedding model पढ़ ले, तो वो सैकड़ों numbers का vector बन जाता है।
+
+**Dot product** मिलते हुए entries को गुणा करके जोड़ देता है:
 
 ```text
   a = (3, 1, 2)      b = (2, 0, 4)
   a . b = 3*2 + 1*0 + 2*4 = 6 + 0 + 8 = 14
 ```
 
-बड़ा dot product मतलब मिलती-जुलती दिशा। **Cosine similarity** vectors की लंबाइयों से भाग देती है, ताकि सिर्फ़ दिशा गिनी जाए, size नहीं। Recommendation systems और embedding search इसी तरह "similar" नापते हैं।
+Vector की **लंबाई** (जिसे **norm** भी कहते हैं) उसके entries के squares के जोड़ का square root है। ये ज़्यादा dimensions में Pythagoras का theorem है:
+
+```text
+  length of a = sqrt(3^2 + 1^2 + 2^2) = sqrt(14) = 3.74
+  length of b = sqrt(2^2 + 0^2 + 4^2) = sqrt(20) = 4.47
+```
+
+Vectors लंबे हो जाएँ तो कच्चा dot product बढ़ जाता है, भले ही उनकी दिशा न बदली हो। **Cosine similarity** दोनों लंबाइयों से भाग देकर size हटा देती है:
+
+```text
+  cosine(a, b) = a . b / (length of a x length of b)
+               = 14 / (3.74 x 4.47) = 14 / 16.73 = 0.84
+```
+
+Cosine -1 (उल्टी दिशाएँ) से 0 (बे-मेल) होते हुए 1 (एक ही दिशा) तक जाती है। 0.84 का मतलब है "काफ़ी मिलते-जुलते"। Embedding search और कई recommendation systems इसी तरह "similar" नापते हैं। मोटा नियम: जब सिर्फ़ दिशा मायने रखे (text embeddings, पसंद की profiles) तब cosine use करो; कच्चा dot product तब use करो जब size का भी मतलब हो, जैसे ज़्यादा खर्च करने वाले का score ज़्यादा होना चाहिए।
 
 ### Matrices जो transform करते हैं
 
-किसी vector को matrix से गुणा करने से वो transform होता है: घूमता है, खिंचता है या features मिल जाते हैं। Neural network की एक layer एक matrix multiplication होती है, जिसके बाद एक simple non-linear function आता है।
+**Matrix** numbers की एक table है। किसी matrix को vector से गुणा करने पर एक नया vector मिलता है, और नतीजे का हर entry **एक row का उस vector के साथ dot product** है। यहाँ दो applicants (rows) तीन weights से मिलते हैं:
 
-**Shapes मेल खानी चाहिए।** 100 rows और 20 columns वाला matrix, 20 weights के vector से गुणा होकर 100 predictions देता है:
+```text
+  X = | 1  2  0 |      w = (2, 1, 4)
+      | 3  0  1 |
+
+  row 1: 1*2 + 2*1 + 0*4 = 4
+  row 2: 3*2 + 0*1 + 1*4 = 10
+  X times w = (4, 10)   one prediction per applicant
+```
+
+Linear model बस इतना ही करता है: हर row का एक dot product। Neural network की एक layer यही multiplication है, जिसके बाद एक simple non-linear function आता है, और layers को एक-पर-एक रखने से network features को ऐसे मोड़ और मिला पाता है जैसा एक matrix नहीं कर सकता।
+
+**Shapes मेल खानी चाहिए।** Matrix के columns की संख्या vector की लंबाई के बराबर होनी चाहिए। 100 rows और 20 columns वाला matrix, 20 weights के vector से गुणा होकर 100 predictions देता है:
 
 ```text
    data X            weights w        predictions
@@ -89,13 +118,34 @@ Calculus -> Probability | हम कितने sure हैं? Outputs, base r
        these must be equal
 ```
 
-Code में ज़्यादातर matrix bugs shape mismatch होते हैं। Shapes print करो।
+Code में ज़्यादातर matrix bugs shape mismatch होते हैं। और कुछ print करने से पहले shapes print करो।
 
 ### Derivatives और gradients
 
-**Derivative** बताता है कि एक input थोड़ा बदलने पर output कितना बदलता है। कई inputs हों, तो **gradient** उन सब derivatives को एक vector में इकट्ठा कर देता है जो ऊपर की तरफ़ इशारा करता है।
+**Derivative** बताता है कि एक input थोड़ा बदलने पर output कितना बदलता है। उसका sign दिशा बताता है: positive का मतलब है "इस input को बढ़ाने से output बढ़ता है"। कई inputs हों, तो **gradient** उन सब derivatives को एक vector में इकट्ठा कर देता है जो ऊपर की तरफ़ इशारा करता है, उस तरफ़ जिसमें output सबसे तेज़ी से बढ़ता है।
 
-**Gradient descent** model को **loss**, यानी error की माप, पर छोटे-छोटे कदम नीचे की ओर रखकर, बार-बार तब तक train करता है जब तक वो सुधरना बंद न कर दे:
+**Loss** एक अकेला number है जो नापता है कि model कितना गलत है। **Gradient descent** model को gradient की उल्टी दिशा में, यानी loss पर नीचे की ओर, बार-बार कदम रखकर train करता है:
+
+```text
+  new weight = old weight - learning rate x gradient
+```
+
+**हाथ से एक step।** एक ऐसा model लो जिसमें एक weight w है और जो `w x x` predict करता है। एक training example में x = 2 है और सही जवाब y = 6, तो सबसे अच्छा weight 3 है। Loss के लिए squared error use करो:
+
+```text
+  loss       = (w*x - y)^2
+  derivative = 2 x (w*x - y) x x        (the chain rule, see below)
+
+  start: w = 1      prediction 2,   error -4,   loss 16,   derivative -16
+  step:  w = 1 - 0.05 x (-16) = 1.8
+         prediction 3.6, error -2.4, loss 5.76, derivative -9.6
+  step:  w = 1.8 - 0.05 x (-9.6) = 2.28
+         prediction 4.56, error -1.44, loss 2.07
+```
+
+Derivative negative था, जिसका मतलब है "w बढ़ाने से loss घटता है", इसलिए step ने w बढ़ाया। Loss 16 से 5.76 और फिर 2.07 तक गिरा। हर step पिछले से छोटा है क्योंकि नीचे के पास slope सपाट हो जाता है।
+
+**Learning rate** (यहाँ 0.05) कदम का size है। इसकी जगह 0.3 try करो: w = 1 से step सीधा w = 5.8 पर पहुँच जाता है, error +5.6 हो जाता है और loss बढ़कर 31.36 हो जाता है। Step तली को लाँघकर दूसरी तरफ़ ऊपर जा गिरा; इसे दोहराओ तो loss बढ़ता ही जाता है।
 
 ```text
    loss
@@ -108,45 +158,82 @@ Code में ज़्यादातर matrix bugs shape mismatch होत�
           small, steady steps
 ```
 
-**Learning rate** कदम का size है। बहुत बड़ा हो तो training इधर-उधर उछलती है या फट जाती है; बहुत छोटा हो तो रेंगती है। Loss curve देखो और adjust करो।
+**Mini-batches।** असली datasets में millions rows होती हैं, इसलिए हर step के लिए सबका exact gradient निकालना धीमा है। इसकी जगह हर step rows के एक छोटे random **mini-batch** से चलता है, जैसे 32 या 256 rows। इसे **stochastic gradient descent** (SGD) कहते हैं। हर mini-batch थोड़ा अलग gradient देता है, इसलिए loss curve नीचे की ओर जाते हुए भी step-दर-step हिलती रहती है। शोर वाली curve normal है; trend को कई steps पर परखो, किसी एक उछाल पर नहीं। Batch size हर training framework में एक setting होती है।
 
 ### Chain rule और backpropagation
 
-Neural networks कई functions को एक-पर-एक रखते हैं। **Chain rule** बताता है कि बीच की सारी layers से होते हुए आखिरी error शुरुआती weights पर कैसे निर्भर करता है। **Backpropagation** chain rule को कुशलता से लगाना है, जिससे बड़े networks को train करना संभव होता है।
+Neural networks कई functions को एक-पर-एक रखते हैं: एक layer का output अगली layer का input होता है। **Chain rule** कहता है कि किसी chain का derivative उसकी कड़ियों के derivatives का गुणनफल है। ये आप ऊपर use कर चुके हो: loss (error)^2 है, error `w*x - y` है, इसलिए derivative है 2 x error (बाहर की कड़ी) गुणा x (अंदर की कड़ी)।
 
-### Probability
+**Backpropagation** chain rule को loss से पीछे की ओर हर layer में लगाता है, और हर बीच का नतीजा दोबारा निकालने की जगह उसे फिर से use करता है। यही दोबारा use करना millions या billions weights वाले networks को train करना संभव बनाता है। PyTorch जैसे frameworks ये आपके लिए कर देते हैं, पर ये जानना कि ये "बस chain rule" है, vanishing gradients समझने में मदद करता है: कई छोटे derivatives को गुणा करो तो गुणनफल शून्य की ओर सिकुड़ जाता है, और शुरुआती layers मुश्किल से ही कुछ सीख पाती हैं।
+
+### Probability: scores से फ़ैसलों तक
 
 - **Probability distribution** बताता है कि हर value कितनी likely है।
 - **Expected value** लंबे समय का औसत है।
-- **Conditional probability**, जैसे "income ₹25,000 से कम होने पर default की probability", classification का दिल है।
-- **Bayes' rule** सबूत के साथ अपनी मान्यताएँ update करता है, और समझाता है कि सही tests के साथ भी दुर्लभ घटनाएँ बहुत सारे false alarms क्यों देती हैं।
+- **Conditional probability**, जैसे "EMI के income के आधे से ऊपर होने पर default की probability", classification का दिल है।
+- **Bayes' rule** सबूत के साथ अपनी मान्यताएँ update करता है। ये समझाता है कि सही tests के साथ भी दुर्लभ घटनाएँ बहुत सारे false alarms क्यों देती हैं।
 
-### Scaling
+**Sigmoid।** Linear model एक ऐसा score देता है जो कोई भी number हो सकता है। **Sigmoid** function उसे 0 और 1 के बीच की probability में दबा देता है:
 
-अगर एक feature 400 तक जाता है और दूसरा 1 से नीचे रहता है, तो gradient descent टेढ़ा-मेढ़ा चलता है और धीमी या अस्थिर training करता है। Features को **standardise** करना, ताकि हर एक की range मिलती-जुलती हो, कई models को तेज़ और बेहतर train होने में मदद करता है।
+```text
+  sigmoid(score) = 1 / (1 + e^(-score))
 
-| Feature | कच्ची range | Standardise करने के बाद |
+  sigmoid(-2) = 0.12      sigmoid(0) = 0.50      sigmoid(2) = 0.88
+```
+
+0 score का मतलब 50-50 है। बड़े positive scores 1 के पास पहुँचते हैं; बड़े negative scores 0 के पास। Linear score के साथ sigmoid मिलकर **logistic regression** बनता है, जो हाँ-या-ना वाले सवालों, जैसे "क्या ये loan default होगा?", का standard पहला model है। दो से ज़्यादा classes हों तो **softmax** यही काम करता है: वो scores की list को ऐसी probabilities में बदलता है जिनका जोड़ 1 होता है।
+
+**Log loss।** Squared error prices जैसे numbers के लिए ठीक है। Probabilities के लिए models **log loss** (जिसे **cross-entropy** भी कहते हैं) पर train होते हैं। एक example के लिए loss है: जो असल में हुआ, उसे model ने जो probability दी थी, उसका natural log, minus के साथ:
+
+| Model की default की probability | असल में क्या हुआ | Log loss |
 | --- | --- | --- |
-| Income में EMI का हिस्सा | 0.05 से 0.9 | लगभग -2 से +2 |
-| पिछले साल छूटी payments | 0 से 12 | लगभग -2 से +2 |
-| मौजूदा नौकरी में महीने | 1 से 400 | लगभग -2 से +2 |
+| 0.9 | Default हुआ | 0.11 (पक्का और सही: छोटी सज़ा) |
+| 0.5 | Default हुआ | 0.69 (अनिश्चित: मध्यम सज़ा) |
+| 0.1 | Default हुआ | 2.30 (पक्का और गलत: बड़ी सज़ा) |
+| 0.01 | Default हुआ | 4.61 (बहुत पक्का और गलत: भारी सज़ा) |
+
+Log loss पक्के गलत जवाबों को अनिश्चित जवाबों से कहीं ज़्यादा सज़ा देता है। इससे model ईमानदार probabilities देने की तरफ़ धकेला जाता है, सिर्फ़ 0.5 की सही तरफ़ रहने की तरफ़ नहीं।
+
+### Features को scale करना
+
+किसी feature का **mean** उसकी औसत value है। **Standard deviation** नापता है कि values आमतौर पर mean से कितनी दूर बैठती हैं: values पास-पास हों तो छोटा, फैली हों तो बड़ा। **Standardising** हर value को "mean से कितने standard deviations दूर" में बदल देती है:
+
+```text
+  standardised value = (value - mean) / standard deviation
+```
+
+मान लो, समझाने के लिए, मौजूदा नौकरी में महीनों का mean 60 है और standard deviation 50। तब 30 महीने बनते हैं (30 - 60) / 50 = -0.6, और 400 महीने बनते हैं (400 - 60) / 50 = 6.8।
+
+ये क्यों मायने रखता है: अगर एक feature 400 तक जाता है और दूसरा 1 से नीचे रहता है, तो loss की surface एक लंबी, तंग घाटी बन जाती है। एक weight को छोटे कदम चाहिए और दूसरे को बड़े, इसलिए कोई एक learning rate दोनों के लिए ठीक नहीं बैठता और gradient descent टेढ़ा-मेढ़ा चलता है। Standardise करने के बाद हर feature का mean 0 और standard deviation 1 होता है, और एक learning rate सबके लिए चल जाता है।
+
+| Feature | कच्ची range (समझाने के लिए) | Standardise करने के बाद |
+| --- | --- | --- |
+| Income में EMI का हिस्सा | 0.05 से 0.9 | लगभग -2 से +2, values काफ़ी बराबर फैली हुई |
+| पिछले साल छूटी payments | 0 से 12, ज़्यादातर लोग 0 पर | ज़्यादातर -0.4 के पास, कुछ +5 से ऊपर (skewed) |
+| मौजूदा नौकरी में महीने | 1 से 400 | ज़्यादातर -1 और +2 के बीच, लंबे tenure वाले कुछ लोग +7 के पास |
+
+Standardising हर value को -2 से +2 में नहीं दबाती। Skewed features, जिनमें ज़्यादातर values एक सिरे पर बैठती हैं और कुछ बहुत दूर, अपनी लंबी पूँछ रखती हैं। उनके लिए standardise करने से पहले log transform अक्सर मदद करता है। Random forests जैसे tree models को scaling की बिल्कुल ज़रूरत नहीं; gradient-based models (linear और logistic regression, neural networks) और distance-based models (k-nearest neighbours) को होती है।
 
 ## एक example से समझो
 
-Hyderabad की एक fintech एक simple model से monthly EMI default risk predict करती है:
+Hyderabad की एक fintech logistic regression से monthly EMI default risk predict करती है:
 
 ```text
 score = w1 x (EMI / income) + w2 x (missed payments last year)
       + w3 x (months at current job) + b
+
+probability of default = sigmoid(score)
 ```
 
-**Vectors और weights।** हर applicant तीन features का एक vector है। Weights w1, w2, w3 और b मिलकर model बनाते हैं।
+**Vectors और weights।** हर applicant तीन standardised features का एक vector है। Weights w1, w2, w3 और b मिलकर model बनाते हैं। Applicants के पूरे batch के लिए scores एक ही matrix-vector product हैं: data matrix गुणा weight vector, जमा b।
 
-**Training।** वो random weights से शुरू करता है, 50,000 पुराने loans के लिए predict करता है, loss नापता है (predictions असल में जो हुआ उससे कितनी दूर हैं), gradient निकालता है (हर weight के साथ loss कैसे बदलता है), और हर weight को नीचे की ओर थोड़ा खिसकाता है। कुछ सौ steps के बाद loss गिरना बंद हो जाता है।
+**Training।** वो छोटे random weights से शुरू करता है। पुराने loans के हर mini-batch के लिए वो probabilities predict करता है, असल में जो हुआ उसके मुक़ाबले log loss नापता है, backpropagation से हर weight के लिए loss का gradient निकालता है, और हर weight को नीचे की ओर खिसकाता है। Data पर कुछ passes के बाद loss गिरना बंद हो जाता है।
 
-**पहली problem: scale।** शुरू में training अस्थिर थी: loss इधर-उधर उछल रहा था। "Months at job" 400 तक जाता था, जबकि EMI ratio 1 से नीचे था, इसलिए एक weight को बहुत छोटे कदम चाहिए थे और दूसरे को बड़े। तीनों features को standardise करने से ये ठीक हो गया।
+**पहली problem: scale।** शुरू में team ने standardise करना छोड़ दिया था, और loss इधर-उधर उछलता था और कभी-कभी बढ़ जाता था। "Months at job" 400 तक जाता था जबकि EMI ratio 1 से नीचे रहता था, इसलिए w3 का gradient बहुत बड़ा था और w1 का बहुत छोटा। Learning rate घटाने से उछलना रुका, पर w1 रेंगने लगा। तीनों features को standardise करने से दोनों problems ठीक हो गईं। एक gotcha: mean और standard deviation **सिर्फ़ training data** से आने चाहिए, फिर validation data और नए applicants के लिए बिना बदले दोबारा use होने चाहिए। उन्हें पूरे data पर निकालने से test set की जानकारी training में लीक हो जाती है।
 
-**दूसरा सबक: base rates।** मान लो 2% applicants default करते हैं, model 90% defaulters पकड़ता है, और 10% अच्छे applicants को गलती से flag करता है। 1,000 applicants में:
+**Output पढ़ना।** किसी एक applicant के लिए मान लो trained model -1.5 का score देता है। तब sigmoid(-1.5) = 0.18, यानी default की 18% chance। न "safe", न "risky": एक probability। Bank एक **threshold** चुनता है, जैसे "0.1 से ऊपर वाले हर किसी को review के लिए flag करो", और threshold तय करता है कि कितने applicants flag होंगे।
+
+**दूसरा सबक: base rates।** मान लो 2% applicants default करते हैं और चुने हुए threshold पर model 90% defaulters पकड़ता है और 10% अच्छे applicants को गलती से flag करता है। 1,000 applicants में:
 
 | | Default करेंगे | Default नहीं करेंगे | कुल |
 | --- | --- | --- | --- |
@@ -154,23 +241,27 @@ score = w1 x (EMI / income) + w2 x (missed payments last year)
 | Model से flag हुए | 18 (20 का 90%) | 98 (980 का 10%) | 116 |
 | Flag नहीं हुए | 2 | 882 | 884 |
 
-Flag हुए 116 applicants में से सिर्फ़ 18, लगभग छह में से एक, असल में default करेंगे। ज़्यादातर flags झूठे alarms हैं, बस इसलिए कि अच्छे applicants कहीं ज़्यादा आम हैं। इसीलिए bank score को **review की प्राथमिकता तय करने** के लिए use करता है, अपने-आप reject करने के लिए नहीं।
+Flag हुए 116 applicants में से सिर्फ़ 18, लगभग छह में से एक, असल में default करेंगे। ज़्यादातर flags झूठे alarms हैं, बस इसलिए कि अच्छे applicants कहीं ज़्यादा आम हैं। ये table में Bayes' rule है: असली flags का हिस्सा base rate पर निर्भर करता है, सिर्फ़ इस पर नहीं कि model कितना सटीक है। इसीलिए bank score को **review की प्राथमिकता तय करने** के लिए use करता है, अपने-आप reject करने के लिए नहीं। Threshold ऊपर करने से false alarms घटेंगे पर ज़्यादा defaulters भी छूटेंगे; सही trade-off इस पर निर्भर करता है कि हर तरह की गलती business को कितनी महँगी पड़ती है।
 
 ## आम गलतियाँ
 
-- **पहले सारी maths में महारत पाने की कोशिश करना।** पहले समझ बनाओ, फिर ज़रूरत के हिसाब से गहरे जाओ।
-- **Shapes को नज़रअंदाज़ करना।** ज़्यादातर matrix bugs shape mismatches होते हैं; shapes print करो।
-- **Learning rate का अंदाज़ा लगाना।** Loss curve देखो और adjust करो।
-- **Unscaled features।** Gradient-based models के लिए standardise करो।
-- **Base rates को नज़रअंदाज़ करना।** दुर्लभ घटनाएँ और अधूरे models मिलकर बहुत सारे false alarms देते हैं।
-- **Probability को पक्की बात समझना।** 0.8 score का मतलब likely है, पक्का नहीं।
+- **पहले सारी maths में महारत पाने की कोशिश करना।** हर idea के लिए समझ और एक worked calculation सीखो, फिर जब किसी problem को ज़रूरत हो तब गहरे जाओ।
+- **Shapes को नज़रअंदाज़ करना।** ज़्यादातर matrix bugs shape mismatches होते हैं। कुछ भी debug करने से पहले `X.shape` और `w.shape` print करो।
+- **Gradient के साथ चलना, उसके खिलाफ़ नहीं।** Gradient ऊपर की तरफ़ इशारा करता है। जहाँ minus होना चाहिए वहाँ plus लगा दो तो हर step पर loss बढ़ता है।
+- **Learning rate का अंदाज़ा लगाना।** दस-दस गुना दूर कुछ values try करो (जैसे 0.1, 0.01, 0.001), loss curves plot करो और वो रखो जो सबसे तेज़ चले और smoothly गिरे।
+- **शोर वाली loss curve देखकर घबराना।** Mini-batches में loss हिलता रहता है। तब चिंता करो जब trend ऊपर जाए या सपाट रहे, तब नहीं जब कोई एक step उछल जाए।
+- **Scaler को पूरे data पर fit करना।** Mean और standard deviation सिर्फ़ training set पर निकालो, फिर बाकी सब पर वही लगाओ।
+- **Similarity के लिए कच्चे dot products use करना।** लंबे vectors सिर्फ़ लंबे होने की वजह से जीत जाते हैं। जब तक size सच में मायने न रखे, cosine similarity use करो।
+- **Base rates को नज़रअंदाज़ करना।** दुर्लभ घटनाएँ और अधूरे models मिलकर बहुत सारे false alarms देते हैं। हमेशा पूछो कि flags का कितना हिस्सा असली है।
+- **Probability को पक्की बात समझना।** 0.8 score का मतलब likely है, पक्का नहीं। अगर model अच्छी तरह calibrated है तो ऐसे पाँच में से एक case को फिर भी दूसरी तरफ़ जाना चाहिए।
 
 ## Practice करो
 
 3Blue1Brown की Essence of Linear Algebra के पहले chapters नीचे के link से देखो, और Essence of Calculus भी; Mathematics for Machine Learning को reference की तरह रखो।
 
-1. **Similarity।** Python में NumPy से तीन customer vectors का dot product और cosine similarity निकालो और बताओ कि कौन-से दो सबसे ज़्यादा मिलते-जुलते हैं।
-2. **Gradient descent।** 20 points पर सीधी line fit के लिए gradient descent हाथ से implement करो, और तीन learning rates के लिए steps पर loss का plot बनाओ।
-3. **Bayes।** ऐसी बीमारी के लिए base-rate table दोबारा बनाओ जो 1,000 में से 1 को होती है, और test दोनों तरफ़ 95% सही है।
+1. **Similarity।** Python में NumPy से तीन customer vectors का dot product, लंबाइयाँ और cosine similarity निकालो। बताओ कि कौन-से दो सबसे ज़्यादा मिलते-जुलते हैं, और क्या कच्चा dot product इससे सहमत है।
+2. **Gradient descent।** ऊपर का एक-weight वाला example चार steps के लिए learning rates 0.05, 0.2 और 0.3 के साथ दोबारा करो। Calculate करने से पहले अंदाज़ा लगाओ कि कौन-सा लाँघ जाएगा। फिर 20 points पर सीधी line fit के लिए gradient descent implement करो, और तीन learning rates के लिए steps पर loss का plot बनाओ।
+3. **Sigmoid और log loss।** Scores -3, -1, 0, 1 और 3 का sigmoid निकालो। एक ऐसे applicant के लिए जिसने default किया था, log loss निकालो जब model ने 0.3 कहा और जब 0.7 कहा।
+4. **Bayes।** ऐसी बीमारी के लिए base-rate table दोबारा बनाओ जो 1,000 में से 1 को होती है, और test दोनों तरफ़ 95% सही है। positive tests का कितना हिस्सा असली है? (Hint: 100,000 लोग लो।)
 
-**आपका काम पूरा जब:** आप sketch से gradient descent और learning rate का असर समझा सको, और बता सको कि दुर्लभ स्थिति में ज़्यादातर false positives क्यों आते हैं।
+**आपका काम तब पूरा है जब आप** हाथ से एक gradient-descent step कर सको, sketch बनाकर learning rate का असर समझा सको, sigmoid से score को probability में बदल सको, और बता सको कि कोई दुर्लभ स्थिति ज़्यादातर false positives क्यों देती है।

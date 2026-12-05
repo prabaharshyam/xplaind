@@ -1,0 +1,260 @@
+---
+id: long-running-agent-harnesses
+lang: hi
+title: "Long-running agents के लिए harnesses"
+outcome: "ऐसा harness design करोगे जो agent को घंटों चलाए: planner, generator, tuned evaluator, feature list, progress file, context resets, crash से बचने वाले checkpoints, sub-agents, parallel sessions, hard budgets, सुरक्षित unattended runs और इंसान से पूछने के साफ़ points।"
+answer: "Long-running agent harness काम को छोटे verified टुकड़ों में बाँटता है, state को files और git में रखता है, sessions के बीच context reset करता है, और crash के बाद budget के अंदर दोबारा शुरू होता है।"
+why_it_matters: "Agents अब ऐसे काम करने लगे हैं जो घंटों चलते हैं: एक app बनाना, migration, बड़ा refactor। हर session खाली context से शुरू होता है, इसलिए files, checks और checkpoints के बिना agent सब भूल जाता है, जल्दी रुक जाता है या काम पूरा होने का झूठा दावा करता है। Serious coding agents इसी design पर बने हैं।"
+flashcards:
+  - q: "Long-running agent की core problem क्या है?"
+    a: "वो अलग-अलग sessions में काम करता है, और हर नया session पिछले sessions की कोई याद लेकर नहीं आता। जो कुछ files या git में नहीं लिखा, वो खो जाता है।"
+  - q: "Initializer agent क्या करता है?"
+    a: "वो शुरू में एक बार चलता है: project set up करता है, एक start script, progress file, feature list और पहला git commit बनाता है, ताकि आगे के sessions के पास साफ़ शुरुआती point हो।"
+  - q: "Feature list को JSON में, passes field के साथ क्यों रखते हैं?"
+    a: "हर feature एक record है जिसे agent सिर्फ़ failing से passing में पलट सकता है। Anthropic ने पाया कि model JSON में entries को Markdown के मुक़ाबले कम rewrite या delete करता है।"
+  - q: "Planner, generator और evaluator क्या करते हैं?"
+    a: "Planner एक छोटे prompt को पूरी spec में बदलता है। Generator एक बार में एक टुकड़ा बनाता है। Evaluator चलते हुए result को test करता है और bar से नीचे के काम को fail करता है।"
+  - q: "Compaction और context reset में क्या फ़र्क़ है?"
+    a: "Compaction history का summary वहीं बना देता है और वही session चलता रहता है। Reset session को खत्म करता है और लिखे हुए handoff से एक नया agent शुरू करता है।"
+  - q: "Agent के लिए durable execution क्या है?"
+    a: "हर पूरे हुए step के बाद state save करना, ताकि crash के बाद run शुरू से शुरू होने की जगह आख़िरी saved step से आगे बढ़े।"
+  - q: "कैसे जाँचते हो कि evaluator agent काफ़ी सख़्त है?"
+    a: "उसे ऐसे features दो जो तुम्हें पता है कि टूटे हैं और गिनो कि वो कितनों को fail करता है। उसके वो logs पढ़ो जहाँ उसका फ़ैसला तुम्हारे फ़ैसले से अलग था, फिर उसके criteria और examples कसो।"
+  - q: "Long run कब रुककर इंसान से पूछे?"
+    a: "जब budget खत्म हो जाए, वही check बार-बार fail हो, किसी फ़ैसले के लिए इंसान चाहिए, या किसी action के लिए secret या risky permission चाहिए।"
+exercise:
+  title: "एक overnight run की planning"
+  setup: "कोच्चि की एक agency चाहती है कि एक agent रात भर में एक homestay के लिए छोटी booking site बनाए: rooms, dates, booking form, admin page और email confirmations। पिछली बार उन्होंने एक session को एक ही लंबा prompt दिया था। सुबह तक agent दो घंटे बाद रुक गया था, कह चुका था कि site पूरी है, और booking form कुछ भी save नहीं करता था।"
+  questions:
+    - q: "पहला coding session शुरू होने से पहले क्या मौजूद होना चाहिए?"
+      a: "एक spec और JSON feature list जिसमें हर feature failing marked हो, एक start script, एक progress file और पहला git commit।"
+    - q: "हर session की शुरुआत कैसे होनी चाहिए?"
+      a: "Progress file और git log पढ़ो, अगला failing feature चुनो, app चलाओ और कुछ बनाने से पहले एक quick end-to-end test चलाओ।"
+    - q: "Agent को site पूरी कहने से क्या रोकता है, और कैसे पता चले कि वो check काम करता है?"
+      a: "एक अलग evaluator जो चलती हुई site पर click करके देखे, और एक rule कि feature अपने check के बाद ही pass हो। Evaluator को पहले उन features पर test करो जो तुमने जान-बूझकर तोड़े हैं।"
+    - q: "Run को कब रुककर team का इंतज़ार करना चाहिए?"
+      a: "Run या feature का budget खत्म होने पर, वही feature अपने check में कई बार fail होने पर, या असली email key या payment account की ज़रूरत पड़ने पर।"
+ask:
+  - "Agent sessions के बीच progress कैसे याद रखता है?"
+  - "Context को compact करने की जगह reset कब करना चाहिए?"
+  - "Long agent run को crash के बाद दोबारा शुरू होने लायक कैसे बनाऊँ?"
+explain_in_interview:
+  answer: "Long-running agents का harness agent को घंटों काम करने देता है, भले ही हर नया session बिना किसी याद के शुरू होता हो। वो काम को छोटे टुकड़ों में बाँटता है, state को model के बाहर feature list, progress file और git में रखता है, और आगे बढ़ने से पहले हर टुकड़े को check करता है। हर session notes पढ़ता है, एक failing feature बनाता है, उसे test करता है और commit करता है। जैसे, Anthropic के design में एक initializer agent project और JSON feature list set up करता है, फिर एक coding agent हर session में एक feature पर काम करता है। सीमा ये है कि अपना ही काम check करने वाला agent ज़रूरत से ज़्यादा उदार होता है, इसलिए एक अलग, शक्की evaluator मदद करता है, और उस evaluator को भी ऐसे काम पर test करना पड़ता है जो तुम्हें पता है कि टूटा हुआ है।"
+  follow_up: "क्या long-running agent को sessions के बीच अपना context reset करना चाहिए या compact?"
+  follow_up_answer: "ये model पर निर्भर करता है। Anthropic के tests में Claude Sonnet 4.5 में context anxiety दिखी, यानी limit के पास आने पर वो जल्दी काम समेटने लगता था, इसलिए harness ने sessions के बीच context reset किया। Claude Opus 4.5 के साथ ये बर्ताव काफ़ी हद तक चला गया और resets हटा दिए गए। तुम्हारे model को क्या चाहिए, ये खुद test करो।"
+translated_on: 2026-12-05
+---
+
+## ये क्या है
+
+कुछ agent tasks मिनटों में हो जाते हैं। कुछ घंटों लेते हैं: एक छोटा app बनाना, codebase migrate करना, bugs की लंबी list निपटाना। कोई भी एक context window घंटों का काम नहीं सँभाल सकती। इसलिए long-running agent **sessions** में काम करता है, और हर नया session पिछले की कोई याद लेकर नहीं आता।
+
+Long-running agents का harness इसी problem को हल करता है। वो काम को छोटे टुकड़ों में बाँटता है, state को model के बाहर files और git में रखता है, आगे बढ़ने से पहले हर टुकड़े को check करता है, और जानता है कि कब रुकना है। Harness engineering वाले lesson में आम हिस्से आ चुके हैं। इस lesson में वो आता है जो तब बदलता है जब run पूरी रात चलता है: sessions के बीच handoffs, ऐसा evaluator जिस पर भरोसा हो सके, crash से recovery, hard spending caps, parallel काम और बिना देखरेख के चलना।
+
+Anthropic की दो engineering posts इस design को बताती हैं, और ये lesson दोनों पर आधारित है।
+
+- **"Effective harnesses for long-running agents"** (Justin Young, नवंबर 2025) में दो तरह के agent हैं। एक initializer agent project को एक बार set up करता है। फिर एक coding agent हर session में एक feature पर काम करता है और अगले के लिए साफ़ notes छोड़ता है। दोनों में फ़र्क़ सिर्फ़ उनके पहले prompt का है; tools और harness वही रहते हैं।
+- **"Harness design for long-running application development"** (Prithvi Rajasekaran, मार्च 2026) में तीन roles हैं। Planner spec लिखता है, generator उसे बनाता है, और एक अलग evaluator चलते हुए app को test करता है।
+
+```flow
+title: एक लंबा run, हर session में एक feature
+Short prompt -> Planner | spec और JSON feature list लिखता है
+Planner -> Initializer | start script, progress file, पहला commit
+Initializer -> नया session progress और git log पढ़ता है
+नया session progress और git log पढ़ता है -> Generator अगला failing feature बनाता है
+Generator अगला failing feature बनाता है -> Evaluator चलता हुआ app test करता है
+Evaluator चलता हुआ app test करता है -> Feature पास हुआ?
+Feature पास हुआ? -[हाँ]-> Commit करो, passing marked करो, progress update करो
+Feature पास हुआ? -[नहीं]-> Generator अगला failing feature बनाता है
+Commit करो, passing marked करो, progress update करो -> Budget बचा है और features failing हैं?
+Budget बचा है और features failing हैं? -[हाँ]-> नया session progress और git log पढ़ता है
+Budget बचा है और features failing हैं? -[नहीं]-> रुको और इंसान को report करो
+```
+
+## ये काम कैसे करता है
+
+### Initializer और feature list
+
+पहला session अलग होता है। Anthropic के design में वो environment set up करता है: app चलाने वाली एक script (`init.sh`), एक progress log और पहला git commit। वो feature list भी JSON में लिखता है। Post के उदाहरण में, जो एक chat app का clone था, list में 200 से ज़्यादा features थे। हर feature में एक description, उसे test करने के steps और एक `passes` field होती है, और हर feature failing से शुरू होता है।
+
+आगे के sessions सिर्फ़ `passes` बदल सकते हैं। Coding prompt साफ़ कहता है कि tests हटाना या edit करना मंज़ूर नहीं है, और post ने पाया कि model Markdown के मुक़ाबले JSON को कम rewrite करता है। ये list दो गड़बड़ियाँ रोकती है: project को बहुत जल्दी पूरा घोषित कर देना, और ये भूल जाना कि क्या बचा है।
+
+```json
+{
+  "id": "split-bill-03",
+  "category": "functional",
+  "description": "A user can split a bill equally among flatmates",
+  "steps": ["Open a group", "Add a bill of ₹1,200", "Choose split equally", "Each of 3 members owes ₹400"],
+  "passes": false
+}
+```
+
+### हर session की शुरुआत कैसे होती है
+
+Coding agent code लिखने से पहले अपना रास्ता समझता है। वो working folder देखता है, git log और progress file पढ़ता है, सबसे ज़्यादा priority वाला failing feature चुनता है, start script से app चलाता है, और एक बुनियादी end-to-end test चलाता है। ये आख़िरी step पिछले session की छोड़ी हुई किसी भी टूट-फूट को नए काम के ऊपर ढेर होने से पहले पकड़ लेता है। फिर हर session एक feature बनाता है और एक commit पर खत्म होता है जिसके message में लिखा हो कि क्या बदला, साथ में update की हुई progress file। Git ही याददाश्त है और undo button भी: `git revert` आख़िरी चलते हुए state पर लौटा देता है।
+
+### Planner, generator, evaluator
+
+दूसरी post roles जोड़ती है। Planner कुछ वाक्यों के prompt को पूरी product spec में फैलाता है, जो scope में महत्वाकांक्षी हो पर technical details में हल्की, ताकि शुरुआती गलती आगे न फैले। Generator छोटे rounds में बनाता है। Evaluator browser automation (Playwright MCP server) से चलते हुए app पर वैसे click करता है जैसे कोई user करता, और काम को hard thresholds वाले criteria पर grade करता है। अगर कोई भी एक criterion अपने bar से नीचे गिरे, तो round fail हो जाता है, और generator को detailed feedback मिलता है। हर round से पहले दोनों लिखकर तय करते हैं कि क्या बनेगा और उसे कैसे check किया जाएगा (एक "sprint contract")।
+
+अलग evaluator क्यों? अपना ही काम check करने वाला agent ज़रूरत से ज़्यादा उदार होता है, और post ने पाया कि अलग evaluator को शक्की बनाना ज़्यादा आसान है। पर author साफ़ कहते हैं कि out of the box model एक कमज़ोर tester था: उसे असली problems मिलीं, फिर उसने खुद को समझाकर काम approve कर दिया, और सिर्फ़ ऊपरी सतह test की। ज़रूरत से ज़्यादा उदार evaluator इन harnesses के fail होने का मुख्य तरीक़ा है, क्योंकि जो भी feature वो गलती से पास कर दे, उसे दोबारा कोई नहीं देखता।
+
+### Evaluator को tune करना
+
+Evaluator पर भरोसा करने से पहले उसे test करो। एक practical loop, post और standard practice से:
+
+1. **Criteria hard thresholds के साथ लिखो, एक overall score नहीं।** Post ने पूरे apps को product depth, functionality, visual design और code quality पर grade किया, हर एक का अपना bar। जैसे, एक criterion यूँ पढ़ा जा सकता है: "Functionality: feature की `steps` list का हर step चलते हुए app में काम करता है। Score 1 से 5। 4 से नीचे होने पर round fail।"
+2. **Examples से calibrate करो।** Design के काम के लिए author ने evaluator को detailed score breakdowns वाले few-shot examples दिए, जिससे उसका फ़ैसला author के फ़ैसले के क़रीब आया और rounds के बीच drift घटा।
+3. **उसके logs पढ़ो और असहमतियाँ ढूँढो।** Author ने evaluator के logs पढ़े, ऐसे मामले पाए जहाँ उसका फ़ैसला उनके अपने फ़ैसले से अलग था, और prompt बदला। इसमें कई rounds लगे। अगर वो "bug पाकर भी approve कर देता है", तो एक rule जोड़ो: किसी required step में कोई भी bug मतलब fail।
+4. **उसे ऐसे काम पर test करो जो तुम्हें पता है कि टूटा है।** कुछ features जान-बूझकर तोड़ो: एक form जो save नहीं करता, एक total जो एक रुपया गलत है, एक button जो mobile width पर dead है। एक शुरुआती rule के तौर पर (ये एक choice है, कोई published number नहीं), जब तक evaluator हर planted bug को fail और सही features को pass न करे, overnight run शुरू मत करो। जब भी उसका prompt या model बदले, ये set दोबारा चलाओ।
+5. **उससे सबूत दिखवाओ।** पूछो कि उसने कौन-से steps पर click किया और हर criterion के लिए क्या देखा। बिना सबूत का फ़ैसला अंदाज़ा है।
+
+उसके blind spots जानो। पहली post में browser tool native alert pop-ups नहीं देख पाता था, इसलिए उन्हें इस्तेमाल करने वाले features में ज़्यादा bugs निकले। Unit tests और linter को दूसरे check के तौर पर रखो।
+
+### Context resets बनाम compaction
+
+| | Compaction | Context reset |
+|---|---|---|
+| क्या आगे जाता है | History का एक summary | लिखा हुआ handoff: feature list, progress file, git |
+| ताक़त | Continuity बनी रहती है | सच में साफ़ slate |
+| कमज़ोरी | Summaries में details छूट सकती हैं | अच्छी handoff files के बिना बेकार |
+| कब इस्तेमाल करो | Task लगभग पूरा हो, या model अच्छे से सँभाल रहा हो | Long runs, या model अपनी limit के पास जल्दबाज़ी करे |
+
+दूसरी post **context anxiety** बताती है: model जब महसूस करता है कि context limit पास है, तो जल्दी काम समेटने लगता है। Claude Sonnet 4.5 में ये इतनी ज़्यादा दिखी कि अकेला compaction काफ़ी नहीं था, इसलिए harness ने sessions के बीच context reset किया। Claude Opus 4.5 के साथ ये बर्ताव काफ़ी हद तक चला गया और resets हटा दिए गए। Claude Opus 4.6 के सुधारों का हवाला देकर author ने बाद में sprints हटा दिए, पर planner और evaluator रखे। Model बदलने पर harness का हर हिस्सा दोबारा test करो।
+
+### Checkpoints और durable execution
+
+घंटों चलने वाले run को crash, सो गया laptop या rate limit मिलेगा ही। हर step के बाद state save करो, और restart पर जो हो चुका है उसे skip करो। Code दो पैसों की limits भी लगाता है, जो हर session को cap के तौर पर दी जाती हैं: सिर्फ़ session से पहले check करने से एक महँगा session अपनी पूरी cost से overshoot कर सकता है।
+
+```python
+import json
+from pathlib import Path
+
+STATE = Path("run_state.json")
+
+def load_state():
+    if STATE.exists():
+        return json.loads(STATE.read_text())
+    return {"done": [], "failures": {}, "feature_spent": {}, "spent_inr": 0.0}
+
+def save_state(state):
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2))
+    tmp.replace(STATE)                   # atomic: a crash never leaves half a file
+
+def run(features, build_and_check, budget_inr=3000, feature_cap_inr=400, max_failures=3):
+    """build_and_check(feature, cap_inr) runs one fresh session, stops it
+    once it has spent cap_inr, and returns (passed, cost_inr)."""
+    state = load_state()
+    for f in features:
+        fid = f["id"]
+        if fid in state["done"]:
+            continue                     # finished before the restart
+        while True:
+            run_left = budget_inr - state["spent_inr"]
+            feature_left = feature_cap_inr - state["feature_spent"].get(fid, 0.0)
+            if run_left <= 0:
+                return "stop: run budget used, ask a human"
+            if feature_left <= 0:
+                return f"stop: {fid} used its whole cap, ask a human"
+            passed, cost = build_and_check(f, min(run_left, feature_left))
+            state["spent_inr"] += cost
+            state["feature_spent"][fid] = state["feature_spent"].get(fid, 0.0) + cost
+            if passed:
+                state["done"].append(fid)
+                save_state(state)
+                break
+            n = state["failures"].get(fid, 0) + 1
+            state["failures"][fid] = n
+            save_state(state)
+            if n >= max_failures:
+                return f"stop: {fid} failed {n} times, ask a human"
+    return "all features pass"
+```
+
+`build_and_check` के अंदर, हर model call के बाद API जितना token usage report करे उसे जोड़ते जाओ और जब वो `cap_inr` पर पहुँचे तो session खत्म करो। Session के बीच में crash होने पर उस session का खर्च state file से खो जाता है, इसलिए backstop के तौर पर provider का अपना usage dashboard या spend limit भी रखो।
+
+Durable-execution tools यही चीज़ ज़्यादा बारीकी से करते हैं:
+
+- **LangGraph checkpointers** graph की state हर step पर एक `thread_id` के नीचे save करते हैं। Failure के बाद तुम आख़िरी अच्छे checkpoint से दोबारा शुरू करते हो, और जो nodes पहले सफल हो चुके उन्हें दोबारा नहीं चलाया जाता। एक `durability` setting (`"exit"`, `"async"` या `"sync"`) speed और crash में कितना खो सकता है, इनके बीच का सौदा तय करती है।
+- **Temporal** किसी workflow के हर step को एक event history में record करता है। अगर कोई worker मर जाए, तो दूसरा history को replay करके आगे बढ़ता है; पूरे हो चुके steps log से पढ़े जाते हैं, दोबारा नहीं चलाए जाते। Pydantic AI और OpenAI Agents SDK, दोनों Temporal integrations देते हैं।
+
+इन सब पर एक rule लागू होता है: जो step email भेजता है या card charge करता है, वो दोबारा चलने पर भी safe होना चाहिए, या उसके पास एक id होनी चाहिए ताकि वो दो बार कभी न चले।
+
+### Sub-agents और parallel sessions
+
+Long run का context side काम से भर जाता है, जैसे code में search करना या 3,000 lines का test log पढ़ना। उसे एक **sub-agent** को दो, यानी अपने साफ़ context वाला agent जो एक छोटा जवाब लौटाता है, जैसे "4 tests fail हैं, सब एक ही missing import की वजह से"। Main context बनाने के लिए बचा रहता है।
+
+तेज़ चलने के लिए कई sessions एक साथ चलाओ, हर एक अलग failing feature पर, अपने git worktree और branch में, ताकि वो disk पर files share न करें। Branch को तभी merge करो जब evaluator उसे pass कर दे, फिर merged result का smoke test करो, क्योंकि अकेले पास होने वाले दो features एक-दूसरे को तोड़ सकते हैं। एक coordinator script को feature list का मालिक बनने दो जो features बाँटे, ताकि दो sessions कभी एक ही feature न उठाएँ। Merge conflicts से बचने के लिए code के अलग हिस्सों के features चुनो, और याद रखो कि run budget को सभी sessions को कवर करना है।
+
+### बिना देखरेख के runs की safety
+
+रात के 3 बजे कोई agent की commands नहीं पढ़ता। जाने से पहले:
+
+- **Sandbox करो।** Container या throwaway machine में repository की copy के साथ चलाओ। कोई production database नहीं, कोई असली payment keys नहीं, कोई cloud admin credentials नहीं।
+- **Network सीमित करो।** सिर्फ़ वही hosts allow करो जो build को चाहिए, जैसे package registry और model API। इससे **prompt injection** भी सीमित होती है: कोई web page या package README instructions छिपा सकता है, और खुले network वाला agent उन्हें मानकर data बाहर भेज सकता है।
+- **नए packages को control करो।** नई dependencies lockfile और progress file में जाएँ ताकि कोई इंसान उन्हें review करे; मिलते-जुलते नामों वाले packages एक जाना-माना attack हैं।
+- **Test keys और mocks इस्तेमाल करो।** जिस feature को असली key चाहिए, वो रुककर पूछने वाला point है।
+- **सुबह review करो।** कुछ भी merge करने से पहले progress, git, spend और blocked-command logs पढ़ो।
+
+### इंसान से कब रुककर पूछना है
+
+तब रुको जब run या feature का budget खत्म हो, जब वही check कई बार fail हो, जब किसी choice के लिए इंसान चाहिए (pricing, कानूनी सीमा, design का फ़ैसला), या जब अगले step के लिए secret, payment account या production access चाहिए। वजह progress file में लिखो।
+
+## एक worked example
+
+पुणे का एक काल्पनिक तीन लोगों का startup चाहता है कि एक agent रात भर में flatmates के लिए खर्च बाँटने वाला छोटा app बनाए: groups, रुपयों में bills, equal और custom splits, एक balances page और एक settle-up screen। पिछले महीने एक लंबे session ने दो घंटे बाद "done" कह दिया; मान लो बाद में उन्हीं feature checks से 38 में से 12 features pass निकले, ₹600 के model usage पर।
+
+**Run से पहले।** एक planner चार वाक्यों को spec और JSON में 38 features में बदलता है, सब failing। एक initializer project, एक `start.sh`, एक `progress.md` और पहला commit बनाता है। Team सबसे पहले feature list पढ़ती है, क्योंकि गलत list हर session को गलत दिशा में भेजती है।
+
+**Evaluator को test करना।** वो पाँच features जान-बूझकर तोड़ते हैं, जिनमें ₹1 से गलत एक balance भी है। मान लो evaluator सिर्फ़ चार को fail करता है: उसने ₹1 की गलती को "looks right" कहकर पास कर दिया। वो एक hard rule जोड़ते हैं ("हर amount बिल्कुल match करनी चाहिए"), दोबारा चलाते हैं, और अब वो पाँचों को fail करता है और सही features को pass।
+
+**Harness की settings।** ये team के choices हैं, नतीजे नहीं:
+
+- हर session में एक feature, हर बार नए context के साथ।
+- हर session `progress.md` और आख़िरी दस commits पढ़ता है, फिर app का smoke test करता है।
+- Evaluator Playwright से app चलाता है और feature के steps check करता है। Unit tests और linter भी पास होने चाहिए।
+- एक sub-agent लंबे test logs पढ़कर छोटा summary लौटाता है।
+- हर try के बाद state `run_state.json` में save होती है।
+- Budget: run के लिए ₹3,000 और हर feature के लिए ₹400, जो हर session को cap के तौर पर दिया जाता है। कोई भी feature तीन बार fail हो तो run रुक जाता है।
+- एक container जिसका network access सिर्फ़ package registry और model API तक है, और कोई असली payment keys नहीं।
+
+**रात के दौरान।** तीसरे घंटे के आसपास laptop सो जाता है। Restart पर script state file पढ़ती है, passing features को skip करती है और आगे बढ़ती है। बाद में "UPI से settle up" तीन बार fail होता है, क्योंकि असली payment link के लिए merchant account चाहिए जो agent के पास नहीं हो सकता। Run `progress.md` में एक note के साथ रुक जाता है।
+
+**सुबह।** Team progress file और git log पढ़ती है, पूरा transcript नहीं। वो payment link को mock करती है, spec में इसका note डालती है, और जहाँ run रुका था वहीं से दोबारा शुरू करती है।
+
+**Result को पढ़ना।** नीचे के numbers उदाहरण के लिए हैं, नापे हुए नहीं, ये दिखाने के लिए कि ऐसे run को कैसे पढ़ें।
+
+| | एक लंबा session (पिछला महीना) | Harness run |
+|---|---|---|
+| Evaluator से pass होने वाले features | मान लो 38 में से 12 | मान लो 38 में से 35 |
+| Model का खर्च | मान लो ₹600 | मान लो ₹2,750 |
+| हर passing feature की cost | ₹50 | लगभग ₹79 |
+| कितनी बार इंसान को बीच में आना पड़ा | 0, पर उसने गलत तरीक़े से "done" कहा | 2 (UPI link, spec की एक अस्पष्ट line) |
+
+हर passing feature की cost ज़्यादा है, पर team को लगभग तीन गुना ज़्यादा चलते हुए features मिलते हैं और जो बचा है उसकी ईमानदार list भी। Anthropic की दूसरी post में भी यही pattern दिखता है: उसके game-maker उदाहरण में अकेले agent ने लगभग 20 मिनट और $9 लिए, पूरे harness ने लगभग 6 घंटे और $200, और app कहीं ज़्यादा पूरा था। Team एक रात पर भरोसा नहीं करती; आगे के runs में वो इन numbers की तुलना करती है और एक बार में harness का एक हिस्सा बदलती है।
+
+## आम गलतियाँ
+
+- **एक विशाल session।** Agent आधे में context खो देता है और अधबना काम छोड़ देता है। हर session में एक feature रखो।
+- **Feature list नहीं, या ऐसी जिसे agent rewrite कर सके।** "Done" का मतलब क्या है, इसकी fixed list के बिना agent बहुत जल्दी मान लेता है कि वो खत्म कर चुका। उसे सिर्फ़ `passes` बदलना चाहिए।
+- **बिना test किए evaluator पर भरोसा।** जो evaluator टूटे feature को approve कर दे, वो न होने से भी बुरा है, क्योंकि फिर कोई दोबारा नहीं देखता। पहले उसे planted bugs पर test करो।
+- **Hard thresholds की जगह एक overall score।** Average से टूटा हुआ form सुंदर design के पीछे छिप जाता है, इसलिए हर criterion को अपना bar दो।
+- **कोई checkpoints नहीं।** चौथे घंटे का crash मतलब ज़ीरो घंटे से दोबारा शुरू करना नहीं होना चाहिए।
+- **Budget सिर्फ़ sessions के बीच check करना।** एक महँगा session cap तोड़ सकता है। बचे हुए पैसे हर session में पास करो, और हर feature पर भी cap लगाओ।
+- **Resume पर side effects दोहराना।** जो restart confirmation email दो बार भेज दे, वो bug है। ऐसे steps को दोहराने पर भी safe बनाओ।
+- **एक ही folder में parallel sessions।** वो एक-दूसरे की files overwrite कर देते हैं। हर session के लिए worktree और branch लो, और feature list के लिए एक coordinator।
+- **खुले network और असली keys के साथ run को अकेला छोड़ना।** Sandbox करो, सिर्फ़ ज़रूरी hosts allow करो, और merge करने से पहले logs review करो।
+
+## Practice
+
+Anthropic की "Effective harnesses for long-running agents" पढ़ो, फिर "Harness design for long-running application development"।
+
+1. 10 से 15 features वाला एक छोटा app चुनो, जैसे tags और due dates वाली to-do list।
+2. Feature list को JSON में लिखो, हर feature failing, हर एक के steps ऐसे जिन्हें test check कर सके।
+3. एक session prompt लिखो जो progress file और git log पढ़े, एक failing feature चुने, app चलाए और पहले smoke test करे।
+4. Playwright से एक evaluator जोड़ो, दो या तीन criteria के साथ, हर एक का hard threshold। तीन features जान-बूझकर तोड़ो और उसे तब तक tune करो जब तक वो तीनों को fail न करे।
+5. Run को ऊपर जैसे checkpoint loop में लपेटो, run budget, हर feature के cap और failure limit के साथ। उसे बीच में kill करो और पक्का करो कि वो दोबारा शुरू होता है।
+6. उसे सीमित network access वाले container में चलाओ। हर feature की cost और time log करो, और हर वो point भी जहाँ run इंसान के लिए रुका।
+
+**तुम तब पूरा कर चुके हो जब तुम** ऐसा agent कई sessions में चला सको जो crash के बाद दोबारा शुरू हो, features को सिर्फ़ तुम्हारे test किए हुए check के बाद passing marked करे, अपने cap से ज़्यादा कभी खर्च न करे, और जब उसे तुम्हारी ज़रूरत हो तो साफ़ note के साथ रुक जाए।

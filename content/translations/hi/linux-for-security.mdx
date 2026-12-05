@@ -1,0 +1,254 @@
+---
+id: linux-for-security
+lang: hi
+title: "Security के लिए Linux"
+outcome: "Linux के users, groups और file permissions पढ़ोगे, चल रहे processes और services ढूँढोगे, sudo और SSH keys सुरक्षित तरीके से इस्तेमाल करोगे, और attack के निशान के लिए /var/log के logs में search करोगे।"
+answer: "ज़्यादातर servers, cloud machines और AI workloads Linux पर चलते हैं। Defenders कुछ गिने-चुने commands से देखते हैं कि कौन क्या कर सकता है, क्या चल रहा है, किसने login किया और क्या बदला।"
+why_it_matters: "जब कोई alert बजता है, तो defender के पास अक्सर किसी Linux server का shell होता है और जवाब देने के लिए बस कुछ मिनट: किसने login किया, क्या चल रहा है, क्या बदला? कमज़ोर permissions, password वाला SSH और ढीले sudo rules भी server reviews की सबसे आम findings में से हैं।"
+flashcards:
+  - q: "-rw-r----- के letters का क्या मतलब है?"
+    a: "ये एक regular file है। Owner पढ़ और लिख सकता है, group सिर्फ़ पढ़ सकता है, और बाकी सबके लिए कोई access नहीं।"
+  - q: "chmod 600 और chmod 755 का क्या मतलब है?"
+    a: "600: owner पढ़ और लिख सकता है, बाकी किसी को कुछ नहीं (private keys और secrets के लिए अच्छा)। 755: owner को पूरा access, group और others पढ़ और execute कर सकते हैं (programs और folders के लिए आम)।"
+  - q: "World-writable file खतरनाक क्यों है?"
+    a: "Machine का कोई भी user या compromised service उसे बदल सकती है। अगर root वो file चलाता है, जैसे cron से, तो हमलावर root पा सकता है।"
+  - q: "sudo क्या है और इसे कैसे set up करना चाहिए?"
+    a: "sudo किसी permitted user को command को root की तरह चलाने देता है। इसे कम लोगों को दो, पूरे root की जगह specific commands को तरजीह दो, और याद रखो कि हर इस्तेमाल log होता है।"
+  - q: "Passwords की जगह SSH keys क्यों?"
+    a: "Keys को passwords की तरह brute force से guess नहीं किया जा सकता। Password login बंद हो तो पूरे internet से आने वाली SSH guessing बस fail हो जाती है। Private key को passphrase और chmod 600 से सुरक्षित रखो।"
+  - q: "Linux में logins कहाँ record होते हैं?"
+    a: "Ubuntu पर /var/log/auth.log में, Red Hat family के systems पर /var/log/secure में, और systemd journal में (journalctl -u ssh)। Debian 12 और उसके बाद के versions में अक्सर auth.log नहीं होता, इसलिए journal इस्तेमाल करो। last हाल के logins दिखाता है।"
+  - q: "कौन-से commands दिखाते हैं कि क्या चल रहा है और क्या listen कर रहा है?"
+    a: "Processes के लिए ps aux या top, listening ports और उनके programs के लिए ss -tulpn, और services के लिए systemctl list-units --type=service।"
+  - q: "SUID file क्या है?"
+    a: "ऐसा program जो अपने owner के rights से चलता है, अक्सर root के, चाहे उसे कोई भी शुरू करे। अनजान SUID files privilege escalation का क्लासिक रास्ता हैं।"
+exercise:
+  title: "Bhubaneswar के ed-tech server की जाँच करो"
+  setup: "Bhubaneswar का एक ed-tech startup अपना API एक Ubuntu server पर चलाता है। तुम्हें shell मिलता है और ये दिखता है: database और payment keys वाली .env file -rw-rw-rw- है; /etc/ssh/sshd_config में PasswordAuthentication yes और PermitRootLogin yes है; /var/log/auth.log में root और admin के लिए कई addresses से हज़ारों failed SSH logins दिखते हैं, और रात 03:12 पर किसी अनजान address से user deploy का एक accepted password login है; ss -tulpn में Redis 0.0.0.0:6379 पर listen करता दिखता है।"
+  questions:
+    - q: ".env की permissions में क्या गलत है, और वो क्या होनी चाहिए?"
+      a: "सबके लिए rw का मतलब है कि कोई भी user या compromised process keys पढ़ या बदल सकता है। उसे app user की ownership में रखो और chmod 600 करो, और अगर keys के exposed होने की संभावना है तो उन्हें rotate करो।"
+    - q: "SSH की settings कैसे बदलोगे?"
+      a: "PasswordAuthentication no और PermitRootLogin no set करो, named users के लिए keys इस्तेमाल करो, और /etc/ssh/sshd_config.d/ के drop-ins देखो। sshd -T से confirm करो, SSH reload करो और logout करने से पहले दूसरे session से test करो।"
+    - q: "03:12 का login क्या बताता है और आगे क्या करोगे?"
+      a: "हो सकता है deploy का password guess हुआ हो या कहीं और से reuse हुआ हो। देखो कि login के बाद deploy ने क्या किया (shell history, नई files, cron jobs, authorized_keys में नई keys), और इसे incident मानो।"
+    - q: "Redis का 0.0.0.0:6379 पर होना problem क्यों है?"
+      a: "वो हर interface पर listen करता है, इसलिए हो सकता है internet से reachable हो। उसे 127.0.0.1 या किसी private address से bind करो, authentication ज़रूरी करो और firewall पर 6379 block करो।"
+ask:
+  - "Linux file permissions कैसे काम करती हैं?"
+  - "शक होने पर कि कोई घुस आया है, कौन-से Linux logs देखने चाहिए?"
+  - "SSH के लिए password login बंद क्यों करें?"
+explain_in_interview:
+  answer: "Security के लिए Linux इसलिए मायने रखता है कि ज़्यादातर servers, cloud machines और AI workloads उसी पर चलते हैं। Defender उसे कुछ सवालों से देखता है: कौन क्या कर सकता है, क्या चल रहा है, किसने login किया और क्या बदला। Users, groups और file permissions पहले सवाल का जवाब देते हैं; ps और ss जैसे commands चलते processes और listening ports दिखाते हैं; auth log और last logins दिखाते हैं; और cron jobs, systemd timers और नई SSH keys persistence छिपाने की आम जगहें हैं। जैसे, alert आने पर मैं सबसे पहले failed और accepted SSH logins देखता हूँ। सीमा ये है कि root वाला हमलावर logs मिटा सकता है, इसलिए उन्हें server के बाहर भी भेजो।"
+  follow_up: "जिस Linux server पर compromise का शक हो, उस पर सबसे पहले क्या देखोगे?"
+  follow_up_answer: "किसने login किया और कहाँ से, auth log और last से। फिर क्या चल रहा है और क्या listen कर रहा है, ps और ss से, फिर नए accounts, sudo group के members, cron jobs, systemd timers, authorized_keys और हाल में बदली files। कुछ भी बदलने से पहले मैं जो मिलता है उसे record कर लेता हूँ।"
+translated_on: 2026-12-05
+---
+
+## ये क्या है
+
+Internet पर ज़्यादातर servers Linux पर चलते हैं, और ज़्यादातर cloud machines, containers और AI models को train और serve करने वाले GPU boxes भी। तुम terminal (text वाली window) में commands type करते हो और Linux उन्हें चलाता है। ये lesson Linux को defender की नज़र से देखता है: **कौन क्या कर सकता है** (users, groups, permissions, sudo), **क्या चल रहा है** (processes, services, open ports), **लोग अंदर कैसे आते हैं** (SSH), **क्या हुआ** (logs) और **क्या बदला** (नई files, jobs और keys)।
+
+जब किसी Linux server के बारे में alert बजता है, तो शुरुआती सवाल हमेशा वही होते हैं: किसने login किया, कहाँ से, उसने क्या चलाया, क्या listen कर रहा है, और क्या बदला? ये lesson तुम्हें उनके जवाब पाने के commands देता है, और वो जाल भी जिनकी वजह से modern system पर कोई command चुपचाप तुमसे झूठ बोल देता है।
+
+## ये कैसे काम करता है
+
+### Users और groups
+
+हर process किसी user की तरह चलता है। **root** (user id 0) कुछ भी कर सकता है। Normal users के अपने home folders होते हैं, और nginx या postgres जैसी services को अपने low-privilege accounts मिलते हैं, ताकि एक service का bug पूरी machine न सौंप दे। Users **groups** के सदस्य होते हैं, जो files का access साझा करते हैं।
+
+```bash
+whoami                 # which user am I?
+id                     # my user id and groups
+cat /etc/passwd        # all accounts (no passwords here, despite the name)
+sudo cat /etc/shadow   # password hashes; only root can read this
+getent group sudo      # who is in the sudo group (wheel on Red Hat family systems)
+awk -F: '$3 == 0' /etc/passwd   # every account with user id 0; only root should appear
+```
+
+असली shell (जैसे /bin/bash) वाले ऐसे accounts जिन्हें तुम नहीं पहचानते, या id 0 वाला दूसरा account, red flags हैं। Service accounts का shell आम तौर पर /usr/sbin/nologin होना चाहिए।
+
+### File permissions
+
+हर file का एक owner, एक group और rights के तीन सेट होते हैं: **owner** के लिए, **group** के लिए और **others** (बाकी सबके) के लिए। हर सेट में **r** (read), **w** (write) और **x** (execute; folder के लिए "अंदर जाना") होता है।
+
+```bash
+$ ls -l /srv/app
+-rw-------  1 app  app   412 Nov 18 09:10 .env
+-rwxr-xr-x  1 root root 8312 Nov 10 11:02 start.sh
+drwxr-x---  2 app  app  4096 Nov 18 09:10 uploads
+```
+
+.env को ऐसे पढ़ो: एक file (-), owner पढ़-लिख सकता है (rw-), group को कुछ नहीं (---), others को कुछ नहीं (---)। Permissions numbers में भी लिखी जाती हैं: r = 4, w = 2, x = 1, हर सेट में जोड़कर। तो rw- है 4 + 2 = 6, और r-x है 4 + 1 = 5।
+
+| Mode | Letters | आम इस्तेमाल |
+| --- | --- | --- |
+| 600 | rw------- | Private keys, .env files, secrets |
+| 644 | rw-r--r-- | आम config और web files जिन्हें कोई भी पढ़ सकता है |
+| 700 | rwx------ | User का private folder, जैसे ~/.ssh |
+| 755 | rwxr-xr-x | Programs और normal folders |
+| 777 | rwxrwxrwx | लगभग कभी सही नहीं: कोई भी इसे बदल सकता है |
+
+```bash
+chmod 600 /srv/app/.env           # owner read and write only
+chown app:app /srv/app/.env       # owner and group become app
+find / -xdev -perm -0002 -type f 2>/dev/null   # world-writable files: review each one
+find / -xdev -perm -4000 -type f 2>/dev/null   # SUID programs: they run as their owner, often root
+```
+
+हमलावरों को दो patterns बहुत पसंद हैं: **root द्वारा चलाई जाने वाली world-writable script** (जैसे cron से), और कोई अनजान **SUID** program। दोनों low-privilege वाली पकड़ को root में बदल सकते हैं। Folder भी मायने रखता है: अगर root की script वाले folder में others लिख सकते हैं, तो वो script को delete करके उसकी जगह अपनी file रख सकते हैं, चाहे script खुद 755 हो। यही file के स्तर पर **least privilege** है: हर user और service को सिर्फ़ उतना access मिलता है जितना उसे चाहिए।
+
+एक gotcha: कोई file world-readable हो सकती है और फिर भी 700 वाले folder के अंदर हो। तब भी others उस तक नहीं पहुँच सकते, क्योंकि वो folder के अंदर नहीं जा सकते। सिर्फ़ file नहीं, पूरा path check करो।
+
+### sudo
+
+सीधे root की तरह login करना risky है और इससे ये record नहीं बनता कि किसने क्या किया। इसकी जगह भरोसेमंद users अकेले commands को **sudo** से root की तरह चलाते हैं। Rules /etc/sudoers और /etc/sudoers.d/ के नीचे की files में रहते हैं (उन्हें visudo से edit करो, जो save करने से पहले syntax check करता है; टूटी हुई sudoers file सबको root से बाहर कर सकती है)। List छोटी रखो, "ALL" की जगह specific commands को तरजीह दो, इंसानों के लिए NOPASSWD से बचो, और याद रखो कि sudo का इस्तेमाल log होता है। sudo -l चलाकर देखो कि तुम्हें क्या करने की इजाज़त है।
+
+"Specific commands" में एक जाल है: कुछ programs shell शुरू कर सकते हैं। जो rule किसी user को vim, less, find या python root की तरह चलाने देता है, वो असल में पूरा root है, क्योंकि इनमें से हर एक अंदर से root shell खोल सकता है। सिर्फ़ ऐसी narrow scripts allow करो जो तुम्हारी अपनी हों और जिन्हें दूसरे edit न कर सकें।
+
+### Processes, services और persistence
+
+Process एक चलता हुआ program है; **service** (daemon) वो है जो background में चलती है, आम तौर पर **systemd** से manage होती है।
+
+```bash
+ps aux --sort=-%cpu | head        # busiest processes and which user runs them
+ss -tulpn                         # listening TCP and UDP ports, and which program owns each
+systemctl list-units --type=service --state=running
+systemctl status ssh              # one service's state and recent log lines
+ls -l /proc/PID/exe               # the real file a process runs from (replace PID)
+```
+
+वो चीज़ें ढूँढो जो वहाँ नहीं होनी चाहिए: /tmp या /dev/shm से चलता process, सारी CPU खाता crypto-miner, ऐसी service जो 0.0.0.0 (हर interface) पर listen कर रही है जबकि उसे सिर्फ़ 127.0.0.1 पर करना चाहिए, या ऐसा program जिसके /proc/PID/exe link में "(deleted)" लिखा है, यानी file शुरू होने के बाद हटा दी गई।
+
+**Persistence** वो तरीका है जिससे हमलावर पक्का करता है कि उसका code reboot के बाद या तुम्हारे उसे kill करने के बाद भी वापस आ जाए। Cron क्लासिक जगह है, पर modern systems पर ये सब check करो:
+
+```bash
+crontab -l ; sudo ls /var/spool/cron/crontabs /etc/cron.*   # cron jobs, per user and system-wide
+systemctl list-timers --all                                  # systemd timers: cron's modern replacement
+ls -lt /etc/systemd/system | head                            # recently added or changed services
+cat ~/.ssh/authorized_keys /root/.ssh/authorized_keys        # keys that let someone log in
+ls -la ~/.bashrc ~/.profile /etc/profile.d/                  # scripts that run at every login
+```
+
+### क्या बदला
+
+हमलावर नई files, नए accounts और नई keys छोड़ जाते हैं। Time stamps उन्हें ढूँढने में मदद करते हैं, पर उन्हें बस इशारा मानो: जिसके पास काफ़ी rights हों, वो file का modification time बदल सकता है।
+
+```bash
+sudo find / -xdev -type f -mtime -2 2>/dev/null | head -50   # files changed in the last 2 days
+sudo find /etc /usr/bin /usr/sbin -type f -mtime -2          # the same, only where it matters most
+sudo awk -F: '$7 !~ /nologin|false/' /etc/passwd             # accounts that can log in: any new ones?
+sudo dpkg --verify            # Debian and Ubuntu: installed files that no longer match the package
+sudo rpm -Va                  # Red Hat family: the same check
+```
+
+Package check ताकतवर है: अगर /usr/bin/ssh या /usr/sbin/sshd package के install किए हुए से अलग है, तो हो सकता है किसी ने उसे बदल दिया हो। कुछ फ़र्क, जैसे तुम्हारी खुद edit की हुई config files, आम बात हैं, इसलिए output को ये ध्यान में रखकर पढ़ो।
+
+### SSH keys और drop-in का जाल
+
+SSH वो तरीका है जिससे admins Linux servers तक पहुँचते हैं, इसलिए हमलावर भी सबसे ज़्यादा उसी पर हमला करते हैं। Internet के लिए खुले port 22 वाले किसी भी server पर password guessing जल्दी दिखने लगती है। इसका हल है **key-based login**: private key तुम्हारे laptop पर रहती है, और server उससे मेल खाती public key ~/.ssh/authorized_keys में रखता है।
+
+```text
+# A safe baseline (where to put it: see below)
+PermitRootLogin no
+PasswordAuthentication no
+PubkeyAuthentication yes
+AllowUsers asha ravi
+```
+
+अब वो जाल, जिसमें अनुभवी admins भी फँस जाते हैं। मौजूदा Ubuntu और कई cloud images पर मुख्य file /etc/ssh/sshd_config एक ऐसी line से शुरू होती है जो /etc/ssh/sshd_config.d/ की हर file को include करती है। हर setting के लिए sshd **पहली value इस्तेमाल करता है जो वो पढ़ता है**। Cloud-init (और Ubuntu 24.04 server installer) एक drop-in, 50-cloud-init.conf, लिख सकते हैं जो PasswordAuthentication yes set करती है, इसलिए main file में नीचे की तरफ़ edit करने से कुछ नहीं बदलता, और password login चालू रहता है।
+
+सुरक्षित routine:
+
+1. /etc/ssh/sshd_config.d/ में देखो और अपनी settings किसी शुरुआती drop-in में रखो (जैसे 00-hardening.conf), या टकराने वाली file ठीक करो।
+2. Config test करो: sudo sshd -t (valid हो तो कुछ print नहीं करता)।
+3. देखो कि sshd **असल में** क्या इस्तेमाल करेगा: sudo sshd -T | grep -i -E "passwordauthentication|permitrootlogin"।
+4. SSH reload करो (sudo systemctl reload ssh; Red Hat family के systems पर unit का नाम sshd है) जबकि दूसरा session खुला रहे।
+5. किसी दूसरी machine से password login try करो और confirm करो कि वो refuse होता है, फिर spare session बंद करो।
+
+Private key को passphrase से सुरक्षित रखो, उसे chmod 600 पर रखो, और लोगों के जाने पर उनकी keys हटा दो। authorized_keys में कोई अनजान line आम backdoor है।
+
+### Logs: auth.log या journal
+
+Linux जो होता है उसे record करता है। वो कहाँ जाता है ये distribution पर निर्भर करता है, और incident के दौरान ये मायने रखता है।
+
+| Log | ये क्या बताता है |
+| --- | --- |
+| /var/log/auth.log (Ubuntu, और rsyslog installed हो तो Debian) या /var/log/secure (Red Hat family) | SSH logins, failed passwords, sudo का इस्तेमाल, नए users |
+| journalctl | systemd journal: हर service के logs, unit और time से searchable। Debian 12 और उसके बाद के versions में logins सिर्फ़ यहीं रखे जा सकते हैं |
+| /var/log/syslog या /var/log/messages | General system और service messages, जब syslog daemon installed हो |
+| /var/log/nginx/access.log | हर web request: किसने, कौन-सा path, status code |
+| last और lastb | हाल के successful और failed logins (Debian 13 दोनों हटा देता है: last के लिए wtmpdb install करो, या lslogins --failed इस्तेमाल करो) |
+
+Debian 12 (bookworm) से rsyslog default में installed नहीं आता, इसलिए नए Debian server पर auth.log बिल्कुल न हो सकता है। Logins तब भी journal में record होते हैं। इसलिए auth.log का न होना इस बात का सबूत नहीं कि हमलावर ने उसे मिटाया; पहले journal देखो।
+
+```bash
+sudo grep "Failed password" /var/log/auth.log | tail      # recent failed SSH logins
+sudo grep "Accepted" /var/log/auth.log                     # successful logins: who, from where
+sudo journalctl -u ssh --since "2026-11-18 00:00"          # same events from the journal (unit sshd on Red Hat)
+sudo journalctl _COMM=sudo --since today                   # every sudo command today
+last -a | head                                             # last logins with source addresses
+```
+
+एक आम line: "Accepted password for deploy from 198.51.100.44 port 51022 ssh2"। User, method (password या publickey) और source address पर ध्यान दो। याद रखो कि hack हुई machine के logs को root पाने वाला कोई भी edit कर सकता है, इसीलिए companies उन्हें ऐसे central system में भेजती हैं जिसे server बदल न सके।
+
+### Containers में
+
+कई AI workloads containers में चलते हैं (जैसे Docker)। वही बातें लागू होती हैं, तीन फ़र्क के साथ। पहला, कई images अपना process container के अंदर root की तरह चलाती हैं; अंदर id से check करो, और image में non-root user set करो। दूसरा, app के logs आम तौर पर container runtime में जाते हैं, इसलिए उन्हें docker logs और container के नाम से पढ़ो, अंदर के /var/log से नहीं। तीसरा, host सबसे ज़्यादा मायने रखता है: --privileged से शुरू किया गया container, या जिसके अंदर Docker socket mount है, आम तौर पर host पर कब्ज़ा कर सकता है। Model-serving containers के लिए दोनों से बचो।
+
+### पहले दिन की hardening checklist
+
+SSH keys के साथ-साथ, internet-facing नए server पर ये होना चाहिए:
+
+- **Host firewall** जो सिर्फ़ ज़रूरी ports allow करे (जैसे Ubuntu पर ufw या Red Hat family के systems पर firewalld), साथ में cloud provider का security group।
+- **Automatic security updates** (जैसे Debian और Ubuntu पर unattended-upgrades package, या Red Hat family के systems पर dnf-automatic)।
+- **Brute-force blocking**, जैसे fail2ban, जो बार-बार failed logins के बाद addresses को ban करता है। Password login बंद होने पर ये ज़्यादातर log का शोर घटाता है।
+- **Central log shipping**, ताकि server compromise हो जाए तब भी सबूत बचा रहे।
+
+## एक worked example
+
+Hyderabad का एक काल्पनिक health-tech startup cloud bill का alert पाता है: उसके Ubuntu inference server की CPU दो दिन से 100 percent पर है। On-call engineer सिर्फ़ built-in commands से जाँच करता है।
+
+```flow
+title: Suspicious Linux server पर पहले पंद्रह मिनट
+Inference server पर High CPU alert -> CPU कौन इस्तेमाल कर रहा है?
+CPU कौन इस्तेमाल कर रहा है? -[ps aux]-> अनजान process kworkerd, user www-data की तरह /tmp से चल रहा
+अनजान process kworkerd, user www-data की तरह /tmp से चल रहा -> ये शुरू कैसे हुआ?
+ये शुरू कैसे हुआ? -[crontab -l -u www-data]-> Cron job हर 10 मिनट में उसे download करके चलाता है
+Cron job हर 10 मिनट में उसे download करके चलाता है -> वो अंदर कैसे आए?
+वो अंदर कैसे आए? -[nginx access.log]-> पुराने file-upload page पर requests, जिनमें script थी
+पुराने file-upload page पर requests, जिनमें script थी -> रोको और ठीक करो
+रोको और ठीक करो | isolate करो, सबूत बचाओ, upload page हटाओ, rebuild करो, keys rotate करो
+```
+
+1. ps aux एक process दिखाता है जिसका नाम "kworkerd" है (kernel thread जैसा दिखाने के लिए), जो www-data की तरह /tmp से चल रहा है और सारी CPUs इस्तेमाल कर रहा है: एक crypto-miner। असली kernel threads square brackets में दिखते हैं, जैसे [kworker/0:1], और कभी /tmp से नहीं चलते।
+2. crontab -l -u www-data एक job दिखाता है जो उसे हर दस मिनट में दोबारा download करती है, इसीलिए उसे kill करने से कुछ नहीं हुआ। Engineer systemctl list-timers --all भी चलाता है और /etc/systemd/system और authorized_keys भी देखता है; वहाँ कुछ नया नहीं।
+3. nginx access log एक पुराने image-upload page पर requests दिखाता है जो किसी भी तरह की file मान लेता था। हमलावर ने एक script upload की और उसे web server के ज़रिए चलाया।
+4. SSH log (यहाँ auth.log; journalctl -u ssh वही events दिखाता) में अजनबियों का कोई login नहीं है, इसलिए हमलावर शायद www-data बनकर ही रहा। find /etc /usr/bin -mtime -3 में कोई system file बदली नहीं मिली, और dpkg --verify में कोई binary बदली नहीं मिली। क्योंकि हमलावर low-privilege user की तरह चल रहा था, वो model files या database keys नहीं पढ़ पाया, जो chmod 600 थीं और किसी दूसरे user की थीं। Least privilege ने नुकसान सीमित रखा।
+
+Team server को isolate करती है, सबूत के लिए logs और malicious files की copy रखती है, उसे clean image से rebuild करती है, upload page हटाती है, www-data जो भी keys पढ़ सकता था उन्हें rotate करती है, और नए cron jobs, नए timers और /tmp से चलने वाले processes के लिए alerts जोड़ती है। वो सिर्फ़ सफ़ाई करने की जगह rebuild करते हैं, क्योंकि वो साबित नहीं कर सकते कि हमलावर ने और कुछ नहीं छोड़ा।
+
+## आम गलतियाँ
+
+- **Permission error "ठीक" करने के लिए chmod 777।** इसकी जगह सही owner और सबसे छोटा mode ढूँढो।
+- **Apps को root की तरह चलाना**, host पर या container के अंदर। तब एक bug का मतलब पूरा control है।
+- **SSH password login चालू छोड़ना**, या root को SSH से login करने देना।
+- **sshd_config edit करके मान लेना कि काम हो गया।** कोई drop-in file उसे override कर सकती है। sshd -T से check करो, और बाहर से password login test करो।
+- **auth.log न मिलने पर मान लेना कि logs मिटा दिए गए।** नए Debian में journal में logs होते हैं; पहले वहाँ देखो।
+- **Persistence के लिए सिर्फ़ cron देखना।** Systemd timers और services, authorized_keys और login scripts भी उतने ही आम हैं।
+- **World-readable files में secrets**, या shell history में; ~/.bash_history check करो।
+- **Services का 0.0.0.0 पर listen करना** जबकि सिर्फ़ local app को उनकी ज़रूरत है (Redis, databases, admin tools, Jupyter)।
+- **सिर्फ़ compromised machine के tools से जाँच करना।** हमलावर logs और binaries बदल सकते हैं; central logging और clean rebuild मायने रखते हैं।
+
+## Practice
+
+OverTheWire के free Bandit game के पहले दस levels खेलो; वो practice के लिए ही बना है और ठीक यही commands सिखाता है। Users और sudo पर, और Linux को secure करने पर, NetworkChuck के videos देखो। फिर अपनी Linux machine या अपने control वाले free cloud VM पर:
+
+1. id, अपने home folder में ls -l और ss -tulpn चलाओ, और हर line समझाओ।
+2. एक file बनाओ जिसमें sk-test-0000 जैसी नकली API key हो, उसे 600 करो, और check करो कि कोई दूसरा user उसे पढ़ नहीं सकता।
+3. ऊपर के find commands से world-writable और SUID files ढूँढो और देखो कि हर SUID program किसलिए है।
+4. अपने VM पर SSH key login set up करो, फिर किसी drop-in file में password login बंद करो। sshd -T और refuse होते password login से confirm करो, और test करते समय दूसरा session खुला रखो।
+5. Failed logins के लिए auth.log में grep करो, या अगर auth.log नहीं है तो journalctl -u ssh इस्तेमाल करो। Internet-facing VM पर गिनो कि एक दिन में कितने आते हैं।
+6. इस lesson की हर persistence जगह (cron, timers, services, authorized_keys, login scripts) अपने VM पर list करो और हर entry समझाओ।
+
+**तुमने ये तभी पूरा किया जब तुम** permission string पढ़ सको, sudo और SSH keys समझा सको, साबित कर सको कि कौन-सी SSH settings असल में लागू हैं, बता सको कि क्या चल रहा है और क्या listen कर रहा है, ढूँढ सको कि क्या बदला, और logs से जवाब दे सको कि किसने login किया, कहाँ से और उसने क्या किया।

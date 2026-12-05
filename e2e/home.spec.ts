@@ -166,7 +166,7 @@ test("LT-2: the home page offers lessons in Tamil, Hindi, Tanglish and Hinglish"
   const pick = section.getByRole("group", { name: "Show the answer in" });
   await expect(pick.getByRole("button")).toHaveCount(5);
   await expect(section.getByText("Hallucination-னா என்ன?")).toBeVisible();
-  for (const [label, q] of [["English", "What is a hallucination?"], ["हिन्दी", "Hallucination क्या है?"], ["Tanglish", "Hallucination-na enna?"], ["Hinglish", "Hallucination kya hai?"]]) {
+  for (const [label, q] of [["English", "What is a hallucination?"], ["हिन्दी", "Hallucination क्या है?"], ["Tanglish", "Hallucination-nnaa enna?"], ["Hinglish", "Hallucination kya hai?"]]) {
     await pick.getByRole("button", { name: label }).click();
     await expect(pick.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
     await expect(section.getByText(q)).toBeVisible();
@@ -175,7 +175,7 @@ test("LT-2: the home page offers lessons in Tamil, Hindi, Tanglish and Hinglish"
   await pick.getByRole("button", { name: "தமிழ்" }).click();
   await section.getByRole("link", { name: /Read all \d+ lessons in/ }).click();
   await expect(page).toHaveURL(/\/stop\/what-is-ai\/ta$/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("மூணும்", { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("என்னன்னு தெரிஞ்சுக்கலாம்", { timeout: 30_000 });
   await expect(page.getByRole("main")).toHaveAttribute("lang", "ta");
   await page.goto("/");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

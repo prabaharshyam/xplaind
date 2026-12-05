@@ -29,8 +29,10 @@ for (const level of fs.readdirSync("content/stops")) {
   }
 }
 
-const codeBlocks = (t: string) => t.match(/```[\s\S]*?```/g)?.filter((b) => !b.startsWith("```flow")) ?? [];
-const numbers = (t: string) => new Set(t.replace(/```[\s\S]*?```/g, "").match(/\d[\d,.]*\d|\d/g) ?? []);
+// Fences count only at the start of a line, so ``` inside a code string does not end a block (CQ-5).
+const FENCE = /^```[^\n]*\n[\s\S]*?^```/gm;
+const codeBlocks = (t: string) => t.match(FENCE)?.filter((b) => !b.startsWith("```flow")) ?? [];
+const numbers = (t: string) => new Set(t.replace(FENCE, "").match(/\d[\d,.]*\d|\d/g) ?? []);
 const body = (file: string) => fs.readFileSync(file, "utf8").split(/\n---\n/).slice(1).join("\n---\n");
 
 const args = process.argv.slice(2);

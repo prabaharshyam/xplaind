@@ -15,9 +15,9 @@ flashcards:
   - q: "CDN क्या करता है?"
     a: "कई शहरों के servers पर files की copies रखता है, ताकि users आपके origin की जगह पास वाले server से download करें।"
   - q: "Cache invalidation क्या है?"
-    a: "जब original बदले तब cached data को हटाना या refresh करना, ताकि users को पुरानी values न दिखें।"
+    a: "Original बदलने के बाद cached data को फिर से सही करना। Safe default ये है कि पहले database में लिखो, फिर key delete करो, ताकि अगली read में ताज़ा value load हो।"
   - q: "Cache stampede क्या है?"
-    a: "जब कोई popular item expire हो जाए और कई requests एक साथ miss करके सब एक ही समय database पर पहुँचें।"
+    a: "जब कोई popular item expire हो जाए और कई requests एक साथ miss करके सब एक ही समय database पर पहुँचें। इसे rebuild lock (जैसे Redis SET NX) और TTLs पर random jitter से रोको।"
   - q: "क्या चीज़ें कम ही cache करनी चाहिए, या सिर्फ़ थोड़ी देर के लिए?"
     a: "वो data जो इसी पल बिल्कुल सही होना चाहिए, जैसे account balances, checkout पर seat availability, या कुछ भी private जो users के बीच share हो सके।"
 exercise:
@@ -28,24 +28,25 @@ exercise:
       a: "CDN पर लंबी expiry के साथ cache करो; file बदले तो file का नाम बदल दो।"
     - q: "किसी popular phone के product page का text और price।"
       a: "छोटे TTL के साथ cache करो, जैसे 30 से 60 seconds, और price update होने पर उसे साफ़ करो।"
-    - q: "Checkout पर दिखने वाली बची हुई units की संख्या।"
+    - q: "Checkout पर दिखने वाली 'कितने units बचे हैं' की संख्या।"
       a: "Checkout पर source of truth से live पढ़ो; browse pages पर ज़्यादा से ज़्यादा बहुत छोटा cache।"
-    - q: "User का अपना cart।"
-      a: "इसे user के key वाले तेज़ store में रखो, पर shared page cache में कभी नहीं, ताकि एक user का cart दूसरे को कभी न दिखे।"
+    - q: "किसी user की अपनी cart।"
+      a: "उसे user के हिसाब से key करके एक fast store में रखो, पर कभी shared page cache में नहीं, ताकि एक user की cart दूसरे को कभी न दिखे।"
 ask:
   - "Redis और CDN में क्या फ़र्क है?"
   - "Cache stampede को कैसे रोकूँ?"
-  - "Cache के expire होने का इंतज़ार करने की जगह उसे कब साफ़ करना चाहिए?"
+  - "Cache को expire होने का इंतज़ार करने की जगह कब साफ़ करना चाहिए?"
+  - "क्या मेरे chatbot के लिए semantic cache safe है?"
 explain_in_interview:
-  answer: "Cache data की एक copy किसी तेज़ या पास की जगह रखता है, ताकि दोहराई requests धीमा काम skip कर दें। CDN files के लिए एक cache है, users के पास कई शहरों के servers पर। आम app pattern है cache-aside: cache check करो, miss हो तो database पढ़ो, result को TTL के साथ store करो और लौटाओ। जैसे, Patna की एक e-commerce site product images पास के CDN edge से serve करती है और product API results Redis में cache करती है। मुश्किल हिस्सा invalidation है: छोटे TTLs data fresh रखते हैं पर ज़्यादा misses कराते हैं, और लंबे TTLs में पुराने prices या stock दिखाने का risk है।"
-  follow_up: "Cache stampede क्या है और उसे कैसे रोकोगे?"
-  follow_up_answer: "जब कोई बहुत popular key expire होती है, तो हज़ारों requests एक साथ miss करती हैं और सब database पर पहुँचती हैं। इसे रोको एक request को key refresh करने देकर जबकि बाकी wait करें या पुरानी value पाएँ, TTLs में random jitter जोड़कर, या hot keys को पहले ही refresh करके।"
-translated_on: 2026-11-14
+  answer: "Cache data की एक copy किसी तेज़ या पास वाली जगह रखता है, ताकि बार-बार आने वाली requests धीमा काम छोड़ दें। CDN कई शहरों में users के पास वाले servers पर files का cache है। App में आम pattern cache-aside है: cache देखो, miss पर database पढ़ो, नतीजा TTL के साथ रखो और लौटा दो। जैसे, Patna की एक e-commerce site product images पास के CDN edge से serve करती है और product API के नतीजे Redis में cache करती है। मुश्किल हिस्सा invalidation है: छोटे TTLs data को fresh रखते हैं पर misses ज़्यादा करते हैं, और लंबे TTLs में पुराने prices या stock दिखाने का risk रहता है।"
+  follow_up: "Cache stampede क्या है और उसे कैसे रोकते हो?"
+  follow_up_answer: "जब कोई बहुत popular key expire हो जाती है, तो हज़ारों requests एक साथ miss करके सब database पर पहुँचती हैं। इसे ऐसे रोको: एक ही request को key refresh करने दो जबकि बाकी इंतज़ार करें या पुरानी value लें, TTLs में random jitter जोड़ो, या hot keys को पहले से refresh करो।"
+translated_on: 2026-12-04
 ---
 
 ## ये क्या है
 
-**Cache** data की एक copy ऐसी जगह रखता है जो उसकी असली जगह से तेज़ या पास हो, ताकि बार-बार आने वाली requests का जवाब वही काम दोबारा किए बिना जल्दी मिल जाए। Memory से पढ़ने में microseconds लगते हैं; database query में milliseconds लग सकते हैं; दुनिया के दूसरे छोर तक request जाने में सैकड़ों milliseconds लगते हैं।
+**Cache** data की एक copy किसी ऐसी जगह रखता है जो उसकी आम जगह से तेज़ या पास हो, ताकि बार-बार आने वाली requests का जवाब धीमा काम दोबारा किए बिना मिल जाए। Memory से पढ़ने में एक microsecond से भी कम लगता है; एक database query में milliseconds लग सकते हैं; दूसरे महाद्वीप के server को request भेजने में सैकड़ों milliseconds।
 
 Caches कई layers पर होते हैं:
 
@@ -54,36 +55,91 @@ Caches कई layers पर होते हैं:
 - **Application cache**, जैसे Redis, महँगी queries या API calls के नतीजे रखता है;
 - **Database** अपनी memory में hot pages रखता है।
 
+Caching इसलिए काम करती है क्योंकि असली traffic एकतरफ़ा होता है। कुछ items (आज की answer key, top दस products, home page) को ज़्यादातर requests मिलती हैं, इसलिए सिर्फ़ उन्हीं को रखने वाला छोटा cache ज़्यादातर requests का जवाब दे देता है। इसकी कीमत है **staleness**: copy पुरानी हो सकती है। हर caching फ़ैसला speed और इस बात के बीच का सौदा है कि आप कितनी गलती सह सकते हो, और कितनी देर के लिए।
+
 ```flow
-Patna में User -[1. एक image]-> Kolkata में CDN edge
-Kolkata में CDN edge -[hit]-> लगभग 20 ms में serve
-Kolkata में CDN edge -[miss]-> Origin storage
-Patna में User -[2. product API]-> App server -> Redis cache
-Redis cache -[hit]-> लगभग 1 ms
+Patna का user -[1. एक image]-> Kolkata का CDN edge
+Kolkata का CDN edge -[hit]-> करीब 20 ms में serve
+Kolkata का CDN edge -[miss]-> Origin storage
+Patna का user -[2. product API]-> App server -> Redis cache
+Redis cache -[hit]-> करीब 1 ms
 Redis cache -[miss]-> Database | नतीजा TTL के साथ Redis में रखा जाता है
 ```
 
 ## ये काम कैसे करता है
 
-**Cache-aside** application caches का सबसे common pattern है। हर read पर app पहले cache देखता है। Hit हो तो cached value लौटा देता है। Miss हो तो database पढ़ता है, नतीजा expiry के साथ cache में रखता है, और लौटाता है। Writes database में जाती हैं, और फिर app cached copy को delete या update कर देता है।
+### Cache-aside: default pattern
 
-हर cached item को एक **TTL** (time to live) चाहिए। छोटे TTL data को ज़्यादा fresh रखते हैं पर ज़्यादा misses करते हैं; लंबे TTL तेज़ हैं पर पुराना data serve होने का risk रहता है। Data के type के हिसाब से चुनो, ये देखकर कि वो कितनी बार बदलता है और पुराना होने की कीमत कितनी है।
+**Cache-aside** (इसे lazy loading भी कहते हैं) application caches के लिए सबसे common pattern है। Read पर app पहले cache देखता है। **Hit** पर cached value लौटा देता है। **Miss** पर database पढ़ता है, नतीजा expiry के साथ cache में रखता है, और लौटा देता है। Cache में सिर्फ़ वही data रहता है जो किसी ने माँगा हो, और अगर cache बंद हो जाए तब भी app चलता रहता है, बस धीमे।
 
-**Cache invalidation**, यानी source बदलने के बाद cached data को सही रखना, मुश्किल हिस्सा है। Options हैं: items को उनके TTL पर expire होने दो; data लिखते ही key delete करो; या keys को version करो, जैसे `price:v42`, ताकि नया data नई key use करे। CDN पर files के लिए आम तरीका है file के नाम में content hash डालना, जैसे `app.3f9a1c.js`, ताकि बदली हुई file एक नया URL बने और पुरानी copies को कभी साफ़ न करना पड़े।
+हर cached item को एक **TTL** (time to live) चाहिए: वो कितने seconds तक रह सकता है, फिर expire हो जाता है। छोटे TTLs data को ज़्यादा fresh रखते हैं पर misses ज़्यादा करते हैं; लंबे TTLs तेज़ हैं पर पुराना data serve करने का risk रखते हैं। हर तरह के data के लिए अलग चुनो, दो सवालों से: ये कितनी बार बदलता है, और पुरानी copy की कीमत क्या है? पुराना blog post कुछ नहीं बिगाड़ता; पुराना price पैसा और भरोसा दोनों बिगाड़ता है।
 
-जब कोई बहुत popular key expire होती है, तो हज़ारों requests एक साथ miss करके सब database पर पहुँच सकती हैं: **cache stampede**। Fixes में शामिल हैं: सिर्फ़ एक request को key refresh करने देना जबकि बाकी इंतज़ार करें या पुरानी value पाएँ, TTLs में थोड़ा random jitter जोड़ना, और hot keys को expire होने से पहले refresh करना।
+ये रहा Redis और `redis-py` library के साथ cache-aside, उन दो protections के साथ जो production code को चाहिए: TTL **jitter** और एक **rebuild lock**।
 
-**CDNs**, जैसे Cloudflare, Akamai, Amazon CloudFront और Google Cloud CDN, के servers India और दुनिया भर में हैं। ये images, video, scripts और यहाँ तक कि पूरे cacheable pages भी user के पास से serve करते हैं, जिससे load time घटता है और आपके origin servers का बोझ हल्का होता है। Video platforms पूरी तरह इन्हीं पर निर्भर हैं।
+```python
+import json, random, time
+import redis
 
-| क्या | कहाँ cache करें | आम TTL | किस बात का ध्यान रखें |
-|---|---|---|---|
-| Images, video, JS और CSS | CDN और browser | दिनों से एक साल तक, hashed names के साथ | नाम न बदलें तो पुरानी files |
-| Public pages, जैसे published results | CDN | मिनट | updates पर साफ़ करना |
-| महँगी queries के नतीजे | Redis | seconds से मिनट | पुरानी values, stampedes |
-| User sessions | Redis | घंटे | security; users के बीच कभी share नहीं |
-| Balances, checkout पर live inventory | cache न करें, या बहुत थोड़ी देर | ज़्यादा से ज़्यादा seconds | गलत numbers की कीमत पैसे में चुकानी पड़ती है |
+r = redis.Redis(decode_responses=True)
+TTL = 300          # 5 minutes
+LOCK_SECONDS = 10  # longest a rebuild may take
 
-**अपने browser में try करो।** एक छोटा cache simulate करो और देखो कि उसके size के साथ hit rate कैसे बदलता है।
+def get_answer_key(exam_id, load_from_db):
+    key = f"answer-key:{exam_id}"
+    cached = r.get(key)
+    if cached is not None:
+        return json.loads(cached)                          # hit
+    lock = f"lock:{key}"
+    if r.set(lock, "1", nx=True, ex=LOCK_SECONDS):         # miss: only one request rebuilds
+        try:
+            value = load_from_db(exam_id)
+            r.set(key, json.dumps(value), ex=TTL + random.randint(0, 60))  # TTL plus jitter
+            return value
+        finally:
+            r.delete(lock)
+    for _ in range(20):                                    # someone else is rebuilding
+        time.sleep(0.05)
+        cached = r.get(key)
+        if cached is not None:
+            return json.loads(cached)
+    return load_from_db(exam_id)                           # waited 1 s: fall back to the database
+
+def update_answer_key(exam_id, value, save_to_db):
+    save_to_db(exam_id, value)
+    r.delete(f"answer-key:{exam_id}")                      # delete, do not overwrite
+```
+
+ये पुर्ज़े कैसे काम करते हैं:
+
+- `set(..., nx=True, ex=10)` lock तभी लिखता है जब वो पहले से मौजूद न हो, और Redis ये एक atomic step में करता है। ठीक एक request जीतती है; बाकी इंतज़ार करके दोबारा पढ़ती हैं। Lock पर `ex` का मतलब है कि crash हुआ worker उसे हमेशा के लिए पकड़े नहीं रह सकता।
+- `random.randint(0, 60)` expiry के समय फैला देता है। उसके बिना, एक ही second में लिखी हज़ारों keys एक ही second में expire हो जाती हैं।
+- इंतज़ार करने वाली requests करीब एक second बाद हार मानकर database पढ़ लेती हैं। Cache को कभी भी app को cache न होने से कम available नहीं बनाना चाहिए।
+
+50 threads के एक साथ उसी missing key को माँगने वाले test में, इस code ने 50 की जगह एक database read किया। एक gotcha: अगर rebuild `LOCK_SECONDS` से ज़्यादा लगा दे, तो lock expire हो जाता है, दूसरा worker उसे ले लेता है, और फिर पहले worker का `delete` दूसरे worker का lock हटा देता है। Lock का समय अपने सबसे धीमे rebuild से काफ़ी ऊपर रखो, या lock में एक random token रखो और उसे तभी delete करो जब वो अब भी match करे।
+
+### Invalidation: copies को सही रखना
+
+**Cache invalidation** का मतलब है source बदलने के बाद cached data को फिर से सही करना। विकल्प:
+
+1. **Expire होने दो।** तब ठीक है जब कुछ मिनट का पुरानापन नुकसान न करे।
+2. **Database में लिखने के बाद key delete करो।** अगली read miss करेगी और ताज़ा value load करेगी। ये ज़्यादा safe default है।
+3. **Key का version रखो**, जैसे `price:v42`। नया data नई key के नीचे जाता है, और पुरानी keys बस expire हो जाती हैं।
+4. CDN files के लिए, **file के नाम में content hash रखो**, जैसे `app.3f9a1c.js`। बदली हुई file नया URL होती है, इसलिए पुरानी copies को कभी साफ़ करना नहीं पड़ता।
+
+Cached value को update करने की जगह delete क्यों? दो writes आपस में race कर सकती हैं। Request A database में ₹245 लिखती है, request B ₹255 लिखती है, फिर B cache update करती है, फिर A (जो धीमी थी) cache में ₹245 डाल देती है। Database में ₹255 है पर cache में ₹245, जब तक TTL खत्म न हो। Delete करने में आम तौर पर ऐसी ordering की दिक्कत नहीं होती, क्योंकि अगला reader हमेशा वही load करता है जो database में अभी है। बची हुई rare race के लिए TTL safety net बना रहता है।
+
+Interviews में दो और write patterns आते हैं:
+
+- **Write-through**: हर write cache और database दोनों में साथ जाती है, इसलिए cache हमेशा warm रहता है। कीमत: धीमी writes, और ऐसे data को cache करना जिसे शायद कोई न पढ़े।
+- **Write-behind** (write-back): writes cache में जाती हैं और database में बाद में batches में save होती हैं। Writes बहुत तेज़ हैं, पर flush से पहले cache मर गया तो वो writes खो जाती हैं। इसे सिर्फ़ ऐसे data के लिए use करो जिसे खोना आप afford कर सको, जैसे view counters।
+
+### Stampedes और eviction
+
+जब कोई बहुत popular key expire होती है, तो हज़ारों requests एक साथ miss करके सब database पर पहुँच सकती हैं: एक **cache stampede**। इसके हल वही हैं जो ऊपर के code में हैं, rebuild lock और jittered TTLs, साथ में बहुत hot keys को expire होने से थोड़ा पहले refresh करना।
+
+Cache की memory सीमित होती है, इसलिए भर जाने पर कुछ तय करना पड़ता है कि क्या फेंका जाए: **eviction policy**। **LRU** (least recently used) वो item हटाता है जिसे सबसे ज़्यादा देर से छुआ नहीं गया; **LFU** (least frequently used) वो item हटाता है जो सबसे कम बार use हुआ। Redis में आप `maxmemory` से memory limit और `maxmemory-policy` से policy तय करते हो। Self-hosted Redis की default policy, `noeviction`, memory भरते ही writes को error के साथ fail कर देती है, जो कई teams को चौंका देता है। Pure cache के लिए `allkeys-lru` या `allkeys-lfu` आम choice है। अगर उसी Redis में ऐसा data भी है जिसे खोना नहीं है, जैसे sessions, तो `volatile-` policy use करो, जो सिर्फ़ उन keys को evict करती है जिनका TTL है, या बेहतर, cache को अलग Redis में रखो।
+
+**अपने browser में try करो।** ये simulation skewed popularity वाली 5,000 requests को अलग-अलग size के LRU cache पर भेजता है।
 
 ```python
 from collections import OrderedDict
@@ -101,43 +157,115 @@ def hit_rate(capacity, requests):
 
 random.seed(1)
 popular = [f"page-{int(random.paretovariate(1.2))}" for _ in range(5000)]   # a few pages get most traffic
+print("different pages requested:", len(set(popular)))
 for size in (5, 20, 100):
     print(f"cache of {size:>3}: {hit_rate(size, popular):.0%} hits")
 ```
 
+ये 83 अलग pages print करता है, और hit rates 80%, 96% और 98%। 83 में से सिर्फ़ 5 pages रखने वाला cache पाँच में से चार requests का जवाब दे देता है, क्योंकि वो 5 pages ही popular हैं। 20 slots से 100 पर जाने से (हर page के लिए काफ़ी) सिर्फ़ दो points बढ़ते हैं। आम shape यही है: memory का पहला छोटा टुकड़ा ज़्यादातर फ़ायदा दे देता है।
+
+### CDNs और HTTP caching headers
+
+**CDNs** जैसे Cloudflare, Akamai, Amazon CloudFront और Google Cloud CDN पूरे India और दुनिया में servers चलाते हैं। वो images, video, scripts और यहाँ तक कि पूरे public pages भी user के पास से serve करते हैं, जिससे load time घटता है और ज़्यादातर traffic आपके **origin** (आपके अपने servers या storage) से हट जाता है। Video platforms इन्हीं पर टिके हैं।
+
+Browsers और CDNs क्या cache करें, ये आप HTTP response headers से control करते हो, CDN पर code से नहीं:
+
+| Header | क्या करता है | आम use |
+|---|---|---|
+| `Cache-Control: max-age=N` | कोई भी response को N seconds तक दोबारा use कर सकता है | static files, public pages |
+| `Cache-Control: s-maxage=N` | सिर्फ़ shared caches, जैसे CDNs, के लिए max-age को override करता है | छोटा browser cache, लंबा CDN cache |
+| `Cache-Control: private` | सिर्फ़ user का अपना browser इसे store कर सकता है; CDNs नहीं | logged-in user का page |
+| `Cache-Control: no-store` | कोई भी इसे बिल्कुल store नहीं कर सकता | balances, payment pages, personal data |
+| `stale-while-revalidate=N` | पीछे background में नई copy लाते हुए N seconds तक पुरानी copy serve करो | वो pages जहाँ कुछ seconds का पुरानापन चलता है |
+| `ETag` के साथ `If-None-Match` | Browser पूछता है "क्या ये बदला है?"; नहीं बदला तो server बिना body के 304 Not Modified लौटाता है | बड़ी files और API responses जो कम बदलते हैं |
+
+`no-cache`, अपने नाम के बावजूद, "store मत करो" नहीं है। इसका मतलब है "store करो, पर हर बार दोबारा use करने से पहले server से पूछ लो।" जब आपका मतलब कभी store न करना हो, तब `no-store` use करो।
+
+दो example responses। एक hashed JavaScript file, जो उस URL पर कभी नहीं बदलती:
+
+```text
+Cache-Control: public, max-age=31536000, immutable
+```
+
+API से किसी user का अपना score, जो shared cache में कभी नहीं बैठना चाहिए:
+
+```text
+Cache-Control: private, no-store
+```
+
+जब CDN पर cached कोई चीज़ अपने TTL से पहले बदलनी हो, तो आप CDN के dashboard या API से उसे **purge** करते हो। Purges को हर edge तक पहुँचने में समय लग सकता है और ज़्यादातर CDNs उन्हें rate-limit करते हैं, इसलिए उन्हें emergency tool समझो। रोज़ के tools हैं hashed file names और HTML पर छोटे TTLs।
+
+### AI apps में caching
+
+AI apps के अपने caches होते हैं, क्योंकि model calls धीमी (seconds) होती हैं और per token पैसे लगते हैं:
+
+- **Exact-match response cache।** पूरे prompt, model के नाम और settings का hash बनाओ, और जवाब Redis में रखो। Safe और simple है, पर तभी काम आता है जब वही सवाल शब्द-दर-शब्द दोबारा पूछा जाए, जैसे एक fixed "इस policy का summary दो" button।
+- **Provider prompt caching।** Model provider आपके prompt के लंबे, न बदलने वाले शुरुआती हिस्से (instructions, एक लंबा document) का processed रूप दोबारा use करता है, इसलिए repeat calls सस्ती होती हैं और जवाब जल्दी शुरू होता है। Model फिर भी ताज़ा जवाब लिखता है। Prices और lifetimes Caching and speed वाले lesson में हैं।
+- **Embedding cache।** हर chunk का embedding उसके text के hash और embedding model के नाम से key करके रखो, ताकि बिना बदले documents को दोबारा index करने में कुछ खर्च न हो।
+- **Semantic cache।** सवाल को embed करो और अगर कोई पुराना सवाल काफ़ी मिलता-जुलता हो तो रखा हुआ जवाब लौटा दो। यही risky वाला है। "JEE Main की fee कितनी है?" और "JEE Advanced की fee कितनी है?" एक embedding model को लगभग एक जैसे दिखते हैं पर इनके जवाब अलग हैं।
+
+Rule: semantic cache तभी use करो जब similarity threshold ऊँची हो और असली सवालों के pairs पर test की हो, और जब भी जवाब user या tenant के data पर depend करे, तब key में user या tenant को शामिल करो। किसी एक company या एक user का cached जवाब कभी दूसरे तक मत पहुँचने दो।
+
+### क्या cache करना है, ये चुनना
+
+| क्या | कहाँ cache करें | आम TTL | किस बात का ध्यान रखें |
+|---|---|---|---|
+| Images, video, JS और CSS | CDN और browser | एक साल तक, hashed names के साथ | नाम न बदलें तो पुरानी files |
+| Public pages, जैसे published results | CDN | मिनट | updates पर साफ़ करना |
+| महँगी queries के नतीजे | Redis | seconds से मिनट | पुरानी values, stampedes |
+| User sessions | Redis | घंटे | कभी shared page cache में नहीं; eviction से उन्हें गिरने मत दो |
+| Balances, checkout पर live inventory | cache मत करो | कोई नहीं | गलत numbers पैसे का नुकसान करते हैं |
+| एक जैसे LLM prompts | Redis | घंटे से दिन | key में model और settings शामिल करो |
+
+### Cache को नापना
+
+जिस cache को आप नापते नहीं, वो अंदाज़ा है। तीन numbers track करो:
+
+- **Hit ratio**: hits को कुल lookups से भाग दो। Redis `INFO stats` में `keyspace_hits` और `keyspace_misses` बताता है; CDNs अपने dashboards और logs में cache hit ratio दिखाते हैं।
+- **Tail latency**, जैसे p95: वो समय जिसमें 95% requests खत्म हो जाती हैं। Averages उन धीमे misses को छुपा देते हैं जो users को सच में महसूस होते हैं।
+- **Origin पर load**: database CPU और queries per second, और CDN के लिए origin bandwidth।
+
+Release के बाद hit ratio गिरने का मतलब अक्सर ये होता है कि अब key में कुछ ऐसा आ गया है जो हर request में बदलता है, जैसे timestamp या session ID, इसलिए कुछ भी दोबारा use नहीं होता।
+
 ## एक example से समझो
 
-Rohan Delhi की एक online test-prep company में काम करता है। जब JEE की answer key आती है, तो लाखों students कुछ ही मिनटों में वही pages खोलते हैं, और site पहले रेंगने लगती थी।
+Rohan Delhi की एक online test-prep company में काम करता है। जब JEE की answer key release होती है, तो कुछ ही मिनटों में लाखों students वही pages खोलते हैं, और site पहले रेंगने लगती थी। नीचे के numbers सिर्फ़ ये दिखाने के लिए हैं कि क्या नापना है; वो किसी असली company के नहीं हैं।
 
-उसने पहले नापा। Answer-key PDF और images ने ज़्यादातर bytes लिए थे; "my score" API ने ज़्यादातर database queries की थीं।
+**उसने पहले नापा।** CDN और server logs से, serve किए गए ज़्यादातर bytes answer-key PDF और images के थे। Database के slow-query log से, ज़्यादातर queries "answer key" API की थीं। कोई भी बदलाव करने से पहले, release के दिन, p95 page time करीब 9 seconds था और database CPU 100% पर था।
 
-**Static files CDN पर।** उसने PDF, images और front-end files को CDN के पीछे object storage में डाल दिया, content-hashed नामों और एक साल के browser cache के साथ। Guwahati और Kochi के students अब पास के edge servers से download कर रहे थे। Origin bandwidth 90% से ज़्यादा घट गया।
+**Static files CDN पर।** उसने PDF, images और front-end files को CDN के पीछे object storage में डाल दिया। Front-end files को content-hashed नाम और `max-age=31536000, immutable` मिला। PDF का नाम fixed रहा, इसलिए उसे 5 मिनट का CDN TTL मिला और जब भी board ने सही की हुई key जारी की, उसने उसे purge किया। Guwahati और Kochi के students अब पास के edge servers से download करने लगे। CDN dashboard में 95% byte hit ratio दिखा, इसलिए उन files के लिए origin bandwidth करीब बीसवें हिस्से तक गिर गई।
 
-**Hot queries Redis में।** सारे सवालों और सही options वाला page हर student के लिए एक जैसा था। उसने इसे cache-aside से Redis में 5-minute TTL के साथ cache किया। जब board ने किसी विवादित answer को सुधारा, तो एक admin action ने key delete कर दी, ताकि सुधार 5 मिनट बाद नहीं, तुरंत दिखे।
+**Hot queries Redis में।** हर सवाल और उसके सही option वाला page हर student के लिए same था, इसलिए उसने उसे cache-aside और 5 मिनट के TTL के साथ cache किया, ऊपर के example जैसे code से। जब board ने किसी विवादित answer को ठीक किया, तो admin action ने बदलाव save किया और key delete कर दी, इसलिए fix 5 मिनट तक देर से नहीं, तुरंत दिखा।
 
-**Stampede से बचाव।** ठीक सुबह 10 बजे cached list expire हो गई जब 20,000 students refresh कर रहे थे, और database spike कर गया। Rohan ने एक lock जोड़ा ताकि एक request key दोबारा बनाए जबकि बाकी एक-दो seconds के लिए पिछली value पाएँ, और साथ में TTLs पर random jitter।
+**Stampede से बचाव।** एक load test में उसने key को तब expire करवाया जब 20,000 simulated students refresh कर रहे थे, और database spike कर गया। Rebuild lock जोड़ने के बाद एक ही request ने list दोबारा load की जबकि बाकी एक पल इंतज़ार करके नई copy पढ़ने लगीं। TTL jitter ने जुड़ी हुई keys को साथ में expire होने से रोका।
 
-**उसने क्या cache नहीं किया।** हर student का calculated score उनके अपने responses से बनता था और user के हिसाब से store होता था; उसे कभी shared page cache में नहीं डाला गया, इसलिए कोई student कभी किसी दूसरे का score नहीं देख सकता था।
+**जो उसने cache नहीं किया।** हर student का score उसके अपने responses से आता था। API ने `Cache-Control: private, no-store` भेजा और score कभी किसी shared cache में नहीं गया, इसलिए कोई student दूसरे का score नहीं देख सका।
 
-अगली release के दिन peak पर भी page loads एक second से कम रहे, और database अपनी capacity के आधे से ऊपर कभी नहीं गया।
+अगली release के दिन, Redis में answer-key list पर 99% hit ratio दिखा, p95 page time एक second से नीचे रहा, और database CPU 50% से नीचे रहा।
 
 ## आम गलतियाँ
 
-**बिना TTL के cache करना।** फिर बदलाव के बाद data हमेशा के लिए गलत रहता है। हमेशा एक expiry रखो, लंबी ही सही।
+**बिना TTL के cache करना।** तब invalidation चूक जाने पर data हमेशा के लिए गलत रहता है। हमेशा expiry रखो, लंबी ही सही।
 
-**Private data को shared cache में रखना।** एक logged-in user के लिए cache हुआ page दूसरे को serve हो सकता है। Personal data को shared caches से बाहर रखो, या उसे user के हिसाब से key करो।
+**Private data को shared cache में रखना।** एक logged-in user के लिए cache हुआ page दूसरे को serve हो सकता है। Personal responses के लिए `private` या `no-store` भेजो, और कोई भी server-side cache user के हिसाब से key करो।
 
-**Writes पर invalidation भूल जाना।** Database update हो पर cache नहीं, तो expiry तक पुरानी value दिखती है। जिस data में freshness मायने रखती है, वहाँ write पर key delete करो।
+**Writes पर cache को delete करने की जगह update करना।** Racing writes cache में पुरानी value छोड़ सकती हैं। Database में लिखो, फिर key delete करो।
 
-**ऐसा data cache करना जो बिल्कुल सही होना चाहिए।** Checkout पर seat counts, balances और stock levels उसी पल source of truth से आने चाहिए जब वो मायने रखते हैं।
+**ऐसा data cache करना जो exact होना चाहिए।** Checkout पर seat counts, balances और stock levels उस पल source of truth से आने चाहिए जब वो मायने रखते हैं।
 
-**Stampedes को ignore करना।** Load के दौरान कोई hot key expire हो जाए तो database बैठ सकता है। Locks, early refresh या jittered TTLs use करो।
+**Stampedes को नज़रअंदाज़ करना।** Load के बीच एक hot key का expire होना database गिरा सकता है। Rebuild lock, jittered TTLs या early refresh use करो।
 
-**नापने से पहले cache करना।** वो cache करो जो धीमा है और अक्सर पढ़ा जाता है। कम use होने वाले data को cache करने से बस complexity बढ़ती है।
+**Redis को `noeviction` पर छोड़ना।** Memory भरने पर writes fail होने लगती हैं। Cache के लिए `maxmemory` और `allkeys-` policy लगाओ।
+
+**जब मतलब `no-store` हो तब `no-cache` use करना।** `no-cache` फिर भी response को store होने देता है।
+
+**ढीली threshold वाला semantic cache।** मिलते-जुलते दिखने वाले सवालों को एक-दूसरे के जवाब मिल जाते हैं, और users को पूरे भरोसे के साथ गलत जवाब मिलते हैं।
+
+**नापे बिना cache करना।** जो चीज़ धीमी है और अक्सर पढ़ी जाती है उसे cache करो, और बाद में hit ratio देखो। कम पढ़े जाने वाले data को cache करने से बस जटिलता बढ़ती है।
 
 ## Practice करो
 
-1. Watch & learn panel में CDNs कैसे काम करते हैं और interviews में caching कैसे आती है, इस पर video lessons देखो।
-2. ऊपर वाला exercise करो।
+1. Watch & learn panel में CDNs कैसे काम करते हैं और interviews में caching कैसे आता है, इस पर video lessons देखो।
+2. ऊपर का exercise करो, और "Write the code" वाला task भी।
 3. Project check करो: किसी धीमे function के आगे cache-aside, hit और miss logs और timings के साथ।
-4. किसी बड़ी site पर अपने browser के developer tools खोलो और cached responses और CDN headers ढूँढो।
+4. किसी बड़ी Indian site पर अपने browser के developer tools खोलो, Network tab खोलो और reload करो। एक JavaScript file और एक API call के लिए `Cache-Control` और `ETag` headers पढ़ो, और कोई भी CDN header जो HIT या MISS बताता हो, जैसे `cf-cache-status` या `x-cache`। समझाओ कि हर choice उस response के लिए क्यों सही बैठता है।
