@@ -17,7 +17,7 @@ export function JargonChips() {
       role="region"
       aria-label="Jargon in plain words"
       tabIndex={0}
-      className="-mx-4 mt-3 snap-x snap-mandatory overflow-x-auto px-4 pb-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:mx-0 md:mt-8 md:overflow-visible md:px-0 md:pb-0"
+      className="-mx-4 mt-3 snap-x scroll-px-4 md:scroll-px-0 snap-mandatory overflow-x-auto px-4 pb-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:mx-0 md:mt-8 md:overflow-visible md:px-0 md:pb-0"
     >
       <p className="sr-only text-sm font-medium text-zinc-700 md:not-sr-only dark:text-zinc-300">Jargon, in plain words</p>
       <ul className="flex gap-3 md:mt-3 md:flex-wrap">

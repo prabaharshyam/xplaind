@@ -5,11 +5,11 @@ import { useGame, usePractice, useProgress } from "@/lib/browser/hooks";
 
 /** "2026-12-05" to "5 Dec". */
 const shortDate = (d: string) => new Date(`${d}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-const TILT = ["motion-safe:-rotate-2", "motion-safe:rotate-1", "motion-safe:-rotate-1", "motion-safe:rotate-2", "", "motion-safe:-rotate-1"];
 
 /**
- * FUN-4 (2026-12-06): finished lessons as postage stamps, newest first, like a passport. The edge is cut with a
- * radial mask; the stamps tilt only with motion allowed. Six at most, then a count of the rest.
+ * FUN-4 (2026-12-06): finished lessons as stamps, newest first, like a passport. FUN-5 (2026-12-06): a dashed
+ * card with a tick, flat and legible; the earlier masked, tilted edge looked like a rendering glitch on phones.
+ * Six at most, then a count of the rest.
  */
 function Stamps({ titles }: { titles: Record<string, string> }) {
   const progress = useProgress();
@@ -23,12 +23,20 @@ function Stamps({ titles }: { titles: Record<string, string> }) {
       <h2 id="stamps-heading" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
         Your stamps
       </h2>
-      <ul className="-mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pt-1 pb-3 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-        {done.slice(0, 6).map(([id, s], i) => (
-          <li key={id} className={`xp-stamp shrink-0 snap-start bg-white p-2 shadow-sm dark:bg-zinc-900 ${TILT[i % TILT.length]}`}>
-            <Link href={`/stop/${id}`} className="flex h-full w-36 flex-col justify-between gap-2 rounded-sm border border-brand-800/60 p-3 text-brand-900 hover:bg-brand-50 dark:border-brand-300/60 dark:text-brand-100 dark:hover:bg-brand-950">
+      <ul className="-mx-4 mt-3 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-3 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+        {done.slice(0, 6).map(([id, s]) => (
+          <li key={id} className="shrink-0 snap-start">
+            <Link
+              href={`/stop/${id}`}
+              className="relative flex h-full w-40 flex-col justify-between gap-3 rounded-2xl border-2 border-dashed border-brand-300 bg-brand-50 p-3 pr-10 text-brand-900 hover:border-brand-700 dark:border-brand-700 dark:bg-brand-950 dark:text-brand-50 dark:hover:border-brand-300"
+            >
+              <span aria-hidden className="absolute top-2.5 right-2.5 grid size-6 place-items-center rounded-full bg-brand-800 text-white dark:bg-brand-300 dark:text-brand-950">
+                <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                </svg>
+              </span>
               <span className="line-clamp-3 text-sm leading-5 font-semibold">{titles[id].split(":")[0]}</span>
-              <span className="text-xs text-zinc-600 dark:text-zinc-400">{shortDate(s.updatedOn)}</span>
+              <span className="text-xs text-zinc-600 dark:text-zinc-300">Done {shortDate(s.updatedOn)}</span>
             </Link>
           </li>
         ))}
