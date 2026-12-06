@@ -749,3 +749,7 @@ Before the merge, Opus reviewers read 24 lessons (6 per language) line by line a
 ## 2026-12-05: Subtle fun, first set (FUN-1)
 
 The owner found the site serious. A mood board offered ten ideas; the first set is cheap, on-device and low-risk: jargon stickers, a dry opener on wrong answers, a chai-tumbler streak, 404 and empty-state copy. The stickers are hidden on phones because the home page has a length cap at 360 px (HM-7) and the owner dislikes phone decoration (UX-10); a first build with them on phones failed that cap. Wrong-answer reasons stay generic because the quiz holds one explanation per question, not per option. Brass stays for achievements only.
+
+## 2026-12-05: Hero look and phone strip (FUN-2)
+
+Owner asked for the hero look and the mobile strip. On phones the stickers are a one-row sideways strip, its label read only by screen readers, because a wrapping block broke the home page length cap at 360 px (10.53 against 10.5). The handwritten aside is desktop only for the same reason, and says only what the hero already claims (no code needed). Caveat is self-hosted like the other fonts and set to load only when used.
