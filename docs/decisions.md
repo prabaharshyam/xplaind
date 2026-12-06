@@ -761,3 +761,7 @@ Owner asked for the card from the mood board. It is its own band after the hero,
 ## 2026-12-06: The rest of the fun mood board (FUN-4)
 
 Owner asked for all the recommendations. Built everything that is code: the pass badge replaces confetti (the mood board's "no confetti", brass only for what is earned), a line by India time under the app greeting, lesson stamps on the dashboard rather than inside the roadmap (the roadmap view is already dense), loader lines, a study-set empty state, a "chai" easter egg that ignores typing in fields. Left for the owner: a reason per wrong option (633 questions, about 1,900 reasons) and per-lesson margin notes, because both are new writing for every lesson and need fact-checking.
+
+## 2026-12-06: Phone polish after the owner's review (FUN-5)
+
+The owner sent two phone screenshots. The home field chooser's first chip sat flush against the left edge: `snap-start` items snap to the scroller's edge, not its padding, so every sideways chip row now has `scroll-px-4` (zero from 768 px, `scroll-px-6` on the reviews row to match its padding). The lesson stamps used a radial mask for a perforated edge and a small tilt; on a phone in dark mode that looked like a glitch and blurred the text. They are now flat dashed cards with a tick and "Done <date>". The stamp idea stays; only its drawing changed.

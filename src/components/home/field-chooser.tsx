@@ -54,7 +54,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
         aria-orientation="vertical"
         onKeyDown={onKey}
         ref={list}
-        className="relative -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:col-span-5 md:mx-0 md:flex-col md:gap-0 md:overflow-visible md:border-t md:border-zinc-200 md:px-0 md:pb-0 dark:md:border-zinc-800"
+        className="relative -mx-4 flex snap-x scroll-px-4 md:scroll-px-0 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:col-span-5 md:mx-0 md:flex-col md:gap-0 md:overflow-visible md:border-t md:border-zinc-200 md:px-0 md:pb-0 dark:md:border-zinc-800"
       >
         {fields.map((w, i) => {
           const on = i === active;
