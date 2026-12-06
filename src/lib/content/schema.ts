@@ -144,11 +144,16 @@ export const InterviewExplain = z.strictObject({
 export const INTERVIEW_ANSWER_WORDS = { min: 50, max: 130 } as const;
 export const INTERVIEW_FOLLOW_UP_MAX_WORDS = 60;
 
-export const Exercise = z.strictObject({
-  title: Text.max(80),
-  setup: Text,
-  questions: z.array(z.strictObject({ q: Text, a: Text })).min(3).max(6),
-});
+export const Exercise = z
+  .strictObject({
+    title: Text.max(80),
+    setup: Text,
+    /** AP-1: `rubric` is the marking guide for AI feedback on a typed answer (pilot lessons only). */
+    questions: z.array(z.strictObject({ q: Text, a: Text, rubric: z.array(Text.max(160)).min(1).max(4).optional() })).min(3).max(6),
+  })
+  .refine((e) => e.questions.every((q) => q.rubric) || e.questions.every((q) => !q.rubric), {
+    message: "give every exercise question a rubric, or none (AP-1)",
+  });
 
 /**
  * PG-7: "Write the code", a task checked in the browser. `check` is Python with assert statements whose

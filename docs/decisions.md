@@ -765,3 +765,9 @@ Owner asked for all the recommendations. Built everything that is code: the pass
 ## 2026-12-06: Phone polish after the owner's review (FUN-5)
 
 The owner sent two phone screenshots. The home field chooser's first chip sat flush against the left edge: `snap-start` items snap to the scroller's edge, not its padding, so every sideways chip row now has `scroll-px-4` (zero from 768 px, `scroll-px-6` on the reviews row to match its padding). The lesson stamps used a radial mask for a perforated edge and a small tilt; on a phone in dark mode that looked like a glitch and blurred the text. They are now flat dashed cards with a tick and "Done <date>". The stamp idea stays; only its drawing changed.
+
+## 2026-12-06: AI feedback on no-code practice, a pilot (AP-1), and three owner decisions
+
+The owner settled the three open questions. The placement test's length does not matter, only whether it sends learners to the right lessons, so PL-2 may end early or run longer. The notes tool should keep a book's text on the device. No-code lessons get AI feedback, piloted on 10 lessons.
+
+How the pilot works: each "Try it" question gets a short marking guide in the English lesson file. The learner types answers and asks for feedback; one call grades all answered questions, so it costs one answer grading, not four. We reuse the `grade` allowance rather than adding a new kind, so pricing copy and limits stay as they are. Revealing our answers stays free and needs no account, because PAY-1 keeps all content free; only the AI feedback is metered. The marking guide stays in the English file only: the model grades an answer in any language against it, and translators are not asked to keep a second copy in step.

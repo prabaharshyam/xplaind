@@ -39,3 +39,15 @@ test("the AI tutor page works without AI, and the old coach link lands on it", a
   await expect(page.getByText("What your tutor sees")).toBeVisible();
   expect(await overflow(page)).toBe(false);
 });
+
+test("pilot lessons take typed answers for AI feedback, and the answers stay free to reveal (AP-1)", async ({ page, request }) => {
+  await page.goto("/stop/measuring-roi");
+  const tryIt = page.locator("#try-it");
+  await expect(tryIt.getByRole("textbox")).toHaveCount(4);
+  await tryIt.getByRole("textbox").first().fill("About 81 hours a month.");
+  await expect(tryIt.getByText("AI features are not switched on yet")).toBeVisible();
+  await tryIt.getByRole("button", { name: "Check your answers" }).click();
+  await expect(tryIt.getByRole("region", { name: "Answers" })).toBeVisible();
+  expect(await overflow(page)).toBe(false);
+  expect((await request.post("/api/ai/practice", { data: { lessonId: "what-is-ai", answers: ["x"] } })).status()).toBe(400);
+});

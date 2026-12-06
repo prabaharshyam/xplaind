@@ -334,7 +334,13 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                 </span>
                 {stop.exercise.title}
               </h2>
-              <LessonExercise setup={stop.exercise.setup} questions={stop.exercise.questions} />
+              <LessonExercise
+                setup={stop.exercise.setup}
+                questions={stop.exercise.questions.map(({ q, a }) => ({ q, a }))}
+                lessonId={english.id}
+                graded={!!english.exercise?.questions.every((q) => q.rubric) && english.exercise.questions.length === stop.exercise.questions.length}
+                aiOn={aiEnabled()}
+              />
             </section>
           )}
 
