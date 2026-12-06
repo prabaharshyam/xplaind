@@ -183,7 +183,7 @@ export default function Home() {
 
       {/* Hero: the promise first (one place, the right order), then the market as proof. Works before any animation runs. */}
       <section data-hero className="home-hero relative flex items-start md:min-h-[calc(100svh-3.5rem)] md:items-center" aria-labelledby="hero-heading">
-        <div className="mx-auto w-full max-w-page px-4 pt-8 pb-8 md:px-6 md:py-14">
+        <div className="mx-auto w-full max-w-page px-4 pt-8 pb-6 md:px-6 md:py-14">
           {/* HM-7 (2026-11-27, owner: "fix/do the 4-12", item 4): the hero is the promise and the two ways in; the
               market figures moved to the proof section, and "How Xplaind works" and the guides left the page. */}
           {/* VI-17 (2026-11-18, site review: the home page never mentioned the AI interviewer): the feature

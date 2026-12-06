@@ -17,14 +17,14 @@ export function JargonChips() {
       role="region"
       aria-label="Jargon in plain words"
       tabIndex={0}
-      className="-mx-4 mt-4 snap-x snap-mandatory overflow-x-auto px-4 pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:mx-0 md:mt-8 md:overflow-visible md:px-0 md:pb-0"
+      className="-mx-4 mt-3 snap-x snap-mandatory overflow-x-auto px-4 pb-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:mx-0 md:mt-8 md:overflow-visible md:px-0 md:pb-0"
     >
       <p className="sr-only text-sm font-medium text-zinc-700 md:not-sr-only dark:text-zinc-300">Jargon, in plain words</p>
       <ul className="flex gap-3 md:mt-3 md:flex-wrap">
         {JARGON.map((j) => (
           <li
             key={j.term}
-            className={`shrink-0 snap-start rounded-2xl border px-3.5 py-2 text-sm whitespace-nowrap shadow-sm transition-transform duration-150 motion-safe:md:hover:-translate-y-0.5 motion-safe:md:hover:rotate-0 md:whitespace-normal md:outline-2 md:outline-offset-2 md:outline-dashed md:outline-brand-300 dark:md:outline-brand-700 ${j.tilt} ${
+            className={`shrink-0 snap-start rounded-2xl border px-3.5 py-1.5 text-sm md:py-2 whitespace-nowrap shadow-sm transition-transform duration-150 motion-safe:md:hover:-translate-y-0.5 motion-safe:md:hover:rotate-0 md:whitespace-normal md:outline-2 md:outline-offset-2 md:outline-dashed md:outline-brand-300 dark:md:outline-brand-700 ${j.tilt} ${
               j.dark
                 ? "border-brand-800 bg-brand-800 text-white dark:border-brand-700 dark:bg-brand-800"
                 : "border-zinc-200 bg-white text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
