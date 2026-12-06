@@ -753,3 +753,7 @@ The owner found the site serious. A mood board offered ten ideas; the first set 
 ## 2026-12-05: Hero look and phone strip (FUN-2)
 
 Owner asked for the hero look and the mobile strip. On phones the stickers are a one-row sideways strip, its label read only by screen readers, because a wrapping block broke the home page length cap at 360 px (10.53 against 10.5). The handwritten aside is desktop only for the same reason, and says only what the hero already claims (no code needed). Caveat is self-hosted like the other fonts and set to load only when used.
+
+## 2026-12-06: Hallucinate this card (FUN-3)
+
+Owner asked for the card from the mood board. It is its own band after the hero, not inside it, because the hero's right side is the 3D road and the headline spans most of the width. Hidden on phones: the home page at 360 px is already near its 10.5-screen cap. Canned answers only, so release 1 still makes no model calls. Each fib is a near miss with a reason it sounds right, which is the lesson.
