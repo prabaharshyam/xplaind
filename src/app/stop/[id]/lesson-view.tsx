@@ -4,7 +4,7 @@ import { ContentGate } from "@/components/account/content-gate";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
-import { RunnableCode } from "@/components/playground/runnable-code";
+import { CodeNote, RunnableCode } from "@/components/playground/runnable-code";
 import { CodeTask } from "@/components/playground/code-task";
 import remarkGfm from "remark-gfm";
 import { muted, textLink } from "@/components/ui";
@@ -39,6 +39,15 @@ import { levelWords } from "@/lib/levels";
 import { CopyCode } from "@/components/copy-code";
 import { FlowDiagram } from "@/components/flow-diagram";
 import { runsInBrowser } from "@/lib/playground/runs-in-browser";
+import { definedNames, lessonCodeKind } from "@/lib/playground/lesson-code";
+
+/** PG-8: the tip for code that only sets things up. */
+function silentHint(code: string): string {
+  const name = definedNames(code)[0];
+  return name
+    ? `This code sets up ${name} and prints nothing by itself. Add a line such as print(${name}(...)) with your own values, then run it again.`
+    : "This code sets up values and prints nothing by itself. Add a print(...) line with one of its names, then run it again.";
+}
 
 /** Lesson text: headings, lists, code and tables styled without a typography plugin. Code scrolls inside its box at 360px. */
 const PROSE =
@@ -56,8 +65,17 @@ function LessonPre(props: React.ComponentProps<"pre">) {
   const pre = /\blanguage-text\b/.test(lang) ? <pre tabIndex={0} {...props} /> : <CopyCode><pre tabIndex={0} {...props} className={`${props.className ?? ""} pr-16`} /></CopyCode>;
   // PG-6: only code whose imports Pyodide can load gets the button; the rest stays copyable.
   if (!text || !/\blanguage-(python|py)\b/.test(lang) || !runsInBrowser(text)) return pre;
+  // PG-8: say what to do with code that prints nothing, and do not offer Run on an excerpt that cannot run alone.
+  const kind = lessonCodeKind(text);
+  if (kind === "excerpt")
+    return (
+      <div className="my-5">
+        {pre}
+        <CodeNote>Part of a larger program, so it does not run on its own. Read it to follow the idea, or copy it into your own project.</CodeNote>
+      </div>
+    );
   return (
-    <RunnableCode code={text.replace(/\n$/, "")} aiOn={aiEnabled()}>
+    <RunnableCode code={text.replace(/\n$/, "")} aiOn={aiEnabled()} hint={kind === "silent" ? silentHint(text) : undefined}>
       {pre}
     </RunnableCode>
   );

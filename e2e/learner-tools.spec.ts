@@ -110,3 +110,22 @@ test("PREP-4: the weekly plan sends an interview date to Interview prep", async 
   await expect(page.getByRole("link", { name: "Plan my interview prep" })).toHaveAttribute("href", "/interview/prep");
   await expect(page.getByLabel("Interview date")).toHaveCount(0);
 });
+
+test("lesson code says what to do when it prints nothing, and excerpts offer no Run button (PG-8)", async ({ page }) => {
+  await page.goto("/stop/arrays-strings-hashing");
+  await expect(page.getByText(/This code sets up \w+ and prints nothing by itself/).first()).toBeVisible();
+  await page.goto("/stop/big-o-complexity");
+  const note = page.getByText("Part of a larger program, so it does not run on its own.").first();
+  await expect(note).toBeVisible();
+  await expect(note.locator("xpath=..").getByRole("button", { name: "Run this code" })).toHaveCount(0);
+});
+
+test("on a wide screen the job roles read as buttons that switch the panel (JB-6)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/jobs");
+  const roles = page.getByRole("navigation", { name: "Pick a role" });
+  await expect(roles.getByText("Its pay and openings show on the right.")).toBeVisible();
+  await roles.getByRole("link", { name: "MLOps Engineer" }).click();
+  await expect(roles.getByRole("link", { name: "MLOps Engineer" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("heading", { level: 2, name: "MLOps Engineer" })).toBeVisible();
+});

@@ -5,12 +5,18 @@ import { Icon } from "@/components/art/icons";
 import { CodeRunner } from "./code-runner";
 
 /** PG-4: a lesson's Python example, shown as written, that can be opened as a runnable editor. */
-export function RunnableCode({ code, aiOn, children }: { code: string; aiOn: boolean; children: ReactNode }) {
+export function RunnableCode({ code, aiOn, hint, children }: { code: string; aiOn: boolean; hint?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  if (open) return <div className="not-prose my-5"><CodeRunner initialCode={code} aiOn={aiOn} compact label="Try it: edit and run" /></div>;
+  if (open)
+    return (
+      <div className="not-prose my-5">
+        <CodeRunner initialCode={code} aiOn={aiOn} compact label="Try it: edit and run" hint={hint} />
+      </div>
+    );
   return (
     <div className="my-5">
       {children}
+      {hint && <CodeNote>{hint}</CodeNote>}
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -20,4 +26,9 @@ export function RunnableCode({ code, aiOn, children }: { code: string; aiOn: boo
       </button>
     </div>
   );
+}
+
+/** PG-8: a short line under a lesson code block on what to do with it. */
+export function CodeNote({ children }: { children: ReactNode }) {
+  return <p className="not-prose mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{children}</p>;
 }

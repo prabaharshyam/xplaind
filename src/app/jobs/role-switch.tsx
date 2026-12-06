@@ -47,24 +47,32 @@ export function RoleSwitch({ roles }: { roles: { id: string; name: string; panel
           ))}
         </select>
       </label>
-      <nav aria-label="Roles" className="hidden lg:block">
-        <ul className="sticky top-24 flex flex-col gap-1">
-          {roles.map((r) => (
-            <li key={r.id}>
-              <a
-                href={`#${r.id}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  go(r.id);
-                }}
-                aria-current={r.id === current ? "true" : undefined}
-                className="flex min-h-11 items-center rounded-2xl px-3 text-sm font-medium hover:bg-zinc-100 aria-[current]:bg-brand-50 aria-[current]:text-brand-900 dark:hover:bg-zinc-900 dark:aria-[current]:bg-brand-950/50 dark:aria-[current]:text-brand-100"
-              >
-                {r.name}
-              </a>
-            </li>
-          ))}
-        </ul>
+      <nav aria-labelledby="roles-pick" className="hidden lg:block">
+        <div className="sticky top-24">
+          {/* JB-6: the list reads as buttons that switch the panel on the right. */}
+          <p id="roles-pick" className="text-sm font-semibold">Pick a role</p>
+          <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">Its pay and openings show on the right.</p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {roles.map((r) => (
+              <li key={r.id}>
+                <a
+                  href={`#${r.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    go(r.id);
+                  }}
+                  aria-current={r.id === current ? "true" : undefined}
+                  className="group flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white py-2 pr-3 pl-4 text-sm font-medium shadow-sm transition-colors hover:border-brand-700 hover:text-brand-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-[current]:border-brand-800 aria-[current]:bg-brand-800 aria-[current]:text-white dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-brand-300 dark:hover:text-brand-100 dark:aria-[current]:border-brand-300 dark:aria-[current]:bg-brand-300 dark:aria-[current]:text-brand-950"
+                >
+                  {r.name}
+                  <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 opacity-40 transition-transform group-hover:opacity-100 group-aria-[current]:opacity-100 motion-safe:group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 3.5 10.5 8 6 12.5" />
+                  </svg>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </nav>
       <ul className="min-w-0">
         {roles.map((r) => (
