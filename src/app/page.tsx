@@ -15,6 +15,7 @@ import { ReportCycle } from "@/components/home/report-cycle";
 import { Roll } from "@/components/motion/roll";
 import { LanguagesSection } from "@/components/home/languages";
 import { JargonChips } from "@/components/home/jargon-chips";
+import { HallucinateCard } from "@/components/home/hallucinate-card";
 import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
@@ -234,6 +235,21 @@ export default function Home() {
             ))}
           </ul>
           <JargonChips />
+        </div>
+      </section>
+
+      {/* FUN-3 (2026-12-06): a pretend model that fibs, then the check. From 768 px: the phone home page has a length cap (HM-7). */}
+      <section aria-labelledby="fib-heading" className="hidden py-12 md:block md:py-16">
+        <div className="mx-auto grid max-w-page items-center gap-10 px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] md:px-6">
+          <div>
+            <h2 id="fib-heading" className="max-w-xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+              AI sounds sure. That is the trap.
+            </h2>
+            <p className="mt-4 max-w-lg text-lg leading-8 text-zinc-800 dark:text-zinc-200">
+              Pick a sentence and watch a tiny model finish it with total confidence. Then check it. Spotting this is the first skill every AI job asks for.
+            </p>
+          </div>
+          <HallucinateCard />
         </div>
       </section>
 
