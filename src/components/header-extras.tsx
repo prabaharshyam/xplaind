@@ -71,7 +71,7 @@ function useVisitTracker(state: ReturnType<typeof useAccountState>) {
 }
 
 /** FUN-1: a steel chai tumbler that fills through the week (days 1 to 7, then it starts again). Drawn small and still. */
-function Tumbler({ streak }: { streak: number }) {
+export function Tumbler({ streak }: { streak: number }) {
   const level = ((streak - 1) % 7) + 1; // 1..7
   const fill = Math.round((level / 7) * 11); // 0..11 px of chai
   return (

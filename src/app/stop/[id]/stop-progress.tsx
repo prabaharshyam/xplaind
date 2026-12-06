@@ -25,6 +25,9 @@ export type CheckQuestionView = McqQuestion;
 
 type Check = { type: "mcq"; questions: CheckQuestionView[] } | { type: "project"; brief: string };
 
+/** FUN-4: one dry line under "Lesson done", picked when the learner finishes. */
+const PASS_LINES = ["Nice. That one trips up seniors too.", "Filed under things you now know.", "One more off the road.", "Chai earned."];
+
 const STATUS_TEXT = { not_started: "Not started", in_progress: "In progress", done: "Done" } as const;
 const HOW_TEXT = { check: "passed the check", project: "project submitted", self_marked: "you marked it done", self_skipped: "you said you already know this" } as const;
 
@@ -33,10 +36,10 @@ export function StopProgressPanel({ stopId, title, check, interviewQuestion }: {
   const progress = useProgress();
   const record = progress.stops[stopId] as StopProgress | undefined;
   const status = statusOf(progress.stops, stopId);
-  const [party, setParty] = useState<string | null>(null);
+  const [party, setParty] = useState<{ message: string; line: string } | null>(null);
   const celebrate = (message: string) => {
     if (status !== "done") {
-      setParty(message);
+      setParty({ message, line: PASS_LINES[Math.floor(Math.random() * PASS_LINES.length)] });
       // AN-1: the very first lesson a learner finishes on this device, counted without an identifier.
       if (!Object.values(progress.stops).some((s) => s?.status === "done")) sendFunnel("first_lesson");
       track("stop_done", { stop_id: stopId }); // AN-2
@@ -45,7 +48,7 @@ export function StopProgressPanel({ stopId, title, check, interviewQuestion }: {
 
   return (
     <div className="mt-3 flex flex-col gap-4">
-      {party && <Celebrate message={party} onDone={() => setParty(null)} />}
+      {party && <Celebrate message={party.message} line={party.line} onDone={() => setParty(null)} />}
       <p aria-live="polite">
         <span className={muted}>Your status: </span>
         <span className="font-medium">{STATUS_TEXT[status]}</span>

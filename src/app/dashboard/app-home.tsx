@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/art/icons";
+import { Tumbler } from "@/components/header-extras";
 import { useCurrentPathId, useGame } from "@/lib/browser/hooks";
 import type { IconName } from "@/lib/themes";
 import { useDrills } from "@/lib/browser/use-drills";
@@ -14,10 +15,19 @@ const noSubscription = () => () => {};
 const hourInIndia = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }).format(new Date()));
 
 /** The greeting by India time; "Welcome back" while the page is prepared ahead of time. */
-function useGreeting(): string {
+function useGreeting(): { greeting: string; nudge: string | null } {
   const h = useSyncExternalStore(noSubscription, hourInIndia, () => -1);
-  if (h < 0) return "Welcome back";
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const greeting = h < 0 ? "Welcome back" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return { greeting, nudge: nudgeFor(h) };
+}
+
+/** FUN-4: one line under the greeting by India time. Worked out on the device; nothing is sent. */
+function nudgeFor(h: number): string | null {
+  if (h < 0) return null;
+  if (h < 5 || h >= 22) return "Late one. A short lesson, then sleep: memory sets overnight.";
+  if (h < 12) return "Fresh brain. Spend it on the hard lesson first.";
+  if (h < 17) return "Post-lunch slump? Ten minutes of flashcards beats scrolling.";
+  return "Evening batch. Chai first, then attention heads.";
 }
 
 type Action = { href: string; label: string; note: string; icon: IconName; tone: Tone };
@@ -50,7 +60,7 @@ function useSuggestion(paused: boolean): string {
  * happens without them), and the main things to do as cards with springy icon tiles (APP-2).
  */
 export function AppHome({ paths }: { paths: { id: string; name: string }[] }) {
-  const greeting = useGreeting();
+  const { greeting, nudge } = useGreeting();
   const game = useGame();
   const [typed, setTyped] = useState("");
   const suggestion = useSuggestion(typed.length > 0);
@@ -71,11 +81,12 @@ export function AppHome({ paths }: { paths: { id: string; name: string }[] }) {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{greeting}</h1>
+        {nudge && <p className="mt-1 text-zinc-700 dark:text-zinc-300">{nudge}</p>}
         {/* APP-6: where the learner stands, at a glance. */}
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {game.streak > 0 && (
             <li className="flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
-              <Icon name="fire" size={14} /> {game.streak}-day streak
+              <Tumbler streak={game.streak} /> {game.streak}-day streak
             </li>
           )}
           <li>

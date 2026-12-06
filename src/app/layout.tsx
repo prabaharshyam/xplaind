@@ -9,6 +9,7 @@ import { NavProgress } from "@/components/nav-progress";
 import { PageLoader } from "@/components/page-loader";
 import { SkipLink } from "@/components/skip-link";
 import { PageLoaderControl } from "@/components/page-loader-control";
+import { ChaiMode } from "@/components/chai-mode";
 import { SiteHeader } from "@/components/site-header";
 import { PhoneTabBar } from "@/components/phone-tab-bar";
 import { AppFrameSync, AppRail } from "@/components/app-frame";
@@ -100,6 +101,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <NavProgress />
           <PageLoaderControl />
+          <ChaiMode />
         </Suspense>
         <Suspense fallback={null}>
           <PageEnter />
