@@ -79,7 +79,7 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
       )}
       {load.kind === "list" && load.reports.length === 0 && (
         <div className="flex flex-col items-start gap-4">
-          <p className="leading-7">No interviews yet. When you finish an AI mock interview, its report is saved here.</p>
+          <p className="leading-7">No interviews yet. Finish an AI mock interview and its report is saved here. The first one is always the humblest.</p>
           <Link href="/interview/simulator" className={primaryButton}>
             Start a mock interview
           </Link>

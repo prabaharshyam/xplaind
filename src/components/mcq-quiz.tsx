@@ -5,6 +5,9 @@ import { checkPercent } from "@/lib/roadmap/progress";
 import { splitStem } from "@/lib/text";
 import { primaryButton, secondaryButton } from "./ui";
 
+/** FUN-1: a kind, dry opener before the explanation of a wrong pick. It rotates by question number, so it never changes between renders. */
+const WRONG_LEAD = ["Tempting, and a common pick.", "Fair guess.", "Close, and plenty of people stop here.", "Sounds right, which is the trap."];
+
 export type McqQuestion = {
   id: string;
   stem: string;
@@ -103,6 +106,7 @@ export function McqQuiz({
             })}
             {result !== null && (
               <p className={`rounded-2xl p-3 text-sm leading-6 ${chosen[q.id] === q.correct ? "bg-emerald-50 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100" : "bg-zinc-50 dark:bg-zinc-900"}`}>
+                {chosen[q.id] !== q.correct && <b className="font-semibold">{WRONG_LEAD[n % WRONG_LEAD.length]} </b>}
                 {q.explanation}
               </p>
             )}

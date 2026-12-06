@@ -70,6 +70,18 @@ function useVisitTracker(state: ReturnType<typeof useAccountState>) {
   }, [state, today]);
 }
 
+/** FUN-1: a steel chai tumbler that fills through the week (days 1 to 7, then it starts again). Drawn small and still. */
+function Tumbler({ streak }: { streak: number }) {
+  const level = ((streak - 1) % 7) + 1; // 1..7
+  const fill = Math.round((level / 7) * 11); // 0..11 px of chai
+  return (
+    <svg width="15" height="17" viewBox="0 0 15 17" fill="none" aria-hidden="true" className="shrink-0">
+      <path d="M2 3h11l-1.3 12a1 1 0 0 1-1 .9H4.3a1 1 0 0 1-1-.9z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d={`M3.2 ${15 - fill}h8.6l-.9 ${fill - 0.2}H4.1z`} fill="currentColor" opacity="0.75" />
+    </svg>
+  );
+}
+
 /** The day streak. A signed-in learner sees it from the first day; a visitor once it is two days or more. Links to their progress page. APP-8: shown only in the app frame (globals.css). */
 export function XpChip() {
   const game = useGame();
@@ -81,7 +93,7 @@ export function XpChip() {
       href="/dashboard"
       className="xp-streak flex h-10 items-center gap-1 rounded-full bg-amber-100 px-2.5 sm:gap-2 sm:px-3 text-sm font-medium text-amber-900 hover:bg-amber-200 dark:hover:bg-amber-900 dark:bg-amber-950 dark:text-amber-200"
     >
-      <Icon name="fire" size={15} /> {game.streak}
+      <Tumbler streak={game.streak} /> {game.streak}
       <span className="sr-only">-day streak</span>
     </Link>
   );
