@@ -34,6 +34,9 @@ export function PageLoader() {
           <rect className="xp-bar-track" x="183.75" y="367" width="146.25" height="25" rx="12.5" />
           <rect className="xp-bar-fill" x="183.75" y="367" width="146.25" height="25" rx="12.5" />
         </svg>
+        {/* FUN-4: one dry line at a time under the mark, drawn by CSS (globals.css .xp-lines). It is generated
+            text, not page text, because the splash fades in over the old page and half-faded text fails contrast checks. */}
+        <span className="xp-lines text-sm text-zinc-600 dark:text-zinc-400" />
       </div>
       {/* Without scripts nothing would ever hide it. */}
       <noscript>

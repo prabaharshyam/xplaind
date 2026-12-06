@@ -757,3 +757,7 @@ Owner asked for the hero look and the mobile strip. On phones the stickers are a
 ## 2026-12-06: Hallucinate this card (FUN-3)
 
 Owner asked for the card from the mood board. It is its own band after the hero, not inside it, because the hero's right side is the 3D road and the headline spans most of the width. Hidden on phones: the home page at 360 px is already near its 10.5-screen cap. Canned answers only, so release 1 still makes no model calls. Each fib is a near miss with a reason it sounds right, which is the lesson.
+
+## 2026-12-06: The rest of the fun mood board (FUN-4)
+
+Owner asked for all the recommendations. Built everything that is code: the pass badge replaces confetti (the mood board's "no confetti", brass only for what is earned), a line by India time under the app greeting, lesson stamps on the dashboard rather than inside the roadmap (the roadmap view is already dense), loader lines, a study-set empty state, a "chai" easter egg that ignores typing in fields. Left for the owner: a reason per wrong option (633 questions, about 1,900 reasons) and per-lesson margin notes, because both are new writing for every lesson and need fact-checking.

@@ -286,6 +286,12 @@ function Home({ tests, decks, sets, onBook, onSet, onOpen, onDeck }: { tests: Bo
         />
       )}
 
+      {sets.length === 0 && !pending && (
+        <p className="text-zinc-700 dark:text-zinc-300">
+          {/* FUN-4: the empty state. */}
+          <span className="font-medium text-zinc-950 dark:text-white">No study sets yet. Dangerous.</span> An empty notebook is a promise to your future self: add a file above and it becomes notes and cards.
+        </p>
+      )}
       {sets.length > 0 && (
         <section aria-labelledby="sets-h">
           <h2 id="sets-h" className="text-xl font-semibold">

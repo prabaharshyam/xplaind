@@ -2,36 +2,30 @@
 
 import { useEffect } from "react";
 
-const BITS = Array.from({ length: 18 }, (_, i) => i);
-const COLORS = ["#0e4a50", "#d9b26a", "#7fd1c7", "#2a9488", "#ead3a1"];
-
-/** A short burst of confetti and a toast. Respects reduced motion; the toast is announced. */
-export function Celebrate({ message, onDone }: { message: string; onDone: () => void }) {
+/**
+ * A short, quiet moment and a toast. FUN-4 (2026-12-06, owner: "implement all the recommendations"): no confetti. A
+ * teal ring closes, the tick draws itself and a brass ring settles (brass marks what a learner earns, BR-10), with
+ * one dry line under the message. Under reduced motion the badge shows its final frame. The toast is announced.
+ */
+export function Celebrate({ message, line, onDone }: { message: string; line?: string; onDone: () => void }) {
   useEffect(() => {
     const t = window.setTimeout(onDone, 4500);
     return () => window.clearTimeout(t);
   }, [onDone]);
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center px-4">
-      <div aria-hidden="true" className="absolute bottom-10 left-1/2 motion-reduce:hidden">
-        {BITS.map((i) => (
-          <span
-            key={i}
-            className="confetti absolute block size-2 rounded-sm"
-            style={
-              {
-                background: COLORS[i % COLORS.length],
-                "--dx": `${Math.cos((i / BITS.length) * Math.PI * 2) * (80 + (i % 4) * 30)}px`,
-                "--dy": `${-120 - (i % 5) * 30}px`,
-                animationDelay: `${(i % 3) * 40}ms`,
-              } as React.CSSProperties
-            }
-          />
-        ))}
+      <div role="status" className="xp-glass-strong flex items-center gap-3 rounded-3xl py-3 pr-5 pl-3 text-zinc-900 dark:text-white">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true" className="xp-pass shrink-0">
+          <circle cx="20" cy="20" r="17" stroke="#D9B26A" strokeWidth="2" className="xp-pass-brass" />
+          <circle cx="20" cy="20" r="13" fill="#0E4A50" />
+          <circle cx="20" cy="20" r="13" stroke="#7FD1C7" strokeWidth="2.5" pathLength="1" className="xp-pass-ring" transform="rotate(-90 20 20)" />
+          <path d="M14 20.5l4 4 8-9" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" pathLength="1" className="xp-pass-tick" />
+        </svg>
+        <span>
+          <span className="block font-medium">{message}</span>
+          {line && <span className="block text-sm text-zinc-700 dark:text-zinc-300">{line}</span>}
+        </span>
       </div>
-      <p role="status" className="xp-glass-strong relative z-0 flex items-center gap-3 rounded-full px-5 py-3 font-medium text-zinc-900 dark:text-white">
-        {message}
-      </p>
     </div>
   );
 }

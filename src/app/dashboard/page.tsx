@@ -33,6 +33,7 @@ async function SignedIn() {
 }
 
 export default function DashboardPage() {
+  const titles = Object.fromEntries(getStops().map((s) => [s.id, s.title]));
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 md:px-6 md:pt-12">
       {/* DB-1 (2026-11-27, owner: "fix/do the 4-12", item 5): a Today screen. Where to carry on and three numbers first,
@@ -40,10 +41,10 @@ export default function DashboardPage() {
       {/* APP-3: the app Home: a greeting, Ask anything and the main things to do; then the Today screen (DB-1). */}
       <AppHome paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} />
       <div className="mt-6 empty:hidden">
-        <ContinueCard titles={Object.fromEntries(getStops().map((s) => [s.id, s.title]))} />
+        <ContinueCard titles={titles} />
       </div>
       <div className="mt-6">
-        <ProgressOverview />
+        <ProgressOverview titles={titles} />
       </div>
       <div className="mt-8">
         {accountsEnabled() ? (
