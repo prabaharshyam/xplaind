@@ -25,6 +25,7 @@ export function CodeRunner({
   onCodeChange,
   check,
   onCheck,
+  hint,
 }: {
   initialCode: string;
   aiOn: boolean;
@@ -34,6 +35,8 @@ export function CodeRunner({
   /** PG-7: a lesson task's hidden check; adds a "Check my code" button. */
   check?: string;
   onCheck?: (result: CheckResult) => void;
+  /** PG-8: what to do when this code prints nothing on its own. */
+  hint?: string;
 }) {
   const [code, setCode] = useState(initialCode);
   const [lines, setLines] = useState<Line[]>([]);
@@ -179,7 +182,7 @@ export function CodeRunner({
             </span>
           ))}
           {error && <span className="text-rose-300">{error}</span>}
-          {!lines.length && !error && <span className="text-zinc-400">{status ?? (took === null ? "Press Run to see the output here." : "(no output)")}</span>}
+          {!lines.length && !error && <span className="text-zinc-400">{status ?? (took === null ? "Press Run to see the output here." : (hint ?? "Ran without errors, but nothing was printed. Add a print(...) line to see a result."))}</span>}
         </pre>
         <div role="status">
           {verdict && verdict.status !== "error" && (

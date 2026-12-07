@@ -765,3 +765,11 @@ Owner asked for all the recommendations. Built everything that is code: the pass
 ## 2026-12-06: Phone polish after the owner's review (FUN-5)
 
 The owner sent two phone screenshots. The home field chooser's first chip sat flush against the left edge: `snap-start` items snap to the scroller's edge, not its padding, so every sideways chip row now has `scroll-px-4` (zero from 768 px, `scroll-px-6` on the reviews row to match its padding). The lesson stamps used a radial mask for a perforated edge and a small tilt; on a phone in dark mode that looked like a glitch and blurred the text. They are now flat dashed cards with a tick and "Done <date>". The stamp idea stays; only its drawing changed.
+
+## 2026-12-06: Lesson code that prints nothing, and job roles as buttons (PG-8, JB-6)
+
+The owner found many lesson code blocks showing "(no output)". Running all 362 runnable blocks showed why: 139 only define functions or values, and 89 are excerpts that need a name, file or setting from elsewhere in the lesson. Rewriting 228 blocks is content work, so this slice explains instead: silent blocks get a tip naming the function to call, excerpts keep their Copy button but lose Run, and any empty run says how to see a result. The sorting is done offline with python3 rather than in the browser, so the page needs no extra work; a test keeps the list in step with the lessons. A missing package on the machine that sorts (but available in Pyodide) and a waiting input() both count as runnable, so no block that works in the browser loses its button.
+
+The /jobs role list looked like plain text. Each role is now a bordered row with a chevron and the chosen one is filled, under a "Pick a role" heading that says the details show on the right.
+
+The AI-graded practice pilot (AP-1) was built and then dropped by the owner, who plans a different kind of practice for no-code lessons. Its branch is left unmerged.
