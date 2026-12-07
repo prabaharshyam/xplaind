@@ -773,3 +773,7 @@ The owner found many lesson code blocks showing "(no output)". Running all 362 r
 The /jobs role list looked like plain text. Each role is now a bordered row with a chevron and the chosen one is filled, under a "Pick a role" heading that says the details show on the right.
 
 The AI-graded practice pilot (AP-1) was built and then dropped by the owner, who plans a different kind of practice for no-code lessons. Its branch is left unmerged.
+
+## 2026-12-07: The "Hallucinate this" card is removed (FUN-3)
+
+The owner judged the home page section ("AI sounds sure. That is the trap." with the fibbing demo) irrelevant to the page's job, which is getting visitors to their path into AI. The section and its component are deleted, not hidden. The rest of the fun set stays.
