@@ -23,6 +23,17 @@ describe("the weekly link check (ED-5)", () => {
     expect(youtubeId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
   });
 
+  it("leaves out example addresses: code, Git remotes and IP addresses (issue 152)", () => {
+    const text = [
+      "Tester pastes http://169.254.169.254/-ai and gets metadata.",
+      "(f) git remote add origin https://github.com/sneha-k/python-practice.git.",
+      "| Base URL | `https://api.openaq.org/v3` |",
+      "```python\nclient = OpenAI(base_url=\"https://docassist-ai.openai.azure.com/openai/v1/\")\n```",
+      "Read https://docs.python.org/3/ next.",
+    ].join("\n");
+    expect(linksIn(text)).toEqual(["https://docs.python.org/3/"]);
+  });
+
   it("writes an issue only when something is broken or needs a look", () => {
     expect(report({ "https://a.org": { status: "ok", checked_on: "2026-11-23" } }, "2026-11-23")).toBe("");
     const text = report(

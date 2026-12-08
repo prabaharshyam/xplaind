@@ -777,3 +777,7 @@ The AI-graded practice pilot (AP-1) was built and then dropped by the owner, who
 ## 2026-12-07: The "Hallucinate this" card is removed (FUN-3)
 
 The owner judged the home page section ("AI sounds sure. That is the trap." with the fibbing demo) irrelevant to the page's job, which is getting visitors to their path into AI. The section and its component are deleted, not hidden. The rest of the fun set stays.
+
+## 2026-12-08: The link check skips example addresses (ED-5, issue 152)
+
+All 7 broken links in the weekly issue were made-up examples inside lessons: Git remotes for fictional learners, an Azure endpoint, an API base URL that only answers on its full paths, and the cloud metadata IP. Replacing them would make the lessons less realistic, so the checker changed instead: it skips URLs inside code, Git remotes ending in .git and bare IP addresses. No real resource link lives in code, and the only links it stops checking that used to pass were code examples (example.com, graph.microsoft.com/v1.0, an Azure scope). Tamil and Tanglish had a case suffix glued to the metadata URL in prose; that one is now in backticks, as the other languages already had it.
