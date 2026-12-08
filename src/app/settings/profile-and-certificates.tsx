@@ -12,7 +12,7 @@ type Role = {
   done: number;
   total: number;
   certificateId: string | null;
-  eligibility: { ok: boolean; lessonsDone: number; lessonsTotal: number; verified: number; verifiedNeeded: number; projectSubmitted: boolean };
+  eligibility: { ok: boolean; lessonsDone: number; lessonsTotal: number; examPassed: boolean; projectSubmitted: boolean };
 };
 
 const field =
@@ -124,7 +124,7 @@ export function ProfileAndCertificates() {
           Certificates
         </h2>
         <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-          A verified certificate for a role, with a link anyone can check and an Add to LinkedIn button. It needs every lesson on the roadmap done (most by passing the check) and one guided project built and submitted. Part of Pro.
+          A verified certificate for a role, with a link anyone can check and an Add to LinkedIn button. It needs every lesson on the roadmap done, the role&apos;s final exam passed (60 questions in 60 minutes) and one guided project built and submitted. Part of Pro.
         </p>
         {roles.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Start a roadmap to see your progress towards a certificate here.</p>
@@ -138,7 +138,12 @@ export function ProfileAndCertificates() {
                     {r.eligibility.lessonsDone === r.eligibility.lessonsTotal ? "✓" : "○"} Lessons done: {r.eligibility.lessonsDone} of {r.eligibility.lessonsTotal}
                   </li>
                   <li>
-                    {r.eligibility.verified >= r.eligibility.verifiedNeeded ? "✓" : "○"} Passed by check or project: {r.eligibility.verified} of {r.eligibility.verifiedNeeded} needed
+                    {r.eligibility.examPassed ? "✓" : "○"} Final exam passed{" "}
+                    {!r.eligibility.examPassed && (
+                      <Link href={`/exam/${r.pathId}`} className="text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                        take the exam
+                      </Link>
+                    )}
                   </li>
                   <li>
                     {r.eligibility.projectSubmitted ? "✓" : "○"} A guided project submitted{" "}

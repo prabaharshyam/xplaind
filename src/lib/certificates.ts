@@ -1,22 +1,17 @@
-// CT-1 (2026-11-14, owner decision): who can claim a verified certificate for a role. Pure.
-
-/** Share of a role's lessons that must be done by passing the check or a project, not just marked done. */
-export const VERIFIED_SHARE = 0.8;
+// CT-1 (2026-11-14, owner decision), EX-1: who can claim a verified certificate for a role. Pure.
 
 export type DoneHow = "check" | "project" | "self_marked" | "self_skipped" | null;
-export type Eligibility = { ok: boolean; lessonsDone: number; lessonsTotal: number; verified: number; verifiedNeeded: number; projectSubmitted: boolean };
+export type Eligibility = { ok: boolean; lessonsDone: number; lessonsTotal: number; examPassed: boolean; projectSubmitted: boolean };
 
 /**
- * A role's certificate needs every lesson on its roadmap done, at least 80% of them by passing the
- * quick check or a project, and a submitted link to one of the role's guided projects (CT-2, 2026-11-30: no AI review needed; any guided
- * project when the role has none).
+ * A role's certificate needs every lesson on its roadmap done, the role's final exam passed (EX-1, 2026-12-08:
+ * replaces the old rule of 80% of lessons passed by their quick check), and a submitted link to one of the
+ * role's guided projects (CT-2, 2026-11-30: no AI review needed; any guided project when the role has none).
  */
-export function eligibility(pathLessons: string[], done: Map<string, DoneHow>, submittedProjects: Set<string>, pathProjects: string[]): Eligibility {
+export function eligibility(pathLessons: string[], done: Map<string, DoneHow>, submittedProjects: Set<string>, pathProjects: string[], examPassed: boolean): Eligibility {
   const lessonsDone = pathLessons.filter((id) => done.has(id)).length;
-  const verified = pathLessons.filter((id) => done.get(id) === "check" || done.get(id) === "project").length;
-  const verifiedNeeded = Math.ceil(pathLessons.length * VERIFIED_SHARE);
   const projectSubmitted = pathProjects.length ? pathProjects.some((p) => submittedProjects.has(p)) : submittedProjects.size > 0;
-  return { ok: pathLessons.length > 0 && lessonsDone === pathLessons.length && verified >= verifiedNeeded && projectSubmitted, lessonsDone, lessonsTotal: pathLessons.length, verified, verifiedNeeded, projectSubmitted };
+  return { ok: pathLessons.length > 0 && lessonsDone === pathLessons.length && examPassed && projectSubmitted, lessonsDone, lessonsTotal: pathLessons.length, examPassed, projectSubmitted };
 }
 
 /** A certificate id: 10 lower-case letters and digits, no look-alikes. Pure given the bytes. */

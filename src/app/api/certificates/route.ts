@@ -1,4 +1,4 @@
-// CT-1: certificates. GET: the learner's roles, how close each is, and certificates already issued.
+// CT-1, EX-1: certificates. GET: the learner's roles, how close each is, and certificates already issued.
 // POST: claim one. The server checks the record and Pro itself; the browser decides nothing.
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -28,9 +28,12 @@ export async function POST(request: Request) {
   const record = await learnerRecord(session.admin, session.user.id);
   const role = record.roles.find((r) => r.pathId === parsed.data.pathId);
   if (role?.certificateId) return json({ id: role.certificateId });
-  if (!role?.eligibility.ok) return problem(400, "This role's certificate needs every lesson done, most by passing the check, and a submitted guided project.");
+  if (!role?.eligibility.ok) return problem(400, "This role's certificate needs every lesson done, the final exam passed and a submitted guided project.");
+  // EX-1: the best passing score goes on the certificate.
+  const { data: exams } = await session.admin.from("final_exam_attempts").select("score, question_ids").eq("user_id", session.user.id).eq("path_id", parsed.data.pathId).eq("passed", true).order("score", { ascending: false }).limit(1);
+  const exam = exams?.[0];
   const id = certificateId(new Uint8Array(randomBytes(10)));
-  const { error } = await session.admin.from("certificates").insert({ id, user_id: session.user.id, path_id: parsed.data.pathId, name_on_certificate: parsed.data.name });
+  const { error } = await session.admin.from("certificates").insert({ id, user_id: session.user.id, path_id: parsed.data.pathId, name_on_certificate: parsed.data.name, exam_score: exam?.score ?? null, exam_total: exam ? (exam.question_ids as string[]).length : null });
   if (error) return problem(500, "Could not issue the certificate. Please try again.");
   return json({ id });
 }

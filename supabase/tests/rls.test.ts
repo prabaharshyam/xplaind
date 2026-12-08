@@ -696,3 +696,27 @@ describe("Batch enquiries (CB-1)", () => {
     expect((await fails(q("insert into batch_enquiries (org_name, org_type, contact_name, email, learners, consent_text) values ('Tiny', 'college', 'Y', 'y@example.com', 3, 'Yes')"))).code).toBe("23514");
   });
 });
+
+describe("Final exams (EX-1)", () => {
+  const S = "00000000-0000-4000-8000-0000000000e5";
+  const T = "00000000-0000-4000-8000-0000000000e6";
+  beforeAll(async () => {
+    await q("insert into auth.users (id, email) values ($1, 's@example.com'), ($2, 't@example.com')", [S, T]);
+    await q("insert into final_exam_attempts (user_id, path_id, question_ids) values ($1, 'ai-engineer', array['a-1','b-1'])", [S]);
+  });
+
+  it("a learner reads only their own attempts; only the server writes them", async () => {
+    expect(await asUser(db.client, S, async () => (await q("select path_id from final_exam_attempts")).rows)).toEqual([{ path_id: "ai-engineer" }]);
+    expect(await asUser(db.client, T, async () => (await q("select * from final_exam_attempts")).rows)).toEqual([]);
+    expect((await fails(asUser(db.client, T, () => q(`insert into final_exam_attempts (user_id, path_id, question_ids) values ('${T}', 'x', array['a'])`)))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(asUser(db.client, S, () => q("update final_exam_attempts set score = 60, passed = true, submitted_at = now()")))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(asUser(db.client, null, () => q("select * from final_exam_attempts")))).code).toBe(PERMISSION_DENIED);
+  });
+
+  it("a score comes with its submit time and result, and attempts go with the account", async () => {
+    expect((await fails(q("update final_exam_attempts set score = 50 where user_id = $1", [S]))).code).toBe("23514");
+    expect((await fails(q("insert into final_exam_attempts (user_id, path_id, question_ids) values ($1, 'x', '{}')", [S]))).code).toBe("23514");
+    await q("delete from auth.users where id = $1", [S]);
+    expect((await q("select count(*)::int as n from final_exam_attempts where user_id = $1", [S])).rows[0].n).toBe(0);
+  });
+});

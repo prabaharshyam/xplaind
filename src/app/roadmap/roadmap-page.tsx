@@ -67,9 +67,27 @@ export function RoadmapPage({ path }: { path: Goal }) {
         <RememberRoadmap pathId={path.id} />
         <RoadmapView model={model} lessons={lessons} known={getPaths().map((p) => p.id)} stageQuestions={stageQuestions} />
         {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
+        <FinalExamCard pathId={path.id} role={view.name} />
         <ProveIt pathId={path.id} role={view.name} />
       </div>
     </main>
+  );
+}
+
+/** EX-1: the role's final exam, which opens once every lesson is done and leads to the certificate. */
+function FinalExamCard({ pathId, role }: { pathId: string; role: string }) {
+  return (
+    <section aria-labelledby="final-exam-h" className="mt-12 rounded-2xl border border-zinc-200 p-5 md:p-8 dark:border-zinc-800">
+      <h2 id="final-exam-h" className="text-xl font-semibold text-balance">
+        Final exam and certificate
+      </h2>
+      <p className="mt-2 max-w-2xl leading-7 text-zinc-800 dark:text-zinc-200">
+        Finished every lesson? Take the {role} final exam: 60 questions in 60 minutes from across the roadmap. Pass it and submit a guided project to claim your certificate.
+      </p>
+      <Link href={`/exam/${pathId}`} prefetch={false} className={`${secondaryButton} mt-5`}>
+        See the final exam
+      </Link>
+    </section>
   );
 }
 
