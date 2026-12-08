@@ -19,9 +19,14 @@ export function classify(code: number | null): LinkStatus {
 export const UNKNOWN_FOR_REVIEW = 3;
 export const nextStreak = (status: LinkStatus, before: number | undefined): number => (status === "unknown" ? (before ?? 0) + 1 : 0);
 
-/** Every web link in a content file's text, without trailing punctuation. Our own site and /go are left out. */
+/**
+ * Every web link in a content file's text, without trailing punctuation. Our own site and /go are left out,
+ * and so are example addresses a lesson shows rather than links to (ED-5, issue 152): anything inside code
+ * (fenced blocks and `inline`), Git remotes ending in .git, and bare IP addresses such as 169.254.169.254.
+ */
 export function linksIn(text: string): string[] {
-  const found = text.match(/https?:\/\/[^\s"'<>`)\]|]+/g) ?? [];
+  const prose = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+  const found = prose.match(/https?:\/\/[^\s"'<>`)\]|]+/g) ?? [];
   return [
     ...new Set(
       found
@@ -29,7 +34,8 @@ export function linksIn(text: string): string[] {
         .filter((u) => {
           try {
             const host = new URL(u).hostname;
-            return !/(^|\.)xplaind\.in$/.test(host) && host !== "localhost" && host.includes(".");
+            const ip = /^[\d.]+$/.test(host) || host.startsWith("[");
+            return !/(^|\.)xplaind\.in$/.test(host) && host !== "localhost" && host.includes(".") && !ip && !u.endsWith(".git");
           } catch {
             return false;
           }
