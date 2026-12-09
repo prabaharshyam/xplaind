@@ -158,5 +158,6 @@ export const getDesign = (id: string): SystemDesign | undefined => getDesigns().
 /** VID-1: a lesson's own explainer video, once it is on YouTube. */
 export const getExplainerVideo = (lessonId: string): { youtubeId: string; title: string; seconds?: number } | null => {
   const e = getContent().explainers.find((x) => x.data.id === lessonId)?.data;
-  return e?.youtube_id ? { youtubeId: e.youtube_id, title: e.title } : null;
+  // VID-1: the lesson plays the platform cut; it has no "start free" end card, since the learner is already here.
+  return e?.platform_youtube_id ? { youtubeId: e.platform_youtube_id, title: e.title } : null;
 };

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadContent } from "../src/lib/content/load";
 import { alignWords, cueIndexes, type Heard, scriptWords } from "../src/lib/video/align";
+import { makeSounds } from "./video-sound";
 
 const ROOT = path.resolve(__dirname, "..");
 const VOICE = "marin";
@@ -74,11 +75,38 @@ function copyFonts() {
   fs.copyFileSync(path.join(ROOT, "public/brand/xplaind-wordmark.png"), path.join(dir, "..", "wordmark.png"));
 }
 
+/**
+ * The YouTube end card's spoken call to action, the same for every video (platform videos end without it). Claims
+ * only what is true on the site today: 10 role roadmaps, over 200 lessons, labs, mock interviews. No prices (RM-6).
+ */
+const CTA =
+  "If this helped, there's a lot more where it came from. Xplaind is a free, step by step path into AI: roadmaps for ten AI roles, over two hundred short lessons like this one with hands-on labs, and realistic mock interviews when you're ready for the job. Start free at xplaind dot in.";
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Narrate one text into file (re-using it while the text is unchanged) and return its length and word times. */
+async function voiced(text: string, file: string) {
+  const stamp = `${file}.txt`;
+  if (!(fs.existsSync(file) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === text)) {
+    fs.writeFileSync(file, await speak(text));
+    fs.writeFileSync(stamp, text);
+  }
+  const heardFile = `${file}.words.json`;
+  if (!fs.existsSync(heardFile) || fs.statSync(heardFile).mtimeMs < fs.statSync(file).mtimeMs) fs.writeFileSync(heardFile, JSON.stringify(await hear(file)));
+  const seconds = wavSeconds(fs.readFileSync(file));
+  const times = alignWords(text, JSON.parse(fs.readFileSync(heardFile, "utf8")), seconds);
+  return { seconds: r2(seconds), times, words: scriptWords(text).map((w, k) => ({ w, t: r2(times[k]) })) };
+}
+
 async function main() {
   copyFonts();
+  makeSounds();
   const ids = process.argv.slice(2);
   if (!ids.length) throw new Error("name at least one explainer, e.g. npm run video:voice -- what-is-ai");
   const { bundle } = loadContent(path.join(ROOT, "content"));
+  fs.mkdirSync(path.join(ROOT, "video/public/audio"), { recursive: true });
+  const ctaClip = await voiced(CTA, path.join(ROOT, "video/public/audio/cta.wav"));
+  const cta = { audio: "audio/cta.wav", seconds: ctaClip.seconds, words: ctaClip.words };
   for (const id of ids) {
     const entry = bundle.explainers.find((e) => e.data.id === id);
     if (!entry) throw new Error(`no content/explainers/${id}.yaml`);
@@ -88,24 +116,13 @@ async function main() {
     fs.mkdirSync(audioDir, { recursive: true });
     const scenes = [];
     for (const [i, scene] of e.scenes.entries()) {
-      const file = path.join(audioDir, `${i + 1}.wav`);
-      // Re-use a clip when its text has not changed since it was made.
-      const stamp = `${file}.txt`;
-      if (!(fs.existsSync(file) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === scene.say)) {
-        fs.writeFileSync(file, await speak(scene.say));
-        fs.writeFileSync(stamp, scene.say);
-      }
-      const heardFile = `${file}.words.json`;
-      if (!fs.existsSync(heardFile) || fs.statSync(heardFile).mtimeMs < fs.statSync(file).mtimeMs) fs.writeFileSync(heardFile, JSON.stringify(await hear(file)));
-      const seconds = wavSeconds(fs.readFileSync(file));
-      const times = alignWords(scene.say, JSON.parse(fs.readFileSync(heardFile, "utf8")), seconds);
-      const r = (n: number) => Math.round(n * 100) / 100;
-      const words = scriptWords(scene.say).map((w, k) => ({ w, t: r(times[k]) }));
-      const beats = scene.beats.map((b, k) => ({ ...b, t: r(times[cueIndexes(scene.say, scene.beats.map((x) => x.at))[k]] ?? 0) }));
-      scenes.push({ ...scene, beats, words, audio: `audio/${id}/${i + 1}.wav`, seconds: r(seconds) });
-      console.log(`${id} scene ${i + 1}: ${seconds.toFixed(1)} s`);
+      const { seconds, times, words } = await voiced(scene.say, path.join(audioDir, `${i + 1}.wav`));
+      const cues = cueIndexes(scene.say, scene.beats.map((x) => x.at));
+      const beats = scene.beats.map((b, k) => ({ ...b, t: r2(times[cues[k]] ?? 0) }));
+      scenes.push({ ...scene, beats, words, audio: `audio/${id}/${i + 1}.wav`, seconds });
+      console.log(`${id} part ${i + 1}: ${seconds.toFixed(1)} s`);
     }
-    const out = { id, title: e.title, lesson: lesson?.title ?? id, level: lesson?.level ?? "", scenes };
+    const out = { id, title: e.title, lesson: lesson?.title ?? id, level: lesson?.level ?? "", scenes, cta };
     fs.mkdirSync(path.join(ROOT, "video/public/explainers"), { recursive: true });
     fs.writeFileSync(path.join(ROOT, "video/public/explainers", `${id}.json`), JSON.stringify(out, null, 1));
     console.log(`${id}: ${scenes.reduce((n, s) => n + s.seconds, 0).toFixed(1)} s in total`);

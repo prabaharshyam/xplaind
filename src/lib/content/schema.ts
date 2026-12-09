@@ -880,6 +880,8 @@ const StageThing = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("code"), id: Id, x: X, y: Y, code: Text.max(500) }),
   /** A labelled bar; it fills to its value (0 to 1) when shown or set. */
   z.strictObject({ type: z.literal("bar"), id: Id, x: X, y: Y, label: Text.max(48), value: z.number().min(0).max(1), w: z.number().min(3).max(14).optional(), tone: Tone.optional() }),
+  /** One numbered line of the closing summary: its number ticks to a check as it lands. w is the row width. */
+  z.strictObject({ type: z.literal("point"), id: Id, x: X, y: Y, n: z.number().int().min(1).max(9), text: Text.max(64), w: z.number().min(4).max(15).optional() }),
   /** A ruler (0 to 1 unless min and max say otherwise) with one band marked. */
   z.strictObject({ type: z.literal("scale"), id: Id, x: X, y: Y, w: z.number().min(3).max(14), band: z.tuple([z.number(), z.number()]), min: z.number().optional(), max: z.number().optional(), label: Text.max(40).optional() }),
 ]);
@@ -895,8 +897,6 @@ const StageOp = z.union([
   z.strictObject({ strike: Id }),
   /** Glide the camera to the next empty screen; what came before stays where it was. */
   z.strictObject({ pan: z.enum(["right", "left", "down", "up"]) }),
-  /** Pull the camera back to show every screen so far: the lesson as one map. */
-  z.strictObject({ overview: z.literal(true) }),
 ]);
 /** One narration part and what the stage does while it plays. */
 export const ExplainerScene = z.strictObject({
@@ -915,8 +915,10 @@ export const Explainer = z.strictObject({
   /** Two or three sentences for the YouTube description. */
   summary: Text.max(400),
   scenes: z.array(ExplainerScene).min(4).max(16),
-  /** Filled in once the video is on YouTube, so the lesson can show it. */
+  /** The public YouTube cut (ends with the Xplaind call to action). */
   youtube_id: z.string().regex(/^[A-Za-z0-9_-]{11}$/).optional(),
+  /** The platform cut (no call to action), uploaded unlisted; the lesson page plays this one. */
+  platform_youtube_id: z.string().regex(/^[A-Za-z0-9_-]{11}$/).optional(),
   ...reviewShape,
 });
 export type Explainer = z.infer<typeof Explainer>;

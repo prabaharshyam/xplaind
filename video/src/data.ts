@@ -2,7 +2,7 @@
 // clip, its length, when each word is spoken and when each beat starts), and the stage timeline built from it.
 export type Tone = "sea" | "brass" | "mist" | "red" | "dim";
 export type Thing = {
-  type: "title" | "label" | "card" | "node" | "chip" | "numbers" | "arrow" | "axes" | "vector" | "angle" | "code" | "bar" | "scale";
+  type: "title" | "label" | "card" | "node" | "chip" | "numbers" | "arrow" | "axes" | "vector" | "angle" | "code" | "bar" | "scale" | "point";
   id: string;
   x?: number;
   y?: number;
@@ -25,6 +25,7 @@ export type Thing = {
   band?: [number, number];
   min?: number;
   max?: number;
+  n?: number;
 };
 type Op =
   | { show: Thing }
@@ -32,8 +33,7 @@ type Op =
   | { move: { id: string; x?: number; y?: number; angle?: number; length?: number; value?: number } }
   | { tone: { id: string; tone: Tone } }
   | { strike: string }
-  | { pan: "right" | "left" | "down" | "up" }
-  | { overview: true };
+  | { pan: "right" | "left" | "down" | "up" };
 export type Part = {
   say: string;
   chapter?: string;
@@ -42,7 +42,7 @@ export type Part = {
   words: { w: string; t: number }[];
   beats: { at: string; t: number; do: Op[] }[];
 };
-export type ExplainerData = { id: string; title: string; lesson: string; level: string; scenes: Part[] };
+export type ExplainerData = { id: string; title: string; lesson: string; level: string; scenes: Part[]; cta: { audio: string; seconds: number; words: { w: string; t: number }[] } };
 
 export const FPS = 30;
 /** Grid unit in pixels: the 1920 x 1080 screen is 16 x 9 units. */
@@ -50,9 +50,8 @@ export const U = 120;
 /** A breath after each part's narration before the next starts. */
 export const GAP = 0.5;
 export const partFrames = (s: Part) => Math.ceil((s.seconds + GAP) * FPS);
-/** The title before the first part and the end card after the last. */
+/** The title before the first part. */
 export const INTRO = 3 * FPS;
-export const OUTRO = 4 * FPS;
 
 export const partStarts = (d: ExplainerData) => d.scenes.map((_, i) => INTRO + d.scenes.slice(0, i).reduce((n, s) => n + partFrames(s), 0));
 
@@ -69,7 +68,7 @@ export type Live = {
   ox: number;
   oy: number;
 };
-export type Cam = { f: number; x: number; y: number; zoom: number; slow?: boolean };
+export type Cam = { f: number; x: number; y: number; zoom: number };
 export type Timeline = { things: Map<string, Live>; cams: Cam[]; screens: [number, number][] };
 
 /** Replay every beat in order into: each thing's life and changes, and the camera's moves. World units. */
@@ -89,12 +88,6 @@ export function buildTimeline(d: ExplainerData): Timeline {
           sy += op.pan === "down" ? 1 : op.pan === "up" ? -1 : 0;
           if (!screens.some(([a, b]) => a === sx && b === sy)) screens.push([sx, sy]);
           cams.push({ f, x: sx * 16 + 8, y: sy * 9 + 4.5, zoom: 1 });
-        } else if ("overview" in op) {
-          const xs = screens.map((s) => s[0]);
-          const ys = screens.map((s) => s[1]);
-          const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...ys), Math.max(...ys) + 1];
-          const zoom = Math.min(1 / (x1 - x0), 1 / (y1 - y0)) * 0.94;
-          cams.push({ f, x: ((x0 + x1) / 2) * 16, y: ((y0 + y1) / 2) * 9, zoom, slow: true });
         } else if ("show" in op) {
           const t = op.show;
           things.set(t.id, {

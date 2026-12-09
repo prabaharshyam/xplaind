@@ -1,9 +1,12 @@
 // VID-1: the explainer video. One continuous stage instead of slides: things appear as the narrator names them, stay,
-// move and connect; the camera glides to a fresh screen for each idea and pulls back at the end to show the whole
-// lesson as one map. Captions light up word by word with the voice.
+// move and connect; the camera glides to a fresh screen for each idea, and the last part is a summary page whose
+// points tick in as they are said. Captions light up word by word; music and sound effects sit under the voice.
+// Two cuts from the same timeline: "platform" (inside a lesson) and "youtube" (adds the spoken CTA end card).
 import { useMemo } from "react";
-import { AbsoluteFill, Easing, Html5Audio, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { type Cam, type ExplainerData, FPS, INTRO, OUTRO, U, buildTimeline, partFrames, partStarts } from "./data";
+import { AbsoluteFill, Easing, Html5Audio, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { type Cam, type ExplainerData, FPS, INTRO, U, buildTimeline, partFrames, partStarts } from "./data";
+import { PLATFORM_END, PlatformEnd, type Variant, Wordmark, YoutubeEnd, youtubeEnd } from "./endings";
+import { Effects, Music } from "./sound";
 import { Ripple, ThingView } from "./stage";
 import { C, FONT, MONO, SANS } from "./theme";
 
@@ -19,7 +22,7 @@ function cameraAt(cams: Cam[], frame: number) {
   let cur = cams[0];
   for (let i = 1; i < cams.length && cams[i].f <= frame; i++) {
     const to = cams[i];
-    const p = interpolate(frame - to.f, [0, to.slow ? 70 : 42], [0, 1], { ...clamp, easing: Easing.bezier(0.65, 0, 0.35, 1) });
+    const p = interpolate(frame - to.f, [0, 42], [0, 1], { ...clamp, easing: Easing.bezier(0.65, 0, 0.35, 1) });
     // Zoom blends in log space so a pull-back feels even.
     cur = { f: to.f, x: cur.x + (to.x - cur.x) * p, y: cur.y + (to.y - cur.y) * p, zoom: Math.exp(Math.log(cur.zoom) + (Math.log(to.zoom) - Math.log(cur.zoom)) * p) };
   }
@@ -64,7 +67,6 @@ function Captions({ lines, frame }: { lines: Line[]; frame: number }) {
   );
 }
 
-const Wordmark = ({ height }: { height: number }) => <Img src={staticFile("wordmark.png")} style={{ height, width: (1008 / 159) * height, display: "block" }} />;
 
 /** Kept minimal: the wordmark, the address, and what you are watching. */
 function Chrome({ title, progress }: { title: string; progress: number }) {
@@ -103,21 +105,7 @@ function Intro({ data, frame }: { data: ExplainerData; frame: number }) {
   );
 }
 
-function Outro({ frame }: { frame: number }) {
-  const p = spring({ frame, fps: FPS, config: { damping: 13 } });
-  const q = spring({ frame: frame - 8, fps: FPS, config: { damping: 13 } });
-  return (
-    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", textAlign: "center", background: C.bg }}>
-      <div style={{ opacity: p, transform: `scale(${0.9 + 0.1 * p})` }}>
-        <Wordmark height={84} />
-      </div>
-      <div style={{ fontFamily: SANS, fontSize: 40, color: C.soft, marginTop: 44, opacity: q }}>The full lesson, with diagrams, labs and a quick check, is free at</div>
-      <div style={{ fontFamily: MONO, fontSize: 60, color: C.teal, marginTop: 16, opacity: q, transform: `translateY(${(1 - q) * 20}px)` }}>xplaind.in</div>
-    </AbsoluteFill>
-  );
-}
-
-export const Explainer = ({ data }: { id: string; data: ExplainerData | null }) => {
+export const Explainer = ({ data, variant = "platform" }: { id: string; variant?: Variant; data: ExplainerData | null }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const tl = useMemo(() => (data ? buildTimeline(data) : null), [data]);
@@ -162,9 +150,17 @@ export const Explainer = ({ data }: { id: string; data: ExplainerData | null }) 
         </>
       )}
       {frame < INTRO && <Intro data={data} frame={frame} />}
-      {frame >= end && <Outro frame={frame - end} />}
+      {frame >= end && (variant === "youtube" ? <YoutubeEnd data={data} frame={frame - end} /> : <PlatformEnd frame={frame - end} />)}
+      {variant === "youtube" && (
+        <Sequence from={end}>
+          <Html5Audio src={staticFile(data.cta.audio)} />
+        </Sequence>
+      )}
+      <Music data={data} total={durationInFrames} ctaFrom={variant === "youtube" ? end : null} />
+      <Effects data={data} />
     </AbsoluteFill>
   );
 };
 
-export const totalFrames = (d: ExplainerData) => partStarts(d).at(-1)! + partFrames(d.scenes.at(-1)!) + OUTRO;
+export const totalFrames = (d: ExplainerData, variant: Variant = "platform") =>
+  partStarts(d).at(-1)! + partFrames(d.scenes.at(-1)!) + (variant === "youtube" ? youtubeEnd(d) : PLATFORM_END);

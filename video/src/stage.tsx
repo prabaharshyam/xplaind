@@ -69,7 +69,7 @@ export function sizeOf(t: Live["def"]): [number, number] {
   }
 }
 
-const isBoxy = (t: Live["def"]) => ["card", "node", "chip", "numbers", "title", "code", "label"].includes(t.type);
+const isBoxy = (t: Live["def"]) => ["card", "node", "chip", "numbers", "title", "code", "label", "point"].includes(t.type);
 
 /** A ring that spreads out behind a thing as it arrives. Drawn under everything else. */
 export function Ripple({ t, frame }: { t: Live; frame: number }) {
@@ -234,6 +234,26 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
             <div style={{ height: 22, background: "rgba(15,26,28,0.07)", borderRadius: 11, overflow: "hidden" }}>
               <div style={{ height: "100%", width: `${v * 100}%`, background: `linear-gradient(90deg, ${color} ${shine * 120 - 20}%, ${tint(color, 55)} ${shine * 120 - 8}%, ${color} ${shine * 120 + 4}%)`, borderRadius: 11 }} />
             </div>
+          </div>
+        </Placed>
+      );
+    }
+    case "point": {
+      const w = (d.w ?? 12) * U;
+      const ring = interpolate(age, [0, 14], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+      const check = interpolate(age, [16, 28], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+      const slide = pop(age, 4);
+      const R = 30;
+      const C2 = 2 * Math.PI * R;
+      return (
+        <Placed t={t} k={k} frame={frame} rise={false}>
+          <div style={{ width: w, display: "flex", alignItems: "center", gap: 30 }}>
+            <svg width={R * 2 + 8} height={R * 2 + 8} style={{ flex: "none", overflow: "visible" }}>
+              <circle cx={R + 4} cy={R + 4} r={R} fill={interpolateColors(check, [0, 1], ["#ffffff", C.teal])} stroke={C.teal} strokeWidth={4} strokeDasharray={C2} strokeDashoffset={C2 * (1 - ring)} transform={`rotate(-90 ${R + 4} ${R + 4})`} />
+              <text x={R + 4} y={R + 15} textAnchor="middle" style={{ fontFamily: MONO, fontSize: 30, fill: C.teal, opacity: 1 - check }}>{d.n}</text>
+              <path d={`M ${R - 9} ${R + 5} L ${R + 1} ${R + 15} L ${R + 19} ${R - 6}`} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={50} strokeDashoffset={50 * (1 - check)} />
+            </svg>
+            <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 40, color: C.ink, transform: `translateX(${(1 - slide) * -40}px)`, opacity: Math.min(1, slide * 1.4), whiteSpace: "nowrap" }}>{d.text}</div>
           </div>
         </Placed>
       );
