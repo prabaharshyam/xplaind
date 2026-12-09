@@ -60,6 +60,7 @@ Jab bhi business intezaar kar sake, batch chuno: ye real-time se saral, sasta au
 
 ```flow
 title: Batch, har raat
+takeaway: Ek nightly job version ek baar resolve karta hai, har active loan ko score karta hai aur team ke liye stamped list likhta hai.
 Scheduler -> Champion ko v6 par resolve karna | ek baar, shuruaat mein
 Champion ko v6 par resolve karna -> Aaj ke hisaab se features nikaalna
 Aaj ke hisaab se features nikaalna -> Saare active loans score karna
@@ -69,6 +70,7 @@ loan_id, score, v6, time likhna -> Collections team ki ranked list
 
 ```flow
 title: Real time, har request par
+takeaway: API input check karta hai, live model se score karke reply deta hai, aur doosra model baad mein shadow mein score karta hai.
 Loan application -> FastAPI service | v6 aur v7 start-up par hi loaded
 FastAPI service -[naamumkin value]-> 422 error
 FastAPI service -> Features nikaalna | training wala hi code
@@ -110,6 +112,15 @@ Real-time service ko ek **fallback** chahiye: wo faisla jo caller tab leta hai j
 Unit errors aam taur par tier 2 mein aate hain. Agar koi partner channel income lakhs mein bheje, toh ₹85,000 0.85 bankar aata hai: number ke taur par mumkin, par ₹8,000 ke training minimum se bahut neeche, isliye flag ho jaata hai. Har channel ke flagged requests ka hissa dekhte raho; achaanak uchhaal ek partner ki taraf ishaara karta hai.
 
 Ek gotcha: pehli baar loan lene wale ka koi bureau score nahi hota (report mein NH, no history likha hota hai). 0 ya average mat bhejo; us case ko apna alag route do.
+
+```compare
+title: Validation ke do tiers
+columns: | Naamumkin values | Asaamaanya values
+Example | negative income, 960 ka bureau score | ₹45 lakh monthly income, jab training ₹2 lakh par ruki thi
+Kya karein | saaf error ke saath reject karo | score karo, flag karo aur manual review ko bhejo
+Code mein | Pydantic schema 422 lautata hai | training range se check hota hai
+takeaway: Sirf naamumkin values reject karo; asaamaanya ko score aur flag karo taaki asli applicant lauta na diya jaaye.
+```
 
 ### Ek baar load karo, version ek baar resolve karo
 
@@ -284,6 +295,16 @@ CPU ya in-flight requests par autoscale karo, kam se kam ek warm instance rakho,
 Defaults loan dene ke mahinon baad dikhte hain. Canary ke dauraan, wo compare karo jo abhi dikh sakta hai: approval rate, manual review rate, score distribution, errors aur latency; baad mein, early signs jaise pehli EMI miss hona.
 
 Shuru karne se pehle hisaab laga lo. Aam 5% significance aur 80% power ke saath, 60% approval rate ko 57% se alag pehchaanne ke liye har group mein lagbhag 4,200 applications chahiye. 4.0% early delinquency rate ko 3.5% se alag pehchaanne ke liye har group mein lagbhag 22,700 approved loans chahiye, jo zyaadatar lenders ke liye mahinon ki lending hai. Isiliye promote karne ka faisla kaafi had tak back-test par tika hota hai.
+
+```stat
+title: Canary padhne ke liye kitni applications
+value: lagbhag 22,700
+label: har group mein approved loans, 4.0% vs 3.5% delinquency
+Significance | 5%
+Power | 80%
+Approval rate 60% vs 57% | har group mein lagbhag 4,200 applications
+takeaway: Canary shuru hone se pehle sample size nikaal lo, kyunki dheeme outcomes ke liye mahinon ki lending chahiye.
+```
 
 Ek aur trap: repayment aap sirf un loans ka dekhte ho jo aapne approve kiye. Agar naya model alag logon ko approve kare, toh uska observed default rate ek alag population par naapa jaata hai. Borderline cases ka ek tay hissa manual review mein rakho, taaki un logon ke baare mein bhi seekho jinhe koi model mana kar dega.
 
