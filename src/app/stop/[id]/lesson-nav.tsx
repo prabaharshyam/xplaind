@@ -11,7 +11,7 @@ export type SectionLink = { id: string; title: string; icon: IconName };
  * learner jumps straight to a section instead of scrolling. Every section the learner has reached or scrolled
  * past gets a tick. Phone: a slim reading bar under the header.
  */
-export function LessonNav({ sections }: { sections: SectionLink[] }) {
+export function LessonNav({ sections, course }: { sections: SectionLink[]; course?: React.ReactNode }) {
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const [current, setCurrent] = useState<string | null>(null);
 
@@ -59,6 +59,8 @@ export function LessonNav({ sections }: { sections: SectionLink[] }) {
       </div>
       <div className="hidden lg:block lg:h-full lg:pt-10">
         <div className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 overflow-y-auto pb-4">
+          {/* RS-3: the roadmap's lessons first, like a course sidebar, then this lesson's sections. */}
+          {course}
           <nav aria-label="On this page" className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
             <p className="text-sm font-semibold">On this page</p>
             <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">

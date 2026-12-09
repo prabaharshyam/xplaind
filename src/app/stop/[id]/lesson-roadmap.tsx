@@ -5,6 +5,7 @@ import { type ReactNode, createContext, useContext, useSyncExternalStore } from 
 import { muted } from "@/components/ui";
 import { lastRoadmap, markReturn } from "@/lib/browser/roadmap-return";
 import { PathLessons } from "./path-lessons";
+import { TopicStatus } from "@/components/roadmap/topic-status";
 
 /** A roadmap this lesson is on: its name, page and lesson order. */
 export type LessonRoadmap = { id: string; name: string; href: string; lessons: string[]; crumbs?: { href: string; label: string }[] };
@@ -97,3 +98,49 @@ export function RoadmapPrevNext() {
     </nav>
   );
 }
+
+/**
+ * RS-3 (2026-12-09, owner: "Something is not feeling we are a great platform"; after the Fanout comparison): the
+ * lesson bar, on every screen. Previous and next lesson on the roadmap, where this lesson sits, and Learning, Done
+ * and Skip, so the next step is always one tap away. Glass, floating at the bottom.
+ */
+export function LessonBar({ stopId, title }: { stopId: string; title: string }) {
+  const { roadmap, titles, current } = useContext(RoadmapContext);
+  const at = roadmap ? roadmap.lessons.indexOf(current) : -1;
+  const prev = roadmap && at > 0 ? roadmap.lessons[at - 1] : null;
+  const next = roadmap && at >= 0 && at < roadmap.lessons.length - 1 ? roadmap.lessons[at + 1] : null;
+  const step = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-900/5 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10";
+  return (
+    <div className="lx-trackbar xp-glass-strong fixed inset-x-1 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[1.75rem] px-1 py-1.5 sm:inset-x-auto sm:px-2 sm:left-1/2 sm:-translate-x-1/2 print:hidden">
+      <div className="flex items-center justify-between gap-0.5 sm:justify-start sm:gap-2 [&_[role=group]]:flex-nowrap [&_[role=group]]:gap-1">
+        {prev ? (
+          <Link href={`/stop/${prev}`} data-no-splash="" aria-label={`Previous topic: ${titles[prev] ?? prev}`} className={step}>
+            <Chevron back />
+          </Link>
+        ) : (
+          <span className="size-11 shrink-0" aria-hidden />
+        )}
+        {roadmap && at >= 0 && (
+          <span className="hidden px-1 text-xs whitespace-nowrap text-zinc-700 md:inline dark:text-zinc-300">
+            {at + 1} of {roadmap.lessons.length} · {roadmap.name}
+          </span>
+        )}
+        <TopicStatus stopId={stopId} title={title} size="sm" label={`Track ${title}`} />
+        {next ? (
+          <Link href={`/stop/${next}`} data-no-splash="" aria-label={`Next topic: ${titles[next] ?? next}`} className={`${step} sm:flex sm:w-auto sm:items-center sm:gap-2 sm:bg-brand-800 sm:px-4 sm:text-sm sm:font-medium sm:text-white sm:hover:bg-brand-700 dark:sm:bg-brand-300 dark:sm:text-brand-950`}>
+            <span className="hidden sm:inline">Next</span>
+            <Chevron />
+          </Link>
+        ) : (
+          <span className="size-11 shrink-0" aria-hidden />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const Chevron = ({ back = false }: { back?: boolean }) => (
+  <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d={back ? "M10 3.5 5.5 8 10 12.5" : "M6 3.5 10.5 8 6 12.5"} />
+  </svg>
+);

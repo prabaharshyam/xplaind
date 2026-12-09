@@ -32,7 +32,7 @@ export function LanguagesSection() {
       {/* HD-3 (2026-12-05): a mint field, so the page steps light, mint, dark, light instead of one long ground. */}
       <div className="mx-auto grid max-w-page gap-8 px-4 md:grid-cols-[1fr_1.3fr] md:items-start md:gap-14 md:px-6">
         <div>
-          <h2 id="languages-heading" data-words className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+          <h2 id="languages-heading" data-words className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
             <Words text="Learn AI in the language you think in" />
           </h2>
           <p className="mt-4 max-w-md text-lg leading-8 text-zinc-700 dark:text-zinc-300">

@@ -15,7 +15,7 @@ type Heading = "h2" | "h3";
 export function InsideToday({ stats, heading: H }: { stats: Figure[]; heading: Heading }) {
   return (
     <div>
-      <H id="trust-heading" className="font-display text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+      <H id="trust-heading" className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
         What is inside, today
       </H>
       <p className="mt-3 max-w-xl text-lg leading-8 text-zinc-800 dark:text-brand-100">No paid rankings, no ads. Every course is picked on merit.</p>

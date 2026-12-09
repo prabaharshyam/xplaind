@@ -64,14 +64,6 @@ const devanagari = localFont({
   declarations: [{ prop: "font-stretch", value: "75% 125%" }, { prop: "unicode-range", value: "U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF" }],
 });
 
-// FUN-2: a handwriting face for the odd margin note (never body text). Loaded only where it is used.
-const hand = localFont({
-  src: "../../node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2",
-  variable: "--font-hand",
-  weight: "400 700",
-  display: "swap",
-  preload: false,
-});
 
 export const metadata: Metadata = {
   // SE-3: absolute links, the site's name and share previews for every page.
@@ -100,7 +92,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${jfix.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
+      className={`${sans.variable} ${jfix.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} h-full antialiased`}
       // BR-6: the theme script sets data-theme before React loads. UX-24: light until it does, even without JavaScript.
       data-theme="light"
       suppressHydrationWarning
