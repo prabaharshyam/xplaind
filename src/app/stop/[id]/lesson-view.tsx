@@ -39,6 +39,7 @@ import { levelWords } from "@/lib/levels";
 import { CopyCode } from "@/components/copy-code";
 import { FlowDiagram } from "@/components/flow-diagram";
 import { LessonDiagram } from "@/components/lesson-diagram";
+import { xplorablesFor } from "@/lib/xplorables/catalog";
 import type { BlockKind } from "@/lib/diagram/blocks";
 import { runsInBrowser } from "@/lib/playground/runs-in-browser";
 import { definedNames, lessonCodeKind } from "@/lib/playground/lesson-code";
@@ -348,6 +349,28 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
               </section>
             );
           })()}
+
+          {/* XP-1: the Xplorables that show this lesson's idea moving. */}
+          {xplorablesFor(english.id).length > 0 && (
+            <section aria-labelledby="xplore-h" className={`mt-6 ${CARD}`}>
+              <h2 id="xplore-h" className="flex items-center gap-3 text-xl font-semibold">
+                <span className="grid size-9 place-items-center rounded-2xl bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
+                  <Icon name="bolt" size={18} />
+                </span>
+                Play with the idea
+              </h2>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {xplorablesFor(english.id).map((x) => (
+                  <li key={x.id}>
+                    <Link href={`/xplorables/${x.id}`} className="block h-full rounded-2xl border border-zinc-200 p-4 hover:border-brand-700 dark:border-zinc-800 dark:hover:border-brand-300">
+                      <span className="text-xs font-medium text-brand-800 dark:text-brand-300">Xplorable · {x.minutes} min</span>
+                      <span className="mt-1 block font-semibold">{x.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {stop.exercise && (
             <section id="try-it" aria-labelledby="try-it-h" className={`mt-6 scroll-mt-24 ${CARD}`}>

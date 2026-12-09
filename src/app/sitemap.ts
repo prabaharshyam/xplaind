@@ -1,3 +1,4 @@
+import { XPLORABLES } from "@/lib/xplorables/catalog";
 import type { MetadataRoute } from "next";
 import { contentUpdatedOn, getBlogPosts, getDesigns, getPatterns, getContent, getPaths, getProjects, getStops, getSwitches } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
@@ -50,6 +51,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/ai/tutor",
     "/jobs",
     "/playground",
+    "/xplorables",
+    ...XPLORABLES.map((x) => `/xplorables/${x.id}`),
     "/plan",
     "/ai/book",
     "/ai/resume",

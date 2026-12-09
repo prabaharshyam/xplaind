@@ -18,6 +18,8 @@ export const NAV_GROUPS: Group[] = [
       { href: "/paths", label: "Roadmaps", note: "A step-by-step path per AI role", icon: "map", tone: "teal" },
       // LY-2: Library and Topics are one page; "By topic" is a view inside it.
       { href: "/library", label: "Library", note: "Every lesson, video and skill", icon: "table", tone: "sky" },
+      // XP-1 (2026-12-09): interactive explainers.
+      { href: "/xplorables", label: "Xplorables", note: "AI ideas you can play with", icon: "bolt", tone: "emerald" },
       { href: "/videos", label: "Videos", note: "The best AI videos, by topic", icon: "play", tone: "rose" },
       { href: "/projects", label: "Projects", note: "Guided builds for your portfolio", icon: "rocket", tone: "amber" },
       { href: "/glossary", label: "Glossary", note: "AI words in simple English", icon: "chat", tone: "emerald" },
