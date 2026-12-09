@@ -7,7 +7,7 @@ import { AbsoluteFill, Easing, Html5Audio, Sequence, interpolate, spring, static
 import { type Cam, type ExplainerData, FPS, INTRO, U, buildTimeline, partFrames, partStarts } from "./data";
 import { PLATFORM_END, PlatformEnd, type Variant, Wordmark, YoutubeEnd, youtubeEnd } from "./endings";
 import { Effects, Music } from "./sound";
-import { Flight, Ripple, ThingView } from "./stage";
+import { Flight, LottieData, Ripple, ThingView } from "./stage";
 import { C, FONT, MONO, SANS } from "./theme";
 
 const fontFaces = `
@@ -162,7 +162,7 @@ export const Explainer = ({ data, variant = "platform" }: { id: string; variant?
   const end = starts[starts.length - 1] + partFrames(data.scenes[data.scenes.length - 1]);
   const base = cameraAt(tl.cams, frame);
   // The camera never quite rests: a slow breathing push-in and drift.
-  const cam = { x: base.x + Math.sin(frame / 110) * 0.12, y: base.y + Math.cos(frame / 140) * 0.08, zoom: base.zoom * (1.015 + Math.sin(frame / 95) * 0.015) };
+  const cam = { x: base.x + Math.sin(frame / 130) * 0.06, y: base.y + Math.cos(frame / 160) * 0.04, zoom: base.zoom * (1.01 + Math.sin(frame / 120) * 0.008) };
   const z = cam.zoom;
   // Motion blur while the camera travels: blur grows with its speed on screen.
   const prev = cameraAt(tl.cams, frame - 1);
@@ -186,9 +186,11 @@ export const Explainer = ({ data, variant = "platform" }: { id: string; variant?
         {[...tl.things.values()].map((t) => (
           <Ripple key={`r-${t.def.id}`} t={t} frame={frame} />
         ))}
-        {[...tl.things.values()].map((t) => (
-          <ThingView key={t.def.id} t={t} frame={frame} all={tl.things} />
-        ))}
+        <LottieData.Provider value={data.lotties ?? {}}>
+          {[...tl.things.values()].map((t) => (
+            <ThingView key={t.def.id} t={t} frame={frame} all={tl.things} />
+          ))}
+        </LottieData.Provider>
         {[...tl.things.values()].map((t) => (
           <Flight key={`f-${t.def.id}`} t={t} frame={frame} />
         ))}

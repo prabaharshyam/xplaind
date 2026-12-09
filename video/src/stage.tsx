@@ -6,6 +6,8 @@
 import type React from "react";
 import { Easing, interpolate, interpolateColors, spring } from "remotion";
 import { FPS, type Key, type Live, type Tone, U } from "./data";
+import { Lottie, type LottieAnimationData } from "@remotion/lottie";
+import { createContext, useContext } from "react";
 import { Icon } from "./icons";
 import { C, FONT, MONO, SANS } from "./theme";
 
@@ -13,9 +15,12 @@ export const TONE: Record<Tone, string> = { sea: C.teal, brass: C.amber, mist: C
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, #ffffff)`;
 
-const pop = (frame: number, delay = 0) => spring({ frame: frame - delay, fps: FPS, config: { damping: 11, mass: 0.6, stiffness: 150 } });
+// Motion audit (design-motion-principles, 9 Dec): one settled spring for most arrivals (a hair of overshoot at most),
+// a livelier one only for small, playful things (chips, summary points), and moves that never overshoot.
+const pop = (frame: number, delay = 0) => spring({ frame: frame - delay, fps: FPS, config: { damping: 20, mass: 0.7, stiffness: 140 } });
+const bouncy = (frame: number, delay = 0) => spring({ frame: frame - delay, fps: FPS, config: { damping: 13, mass: 0.6, stiffness: 150 } });
 /** A move: a spring with a touch of overshoot. */
-const glide = (frame: number) => spring({ frame, fps: FPS, config: { damping: 14, mass: 0.9, stiffness: 90 } });
+const glide = (frame: number) => spring({ frame, fps: FPS, config: { damping: 24, mass: 0.9, stiffness: 100 } });
 /** A per-thing seed so idle motion is not in step. */
 const seed = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
 
@@ -46,6 +51,16 @@ function bump(t: Live, frame: number) {
   if (!marks.length) return 1;
   const age = frame - Math.max(...marks);
   return 1 + 0.07 * Math.sin(Math.min(1, age / 14) * Math.PI);
+}
+
+/** The explainer's character animations, by name (from the timing file). */
+export const LottieData = createContext<Record<string, object>>({});
+
+function LottieThing({ name, size }: { name: string; size: number }) {
+  const anims = useContext(LottieData);
+  const data = anims[name];
+  if (!data) return null;
+  return <Lottie animationData={data as LottieAnimationData} loop style={{ width: size, height: size }} />;
 }
 
 /** Where a 3D point of a "space" lands on the stage at this frame: the space turns slowly (yaw) at a fixed tilt. */
@@ -87,7 +102,7 @@ export function Flight({ t, frame }: { t: Live; frame: number }) {
         const ey = to.y * U + (((i * 53) % 7) - 3) * 14;
         const lift = Math.sin(p * Math.PI) * (60 + ((i * 29) % 5) * 30);
         return (
-          <div key={i} style={{ position: "absolute", left: sx + (ex - sx) * p, top: sy + (ey - sy) * p - lift, fontFamily: SANS, fontWeight: 600, fontSize: 38, color: p > 0.5 ? C.teal : C.ink, transformOrigin: "center", translate: "0 -50%", opacity: age > 18 ? interpolate(age, [18, 26], [1, 0], clamp) : 1, transform: `rotate(${p * ((i % 2 ? 1 : -1) * 120)}deg)` }}>
+          <div key={i} style={{ position: "absolute", left: sx + (ex - sx) * p, top: sy + (ey - sy) * p - lift, fontFamily: SANS, fontWeight: 600, fontSize: 38, color: p > 0.5 ? C.teal : C.ink, transformOrigin: "center", translate: "0 -50%", opacity: age > 18 ? interpolate(age, [18, 26], [1, 0], clamp) : 1, transform: `rotate(${p * ((i % 2 ? 1 : -1) * 30)}deg)` }}>
             {c}
           </div>
         );
@@ -109,6 +124,8 @@ export function sizeOf(t: Live["def"]): [number, number] {
       return [Math.max(2.6, n * 0.17 + 1.3 + (t.icon ? 0.55 : 0)), 1.1];
     case "icon":
       return [(t.size ?? 1.6) + 0.4, (t.size ?? 1.6) + (t.label ? 0.7 : 0.3)];
+    case "lottie":
+      return [(t.size ?? 3) * 0.8, (t.size ?? 3) * 0.8];
     case "ui":
       return [t.w ?? 9, 1.4 + (t.query ? 0.9 : 0) + (t.rows?.length ?? 0) * 0.78];
     case "chip":
@@ -122,12 +139,12 @@ export function sizeOf(t: Live["def"]): [number, number] {
   }
 }
 
-const isBoxy = (t: Live["def"]) => ["card", "node", "chip", "numbers", "title", "code", "label", "point", "icon", "ui"].includes(t.type);
 
 /** A ring that spreads out behind a thing as it arrives. Drawn under everything else. */
 export function Ripple({ t, frame }: { t: Live; frame: number }) {
   const age = frame - t.born;
-  if (!isBoxy(t.def) || age < 0 || age > 30) return null;
+  // Only hero arrivals get a ripple; on every label it would be noise.
+  if (!["icon", "point", "lottie"].includes(t.def.type) || age < 0 || age > 30) return null;
   const k = t.keys[0];
   const p = interpolate(age, [0, 30], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
   const r = 40 + p * 220;
@@ -136,20 +153,35 @@ export function Ripple({ t, frame }: { t: Live; frame: number }) {
   );
 }
 
-/** The common wrapper: placed by centre, springs in, floats gently while it stays, fades when it dies. */
+/** How each kind arrives: distance it rises (px), the scale it grows from, whether it may bounce and float. */
+const ENTER: Record<string, { rise: number; from: number; bounce?: boolean; float?: boolean }> = {
+  ui: { rise: 40, from: 0.96 },
+  code: { rise: 40, from: 0.96 },
+  lottie: { rise: 30, from: 0.94, float: true },
+  card: { rise: 22, from: 0.97, float: true },
+  chip: { rise: 0, from: 0.85, bounce: true, float: true },
+  icon: { rise: 0, from: 0.9, float: true },
+  numbers: { rise: 16, from: 0.98 },
+  node: { rise: 0, from: 0.92 },
+  label: { rise: 0, from: 1 },
+  point: { rise: 0, from: 1, bounce: true },
+};
+
+/** The common wrapper: placed by centre, arrives in its own way, drifts a little if it may, eases out when it dies. */
 function Placed({ t, k, frame, children, rise = true }: { t: Live; k: Key; frame: number; children: React.ReactNode; rise?: boolean }) {
-  const p = pop(frame - t.born);
-  const out = t.died === null ? 1 : interpolate(frame - t.died, [0, 10], [1, 0], clamp);
+  const e = ENTER[t.def.type] ?? { rise: 20, from: 0.95 };
+  const p = (e.bounce ? bouncy : pop)(frame - t.born);
+  const out = t.died === null ? 1 : interpolate(frame - t.died, [0, 14], [1, 0], { ...clamp, easing: Easing.in(Easing.cubic) });
   const s = seed(t.def.id);
-  const fx = Math.sin((frame + s) / 47) * 4;
-  const fy = Math.cos((frame + s * 3) / 39) * 5;
+  const fx = e.float ? Math.sin((frame + s) / 53) * 2 : 0;
+  const fy = e.float ? Math.cos((frame + s * 3) / 45) * 2.5 : 0;
   return (
     <div
       style={{
         position: "absolute",
         left: k.x * U + fx,
         top: k.y * U + fy,
-        transform: `translate(-50%, -50%) translateY(${rise ? (1 - p) * 34 : 0}px) scale(${(0.82 + 0.18 * p) * (0.94 + 0.06 * out) * bump(t, frame)})`,
+        transform: `translate(-50%, -50%) translateY(${(rise ? (1 - p) * e.rise : 0) - (1 - out) * 12}px) scale(${(e.from + (1 - e.from) * p) * bump(t, frame)})`,
         opacity: Math.min(1, p * 1.4, out),
       }}
     >
@@ -182,7 +214,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
             {letters.map((ch, i) => {
               const p = pop(age, i * 1.2);
               return (
-                <span key={i} style={{ display: "inline-block", transform: `translateY(${(1 - p) * 0.6}em) rotate(${(1 - p) * 8}deg)`, opacity: Math.min(1, p * 1.5) }}>
+                <span key={i} style={{ display: "inline-block", transform: `translateY(${(1 - p) * 0.45}em)`, opacity: Math.min(1, p * 1.5) }}>
                   {ch}
                 </span>
               );
@@ -222,12 +254,10 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
     }
     case "node": {
       const [w, h] = sizeOf(d);
-      // A slow light sweeps across a node: something is computing.
-      const sweep = ((frame + seed(d.id) * 5) % 90) / 90;
       return (
         <Placed t={t} k={k} frame={frame}>
           <div style={{ width: w * U, height: h * U, clipPath: HEX, background: color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <div style={{ width: w * U - 6, height: h * U - 6, clipPath: HEX, background: `linear-gradient(100deg, ${tint(color, 8)} ${sweep * 140 - 30}%, ${tint(color, 22)} ${sweep * 140 - 15}%, ${tint(color, 8)} ${sweep * 140}%)`, display: "flex", alignItems: "center", justifyContent: "center", gap: 14, fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap" }}>
+            <div style={{ width: w * U - 6, height: h * U - 6, clipPath: HEX, background: tint(color, 10), display: "flex", alignItems: "center", justifyContent: "center", gap: 14, fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap" }}>
               {d.icon && <Icon name={d.icon} size={40} color={color} draw={interpolate(age, [4, 24], [0, 1], clamp)} />}
               {d.text}
             </div>
@@ -295,7 +325,6 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
     case "bar": {
       const w = (d.w ?? 10) * U;
       const v = k.value ?? 0;
-      const shine = ((frame + seed(d.id)) % 75) / 75;
       return (
         <Placed t={t} k={k} frame={frame}>
           <div style={{ width: w }}>
@@ -304,7 +333,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
               <span style={{ fontFamily: MONO, color }}>{v.toFixed(2)}</span>
             </div>
             <div style={{ height: 22, background: "rgba(15,26,28,0.07)", borderRadius: 11, overflow: "hidden" }}>
-              <div style={{ height: "100%", width: `${v * 100}%`, background: `linear-gradient(90deg, ${color} ${shine * 120 - 20}%, ${tint(color, 55)} ${shine * 120 - 8}%, ${color} ${shine * 120 + 4}%)`, borderRadius: 11 }} />
+              <div style={{ height: "100%", width: `${v * 100}%`, background: color, borderRadius: 11 }} />
             </div>
           </div>
         </Placed>
@@ -330,6 +359,12 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
         </Placed>
       );
     }
+    case "lottie":
+      return (
+        <Placed t={t} k={k} frame={frame}>
+          <LottieThing name={d.name ?? ""} size={(d.size ?? 3) * U} />
+        </Placed>
+      );
     case "icon": {
       const size = (d.size ?? 1.6) * U;
       const draw = interpolate(age, [2, 30], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
@@ -395,13 +430,12 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const o = project(sp, frame, [0, 0, 0]);
       const grow = interpolate(age, [0, 20], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.4)) });
       const e = project(sp, frame, [d.p[0] * grow, d.p[1] * grow, d.p[2] * grow]);
-      const halo = 0.5 + 0.5 * Math.sin((frame + seed(d.id)) / 8);
       const c = d.tone ? color : C.teal;
       return (
         <>
           <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>
             <line x1={o.x} y1={o.y} x2={e.x} y2={e.y} stroke={c} strokeWidth={5} strokeLinecap="round" />
-            <circle cx={e.x} cy={e.y} r={(22 + halo * 10) * e.scale} fill={c} opacity={0.14} />
+            <circle cx={e.x} cy={e.y} r={26 * e.scale} fill={c} opacity={0.14} />
             <circle cx={e.x} cy={e.y} r={12 * e.scale} fill={c} />
           </svg>
           <div style={{ position: "absolute", left: e.x + 26, top: e.y + (d.place === "below" ? 26 : -24), transform: "translateY(-50%)", fontFamily: MONO, fontSize: 30, color: c, whiteSpace: "nowrap", background: "rgba(255,255,255,0.9)", padding: "2px 10px", borderRadius: 6, opacity: interpolate(age, [10, 18], [0, 1], clamp) * out }}>
@@ -516,21 +550,20 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const o = stateAt(ax, frame);
       const grow = interpolate(age, [0, 22], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.8)) });
       // A vector sways a hair, as if alive.
-      const a = (((k.angle ?? 0) + Math.sin((frame + seed(d.id)) / 33) * 1.2) * Math.PI) / 180;
+      const a = (((k.angle ?? 0) + Math.sin((frame + seed(d.id)) / 40) * 0.5) * Math.PI) / 180;
       const len = (k.length ?? 1) * U * grow;
       const [x0, y0] = [o.x * U, o.y * U];
       const [x1, y1] = [x0 + Math.cos(a) * len, y0 - Math.sin(a) * len];
       const head = 24;
       const hx = (s: number) => x1 - Math.cos(a + s) * head;
       const hy = (s: number) => y1 + Math.sin(a + s) * head;
-      const glow = 0.5 + 0.5 * Math.sin((frame + seed(d.id)) / 9);
       return (
         <>
           <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>
             <line x1={x0} y1={y0} x2={x1} y2={y1} stroke={color} strokeWidth={7} strokeLinecap="round" />
             {grow > 0.05 && (
               <>
-                <circle cx={x1} cy={y1} r={16 + glow * 8} fill={color} opacity={0.12} />
+                <circle cx={x1} cy={y1} r={20} fill={color} opacity={0.12} />
                 <polygon points={`${x1},${y1} ${hx(0.42)},${hy(0.42)} ${hx(-0.42)},${hy(-0.42)}`} fill={color} />
               </>
             )}
@@ -589,7 +622,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const ey = y0 + (y1 - y0) * draw;
       const head = 18;
       // Once drawn, pulses of data run along the arrow.
-      const pulses = draw < 1 ? [] : [0, 0.5].map((off) => ((frame - t.born) / 45 + off) % 1);
+      const pulses = draw < 1 ? [] : [((frame - t.born) / 60) % 1];
       return (
         <>
           <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>

@@ -4,7 +4,7 @@ export type Tone = "sea" | "brass" | "mist" | "red" | "dim";
 export type Thing = {
   type:
     | "title" | "label" | "card" | "node" | "chip" | "numbers" | "arrow" | "axes" | "vector" | "angle" | "code" | "bar" | "scale" | "point"
-    | "icon" | "statement" | "space" | "mark" | "ui";
+    | "icon" | "statement" | "space" | "mark" | "ui" | "lottie";
   id: string;
   x?: number;
   y?: number;
@@ -55,7 +55,7 @@ export type Part = {
   words: { w: string; t: number }[];
   beats: { at: string; t: number; do: Op[] }[];
 };
-export type ExplainerData = { id: string; title: string; lesson: string; level: string; scenes: Part[]; cta: { audio: string; seconds: number; words: { w: string; t: number }[] } };
+export type ExplainerData = { id: string; title: string; lesson: string; level: string; scenes: Part[]; lotties?: Record<string, object>; cta: { audio: string; seconds: number; words: { w: string; t: number }[] } };
 
 export const FPS = 30;
 /** Grid unit in pixels: the 1920 x 1080 screen is 16 x 9 units. */

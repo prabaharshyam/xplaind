@@ -868,6 +868,8 @@ const StageThing = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("card"), id: Id, x: X, y: Y, text: Text.max(60), sub: Text.max(60).optional(), tone: Tone.optional(), w: z.number().min(2).max(14).optional(), icon: Icon.optional() }),
   /** A large line-art illustration that draws itself, with an optional caption. */
   z.strictObject({ type: z.literal("icon"), id: Id, x: X, y: Y, name: Icon, label: Text.max(32).optional(), tone: Tone.optional(), size: z.number().min(0.8).max(4).optional() }),
+  /** A character animation from video/lottie-sources.json (recoloured to the brand teal), looping while shown. */
+  z.strictObject({ type: z.literal("lottie"), id: Id, x: X, y: Y, name: z.string().regex(/^[a-z][a-z0-9-]*$/), size: z.number().min(1).max(8).optional() }),
   /** A full-screen statement: big words revealed one by one; wrap a word in *stars* to colour it. Hide it to move on. */
   z.strictObject({ type: z.literal("statement"), id: Id, text: Text.max(60) }),
   /** A 3D point cloud that slowly orbits: points are [x, y, z] from -1 to 1 (real embeddings, reduced to 3D). */

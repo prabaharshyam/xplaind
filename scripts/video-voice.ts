@@ -115,6 +115,17 @@ async function main() {
     const lesson = bundle.stops.find((s) => s.data.id === id)?.data;
     const audioDir = path.join(ROOT, "video/public/audio", id);
     fs.mkdirSync(audioDir, { recursive: true });
+    // Each lottie the script uses must be listed (and fetched by scripts/video-lottie.py); its data goes in the timeline.
+    const sources = JSON.parse(fs.readFileSync(path.join(ROOT, "video/lottie-sources.json"), "utf8"));
+    const lotties: Record<string, unknown> = {};
+    for (const op of e.scenes.flatMap((sc) => sc.beats.flatMap((b) => b.do)))
+      if ("show" in op && op.show.type === "lottie") {
+        const name = op.show.name;
+        if (!sources[name]) throw new Error(`${id}: lottie "${name}" is not in video/lottie-sources.json`);
+        const file = path.join(ROOT, "video/public/lottie", `${name}.json`);
+        if (!fs.existsSync(file)) throw new Error(`${id}: run python3 scripts/video-lottie.py first (missing ${name})`);
+        lotties[name] = JSON.parse(fs.readFileSync(file, "utf8"));
+      }
     const scenes = [];
     for (const [i, scene] of e.scenes.entries()) {
       const { seconds, times, words } = await voiced(scene.say, path.join(audioDir, `${i + 1}.wav`), scene.voice);
@@ -123,7 +134,7 @@ async function main() {
       scenes.push({ ...scene, beats, words, audio: `audio/${id}/${i + 1}.wav`, seconds });
       console.log(`${id} part ${i + 1}: ${seconds.toFixed(1)} s`);
     }
-    const out = { id, title: e.title, lesson: lesson?.title ?? id, level: lesson?.level ?? "", scenes, cta };
+    const out = { id, title: e.title, lesson: lesson?.title ?? id, level: lesson?.level ?? "", scenes, cta, lotties };
     fs.mkdirSync(path.join(ROOT, "video/public/explainers"), { recursive: true });
     fs.writeFileSync(path.join(ROOT, "video/public/explainers", `${id}.json`), JSON.stringify(out, null, 1));
     console.log(`${id}: ${scenes.reduce((n, s) => n + s.seconds, 0).toFixed(1)} s in total`);

@@ -44,7 +44,6 @@ export function YoutubeEnd({ data, frame }: { data: ExplainerData; frame: number
   };
   const urlAt = when("start");
   const u = spring({ frame: frame - urlAt, fps: FPS, config: { damping: 11 } });
-  const pulse = 1 + Math.max(0, Math.sin((frame - urlAt) / 8)) * 0.03 * (frame > urlAt + 20 ? 1 : 0);
   return (
     <AbsoluteFill style={ground}>
       <div style={{ position: "absolute", left: 150, top: 170, width: 900 }}>
@@ -67,7 +66,7 @@ export function YoutubeEnd({ data, frame }: { data: ExplainerData; frame: number
             );
           })}
         </div>
-        <div style={{ marginTop: 60, display: "inline-flex", alignItems: "center", gap: 18, padding: "22px 40px", borderRadius: 999, background: C.teal, color: "#fff", fontFamily: MONO, fontSize: 44, opacity: u, transform: `scale(${(0.8 + 0.2 * u) * pulse})`, transformOrigin: "left center" }}>
+        <div style={{ marginTop: 60, display: "inline-flex", alignItems: "center", gap: 18, padding: "22px 40px", borderRadius: 999, background: C.teal, color: "#fff", fontFamily: MONO, fontSize: 44, opacity: u, transform: `scale(${0.92 + 0.08 * u})`, transformOrigin: "left center" }}>
           Start free · xplaind.in
         </div>
       </div>
