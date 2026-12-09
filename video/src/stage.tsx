@@ -268,7 +268,13 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
     case "chip":
       return (
         <Placed t={t} k={k} frame={frame}>
-          <div style={{ fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap", padding: "12px 24px", borderRadius: 999, border: `2px solid ${color}`, background: tint(d.tone ? color : C.teal, d.tone ? 12 : 4), boxShadow: "0 8px 22px rgba(15,26,28,0.07)" }}>{d.text}</div>
+          <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+            <div style={{ position: "relative", fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap", padding: "12px 24px", borderRadius: 999, border: `2px solid ${color}`, background: tint(d.tone ? color : C.teal, d.tone ? 12 : 4), boxShadow: "0 8px 22px rgba(15,26,28,0.07)" }}>
+              {d.text}
+              <Strike t={t} frame={frame} />
+            </div>
+            {d.sub && <div style={{ fontFamily: MONO, fontSize: 22, color: C.soft, opacity: interpolate(age, [8, 16], [0, 1], clamp) }}>{d.sub}</div>}
+          </div>
         </Placed>
       );
     case "numbers": {
@@ -325,15 +331,18 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
     case "bar": {
       const w = (d.w ?? 10) * U;
       const v = k.value ?? 0;
+      // Bars without a tone use the teal, not ink, so mixed sets look even.
+      const barColor = d.tone ? color : C.teal;
+      const shown = d.format === "percent" ? `${Math.round(v * 100)}%` : d.format === "count" ? `${Math.round(v * (d.max ?? 1)).toLocaleString("en-US")}${d.unit ? ` ${d.unit}` : ""}` : v.toFixed(2);
       return (
         <Placed t={t} k={k} frame={frame}>
           <div style={{ width: w }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontFamily: SANS, fontSize: 32, color: C.ink, marginBottom: 10 }}>
               <span>{d.label}</span>
-              <span style={{ fontFamily: MONO, color }}>{v.toFixed(2)}</span>
+              <span style={{ fontFamily: MONO, color: barColor }}>{shown}</span>
             </div>
             <div style={{ height: 22, background: "rgba(15,26,28,0.07)", borderRadius: 11, overflow: "hidden" }}>
-              <div style={{ height: "100%", width: `${v * 100}%`, background: color, borderRadius: 11 }} />
+              <div style={{ height: "100%", width: `${v * 100}%`, background: barColor, borderRadius: 11 }} />
             </div>
           </div>
         </Placed>
@@ -472,7 +481,10 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
                 if (d.kind === "chat")
                   return (
                     <div key={i} style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", margin: "10px 0", opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 20}px)` }}>
-                      <div style={{ maxWidth: w * 0.72, padding: "14px 22px", borderRadius: 20, background: mine ? C.teal : "#EEF2F2", color: mine ? "#fff" : C.ink, fontFamily: SANS, fontSize: 30 }}>{r.text}</div>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", gap: 4 }}>
+                        <div style={{ maxWidth: w * 0.72, padding: "14px 22px", borderRadius: 20, background: mine ? C.teal : "#EEF2F2", color: mine ? "#fff" : C.ink, fontFamily: SANS, fontSize: 30 }}>{r.text}</div>
+                        {r.meta && r.meta !== "you" && <div style={{ fontFamily: MONO, fontSize: 22, color: r.tone ? TONE[r.tone] : C.soft }}>{r.meta}</div>}
+                      </div>
                     </div>
                   );
                 return (

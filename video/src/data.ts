@@ -38,6 +38,8 @@ export type Thing = {
   rows?: { text: string; meta?: string; tone?: Tone }[];
   output?: string;
   place?: "above" | "below";
+  format?: "decimal" | "percent" | "count";
+  unit?: string;
 };
 type Op =
   | { show: Thing }

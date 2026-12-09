@@ -905,7 +905,20 @@ const StageThing = z.discriminatedUnion("type", [
   /** Code, typed in. */
   z.strictObject({ type: z.literal("code"), id: Id, x: X, y: Y, code: Text.max(500), output: Text.max(200).optional() }),
   /** A labelled bar; it fills to its value (0 to 1) when shown or set. */
-  z.strictObject({ type: z.literal("bar"), id: Id, x: X, y: Y, label: Text.max(48), value: z.number().min(0).max(1), w: z.number().min(3).max(14).optional(), tone: Tone.optional() }),
+  z.strictObject({
+    type: z.literal("bar"),
+    id: Id,
+    x: X,
+    y: Y,
+    label: Text.max(48),
+    value: z.number().min(0).max(1),
+    w: z.number().min(3).max(14).optional(),
+    tone: Tone.optional(),
+    /** How the number beside the bar reads: 0.42 (default), 42% ("percent"), or value × max with a unit ("count"). */
+    format: z.enum(["decimal", "percent", "count"]).optional(),
+    max: z.number().positive().optional(),
+    unit: z.string().max(12).optional(),
+  }),
   /** One numbered line of the closing summary: its number ticks to a check as it lands. w is the row width. */
   z.strictObject({ type: z.literal("point"), id: Id, x: X, y: Y, n: z.number().int().min(1).max(9), text: Text.max(64), w: z.number().min(4).max(15).optional() }),
   /** A ruler (0 to 1 unless min and max say otherwise) with one band marked. */
