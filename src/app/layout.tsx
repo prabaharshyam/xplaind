@@ -32,6 +32,15 @@ const display = localFont({
   weight: "200 900",
   display: "swap",
 });
+// BR-12: Unbounded's "j" has no hook and reads as "i" ("job" looked like "iob"), and it has no alternate.
+// Headings take only the letter j from Onest's heavy weight instead (unicode-range), ahead of Unbounded.
+const jfix = localFont({
+  src: "../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
+  variable: "--font-jfix",
+  weight: "100 900",
+  display: "swap",
+  declarations: [{ prop: "unicode-range", value: "U+006A" }],
+});
 const sans = localFont({
   src: "../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
   variable: "--font-onest",
@@ -91,7 +100,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
+      className={`${sans.variable} ${jfix.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
       // BR-6: the theme script sets data-theme before React loads. UX-24: light until it does, even without JavaScript.
       data-theme="light"
       suppressHydrationWarning
