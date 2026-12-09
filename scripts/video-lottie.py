@@ -72,7 +72,7 @@ def main():
         anim = [f for f in z.namelist() if f.startswith("animations/") and f.endswith(".json")][0]
         doc = json.loads(z.read(anim))
         if any(a.get("p", "").startswith("data:image") or a.get("e") == 1 for a in doc.get("assets", [])):
-            sys.exit(f"{name}: has raster images; pick another animation")
+            print(f"{name}: SKIPPED, has raster images"); continue
         walk(doc)
         json.dump(doc, open(os.path.join(OUT, f"{name}.json"), "w"))
         print(f"{name}: {doc.get('w')}x{doc.get('h')}, {doc.get('op', 0) - doc.get('ip', 0)} frames at {doc.get('fr')} fps")

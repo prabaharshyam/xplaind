@@ -1,10 +1,13 @@
 import { Composition, staticFile } from "remotion";
 import { Explainer, totalFrames } from "./Explainer";
+import { LottieSheet } from "./LottieSheet";
+import sources from "../lottie-sources.json";
 import { type ExplainerData, FPS } from "./data";
 import type { Variant } from "./endings";
 
 /** VID-1: one composition; pass the lesson id and the cut as props (--props='{"id":"embeddings","variant":"youtube"}'). */
 export const Root = () => (
+  <>
   <Composition
     id="Explainer"
     component={Explainer}
@@ -18,4 +21,14 @@ export const Root = () => (
       return { durationInFrames: totalFrames(data, props.variant), props: { ...props, data } };
     }}
   />
+  <Composition
+    id="LottieSheet"
+    component={LottieSheet}
+    width={1920}
+    height={1080}
+    fps={30}
+    durationInFrames={120}
+    defaultProps={{ names: Object.keys(sources).filter((k) => !k.startsWith("_")) }}
+  />
+  </>
 );
