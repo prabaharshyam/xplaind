@@ -58,6 +58,7 @@ Embedding numbers की एक list है जो text के एक टुक�
 Embeddings तुम search, RAG, duplicate tickets ढूँढने, customer feedback को theme के हिसाब से group करने और मिलते-जुलते items recommend करने में use करोगे।
 
 ```flow
+takeaway: मिलते-जुलते मतलब वाले texts के vectors पास-पास होते हैं, चाहे उनमें एक भी शब्द common न हो।
 dir: LR
 "पैसे वापस कैसे मिलेंगे?" -[embedding model]-> 0.12, -0.40, 0.88 ...
 "Refund policy" -[embedding model]-> 0.10, -0.37, 0.91 ...
@@ -159,9 +160,20 @@ Embedding model एक **bi-encoder** है: वो query और हर documen
 
 **Cross-encoder reranker** query और एक document को साथ में पढ़कर relevance score देता है। वो आम तौर पर ज़्यादा सटीक होता है, पर उसे query के समय हर जोड़ी पर एक बार चलाना पड़ता है, इसलिए पूरे collection के लिए बहुत धीमा है। Standard pattern दोनों use करता है: embeddings, जैसे, top 40 ले आते हैं, और top 5 रखने से पहले reranker उन्हें दोबारा क्रम में लगाता है।
 
+```compare
+title: Bi-encoder बनाम cross-encoder
+columns: | Bi-encoder (embedding model) | Cross-encoder reranker
+कैसे पढ़ता है | query और हर document को अलग-अलग | query और एक document को साथ में
+Documents कब process होते हैं | एक बार, पहले से | हर जोड़ी पर एक बार, query के समय
+ताक़त | पूरे collection पर तेज़ | आम तौर पर ज़्यादा सटीक
+कमज़ोरी | "not allowed" जैसी बारीकियाँ चूक जाता है | पूरे collection के लिए बहुत धीमा
+takeaway: Candidates लाने के लिए तेज़ bi-encoder और उन्हें दोबारा क्रम में लगाने के लिए धीमा पर सटीक cross-encoder use करो।
+```
+
 ```flow
 dir: LR
 title: दो-stage retrieval
+takeaway: Embeddings तेज़ी से एक छोटी list लाते हैं, फिर top कुछ रखने से पहले reranker उसे दोबारा क्रम में लगाता है।
 Query -[bi-encoder: एक बार embed करो]-> सभी chunks पर vector search
 सभी chunks पर vector search -[top 40]-> Cross-encoder reranker
 Cross-encoder reranker -[top 5]-> जवाब या results page
@@ -172,6 +184,16 @@ Cross-encoder reranker -[top 5]-> जवाब या results page
 ### Size, storage और cost
 
 Storage = vectors × dimensions × हर number के bytes। 768-dimension के दस लाख vectors 32-bit floats में लगभग 3 GB लेते हैं (1,000,000 × 768 × 4 bytes)। उन्हें 16-bit numbers में रखने से ये आधा हो जाता है, आम तौर पर बहुत कम नुकसान के साथ। 8-bit या binary quantisation इसे और घटाती है, quality में कुछ नुकसान के बदले। कुछ नए models ऐसे train होते हैं कि हर vector का सिर्फ़ पहला हिस्सा रखो (जैसे 1,024 में से 256 numbers) और फिर भी search ठीक चले। किसी भी कटौती को अपनी golden queries पर test करो।
+
+```stat
+title: दस लाख vectors का storage
+value: लगभग 3 GB
+label: 32-bit floats में
+Vectors | 1,000,000
+Dimensions | 768
+हर number के bytes | 4
+takeaway: Storage = vectors × dimensions × हर number के bytes; 16-bit numbers से ये आधा हो जाता है।
+```
 
 Cost और समय उन कुल tokens के साथ बढ़ते हैं जो तुम embed करते हो। बड़े job से पहले model को अपने 1,000 असली texts पर चलाकर समय नापो और उसे गुणा करके अंदाज़ा लगाओ; hosted API के लिए कुल tokens को provider की मौजूदा price से गुणा करो। Texts को एक-एक करके नहीं, batches में encode करो, और याद रखो कि हर model बदलने का मतलब पूरे collection के लिए दोबारा पैसे देना है।
 

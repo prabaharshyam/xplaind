@@ -64,6 +64,7 @@ translated_on: 2026-12-04
 Containers virtual machines नहीं हैं। Virtual machine अपने साथ पूरा guest operating system रखती है। Containers host का Linux kernel share करते हैं, जिससे वो हल्के और तेज़ होते हैं, पर isolation कम होता है।
 
 ```flow
+takeaway: एक बार build हुई image server तक जाती है और containers के रूप में चलती है।
 dir: LR
 Dockerfile -[docker build]-> Image | tagged claims-api:1.4.0
 Image -[docker push or docker save]-> Registry or tar file | Docker Hub, GHCR, the client's own registry
@@ -100,6 +101,18 @@ CMD [".venv/bin/uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0
 
 `src` की कोई file बदलो, rebuild करो, तो सिर्फ़ आख़िरी तीन steps चलते हैं: minutes की जगह seconds। इसके उलट `COPY . .` को install से पहले रख दो, तो हर code बदलाव पर सब कुछ दोबारा install होता है।
 
+```beforeafter
+title: Layer cache के लिए Dockerfile का क्रम
+before: Code पहले copy हुआ
+- COPY . . install से पहले आता है
+- हर code बदलाव पर सब कुछ दोबारा install होता है
+after: पहले dependencies, code आख़िर में
+- dependency files copy करो, install करो, फिर src copy करो
+- code बदलने पर सिर्फ़ आख़िरी तीन steps दोबारा चलते हैं
+- rebuild में minutes की जगह seconds लगते हैं
+takeaway: जो कम बदलता है उसे ऊपर रखो और अपना code नीचे, ताकि install वाला step cached रहे।
+```
+
 `--host 0.0.0.0` पर ध्यान दो: container के अंदर `127.0.0.1` पर सुनने वाले server तक बाहर से नहीं पहुँचा जा सकता।
 
 ### Build, run और अंदर झाँकना
@@ -124,6 +137,15 @@ Alpine जैसी minimal images में `bash` नहीं होता; `
 Container की अपनी filesystem container हटते ही फेंक दी जाती है, और हर deploy containers को हटाकर दोबारा बनाता है। जो data बचना चाहिए, जैसे database की files या download किया हुआ model cache, वो एक **volume** में रखो: ऐसी storage जिसे Docker किसी एक container के बाहर रखता है।
 
 **Named volume** (`pgdata:/var/lib/postgresql/data`) को Docker खुद manage करता है; database के लिए इसे use करो। **Bind mount** (`./src:/app/src`) आपकी machine के एक folder को container के अंदर map करता है; development में इसे use करो ताकि container आपके edits देख सके।
+
+```compare
+title: Named volume बनाम bind mount
+columns: | Named volume | Bind mount
+Example | pgdata:/var/lib/postgresql/data | ./src:/app/src
+कौन manage करता है | Docker | आपकी machine का एक folder
+किसके लिए use करें | databases | development, ताकि container आपके edits देख सके
+takeaway: जो data deploys के बाद भी बचना चाहिए उसके लिए named volume, और development में edits देखने के लिए bind mount use करो।
+```
 
 ### Compose और networking
 

@@ -61,6 +61,7 @@ LLM apps-ல cost-ஐயும் காத்திருக்குற நே
 
 ```flow
 title: ஒரு request, மூணு layers
+takeaway: உங்க சொந்த cache model-ஐ skip பண்ணலாம்; miss ஆனா, provider cache பண்ண prefix-ஐ reuse பண்ணும், reply screen-க்கு stream ஆகும்.
 கேள்வி வருது -> என் response cache-ல இருக்கா?
 என் response cache-ல இருக்கா? -[hit, அதே scope]-> Store பண்ண answer-ஐ return பண்ணு | model call இல்ல
 என் response cache-ல இருக்கா? -[miss]-> Model-ஐ call பண்ணு -> Provider cache ஆன prefix-ஐ படிக்குது | instructions, documents
@@ -86,6 +87,16 @@ Cache ஒரு **exact prefix**-ஐ match பண்ணுது: சமீப�
 5. latest கேள்வியும் conversation turns-உம்.
 
 Timestamp, request id அல்லது user-ஓட name-ஐ மேல எப்பவுமே வைக்காதீங்க. Model-க்கு இன்னைக்கு date தேவைன்னா, அதை கடைசி பக்கத்துல வைங்க.
+
+```layers
+title: Prompt-ஐ order பண்ணுங்க, அதிகம் stable-ஆனது முதல்ல
+Tool definitions | ஒரு fixed order-ல
+System instructions
+நீளமான reference documents | contract, policy, codebase
+Per-user அல்லது per-session data
+Latest கேள்வி | conversation turns-உம்
+takeaway: ஒரு character மாறினா கூட அதுக்கு அப்புறம் இருக்குற எல்லாத்துக்கும் cache உடையும், அதனால stable content-ஐ முதல்ல வைங்க.
+```
 
 **லாபமா இல்லையான்னு முடிவு பண்ற numbers.** Claude-ஓட API-ல, November 2026 நிலவரப்படி (28 November 2026 அன்னைக்கு check பண்ணது; கீழ link பண்ண pricing page-ஐ பாருங்க):
 
@@ -141,6 +152,16 @@ ask("Do you refund shipping charges?")           # later calls read it
 ஒரு response cache-னா ஒரு key-value store, dictionary அல்லது Redis மாதிரி. Key-ல **answer-ஐ மாத்துற எல்லாமே** இருக்கணும்: normalise பண்ண கேள்வி, document அல்லது data version, prompt version, model, அப்புறம் **scope**, அதாவது answer-ஐ யார் பார்க்க allowed-ங்குறது.
 
 Teams மறந்துடுற பகுதி scope தான், அதை மறந்தா data leak ஆகும். Key-ல கேள்வி மட்டும் இருக்குன்னு வெச்சுக்கோங்க. Asha "என் order எங்க இருக்கு?"-னு கேக்குறாங்க, அவங்க address-ஓட answer store ஆகுது. Ravi அதே வார்த்தைகளை கேக்குறாரு, cache-ல இருந்து Asha-வோட answer அவருக்கு கிடைக்குது, milliseconds-ல, எந்த log-லயும் error இல்லாம. Provider-ஓட prompt cache இதை பண்ண முடியாது, ஏன்னா model ஒவ்வொரு தடவையும் புது answer எழுதுது. உங்க response cache பண்ண முடியும், ஏன்னா அது store பண்ண text-ஐ return பண்ணுது.
+
+```compare
+title: Prompt caching vs response caching
+columns: | Prompt caching | Response caching
+எங்க நடக்குது | model provider பக்கம் | உங்க சொந்த app-ல
+எது store ஆகுது | உங்க prompt-ஓட process பண்ண ஆரம்ப பகுதி | முடிஞ்ச answers
+Model call | இன்னும் நடக்கும், புது answer எழுதும் | hit ஆனா இல்ல
+ஒரு user-க்கு இன்னொரு user-ஓட answer காட்டலாமா | இல்ல | ஆமா, key-ல scope இல்லன்னா
+takeaway: உங்க response cache மட்டும் தான் store பண்ண text-ஐ திருப்பி தரும், அதனால அதுக்கு மட்டும் ஒவ்வொரு key-லயும் scope வேணும்.
+```
 
 மூணு scopes use பண்ணுங்க. **Public**: எல்லாருக்கும் ஒண்ணு தான், product FAQs, fixed help text மாதிரி. **Tenant**: ஒரு company-க்குள்ள ஒண்ணு தான், ஒரு law firm-ஓட சொந்த standard NDA மாதிரி, ஆனா வேற firm-க்கு எப்பவுமே காட்டக்கூடாது. **User**: personal அல்லது permission-ஐ பொறுத்தது; user id-ஆல key பண்ணுங்க, இல்லைன்னா cache-ஏ பண்ணாதீங்க. யாரும் மறக்க முடியாத மாதிரி scope-ஐ ஒரு required argument ஆக்குங்க:
 

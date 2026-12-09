@@ -52,6 +52,15 @@ translated_on: 2026-12-05
 1. **Prefill.** Model आपके prompt का हर token एक ही समय पर, parallel में पढ़ता है। ऐसा करते हुए वो हर token के कुछ results **KV cache** में सेव कर लेता है। Prefill में weights के हर byte के लिए बहुत arithmetic होता है, इसलिए उसकी limit ये है कि GPU प्रति second कितना maths कर सकता है। लंबे prompts में ज़्यादा time लगता है।
 2. **Decode.** Model जवाब एक बार में एक token लिखता है। हर token बनाने के लिए उसे अपने सारे weights GPU memory से पढ़ने पड़ते हैं, पर उनके साथ maths थोड़ा ही करता है। Decode की limit ये है कि memory से data कितनी तेज़ी से आता है (memory bandwidth), computing power नहीं।
 
+```compare
+title: Prefill बनाम decode
+columns: | Prefill | Decode
+क्या करता है | prompt का हर token एक साथ पढ़ता है | जवाब एक बार में एक token लिखता है
+Limit | GPU कितना maths कर सकता है | memory bandwidth
+Users को कैसे दिखता है | खाली इंतज़ार: time to first token | stream की speed: time per output token
+takeaway: पहले शब्द का इंतज़ार ज़्यादातर prefill है; उसके बाद text की speed decode है।
+```
+
 इसी बँटवारे से users का अनुभव समझ आता है। कुछ दिखने से पहले का खाली इंतज़ार ज़्यादातर prefill है, साथ में queue में बिताया कोई भी time, जिसे **time to first token (TTFT)** से नापते हैं। उसके बाद text की speed decode है, जिसे **time per output token (TPOT)** से नापते हैं। लगभग:
 
 **कुल time ≈ TTFT + TPOT × output tokens की संख्या**
@@ -60,6 +69,7 @@ translated_on: 2026-12-05
 
 ```flow
 title: LLM server में एक request का सफ़र
+takeaway: Prefill पूरा prompt एक बार पढ़ता है, फिर decode stop token या length limit तक एक-एक token का loop चलाता है।
 dir: LR
 Prompt आता है -> Queue | GPU busy हो तो रुकता है
 Queue -> Prefill | सारे prompt tokens एक साथ पढ़ता है
@@ -111,6 +121,16 @@ print(round(decode_ceiling_tps(600, 16), 1))               # 37.5 tokens/s: 8B i
 **एक stream के tokens प्रति second ≤ memory bandwidth ÷ weights के bytes**
 
 16-bit (हर weight के 2 bytes) में 8-billion-parameter का model करीब 16 GB का होता है। NVIDIA A10 card में 24 GB memory और 600 GB/s bandwidth है, इसलिए सीमा 600 ÷ 16 ≈ 37 tokens प्रति second है, यानी करीब 27 ms प्रति token। असली engines इस सीमा से नीचे रहते हैं, क्योंकि वो KV cache भी पढ़ते हैं और उनमें दूसरे overheads होते हैं। ये एक लाइन तुम्हें किसी भी vendor के दावे या benchmark को सेकंडों में परखने देती है।
+
+```stat
+title: एक stream के लिए decode की सीमा
+value: करीब 37 tokens/s
+label: NVIDIA A10 पर 16-bit में 8B model
+Memory bandwidth | 600 GB/s
+Weights | करीब 16 GB
+हर token का time | करीब 27 ms
+takeaway: Bandwidth को weight bytes से भाग दो, तो एक user को मिल सकने वाली सबसे अच्छी speed मिलती है।
+```
 
 ये भी बताती है कि decode speed को कौन-से levers बदलते हैं:
 

@@ -52,6 +52,15 @@ Jab aap kisi language model ko prompt bhejte ho, toh do alag tarah ke kaam hote 
 1. **Prefill.** Model aapke prompt ka har token ek hi samay par, parallel mein padhta hai. Aisa karte hue wo har token ke kuch results **KV cache** mein save kar leta hai. Prefill mein weights ke har byte ke liye bahut arithmetic hota hai, isliye uski limit ye hai ki GPU per second kitna maths kar sakta hai. Lambe prompts mein zyada time lagta hai.
 2. **Decode.** Model jawaab ek baar mein ek token likhta hai. Har token banane ke liye use apne saare weights GPU memory se padhne padte hain, par unke saath maths thoda hi karta hai. Decode ki limit ye hai ki memory se data kitni tezi se aata hai (memory bandwidth), computing power nahi.
 
+```compare
+title: Prefill vs decode
+columns: | Prefill | Decode
+Kya karta hai | prompt ke saare tokens ek saath padhta hai | jawaab ek baar mein ek token likhta hai
+Kisse seemit | GPU kitna maths kar sakta hai | memory bandwidth
+Users ko kaise lagta hai | khaali intezaar: time to first token | stream ki speed: time per output token
+takeaway: Pehle shabd ka intezaar zyaadatar prefill hai; uske baad text ki speed decode hai.
+```
+
 Isi bantwaare se users ka anubhav samajh aata hai. Kuch dikhne se pehle ka khaali intezaar zyaadatar prefill hai, saath mein queue mein bitaya koi bhi time, jise **time to first token (TTFT)** se naapte hain. Uske baad text ki speed decode hai, jise **time per output token (TPOT)** se naapte hain. Lagbhag:
 
 **Kul time ≈ TTFT + TPOT × output tokens ki sankhya**
@@ -60,6 +69,7 @@ Jaise, 1.2 seconds ke TTFT aur 40 ms ke TPOT ke saath 300 tokens ka reply kareeb
 
 ```flow
 title: LLM server mein ek request ka safar
+takeaway: Prefill poora prompt ek baar padhta hai, phir decode ek-ek token ka loop chalata hai, stop token ya length limit tak.
 dir: LR
 Prompt aata hai -> Queue | GPU busy ho toh rukta hai
 Queue -> Prefill | Saare prompt tokens ek saath padhta hai
@@ -111,6 +121,16 @@ Kyunki har decode step har weight ko ek baar padhta hai, ek user ki speed ki ek 
 **Ek stream ke tokens per second ≤ memory bandwidth ÷ weights ke bytes**
 
 16-bit (har weight ke 2 bytes) mein 8-billion-parameter ka model kareeb 16 GB ka hota hai. NVIDIA A10 card mein 24 GB memory aur 600 GB/s bandwidth hai, isliye seema 600 ÷ 16 ≈ 37 tokens per second hai, yaani kareeb 27 ms per token. Asli engines is seema se neeche rehte hain, kyunki wo KV cache bhi padhte hain aur unmein doosre overheads hote hain. Ye ek line tumhein kisi bhi vendor ke daave ya benchmark ko secondon mein parakhne deti hai.
+
+```stat
+title: Ek stream ki decode ceiling
+value: kareeb 37 tokens/s
+label: NVIDIA A10 par 16-bit mein ek 8B model
+Memory bandwidth | 600 GB/s
+Weights | kareeb 16 GB
+Har token ka samay | kareeb 27 ms
+takeaway: Bandwidth ko weights ke bytes se bhaag do, toh wo sabse tez speed milti hai jo ek user kabhi dekh sakta hai.
+```
 
 Ye bhi batati hai ki decode speed ko kaun-se levers badalte hain:
 

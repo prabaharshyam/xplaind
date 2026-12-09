@@ -59,6 +59,7 @@ Hosted model-க்கு போற ஒவ்வொரு call-உம் **token
 
 ```flow
 title: ஒரு request-ல பணம் எங்க போகுது
+takeaway: Input token count தான் பெருசு, ஆனா ஒரு token-க்கு output-உம் thinking-உம் அதிக cost.
 dir: LR
 System prompt, tools | ஒவ்வொரு call-லயும் அதே தான், அதனால cache பண்ணலாம் -> Input bill
 History, retrieve பண்ண text | ஒவ்வொரு turn-லயும் வளரும் -> Input bill
@@ -125,6 +126,15 @@ Caching சத்தமில்லாம fail ஆகும். பொதுவ�
 ### Agents: ஒவ்வொரு step-லயும் history வளரும்
 
 ஒரு agent ஒவ்வொரு step-லயும் முழு conversation-ஐயும் அனுப்புது, அதனால ஒவ்வொரு step-லயும் input வளருது. 4,000-token prefix, ஒவ்வொரு step-லயும் 1,500 புது tokens-ன்னு வச்சுக்கோங்க. எட்டு steps-ல 4,000 × 8 + 1,500 × (0 + 1 + … + 7) = 32,000 + 42,000 = 74,000 input tokens போகுது, ஒரே task மாதிரி தோணுற ஒண்ணுக்கு. Fixed prefix-ஐயும் முந்தைய history-ஐயும் cache பண்ணுங்க, task-க்கு தேவையான tools-ஐ மட்டும் load பண்ணுங்க, ஒரு step limit வைங்க, நீளமான runs-ல பழைய tool results-ஐ summarise அல்லது clear பண்ணுங்க. Agent budgets, kill switches பத்தின lesson limits-ஐ cover பண்ணுது.
+
+```stat
+title: ஒரு agent task-க்கான input tokens
+value: 74,000 tokens
+label: எட்டு steps, 4,000-token prefix, ஒவ்வொரு step-லயும் 1,500 புது tokens
+8 தடவை திரும்ப போற prefix | 32,000
+வளர்ந்துட்டே இருக்குற history | 42,000
+takeaway: Agent ஒவ்வொரு step-லயும் முழு history-ஐ திரும்ப அனுப்புது, அதனால prefix-ஐ cache பண்ணி ஒரு step limit வைங்க.
+```
 
 ### இந்திய மொழிகளும் self-hosting-உம்
 
@@ -195,6 +205,19 @@ Kolkata-ல இருக்குற ஒரு customer-service platform model c
 - **Summaries batch API-க்கு போகுது.** அதே tokens, பாதி விலையில: ஒவ்வொண்ணுக்கும் ₹0.47, மாசம் ₹1.41 லட்சம். காலை 10 மணிக்கு ரொம்ப முன்னாடியே ready ஆயிடும்.
 - **Classification low effort-ல Haiku 5.5-க்கு போகுது.** Opus 5.5-லயே effort-ஐ மட்டும் குறைச்சா thinking போயிடும் (600 × $4 + 10 × $20 = $0.0026, ஒவ்வொண்ணுக்கும் ₹0.24, 41% கம்மி). Low effort-ல சின்ன model-க்கு (600 × $0.10 + 10 × $0.50) ÷ 10 லட்சம் = $0.000065, ஒவ்வொண்ணுக்கும் ₹0.0061, மாசம் சுமார் ₹1,800 ஆகும். Label பண்ண 400 tickets-ல accuracy 94%-ல இருந்து 93%-க்கு போகுது, team அதை ஏத்துக்குது.
 - **Chat Opus 5.5-லயே இருக்கு.** System prompt-ஐ 5,000-ல இருந்து 3,000 tokens-ஆ trim பண்ணி cache பண்றாங்க. பகல் நேர busy traffic 90% hit rate குடுக்குது, அதனால சராசரியா 2,700 tokens ஒரு million-க்கு $0.20-ல cache reads, 300 tokens ஒரு million-க்கு $5-ல writes. சுமார் 150 வார்த்தைக்குள்ள replies வேணும்னு prompt கேக்குது, அது visible output-ஐ 450-ல இருந்து 200 tokens-க்கு கொண்டு வருது. Thinking 300-லயே இருக்கு. `max_tokens` 200 இல்ல, 1,200-ஆ set பண்ணிருக்காங்க, அதனால thinking எந்த reply-ஐயும் truncate பண்ணாது. ஒரு reply-க்கு: 1,000 × $4 + 2,700 × $0.20 + 300 × $5 + 500 × $20 = $0.01604, அதாவது ₹1.51, அதனால மாசம் ₹0.90 லட்சம்.
+
+```beforeafter
+title: ஒரு live chat reply-ஐ trim பண்றது
+before: நீளமான prompt, நீளமான reply
+- 5,000-token system prompt, tools, uncached
+- 450 visible output tokens
+- 300 thinking tokens
+after: சின்ன cached prompt, சின்ன reply
+- 3,000-token prompt, 90% hit rate-ஓட cache பண்ணது
+- சுமார் 150 வார்த்தைக்குள்ள replies, 200 visible tokens
+- Thinking 300-லயே, max_tokens 1,200-ஆ set பண்ணது
+takeaway: Fixed prompt-ஐ cache பண்ணி சின்ன replies கேளுங்க, ஆனா thinking-க்கு max_tokens-ல இடம் விடுங்க.
+```
 - **Limits.** ஒவ்வொரு support agent-க்கும் ஒரு daily cap, chat-ஓட tool use-க்கு ஒரு step limit, budget-ல 80%-ல ஒரு spending alert, provider console-ல ஒரு hard monthly limit.
 
 | Feature | முன்னாடி | அப்புறம் | Lever | Quality check |

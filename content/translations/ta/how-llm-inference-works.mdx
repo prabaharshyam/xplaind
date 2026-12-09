@@ -52,6 +52,15 @@ translated_on: 2026-12-05
 1. **Prefill.** Model உங்க prompt-ஓட ஒவ்வொரு token-ஐயும் ஒரே நேரத்துல, parallel-ஆ படிக்குது. இதை பண்ணும்போது ஒவ்வொரு token-க்கும் சில results-ஐ **KV cache**-ல சேமிச்சு வைக்குது. Load பண்ற weights-ஓட ஒவ்வொரு byte-க்கும் Prefill நிறைய arithmetic பண்ணும், அதனால GPU ஒரு second-ல எவ்வளவு maths பண்ண முடியும்ங்கிறது தான் அதோட limit. நீளமான prompts-க்கு அதிக நேரம் ஆகும்.
 2. **Decode.** Model reply-ஐ ஒரு தடவைக்கு ஒரு token-ஆ எழுதுது. ஒவ்வொரு token-ஐ உருவாக்கவும் அதோட எல்லா weights-ஐயும் GPU memory-ல இருந்து படிக்கணும், ஆனா அவற்றை வச்சு பண்ற maths கொஞ்சம் தான். Memory-ல இருந்து data எவ்வளவு வேகமா வருதுங்கிறது (memory bandwidth) தான் Decode-ஓட limit, computing power இல்ல.
 
+```compare
+title: Prefill vs decode
+columns: | Prefill | Decode
+என்ன பண்ணும் | ஒவ்வொரு prompt token-ஐயும் ஒரே நேரத்துல படிக்கும் | reply-ஐ ஒரு தடவைக்கு ஒரு token-ஆ எழுதும்
+எது limit பண்ணுது | GPU எவ்வளவு கணக்கு பண்ண முடியும் | memory bandwidth
+Users எப்படி உணர்வாங்க | வெறுமையான காத்திருப்பு: time to first token | stream-ஓட வேகம்: time per output token
+takeaway: முதல் வார்த்தைக்கான காத்திருப்பு பெரும்பாலும் prefill; அதுக்கு அப்புறம் text வர்ற வேகம் decode.
+```
+
 Users உணர்றது இந்த பிரிவுனால தான். எதுவும் தெரியுறதுக்கு முன்னாடி இருக்குற காலி காத்திருப்பு பெரும்பாலும் prefill, கூடவே queue-ல காத்திருக்குற நேரமும். அதை **time to first token (TTFT)**-னு அளப்பாங்க. அதுக்கப்புறம் text வர்ற வேகம் decode, அதை **time per output token (TPOT)**-னு அளப்பாங்க. கிட்டத்தட்ட:
 
 **மொத்த நேரம் ≈ TTFT + TPOT × output tokens எண்ணிக்கை**
@@ -60,6 +69,7 @@ Users உணர்றது இந்த பிரிவுனால தான�
 
 ```flow
 title: ஒரு LLM server வழியா ஒரு request
+takeaway: Prefill முழு prompt-ஐயும் ஒரு தடவை படிக்கும், அப்புறம் stop token அல்லது length limit வரை decode ஒரு தடவைக்கு ஒரு token-ஆ loop ஆகும்.
 dir: LR
 Prompt வருது -> Queue | GPU busy-னா காத்திருக்கும்
 Queue -> Prefill | எல்லா prompt tokens-ஐயும் ஒரே நேரத்துல படிக்கும்
@@ -111,6 +121,16 @@ print(round(decode_ceiling_tps(600, 16), 1))               # 37.5 tokens/s: 8B i
 **ஒரு stream-க்கு second-க்கு tokens ≤ memory bandwidth ÷ weights-ஓட bytes**
 
 16-bit-ல (ஒரு weight-க்கு 2 bytes) இருக்குற 8-billion-parameter model கிட்டத்தட்ட 16 GB. NVIDIA A10 card-ல 24 GB memory-உம் 600 GB/s bandwidth-உம் இருக்கு, அதனால உச்சம் 600 ÷ 16 ≈ ஒரு second-க்கு 37 tokens, அதாவது ஒரு token-க்கு கிட்டத்தட்ட 27 ms. நிஜ engines இந்த உச்சத்துக்கு கீழ தான் இருக்கும், ஏன்னா அவை KV cache-ஐயும் படிக்கும், வேற overheads-உம் இருக்கு. இந்த ஒரு வரியை வச்சு எந்த vendor claim-ஐயும், benchmark-ஐயும் சில seconds-ல sanity-check பண்ணலாம்.
+
+```stat
+title: ஒரு stream-க்கு decode ceiling
+value: கிட்டத்தட்ட 37 tokens/s
+label: NVIDIA A10-ல 16-bit-ல ஒரு 8B model
+Memory bandwidth | 600 GB/s
+Weights | கிட்டத்தட்ட 16 GB
+ஒரு token-க்கு நேரம் | கிட்டத்தட்ட 27 ms
+takeaway: Bandwidth-ஐ weight bytes-ஆல வகுத்தா, ஒரு user பார்க்கக்கூடிய அதிகபட்ச வேகம் கிடைக்கும்.
+```
 
 எந்த levers decode speed-ஐ மாத்தும்னும் இது சொல்லுது:
 

@@ -61,12 +61,14 @@ Companies இதை தேர்ந்தெடுக்க காரணம், 
 
 ```flow
 title: Ingestion: ஒரு தடவை, அப்புறம் updates வரும்போது
+takeaway: Documents clean ஆகி, embedder-ஓட limit-க்குள்ள chunk ஆகி, embed ஆகி, அவற்றோட metadata-ஓட index ஆகும்.
 PDFs -> Text எடுக்கறது, scans-க்கு OCR -> Heading வச்சு chunk பண்றது | embedding model-ஓட token limit-க்குள்ள
 Heading வச்சு chunk பண்றது -> Embed பண்றது -> Index | text, vector, doc, page, section, dates, access group
 ```
 
 ```flow
 title: Query நேரம்
+takeaway: ஒவ்வொரு கேள்வியும் rewrite ஆகி, ரெண்டு வழியில search ஆகி, top passages-ல இருந்து மட்டும் citations-ஓட பதில் சொல்லப்படும்.
 Chat message -> தனியா நிக்கிற கேள்வியா rewrite பண்றது -> Hybrid search | vectors + keywords, ஒவ்வொண்ணுலயும் top 20
 Hybrid search -[fuse பண்ணி, top 5-ஐ வச்சுக்கோ]-> Prompt | rules + data block-ல passages + கேள்வி
 Prompt -> Model -> Citations-ஓட stream ஆகுற பதில் | அல்லது இது எனக்கு கிடைக்கலை
@@ -221,6 +223,14 @@ def recall_at_k(index, golden, k=5):
 
 **ஒரு தப்பான பதிலை debug பண்றது.** முதல்ல retrieve ஆன passages-ஐ பாருங்க. சரியான passage இல்லன்னா, பிரச்சனை ingestion அல்லது retrieval-ல: parsing, chunking, token limit, filters அல்லது search. அது இருந்தும் பதில் தப்பா இருந்தா, பிரச்சனை prompt அல்லது model-ல. இந்த ஒரு check ஊகிக்கிற மணி நேரங்களை மிச்சப்படுத்தும்.
 
+```compare
+title: ஒரு தப்பான பதிலை debug பண்றது
+columns: | சரியான passage இல்ல | சரியான passage இருக்கு
+பிரச்சனை எங்க | ingestion அல்லது retrieval | prompt அல்லது model
+எதை பாக்கணும் | parsing, chunking, token limit, filters அல்லது search | rules-உம் model-ஓட பதிலும்
+takeaway: முதல்ல retrieve ஆன passages-ஐ பாருங்க; app-ஓட எந்த பாதியை சரி பண்ணணும்னு அவை சொல்லும்.
+```
+
 ### ஒரு கேள்விக்கு செலவும் வேகமும்
 
 உதாரணமா, ஒவ்வொண்ணும் சுமார் 220 tokens உள்ள அஞ்சு chunks, கூடவே rules, கேள்வி சேர்ந்து சுமார் 1,300 input tokens ஆகுது, பதில் (ஏதாவது thinking உட்பட) சுமார் 300 output tokens use பண்ணுதுன்னு வச்சுக்குவோம். 4 December 2026 நிலவரப்படி Claude Sonnet 5.5 விலையில் ($2 per million input tokens, $10 per million output tokens), அது $0.0026 + $0.003 = $0.0056, ஒரு dollar-க்கு ₹94-ல சுமார் ₹0.53, அதாவது 1,000 கேள்விகளுக்கு சுமார் ₹530. Claude Haiku 5.5-ல rewrite step ($0.10, $0.50 per million, 100,000 tokens வரை உள்ள prompts-க்கு, அதே தேதி) ஒரு கேள்விக்கு ₹0.01-ஐ விட ரொம்ப குறைவா சேர்க்கும். பெரிய chunks அல்லது அதிக passages செலவோட input பகுதியை உயர்த்தும், k-ஐ உயர்த்துறதுக்கு முன்னாடி அளக்கணும்ங்கறதுக்கு இதுவும் ஒரு காரணம்.
@@ -234,6 +244,18 @@ def recall_at_k(index, golden, k=5):
 **முதல் version.** Page numbers-ஓட text எடுக்கப்பட்டு, headings வச்சு சுமார் 400 tokens உள்ள chunks-ஆ பிரிக்கப்பட்டுச்சு. 50 கேள்விகள் உள்ள ஒரு golden set-ல (42 பதில் சொல்லக்கூடியவை, 8 சொல்ல முடியாதவை), recall at 5 42-ல 33. தவறவிட்டதை படிச்சப்போ ஒரு pattern தெரிஞ்சுது: பதில் நீளமான chunks-ஓட கடைசிக்கு பக்கத்துல இருந்துச்சு.
 
 **Finding 1: token limit.** `ingest` length check சேர்த்ததும், பெரும்பாலான chunks 256 tokens-ஐ தாண்டியதா flag ஆச்சு, அதனால embedder அவற்றோட முடிவுகளை பாத்ததே இல்ல. Team chunks-ஐ 150, 200, 240 tokens-ல (title உட்பட) மறுபடி பிரிச்சு, ஒவ்வொண்ணையும் அளந்துச்சு. 200 tokens-ல recall at 5 42-ல 39-க்கு ஏறுச்சு, அந்த size-ஐ வச்சுக்கிட்டாங்க. Vector search தவறவிட்ட exact form numbers-ஐ keyword search இன்னும் கண்டுபிடிச்சுது.
+
+```beforeafter
+title: Embedder-க்கு ரொம்ப நீளமான chunks-ஐ சரி பண்றது
+before: சுமார் 400 tokens chunks
+- embedder 256 word pieces-க்கு அப்புறம் input-ஐ வெட்டிடும்
+- chunks-ஓட கடைசிக்கு பக்கத்துல இருந்த பதில்கள் பார்க்கப்படவே இல்ல
+- recall at 5: 42-ல 33
+after: 200 tokens chunks, title உட்பட
+- ஒவ்வொரு chunk-உம் limit-க்குள்ள பொருந்தும்
+- recall at 5: 42-ல 39
+takeaway: ஒவ்வொரு chunk-ஐயும் embedder-ஓட limit-க்குள்ள வைங்க, இல்லைன்னா ஒவ்வொரு chunk-ஓட கடைசியும் சத்தமில்லாம search-ல இருந்து விடுபடும்.
+```
 
 **Finding 2: ஒரு scan பண்ண circular.** மீதி தவறவிட்டதுல ரெண்டு, text layer இல்லாத scan image-ஆ இருந்த ஒரு fee circular-ல இருந்துச்சு. OCR-க்கு அப்புறம் recall 42-ல 41-ஐ எட்டுச்சு, ரெண்டு பதில்களும் சரியா இருந்துச்சு.
 
