@@ -63,6 +63,7 @@ translated_on: 2026-11-29
 
 ```flow
 title: खराब run से regression test तक
+takeaway: खराब run को उसकी वजह तक पीछे ले जाओ, replay से fix साबित करो, फिर run को regression test के रूप में रखो।
 Customer गलत जवाब report करता है | run reference बताता है
 Customer गलत जवाब report करता है -> Run को उसके id से खोलो
 Run को उसके id से खोलो -> गलत step से पीछे चलो | tool result, context, model choice
@@ -237,6 +238,15 @@ Gotchas जो experts मुश्किल से सीखते हैं:
 
 User को दिखने वाले हर जवाब या error में एक run reference डालो, जैसे "Reference 9c1f2a7b4d10", ताकि support ticket सीधे run से जुड़ जाए। पूरा 32-character id अंदर रखो और इतना लंबा prefix दिखाओ जो काफ़ी हो। 8 hex characters के साथ (लगभग 4.3 billion values), दो runs का एक ही prefix होने की संभावना लगभग 77,000 runs पर 50% पार कर जाती है; 12 के साथ, लगभग 20 million पर। अगर कोई prefix दो runs से match करे, तो support tool को दोनों दिखाने चाहिए।
 
+```stat
+title: Run reference कितना लंबा हो
+value: 12 characters
+label: 32-character run id में से, जो users को दिखाए जाते हैं
+8 characters: clash का 50% chance | करीब 77,000 runs पर
+12 characters: clash का 50% chance | करीब 20 million runs पर
+takeaway: 12-character reference 8 के मुकाबले कहीं ज़्यादा runs तक unique रहता है, इसलिए ticket सही run खोलता है।
+```
+
 ### Agent traces से metrics
 
 Run के हिसाब से group करो और निकालो: success rate, हर run के steps और cost, tool error वाले runs का हिस्सा, runs कैसे रुके, और वो tools जिनके बाद सबसे ज़्यादा failure आता है। हर run के steps का बढ़ना, या step cap से रुकने वाले runs का बढ़ना, अक्सर पहला संकेत होता है कि किसी prompt या tool बदलाव ने agent को उलझा दिया।
@@ -269,6 +279,13 @@ agent  shipment-helper
 **Finding 1: model ने खाली जगह भर दी।** उसे बताया गया था कि ETA call fail हुई, फिर भी उसने एक date बता दी। Team ने तीन बदलाव किए। Prompt v7 कहता है कि कोई date तब तक मत बताओ जब तक `get_eta` ने वो न लौटाई हो। Code में एक guard final answer में ऐसी किसी भी date को block करता है जो run के किसी tool result में नहीं है। और ETA tool अब last scan के साथ "ETA unavailable right now" लौटाता है, ताकि model के पास कहने को कुछ सच हो।
 
 उन्होंने हर prompt पर run को दस बार replay किया। इस illustration में, v6 ने 10 में से 7 replays में date बताई और v7 ने एक में भी नहीं। उन्होंने guard को अलग से test किया, उसे v6 का जवाब देकर, और run एक regression test बन गया।
+
+```compare
+title: Fail हुए run को दस बार replay करना
+columns: | Prompt v6 | Prompt v7
+Date बताने वाले replays | 10 में से 7 | एक भी नहीं
+takeaway: Replay ने fix को उसी run पर साबित किया जो fail हुआ था, किसी नए सवाल पर नहीं जिसमें शायद timeout कभी न हो।
+```
 
 **Finding 2: उनके अनजाने में model बदल गया।** Run ने `chat-default` request किया, जो एक alias है, और trace में 28 October की date वाला snapshot जवाब देता दिखा। पहले के runs में उससे पुराना snapshot दिखता था। गढ़ी गई dates की शिकायतें उसी हफ़्ते शुरू हुई थीं। Team अब config में snapshot pin करती है, और किसी नए snapshot पर जाने से पहले हर saved failure को उस पर replay करती है।
 

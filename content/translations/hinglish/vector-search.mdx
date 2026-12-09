@@ -61,12 +61,14 @@ Store aapke program ke andar FAISS jaisi library ho sakti hai, PostgreSQL mein p
 
 ```flow
 title: Index, ek baar
+takeaway: Har chunk ek hi model se ek baar embed hota hai aur apne metadata ke saath index mein store hota hai.
 Chunks 1 se N -[model A se embed]-> Vectors | har ek mein 768 numbers
 Vectors -> Index | HNSW graph, metadata ke saath: product, page, embed_model
 ```
 
 ```flow
 title: Query, har sawaal par
+takeaway: Har sawaal usi model se embed hota hai, filters ke saath search hota hai, phir rerank hokar paanch chunks bachte hain.
 "Fridge cools but frost builds on the back wall" -[model A se embed]-> Query vector
 Query vector -> Nearest neighbours | product model se filter
 Nearest neighbours -[top 30]-> Rerank -[top 5]-> Prompt
@@ -173,6 +175,18 @@ Product, dates aur access groups par filter query ke **andar** lagaao, taaki sir
 
 pgvector mein default roop se filter index scan ke baad lagta hai, isliye 2% rows se match karne waala filter 40 candidates mein se kuch hi chhodta hai. Ek scratch pgvector 0.6.0 database par, aise filter aur `LIMIT 20` ne default `ef_search` par 1 row, 100 par 3 aur 400 par 7 lautaayin: sirf `ef_search` badhaane se yeh theek nahin hota. Version 0.8.0 se, iterative index scans (`SET hnsw.iterative_scan = relaxed_order`) tab tak scan karte rehte hain jab tak kaafi rows pass na ho jaayein ya `hnsw.max_scan_tuples` (default 20,000) tak na pahunch jaayein. Kam distinct values waale field ke liye har value ka ek partial index bhi kaam karta hai; zyaada values hon to table ko partition karo.
 
+```beforeafter
+title: pgvector HNSW scan par sakht filter
+before: Index scan ke baad filter
+- pgvector mein default
+- 2% rows se match karne waala filter 40 candidates mein se kam chhodta hai
+- default ef_search par LIMIT 20 ne 1 row lautayi
+after: Iterative index scans, 0.8.0 se
+- SET hnsw.iterative_scan = relaxed_order
+- tab tak scan karta hai jab tak kaafi rows paas na ho jaayein
+takeaway: Sirf ef_search badhaane se sakht filter theek nahin hota; scan ko tab tak chalne do jab tak kaafi rows paas na hon.
+```
+
 ### Lagbhag ek jaise chunks
 
 Ek hi safety page 500 manuals mein ho sakta hai, aur paanch copies poora top 5 bhar sakti hain. Exact copies ko saaf kiye text ke hash se hatao, aur near copies ko pehle se rakhe chunks se similarity dekhkar:
@@ -271,6 +285,16 @@ print("new questions, mixed index:", recall_at_5(q_new, mixed))
 ```
 
 Yeh 1.0, 1.0, 0.01 aur 0.505 print karta hai: mixed index re-embed hua aadha hissa dhoondh leta hai aur baaki mein se lagbhag kuch nahin, aur koi error nahin aata.
+
+```stat
+title: Aadhe re-embedded index par recall at 5
+value: 0.505
+label: mixed index par naye sawaal
+Purane sawaal, purana index | 1.0
+Naye sawaal, naya index | 1.0
+Naye sawaal, purana index | 0.01
+takeaway: Mixed index sirf re-embed hua aadha hissa dhoondhta hai, aur koi error nahin batata.
+```
 
 ## Ek worked example
 

@@ -54,6 +54,7 @@ translated_on: 2026-12-05
 किसी application में prompt ही code है। **System prompt** में वो standing instructions होती हैं जो हर request में एक जैसी रहती हैं: model का role, task, rules, output format और examples। **User message** में इस request का खास input होता है, जैसे किसी एक customer का सवाल। अच्छा prompt design नतीजों को साफ़, एक जैसा और testable बनाता है, हज़ारों अलग-अलग inputs पर, सिर्फ़ उस एक पर नहीं जो आपने बनाते समय try किया।
 
 ```flow
+takeaway: एक fixed, versioned system prompt और बदलता user message model तक जाते हैं, और एक test set reply check करता है।
 System prompt | हर request में वही, एक versioned file: role और audience, task, context (price list, timings, policies), rules ("पक्का न हो तो बता दो और handover करो"), output format और length, 2-3 अलग-अलग examples -> Model
 User message | हर request में बदलता है: customer का message, marked tags के अंदर -> Model
 Model -> जवाब -> आपके test set से check
@@ -104,6 +105,15 @@ Instructions, context और examples के लिए साफ़ sections य
 
 System prompt हर request के साथ भेजा जाता है, और उसके पैसे भी हर बार लगते हैं। हर महीने 30,000 messages पर 2,000 tokens का system prompt customer के text से पहले ही 60 million input tokens बन जाता है। इसे काबू में रखने की दो आदतें हैं। पहली, वो rules और examples काटो जिनकी test set के हिसाब से ज़रूरत नहीं। दूसरी, स्थिर हिस्सा पहले रखो (role, rules, price list, examples) और बदलने वाला हिस्सा आख़िर में (आज की date, customer का message)। तब providers स्थिर शुरुआत को **prompt caching** से दोबारा use कर सकते हैं। दिसंबर 2026 के हिसाब से, Anthropic cached tokens पढ़ने के लिए सामान्य input price का दसवाँ हिस्सा लेता है, और अपने सबसे नए models पर उससे भी कम। सबसे ऊपर रखी date या नाम जब भी बदलता है, शुरुआत बदल जाती है और cache टूट जाता है। "Caching and speed" lesson में इसका पूरा ब्योरा है।
 
+```stat
+title: एक महीने में system prompt का खर्च
+value: 60 million
+label: customer के text से पहले ही input tokens
+System prompt | 2,000 tokens
+हर महीने messages | 30,000
+takeaway: System prompt के पैसे हर request पर लगते हैं, इसलिए test set जो गैर-ज़रूरी दिखाए उसे काटो।
+```
+
 ### Sampling settings
 
 **Temperature** तय करता है कि model के शब्दों का चुनाव कितना random है। जहाँ model आपको इसे set करने देता है, वहाँ support replies का draft बनाने, fields निकालने या messages classify करने के लिए कम setting रखो, ताकि एक ही message पर मिलते-जुलते जवाब आएँ और आपके test के नतीजे मायने रखें। ज़्यादा setting वहीं रखो जहाँ variety काम की हो, जैसे product names सोचना। दो बातों का ध्यान रखो। कुछ नए models, खासकर reasoning models, sampling settings को तय कर देते हैं, ignore करते हैं या reject कर देते हैं (नए Claude models में temperature set करने पर error आता है), इसलिए temperature पर निर्भर होने से पहले provider की documentation देखो। और अपना test set ठीक उसी model और settings पर चलाओ जो आप ship करोगे।
@@ -117,6 +127,16 @@ System prompt हर request के साथ भेजा जाता है, 
 ### Prompt को code की तरह test करो
 
 जो prompt एक example पर चलता है, वो अक्सर दूसरों पर फ़ेल होता है। 20 से 50 असली inputs का set बनाओ, जिसमें मुश्किल और अजीब वाले भी हों, सब चलाओ, failures पढ़ो, एक चीज़ बदलो, और फिर चलाओ। Fixit के set में 30 असली पुराने messages हैं और 20 मुश्किल वाले जो staff ने लिखे: Tanglish, water damage, rival shops, गुस्से में customer, list में न होने वाली repair। यहीं से evals शुरू होते हैं।
+
+```cycle
+title: Prompt को code की तरह test करना
+Test set चलाओ | 20 से 50 असली inputs, मुश्किल और अजीब वाले भी
+Failures पढ़ो | देखो असल में क्या गलत हुआ
+एक चीज़ बदलो | ताकि पता चले किस बदलाव से फ़ायदा हुआ
+फिर चलाओ | pass count गिरे तो revert करो
+center: prompt test का loop
+takeaway: हर round में एक चीज़ बदलो और वही test set दोबारा चलाओ, ताकि पता चले किस बदलाव से फ़ायदा हुआ।
+```
 
 | Round | क्या बदला | 50 test messages में pass count |
 | --- | --- | --- |

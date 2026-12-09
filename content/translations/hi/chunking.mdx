@@ -55,12 +55,14 @@ RAG के लिए documents को search करने लायक बना
 
 ```flow
 title: हर 300 tokens पर fixed cuts: table आधी कट गई, topics मिल गए
+takeaway: Fixed cuts मतलब नहीं देखते, इसलिए एक table दो chunks में बँट जाती है और अलग-अलग topics एक chunk में आ जाते हैं।
 HR policy -> Chunk 1 | leave policy ... earned leave table, पहली rows
 HR policy -> Chunk 2 | table का बाकी हिस्सा ... notice period ... probation
 ```
 
 ```flow
 title: Structure-aware chunks: पहले headings, फिर paragraphs, embedder की limit के अंदर
+takeaway: Headings पर काटने से हर chunk में एक topic रहता है और leave table पूरी रहती है।
 HR policy, by headings -> Leave > Earned leave | पूरी table
 HR policy, by headings -> Leave > Sick leave
 HR policy, by headings -> Exit > Notice period
@@ -88,6 +90,15 @@ HR policy, by headings -> Exit > Probation
 
 Test करने के लिए एक अंदाज़ा, कोई कानून नहीं: करीब 100 से 250 tokens के छोटे chunks FAQs जैसे सटीक lookups के लिए ठीक हैं, और 256-token वाले embedders में भी समा जाते हैं। 300 से 800 tokens के chunks उन सवालों के लिए हैं जिनमें explanation चाहिए, पर सिर्फ़ ऐसे embedder के साथ जिसकी limit 512 tokens या उससे ज़्यादा है।
 
+```compare
+title: बहुत बड़े या बहुत छोटे chunks
+columns: | बहुत बड़े chunks | बहुत छोटे chunks
+Embedding | कई ideas का average, इसलिए किसी एक सवाल से अच्छा match नहीं | समझने के लिए ज़रूरी context खो देती है
+Prompt में | बेमतलब text जो tokens खाता है और model को भटकाता है | "This limit is 45 days", बिना बताए कि कौन-सी limit
+नतीजा | कमज़ोर retrieval और महँगे prompts | गलत या धुंधले जवाब
+takeaway: ऐसा size चुनो जो एक idea को उसके context के साथ रखे, और अंदाज़े पर भरोसा करने की जगह उसे test करो।
+```
+
 ### Structure के हिसाब से बाँटो
 
 हर N characters या tokens पर काटना मतलब को नज़रअंदाज़ करता है। इसकी जगह structure पर बाँटो:
@@ -99,6 +110,17 @@ Test करने के लिए एक अंदाज़ा, कोई क�
 **Overlap।** जब किसी लंबे paragraph या section को बीच से काटना ही पड़े, तो कट पर उसका करीब 10 से 20% दोहराओ, ताकि boundary पर कटा वाक्य किसी एक chunk में पूरा दिख जाए। जब chunks पहले से headings या paragraphs के अंत पर ख़त्म हो रहे हों, तो overlap duplicate text के सिवा कुछ ख़ास नहीं जोड़ता।
 
 **Context जोड़ो।** Embed होने वाले text के आगे document title और section path जोड़ दो, ताकि "This limit is 45 days" बन जाए "Leave Policy > Earned leave: This limit is 45 days"।
+
+```beforeafter
+title: Chunk में section path जोड़ना
+before: अकेला chunk
+- "This limit is 45 days"
+- बिना बताए निकलता है कि कौन-सी limit
+after: आगे title और section path
+- "Leave Policy > Earned leave: This limit is 45 days"
+- path भी embedder की limit में गिना जाता है
+takeaway: Title और section path आगे जोड़ो ताकि हर chunk बताए कि वो किस बारे में है।
+```
 
 **Semantic chunking।** Headings को follow करने की जगह, ये तरीका हर sentence को embed करता है और वहाँ नया chunk शुरू करता है जहाँ पास-पास के sentences की similarity गिरती है। ये बिना structure वाले text, जैसे transcripts, में काम आता है। Ingestion के समय इसमें हर sentence के लिए एक embedding call लगती है। Findings of NAACL 2025 की एक study (Qu, Tu and Bao, "Is Semantic Chunking Worth the Computational Cost?") में पाया गया कि इसके फ़ायदे इतने एक जैसे नहीं थे कि वो खर्च जायज़ ठहरे। इसे upgrade नहीं, structure-based splitting के सामने test करने का एक और option समझो।
 

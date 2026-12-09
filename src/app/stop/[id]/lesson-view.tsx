@@ -38,6 +38,9 @@ import { aiEnabled } from "@/lib/ai/settings";
 import { levelWords } from "@/lib/levels";
 import { CopyCode } from "@/components/copy-code";
 import { FlowDiagram } from "@/components/flow-diagram";
+import { LessonDiagram } from "@/components/lesson-diagram";
+import { xplorablesFor } from "@/lib/xplorables/catalog";
+import type { BlockKind } from "@/lib/diagram/blocks";
 import { runsInBrowser } from "@/lib/playground/runs-in-browser";
 import { definedNames, lessonCodeKind } from "@/lib/playground/lesson-code";
 
@@ -61,6 +64,9 @@ function LessonPre(props: React.ComponentProps<"pre">) {
   const text = typeof child?.props?.children === "string" ? child.props.children : null;
   // RM-14: a ```flow block is a diagram, drawn as SVG.
   if (/\blanguage-flow\b/.test(lang) && text) return <FlowDiagram source={text} />;
+  // DG-1: the other diagram kinds, drawn as HTML that restacks on phones.
+  const diagram = lang.match(/\blanguage-(compare|layers|stat|beforeafter|cycle)\b/)?.[1] as BlockKind | undefined;
+  if (diagram && text) return <LessonDiagram kind={diagram} source={text} />;
   // Text blocks (language-text) are program output and logs: no Copy button on those.
   const pre = /\blanguage-text\b/.test(lang) ? <pre tabIndex={0} {...props} /> : <CopyCode><pre tabIndex={0} {...props} className={`${props.className ?? ""} pr-16`} /></CopyCode>;
   // PG-6: only code whose imports Pyodide can load gets the button; the rest stays copyable.
@@ -343,6 +349,28 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
               </section>
             );
           })()}
+
+          {/* XP-1: the Xplorables that show this lesson's idea moving. */}
+          {xplorablesFor(english.id).length > 0 && (
+            <section aria-labelledby="xplore-h" className={`mt-6 ${CARD}`}>
+              <h2 id="xplore-h" className="flex items-center gap-3 text-xl font-semibold">
+                <span className="grid size-9 place-items-center rounded-2xl bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
+                  <Icon name="bolt" size={18} />
+                </span>
+                Play with the idea
+              </h2>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {xplorablesFor(english.id).map((x) => (
+                  <li key={x.id}>
+                    <Link href={`/xplorables/${x.id}`} className="block h-full rounded-2xl border border-zinc-200 p-4 hover:border-brand-700 dark:border-zinc-800 dark:hover:border-brand-300">
+                      <span className="text-xs font-medium text-brand-800 dark:text-brand-300">Xplorable · {x.minutes} min</span>
+                      <span className="mt-1 block font-semibold">{x.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {stop.exercise && (
             <section id="try-it" aria-labelledby="try-it-h" className={`mt-6 scroll-mt-24 ${CARD}`}>

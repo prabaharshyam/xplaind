@@ -3,6 +3,7 @@
 //
 //   title: Retry with backoff            (optional)
 //   dir: LR                              (optional; TB, top to bottom, is the default)
+//   takeaway: Retry only what can succeed (optional, DG-1: one line under the drawing)
 //   Call the model API -> Success?
 //   Success? -[yes]-> Use the result | log tokens and cost
 //   Success? -[no]-> Retryable?
@@ -13,7 +14,7 @@ import dagre from "@dagrejs/dagre";
 
 export type FlowNode = { id: string; label: string; note?: string; decision: boolean };
 export type FlowEdge = { from: string; to: string; label?: string };
-export type Flow = { title?: string; dir: "TB" | "LR"; nodes: FlowNode[]; edges: FlowEdge[] };
+export type Flow = { title?: string; takeaway?: string; dir: "TB" | "LR"; nodes: FlowNode[]; edges: FlowEdge[] };
 
 const EDGE = /\s+-(?:\[([^\]]*)\]-)?>\s+/;
 
@@ -23,6 +24,7 @@ export function parseFlow(src: string): Flow {
   const nodes = new Map<string, FlowNode>();
   const edges: FlowEdge[] = [];
   let title: string | undefined;
+  let takeaway: string | undefined;
   let dir: Flow["dir"] = "TB";
 
   const node = (raw: string, line: number): string => {
@@ -41,9 +43,10 @@ export function parseFlow(src: string): Flow {
     const line = i + 1;
     const t = text.trim();
     if (!t || t.startsWith("#")) return;
-    const meta = t.match(/^(title|dir):\s*(.+)$/);
+    const meta = t.match(/^(title|takeaway|dir):\s*(.+)$/);
     if (meta) {
       if (meta[1] === "title") title = meta[2].trim();
+      else if (meta[1] === "takeaway") takeaway = meta[2].trim();
       else if (meta[2].trim() === "LR" || meta[2].trim() === "TB") dir = meta[2].trim() as Flow["dir"];
       else throw new FlowError(`line ${line}: dir must be LR or TB`);
       return;
@@ -61,7 +64,8 @@ export function parseFlow(src: string): Flow {
 
   if (nodes.size < 2) throw new FlowError("a diagram needs at least two steps");
   if (nodes.size > 24) throw new FlowError(`a diagram has ${nodes.size} steps; keep it to 24 or split it`);
-  return { title, dir, nodes: [...nodes.values()], edges };
+  if (takeaway && takeaway.length > 140) throw new FlowError("the takeaway is too long (140 characters at most)");
+  return { title, takeaway, dir, nodes: [...nodes.values()], edges };
 }
 
 /** Splits text into lines of at most `max` characters, at spaces. */
@@ -133,4 +137,26 @@ export function describeFlow(flow: Flow): string[] {
   const linked = new Set(flow.edges.flatMap((e) => [e.from, e.to]));
   for (const n of flow.nodes) if (!linked.has(n.id)) lines.push(name(n.id));
   return lines;
+}
+
+/** DG-1: the steps in reading order: from each step with no way in, breadth first, then anything left over. */
+export function flowOrder(flow: Flow): string[] {
+  const into = new Set(flow.edges.map((e) => e.to));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const queue = flow.nodes.filter((n) => !into.has(n.id)).map((n) => n.id);
+  if (!queue.length) queue.push(flow.nodes[0].id);
+  const visit = (start: string[]) => {
+    const q = [...start];
+    while (q.length) {
+      const id = q.shift()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+      for (const e of flow.edges) if (e.from === id && !seen.has(e.to)) q.push(e.to);
+    }
+  };
+  visit(queue);
+  for (const n of flow.nodes) if (!seen.has(n.id)) visit([n.id]);
+  return out;
 }

@@ -5,6 +5,7 @@ import { INTERVIEW_TOPICS } from "@/lib/interview-topics";
 import { PRICE_STALE_DAYS } from "@/lib/roadmap/cost";
 import { LEVEL_IDS, type LevelId, levelIndex } from "@/lib/levels";
 import { parseFlow } from "@/lib/diagram/flow";
+import { diagramBlocks, parseBlock } from "@/lib/diagram/blocks";
 import { isHumanName } from "./review";
 import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
 import type { Bundle, Entry, Issue } from "./types";
@@ -157,6 +158,14 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
         error(file, `diagram: ${e instanceof Error ? e.message : String(e)}`, "RM-14");
       }
     }
+    // DG-1: so must the other diagram kinds.
+    for (const d of diagramBlocks(s.body)) {
+      try {
+        parseBlock(d.kind, d.src);
+      } catch (e) {
+        error(file, `${d.kind} diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-1");
+      }
+    }
     for (const t of s.key_terms) if (!termIds.has(t)) error(file, `key term "${t}" is not in the glossary`);
     if (s.format === "brief") {
       gap(file, `lesson "${s.id}" is still a brief; write it as an explainer`, "RM-2");
@@ -168,7 +177,9 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     else if (EXPLAINER_SECTIONS.map((h) => headings.indexOf(h)).some((at, i, all) => i > 0 && at < all[i - 1])) {
       error(file, `explainer sections must come in the order ${EXPLAINER_SECTIONS.join(", ")}`);
     }
-    const words = wordCount(s.body);
+    // DG-1: the newer diagram blocks are drawings, not prose, so they do not count towards a lesson's length,
+    // and neither does a flowchart's takeaway line.
+    const words = wordCount(s.body.replace(/^```(compare|layers|stat|beforeafter|cycle)[^\S\n]*\n[\s\S]*?^```/gm, "").replace(/^takeaway:.*$/gm, ""));
     if (s.format === "explainer") {
       if (words < EXPLAINER_MIN_WORDS || words > EXPLAINER_MAX_WORDS) {
         error(file, `an explainer is ${EXPLAINER_MIN_WORDS} to ${EXPLAINER_MAX_WORDS} words; this one is ${words}`);
@@ -180,7 +191,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (words < DEEP_MIN_WORDS || words > DEEP_MAX_WORDS) {
       error(file, `a deep lesson is ${DEEP_MIN_WORDS} to ${DEEP_MAX_WORDS} words; this one is ${words}`);
     }
-    if (!/^```(text|flow)\n/m.test(s.body)) error(file, "a deep lesson has at least one diagram, in a ```flow block (RM-14)");
+    if (!/^```(text|flow|compare|layers|stat|beforeafter|cycle)\n/m.test(s.body)) error(file, "a deep lesson has at least one diagram, in a ```flow block (RM-14)");
     if (!/^\|.+\|\s*\n\|[\s:|-]+\|/m.test(s.body)) error(file, "a deep lesson has at least one table");
     if (/^# /m.test(s.body.replace(/^```[\s\S]*?^```/gm, ""))) error(file, "lesson text starts its headings at ##");
   }
@@ -231,6 +242,24 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     }
     if (seenLang.has(`${t.lang}:${t.id}`)) error(file, `"${t.id}" has two ${t.lang} translations`, "LT-1");
     seenLang.add(`${t.lang}:${t.id}`);
+    // DG-3: a translation's diagrams parse, and it carries the same newer diagrams as the English lesson.
+    for (const m of t.body.matchAll(/^```flow\n([\s\S]*?)^```/gm)) {
+      try {
+        parseFlow(m[1]);
+      } catch (e) {
+        error(file, `diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-3");
+      }
+    }
+    const tBlocks = diagramBlocks(t.body);
+    for (const d of tBlocks) {
+      try {
+        parseBlock(d.kind, d.src);
+      } catch (e) {
+        error(file, `${d.kind} diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-3");
+      }
+    }
+    const kinds = (list: { kind: string }[]) => list.map((d) => d.kind).join(", ") || "none";
+    if (kinds(tBlocks) !== kinds(diagramBlocks(en.body))) error(file, `has diagrams ${kinds(tBlocks)}; the English lesson has ${kinds(diagramBlocks(en.body))}`, "DG-3");
     if (t.flashcards.length !== en.flashcards.length) error(file, `has ${t.flashcards.length} flashcards; the English lesson has ${en.flashcards.length}`, "LT-1");
     if (Boolean(t.exercise) !== Boolean(en.exercise) || (t.exercise && en.exercise && t.exercise.questions.length !== en.exercise.questions.length))
       error(file, "its Try it exercise must have the same questions as the English lesson", "LT-1");

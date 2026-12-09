@@ -54,6 +54,7 @@ translated_on: 2026-12-04
 जब RAG system गलत जवाब दे, तो सबसे पहले retrieval को ख़ारिज करना चाहिए: अगर सही passage मिला ही नहीं, तो prompt कितना भी अच्छा हो, model उसे use नहीं कर सकता। कई systems में ज़्यादातर failures यहीं से शुरू होते हैं, हालाँकि लंबे prompts और बहुत सारे passages हों तो model को जो दिया गया उसमें से भी कुछ छूट सकता है। **Retrieval check करने** का मतलब है test सवालों के एक fixed set से नापना कि सही passages वापस आ रहे हैं या नहीं, और ये final जवाब की quality से अलग देखना।
 
 ```flow
+takeaway: पहले check करो कि सही passage retrieve हुआ या नहीं; इससे पता चलता है कि retrieval ठीक करना है या generation।
 गलत जवाब -> क्या सही passage top k में था?
 क्या सही passage top k में था? -[नहीं]-> Retrieval की दिक्कत | chunking, embeddings, hybrid search, query rewriting, filters
 क्या सही passage top k में था? -[हाँ]-> Generation की दिक्कत | prompt, grounding rules, citations, model का चुनाव
@@ -124,6 +125,18 @@ def overlaps(chunk, label):
 
 अब वही test set chunk sizes की सही तुलना कर सकता है। Section का heading लिखना भी चलता है, अगर आपके chunks heading को metadata में रखते हैं।
 
+```beforeafter
+title: Test सवालों को ऐसे label करना कि re-chunking से वो न टूटें
+before: Chunk id से label
+- 300-token और 800-token chunks में chunk 41 अलग text है
+- बिना किसी असली वजह के recall गिर जाता है
+after: Document और span से label
+- document id और जवाब की character range record करो
+- chunk relevant गिना जाता है अगर वो उस span से overlap करे
+- वही test set chunk sizes की सही तुलना करता है
+takeaway: जवाब वाले text को document और span से label करो, ताकि एक test set chunking के किसी भी बदलाव के बाद भी चले।
+```
+
 **Metrics code में।** सरलता के लिए, नीचे हर test case में उन passages के ids हैं जो जवाब देते हैं, और retriever ranked ids लौटाता है। Span labels के साथ `r in relevant` की जगह `any(overlaps(r, lab) for lab in relevant)` लिखो:
 
 ```python
@@ -161,6 +174,15 @@ def by_tag(cases_with_tags, retrieve, k=5):
 ```
 
 **छोटे sets में noise होता है।** 30 सवालों में एक सवाल 3 points से ज़्यादा है। 3 points के बदलाव पर न खुश हो, न घबराओ। चूँकि दोनों versions उन्हीं सवालों पर चलते हैं, उन्हें सवाल-दर-सवाल मिलाओ: कौन-से ठीक हुए, और कौन-से बिगड़े?
+
+```stat
+title: छोटे test sets में noise क्यों होता है
+value: 3 points से ज़्यादा
+label: 30 के set में एक सवाल की कीमत
+Test सवाल | 30
+एक सवाल | 3 points से ज़्यादा
+takeaway: 30 सवालों पर 3 points के बदलाव पर भरोसा मत करो; गिनो कि कौन-से सवाल ठीक हुए और कौन-से बिगड़े।
+```
 
 ```python
 def flips(before, after):

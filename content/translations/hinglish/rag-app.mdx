@@ -61,12 +61,14 @@ Companies ise isliye chunti hain ki isme model training nahi chahiye aur ye curr
 
 ```flow
 title: Ingestion: ek baar, phir updates par
+takeaway: Documents saaf kiye jaate hain, embedder ki limit ke andar chunk hote hain, embed hote hain aur metadata ke saath index hote hain.
 PDFs -> Text nikaalo, scans par OCR -> Heading ke hisaab se chunk | embedding model ki token limit ke andar
 Heading ke hisaab se chunk -> Embed -> Index | text, vector, doc, page, section, dates, access group
 ```
 
 ```flow
 title: Query ke samay
+takeaway: Har sawaal rewrite hota hai, do tareekon se search hota hai, aur sirf top passages se citations ke saath jawaab milta hai.
 Chat message -> Standalone sawaal mein rewrite -> Hybrid search | vectors + keywords, har ek ke top 20
 Hybrid search -[fuse karo, top 5 rakho]-> Prompt | rules + data block mein passages + sawaal
 Prompt -> Model -> Citations ke saath streamed jawab | ya "Mujhe ye nahi mila"
@@ -221,6 +223,14 @@ Ye shuruaati bindu hain. Asli targets client ke saath galat jawab ki keemat dekh
 
 **Galat jawab ko debug karna.** Sabse pehle retrieved passages dekho. Agar sahi passage gaayab hai, toh problem ingestion ya retrieval mein hai: parsing, chunking, token limit, filters ya search. Agar wo maujood hai aur phir bhi jawab galat hai, toh problem prompt ya model mein hai. Ye ek check ghanton ke andaazon se bacha deta hai.
 
+```compare
+title: Galat jawab ko debug karna
+columns: | Sahi passage gaayab | Sahi passage maujood
+Problem kahan hai | ingestion ya retrieval | prompt ya model
+Kya dekhein | parsing, chunking, token limit, filters ya search | rules aur model ka jawab
+takeaway: Pehle retrieved passages dekho; wo batate hain ki app ka kaun-sa aadha hissa theek karna hai.
+```
+
 ### Har sawaal ki cost aur speed
 
 Jaise, maan lo paanch chunks (har ek lagbhag 220 tokens) aur rules va sawaal milkar kareeb 1,300 input tokens banate hain, aur jawab (kisi bhi thinking samet) kareeb 300 output tokens leta hai. 4 December 2026 ke hisaab se Claude Sonnet 5.5 ki prices ($2 per million input tokens, $10 per million output tokens) par ye $0.0026 + $0.003 = $0.0056 hai, yaani ₹94 per dollar par kareeb ₹0.53, ya har 1,000 sawaalon par kareeb ₹530. Claude Haiku 5.5 par rewrite step ($0.10 aur $0.50 per million, 100,000 tokens tak ke prompts ke liye, wahi taareekh) har sawaal par ₹0.01 se kaafi kam jodta hai. Bade chunks ya zyada passages cost ka input waala hissa badhate hain, jo k badhane se pehle naapne ki ek aur wajah hai.
@@ -234,6 +244,18 @@ Ek udaaharan ke liye banaya gaya maamla. Coimbatore ka ek college 25 PDFs se aca
 **Pehla version.** Page numbers ke saath text nikaala gaya aur headings ke hisaab se kareeb 400 tokens ke chunks mein baanta gaya. 50 sawaalon ke golden set par (42 jinka jawab hai, 8 jinka nahi), recall at 5 42 mein se 33 tha. Misses padhne par ek pattern dikha: jawab lambe chunks ke aakhir ke paas tha.
 
 **Finding 1: token limit.** `ingest` mein length check jodne par zyaadatar chunks 256 tokens se oopar nikle, yaani embedder ne unke aakhri hisse kabhi dekhe hi nahi the. Team ne 150, 200 aur 240 tokens (title samet) par dobara chunk kiya aur har ek ko naapa. 200 tokens par recall at 5 badhkar 42 mein se 39 ho gaya, aur unhone wahi size rakha. Keyword search ab bhi wo exact form numbers dhoondh leta tha jo vector search se chhoot jaate the.
+
+```beforeafter
+title: Embedder ke liye bahut lambe chunks theek karna
+before: Kareeb 400 tokens ke chunks
+- embedder 256 word pieces ke baad input kaat deta hai
+- chunks ke aakhir mein pade jawab kabhi dekhe hi nahi gaye
+- recall at 5: 42 mein se 33
+after: 200 tokens ke chunks, title samet
+- har chunk limit ke andar fit hota hai
+- recall at 5: 42 mein se 39
+takeaway: Har chunk embedder ki limit ke andar rakho, warna har chunk ka aakhri hissa chupchaap search se bahar reh jaata hai.
+```
 
 **Finding 2: ek scan kiya hua circular.** Bache hue misses mein se do ek fee circular mein the, jo bina text layer ki scan ki hui image thi. OCR ke baad recall 42 mein se 41 ho gaya aur dono jawab sahi the.
 

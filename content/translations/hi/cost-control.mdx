@@ -59,6 +59,7 @@ Hosted model को किया गया हर call **token** के हि�
 
 ```flow
 title: एक request में पैसा कहाँ जाता है
+takeaway: Input में tokens ज़्यादा होते हैं, पर output और thinking का per token दाम ज़्यादा है।
 dir: LR
 System prompt और tools | हर call पर वही, इसलिए cache हो सकते हैं -> Input bill
 History और retrieve किया text | हर turn के साथ बढ़ता है -> Input bill
@@ -125,6 +126,15 @@ Caching चुपचाप fail होती है। आम वजहें: s
 ### Agents: हर step पर history बढ़ती है
 
 Agent हर step पर पूरी conversation भेजता है, इसलिए हर step के साथ input बढ़ता है। मान लो 4,000-token prefix है और हर step में 1,500 नए tokens. आठ steps में 4,000 × 8 + 1,500 × (0 + 1 + … + 7) = 32,000 + 42,000 = 74,000 input tokens जाते हैं, उस चीज़ के लिए जो एक ही task लगती है। Fixed prefix और पुरानी history cache करो, सिर्फ़ task की ज़रूरत के tools load करो, step limit लगाओ, और लंबे runs में पुराने tool results summarise या clear करो। Agent budgets और kill switches वाला lesson limits को cover करता है।
+
+```stat
+title: एक agent task के input tokens
+value: 74,000 tokens
+label: आठ steps, 4,000-token prefix और हर step पर 1,500 नए tokens
+Prefix 8 बार दोबारा भेजा | 32,000
+लगातार बढ़ती history | 42,000
+takeaway: Agent हर step पर अपनी पूरी history दोबारा भेजता है, इसलिए prefix cache करो और step limit लगाओ।
+```
 
 ### भारतीय भाषाएँ और self-hosting
 
@@ -195,6 +205,19 @@ Total: ₹6.26 लाख।
 - **Summaries batch API पर जाती हैं।** वही tokens आधी price पर: ₹0.47 हर एक, ₹1.41 लाख महीना। ये सुबह 10 बजे से बहुत पहले तैयार हो जाती हैं।
 - **Classification low effort पर Haiku 5.5 पर जाता है।** Opus 5.5 पर सिर्फ़ effort घटाने से thinking हट जाती है (600 × $4 + 10 × $20 = $0.0026, ₹0.24 हर एक, 41% कम)। Low effort पर छोटे model की cost (600 × $0.10 + 10 × $0.50) ÷ 10 लाख = $0.000065, ₹0.0061 हर एक, लगभग ₹1,800 महीना है। 400 labelled tickets पर accuracy 94% से 93% होती है, और team इसे मान लेती है।
 - **Chat Opus 5.5 पर ही रहता है।** System prompt को 5,000 से 3,000 tokens तक trim करके cache किया जाता है। दिन का busy traffic 90% hit rate देता है, तो औसतन 2,700 tokens $0.20 per million पर cache reads हैं और 300 tokens $5 per million पर writes. Prompt लगभग 150 शब्दों से छोटे replies माँगता है, जिससे visible output 450 से 200 tokens पर आ जाता है। Thinking 300 पर ही रहती है। `max_tokens` 200 नहीं, 1,200 पर set है, ताकि thinking कभी reply को truncate न करे। Per reply: 1,000 × $4 + 2,700 × $0.20 + 300 × $5 + 500 × $20 = $0.01604, यानी ₹1.51, तो ₹0.90 लाख महीना।
+
+```beforeafter
+title: एक live chat reply को छोटा करना
+before: लंबा prompt, लंबा reply
+- 5,000-token system prompt और tools, बिना cache
+- 450 दिखने वाले output tokens
+- 300 thinking tokens
+after: छोटा cached prompt, छोटा reply
+- 3,000-token prompt, 90% hit rate के साथ cached
+- करीब 150 शब्दों से छोटे replies, 200 दिखने वाले tokens
+- thinking 300 पर ही, max_tokens 1,200 पर set
+takeaway: Fixed prompt cache करो और छोटे replies माँगो, पर max_tokens में thinking के लिए जगह छोड़ो।
+```
 - **Limits.** हर support agent के लिए daily cap, chat के tool use पर step limit, budget के 80% पर spending alert और provider console में hard monthly limit.
 
 | Feature | पहले | बाद में | Lever | Quality check |

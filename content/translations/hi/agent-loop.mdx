@@ -67,6 +67,7 @@ Decision rule: जब steps पहले से लिख सको तो workf
 
 ```flow
 title: Agent loop का एक turn
+takeaway: Stop reason के हिसाब से branch करो, और कोई भी tool चलने से पहले limits check करो।
 Model | task, history, tool list -> Stop reason?
 Stop reason? -[end_turn]-> Final answer
 Stop reason? -[max_tokens, refusal, बाकी]-> एक बार retry या handover
@@ -253,7 +254,28 @@ assistant  text: drive, a homestay with a covered sit-out, two rain-friendly act
 
 फिर एक run जिसमें budget में कोई stay नहीं था। Model थोड़े-थोड़े अलग budgets के साथ `search_stays` call करता रहा, हर call लगभग 1,050 tokens की history जोड़ता गया; अकेले दसवें call ने 11,030 input tokens भेजे। Call 10 के बाद run total 65,100 पहुँच गया, 60,000 के budget से ऊपर, इसलिए loop उस step की search से पहले रुक गया और "We couldn't find stays in that budget; try other dates" दिखाया। Repetition check कभी fire नहीं हुआ, क्योंकि कोई भी दो calls हूबहू एक जैसी नहीं थीं: इसीलिए आपको budget और step limit भी चाहिए। उस run की cost लगभग ₹1.78 आई, normal run से पाँच गुना, और answer कोई नहीं।
 
+```stat
+title: एक run जो search करता रहा
+value: 65,100 tokens
+label: Call 10 के बाद run total, जब budget में कोई stay नहीं था
+आम run | 9,440 tokens
+Token budget | 60,000 tokens
+Model calls | 10
+takeaway: कोई दो calls एक जैसी नहीं थीं, इसलिए सिर्फ़ token budget और step limit ही इस run को रोक सकते थे।
+```
+
 Fix tool में था, prompt में नहीं: `search_stays` अब "no stays under ₹14,000 for those dates; cheapest is ₹17,500" लौटाता है। उस message के साथ वही request चार calls में खत्म हुई और दूसरी dates suggest कीं।
+
+```beforeafter
+title: Loop को prompt में नहीं, tool में ठीक करना
+before: धुँधला no-results message
+- model थोड़े-थोड़े अलग budgets के साथ search_stays call करता रहा
+- run बिना जवाब के token budget तक पहुँच गया
+after: Tool सबसे सस्ती stay बताता है
+- वही request चार calls में खत्म हुई
+- assistant ने दूसरी dates suggest कीं
+takeaway: जो tool error बताए कि क्या मुमकिन है, वो उस loop को खत्म करता है जिसे धुँधला no-results message शुरू करता है।
+```
 
 ## आम गलतियाँ
 

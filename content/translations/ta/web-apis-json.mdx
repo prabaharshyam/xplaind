@@ -56,6 +56,7 @@ translated_on: 2026-11-28
 
 ```flow
 title: ஒரு API call, ஆரம்பம் முதல் முடிவு வரை
+takeaway: முதல்ல status-ஐ check பண்ணுங்க: 2xx-னா data, 429 அல்லது 5xx-னா wait பண்ணி retry, வேற எந்த 4xx-னாலும் request-ஐ சரி பண்ணுங்க.
 dir: LR
 உங்க code | session.get(url, params, timeout) -[GET, X-API-Key header-ல key]-> API server
 API server -[status code, JSON body]-> Status-ஐ check பண்ணுங்க
@@ -188,6 +189,15 @@ Default-ஆ `requests`-க்கு timeout இல்லை, அதனால ப
 
 **GETs-ஐ தாராளமா retry பண்ணுங்க, ஆனா ஒரு POST-ஐ retry பண்றதுக்கு முன்னாடி யோசிங்க.** ஒரு GET படிக்க மட்டும் தான் செய்யும், அதனால அதை repeat பண்றதுல பிரச்சனை இல்லை. ஒரு POST பெரும்பாலும் ஏதாவது ஒண்ணை *create* பண்ணும்: ஒரு payment, ஒரு order, ஒரு message. முதல் attempt server-ஐ அடைஞ்சு, ஆனா reply திரும்பி வர்ற வழியில தொலைஞ்சுட்டா, கண்மூடித்தனமான ஒரு retry அதை ரெண்டு தடவை create பண்ணிடும். Stripe மாதிரி payment APIs இதை ஒரு **idempotency key** வெச்சு தீர்க்குது: நீங்க ஒரு தடவை உருவாக்கி, அதே request-ஓட ஒவ்வொரு retry-லயும் ஒரு header-ல அனுப்புற ஒரு unique id; அதனால இது repeat-னு server-க்கு தெரியும்.
 
+```compare
+title: GET vs POST-ஐ retry பண்றது
+columns: | GET | POST
+என்ன பண்ணும் | படிக்க மட்டும் | அடிக்கடி ஏதாவது உருவாக்கும்: ஒரு payment, ஒரு order, ஒரு message
+Reply காணாம போய் retry பண்ணா | பாதிப்பு இல்ல | ரெண்டு தடவை உருவாக்கலாம்
+பாதுகாப்பான retry | தாராளமா retry பண்ணுங்க | ஒரு idempotency key-ஓட மட்டும்
+takeaway: Reads-ஐ தாராளமா retry பண்ணுங்க, ஆனா இது repeat-ன்னு server-ஆல சொல்ல முடிஞ்சா மட்டும் POST-ஐ retry பண்ணுங்க.
+```
+
 ```python
 import uuid
 
@@ -204,6 +214,16 @@ headers = {"Idempotency-Key": key}            # send the same key on every retry
 சத்தமில்லாம நடக்குற failure-னா page 1-ஐ மட்டும் படிக்கிறது. Code run ஆகும், 100 results காட்டும், சரியா இருக்குற மாதிரி தெரியும். ஒரு count 100 அல்லது 1000 மாதிரி ஒரு round number-ஆ வந்தா, முதல்ல pagination-ஐ சந்தேகப்படுங்க.
 
 உங்க loop condition-க்கு மொத்த எண்ணிக்கையை நம்பாதீங்க. பெரிய sets-க்கு OpenAQ-ஓட `found` `">1000"` மாதிரி ஒரு string-ஆ இருக்கலாம், அது arithmetic-ஐ உடைச்சுடும். அதுக்கு பதிலா, ஒரு page `limit`-ஐ விட குறைவா அல்லது காலியா வந்தா நிறுத்துங்க, ஒரு safety net-ஆ pages எண்ணிக்கைக்கு ஒரு cap வைங்க (கீழ இருக்குற `get_all`-ஐ பாருங்க).
+
+```cycle
+title: எல்லா page-ஐயும் படிக்கிறது
+ஒரு page கேளுங்க | page, limit அனுப்புங்க
+Rows-ஐ வச்சுக்கோங்க | இந்த page-ஓட results-ஐ சேருங்க
+Page குட்டையா, காலியா? | ஆமான்னா, நிறுத்துங்க
+அடுத்த page | பாதுகாப்புக்கு ஒரு page cap-ல நிறுத்துங்க
+center: get_all
+takeaway: ஒரு page குட்டையா அல்லது காலியா வர்ற வரை pages கேட்டுக்கிட்டே இருங்க, பாதுகாப்புக்கு ஒரு cap-ஓட.
+```
 
 ### Limits-உம் cost-உம்
 

@@ -777,3 +777,11 @@ The AI-graded practice pilot (AP-1) was built and then dropped by the owner, who
 ## 2026-12-07: The "Hallucinate this" card is removed (FUN-3)
 
 The owner judged the home page section ("AI sounds sure. That is the trap." with the fibbing demo) irrelevant to the page's job, which is getting visitors to their path into AI. The section and its component are deleted, not hidden. The rest of the fun set stays.
+
+## 2026-12-09: More diagram kinds and Xplorables, after comparing with fanout.sh (DG-1, DG-2, XP-1)
+
+The owner liked fanout.sh's lesson graphics. Every Xplaind lesson already had a flowchart, but always the same shape, with no point stated and cut off on phones. Fanout varies the shape to the idea and writes the point under each drawing. We added five shapes (compare, layers, stat, beforeafter, cycle) as plain text blocks, like ```flow, so lessons stay files under content/ and content:validate can check them. They are HTML, not SVG, so they restack on phones, and a too-wide flowchart becomes a list of steps on phones. Diagram text and takeaways do not count towards a lesson's word limits, because they are drawings, not prose; without that, adding a picture to a long lesson would have forced cutting its text. Vercel page-view analytics are off, so the first 40 lessons were chosen by how many roadmaps use them.
+
+For hands-on labs the owner asked for a different name and more than Fanout's 16. "Xplorables" echoes "explorable explanations", the usual name for interactive explainers, and the brand. We built 22, each tied to lessons. All run in the browser with made-up or computed data, labelled, so release 1 still makes no model calls at run time. The Tokens lab estimates token counts: an exact tokenizer would need a new package, which was not approved in this session.
+
+DG-3 (same day, owner: "add the diagrams to the translated pages too"): the translated copies of the 40 lessons got the same diagrams, each in its file's own wording. To keep them in step later, content:validate compares the list of new diagram kinds in each translation with its English lesson. It now also parses translated flowcharts, which it had not before; three had boxes too long to draw and were showing as raw text.

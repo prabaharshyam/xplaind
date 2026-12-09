@@ -147,6 +147,7 @@ reviewed_on: 2026-12-04
 When a RAG system gives a wrong answer, the first thing to rule out is retrieval: if the right passage was never found, the model could not use it, however good the prompt. In many systems this is where most failures start, though with long prompts and many passages the model can also miss what it was given. **Checking retrieval** means measuring, with a fixed set of test questions, whether the right passages come back, separately from whether the final answer is good.
 
 ```flow
+takeaway: Check whether the right passage was retrieved first; it tells you whether to fix retrieval or generation.
 A wrong answer -> Was the right passage in the top k?
 Was the right passage in the top k? -[no]-> A retrieval problem | chunking, embeddings, hybrid search, query rewriting, filters
 Was the right passage in the top k? -[yes]-> A generation problem | prompt, grounding rules, citations, model choice
@@ -217,6 +218,18 @@ def overlaps(chunk, label):
 
 Now the same test set can compare chunk sizes fairly. Recording the section heading works too, if your chunks keep the heading as metadata.
 
+```beforeafter
+title: Labelling test questions so re-chunking does not break them
+before: Label by chunk id
+- chunk 41 is different text under 300-token and 800-token chunks
+- recall collapses for no real reason
+after: Label by document and span
+- record the document id and the character range of the answer
+- a chunk counts as relevant if it overlaps that span
+- the same test set compares chunk sizes fairly
+takeaway: Label the answering text by document and span, so one test set survives any change to chunking.
+```
+
 **The metrics in code.** For simplicity, each test case below lists the ids of passages that answer it, and the retriever returns ranked ids. With span labels, replace `r in relevant` with `any(overlaps(r, lab) for lab in relevant)`:
 
 ```python
@@ -254,6 +267,15 @@ def by_tag(cases_with_tags, retrieve, k=5):
 ```
 
 **Small sets are noisy.** With 30 questions, one question is more than 3 points. Do not celebrate or panic over a 3-point change. Because both versions run on the same questions, compare them question by question: which were fixed, and which were broken?
+
+```stat
+title: Why small test sets are noisy
+value: over 3 points
+label: what one question is worth in a set of 30
+Test questions | 30
+One question | more than 3 points
+takeaway: Do not trust a 3-point change on 30 questions; count which questions were fixed and which broke.
+```
 
 ```python
 def flips(before, after):

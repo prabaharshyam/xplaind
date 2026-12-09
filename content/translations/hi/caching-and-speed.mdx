@@ -61,6 +61,7 @@ LLM apps में तीन techniques cost और इंतज़ार का
 
 ```flow
 title: एक request, तीन layers
+takeaway: आपका अपना cache model को skip कर सकता है; miss होने पर provider cached prefix reuse करता है और reply screen पर stream होता है।
 सवाल आता है -> मेरे response cache में है?
 मेरे response cache में है? -[hit, वही scope]-> Store किया जवाब लौटाओ | model call नहीं
 मेरे response cache में है? -[miss]-> Model को call करो -> Provider cached prefix पढ़ता है | instructions और documents
@@ -86,6 +87,16 @@ Cache एक **exact prefix** match करता है: request उन्ही
 5. latest सवाल और conversation turns।
 
 Timestamp, request id या user का नाम कभी ऊपर मत रखो। Model को आज की date चाहिए तो उसे आखिर के पास रखो।
+
+```layers
+title: Prompt का क्रम, सबसे stable पहले
+Tool definitions | एक तय क्रम में
+System instructions
+लंबे reference documents | contract, policy, codebase
+Per-user या per-session data
+Latest सवाल | और conversation turns
+takeaway: एक character बदला तो उसके बाद सब कुछ के लिए cache टूट जाता है, इसलिए stable content पहले रखो।
+```
 
 **वो numbers जो तय करते हैं कि ये फ़ायदेमंद है या नहीं।** Claude के API के साथ, November 2026 के हिसाब से (28 November 2026 को check किया; नीचे link किया pricing page देखो):
 
@@ -141,6 +152,16 @@ ask("Do you refund shipping charges?")           # later calls read it
 Response cache एक key-value store होता है, जैसे dictionary या Redis। Key में **जवाब बदलने वाली हर चीज़** होनी चाहिए: normalise किया सवाल, document या data version, prompt version, model, और **scope**, यानी जवाब देखने की इजाज़त किसे है।
 
 Scope वो हिस्सा है जिसे teams भूल जाती हैं, और इसे भूलने से data leak होता है। मान लो key में सिर्फ सवाल है। Asha पूछती है "मेरा order कहाँ है?" और उसके address वाला जवाब store हो जाता है। Ravi वही शब्द पूछता है और उसे cache से Asha का जवाब मिल जाता है, milliseconds में, किसी log में कोई error नहीं। Provider का prompt cache ऐसा नहीं कर सकता, क्योंकि model हर बार नया जवाब लिखता है। आपका response cache कर सकता है, क्योंकि वो store किया text लौटाता है।
+
+```compare
+title: Prompt caching बनाम response caching
+columns: | Prompt caching | Response caching
+कहाँ होती है | model provider के पास | आपके अपने app में
+क्या store होता है | आपके prompt की processed शुरुआत | तैयार जवाब
+Model call | फिर भी होती है, नया जवाब लिखती है | hit पर कोई नहीं
+एक user को दूसरे का जवाब दिखा सकती है | नहीं | हाँ, अगर key में scope नहीं है
+takeaway: सिर्फ़ आपका response cache store किया text लौटाता है, इसलिए सिर्फ़ उसी की हर key में scope चाहिए।
+```
 
 तीन scopes use करो। **Public**: सबके लिए एक जैसा, जैसे product FAQs और fixed help text। **Tenant**: एक company के अंदर एक जैसा, जैसे किसी law firm का अपना standard NDA, पर किसी दूसरी firm को कभी नहीं दिखाया जाता। **User**: personal या permission पर depend करने वाला; इसकी key user id से बनाओ, या इसे cache ही मत करो। Scope को एक required argument बना दो ताकि कोई इसे भूल न सके:
 

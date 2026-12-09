@@ -61,6 +61,7 @@ LLM app को deploy करने का मतलब है उसे online �
 पहले तीन नापना आसान है; चौथा सबसे ज़्यादा मायने रखता है। तेज़, सस्ता और बिना error वाला जवाब भी गलत हो सकता है।
 
 ```flow
+takeaway: हर model call को guard करो, हर request log करो, और बदलाव धीरे-धीरे release करो।
 Users -[HTTPS]-> Mumbai में Cloud Run | key Secret Manager से, एक /health endpoint
 Mumbai में Cloud Run -> Guards | प्रति user limit, timeout, retry, fallback model
 Guards -> Model API
@@ -227,6 +228,15 @@ def daily_report(path="requests.jsonl", cost_limit_inr=150, error_limit=0.02):
 
 **Latency के दो हिस्से हैं।** Stream होते reply में users **time to first token** (TTFT) महसूस करते हैं और फिर **time per output token** (TPOT)। कुल समय लगभग TTFT + TPOT × output tokens है। जैसे, 1.2 सेकंड का TTFT और 300 tokens के लिए प्रति token 30 ms, कुल मिलाकर करीब 10 सेकंड है, पर user 1.2 सेकंड बाद ही पढ़ना शुरू कर देता है। ज़्यादातर लोग model की streaming से धीमा पढ़ते हैं, इसलिए धीमा पहला token, थोड़ी धीमी stream से कहीं ज़्यादा चुभता है। **Percentiles** (p50, p95) report करो, सिर्फ़ average कभी नहीं: 100 ms के नौ replies और 3,000 ms का एक, average 390 ms देता है, जो किसी का भी हाल नहीं बताता।
 
+```stat
+title: User कब पढ़ना शुरू करता है
+value: 1.2 सेकंड
+label: पहले token तक का समय, कुल करीब 10 सेकंड में से
+प्रति output token | 30 ms
+Output tokens | 300
+takeaway: धीमा पहला token थोड़ी धीमी stream से कहीं ज़्यादा चुभता है।
+```
+
 **Metrics, logs और traces।** Metrics वो कुल आँकड़े हैं जो बताते हैं कि 3:05 पर कुछ गड़बड़ हुई। Logs वो events हैं जो बताते हैं कि क्या हुआ। **Trace** एक request के हर step (retrieval, model call, tool calls) को हर एक के समय और cost के साथ जोड़ता है। Langfuse, LangSmith, Arize Phoenix या OpenTelemetry जैसे tools इन्हें इकट्ठा करते हैं; जब आपके app में कई steps हों तो एक जोड़ो।
 
 ### Quality: वो signal जो errors नहीं दिखाते
@@ -280,6 +290,14 @@ Arjun अपने क़रीब 300 classmates के लिए अपना 
 2. **Cost।** नौवें दिन एक classmate की script एक दोपहर में 3,000 सवाल भेज देती है। करीब ₹0.33 प्रति सवाल के हिसाब से ये लगभग ₹1,000 है। ₹150 का cost alert fire होता है, पर अगली सुबह, जब daily report चलती है। पैसा तब तक खर्च हो चुका होता है। वो 50-प्रति-दिन की प्रति user limit और एक घंटे-वाली cost check जोड़ता है।
 
 उसका सबक: **alerts पता लगाते हैं, limits रोकते हैं।** Daily alert कल का हाल बताता है; आज का खर्च सिर्फ़ request path में लगी limit रोकती है।
+
+```compare
+title: Alerts पता लगाते हैं, limits रोकते हैं
+columns: | Daily alert | प्रति user limit
+कब काम करता है | अगली सुबह | model call से पहले
+वो script | पैसा पहले ही खर्च हो चुका | दिन में 50 पर रोक दी गई
+takeaway: आज का खर्च सिर्फ़ request path में लगी limit रोकती है।
+```
 
 वो live link और Practice के पाँच points को cover करने वाली एक page की report जमा करता है।
 

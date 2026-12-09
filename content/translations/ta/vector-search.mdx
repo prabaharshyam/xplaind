@@ -61,12 +61,14 @@ Store-ஆ உங்க program-க்குள்ள FAISS மாதிரி �
 
 ```flow
 title: Index, ஒரு தடவை
+takeaway: ஒவ்வொரு chunk-உம் ஒரே model-ஆல ஒரு தடவை embed ஆகி, அதோட metadata-ஓட ஒரு index-ல store ஆகும்.
 Chunks 1 முதல் N வரை -[model A-ஆல embed]-> Vectors | ஒவ்வொண்ணுலயும் 768 numbers
 Vectors -> Index | HNSW graph, metadata கூட: product, page, embed_model
 ```
 
 ```flow
 title: Query, ஒவ்வொரு கேள்விக்கும்
+takeaway: ஒவ்வொரு கேள்வியும் அதே model-ஆல embed ஆகி, filters-ஓட search ஆகி, அப்புறம் அஞ்சு chunks-ஆ rerank ஆகும்.
 "Fridge cools but frost builds on the back wall" -[model A-ஆல embed]-> Query vector
 Query vector -> Nearest neighbours | product model வச்சு filter
 Nearest neighbours -[top 30]-> Rerank -[top 5]-> Prompt
@@ -173,6 +175,18 @@ Product, dates, access groups மேல query-க்கு **உள்ளயே*
 
 pgvector-ல default-ஆ filter index scan-க்கு அப்புறம் தான் apply ஆகும், அதனால 2% rows-ஐ match பண்ற ஒரு filter, 40 candidates-ல கொஞ்சத்தை தான் விட்டு வைக்கும். ஒரு scratch pgvector 0.6.0 database-ல, அப்படி ஒரு filter `LIMIT 20`-ஓட default `ef_search`-ல 1 row, 100-ல 3, 400-ல 7 rows தந்துச்சு: `ef_search`-ஐ மட்டும் ஏத்தினா இது fix ஆகாது. Version 0.8.0-ல இருந்து, iterative index scans (`SET hnsw.iterative_scan = relaxed_order`) போதுமான rows pass ஆகுற வரைக்கும், அல்லது `hnsw.max_scan_tuples` (default 20,000) எட்டுற வரைக்கும் scan பண்ணிக்கிட்டே இருக்கும். கொஞ்சம் distinct values இருக்குற ஒரு field-க்கு, ஒவ்வொரு value-க்கும் ஒரு partial index-உம் work ஆகும்; நிறைய values-னா, table-ஐ partition பண்ணுங்க.
 
+```beforeafter
+title: pgvector HNSW scan மேல ஒரு strict filter
+before: Index scan-க்கு அப்புறம் filter
+- pgvector-ல default
+- 2% rows-ஐ match பண்ற filter, 40 candidates-ல சிலதை மட்டும் விடும்
+- default ef_search-ல LIMIT 20, 1 row-ஐ return பண்ணுச்சு
+after: Iterative index scans, 0.8.0-ல இருந்து
+- SET hnsw.iterative_scan = relaxed_order
+- போதுமான rows pass ஆகுற வரை scan தொடரும்
+takeaway: ef_search-ஐ மட்டும் ஏத்துறது strict filter-ஐ சரி பண்ணாது; போதுமான rows pass ஆகுற வரை scan தொடரட்டும்.
+```
+
 ### கிட்டத்தட்ட ஒரே மாதிரியான chunks
 
 அதே safety page 500 manuals-ல வரலாம், அஞ்சு copies முழு top 5-ஐயும் நிரப்பிடலாம். Clean பண்ண text-ஓட hash வச்சு exact copies-ஐயும், ஏற்கனவே வச்சிருக்குற chunks-ஓட similarity வச்சு near copies-ஐயும் நீக்குங்க:
@@ -271,6 +285,16 @@ print("new questions, mixed index:", recall_at_5(q_new, mixed))
 ```
 
 அது 1.0, 1.0, 0.01, 0.505-னு print பண்ணும்: mixed index, re-embed ஆன பாதியை கண்டுபிடிக்குது, மத்ததுல கிட்டத்தட்ட எதையும் இல்ல, எந்த error-உம் வராது.
+
+```stat
+title: பாதி re-embed ஆன index-ல recall at 5
+value: 0.505
+label: mixed index-ல புது கேள்விகள்
+பழைய கேள்விகள், பழைய index | 1.0
+புது கேள்விகள், புது index | 1.0
+புது கேள்விகள், பழைய index | 0.01
+takeaway: ஒரு mixed index re-embed ஆன பாதியை மட்டும் கண்டுபிடிக்கும், எந்த error-உம் உங்களுக்கு சொல்லாது.
+```
 
 ## ஒரு worked example
 

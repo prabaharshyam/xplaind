@@ -56,6 +56,7 @@ translated_on: 2026-11-28
 
 ```flow
 title: एक API call, शुरू से आख़िर तक
+takeaway: पहले status check करो: 2xx पर data मिलता है, 429 या 5xx का मतलब wait करके retry, और कोई दूसरा 4xx का मतलब request ठीक करो।
 dir: LR
 आपका code | session.get(url, params, timeout) -[GET, key X-API-Key header में]-> API server
 API server -[status code और JSON body]-> Status check करो
@@ -188,6 +189,15 @@ Default में `requests` का कोई timeout नहीं होता,
 
 **GETs को खुलकर retry करो, पर POST को retry करने से पहले सोचो।** GET सिर्फ़ पढ़ता है, इसलिए उसे दोहराने में कोई नुकसान नहीं। POST अक्सर कुछ *बनाता* है: एक payment, एक order, एक message। अगर पहली attempt server तक पहुँच गई पर reply वापस आते हुए खो गया, तो बिना सोचे किया गया retry उसे दो बार बना देता है। Stripe जैसे payment APIs इसे एक **idempotency key** से हल करते हैं: एक unique id जो आप एक बार बनाते हो और उसी request के हर retry के साथ header में भेजते हो, ताकि server को पता चले कि ये repeat है।
 
+```compare
+title: GET बनाम POST को retry करना
+columns: | GET | POST
+क्या करता है | सिर्फ़ पढ़ता है | अक्सर कुछ बनाता है: एक payment, एक order, एक message
+Reply खो जाए और retry करो | कोई नुकसान नहीं | दो बार बना सकता है
+सुरक्षित retry | खुलकर retry करो | सिर्फ़ idempotency key के साथ
+takeaway: Reads को खुलकर retry करो, पर POST को तभी retry करो जब server पहचान सके कि ये repeat है।
+```
+
 ```python
 import uuid
 
@@ -204,6 +214,16 @@ List endpoint शायद ही कभी सब कुछ एक साथ re
 चुपचाप होने वाला failure है सिर्फ़ page 1 पढ़ना। Code चलता है, 100 results दिखाता है और सही लगता है। अगर कोई count 100 या 1000 जैसे round number में आए, तो सबसे पहले pagination पर शक करो।
 
 अपनी loop condition के लिए total पर भरोसा मत करो। बड़े sets के लिए OpenAQ का `found` `">1000"` जैसी string हो सकता है, जिससे arithmetic टूट जाता है। इसकी जगह, जब कोई page `limit` से छोटा या खाली आए तब रुको, और safety net के तौर पर pages की गिनती पर cap लगाओ (नीचे `get_all` देखो)।
+
+```cycle
+title: हर page पढ़ना
+Page माँगो | page और limit भेजो
+Rows रखो | इस page के results जोड़ो
+छोटा या खाली page? | अगर हाँ, तो रुको
+अगला page | safety net के लिए page cap पर रुको
+center: get_all
+takeaway: Pages तब तक माँगते रहो जब तक कोई छोटा या खाली न आए, और safety net के लिए एक cap रखो।
+```
 
 ### Limits और cost
 

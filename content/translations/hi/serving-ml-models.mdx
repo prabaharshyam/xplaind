@@ -60,6 +60,7 @@ translated_on: 2026-11-29
 
 ```flow
 title: Batch, हर रात
+takeaway: एक nightly job version को एक बार resolve करता है, हर active loan को score करता है और team के लिए stamped list लिखता है।
 Scheduler -> Champion को v6 पर resolve करना | एक बार, शुरुआत में
 Champion को v6 पर resolve करना -> आज के हिसाब से features निकालना
 आज के हिसाब से features निकालना -> सारे active loans score करना
@@ -69,6 +70,7 @@ loan_id, score, v6, time लिखना -> Collections team की ranked list
 
 ```flow
 title: Real time, हर request पर
+takeaway: API input check करता है, live model से score करके जवाब देता है, और दूसरा model बाद में shadow में score करता है।
 Loan application -> FastAPI service | v6 और v7 start-up पर ही loaded
 FastAPI service -[नामुमकिन value]-> 422 error
 FastAPI service -> Features निकालना | training वाला ही code
@@ -110,6 +112,15 @@ Real-time service को एक **fallback** चाहिए: वो फ़ै�
 Unit errors आम तौर पर tier 2 में आते हैं। अगर कोई partner channel income lakhs में भेजे, तो ₹85,000 0.85 बनकर आता है: number के तौर पर मुमकिन, पर ₹8,000 के training minimum से बहुत नीचे, इसलिए flag हो जाता है। हर channel के flagged requests का हिस्सा देखते रहो; अचानक उछाल एक partner की तरफ़ इशारा करता है।
 
 एक gotcha: पहली बार loan लेने वाले का कोई bureau score नहीं होता (report में NH, no history लिखा होता है)। 0 या average मत भेजो; उस case को अपना अलग route दो।
+
+```compare
+title: Validation के दो tiers
+columns: | नामुमकिन values | असामान्य values
+Example | negative income, 960 का bureau score | ₹45 lakh की monthly income जबकि training ₹2 lakh पर रुक गई थी
+क्या करें | साफ़ error के साथ reject करो | score करो, flag करो और manual review को भेजो
+Code में | Pydantic schema 422 लौटाता है | training range से check होता है
+takeaway: सिर्फ़ नामुमकिन values reject करो; असामान्य values को score और flag करो ताकि असली applicant लौटाया न जाए।
+```
 
 ### एक बार load करो, version एक बार resolve करो
 
@@ -284,6 +295,16 @@ CPU या in-flight requests पर autoscale करो, कम से कम �
 Defaults loan देने के महीनों बाद दिखते हैं। Canary के दौरान, वो compare करो जो अभी दिख सकता है: approval rate, manual review rate, score distribution, errors और latency; बाद में, early signs जैसे पहली EMI miss होना।
 
 शुरू करने से पहले हिसाब लगा लो। आम 5% significance और 80% power के साथ, 60% approval rate को 57% से अलग पहचानने के लिए हर group में लगभग 4,200 applications चाहिए। 4.0% early delinquency rate को 3.5% से अलग पहचानने के लिए हर group में लगभग 22,700 approved loans चाहिए, जो ज़्यादातर lenders के लिए महीनों की lending है। इसीलिए promote करने का फ़ैसला काफ़ी हद तक back-test पर टिका होता है।
+
+```stat
+title: Canary पढ़ने के लिए कितनी applications चाहिए
+value: लगभग 22,700
+label: हर group में approved loans, 4.0% बनाम 3.5% delinquency के लिए
+Significance | 5%
+Power | 80%
+Approval rate 60% बनाम 57% | हर group में लगभग 4,200 applications
+takeaway: Canary शुरू होने से पहले sample size निकाल लो, क्योंकि धीमे outcomes के लिए महीनों की lending चाहिए।
+```
 
 एक और trap: repayment आप सिर्फ़ उन loans का देखते हो जो आपने approve किए। अगर नया model अलग लोगों को approve करे, तो उसका observed default rate एक अलग population पर नापा जाता है। Borderline cases का एक तय हिस्सा manual review में रखो, ताकि उन लोगों के बारे में भी सीखो जिन्हें कोई model मना कर देगा।
 

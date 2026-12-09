@@ -59,6 +59,7 @@ Pre-training के बाद की हर चीज़ को **post-training*
 
 ```flow
 title: कच्चे text से chat model तक
+takeaway: Pre-training से knowledge आती है; fine-tuning, preference tuning और optional reasoning RL तय करते हैं कि model कैसे behave करे।
 dir: LR
 Huge text collection | web, books, code
 Huge text collection -> Pre-training | अगला token predict करना
@@ -122,6 +123,16 @@ SFT के दौरान model सीखता है कि assistant marker 
 - **RLHF।** पहले pairs पर एक अलग **reward model** train करो, ताकि वो किसी भी जवाब को score दे सके कि लोगों को वो कितना पसंद आएगा। फिर chat model को reinforcement learning से train करो कि वो ऊँचे scores वाले जवाब बनाए, और साथ में SFT model के पास बना रहे, ताकि वो ऐसे अजीब text में न बहक जाए जिस पर बस score अच्छा आ जाता है।
 - **DPO।** Reward model छोड़ दो। Chat model को सीधे pairs पर train करो, जहाँ वो जहाँ से शुरू हुआ था उसके मुकाबले चुना हुआ जवाब ज़्यादा likely और नकारा हुआ कम likely हो। इसमें आम training code चलता है, ये ज़्यादा सस्ता है और चलाने में ज़्यादा stable है। कई open models, जैसे AI2 का Tülu 3, इस stage के लिए DPO use करते हैं।
 
+```compare
+title: RLHF बनाम DPO
+columns: | RLHF | DPO
+किससे सीखता है | preference pairs | preference pairs
+Reward model | पहले train होता है, फिर जवाबों को score देता है | छोड़ दिया जाता है
+Model कैसे train होता है | ऊँचे scores की तरफ़ reinforcement learning | सीधे pairs पर आम training
+चलाने में | SFT model के पास रहता है ताकि भटके नहीं | ज़्यादा सस्ता और ज़्यादा stable
+takeaway: दोनों preference pairs से सीखते हैं; RLHF पहले reward model train करता है और DPO नहीं।
+```
+
 **AI feedback (RLAIF)।** Judge का इंसान होना ज़रूरी नहीं। Anthropic के Constitutional AI तरीके (2022) में एक model दो जवाबों की तुलना लिखे हुए principles की एक छोटी list से करता था, और उन AI judgements पर एक preference model train होता था। AI feedback इंसानी labelling से बहुत सस्ता और तेज़ है, इसलिए अब ये बहुत use होता है। Principles फिर भी लोग लिखते हैं और samples check करते हैं, क्योंकि judge model की blind spots सीधे उस model में चली जाती हैं जो train हो रहा है।
 
 **Reward hacking।** Reward model बस इसका एक अंदाज़ा है कि लोगों को क्या पसंद है। Model को उसके खिलाफ़ काफ़ी ज़ोर से धकेलो तो model ऐसे जवाब ढूँढ लेता है जिन पर score अच्छा आता है पर वो बेहतर नहीं होते: लंबे जवाब, ज़्यादा खुशामद, आत्मविश्वास भरा लहजा। इसीलिए RLHF model को उसकी शुरुआती जगह के पास रखता है, और इसीलिए teams सिर्फ़ reward score नहीं, एक अलग test set पर असली quality देखती हैं।
@@ -134,6 +145,16 @@ SFT के दौरान model सीखता है कि assistant marker 
 2. उसे कई attempts लिखने दो, हर एक में final जवाब से पहले उसका working हो।
 3. हर final जवाब को एक rule से check करो: number मिलाओ, या tests चलाओ।
 4. जो attempts सही थे उन्हें ज़्यादा likely बनाओ, और गलत वालों को कम।
+
+```cycle
+title: Reasoning RL का loop
+Problem दो | जाने-माने जवाब वाला maths, या tests के साथ code
+कई attempts लिखवाओ | हर एक में जवाब से पहले working
+हर जवाब check करो | number मिलाओ, या tests चलाओ
+Model update करो | सही attempts ज़्यादा likely, गलत कम
+center: Verifiable rewards के साथ RL
+takeaway: जब कोई program जवाब check कर सके, तो model बिना reward model के अपने ही attempts से सीखता है।
+```
 
 AI2 की team ने अपने Tülu 3 paper में इसका नाम **RLVR** रखा। DeepSeek-R1 ने **GRPO** (group relative policy optimisation) नाम का एक मिलता-जुलता तरीका use किया, जो हर attempt को उसके group के average से मिलाकर score करता है, इसलिए अलग value model की ज़रूरत नहीं पड़ती। उसके पहले version, DeepSeek-R1-Zero, के rewards पूरी तरह rule-based थे: एक सही जवाब के लिए और एक अपनी thinking को उम्मीद वाले format में रखने के लिए। Training के दौरान model का working लंबा होता गया, और वो खुद को check और correct करने लगा।
 

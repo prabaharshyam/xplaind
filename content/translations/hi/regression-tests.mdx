@@ -56,6 +56,7 @@ translated_on: 2026-12-05
 **Regression tests** हर बदलाव पर आपका eval set अपने-आप दोबारा चलाते हैं, ताकि users के देखने से पहले ये टूट-फूट पकड़ में आ जाए।
 
 ```flow
+takeaway: Fast checks हर push पर खराब merges रोकते हैं, full eval deploy का फ़ैसला करता है, और हर production bug एक नया test बन जाता है।
 Pull request | एक prompt, model, retrieval या code बदलाव -> Fast tier, हर push पर, 2 minutes से कम | recorded outputs पर checks, contract tests, 5 live smoke cases
 Fast tier, हर push पर, 2 minutes से कम -[fail]-> Merge रुका
 Fast tier, हर push पर, 2 minutes से कम -[pass]-> Full tier, label लगने पर या nightly | 120 live cases, production baseline के मुकाबले category के हिसाब से judge scores
@@ -73,6 +74,19 @@ LLM app में दो तरह का code होता है। एक ह
 ### Tier 1: हर push पर fast tests
 
 Fast tier तेज़, मुफ़्त और **deterministic** होना चाहिए: वही code हर बार वही नतीजा दे। अगर वो हर push पर live model को call करता है, तो इनमें से कुछ भी नहीं रहता। Tests बेतरतीब fail होते हैं, हर push पर पैसे लगते हैं, और CI को API key चाहिए। लोग जल्दी ही red builds को अनदेखा करने लगते हैं, और फिर वो tier किसी चीज़ की रक्षा नहीं करता।
+
+```beforeafter
+title: Fast tier को भरोसेमंद बनाना
+before: हर push पर live model
+- tests बेतरतीब fail होते हैं
+- हर push पर पैसे लगते हैं
+- CI को API key चाहिए
+after: Recorded outputs
+- वही code हर बार वही नतीजा देता है
+- चलाना मुफ़्त
+- कोई key नहीं चाहिए
+takeaway: अपने code को सेव किए गए model replies पर test करो, ताकि fast tier तेज़, मुफ़्त और deterministic रहे।
+```
 
 इसलिए fast tier को ज़्यादातर **recorded outputs** पर बनाओ:
 
@@ -119,6 +133,16 @@ def test_refuses_out_of_scope():
 ### Tier 2: baseline के against पूरा eval
 
 Full tier पूरा test set live चलाता है, code checks और model judges से score करता है, और हर category की तुलना मौजूदा production version के रखे हुए scores से करता है। ये label लगने पर, हर release से पहले और nightly चलता है।
+
+```compare
+title: Fast tier बनाम full tier
+columns: | Fast tier | Full tier
+कब चलता है | हर push पर | label लगने पर, हर release से पहले और nightly
+किसे call करता है | recorded outputs, साथ में 5 live smoke cases | पूरा test set, live
+Score कैसे करता है | schema checks और contract tests | code checks और model judges, category के हिसाब से
+क्या पकड़ता है | format का टूटना और टूटे consumers | production के मुकाबले quality में गिरावट
+takeaway: हर tier वो problems पकड़ता है जो दूसरा नहीं देख सकता, इसलिए दोनों चाहिए।
+```
 
 **पहले noise नापो।** बिना बदले production version पर full tier तीन से पाँच बार चलाओ। अगर history accuracy अपने-आप 0.84 और 0.87 के बीच हिलती है, तो 0.85 पर आया candidate regress नहीं हुआ। हर category की tolerance उसके noise से ज़रा ऊपर रखो। छोटी categories में noise ज़्यादा होता है: 20 cases में एक failure 5 points का झटका है, इसलिए जहाँ मायने रखता हो वहाँ cases जोड़ो।
 
