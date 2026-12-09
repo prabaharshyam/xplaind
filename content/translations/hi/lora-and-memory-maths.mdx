@@ -66,6 +66,7 @@ Model चलाने के लिए उसके weights memory में च
 
 ```flow
 title: Training GPU memory में क्या रखती है
+takeaway: Training weights के ऊपर gradients, optimizer values और activations भी रखती है, इसलिए उसे कहीं ज़्यादा memory चाहिए।
 Weights | model खुद -> Gradients | हर trainable weight के लिए एक
 Gradients | हर trainable weight के लिए एक -> Optimizer values | हर trainable weight के लिए master copy और दो Adam values
 Optimizer values | हर trainable weight के लिए master copy और दो Adam values -> Activations | batch size और text की लंबाई के साथ बढ़ती हैं
@@ -107,6 +108,15 @@ Model की एक layer में weights के बड़े matrices हो�
 3. सिर्फ़ A और B को train करता है। उनका product layer का update है।
 
 r = 8 के साथ, दोनों matrices में 4096 × 8 × 2 = 65,536 numbers होते हैं, जो original matrix का करीब **0.4%** है।
+
+```stat
+title: एक matrix में LoRA क्या train करता है
+value: करीब 0.4%
+label: 4096 × 4096 matrix का, rank r = 8 पर
+Original matrix | करीब 16.8 million numbers, frozen
+LoRA matrices A और B | 65,536 numbers, trained
+takeaway: LoRA बड़े matrix को freeze करता है और दो पतले matrices train करता है, numbers का एक बहुत छोटा हिस्सा।
+```
 
 किन layers पर adapters लगते हैं, ये rank से ज़्यादा मायने रखता है। Original LoRA setup सिर्फ़ attention के query और value matrices को adapt करता था। QLoRA paper ने पाया कि ये full fine-tuning की बराबरी नहीं कर पाता था, और **सारी linear layers** (हर block के चार attention projections और तीन MLP projections) को adapt करना ज़रूरी था। जब सारी layers adapt हो गईं, तो rank से बहुत कम फ़र्क पड़ा। इसलिए "सारी linear layers, modest rank" आज का समझदार default है।
 
@@ -152,6 +162,18 @@ Hyderabad की startup एक 13B model को loan agreements का summary 
 3. **QLoRA के weights को क्या चाहिए?** 13 billion × 0.5 bytes = 6.5 GB, plus 16-bit में रखे गए हिस्सों के लिए थोड़ा सा। r = 16 पर all-linear LoRA matrices, अपने gradients और Adam values के साथ, करीब 1 GB जोड़ती हैं।
 4. **अब activations।** 4,000-token inputs और बिना checkpointing के, 13B model की activations batch size 1 पर भी दसियों gigabytes तक पहुँच जाती हैं। अकेले इसी से card भर जाता है। इसलिए वो batch size 1 रखते हैं, 16 की batch का असर पाने के लिए 16 steps पर **gradient accumulation** use करते हैं, और **gradient checkpointing** चालू करते हैं। Activations घटकर कुछ gigabytes रह जाती हैं।
 5. **नापो।** एक छोटा trial run असली peak दिखाता है। जैसे, मान लो वो करीब 14 GB पढ़ता है। इससे कभी-कभार आने वाले लंबे agreement के लिए गुंजाइश बचती है। ये numbers एक उदाहरण हैं: आपका अपना peak model, library versions और data पर निर्भर करता है।
+
+```beforeafter
+title: एक 24 GB GPU पर 13B model fit करना
+before: Full fine-tuning
+- सिर्फ़ 16-bit weights ही 26 GB हैं और load नहीं होते
+- करीब 208 GB, ऊपर से activations
+after: Gradient checkpointing के साथ QLoRA
+- 6.5 GB के 4-bit weights
+- LoRA matrices और उनकी training state के लिए करीब 1 GB
+- batch size 1, activations घटकर कुछ gigabytes
+takeaway: QLoRA और gradient checkpointing करीब 208 GB के job को एक अकेले 24 GB GPU में fit कर देते हैं।
+```
 
 अपने estimates check करने के लिए वो ये helper use करते हैं:
 
