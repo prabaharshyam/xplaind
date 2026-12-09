@@ -234,8 +234,14 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
       // Every cue phrase is in its part's narration, in order; every arrow, vector and change names a thing shown before.
       const shown = new Set<string>();
       e.scenes.forEach((sc, i) => {
-        cueIndexes(sc.say, sc.beats.map((b) => b.at)).forEach((at, k) => {
+        const cues = cueIndexes(sc.say, sc.beats.map((b) => b.at));
+        cues.forEach((at, k) => {
           if (at < 0) error(file, `part ${i + 1}: cue "${sc.beats[k].at}" is not in the narration after the cue before it`, "VID-1");
+        });
+        // Owner, 9 Dec: never a blank screen under the voice. The video opens on its first words, and a pan lands on something.
+        if (i === 0 && cues[0] > 2) error(file, `part 1: the first beat must start within the first three words, not at "${sc.beats[0].at}"`, "VID-1");
+        sc.beats.forEach((b) => {
+          if (b.do.some((op) => "pan" in op) && !b.do.some((op) => "show" in op)) error(file, `part ${i + 1}: the beat at "${b.at}" pans to an empty screen; show something in the same beat`, "VID-1");
         });
         for (const op of sc.beats.flatMap((b) => b.do)) {
           const refs: string[] = [];

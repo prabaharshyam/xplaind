@@ -63,7 +63,7 @@ async function hear(file: string): Promise<Heard[]> {
   }
 }
 
-/** The brand fonts, copied from the site's packages so the video uses the same type. */
+/** The brand fonts and wordmark, copied from the site so the video uses the same type and logo. */
 function copyFonts() {
   const dir = path.join(ROOT, "video/public/fonts");
   fs.mkdirSync(dir, { recursive: true });
@@ -71,6 +71,7 @@ function copyFonts() {
   fs.copyFileSync(path.join(nm, "@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2"), path.join(dir, "unbounded.woff2"));
   fs.copyFileSync(path.join(nm, "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2"), path.join(dir, "onest.woff2"));
   fs.copyFileSync(path.join(nm, "geist/dist/fonts/geist-mono/GeistMono-Regular.woff2"), path.join(dir, "geist-mono.woff2"));
+  fs.copyFileSync(path.join(ROOT, "public/brand/xplaind-wordmark.png"), path.join(dir, "..", "wordmark.png"));
 }
 
 async function main() {

@@ -1,18 +1,24 @@
-// VID-1: what the stage draws. Every thing has its own entrance (cards rise, arrows draw, vectors grow from the
-// origin, numbers tick into place, code types itself), glides when moved and fades when hidden. Positions are world
-// units (16 x 9 per screen); the camera in Explainer.tsx frames them.
+// VID-1: what the stage draws, on a white ground. Every thing has a bouncy entrance (cards rise, arrows draw,
+// vectors grow from the origin, numbers tick into place, code types itself) with a ripple behind it, then keeps
+// moving a little: things float, arrows carry pulses of data, a plane's point cloud drifts. Moves glide with a small
+// overshoot and a recolour gives a little bump, so the picture is never frozen. Positions are world units
+// (16 x 9 per screen); the camera in Explainer.tsx frames them.
 import type React from "react";
 import { Easing, interpolate, interpolateColors, spring } from "remotion";
 import { FPS, type Key, type Live, type Tone, U } from "./data";
 import { C, FONT, MONO, SANS } from "./theme";
 
-export const TONE: Record<Tone, string> = { sea: C.sea, brass: C.brass, mist: "#E8F2F0", red: "#F2917F", dim: "rgba(232,242,240,0.38)" };
+export const TONE: Record<Tone, string> = { sea: C.teal, brass: C.amber, mist: C.ink, red: C.red, dim: "rgba(15,26,28,0.32)" };
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, #ffffff)`;
 
-const pop = (frame: number, delay = 0) => spring({ frame: frame - delay, fps: FPS, config: { damping: 18, mass: 0.7, stiffness: 140 } });
-const glide = (frame: number) => interpolate(frame, [0, 26], [0, 1], { ...clamp, easing: Easing.bezier(0.33, 0, 0.15, 1) });
+const pop = (frame: number, delay = 0) => spring({ frame: frame - delay, fps: FPS, config: { damping: 11, mass: 0.6, stiffness: 150 } });
+/** A move: a spring with a touch of overshoot. */
+const glide = (frame: number) => spring({ frame, fps: FPS, config: { damping: 14, mass: 0.9, stiffness: 90 } });
+/** A per-thing seed so idle motion is not in step. */
+const seed = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
 
-/** The state of a thing at this frame: its keys blended by an eased glide from the previous one. */
+/** The state of a thing at this frame: its keys blended by a springy glide from the previous one. */
 export function stateAt(t: Live, frame: number): Key {
   let k = t.keys[0];
   for (let i = 1; i < t.keys.length && t.keys[i].f <= frame; i++) {
@@ -31,6 +37,14 @@ export function toneAt(t: Live, frame: number): string {
     color = interpolateColors(frame - t.tones[i].f, [0, 12], [color, TONE[t.tones[i].tone]]);
   }
   return color;
+}
+
+/** A small scale bump when a thing is recoloured or moved, so the eye goes to it. */
+function bump(t: Live, frame: number) {
+  const marks = [...t.tones.slice(1).map((x) => x.f), ...t.keys.slice(1).map((x) => x.f)].filter((f) => f <= frame);
+  if (!marks.length) return 1;
+  const age = frame - Math.max(...marks);
+  return 1 + 0.07 * Math.sin(Math.min(1, age / 14) * Math.PI);
 }
 
 /** Rough size in world units, for laying arrows between things. */
@@ -55,18 +69,35 @@ export function sizeOf(t: Live["def"]): [number, number] {
   }
 }
 
-/** The common wrapper: placed by centre, rises and fades in when born, fades when it dies. */
-function Placed({ k, life, children, rise = true }: { k: Key; life: { born: number; died: number | null; frame: number }; children: React.ReactNode; rise?: boolean }) {
-  const p = pop(life.frame - life.born);
-  const out = life.died === null ? 1 : interpolate(life.frame - life.died, [0, 10], [1, 0], clamp);
+const isBoxy = (t: Live["def"]) => ["card", "node", "chip", "numbers", "title", "code", "label"].includes(t.type);
+
+/** A ring that spreads out behind a thing as it arrives. Drawn under everything else. */
+export function Ripple({ t, frame }: { t: Live; frame: number }) {
+  const age = frame - t.born;
+  if (!isBoxy(t.def) || age < 0 || age > 30) return null;
+  const k = t.keys[0];
+  const p = interpolate(age, [0, 30], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const r = 40 + p * 220;
+  return (
+    <div style={{ position: "absolute", left: k.x * U - r, top: k.y * U - r, width: r * 2, height: r * 2, borderRadius: "50%", border: `3px solid ${TONE[t.tones[0].tone === "mist" ? "sea" : t.tones[0].tone]}`, opacity: (1 - p) * 0.35 }} />
+  );
+}
+
+/** The common wrapper: placed by centre, springs in, floats gently while it stays, fades when it dies. */
+function Placed({ t, k, frame, children, rise = true }: { t: Live; k: Key; frame: number; children: React.ReactNode; rise?: boolean }) {
+  const p = pop(frame - t.born);
+  const out = t.died === null ? 1 : interpolate(frame - t.died, [0, 10], [1, 0], clamp);
+  const s = seed(t.def.id);
+  const fx = Math.sin((frame + s) / 47) * 4;
+  const fy = Math.cos((frame + s * 3) / 39) * 5;
   return (
     <div
       style={{
         position: "absolute",
-        left: k.x * U,
-        top: k.y * U,
-        transform: `translate(-50%, -50%) translateY(${rise ? (1 - p) * 26 : 0}px) scale(${(0.94 + 0.06 * p) * (0.96 + 0.04 * out)})`,
-        opacity: Math.min(p, out),
+        left: k.x * U + fx,
+        top: k.y * U + fy,
+        transform: `translate(-50%, -50%) translateY(${rise ? (1 - p) * 34 : 0}px) scale(${(0.82 + 0.18 * p) * (0.94 + 0.06 * out) * bump(t, frame)})`,
+        opacity: Math.min(1, p * 1.4, out),
       }}
     >
       {children}
@@ -74,30 +105,32 @@ function Placed({ k, life, children, rise = true }: { k: Key; life: { born: numb
   );
 }
 
-function Strike({ t, frame, color }: { t: Live; frame: number; color: string }) {
+function Strike({ t, frame }: { t: Live; frame: number }) {
   if (t.struck === null || frame < t.struck) return null;
   const p = interpolate(frame - t.struck, [0, 9], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-  return <div style={{ position: "absolute", left: -10, top: "52%", height: 5, width: `calc(${p * 100}% + ${p * 20}px)`, background: color, borderRadius: 3 }} />;
+  return <div style={{ position: "absolute", left: -10, top: "52%", height: 5, width: `calc(${p * 100}% + ${p * 20}px)`, background: C.red, borderRadius: 3 }} />;
 }
+
+const HEX = "polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%)";
 
 export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<string, Live> }) {
   if (frame < t.born || (t.died !== null && frame > t.died + 12)) return null;
   const d = t.def;
   const k = stateAt(t, frame);
   const color = toneAt(t, frame);
-  const life = { born: t.born, died: t.died, frame };
   const age = frame - t.born;
+  const out = t.died === null ? 1 : interpolate(frame - t.died, [0, 10], [1, 0], clamp);
   switch (d.type) {
     case "title": {
-      const words = (d.text ?? "").split(" ");
+      const letters = [...(d.text ?? "")];
       return (
-        <Placed k={k} life={life} rise={false}>
-          <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: d.size ?? 84, color, whiteSpace: "nowrap", letterSpacing: "-0.01em", position: "relative" }}>
-            {words.map((w, i) => {
-              const p = pop(age, i * 3);
+        <Placed t={t} k={k} frame={frame} rise={false}>
+          <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: d.size ?? 84, color: d.tone ? color : C.ink, whiteSpace: "pre", letterSpacing: "-0.02em" }}>
+            {letters.map((ch, i) => {
+              const p = pop(age, i * 1.2);
               return (
-                <span key={i} style={{ display: "inline-block", marginRight: "0.28em", transform: `translateY(${(1 - p) * 0.5}em)`, opacity: p }}>
-                  {w}
+                <span key={i} style={{ display: "inline-block", transform: `translateY(${(1 - p) * 0.6}em) rotate(${(1 - p) * 8}deg)`, opacity: Math.min(1, p * 1.5) }}>
+                  {ch}
                 </span>
               );
             })}
@@ -107,31 +140,36 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
     }
     case "label":
       return (
-        <Placed k={k} life={life}>
-          <div style={{ fontFamily: MONO, fontSize: 32, color, whiteSpace: "nowrap", position: "relative", letterSpacing: "0.01em" }}>
-            {d.text}
-            <Strike t={t} frame={frame} color={TONE.red} />
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ fontFamily: MONO, fontSize: 32, color: d.tone ? color : C.soft, whiteSpace: "nowrap", position: "relative" }}>
+            {[...(d.text ?? "")].slice(0, Math.ceil(age * 2.2)).join("")}
+            <Strike t={t} frame={frame} />
           </div>
         </Placed>
       );
     case "card": {
       const [w] = sizeOf(d);
+      // The border draws itself around the card, then stays.
+      const border = interpolate(age, [0, 16], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
       return (
-        <Placed k={k} life={life}>
-          <div style={{ width: w * U, boxSizing: "border-box", padding: "20px 28px", border: `2px solid ${color}`, borderRadius: 6, background: `color-mix(in srgb, ${color} 9%, ${C.ink})`, position: "relative" }}>
-            <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 38, lineHeight: 1.22, color: "#fff" }}>{d.text}</div>
-            {d.sub && <div style={{ fontFamily: MONO, fontSize: 24, color, marginTop: 8, textTransform: "uppercase", letterSpacing: "0.08em" }}>{d.sub}</div>}
-            <Strike t={t} frame={frame} color={TONE.red} />
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ width: w * U, boxSizing: "border-box", padding: "20px 28px", borderRadius: 10, background: d.tone && d.tone !== "mist" ? tint(color, 7) : "#fff", boxShadow: `0 14px 34px rgba(15,26,28,0.09), inset 0 0 0 2px ${interpolateColors(border, [0, 1], ["rgba(15,26,28,0)", d.tone ? color : "rgba(15,26,28,0.22)"])}`, position: "relative" }}>
+            <div style={{ position: "absolute", left: 0, top: 14, bottom: 14, width: 5, borderRadius: 3, background: d.tone ? color : C.teal, transform: `scaleY(${border})` }} />
+            <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 38, lineHeight: 1.22, color: C.ink }}>{d.text}</div>
+            {d.sub && <div style={{ fontFamily: MONO, fontSize: 23, color: d.tone ? color : C.soft, marginTop: 8, textTransform: "uppercase", letterSpacing: "0.08em" }}>{d.sub}</div>}
+            <Strike t={t} frame={frame} />
           </div>
         </Placed>
       );
     }
     case "node": {
       const [w, h] = sizeOf(d);
+      // A slow light sweeps across a node: something is computing.
+      const sweep = ((frame + seed(d.id) * 5) % 90) / 90;
       return (
-        <Placed k={k} life={life}>
-          <div style={{ width: w * U, height: h * U, clipPath: "polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%)", background: color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <div style={{ width: w * U - 6, height: h * U - 6, clipPath: "polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%)", background: `color-mix(in srgb, ${color} 16%, ${C.ink})`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontSize: 32, color: "#fff", whiteSpace: "nowrap" }}>
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ width: w * U, height: h * U, clipPath: HEX, background: color, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: w * U - 6, height: h * U - 6, clipPath: HEX, background: `linear-gradient(100deg, ${tint(color, 8)} ${sweep * 140 - 30}%, ${tint(color, 22)} ${sweep * 140 - 15}%, ${tint(color, 8)} ${sweep * 140}%)`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap" }}>
               {d.text}
             </div>
           </div>
@@ -140,27 +178,27 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
     }
     case "chip":
       return (
-        <Placed k={k} life={life}>
-          <div style={{ fontFamily: MONO, fontSize: 32, color: "#fff", whiteSpace: "nowrap", padding: "12px 24px", borderRadius: 999, border: `2px solid ${color}`, background: `color-mix(in srgb, ${color} 18%, ${C.ink})` }}>{d.text}</div>
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap", padding: "12px 24px", borderRadius: 999, border: `2px solid ${color}`, background: tint(d.tone ? color : C.teal, d.tone ? 12 : 4), boxShadow: "0 8px 22px rgba(15,26,28,0.07)" }}>{d.text}</div>
         </Placed>
       );
     case "numbers": {
       const vals = d.values ?? [];
       return (
-        <Placed k={k} life={life}>
-          <div style={{ fontFamily: MONO, fontSize: 34, color, whiteSpace: "nowrap", display: "flex", gap: 22, alignItems: "center", padding: "14px 24px", border: `2px solid ${color}`, borderRadius: 6, background: `color-mix(in srgb, ${color} 8%, ${C.ink})` }}>
-            <span style={{ opacity: 0.6 }}>[</span>
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ fontFamily: MONO, fontSize: 34, color: d.tone ? color : C.ink, whiteSpace: "nowrap", display: "flex", gap: 22, alignItems: "center", padding: "14px 24px", borderRadius: 10, background: tint(d.tone && d.tone !== "mist" ? color : C.teal, 7), boxShadow: `inset 0 0 0 2px ${tint(color, 40)}` }}>
+            <span style={{ opacity: 0.5 }}>[</span>
             {vals.map((v, i) => {
-              const settle = 10 + i * 4;
+              const settle = 12 + i * 5;
               // Before it settles, a number flickers through values: the vector being computed.
               const shown = age < settle ? (Math.sin((age + i * 7) * 12.9898) * 0.99).toFixed(2) : v.toFixed(2);
               return (
-                <span key={i} style={{ opacity: interpolate(age, [i * 2, i * 2 + 6], [0, 1], clamp), minWidth: 100, textAlign: "right" }}>
+                <span key={i} style={{ opacity: interpolate(age, [i * 2, i * 2 + 6], [0, 1], clamp), minWidth: 100, textAlign: "right", color: age < settle ? C.teal : undefined }}>
                   {shown.replace("-", "−")}
                 </span>
               );
             })}
-            <span style={{ opacity: 0.6 }}>… ]</span>
+            <span style={{ opacity: 0.5 }}>… ]</span>
           </div>
         </Placed>
       );
@@ -169,26 +207,32 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const code = d.code ?? "";
       const typed = code.slice(0, Math.floor(Math.max(0, age - 4) * 1.6));
       return (
-        <Placed k={k} life={life}>
-          <pre style={{ margin: 0, fontFamily: MONO, fontSize: 30, lineHeight: 1.5, color: "#E8F2F0", padding: "26px 32px", background: "rgba(0,0,0,0.35)", border: `2px solid ${C.line}`, borderRadius: 6, minWidth: 640 }}>
-            {typed}
-            <span style={{ opacity: Math.floor(age / 15) % 2 ? 0 : 1, color: C.sea }}>▍</span>
-          </pre>
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ background: "#F3F6F6", borderRadius: 12, boxShadow: `inset 0 0 0 2px ${C.line}`, minWidth: 640, overflow: "hidden" }}>
+            <div style={{ display: "flex", gap: 9, padding: "14px 20px", borderBottom: `2px solid ${C.line}` }}>
+              {[C.red, C.amber, C.teal].map((c) => <div key={c} style={{ width: 13, height: 13, borderRadius: 7, background: c, opacity: 0.7 }} />)}
+            </div>
+            <pre style={{ margin: 0, fontFamily: MONO, fontSize: 30, lineHeight: 1.5, color: C.ink, padding: "20px 30px 26px" }}>
+              {typed}
+              <span style={{ opacity: Math.floor(age / 15) % 2 ? 0 : 1, color: C.teal }}>▍</span>
+            </pre>
+          </div>
         </Placed>
       );
     }
     case "bar": {
       const w = (d.w ?? 10) * U;
       const v = k.value ?? 0;
+      const shine = ((frame + seed(d.id)) % 75) / 75;
       return (
-        <Placed k={k} life={life}>
-          <div style={{ width: w, position: "relative" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontFamily: SANS, fontSize: 32, color: "#fff", marginBottom: 10 }}>
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ width: w }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontFamily: SANS, fontSize: 32, color: C.ink, marginBottom: 10 }}>
               <span>{d.label}</span>
               <span style={{ fontFamily: MONO, color }}>{v.toFixed(2)}</span>
             </div>
-            <div style={{ height: 22, background: "rgba(255,255,255,0.08)", borderRadius: 3 }}>
-              <div style={{ height: "100%", width: `${v * 100}%`, background: color, borderRadius: 3 }} />
+            <div style={{ height: 22, background: "rgba(15,26,28,0.07)", borderRadius: 11, overflow: "hidden" }}>
+              <div style={{ height: "100%", width: `${v * 100}%`, background: `linear-gradient(90deg, ${color} ${shine * 120 - 20}%, ${tint(color, 55)} ${shine * 120 - 8}%, ${color} ${shine * 120 + 4}%)`, borderRadius: 11 }} />
             </div>
           </div>
         </Placed>
@@ -200,20 +244,20 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const hi = d.max ?? 1;
       const pos = (v: number) => ((v - lo) / (hi - lo)) * w;
       const [b0, b1] = d.band ?? [lo, hi];
-      const sweep = interpolate(age, [8, 30], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+      const sweep = interpolate(age, [8, 30], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.6)) });
       const ticks = [lo, (lo + hi) / 2, hi];
       return (
-        <Placed k={k} life={life}>
+        <Placed t={t} k={k} frame={frame}>
           <div style={{ width: w, height: 110, position: "relative" }}>
-            <div style={{ position: "absolute", left: 0, right: 0, top: 30, height: 3, background: "rgba(255,255,255,0.4)" }} />
-            <div style={{ position: "absolute", left: pos(b0), top: 18, height: 27, width: (pos(b1) - pos(b0)) * sweep, background: C.sea, opacity: 0.85, borderRadius: 3 }} />
+            <div style={{ position: "absolute", left: 0, right: 0, top: 30, height: 3, background: "rgba(15,26,28,0.3)" }} />
+            <div style={{ position: "absolute", left: pos(b0), top: 18, height: 27, width: Math.max(0, (pos(b1) - pos(b0)) * sweep), background: C.teal, opacity: 0.85, borderRadius: 6 }} />
             {ticks.map((v) => (
-              <div key={v} style={{ position: "absolute", left: pos(v), top: 22, height: 19, width: 3, background: "rgba(255,255,255,0.6)" }}>
-                <div style={{ position: "absolute", top: 26, left: 0, transform: "translateX(-50%)", fontFamily: MONO, fontSize: 26, color: TONE.dim }}>{String(v).replace("-", "−")}</div>
+              <div key={v} style={{ position: "absolute", left: pos(v), top: 22, height: 19, width: 3, background: "rgba(15,26,28,0.45)" }}>
+                <div style={{ position: "absolute", top: 26, left: 0, transform: "translateX(-50%)", fontFamily: MONO, fontSize: 26, color: C.soft }}>{String(v).replace("-", "−")}</div>
               </div>
             ))}
             {d.label && (
-              <div style={{ position: "absolute", left: (pos(b0) + pos(b1)) / 2, top: -26, transform: "translateX(-50%)", fontFamily: MONO, fontSize: 26, color: C.sea, whiteSpace: "nowrap", opacity: sweep }}>{d.label}</div>
+              <div style={{ position: "absolute", left: (pos(b0) + pos(b1)) / 2, top: -26, transform: "translateX(-50%)", fontFamily: MONO, fontSize: 26, color: C.teal, whiteSpace: "nowrap", opacity: Math.min(1, sweep) }}>{d.label}</div>
             )}
           </div>
         </Placed>
@@ -223,18 +267,26 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const w = (d.w ?? 6) * U;
       const h = (d.h ?? 4) * U;
       const p = interpolate(age, [0, 22], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-      const out = t.died === null ? 1 : interpolate(frame - t.died, [0, 10], [1, 0], clamp);
+      const s = seed(d.id);
+      // A faint drifting point cloud: the space every sentence lives in.
+      const cloud = Array.from({ length: 46 }, (_, i) => {
+        const r = (n: number) => (((s + i * 131) * (n * 7919 + 1)) % 1000) / 1000;
+        return { x: r(1) * w + Math.sin((frame + i * 17) / (40 + r(3) * 30)) * 10, y: r(2) * h + Math.cos((frame + i * 11) / (45 + r(4) * 30)) * 10, o: 0.12 + r(5) * 0.2, d: i * 0.7 };
+      });
       return (
         <svg style={{ position: "absolute", left: k.x * U - w / 2, top: k.y * U - h / 2, overflow: "visible", opacity: out }} width={w} height={h}>
           {Array.from({ length: Math.floor(w / 60) + 1 }, (_, i) => (
-            <line key={`v${i}`} x1={i * 60 + ((w / 2) % 60)} x2={i * 60 + ((w / 2) % 60)} y1={0} y2={h} stroke="rgba(127,209,199,0.08)" strokeWidth={1} opacity={p} />
+            <line key={`v${i}`} x1={i * 60 + ((w / 2) % 60)} x2={i * 60 + ((w / 2) % 60)} y1={0} y2={h} stroke="rgba(15,26,28,0.05)" strokeWidth={1.5} opacity={p} />
           ))}
           {Array.from({ length: Math.floor(h / 60) + 1 }, (_, i) => (
-            <line key={`h${i}`} y1={i * 60 + ((h / 2) % 60)} y2={i * 60 + ((h / 2) % 60)} x1={0} x2={w} stroke="rgba(127,209,199,0.08)" strokeWidth={1} opacity={p} />
+            <line key={`h${i}`} y1={i * 60 + ((h / 2) % 60)} y2={i * 60 + ((h / 2) % 60)} x1={0} x2={w} stroke="rgba(15,26,28,0.05)" strokeWidth={1.5} opacity={p} />
           ))}
-          <line x1={w / 2 - (w / 2) * p} x2={w / 2 + (w / 2) * p} y1={h / 2} y2={h / 2} stroke="rgba(232,242,240,0.45)" strokeWidth={2.5} />
-          <line y1={h / 2 - (h / 2) * p} y2={h / 2 + (h / 2) * p} x1={w / 2} x2={w / 2} stroke="rgba(232,242,240,0.45)" strokeWidth={2.5} />
-          <circle cx={w / 2} cy={h / 2} r={6} fill="#E8F2F0" opacity={p} />
+          {cloud.map((c, i) => (
+            <circle key={i} cx={c.x} cy={c.y} r={4.5} fill={C.teal} opacity={c.o * interpolate(age, [8 + c.d, 20 + c.d], [0, 1], clamp)} />
+          ))}
+          <line x1={w / 2 - (w / 2) * p} x2={w / 2 + (w / 2) * p} y1={h / 2} y2={h / 2} stroke="rgba(15,26,28,0.45)" strokeWidth={2.5} />
+          <line y1={h / 2 - (h / 2) * p} y2={h / 2 + (h / 2) * p} x1={w / 2} x2={w / 2} stroke="rgba(15,26,28,0.45)" strokeWidth={2.5} />
+          <circle cx={w / 2} cy={h / 2} r={7} fill={C.ink} opacity={p} />
         </svg>
       );
     }
@@ -242,23 +294,29 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const ax = all.get(d.on ?? "");
       if (!ax) return null;
       const o = stateAt(ax, frame);
-      const grow = interpolate(age, [0, 20], [0, 1], { ...clamp, easing: Easing.bezier(0.2, 0.9, 0.3, 1) });
-      const out = t.died === null ? 1 : interpolate(frame - t.died, [0, 10], [1, 0], clamp);
-      const a = ((k.angle ?? 0) * Math.PI) / 180;
+      const grow = interpolate(age, [0, 22], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.8)) });
+      // A vector sways a hair, as if alive.
+      const a = (((k.angle ?? 0) + Math.sin((frame + seed(d.id)) / 33) * 1.2) * Math.PI) / 180;
       const len = (k.length ?? 1) * U * grow;
       const [x0, y0] = [o.x * U, o.y * U];
       const [x1, y1] = [x0 + Math.cos(a) * len, y0 - Math.sin(a) * len];
-      const head = 22;
+      const head = 24;
       const hx = (s: number) => x1 - Math.cos(a + s) * head;
       const hy = (s: number) => y1 + Math.sin(a + s) * head;
+      const glow = 0.5 + 0.5 * Math.sin((frame + seed(d.id)) / 9);
       return (
         <>
           <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>
-            <line x1={x0} y1={y0} x2={x1} y2={y1} stroke={color} strokeWidth={6} strokeLinecap="round" />
-            {grow > 0.05 && <polygon points={`${x1},${y1} ${hx(0.42)},${hy(0.42)} ${hx(-0.42)},${hy(-0.42)}`} fill={color} />}
+            <line x1={x0} y1={y0} x2={x1} y2={y1} stroke={color} strokeWidth={7} strokeLinecap="round" />
+            {grow > 0.05 && (
+              <>
+                <circle cx={x1} cy={y1} r={16 + glow * 8} fill={color} opacity={0.12} />
+                <polygon points={`${x1},${y1} ${hx(0.42)},${hy(0.42)} ${hx(-0.42)},${hy(-0.42)}`} fill={color} />
+              </>
+            )}
           </svg>
           {d.label && (
-            <div style={{ position: "absolute", left: x1 + Math.cos(a) * 26, top: y1 - Math.sin(a) * 26, transform: `translate(${Math.cos(a) >= 0 ? "0" : "-100%"}, -50%)`, fontFamily: MONO, fontSize: 30, color, whiteSpace: "nowrap", opacity: interpolate(age, [12, 20], [0, 1], clamp) * out }}>
+            <div style={{ position: "absolute", left: x1 + Math.cos(a) * 30, top: y1 - Math.sin(a) * 30, transform: `translate(${Math.cos(a) >= 0 ? "0" : "-100%"}, -50%)`, fontFamily: MONO, fontSize: 30, color, whiteSpace: "nowrap", opacity: interpolate(age, [12, 20], [0, 1], clamp) * out, background: "rgba(255,255,255,0.85)", padding: "2px 8px" }}>
               {d.label}
             </div>
           )}
@@ -278,11 +336,12 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const mid = (a0 + (Number(d.to) * Math.PI) / 180) / 2;
       return (
         <>
-          <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }} width={1} height={1}>
-            <path d={`M ${pt(a0)} A ${r} ${r} 0 0 0 ${pt(a1)}`} fill="none" stroke={C.brass} strokeWidth={4} />
+          <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>
+            <path d={`M ${cx},${cy} L ${pt(a0)} A ${r} ${r} 0 0 0 ${pt(a1)} Z`} fill={C.amber} opacity={0.12} />
+            <path d={`M ${pt(a0)} A ${r} ${r} 0 0 0 ${pt(a1)}`} fill="none" stroke={C.amber} strokeWidth={4} />
           </svg>
           {d.label && (
-            <div style={{ position: "absolute", left: cx + Math.cos(mid) * (r + 30), top: cy - Math.sin(mid) * (r + 30), transform: "translate(0, -50%)", fontFamily: MONO, fontSize: 28, color: C.brass, opacity: p }}>{d.label}</div>
+            <div style={{ position: "absolute", left: cx + Math.cos(mid) * (r + 34), top: cy - Math.sin(mid) * (r + 34), transform: "translate(0, -50%)", fontFamily: MONO, fontSize: 28, color: C.amber, opacity: p * out, background: "rgba(255,255,255,0.85)", padding: "2px 8px" }}>{d.label}</div>
           )}
         </>
       );
@@ -304,26 +363,30 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const dy = pb.y - pa.y;
       const [x0, y0] = edge(pa, sa, dx, dy, 0.18);
       const [x1, y1] = edge(pb, sb, -dx, -dy, 0.18);
-      const len = Math.hypot(x1 - x0, y1 - y0);
       const draw = interpolate(age, [0, 16], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-      const out = t.died === null ? 1 : interpolate(frame - t.died, [0, 10], [1, 0], clamp);
       const ang = Math.atan2(y1 - y0, x1 - x0);
       const ex = x0 + (x1 - x0) * draw;
       const ey = y0 + (y1 - y0) * draw;
       const head = 18;
+      // Once drawn, pulses of data run along the arrow.
+      const pulses = draw < 1 ? [] : [0, 0.5].map((off) => ((frame - t.born) / 45 + off) % 1);
       return (
         <>
           <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>
-            <line x1={x0} y1={y0} x2={ex} y2={ey} stroke={color} strokeWidth={4} strokeDasharray={d.dashed ? "14 12" : undefined} strokeLinecap="round" />
+            <line x1={x0} y1={y0} x2={ex} y2={ey} stroke={color === C.ink ? "rgba(15,26,28,0.5)" : color} strokeWidth={4} strokeDasharray={d.dashed ? "14 12" : undefined} strokeDashoffset={d.dashed ? -frame * 1.2 : 0} strokeLinecap="round" />
             {draw > 0.9 && (
               <polygon
                 points={`${x1},${y1} ${x1 - Math.cos(ang - 0.45) * head},${y1 - Math.sin(ang - 0.45) * head} ${x1 - Math.cos(ang + 0.45) * head},${y1 - Math.sin(ang + 0.45) * head}`}
-                fill={color}
+                fill={color === C.ink ? "rgba(15,26,28,0.5)" : color}
               />
             )}
+            {!d.dashed &&
+              pulses.map((q, i) => (
+                <circle key={i} cx={x0 + (x1 - x0) * q} cy={y0 + (y1 - y0) * q} r={7} fill={color === C.ink ? C.teal : color} opacity={Math.sin(q * Math.PI)} />
+              ))}
           </svg>
-          {d.label && len > 0 && (
-            <div style={{ position: "absolute", left: (x0 + x1) / 2, top: (y0 + y1) / 2 - 34, transform: "translate(-50%, -50%)", fontFamily: MONO, fontSize: 26, color, whiteSpace: "nowrap", opacity: interpolate(age, [10, 18], [0, 1], clamp) * out, background: C.ink, padding: "2px 10px" }}>
+          {d.label && (
+            <div style={{ position: "absolute", left: (x0 + x1) / 2, top: (y0 + y1) / 2 - 34, transform: "translate(-50%, -50%)", fontFamily: MONO, fontSize: 26, color, whiteSpace: "nowrap", opacity: interpolate(age, [10, 18], [0, 1], clamp) * out, background: "#fff", padding: "2px 10px" }}>
               {d.label}
             </div>
           )}
