@@ -125,12 +125,14 @@ The store can be a library such as FAISS inside your program, a database extensi
 
 ```flow
 title: Index, once
+takeaway: Every chunk is embedded once with one model and stored in an index with its metadata.
 Chunks 1 to N -[embed with model A]-> Vectors | 768 numbers each
 Vectors -> Index | HNSW graph, with metadata: product, page, embed_model
 ```
 
 ```flow
 title: Query, each question
+takeaway: Each question is embedded with the same model, searched with filters, then reranked down to five chunks.
 "Fridge cools but frost builds on the back wall" -[embed with model A]-> Query vector
 Query vector -> Nearest neighbours | filtered by product model
 Nearest neighbours -[top 30]-> Rerank -[top 5]-> Prompt
@@ -237,6 +239,18 @@ Filter **inside** the query on product, dates and access groups, so only eligibl
 
 In pgvector the filter is applied after the index scan by default, so a filter matching 2% of rows leaves few of the 40 candidates. On a scratch pgvector 0.6.0 database, such a filter with `LIMIT 20` returned 1 row at the default `ef_search`, 3 at 100 and 7 at 400: raising `ef_search` alone does not fix it. From version 0.8.0, iterative index scans (`SET hnsw.iterative_scan = relaxed_order`) keep scanning until enough rows pass or `hnsw.max_scan_tuples` (20,000 by default) is reached. For a field with few distinct values, a partial index per value also works; for many, partition the table.
 
+```beforeafter
+title: A strict filter on a pgvector HNSW scan
+before: Filter after the index scan
+- the default in pgvector
+- a filter matching 2% of rows leaves few of the 40 candidates
+- LIMIT 20 returned 1 row at the default ef_search
+after: Iterative index scans, from 0.8.0
+- SET hnsw.iterative_scan = relaxed_order
+- keeps scanning until enough rows pass
+takeaway: Raising ef_search alone does not fix a strict filter; let the scan continue until enough rows pass.
+```
+
 ### Near-duplicate chunks
 
 The same safety page may appear in 500 manuals, and five copies can fill the whole top 5. Remove exact copies by a hash of the cleaned text, and near copies by similarity to chunks already kept:
@@ -335,6 +349,16 @@ print("new questions, mixed index:", recall_at_5(q_new, mixed))
 ```
 
 It prints 1.0, 1.0, 0.01 and 0.505: the mixed index finds the re-embedded half and almost nothing else, and nothing raises an error.
+
+```stat
+title: Recall at 5 on a half re-embedded index
+value: 0.505
+label: new questions on the mixed index
+Old questions, old index | 1.0
+New questions, new index | 1.0
+New questions, old index | 0.01
+takeaway: A mixed index finds only the re-embedded half, and no error tells you.
+```
 
 ## A worked example
 

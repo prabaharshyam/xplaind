@@ -177,8 +177,9 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     else if (EXPLAINER_SECTIONS.map((h) => headings.indexOf(h)).some((at, i, all) => i > 0 && at < all[i - 1])) {
       error(file, `explainer sections must come in the order ${EXPLAINER_SECTIONS.join(", ")}`);
     }
-    // DG-1: the newer diagram blocks are drawings, not prose, so they do not count towards a lesson's length.
-    const words = wordCount(s.body.replace(/^```(compare|layers|stat|beforeafter|cycle)[^\S\n]*\n[\s\S]*?^```/gm, ""));
+    // DG-1: the newer diagram blocks are drawings, not prose, so they do not count towards a lesson's length,
+    // and neither does a flowchart's takeaway line.
+    const words = wordCount(s.body.replace(/^```(compare|layers|stat|beforeafter|cycle)[^\S\n]*\n[\s\S]*?^```/gm, "").replace(/^takeaway:.*$/gm, ""));
     if (s.format === "explainer") {
       if (words < EXPLAINER_MIN_WORDS || words > EXPLAINER_MAX_WORDS) {
         error(file, `an explainer is ${EXPLAINER_MIN_WORDS} to ${EXPLAINER_MAX_WORDS} words; this one is ${words}`);

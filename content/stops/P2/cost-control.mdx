@@ -115,6 +115,7 @@ Every call to a hosted model is billed by the **token**, a word or piece of a wo
 
 ```flow
 title: Where the money goes in one request
+takeaway: Input is the bigger token count, but output and thinking cost more per token.
 dir: LR
 System prompt and tools | same on every call, so cacheable -> Input bill
 History and retrieved text | grows with every turn -> Input bill
@@ -181,6 +182,15 @@ Work that can wait, such as nightly summaries, bulk tagging, eval runs and backf
 ### Agents: the history grows every step
 
 An agent sends the whole conversation on every step, so input grows with each step. Suppose a 4,000-token prefix and 1,500 new tokens per step. Eight steps send 4,000 × 8 + 1,500 × (0 + 1 + … + 7) = 32,000 + 42,000 = 74,000 input tokens, for what feels like one task. Cache the fixed prefix and the earlier history, load only the tools the task needs, set a step limit, and summarise or clear old tool results in long runs. The lesson on agent budgets and kill switches covers limits.
+
+```stat
+title: Input tokens for one agent task
+value: 74,000 tokens
+label: eight steps, a 4,000-token prefix and 1,500 new tokens per step
+Prefix resent 8 times | 32,000
+History that keeps growing | 42,000
+takeaway: An agent resends its whole history on every step, so cache the prefix and set a step limit.
+```
 
 ### Indian languages and self-hosting
 
@@ -251,6 +261,19 @@ Total: ₹6.26 lakh.
 - **Summaries move to the batch API.** Same tokens at half price: ₹0.47 each, ₹1.41 lakh a month. They are ready long before 10 am.
 - **Classification moves to Haiku 5.5 at low effort.** Lowering effort alone on Opus 5.5 removes the thinking (600 × $4 + 10 × $20 = $0.0026, ₹0.24 each, 41% less). The small model at low effort costs (600 × $0.10 + 10 × $0.50) ÷ 10 lakh = $0.000065, ₹0.0061 each, about ₹1,800 a month. On 400 labelled tickets, accuracy goes from 94% to 93%, and the team accepts it.
 - **Chat keeps Opus 5.5.** The system prompt is trimmed from 5,000 to 3,000 tokens and cached. Busy daytime traffic gives a 90% hit rate, so on average 2,700 tokens are cache reads at $0.20 per million and 300 are writes at $5 per million. The prompt asks for replies under about 150 words, which brings visible output from 450 to 200 tokens. Thinking stays at 300. `max_tokens` is set to 1,200, not 200, so the thinking never truncates a reply. Per reply: 1,000 × $4 + 2,700 × $0.20 + 300 × $5 + 500 × $20 = $0.01604, which is ₹1.51, so ₹0.90 lakh a month.
+
+```beforeafter
+title: Trimming one live chat reply
+before: Long prompt, long reply
+- 5,000-token system prompt and tools, uncached
+- 450 visible output tokens
+- 300 thinking tokens
+after: Shorter cached prompt, shorter reply
+- 3,000-token prompt, cached with a 90% hit rate
+- replies under about 150 words, 200 visible tokens
+- thinking stays at 300, max_tokens set to 1,200
+takeaway: Cache the fixed prompt and ask for shorter replies, but leave room in max_tokens for thinking.
+```
 - **Limits.** A daily cap per support agent, a step limit on the chat's tool use, a spending alert at 80% of budget and a hard monthly limit in the provider console.
 
 | Feature | Before | After | Lever | Quality check |

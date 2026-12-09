@@ -92,6 +92,7 @@ Your program sends an **HTTP request** to a URL. The service replies with:
 
 ```flow
 title: One API call, start to finish
+takeaway: Check the status first: 2xx gives data, 429 or 5xx means wait and retry, and any other 4xx means fix the request.
 dir: LR
 Your code | session.get(url, params, timeout) -[GET, key in X-API-Key header]-> API server
 API server -[status code and JSON body]-> Check the status
@@ -224,6 +225,15 @@ Some failures fix themselves a few seconds later: timeouts, dropped connections,
 
 **Retry GETs freely, but think before retrying a POST.** A GET only reads, so repeating it is harmless. A POST often *creates* something: a payment, an order, a message. If the first attempt reached the server but the reply was lost on the way back, a blind retry creates it twice. Payment APIs such as Stripe solve this with an **idempotency key**: a unique id you make once and send in a header with every retry of the same request, so the server knows it is a repeat.
 
+```compare
+title: Retrying GET vs POST
+columns: | GET | POST
+What it does | only reads | often creates something: a payment, an order, a message
+If the reply is lost and you retry | harmless | can create it twice
+Safe retry | retry freely | only with an idempotency key
+takeaway: Retry reads freely, but retry a POST only when the server can tell it is a repeat.
+```
+
 ```python
 import uuid
 
@@ -240,6 +250,16 @@ A list endpoint rarely returns everything at once. It returns one **page** at a 
 The quiet failure is reading page 1 only. The code runs, shows 100 results and looks right. If a count comes out as a round number like 100 or 1000, suspect pagination first.
 
 Do not trust the total for your loop condition. OpenAQ's `found` can be a string such as `">1000"` for large sets, which breaks arithmetic. Instead, stop when a page comes back shorter than `limit` or empty, and cap the number of pages as a safety net (see `get_all` below).
+
+```cycle
+title: Reading every page
+Ask for a page | send page and limit
+Keep the rows | add this page's results
+Short or empty page? | if yes, stop
+Next page | stop at a page cap as a safety net
+center: get_all
+takeaway: Keep asking for pages until one comes back short or empty, with a cap as a safety net.
+```
 
 ### Limits and cost
 

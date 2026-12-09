@@ -149,6 +149,7 @@ A request that uses all three looks like this:
 
 ```flow
 title: One request, three layers
+takeaway: Your own cache can skip the model; on a miss, the provider reuses the cached prefix and the reply streams to the screen.
 Question arrives -> In my response cache?
 In my response cache? -[hit, same scope]-> Return stored answer | no model call
 In my response cache? -[miss]-> Call the model -> Provider reads cached prefix | instructions and documents
@@ -174,6 +175,16 @@ The cache matches an **exact prefix**: the request must start with the same byte
 5. the latest question and conversation turns.
 
 Never put a timestamp, a request id or the user's name at the top. If the model needs today's date, put it near the end.
+
+```layers
+title: Order the prompt, most stable first
+Tool definitions | in a fixed order
+System instructions
+Long reference documents | the contract, the policy, the codebase
+Per-user or per-session data
+Latest question | and conversation turns
+takeaway: One changed character breaks the cache for everything after it, so put stable content first.
+```
 
 **The numbers that decide whether it pays.** With Claude's API, as of November 2026 (checked on 28 November 2026; see the pricing page linked below):
 
@@ -229,6 +240,16 @@ ask("Do you refund shipping charges?")           # later calls read it
 A response cache is a key-value store, such as a dictionary or Redis. The key must contain **everything that changes the answer**: the normalised question, the document or data version, the prompt version, the model, and the **scope**, meaning who is allowed to see the answer.
 
 Scope is the part teams forget, and forgetting it leaks data. Suppose the key is only the question. Asha asks "Where is my order?" and the answer, with her address, is stored. Ravi asks the same words and gets Asha's answer from the cache, in milliseconds, with no error in any log. The provider's prompt cache cannot cause this, because the model writes a new answer each time. Your response cache can, because it returns stored text.
+
+```compare
+title: Prompt caching vs response caching
+columns: | Prompt caching | Response caching
+Where it happens | at the model provider | in your own app
+What is stored | the processed start of your prompt | finished answers
+Model call | still made, writes a fresh answer | none on a hit
+Can show one user another user's answer | no | yes, if the key has no scope
+takeaway: Only your response cache returns stored text, so only it needs a scope in every key.
+```
 
 Use three scopes. **Public**: the same for everyone, such as product FAQs and fixed help text. **Tenant**: the same within one company, such as a law firm's own standard NDA, but never shown to another firm. **User**: personal or permission-dependent; key it by user id, or do not cache it at all. Make the scope a required argument so nobody can forget it:
 

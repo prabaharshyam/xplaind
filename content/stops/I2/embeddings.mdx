@@ -121,6 +121,7 @@ That is the trick behind semantic search. "How do I get my money back?" and "ref
 You will use embeddings for search, RAG, finding duplicate tickets, grouping customer feedback by theme and recommending similar items.
 
 ```flow
+takeaway: Texts with similar meaning get vectors that sit close together, even when they share no words.
 dir: LR
 "How do I get my money back?" -[embedding model]-> 0.12, -0.40, 0.88 ...
 "Refund policy" -[embedding model]-> 0.10, -0.37, 0.91 ...
@@ -222,9 +223,20 @@ An embedding model is a **bi-encoder**: it reads the query and each document sep
 
 A **cross-encoder reranker** reads the query and one document together and outputs a relevance score. It is usually more accurate, but it must run once per pair at query time, so it is too slow for a whole collection. The standard pattern uses both: embeddings fetch, for example, the top 40, and the reranker reorders them before you keep the top 5.
 
+```compare
+title: Bi-encoder vs cross-encoder
+columns: | Bi-encoder (embedding model) | Cross-encoder reranker
+How it reads | the query and each document separately | the query and one document together
+When documents are processed | once, in advance | once per pair, at query time
+Strength | fast over a whole collection | usually more accurate
+Weak spot | misses fine points such as "not allowed" | too slow for a whole collection
+takeaway: Use the fast bi-encoder to fetch candidates and the slower, sharper cross-encoder to reorder them.
+```
+
 ```flow
 dir: LR
 title: Two-stage retrieval
+takeaway: Embeddings fetch a short list fast, then a reranker reorders it before you keep the top few.
 Query -[bi-encoder: embed once]-> Vector search over all chunks
 Vector search over all chunks -[top 40]-> Cross-encoder reranker
 Cross-encoder reranker -[top 5]-> Answer or results page
@@ -235,6 +247,16 @@ The Hybrid search, reranking and filters lesson shows how to build this.
 ### Size, storage and cost
 
 Storage is vectors × dimensions × bytes per number. A million 768-dimension vectors take about 3 GB as 32-bit floats (1,000,000 × 768 × 4 bytes). Storing them as 16-bit numbers halves that, usually with little loss. 8-bit or binary quantisation shrinks it further at some cost in quality. Some newer models are trained so you can keep only the first part of each vector (for example 256 of 1,024 numbers) and still search well. Test any shrinking on your own golden queries.
+
+```stat
+title: Storage for a million vectors
+value: about 3 GB
+label: as 32-bit floats
+Vectors | 1,000,000
+Dimensions | 768
+Bytes per number | 4
+takeaway: Storage is vectors times dimensions times bytes per number; 16-bit numbers halve it.
+```
 
 Cost and time scale with the total tokens you embed. Before a big job, time the model on 1,000 of your real texts and multiply up; for a hosted API, multiply the total tokens by the provider's current price. Encode in batches rather than one text at a time, and remember that every model switch means paying for the whole collection again.
 

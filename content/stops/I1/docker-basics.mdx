@@ -77,6 +77,7 @@ Three words to keep apart:
 Containers are not virtual machines. A virtual machine carries a whole guest operating system. Containers share the host's Linux kernel, which makes them light and fast but less isolated.
 
 ```flow
+takeaway: One built image ships to the server and runs as containers.
 dir: LR
 Dockerfile -[docker build]-> Image | tagged claims-api:1.4.0
 Image -[docker push or docker save]-> Registry or tar file | Docker Hub, GHCR, the client's own registry
@@ -113,6 +114,18 @@ CMD [".venv/bin/uvicorn", "app.main:app", "--app-dir", "src", "--host", "0.0.0.0
 
 Edit a file in `src`, rebuild, and only the last three steps run: seconds instead of minutes. Put `COPY . .` before the install instead, and every code change reinstalls everything.
 
+```beforeafter
+title: Ordering a Dockerfile for the layer cache
+before: Code copied first
+- COPY . . comes before the install
+- every code change reinstalls everything
+after: Dependencies first, code last
+- copy the dependency files, install, then copy src
+- a code edit reruns only the last three steps
+- rebuilds take seconds instead of minutes
+takeaway: Put what rarely changes at the top and your code at the bottom, so the install step stays cached.
+```
+
 Note `--host 0.0.0.0`: a server listening on `127.0.0.1` inside a container cannot be reached from outside it.
 
 ### Build, run and look inside
@@ -137,6 +150,15 @@ Minimal images such as Alpine lack `bash`; `sh` works everywhere. And `docker co
 A container's own filesystem is thrown away when the container is removed, and every deploy removes and recreates containers. Data that must survive, such as a database's files or a downloaded model cache, goes in a **volume**: storage that Docker keeps outside any single container.
 
 A **named volume** (`pgdata:/var/lib/postgresql/data`) is managed by Docker; use it for databases. A **bind mount** (`./src:/app/src`) maps a folder on your machine into the container; use it in development so the container sees your edits.
+
+```compare
+title: Named volume vs bind mount
+columns: | Named volume | Bind mount
+Example | pgdata:/var/lib/postgresql/data | ./src:/app/src
+Managed by | Docker | a folder on your machine
+Use it for | databases | development, so the container sees your edits
+takeaway: Use a named volume for data that must survive deploys, and a bind mount to see your edits in development.
+```
 
 ### Compose and networking
 

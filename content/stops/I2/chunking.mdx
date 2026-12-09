@@ -116,12 +116,14 @@ Before documents can be searched for RAG, they are split into **chunks**: passag
 
 ```flow
 title: Fixed cuts every 300 tokens: the table is cut in half, topics mixed
+takeaway: Fixed cuts ignore meaning, so one table is split across two chunks and unrelated topics share a chunk.
 HR policy -> Chunk 1 | leave policy ... the earned leave table, first rows
 HR policy -> Chunk 2 | the rest of the table ... notice period ... probation
 ```
 
 ```flow
 title: Structure-aware chunks: headings, then paragraphs, under the embedder's limit
+takeaway: Cutting at headings gives each chunk one topic and keeps the leave table whole.
 HR policy, by headings -> Leave > Earned leave | the full table
 HR policy, by headings -> Leave > Sick leave
 HR policy, by headings -> Exit > Notice period
@@ -149,6 +151,15 @@ So the first decision is not "what size feels right" but "what is my embedder's 
 
 As a rule of thumb to test, not a law: smaller chunks of about 100 to 250 tokens suit precise lookups such as FAQs and fit even 256-token embedders. Chunks of 300 to 800 tokens suit questions that need explanation, but only with an embedder whose limit is 512 tokens or more.
 
+```compare
+title: Chunks that are too large or too small
+columns: | Very large chunks | Very small chunks
+The embedding | averages many ideas, so it matches no single question well | loses the context needed to understand it
+In the prompt | unrelated text that costs tokens and distracts the model | "This limit is 45 days", without saying which limit
+Result | weaker retrieval and costly prompts | wrong or vague answers
+takeaway: Pick a size that keeps one idea with its context, and test it rather than trust a rule of thumb.
+```
+
 ### Split along structure
 
 Cutting every N characters or tokens ignores meaning. Split on structure instead:
@@ -160,6 +171,17 @@ Cutting every N characters or tokens ignores meaning. Split on structure instead
 **Overlap.** When a long paragraph or section must be cut in the middle, repeat about 10 to 20% of it at the cut, so a sentence split at the boundary still appears whole in one chunk. When chunks already end at headings or paragraph ends, overlap adds little except duplicate text.
 
 **Add context.** Prepend the document title and section path to the text you embed, so "This limit is 45 days" becomes "Leave Policy > Earned leave: This limit is 45 days".
+
+```beforeafter
+title: Adding the section path to a chunk
+before: The bare chunk
+- "This limit is 45 days"
+- retrieved without saying which limit
+after: Title and section path in front
+- "Leave Policy > Earned leave: This limit is 45 days"
+- the path also counts towards the embedder's limit
+takeaway: Prepend the title and section path so every chunk says what it is about.
+```
 
 **Semantic chunking.** Instead of following headings, this method embeds each sentence and starts a new chunk where the similarity between neighbouring sentences drops. It helps text with no structure, such as transcripts. It costs an embedding call per sentence at ingestion. A study in Findings of NAACL 2025 (Qu, Tu and Bao, "Is Semantic Chunking Worth the Computational Cost?") found its gains were not consistent enough to justify that cost. Treat it as one more option to test against structure-based splitting, not an upgrade.
 

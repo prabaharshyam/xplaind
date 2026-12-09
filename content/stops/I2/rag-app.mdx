@@ -129,12 +129,14 @@ Companies choose it because it needs no model training and stays current: when a
 
 ```flow
 title: Ingestion: once, then on updates
+takeaway: Documents are cleaned, chunked under the embedder's limit, embedded and indexed with their metadata.
 PDFs -> Extract text, OCR scans -> Chunk by heading | under the embedding model's token limit
 Chunk by heading -> Embed -> Index | text, vector, doc, page, section, dates, access group
 ```
 
 ```flow
 title: Query time
+takeaway: Each question is rewritten, searched two ways, and answered only from the top passages, with citations.
 Chat message -> Rewrite as standalone question -> Hybrid search | vectors + keywords, top 20 each
 Hybrid search -[fuse, keep top 5]-> Prompt | rules + passages in a data block + question
 Prompt -> Model -> Streamed answer with citations | or I could not find this
@@ -289,6 +291,14 @@ These are starting points. Set the real targets with the client from the cost of
 
 **Debugging a wrong answer.** Look at the retrieved passages first. If the right passage is missing, the problem is ingestion or retrieval: parsing, chunking, the token limit, filters or search. If it is present and the answer is still wrong, the problem is the prompt or the model. This one check saves hours of guessing.
 
+```compare
+title: Debugging a wrong answer
+columns: | Right passage missing | Right passage present
+Where the problem is | ingestion or retrieval | the prompt or the model
+What to look at | parsing, chunking, the token limit, filters or search | the rules and the model's answer
+takeaway: Look at the retrieved passages first; they tell you which half of the app to fix.
+```
+
 ### Cost and speed per question
 
 For example, suppose five chunks of about 220 tokens each plus rules and the question make about 1,300 input tokens, and the answer (with any thinking) uses about 300 output tokens. At Claude Sonnet 5.5 prices as of 4 December 2026 ($2 per million input tokens, $10 per million output tokens), that is $0.0026 + $0.003 = $0.0056, about ₹0.53 at ₹94 to the dollar, or about ₹530 per 1,000 questions. The rewrite step on Claude Haiku 5.5 ($0.10 and $0.50 per million for prompts up to 100,000 tokens, same date) adds well under ₹0.01 per question. Larger chunks or more passages raise the input part of the cost, which is one more reason to measure before raising k.
@@ -302,6 +312,18 @@ An illustrative case. A college in Coimbatore builds an assistant for students' 
 **First version.** Text was extracted with page numbers and split by headings into chunks of about 400 tokens. On a golden set of 50 questions (42 answerable, 8 unanswerable), recall at 5 was 33 of 42. Reading the misses showed a pattern: the answer sat near the end of long chunks.
 
 **Finding 1: the token limit.** Adding the `ingest` length check flagged most chunks as over 256 tokens, so the embedder had never seen their endings. The team re-chunked at 150, 200 and 240 tokens (title included) and measured each. At 200 tokens recall at 5 rose to 39 of 42, and they kept that size. Keyword search still found exact form numbers that vector search missed.
+
+```beforeafter
+title: Fixing chunks that were too long for the embedder
+before: Chunks of about 400 tokens
+- the embedder cuts input after 256 word pieces
+- answers near the end of chunks were never seen
+- recall at 5: 33 of 42
+after: Chunks of 200 tokens, title included
+- every chunk fits under the limit
+- recall at 5: 39 of 42
+takeaway: Keep every chunk under the embedder's limit, or the end of each chunk is silently left out of search.
+```
 
 **Finding 2: a scanned circular.** Two of the remaining misses were in a fee circular that was a scanned image with no text layer. After OCR, recall reached 41 of 42 and both answers were right.
 

@@ -109,6 +109,7 @@ Choose batch whenever the business can wait: it is simpler, cheaper and easier t
 
 ```flow
 title: Batch, nightly
+takeaway: A nightly job resolves the version once, scores every active loan and writes a stamped list for the team.
 Scheduler -> Resolve champion to v6 | once, at the start
 Resolve champion to v6 -> Compute features as of today
 Compute features as of today -> Score all active loans
@@ -118,6 +119,7 @@ Write loan_id, score, v6, time -> Collections team's ranked list
 
 ```flow
 title: Real time, per request
+takeaway: The API checks the input, scores with the live model and replies, while the other model scores in shadow afterwards.
 Loan application -> FastAPI service | v6 and v7 loaded at start-up
 FastAPI service -[impossible value]-> 422 error
 FastAPI service -> Compute features | the same code as training
@@ -159,6 +161,15 @@ A real-time service needs a **fallback**: a decision the caller makes when the s
 Unit errors usually land in tier 2. If a partner channel sends income in lakhs, ₹85,000 arrives as 0.85: possible as a number, but far below the training minimum of ₹8,000, so it is flagged. Watch the share of flagged requests per channel; a jump points at one partner.
 
 One gotcha: a first-time borrower has no bureau score (the report says NH, no history). Do not send 0 or the average; give that case its own route.
+
+```compare
+title: The two tiers of validation
+columns: | Impossible values | Unusual values
+Example | a negative income, a bureau score of 960 | a monthly income of ₹45 lakh when training stopped at ₹2 lakh
+What to do | reject with a clear error | score, flag and route to manual review
+In the code | a Pydantic schema returns a 422 | checked against the training range
+takeaway: Reject only impossible values; score and flag unusual ones so a genuine applicant is not turned away.
+```
 
 ### Load once, resolve the version once
 
@@ -333,6 +344,16 @@ Autoscale on CPU or requests in flight, keep at least one warm instance, and mar
 Defaults show up months after a loan is made. During the canary, compare what you can see now: approval rate, manual review rate, score distribution, errors and latency; later, early signs such as a missed first EMI.
 
 Do the arithmetic before you start. With the usual 5% significance and 80% power, telling an approval rate of 60% from 57% needs about 4,200 applications in each group. Telling an early delinquency rate of 4.0% from 3.5% needs about 22,700 approved loans in each group, which is months of lending for most lenders. That is why the decision to promote leans on the back-test.
+
+```stat
+title: Applications needed to read a canary
+value: about 22,700
+label: approved loans per group, for 4.0% vs 3.5% delinquency
+Significance | 5%
+Power | 80%
+Approval rate 60% vs 57% | about 4,200 applications per group
+takeaway: Work out the sample size before the canary starts, because slow outcomes need months of lending.
+```
 
 One more trap: you only see repayment for loans you approved. If the new model approves different people, its observed default rate is measured on a different population. Keep an agreed share of borderline cases in manual review, so you learn about the people a model would refuse.
 

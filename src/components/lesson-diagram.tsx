@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { type Block, type BlockKind, parseBlock } from "@/lib/diagram/blocks";
 
 // The lesson text styles lists, paragraphs and tables inside it (PROSE in lesson-view); a diagram undoes that.
-const FRAME = "not-prose my-6 [&_ol]:list-none! [&_ol]:pl-0! [&_ul]:list-none! [&_ul]:pl-0! [&_li]:mt-0! [&_p]:mt-0! [&_table]:table! [&_td]:border-0! [&_th]:border-0! [&_th]:bg-transparent! rounded-2xl border border-zinc-200 bg-white p-4 md:p-6 dark:border-zinc-800 dark:bg-zinc-950";
+const FRAME = "not-prose my-6 [overflow-wrap:break-word] [&_ol]:list-none! [&_ol]:pl-0! [&_ul]:list-none! [&_ul]:pl-0! [&_li]:mt-0! [&_p]:mt-0! [&_table]:table! [&_td]:border-0! [&_th]:border-0! [&_th]:bg-transparent! rounded-2xl border border-zinc-200 bg-white p-4 md:p-6 dark:border-zinc-800 dark:bg-zinc-950";
 
 /** The shared frame: a title, the drawing, and the one-line takeaway under it. */
 export function DiagramFrame({ title, takeaway, label, children }: { title?: string; takeaway?: string; label: string; children: ReactNode }) {
@@ -71,7 +71,7 @@ function CompareView({ b }: { b: Extract<Block, { kind: "compare" }> }) {
               {r.slice(1).map((c, k) => (
                 <div key={k} className="flex gap-2">
                   <dt className="w-2/5 shrink-0 text-brand-800 dark:text-brand-300">{b.columns[k + 1]}</dt>
-                  <dd className="text-zinc-700 dark:text-zinc-300">{c}</dd>
+                  <dd className="min-w-0 text-zinc-700 dark:text-zinc-300">{c}</dd>
                 </div>
               ))}
             </dl>
@@ -105,9 +105,9 @@ function LayersView({ b }: { b: Extract<Block, { kind: "layers" }> }) {
 
 function StatView({ b }: { b: Extract<Block, { kind: "stat" }> }) {
   return (
-    <div className="grid gap-5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)] sm:items-center sm:gap-8">
+    <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,1fr)] sm:items-center sm:gap-8">
       <p>
-        <span className="block text-5xl font-semibold tracking-tight text-brand-800 tabular-nums md:text-6xl dark:text-brand-300">{b.value}</span>
+        <span className={`block font-semibold tracking-tight text-brand-800 tabular-nums dark:text-brand-300 ${b.value.length > 9 ? "text-4xl md:text-5xl" : "text-5xl md:text-6xl"}`}>{b.value}</span>
         {b.label && <span className="mt-1 block text-sm text-zinc-600 dark:text-zinc-400">{b.label}</span>}
       </p>
       {b.parts.length > 0 && (

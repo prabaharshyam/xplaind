@@ -102,6 +102,15 @@ When you send a prompt to a language model, two different kinds of work happen.
 1. **Prefill.** The model reads every token of your prompt at the same time, in parallel. While doing this it saves some results for each token in the **KV cache**. Prefill does a lot of arithmetic for every byte of weights it loads, so it is limited by how much maths the GPU can do per second. Longer prompts take longer.
 2. **Decode.** The model writes the reply one token at a time. To produce each token it must read all its weights from GPU memory, but it only does a small amount of maths with them. Decode is limited by how fast data moves from memory (memory bandwidth), not by computing power.
 
+```compare
+title: Prefill vs decode
+columns: | Prefill | Decode
+What it does | reads every prompt token at once | writes the reply one token at a time
+Limited by | how much maths the GPU can do | memory bandwidth
+Users feel it as | the blank wait: time to first token | the stream speed: time per output token
+takeaway: The first-word wait is mostly prefill; the speed of the text after it is decode.
+```
+
 This split explains what users feel. The blank wait before anything appears is mostly prefill plus any time spent in a queue, measured as **time to first token (TTFT)**. The speed of the text after that is decode, measured as **time per output token (TPOT)**. Roughly:
 
 **total time ≈ TTFT + TPOT × number of output tokens**
@@ -110,6 +119,7 @@ For example, with a TTFT of 1.2 seconds and a TPOT of 40 ms, a 300-token reply t
 
 ```flow
 title: One request through an LLM server
+takeaway: Prefill reads the whole prompt once, then decode loops one token at a time until a stop token or the length limit.
 dir: LR
 Prompt arrives -> Queue | waits if the GPU is busy
 Queue -> Prefill | reads all prompt tokens at once
@@ -161,6 +171,16 @@ Because each decode step reads every weight once, one user's speed has a hard ce
 **tokens per second for one stream ≤ memory bandwidth ÷ bytes of weights**
 
 An 8-billion-parameter model in 16-bit (2 bytes per weight) is about 16 GB. An NVIDIA A10 card has 24 GB of memory and 600 GB/s of bandwidth, so the ceiling is 600 ÷ 16 ≈ 37 tokens per second, or about 27 ms per token. Real engines land below this ceiling, because they also read the KV cache and have other overheads. This one line lets you sanity-check any vendor claim or benchmark in seconds.
+
+```stat
+title: Decode ceiling for one stream
+value: about 37 tokens/s
+label: an 8B model in 16-bit on an NVIDIA A10
+Memory bandwidth | 600 GB/s
+Weights | about 16 GB
+Time per token | about 27 ms
+takeaway: Bandwidth divided by weight bytes gives the best speed one user can ever see.
+```
 
 It also tells you which levers change decode speed:
 
