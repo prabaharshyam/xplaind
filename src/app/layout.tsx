@@ -17,20 +17,53 @@ import { Toaster } from "@/components/toast";
 import { APP_SCRIPT } from "@/lib/app-frame";
 import { allowIndexing } from "@/lib/indexing";
 import { siteUrl } from "@/lib/site";
-import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import localFont from "next/font/local";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/lib/browser/theme";
 
-// BR-1: Bricolage Grotesque for headings (self-hosted from the package, so builds need no network);
-// Geist stays for body text. One variable file covers every weight and optical size.
+// BR-12 (2026-12-09, owner: the old fonts looked "like an AI slop"; picked option A from a font preview):
+// Unbounded for headings, Onest for text, self-hosted from the packages so builds need no network. Tamil and
+// Hindi text use Anek Tamil and Anek Devanagari (Ek Type, India), which match their weight; they load only
+// when a page has those scripts. Geist Mono stays for code.
 const display = localFont({
-  src: "../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2",
-  variable: "--font-bricolage",
-  weight: "200 800",
+  src: "../../node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2",
+  variable: "--font-unbounded",
+  weight: "200 900",
   display: "swap",
 });
+// BR-12: Unbounded's "j" has no hook and reads as "i" ("job" looked like "iob"), and it has no alternate.
+// Headings take only the letter j from Onest's heavy weight instead (unicode-range), ahead of Unbounded.
+const jfix = localFont({
+  src: "../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
+  variable: "--font-jfix",
+  weight: "100 900",
+  display: "swap",
+  declarations: [{ prop: "unicode-range", value: "U+006A" }],
+});
+const sans = localFont({
+  src: "../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
+  variable: "--font-onest",
+  weight: "100 900",
+  display: "swap",
+});
+const tamil = localFont({
+  src: "../../node_modules/@fontsource-variable/anek-tamil/files/anek-tamil-tamil-standard-normal.woff2",
+  variable: "--font-anek-ta",
+  weight: "100 800",
+  display: "swap",
+  preload: false,
+  declarations: [{ prop: "font-stretch", value: "75% 125%" }, { prop: "unicode-range", value: "U+0B80-0BFF, U+200C-200D, U+25CC" }],
+});
+const devanagari = localFont({
+  src: "../../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-standard-normal.woff2",
+  variable: "--font-anek-hi",
+  weight: "100 800",
+  display: "swap",
+  preload: false,
+  declarations: [{ prop: "font-stretch", value: "75% 125%" }, { prop: "unicode-range", value: "U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF" }],
+});
+
 
 // FUN-2: a handwriting face for the odd margin note (never body text). Loaded only where it is used.
 const hand = localFont({
@@ -68,7 +101,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable} ${hand.variable} h-full antialiased`}
+      className={`${sans.variable} ${jfix.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
       // BR-6: the theme script sets data-theme before React loads. UX-24: light until it does, even without JavaScript.
       data-theme="light"
       suppressHydrationWarning

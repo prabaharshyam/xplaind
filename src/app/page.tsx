@@ -201,19 +201,19 @@ export default function Home() {
               </span>
             </span>
           </Link>
-          <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-zinc-950 sm:text-6xl lg:text-7xl xl:text-[5.5rem] dark:text-white">
+          <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.05rem] leading-[1.04] font-semibold tracking-[-0.035em] text-zinc-950 sm:text-5xl lg:text-6xl xl:text-[4.5rem] dark:text-white">
             {/* SW-3 (2026-12-02, owner): from any job, students second. "Learn AI online" is in the title and
                 metadata for search, not the headline (owner). */}
             <Words text="Move into AI from any job." />{" "}
             <span data-hero-fade className="block pb-1 text-brand-700 dark:text-brand-300">
-              We show you <span className="xp-mark">the way</span>.
+              We show you <span className="xp-highlight">the way</span>.
             </span>
           </h1>
-          <p data-hero-fade className="mt-7 max-w-2xl text-lg leading-8 text-zinc-900 md:text-[1.375rem] md:leading-9 dark:text-zinc-100">
+          <p data-hero-fade className="mt-5 max-w-2xl text-base leading-7 text-zinc-900 sm:mt-7 sm:text-lg sm:leading-8 md:text-xl md:leading-9 dark:text-zinc-100">
             IT, operations, support, sales or still in college: see the AI roles that fit you, what you already know and what to learn next, even if you have never
             written code.
           </p>
-          <div data-hero-fade className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div data-hero-fade className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row">
             <Link href="/switch" prefetch={false} className={goButtonLg}>
               <Roll text="Find my path into AI" />
             </Link>
@@ -240,7 +240,7 @@ export default function Home() {
       {/* SW-2 (2026-12-01): start from the work you do today. SW-4 (2026-12-03): one chooser, roles and first month side by side. */}
       <section aria-labelledby="fields-heading" className="pt-4 pb-6 md:py-20">
         <div className="mx-auto max-w-page px-4 md:px-6">
-          <h2 id="fields-heading" className="max-w-2xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+          <h2 id="fields-heading" className="max-w-2xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
             Start from where you are today
           </h2>
           <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick the work you do now, or student. See the AI roles that fit you and your first month.</p>
@@ -266,7 +266,7 @@ export default function Home() {
         <div className="mx-auto max-w-page px-4 md:px-6">
           <Gate n={1} label="Start here" />
           <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-            <h2 id="roles-heading" data-words className="max-w-2xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+            <h2 id="roles-heading" data-words className="max-w-2xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
               <Words text="Choose your AI role" />
             </h2>
             <Link href="/paths" className="shrink-0 text-sm font-medium whitespace-nowrap text-brand-800 hover:underline dark:text-brand-300">
@@ -301,11 +301,11 @@ export default function Home() {
       </section>
 
       {/* Milestone 2, UX-4 (owner request 2026-11-11): every feature in one deck of cards with tabs, instead of three long sections. */}
-      <section aria-labelledby="do-heading" className="pt-6 pb-12 md:pt-10 md:pb-28">
+      <section aria-labelledby="do-heading" className="pt-6 pb-10 md:pt-10 md:pb-28">
         <div className="mx-auto max-w-page px-4 md:px-6">
           <Gate n={2} label="Learn it in order. Prove it in the interview." />
           <div className="mt-4 grid gap-4 md:grid-cols-[1.3fr_1fr] md:items-end">
-            <h2 id="do-heading" data-words className="max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+            <h2 id="do-heading" data-words className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
               <Words text="Learn the topics, then prove you are ready" />
             </h2>
             <p className="max-w-md text-lg leading-8 text-zinc-800 md:justify-self-end dark:text-zinc-200">
@@ -330,9 +330,9 @@ export default function Home() {
           (data-theme="dark" on the section turns on its dark styles). HD-2 (2026-12-05, owner: the reviews and the counts
           on one green looked like one block): the reviews keep the dark band; the counts and the market sit on the light page. */}
       {testimonials.length > 0 && (
-        <section aria-labelledby="voices-heading" data-theme="dark" className="bg-brand-950 py-14 text-white md:py-32">
+        <section aria-labelledby="voices-heading" data-theme="dark" className="bg-brand-950 py-12 text-white md:py-32">
           <div className="mx-auto max-w-page px-4 md:px-6">
-            <h2 id="voices-heading" data-words className="max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+            <h2 id="voices-heading" data-words className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
               <Words text="What early learners say" />
             </h2>
             <p className="mt-3 max-w-2xl text-lg leading-8 text-brand-100">Freshers, founders and working professionals who tried Xplaind first.</p>
@@ -340,7 +340,7 @@ export default function Home() {
           </div>
         </section>
       )}
-      <section aria-labelledby="trust-heading" className="py-14 md:py-32">
+      <section aria-labelledby="trust-heading" className="py-12 md:py-32">
         <div className="mx-auto grid max-w-page gap-10 px-4 md:gap-16 md:px-6">
           <InsideToday stats={stats} heading="h2" />
           <WhyNow stats={market.stats} checked={checked} heading="h2" />
@@ -360,13 +360,13 @@ export default function Home() {
       </section>
 
       {/* Milestone 4: the finish line. A small first step, and nothing to lose by taking it. */}
-      <section aria-labelledby="final-heading" className="py-12 text-left md:py-36 md:text-center">
+      <section aria-labelledby="final-heading" className="py-10 text-left md:py-36 md:text-center">
         <div className="mx-auto max-w-4xl px-4">
           {/* Left-aligned on phones like the other milestones; centred as a closing call on larger screens. */}
           <div className="flex justify-start md:justify-center">
             <Gate n={3} label="Your AI career" />
           </div>
-          <h2 id="final-heading" data-words className="mt-5 text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">
+          <h2 id="final-heading" data-words className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-balance md:text-4xl">
             <Words text="Start with one 20-minute lesson. Finish with an interview you are ready for." />
           </h2>
           <p className="mt-5 max-w-xl text-lg leading-8 text-zinc-800 md:mx-auto dark:text-zinc-200">
@@ -391,9 +391,9 @@ export default function Home() {
       </section>
 
       {/* FAQ: the doubts that stop people starting, answered honestly. */}
-      <section aria-labelledby="faq-heading" className="pt-8 pb-16 md:pb-20">
+      <section aria-labelledby="faq-heading" className="pt-8 pb-12 md:pb-20">
         <div className="mx-auto max-w-3xl px-4 md:px-6">
-          <h2 id="faq-heading" data-words className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+          <h2 id="faq-heading" data-words className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
             <Words text="Questions you might have" />
           </h2>
           <div className="mt-8 divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">

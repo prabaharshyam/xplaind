@@ -31,9 +31,8 @@ import type { CheckQuestionView } from "./stop-progress";
 import { StopProgressPanel } from "./stop-progress";
 import { LessonTutor } from "./lesson-tutor";
 import { LessonExercise } from "./lesson-exercise";
-import { type LessonRoadmap, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
+import { type LessonRoadmap, LessonBar, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
 import { Flashcards } from "@/components/flashcards";
-import { TopicStatus } from "@/components/roadmap/topic-status";
 import { aiEnabled } from "@/lib/ai/settings";
 import { levelWords } from "@/lib/levels";
 import { CopyCode } from "@/components/copy-code";
@@ -101,7 +100,8 @@ const SECTION_ICON: Record<string, IconName> = {
   Practice: "target",
 };
 /** 2026-11-06, owner request: every lesson section is the same plain white card with a soft shadow. */
-const CARD = "rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm shadow-zinc-950/[0.03] md:p-6 dark:border-zinc-800 dark:bg-zinc-900";
+// RS-3: one reading column, sections divided by a thin line, not boxed cards inside a boxed page.
+const CARD = "border-t border-zinc-200 pt-8 dark:border-zinc-800";
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -237,15 +237,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
       <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px]">
         <div className="min-w-0">
-          <LessonNav sections={navSections} />
+          <LessonNav sections={navSections} course={<RoadmapLessons />} />
         </div>
         <div className="min-w-0 pt-6 lg:pt-10 xl:order-2">
-          {/* RM-7: on a big screen the Learning / Done / Skip buttons sit at the top; phones get the bar at the bottom. */}
-          <div className="mb-6 hidden flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 lg:flex dark:border-zinc-800 dark:bg-zinc-900">
-            <span className="text-sm font-medium">Track this topic</span>
-            <TopicStatus stopId={stop.id} title={stop.title} label={`Track ${stop.title}`} />
-          </div>
-
           {/* SE-4: the answer first, in plain words, for readers in a hurry and for search and AI results. */}
           <section aria-labelledby="answer-h" className={CARD}>
             <h2 id="answer-h" className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">
@@ -495,7 +489,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
           </ContentGate>
 
-          <div className="xl:hidden">
+          <div className="lg:hidden">
             <RoadmapLessons />
           </div>
 
@@ -544,18 +538,12 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             <ContentGate reason="lesson" title="" text="" fallback={null}>
               <LearnPanel stopId={stop.id} items={learn} headingId="learn-side" />
             </ContentGate>
-            <RoadmapLessons />
           </div>
         </aside>
       </div>
 
-      {/* RM-7: phones keep Learning / Done / Skip one tap away in a slim bar at the bottom. */}
-      <div className="lx-trackbar xp-glass-strong fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[1.75rem] px-4 py-2 lg:hidden print:hidden">
-        <div className="mx-auto flex max-w-3xl items-center gap-2">
-          <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Track</span>
-          <TopicStatus stopId={stop.id} title={stop.title} size="sm" label={`Track ${stop.title}`} />
-        </div>
-      </div>
+      {/* RS-3: Previous, Learning / Done / Skip and Next in one floating bar, on every screen (RM-7 kept it to phones). */}
+      <LessonBar stopId={stop.id} title={stop.title} />
     </main>
     </LessonRoadmapProvider>
   );
