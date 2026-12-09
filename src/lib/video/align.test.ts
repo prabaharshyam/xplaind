@@ -31,6 +31,9 @@ describe("VID-1 endWasSpoken", () => {
   it("passes when the closing words were heard, numbers written as digits included", () => {
     expect(endWasSpoken("The vector is four thousand and ninety six numbers wide.", h("The vector is 4,096 numbers wide."))).toBe(true);
   });
+  it("passes when only a brand name is spelled differently", () => {
+    expect(endWasSpoken("Start free at xplaind dot in.", h("Start free at explained.in."))).toBe(true);
+  });
   it("fails when the closing sentence was skipped", () => {
     expect(endWasSpoken("All machine learning is AI. Not the other way round.", h("All machine learning is AI."))).toBe(false);
   });

@@ -71,11 +71,28 @@ const NUMBER_WORDS = new Set(
 
 /**
  * Did the narration reach the end of its text? The voice model sometimes stops before a short closing sentence.
- * Compares the script's last three non-number words with the last dozen words heard (numbers are skipped because
- * the transcript writes them as digits). False means re-record.
+ * Matches the script against what was heard (in order, as alignWords does), then looks at the script words after
+ * the last one heard: two or more real words left over (longer than three letters, not numbers, which the
+ * transcript writes as digits) means a sentence was skipped. One odd word, such as a brand name the transcript
+ * spells differently, is not. False means re-record.
  */
 export function endWasSpoken(say: string, heard: Heard[]): boolean {
-  const last = scriptWords(say).map(norm).filter((w) => w && !NUMBER_WORDS.has(w) && !/\d/.test(w)).slice(-3);
-  const tail = new Set(heard.slice(-12).map((h) => norm(h.word)));
-  return last.filter((w) => !tail.has(w)).length < 2;
+  const a = scriptWords(say).map(norm);
+  const b = heard.map((h) => norm(h.word));
+  const n = a.length;
+  const m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  let last = -1;
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (a[i] === b[j]) {
+      last = i;
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  const left = a.slice(last + 1).filter((w) => w.length > 3 && !NUMBER_WORDS.has(w) && !/\d/.test(w));
+  return left.length < 2;
 }
