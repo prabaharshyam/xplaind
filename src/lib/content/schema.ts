@@ -960,8 +960,17 @@ export const Explainer = z.strictObject({
   scenes: z.array(ExplainerScene).min(4).max(16),
   /** The public YouTube cut (ends with the Xplaind call to action). */
   youtube_id: z.string().regex(/^[A-Za-z0-9_-]{11}$/).optional(),
-  /** The platform cut (no call to action), uploaded unlisted; the lesson page plays this one. */
-  platform_youtube_id: z.string().regex(/^[A-Za-z0-9_-]{11}$/).optional(),
+  /**
+   * The platform cut (no call to action), hosted by us and played in the lesson's own player: no YouTube frame, ads
+   * or "more videos" (owner, 9 Dec). `url` is the MP4, `poster` the still shown before play.
+   */
+  video: z
+    .strictObject({
+      url: z.url({ protocol: /^https$/ }).regex(/\.mp4$/, "the video must be an .mp4 file"),
+      poster: z.url({ protocol: /^https$/ }).regex(/\.(jpg|png|webp)$/, "the poster must be an image").optional(),
+      seconds: z.number().int().positive().optional(),
+    })
+    .optional(),
   ...reviewShape,
 });
 export type Explainer = z.infer<typeof Explainer>;

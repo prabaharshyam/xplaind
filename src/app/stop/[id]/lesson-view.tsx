@@ -39,7 +39,6 @@ import { CopyCode } from "@/components/copy-code";
 import { FlowDiagram } from "@/components/flow-diagram";
 import { LessonDiagram } from "@/components/lesson-diagram";
 import { xplorablesFor } from "@/lib/xplorables/catalog";
-import { WatchButton } from "@/components/video-player";
 import type { BlockKind } from "@/lib/diagram/blocks";
 import { runsInBrowser } from "@/lib/playground/runs-in-browser";
 import { definedNames, lessonCodeKind } from "@/lib/playground/lesson-code";
@@ -244,14 +243,25 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
         <div className="min-w-0 pt-6 lg:pt-10 xl:order-2">
           {/* VID-1: the lesson's own animated explainer, first, once it is on YouTube. */}
           {explainerVideo && (
-            <section aria-labelledby="explainer-h" className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-brand-950 p-5 text-white md:p-6">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-brand-300">Watch first · about 3 minutes</p>
-                <h2 id="explainer-h" className="mt-1 text-xl font-semibold text-white">
-                  {explainerVideo.title}
-                </h2>
-              </div>
-              <WatchButton embed={{ kind: "video", id: explainerVideo.youtubeId }} title={explainerVideo.title} />
+            // VID-1: the lesson's explainer in our own player: no YouTube frame, ads or "more videos" at the end.
+            <section aria-labelledby="explainer-h" className="mb-8 rounded-2xl bg-brand-950 p-4 text-white md:p-6">
+              <p className="text-sm font-medium text-brand-300">
+                Watch first{explainerVideo.seconds ? ` · ${Math.round(explainerVideo.seconds / 60)} minutes` : " · about 4 minutes"}
+              </p>
+              <h2 id="explainer-h" className="mt-1 mb-4 text-xl font-semibold text-white">
+                {explainerVideo.title}
+              </h2>
+              <video
+                src={explainerVideo.url}
+                poster={explainerVideo.poster}
+                controls
+                preload="none"
+                playsInline
+                className="block aspect-video w-full rounded-2xl bg-black"
+                aria-label={`Explainer video: ${explainerVideo.title}`}
+              >
+                <a href={explainerVideo.url}>Download the video</a>
+              </video>
             </section>
           )}
 

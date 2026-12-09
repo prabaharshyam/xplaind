@@ -155,9 +155,9 @@ export const getPattern = (id: string): InterviewPattern | undefined => getPatte
 export const getDesigns = (): SystemDesign[] => getContent().designs.map((d) => d.data);
 export const getDesign = (id: string): SystemDesign | undefined => getDesigns().find((d) => d.id === id);
 
-/** VID-1: a lesson's own explainer video, once it is on YouTube. */
-export const getExplainerVideo = (lessonId: string): { youtubeId: string; title: string; seconds?: number } | null => {
+/** VID-1: a lesson's own explainer video (the platform cut, hosted by us), once it is uploaded. */
+export const getExplainerVideo = (lessonId: string): { url: string; poster?: string; seconds?: number; title: string } | null => {
   const e = getContent().explainers.find((x) => x.data.id === lessonId)?.data;
-  // VID-1: the lesson plays the platform cut; it has no "start free" end card, since the learner is already here.
-  return e?.platform_youtube_id ? { youtubeId: e.platform_youtube_id, title: e.title } : null;
+  // The lesson plays the platform cut; it has no "start free" end card, since the learner is already here.
+  return e?.video ? { ...e.video, title: e.title } : null;
 };
