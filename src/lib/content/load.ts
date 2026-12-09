@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { z } from "zod";
-import {
+import { Explainer,
   BlogFrontmatter,
   Book,
   CareerSwitch,
@@ -266,6 +266,7 @@ export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
   bundle.blog = loadBlog(root, issues);
   bundle.projects = loadYamlDir(root, "projects", GuidedProject, issues);
   bundle.cheatsheets = loadYamlDir(root, "cheatsheets", Cheatsheet, issues);
+  bundle.explainers = loadYamlDir(root, "explainers", Explainer, issues);
   bundle.testimonials = loadTestimonials(root, issues);
   bundle.videoViews = loadVideoViews(root, issues);
   bundle.patterns = loadYamlDir(root, "interview/patterns", InterviewPattern, issues);

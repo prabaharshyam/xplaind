@@ -7,6 +7,7 @@ import { LEVEL_IDS, type LevelId, levelIndex } from "@/lib/levels";
 import { parseFlow } from "@/lib/diagram/flow";
 import { diagramBlocks, parseBlock } from "@/lib/diagram/blocks";
 import { isHumanName } from "./review";
+import { cueIndexes } from "@/lib/video/align";
 import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
 import type { Bundle, Entry, Issue } from "./types";
 
@@ -220,6 +221,38 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
       check(file, "lesson", d.lessons, lessonIds);
       check(file, "pattern", d.patterns, patternIds);
       flow(file, d.architecture);
+    }
+  }
+  // VID-1: an explainer script belongs to a lesson, its stage cues line up, and its narration runs about 3 to 4 minutes
+  // (380 to 650 words at a teacher's pace of about 150 words a minute). Until a person signs it off, it is a gap.
+  {
+    const lessons = new Set(bundle.stops.map((x) => x.data.id));
+    for (const { file, data: e } of bundle.explainers) {
+      if (!lessons.has(e.id)) error(file, `lesson "${e.id}" does not exist`, "VID-1");
+      const words = e.scenes.reduce((n, sc) => n + wordCount(sc.say), 0);
+      if (words < 380 || words > 650) error(file, `the narration is ${words} words; keep it to 380 to 650 (about 3 to 4 minutes)`, "VID-1");
+      // Every cue phrase is in its part's narration, in order; every arrow, vector and change names a thing shown before.
+      const shown = new Set<string>();
+      e.scenes.forEach((sc, i) => {
+        cueIndexes(sc.say, sc.beats.map((b) => b.at)).forEach((at, k) => {
+          if (at < 0) error(file, `part ${i + 1}: cue "${sc.beats[k].at}" is not in the narration after the cue before it`, "VID-1");
+        });
+        for (const op of sc.beats.flatMap((b) => b.do)) {
+          const refs: string[] = [];
+          if ("show" in op) {
+            const t = op.show;
+            if (t.type === "arrow") refs.push(t.from, t.to);
+            if (t.type === "vector" || t.type === "angle") refs.push(t.on);
+            if (shown.has(t.id)) error(file, `part ${i + 1}: "${t.id}" is shown twice`, "VID-1");
+            shown.add(t.id);
+          } else if ("hide" in op) refs.push(...[op.hide].flat());
+          else if ("move" in op) refs.push(op.move.id);
+          else if ("tone" in op) refs.push(op.tone.id);
+          else if ("strike" in op) refs.push(op.strike);
+          for (const r of refs) if (!shown.has(r)) error(file, `part ${i + 1}: "${r}" is used before it is shown`, "VID-1");
+        }
+      });
+      if (!isHumanName(e.reviewed_by)) gap(file, `explainer "${e.id}" is not reviewed by a person yet`, "VID-1");
     }
   }
   // CS-1: a cheatsheet points only at lessons that exist, and each id is used once.

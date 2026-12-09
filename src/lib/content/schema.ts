@@ -842,3 +842,81 @@ export const VideoViewsFile = z.strictObject({
   views: z.record(z.string().regex(/^[\w-]{6,64}$/), z.number().int().nonnegative()),
 });
 export type VideoViews = z.infer<typeof VideoViewsFile>;
+
+// ---------------------------------------------------------------- explainers --
+// VID-1 (2026-12-09, owner: "explainer videos attached to every lesson ... 3-4 mins animated videos with voice over").
+// One file per lesson in content/explainers/<lesson-id>.yaml: the narration, scene by scene, and what each scene shows.
+// The video is rendered from this file (video/), so a lesson change is a script change and a re-render.
+
+const Say = Text.max(900);
+/** Stage position in grid units: the screen is 16 wide and 9 tall; x and y are the centre of the thing. */
+const X = z.number().min(-2).max(18);
+const Y = z.number().min(-1).max(10);
+const Tone = z.enum(["sea", "brass", "mist", "red", "dim"]);
+const Id = z.string().regex(/^[a-z][a-z0-9_]*$/).max(24);
+/** Something put on the stage. It stays until hidden, so the picture builds up instead of cutting to a new slide. */
+const StageThing = z.discriminatedUnion("type", [
+  /** A big line of display type. */
+  z.strictObject({ type: z.literal("title"), id: Id, x: X, y: Y, text: Text.max(48), tone: Tone.optional(), size: z.number().min(40).max(140).optional() }),
+  /** A small mono label. */
+  z.strictObject({ type: z.literal("label"), id: Id, x: X, y: Y, text: Text.max(60), tone: Tone.optional() }),
+  /** A box with text (a message, a document, a step), optionally a small line under it. */
+  z.strictObject({ type: z.literal("card"), id: Id, x: X, y: Y, text: Text.max(60), sub: Text.max(60).optional(), tone: Tone.optional(), w: z.number().min(2).max(14).optional() }),
+  /** A hexagon node: a model, a system, a part of the pipeline. */
+  z.strictObject({ type: z.literal("node"), id: Id, x: X, y: Y, text: Text.max(32), tone: Tone.optional() }),
+  /** A short pill, such as a token. */
+  z.strictObject({ type: z.literal("chip"), id: Id, x: X, y: Y, text: Text.max(32), tone: Tone.optional(), sub: Text.max(12).optional() }),
+  /** A row of numbers that tick into place, such as a vector. */
+  z.strictObject({ type: z.literal("numbers"), id: Id, x: X, y: Y, values: z.array(z.number()).min(2).max(10), tone: Tone.optional() }),
+  /** An arrow drawn from one thing to another. */
+  z.strictObject({ type: z.literal("arrow"), id: Id, from: Id, to: Id, label: Text.max(32).optional(), tone: Tone.optional(), dashed: z.boolean().optional() }),
+  /** A 2D plane for vectors and points. */
+  z.strictObject({ type: z.literal("axes"), id: Id, x: X, y: Y, w: z.number().min(3).max(14), h: z.number().min(3).max(8) }),
+  /** An arrow from the plane's origin: angle in degrees (0 is right, 90 is up), length in grid units. */
+  z.strictObject({ type: z.literal("vector"), id: Id, on: Id, angle: z.number(), length: z.number().min(0.2).max(7), label: Text.max(32).optional(), tone: Tone.optional() }),
+  /** The arc between two angles on a plane. */
+  z.strictObject({ type: z.literal("angle"), id: Id, on: Id, from: z.number(), to: z.number(), label: Text.max(24).optional() }),
+  /** Code, typed in. */
+  z.strictObject({ type: z.literal("code"), id: Id, x: X, y: Y, code: Text.max(500) }),
+  /** A labelled bar; it fills to its value (0 to 1) when shown or set. */
+  z.strictObject({ type: z.literal("bar"), id: Id, x: X, y: Y, label: Text.max(48), value: z.number().min(0).max(1), w: z.number().min(3).max(14).optional(), tone: Tone.optional() }),
+  /** A ruler (0 to 1 unless min and max say otherwise) with one band marked. */
+  z.strictObject({ type: z.literal("scale"), id: Id, x: X, y: Y, w: z.number().min(3).max(14), band: z.tuple([z.number(), z.number()]), min: z.number().optional(), max: z.number().optional(), label: Text.max(40).optional() }),
+]);
+/** One change to the stage. */
+const StageOp = z.union([
+  z.strictObject({ show: StageThing }),
+  z.strictObject({ hide: z.union([Id, z.array(Id)]) }),
+  /** Move a thing, resize a vector, or set a bar's value. */
+  z.strictObject({ move: z.strictObject({ id: Id, x: X.optional(), y: Y.optional(), angle: z.number().optional(), length: z.number().optional(), value: z.number().min(0).max(1).optional() }) }),
+  /** Recolour a thing. */
+  z.strictObject({ tone: z.strictObject({ id: Id, tone: Tone }) }),
+  /** Cross a thing out. */
+  z.strictObject({ strike: Id }),
+  /** Glide the camera to the next empty screen; what came before stays where it was. */
+  z.strictObject({ pan: z.enum(["right", "left", "down", "up"]) }),
+  /** Pull the camera back to show every screen so far: the lesson as one map. */
+  z.strictObject({ overview: z.literal(true) }),
+]);
+/** One narration part and what the stage does while it plays. */
+export const ExplainerScene = z.strictObject({
+  say: Say,
+  chapter: Text.max(40).optional(),
+  /** Each beat starts when its phrase ("at", words from this part's narration, in order) is spoken. */
+  beats: z.array(z.strictObject({ at: Text.max(60), do: z.array(StageOp).min(1).max(8) })).min(1).max(14),
+});
+export type ExplainerScene = z.infer<typeof ExplainerScene>;
+
+export const Explainer = z.strictObject({
+  /** The lesson id; also the file name. */
+  id: Slug,
+  /** The video title, for the screen and YouTube. */
+  title: Text.max(90),
+  /** Two or three sentences for the YouTube description. */
+  summary: Text.max(400),
+  scenes: z.array(ExplainerScene).min(4).max(16),
+  /** Filled in once the video is on YouTube, so the lesson can show it. */
+  youtube_id: z.string().regex(/^[A-Za-z0-9_-]{11}$/).optional(),
+  ...reviewShape,
+});
+export type Explainer = z.infer<typeof Explainer>;

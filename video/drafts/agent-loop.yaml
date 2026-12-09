@@ -1,0 +1,85 @@
+id: agent-loop
+title: "The model never runs a tool: how an AI agent loop really works"
+summary: "An AI agent is a model running in a loop with tools, and your code runs that loop. Follow a trip-planning assistant round by round, learn why no tool call does not mean done, and see the limits and tool messages that stop a loop from running away."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+scenes:
+  - kind: hook
+    text: "The model never runs a single tool. Your code does."
+    chapter: "The surprise inside every agent"
+    say: "Here's something that surprises most people. When an AI agent checks the weather and plans your trip, the model never runs a single tool. It only asks. About twenty lines of your own code do the rest. Understand that loop, and every agent framework stops looking like magic."
+  - kind: diagram
+    block: cycle
+    chapter: "The loop"
+    source: |
+      title: The agent loop
+      Send to the model | the task, everything so far, and the tool list
+      Model decides | answer now, or ask for tools
+      Your code runs the tools | the model only asks, it never runs them
+      Add the results | every result goes back into the messages
+      center: until done or a limit
+    say: "Picture a circle. Your code sends the model the task, everything so far, and a list of tools. The model decides: answer now, or ask for a tool. If it asks, your code runs the tool, adds the result to the messages, and goes around again. Round and round, until a final answer or a limit you set. So every safety check lives in your loop."
+  - kind: points
+    title: "Our example: a weekend in Coorg"
+    points:
+      - "Task: plan 3 days in Coorg for two, from Bengaluru"
+      - "Budget: under ₹25,000"
+      - "Tools: weather, travel options, stays"
+      - "All three only read. None of them books anything."
+    say: "Let's make it concrete. A Bengaluru travel startup builds an assistant. A user types: plan a three-day weekend in Coorg for two, under twenty-five thousand rupees. The assistant has three tools: weather, travel options, and stays. All three only read. None of them books anything."
+  - kind: code
+    title: "One run, round by round"
+    code: |
+      user       task
+      assistant  get_weather + get_travel_options
+      user       light rain + 6-hour drive or bus
+      assistant  search_stays, budget 14000
+      user       three homestays
+      assistant  final plan, stop reason: end_turn
+    say: "Here's a typical run. First, the model asks for the weather and the travel options at once, because they don't depend on each other. Your code runs both and sends both results back in one message. Light rain, and a six-hour drive. Next, it searches for stays and gets three homestays. Then it has enough, and writes the plan. Three model calls, three tool calls, done."
+  - kind: points
+    title: "Myth: no tool call means done"
+    chapter: "The most common bug"
+    points:
+      - "end_turn: finished, return the answer"
+      - "tool_use: check limits, then run the tools"
+      - "max_tokens: cut off, retry once, never return it"
+      - "refusal or anything else: log it, hand over"
+    say: "Now, the most common bug in home-made loops. People think: if the model didn't ask for a tool, it must be finished. Not true. A reply can stop at your output cap, halfway through a sentence. Or the model can decline. So read the stop reason the API gives you. Only end turn means a finished answer. Tool use means check your limits, then run the tools. A cut-off reply gets one retry. Anything else, hand over to a person."
+  - kind: diagram
+    block: stat
+    chapter: "When a loop runs away"
+    source: |
+      title: A run that kept searching
+      value: 65,100 tokens
+      Normal run | 9,440 tokens
+      Token budget | 60,000 tokens
+      Model calls | 10
+    say: "Limits matter because a loop can spin. One day, no stays fit the budget. The model keeps searching with slightly different budgets. Every call resends the whole history, so each costs more than the last. After ten calls, the run has used sixty-five thousand tokens, against under ten thousand normally. A repeat check didn't help, because no two calls were identical. The token budget stopped it, checked before the next search ran."
+  - kind: points
+    title: "Fix the tool, not the prompt"
+    points:
+      - "Before: no results. The model kept retrying."
+      - "After: the tool names the cheapest stay."
+      - "Same request: done in four calls, other dates suggested"
+    say: "The fix wasn't a cleverer prompt. It was a better tool message. Instead of no results, the stays tool now says: nothing under fourteen thousand for those dates, the cheapest is seventeen and a half thousand. The same request then finished in four calls and suggested other dates."
+  - kind: diagram
+    block: compare
+    chapter: "Agent or workflow?"
+    source: |
+      title: Workflow or agent?
+      columns: | Workflow | Agent
+      Who decides the steps | Your code | The model
+      Predictability | High | Lower
+      Cost per task | Fixed, easy to estimate | Varies with the steps
+      Best for | Known, repeatable steps | Next step depends on results
+    say: "Before you build any of this, ask one question. Can you write the steps down in advance? If you can, use a workflow. Your code decides the order, so it's predictable and easy to test. Use an agent only when the next step depends on what the last one returned."
+  - kind: recap
+    takeaway: "Your code runs the loop: branch on the stop reason, set limits, write tool errors that help."
+    chapter: "Takeaways"
+    points:
+      - "Only end_turn means done"
+      - "Step limit near twice the 95th percentile of real runs"
+      - "Check limits before any tool runs"
+    say: "So, your code runs the loop. Branch on the stop reason, not on whether a tool was called. Set a step limit near twice the ninety-fifth percentile of your real runs, add a token budget, and check both before any tool runs. And make tool errors say what is possible. The full lesson, with diagrams and a quick check, is on Xplaind."
