@@ -26,7 +26,7 @@ function Svg({ layout, marker, className }: { layout: FlowLayout; marker: string
       height={layout.height}
       className={`h-auto max-w-full shrink-0 ${className}`}
       // On a phone the text must stay readable: never shrink below 80%, scroll sideways instead.
-      style={{ fontFamily: "var(--font-geist-sans), system-ui, sans-serif", minWidth: Math.round(layout.width * 0.8) }}
+      style={{ fontFamily: "var(--font-onest), var(--font-anek-ta), var(--font-anek-hi), system-ui, sans-serif", minWidth: Math.round(layout.width * 0.8) }}
     >
       <defs>
         <marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">

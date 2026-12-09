@@ -37,12 +37,12 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 
 ## Blog covers
 
-- Every guide's cover is typographic (BL-2): deep teal ground, a two-line cover line (white, then sea glass) in Bricolage Grotesque, "Xplaind guide" small at the bottom left, and one simple line drawing for the topic on the right, with exactly one brass element. No AI-generated illustrations, stock people or gradients.
+- Every guide's cover is typographic (BL-2): deep teal ground, a two-line cover line (white, then sea glass) in Bricolage Grotesque (covers made before BR-12; new ones should use Unbounded), "Xplaind guide" small at the bottom left, and one simple line drawing for the topic on the right, with exactly one brass element. No AI-generated illustrations, stock people or gradients.
 - Add a row to `scripts/blog-covers.ts` and run `npm run covers` (set `PW_CHROMIUM_PATH` if a browser is pre-installed). Keep the cover line short: cards crop the top and bottom.
 
 ## Type
 
-- Headings (h1 to h3) use **Bricolage Grotesque**, a friendly grotesque with optical sizing: big titles get tight, confident letterforms and small headings stay open. It is self-hosted from `@fontsource-variable/bricolage-grotesque`, so builds need no network. Body text and interface use Geist Sans; code uses Geist Mono.
+- Headings (h1 to h3) use **Unbounded**, a wide, heavy geometric face with softened corners: bold and a little playful, built for a tech-learning brand (BR-12, 9 Dec 2026, owner's pick from a font preview; before it, Bricolage Grotesque, which the owner found looked like every AI-made site). Body text and interface use **Onest**. Tamil and Hindi use **Anek Tamil** and **Anek Devanagari** (Ek Type, India), headings stretched wide to match Unbounded. All are self-hosted from `@fontsource-variable/*` packages, so builds need no network; the Indian-script files load only on pages that use them. Code uses Geist Mono, and only for code.
 - One scale: display 42 to 68 px (home hero), h1 30 to 44 px, h2 24 to 30 px, h3 18 to 20 px, body 16 px (lessons 18 px), card text 15 px (`text-card`), small 14 px, caption 12 px for dates and sources only.
 - Headings are semibold with slightly tight tracking and balanced line breaks. Small labels are sentence case, never capitals.
 
