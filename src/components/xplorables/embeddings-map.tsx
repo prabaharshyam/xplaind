@@ -106,7 +106,8 @@ export default function EmbeddingsMap() {
           );
         })}
       </svg>
-      <ol className="mt-4 flex flex-col gap-1 text-sm" role="status">
+      <div role="status">
+      <ol className="mt-4 flex flex-col gap-1 text-sm">
         {near.map((n, i) => (
           <li key={n.w} className="flex justify-between gap-3 rounded-sm bg-white px-3 py-2 dark:bg-zinc-950">
             <span>
@@ -116,6 +117,7 @@ export default function EmbeddingsMap() {
           </li>
         ))}
       </ol>
+      </div>
       <p className="mt-4 text-sm leading-6">
         Words about the same thing sit together, whatever their spelling. Words like &ldquo;bank&rdquo;, &ldquo;fare&rdquo; or &ldquo;tiffin&rdquo; sit between groups because they belong to two topics at once.
       </p>
