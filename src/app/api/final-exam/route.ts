@@ -1,7 +1,7 @@
 // EX-1: a role's final exam. GET: where the learner stands (and the questions of a running attempt).
 // POST: start an attempt. PUT: submit answers. The server picks the questions, keeps the clock and
 // marks the answers; the browser never sees the right answers.
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { z } from "zod";
 import { json, problem, readJson, requireSession, type Session } from "@/lib/account/http";
 import { getContent, getPath } from "@/lib/content";
@@ -48,7 +48,10 @@ function view(pathId: string, a: Row) {
     endsAt: endsAt(new Date(a.started_at)).toISOString(),
     questions: a.question_ids.flatMap((id) => {
       const q = questions.get(id);
-      return q ? [{ id: q.id, stem: q.stem, options: q.options.map((o) => ({ id: o.id, text: o.text })) }] : [];
+      if (!q) return [];
+      // The options in an order fixed per attempt, so the right answer's place gives nothing away.
+      const order = (o: { id: string }) => createHash("sha256").update(`${a.id}:${q.id}:${o.id}`).digest("hex");
+      return [{ id: q.id, stem: q.stem, options: [...q.options].sort((x, y) => order(x).localeCompare(order(y))).map((o) => ({ id: o.id, text: o.text })) }];
     }),
   };
 }
