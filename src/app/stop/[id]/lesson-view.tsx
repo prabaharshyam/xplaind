@@ -489,7 +489,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
           </ContentGate>
 
-          <div className="xl:hidden">
+          <div className="lg:hidden">
             <RoadmapLessons />
           </div>
 
