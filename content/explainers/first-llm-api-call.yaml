@@ -1,0 +1,240 @@
+id: first-llm-api-call
+title: "Your first LLM API call: keys, messages, replies and cost"
+summary: "Calling a language model from code is one request and one reply. Follow a meeting-notes summariser from API key to cost line: keep the key out of code, read the right reply blocks, resend the history because the API remembers nothing, and work out what each call cost."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/first-llm-api-call.mdx. Prices: Claude Sonnet 5.5 $2 in / $10 out and Claude Haiku 5.5
+# $0.10 / $0.50 per million tokens, checked 29 Nov 2026. Token counts (1,800 in, 450 out; 1,300 and 4,450 per turn)
+# are the lesson's illustrative examples. The thinking/reply split in part 4 is an illustration.
+scenes:
+  - chapter: "One call"
+    voice: "Open with quiet confidence, like showing someone a door they didn't know was there. Pause after 'One function call.'"
+    say: "One function call. That's the line between using AI and building with it. Your script sends a request to the model provider, the model runs on their servers, and back comes the reply, the tokens it used, and why it stopped. Every app you build later, from search to agents, starts with this call."
+    beats:
+      - at: "One function call"
+        do:
+          - { show: { type: title, id: onecall, x: 8, y: 1.35, text: "one function call", size: 56 } }
+          - { show: { type: lottie, id: dev1, x: 2.6, y: 4.8, name: developer, size: 3 } }
+      - at: "building with it"
+        do: [{ show: { type: node, id: script1, x: 6.4, y: 3.6, text: "your script", icon: code } }]
+      - at: "sends a request"
+        do:
+          - { show: { type: node, id: prov1, x: 12.6, y: 3.6, text: "model provider", icon: model, tone: sea } }
+          - { show: { type: arrow, id: a_req1, from: script1, to: prov1, label: "request" } }
+      - at: "on their servers"
+        do: [{ show: { type: label, id: runs1, x: 12.6, y: 4.95, text: "runs the model", tone: dim } }]
+      - at: "back comes the reply"
+        do:
+          - { show: { type: card, id: reply1, x: 9.5, y: 6.4, text: "reply", sub: "content, usage, stop_reason", icon: doc, w: 6 } }
+          - { show: { type: arrow, id: a_rep1, from: prov1, to: reply1, label: "reply", tone: sea } }
+      - at: "why it stopped"
+        do: [{ tone: { id: reply1, tone: sea } }]
+      - at: "Every app you build later"
+        do: [{ show: { type: statement, id: st1, text: "Every app starts *here*." } }]
+
+  - chapter: "Set it up once"
+    voice: "Practical and a little protective, like a friend warning you before you make a classic mistake. Lean on 'like a password'."
+    say: "Set it up once. Create an API key in the provider's console, and treat it like a password: anyone who has it can spend your money. Never paste it into your code. Put it in a dot env file, and add that file to dot gitignore before your first commit. One catch: the SDK reads real environment variables, not the file. Forget that, and you get an authentication error. So call load dotenv first."
+    beats:
+      - at: "Set it up once"
+        do: [{ show: { type: title, id: setup2, x: 8, y: 1.3, text: "set up once", size: 52 } }]
+      - at: "Create an API key"
+        do: [{ show: { type: card, id: key2, x: 4.5, y: 2.9, text: "your API key", sub: "sk-ant-...", icon: code, w: 6 } }]
+      - at: "like a password"
+        do: [{ tone: { id: key2, tone: brass } }]
+      - at: "spend your money"
+        do: [{ show: { type: label, id: bill2, x: 4.5, y: 4.05, text: "leaked key = your bill", tone: red } }]
+      - at: "never paste it into your code"
+        do:
+          - { show: { type: card, id: incode2, x: 11.6, y: 2.9, text: "api_key=\"sk-ant-...\" in code", tone: red, w: 6.4 } }
+          - { strike: incode2 }
+      - at: "a dot env file"
+        do: [{ show: { type: code, id: env2, x: 4.5, y: 5.4, code: "# .env  (never commit this file)\nANTHROPIC_API_KEY=sk-ant-..." } }]
+      - at: "dot gitignore"
+        do: [{ show: { type: chip, id: gi2, x: 4.5, y: 6.85, text: ".gitignore: .env", tone: sea } }]
+      - at: "One catch"
+        do: [{ show: { type: icon, id: warn2, x: 11.6, y: 4.4, name: warning, tone: brass, size: 0.9 } }]
+      - at: "an authentication error"
+        do: [{ show: { type: card, id: err2, x: 11.6, y: 5.9, text: "Could not resolve authentication", tone: red, w: 6.6 } }]
+      - at: "call load dotenv first"
+        do: [{ become: { id: err2, into: { type: card, id: fix2, x: 11.6, y: 5.9, text: "load_dotenv() first", sub: "copies .env into the environment", tone: sea, w: 6.6 } } }]
+
+  - chapter: "Send a message"
+    voice: "Like a live demo: upbeat and clear. Give each of the four parts of the request a small tap of emphasis."
+    say: "Now the call. Our running example: a tool that turns messy meeting notes into a tidy summary. You name the model, cap the output with max tokens, give a system prompt with the rules, and pass the messages, here, just the notes. Then join the reply's text blocks, and print the stop reason and the usage."
+    beats:
+      - at: "Now the call"
+        do: [{ show: { type: icon, id: notes3, x: 2.8, y: 2.1, name: doc, label: "meeting notes", size: 1.1 } }]
+      - at: "a tidy summary"
+        do: [{ show: { type: code, id: call3, x: 10.3, y: 4.2, code: "load_dotenv()\nclient = anthropic.Anthropic()\nreply = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=2000,\n    system=\"Summarise the notes...\",\n    messages=[{\"role\": \"user\",\n               \"content\": notes}])\nprint(reply.stop_reason, reply.usage)", output: "end_turn  in 1,800  out 450" } }]
+      - at: "name the model"
+        do: [{ show: { type: chip, id: p_model, x: 2.8, y: 3.9, text: "model", tone: sea } }]
+      - at: "max tokens"
+        do: [{ show: { type: chip, id: p_max, x: 2.8, y: 4.75, text: "max_tokens", tone: sea } }]
+      - at: "a system prompt"
+        do: [{ show: { type: chip, id: p_sys, x: 2.8, y: 5.6, text: "system", tone: sea } }]
+      - at: "pass the messages"
+        do: [{ show: { type: chip, id: p_msgs, x: 2.8, y: 6.45, text: "messages", tone: sea } }]
+      - at: "print the stop reason"
+        do: [{ show: { type: label, id: back3, x: 10.3, y: 7.1, text: "text, stop_reason, usage", tone: brass } }]
+
+  - chapter: "Read the reply"
+    voice: "Explaining a trap clearly and calmly. Slow a little on 'Never assume content zero is the answer.'"
+    say: "The reply is a list of blocks. Current Claude models think first, so the first block is often a thinking block, sometimes empty. Never assume content zero is the answer: join the text blocks. And thinking is billed as output, and counts toward max tokens. Set the cap too low, and the reply is cut off, or empty, with stop reason max tokens. End turn means it finished."
+    beats:
+      - at: "The reply is a list of blocks"
+        do:
+          - { pan: down }
+          - { show: { type: card, id: b1, x: 4.4, y: 2.0, text: "thinking", sub: "often empty", tone: dim, w: 6 } }
+          - { show: { type: card, id: b2, x: 4.4, y: 3.3, text: "text", sub: "Summary: five bullet points", w: 6 } }
+          - { show: { type: card, id: b3, x: 4.4, y: 4.6, text: "text", sub: "Action items", w: 6 } }
+      - at: "think first"
+        do:
+          - { show: { type: lottie, id: brain4, x: 12.6, y: 2.4, name: brain, size: 2.6 } }
+          - { tone: { id: b1, tone: brass } }
+      - at: "content zero"
+        do:
+          - { show: { type: label, id: c0, x: 8.9, y: 2.0, text: "content[0]", tone: red } }
+          - { strike: c0 }
+      - at: "join the text blocks"
+        do: [{ tone: { id: b2, tone: sea } }, { tone: { id: b3, tone: sea } }, { tone: { id: b1, tone: dim } }]
+      - at: "billed as output"
+        do:
+          - { show: { type: label, id: budget4, x: 11.6, y: 4.5, text: "max_tokens budget (illustration)", tone: dim } }
+          - { show: { type: bar, id: think4, x: 11.6, y: 5.25, label: "thinking", value: 0.6, w: 6.4, tone: brass, format: percent } }
+          - { show: { type: bar, id: vis4, x: 11.6, y: 6.0, label: "visible reply", value: 0.3, w: 6.4, tone: sea, format: percent } }
+      - at: "Set the cap too low"
+        do: [{ move: { id: think4, value: 0.95 } }, { move: { id: vis4, value: 0.05 } }, { tone: { id: vis4, tone: red } }]
+      - at: "stop reason max tokens"
+        do: [{ show: { type: chip, id: sr_max, x: 2.9, y: 6.3, text: "max_tokens", tone: red, sub: "cut off" } }]
+      - at: "End turn"
+        do: [{ show: { type: chip, id: sr_end, x: 6.1, y: 6.3, text: "end_turn", tone: sea, sub: "finished" } }]
+
+  - chapter: "It remembers nothing"
+    voice: "Tell it like a tiny story with a twist: light on the two calls, a beat of pause after 'The model has no idea.'"
+    say: "Here's the fact behind most of this. A user writes, my name is Sam, and the model replies, hi, Sam. On the next call, they ask, what's my name? The model has no idea. To continue a chat, you append the reply, add the new message, and send the whole list again, every time. Because the API is stateless: it keeps nothing between calls."
+    beats:
+      - at: "Here's the fact"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: conf5, x: 13.6, y: 5.9, name: confused, size: 2.6 } }
+      - at: "my name is Sam"
+        do: [{ show: { type: ui, id: chat5a, x: 4.4, y: 2.6, kind: chat, title: "Call 1", w: 7, rows: [{ text: "My name is Sam.", meta: "you" }, { text: "Hi, Sam!" }] } }]
+      - at: "On the next call"
+        do: [{ show: { type: ui, id: chat5b, x: 11.6, y: 2.6, kind: chat, title: "Call 2", w: 7, rows: [{ text: "What's my name?", meta: "you" }, { text: "I don't know your name yet.", tone: red }] } }]
+      - at: "has no idea"
+        do: [{ show: { type: label, id: nohist5, x: 9.2, y: 5.0, text: "no history sent", tone: red } }]
+      - at: "append the reply"
+        do:
+          - { show: { type: chip, id: m1, x: 4.4, y: 5.0, text: "user: My name is Sam." } }
+          - { show: { type: chip, id: m2, x: 4.4, y: 5.8, text: "assistant: Hi, Sam!" } }
+      - at: "add the new message"
+        do: [{ show: { type: chip, id: m3, x: 4.4, y: 6.6, text: "user: What's my name?", tone: brass } }]
+      - at: "send the whole list again"
+        do:
+          - { hide: nohist5 }
+          - { show: { type: label, id: knows5, x: 9.2, y: 5.8, text: "call 2 now knows: Sam", tone: sea } }
+          - { tone: { id: m1, tone: sea } }
+          - { tone: { id: m2, tone: sea } }
+          - { tone: { id: m3, tone: sea } }
+      - at: "the API is stateless"
+        do: [{ show: { type: statement, id: st5, text: "The API *keeps nothing*." } }]
+
+  - chapter: "What it cost"
+    voice: "Clear and grounded, like doing a quick sum on a napkin. Read the date and prices crisply."
+    say: "That's why history costs money. Every turn resends the turns before it, so each one costs more. Log usage on every call. Cost is input tokens times the input price, plus output tokens times the output price, per million. Claude Sonnet five point five, as of twenty-nine November twenty twenty-six, costs two dollars in and ten dollars out. A summary with eighteen hundred tokens in and four hundred fifty out costs about zero point eight cents."
+    beats:
+      - at: "history costs money"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: ana6, x: 13.4, y: 2.6, name: analyst, size: 2.6 } }
+          - { show: { type: bar, id: t1, x: 5.6, y: 1.8, label: "turn 1 input (example)", value: 0.26, w: 8, format: count, max: 5000, unit: "tokens" } }
+      - at: "each one costs more"
+        do: [{ show: { type: bar, id: t10, x: 5.6, y: 2.7, label: "turn 10 input (example)", value: 0.89, w: 8, tone: brass, format: count, max: 5000, unit: "tokens" } }]
+      - at: "log usage on every call"
+        do: [{ show: { type: chip, id: usage6, x: 13.4, y: 4.6, text: "usage: in, out", tone: sea } }]
+      - at: "Cost is input tokens"
+        do: [{ show: { type: label, id: form6, x: 5.6, y: 3.75, text: "cost = in x price_in + out x price_out", tone: brass } }]
+      - at: "Claude Sonnet five point five"
+        do: [{ show: { type: card, id: price6, x: 5.6, y: 4.75, text: "Claude Sonnet 5.5, per 1M tokens", sub: "$2 in, $10 out (checked 29 Nov 2026)", w: 8.4 } }]
+      - at: "eighteen hundred tokens in"
+        do: [{ show: { type: code, id: sum6, x: 5.6, y: 6.35, code: "(1800 * 2.00 + 450 * 10.00) / 1_000_000", output: "0.0081   # dollars, about 0.8 cents" } }]
+      - at: "about zero point eight cents"
+        do: [{ tone: { id: price6, tone: sea } }]
+
+  - chapter: "Stream, and fail politely"
+    voice: "Brisk and practical, like a checklist from someone who has shipped this before. Firm on 'never silence'."
+    say: "Two habits for real users. Stream long replies, so words appear as they're written, not after ten seconds of silence. And fail politely. The SDK already retries rate limits, overloads and server errors, twice by default. A bad key or an invalid request will fail again, so fix those, don't retry. When every retry fails, show a clear message, never silence."
+    beats:
+      - at: "Two habits"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: play7, x: 2.6, y: 2.3, name: play, label: "stream", tone: sea, size: 1.1 } }
+      - at: "words appear"
+        do: [{ show: { type: card, id: str7, x: 9.4, y: 2.0, text: "Summary: the team agreed to ship on...", icon: chat, tone: sea, w: 9 } }]
+      - at: "ten seconds of silence"
+        do: [{ show: { type: label, id: wait7, x: 9.4, y: 3.1, text: "not 10+ seconds of nothing", tone: dim } }]
+      - at: "fail politely"
+        do: [{ show: { type: label, id: retry7, x: 5.4, y: 4.2, text: "SDK retries, 2 times by default", tone: sea } }]
+      - at: "retries rate limits"
+        do:
+          - { show: { type: chip, id: e429, x: 2.6, y: 5.1, text: "429", tone: sea, sub: "rate limit" } }
+          - { show: { type: chip, id: e5xx, x: 5.4, y: 5.1, text: "5xx / 529", tone: sea, sub: "overload" } }
+          - { show: { type: chip, id: etime, x: 8.2, y: 5.1, text: "timeout", tone: sea, sub: "retry" } }
+      - at: "A bad key"
+        do:
+          - { show: { type: chip, id: e401, x: 11.4, y: 5.1, text: "401", tone: red, sub: "fix the key" } }
+          - { show: { type: chip, id: e400, x: 14.0, y: 5.1, text: "400", tone: red, sub: "fix request" } }
+      - at: "show a clear message"
+        do: [{ show: { type: card, id: msg7, x: 8, y: 6.8, text: "Busy right now. Please try again in a minute.", icon: warning, tone: brass, w: 9.4 } }]
+      - at: "never silence"
+        do: [{ tone: { id: msg7, tone: sea } }]
+
+  - chapter: "Choices that matter"
+    voice: "Warm and a little wise, like sharing what actually made the difference. Small lift on 'twenty times cheaper'."
+    say: "Two last choices matter more than clever code. Keep the model name in one variable. Claude Haiku five point five costs ten cents in and fifty cents out per million, as of the same date, so the same summary is about twenty times cheaper. Test it on twenty real notes, then switch with no code change. And put your format in the system prompt: owner, task, due date. That list became the most-used feature."
+    beats:
+      - at: "Two last choices"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: idea8, x: 13.6, y: 6.0, name: idea, size: 2.6 } }
+      - at: "one variable"
+        do: [{ show: { type: code, id: model8, x: 4.6, y: 1.9, code: "MODEL = os.environ.get(\"MODEL\",\n    \"claude-sonnet-5-5\")" } }]
+      - at: "Claude Haiku five point five"
+        do:
+          - { show: { type: card, id: son8, x: 11.4, y: 1.7, text: "Sonnet 5.5: $0.0081 a summary", w: 7.2 } }
+          - { show: { type: card, id: hai8, x: 11.4, y: 2.95, text: "Haiku 5.5: $0.0004 a summary", sub: "$0.10 in, $0.50 out per 1M, checked 29 Nov 2026", w: 7.2 } }
+      - at: "twenty times cheaper"
+        do:
+          - { tone: { id: hai8, tone: sea } }
+          - { show: { type: label, id: x20, x: 11.4, y: 4.15, text: "about 20x cheaper per run", tone: sea } }
+      - at: "twenty real notes"
+        do: [{ show: { type: chip, id: test8, x: 4.6, y: 3.4, text: "test on 20 real notes", tone: brass } }]
+      - at: "the system prompt"
+        do: [{ show: { type: code, id: sys8, x: 5.4, y: 5.6, code: "SYSTEM = (\"Summarise in five bullets. \"\n  \"Then list action items as \"\n  \"owner: task: due date.\")", output: "Alex: send the budget: Friday\nSam: book the room: unknown" } }]
+      - at: "the most-used feature"
+        do: [{ show: { type: label, id: used8, x: 5.4, y: 7.15, text: "the most-used feature", tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: keep your key in an environment variable, never in code. Two: send the model, a token cap, a system prompt and the messages. Three: read the text blocks, the usage and the stop reason. Four: the API remembers nothing, so resend the history. And five: log the cost of every call. Now try it yourself: build a two-turn chat that prints its tokens and cost."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Key in an environment variable, never in code" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Send model, max_tokens, system and messages" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Read text blocks, usage and stop_reason" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "The API remembers nothing: resend the history" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Log tokens and cost on every call" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a two-turn chat that prints tokens and cost", tone: sea, w: 12.4, icon: sparkle } }]
