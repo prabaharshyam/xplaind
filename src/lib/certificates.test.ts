@@ -5,33 +5,28 @@ const lessons = ["a", "b", "c", "d", "e"];
 const all = (how: DoneHow) => new Map(lessons.map((id) => [id, how]));
 
 describe("CT-1 eligibility", () => {
-  it("needs every lesson, 80% verified and a passed project", () => {
-    expect(eligibility(lessons, all("check"), new Set(["p1"]), ["p1", "p2"]).ok).toBe(true);
+  it("needs every lesson, the final exam passed and a project", () => {
+    expect(eligibility(lessons, all("self_marked"), new Set(["p1"]), ["p1", "p2"], true).ok).toBe(true);
   });
   it("fails when a lesson is missing", () => {
     const done = all("check");
     done.delete("e");
-    const e = eligibility(lessons, done, new Set(["p1"]), ["p1"]);
+    const e = eligibility(lessons, done, new Set(["p1"]), ["p1"], true);
     expect(e.ok).toBe(false);
     expect(e.lessonsDone).toBe(4);
   });
-  it("fails when too few lessons were verified", () => {
-    const done = all("self_marked");
-    done.set("a", "check").set("b", "project").set("c", "check");
-    const e = eligibility(lessons, done, new Set(["p1"]), ["p1"]);
-    expect(e.verified).toBe(3);
-    expect(e.verifiedNeeded).toBe(4);
+  it("fails until the final exam is passed (EX-1)", () => {
+    const e = eligibility(lessons, all("check"), new Set(["p1"]), ["p1"], false);
     expect(e.ok).toBe(false);
-    done.set("d", "check");
-    expect(eligibility(lessons, done, new Set(["p1"]), ["p1"]).ok).toBe(true);
+    expect(e.examPassed).toBe(false);
   });
   it("needs a project of the role, or any project when the role has none", () => {
-    expect(eligibility(lessons, all("check"), new Set(["other"]), ["p1"]).ok).toBe(false);
-    expect(eligibility(lessons, all("check"), new Set(["other"]), []).ok).toBe(true);
-    expect(eligibility(lessons, all("check"), new Set(), []).ok).toBe(false);
+    expect(eligibility(lessons, all("check"), new Set(["other"]), ["p1"], true).ok).toBe(false);
+    expect(eligibility(lessons, all("check"), new Set(["other"]), [], true).ok).toBe(true);
+    expect(eligibility(lessons, all("check"), new Set(), [], true).ok).toBe(false);
   });
   it("never passes an empty roadmap", () => {
-    expect(eligibility([], new Map(), new Set(["p1"]), []).ok).toBe(false);
+    expect(eligibility([], new Map(), new Set(["p1"]), [], true).ok).toBe(false);
   });
 });
 

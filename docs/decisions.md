@@ -777,3 +777,8 @@ The AI-graded practice pilot (AP-1) was built and then dropped by the owner, who
 ## 2026-12-07: The "Hallucinate this" card is removed (FUN-3)
 
 The owner judged the home page section ("AI sounds sure. That is the trap." with the fibbing demo) irrelevant to the page's job, which is getting visitors to their path into AI. The section and its component are deleted, not hidden. The rest of the fun set stays.
+
+## 2026-12-08: Role final exam (EX-1)
+
+The owner asked for a 60-minute, 60-question exam per role that leads to the certificate, "for all the 10 lessons". Read as all 10 roles, since every role has far more than 10 lessons. Questions come from the lessons' own quick checks (585 signed-off MCQs), because writing 600 new questions would need the owner's review before any learner saw them; the exam draws only signed-off questions. The AI Product Manager role had 54, so 6 exam-only questions were written for its project-checked lesson (evals-test-sets); they wait for the owner's sign-off, and until then that exam has 54 questions. Choices made: pass at 70%, one try a day with fresh questions, open once every lesson is done (marked done counts), free to take, the certificate itself stays Pro. The exam replaces the "80% of lessons passed by quick check" rule, because it tests the same thing more directly; the project link stays. The answers are marked on the server and the right answers are not shown afterwards, only the lessons to revisit, so a retake is not a copy of the last one.
+

@@ -9,7 +9,7 @@ import { linkedInAddUrl } from "@/lib/certificates";
 import { getPath } from "@/lib/content";
 import { serviceClient } from "@/lib/supabase/server";
 
-// CT-1: a certificate anyone can verify by its link. Not indexed by search engines.
+// CT-1, EX-1: a certificate anyone can verify by its link. Not indexed by search engines.
 export const metadata: Metadata = { title: "Certificate", robots: { index: false, follow: false } };
 
 const SITE = "https://xplaind.in";
@@ -18,7 +18,7 @@ async function Certificate({ params }: { params: PageProps<"/certificate/[id]">[
   const { id } = await params;
   const admin = serviceClient();
   if (!/^[a-z0-9]{10}$/.test(id) || !admin) notFound();
-  const { data: c } = await admin.from("certificates").select("id, path_id, name_on_certificate, issued_at").eq("id", id).maybeSingle();
+  const { data: c } = await admin.from("certificates").select("id, path_id, name_on_certificate, issued_at, exam_score, exam_total").eq("id", id).maybeSingle();
   if (!c) notFound();
   const path = getPath(c.path_id);
   const title = `${path?.name ?? c.path_id} roadmap`;
@@ -35,7 +35,9 @@ async function Certificate({ params }: { params: PageProps<"/certificate/[id]">[
         <p className="mt-4 text-lg leading-8 text-zinc-700 dark:text-zinc-300">completed the</p>
         <p className="mt-1 font-display text-2xl font-semibold md:text-3xl">{title}</p>
         <p className="mx-auto mt-4 max-w-md leading-7 text-zinc-700 dark:text-zinc-300">
-          Every lesson on the roadmap done, most by passing the lesson check, and a guided project built and submitted.
+          {c.exam_score != null
+            ? `Every lesson on the roadmap done, the ${c.exam_total}-question final exam passed with ${c.exam_score} right, and a guided project built and submitted.`
+            : "Every lesson on the roadmap done, most by passing the lesson check, and a guided project built and submitted."}
         </p>
         <dl className="mt-8 grid grid-cols-2 gap-4 text-sm">
           <div>

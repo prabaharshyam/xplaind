@@ -297,7 +297,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   );
   for (const { file, data: q } of bundle.checks) {
     if (!stopById.has(q.stop_id)) error(file, `stop "${q.stop_id}" does not exist`, "IQ-5");
-    else if (!usedChecks.has(q.id)) add("warning", file, `check question "${q.id}" is not used by its stop`);
+    // EX-1: a lesson checked by a project may hold MCQs for the role's final exam only.
+    else if (!usedChecks.has(q.id) && stopById.get(q.stop_id)!.data.check.type === "mcq") add("warning", file, `check question "${q.id}" is not used by its stop`);
   }
   for (const { file, data: q } of bundle.interview) {
     if (!stopById.has(q.stop_id)) error(file, `stop "${q.stop_id}" does not exist`, "IQ-2");
