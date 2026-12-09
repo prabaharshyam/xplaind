@@ -38,6 +38,8 @@ import { aiEnabled } from "@/lib/ai/settings";
 import { levelWords } from "@/lib/levels";
 import { CopyCode } from "@/components/copy-code";
 import { FlowDiagram } from "@/components/flow-diagram";
+import { LessonDiagram } from "@/components/lesson-diagram";
+import type { BlockKind } from "@/lib/diagram/blocks";
 import { runsInBrowser } from "@/lib/playground/runs-in-browser";
 import { definedNames, lessonCodeKind } from "@/lib/playground/lesson-code";
 
@@ -61,6 +63,9 @@ function LessonPre(props: React.ComponentProps<"pre">) {
   const text = typeof child?.props?.children === "string" ? child.props.children : null;
   // RM-14: a ```flow block is a diagram, drawn as SVG.
   if (/\blanguage-flow\b/.test(lang) && text) return <FlowDiagram source={text} />;
+  // DG-1: the other diagram kinds, drawn as HTML that restacks on phones.
+  const diagram = lang.match(/\blanguage-(compare|layers|stat|beforeafter|cycle)\b/)?.[1] as BlockKind | undefined;
+  if (diagram && text) return <LessonDiagram kind={diagram} source={text} />;
   // Text blocks (language-text) are program output and logs: no Copy button on those.
   const pre = /\blanguage-text\b/.test(lang) ? <pre tabIndex={0} {...props} /> : <CopyCode><pre tabIndex={0} {...props} className={`${props.className ?? ""} pr-16`} /></CopyCode>;
   // PG-6: only code whose imports Pyodide can load gets the button; the rest stays copyable.

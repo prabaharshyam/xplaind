@@ -5,6 +5,7 @@ import { INTERVIEW_TOPICS } from "@/lib/interview-topics";
 import { PRICE_STALE_DAYS } from "@/lib/roadmap/cost";
 import { LEVEL_IDS, type LevelId, levelIndex } from "@/lib/levels";
 import { parseFlow } from "@/lib/diagram/flow";
+import { diagramBlocks, parseBlock } from "@/lib/diagram/blocks";
 import { isHumanName } from "./review";
 import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
 import type { Bundle, Entry, Issue } from "./types";
@@ -157,6 +158,14 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
         error(file, `diagram: ${e instanceof Error ? e.message : String(e)}`, "RM-14");
       }
     }
+    // DG-1: so must the other diagram kinds.
+    for (const d of diagramBlocks(s.body)) {
+      try {
+        parseBlock(d.kind, d.src);
+      } catch (e) {
+        error(file, `${d.kind} diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-1");
+      }
+    }
     for (const t of s.key_terms) if (!termIds.has(t)) error(file, `key term "${t}" is not in the glossary`);
     if (s.format === "brief") {
       gap(file, `lesson "${s.id}" is still a brief; write it as an explainer`, "RM-2");
@@ -168,7 +177,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     else if (EXPLAINER_SECTIONS.map((h) => headings.indexOf(h)).some((at, i, all) => i > 0 && at < all[i - 1])) {
       error(file, `explainer sections must come in the order ${EXPLAINER_SECTIONS.join(", ")}`);
     }
-    const words = wordCount(s.body);
+    // DG-1: the newer diagram blocks are drawings, not prose, so they do not count towards a lesson's length.
+    const words = wordCount(s.body.replace(/^```(compare|layers|stat|beforeafter|cycle)[^\S\n]*\n[\s\S]*?^```/gm, ""));
     if (s.format === "explainer") {
       if (words < EXPLAINER_MIN_WORDS || words > EXPLAINER_MAX_WORDS) {
         error(file, `an explainer is ${EXPLAINER_MIN_WORDS} to ${EXPLAINER_MAX_WORDS} words; this one is ${words}`);
@@ -180,7 +190,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (words < DEEP_MIN_WORDS || words > DEEP_MAX_WORDS) {
       error(file, `a deep lesson is ${DEEP_MIN_WORDS} to ${DEEP_MAX_WORDS} words; this one is ${words}`);
     }
-    if (!/^```(text|flow)\n/m.test(s.body)) error(file, "a deep lesson has at least one diagram, in a ```flow block (RM-14)");
+    if (!/^```(text|flow|compare|layers|stat|beforeafter|cycle)\n/m.test(s.body)) error(file, "a deep lesson has at least one diagram, in a ```flow block (RM-14)");
     if (!/^\|.+\|\s*\n\|[\s:|-]+\|/m.test(s.body)) error(file, "a deep lesson has at least one table");
     if (/^# /m.test(s.body.replace(/^```[\s\S]*?^```/gm, ""))) error(file, "lesson text starts its headings at ##");
   }
