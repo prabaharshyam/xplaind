@@ -14,6 +14,7 @@ import { StoryScroll } from "@/components/home/story-scroll";
 import { ReportCycle } from "@/components/home/report-cycle";
 import { Roll } from "@/components/motion/roll";
 import { LanguagesSection } from "@/components/home/languages";
+import { JargonChips } from "@/components/home/jargon-chips";
 import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
@@ -205,7 +206,7 @@ export default function Home() {
                 metadata for search, not the headline (owner). */}
             <Words text="Move into AI from any job." />{" "}
             <span data-hero-fade className="block pb-1 text-brand-700 dark:text-brand-300">
-              We show you the way.
+              We show you <span className="xp-highlight">the way</span>.
             </span>
           </h1>
           <p data-hero-fade className="mt-5 max-w-2xl text-base leading-7 text-zinc-900 sm:mt-7 sm:text-lg sm:leading-8 md:text-xl md:leading-9 dark:text-zinc-100">
@@ -220,6 +221,10 @@ export default function Home() {
               <Roll text="Try a 2-question interview" />
             </Link>
           </div>
+          {/* FUN-2: a handwritten aside under the buttons, from 768 px only (the phone home page has a length cap). */}
+          <p aria-hidden="true" className="mt-3 hidden -rotate-1 font-[family-name:var(--font-hand)] text-2xl text-brand-800 md:block dark:text-brand-300">
+            ↑ no code needed, honestly.
+          </p>
           {/* HM-8 (2026-11-29, owner screenshot; three ticks since PS-1): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
           <ul data-hero-fade className="mt-6 grid grid-cols-1 gap-y-2.5 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 md:text-base dark:text-zinc-200" aria-label="Why it is easy to start">
             {["For working professionals and students", "Starts from zero coding", "Lessons in Tamil and Hindi"].map((t) => (
@@ -228,6 +233,7 @@ export default function Home() {
               </li>
             ))}
           </ul>
+          <JargonChips />
         </div>
       </section>
 
