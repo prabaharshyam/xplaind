@@ -32,12 +32,12 @@ export function wavSeconds(buf: Buffer): number {
   throw new Error("no data chunk in WAV");
 }
 
-async function speak(text: string): Promise<Buffer> {
+async function speak(text: string, direction?: string): Promise<Buffer> {
   for (let attempt = 1; ; attempt++) {
     const res = await fetch("https://api.openai.com/v1/audio/speech", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY ?? ""}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, voice: VOICE, input: text, instructions: INSTRUCTIONS, response_format: "wav" }),
+      body: JSON.stringify({ model: MODEL, voice: VOICE, input: text, instructions: direction ? `${INSTRUCTIONS} For this part: ${direction}` : INSTRUCTIONS, response_format: "wav" }),
     });
     if (res.ok) return Buffer.from(await res.arrayBuffer());
     if (attempt >= 4 || (res.status < 500 && res.status !== 429)) throw new Error(`text-to-speech failed: ${res.status} ${await res.text()}`);
@@ -85,11 +85,12 @@ const CTA =
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Narrate one text into file (re-using it while the text is unchanged) and return its length and word times. */
-async function voiced(text: string, file: string) {
+async function voiced(text: string, file: string, direction?: string) {
   const stamp = `${file}.txt`;
-  if (!(fs.existsSync(file) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === text)) {
-    fs.writeFileSync(file, await speak(text));
-    fs.writeFileSync(stamp, text);
+  const key = direction ? `${text}\n# ${direction}` : text;
+  if (!(fs.existsSync(file) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === key)) {
+    fs.writeFileSync(file, await speak(text, direction));
+    fs.writeFileSync(stamp, key);
   }
   const heardFile = `${file}.words.json`;
   if (!fs.existsSync(heardFile) || fs.statSync(heardFile).mtimeMs < fs.statSync(file).mtimeMs) fs.writeFileSync(heardFile, JSON.stringify(await hear(file)));
@@ -116,7 +117,7 @@ async function main() {
     fs.mkdirSync(audioDir, { recursive: true });
     const scenes = [];
     for (const [i, scene] of e.scenes.entries()) {
-      const { seconds, times, words } = await voiced(scene.say, path.join(audioDir, `${i + 1}.wav`));
+      const { seconds, times, words } = await voiced(scene.say, path.join(audioDir, `${i + 1}.wav`), scene.voice);
       const cues = cueIndexes(scene.say, scene.beats.map((x) => x.at));
       const beats = scene.beats.map((b, k) => ({ ...b, t: r2(times[cues[k]] ?? 0) }));
       scenes.push({ ...scene, beats, words, audio: `audio/${id}/${i + 1}.wav`, seconds });

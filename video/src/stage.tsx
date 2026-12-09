@@ -6,6 +6,7 @@
 import type React from "react";
 import { Easing, interpolate, interpolateColors, spring } from "remotion";
 import { FPS, type Key, type Live, type Tone, U } from "./data";
+import { Icon } from "./icons";
 import { C, FONT, MONO, SANS } from "./theme";
 
 export const TONE: Record<Tone, string> = { sea: C.teal, brass: C.amber, mist: C.ink, red: C.red, dim: "rgba(15,26,28,0.32)" };
@@ -47,21 +48,73 @@ function bump(t: Live, frame: number) {
   return 1 + 0.07 * Math.sin(Math.min(1, age / 14) * Math.PI);
 }
 
+/** Where a 3D point of a "space" lands on the stage at this frame: the space turns slowly (yaw) at a fixed tilt. */
+export function project(sp: Live, frame: number, p: [number, number, number]) {
+  const k = stateAt(sp, frame);
+  const R = Math.min(sp.def.w ?? 9, (sp.def.h ?? 6) * 1.5) * U * 0.27;
+  const yaw = -0.5 + (frame - sp.born) * 0.0045;
+  const pitch = 0.32;
+  const [x0, y0, z0] = [p[0], -p[1], p[2]];
+  const x1 = x0 * Math.cos(yaw) + z0 * Math.sin(yaw);
+  const z1 = -x0 * Math.sin(yaw) + z0 * Math.cos(yaw);
+  const y2 = y0 * Math.cos(pitch) - z1 * Math.sin(pitch);
+  const z2 = y0 * Math.sin(pitch) + z1 * Math.cos(pitch);
+  const scale = 3.2 / (3.2 + z2);
+  return { x: k.x * U + x1 * R * scale, y: k.y * U + y2 * R * scale, scale, depth: -z2, near: Math.max(0, Math.min(1, (1 - z2) / 2)) };
+}
+
+/** The letters of a thing that "became" another, flying from the old place to the new one. */
+export function Flight({ t, frame }: { t: Live; frame: number }) {
+  if (!t.src) return null;
+  const age = frame - t.src.f;
+  if (age < 0 || age > 26) return null;
+  // Each letter starts where it sat in the old thing's (wrapped, left-aligned) text.
+  const [w, h] = sizeOf(t.src.def);
+  const perLine = Math.max(4, Math.floor((w - 0.7) / 0.19));
+  const lines = Math.ceil(t.src.text.length / perLine);
+  const chars = [...t.src.text].map((c, j) => ({ c, col: j % perLine, row: Math.floor(j / perLine) })).filter((x) => x.c !== " ");
+  const left = (t.src.x - w / 2 + 0.35) * U;
+  const top = (t.src.y - (lines - 1) * 0.22) * U;
+  void h;
+  const to = t.keys[0];
+  return (
+    <>
+      {chars.map(({ c, col, row }, i) => {
+        const p = interpolate(age - i * 0.35, [0, 18], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+        const sx = left + col * 0.19 * U;
+        const sy = top + row * 0.44 * U;
+        const ex = to.x * U + (((i * 37) % 11) - 5) * 30;
+        const ey = to.y * U + (((i * 53) % 7) - 3) * 14;
+        const lift = Math.sin(p * Math.PI) * (60 + ((i * 29) % 5) * 30);
+        return (
+          <div key={i} style={{ position: "absolute", left: sx + (ex - sx) * p, top: sy + (ey - sy) * p - lift, fontFamily: SANS, fontWeight: 600, fontSize: 38, color: p > 0.5 ? C.teal : C.ink, transformOrigin: "center", translate: "0 -50%", opacity: age > 18 ? interpolate(age, [18, 26], [1, 0], clamp) : 1, transform: `rotate(${p * ((i % 2 ? 1 : -1) * 120)}deg)` }}>
+            {c}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 /** Rough size in world units, for laying arrows between things. */
 export function sizeOf(t: Live["def"]): [number, number] {
   const n = (t.text ?? "").length;
   switch (t.type) {
     case "card": {
-      const w = t.w ?? Math.min(10, n * 0.17 + 1);
+      const w = t.w ?? Math.min(10, n * 0.17 + 1 + (t.icon ? 0.7 : 0));
       const lines = Math.max(1, Math.ceil((n * 0.17) / (w - 0.7)));
       return [w, 0.55 + lines * 0.42 + (t.sub ? 0.4 : 0)];
     }
     case "node":
-      return [Math.max(2.6, n * 0.17 + 1.3), 1.1];
+      return [Math.max(2.6, n * 0.17 + 1.3 + (t.icon ? 0.55 : 0)), 1.1];
+    case "icon":
+      return [(t.size ?? 1.6) + 0.4, (t.size ?? 1.6) + (t.label ? 0.7 : 0.3)];
+    case "ui":
+      return [t.w ?? 9, 1.4 + (t.query ? 0.9 : 0) + (t.rows?.length ?? 0) * 0.78];
     case "chip":
       return [n * 0.155 + 0.75, 0.72];
     case "numbers":
-      return [(t.values?.length ?? 0) * 1.05 + 1.3, 0.9];
+      return [(t.values?.length ?? 0) * 1.22 + 1.3, 0.9];
     case "label":
       return [n * 0.15, 0.5];
     default:
@@ -69,7 +122,7 @@ export function sizeOf(t: Live["def"]): [number, number] {
   }
 }
 
-const isBoxy = (t: Live["def"]) => ["card", "node", "chip", "numbers", "title", "code", "label", "point"].includes(t.type);
+const isBoxy = (t: Live["def"]) => ["card", "node", "chip", "numbers", "title", "code", "label", "point", "icon", "ui"].includes(t.type);
 
 /** A ring that spreads out behind a thing as it arrives. Drawn under everything else. */
 export function Ripple({ t, frame }: { t: Live; frame: number }) {
@@ -155,8 +208,13 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
         <Placed t={t} k={k} frame={frame}>
           <div style={{ width: w * U, boxSizing: "border-box", padding: "20px 28px", borderRadius: 10, background: d.tone && d.tone !== "mist" ? tint(color, 7) : "#fff", boxShadow: `0 14px 34px rgba(15,26,28,0.09), inset 0 0 0 2px ${interpolateColors(border, [0, 1], ["rgba(15,26,28,0)", d.tone ? color : "rgba(15,26,28,0.22)"])}`, position: "relative" }}>
             <div style={{ position: "absolute", left: 0, top: 14, bottom: 14, width: 5, borderRadius: 3, background: d.tone ? color : C.teal, transform: `scaleY(${border})` }} />
-            <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 38, lineHeight: 1.22, color: C.ink }}>{d.text}</div>
-            {d.sub && <div style={{ fontFamily: MONO, fontSize: 23, color: d.tone ? color : C.soft, marginTop: 8, textTransform: "uppercase", letterSpacing: "0.08em" }}>{d.sub}</div>}
+            <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+              {d.icon && <Icon name={d.icon} size={58} color={d.tone ? color : C.teal} draw={interpolate(age, [4, 26], [0, 1], clamp)} />}
+              <div>
+                <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 38, lineHeight: 1.22, color: C.ink }}>{d.text}</div>
+                {d.sub && <div style={{ fontFamily: MONO, fontSize: 23, color: d.tone ? color : C.soft, marginTop: 8, textTransform: "uppercase", letterSpacing: "0.08em" }}>{d.sub}</div>}
+              </div>
+            </div>
             <Strike t={t} frame={frame} />
           </div>
         </Placed>
@@ -169,7 +227,8 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       return (
         <Placed t={t} k={k} frame={frame}>
           <div style={{ width: w * U, height: h * U, clipPath: HEX, background: color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <div style={{ width: w * U - 6, height: h * U - 6, clipPath: HEX, background: `linear-gradient(100deg, ${tint(color, 8)} ${sweep * 140 - 30}%, ${tint(color, 22)} ${sweep * 140 - 15}%, ${tint(color, 8)} ${sweep * 140}%)`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap" }}>
+            <div style={{ width: w * U - 6, height: h * U - 6, clipPath: HEX, background: `linear-gradient(100deg, ${tint(color, 8)} ${sweep * 140 - 30}%, ${tint(color, 22)} ${sweep * 140 - 15}%, ${tint(color, 8)} ${sweep * 140}%)`, display: "flex", alignItems: "center", justifyContent: "center", gap: 14, fontFamily: MONO, fontSize: 32, color: C.ink, whiteSpace: "nowrap" }}>
+              {d.icon && <Icon name={d.icon} size={40} color={color} draw={interpolate(age, [4, 24], [0, 1], clamp)} />}
               {d.text}
             </div>
           </div>
@@ -191,9 +250,10 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
             {vals.map((v, i) => {
               const settle = 12 + i * 5;
               // Before it settles, a number flickers through values: the vector being computed.
-              const shown = age < settle ? (Math.sin((age + i * 7) * 12.9898) * 0.99).toFixed(2) : v.toFixed(2);
+              const dp = vals.some((x) => Math.abs(x) < 0.1) ? 3 : 2;
+              const shown = age < settle ? (Math.sin((age + i * 7) * 12.9898) * 0.099).toFixed(dp) : v.toFixed(dp);
               return (
-                <span key={i} style={{ opacity: interpolate(age, [i * 2, i * 2 + 6], [0, 1], clamp), minWidth: 100, textAlign: "right", color: age < settle ? C.teal : undefined }}>
+                <span key={i} style={{ opacity: interpolate(age, [i * 2, i * 2 + 6], [0, 1], clamp), minWidth: 122, textAlign: "right", color: age < settle ? C.teal : undefined }}>
                   {shown.replace("-", "−")}
                 </span>
               );
@@ -214,8 +274,20 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
             </div>
             <pre style={{ margin: 0, fontFamily: MONO, fontSize: 30, lineHeight: 1.5, color: C.ink, padding: "20px 30px 26px" }}>
               {typed}
-              <span style={{ opacity: Math.floor(age / 15) % 2 ? 0 : 1, color: C.teal }}>▍</span>
+              {typed.length < code.length && <span style={{ opacity: Math.floor(age / 15) % 2 ? 0 : 1, color: C.teal }}>▍</span>}
             </pre>
+            {d.output && (() => {
+              // Once typed, the code "runs": a run bar flashes and the output prints.
+              const ran = Math.ceil(code.length / 1.6) + 12;
+              if (age < ran) return null;
+              const shown = d.output.slice(0, Math.floor((age - ran - 8) * 2.2));
+              return (
+                <div style={{ borderTop: `2px solid ${C.line}`, background: "#fff", padding: "16px 30px 20px", fontFamily: MONO, fontSize: 28 }}>
+                  <div style={{ color: C.teal, opacity: interpolate(age - ran, [0, 6], [0, 1], clamp) }}>▶ run</div>
+                  <div style={{ color: C.ink, marginTop: 6, whiteSpace: "pre" }}>{shown}</div>
+                </div>
+              );
+            })()}
           </div>
         </Placed>
       );
@@ -254,6 +326,134 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
               <path d={`M ${R - 9} ${R + 5} L ${R + 1} ${R + 15} L ${R + 19} ${R - 6}`} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={50} strokeDashoffset={50 * (1 - check)} />
             </svg>
             <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 40, color: C.ink, transform: `translateX(${(1 - slide) * -40}px)`, opacity: Math.min(1, slide * 1.4), whiteSpace: "nowrap" }}>{d.text}</div>
+          </div>
+        </Placed>
+      );
+    }
+    case "icon": {
+      const size = (d.size ?? 1.6) * U;
+      const draw = interpolate(age, [2, 30], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+      return (
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
+            <div style={{ width: size * 1.25, height: size * 1.25, borderRadius: "50%", background: tint(d.tone ? color : C.teal, 8), display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Icon name={d.name ?? "sparkle"} size={size * 0.72} color={d.tone ? color : C.teal} draw={draw} stroke={2.6} />
+            </div>
+            {d.label && <div style={{ fontFamily: MONO, fontSize: 28, color: C.ink, whiteSpace: "nowrap", opacity: interpolate(age, [14, 22], [0, 1], clamp) }}>{d.label}</div>}
+          </div>
+        </Placed>
+      );
+    }
+    case "statement": {
+      // Full screen: a white sheet over this screen, the words rising out of masks one by one.
+      const words = (d.text ?? "").split(" ");
+      const sheet = interpolate(age, [0, 8], [0, 1], clamp) * out;
+      return (
+        <>
+          <div style={{ position: "absolute", left: t.ox * U - 200, top: t.oy * U - 200, width: 16 * U + 400, height: 9 * U + 400, background: "#fff", opacity: sheet * 0.95 }} />
+          <div style={{ position: "absolute", left: t.ox * U + 8 * U, top: t.oy * U + 4.3 * U, transform: "translate(-50%, -50%)", width: 13 * U, textAlign: "center", opacity: out }}>
+            <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 112, lineHeight: 1.12, letterSpacing: "-0.03em", color: C.ink }}>
+              {words.map((w, i) => {
+                const accent = /^\*.*\*[.,!?]?$/.test(w);
+                const p = spring({ frame: age - 6 - i * 4, fps: FPS, config: { damping: 15, stiffness: 120 } });
+                return (
+                  <span key={i} style={{ display: "inline-block", overflow: "hidden", verticalAlign: "bottom", marginRight: "0.26em", paddingBottom: "0.08em" }}>
+                    <span style={{ display: "inline-block", transform: `translateY(${(1 - p) * 110}%)`, color: accent ? C.teal : C.ink }}>{w.replace(/\*/g, "")}</span>
+                  </span>
+                );
+              })}
+            </div>
+            <div style={{ height: 8, margin: "36px auto 0", width: 220 * interpolate(age, [14 + words.length * 4, 34 + words.length * 4], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) }), background: C.teal, borderRadius: 4 }} />
+          </div>
+        </>
+      );
+    }
+    case "space": {
+      const pts = d.points ?? [];
+      const order = pts.map((p, i) => ({ p, i, s: project(t, frame, p) })).sort((a, b) => a.s.depth - b.s.depth);
+      const axes: [number, number, number][] = [[1.15, 0, 0], [0, 1.15, 0], [0, 0, 1.15]];
+      const o = project(t, frame, [0, 0, 0]);
+      const grow = interpolate(age, [0, 24], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+      return (
+        <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>
+          {axes.map((a, i) => {
+            const e = project(t, frame, [a[0] * grow, a[1] * grow, a[2] * grow]);
+            return <line key={i} x1={o.x} y1={o.y} x2={e.x} y2={e.y} stroke="rgba(15,26,28,0.22)" strokeWidth={2} strokeDasharray="6 8" />;
+          })}
+          {order.map(({ p, i }) => {
+            // Points pour out of the origin, nearest last.
+            const q = spring({ frame: age - 6 - i * 0.9, fps: FPS, config: { damping: 16 } });
+            const s = project(t, frame, [p[0] * q, p[1] * q, p[2] * q]);
+            return <circle key={i} cx={s.x} cy={s.y} r={7 * s.scale} fill={C.teal} opacity={Math.min(1, q) * (0.18 + 0.5 * s.near)} />;
+          })}
+        </svg>
+      );
+    }
+    case "mark": {
+      const sp = all.get(d.on ?? "");
+      if (!sp || !d.p) return null;
+      const o = project(sp, frame, [0, 0, 0]);
+      const grow = interpolate(age, [0, 20], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.4)) });
+      const e = project(sp, frame, [d.p[0] * grow, d.p[1] * grow, d.p[2] * grow]);
+      const halo = 0.5 + 0.5 * Math.sin((frame + seed(d.id)) / 8);
+      const c = d.tone ? color : C.teal;
+      return (
+        <>
+          <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible", opacity: out }} width={1} height={1}>
+            <line x1={o.x} y1={o.y} x2={e.x} y2={e.y} stroke={c} strokeWidth={5} strokeLinecap="round" />
+            <circle cx={e.x} cy={e.y} r={(22 + halo * 10) * e.scale} fill={c} opacity={0.14} />
+            <circle cx={e.x} cy={e.y} r={12 * e.scale} fill={c} />
+          </svg>
+          <div style={{ position: "absolute", left: e.x + 26, top: e.y + (d.place === "below" ? 26 : -24), transform: "translateY(-50%)", fontFamily: MONO, fontSize: 30, color: c, whiteSpace: "nowrap", background: "rgba(255,255,255,0.9)", padding: "2px 10px", borderRadius: 6, opacity: interpolate(age, [10, 18], [0, 1], clamp) * out }}>
+            {d.label}
+          </div>
+        </>
+      );
+    }
+    case "ui": {
+      const w = (d.w ?? 9) * U;
+      const rows = d.rows ?? [];
+      const q = d.query ?? "";
+      const typedQ = q.slice(0, Math.floor(Math.max(0, age - 8) * 1.4));
+      const rowsFrom = d.kind === "search" ? 10 + Math.ceil(q.length / 1.4) + 6 : 10;
+      return (
+        <Placed t={t} k={k} frame={frame}>
+          <div style={{ width: w, borderRadius: 16, background: "#fff", boxShadow: "0 24px 60px rgba(15,26,28,0.14), inset 0 0 0 2px rgba(15,26,28,0.1)", overflow: "hidden" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "14px 20px", background: "#F3F6F6", borderBottom: "2px solid rgba(15,26,28,0.08)" }}>
+              {[C.red, C.amber, C.teal].map((c) => <div key={c} style={{ width: 13, height: 13, borderRadius: 7, background: c, opacity: 0.7 }} />)}
+              <div style={{ marginLeft: 16, fontFamily: SANS, fontWeight: 600, fontSize: 24, color: C.soft }}>{d.title}</div>
+            </div>
+            <div style={{ padding: "22px 26px 18px" }}>
+              {d.kind === "search" && (
+                <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "14px 20px", borderRadius: 12, boxShadow: `inset 0 0 0 2px ${C.teal}`, marginBottom: 18 }}>
+                  <Icon name="search" size={34} color={C.teal} />
+                  <span style={{ fontFamily: SANS, fontSize: 32, color: C.ink }}>{typedQ}</span>
+                  <span style={{ width: 3, height: 34, background: C.teal, opacity: Math.floor(age / 12) % 2 && typedQ.length < q.length ? 1 : typedQ.length < q.length ? 0 : 0 }} />
+                </div>
+              )}
+              {rows.map((r, i) => {
+                const p = spring({ frame: age - rowsFrom - i * 5, fps: FPS, config: { damping: 15 } });
+                const mine = d.kind === "chat" && r.meta === "you";
+                const rc = r.tone ? TONE[r.tone] : C.teal;
+                if (d.kind === "chat")
+                  return (
+                    <div key={i} style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", margin: "10px 0", opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 20}px)` }}>
+                      <div style={{ maxWidth: w * 0.72, padding: "14px 22px", borderRadius: 20, background: mine ? C.teal : "#EEF2F2", color: mine ? "#fff" : C.ink, fontFamily: SANS, fontSize: 30 }}>{r.text}</div>
+                    </div>
+                  );
+                return (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 18, padding: "14px 10px", borderBottom: i < rows.length - 1 ? "2px solid rgba(15,26,28,0.06)" : "none", opacity: Math.min(1, p * 1.4), transform: `translateX(${(1 - p) * 30}px)`, background: r.tone ? tint(rc, 6) : "transparent", borderRadius: 8 }}>
+                    {d.kind === "inbox" ? (
+                      <div style={{ width: 44, height: 44, borderRadius: 22, background: tint(rc, 18), color: rc, fontFamily: SANS, fontWeight: 700, fontSize: 22, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{r.text[0]}</div>
+                    ) : (
+                      <Icon name="doc" size={34} color={r.tone ? rc : C.soft} />
+                    )}
+                    <span style={{ flex: 1, fontFamily: SANS, fontSize: 30, color: C.ink }}>{r.text}</span>
+                    {r.meta && <span style={{ fontFamily: MONO, fontSize: 26, color: r.tone ? rc : C.soft, padding: "4px 12px", borderRadius: 8, background: r.tone ? tint(rc, 14) : "#F3F6F6" }}>{r.meta}</span>}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </Placed>
       );

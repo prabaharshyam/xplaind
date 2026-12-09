@@ -2,7 +2,9 @@
 // clip, its length, when each word is spoken and when each beat starts), and the stage timeline built from it.
 export type Tone = "sea" | "brass" | "mist" | "red" | "dim";
 export type Thing = {
-  type: "title" | "label" | "card" | "node" | "chip" | "numbers" | "arrow" | "axes" | "vector" | "angle" | "code" | "bar" | "scale" | "point";
+  type:
+    | "title" | "label" | "card" | "node" | "chip" | "numbers" | "arrow" | "axes" | "vector" | "angle" | "code" | "bar" | "scale" | "point"
+    | "icon" | "statement" | "space" | "mark" | "ui";
   id: string;
   x?: number;
   y?: number;
@@ -26,6 +28,16 @@ export type Thing = {
   min?: number;
   max?: number;
   n?: number;
+  icon?: string;
+  name?: string;
+  points?: [number, number, number][];
+  p?: [number, number, number];
+  kind?: "search" | "inbox" | "chat";
+  title?: string;
+  query?: string;
+  rows?: { text: string; meta?: string; tone?: Tone }[];
+  output?: string;
+  place?: "above" | "below";
 };
 type Op =
   | { show: Thing }
@@ -33,6 +45,7 @@ type Op =
   | { move: { id: string; x?: number; y?: number; angle?: number; length?: number; value?: number } }
   | { tone: { id: string; tone: Tone } }
   | { strike: string }
+  | { become: { id: string; into: Thing } }
   | { pan: "right" | "left" | "down" | "up" };
 export type Part = {
   say: string;
@@ -67,6 +80,8 @@ export type Live = {
   /** The top-left of the screen it was shown on, in world units. */
   ox: number;
   oy: number;
+  /** Set when this thing was made by "become": the text and centre of what it came from, for the letters' flight. */
+  src?: { text: string; x: number; y: number; f: number; def: Thing };
 };
 export type Cam = { f: number; x: number; y: number; zoom: number };
 export type Timeline = { things: Map<string, Live>; cams: Cam[]; screens: [number, number][] };
@@ -88,14 +103,28 @@ export function buildTimeline(d: ExplainerData): Timeline {
           sy += op.pan === "down" ? 1 : op.pan === "up" ? -1 : 0;
           if (!screens.some(([a, b]) => a === sx && b === sy)) screens.push([sx, sy]);
           cams.push({ f, x: sx * 16 + 8, y: sy * 9 + 4.5, zoom: 1 });
-        } else if ("show" in op) {
-          const t = op.show;
+        } else if ("show" in op || "become" in op) {
+          const t = "show" in op ? op.show : op.become.into;
+          // A "become" hides the old thing now and builds the new one once its letters have flown over.
+          let src: Live["src"];
+          let born = f;
+          if ("become" in op) {
+            const old = things.get(op.become.id);
+            if (old) {
+              // Gone at once: its letters take its place and fly.
+              old.died = f - 11;
+              const k = old.keys[old.keys.length - 1];
+              src = { text: old.def.text ?? old.def.label ?? old.def.id, x: k.x, y: k.y, f, def: old.def };
+              born = f + 14;
+            }
+          }
           things.set(t.id, {
             def: t,
-            born: f,
+            src,
+            born,
             died: null,
-            keys: [{ f, x: sx * 16 + (t.x ?? 0), y: sy * 9 + (t.y ?? 0), angle: t.angle, length: t.length, value: t.value }],
-            tones: [{ f, tone: t.tone ?? "mist" }],
+            keys: [{ f: born, x: sx * 16 + (t.x ?? 8), y: sy * 9 + (t.y ?? 4.5), angle: t.angle, length: t.length, value: t.value }],
+            tones: [{ f: born, tone: t.tone ?? "mist" }],
             struck: null,
             ox: sx * 16,
             oy: sy * 9,

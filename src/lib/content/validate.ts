@@ -241,14 +241,15 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
         // Owner, 9 Dec: never a blank screen under the voice. The video opens on its first words, and a pan lands on something.
         if (i === 0 && cues[0] > 2) error(file, `part 1: the first beat must start within the first three words, not at "${sc.beats[0].at}"`, "VID-1");
         sc.beats.forEach((b) => {
-          if (b.do.some((op) => "pan" in op) && !b.do.some((op) => "show" in op)) error(file, `part ${i + 1}: the beat at "${b.at}" pans to an empty screen; show something in the same beat`, "VID-1");
+          if (b.do.some((op) => "pan" in op) && !b.do.some((op) => "show" in op || "become" in op)) error(file, `part ${i + 1}: the beat at "${b.at}" pans to an empty screen; show something in the same beat`, "VID-1");
         });
         for (const op of sc.beats.flatMap((b) => b.do)) {
           const refs: string[] = [];
-          if ("show" in op) {
-            const t = op.show;
+          if ("show" in op || "become" in op) {
+            const t = "show" in op ? op.show : op.become.into;
+            if ("become" in op) refs.push(op.become.id);
             if (t.type === "arrow") refs.push(t.from, t.to);
-            if (t.type === "vector" || t.type === "angle") refs.push(t.on);
+            if (t.type === "vector" || t.type === "angle" || t.type === "mark") refs.push(t.on);
             if (shown.has(t.id)) error(file, `part ${i + 1}: "${t.id}" is shown twice`, "VID-1");
             shown.add(t.id);
           } else if ("hide" in op) refs.push(...[op.hide].flat());

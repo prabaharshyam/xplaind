@@ -27,7 +27,9 @@ export function Music({ data, total, ctaFrom }: { data: ExplainerData; total: nu
 type Beat = ExplainerData["scenes"][number]["beats"][number];
 /** One sound per beat: the most telling thing that happens in it. */
 function soundFor(b: Beat): [string, number] | null {
-  const shows = b.do.flatMap((op) => ("show" in op ? [op.show] : []));
+  const shows = b.do.flatMap((op) => ("show" in op ? [op.show] : "become" in op ? [op.become.into] : []));
+  if (shows.some((s) => s.type === "statement" || s.type === "space")) return ["hit", 0.32];
+  if (b.do.some((op) => "become" in op)) return ["whoosh", 0.2];
   if (b.do.some((op) => "pan" in op)) return ["whoosh", 0.22];
   if (shows.some((s) => s.type === "point")) return ["chime", 0.26];
   if (shows.some((s) => s.type === "title")) return ["pop-low", 0.3];
@@ -40,18 +42,21 @@ export function Effects({ data }: { data: ExplainerData }) {
   const hits = data.scenes.flatMap((s, i) =>
     s.beats.flatMap((b) => {
       const sfx = soundFor(b);
-      return sfx ? [{ f: starts[i] + Math.round(b.t * FPS), src: sfx[0], vol: sfx[1] }] : [];
+      if (!sfx) return [];
+      const f = starts[i] + Math.round(b.t * FPS);
+      // A big reveal gets a swell that peaks exactly as it lands.
+      return sfx[0] === "hit" ? [{ f: f - Math.round(1.3 * FPS), src: "riser", vol: 0.2 }, { f, src: "hit", vol: sfx[1] }] : [{ f, src: sfx[0], vol: sfx[1] }];
     }),
   );
   return (
     <>
-      {hits.map((h, i) => (
+      {hits.filter((h) => h.f >= 0).map((h, i) => (
         <Sequence key={i} from={h.f} durationInFrames={FPS * 2}>
           <Html5Audio src={staticFile(`sound/${h.src}.wav`)} volume={h.vol} />
         </Sequence>
       ))}
-      <Sequence from={8} durationInFrames={FPS * 2}>
-        <Html5Audio src={staticFile("sound/chime.wav")} volume={0.2} />
+      <Sequence from={2} durationInFrames={FPS * 3}>
+        <Html5Audio src={staticFile("sound/logo.wav")} volume={0.32} />
       </Sequence>
     </>
   );

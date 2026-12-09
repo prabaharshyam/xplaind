@@ -185,6 +185,51 @@ function chime() {
   return normalise(x, 0.6);
 }
 
+/** A 1.3 s swell (filtered noise opening up, plus a rising tone) that peaks right at its end, to lead into a reveal. */
+function riser() {
+  const n = Math.round(1.3 * SR);
+  const r = rng(11);
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = r();
+  const y = lowpass(x, (i) => 200 + 5000 * (i / n) ** 2);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    ph += (2 * Math.PI * (220 + 440 * t * t)) / SR;
+    y[i] = (y[i] * 0.8 + 0.25 * Math.sin(ph)) * t ** 2.2 * Math.min(1, (1 - t) * 40);
+  }
+  return normalise(y, 0.55);
+}
+
+/** A soft, deep impact with a short shimmer on top, for the moment a big idea lands. */
+function hit() {
+  const n = Math.round(1.6 * SR);
+  const r = rng(5);
+  const x = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    ph += (2 * Math.PI * (40 + 70 * Math.exp(-t * 18))) / SR;
+    x[i] = Math.sin(ph) * Math.exp(-t * 3.5) + r() * 0.15 * Math.exp(-t * 30);
+    for (const m of [88, 95]) x[i] += 0.08 * Math.sin(2 * Math.PI * hz(m) * t) * Math.exp(-t * 4);
+  }
+  return normalise(lowpass(x, () => 6000), 0.7);
+}
+
+/** The three-note sound logo for the opening sting. */
+function logo() {
+  const n = Math.round(2.4 * SR);
+  const x = new Float32Array(n);
+  for (const [m, at] of [[69, 0.1], [76, 0.28], [81, 0.46]] as const) {
+    for (let i = Math.round(at * SR); i < n; i++) {
+      const t = i / SR - at;
+      const env = Math.min(1, t / 0.004) * Math.exp(-t * 2.4);
+      x[i] += env * (Math.sin(2 * Math.PI * hz(m) * t) + 0.3 * Math.sin(2 * Math.PI * hz(m + 12) * t) * Math.exp(-t * 6) + 0.12 * Math.sin(2 * Math.PI * hz(m) * 3.01 * t) * Math.exp(-t * 10));
+    }
+  }
+  return normalise(x, 0.6);
+}
+
 export function makeSounds(force = false) {
   fs.mkdirSync(OUT, { recursive: true });
   const files: [string, () => Float32Array][] = [
@@ -194,6 +239,9 @@ export function makeSounds(force = false) {
     ["tick.wav", () => blip(2200, 1800, 0.05, 90)],
     ["whoosh.wav", whoosh],
     ["chime.wav", chime],
+    ["riser.wav", riser],
+    ["hit.wav", hit],
+    ["logo.wav", logo],
   ];
   for (const [name, make] of files) if (force || !fs.existsSync(path.join(OUT, name))) wav(make(), name);
 }

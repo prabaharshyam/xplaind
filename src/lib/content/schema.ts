@@ -854,6 +854,10 @@ const X = z.number().min(-2).max(18);
 const Y = z.number().min(-1).max(10);
 const Tone = z.enum(["sea", "brass", "mist", "red", "dim"]);
 const Id = z.string().regex(/^[a-z][a-z0-9_]*$/).max(24);
+/** The line-art set the video draws (video/src/icons.tsx). */
+export const ICONS = ["doc", "search", "chat", "model", "database", "user", "ticket", "code", "chart", "globe", "warning", "check", "scissors", "card", "play", "sparkle", "layers", "mail"] as const;
+const Icon = z.enum(ICONS);
+const P3 = z.tuple([z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2), z.number().min(-1.2).max(1.2)]);
 /** Something put on the stage. It stays until hidden, so the picture builds up instead of cutting to a new slide. */
 const StageThing = z.discriminatedUnion("type", [
   /** A big line of display type. */
@@ -861,9 +865,29 @@ const StageThing = z.discriminatedUnion("type", [
   /** A small mono label. */
   z.strictObject({ type: z.literal("label"), id: Id, x: X, y: Y, text: Text.max(60), tone: Tone.optional() }),
   /** A box with text (a message, a document, a step), optionally a small line under it. */
-  z.strictObject({ type: z.literal("card"), id: Id, x: X, y: Y, text: Text.max(60), sub: Text.max(60).optional(), tone: Tone.optional(), w: z.number().min(2).max(14).optional() }),
+  z.strictObject({ type: z.literal("card"), id: Id, x: X, y: Y, text: Text.max(60), sub: Text.max(60).optional(), tone: Tone.optional(), w: z.number().min(2).max(14).optional(), icon: Icon.optional() }),
+  /** A large line-art illustration that draws itself, with an optional caption. */
+  z.strictObject({ type: z.literal("icon"), id: Id, x: X, y: Y, name: Icon, label: Text.max(32).optional(), tone: Tone.optional(), size: z.number().min(0.8).max(4).optional() }),
+  /** A full-screen statement: big words revealed one by one; wrap a word in *stars* to colour it. Hide it to move on. */
+  z.strictObject({ type: z.literal("statement"), id: Id, text: Text.max(60) }),
+  /** A 3D point cloud that slowly orbits: points are [x, y, z] from -1 to 1 (real embeddings, reduced to 3D). */
+  z.strictObject({ type: z.literal("space"), id: Id, x: X, y: Y, w: z.number().min(4).max(15), h: z.number().min(3).max(8), points: z.array(P3).min(3).max(80) }),
+  /** A labelled point in a space, with its vector drawn from the origin. */
+  z.strictObject({ type: z.literal("mark"), id: Id, on: Id, p: P3, label: Text.max(32), tone: Tone.optional(), place: z.enum(["above", "below"]).optional() }),
+  /** A product-style window: a search with typed query and results, an inbox of messages, or a chat. */
+  z.strictObject({
+    type: z.literal("ui"),
+    id: Id,
+    x: X,
+    y: Y,
+    kind: z.enum(["search", "inbox", "chat"]),
+    title: Text.max(40).optional(),
+    query: Text.max(60).optional(),
+    rows: z.array(z.strictObject({ text: Text.max(60), meta: Text.max(16).optional(), tone: Tone.optional() })).max(6),
+    w: z.number().min(5).max(15).optional(),
+  }),
   /** A hexagon node: a model, a system, a part of the pipeline. */
-  z.strictObject({ type: z.literal("node"), id: Id, x: X, y: Y, text: Text.max(32), tone: Tone.optional() }),
+  z.strictObject({ type: z.literal("node"), id: Id, x: X, y: Y, text: Text.max(32), tone: Tone.optional(), icon: Icon.optional() }),
   /** A short pill, such as a token. */
   z.strictObject({ type: z.literal("chip"), id: Id, x: X, y: Y, text: Text.max(32), tone: Tone.optional(), sub: Text.max(12).optional() }),
   /** A row of numbers that tick into place, such as a vector. */
@@ -877,7 +901,7 @@ const StageThing = z.discriminatedUnion("type", [
   /** The arc between two angles on a plane. */
   z.strictObject({ type: z.literal("angle"), id: Id, on: Id, from: z.number(), to: z.number(), label: Text.max(24).optional() }),
   /** Code, typed in. */
-  z.strictObject({ type: z.literal("code"), id: Id, x: X, y: Y, code: Text.max(500) }),
+  z.strictObject({ type: z.literal("code"), id: Id, x: X, y: Y, code: Text.max(500), output: Text.max(200).optional() }),
   /** A labelled bar; it fills to its value (0 to 1) when shown or set. */
   z.strictObject({ type: z.literal("bar"), id: Id, x: X, y: Y, label: Text.max(48), value: z.number().min(0).max(1), w: z.number().min(3).max(14).optional(), tone: Tone.optional() }),
   /** One numbered line of the closing summary: its number ticks to a check as it lands. w is the row width. */
@@ -895,6 +919,8 @@ const StageOp = z.union([
   z.strictObject({ tone: z.strictObject({ id: Id, tone: Tone }) }),
   /** Cross a thing out. */
   z.strictObject({ strike: Id }),
+  /** Turn one thing into another: its letters fly apart and form the new thing (shown where it says). */
+  z.strictObject({ become: z.strictObject({ id: Id, into: StageThing }) }),
   /** Glide the camera to the next empty screen; what came before stays where it was. */
   z.strictObject({ pan: z.enum(["right", "left", "down", "up"]) }),
 ]);
@@ -902,6 +928,8 @@ const StageOp = z.union([
 export const ExplainerScene = z.strictObject({
   say: Say,
   chapter: Text.max(40).optional(),
+  /** How to read this part, added to the narrator's instructions (pace, emphasis, pauses). */
+  voice: Text.max(240).optional(),
   /** Each beat starts when its phrase ("at", words from this part's narration, in order) is spoken. */
   beats: z.array(z.strictObject({ at: Text.max(60), do: z.array(StageOp).min(1).max(8) })).min(1).max(14),
 });
