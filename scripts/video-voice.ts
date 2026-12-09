@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadContent } from "../src/lib/content/load";
-import { alignWords, cueIndexes, type Heard, scriptWords } from "../src/lib/video/align";
+import { alignWords, cueIndexes, endWasSpoken, type Heard, scriptWords } from "../src/lib/video/align";
 import { makeSounds } from "./video-sound";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -94,6 +94,13 @@ async function voiced(text: string, file: string, direction?: string) {
   }
   const heardFile = `${file}.words.json`;
   if (!fs.existsSync(heardFile) || fs.statSync(heardFile).mtimeMs < fs.statSync(file).mtimeMs) fs.writeFileSync(heardFile, JSON.stringify(await hear(file)));
+  // The voice model sometimes stops before a short closing sentence: hear it back and re-record until the end is said.
+  for (let attempt = 1; !endWasSpoken(text, JSON.parse(fs.readFileSync(heardFile, "utf8"))); attempt++) {
+    if (attempt > 4) throw new Error(`${path.basename(file)}: the narration keeps skipping its ending; reword the last sentence`);
+    console.log(`${path.basename(file)}: ending not spoken, re-recording (try ${attempt})`);
+    fs.writeFileSync(file, await speak(text, `${direction ?? ""} Read every word through to the very last sentence; do not stop early.`.trim()));
+    fs.writeFileSync(heardFile, JSON.stringify(await hear(file)));
+  }
   const seconds = wavSeconds(fs.readFileSync(file));
   const times = alignWords(text, JSON.parse(fs.readFileSync(heardFile, "utf8")), seconds);
   return { seconds: r2(seconds), times, words: scriptWords(text).map((w, k) => ({ w, t: r2(times[k]) })) };

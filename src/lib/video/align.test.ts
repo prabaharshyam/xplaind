@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignWords, cueIndexes } from "./align";
+import { alignWords, cueIndexes, endWasSpoken } from "./align";
 
 describe("VID-1 alignWords", () => {
   it("takes heard times for matching words and spreads the rest", () => {
@@ -23,5 +23,15 @@ describe("VID-1 cueIndexes", () => {
     const say = "Here's a puzzle. A customer types, how do I get my money back? Money back, again.";
     expect(cueIndexes(say, ["here's", "money back", "money back"])).toEqual([0, 11, 11]);
     expect(cueIndexes(say, ["money back", "a puzzle"])).toEqual([11, -1]);
+  });
+});
+
+describe("VID-1 endWasSpoken", () => {
+  const h = (t: string) => t.split(" ").map((word, i) => ({ word, start: i, end: i + 0.5 }));
+  it("passes when the closing words were heard, numbers written as digits included", () => {
+    expect(endWasSpoken("The vector is four thousand and ninety six numbers wide.", h("The vector is 4,096 numbers wide."))).toBe(true);
+  });
+  it("fails when the closing sentence was skipped", () => {
+    expect(endWasSpoken("All machine learning is AI. Not the other way round.", h("All machine learning is AI."))).toBe(false);
   });
 });

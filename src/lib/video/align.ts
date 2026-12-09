@@ -64,3 +64,18 @@ export function cueIndexes(say: string, cues: string[]): number[] {
     return -1;
   });
 }
+
+const NUMBER_WORDS = new Set(
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion point percent nought".split(" "),
+);
+
+/**
+ * Did the narration reach the end of its text? The voice model sometimes stops before a short closing sentence.
+ * Compares the script's last three non-number words with the last dozen words heard (numbers are skipped because
+ * the transcript writes them as digits). False means re-record.
+ */
+export function endWasSpoken(say: string, heard: Heard[]): boolean {
+  const last = scriptWords(say).map(norm).filter((w) => w && !NUMBER_WORDS.has(w) && !/\d/.test(w)).slice(-3);
+  const tail = new Set(heard.slice(-12).map((h) => norm(h.word)));
+  return last.filter((w) => !tail.has(w)).length < 2;
+}
