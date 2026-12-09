@@ -109,7 +109,7 @@ export default function GradientDescent() {
           <circle r={8} className={offChart ? "fill-rose-600" : "fill-brand-800 dark:fill-brand-300"} />
         </g>
       </svg>
-      <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Left and right is the model's one weight; up and down is the loss. The dots are past steps.</p>
+      <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Left and right is the model&apos;s one weight; up and down is the loss. The dots are past steps.</p>
       <p className="mt-3 text-sm leading-6" role="status" aria-live="polite">{words}</p>
       <p className="mt-2 text-sm leading-6">Each step moves the ball against the slope by learning rate × slope. Training a real model is this step repeated millions of times, with millions of weights at once.</p>
     </Lab>

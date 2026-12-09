@@ -22,21 +22,29 @@ export const truth = (x: number) => 0.8 * Math.sin(2.4 * x) + 0.3 * x;
 function makeData(): { train: Pt[]; test: Pt[] } {
   const rnd = seeded(2026);
   const noise = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()) * 0.22;
-  const pts = (offset: number) =>
-    Array.from({ length: 12 }, (_, i) => {
-      const x = -0.95 + ((i + offset) / 11.5) * 1.9;
+  const pts = (count: number, offset: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const x = -0.95 + ((i + offset) / (count - 0.5)) * 1.9;
       return { x, y: truth(x) + noise() };
     });
-  return { train: pts(0), test: pts(0.5) };
+  // 11 training points, so degree 10 can pass through every one of them.
+  return { train: pts(11, 0), test: pts(12, 0.5) };
 }
 export const DATA = makeData();
+
+/** Chebyshev polynomials 1, x, 2x² − 1, ...: the same curves as plain powers, but far steadier to solve with. */
+export function basis(x: number, n: number) {
+  const t = [1, x];
+  while (t.length < n) t.push(2 * x * t[t.length - 1] - t[t.length - 2]);
+  return t.slice(0, n);
+}
 
 /** Least squares polynomial fit (x already in [-1, 1]) via the normal equations with a tiny ridge term. */
 export function fit(points: Pt[], degree: number, ridge = 1e-6): number[] {
   const n = degree + 1;
   const A = Array.from({ length: n }, () => new Array<number>(n + 1).fill(0));
   for (const { x, y } of points) {
-    const pw = Array.from({ length: n }, (_, k) => x ** k);
+    const pw = basis(x, n);
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) A[r][c] += pw[r] * pw[c];
       A[r][n] += pw[r] * y;
@@ -56,7 +64,7 @@ export function fit(points: Pt[], degree: number, ridge = 1e-6): number[] {
   return A.map((row, r) => row[n] / row[r]);
 }
 
-export const predict = (coef: number[], x: number) => coef.reduce((s, c, k) => s + c * x ** k, 0);
+export const predict = (coef: number[], x: number) => basis(x, coef.length).reduce((s, b, k) => s + coef[k] * b, 0);
 export const mse = (coef: number[], points: Pt[]) => points.reduce((s, p) => s + (predict(coef, p.x) - p.y) ** 2, 0) / points.length;
 
 const DEGREES = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -96,7 +104,7 @@ export default function Overfitting() {
           <Slider label="Curve flexibility (polynomial degree)" value={degree} min={1} max={10} onChange={setDegree} hint="1 is a straight line. 10 can bend nine times." />
           <div className="grid grid-cols-2 gap-2">
             <Readout label="Training error" value={train.toFixed(3)} note="mean squared error" tone={train < 0.01 ? "warn" : "plain"} />
-            <Readout label="Test error" value={test.toFixed(3)} note="on points it never saw" tone={degree === BEST.d ? "good" : test > 2 * BEST.test ? "warn" : "plain"} />
+            <Readout label="Test error" value={test < 10 ? test.toFixed(3) : test.toFixed(1)} note="on points it never saw" tone={degree === BEST.d ? "good" : test > 2 * BEST.test ? "warn" : "plain"} />
           </div>
           <p className="text-sm leading-6" role="status">{verdict}</p>
         </>

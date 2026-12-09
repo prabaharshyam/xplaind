@@ -4,7 +4,7 @@ import { DATA, ERRORS, fit, mse, predict, seeded } from "./overfitting";
 describe("overfitting", () => {
   it("the seeded data never changes", () => {
     expect(seeded(1)()).toBe(seeded(1)());
-    expect(DATA.train).toHaveLength(12);
+    expect(DATA.train).toHaveLength(11);
     expect(DATA.test).toHaveLength(12);
   });
   it("recovers an exact line", () => {
@@ -18,5 +18,6 @@ describe("overfitting", () => {
     const best = Math.min(...ERRORS.map((e) => e.test));
     expect(ERRORS[9].test).toBeGreaterThan(2 * best);
     expect(ERRORS[0].test).toBeGreaterThan(best);
+    expect(ERRORS[9].train).toBeLessThan(1e-4);
   });
 });
