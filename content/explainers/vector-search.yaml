@@ -1,0 +1,274 @@
+id: vector-search
+title: "How AI finds the right page by meaning: vector search explained"
+summary: "A customer's question can share no words with the page that answers it. Vector search stores embeddings in an index and returns the closest ones. See how HNSW finds neighbours, how to measure its recall, size its memory, filter safely, and avoid the silent mixed-model bug."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/vector-search.mdx. The retailer is made global (no city, no Indian languages).
+# Recall 0.81/0.91/0.97/0.99 by ef_search is the lesson's stand-in-data run; 2.7x memory is its pgvector 0.6.0 test
+# at 768 dims; "1 row of LIMIT 20" is its 2% filter test; 1.0 vs 0.505 recall is its mixed-model toy.
+# The recall at 5 / at 30 bars in "How big is k?" are an illustration and are labelled so on screen.
+scenes:
+  - chapter: "The puzzle"
+    voice: "Open like sharing a riddle: curious, a little playful. Pause after 'Not one word in common.' and after 'How?'"
+    say: "A customer types: my fridge cools, but frost builds on the back wall. The right manual page talks about ice forming on the evaporator panel. Not one word in common. Yet the support assistant finds that page among four hundred thousand chunks. How? Vector search: finding passages by meaning, not exact words."
+    beats:
+      - at: "A customer types"
+        do:
+          - { show: { type: ui, id: chat1, x: 4.6, y: 3.0, kind: chat, title: "Support assistant", w: 7.4, rows: [{ text: "My fridge cools, but frost builds on the back wall", meta: "you" }] } }
+          - { show: { type: lottie, id: cust, x: 2.4, y: 6.0, name: customer, size: 2.8 } }
+      - at: "The right manual page"
+        do: [{ show: { type: card, id: page1, x: 12.3, y: 3.0, text: "Ice forming on the evaporator panel", sub: "product manual", icon: doc, w: 5.4 } }]
+      - at: "Not one word in common"
+        do: [{ show: { type: label, id: zero1, x: 8.4, y: 5.4, text: "words in common: 0", tone: brass } }]
+      - at: "Yet the support assistant"
+        do:
+          - { hide: zero1 }
+          - { show: { type: arrow, id: hit1, from: chat1, to: page1, label: "match", tone: sea } }
+          - { tone: { id: page1, tone: sea } }
+      - at: "four hundred thousand chunks"
+        do: [{ show: { type: label, id: of1, x: 12.3, y: 4.7, text: "1 of 400,000 chunks", tone: sea } }]
+      - at: "Vector search"
+        do: [{ show: { type: statement, id: st1, text: "Find by *meaning*, not words." } }]
+
+  - chapter: "Three steps"
+    voice: "Clear and steady, like drawing on a whiteboard. Give 'First', 'Second' and 'Third' a small lift."
+    say: "It works in three steps. First, once, embed every chunk and store the vectors in an index, with metadata like product and page. Second, embed each question with the same model. Third, return the top k, say the five closest. The index can be a library like FAISS, pgvector in Postgres, or a vector database."
+    beats:
+      - at: "It works in three steps"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: three, x: 8, y: 1.3, text: "three steps", size: 52 } }
+      - at: "embed every chunk"
+        do:
+          - { show: { type: card, id: chunks, x: 2.7, y: 3.2, text: "manual chunks", sub: "400,000", icon: doc, w: 4 } }
+          - { show: { type: node, id: emb, x: 8, y: 3.2, text: "embedding model", icon: model, tone: sea } }
+          - { show: { type: arrow, id: a_c, from: chunks, to: emb, label: "once" } }
+      - at: "store the vectors in an index"
+        do:
+          - { show: { type: icon, id: idx, x: 13.2, y: 3.2, name: database, label: "index", tone: sea, size: 1.2 } }
+          - { show: { type: arrow, id: a_i, from: emb, to: idx, label: "vectors" } }
+      - at: "product and page"
+        do: [{ show: { type: label, id: meta2, x: 10.6, y: 4.6, text: "+ product, page, model", tone: dim } }]
+      - at: "embed each question"
+        do: [{ show: { type: chip, id: q2, x: 2.7, y: 5.8, text: "frost on the back wall", tone: brass } }]
+      - at: "with the same model"
+        do: [{ show: { type: arrow, id: a_q, from: q2, to: emb, label: "same model", tone: brass } }]
+      - at: "return the top k"
+        do:
+          - { show: { type: card, id: topk, x: 13.2, y: 6.0, text: "top k", sub: "the 5 closest", icon: search, tone: sea, w: 3.6 } }
+          - { show: { type: arrow, id: a_t, from: idx, to: topk } }
+      - at: "a library like FAISS"
+        do: [{ show: { type: label, id: stores, x: 7.6, y: 7.0, text: "FAISS · pgvector · Qdrant, Weaviate, Pinecone", tone: dim } }]
+
+  - chapter: "Exact or approximate"
+    voice: "Explaining a clever trick, curious and brisk. Slow a little on 'keeps hopping'."
+    say: "Exact search compares the question with every vector. That's perfect recall, and fine up to tens of thousands of chunks. At millions of vectors, it's too slow. So most systems use an approximate index called HNSW: a layered graph where each vector links to near neighbours. A search enters the sparse top layer, keeps hopping to whichever neighbour is closer, and drops a layer to refine."
+    beats:
+      - at: "Exact search compares"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: exact, x: 4.0, y: 1.9, text: "exact search", sub: "compare with every vector", w: 5.6 } }
+          - { show: { type: lottie, id: bot3, x: 2.3, y: 6.0, name: robot, size: 2.6 } }
+      - at: "perfect recall"
+        do: [{ show: { type: chip, id: perfect, x: 4.0, y: 3.3, text: "recall: perfect", tone: sea } }]
+      - at: "tens of thousands"
+        do: [{ show: { type: label, id: tens, x: 4.0, y: 4.2, text: "fine up to tens of thousands", tone: dim } }]
+      - at: "it's too slow"
+        do: [{ show: { type: chip, id: slow, x: 5.6, y: 5.3, text: "millions: too slow", tone: red } }]
+      - at: "an approximate index called HNSW"
+        do: [{ show: { type: title, id: hnsw, x: 11.8, y: 1.5, text: "HNSW", size: 56 } }]
+      - at: "a layered graph"
+        do:
+          - { show: { type: chip, id: g_a, x: 9.8, y: 3.0, text: "•" } }
+          - { show: { type: chip, id: g_b, x: 13.8, y: 3.0, text: "•" } }
+          - { show: { type: chip, id: g_c, x: 9.4, y: 4.5, text: "•" } }
+          - { show: { type: chip, id: g_d, x: 11.8, y: 4.5, text: "•" } }
+          - { show: { type: chip, id: g_e, x: 14.2, y: 4.5, text: "•" } }
+      - at: "links to near neighbours"
+        do:
+          - { show: { type: chip, id: g_f, x: 9.0, y: 6.0, text: "•" } }
+          - { show: { type: chip, id: g_g, x: 10.4, y: 6.0, text: "•" } }
+          - { show: { type: chip, id: g_h, x: 11.8, y: 6.0, text: "•" } }
+          - { show: { type: chip, id: g_i, x: 13.2, y: 6.0, text: "•" } }
+          - { show: { type: chip, id: g_j, x: 14.6, y: 6.0, text: "•" } }
+      - at: "enters the sparse top layer"
+        do: [{ tone: { id: g_a, tone: brass } }]
+      - at: "keeps hopping"
+        do:
+          - { show: { type: arrow, id: h1, from: g_a, to: g_b, tone: brass } }
+          - { tone: { id: g_b, tone: brass } }
+      - at: "whichever neighbour is closer"
+        do:
+          - { show: { type: arrow, id: h2, from: g_b, to: g_e, tone: brass } }
+          - { tone: { id: g_e, tone: brass } }
+      - at: "drops a layer to refine"
+        do:
+          - { show: { type: arrow, id: h3, from: g_e, to: g_i, tone: sea } }
+          - { tone: { id: g_i, tone: sea } }
+          - { show: { type: label, id: found3, x: 11.8, y: 7.0, text: "nearest neighbour found", tone: sea } }
+
+  - chapter: "Measure the recall"
+    voice: "Precise and calm, like a good lab partner. Read the numbers evenly, then land 'zero point nine five' firmly."
+    say: "Approximate means it finds most, not all, of the true neighbours. That share is the index's recall, so measure it against exact search on your own vectors. On stand-in data, one run found zero point eight one at an ef search of ten, zero point nine one at the default of forty, and zero point nine seven at one hundred. Aim for zero point nine five or more. Never assume recall. Measure it."
+    beats:
+      - at: "Approximate means"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: most, x: 8, y: 1.3, text: "most, not all", size: 56 } }
+      - at: "the index's recall"
+        do: [{ show: { type: lottie, id: anl, x: 2.5, y: 4.6, name: analyst, size: 3 } }]
+      - at: "against exact search"
+        do: [{ show: { type: code, id: rc4, x: 8.4, y: 4.4, code: "exact = faiss.IndexFlatIP(d)\napprox = faiss.IndexHNSWFlat(d, 16)\nfor ef in (10, 40, 100, 200):\n    approx.hnsw.efSearch = ef\n    print(ef, recall(exact, approx))", output: "10   0.81\n40   0.91\n100  0.97\n200  0.99" } }]
+      - at: "On stand-in data"
+        do: [{ show: { type: label, id: stand, x: 8.4, y: 7.0, text: "stand-in data, one run: yours will differ", tone: dim } }]
+      - at: "zero point eight one"
+        do: [{ show: { type: bar, id: b10, x: 13.6, y: 2.8, w: 3.4, label: "ef_search 10", value: 0.81, tone: brass } }]
+      - at: "the default of forty"
+        do: [{ show: { type: bar, id: b40, x: 13.6, y: 3.9, w: 3.4, label: "ef_search 40", value: 0.91 } }]
+      - at: "zero point nine seven"
+        do: [{ show: { type: bar, id: b100, x: 13.6, y: 5.0, w: 3.4, label: "ef_search 100", value: 0.97, tone: sea } }]
+      - at: "Aim for zero point nine five"
+        do: [{ show: { type: label, id: aim, x: 13.6, y: 6.1, text: "aim: 0.95 or more", tone: sea } }, { tone: { id: b10, tone: dim } }]
+      - at: "Never assume recall"
+        do: [{ show: { type: statement, id: st2, text: "Never *assume* recall." } }]
+
+  - chapter: "Size the memory"
+    voice: "Practical, like planning a budget. A small reveal on 'its own copy'."
+    say: "Next, memory. Size it before you build. Raw vectors take chunks, times dimensions, times four bytes. A million chunks of seven hundred and sixty eight dimensions is about three point one gigabytes. But the HNSW index keeps its own copy of every vector, plus graph links. In one pgvector test, table and index came to about two point seven times the raw size. Short on memory? Index a half precision copy first."
+    beats:
+      - at: "Next, memory"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: dt5, x: 2.6, y: 4.4, name: data-team, size: 3.2 } }
+          - { show: { type: title, id: size5, x: 9.6, y: 1.3, text: "size it before you build", size: 48 } }
+      - at: "Raw vectors take"
+        do: [{ show: { type: card, id: formula, x: 9.6, y: 2.9, text: "chunks × dimensions × 4 bytes", w: 7.4 } }]
+      - at: "A million chunks"
+        do: [{ become: { id: formula, into: { type: card, id: million, x: 9.6, y: 2.9, text: "1,000,000 × 768 × 4 bytes", tone: brass, w: 7.4 } } }]
+      - at: "three point one gigabytes"
+        do: [{ show: { type: scale, id: raw5, x: 9.6, y: 4.3, w: 8, min: 0, max: 10, band: [0, 3.1], label: "raw vectors: about 3.1 GB" } }]
+      - at: "its own copy of every vector"
+        do: [{ show: { type: chip, id: copy5, x: 9.6, y: 5.45, text: "HNSW: a second copy + links", tone: brass } }]
+      - at: "two point seven times"
+        do: [{ show: { type: scale, id: tot5, x: 9.6, y: 6.6, w: 8, min: 0, max: 10, band: [0, 8.4], label: "table + index: about 2.7x" } }]
+      - at: "Short on memory"
+        do: [{ show: { type: chip, id: half5, x: 2.6, y: 6.9, text: "halfvec: 2 bytes a number", tone: sea } }]
+
+  - chapter: "Filter inside the search"
+    voice: "A friendly warning: confident on the rule, then lean in on 'just one row'."
+    say: "Filters belong inside the search, so only eligible chunks, like this fridge model, compete for the top k. But watch pgvector. By default it filters after the index scan, which keeps only about forty candidates. In one test, a filter matching two percent of rows, with a limit of twenty, returned just one row. From version zero point eight, iterative index scans keep going until enough rows pass."
+    beats:
+      - at: "Filters belong inside the search"
+        do:
+          - { pan: left }
+          - show:
+              type: ui
+              id: srch6
+              x: 4.8
+              y: 2.9
+              w: 7.8
+              kind: search
+              title: "Manual search · this fridge model only"
+              query: "frost builds on the back wall"
+              rows: [{ text: "Ice forming on the evaporator panel", meta: "fridge manual", tone: sea }, { text: "Checking the defrost heater", meta: "fridge manual" }]
+      - at: "compete for the top k"
+        do: [{ show: { type: label, id: elig6, x: 4.8, y: 5.0, text: "only eligible chunks compete", tone: sea } }]
+      - at: "But watch pgvector"
+        do: [{ show: { type: lottie, id: conf6, x: 2.2, y: 6.3, name: confused, size: 2.4 } }]
+      - at: "filters after the index scan"
+        do: [{ show: { type: card, id: scan6, x: 12.3, y: 1.9, text: "index scan: ~40 candidates", sub: "then the filter", tone: brass, w: 6 } }]
+      - at: "a filter matching two percent"
+        do: [{ show: { type: label, id: two6, x: 7.6, y: 5.9, text: "filter keeps 2% of rows · LIMIT 20", tone: dim } }]
+      - at: "returned just one row"
+        do: [{ show: { type: bar, id: rows6, x: 7.6, y: 6.8, w: 5.6, label: "rows returned", value: 0.05, format: count, max: 20, unit: "of 20", tone: red } }]
+      - at: "From version zero point eight"
+        do: [{ show: { type: code, id: it6, x: 12.3, y: 3.9, code: "SET hnsw.iterative_scan\n    = relaxed_order;" } }]
+      - at: "keep going until enough rows pass"
+        do:
+          - { tone: { id: scan6, tone: sea } }
+          - { show: { type: label, id: keep6, x: 12.3, y: 5.2, text: "keeps scanning until enough pass", tone: sea } }
+
+  - chapter: "The silent bug"
+    voice: "Tell it like a short cautionary tale: quieter, a touch of suspense, then firm on the fix."
+    say: "Now the quietest failure. You upgrade the embedding model, but re-embed only the manuals that changed. Vectors from two models can't be compared, so the index finds the new half and almost nothing else. In a small test, recall at five fell from one to about zero point five, and nothing raised an error. Each night, count rows per embed model. More than one means a mixed index: re-embed every chunk into a new table."
+    beats:
+      - at: "Now the quietest failure"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: warn7, x: 8, y: 1.5, name: warning, tone: brass, size: 0.9 } }
+      - at: "You upgrade the embedding model"
+        do: [{ show: { type: card, id: old7, x: 4.0, y: 3.0, text: "unchanged manuals", sub: "model A vectors", w: 5.4 } }]
+      - at: "re-embed only the manuals that changed"
+        do: [{ show: { type: card, id: new7, x: 4.0, y: 4.6, text: "changed manuals", sub: "model B vectors", tone: sea, w: 5.4 } }]
+      - at: "can't be compared"
+        do: [{ tone: { id: old7, tone: red } }, { strike: old7 }]
+      - at: "recall at five fell"
+        do:
+          - { show: { type: bar, id: same7, x: 11.8, y: 2.6, w: 5.6, label: "one model throughout", value: 1.0, tone: sea } }
+          - { show: { type: bar, id: mix7, x: 11.8, y: 3.6, w: 5.6, label: "half re-embedded", value: 0.505, tone: red } }
+          - { show: { type: label, id: toy7, x: 11.8, y: 4.4, text: "recall at 5, small toy test", tone: dim } }
+      - at: "nothing raised an error"
+        do: [{ show: { type: label, id: noerr7, x: 4.0, y: 5.8, text: "no error raised", tone: red } }]
+      - at: "count rows per embed model"
+        do: [{ show: { type: code, id: cnt7, x: 11.2, y: 6.05, code: "SELECT embed_model, count(*)\nFROM chunks GROUP BY embed_model;", output: "2 rows: a mixed index" } }]
+      - at: "re-embed every chunk into a new table"
+        do: [{ show: { type: label, id: fix7, x: 4.0, y: 6.8, text: "re-embed all into a new table", tone: sea } }]
+
+  - chapter: "How big is k?"
+    voice: "Thoughtful, like giving advice to a colleague. Steady and practical through the last sentence."
+    say: "How many chunks should you fetch? Don't pick k by feel. Build a golden set of real questions, each with its right chunk, and measure recall at five and at thirty. If thirty is much higher, the right chunk is found but ranked low. So retrieve twenty to fifty candidates, rerank them with a slower model that reads question and chunk together, and send the best five."
+    beats:
+      - at: "How many chunks"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: k8, x: 8, y: 1.3, text: "how big is k?", size: 56 } }
+          - { show: { type: lottie, id: res8, x: 2.3, y: 5.9, name: research, size: 2.8 } }
+      - at: "Don't pick k by feel"
+        do: [{ show: { type: card, id: feel8, x: 4.4, y: 2.9, text: "k = 5, it feels right", w: 5.4 } }]
+      - at: "Build a golden set"
+        do:
+          - { strike: feel8 }
+          - { tone: { id: feel8, tone: dim } }
+          - { show: { type: card, id: gold8, x: 11.6, y: 2.9, text: "golden set", sub: "real questions + the right chunk", icon: check, tone: sea, w: 6.4 } }
+      - at: "recall at five and at thirty"
+        do:
+          - { show: { type: bar, id: r5_8, x: 11.6, y: 4.1, w: 5.6, label: "recall at 5 (example)", value: 0.6, format: percent, tone: brass } }
+          - { show: { type: bar, id: r30_8, x: 11.6, y: 5.0, w: 5.6, label: "recall at 30 (example)", value: 0.9, format: percent, tone: sea } }
+      - at: "found but ranked low"
+        do: [{ show: { type: label, id: illus8, x: 4.8, y: 4.5, text: "found, but ranked low", tone: brass } }]
+      - at: "twenty to fifty candidates"
+        do: [{ show: { type: chip, id: cand8, x: 6.2, y: 6.3, text: "20 to 50 candidates" } }]
+      - at: "rerank them"
+        do:
+          - { show: { type: node, id: rr8, x: 10.2, y: 6.3, text: "reranker", icon: model, tone: sea } }
+          - { show: { type: arrow, id: a_r8, from: cand8, to: rr8 } }
+      - at: "reads question and chunk"
+        do: [{ show: { type: label, id: read8, x: 10.2, y: 7.25, text: "question + chunk, read together", tone: dim } }]
+      - at: "send the best five"
+        do:
+          - { show: { type: chip, id: best8, x: 13.9, y: 6.3, text: "best 5", tone: sea } }
+          - { show: { type: arrow, id: a_b8, from: rr8, to: best8, tone: sea } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: vector search returns the chunks closest to the question's embedding. Two: HNSW trades a little recall for speed, so measure it. Three: size memory first; the index copies every vector. Four: filter inside the search, and check strict filters. And five: one model per index, and choose k from a golden set. Now try it yourself: measure recall at four ef search values."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: p1, x: 6.4, y: 2.25, n: 1, text: "Vector search returns the closest embeddings" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: p2, x: 6.4, y: 3.1, n: 2, text: "HNSW trades a little recall for speed: measure it" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: p3, x: 6.4, y: 3.95, n: 3, text: "Size memory first: the index copies every vector" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: p4, x: 6.4, y: 4.8, n: 4, text: "Filter inside the search; check strict filters" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: p5, x: 6.4, y: 5.65, n: 5, text: "One model per index; choose k from a golden set" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: recall at four ef_search values, on your vectors", tone: sea, w: 12.4, icon: sparkle } }]

@@ -8,7 +8,7 @@ import { CodeNote, RunnableCode } from "@/components/playground/runnable-code";
 import { CodeTask } from "@/components/playground/code-task";
 import remarkGfm from "remark-gfm";
 import { muted, textLink } from "@/components/ui";
-import { GENAI_PATH_ID, getContent, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathsWithLesson, translationLangs } from "@/lib/content";
+import { GENAI_PATH_ID, getContent, getExplainerVideo, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathsWithLesson, translationLangs } from "@/lib/content";
 import { LESSON_LANGS, type LessonLang } from "@/lib/content/schema";
 import { LessonLanguages } from "./lesson-languages";
 import { Cover } from "@/components/art/cover";
@@ -129,6 +129,7 @@ const LABELS = {
 export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" | LessonLang }) {
   const english = getStop(id);
   if (!english) notFound();
+  const explainerVideo = getExplainerVideo(id);
   const tr = lang === "en" ? undefined : getTranslation(id, lang);
   if (lang !== "en" && !tr) notFound();
   // A translation replaces the words; everything else (videos, courses, the quick check) is shared.
@@ -240,6 +241,30 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
           <LessonNav sections={navSections} course={<RoadmapLessons />} />
         </div>
         <div className="min-w-0 pt-6 lg:pt-10 xl:order-2">
+          {/* VID-1: the lesson's own animated explainer, first, once it is on YouTube. */}
+          {explainerVideo && (
+            // VID-1: the lesson's explainer in our own player: no YouTube frame, ads or "more videos" at the end.
+            <section aria-labelledby="explainer-h" className="mb-8 rounded-2xl bg-brand-950 p-4 text-white md:p-6">
+              <p className="text-sm font-medium text-brand-300">
+                Watch first{explainerVideo.seconds ? ` · ${Math.round(explainerVideo.seconds / 60)} minutes` : " · about 4 minutes"}
+              </p>
+              <h2 id="explainer-h" className="mt-1 mb-4 text-xl font-semibold text-white">
+                {explainerVideo.title}
+              </h2>
+              <video
+                src={explainerVideo.url}
+                poster={explainerVideo.poster}
+                controls
+                preload="none"
+                playsInline
+                className="block aspect-video w-full rounded-2xl bg-black"
+                aria-label={`Explainer video: ${explainerVideo.title}`}
+              >
+                <a href={explainerVideo.url}>Download the video</a>
+              </video>
+            </section>
+          )}
+
           {/* SE-4: the answer first, in plain words, for readers in a hurry and for search and AI results. */}
           <section aria-labelledby="answer-h" className={CARD}>
             <h2 id="answer-h" className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">

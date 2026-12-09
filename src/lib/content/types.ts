@@ -1,4 +1,4 @@
-import type { CareerSwitch,
+import type { Explainer, CareerSwitch,
   BlogPost,
   Book,
   Certification,
@@ -49,6 +49,7 @@ export type Bundle = {
   blog: Entry<BlogPost>[];
   projects: Entry<GuidedProject>[];
   cheatsheets: Entry<Cheatsheet>[];
+  explainers: Entry<Explainer>[];
   testimonials: Entry<Testimonial>[];
   /** VD-1: view counts for video lessons, or null when the file is missing. */
   videoViews: VideoViews | null;
@@ -74,6 +75,7 @@ export const emptyBundle = (): Bundle => ({
   blog: [],
   projects: [],
   cheatsheets: [],
+  explainers: [],
   testimonials: [],
   videoViews: null,
   patterns: [],

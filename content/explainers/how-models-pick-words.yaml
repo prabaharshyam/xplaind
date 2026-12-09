@@ -1,0 +1,290 @@
+id: how-models-pick-words
+title: "Same prompt, different answer? How a model picks its next word"
+summary: "Ask a chatbot the same thing twice and you can get two different answers. A language model scores every possible next token, turns the scores into chances and picks one. See what temperature, top-k and top-p really change, why temperature 0 means steady but not correct, and what to do when an API locks the dials."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Numbers are illustrative, the same logits as the lesson's worked example: [3.0, 2.5, 1.5, 0.5, -0.5].
+# Softmax of logits / T, computed with numpy (9 Dec 2026):
+#   T 0.5: 0.702 0.258 0.035 0.005 0.001
+#   T 1.0: 0.515 0.312 0.115 0.042 0.016   (running total 0.515, 0.827, 0.942: top-p 0.9 and top-k 3 keep three)
+#   T 2.0: 0.369 0.287 0.174 0.106 0.064
+#   top three rescaled at T 1.0: 0.547 0.331 0.122
+scenes:
+  - chapter: "Same prompt, two answers"
+    voice: "Open like sharing a small mystery with a friend: curious, a little playful. Pause briefly after 'Nothing is broken.'"
+    say: "Ask a chatbot the same question twice, and you can get two different answers. Nothing is broken. The model isn't looking up one stored reply. At every step, it has several good options, and picks one by chance. Let's see how that pick works, and the three dials that control it."
+    beats:
+      - at: "Ask a chatbot"
+        do:
+          - { show: { type: title, id: same, x: 8, y: 1.35, text: "same prompt, twice", size: 56 } }
+          - show:
+              type: ui
+              id: chat
+              x: 5.6
+              y: 4.45
+              w: 8
+              kind: chat
+              title: "Chat"
+              rows: [{ text: "Suggest a name for a cat café", meta: "you" }, { text: "How about Whisker Lounge?" }, { text: "Suggest a name for a cat café", meta: "you" }, { text: "Try The Purring Cup!" }]
+      - at: "two different answers"
+        do: [{ show: { type: lottie, id: cur, x: 12.9, y: 5.6, name: curious, size: 3.2 } }]
+      - at: "Nothing is broken"
+        do: [{ show: { type: label, id: ok, x: 12.9, y: 2.6, text: "nothing is broken", tone: sea } }]
+      - at: "looking up"
+        do:
+          - { hide: ok }
+          - { show: { type: card, id: stored, x: 12.9, y: 2.6, text: "one stored reply", icon: database, w: 4.2 } }
+      - at: "one stored reply"
+        do: [{ strike: stored }, { tone: { id: stored, tone: red } }]
+      - at: "picks one by chance"
+        do: [{ show: { type: statement, id: st1, text: "Each word is a *weighted* pick." } }]
+
+  - chapter: "One token at a time"
+    voice: "Clear and steady, like drawing on a whiteboard. Slow down a little on 'logits' and 'softmax'."
+    say: "A model writes one token at a time: a word, or a piece of one. At each step, it gives every token it knows a score, called a logit. Softmax turns the scores into chances that add up to one. Then one token is picked by its chance. It's added to the text, and the loop runs again."
+    beats:
+      - at: "A model writes"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: sofar, x: 3.0, y: 2.4, text: "Every morning I drink a cup of…", sub: "the text so far", w: 4.4 } }
+      - at: "a piece of one"
+        do: [{ show: { type: label, id: tok, x: 3.0, y: 3.85, text: "token: a word or part of one", tone: dim } }]
+      - at: "every token it knows"
+        do:
+          - { show: { type: node, id: m, x: 8.2, y: 2.4, text: "model", icon: model, tone: sea } }
+          - { show: { type: arrow, id: a1, from: sofar, to: m } }
+      - at: "called a logit"
+        do:
+          - { show: { type: numbers, id: lg, x: 11.4, y: 4.55, values: [3.0, 2.5, 1.5, 0.5, -0.5] } }
+          - { show: { type: arrow, id: a2, from: m, to: lg } }
+          - { show: { type: label, id: lgl, x: 13.0, y: 3.55, text: "logits: raw scores", tone: brass } }
+      - at: "Softmax turns"
+        do:
+          - { show: { type: numbers, id: ch, x: 11.4, y: 6.45, values: [0.515, 0.312, 0.115, 0.042, 0.016], tone: sea } }
+          - { show: { type: arrow, id: a3, from: lg, to: ch, label: "softmax" } }
+      - at: "add up to one"
+        do: [{ show: { type: label, id: sum1, x: 13.2, y: 5.5, text: "chances: sum = 1", tone: sea } }]
+      - at: "one token is picked"
+        do:
+          - { show: { type: chip, id: pick, x: 3.0, y: 6.45, text: "coffee", tone: sea } }
+          - { show: { type: arrow, id: a4, from: ch, to: pick, label: "pick by chance" } }
+      - at: "added to the text"
+        do:
+          - { hide: tok }
+          - { show: { type: arrow, id: a5, from: pick, to: sofar, label: "add it, repeat", dashed: true } }
+
+  - chapter: "Scores become chances"
+    voice: "Friendly and concrete, like walking through an example. Read the prompt with a small trailing pause."
+    say: "Here's our example. Every morning I drink a cup of... The model scores five candidates. These numbers are illustrative, but the shape is real. Coffee gets about half the chance, tea about a third, and milk under two percent. Coffee is likeliest, but not certain. Run this ten times, and you'd see tea about three times."
+    beats:
+      - at: "Here's our example"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: prompt, x: 5.6, y: 1.7, text: "Every morning I drink a cup of…", icon: chat, w: 8 } }
+          - { show: { type: lottie, id: bot, x: 12.9, y: 4.4, name: robot, size: 3 } }
+      - at: "five candidates"
+        do:
+          - { show: { type: bar, id: b_coffee, x: 5.6, y: 3.0, w: 8, label: "coffee", value: 0.515 } }
+          - { show: { type: bar, id: b_tea, x: 5.6, y: 3.95, w: 8, label: "tea", value: 0.312 } }
+          - { show: { type: bar, id: b_water, x: 5.6, y: 4.9, w: 8, label: "water", value: 0.115 } }
+          - { show: { type: bar, id: b_cocoa, x: 5.6, y: 5.85, w: 8, label: "cocoa", value: 0.042 } }
+          - { show: { type: bar, id: b_milk, x: 5.6, y: 6.8, w: 8, label: "milk", value: 0.016 } }
+      - at: "illustrative"
+        do: [{ show: { type: label, id: illus, x: 12.9, y: 1.7, text: "illustrative numbers", tone: dim } }]
+      - at: "about half"
+        do: [{ tone: { id: b_coffee, tone: sea } }]
+      - at: "under two percent"
+        do: [{ tone: { id: b_milk, tone: brass } }]
+      - at: "not certain"
+        do: [{ tone: { id: b_tea, tone: sea } }]
+      - at: "Run this ten times"
+        do: [{ show: { type: label, id: runs, x: 12.9, y: 6.6, text: "10 runs ≈ 5 coffee, 3 tea, 1 water", tone: sea } }]
+
+  - chapter: "Temperature"
+    voice: "The heart of the video: lively and precise. Let each new temperature land, then a beat of silence as the bars move."
+    say: "Temperature is the first dial. Before softmax, every score is divided by the temperature. In code, it's one division. At one, nothing changes. Drop it to zero point five, and the gaps widen. Coffee jumps to seventy percent, and milk almost vanishes. Raise it to two, and the gaps shrink. Coffee falls to about thirty seven percent, and milk comes up once in sixteen tries. More variety, more risk of nonsense. At zero, servers just take the top token every time. That's greedy decoding."
+    beats:
+      - at: "Temperature is the first dial"
+        do:
+          - { hide: [bot, runs, illus] }
+          - { show: { type: title, id: t1, x: 12.9, y: 1.9, text: "temperature 1.0", size: 56 } }
+      - at: "In code"
+        do: [{ show: { type: code, id: cd, x: 12.9, y: 4.9, code: "def chances(logits, t):\n    z = logits / t\n    e = np.exp(z - z.max())\n    return e / e.sum()\n\nchances(logits, 0.5)", output: "[0.702 0.258 0.035 0.005 0.001]" } }]
+      - at: "Drop it to zero point five"
+        do:
+          - { become: { id: t1, into: { type: title, id: t05, x: 12.9, y: 1.9, text: "temperature 0.5", size: 56 } } }
+          - { move: { id: b_coffee, value: 0.702 } }
+          - { move: { id: b_tea, value: 0.258 } }
+          - { move: { id: b_water, value: 0.035 } }
+          - { move: { id: b_cocoa, value: 0.005 } }
+          - { move: { id: b_milk, value: 0.001 } }
+      - at: "milk almost vanishes"
+        do: [{ tone: { id: b_milk, tone: dim } }]
+      - at: "Raise it to two"
+        do:
+          - { become: { id: t05, into: { type: title, id: t2, x: 12.9, y: 1.9, text: "temperature 2.0", size: 56 } } }
+          - { move: { id: b_coffee, value: 0.369 } }
+          - { move: { id: b_tea, value: 0.287 } }
+          - { move: { id: b_water, value: 0.174 } }
+          - { move: { id: b_cocoa, value: 0.106 } }
+          - { move: { id: b_milk, value: 0.064 } }
+      - at: "once in sixteen"
+        do: [{ tone: { id: b_milk, tone: brass } }]
+      - at: "risk of nonsense"
+        do: [{ tone: { id: b_cocoa, tone: brass } }]
+      - at: "At zero"
+        do:
+          - { become: { id: t2, into: { type: title, id: t0, x: 12.9, y: 1.9, text: "temperature 0", size: 56 } } }
+          - { move: { id: b_coffee, value: 1 } }
+          - { move: { id: b_tea, value: 0 } }
+          - { move: { id: b_water, value: 0 } }
+          - { move: { id: b_cocoa, value: 0 } }
+          - { move: { id: b_milk, value: 0 } }
+      - at: "greedy decoding"
+        do:
+          - { hide: cd }
+          - { show: { type: card, id: greedy, x: 12.9, y: 4.4, text: "greedy decoding", sub: "always the top token", icon: check, tone: sea, w: 4.6 } }
+
+  - chapter: "Top-k and top-p"
+    voice: "Crisp and clear, comparing two tools side by side. A small pause before 'The difference shows'."
+    say: "The other two dials cut the list before the pick. Top-k keeps a fixed number of tokens, say the top three. Top-p keeps the smallest group whose chances add up to p, say zero point nine. Here, coffee, tea and water reach zero point nine four, so both keep those three, scaled back up to add to one. The difference shows when the model is very sure. If one token holds ninety five percent, top-p keeps just that one, while top-k forty still keeps forty. Change one dial at a time."
+    beats:
+      - at: "The other two dials"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: cut, x: 5.6, y: 1.7, text: "cut the list", size: 56 } }
+          - { show: { type: bar, id: c_coffee, x: 5.6, y: 3.0, w: 8, label: "coffee", value: 0.515 } }
+          - { show: { type: bar, id: c_tea, x: 5.6, y: 3.95, w: 8, label: "tea", value: 0.312 } }
+          - { show: { type: bar, id: c_water, x: 5.6, y: 4.9, w: 8, label: "water", value: 0.115 } }
+          - { show: { type: bar, id: c_cocoa, x: 5.6, y: 5.85, w: 8, label: "cocoa", value: 0.042 } }
+          - { show: { type: bar, id: c_milk, x: 5.6, y: 6.8, w: 8, label: "milk", value: 0.016 } }
+      - at: "say the top three"
+        do: [{ show: { type: chip, id: topk, x: 12.9, y: 2.2, text: "top-k = 3", tone: sea } }]
+      - at: "say zero point nine"
+        do: [{ show: { type: chip, id: topp, x: 12.9, y: 3.3, text: "top-p = 0.9", tone: sea } }]
+      - at: "reach zero point nine four"
+        do: [{ show: { type: label, id: run, x: 12.9, y: 4.4, text: "0.52 + 0.31 + 0.12 = 0.94", tone: brass } }]
+      - at: "both keep those three"
+        do:
+          - { move: { id: c_cocoa, value: 0 } }
+          - { move: { id: c_milk, value: 0 } }
+          - { tone: { id: c_cocoa, tone: dim } }
+          - { tone: { id: c_milk, tone: dim } }
+      - at: "scaled back up"
+        do:
+          - { move: { id: c_coffee, value: 0.547 } }
+          - { move: { id: c_tea, value: 0.331 } }
+          - { move: { id: c_water, value: 0.122 } }
+      - at: "very sure"
+        do:
+          - { hide: [topk, topp, run] }
+          - { move: { id: c_coffee, value: 0.95 } }
+          - { move: { id: c_tea, value: 0.03 } }
+          - { move: { id: c_water, value: 0.012 } }
+          - { move: { id: c_cocoa, value: 0.005 } }
+          - { move: { id: c_milk, value: 0.003 } }
+          - { tone: { id: c_coffee, tone: sea } }
+      - at: "top-p keeps just that one"
+        do: [{ show: { type: card, id: kp, x: 12.9, y: 2.6, text: "top-p 0.9", sub: "keeps 1 token", tone: sea, w: 4.2 } }]
+      - at: "top-k forty"
+        do: [{ show: { type: card, id: kk, x: 12.9, y: 4.4, text: "top-k 40", sub: "still keeps 40", tone: brass, w: 4.2 } }]
+      - at: "Change one dial"
+        do: [{ show: { type: label, id: one, x: 12.9, y: 6.0, text: "change one dial, then test", tone: brass } }]
+
+  - chapter: "A common myth"
+    voice: "A friendly warning: lean in, slightly lower and slower on 'It doesn't.'"
+    say: "Now a common myth: temperature zero makes a model correct. It doesn't. It takes the top choice every time, and the top choice can be wrong. You just get the same wrong answer, steadily. Even reruns can differ slightly, because servers batch requests together. To fix facts, give the model sources, and check its answers."
+    beats:
+      - at: "Now a common myth"
+        do:
+          - { pan: left }
+          - { show: { type: icon, id: warn, x: 8, y: 1.6, name: warning, tone: brass, size: 1 } }
+      - at: "temperature zero makes"
+        do: [{ show: { type: title, id: tz, x: 4.2, y: 3.4, text: "temperature 0", tone: brass, size: 72 } }]
+      - at: "model correct"
+        do: [{ show: { type: label, id: corr, x: 4.2, y: 4.5, text: "= correct?" } }]
+      - at: "It doesn't"
+        do: [{ strike: corr }, { tone: { id: corr, tone: red } }]
+      - at: "can be wrong"
+        do: [{ show: { type: label, id: q, x: 11.6, y: 3.0, text: "Capital of Australia?", tone: dim } }]
+      - at: "the same wrong answer"
+        do:
+          - { show: { type: chip, id: w1, x: 11.6, y: 3.9, text: "run 1: Sydney", tone: red } }
+          - { show: { type: chip, id: w2, x: 11.6, y: 4.8, text: "run 2: Sydney", tone: red } }
+          - { show: { type: chip, id: w3, x: 11.6, y: 5.7, text: "run 3: Sydney", tone: red } }
+      - at: "Even reruns can differ"
+        do: [{ show: { type: label, id: rr, x: 4.2, y: 6.0, text: "reruns: not always identical", tone: dim } }]
+      - at: "To fix facts"
+        do: [{ show: { type: statement, id: st2, text: "Steady is not *correct*." } }]
+
+  - chapter: "Set the dials for the job"
+    voice: "Practical and upbeat, like a mentor giving rules of thumb. Short pause after 'not rules.'"
+    say: "Where you can set temperature, match it to the job. These are starting points, not rules. Extraction, classification and code have one right answer, so stay low, near zero. Summaries and emails: try zero point three to zero point seven. Brainstorming names and slogans wants variety, so go higher, around zero point seven to one. Then test on your own examples."
+    beats:
+      - at: "Where you can set"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: dev, x: 2.8, y: 4.4, name: developer, size: 3.2 } }
+          - { show: { type: title, id: job, x: 9.8, y: 1.4, text: "match the job", size: 56 } }
+      - at: "starting points"
+        do: [{ show: { type: label, id: sp, x: 2.8, y: 6.6, text: "starting points", tone: dim } }]
+      - at: "Extraction, classification"
+        do: [{ show: { type: scale, id: s_ex, x: 9.8, y: 3.0, w: 8, band: [0, 0.2], label: "extraction, classification, code" } }]
+      - at: "Summaries and emails"
+        do: [{ show: { type: scale, id: s_sum, x: 9.8, y: 4.7, w: 8, band: [0.3, 0.7], label: "summaries, emails" } }]
+      - at: "Brainstorming names"
+        do: [{ show: { type: scale, id: s_br, x: 9.8, y: 6.4, w: 8, band: [0.7, 1], label: "names, slogans" } }]
+      - at: "test on your own"
+        do: [{ tone: { id: sp, tone: sea } }]
+
+  - chapter: "When the dials are locked"
+    voice: "Confident and practical. A clear pause after 'One more twist.' Then a calm, even list."
+    say: "One more twist. Many hosted models, especially reasoning models, now fix these settings, or reject requests that change them. So steadiness has to come from engineering. Use structured output, so the reply must match your format. Tighten the prompt with examples. Check the result in code, and retry or send it for review. And test each feature several times, not once."
+    beats:
+      - at: "One more twist"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: lock, x: 8, y: 1.4, text: "when the dials are locked", size: 56 } }
+      - at: "reject requests"
+        do: [{ show: { type: chip, id: req, x: 3.4, y: 3.4, text: "temperature = 0", tone: brass } }]
+      - at: "that change them"
+        do:
+          - { strike: req }
+          - { tone: { id: req, tone: red } }
+          - { show: { type: label, id: rej, x: 3.4, y: 4.2, text: "rejected or ignored", tone: red } }
+      - at: "structured output"
+        do: [{ show: { type: icon, id: so, x: 7.2, y: 3.4, name: layers, label: "structured output", tone: sea } }]
+      - at: "Tighten the prompt"
+        do: [{ show: { type: icon, id: tp, x: 10.4, y: 3.4, name: doc, label: "tighter prompt", tone: sea } }]
+      - at: "Check the result"
+        do: [{ show: { type: icon, id: cc, x: 13.6, y: 3.4, name: code, label: "checks in code", tone: sea } }]
+      - at: "several times"
+        do:
+          - { show: { type: chip, id: r1, x: 8.6, y: 6.0, text: "run 1", tone: sea } }
+          - { show: { type: chip, id: r2, x: 10.4, y: 6.0, text: "run 2", tone: sea } }
+          - { show: { type: chip, id: r3, x: 12.2, y: 6.0, text: "run 3", tone: sea } }
+          - { show: { type: label, id: nt, x: 10.4, y: 6.85, text: "test, not once", tone: sea } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap. One: a model writes one token at a time, picking each by chance. Two: temperature divides the scores before softmax. Low is steady, high is varied. Three: top-k keeps a fixed number of tokens, top-p the smallest group that reaches p. Four: temperature zero means steady, not correct. And five: when the dials are locked, use structured output, checks and repeated tests. Now try it yourself: ask a model for a cat café name five times, and count the different answers."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: p1, x: 6.4, y: 2.25, n: 1, text: "One token at a time, each picked by chance" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: p2, x: 6.4, y: 3.1, n: 2, text: "Temperature divides scores: low steady, high varied" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: p3, x: 6.4, y: 3.95, n: 3, text: "Top-k keeps k; top-p keeps the set reaching p" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: p4, x: 6.4, y: 4.8, n: 4, text: "Temperature 0 means steady, not correct" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: p5, x: 6.4, y: 5.65, n: 5, text: "Locked dials? Structured output, checks, tests" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: one cat café name, five times. Count the answers.", tone: sea, w: 12.4, icon: sparkle } }]

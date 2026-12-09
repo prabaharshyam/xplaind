@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xplaind lesson videos</title>
+<meta name="claude:search" content="A download page for Xplaind's lesson explainer videos. Each finished video is listed in course order with its lesson title, level and length; play a preview or download it with one click, or download every new one in turn. White and teal, like a delivery sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, efficient handover sheet for the owner.
+   IDEA: a production delivery list: numbered reels, each ready to collect.
+   PICTURE: the list itself; the open row plays its video large.
+   COLOUR and TYPE: white ground, ink text, the Xplaind teal for actions; Unbounded titles, Onest text.
+   LAYOUT: title and totals, then one column of numbered rows; a row opens to a player. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a1c);--ink:light-dark(#0f1a1c,#e8f2f0);--soft:light-dark(#5b6b6e,#9fb4b1);--line:light-dark(#e3e9e8,#22383a);--tint:light-dark(#eef6f5,#15292b);--teal:light-dark(#0e7c74,#5cc2b7);--on:light-dark(#ffffff,#0f1a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1040px;margin:0 auto}
+h1{font:700 clamp(30px,5vw,44px)/1.08 Unbounded,sans-serif;margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 22px;max-width:62ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:26px}
+.stat{font-weight:600}.stat span{color:var(--soft);font-weight:400}
+.btn{font:600 16px Onest,sans-serif;border:0;border-radius:999px;padding:12px 22px;min-height:44px;cursor:pointer;background:var(--teal);color:var(--on)}
+.btn.ghost{background:transparent;color:var(--teal);box-shadow:inset 0 0 0 2px var(--teal)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.row button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.row{border-bottom:1px solid var(--line)}
+.head{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 4px}
+.num{font:700 22px Unbounded,sans-serif;color:var(--teal);font-variant-numeric:tabular-nums}
+.title{font-weight:600;font-size:17px;line-height:1.3}
+.meta{color:var(--soft);font-size:14px;margin-top:2px;white-space:nowrap}
+.done .num::after{content:"✓";font:600 15px Onest,sans-serif;margin-left:6px;vertical-align:middle}
+.play{background:var(--tint);color:var(--ink);border:0;border-radius:999px;font:500 15px Onest,sans-serif;padding:10px 16px;min-height:44px;cursor:pointer}
+.dl{padding:10px 18px}
+.player{padding:0 4px 18px 4px}
+video{width:100%;border-radius:10px;background:#000;display:block;aspect-ratio:16/9}
+.note{color:var(--soft);font-size:14px;margin-top:24px}
+.msg{min-height:1.5em;color:var(--teal);font-weight:500}
+.empty{padding:40px 0;color:var(--soft)}
+@media(max-width:600px){.head{grid-template-columns:2.4em minmax(0,1fr);row-gap:10px}.head .play,.head .dl{grid-column:2}.head .play{justify-self:start}.head .dl{justify-self:start;margin-top:-4px}.num{font-size:18px}}
+@media(prefers-reduced-motion:no-preference){.row{transition:background .2s}.row.open{background:var(--tint)}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Xplaind lesson videos</h1>
+  <p class="sub">Every finished explainer, in course order: the order a learner meets the lessons on the role paths. Play one here, or download it with its lesson title as the file name.</p>
+  <div class="bar">
+    <div class="stat" id="stat">Loading the list…</div>
+    <button class="btn" id="all" disabled>Download all new</button>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+  <ol id="list"></ol>
+  <p class="note" id="note"></p>
+</main>
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const KEY = "xplaind-videos-saved";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { saved = {}; }
+  const remember = (v) => { saved[v.id] = v.mb; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+  const fresh = (v) => saved[v.id] !== v.mb;
+  const mins = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const fileName = (v) => `${String(v.n).padStart(2, "0")} - ${v.title.replace(/[\\/:*?"<>|]/g, " -").replace(/\s+/g, " ")}.mp4`;
+  let videos = [];
+  let downloads = null;
+
+  const render = () => {
+    const total = videos.reduce((n, v) => n + v.seconds, 0);
+    const todo = videos.filter(fresh).length;
+    $("#stat").innerHTML = `${videos.length} videos <span>· ${Math.round(total / 60)} min · ${todo} not downloaded here yet</span>`;
+    $("#all").disabled = !downloads || todo === 0;
+    $("#list").innerHTML = videos.length ? videos.map((v) => `
+      <li class="row${fresh(v) ? "" : " done"}" id="v-${esc(v.id)}">
+        <div class="head">
+          <div class="num">${String(v.n).padStart(2, "0")}</div>
+          <div><div class="title">${esc(v.title)}</div><div class="meta">${esc(v.level)} · ${mins(v.seconds)} · ${esc(v.mb)} MB</div></div>
+          <button class="play" data-play="${esc(v.id)}" aria-expanded="false">Play</button>
+          <button class="btn dl" data-dl="${esc(v.id)}"${downloads ? "" : " disabled"}>Download</button>
+        </div>
+      </li>`).join("") : `<li class="empty">No videos yet.</li>`;
+  };
+
+  const save = async (v) => {
+    $("#msg").textContent = `Preparing ${fileName(v)}…`;
+    const res = await fetch(v.file);
+    if (!res.ok) throw new Error("fetch");
+    const blob = await res.blob();
+    await downloads.save({ filename: fileName(v), data: blob });
+    remember(v);
+    $("#msg").textContent = `Saved ${fileName(v)}`;
+  };
+  const why = (e) => (e && e.code === "declined" ? "Download cancelled." : e && e.code === "host_unavailable" ? "This app can't save files here; open the page in a browser on your computer." : "That download didn't go through. Try again.");
+
+  $("#list").addEventListener("click", async (ev) => {
+    const p = ev.target.closest("[data-play]");
+    const d = ev.target.closest("[data-dl]");
+    if (p) {
+      const row = p.closest(".row");
+      const open = row.querySelector(".player");
+      document.querySelectorAll(".player").forEach((x) => { x.remove(); });
+      document.querySelectorAll(".row").forEach((r) => { r.classList.remove("open"); r.querySelector(".play").textContent = "Play"; r.querySelector(".play").setAttribute("aria-expanded", "false"); });
+      if (!open) {
+        const v = videos.find((x) => x.id === p.dataset.play);
+        const div = document.createElement("div");
+        div.className = "player";
+        const vid = document.createElement("video");
+        vid.controls = true; vid.preload = "metadata"; vid.src = v.file;
+        div.appendChild(vid);
+        row.appendChild(div);
+        row.classList.add("open");
+        p.textContent = "Close"; p.setAttribute("aria-expanded", "true");
+        vid.play().catch(() => {});
+      }
+    }
+    if (d && downloads) {
+      const v = videos.find((x) => x.id === d.dataset.dl);
+      d.disabled = true;
+      try { await save(v); render(); } catch (e) { $("#msg").textContent = why(e); d.disabled = false; }
+    }
+  });
+
+  $("#all").addEventListener("click", async () => {
+    $("#all").disabled = true;
+    for (const v of videos.filter(fresh)) {
+      try { await save(v); render(); } catch (e) { $("#msg").textContent = why(e); break; }
+    }
+    render();
+  });
+
+  fetch("videos.json").then((r) => r.json()).then((data) => {
+    videos = data.videos || [];
+    $("#note").textContent = `List updated ${data.updated || ""} (India time). New videos are added here as they finish; numbers follow course order, so they can shift when an earlier lesson's video arrives. A tick marks videos already downloaded in this browser.`;
+    render();
+  }).catch(() => { $("#stat").textContent = "The video list didn't load. Reload the page."; });
+
+  (window.claude && claude.use ? claude.use("downloads") : Promise.resolve(null)).then((ns) => {
+    downloads = ns;
+    if (!ns) $("#msg").textContent = "Downloads aren't available in this view; open the page on claude.ai in a browser. You can still play the videos.";
+    render();
+  });
+}
+</script>
+</body>
+</html>

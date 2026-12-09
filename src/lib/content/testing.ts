@@ -238,6 +238,7 @@ export function validBundle(): Bundle {
     blog: [{ ...f("blog/post-one.mdx"), data: blogPost() }],
     projects: [],
     cheatsheets: [],
+    explainers: [],
     testimonials: [],
     videoViews: null,
     patterns: [],
