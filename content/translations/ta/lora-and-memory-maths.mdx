@@ -66,6 +66,7 @@ translated_on: 2026-12-05
 
 ```flow
 title: Training GPU memory-ல என்ன வச்சிருக்கும்
+takeaway: Training weights-க்கு மேல gradients, optimizer values, activations-ஐயும் வச்சிருக்கும், அதனால அதுக்கு ரொம்ப அதிக memory வேணும்.
 Weights | model தானே -> Gradients | ஒவ்வொரு trainable weight-க்கும் ஒண்ணு
 Gradients | ஒவ்வொரு trainable weight-க்கும் ஒண்ணு -> Optimizer values | ஒவ்வொரு trainable weight-க்கும் master copy-உம் ரெண்டு Adam values-உம்
 Optimizer values | ஒவ்வொரு trainable weight-க்கும் master copy-உம் ரெண்டு Adam values-உம் -> Activations | batch size, text நீளத்தோட வளரும்
@@ -107,6 +108,15 @@ Model-ஓட ஒரு layer-ல பெரிய weight matrices இருக்
 3. A, B-ஐ மட்டும் train பண்ணும். அவங்களோட product தான் அந்த layer-க்கான update.
 
 r = 8-ல, அந்த ரெண்டு matrices-ல 4096 × 8 × 2 = 65,536 எண்கள் இருக்கு, original matrix-ல கிட்டத்தட்ட **0.4%**.
+
+```stat
+title: ஒரு matrix-ல LoRA எதை train பண்ணுது
+value: கிட்டத்தட்ட 0.4%
+label: ஒரு 4096 × 4096 matrix-ல, rank r = 8-ல
+Original matrix | கிட்டத்தட்ட 16.8 million எண்கள், freeze பண்ணது
+LoRA matrices A, B | 65,536 எண்கள், train பண்றது
+takeaway: LoRA பெரிய matrix-ஐ freeze பண்ணி, ரெண்டு மெல்லிய matrices-ஐ train பண்ணுது, எண்கள்ல ஒரு சின்ன பங்கு மட்டும்.
+```
 
 Rank-ஐ விட எந்த layers-க்கு adapters குடுக்குறோங்குறது தான் அதிகம் முக்கியம். ஆரம்ப LoRA setup attention-ஓட query, value matrices-ஐ மட்டும் adapt பண்ணுச்சு. அது full fine-tuning-ஓட சமமா வர முடியலைன்னும், **எல்லா linear layers-ஐயும்** (ஒவ்வொரு block-லயும் நாலு attention projections, மூணு MLP projections) adapt பண்ணணும்னும் QLoRA paper கண்டுபிடிச்சுது. எல்லா layers-ஐயும் adapt பண்ணதும், rank-ஆல பெரிய வித்தியாசம் வரல. அதனால "எல்லா linear layers, மிதமான rank" தான் இன்னைக்கு விவேகமான default.
 
@@ -152,6 +162,18 @@ Hyderabad startup ஒரு 13B model-ஐ loan agreements-ஐ summarise பண�
 3. **QLoRA weights-க்கு என்ன வேணும்?** 13 billion × 0.5 bytes = 6.5 GB, 16-bit-ல வச்சிருக்குற பகுதிகளுக்கு கொஞ்சம் கூடுதலா. r = 16-ல all-linear LoRA matrices, அவற்றோட gradients, Adam values-ஓட சேர்ந்து, கிட்டத்தட்ட 1 GB சேர்க்கும்.
 4. **இப்போ activations.** 4,000-token inputs-ஓட, checkpointing இல்லாம, ஒரு 13B model-ஓட activations batch size 1-ல கூட பல பத்து gigabytes ஆகும். அதுவே card-ஐ தாண்டிடும். அதனால batch size-ஐ 1-ஆ வச்சு, 16 batch-ஓட effect கிடைக்க 16 steps-க்கு **gradient accumulation** use பண்ணி, **gradient checkpointing**-ஐ on பண்றாங்க. Activations சில gigabytes-க்கு குறையும்.
 5. **அளந்து பாருங்க.** ஒரு short trial run உண்மையான peak-ஐ காட்டும். உதாரணமா, அது கிட்டத்தட்ட 14 GB-னு படிக்குதுன்னு வச்சுக்கோங்க. அப்போ எப்பவாவது வர்ற நீளமான agreement-க்கு headroom இருக்கு. இந்த figures ஒரு உதாரணம் தான்: உங்க சொந்த peak model, library versions, data-வை பொறுத்தது.
+
+```beforeafter
+title: ஒரே 24 GB GPU-ல ஒரு 13B model-ஐ பொருத்துறது
+before: Full fine-tuning
+- 16-bit weights மட்டுமே 26 GB, load-ஏ ஆகாது
+- கிட்டத்தட்ட 208 GB, activations தனி
+after: Gradient checkpointing-ஓட QLoRA
+- 6.5 GB 4-bit weights
+- LoRA matrices, அவற்றோட training state-க்கு கிட்டத்தட்ட 1 GB
+- batch size 1, activations சில gigabytes-க்கு குறைஞ்சு
+takeaway: QLoRA-உம் gradient checkpointing-உம் கிட்டத்தட்ட 208 GB job-ஐ ஒரே 24 GB GPU-ல பொருந்துற ஒண்ணா மாத்துது.
+```
 
 அவங்க estimates-ஐ check பண்ண பயன்படுத்துற helper இது:
 
