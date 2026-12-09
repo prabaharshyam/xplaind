@@ -242,6 +242,24 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     }
     if (seenLang.has(`${t.lang}:${t.id}`)) error(file, `"${t.id}" has two ${t.lang} translations`, "LT-1");
     seenLang.add(`${t.lang}:${t.id}`);
+    // DG-3: a translation's diagrams parse, and it carries the same newer diagrams as the English lesson.
+    for (const m of t.body.matchAll(/^```flow\n([\s\S]*?)^```/gm)) {
+      try {
+        parseFlow(m[1]);
+      } catch (e) {
+        error(file, `diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-3");
+      }
+    }
+    const tBlocks = diagramBlocks(t.body);
+    for (const d of tBlocks) {
+      try {
+        parseBlock(d.kind, d.src);
+      } catch (e) {
+        error(file, `${d.kind} diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-3");
+      }
+    }
+    const kinds = (list: { kind: string }[]) => list.map((d) => d.kind).join(", ") || "none";
+    if (kinds(tBlocks) !== kinds(diagramBlocks(en.body))) error(file, `has diagrams ${kinds(tBlocks)}; the English lesson has ${kinds(diagramBlocks(en.body))}`, "DG-3");
     if (t.flashcards.length !== en.flashcards.length) error(file, `has ${t.flashcards.length} flashcards; the English lesson has ${en.flashcards.length}`, "LT-1");
     if (Boolean(t.exercise) !== Boolean(en.exercise) || (t.exercise && en.exercise && t.exercise.questions.length !== en.exercise.questions.length))
       error(file, "its Try it exercise must have the same questions as the English lesson", "LT-1");
