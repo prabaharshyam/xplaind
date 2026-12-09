@@ -61,12 +61,14 @@ Store आपके program के अंदर FAISS जैसी library हो
 
 ```flow
 title: Index, एक बार
+takeaway: हर chunk एक ही model से एक बार embed होता है और अपने metadata के साथ index में store होता है।
 Chunks 1 से N -[model A से embed]-> Vectors | हर एक में 768 numbers
 Vectors -> Index | HNSW graph, metadata के साथ: product, page, embed_model
 ```
 
 ```flow
 title: Query, हर सवाल पर
+takeaway: हर सवाल उसी model से embed होता है, filters के साथ search होता है, फिर rerank होकर पाँच chunks तक आता है।
 "Fridge cools but frost builds on the back wall" -[model A से embed]-> Query vector
 Query vector -> Nearest neighbours | product model से filter
 Nearest neighbours -[top 30]-> Rerank -[top 5]-> Prompt
@@ -173,6 +175,18 @@ Product, dates और access groups पर filter query के **अंदर** 
 
 pgvector में default रूप से filter index scan के बाद लगता है, इसलिए 2% rows से match करने वाला filter 40 candidates में से कुछ ही छोड़ता है। एक scratch pgvector 0.6.0 database पर, ऐसे filter और `LIMIT 20` ने default `ef_search` पर 1 row, 100 पर 3 और 400 पर 7 लौटाईं: सिर्फ़ `ef_search` बढ़ाने से ये ठीक नहीं होता। Version 0.8.0 से, iterative index scans (`SET hnsw.iterative_scan = relaxed_order`) तब तक scan करते रहते हैं जब तक काफ़ी rows pass न हो जाएँ या `hnsw.max_scan_tuples` (default 20,000) तक न पहुँच जाएँ। कम distinct values वाले field के लिए हर value का एक partial index भी काम करता है; ज़्यादा values हों तो table को partition करो।
 
+```beforeafter
+title: pgvector HNSW scan पर सख्त filter
+before: Index scan के बाद filter
+- pgvector में default
+- 2% rows से match करने वाला filter 40 candidates में से कुछ ही छोड़ता है
+- default ef_search पर LIMIT 20 ने 1 row लौटाई
+after: Iterative index scans, 0.8.0 से
+- SET hnsw.iterative_scan = relaxed_order
+- तब तक scan करते रहते हैं जब तक काफ़ी rows pass न हो जाएँ
+takeaway: सिर्फ़ ef_search बढ़ाने से सख्त filter ठीक नहीं होता; scan को तब तक चलने दो जब तक काफ़ी rows pass न हो जाएँ।
+```
+
 ### लगभग एक जैसे chunks
 
 एक ही safety page 500 manuals में हो सकता है, और पाँच copies पूरा top 5 भर सकती हैं। Exact copies को साफ़ किए text के hash से हटाओ, और near copies को पहले से रखे chunks से similarity देखकर:
@@ -271,6 +285,16 @@ print("new questions, mixed index:", recall_at_5(q_new, mixed))
 ```
 
 ये 1.0, 1.0, 0.01 और 0.505 print करता है: mixed index re-embed हुआ आधा हिस्सा ढूँढ लेता है और बाकी में से लगभग कुछ नहीं, और कोई error नहीं आता।
+
+```stat
+title: आधे re-embed हुए index पर recall at 5
+value: 0.505
+label: mixed index पर नए सवाल
+पुराने सवाल, पुराना index | 1.0
+नए सवाल, नया index | 1.0
+नए सवाल, पुराना index | 0.01
+takeaway: Mixed index सिर्फ़ re-embed हुआ आधा हिस्सा ढूँढता है, और कोई error आपको नहीं बताता।
+```
 
 ## एक worked example
 

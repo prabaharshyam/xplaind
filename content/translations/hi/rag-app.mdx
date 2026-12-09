@@ -61,12 +61,14 @@ Companies इसे इसलिए चुनती हैं कि इसम�
 
 ```flow
 title: Ingestion: एक बार, फिर updates पर
+takeaway: Documents साफ़ होते हैं, embedder की limit के अंदर chunk होते हैं, embed होते हैं और अपने metadata के साथ index होते हैं।
 PDFs -> Text निकालो, scans पर OCR -> Heading के हिसाब से chunk | embedding model की token limit के अंदर
 Heading के हिसाब से chunk -> Embed -> Index | text, vector, doc, page, section, dates, access group
 ```
 
 ```flow
 title: Query के समय
+takeaway: हर सवाल rewrite होता है, दो तरीकों से search होता है, और सिर्फ़ top passages से citations के साथ जवाब मिलता है।
 Chat message -> Standalone सवाल में rewrite -> Hybrid search | vectors + keywords, हर एक के top 20
 Hybrid search -[fuse करो, top 5 रखो]-> Prompt | rules + data block में passages + सवाल
 Prompt -> Model -> Citations के साथ streamed जवाब | या "मुझे ये नहीं मिला"
@@ -221,6 +223,14 @@ def recall_at_k(index, golden, k=5):
 
 **गलत जवाब को debug करना.** सबसे पहले retrieved passages देखो। अगर सही passage गायब है, तो problem ingestion या retrieval में है: parsing, chunking, token limit, filters या search। अगर वो मौजूद है और फिर भी जवाब गलत है, तो problem prompt या model में है। ये एक check घंटों के अंदाज़े लगाने से बचा देता है।
 
+```compare
+title: गलत जवाब को debug करना
+columns: | सही passage गायब | सही passage मौजूद
+Problem कहाँ है | ingestion या retrieval | prompt या model
+क्या देखें | parsing, chunking, token limit, filters या search | rules और model का जवाब
+takeaway: सबसे पहले retrieved passages देखो; वो बताते हैं कि app का कौन-सा आधा हिस्सा ठीक करना है।
+```
+
 ### हर सवाल की cost और speed
 
 जैसे, मान लो पाँच chunks (हर एक लगभग 220 tokens) और rules व सवाल मिलकर करीब 1,300 input tokens बनाते हैं, और जवाब (किसी भी thinking समेत) करीब 300 output tokens लेता है। 4 December 2026 के हिसाब से Claude Sonnet 5.5 की prices ($2 प्रति million input tokens, $10 प्रति million output tokens) पर ये $0.0026 + $0.003 = $0.0056 है, यानी ₹94 प्रति dollar पर करीब ₹0.53, या हर 1,000 सवालों पर करीब ₹530। Claude Haiku 5.5 पर rewrite step ($0.10 और $0.50 प्रति million, 100,000 tokens तक के prompts के लिए, वही तारीख) हर सवाल पर ₹0.01 से काफ़ी कम जोड़ता है। बड़े chunks या ज़्यादा passages cost का input वाला हिस्सा बढ़ाते हैं, जो k बढ़ाने से पहले नापने की एक और वजह है।
@@ -234,6 +244,18 @@ Speed के लिए एक sample budget: rewrite करीब 0.5 seconds, e
 **पहला version.** Page numbers के साथ text निकाला गया और headings के हिसाब से करीब 400 tokens के chunks में बाँटा गया। 50 सवालों के golden set पर (42 जिनका जवाब है, 8 जिनका नहीं), recall at 5 42 में से 33 था। Misses पढ़ने पर एक pattern दिखा: जवाब लंबे chunks के आखिर के पास था।
 
 **Finding 1: token limit.** `ingest` में length check जोड़ने पर ज़्यादातर chunks 256 tokens से ऊपर निकले, यानी embedder ने उनके आखिरी हिस्से कभी देखे ही नहीं थे। Team ने 150, 200 और 240 tokens (title समेत) पर दोबारा chunk किया और हर एक को नापा। 200 tokens पर recall at 5 बढ़कर 42 में से 39 हो गया, और उन्होंने वही size रखा। Keyword search अब भी वो exact form numbers ढूँढ लेता था जो vector search से छूट जाते थे।
+
+```beforeafter
+title: Embedder के लिए बहुत लंबे chunks ठीक करना
+before: करीब 400 tokens के chunks
+- embedder 256 word pieces के बाद input काट देता है
+- chunks के आखिर के पास वाले जवाब कभी देखे ही नहीं गए
+- recall at 5: 42 में से 33
+after: 200 tokens के chunks, title समेत
+- हर chunk limit के अंदर आता है
+- recall at 5: 42 में से 39
+takeaway: हर chunk को embedder की limit के अंदर रखो, वरना हर chunk का आखिरी हिस्सा चुपचाप search से बाहर रह जाता है।
+```
 
 **Finding 2: एक scan किया हुआ circular.** बचे हुए misses में से दो एक fee circular में थे, जो बिना text layer की scan की हुई image थी। OCR के बाद recall 42 में से 41 हो गया और दोनों जवाब सही थे।
 
