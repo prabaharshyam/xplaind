@@ -786,6 +786,10 @@ For hands-on labs the owner asked for a different name and more than Fanout's 16
 
 DG-3 (same day, owner: "add the diagrams to the translated pages too"): the translated copies of the 40 lessons got the same diagrams, each in its file's own wording. To keep them in step later, content:validate compares the list of new diagram kinds in each translation with its English lesson. It now also parses translated flowcharts, which it had not before; three had boxes too long to draw and were showing as raw text.
 
+## 2026-12-10: Reading-progress line on the top edge (LS-5)
+
+LS-3 placed the line just under the menu pill so it would not hide behind it. On phones the pill hides while scrolling, so the line hung in mid-screen. A progress line belongs on the screen edge, so it is at top 0 now and no longer depends on the menu.
+
 ## 2026-12-10: Warm-up joins the how-it-works section (NV-16)
 
 Owner: keep both in one section so the page is short. The Free warm-up card now follows the stages inside `#how`, with less padding all round. Nothing was removed, so the daily drill's `#warm-up` link and the free route still work.
