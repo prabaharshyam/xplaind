@@ -1,0 +1,247 @@
+id: errors-retries-cost
+title: "Why one bad night tripled the AI bill: errors, retries and cost"
+summary: "Model APIs fail sometimes, and every call costs money. Follow one nightly summarising job through a bad night, then learn which errors to retry, how to back off with jitter, why to keep one retry layer, and how to cap and lower what your app spends."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/errors-retries-cost.mdx. The bad night (300 reviews, 450 summaries paid for, 900 vs 250
+# output tokens, $2.25 vs $6.30, $1.125 on batch) is the lesson's illustrative worked example, renamed and with no
+# place. Prices are Anthropic's, as of 4 December 2026, as the lesson states.
+scenes:
+  - chapter: "The bad night"
+    voice: "Open like telling a short mystery: a little suspense on the first sentence, then reassuring from 'Nobody hacked it.'"
+    say: "One morning, Maya finds her nightly job never finished, and the bill is nearly three times normal. The job summarises customer reviews for three hundred small sellers. Nobody hacked it. A few mistakes in error handling did all of this, because every call, successful or not, costs money."
+    beats:
+      - at: "One morning"
+        do:
+          - { show: { type: title, id: bad, x: 8, y: 1.35, text: "the bad night", size: 56 } }
+          - { show: { type: lottie, id: maya, x: 2.6, y: 5.4, name: confused, size: 3 } }
+      - at: "never finished"
+        do: [{ show: { type: ui, id: alerts, x: 9.8, y: 3.6, kind: inbox, title: "Alerts", w: 9.4, rows: [{ text: "Nightly review job did not finish", meta: "failed", tone: red }, { text: "Billing: spend is unusual today", meta: "alert", tone: brass }] } }]
+      - at: "three times normal"
+        do: [{ show: { type: chip, id: x3, x: 9.8, y: 5.9, text: "about 3x a normal night", tone: red } }]
+      - at: "three hundred small sellers"
+        do: [{ show: { type: label, id: n300, x: 9.8, y: 6.9, text: "300 reviews, one summary each", tone: dim } }]
+      - at: "Nobody hacked it"
+        do: [{ show: { type: icon, id: warn1, x: 2.6, y: 2.6, name: warning, tone: brass, size: 1 } }]
+      - at: "every call"
+        do: [{ show: { type: statement, id: st1, text: "Every call costs *money*." } }]
+
+  - chapter: "Busy signal or wrong number"
+    voice: "Clear and friendly, like a teacher with a good analogy. Slight lift on 'busy signal' and 'wrong number'; read the error codes crisply."
+    say: "First, sort the error. A temporary error is a busy signal: a four twenty nine rate limit, a five hundred server error, a five twenty nine overloaded, or a timeout. Wait, and call again. A permanent error is a wrong number: a four hundred bad request, a bad key, an unknown model. Dialling again only wastes time, so fix the cause instead."
+    beats:
+      - at: "First, sort the error"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: sort, x: 8, y: 1.35, text: "sort the error first", size: 52 } }
+      - at: "a busy signal"
+        do: [{ show: { type: card, id: busy, x: 4.2, y: 2.9, text: "busy signal", sub: "temporary", tone: sea, w: 6, icon: play } }]
+      - at: "rate limit"
+        do: [{ show: { type: chip, id: e429, x: 2.6, y: 4.3, text: "429 rate limit" } }]
+      - at: "five hundred server error"
+        do: [{ show: { type: chip, id: e500, x: 2.6, y: 5.4, text: "500 server" } }]
+      - at: "overloaded"
+        do: [{ show: { type: chip, id: e529, x: 5.9, y: 4.3, text: "529 overloaded" } }]
+      - at: "or a timeout"
+        do: [{ show: { type: chip, id: etime, x: 5.9, y: 5.4, text: "timeout" } }]
+      - at: "Wait, and call again"
+        do:
+          - { show: { type: label, id: waitl, x: 4.2, y: 6.6, text: "wait, then call again", tone: sea } }
+          - { tone: { id: e429, tone: sea } }
+          - { tone: { id: e500, tone: sea } }
+          - { tone: { id: e529, tone: sea } }
+          - { tone: { id: etime, tone: sea } }
+      - at: "a wrong number"
+        do: [{ show: { type: card, id: wrong, x: 11.8, y: 2.9, text: "wrong number", sub: "permanent", tone: red, w: 6, icon: warning } }]
+      - at: "four hundred bad request"
+        do: [{ show: { type: chip, id: e400, x: 10.2, y: 4.3, text: "400 bad request", tone: red } }]
+      - at: "a bad key"
+        do: [{ show: { type: chip, id: e401, x: 13.8, y: 4.3, text: "401 bad key", tone: red } }]
+      - at: "an unknown model"
+        do: [{ show: { type: chip, id: e404, x: 11.8, y: 5.4, text: "404 unknown model", tone: red } }]
+      - at: "Dialling again"
+        do: [{ show: { type: label, id: fixl, x: 11.8, y: 6.6, text: "retrying never helps", tone: red } }]
+      - at: "so fix the cause"
+        do: [{ show: { type: statement, id: st2, text: "Busy: *wait*. Wrong: *fix*." } }]
+
+  - chapter: "What the logs showed"
+    voice: "Like a detective walking through evidence: steady, matter-of-fact, a small pause after each finding."
+    say: "Maya's logs explain it. At peak, the API sent four twenty nines, and her loop retried instantly. Then one review was empty, and the API returned a four hundred. Her loop retried it two hundred times, then crashed, and the scheduler restarted from review one, twice. She paid for four hundred and fifty summaries to keep one hundred and fifty, each about nine hundred tokens instead of two hundred and fifty."
+    beats:
+      - at: "Maya's logs"
+        do:
+          - { pan: right }
+          - { show: { type: label, id: logt, x: 4.6, y: 1.35, text: "job log, the bad night", tone: dim } }
+          - { show: { type: icon, id: logi, x: 11.8, y: 3.4, name: doc, tone: mist, size: 1.6 } }
+      - at: "four twenty nines"
+        do: [{ show: { type: card, id: l429, x: 4.6, y: 2.4, text: "429 rate limit", sub: "retried at once, no wait", tone: brass, w: 7 } }]
+      - at: "retried instantly"
+        do: [{ tone: { id: l429, tone: red } }]
+      - at: "one review was empty"
+        do: [{ show: { type: card, id: l400, x: 4.6, y: 4.2, text: "empty review: 400", sub: "a wrong number", tone: red, w: 7 } }]
+      - at: "two hundred times"
+        do: [{ show: { type: label, id: l200, x: 4.6, y: 5.25, text: "retried 200 times, then crashed", tone: red } }]
+      - at: "restarted from review one"
+        do: [{ show: { type: card, id: lrst, x: 4.6, y: 6.4, text: "restart from review 1", sub: "twice more", tone: red, w: 7 } }]
+      - at: "She paid"
+        do:
+          - { hide: logi }
+          - { show: { type: bar, id: paid, x: 11.8, y: 2.3, w: 6.4, label: "summaries paid for", value: 1, format: count, max: 450, tone: red } }
+      - at: "to keep one hundred and fifty"
+        do: [{ show: { type: bar, id: kept, x: 11.8, y: 3.5, w: 6.4, label: "summaries kept", value: 0.3333, format: count, max: 450 } }]
+      - at: "nine hundred tokens"
+        do: [{ show: { type: bar, id: tok, x: 11.8, y: 4.9, w: 6.4, label: "output tokens each", value: 1, format: count, max: 900, tone: red } }]
+      - at: "instead of two hundred and fifty"
+        do:
+          - { show: { type: bar, id: tokn, x: 11.8, y: 6.1, w: 6.4, label: "a normal night", value: 0.2778, format: count, max: 900 } }
+          - { show: { type: label, id: cost3, x: 11.8, y: 7.05, text: "about $2.25 became $6.30 (prices of 4 Dec 2026)", tone: brass } }
+
+  - chapter: "Back off, with jitter"
+    voice: "Calm and rhythmic, counting out the waits: 'one second, then two, then four'. Practical and brisk for the last sentence."
+    say: "For busy signals, back off. Wait one second, then two, then four, doubling each time, plus up to a second of random jitter, so clients don't all retry at once. If the server sends a retry after header, wait that long instead. Stop after a few attempts: four take about seven to ten seconds, fine overnight, but a chat screen needs two attempts and a fast fallback."
+    beats:
+      - at: "For busy signals"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: back, x: 3.6, y: 1.35, text: "back off", size: 52 } }
+      - at: "one second"
+        do: [{ show: { type: bar, id: w1, x: 3.6, y: 2.5, w: 5.2, label: "wait after try 1", value: 0.25, format: count, max: 4, unit: "s" } }]
+      - at: "then two"
+        do: [{ show: { type: bar, id: w2, x: 3.6, y: 3.5, w: 5.2, label: "after try 2", value: 0.5, format: count, max: 4, unit: "s" } }]
+      - at: "then four"
+        do: [{ show: { type: bar, id: w3, x: 3.6, y: 4.5, w: 5.2, label: "after try 3", value: 1, format: count, max: 4, unit: "s" } }]
+      - at: "doubling each time"
+        do: [{ show: { type: code, id: retry, x: 10.9, y: 3.4, code: "def with_retries(call, sleep, attempts=4, base=1.0):\n    for attempt in range(attempts):\n        try:\n            return call()\n        except RetryableError:\n            if attempt == attempts - 1:\n                raise\n            sleep(base * 2 ** attempt)", output: "Summary: customer wants a refund.\nWaited: [1.0, 2.0]" } }]
+      - at: "random jitter"
+        do: [{ show: { type: chip, id: jit, x: 3.6, y: 5.6, text: "+ up to 1 s of jitter", tone: brass } }]
+      - at: "retry after header"
+        do: [{ show: { type: chip, id: ra, x: 3.6, y: 6.6, text: "or wait for retry-after", tone: sea } }]
+      - at: "Stop after a few attempts"
+        do: [{ show: { type: label, id: four, x: 10.9, y: 6.55, text: "4 attempts: about 7 to 10 s of waiting", tone: dim } }]
+      - at: "a chat screen"
+        do: [{ show: { type: label, id: chat4, x: 10.9, y: 7.1, text: "chat screen: 2 attempts, then a fallback", tone: brass } }]
+
+  - chapter: "One retry layer"
+    voice: "A friendly warning: lean in on 'twelve requests'. Then firm and simple from 'So pick one layer.'"
+    say: "Careful, though: Anthropic's SDK already retries, twice by default. Wrap it in your own loop of four attempts, and one failing call can send twelve requests. A scheduler rerun multiplies that again. So pick one layer: keep the SDK defaults and write no loop, or set max retries to zero and use your own wrapper. Either way, give every call a timeout too, so nothing hangs."
+    beats:
+      - at: "Careful, though"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: sdk, x: 8.4, y: 2.3, text: "SDK: 3 tries", icon: model } }
+      - at: "twice by default"
+        do: [{ show: { type: label, id: sdkl, x: 8.4, y: 3.3, text: "2 retries by default", tone: dim } }]
+      - at: "your own loop"
+        do:
+          - { show: { type: node, id: loop, x: 3.3, y: 2.3, text: "your loop: 4 tries", icon: code } }
+          - { show: { type: arrow, id: a_loop, from: loop, to: sdk, label: "each try" } }
+      - at: "twelve requests"
+        do: [{ show: { type: bar, id: reqs, x: 8, y: 4.5, w: 10, label: "requests from one failing call", value: 1, format: count, max: 12, tone: red } }]
+      - at: "A scheduler rerun"
+        do:
+          - { show: { type: card, id: sched, x: 13.2, y: 2.3, text: "scheduler rerun", sub: "multiplies again", tone: red, w: 4 } }
+          - { show: { type: arrow, id: a_sch, from: sdk, to: sched, tone: red } }
+      - at: "So pick one layer"
+        do:
+          - { tone: { id: reqs, tone: dim } }
+          - { show: { type: card, id: opt1, x: 4.4, y: 6.0, text: "SDK defaults", sub: "and no loop of your own", tone: sea, w: 6 } }
+      - at: "set max retries to zero"
+        do: [{ show: { type: card, id: opt2, x: 11.6, y: 6.0, text: "max_retries=0", sub: "and your own wrapper", tone: sea, w: 6 } }]
+      - at: "Either way"
+        do: [{ show: { type: statement, id: st5, text: "*One* retry layer, one *timeout*." } }]
+
+  - chapter: "Safe to repeat?"
+    voice: "Thoughtful, like warning a colleague about a real trap. A small pause after the question."
+    say: "Before any retry, ask: is this call safe to repeat? A summary is: run it twice and you only pay twice. But if a refund call times out, you can't tell if it happened, and a blind retry can refund twice. So check first, or send an idempotency key, so the service ignores the repeat. And save each finished item's id, so a restarted job skips finished work."
+    beats:
+      - at: "Before any retry"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: safe, x: 8, y: 1.35, text: "safe to repeat?", size: 52 } }
+      - at: "A summary is"
+        do: [{ show: { type: card, id: summ, x: 11.9, y: 2.9, text: "summarise a review", sub: "safe: you only pay twice", tone: sea, w: 6, icon: doc } }]
+      - at: "a refund call"
+        do:
+          - { show: { type: card, id: refund, x: 11.9, y: 4.5, text: "issue a refund", sub: "timed out: did it happen?", tone: brass, w: 6, icon: card } }
+          - { show: { type: lottie, id: cust6, x: 2.4, y: 5.9, name: customer, size: 2.8 } }
+      - at: "a blind retry"
+        do: [{ show: { type: ui, id: chat6, x: 5.3, y: 3.5, kind: chat, title: "Support chat", w: 6.8, rows: [{ text: "Your refund has been sent", meta: "09:02" }, { text: "Your refund has been sent", meta: "09:03, retry", tone: red }] } }]
+      - at: "check first"
+        do:
+          - { show: { type: chip, id: blind, x: 11.9, y: 6.0, text: "retry blindly", tone: red } }
+          - { strike: blind }
+      - at: "idempotency key"
+        do: [{ become: { id: blind, into: { type: card, id: idem, x: 11.9, y: 6.1, text: "check first, or use an idempotency key", tone: sea, w: 6, icon: check } } }]
+      - at: "save each finished item's id"
+        do: [{ show: { type: label, id: done6, x: 7.6, y: 7.1, text: "save done ids: a restart skips them", tone: sea } }]
+
+  - chapter: "Cap the spend"
+    voice: "Practical and confident, like a checklist read by someone who has been burned before. Emphasis on 'cut off'."
+    say: "Now, the bill. Set a spend limit and an alert in your provider's console: the one guard that works even when your code is wrong. Put max tokens on every call, and check the stop reason. If it says max tokens, the reply was cut off: never save it as finished. Count tokens, not characters, and give each user a daily budget, so one script can't use everyone's share."
+    beats:
+      - at: "Now, the bill"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: chart7, x: 3.4, y: 1.75, name: chart, tone: sea, size: 0.9 } }
+      - at: "a spend limit"
+        do: [{ show: { type: card, id: limit7, x: 3.4, y: 3.25, text: "spend limit + alert", sub: "in the provider's console", tone: sea, w: 5.6 } }]
+      - at: "the one guard"
+        do: [{ show: { type: label, id: guard7, x: 3.4, y: 4.35, text: "works even when code is wrong", tone: sea } }]
+      - at: "max tokens on every call"
+        do: [{ show: { type: code, id: cap7, x: 10.9, y: 3.1, code: "reply = client.messages.create(\n    model=MODEL, max_tokens=300,\n    messages=msgs)\nif reply.stop_reason == \"max_tokens\":\n    log_skip(review.id, \"cut off\")", output: "review 87: cut off, not saved" } }]
+      - at: "cut off"
+        do: [{ show: { type: label, id: cut7, x: 10.9, y: 6.0, text: "cut off = incomplete: never save it", tone: red } }]
+      - at: "Count tokens"
+        do: [{ show: { type: card, id: tok7, x: 3.4, y: 5.3, text: "count tokens, not characters", w: 5.6, icon: scissors } }]
+      - at: "a daily budget"
+        do: [{ show: { type: card, id: bud7, x: 3.4, y: 6.55, text: "daily budget per user", sub: "one script can't eat it all", w: 5.6, icon: user } }]
+      - at: "everyone's share"
+        do: [{ show: { type: label, id: cap7l, x: 10.9, y: 6.9, text: "cap every call, and the whole account", tone: sea } }]
+
+  - chapter: "Spend less"
+    voice: "Upbeat, like sharing good news. Read the prices carefully and evenly; a satisfied tone on the final numbers."
+    say: "Three choices also lower the normal bill, at Anthropic's prices checked on 4 December 2026. Easy tasks go to a smaller model: Haiku 5.5 input costs ten cents per million tokens, against two dollars for Sonnet. Cached prompt reads cost ten cents instead of two dollars. And the batch API is half price, for work that can wait. Maya moved her job to batch: about one dollar thirteen a night, down from two twenty five."
+    beats:
+      - at: "Three choices also lower"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: less, x: 5.2, y: 1.35, text: "spend less", size: 52 } }
+          - { show: { type: lottie, id: ana8, x: 13.4, y: 5.6, name: analyst, size: 3 } }
+      - at: "checked on 4 December 2026"
+        do: [{ show: { type: label, id: date8, x: 12.4, y: 1.35, text: "Anthropic prices, as of 4 Dec 2026", tone: dim } }]
+      - at: "a smaller model"
+        do: [{ show: { type: card, id: small8, x: 5.2, y: 2.8, text: "smaller model", sub: "Haiku 5.5 input: $0.10 vs $2 per M tokens", w: 7.6, icon: model } }]
+      - at: "against two dollars for Sonnet"
+        do: [{ tone: { id: small8, tone: sea } }]
+      - at: "Cached prompt reads"
+        do: [{ show: { type: card, id: cache8, x: 5.2, y: 4.4, text: "prompt caching", sub: "cache reads: $0.10 vs $2 per M tokens", w: 7.6, icon: layers } }]
+      - at: "the batch API"
+        do: [{ show: { type: card, id: batch8, x: 5.2, y: 6.0, text: "batch API", sub: "half price, for work that can wait", w: 7.6, icon: database } }]
+      - at: "Maya moved her job"
+        do: [{ show: { type: card, id: night8, x: 12.4, y: 2.8, text: "normal night: $2.25", sub: "prices of 4 Dec 2026", w: 5 } }]
+      - at: "about one dollar thirteen"
+        do: [{ become: { id: night8, into: { type: card, id: batchn8, x: 12.4, y: 2.8, text: "batch night: about $1.13", sub: "prices of 4 Dec 2026", tone: sea, w: 5 } } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: retry busy signals, fix wrong numbers. Two: back off with jitter, respect retry after, and cap attempts. Three: one retry layer, and only retry what's safe to repeat. Four: cap max tokens, check the stop reason, and set a spend limit. And five: smaller models, caching and batch lower the bill. Now try it yourself: test a retry wrapper against a fake API that fails twice."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Retry busy signals (429, 5xx, timeouts); fix wrong numbers" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Back off with jitter, respect retry-after, cap attempts" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "One retry layer; only retry calls safe to repeat" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Cap max_tokens, check stop_reason, set a spend limit" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Smaller models, caching and batch lower the bill" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a retry wrapper vs a fake API that fails twice", tone: sea, w: 12.4, icon: sparkle } }]
