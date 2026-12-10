@@ -1,0 +1,251 @@
+id: structured-output
+title: "Valid JSON is not correct JSON: getting structured output from AI"
+summary: "Programs cannot read a friendly paragraph. Learn how to make a model return JSON that fits a schema, how constrained decoding guarantees the shape, where that guarantee ends, and why you still validate values, retry once with the error, and hand the rest to a person."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/structured-output-d1964bbd9f.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/structured-output-d1964bbd9f.jpg"
+  seconds: 246
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/structured-output.mdx. The lesson's marketplace example is moved to US dollars; the
+# listing and its $180 price are examples. Limits (24 optional fields) are from Anthropic's structured outputs page,
+# checked 4 December 2026 per the lesson. The 500-listing run (474 / 14 / 10 / 12 / 16 / 0) is the lesson's illustration.
+scenes:
+  - chapter: "Prose is not data"
+    voice: "Open like pointing at a real problem a friend has: curious and concrete. Pause briefly after 'instantly.'"
+    say: "Picture an online marketplace. A seller writes, for example: Galaxy S21, two years old, minor scratches, a hundred and eighty dollars, negotiable. A person gets it instantly. But your code needs fields: the product, the condition and the price. Programs can't read a friendly paragraph. So you ask the model for structured output, JSON that matches a shape you define, called a schema."
+    beats:
+      - at: "Picture an online"
+        do:
+          - { show: { type: title, id: market, x: 8, y: 1.35, text: "a marketplace", size: 56 } }
+          - { show: { type: lottie, id: seller, x: 2.4, y: 5.9, name: customer, size: 2.8 } }
+      - at: "A seller writes"
+        do: [{ show: { type: ui, id: chat1, x: 5.2, y: 3.4, kind: chat, title: "New listing", w: 8.4, rows: [{ text: "Galaxy S21, 2 yrs old, minor scratches, $180 negotiable", meta: "you" }] } }]
+      - at: "a hundred and eighty dollars"
+        do: [{ show: { type: label, id: ex1, x: 5.2, y: 5.0, text: "an example listing", tone: dim } }]
+      - at: "A person gets it"
+        do:
+          - { hide: ex1 }
+          - { show: { type: label, id: easy, x: 5.2, y: 5.0, text: "a person: easy", tone: sea } }
+      - at: "your code needs fields"
+        do: [{ show: { type: node, id: code1, x: 12.6, y: 2.8, text: "your code", icon: code } }]
+      - at: "the product"
+        do:
+          - { show: { type: chip, id: f_prod, x: 12.6, y: 4.5, text: "product ?", tone: brass } }
+          - { show: { type: chip, id: f_cond, x: 12.6, y: 5.4, text: "condition ?", tone: brass } }
+          - { show: { type: chip, id: f_price, x: 12.6, y: 6.3, text: "price ?", tone: brass } }
+      - at: "Programs can't read"
+        do:
+          - { tone: { id: code1, tone: red } }
+          - { show: { type: label, id: cant, x: 7.8, y: 6.6, text: "code: no fields to read", tone: red } }
+      - at: "structured output"
+        do: [{ show: { type: statement, id: st1, text: "Apps need *data*, not prose." } }]
+
+  - chapter: "Define the shape"
+    voice: "Clear and steady, like sketching on a whiteboard. A little weight on 'invent one'."
+    say: "Start by defining the shape, usually with a Pydantic model. Product is text. Condition is an enum, new, used or refurbished, so filters stay consistent. Price is a whole number of dollars, or null. Some sellers write price on call, and a required price would push the model to invent one. So the friendly text becomes a clean integer, and nothing is guessed."
+    beats:
+      - at: "Start by defining"
+        do:
+          - { pan: right }
+          - { show: { type: code, id: model2, x: 4.6, y: 3.7, code: "class Listing(BaseModel):\n    product: str\n    condition: Literal[\"new\", \"used\",\n                       \"refurbished\"]\n    price_usd: int | None = Field(\n        default=None, gt=0)", output: "Listing(product='Galaxy S21',\n  condition='used', price_usd=180)" } }
+      - at: "Condition is an enum"
+        do:
+          - { show: { type: chip, id: e_new, x: 10.2, y: 2.0, text: "new", tone: sea } }
+          - { show: { type: chip, id: e_used, x: 11.8, y: 2.0, text: "used", tone: sea } }
+          - { show: { type: chip, id: e_ref, x: 13.9, y: 2.0, text: "refurbished", tone: sea } }
+      - at: "a whole number of dollars"
+        do: [{ show: { type: label, id: intl, x: 12.0, y: 2.9, text: "money: an integer, or null", tone: brass } }]
+      - at: "price on call"
+        do: [{ show: { type: card, id: onc, x: 12.0, y: 4.2, text: "\"price on call\"", sub: "no price given", w: 4.6 } }]
+      - at: "invent one"
+        do: [{ show: { type: label, id: inv, x: 12.0, y: 5.3, text: "required? the model makes one up", tone: red } }]
+      - at: "the friendly text"
+        do: [{ show: { type: chip, id: raw, x: 12.0, y: 6.5, text: "$180 negotiable", tone: brass } }]
+      - at: "becomes a clean integer"
+        do: [{ become: { id: raw, into: { type: chip, id: clean, x: 12.0, y: 6.5, text: "price_usd: 180", tone: sea } } }]
+
+  - chapter: "Three ways to ask"
+    voice: "Practical and brisk, like a colleague listing options. Small pause between the three routes."
+    say: "There are three ways to ask. The default is the provider's structured output feature: with Anthropic's API you pass the schema as output config format. Second, strict tool use: a tool whose input is your schema, with strict set to true, for when an agent already chooses between tools. Third, the fallback is clear instructions plus an exact example, which is never guaranteed, so validation matters most there."
+    beats:
+      - at: "three ways to ask"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: routes, x: 8, y: 1.3, text: "three routes", size: 52 } }
+          - { show: { type: lottie, id: dev3, x: 8, y: 6.2, name: developer, size: 2.4 } }
+      - at: "The default"
+        do: [{ show: { type: card, id: r_so, x: 3.2, y: 3.3, text: "structured output", sub: "the default", icon: layers, tone: sea, w: 4.2 } }]
+      - at: "output config format"
+        do: [{ show: { type: label, id: oc, x: 3.2, y: 4.6, text: "output_config.format", tone: sea } }]
+      - at: "strict tool use"
+        do: [{ show: { type: card, id: r_tool, x: 8, y: 3.3, text: "strict tool use", sub: "\"strict\": true", icon: code, w: 4.2 } }]
+      - at: "an agent already chooses"
+        do: [{ show: { type: label, id: ag3, x: 8, y: 4.6, text: "when an agent picks tools" } }]
+      - at: "Third, the fallback"
+        do: [{ show: { type: card, id: r_ins, x: 12.8, y: 3.3, text: "instructions + example", sub: "the fallback", icon: doc, tone: brass, w: 4.2 } }]
+      - at: "never guaranteed"
+        do: [{ show: { type: label, id: ng, x: 12.8, y: 4.6, text: "never guaranteed", tone: red } }]
+
+  - chapter: "How the shape is guaranteed"
+    voice: "A clever trick revealed: curious, with a hint of delight on 'removed from the choices'."
+    say: "So how is the shape guaranteed? Constrained decoding. Your schema is compiled into a grammar. Each time the model picks its next token, every token that would break the grammar is removed from the choices. After the price key, only a number or null can come next. Open-model libraries such as Outlines do the same on a model you host."
+    beats:
+      - at: "So how is the shape"
+        do:
+          - { pan: down }
+          - { show: { type: node, id: n_sch, x: 2.8, y: 2.6, text: "schema", icon: layers } }
+      - at: "Constrained decoding"
+        do: [{ show: { type: title, id: cdec, x: 8, y: 1.2, text: "constrained decoding", size: 48 } }]
+      - at: "compiled into a grammar"
+        do:
+          - { show: { type: node, id: n_gram, x: 8, y: 2.6, text: "grammar", icon: code, tone: sea } }
+          - { show: { type: arrow, id: a_comp, from: n_sch, to: n_gram, label: "compile" } }
+      - at: "picks its next token"
+        do:
+          - { show: { type: node, id: n_mod, x: 13.2, y: 2.6, text: "model", icon: model } }
+          - { show: { type: arrow, id: a_guard, from: n_gram, to: n_mod, label: "allowed tokens", tone: sea } }
+          - { show: { type: card, id: sofar, x: 4.2, y: 5.0, text: "{\"price_usd\": ▮", sub: "next token?", w: 4.6 } }
+      - at: "every token that would break"
+        do:
+          - { show: { type: chip, id: t_num, x: 9.8, y: 4.4, text: "180" } }
+          - { show: { type: chip, id: t_null, x: 12.6, y: 4.4, text: "null" } }
+          - { show: { type: chip, id: t_k, x: 9.8, y: 5.6, text: "\"18k\"" } }
+          - { show: { type: chip, id: t_sure, x: 12.6, y: 5.6, text: "Sure!" } }
+      - at: "removed from the choices"
+        do:
+          - { strike: t_k }
+          - { tone: { id: t_k, tone: red } }
+          - { strike: t_sure }
+          - { tone: { id: t_sure, tone: red } }
+      - at: "only a number or null"
+        do: [{ tone: { id: t_num, tone: sea } }, { tone: { id: t_null, tone: sea } }]
+      - at: "Open-model libraries"
+        do: [{ show: { type: label, id: libs, x: 8, y: 6.9, text: "Outlines, guidance, llama.cpp grammars", tone: dim } }]
+
+  - chapter: "Where the guarantee ends"
+    voice: "A friendly heads-up, crisp and even through the four edges. Firm on the last sentence."
+    say: "But the guarantee has edges. Anthropic's docs, checked in December 2026, list them. Number limits, like a price above zero, are only a hint. Big schemas can fail to compile: at most twenty four optional fields per request. Enum casing isn't promised, so used can come back as capital Used. And two stop reasons break the shape: max tokens cuts the reply off, and a refusal replaces it. So check the stop reason before you parse a reply."
+    beats:
+      - at: "But the guarantee has edges"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: conf5, x: 2.4, y: 4.4, name: confused, size: 3 } }
+      - at: "Anthropic's docs"
+        do: [{ show: { type: label, id: chk5, x: 9.8, y: 1.4, text: "Anthropic docs, checked 4 Dec 2026", tone: dim } }]
+      - at: "Number limits"
+        do: [{ show: { type: card, id: e_num, x: 7.3, y: 2.9, text: "gt=0, minimum", sub: "only a hint", tone: brass, w: 4.4 } }]
+      - at: "Big schemas"
+        do: [{ show: { type: card, id: e_big, x: 12.3, y: 2.9, text: "24 optional fields", sub: "at most, per request", tone: brass, w: 4.4 } }]
+      - at: "Enum casing"
+        do: [{ show: { type: card, id: e_case, x: 7.3, y: 4.7, text: "\"used\" or \"Used\"", sub: "casing not promised", tone: brass, w: 4.4 } }]
+      - at: "two stop reasons"
+        do: [{ show: { type: card, id: e_stop, x: 12.3, y: 4.7, text: "max_tokens, refusal", sub: "the shape breaks", tone: red, w: 4.4 } }]
+      - at: "a refusal replaces it"
+        do: [{ show: { type: icon, id: w5, x: 6.4, y: 6.4, name: warning, tone: brass, size: 0.9 } }]
+      - at: "check the stop reason"
+        do:
+          - { tone: { id: w5, tone: sea } }
+          - { show: { type: label, id: sr5, x: 10.4, y: 6.4, text: "check stop_reason before parsing", tone: sea } }
+
+  - chapter: "Shape versus values"
+    voice: "Lean in for the bigger trap: slower on 'eighteen dollars', then land 'Valid is not correct' with weight."
+    say: "Here's the bigger trap. Structured output fixes the shape, not the values. A reply can be perfect JSON and still say a phone costs eighteen dollars. Pydantic confirms it's a positive whole number. Only a business check knows it's absurd, such as a price range for the category. Valid is not correct, so check both the shape and the values."
+    beats:
+      - at: "Here's the bigger trap"
+        do:
+          - { pan: left }
+          - { show: { type: card, id: shape6, x: 4.4, y: 1.9, text: "shape", sub: "the structured-output feature", tone: sea, w: 5.6 } }
+      - at: "not the values"
+        do: [{ show: { type: card, id: vals6, x: 11.6, y: 1.9, text: "values", sub: "your validation and checks", tone: brass, w: 5.6 } }]
+      - at: "perfect JSON"
+        do: [{ show: { type: card, id: json6, x: 8, y: 3.7, text: "{\"product\": \"Galaxy S21\", \"price_usd\": 18}", w: 9 } }]
+      - at: "Pydantic confirms"
+        do: [{ show: { type: icon, id: ok6, x: 4.4, y: 5.6, name: check, label: "Pydantic: valid", tone: sea, size: 1 } }]
+      - at: "Only a business check"
+        do:
+          - { show: { type: icon, id: bad6, x: 11.6, y: 5.6, name: warning, label: "business check: absurd", tone: red, size: 1 } }
+          - { tone: { id: json6, tone: red } }
+      - at: "a price range"
+        do: [{ show: { type: label, id: rules6, x: 8, y: 7.0, text: "e.g. a price range per category", tone: brass } }]
+      - at: "Valid is not correct"
+        do: [{ show: { type: statement, id: st6, text: "Valid is not *correct*." } }]
+
+  - chapter: "Retry with the error"
+    voice: "Calm and practical, like explaining a team process. A little emphasis on 'the exact error'."
+    say: "Here's the pipeline. The model returns JSON. You validate it and run business checks. If both pass, save it. If not, retry once with the exact error, such as price eighteen is outside the range, because a blind retry usually repeats the mistake. If it fails again, a person decides. Every outcome is a valid listing or a clear reason, and nothing invalid is stored."
+    beats:
+      - at: "Here's the pipeline"
+        do:
+          - { pan: down }
+          - { show: { type: node, id: p_mod, x: 2.4, y: 2.4, text: "model", icon: model } }
+      - at: "You validate it"
+        do:
+          - { show: { type: node, id: p_chk, x: 7.4, y: 2.4, text: "validate + checks", icon: check, tone: sea } }
+          - { show: { type: arrow, id: p_a1, from: p_mod, to: p_chk, label: "JSON" } }
+      - at: "save it"
+        do:
+          - { show: { type: card, id: p_save, x: 12.8, y: 2.4, text: "save", sub: "database", icon: database, tone: sea, w: 3.6 } }
+          - { show: { type: arrow, id: p_a2, from: p_chk, to: p_save, label: "ok", tone: sea } }
+      - at: "retry once"
+        do:
+          - { show: { type: chip, id: p_retry, x: 7.4, y: 4.7, text: "retry once", tone: brass } }
+          - { show: { type: arrow, id: p_a3, from: p_chk, to: p_retry, label: "fails", tone: brass } }
+      - at: "the exact error"
+        do:
+          - { show: { type: card, id: p_err, x: 3.7, y: 5.9, text: "price_usd 18 is outside the range", w: 6.2, tone: brass } }
+          - { show: { type: arrow, id: p_a4, from: p_retry, to: p_mod, dashed: true } }
+      - at: "a blind retry"
+        do: [{ show: { type: label, id: p_blind, x: 3.7, y: 7.0, text: "no error sent? same mistake", tone: dim } }]
+      - at: "a person decides"
+        do:
+          - { show: { type: lottie, id: p_mod8, x: 12.8, y: 5.6, name: analyst, size: 2.6 } }
+          - { show: { type: arrow, id: p_a5, from: p_retry, to: p_mod8, label: "fails again", tone: red } }
+      - at: "nothing invalid"
+        do: [{ show: { type: label, id: p_none, x: 12.8, y: 3.6, text: "invalid records: 0", tone: sea } }]
+
+  - chapter: "A run of 500 listings"
+    voice: "Like walking through a results board: steady, with clear numbers. Lift slightly on 'zero invalid records'."
+    say: "Here's an illustrative run of five hundred listings. Four hundred and seventy four pass first time. Fourteen have valid prices that are out of range; the retry fixes ten. Twelve give no price, which a retry can't invent, so they go to a moderator with the four still failing. That's sixteen for review, each with the text and the exact reason, and zero invalid records saved."
+    beats:
+      - at: "an illustrative run"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: run8, x: 4.8, y: 1.3, text: "500 listings", size: 52 } }
+          - { show: { type: label, id: illus8, x: 4.8, y: 2.15, text: "illustration, not a measured result", tone: dim } }
+      - at: "Four hundred and seventy four"
+        do: [{ show: { type: bar, id: b_pass, x: 4.8, y: 3.2, w: 6.8, label: "passed first time", value: 0.948, format: count, max: 500, unit: "listings", tone: sea } }]
+      - at: "the retry fixes ten"
+        do: [{ show: { type: bar, id: b_fix, x: 4.8, y: 4.4, w: 6.8, label: "fixed by one retry", value: 0.02, format: count, max: 500, unit: "listings" } }]
+      - at: "Twelve give no price"
+        do: [{ show: { type: ui, id: queue8, x: 12.3, y: 3.9, kind: inbox, title: "Moderator queue", w: 5.8, rows: [{ text: "Sofa, price on call", meta: "no price" }, { text: "S21, 18 final", meta: "out of range", tone: brass }] } }]
+      - at: "That's sixteen for review"
+        do: [{ show: { type: bar, id: b_rev, x: 4.8, y: 5.6, w: 6.8, label: "sent to a moderator", value: 0.032, format: count, max: 500, unit: "listings", tone: brass } }]
+      - at: "the exact reason"
+        do: [{ show: { type: label, id: ctx8, x: 12.3, y: 6.3, text: "original text + attempt + reason", tone: sea } }]
+      - at: "zero invalid records"
+        do: [{ show: { type: bar, id: b_bad, x: 4.8, y: 6.8, w: 6.8, label: "invalid records saved", value: 0, format: count, max: 500, unit: "listings", tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: apps need data, so ask for JSON that fits a schema. Two: null for what may be missing, enums for categories. Three: constrained decoding fixes the shape. Four: it doesn't fix the values, so validate and run business checks. And five: retry once with the exact error, then hand the rest to a person. Now try it yourself: write a job-post schema, extract ten messy posts, and count what passes."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Apps need data: ask for JSON that fits a schema" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Null for what may be missing, enums for categories" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Constrained decoding guarantees the shape" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Not the values: validate and run business checks" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Retry once with the error, then a person decides" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a job-post schema, ten messy posts, count each step", tone: sea, w: 12.4, icon: sparkle } }]
