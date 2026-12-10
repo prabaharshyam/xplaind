@@ -22,28 +22,22 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/lib/browser/theme";
 
-// BR-12 (2026-12-09, owner: the old fonts looked "like an AI slop"; picked option A from a font preview):
-// Unbounded for headings, Onest for text, self-hosted from the packages so builds need no network. Tamil and
-// Hindi text use Anek Tamil and Anek Devanagari (Ek Type, India), which match their weight; they load only
-// when a page has those scripts. Geist Mono stays for code.
+// BR-13 (2026-12-10, owner: not satisfied with the BR-12 fonts; "exactly or similar to Anthropic's font family"):
+// Anthropic's own faces (Anthropic Serif and Anthropic Sans, before them Tiempos and Styrene) are commercial and cannot
+// be used here, so these are the closest open ones: Newsreader, a warm editorial serif, for headings, and Hanken
+// Grotesk, a clean humanist sans, for text and interface. Headings are capped at weight 500 (the font-face range stops
+// there, so a "font-semibold" heading renders as medium), which keeps the light, bookish look. Self-hosted from the
+// packages so builds need no network. Tamil and Hindi use Anek Tamil and Anek Devanagari, loaded only when a page has
+// those scripts. Geist Mono stays for code.
 const display = localFont({
-  src: "../../node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2",
-  variable: "--font-unbounded",
-  weight: "200 900",
+  src: "../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2",
+  variable: "--font-newsreader",
+  weight: "200 500",
   display: "swap",
-});
-// BR-12: Unbounded's "j" has no hook and reads as "i" ("job" looked like "iob"), and it has no alternate.
-// Headings take only the letter j from Onest's heavy weight instead (unicode-range), ahead of Unbounded.
-const jfix = localFont({
-  src: "../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
-  variable: "--font-jfix",
-  weight: "100 900",
-  display: "swap",
-  declarations: [{ prop: "unicode-range", value: "U+006A" }],
 });
 const sans = localFont({
-  src: "../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
-  variable: "--font-onest",
+  src: "../../node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2",
+  variable: "--font-hanken",
   weight: "100 900",
   display: "swap",
 });
@@ -101,7 +95,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${jfix.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
+      className={`${sans.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
       // BR-6: the theme script sets data-theme before React loads. UX-24: light until it does, even without JavaScript.
       data-theme="light"
       suppressHydrationWarning

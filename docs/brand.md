@@ -42,7 +42,7 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 
 ## Type
 
-- Headings (h1 to h3) use **Unbounded**, a wide, heavy geometric face with softened corners: bold and a little playful, built for a tech-learning brand (BR-12, 9 Dec 2026, owner's pick from a font preview; before it, Bricolage Grotesque, which the owner found looked like every AI-made site). Body text and interface use **Onest**. Tamil and Hindi use **Anek Tamil** and **Anek Devanagari** (Ek Type, India), headings stretched wide to match Unbounded. All are self-hosted from `@fontsource-variable/*` packages, so builds need no network; the Indian-script files load only on pages that use them. Code uses Geist Mono, and only for code.
+- Headings (h1 to h3) use **Newsreader**, a serif, and body text and interface use **Hanken Grotesk**, the closest open pair to Anthropic's own commercial faces (BR-13, 10 Dec 2026; before it Unbounded and Onest, BR-12). Heading weight is capped at 500. Tamil and Hindi use **Anek Tamil** and **Anek Devanagari** and stay sans. All are self-hosted from `@fontsource-variable/*` packages. Code uses Geist Mono, and only for code.
 - One scale: display 42 to 68 px (home hero), h1 30 to 44 px, h2 24 to 30 px, h3 18 to 20 px, body 16 px (lessons 18 px), card text 15 px (`text-card`), small 14 px, caption 12 px for dates and sources only.
 - Headings are semibold with slightly tight tracking and balanced line breaks. Small labels are sentence case, never capitals.
 

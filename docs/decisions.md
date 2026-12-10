@@ -786,6 +786,10 @@ For hands-on labs the owner asked for a different name and more than Fanout's 16
 
 DG-3 (same day, owner: "add the diagrams to the translated pages too"): the translated copies of the 40 lessons got the same diagrams, each in its file's own wording. To keep them in step later, content:validate compares the list of new diagram kinds in each translation with its English lesson. It now also parses translated flowcharts, which it had not before; three had boxes too long to draw and were showing as raw text.
 
+## 2026-12-10: Anthropic-like fonts (BR-13)
+
+The owner was not satisfied with Unbounded and Onest and asked for Anthropic's font family or similar. Anthropic's typefaces are bespoke and commercial, so they cannot be used. Six open pairings were previewed; the pick is Newsreader (headings, serif, capped at weight 500 so semibold reads medium) with Hanken Grotesk (text). Tamil and Hindi headings fall back to Anek and stay sans. Alternatives if disliked: Source Serif 4, Literata, Instrument Sans, Figtree. The video pipeline still uses Unbounded and Onest.
+
 ## 2026-12-09: New fonts (BR-12)
 
 The owner felt Geist and Bricolage Grotesque looked like every AI-made site, and wanted fonts that feel like tech learning: fun, interesting, not too professional. A first preview (Anek with Martian Mono, Baloo, Anek with Mukta) was rejected as too narrow, too childish, too plain and too much monospace. A second, bold and wide (Unbounded, Archivo Expanded, Lexend Exa, Anek Wide), led to option A: Unbounded for headings and Onest for text. Unbounded and Onest have no Tamil or Devanagari, so those scripts use Anek Tamil and Anek Devanagari, Indian designs with a matching weight, stretched wide in headings. They are loaded only for their own characters, so English pages pay nothing for them. The monospace font is now kept for code only. Unbounded's lowercase j has no hook, so "job" read as "iob"; the font has no alternate, so headings take just that one letter from Onest.
