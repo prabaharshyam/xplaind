@@ -75,7 +75,6 @@ function Chrome({ title, progress }: { title: string; progress: number }) {
       <div style={{ position: "absolute", top: 44, left: 64, opacity: 0.9 }}>
         <Wordmark height={26} />
       </div>
-      <div style={{ position: "absolute", top: 44, right: 64, fontFamily: MONO, fontSize: 24, color: C.soft, letterSpacing: "0.04em" }}>xplaind.in</div>
       <div style={{ position: "absolute", bottom: 26, right: 64, display: "flex", alignItems: "center", gap: 12, fontFamily: SANS, fontWeight: 600, fontSize: 24, color: C.soft }}>
         <div style={{ width: 10, height: 10, borderRadius: 5, background: C.teal }} />
         {title}
