@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xplaind YouTube uploads</title>
+<meta name="claude:search" content="An upload kit for Xplaind's YouTube lesson videos. Each video is listed with its cover image, title, search-optimised description and tags; download the video and cover, and copy each text field straight into YouTube Studio. White and teal, like a delivery sheet.">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, efficient upload kit for the owner.
+   IDEA: a production delivery sheet: each reel with its cover and its labels, ready for the upload desk.
+   PICTURE: the cover image of each video, large, beside its title.
+   COLOUR and TYPE: white ground, ink text, the Xplaind teal for actions; Unbounded titles, Onest text.
+   LAYOUT: title and how-to, then one card per video: cover left, title and buttons right; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a1c);--ink:light-dark(#0f1a1c,#e8f2f0);--soft:light-dark(#5b6b6e,#9fb4b1);--line:light-dark(#e3e9e8,#22383a);--tint:light-dark(#eef6f5,#15292b);--teal:light-dark(#0e7c74,#5cc2b7);--on:light-dark(#ffffff,#0f1a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1080px;margin:0 auto}
+h1{font:700 clamp(28px,5vw,42px)/1.08 Unbounded,sans-serif;margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+.sub{color:var(--soft);margin:0 0 8px;max-width:66ch}
+.msg{min-height:1.5em;color:var(--teal);font-weight:500;margin:14px 0}
+ol{list-style:none;margin:0;padding:0}
+.card{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:22px;padding:22px 0;border-top:1px solid var(--line)}
+.card img{width:100%;aspect-ratio:16/9;border-radius:10px;display:block;border:1px solid var(--line)}
+.num{font:700 15px Unbounded,sans-serif;color:var(--teal)}
+.title{font-weight:600;font-size:19px;line-height:1.3;margin:4px 0 6px}
+.meta{color:var(--soft);font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{font:600 15px Onest,sans-serif;border:0;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer;background:var(--tint);color:var(--ink)}
+button.main{background:var(--teal);color:var(--on)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--teal);font-weight:500}
+pre{white-space:pre-wrap;font:14px/1.5 Onest,sans-serif;background:var(--tint);padding:12px;border-radius:8px;max-height:260px;overflow:auto}
+.done .num::after{content:" ✓ downloaded"}
+@media(max-width:640px){.card{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Xplaind YouTube uploads</h1>
+  <p class="sub">For each video: download the video and its cover, then in YouTube Studio paste the title, description and tags with the copy buttons. Upload up to 15 videos at once in Studio, then set each one's cover under Thumbnail.</p>
+  <p class="msg" id="msg" role="status"></p>
+  <ol id="list"><li class="meta">Loading…</li></ol>
+</main>
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const KEY = "xplaind-yt-saved";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { saved = {}; }
+  const mins = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const base = (v) => `${String(v.n).padStart(2, "0")} - ${v.title.replace(/[\\/:*?"<>|]/g, " -").replace(/\s+/g, " ")}`;
+  let items = [];
+  let downloads = null;
+
+  const render = () => {
+    $("#list").innerHTML = items.map((v) => `
+      <li class="card${saved[v.id] ? " done" : ""}">
+        <img src="${esc(v.thumb)}" alt="Cover image: ${esc(v.title)}" loading="lazy">
+        <div>
+          <div class="num">${String(v.n).padStart(2, "0")}</div>
+          <div class="title">${esc(v.title)}</div>
+          <div class="meta">${mins(v.seconds)} · ${esc(v.mb)} MB</div>
+          <div class="acts">
+            <button class="main" data-act="video" data-id="${esc(v.id)}"${downloads ? "" : " disabled"}>Download video</button>
+            <button data-act="cover" data-id="${esc(v.id)}"${downloads ? "" : " disabled"}>Download cover</button>
+            <button data-act="title" data-id="${esc(v.id)}">Copy title</button>
+            <button data-act="description" data-id="${esc(v.id)}">Copy description</button>
+            <button data-act="tags" data-id="${esc(v.id)}">Copy tags</button>
+          </div>
+          <details><summary>See the description</summary><pre>${esc(v.description)}</pre></details>
+        </div>
+      </li>`).join("");
+  };
+
+  const why = (e) => (e && e.code === "declined" ? "Download cancelled." : e && e.code === "host_unavailable" ? "This app can't save files here; open the page on claude.ai in a browser." : "That didn't go through. Try again.");
+
+  $("#list").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button[data-act]");
+    if (!b) return;
+    const v = items.find((x) => x.id === b.dataset.id);
+    const act = b.dataset.act;
+    if (act === "title" || act === "description" || act === "tags") {
+      try { await navigator.clipboard.writeText(v[act]); $("#msg").textContent = `Copied the ${act} of ${v.title}`; } catch { $("#msg").textContent = "Copy was blocked; open “See the description” and copy it by hand."; }
+      return;
+    }
+    if (!downloads) return;
+    b.disabled = true;
+    try {
+      const url = act === "video" ? v.file : v.thumb;
+      $("#msg").textContent = "Preparing the file…";
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("fetch");
+      await downloads.save({ filename: `${base(v)}${act === "video" ? ".mp4" : ".jpg"}`, data: await res.blob() });
+      if (act === "video") { saved[v.id] = 1; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} }
+      $("#msg").textContent = `Saved ${base(v)}`;
+      render();
+    } catch (e) { $("#msg").textContent = why(e); b.disabled = false; }
+  });
+
+  fetch("items.json").then((r) => r.json()).then((data) => { items = data.items || []; render(); }).catch(() => { $("#list").innerHTML = `<li class="meta">The list didn't load. Reload the page.</li>`; });
+
+  (window.claude && claude.use ? claude.use("downloads") : Promise.resolve(null)).then((ns) => {
+    downloads = ns;
+    if (!ns) $("#msg").textContent = "Downloads aren't available in this view; open the page on claude.ai in a browser. Copy buttons still work.";
+    render();
+  });
+}
+</script>
+</body>
+</html>
