@@ -66,14 +66,12 @@ test("All pages lists everything the footer used to, and is accessible (FT-1)", 
   expect(axe.violations).toEqual([]);
 });
 
-test("the reading-progress line sits below the menu pill, not behind it (LS-3)", async ({ page }) => {
+test("the reading-progress line sits on the top edge of the screen, whether or not the menu is showing (LS-5)", async ({ page }) => {
   await page.goto("/stop/terminal-and-git");
   await page.waitForSelector(".lx-progress", { state: "attached" });
-  await page.evaluate(() => window.scrollTo(0, 1200));
-  await page.waitForTimeout(300);
-  const { pill, bar } = await page.evaluate(() => ({
-    pill: document.querySelector(".site-header > div")!.getBoundingClientRect().bottom,
-    bar: document.querySelector(".lx-progress")!.getBoundingClientRect().top,
-  }));
-  expect(bar).toBeGreaterThanOrEqual(pill);
+  for (const y of [0, 1200]) {
+    await page.evaluate((to) => window.scrollTo(0, to), y);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.querySelector(".lx-progress")!.getBoundingClientRect().top)).toBe(0);
+  }
 });
