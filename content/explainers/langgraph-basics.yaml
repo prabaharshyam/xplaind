@@ -1,0 +1,256 @@
+id: langgraph-basics
+title: "LangGraph: build an agent that can pause, wait for a person and resume"
+summary: "LangGraph builds agents as graphs: shared state, nodes that do the work, edges that decide what runs next, and a checkpointer that saves every step. Follow one support ticket through classify, a credit proposal and a supervisor's approval, and learn the rerun trap and the settings that matter in production."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I3/langgraph-basics.mdx (code run with langgraph 1.2.24 on 28 Nov 2026). The lesson's credit
+# policy is its own example; the dollar amounts here ($10 a day, $30 for three days) are an illustration, as the
+# lesson's were. recursion_limit default: 25 up to 1.0.5, 10,007 from 1.1.4 (including 1.2.24).
+scenes:
+  - chapter: "The wait"
+    voice: "Open like setting up a small story: curious and warm. Pause after 'hours later.' Land 'LangGraph can.' with quiet confidence."
+    say: "Picture a support assistant at a broadband company. A customer's internet was down three days, and the assistant wants to offer a credit. But a supervisor must approve every credit, and may answer hours later. A simple loop can't wait. LangGraph can. It's an open-source framework that builds agents as graphs, so a run can pause, save everything, and pick up where it stopped."
+    beats:
+      - at: "Picture a support"
+        do:
+          - { show: { type: lottie, id: cust, x: 2.4, y: 6.0, name: customer, size: 2.8 } }
+          - { show: { type: ui, id: chat1, x: 5.2, y: 2.9, kind: chat, title: "Broadband support", w: 7.6, rows: [{ text: "Net was down 3 days. Why is my bill full price?", meta: "you" }] } }
+      - at: "wants to offer a credit"
+        do: [{ show: { type: card, id: offer, x: 12.4, y: 2.2, text: "proposed credit: $30", sub: "an example amount", icon: card, w: 5 } }]
+      - at: "a supervisor must approve"
+        do: [{ show: { type: icon, id: sup, x: 12.4, y: 4.45, name: user, label: "supervisor approves", tone: brass, size: 1.1 } }]
+      - at: "hours later"
+        do: [{ show: { type: label, id: later, x: 12.4, y: 6.0, text: "the answer may take hours", tone: brass } }]
+      - at: "A simple loop"
+        do: [{ show: { type: card, id: loop1, x: 6.6, y: 6.0, text: "a simple loop", w: 3.8 } }]
+      - at: "can't wait"
+        do: [{ strike: loop1 }, { tone: { id: loop1, tone: red } }]
+      - at: "LangGraph can"
+        do: [{ become: { id: loop1, into: { type: title, id: lg, x: 6.6, y: 6.0, text: "LangGraph", tone: sea, size: 64 } } }]
+      - at: "open-source framework"
+        do: [{ show: { type: label, id: oss, x: 6.6, y: 7.0, text: "open source · Python and JavaScript", tone: dim } }]
+      - at: "so a run can pause"
+        do: [{ show: { type: statement, id: st1, text: "Agents that can *pause*." } }]
+
+  - chapter: "Four parts"
+    voice: "Clear and steady, like drawing on a whiteboard. A small lift on each of the four parts as it arrives."
+    say: "Every LangGraph graph has four parts. The state is a typed dictionary holding what the run knows: messages, ticket id, proposed credit. Nodes are functions that read the state and return only the fields they change, using a model, a tool, or plain code. Edges decide which node runs next. And a checkpointer saves the state after every step, under a thread id."
+    beats:
+      - at: "Every LangGraph graph"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: four, x: 8, y: 1.3, text: "four parts", size: 52 } }
+      - at: "The state is"
+        do: [{ show: { type: card, id: state2, x: 8, y: 2.85, text: "state", sub: "messages, ticket_id, proposed_credit", icon: layers, w: 6.4 } }]
+      - at: "Nodes are functions"
+        do: [{ show: { type: node, id: n_cls, x: 3.0, y: 5.0, text: "classify", icon: code, tone: sea } }]
+      - at: "return only the fields they change"
+        do: [{ show: { type: label, id: only2, x: 3.0, y: 6.2, text: "returns only what changed", tone: sea } }]
+      - at: "using a model"
+        do: [{ show: { type: label, id: kinds2, x: 3.0, y: 6.9, text: "a model, a tool or plain code", tone: dim } }]
+      - at: "Edges decide"
+        do:
+          - { show: { type: node, id: n_bill, x: 8.2, y: 5.0, text: "billing_agent" } }
+          - { show: { type: arrow, id: e2, from: n_cls, to: n_bill, label: "edge", tone: brass } }
+      - at: "a checkpointer saves"
+        do:
+          - { show: { type: icon, id: db2, x: 13.0, y: 4.85, name: database, label: "checkpointer", tone: sea, size: 1.3 } }
+          - { show: { type: arrow, id: sv2, from: n_bill, to: db2, label: "save", dashed: true } }
+      - at: "under a thread id"
+        do: [{ show: { type: chip, id: th2, x: 13.0, y: 6.7, text: "thread_id: TKT-4471", tone: brass } }]
+
+  - chapter: "One ticket, one graph"
+    voice: "Like walking a friend through a map: unhurried, pointing at each stop. Say 'as an example policy' lightly, as an aside."
+    say: "Here's our ticket graph, starting at classify. Billing tickets go to a billing agent, which looks up the days without service and proposes a credit: say ten dollars a day, an example policy. Outage tickets go to an outage agent. A proposed credit sends the run to approve credit, where the supervisor decides. If approved, apply credit calls the billing system, and the path ends with a reply."
+    beats:
+      - at: "Here's our ticket graph"
+        do:
+          - { pan: right }
+          - { show: { type: chip, id: start3, x: 2.2, y: 2.6, text: "START", tone: dim } }
+          - { show: { type: node, id: cls3, x: 2.2, y: 4.5, text: "classify", tone: sea } }
+      - at: "starting at classify"
+        do: [{ show: { type: arrow, id: a_s3, from: start3, to: cls3 } }]
+      - at: "Billing tickets"
+        do:
+          - { show: { type: node, id: bill3, x: 6.3, y: 2.6, text: "billing_agent" } }
+          - { show: { type: arrow, id: a_b3, from: cls3, to: bill3, label: "billing" } }
+      - at: "proposes a credit"
+        do: [{ show: { type: label, id: pol3, x: 6.3, y: 1.4, text: "example: $10 a day, 3 days = $30", tone: brass } }]
+      - at: "Outage tickets"
+        do:
+          - { show: { type: node, id: out3, x: 6.3, y: 6.4, text: "outage_agent" } }
+          - { show: { type: arrow, id: a_o3, from: cls3, to: out3, label: "outage" } }
+      - at: "A proposed credit"
+        do:
+          - { show: { type: node, id: appr3, x: 11.0, y: 2.6, text: "approve_credit", tone: brass } }
+          - { show: { type: arrow, id: a_p3, from: bill3, to: appr3, label: "credit > 0" } }
+      - at: "the supervisor decides"
+        do: [{ show: { type: icon, id: sup3, x: 14.5, y: 2.5, name: user, tone: brass, size: 0.9 } }]
+      - at: "If approved"
+        do:
+          - { show: { type: node, id: apply3, x: 13.3, y: 4.5, text: "apply_credit" } }
+          - { show: { type: arrow, id: a_a3, from: appr3, to: apply3, label: "approved", tone: sea } }
+      - at: "calls the billing system"
+        do: [{ tone: { id: apply3, tone: sea } }]
+      - at: "ends with a reply"
+        do:
+          - { show: { type: node, id: reply3, x: 11.0, y: 6.4, text: "reply", icon: chat } }
+          - { show: { type: arrow, id: a_r3, from: apply3, to: reply3 } }
+          - { show: { type: arrow, id: a_x3, from: appr3, to: reply3, label: "rejected", dashed: true, tone: dim } }
+
+  - chapter: "How state merges"
+    voice: "Explaining a quiet but important rule: precise and calm. Slow down and lean in on 'wipes out the conversation'."
+    say: "How does the state change? A node returns only what it changes, and LangGraph merges it in. Most fields are simply replaced: the category goes from empty to billing. But the messages field has a reducer, add messages, so new messages are appended. Forget the reducer, and every node that writes messages wipes out the conversation, the most common first bug."
+    beats:
+      - at: "How does the state change"
+        do:
+          - { pan: down }
+          - { show: { type: code, id: tick4, x: 4.6, y: 2.9, code: "class Ticket(TypedDict, total=False):\n    messages: Annotated[list, add_messages]\n    ticket_id: str\n    category: str\n    proposed_credit: int" } }
+          - { show: { type: label, id: st4, x: 12.2, y: 1.4, text: "the state of TKT-4471", tone: dim } }
+      - at: "A node returns only"
+        do:
+          - { show: { type: node, id: cls4, x: 2.6, y: 6.0, text: "classify", tone: sea } }
+          - { show: { type: chip, id: upd4, x: 6.9, y: 6.0, text: "{category: billing}", tone: sea } }
+          - { show: { type: arrow, id: a_u4, from: cls4, to: upd4 } }
+      - at: "merges it in"
+        do: [{ show: { type: chip, id: cat4, x: 12.2, y: 2.3, text: "category: (empty)", tone: dim } }]
+      - at: "goes from empty to billing"
+        do: [{ become: { id: cat4, into: { type: chip, id: cat4b, x: 12.2, y: 2.3, text: "category: billing", tone: sea } } }]
+      - at: "has a reducer"
+        do:
+          - { show: { type: chip, id: m1_4, x: 12.2, y: 3.5, text: "user: Net was down 3 days" } }
+          - { show: { type: label, id: red4, x: 12.2, y: 4.3, text: "add_messages: append", tone: brass } }
+      - at: "new messages are appended"
+        do: [{ show: { type: chip, id: m2_4, x: 12.2, y: 5.1, text: "ai: A $30 credit is added", tone: sea } }]
+      - at: "Forget the reducer"
+        do: [{ strike: m1_4 }, { tone: { id: m1_4, tone: red } }]
+      - at: "wipes out the conversation"
+        do: [{ show: { type: label, id: bug4, x: 12.2, y: 6.0, text: "no reducer: history gone", tone: red } }]
+      - at: "the most common first bug"
+        do: [{ show: { type: icon, id: warn4, x: 12.2, y: 6.95, name: warning, tone: red, size: 0.8 } }]
+
+  - chapter: "Routing is a function"
+    voice: "Practical and upbeat, like a live demo. A little emphasis on 'no model at all'."
+    say: "Routing is just a function. Route ticket reads the category and returns the name of the next node. After the billing agent, a second edge goes to approve credit only when the credit is above zero. And because routes are plain functions, you can test them with no model at all: hand in a state, check the name that comes back."
+    beats:
+      - at: "Routing is just a function"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: dev5, x: 2.6, y: 5.2, name: developer, size: 3.0 } }
+          - { show: { type: code, id: route5, x: 10.0, y: 3.75, code: "def route_ticket(state):\n    if state[\"category\"] == \"billing\":\n        return \"billing_agent\"\n    return \"outage_agent\"\n\nroute_ticket({\"category\": \"billing\"})", output: "'billing_agent'" } }
+      - at: "the name of the next node"
+        do: [{ show: { type: label, id: ce5, x: 10.0, y: 1.3, text: "a conditional edge", tone: brass } }]
+      - at: "After the billing agent"
+        do: [{ show: { type: chip, id: edge5, x: 10.0, y: 6.45, text: "credit > 0 → approve_credit" } }]
+      - at: "above zero"
+        do: [{ tone: { id: edge5, tone: sea } }]
+      - at: "test them with no model"
+        do: [{ show: { type: icon, id: ok5, x: 2.6, y: 2.1, name: check, label: "no model needed", tone: sea, size: 0.9 } }]
+      - at: "hand in a state"
+        do: [{ show: { type: label, id: test5, x: 10.0, y: 7.2, text: "hand in a state, check the name", tone: sea } }]
+
+  - chapter: "Pause and resume"
+    voice: "A little suspense on 'The run stops,' then relief and warmth from 'Hours later'."
+    say: "Now the pause. Inside approve credit, the node calls interrupt with the proposal: thirty dollars, for three days offline. The run stops, and the state is saved under the thread id, here the ticket number. Hours later, the supervisor approves, and your code invokes the same thread with a resume command. The graph applies the credit and replies to the customer."
+    beats:
+      - at: "Now the pause"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: appr6, x: 3.0, y: 1.8, text: "approve_credit", tone: brass } }
+      - at: "calls interrupt"
+        do: [{ show: { type: chip, id: intr6, x: 3.0, y: 3.2, text: "interrupt(proposal)", tone: brass } }]
+      - at: "thirty dollars"
+        do: [{ show: { type: ui, id: dash6, x: 10.4, y: 2.6, kind: inbox, title: "Supervisor dashboard", w: 8.6, rows: [{ text: "TKT-4471: $30 credit, 3 days without service", meta: "waiting", tone: brass }] } }]
+      - at: "The run stops"
+        do: [{ show: { type: icon, id: db6, x: 3.0, y: 5.3, name: database, label: "saved: thread TKT-4471", tone: sea, size: 1.2 } }]
+      - at: "the ticket number"
+        do: [{ show: { type: arrow, id: a_db6, from: intr6, to: db6, dashed: true } }]
+      - at: "Hours later"
+        do: [{ show: { type: lottie, id: sup6, x: 13.0, y: 5.6, name: analyst, size: 2.8 } }]
+      - at: "invokes the same thread"
+        do:
+          - { show: { type: chip, id: res6, x: 7.8, y: 4.7, text: "Command(resume=approved)", tone: sea } }
+          - { show: { type: arrow, id: a_res6, from: res6, to: appr6, tone: sea } }
+      - at: "The graph applies"
+        do: [{ tone: { id: appr6, tone: sea } }, { tone: { id: intr6, tone: dim } }]
+      - at: "replies to the customer"
+        do: [{ show: { type: label, id: done6, x: 7.8, y: 6.3, text: "credit applied · ref CR-0001", tone: sea } }]
+
+  - chapter: "The rerun trap"
+    voice: "A friendly warning: lean in on 'from its first line'. Calm and firm through the fix."
+    say: "One detail trips people up. On resume, LangGraph doesn't continue from the line after interrupt. It runs approve credit again, from its first line. In a test, a counter placed before interrupt went up twice. So put the real action in the next node, and give it an idempotency key, like the ticket id, so the customer gets one credit even if that node runs twice."
+    beats:
+      - at: "One detail trips"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: warn7, x: 8, y: 1.6, name: warning, tone: brass, size: 0.9 } }
+      - at: "doesn't continue"
+        do: [{ show: { type: code, id: rerun7, x: 4.6, y: 3.7, code: "def approve_credit(state):\n    counter += 1      # before the pause\n    decision = interrupt(proposal)\n    return {\"approved\": decision}" } }]
+      - at: "from its first line"
+        do: [{ show: { type: label, id: line7, x: 4.6, y: 5.5, text: "on resume: runs again from line 1", tone: brass } }]
+      - at: "In a test"
+        do: [{ show: { type: chip, id: cnt7, x: 12.0, y: 2.9, text: "counter: 1" } }]
+      - at: "went up twice"
+        do: [{ become: { id: cnt7, into: { type: chip, id: cnt7b, x: 12.0, y: 2.9, text: "counter: 2", tone: red } } }]
+      - at: "the next node"
+        do: [{ show: { type: card, id: next7, x: 12.0, y: 4.5, text: "apply_credit", sub: "the next node takes the action", icon: card, tone: sea, w: 5.6 } }]
+      - at: "an idempotency key"
+        do: [{ show: { type: chip, id: key7, x: 12.0, y: 6.0, text: "key: TKT-4471", tone: sea } }]
+      - at: "one credit even if"
+        do: [{ show: { type: statement, id: st7, text: "One ticket, *one* credit." } }]
+
+  - chapter: "Before you ship"
+    voice: "Confident and practical, like advice from a senior engineer. A small pause before 'twenty five'."
+    say: "Two settings matter before you ship. An in-memory checkpointer lives in one process, so a restart or deploy loses every paused ticket; use a database checkpointer, such as Postgres. And set a recursion limit on every run. It caps the steps. It used to default to twenty five; in recent versions it's ten thousand and seven. Set a small one, like twenty, and turn its error into a handover to a person."
+    beats:
+      - at: "Two settings matter"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: ship8, x: 8, y: 1.3, text: "before you ship", size: 52 } }
+      - at: "An in-memory checkpointer"
+        do: [{ show: { type: card, id: mem8, x: 3.7, y: 2.9, text: "InMemorySaver", sub: "lives in one process", icon: layers, w: 5 } }]
+      - at: "loses every paused ticket"
+        do:
+          - { strike: mem8 }
+          - { tone: { id: mem8, tone: red } }
+          - { show: { type: label, id: lost8, x: 3.7, y: 4.1, text: "restart or deploy: tickets lost", tone: red } }
+      - at: "use a database checkpointer"
+        do: [{ show: { type: icon, id: pg8, x: 3.7, y: 5.75, name: database, label: "PostgresSaver", tone: sea, size: 1.2 } }]
+      - at: "set a recursion limit"
+        do: [{ show: { type: chip, id: rl8, x: 11.4, y: 2.6, text: "recursion_limit", tone: brass } }]
+      - at: "twenty five"
+        do: [{ show: { type: bar, id: old8, x: 11.4, y: 3.7, w: 7, label: "default up to 1.0.5", value: 0.0025, format: count, max: 10007, unit: "steps", tone: dim } }]
+      - at: "ten thousand and seven"
+        do: [{ show: { type: bar, id: def8, x: 11.4, y: 4.8, w: 7, label: "default in 1.2.24", value: 1, format: count, max: 10007, unit: "steps", tone: red } }]
+      - at: "like twenty"
+        do: [{ show: { type: bar, id: own8, x: 11.4, y: 5.9, w: 7, label: "your limit", value: 0.002, format: count, max: 10007, unit: "steps", tone: sea } }]
+      - at: "turn its error"
+        do: [{ show: { type: chip, id: err8, x: 10.2, y: 7.0, text: "GraphRecursionError", tone: brass } }]
+      - at: "a handover to a person"
+        do:
+          - { show: { type: icon, id: per8, x: 14.0, y: 7.0, name: user, tone: sea, size: 0.8 } }
+          - { show: { type: arrow, id: a_p8, from: err8, to: per8 } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: a graph is state, nodes, edges and a checkpointer. Two: nodes return only what they change, and messages need a reducer. Three: routes are plain functions you can test without a model. Four: interrupt pauses a thread, and the node reruns on resume, so act in the next node. And five: use a database checkpointer and your own recursion limit. Now try it yourself: pause a run, restart your program, and approve it from a fresh process."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "A graph: state, nodes, edges and a checkpointer" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Nodes return only what changed; messages need a reducer" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Conditional edges are plain functions you can test" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "interrupt() pauses; the node reruns, so act in the next" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "A database checkpointer and your own recursion_limit" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: pause a run, restart, approve from a new process", tone: sea, w: 12.4, icon: sparkle } }]
