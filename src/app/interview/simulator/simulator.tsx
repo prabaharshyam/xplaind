@@ -8,7 +8,7 @@ import { abortRecognition, joinText, useDictation, useSpeechSupported } from "@/
 import { useAiAccess } from "@/components/ai/ai-gate";
 import { AnswerReviewBlock, InterviewReviewPanel, useInterviewReview } from "@/components/ai/ai-interview-review";
 import { card, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
-import { TRIAL_QUESTIONS, VOICE_QUESTION_COUNTS, questionLine } from "@/lib/ai/voice-interview";
+import { TRIAL_QUESTIONS, VOICE_QUESTION_COUNTS } from "@/lib/ai/voice-interview";
 import { VoiceInterviewer, primeCall, type CallQuestion } from "./voice-interviewer";
 import { Exchange, Reveal, Stages, room } from "./room";
 import { MAX_JD_CHARS, MIN_JD_CHARS, type InterviewSetup } from "@/lib/ai/interview-plan";
@@ -220,15 +220,6 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
   const jdMode = source !== "role" && !fixedQuestion;
   const fromResume = source === "resume";
   const jdShort = jd.trim().length < MIN_JD_CHARS;
-  const roleName = paths.find((p) => p.id === pathId)?.name ?? "";
-  // VI-12: the live line. As the setup changes, the interviewer's real opening line and first question
-  // change with it; these are the questions she will ask when the learner starts.
-  const planned = fixedQuestion ? [fixedQuestion] : preview.slice(0, callCount);
-  const opening = jdMode
-    ? null
-    : planned[0]
-      ? questionLine(0, planned.length, planned[0].question, { role: roleName, company: company.trim(), experience: experience || null, focus: [] })
-      : null;
   const minutesFor = (n: number) => (n === 3 ? "about 15 minutes" : "about 25 minutes");
   const proNo = pro === "no";
 
@@ -510,21 +501,6 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                     Or warm up free
                   </a>
                 </p>
-              )}
-            </div>
-            {/* VI-21: the start button comes before her opening line, so a phone reaches it without scrolling past the whole quote. */}
-            <div className="flex flex-col gap-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
-              <p aria-live="polite" className="text-lg leading-8">
-                {opening ? (
-                  <>&ldquo;{opening}&rdquo;</>
-                ) : (
-                  "She reads the job post, picks the questions from our bank that fit it, and writes one or two for this exact job. Then she opens the call."
-                )}
-              </p>
-              {opening && !fixedQuestion && (
-                <button type="button" onClick={reshuffle} className={`${room.link} -mt-2 min-h-11 self-start text-base`}>
-                  Other questions
-                </button>
               )}
             </div>
           </div>
