@@ -47,7 +47,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
   };
 
   return (
-    <div className="mt-5 grid gap-3 md:mt-10 md:grid-cols-12 md:gap-10">
+    <div className="mt-5 grid gap-3 md:mt-6 md:grid-cols-12 md:gap-10">
       <div
         role="tablist"
         aria-label="Where you are today"
@@ -71,15 +71,15 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
               aria-controls="field-panel"
               tabIndex={on ? 0 : -1}
               onClick={() => setActive(i)}
-              className={`group relative flex min-h-11 shrink-0 snap-start items-center rounded-full px-4 text-left text-sm font-medium whitespace-nowrap ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:min-h-0 md:w-full md:items-baseline md:gap-5 md:rounded-none md:border-b md:border-zinc-200 md:px-0 md:py-5 md:whitespace-normal md:ring-0 dark:md:border-zinc-800 ${
+              className={`group relative flex min-h-11 shrink-0 snap-start items-center rounded-full px-4 text-left text-sm font-medium whitespace-nowrap ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:min-h-0 md:w-full md:items-baseline md:gap-5 md:rounded-none md:border-b md:border-zinc-200 md:px-0 md:py-3 md:whitespace-normal md:ring-0 dark:md:border-zinc-800 ${
                 on
                   ? "bg-zinc-900 text-white ring-zinc-900 md:bg-transparent md:text-zinc-950 dark:bg-white dark:text-zinc-950 dark:ring-white dark:md:bg-transparent dark:md:text-white"
                   : "bg-white text-zinc-700 ring-zinc-200 hover:text-zinc-950 md:bg-transparent md:text-zinc-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800 dark:hover:text-white dark:md:bg-transparent dark:md:text-zinc-400"
               }`}
             >
               <span className="flex min-w-0 flex-1 flex-col md:gap-1">
-                <span className="md:text-xl md:leading-7 md:font-semibold md:tracking-tight">{w.field}</span>
-                <span className="hidden text-sm leading-6 font-normal text-zinc-500 md:block dark:text-zinc-400">{w.titles.slice(0, 3).join(" · ")}</span>
+                <span className="md:text-lg md:leading-6 md:font-semibold md:tracking-tight">{w.field}</span>
+                <span className="hidden truncate text-sm leading-5 font-normal text-zinc-500 md:block dark:text-zinc-400">{w.titles.slice(0, 3).join(" · ")}</span>
               </span>
               <svg
                 aria-hidden="true"
@@ -109,14 +109,14 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
         id="field-panel"
         role="tabpanel"
         aria-labelledby={`field-tab-${f.id}`}
-        className="self-start rounded-2xl bg-white p-4 ring-1 ring-zinc-200 md:col-span-7 md:p-8 dark:bg-zinc-900 dark:ring-zinc-800"
+        className="self-start rounded-2xl bg-white p-4 ring-1 ring-zinc-200 md:col-span-7 md:p-6 dark:bg-zinc-900 dark:ring-zinc-800"
       >
         <div key={f.id} className="motion-safe:animate-[fc-in_360ms_cubic-bezier(0.22,1,0.36,1)]">
           <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">AI roles that fit you, best first</p>
           <ol className="mt-1 md:mt-3 divide-y divide-zinc-200 dark:divide-zinc-800">
             {f.roles.map((r, i) => (
               <li key={r.id}>
-                <Link href={`/roadmap/${r.id}`} className="group flex min-h-11 items-center gap-4 py-2.5 md:py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+                <Link href={`/roadmap/${r.id}`} className="group flex min-h-11 items-center gap-4 py-2.5 md:py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
                   <span aria-hidden="true" className="w-5 shrink-0 text-base font-semibold text-brand-700 tabular-nums dark:text-brand-300">
                     {i + 1}
                   </span>
@@ -135,9 +135,9 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
             ))}
           </ol>
 
-          <div className="mt-8 hidden md:block">
+          <div className="mt-5 hidden md:block">
             <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Your first month</p>
-            <ol className="relative mt-4 grid grid-cols-4 gap-4">
+            <ol className="relative mt-3 grid grid-cols-4 gap-4">
               <span aria-hidden="true" className="absolute top-[5px] right-0 left-0 h-px bg-zinc-200 dark:bg-zinc-800" />
               {f.weeks.map((w, i) => (
                 <li key={i} className="relative">
@@ -149,7 +149,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
             </ol>
           </div>
 
-          <Link href={`/switch/${f.id}`} className={`${goButtonLg} mt-3 w-full justify-center sm:w-auto md:mt-8`}>
+          <Link href={`/switch/${f.id}`} className={`${goButtonLg} mt-3 w-full justify-center sm:w-auto md:mt-5`}>
             See my full plan
           </Link>
         </div>

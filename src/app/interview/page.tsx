@@ -1,4 +1,6 @@
 import { pageMeta } from "@/lib/seo";
+import { textLink } from "@/components/ui";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { getPaths } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
@@ -20,6 +22,7 @@ export default function InterviewPage() {
   return (
     <main>
       <InterviewHeader current="questions" title="AI interview questions" lead={`${questions.length} questions AI interviews ask, each with a short answer to say out loud, a deeper answer, follow-ups and common mistakes.`} />
+      <p className="mx-auto max-w-page px-4 pt-6 text-base md:px-6"><Link href="/interview/drill" className={textLink}>Daily drill: one question a day</Link> <span aria-hidden="true">·</span> <Link href="/interview/reports" className={textLink}>My interviews</Link></p>
       <div className="mx-auto max-w-page px-4 pt-6 pb-16 md:px-6">
         <QuestionsApp questions={questions} roles={paths.map((p) => ({ id: p.id, name: p.name }))} />
       </div>

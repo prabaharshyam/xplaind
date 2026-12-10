@@ -514,7 +514,6 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
             </div>
             {/* VI-21: the start button comes before her opening line, so a phone reaches it without scrolling past the whole quote. */}
             <div className="flex flex-col gap-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
-              {opening && <p className={`text-base font-medium ${room.soft}`}>She will open with</p>}
               <p aria-live="polite" className="text-lg leading-8">
                 {opening ? (
                   <>&ldquo;{opening}&rdquo;</>
@@ -549,40 +548,10 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
 
       {/* ---- what is free and what is Pro, set like a menu; the free warm-up starts here ---- */}
       <section id="warm-up" aria-labelledby="menu-heading" className="scroll-mt-20 bg-white dark:bg-zinc-900">
-        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-10 px-4 py-20 sm:px-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:py-28">
-          <Reveal>
-            <h2 id="menu-heading" className="text-[clamp(1.875rem,3vw,2.25rem)] leading-[1.05] font-medium tracking-[-0.03em]">
-              Warm-up or the real thing
-            </h2>
-            <p className={`mt-4 text-lg leading-8`}>Warm up free with written questions. When it matters, rehearse it out loud with Zarina.</p>
-          </Reveal>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-2 lg:gap-16">
-            <Reveal delay={90}>
-              <h3 className="text-2xl font-medium">AI interview</h3>
-              <ul className="mt-6 flex flex-col gap-5">
-                {[
-                  ["Questions asked out loud", "In a natural Indian English voice, hands-free.", true],
-                  ["Follow-ups on your answer", "One or two, built from the words you used.", true],
-                  ["Set up from a job post", "Questions picked and written for that job.", false],
-                  ["A verdict and skill scores", "Each score backed by a quote of what you said.", true],
-                  ["A four-week plan", "What to practise next, week by week.", true],
-                ].map(([name, note, inTrial]) => (
-                  <li key={name as string}>
-                    <span className="flex justify-between gap-4 text-lg font-medium">
-                      {name}
-                      {/* VI-13: what the free interview includes, while it is still to use. */}
-                      <span className="shrink-0 text-brand-800 dark:text-brand-300">{freeTry && inTrial ? "Free once" : "Pro"}</span>
-                    </span>
-                    <span className={`block text-base leading-6 ${room.soft}`}>{note}</span>
-                  </li>
-                ))}
-              </ul>
-              <a href="#setup" className={`${room.action} mt-8`}>
-                {freeTry ? "Try it free" : "Set up my interview"}
-              </a>
-            </Reveal>
+        <div className="mx-auto max-w-3xl px-4 py-16 sm:px-8 md:py-20">
+          <div>
             <Reveal delay={180}>
-              <h3 className="text-2xl font-medium">Free warm-up</h3>
+              <h2 id="menu-heading" className="text-2xl font-medium">Free warm-up</h2>
               <ul className="mt-6 flex flex-col gap-5">
                 {[
                   ["Written questions, timed", "Read each one and answer by voice or typing."],

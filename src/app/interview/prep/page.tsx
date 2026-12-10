@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { textLink } from "@/components/ui";
+import Link from "next/link";
 import { ExploreTools } from "@/components/explore-tools";
 import { getGlossary, getPaths, getStop } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
@@ -34,6 +36,7 @@ export default function InterviewPrepPage() {
         {/* The countdown below is the big line on this screen; the page's name stays small above it. */}
         <h1 className="text-sm font-medium text-brand-800 dark:text-brand-300">Your interview prep plan</h1>
       </div>
+      <p className="mx-auto max-w-3xl px-4 pt-4 text-base md:px-6"><Link href="/interview/reports" className={textLink}>My interviews: your saved reports</Link></p>
       <div className="mx-auto max-w-3xl px-4 pt-6 pb-16 md:px-6">
         <PrepStudio paths={paths} questions={questions} />
       </div>
