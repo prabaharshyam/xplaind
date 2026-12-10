@@ -786,6 +786,10 @@ For hands-on labs the owner asked for a different name and more than Fanout's 16
 
 DG-3 (same day, owner: "add the diagrams to the translated pages too"): the translated copies of the 40 lessons got the same diagrams, each in its file's own wording. To keep them in step later, content:validate compares the list of new diagram kinds in each translation with its English lesson. It now also parses translated flowcharts, which it had not before; three had boxes too long to draw and were showing as raw text.
 
+## 2026-12-10: No opening-line preview (NV-14)
+
+The owner asked to remove the quoted opening line and "Other questions" from the mock interview setup. The preview (VI-12) is gone, along with its VI-21 ordering test; the call itself is unchanged.
+
 ## 2026-12-10: Smaller menus, one-screen chooser, calmer mock interview page (NV-13)
 
 The owner found Learn (9 entries) and Interview prep (6) intimidating. Entries that are views of the same thing were folded: Library now links Videos, Glossary, Papers and Xplorables; Projects links Xplorables; the daily drill and saved reports are links inside Questions, Prep plan and the mock interview. Nothing was deleted; the footer keeps every page. On the mock interview page, "She will open with" is gone and the "Warm-up or the real thing" comparison is removed, but the free warm-up (question count, microphone or typing) stays under a plain "Free warm-up" heading, because the daily drill links to it and it is the free route.

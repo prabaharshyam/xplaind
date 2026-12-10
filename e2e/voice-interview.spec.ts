@@ -3,7 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { loadContent } from "../src/lib/content/load";
 
-const questionText = new Map(loadContent(path.resolve(__dirname, "../content")).bundle.interview.map((q) => [q.data.id, q.data.question]));
 const bank = loadContent(path.resolve(__dirname, "../content")).bundle.interview.map((q) => q.data);
 
 // VI-1 to VI-7: the AI voice interviewer (Pro), hands-free. The AI and voice routes are mocked, as in the
@@ -548,25 +547,17 @@ test("one mock interview: a Pro learner picks role, experience and company, and 
   // VI-12: the page sells the AI interviewer; the free warm-up sits lower, marked as the lesser option.
   await expect(page.getByRole("heading", { level: 1, name: "Rehearse your AI interview before the real one" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Free warm-up" })).toBeVisible();
-  // VI-12: the live line: her real opening line names the role and company as they are chosen.
-  await expect(page.getByText(/practice interview for the Generative AI & LLM Engineer role\. We'll go through 3 questions/)).toBeVisible();
+  // NV-14: no opening-line preview any more; the setup choices still go to the call.
   await page.getByLabel("Experience needed").selectOption("mid");
   await page.getByLabel("Kind of questions").selectOption("scenarios");
   await page.getByLabel("Company (optional)").fill("Acme");
-  await expect(page.getByText(/for the Generative AI & LLM Engineer role at Acme\./)).toBeVisible();
-  const opening = await page.getByText(/^“Hi, I'm your AI interviewer/).textContent();
-  // VI-21: the start button sits above her opening line.
-  const startY = (await page.getByRole("button", { name: "Start the AI interviewer" }).boundingBox())!.y;
-  expect(startY).toBeLessThan((await page.getByText(/^“Hi, I'm your AI interviewer/).boundingBox())!.y);
+  await expect(page.getByText(/^“Hi, I'm your AI interviewer/)).toHaveCount(0);
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
   await page.getByRole("button", { name: "Start the AI interviewer" }).click();
   await expect.poll(() => starts.length).toBe(1);
   expect(starts[0].setup).toEqual({ pathId: "genai-engineer", experience: "mid", company: "Acme" });
   expect(starts[0].questionIds).toHaveLength(3);
-  // The preview did not lie: the first question asked is the one the opening line named.
-  // (Looked up by id: a "Tell me about a time…" question does not end in a question mark.)
-  expect(opening).toContain(questionText.get(starts[0].questionIds[0])!.slice(-30));
 });
 
 test("a pasted job description plans the interview: bank questions plus one written for the job, sent back sealed (VI-11)", async ({ page }) => {
@@ -640,8 +631,7 @@ test("a free account gets one free AI interview of 2 questions, for a role; a jo
   await page.goto("/interview/simulator?path=genai-engineer");
   await expect(page.getByRole("link", { name: "Try a 2-question interview" })).toBeVisible();
   await expect(page.getByText("AI interviewer · your first interview is free")).toBeVisible();
-  // Her real opening line says 2 questions, and there is no 3-or-5 choice in the free interview.
-  await expect(page.getByText(/We'll go through 2 questions/)).toBeVisible();
+  // There is no 3-or-5 choice in the free interview.
   await expect(page.getByLabel("Questions with the AI interviewer")).toHaveCount(0);
   await expect(page.getByText("Free once").first()).toBeVisible();
   // Planning from a job post is Pro, with the way back to the free interview.
