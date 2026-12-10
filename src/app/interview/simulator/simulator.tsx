@@ -508,7 +508,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
       </section>
 
       {/* ---- how it works: drag through the four stages, the last is the report ---- */}
-      <section id="how" aria-labelledby="how-heading" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-8 md:py-32">
+      <section id="how" aria-labelledby="how-heading" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-14 sm:px-8 md:py-20">
         <Reveal>
           <h2 id="how-heading" className="max-w-3xl text-[clamp(1.875rem,3vw,2.25rem)] leading-[1.05] font-medium tracking-[-0.03em]">
             Like a real interview, not a quiz
@@ -520,13 +520,12 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
         <Reveal className="mt-10" delay={90}>
           <Stages stage={howStage} onStage={setHowStage} />
         </Reveal>
-      </section>
 
-      {/* ---- what is free and what is Pro, set like a menu; the free warm-up starts here ---- */}
-      <section id="warm-up" aria-labelledby="menu-heading" className="scroll-mt-20 bg-white dark:bg-zinc-900">
-        <div className="mx-auto max-w-3xl px-4 py-16 sm:px-8 md:py-20">
+        {/* NV-16: the free warm-up sits under the stages, in the same section, so the page stays short. */}
+        <div id="warm-up" role="group" aria-labelledby="menu-heading" className="mt-8 scroll-mt-20 rounded-[2rem] bg-white p-6 md:p-10 dark:bg-zinc-900">
           <div>
-            <Reveal delay={180}>
+            <Reveal delay={180} className="grid gap-8 md:grid-cols-2 md:gap-12">
+              <div>
               <h2 id="menu-heading" className="text-2xl font-medium">Free warm-up</h2>
               <ul className="mt-6 flex flex-col gap-5">
                 {[
@@ -543,8 +542,9 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                   </li>
                 ))}
               </ul>
+              </div>
               {jdMode ? (
-                <p className="mt-8 text-base leading-6">
+                <p className="text-base leading-6 md:pt-14">
                   Practising from a job description or resume needs the AI interviewer. To warm up free,{" "}
                   <button type="button" onClick={() => setSource("role")} className={`${room.link} min-h-11`}>
                     choose a role instead
@@ -552,7 +552,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
                   .
                 </p>
               ) : (
-                <div className="mt-8 flex flex-col gap-4">
+                <div className="flex flex-col gap-4 md:pt-14">
                   {!fixedQuestion && (
                     <fieldset className="min-w-0">
                       <legend className="text-base font-medium">Questions</legend>
@@ -597,7 +597,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
       </section>
 
       {/* ---- the close: one sentence, one action ---- */}
-      <section aria-labelledby="close-heading" className="mx-auto max-w-7xl px-4 pt-[18svh] pb-[14svh] sm:px-8">
+      <section aria-labelledby="close-heading" className="mx-auto max-w-7xl px-4 pt-[6svh] pb-[10svh] sm:px-8">
         <Reveal>
           <h2 id="close-heading" className="max-w-[34ch] text-xl leading-8 font-normal md:text-2xl md:leading-9">
             Your next interview will be spoken. Rehearse it out loud with Zarina first.
