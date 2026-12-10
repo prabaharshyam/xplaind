@@ -9,7 +9,7 @@ import { C, FONT, MONO, SANS } from "./theme";
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ground = { background: C.bg, backgroundImage: `radial-gradient(circle, ${C.dot} 1.6px, transparent 2.2px)`, backgroundSize: "60px 60px" };
 /** The logo with ".in" joined on in the logo's own letter shapes (owner, 10 Dec: xplaind.com is someone else). */
-export const Wordmark = ({ height }: { height: number }) => <Img src={staticFile("wordmark-in.png")} style={{ height, width: (1282 / 154) * height, display: "block" }} />;
+export const Wordmark = ({ height }: { height: number }) => <Img src={staticFile("wordmark-in.png")} style={{ height, width: (1283 / 154) * height, display: "block" }} />;
 
 export type Variant = "platform" | "youtube";
 export const PLATFORM_END = Math.round(3.5 * FPS);
