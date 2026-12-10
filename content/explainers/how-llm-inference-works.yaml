@@ -1,0 +1,255 @@
+id: how-llm-inference-works
+title: "Why an AI reply waits, then streams: prefill, decode and the KV cache"
+summary: "Every chatbot reply has a blank wait, then a stream of words. Those come from two different jobs inside the model: prefill and decode. See what the KV cache saves and what it costs, why memory bandwidth caps one user's speed, what batching buys, and how one slow support bot got fast again."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/how-llm-inference-works-b2eaa90a1d.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/how-llm-inference-works-b2eaa90a1d.jpg"
+  seconds: 227
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P2/how-llm-inference-works.mdx. The support bot is the lesson's worked example (Llama 3.1 8B in
+# 16-bit on one NVIDIA A10, 6,000-token prompts, 4 s first word, 30 ms per token), moved to "a phone company" for a
+# global audience. Its before/after figures (1.07 GB reserved, 5 chats, about 1,300 tokens, 0.36 GB, 16 chats, p50
+# 0.9 s) are the lesson's illustrative estimates. 1.2 s + 40 ms x 300 = 13.2 s, the 54 GB KV cache (13B model,
+# 32 x 2,048 tokens) and the batching table (37 / 28 tokens/s per user, about 440 total, a rough upper bound) are the
+# lesson's numbers too.
+scenes:
+  - chapter: "The blank box"
+    voice: "Open like pointing out something everyone has seen but never questioned: curious, a little playful. Pause after 'Ever noticed this?' and after 'the box stays blank.'"
+    say: "Ever noticed this? You ask a phone company's support bot a question. For about four seconds the box stays blank. Then the answer streams in, about thirty milliseconds a token. Those are two different waits, from two different jobs inside the model, and each one has its own fixes."
+    beats:
+      - at: "Ever noticed"
+        do: [{ show: { type: title, id: blank, x: 8, y: 1.35, text: "the blank box", size: 56 } }]
+      - at: "You ask a phone company's"
+        do:
+          - { show: { type: ui, id: chat1, x: 4.9, y: 3.4, kind: chat, title: "Support chat", w: 7.4, rows: [{ text: "Why is my bill higher this month?", meta: "you" }] } }
+          - { show: { type: lottie, id: cust, x: 2.2, y: 6.2, name: customer, size: 2.6 } }
+      - at: "the box stays blank"
+        do: [{ show: { type: label, id: wait1, x: 7.0, y: 5.2, text: "blank for about 4 s", tone: brass } }]
+      - at: "the answer streams in"
+        do:
+          - { hide: chat1 }
+          - { show: { type: ui, id: chat1b, x: 4.9, y: 3.4, kind: chat, title: "Support chat", w: 7.4, rows: [{ text: "Why is my bill higher this month?", meta: "you" }, { text: "Your bill went up because a discount ended" }] } }
+      - at: "about thirty milliseconds"
+        do: [{ show: { type: label, id: speed1, x: 7.0, y: 5.95, text: "then about 30 ms per token", tone: sea } }]
+      - at: "two different waits"
+        do: [{ show: { type: node, id: m1, x: 12.4, y: 2.9, text: "the model", icon: model, tone: sea } }]
+      - at: "two different jobs"
+        do:
+          - { show: { type: chip, id: pf1, x: 10.8, y: 5.0, text: "prefill", tone: brass } }
+          - { show: { type: chip, id: dc1, x: 14.0, y: 5.0, text: "decode", tone: sea } }
+          - { show: { type: arrow, id: a_pf1, from: m1, to: pf1 } }
+          - { show: { type: arrow, id: a_dc1, from: m1, to: dc1 } }
+      - at: "each one has its own fixes"
+        do: [{ show: { type: statement, id: st1, text: "Two jobs, *two* speeds." } }]
+
+  - chapter: "Prefill and decode"
+    voice: "Clear and steady, like drawing on a whiteboard. Give 'at once' and 'one token at a time' a gentle contrast."
+    say: "Job one is prefill. The model reads every token of your prompt at once, in parallel, and saves some results for each. That's heavy maths, so prefill is limited by computing power, and longer prompts take longer. Job two is decode. The reply comes out one token at a time, and each token reads all the model's weights from memory, but does little maths. So decode waits on memory bandwidth, not computing power."
+    beats:
+      - at: "Job one is prefill"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: pf2, x: 3.9, y: 1.35, text: "prefill", tone: brass, size: 56 } }
+      - at: "every token of your prompt"
+        do:
+          - { show: { type: chip, id: p_why, x: 1.4, y: 2.8, text: "Why" } }
+          - { show: { type: chip, id: p_is, x: 3.0, y: 2.8, text: "is" } }
+          - { show: { type: chip, id: p_my, x: 4.5, y: 2.8, text: "my" } }
+          - { show: { type: chip, id: p_bill, x: 6.1, y: 2.8, text: "bill" } }
+      - at: "in parallel"
+        do:
+          - { tone: { id: p_why, tone: sea } }
+          - { tone: { id: p_is, tone: sea } }
+          - { tone: { id: p_my, tone: sea } }
+          - { tone: { id: p_bill, tone: sea } }
+          - { show: { type: label, id: once2, x: 3.75, y: 3.7, text: "all at once", tone: sea } }
+      - at: "saves some results"
+        do:
+          - { show: { type: node, id: m2, x: 2.2, y: 5.1, text: "model", icon: model } }
+          - { show: { type: chip, id: kv2, x: 5.6, y: 5.1, text: "KV cache", tone: sea } }
+          - { show: { type: arrow, id: a_kv2, from: m2, to: kv2, label: "saved" } }
+      - at: "limited by computing power"
+        do: [{ show: { type: label, id: lim2a, x: 3.75, y: 6.5, text: "limited by: compute", tone: brass } }]
+      - at: "Job two is decode"
+        do: [{ show: { type: title, id: dc2, x: 12.1, y: 1.35, text: "decode", tone: sea, size: 56 } }]
+      - at: "The reply comes out"
+        do: [{ show: { type: chip, id: o_your, x: 10.2, y: 2.8, text: "Your", tone: sea } }]
+      - at: "one token at a time"
+        do: [{ show: { type: chip, id: o_bill, x: 12.0, y: 2.8, text: "bill", tone: sea } }]
+      - at: "all the model's weights"
+        do:
+          - { show: { type: icon, id: wts2, x: 12.1, y: 5.3, name: database, label: "all the weights, every token", size: 1.2 } }
+          - { show: { type: arrow, id: a_w2, from: wts2, to: o_bill } }
+      - at: "does little maths"
+        do: [{ show: { type: chip, id: o_went, x: 13.8, y: 2.8, text: "went", tone: sea } }]
+      - at: "So decode waits"
+        do: [{ show: { type: statement, id: st2, text: "Decode waits on *memory*." } }]
+
+  - chapter: "Two numbers"
+    voice: "Practical and precise, like explaining a dashboard. Slow down a little on the worked numbers."
+    say: "That split is what users feel. The blank wait is time to first token: mostly prefill, plus queueing. The stream speed is time per output token: decode. Total time is roughly the first, plus the second times the reply length. With one point two seconds to the first token and forty milliseconds per token, a three hundred token reply takes about thirteen point two seconds, mostly because of the reply's length."
+    beats:
+      - at: "That split"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: ana3, x: 13.7, y: 5.7, name: analyst, size: 2.8 } }
+      - at: "The blank wait"
+        do: [{ show: { type: card, id: ttft3, x: 4.3, y: 2.0, text: "TTFT: time to first token", sub: "the blank wait: prefill + queue", tone: brass, w: 6.6 } }]
+      - at: "The stream speed"
+        do: [{ show: { type: card, id: tpot3, x: 11.7, y: 2.0, text: "TPOT: time per output token", sub: "the stream speed: decode", tone: sea, w: 6.6 } }]
+      - at: "Total time is roughly"
+        do: [{ show: { type: title, id: form3, x: 8, y: 3.75, text: "total ≈ TTFT + TPOT × tokens", size: 48 } }]
+      - at: "one point two seconds"
+        do: [{ show: { type: bar, id: b_ttft3, x: 6.2, y: 5.0, w: 8.4, label: "time to first token", value: 0.0909, format: count, max: 13200, unit: "ms", tone: brass } }]
+      - at: "three hundred token reply"
+        do: [{ show: { type: bar, id: b_dec3, x: 6.2, y: 6.2, w: 8.4, label: "300 tokens × 40 ms", value: 0.9091, format: count, max: 13200, unit: "ms", tone: sea } }]
+      - at: "thirteen point two seconds"
+        do: [{ show: { type: label, id: tot3, x: 6.2, y: 7.1, text: "about 13.2 s in all", tone: sea } }]
+      - at: "the reply's length"
+        do: [{ tone: { id: ttft3, tone: dim } }]
+
+  - chapter: "The KV cache"
+    voice: "Curious and explanatory, like revealing how a trick works. A touch of warning on 'more than the model's weights'."
+    say: "What does prefill save? To write each new token, the model looks back at every earlier one through a key and a value. It stores these instead of recomputing them: the KV cache. It saves work, but uses GPU memory that grows with context length and users served at once. In one textbook example, thirty two requests on a thirteen billion parameter model need about fifty four gigabytes of cache, more than the model's weights."
+    beats:
+      - at: "What does prefill save"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: q4, x: 8, y: 1.3, text: "what does prefill save?", size: 52 } }
+          - { show: { type: lottie, id: bot4, x: 2.2, y: 5.6, name: robot, size: 2.6 } }
+      - at: "each new token"
+        do: [{ show: { type: chip, id: new4, x: 12.9, y: 2.9, text: "because", sub: "new token", tone: brass } }]
+      - at: "every earlier one"
+        do:
+          - { show: { type: chip, id: e_your, x: 4.6, y: 2.9, text: "Your", sub: "K, V" } }
+          - { show: { type: chip, id: e_bill, x: 6.6, y: 2.9, text: "bill", sub: "K, V" } }
+          - { show: { type: chip, id: e_went, x: 8.6, y: 2.9, text: "went", sub: "K, V" } }
+          - { show: { type: chip, id: e_up, x: 10.6, y: 2.9, text: "up", sub: "K, V" } }
+      - at: "a key and a value"
+        do:
+          - { show: { type: arrow, id: a_back4, from: new4, to: e_up, dashed: true, tone: brass } }
+      - at: "It stores these"
+        do:
+          - { show: { type: card, id: kv4, x: 8, y: 4.6, text: "KV cache", sub: "a key and a value for every token", icon: layers, tone: sea, w: 6.4 } }
+          - { tone: { id: e_your, tone: sea } }
+          - { tone: { id: e_bill, tone: sea } }
+          - { tone: { id: e_went, tone: sea } }
+          - { tone: { id: e_up, tone: sea } }
+      - at: "uses GPU memory"
+        do: [{ show: { type: label, id: grow4, x: 8, y: 5.7, text: "memory grows with context × users", tone: brass } }]
+      - at: "In one textbook example"
+        do: [{ show: { type: bar, id: b_kv4, x: 8.4, y: 6.65, w: 7.6, label: "13B model, 32 requests × 2,048 tokens", value: 0.9, format: count, max: 60, unit: "GB", tone: brass } }]
+      - at: "fifty four gigabytes"
+        do: [{ tone: { id: kv4, tone: brass } }]
+      - at: "more than the model's weights"
+        do: [{ show: { type: icon, id: warn4, x: 14.0, y: 5.4, name: warning, label: "more than the weights", tone: brass, size: 0.9 } }]
+
+  - chapter: "The speed limit"
+    voice: "Confident, like sharing a rule of thumb engineers love. Slight emphasis on 'never beat'."
+    say: "Decode has a hard speed limit. Every token reads every weight once, so one user can never beat memory bandwidth divided by the weight bytes. Our bot runs an eight billion parameter model in sixteen bit, about sixteen gigabytes, on a card with six hundred gigabytes per second. That's about thirty seven tokens a second, twenty seven milliseconds each. Quantise the weights to four bit, and the same card could pass a hundred, if quality holds."
+    beats:
+      - at: "Decode has a hard speed limit"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: lim5, x: 8, y: 1.3, text: "decode's speed limit", size: 56 } }
+      - at: "Every token reads every weight"
+        do: [{ show: { type: icon, id: db5, x: 2.0, y: 2.7, name: database, size: 0.9 } }]
+      - at: "memory bandwidth divided by"
+        do: [{ show: { type: card, id: f5, x: 8.4, y: 2.7, text: "tokens/s ≤ bandwidth ÷ weight bytes", tone: sea, w: 9 } }]
+      - at: "Our bot runs"
+        do: [{ show: { type: card, id: mdl5, x: 12.3, y: 4.4, text: "Llama 3.1 8B, 16-bit", sub: "about 16 GB of weights", icon: model, w: 5.8 } }]
+      - at: "about sixteen gigabytes"
+        do: [{ tone: { id: mdl5, tone: brass } }]
+      - at: "six hundred gigabytes"
+        do: [{ show: { type: card, id: gpu5, x: 12.3, y: 5.85, text: "NVIDIA A10", sub: "600 GB/s memory bandwidth", icon: chart, w: 5.8 } }]
+      - at: "thirty seven tokens"
+        do: [{ show: { type: code, id: code5, x: 4.7, y: 5.2, code: "def decode_ceiling_tps(bandwidth, weights):\n    return bandwidth / weights\n\ndecode_ceiling_tps(600, 16)", output: "37.5 tokens/s, about 27 ms each" } }]
+      - at: "Quantise the weights"
+        do: [{ show: { type: label, id: q5, x: 12.3, y: 7.0, text: "4-bit weights: over 100 tokens/s", tone: sea } }]
+      - at: "if quality holds"
+        do: [{ tone: { id: q5, tone: brass } }]
+
+  - chapter: "Batching"
+    voice: "Upbeat, like revealing a good deal. Contrast 'slows' with 'jumps'."
+    say: "How do servers handle many users? Batching. One request leaves the GPU mostly waiting on memory. Decode sixteen together, and each step reads the weights once for all of them. Roughly, each user slows from about thirty seven to twenty eight tokens a second, but the total jumps to about four hundred and forty. Continuous batching swaps each finished request for a new one at every step, so short replies never wait for long ones."
+    beats:
+      - at: "How do servers"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: team6, x: 2.7, y: 3.4, name: data-team, size: 3.0 } }
+      - at: "Batching"
+        do: [{ show: { type: title, id: bt6, x: 10.0, y: 1.3, text: "batching", size: 56 } }]
+      - at: "One request leaves"
+        do: [{ show: { type: bar, id: b1_6, x: 10.0, y: 2.7, w: 8.4, label: "1 request: tokens/s, all users", value: 0.08222, format: count, max: 450, unit: "tok/s", tone: brass } }]
+      - at: "mostly waiting on memory"
+        do: [{ show: { type: label, id: wait6, x: 10.0, y: 3.6, text: "GPU mostly waiting on memory", tone: dim } }]
+      - at: "Decode sixteen together"
+        do: [{ show: { type: bar, id: b16_6, x: 10.0, y: 4.75, w: 8.4, label: "16 requests: tokens/s, all users", value: 0.97778, format: count, max: 450, unit: "tok/s", tone: sea } }]
+      - at: "reads the weights once"
+        do: [{ show: { type: label, id: once6, x: 10.0, y: 5.65, text: "weights read once per step, for all 16" } }]
+      - at: "each user slows"
+        do: [{ show: { type: label, id: user6, x: 10.0, y: 6.5, text: "each user: about 37 → 28 tokens/s", tone: brass } }]
+      - at: "about four hundred and forty"
+        do: [{ show: { type: label, id: ub6, x: 10.0, y: 7.15, text: "a rough upper bound", tone: dim } }]
+      - at: "Continuous batching"
+        do: [{ show: { type: card, id: cb6, x: 2.9, y: 6.4, text: "continuous batching", sub: "a new request each step", icon: layers, tone: brass, w: 4.8 } }]
+      - at: "short replies never wait"
+        do: [{ tone: { id: cb6, tone: sea } }]
+
+  - chapter: "Fixing the support bot"
+    voice: "Tell it like a short case study: a detective's calm through the diagnosis, then quietly pleased from 'The team trimmed the prompt.'"
+    say: "Back to our support bot. Its stream, thirty milliseconds a token, is already near that ceiling. The real problem is the four second blank wait, from a six thousand token prompt plus queueing. Its old server reserved over a gigabyte of cache per chat, so only five fit. The team trimmed the prompt, put fixed instructions first for prefix caching, and moved to vLLM, with paged cache and continuous batching. The median first-token wait fell to about zero point nine seconds, with three times as many people served."
+    beats:
+      - at: "Back to our support bot"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: fix7, x: 8, y: 1.3, text: "fixing the support bot", size: 52 } }
+          - { show: { type: lottie, id: dev7, x: 2.4, y: 4.6, name: developer, size: 3.0 } }
+      - at: "Its stream"
+        do: [{ show: { type: scale, id: sc7, x: 9.9, y: 2.6, w: 7.4, min: 0, max: 40, band: [27, 30], label: "ms per token: ceiling 27, bot 30" } }]
+      - at: "near that ceiling"
+        do: [{ show: { type: icon, id: ok7a, x: 14.9, y: 2.6, name: check, tone: sea, size: 0.8 } }]
+      - at: "The real problem"
+        do: [{ show: { type: icon, id: warn7, x: 2.4, y: 2.1, name: warning, tone: brass, size: 0.8 } }]
+      - at: "four second blank wait"
+        do: [{ show: { type: card, id: old7, x: 10.4, y: 4.15, text: "6,000-token prompt", sub: "about 4 s before the first word", icon: doc, tone: brass, w: 7.4 } }]
+      - at: "reserved over a gigabyte"
+        do: [{ show: { type: chip, id: mem7, x: 10.4, y: 5.55, text: "1.07 GB reserved per chat", sub: "only 5 fit", tone: red } }]
+      - at: "The team trimmed the prompt"
+        do: [{ become: { id: old7, into: { type: card, id: new7, x: 10.4, y: 4.15, text: "about 1,300 tokens to prefill", sub: "trimmed, fixed part cached", icon: doc, tone: sea, w: 7.4 } } }]
+      - at: "moved to vLLM"
+        do: [{ tone: { id: mem7, tone: dim } }]
+      - at: "paged cache"
+        do:
+          - { hide: mem7 }
+          - { show: { type: chip, id: mem7b, x: 10.4, y: 5.55, text: "about 0.36 GB used per chat", sub: "16 or more", tone: sea } }
+      - at: "zero point nine seconds"
+        do: [{ show: { type: label, id: p50_7, x: 10.4, y: 6.75, text: "median first token: 4.0 s → about 0.9 s (estimate)", tone: sea } }]
+      - at: "three times as many"
+        do:
+          - { show: { type: icon, id: ok7, x: 14.9, y: 4.15, name: check, tone: sea, size: 0.8 } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: prefill reads the whole prompt at once and sets the first-word wait. Two: decode writes one token at a time and sets the stream speed. Three: one user's speed tops out at memory bandwidth divided by weight bytes. Four: the KV cache saves work but eats memory as chats and users grow. And five: batching raises throughput, not one user's speed. Now try it yourself: stream a short prompt and a five thousand token prompt, and time each first token."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Prefill reads the prompt at once: the first-word wait" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Decode writes token by token: the stream speed" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "One user's ceiling: bandwidth ÷ weight bytes" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "The KV cache saves work but grows with chats and users" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Batching raises throughput, not one user's speed" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: first-token time, short vs 5,000-token prompt", tone: sea, w: 12.4, icon: sparkle } }]
