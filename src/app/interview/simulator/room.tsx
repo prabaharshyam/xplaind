@@ -124,10 +124,10 @@ export function Exchange() {
 // ---- how it works: four stages, one slider -----------------------------------
 
 const STAGES = [
-  { name: "She asks", clause: "Zarina asks the question aloud" },
-  { name: "You answer", clause: "You answer, she waits for you" },
-  { name: "She digs in", clause: "She follows up on your words" },
-  { name: "Your report", clause: "You get the panel's verdict" },
+  { name: "She asks", clause: "Zarina asks the question aloud", detail: "Zarina asks one question aloud, in a natural Indian English voice." },
+  { name: "You answer", clause: "You answer, she waits for you", detail: "You answer in your own words. She waits, even through a pause." },
+  { name: "She digs in", clause: "She follows up on your words", detail: "She asks a follow-up built from what you just said." },
+  { name: "Your report", clause: "You get the panel's verdict", detail: "A verdict, skill scores and a four-week plan, with your own words quoted." },
 ] as const;
 
 function AskFragment() {
@@ -209,10 +209,30 @@ export function Stages({ stage, onStage }: { stage: number; onStage: (n: number)
   const fragments = [<AskFragment key="a" />, <AnswerFragment key="b" />, <FollowFragment key="c" />, <ReportFragment key="d" />];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[2rem] md:grid-cols-2">
-      <div className="order-2 flex flex-col justify-between gap-8 bg-white p-6 md:order-1 md:p-10 dark:bg-zinc-900">
-        <p aria-live="polite" className="text-[clamp(1.75rem,3.2vw,2.5rem)] leading-[1.02] font-medium tracking-[-0.03em] text-balance">
+      <div className="order-2 flex flex-col justify-center gap-6 bg-white p-6 md:order-1 md:p-10 dark:bg-zinc-900">
+        <p aria-live="polite" className="sr-only">
           {STAGES[stage].clause}
         </p>
+        <ol className="flex flex-col gap-2">
+          {STAGES.map((s, i) => (
+            <li key={s.name}>
+              <button
+                type="button"
+                onClick={() => onStage(i)}
+                aria-pressed={i === stage}
+                className={`flex min-h-11 w-full items-start gap-4 rounded-2xl p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${i === stage ? "bg-brand-50 text-brand-950 ring-1 ring-brand-100 dark:bg-brand-950/40 dark:text-brand-50 dark:ring-brand-900" : "text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
+              >
+                <span aria-hidden="true" className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${i === stage ? "bg-brand-700 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"}`}>
+                  {i + 1}
+                </span>
+                <span className="flex flex-col gap-1">
+                  <span className="text-lg leading-6 font-semibold">{s.name}</span>
+                  <span className="text-base leading-6 font-normal">{s.detail}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
         <div>
           <label htmlFor="stage-range" className="sr-only">
             Step of the interview
@@ -229,19 +249,6 @@ export function Stages({ stage, onStage }: { stage: number; onStage: (n: number)
             className="xp-range w-full"
             style={{ ["--xp-fill" as string]: `${(stage / 3) * 100}%` }}
           />
-          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
-            {STAGES.map((s, i) => (
-              <button
-                key={s.name}
-                type="button"
-                onClick={() => onStage(i)}
-                aria-pressed={i === stage}
-                className={`min-h-11 text-left text-base transition-colors ${i === stage ? "font-semibold text-zinc-900 dark:text-zinc-100" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"}`}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
       <div className="order-1 grid min-h-[22rem] place-items-center bg-zinc-100 p-5 md:order-2 dark:bg-zinc-800 md:min-h-[30rem] md:p-10">
