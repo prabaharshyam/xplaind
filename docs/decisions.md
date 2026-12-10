@@ -786,6 +786,10 @@ For hands-on labs the owner asked for a different name and more than Fanout's 16
 
 DG-3 (same day, owner: "add the diagrams to the translated pages too"): the translated copies of the 40 lessons got the same diagrams, each in its file's own wording. To keep them in step later, content:validate compares the list of new diagram kinds in each translation with its English lesson. It now also parses translated flowcharts, which it had not before; three had boxes too long to draw and were showing as raw text.
 
+## 2026-12-10: Smaller menus, one-screen chooser, calmer mock interview page (NV-13)
+
+The owner found Learn (9 entries) and Interview prep (6) intimidating. Entries that are views of the same thing were folded: Library now links Videos, Glossary, Papers and Xplorables; Projects links Xplorables; the daily drill and saved reports are links inside Questions, Prep plan and the mock interview. Nothing was deleted; the footer keeps every page. On the mock interview page, "She will open with" is gone and the "Warm-up or the real thing" comparison is removed, but the free warm-up (question count, microphone or typing) stays under a plain "Free warm-up" heading, because the daily drill links to it and it is the free route.
+
 ## 2026-12-10: Anthropic-like fonts (BR-13)
 
 The owner was not satisfied with Unbounded and Onest and asked for Anthropic's font family or similar. Anthropic's typefaces are bespoke and commercial, so they cannot be used. Six open pairings were previewed; the pick is Newsreader (headings, serif, capped at weight 500 so semibold reads medium) with Hanken Grotesk (text). Tamil and Hindi headings fall back to Anek and stay sans. Alternatives if disliked: Source Serif 4, Literata, Instrument Sans, Figtree. The video pipeline still uses Unbounded and Onest.

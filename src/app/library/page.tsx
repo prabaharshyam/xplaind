@@ -1,4 +1,5 @@
 import { pageMeta } from "@/lib/seo";
+import { textLink } from "@/components/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -56,6 +57,7 @@ export default function LibraryPage() {
         title="Find any lesson, video or skill"
         lead={`${items.filter((i) => i.kind === "lesson").length} lessons, ${items.filter((i) => i.kind === "video").length} video lessons and ${items.filter((i) => i.kind === "skill").length} skills, tagged by topic and level. Search them all, or browse one subject at a time.`}
       />
+      <p className="mx-auto max-w-page px-4 pt-6 text-base md:px-6"><Link href="/videos" className={textLink}>Videos</Link> <span aria-hidden="true">·</span> <Link href="/glossary" className={textLink}>Glossary</Link> <span aria-hidden="true">·</span> <Link href="/papers" className={textLink}>Papers and free books</Link> <span aria-hidden="true">·</span> <Link href="/xplorables" className={textLink}>Xplorables</Link></p>
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <Suspense>
           <LibraryBrowser items={items} topics={topics} channels={channels} topicGrid={topicGrid} />

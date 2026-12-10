@@ -238,12 +238,12 @@ export default function Home() {
       </section>
 
       {/* SW-2 (2026-12-01): start from the work you do today. SW-4 (2026-12-03): one chooser, roles and first month side by side. */}
-      <section aria-labelledby="fields-heading" className="pt-4 pb-6 md:py-20">
+      <section aria-labelledby="fields-heading" className="pt-4 pb-6 md:py-10">
         <div className="mx-auto max-w-page px-4 md:px-6">
-          <h2 id="fields-heading" className="max-w-2xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+          <h2 id="fields-heading" className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
             Start from where you are today
           </h2>
-          <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-800 md:mt-3 md:text-lg md:leading-8 dark:text-zinc-200">Pick the work you do now, or student. See the AI roles that fit you and your first month.</p>
+          <p className="mt-2 max-w-3xl text-base leading-7 text-zinc-800 md:mt-2 md:text-lg md:leading-7 dark:text-zinc-200">Pick the work you do now, or student. See the AI roles that fit you and your first month.</p>
           <FieldChooser
             fields={getSwitches().map((w) => ({
               id: w.id,

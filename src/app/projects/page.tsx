@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { pageMeta } from "@/lib/seo";
+import { textLink } from "@/components/ui";
 import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { getPaths, getProjects, getStop, stagesWithGuide } from "@/lib/content";
@@ -39,6 +41,7 @@ export default function ProjectsPage() {
         title="Guided projects"
         lead="Each roadmap stage ends in a project that proves you can do the work. Follow the steps, check yourself against the rubric, and share the link."
       />
+      <p className="mx-auto max-w-page px-4 pt-6 text-base md:px-6"><Link href="/xplorables" className={textLink}>Xplorables: AI ideas you can play with</Link></p>
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <ProjectList projects={projects} paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} />
       </div>
