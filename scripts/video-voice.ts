@@ -80,7 +80,7 @@ function copyFonts() {
  * only what is true on the site today: 10 role roadmaps, over 200 lessons, labs, mock interviews. No prices (RM-6).
  */
 const CTA =
-  "If this helped, there's a lot more where it came from. Xplaind is a free, step by step path into AI: roadmaps for ten AI roles, over two hundred short lessons like this one with hands-on labs, and realistic mock interviews when you're ready for the job. Start free at xplaind dot in.";
+  "Worried A I could replace your job? Then don't watch from the side. Whatever work you do today, you can move into A I. Xplaind gives you a step by step roadmap, with self-paced lessons and videos that make every idea easy. Reviews and quick quizzes help it stick, and a daily challenge keeps you practising. When you're ready, take realistic mock interviews, so the real one never scares you. Start free at xplaind dot in.";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
