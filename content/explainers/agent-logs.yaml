@@ -1,0 +1,258 @@
+id: agent-logs
+title: "Why did my agent do that? Logs, traces and replay for AI agents"
+summary: "An agent that fails without a trace cannot be fixed. Follow a shipping agent that gave a wrong delivery date: what to log at every step, why span ids beat step numbers, how to log what the model actually saw, and how replaying a failed run proves the fix."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/agent-logs-2ab930f721.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/agent-logs-2ab930f721.jpg"
+  seconds: 233
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I3/agent-logs.mdx. The worked example (run 9c1f2a7b4d10, get_tracking, get_eta timeout,
+# prompt v6 vs v7, 7 of 10 replays vs none) is the lesson's illustration; the hub city is swapped for a neutral one.
+# The 77,000 and 20 million run figures for 8 and 12 hex characters are from the lesson.
+scenes:
+  - chapter: "A wrong date"
+    voice: "Open like telling a short mystery: curious, a little dry. Pause after 'It didn't.' Land the last sentence with quiet confidence."
+    say: "A customer asks a shipping company's agent: where is my parcel? The agent replies: it will arrive on the fifth of November. It didn't. Without a log, the team's only answer is: it did something weird. Without a trace you can't fix it, because only a log turns something weird into one step you can change."
+    beats:
+      - at: "A customer asks"
+        do:
+          - { show: { type: ui, id: chat1, x: 5.4, y: 3.0, kind: chat, title: "Shipment helper", w: 7.6, rows: [{ text: "Where is my parcel, SHP-77812?", meta: "you" }] } }
+          - { show: { type: lottie, id: cust, x: 2.4, y: 6.0, name: customer, size: 2.6 } }
+      - at: "The agent replies"
+        do:
+          - { hide: chat1 }
+          - { show: { type: ui, id: chat2, x: 5.4, y: 3.0, kind: chat, title: "Shipment helper", w: 7.6, rows: [{ text: "Where is my parcel, SHP-77812?", meta: "you" }, { text: "It will arrive on 5 November." }] } }
+      - at: "It didn't"
+        do: [{ show: { type: label, id: wrong, x: 6.6, y: 5.9, text: "the date was wrong", tone: red } }]
+      - at: "Without a log"
+        do: [{ show: { type: lottie, id: conf, x: 12.6, y: 3.4, name: confused, size: 3.2 } }]
+      - at: "something weird"
+        do: [{ show: { type: label, id: weird, x: 12.6, y: 5.6, text: "\"it did something weird\"", tone: brass } }]
+      - at: "Without a trace"
+        do: [{ show: { type: statement, id: st1, text: "No trace means *no fix*." } }]
+
+  - chapter: "What to record"
+    voice: "Clear and steady, like drawing on a whiteboard. A short pause before each 'For'."
+    say: "Agent logs, or traces, record every step of a run. For each model call: the messages sent, the reply, tokens and time. For each tool call: the arguments, and the result as the model got it, errors included. For the run: why the loop stopped, and the prompt, tool and model versions. Write structured records, not print statements, so you can search, group and replay them."
+    beats:
+      - at: "Agent logs"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: every, x: 8, y: 1.35, text: "every step, every run", size: 52 } }
+      - at: "For each model call"
+        do: [{ show: { type: card, id: mcall, x: 3.6, y: 3.0, text: "model call", sub: "messages sent, reply, tokens, time", icon: model, w: 6 } }]
+      - at: "For each tool call"
+        do: [{ show: { type: card, id: tcall, x: 3.6, y: 4.7, text: "tool call", sub: "arguments, the text the model got", icon: code, w: 6 } }]
+      - at: "errors included"
+        do: [{ tone: { id: tcall, tone: brass } }]
+      - at: "For the run"
+        do: [{ show: { type: card, id: rrun, x: 3.6, y: 6.4, text: "the run", sub: "stop reason and versions", icon: layers, w: 6 } }]
+      - at: "Write structured records"
+        do: [{ show: { type: code, id: rec, x: 11.4, y: 4.3, code: "{\"run\": \"9c1f2a7b4d10...\",\n \"span\": \"d4\", \"parent\": \"a1\",\n \"type\": \"tool\", \"name\": \"get_eta\",\n \"output\": \"ERROR: get_eta timed out\"}" } }]
+      - at: "not print statements"
+        do:
+          - { show: { type: chip, id: prnt, x: 11.4, y: 2.5, text: "print(\"step done\")", tone: red } }
+          - { strike: prnt }
+      - at: "search, group and replay"
+        do: [{ show: { type: label, id: sgr, x: 11.4, y: 6.1, text: "search it, group it, replay it", tone: sea } }]
+
+  - chapter: "Span ids, not step numbers"
+    voice: "Explaining a neat trick, with a small lift on 'the tree rebuilds itself'."
+    say: "An agent's trace isn't a straight line. Tools run in parallel, and one agent can hand work to another. A step counter breaks here: two parallel calls can get the same number. So give every step its own span id, plus the id of the step it ran inside. Then the tree rebuilds itself, with sub-agent steps under their caller and parallel calls side by side."
+    beats:
+      - at: "An agent's trace"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: root, x: 8, y: 1.9, text: "shipment-helper", icon: model, tone: sea } }
+          - { show: { type: lottie, id: bot, x: 2.0, y: 6.0, name: robot, size: 2.4 } }
+      - at: "run in parallel"
+        do:
+          - { show: { type: chip, id: ptrk, x: 4.4, y: 4.0, text: "get_tracking" } }
+          - { show: { type: chip, id: peta, x: 8, y: 4.0, text: "get_eta" } }
+          - { show: { type: arrow, id: a_trk, from: root, to: ptrk } }
+          - { show: { type: arrow, id: a_eta, from: root, to: peta } }
+      - at: "hand work to another"
+        do:
+          - { show: { type: chip, id: psub, x: 11.8, y: 4.0, text: "sub-agent" } }
+          - { show: { type: arrow, id: a_sub, from: root, to: psub } }
+      - at: "A step counter"
+        do:
+          - { show: { type: label, id: n1, x: 4.4, y: 5.0, text: "step 3", tone: brass } }
+          - { show: { type: label, id: n2, x: 8, y: 5.0, text: "step 3", tone: brass } }
+      - at: "the same number"
+        do: [{ tone: { id: n1, tone: red } }, { tone: { id: n2, tone: red } }]
+      - at: "its own span id"
+        do:
+          - { become: { id: n1, into: { type: label, id: sp1, x: 4.4, y: 5.0, text: "span c3, parent a1", tone: sea } } }
+          - { become: { id: n2, into: { type: label, id: sp2, x: 8, y: 5.0, text: "span d4, parent a1", tone: sea } } }
+      - at: "the step it ran inside"
+        do: [{ show: { type: label, id: sp3, x: 11.8, y: 5.0, text: "span e5, parent a1", tone: sea } }]
+      - at: "the tree rebuilds itself"
+        do:
+          - { show: { type: chip, id: subs, x: 11.8, y: 6.5, text: "its own tool call", tone: dim } }
+          - { show: { type: arrow, id: a_subs, from: psub, to: subs, dashed: true } }
+      - at: "sub-agent steps"
+        do: [{ tone: { id: subs, tone: sea } }]
+      - at: "side by side"
+        do: [{ tone: { id: ptrk, tone: sea } }, { tone: { id: peta, tone: sea } }]
+
+  - chapter: "What the model saw"
+    voice: "Lean in, slightly lower, like sharing an insider tip. Slow down on 'the instruction it seemed to ignore'."
+    say: "Now the field people forget: what the model saw. As a run grows, loops trim old messages, shorten tool results, or summarise earlier turns. So the model may never have seen the instruction it seemed to ignore. On every model call, log the messages as sent, plus what was dropped. When a long run goes wrong late, check this first."
+    beats:
+      - at: "Now the field"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: rdr, x: 2.4, y: 4.3, name: reader, size: 3 } }
+      - at: "As a run grows"
+        do:
+          - { show: { type: chip, id: m_sys, x: 7.6, y: 1.8, text: "system prompt" } }
+          - { show: { type: chip, id: m_t1, x: 7.6, y: 2.8, text: "turn 1: an instruction" } }
+          - { show: { type: chip, id: m_tool, x: 7.6, y: 3.8, text: "long tool result" } }
+          - { show: { type: chip, id: m_t2, x: 7.6, y: 4.8, text: "turn 2" } }
+          - { show: { type: chip, id: m_t3, x: 7.6, y: 5.8, text: "turn 3" } }
+      - at: "trim old messages"
+        do:
+          - { show: { type: icon, id: trim, x: 12.6, y: 2.6, name: scissors, label: "the trimmer", tone: brass, size: 1.1 } }
+          - { strike: m_t1 }
+          - { tone: { id: m_t1, tone: dim } }
+      - at: "shorten tool results"
+        do: [{ tone: { id: m_tool, tone: brass } }]
+      - at: "the instruction it seemed to ignore"
+        do: [{ tone: { id: m_t1, tone: red } }]
+      - at: "log the messages as sent"
+        do: [{ show: { type: card, id: sent, x: 12.6, y: 5.3, text: "context as sent", sub: "exact messages, tokens, what was dropped", icon: doc, tone: sea, w: 5 } }]
+      - at: "When a long run"
+        do: [{ show: { type: statement, id: st2, text: "Log what the model *saw*." } }]
+
+  - chapter: "Walk it back"
+    voice: "Like a detective going over evidence: steady, unhurried. A small pause before 'Now walk back'."
+    say: "Back to the wrong date: the team opens that run from its reference. The model called get tracking and got the last scan. It called get ETA, which timed out, and the model was told so. Then it answered: arriving on the fifth of November. Walk back from that answer. The tools were honest and nothing was trimmed, so the model filled the gap with a date no tool gave it."
+    beats:
+      - at: "Back to the wrong date"
+        do:
+          - { pan: left }
+          - { show: { type: label, id: runid, x: 5.4, y: 1.3, text: "run 9c1f2a7b4d10  prompt v6  tools t3", tone: dim } }
+          - { show: { type: icon, id: tkt, x: 13, y: 3.2, name: ticket, label: "support ticket", size: 1.2 } }
+      - at: "opens that run"
+        do: [{ show: { type: chip, id: s1, x: 5.4, y: 2.1, text: "1 model: calls get_tracking" } }]
+      - at: "got the last scan"
+        do: [{ show: { type: chip, id: s2, x: 5.4, y: 3.05, text: "2 tool: Denver hub, 3 Nov 21:40" } }]
+      - at: "It called get ETA"
+        do: [{ show: { type: chip, id: s3, x: 5.4, y: 4.0, text: "3 model: calls get_eta" } }]
+      - at: "which timed out"
+        do: [{ show: { type: chip, id: s4, x: 5.4, y: 4.95, text: "4 tool: ERROR: get_eta timed out", tone: brass } }]
+      - at: "Then it answered"
+        do:
+          - { hide: tkt }
+          - { show: { type: chip, id: s5, x: 5.4, y: 5.9, text: "5 model: arrives 5 November" } }
+      - at: "Walk back"
+        do:
+          - { tone: { id: s5, tone: red } }
+          - { show: { type: label, id: v5, x: 12.6, y: 5.9, text: "a date with no source", tone: red } }
+      - at: "The tools were honest"
+        do: [{ show: { type: label, id: v4, x: 12.6, y: 4.95, text: "failed, and said so", tone: brass } }]
+      - at: "nothing was trimmed"
+        do:
+          - { show: { type: label, id: v13, x: 12.6, y: 3.05, text: "steps 1 to 3: fine", tone: sea } }
+          - { tone: { id: s1, tone: sea } }
+          - { tone: { id: s2, tone: sea } }
+          - { tone: { id: s3, tone: sea } }
+      - at: "filled the gap"
+        do: [{ show: { type: card, id: verdict, x: 8, y: 6.95, text: "the model filled a gap", icon: warning, tone: red, w: 6 } }]
+
+  - chapter: "Replay the run"
+    voice: "Practical and upbeat, like a live demo. Emphasise 'Replay it.'"
+    say: "The team changed the prompt: never state a date unless get ETA returned one, and added a code guard that blocks dates no tool returned. Does it work on the exact run that failed? Replay it: rerun the agent on the recorded question, with stand-in tools returning what the original run got. Nothing real is called, and a call the old run never made fails loudly instead of being invented."
+    beats:
+      - at: "The team changed the prompt"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: dev, x: 2.6, y: 5.7, name: developer, size: 2.8 } }
+          - { show: { type: card, id: v7, x: 4.0, y: 1.9, text: "prompt v7", sub: "no date unless get_eta returned one", icon: doc, w: 6.4 } }
+      - at: "a code guard"
+        do: [{ show: { type: card, id: guard, x: 4.0, y: 3.5, text: "date guard", sub: "blocks dates no tool result contains", icon: code, w: 6.4 } }]
+      - at: "the exact run that failed"
+        do: [{ show: { type: label, id: exact, x: 11.6, y: 1.5, text: "run 9c1f2a7b4d10, the failed one", tone: brass } }]
+      - at: "Replay it"
+        do: [{ show: { type: code, id: rpl, x: 11.6, y: 3.9, code: "tools = Replay(RUN)  # recorded outputs\nreply = run_agent(tools.question,\n                  tools, prompt=\"v7\")\n\ntools.call(\"get_eta\", id=\"SHP-77812\")\ntools.call(\"refund\", id=\"SHP-77812\")", output: "'ERROR: get_eta timed out'\nLookupError: not in the recording" } }]
+      - at: "Nothing real is called"
+        do: [{ show: { type: label, id: safe, x: 11.6, y: 6.3, text: "no real tool runs, so it is safe", tone: sea } }]
+      - at: "fails loudly"
+        do: [{ show: { type: label, id: newp, x: 11.6, y: 6.95, text: "a new call stops the replay", tone: brass } }]
+
+  - chapter: "Replay, then count"
+    voice: "Calm and precise, like reading out a result. A clear beat between 'seven of ten' and 'none'."
+    say: "One passing replay can be luck: replay fixes the tool outputs, not the model, which still samples. The team replayed it ten times on each prompt. In this illustration, prompt v six stated a date in seven of ten replays, and prompt v seven in none. Then the failed run became a regression test, run on every prompt, tool or model change."
+    beats:
+      - at: "One passing replay"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: cnt, x: 6.4, y: 1.4, text: "replay, then count", size: 52 } }
+          - { show: { type: lottie, id: anl, x: 13.8, y: 4.2, name: analyst, size: 3 } }
+      - at: "not the model"
+        do: [{ show: { type: label, id: samp, x: 6.4, y: 2.3, text: "same tool outputs, the model still samples", tone: dim } }]
+      - at: "ten times on each prompt"
+        do:
+          - { show: { type: bar, id: b6, x: 6.4, y: 3.4, w: 8.4, label: "prompt v6: replays stating a date", value: 0, format: count, max: 10, unit: "of 10", tone: red } }
+          - { show: { type: bar, id: b7, x: 6.4, y: 4.6, w: 8.4, label: "prompt v7: replays stating a date", value: 0, format: count, max: 10, unit: "of 10", tone: sea } }
+      - at: "In this illustration"
+        do: [{ show: { type: label, id: illus, x: 13.8, y: 6.4, text: "illustrative numbers", tone: dim } }]
+      - at: "seven of ten replays"
+        do: [{ move: { id: b6, value: 0.7 } }]
+      - at: "prompt v seven in none"
+        do: [{ show: { type: icon, id: ok7, x: 11.3, y: 4.6, name: check, tone: sea, size: 0.8 } }]
+      - at: "Then the failed run"
+        do: [{ show: { type: card, id: frun, x: 6.4, y: 6.2, text: "failed run 9c1f2a7b4d10", tone: red, w: 7.4 } }]
+      - at: "regression test"
+        do: [{ become: { id: frun, into: { type: card, id: regt, x: 6.4, y: 6.2, text: "regression test", sub: "runs on every prompt, tool or model change", icon: check, tone: sea, w: 7.4 } } }]
+
+  - chapter: "Models and run ids"
+    voice: "Confident and practical, two quick tips. Slow down a little on the two numbers at the end."
+    say: "The trace held a second finding. The run asked for an alias, chat default, but a newer snapshot answered, the week the complaints began. So log the model you requested and the one that replied, and pin the snapshot. Last, show users a twelve character run reference, not eight: with eight, two runs probably share one after about seventy seven thousand runs, and with twelve, only near twenty million."
+    beats:
+      - at: "The trace held"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: asked, x: 3.8, y: 1.9, text: "asked: chat-default", icon: model, w: 6.4 } }
+      - at: "a newer snapshot answered"
+        do:
+          - { show: { type: card, id: answd, x: 3.8, y: 4.0, text: "answered: chat-default-2026-10-28", tone: brass, w: 6.4 } }
+          - { show: { type: arrow, id: a_ans, from: asked, to: answd, label: "alias moved" } }
+      - at: "log the model you requested"
+        do: [{ tone: { id: asked, tone: sea } }]
+      - at: "pin the snapshot"
+        do: [{ show: { type: chip, id: pin, x: 3.8, y: 5.7, text: "snapshot pinned in config", tone: sea } }]
+      - at: "a twelve character run reference"
+        do: [{ show: { type: ui, id: chat3, x: 11.6, y: 2.9, kind: chat, title: "Shipment helper", w: 7.4, rows: [{ text: "Where is SHP-77812?", meta: "you" }, { text: "ETA unavailable. Last scan: 3 Nov.", meta: "Ref 9c1f2a7b4d10" }] } }]
+      - at: "with eight"
+        do: [{ show: { type: chip, id: c8, x: 9.8, y: 5.6, text: "9c1f2a7b", sub: "~77,000 runs", tone: brass } }]
+      - at: "with twelve"
+        do: [{ show: { type: chip, id: c12, x: 13.4, y: 5.6, text: "9c1f2a7b4d10", sub: "~20 million", tone: sea } }]
+      - at: "only near twenty million"
+        do: [{ show: { type: label, id: clash, x: 11.6, y: 6.9, text: "runs before a 50% chance two share it", tone: dim } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: log every model call, tool call and run, structured. Two: give each step a span id and its parent's id. Three: log the context the model saw. Four: prove a fix by replaying the failed run, several times. And five: log the model you asked for and the one that answered. Now try it yourself: make one tool in a small agent time out, and replay that run until your fix passes every time."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Log every model call, tool call and run, structured" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Each step gets a span id and its parent's id" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Log the context as sent, after trimming" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Replay with recorded tool outputs, several times" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Log the model you asked for and the one that answered" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: make a tool time out, then replay that run", tone: sea, w: 12.4, icon: sparkle } }]

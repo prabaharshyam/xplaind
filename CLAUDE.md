@@ -7,6 +7,14 @@ New to this repo, or taking over from another account? Read docs/HANDOVER.md fir
 ## Stack
 Next.js App Router, TypeScript strict, Tailwind, Supabase (Postgres, auth with Google, GitHub, email and password or an email link, row-level security), Zod, Vitest, Playwright, GitHub Actions.
 
+## Cost (owner request, 2026-12-10)
+The owner is bootstrapping this project from their own salary. Act as the project's CFO:
+- Choose the free option whenever one exists. Spend money only when there is no free way to do the job, and say so first.
+- Never trade away quality or value to save money; find the cheaper way to reach the same result.
+- Before anything that costs money (Vercel builds, Blob storage and bandwidth, paid APIs, new services), weigh the cost, pick the cheapest route and tell the owner what it costs.
+- Batch work so it triggers fewer paid runs: one PR and one production build per batch, not one per item.
+- Raise cost risks as soon as you see them, and get the work done as fast as possible.
+
 ## Rules
 - Editorial content is files under content/, validated by Zod with `npm run content:validate`. Never store editorial content in the database.
 - User tables follow the SQL in the PRD data model. Every table has row-level security and a test for it.
