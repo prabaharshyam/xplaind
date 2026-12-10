@@ -1,6 +1,7 @@
 import { Composition, staticFile } from "remotion";
 import { Explainer, totalFrames } from "./Explainer";
 import { LottieSheet } from "./LottieSheet";
+import { Thumb, type ThumbMeta } from "./Thumb";
 import sources from "../lottie-sources.json";
 import { type ExplainerData, FPS } from "./data";
 import type { Variant } from "./endings";
@@ -29,6 +30,19 @@ export const Root = () => (
     fps={30}
     durationInFrames={120}
     defaultProps={{ names: Object.keys(sources).filter((k) => !k.startsWith("_")) }}
+  />
+  <Composition
+    id="Thumb"
+    component={Thumb}
+    width={1280}
+    height={720}
+    fps={30}
+    durationInFrames={90}
+    defaultProps={{ id: "what-is-ai", meta: null as ThumbMeta | null }}
+    calculateMetadata={async ({ props }) => {
+      const meta: ThumbMeta = await fetch(staticFile(`youtube/${props.id}.json`)).then((r) => r.json());
+      return { props: { ...props, meta } };
+    }}
   />
   </>
 );

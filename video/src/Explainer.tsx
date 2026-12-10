@@ -10,7 +10,7 @@ import { Effects, Music } from "./sound";
 import { Flight, LottieData, Ripple, ThingView } from "./stage";
 import { C, FONT, MONO, SANS } from "./theme";
 
-const fontFaces = `
+export const fontFaces = `
 @font-face { font-family: "Unbounded"; src: url("${staticFile("fonts/unbounded.woff2")}") format("woff2"); font-weight: 200 900; }
 @font-face { font-family: "Onest"; src: url("${staticFile("fonts/onest.woff2")}") format("woff2"); font-weight: 100 900; }
 @font-face { font-family: "Geist Mono"; src: url("${staticFile("fonts/geist-mono.woff2")}") format("woff2"); }
