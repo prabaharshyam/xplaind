@@ -1,0 +1,230 @@
+id: automation-error-handling
+title: "Fail safely: error handling and retries in automations"
+summary: "Every automation fails eventually. Follow a delivery-update automation through a bad first month and learn which errors to retry, why a timed-out send is an unknown, how unique keys stop duplicates, and how throttling, backoff with jitter, circuit breakers and useful alerts keep failures safe."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/B3/automation-error-handling.mdx. The delivery-update automation (about 8,000 texts a day),
+# its first month, the 10 per second plan, batches of 8, 3,000 messages in about 375 s, the 5/10/20 s waits, 20 failures
+# in a row and the half-of-same-weekday alert are the lesson's illustrative example, with the city removed.
+scenes:
+  - chapter: "A bad first month"
+    voice: "Open like telling a short cautionary tale: a little suspense through the three failures, then calm and reassuring from 'Every automation fails eventually.'"
+    say: "Picture a delivery company's text-message automation: about eight thousand updates a day. In its first month, evening messages failed at the peak, some customers got the same text twice, and one day nothing went out, with no error. Every automation fails eventually. What matters is whether it fails safely: nothing lost, nothing done twice, and the right person knows what to do."
+    beats:
+      - at: "Picture"
+        do:
+          - { show: { type: title, id: month1, x: 8, y: 1.35, text: "a bad first month", size: 56 } }
+          - { show: { type: lottie, id: conf1, x: 2.4, y: 5.4, name: confused, size: 3 } }
+      - at: "eight thousand updates a day"
+        do:
+          - { show: { type: ui, id: chat1, x: 7.4, y: 3.9, kind: chat, title: "Delivery updates", w: 6.2, rows: [{ text: "Order 4471 is out for delivery", meta: "6:42 pm" }] } }
+          - { show: { type: label, id: vol1, x: 7.4, y: 6.6, text: "about 8,000 texts a day", tone: dim } }
+      - at: "evening messages failed"
+        do: [{ show: { type: chip, id: peak1, x: 13.1, y: 2.7, text: "429 at the evening peak", tone: brass } }]
+      - at: "the same text twice"
+        do:
+          - { hide: chat1 }
+          - { show: { type: ui, id: chat1b, x: 7.4, y: 3.9, kind: chat, title: "Delivery updates", w: 6.2, rows: [{ text: "Order 4471 is out for delivery", meta: "6:42 pm" }, { text: "Order 4471 is out for delivery", meta: "6:58 pm", tone: red }] } }
+          - { show: { type: chip, id: twice1, x: 13.1, y: 4.1, text: "same text, sent twice", tone: red } }
+      - at: "nothing went out"
+        do: [{ show: { type: chip, id: zero1, x: 13.1, y: 5.5, text: "0 sent, no error", tone: red } }]
+      - at: "Every automation fails eventually"
+        do: [{ hide: vol1 }, { show: { type: label, id: fails1, x: 7.4, y: 6.6, text: "every automation fails eventually", tone: brass } }]
+      - at: "What matters is whether"
+        do: [{ show: { type: statement, id: st1, text: "Fail *safely*." } }]
+
+  - chapter: "What would a retry change?"
+    voice: "Clear and steady, like sorting things into boxes on a whiteboard. Pause after the question, and give each of the three cases its own small beat."
+    say: "When a step fails, ask one question: what would a retry change? A rate limit or a server error on a read may clear next time, so retry it. A bad phone number never will, so park that record as needs attention and carry on. Expired credentials break every record, so stop the run and alert the owner. If one record fails every attempt while others pass, blame the record, even when the code says 500."
+    beats:
+      - at: "When a step fails"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: q2, x: 8, y: 1.35, text: "what would a retry change?", size: 52 } }
+      - at: "A rate limit"
+        do: [{ show: { type: card, id: tmp2, x: 3.0, y: 3.3, text: "temporary", sub: "429, or 500 to 504 on a read", w: 4.4 } }]
+      - at: "so retry it"
+        do: [{ show: { type: chip, id: tmpa2, x: 3.0, y: 4.9, text: "retry, with backoff", tone: sea } }]
+      - at: "A bad phone number"
+        do: [{ show: { type: card, id: one2, x: 8, y: 3.3, text: "one bad record", sub: "400, 404, phone '12345'", w: 4.4 } }]
+      - at: "needs attention"
+        do: [{ show: { type: chip, id: onea2, x: 8, y: 4.9, text: "needs attention, carry on", tone: brass } }]
+      - at: "Expired credentials"
+        do: [{ show: { type: card, id: all2, x: 13.0, y: 3.3, text: "whole workflow", sub: "401, 403, expired token", w: 4.4 } }]
+      - at: "stop the run"
+        do: [{ show: { type: chip, id: alla2, x: 13.0, y: 4.9, text: "stop and alert", tone: red } }]
+      - at: "fails every attempt"
+        do: [{ show: { type: card, id: pat2, x: 8, y: 6.5, text: "same record fails every time, others pass", sub: "it's the record, even on a 500", tone: brass, w: 9 } }]
+      - at: "blame the record"
+        do: [{ tone: { id: one2, tone: brass } }]
+
+  - chapter: "A timeout is an unknown"
+    voice: "A friendly warning: slow down on 'you stopped waiting', then crisp and practical for the last sentence."
+    say: "The trickiest case is a timeout on a send. A timeout means you stopped waiting, not that nothing happened. The text may have gone out, and only the reply was lost, so a blind retry sends it twice. Treat a timeout, or a 500 on a send, as an unknown outcome: check its status first, then retry only with the same key."
+    beats:
+      - at: "The trickiest case"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: auto3, x: 2.6, y: 2.4, text: "your automation", icon: code } }
+          - { show: { type: node, id: prov3, x: 13.4, y: 2.4, text: "SMS provider", icon: chat } }
+      - at: "a timeout on a send"
+        do:
+          - { show: { type: arrow, id: send3, from: auto3, to: prov3, label: "send" } }
+          - { show: { type: chip, id: tout3, x: 8, y: 4.0, text: "timeout", tone: brass } }
+      - at: "you stopped waiting"
+        do: [{ show: { type: card, id: myth3, x: 4.6, y: 6.2, text: "timeout = nothing sent", tone: brass, w: 5.6 } }]
+      - at: "may have gone out"
+        do:
+          - { tone: { id: send3, tone: sea } }
+          - { show: { type: lottie, id: cust3, x: 13.4, y: 5.2, name: customer, size: 2.4 } }
+      - at: "the reply was lost"
+        do: [{ show: { type: arrow, id: lost3, from: prov3, to: tout3, label: "reply lost", tone: red, dashed: true } }]
+      - at: "sends it twice"
+        do: [{ show: { type: label, id: dup3, x: 13.4, y: 6.95, text: "same text, twice", tone: red } }]
+      - at: "unknown outcome"
+        do: [{ become: { id: myth3, into: { type: card, id: unk3, x: 4.6, y: 6.2, text: "timeout = unknown outcome", tone: sea, w: 5.6 } } }]
+      - at: "check its status first"
+        do: [{ show: { type: icon, id: look3, x: 9.2, y: 6.0, name: search, label: "check status by key", tone: sea, size: 0.9 } }]
+
+  - chapter: "Safe to run twice"
+    voice: "Practical and upbeat, like a live demo. A small emphasis on 'before you call' and on 'Never'."
+    say: "That key lives in a send log, one per action. Build it from what the action is about: order id plus status, like order 4471, out for delivery. Write the row as sending before you call, and mark it sent afterwards. A rerun checks first and skips anything already sent. Never use a run id or a timestamp, because every rerun gets a new one and nothing is ever skipped."
+    beats:
+      - at: "That key lives"
+        do:
+          - { pan: down }
+          - { show: { type: ui, id: log4, x: 5.2, y: 3.4, kind: inbox, title: "Send log", w: 7.8, rows: [{ text: "ORD-4469 + delivered", meta: "sent", tone: sea }, { text: "ORD-4470 + out for delivery", meta: "sent", tone: sea }] } }
+          - { show: { type: lottie, id: dev4, x: 13.6, y: 5.8, name: developer, size: 2.6 } }
+      - at: "what the action is about"
+        do: [{ show: { type: card, id: key4, x: 12.2, y: 1.9, text: "ORD-4471 + out for delivery", sub: "unique key", icon: ticket, w: 6 } }]
+      - at: "Write the row as sending"
+        do:
+          - { hide: log4 }
+          - { show: { type: ui, id: log4b, x: 5.2, y: 3.4, kind: inbox, title: "Send log", w: 7.8, rows: [{ text: "ORD-4469 + delivered", meta: "sent", tone: sea }, { text: "ORD-4470 + out for delivery", meta: "sent", tone: sea }, { text: "ORD-4471 + out for delivery", meta: "sending", tone: brass }] } }
+      - at: "mark it sent"
+        do:
+          - { hide: log4b }
+          - { show: { type: ui, id: log4c, x: 5.2, y: 3.4, kind: inbox, title: "Send log", w: 7.8, rows: [{ text: "ORD-4469 + delivered", meta: "sent", tone: sea }, { text: "ORD-4470 + out for delivery", meta: "sent", tone: sea }, { text: "ORD-4471 + out for delivery", meta: "sent", tone: sea }] } }
+      - at: "skips anything already sent"
+        do: [{ show: { type: label, id: skip4, x: 5.2, y: 6.4, text: "rerun: ORD-4471 already sent, skip", tone: sea } }]
+      - at: "Never use a run id"
+        do: [{ show: { type: card, id: bad4, x: 12.2, y: 3.5, text: "key: run id or timestamp", tone: red, w: 6 } }]
+      - at: "nothing is ever skipped"
+        do: [{ strike: bad4 }]
+
+  - chapter: "Throttle first"
+    voice: "Confident and matter-of-fact, like a colleague who has seen this before. A little lift on 'isn't bad luck'."
+    say: "Now those evening 429s. A rate limit at the same peak every day isn't bad luck; you're sending faster than your plan allows. Say the plan allows ten messages a second. Send batches of eight, one second apart, leaving headroom for other workflows. Three thousand evening messages then take about six minutes, and throttling first means 429s become rare, with retries as a safety net."
+    beats:
+      - at: "Now those evening"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: ana5, x: 2.4, y: 4.6, name: analyst, size: 3 } }
+          - { show: { type: chip, id: peak5, x: 9.6, y: 1.6, text: "429s at the same peak, daily", tone: red } }
+      - at: "faster than your plan allows"
+        do: [{ show: { type: label, id: why5, x: 9.6, y: 2.45, text: "you send faster than the plan allows", tone: brass } }]
+      - at: "ten messages a second"
+        do: [{ show: { type: bar, id: plan5, x: 9.6, y: 3.5, w: 8, label: "plan limit (example)", value: 1, format: count, max: 10, unit: "per second", tone: brass } }]
+      - at: "batches of eight"
+        do: [{ show: { type: bar, id: bat5, x: 9.6, y: 4.5, w: 8, label: "your batches, 1 s apart", value: 0.8, format: count, max: 10, unit: "per second", tone: sea } }]
+      - at: "leaving headroom"
+        do: [{ show: { type: label, id: head5, x: 9.6, y: 5.35, text: "20% headroom for other workflows", tone: dim } }]
+      - at: "Three thousand evening messages"
+        do: [{ show: { type: card, id: six5, x: 9.6, y: 6.5, text: "3,000 messages in about 375 s", sub: "a little over six minutes", tone: sea, w: 7 } }]
+      - at: "throttling first"
+        do: [{ show: { type: statement, id: st5, text: "*Throttle* first, then retry." } }]
+
+  - chapter: "Backoff and jitter"
+    voice: "Steady and rhythmic through the three waits, like counting them off. Then a touch of drama on 'fail together again'."
+    say: "For errors that still come, retry with backoff: wait five to ten seconds, then ten to twenty, then twenty to forty, and after a few attempts, send the item to needs attention. The random part is jitter. Without it, five hundred items that failed together retry in the same second and fail together again. If a 429 carries a Retry-After header, use its wait instead of yours."
+    beats:
+      - at: "For errors that still come"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: back6, x: 6.2, y: 1.35, text: "retry with backoff", size: 52 } }
+          - { show: { type: lottie, id: bot6, x: 13.6, y: 3.4, name: robot, size: 2.8 } }
+      - at: "five to ten seconds"
+        do: [{ show: { type: scale, id: w1, x: 6.2, y: 2.7, w: 9, min: 0, max: 40, band: [5, 10], label: "wait 1: 5 to 10 s" } }]
+      - at: "ten to twenty"
+        do: [{ show: { type: scale, id: w2, x: 6.2, y: 3.8, w: 9, min: 0, max: 40, band: [10, 20], label: "wait 2: 10 to 20 s" } }]
+      - at: "twenty to forty"
+        do: [{ show: { type: scale, id: w3, x: 6.2, y: 4.9, w: 9, min: 0, max: 40, band: [20, 40], label: "wait 3: 20 to 40 s" } }]
+      - at: "send the item to needs attention"
+        do: [{ show: { type: chip, id: cap6, x: 13.6, y: 5.6, text: "then needs attention", tone: brass } }]
+      - at: "The random part is jitter"
+        do: [{ show: { type: chip, id: jit6, x: 4.0, y: 6.4, text: "jitter: a random extra wait", tone: sea } }]
+      - at: "in the same second"
+        do: [{ show: { type: chip, id: herd6, x: 9.6, y: 6.4, text: "no jitter: 500 retry at once", tone: red } }]
+      - at: "Retry-After header"
+        do: [{ show: { type: label, id: ra6, x: 6.2, y: 7.15, text: "429 with Retry-After? use its wait", tone: brass } }]
+
+  - chapter: "One bad record, or all of them"
+    voice: "Even and reasonable, then firmer from 'But when every record fails'."
+    say: "One bad record out of three hundred shouldn't stop the other two hundred and ninety nine. Log it as needs attention with its reason, and carry on. But when every record fails, one after another, the service or your login is down. A circuit breaker, say twenty failures in a row, pauses the run and sends one alert instead of two thousand."
+    beats:
+      - at: "One bad record"
+        do:
+          - { pan: down }
+          - { show: { type: chip, id: ok7, x: 2.6, y: 1.8, text: "299 sent", tone: sea } }
+          - { show: { type: chip, id: bad7, x: 6.4, y: 1.8, text: "1 bad number", tone: brass } }
+      - at: "needs attention"
+        do: [{ show: { type: card, id: dl7, x: 4.5, y: 3.6, text: "Needs attention", sub: "ORD-4502: phone '12345', 400", icon: doc, tone: brass, w: 6.4 } }]
+      - at: "carry on"
+        do: [{ show: { type: label, id: on7, x: 4.5, y: 5.0, text: "the other 299 carry on", tone: sea } }]
+      - at: "every record fails"
+        do: [{ show: { type: bar, id: row7, x: 11.6, y: 1.9, w: 6.6, label: "failures in a row", value: 0.25, format: count, max: 20, unit: "fails", tone: red } }]
+      - at: "the service or your login is down"
+        do:
+          - { move: { id: row7, value: 0.7 } }
+          - { show: { type: icon, id: warn7, x: 11.6, y: 3.7, name: warning, label: "service or login down", tone: red, size: 1 } }
+      - at: "A circuit breaker"
+        do:
+          - { move: { id: row7, value: 1 } }
+          - { show: { type: card, id: cb7, x: 11.6, y: 5.6, text: "circuit breaker: 20 in a row", sub: "pause the run, one alert", tone: sea, w: 6.6 } }
+      - at: "instead of two thousand"
+        do: [{ show: { type: label, id: notk7, x: 11.6, y: 6.9, text: "not 2,000 failed items and alerts", tone: dim } }]
+
+  - chapter: "Silent failures"
+    voice: "Lower and more serious on the first sentence, like revealing the real villain. Then practical and brisk."
+    say: "The most dangerous failure has no error at all. That silent day, an expired login made the order export return nothing, and the run finished green. So validate what comes back: an empty export should stop the run, loudly. Watch volume too, alerting below half the average of the last four same weekdays. And make every alert say what broke and exactly how to fix it."
+    beats:
+      - at: "The most dangerous failure"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: sil8, x: 8, y: 1.35, text: "the silent failure", size: 52 } }
+      - at: "the order export return nothing"
+        do: [{ show: { type: card, id: green8, x: 4.4, y: 3.1, text: "run finished: success", sub: "export: 0 rows, 0 sent", icon: check, tone: sea, w: 6.4 } }]
+      - at: "validate what comes back"
+        do: [{ tone: { id: green8, tone: brass } }]
+      - at: "stop the run, loudly"
+        do: [{ become: { id: green8, into: { type: card, id: stop8, x: 4.4, y: 3.1, text: "stopped: export returned 0 rows", tone: red, w: 6.4 } } }]
+      - at: "Watch volume too"
+        do: [{ show: { type: scale, id: volsc8, x: 4.4, y: 5.4, w: 6.6, min: 0, max: 100, band: [0, 50], label: "alert below 50% of same-weekday average" } }]
+      - at: "make every alert"
+        do: [{ show: { type: ui, id: alert8, x: 11.8, y: 3.6, kind: inbox, title: "Alert: delivery texts", w: 7, rows: [{ text: "Step 'Get orders': export returned 0 rows", meta: "stopped", tone: red }, { text: "Renew the order system login, then rerun", meta: "how to fix", tone: sea }] } }]
+      - at: "exactly how to fix it"
+        do: [{ show: { type: icon, id: mail8, x: 11.8, y: 6.3, name: mail, label: "one alert, with the fix", tone: sea, size: 1 } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: ask what a retry would change. Two: a timed-out send is an unknown, so check by your key. Three: throttle to the limit, then back off with jitter. Four: park bad records, but stop when everything fails. And five: validate results, watch volume, and alert with the fix. Now try it yourself: break your workflow four ways, then rerun with no duplicates."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Ask what a retry would change before retrying" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "A timed-out send is unknown: check by your key" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Throttle to the limit; back off with jitter" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Park bad records; stop when everything fails" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Validate results, watch volume, alert with the fix" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: break it four ways, then rerun with no duplicates", tone: sea, w: 12.4, icon: sparkle } }]
