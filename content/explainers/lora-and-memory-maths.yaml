@@ -1,0 +1,224 @@
+id: lora-and-memory-maths
+title: "Will it fit on one GPU? LoRA, QLoRA and the memory maths"
+summary: "Work out in your head how much GPU memory a model needs to run and to train. Follow a 13B model and one 24 GB card from 208 GB of full fine-tuning down to a few gigabytes with LoRA, QLoRA and gradient checkpointing."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P1/lora-and-memory-maths.mdx. Byte counts (2 + 2 + 4 + 8 = 16 per parameter, ZeRO paper),
+# 112 GB / 208 GB, 0.4% at r = 8, about 63 million LoRA numbers for a Llama 2 13B shape at r = 16, about 20% slower
+# with checkpointing and 6.5 GB of 4-bit weights are the lesson's. The 14 GB measured peak is the lesson's illustration.
+# The lesson's startup city is dropped to keep the example global.
+scenes:
+  - chapter: "Will it fit?"
+    voice: "Open like posing a puzzle to a friend: curious, a little playful. Pause after 'Will it fit?' and land 'two hundred and eight gigabytes' with a small, amused weight."
+    say: "Will it fit? A small startup wants to adapt a thirteen billion parameter model to summarise loan agreements, about four thousand tokens each. They have one twenty four gigabyte GPU. A teammate says, let's just fine-tune it the normal way. That needs about two hundred and eight gigabytes. Good news: this maths is simple enough to do in your head."
+    beats:
+      - at: "Will it fit"
+        do: [{ show: { type: title, id: fit, x: 8, y: 1.35, text: "will it fit?", size: 56 } }]
+      - at: "A small startup"
+        do: [{ show: { type: lottie, id: team1, x: 2.4, y: 5.4, name: data-team, size: 3.2 } }]
+      - at: "thirteen billion parameter model"
+        do: [{ show: { type: node, id: m13, x: 6.4, y: 3.1, text: "13B model", icon: model, tone: sea } }]
+      - at: "loan agreements"
+        do:
+          - { show: { type: card, id: loan1, x: 12.2, y: 2.7, text: "loan agreements", sub: "about 4,000 tokens each", icon: doc, w: 5 } }
+          - { show: { type: arrow, id: a_loan1, from: m13, to: loan1, label: "summarise" } }
+      - at: "gigabyte GPU"
+        do: [{ show: { type: card, id: gpu1, x: 12.2, y: 4.5, text: "one GPU", sub: "24 GB of memory", icon: layers, tone: sea, w: 5 } }]
+      - at: "A teammate says"
+        do: [{ show: { type: ui, id: chat1, x: 8.0, y: 6.2, kind: chat, title: "Team chat", w: 6.2, rows: [{ text: "Let's just fine-tune it the normal way", meta: "teammate" }] } }]
+      - at: "about two hundred and eight"
+        do: [{ show: { type: label, id: need1, x: 13.4, y: 6.2, text: "needs about 208 GB", tone: red } }]
+      - at: "Good news"
+        do: [{ show: { type: statement, id: st1, text: "Memory maths, *in your head*." } }]
+
+  - chapter: "Weights first"
+    voice: "Clear and steady, like a teacher at a whiteboard. Count down the four formats briskly, with a small pause before 'quantization'."
+    say: "Start with the weights. A seven billion parameter model is seven billion numbers, each a few bytes. In thirty two bit, twenty eight gigabytes. In sixteen bit, fourteen. Eight bit, seven. Four bit, three and a half. Using fewer bits is called quantization. Our thirteen billion model needs twenty six in sixteen bit, so on a twenty four gigabyte card it doesn't even load."
+    beats:
+      - at: "Start with the weights"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: pxb, x: 8, y: 1.3, text: "parameters × bytes", size: 52 } }
+      - at: "seven billion numbers"
+        do: [{ show: { type: label, id: sev, x: 8, y: 2.2, text: "7B model = 7 billion numbers", tone: brass } }]
+      - at: "In thirty two bit"
+        do: [{ show: { type: scale, id: w32, x: 8, y: 3.35, w: 10, min: 0, max: 28, band: [0, 28], label: "32-bit, 4 bytes each: 28 GB" } }]
+      - at: "In sixteen bit"
+        do: [{ show: { type: scale, id: w16, x: 8, y: 4.2, w: 10, min: 0, max: 28, band: [0, 14], label: "16-bit, 2 bytes: 14 GB" } }]
+      - at: "Eight bit"
+        do: [{ show: { type: scale, id: w8, x: 8, y: 5.05, w: 10, min: 0, max: 28, band: [0, 7], label: "8-bit, 1 byte: 7 GB" } }]
+      - at: "Four bit"
+        do: [{ show: { type: scale, id: w4, x: 8, y: 5.9, w: 10, min: 0, max: 28, band: [0, 3.5], label: "4-bit, half a byte: 3.5 GB" } }]
+      - at: "called quantization"
+        do: [{ hide: sev }, { show: { type: chip, id: quant, x: 8, y: 2.2, text: "fewer bits = quantization", tone: sea } }]
+      - at: "needs twenty six"
+        do: [{ show: { type: card, id: w13, x: 5.2, y: 6.95, text: "13B weights, 16-bit", sub: "26 GB", icon: model, w: 5.4 } }]
+      - at: "doesn't even load"
+        do:
+          - { show: { type: card, id: gpu2, x: 11.2, y: 6.95, text: "one GPU", sub: "24 GB", icon: layers, w: 4.4 } }
+          - { tone: { id: w13, tone: red } }
+
+  - chapter: "Training is heavier"
+    voice: "Matter-of-fact, adding up a bill. Give each byte count a small beat, then slow down on 'sixteen bytes per parameter'."
+    say: "Training needs far more. Each trainable weight also needs a gradient, and the optimizer's running values. With standard mixed-precision Adam, that's two bytes for the weight, two for the gradient, four for a thirty two bit master copy, and eight for two Adam values. For seven billion parameters, that's about a hundred and twelve gigabytes before activations. That's sixteen bytes per parameter, eight times the sixteen bit weights."
+    beats:
+      - at: "Training needs far more"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: ana3, x: 13.6, y: 2.6, name: analyst, size: 2.8 } }
+      - at: "a gradient"
+        do: [{ show: { type: label, id: per3, x: 5.6, y: 1.4, text: "per trainable weight", tone: dim } }]
+      - at: "two bytes for the weight"
+        do: [{ show: { type: chip, id: c_w, x: 3.4, y: 2.4, text: "16-bit weight", sub: "2 bytes" } }]
+      - at: "two for the gradient"
+        do: [{ show: { type: chip, id: c_g, x: 7.8, y: 2.4, text: "16-bit gradient", sub: "2 bytes" } }]
+      - at: "four for a thirty two bit master copy"
+        do: [{ show: { type: chip, id: c_m, x: 3.4, y: 3.9, text: "32-bit master copy", sub: "4 bytes", tone: brass } }]
+      - at: "eight for two Adam values"
+        do: [{ show: { type: chip, id: c_a, x: 7.8, y: 3.9, text: "two Adam values", sub: "8 bytes", tone: brass } }]
+      - at: "For seven billion parameters"
+        do:
+          - { show: { type: bar, id: b7w, x: 7, y: 5.95, w: 10, label: "7B weights alone, 16-bit", value: 0.125, format: count, max: 112, unit: "GB", tone: sea } }
+          - { show: { type: bar, id: b7f, x: 7, y: 6.9, w: 10, label: "7B, full fine-tuning", value: 1, format: count, max: 112, unit: "GB", tone: red } }
+      - at: "before activations"
+        do: [{ show: { type: label, id: plus3, x: 13.9, y: 6.9, text: "+ activations", tone: brass } }]
+      - at: "sixteen bytes per parameter"
+        do: [{ show: { type: statement, id: st3, text: "*16 bytes* per weight." } }]
+
+  - chapter: "The part people forget"
+    voice: "Like sharing a trap you've fallen into yourself: a little wry. Then practical and reassuring from 'The fix'."
+    say: "Then there's what people forget: activations, the in-between results of every layer, saved for the backward pass. They grow with batch size, text length, width and layers. For our four-thousand-token agreements, they run to tens of gigabytes, even one at a time. The fix is gradient checkpointing: keep a few saved points and recompute the rest, at about twenty percent slower training."
+    beats:
+      - at: "what people forget"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: conf4, x: 2.5, y: 4.4, name: confused, size: 3 } }
+          - { show: { type: title, id: act4, x: 9.4, y: 1.4, text: "activations", size: 56 } }
+      - at: "in-between results"
+        do: [{ show: { type: label, id: def4, x: 9.4, y: 2.35, text: "every layer's in-between results", tone: dim } }]
+      - at: "They grow with"
+        do: [{ show: { type: card, id: grow4, x: 9.4, y: 3.5, text: "batch × text length × width × layers", w: 9 } }]
+      - at: "four-thousand-token agreements"
+        do: [{ show: { type: card, id: long4, x: 9.4, y: 4.95, text: "4,000-token agreement, 13B", sub: "tens of GB, even at batch size 1", icon: doc, tone: red, w: 8 } }]
+      - at: "The fix is gradient checkpointing"
+        do:
+          - { become: { id: long4, into: { type: card, id: ckpt4, x: 9.4, y: 4.95, text: "gradient checkpointing", sub: "keep a few saved points, recompute the rest", icon: layers, tone: sea, w: 8 } } }
+      - at: "about twenty percent slower"
+        do: [{ show: { type: label, id: slow4, x: 9.4, y: 6.3, text: "about 20% slower (Hugging Face guide)", tone: brass } }]
+
+  - chapter: "How LoRA works"
+    voice: "A small reveal, like showing a clever trick. Slow and clear on the matrix sizes; land 'zero point four percent' with quiet satisfaction."
+    say: "Now LoRA, low-rank adaptation. Take one attention matrix, four thousand and ninety six by four thousand and ninety six: about sixteen point eight million numbers. LoRA freezes it, so it needs no gradient and no optimizer values. Then it adds two thin matrices, A and B, of small rank r, and trains only those; their product is the update. At rank eight, that's about zero point four percent of the numbers."
+    beats:
+      - at: "Now LoRA"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: lora5, x: 6.4, y: 1.4, text: "LoRA", size: 64 } }
+          - { show: { type: lottie, id: idea5, x: 13.6, y: 5.2, name: idea, size: 3 } }
+      - at: "one attention matrix"
+        do: [{ show: { type: card, id: mat5, x: 6.4, y: 2.9, text: "4096 × 4096 matrix", sub: "about 16.8 million numbers", icon: layers, tone: brass, w: 6.4 } }]
+      - at: "LoRA freezes it"
+        do: [{ become: { id: mat5, into: { type: card, id: frz5, x: 6.4, y: 2.9, text: "4096 × 4096, frozen", sub: "no gradient, no optimizer values", icon: layers, tone: dim, w: 6.4 } } }]
+      - at: "two thin matrices"
+        do:
+          - { show: { type: chip, id: ma5, x: 3.6, y: 4.6, text: "A: 4096 × r", tone: sea } }
+          - { show: { type: chip, id: mb5, x: 9.2, y: 4.6, text: "B: r × 4096", tone: sea } }
+      - at: "trains only those"
+        do: [{ show: { type: arrow, id: a_ab5, from: ma5, to: mb5, label: "A × B", tone: sea } }]
+      - at: "the update"
+        do: [{ show: { type: label, id: upd5, x: 6.4, y: 5.5, text: "their product is the update", tone: sea } }]
+      - at: "At rank eight"
+        do: [{ show: { type: label, id: r8, x: 6.4, y: 6.25, text: "r = 8: 4096 × 8 × 2 = 65,536 numbers" } }]
+      - at: "zero point four percent"
+        do: [{ show: { type: title, id: pct5, x: 6.4, y: 7.0, text: "about 0.4%", tone: sea, size: 52 } }]
+
+  - chapter: "All the linear layers"
+    voice: "Like passing on a hard-won tip to a colleague. A little emphasis on 'all linear layers' and 'little difference'."
+    say: "Which layers get adapters matters more than the rank. The original setup adapted only the query and value matrices. The QLoRA paper found that couldn't match full fine-tuning, but adapting all linear layers could, and then the rank made little difference. For our thirteen billion model, all linear layers at rank sixteen add about sixty three million trainable numbers: around a gigabyte with training state."
+    beats:
+      - at: "Which layers"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: which6, x: 8, y: 1.35, text: "which layers?", size: 52 } }
+      - at: "query and value"
+        do: [{ show: { type: card, id: qv6, x: 3.6, y: 2.9, text: "query + value only", sub: "the original setup", w: 5.4 } }]
+      - at: "couldn't match full fine-tuning"
+        do: [{ strike: qv6 }, { tone: { id: qv6, tone: red } }]
+      - at: "all linear layers could"
+        do: [{ show: { type: card, id: all6, x: 3.6, y: 4.5, text: "all linear layers", sub: "4 attention + 3 MLP per block", tone: sea, w: 5.4 } }]
+      - at: "little difference"
+        do: [{ show: { type: chip, id: rank6, x: 3.6, y: 5.9, text: "rank: 8 to 16 is fine", tone: brass } }]
+      - at: "For our thirteen billion model"
+        do: [{ show: { type: code, id: code6, x: 11.1, y: 3.7, code: "def lora_params(d_in, d_out, r):\n    return r * (d_in + d_out)\n\n# Llama 2 13B shape, 40 layers\nper_layer = (\n    4 * lora_params(5120, 5120, 16)\n  + 3 * lora_params(5120, 13824, 16))\nprint(f\"{per_layer * 40:,}\")", output: "62,586,880" } }]
+      - at: "around a gigabyte"
+        do: [{ show: { type: label, id: gb6, x: 11.1, y: 6.9, text: "under 0.5% of the model, about 1 GB to train", tone: sea } }]
+
+  - chapter: "QLoRA goes further"
+    voice: "Brisk and confident, ticking off three ideas. Slow down on 'six and a half', then even and honest about the price."
+    say: "Now the frozen weights are the biggest cost, so QLoRA stores them in four bit, using NF4, a format suited to how trained weights are spread. Double quantization shrinks the scaling constants too, and paged optimizers absorb memory spikes instead of crashing. Our thirteen billion weights drop from twenty six gigabytes to six and a half. The price is slower training, since weights are converted to sixteen bit as they're used."
+    beats:
+      - at: "Now the frozen weights"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: circ7, x: 2.5, y: 4.4, name: circuit, size: 3 } }
+          - { show: { type: title, id: q7, x: 9.4, y: 1.4, text: "QLoRA", size: 64 } }
+      - at: "using NF4"
+        do: [{ show: { type: chip, id: nf4, x: 6.6, y: 2.75, text: "NF4: 4-bit weights", tone: sea } }]
+      - at: "Double quantization"
+        do: [{ show: { type: chip, id: dq7, x: 12.2, y: 2.75, text: "double quantization", tone: sea } }]
+      - at: "paged optimizers"
+        do: [{ show: { type: chip, id: pg7, x: 9.4, y: 3.85, text: "paged optimizers absorb spikes", tone: sea } }]
+      - at: "twenty six gigabytes"
+        do: [{ show: { type: scale, id: s16, x: 9.4, y: 5.0, w: 9, min: 0, max: 26, band: [0, 26], label: "13B weights, 16-bit: 26 GB" } }]
+      - at: "six and a half"
+        do: [{ show: { type: scale, id: s4, x: 9.4, y: 6.0, w: 9, min: 0, max: 26, band: [0, 6.5], label: "13B weights, 4-bit: 6.5 GB" } }]
+      - at: "The price is slower training"
+        do: [{ show: { type: label, id: price7, x: 9.4, y: 6.95, text: "cost: slower than plain LoRA", tone: brass } }]
+
+  - chapter: "Now it fits"
+    voice: "Upbeat, adding up the new budget like good news. Calm and careful for the last sentence, which is real advice."
+    say: "Back to the startup. Four-bit weights, six and a half gigabytes. LoRA matrices and their training state, about one. Batch size one, with gradient accumulation over sixteen steps and checkpointing on, brings activations down to a few gigabytes. Then measure with the longest real agreements: in this illustration, a fourteen gigabyte peak leaves headroom. And first, score a careful prompt on the same locked test set."
+    beats:
+      - at: "Back to the startup"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: fit8, x: 6.8, y: 1.35, text: "now it fits", size: 56 } }
+          - { show: { type: lottie, id: team8, x: 13.9, y: 2.8, name: launch, size: 2.8 } }
+      - at: "Four-bit weights"
+        do: [{ show: { type: scale, id: f_w, x: 6.8, y: 2.6, w: 10, min: 0, max: 24, band: [0, 6.5], label: "4-bit weights: 6.5 GB" } }]
+      - at: "LoRA matrices"
+        do: [{ show: { type: scale, id: f_l, x: 6.8, y: 3.5, w: 10, min: 0, max: 24, band: [6.5, 7.5], label: "LoRA + training state: about 1 GB" } }]
+      - at: "Batch size one"
+        do: [{ show: { type: chip, id: bs8, x: 4.2, y: 4.5, text: "batch 1, accumulate 16", tone: brass } }]
+      - at: "checkpointing on"
+        do: [{ show: { type: chip, id: ck8, x: 9.6, y: 4.5, text: "checkpointing on", tone: sea } }]
+      - at: "Then measure"
+        do: [{ show: { type: bar, id: pk8, x: 6.8, y: 5.6, w: 10, label: "measured peak (illustration)", value: 0.5833, format: count, max: 24, unit: "GB", tone: sea } }]
+      - at: "leaves headroom"
+        do: [{ show: { type: icon, id: ok8, x: 13.9, y: 5.6, name: check, label: "fits in 24 GB", tone: sea, size: 1 } }]
+      - at: "score a careful prompt"
+        do: [{ show: { type: card, id: pr8, x: 6.8, y: 6.85, text: "test a careful prompt first", sub: "same locked test set as the trained model", icon: chart, w: 9 } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: weights take parameters times bytes. Two: full fine-tuning needs about sixteen bytes per parameter, plus activations. Three: gradient checkpointing tames activations for long texts. Four: LoRA freezes the weights and trains small matrices on all linear layers. And five: QLoRA also stores the frozen weights in four bit. Now try it yourself: work out whether a model fits your GPU, to run and to train."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Weights take parameters × bytes: 7B in 16-bit is 14 GB" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Full fine-tuning: about 16 bytes per parameter" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Gradient checkpointing tames long-text activations" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "LoRA: freeze weights, train small matrices, all linear" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "QLoRA also stores the frozen weights in 4-bit" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: does a 3B, 8B and 70B model fit your GPU?", tone: sea, w: 12.4, icon: sparkle } }]
