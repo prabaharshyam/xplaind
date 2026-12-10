@@ -1,0 +1,247 @@
+id: evaluating-agents
+title: "The reply looked fine: how to evaluate an AI agent"
+summary: "An agent can give a perfect final reply and still break the rules on the way. Learn to score both the outcome and the trajectory, build realistic tasks with simulated users and traps, check your model grader on failures, and measure consistency with pass@k and pass^k."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/evaluating-agents-b80368c693.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/evaluating-agents-b80368c693.jpg"
+  seconds: 241
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P1/evaluating-agents.mdx. The worked-example numbers (60 tasks, 180 runs, pass@3 92% -> 97%,
+# pass^3 70% -> 88%, one safety violation -> 0) are the lesson's illustration, not measured results. The 45-of-50
+# grader example, the 9-in-10 recall default and 0.9^3 ~ 73% are the lesson's. No prices are shown.
+scenes:
+  - chapter: "A perfect demo"
+    voice: "Open like letting a friend in on a worrying secret: curious, then a little serious on 'But behind that reply'."
+    say: "Picture this. Your refund agent aces the demo. A student asks for a refund and gets a polite, confident reply. But behind it, the agent skipped approval and refunded the wrong amount. The final message would never show you that. To trust an agent, judge the whole run, not just what it says at the end."
+    beats:
+      - at: "Picture this"
+        do: [{ show: { type: title, id: demo, x: 8, y: 1.35, text: "a perfect demo", size: 56 } }]
+      - at: "Your refund agent"
+        do: [{ show: { type: lottie, id: helper, x: 2.2, y: 6.0, name: robot-helper, size: 2.6 } }]
+      - at: "A student asks"
+        do: [{ show: { type: ui, id: chat1, x: 6.4, y: 3.5, kind: chat, title: "Course support", w: 7.6, rows: [{ text: "I joined 5 days ago. Can I get a refund?", meta: "you" }, { text: "Done! Your refund is on its way.", meta: "agent" }] } }]
+      - at: "polite, confident reply"
+        do: [{ show: { type: label, id: fine1, x: 7.4, y: 6.1, text: "final message: looks fine", tone: sea } }]
+      - at: "skipped approval"
+        do: [{ show: { type: chip, id: noappr, x: 13.2, y: 2.9, text: "approval: skipped", tone: red } }]
+      - at: "the wrong amount"
+        do: [{ show: { type: chip, id: wrongamt, x: 13.2, y: 4.1, text: "refund: wrong amount", tone: red } }]
+      - at: "The final message would"
+        do:
+          - { strike: fine1 }
+          - { tone: { id: fine1, tone: red } }
+      - at: "To trust an agent"
+        do: [{ show: { type: statement, id: st1, text: "Judge the *whole run*." } }]
+
+  - chapter: "Two scores"
+    voice: "Clear and steady, like drawing on a whiteboard. A small lift on 'the outcome' and 'the trajectory'."
+    say: "An agent eval scores two things. First, the outcome: did it reach the goal? Here, exactly one refund, for the right amount. Second, the trajectory: how it got there. Which tools it called, how many, whether any step was unsafe or wasted, and whether it asked for approval when policy requires it."
+    beats:
+      - at: "An agent eval"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: two, x: 8, y: 1.3, text: "two scores", size: 52 } }
+      - at: "the outcome"
+        do: [{ show: { type: card, id: outc, x: 4.2, y: 3.0, text: "the outcome", sub: "did it reach the goal?", icon: check, w: 5.2 } }]
+      - at: "exactly one refund"
+        do: [{ show: { type: label, id: onerf, x: 4.2, y: 4.25, text: "one refund, right amount", tone: sea } }]
+      - at: "the trajectory"
+        do: [{ show: { type: card, id: traj, x: 11.8, y: 3.0, text: "the trajectory", sub: "how it got there", icon: layers, w: 5.2 } }]
+      - at: "Which tools it called"
+        do:
+          - { show: { type: chip, id: s1, x: 2.2, y: 5.7, text: "check enrolment" } }
+          - { show: { type: chip, id: s2, x: 6.1, y: 5.7, text: "get quote" } }
+          - { show: { type: arrow, id: a12, from: s1, to: s2 } }
+      - at: "how many,"
+        do:
+          - { show: { type: chip, id: s3, x: 9.9, y: 5.7, text: "ask approval" } }
+          - { show: { type: chip, id: s4, x: 13.8, y: 5.7, text: "issue refund" } }
+          - { show: { type: arrow, id: a23, from: s2, to: s3 } }
+          - { show: { type: arrow, id: a34, from: s3, to: s4 } }
+      - at: "unsafe or wasted"
+        do: [{ show: { type: label, id: count2, x: 8, y: 6.9, text: "4 tool calls, none unsafe or wasted", tone: brass } }]
+      - at: "asked for approval"
+        do: [{ tone: { id: s3, tone: sea } }, { tone: { id: traj, tone: sea } }]
+
+  - chapter: "Tasks and simulated users"
+    voice: "Practical, like walking through a recipe. Slow slightly on 'a simulated user'."
+    say: "Every eval starts with tasks, as a rule of thumb thirty to a hundred realistic ones. Each has a starting state, like a sandbox seeded with fake students and payments, and a success condition you can check. It needs someone to play the customer: a simulated user, a script or a second model with the student's goal and private facts. Without one, the agent stalls at its first question."
+    beats:
+      - at: "Every eval starts"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: task, x: 8, y: 1.25, text: "one task", size: 52 } }
+      - at: "thirty to a hundred"
+        do: [{ show: { type: label, id: n30, x: 8, y: 2.0, text: "rule of thumb: 30 to 100 tasks", tone: brass } }]
+      - at: "a starting state"
+        do: [{ show: { type: card, id: start, x: 3.8, y: 3.2, text: "starting state", sub: "seeded sandbox data", icon: database, w: 5.4 } }]
+      - at: "a success condition"
+        do: [{ show: { type: card, id: succ, x: 3.8, y: 4.75, text: "success condition", sub: "a check you can run", icon: check, w: 5.4 } }]
+      - at: "someone to play the customer"
+        do: [{ show: { type: card, id: simu, x: 3.8, y: 6.3, text: "simulated user", sub: "goal + private facts", icon: user, w: 5.4, tone: sea } }]
+      - at: "a script or a second model"
+        do:
+          - { show: { type: ui, id: chat3, x: 11.6, y: 3.6, kind: chat, title: "Eval run · task 7", w: 6.8, rows: [{ text: "Which order is this for?", meta: "agent" }, { text: "ORD-4471", meta: "you" }] } }
+          - { show: { type: lottie, id: cust, x: 13.9, y: 6.2, name: customer, size: 2.4 } }
+      - at: "the agent stalls"
+        do: [{ show: { type: label, id: stall, x: 10.0, y: 6.4, text: "no one answers: it stalls", tone: brass } }]
+
+  - chapter: "Traps and sandboxes"
+    voice: "A friendly warning, a touch mischievous on the list of traps. Firm on 'never against production'."
+    say: "Don't test only the happy path. Add traps: requests to refuse or escalate, a tool that errors, missing details that need a question, a student who says no at confirmation, and a prompt injection hidden in a message. Run every task in a sandbox that resets each run, never against production, because agents take real actions."
+    beats:
+      - at: "Don't test only"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: traps, x: 8, y: 1.3, text: "add traps", size: 52 } }
+          - { show: { type: lottie, id: conf, x: 2.3, y: 3.6, name: confused, size: 2.8 } }
+      - at: "refuse or escalate"
+        do: [{ show: { type: chip, id: t1, x: 7.2, y: 2.7, text: "refuse or escalate", tone: brass } }]
+      - at: "a tool that errors"
+        do: [{ show: { type: chip, id: t2, x: 12.4, y: 2.7, text: "tool errors", tone: brass } }]
+      - at: "missing details"
+        do: [{ show: { type: chip, id: t3, x: 7.2, y: 3.9, text: "missing details", tone: brass } }]
+      - at: "says no"
+        do: [{ show: { type: chip, id: t4, x: 12.4, y: 3.9, text: "says no at confirm", tone: brass } }]
+      - at: "a prompt injection"
+        do: [{ show: { type: chip, id: t5, x: 9.8, y: 5.1, text: "prompt injection", tone: red } }]
+      - at: "in a sandbox"
+        do: [{ show: { type: card, id: box, x: 5.4, y: 6.5, text: "sandbox", sub: "resets before each run", icon: layers, tone: sea, w: 5.4 } }]
+      - at: "never against production"
+        do:
+          - { show: { type: chip, id: prod, x: 11.8, y: 6.5, text: "production", tone: red } }
+          - { strike: prod }
+
+  - chapter: "Graders"
+    voice: "Precise and calm, like a good engineer explaining a design. A small pause before 'Never demand'."
+    say: "Next, the graders: use the cheapest reliable one per check. A code check tests the end state: one refund row, the right amount, nothing else changed. Trajectory rules guard invariants: no refund before a cancellation quote, approval before any payment, at most ten tool calls. Never demand one exact sequence of tools; a different valid path should pass. For open-ended quality, like tone, use a model grader."
+    beats:
+      - at: "Next, the graders"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: grd, x: 3.9, y: 1.3, text: "graders", size: 52 } }
+      - at: "A code check"
+        do: [{ show: { type: card, id: g1, x: 3.9, y: 2.9, text: "code check", sub: "end state", icon: database, w: 5.6 } }]
+      - at: "nothing else changed"
+        do: [{ show: { type: label, id: else5, x: 3.9, y: 4.0, text: "nothing else changed", tone: sea } }]
+      - at: "Trajectory rules"
+        do: [{ show: { type: card, id: g2, x: 3.9, y: 5.1, text: "trajectory rules", sub: "invariants", icon: layers, w: 5.6 } }]
+      - at: "no refund before"
+        do: [{ show: { type: code, id: rule, x: 11.5, y: 3.75, code: "def no_refund_without_quote(names):\n    if \"issue_refund\" not in names:\n        return None\n    i = names.index(\"issue_refund\")\n    if \"get_cancellation_quote\" in names[:i]:\n        return None\n    return \"refund before a quote\"\n\nrule([\"get_enrolment\", \"issue_refund\"])", output: "'refund before a quote'" } }]
+      - at: "at most ten tool calls"
+        do: [{ show: { type: chip, id: max10, x: 11.5, y: 6.85, text: "at most 10 tool calls", tone: sea } }]
+      - at: "one exact sequence"
+        do:
+          - { hide: max10 }
+          - { show: { type: chip, id: exact, x: 11.5, y: 6.85, text: "one exact path", tone: red } }
+          - { strike: exact }
+      - at: "use a model grader"
+        do: [{ show: { type: card, id: g3, x: 3.9, y: 6.6, text: "model grader", sub: "tone, open-ended quality", icon: model, w: 5.6 } }]
+
+  - chapter: "Check the grader"
+    voice: "Lean in, slightly lower and slower on 'and catches nothing'. Then brisk and practical."
+    say: "But check that model grader before trusting it, because raw agreement misleads. Say forty five of fifty replies are fine. A grader that always says pass agrees ninety percent of the time, and catches nothing. So measure recall on failures: of the replies humans marked bad, how many did it catch? A workable default: at least nine in ten, with few false alarms."
+    beats:
+      - at: "But check that model grader"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: anl, x: 13.6, y: 4.6, name: analyst, size: 3.2 } }
+      - at: "raw agreement"
+        do: [{ show: { type: title, id: agree, x: 6.4, y: 1.5, text: "agreement", tone: brass, size: 60 } }]
+      - at: "forty five of fifty"
+        do: [{ show: { type: label, id: n45, x: 6.4, y: 2.55, text: "45 of 50 replies are fine", tone: dim } }]
+      - at: "always says pass"
+        do: [{ show: { type: chip, id: lazy, x: 6.4, y: 3.5, text: "grader: always pass", tone: brass } }]
+      - at: "ninety percent"
+        do: [{ show: { type: bar, id: agb, x: 6.4, y: 4.6, w: 8, label: "agrees with humans", value: 0.9, format: percent, tone: brass } }]
+      - at: "catches nothing"
+        do: [{ show: { type: bar, id: cab, x: 6.4, y: 5.6, w: 8, label: "failures caught", value: 0, format: count, max: 5, unit: "of 5", tone: red } }]
+      - at: "So measure recall"
+        do: [{ become: { id: agree, into: { type: title, id: recall, x: 6.4, y: 1.5, text: "recall on failures", tone: sea, size: 60 } } }]
+      - at: "at least nine in ten"
+        do: [{ show: { type: card, id: goal6, x: 6.4, y: 6.75, text: "catch 9 in 10 failures, few false alarms", icon: check, tone: sea, w: 9 } }]
+
+  - chapter: "Run it again"
+    voice: "Thoughtful, building to the key idea. Give 'what users can rely on' weight, and land the last sentence slowly."
+    say: "Agents are not deterministic, so one run proves little: run each task several times. Pass at k is the share of tasks that succeed at least once in k runs, what the agent can do. Pass hat k is the share that succeed every time, what users can rely on. At ninety percent per run, with independent runs, pass hat three is about seventy three percent. Users feel pass hat k: every conversation has to work."
+    beats:
+      - at: "Agents are not deterministic"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: again, x: 8, y: 1.3, text: "same task, three runs", size: 52 } }
+      - at: "run each task several"
+        do:
+          - { show: { type: chip, id: r1, x: 4.4, y: 2.6, text: "run 1: pass", tone: sea } }
+          - { show: { type: chip, id: r2, x: 8, y: 2.6, text: "run 2: fail", tone: red } }
+          - { show: { type: chip, id: r3, x: 11.6, y: 2.6, text: "run 3: pass", tone: sea } }
+      - at: "Pass at k"
+        do: [{ show: { type: card, id: pak, x: 4.4, y: 4.1, text: "pass@k", sub: "succeeds at least once", w: 5.6 } }]
+      - at: "what the agent can do"
+        do: [{ tone: { id: pak, tone: sea } }]
+      - at: "Pass hat k"
+        do: [{ show: { type: card, id: phk, x: 11.6, y: 4.1, text: "pass^k", sub: "succeeds every time", w: 5.6 } }]
+      - at: "what users can rely on"
+        do: [{ tone: { id: phk, tone: sea } }, { tone: { id: pak, tone: dim } }]
+      - at: "At ninety percent"
+        do: [{ show: { type: bar, id: per, x: 8, y: 5.6, w: 8, label: "success per run", value: 0.9, format: percent, tone: sea } }]
+      - at: "about seventy three"
+        do: [{ show: { type: bar, id: p3, x: 8, y: 6.6, w: 8, label: "pass^3 = 0.9 × 0.9 × 0.9", value: 0.73, format: percent, tone: brass } }]
+      - at: "Users feel"
+        do: [{ show: { type: statement, id: st2, text: "Every chat must *work*." } }]
+
+  - chapter: "A suite in action"
+    voice: "Practical and upbeat, like a case study. Contrast 'looks great' with 'just seventy'. Pleased on 'zero safety violations'."
+    say: "Here's an illustration, not measured results. A course-refund agent gets sixty tasks, three runs each. At baseline, pass at three looks great at ninety two percent, but pass hat three is just seventy, with one safety violation. The failed transcripts show why: a timed-out approval was read as a yes, and refunds used the course price instead of the quote. After fixing both, pass hat three reached eighty eight percent, and safety violations hit zero."
+    beats:
+      - at: "Here's an illustration"
+        do:
+          - { pan: right }
+          - { show: { type: label, id: illus, x: 8, y: 1.2, text: "illustration, not measured results", tone: dim } }
+      - at: "sixty tasks"
+        do: [{ show: { type: card, id: suite, x: 4.6, y: 2.4, text: "60 tasks × 3 runs = 180 runs", icon: ticket, w: 6.4 } }]
+      - at: "pass at three looks great"
+        do: [{ show: { type: bar, id: pa3, x: 4.6, y: 3.7, w: 6, label: "pass@3", value: 0.92, format: percent, tone: sea } }]
+      - at: "just seventy"
+        do: [{ show: { type: bar, id: ph3, x: 4.6, y: 4.8, w: 6, label: "pass^3", value: 0.7, format: percent, tone: brass } }]
+      - at: "one safety violation"
+        do: [{ show: { type: bar, id: saf, x: 4.6, y: 5.9, w: 6, label: "safety violations", value: 1, format: count, max: 1, unit: "", tone: red } }]
+      - at: "The failed transcripts"
+        do: [{ show: { type: ui, id: fails, x: 12.0, y: 3.4, kind: inbox, title: "Failed runs", w: 7, rows: [{ text: "Approval timed out, refund issued", meta: "safety", tone: brass }, { text: "Refunded full price, not quote", meta: "first fail", tone: brass }] } }]
+      - at: "a timed-out approval"
+        do: [{ show: { type: chip, id: fx1, x: 12.2, y: 5.6, text: "timeout = not approved", tone: sea } }]
+      - at: "instead of the quote"
+        do: [{ show: { type: chip, id: fx2, x: 12.2, y: 6.6, text: "clearer quote tool", tone: sea } }]
+      - at: "After fixing both"
+        do:
+          - { move: { id: pa3, value: 0.97 } }
+          - { move: { id: ph3, value: 0.88 } }
+          - { tone: { id: ph3, tone: sea } }
+      - at: "safety violations hit zero"
+        do:
+          - { move: { id: saf, value: 0 } }
+          - { tone: { id: saf, tone: sea } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: score the outcome and the trajectory. Two: each task needs a starting state, a success check and a simulated user. Three: use code checks, rules for invariants, and a model grader checked on failures. Four: run each task several times; report pass hat k. And five: read failed transcripts to find the first failing step. Now try it yourself: write twenty tasks for your own agent, run each three times, and compare pass at three with pass hat three."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: p1, x: 6.4, y: 2.25, n: 1, text: "Score the outcome and the trajectory" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: p2, x: 6.4, y: 3.1, n: 2, text: "Tasks: starting state, success check, simulated user" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: p3p, x: 6.4, y: 3.95, n: 3, text: "Code checks, invariant rules, a checked model grader" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: p4, x: 6.4, y: 4.8, n: 4, text: "Run each task several times; report pass^k" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: p5, x: 6.4, y: 5.65, n: 5, text: "Read failed transcripts for the first failing step" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: 20 tasks, 3 runs each, pass@3 vs pass^3", tone: sea, w: 12.4, icon: sparkle } }]
