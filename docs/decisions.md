@@ -786,6 +786,10 @@ For hands-on labs the owner asked for a different name and more than Fanout's 16
 
 DG-3 (same day, owner: "add the diagrams to the translated pages too"): the translated copies of the 40 lessons got the same diagrams, each in its file's own wording. To keep them in step later, content:validate compares the list of new diagram kinds in each translation with its English lesson. It now also parses translated flowcharts, which it had not before; three had boxes too long to draw and were showing as raw text.
 
+## 2026-12-10: Stage list fills the how-it-works panel (NV-15)
+
+The left half held one big title and a slider with empty space between. All four stages now show with a line each, so the panel never looks unloaded; the old big title is a screen-reader live line.
+
 ## 2026-12-10: No opening-line preview (NV-14)
 
 The owner asked to remove the quoted opening line and "Other questions" from the mock interview setup. The preview (VI-12) is gone, along with its VI-21 ordering test; the call itself is unchanged.
