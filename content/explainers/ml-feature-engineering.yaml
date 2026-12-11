@@ -1,0 +1,231 @@
+id: ml-feature-engineering
+title: "Feature engineering: turning raw rows into inputs a model can learn from"
+summary: "A model cannot read a table of orders the way you can. Follow a food-delivery app predicting who will order again, build time-window and recency features as of a prediction time, see a bad join fake a great score, and keep training and production computing features the same way."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/ml-feature-engineering.mdx. AUC numbers (0.803, 0.832, 0.848, 0.805, 0.935) are the
+# lesson's synthetic worked example, labelled as illustrations. Code and its output are the lesson's code task.
+# Global swaps: no city, "local days" for IST, "holidays" for festivals, "payday week" for salary week.
+scenes:
+  - chapter: "Rows are not features"
+    voice: "Open with a curious, slightly playful tone, like pointing out something people overlook. Lift the question about fourteen days."
+    say: "Your model can't read a table of orders the way you can. Picture a food-delivery app asking one question about each customer: will they order again in the next fourteen days? The raw data is just rows of who ordered, when, how much, and whether it arrived late. Turning those rows into inputs a model can learn from is feature engineering, and on tabular data it often matters more than the model you pick."
+    beats:
+      - at: "Your model"
+        do:
+          - { show: { type: node, id: m1, x: 12.4, y: 3.2, text: "model", icon: model, tone: sea } }
+          - { show: { type: lottie, id: puzz1, x: 12.4, y: 5.8, name: confused, size: 2.6 } }
+      - at: "a table of orders"
+        do:
+          - { show: { type: ui, id: orders1, x: 4.8, y: 4.2, kind: inbox, title: "orders table (example)", w: 7.4, rows: [{ text: "customer 1, amount 30, on time", meta: "10 Sep" }, { text: "customer 2, amount 80, late", meta: "20 Sep" }, { text: "customer 1, amount 20, on time", meta: "28 Sep" }, { text: "customer 3, amount 25, late", meta: "5 Oct" }] } }
+          - { show: { type: arrow, id: a_rows, from: orders1, to: m1, dashed: true, label: "?" } }
+      - at: "will they order again"
+        do: [{ show: { type: card, id: q1, x: 8, y: 1.4, text: "will they order in the next 14 days?", icon: chat, w: 9, tone: brass } }]
+      - at: "who ordered"
+        do: [{ show: { type: label, id: raw1, x: 4.8, y: 6.9, text: "who, when, how much, late or not", tone: dim } }]
+      - at: "feature engineering"
+        do: [{ tone: { id: a_rows, tone: sea } }, { tone: { id: q1, tone: sea } }]
+      - at: "often matters more"
+        do: [{ show: { type: statement, id: st1, text: "Features often *matter more*." } }]
+
+  - chapter: "One row per customer"
+    voice: "Clear and practical, like sketching on a whiteboard. Read the three feature names as a short list, then warm up for the advice about asking experts."
+    say: "A model needs one row per customer, as of one date, with columns that summarise the past. Orders in the last thirty days. Days since the last order. The share of recent orders delivered late. Where do good ideas come from? Ask the people who run the business what makes them think a customer is about to leave. Then measure every idea, because a sensible one can still add nothing."
+    beats:
+      - at: "A model needs one row"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: many2, x: 4.4, y: 1.8, text: "all of customer 1's orders", icon: layers, w: 6.6 } }
+      - at: "as of one date"
+        do: [{ become: { id: many2, into: { type: card, id: row2, x: 4.4, y: 1.8, text: "customer 1, as of 1 November", icon: user, tone: sea, w: 6.6 } } }]
+      - at: "Orders in the last thirty days"
+        do: [{ show: { type: chip, id: f_o30, x: 4.4, y: 3.4, text: "orders_30d" } }]
+      - at: "Days since the last order"
+        do: [{ show: { type: chip, id: f_rec, x: 4.4, y: 4.5, text: "days_since_last" } }]
+      - at: "delivered late"
+        do: [{ show: { type: chip, id: f_late, x: 4.4, y: 5.6, text: "late_share_30d" } }]
+      - at: "Where do good ideas come from"
+        do: [{ show: { type: lottie, id: team2, x: 11.6, y: 5.4, name: data-team, size: 2.8 } }]
+      - at: "Ask the people"
+        do: [{ show: { type: ui, id: chat2, x: 11.4, y: 2.5, kind: chat, title: "Ask the experts", w: 7.2, rows: [{ text: "What makes you think a customer will leave?", meta: "you" }, { text: "Late deliveries, usually.", meta: "delivery manager" }] } }]
+      - at: "measure every idea"
+        do: [{ show: { type: label, id: meas2, x: 4.4, y: 6.8, text: "then measure every idea", tone: brass } }]
+
+  - chapter: "The prediction time"
+    voice: "Steady and precise, like stating a rule that matters. Slow a little on 'strictly before' and on 'never less than or equal'."
+    say: "Every feature has a prediction time: the moment the model would be asked. Say midnight on the first of November. Everything before it may be used. Everything after it is the future, and the label lives there: did this customer order between the first and the fourteenth? So filter strictly before the cutoff. An order stamped exactly at midnight may have happened after the prediction, so use less than, never less than or equal."
+    beats:
+      - at: "Every feature has a prediction time"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: pt3, x: 8, y: 1.35, text: "prediction time", size: 56 } }
+      - at: "midnight on the first of November"
+        do: [{ show: { type: node, id: cut3, x: 8, y: 3.5, text: "00:00, 1 Nov", icon: check, tone: brass } }]
+      - at: "Everything before it"
+        do:
+          - { show: { type: card, id: past3, x: 2.9, y: 3.5, text: "events before", sub: "orders, ratings, tickets", tone: sea, w: 4.4 } }
+          - { show: { type: arrow, id: a_past3, from: past3, to: cut3, label: "features", tone: sea } }
+      - at: "the future"
+        do:
+          - { show: { type: card, id: fut3, x: 13.1, y: 3.5, text: "1 to 14 Nov", sub: "the label lives here", tone: brass, w: 4.4 } }
+          - { show: { type: arrow, id: a_fut3, from: cut3, to: fut3, dashed: true } }
+      - at: "the first and the fourteenth"
+        do: [{ show: { type: label, id: never3, x: 13.1, y: 4.75, text: "never inside a feature", tone: red } }]
+      - at: "strictly before the cutoff"
+        do: [{ show: { type: code, id: filt3, x: 6.6, y: 6.0, code: "past = orders[orders.ts < cutoff]  # not <=" } }]
+      - at: "stamped exactly at midnight"
+        do: [{ show: { type: icon, id: warn3, x: 13.4, y: 6.0, name: warning, label: "at the cutoff = maybe after", tone: brass, size: 1 } }]
+
+  - chapter: "Windows and recency"
+    voice: "Energetic and concrete. Contrast 'twice last week' and 'twice a month ago' clearly, then move briskly through ratios, calendar and categories."
+    say: "Now build the features. One thirty-day count can't tell twice last week from twice a month ago, so count over seven, thirty and ninety days, and add days since the last order. That gives the model a trend and timing. Ratios, like returns per order, put amounts on a comparable scale. Calendar parts add the day of week, payday week and days to the next holiday, and categories such as city tier get encoded."
+    beats:
+      - at: "Now build the features"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: fam4, x: 8, y: 1.3, text: "feature families", size: 52 } }
+      - at: "twice last week"
+        do: [{ show: { type: card, id: wk4, x: 4.6, y: 2.75, text: "twice last week", sub: "orders_30d = 2", w: 5.2 } }]
+      - at: "twice a month ago"
+        do: [{ show: { type: card, id: mo4, x: 11.4, y: 2.75, text: "twice a month ago", sub: "orders_30d = 2", w: 5.2 } }]
+      - at: "seven, thirty and ninety days"
+        do:
+          - { show: { type: chip, id: w7, x: 4.6, y: 4.2, text: "orders_7d", tone: sea } }
+          - { show: { type: chip, id: w30, x: 8, y: 4.2, text: "orders_30d", tone: sea } }
+          - { show: { type: chip, id: w90, x: 11.4, y: 4.2, text: "orders_90d", tone: sea } }
+      - at: "days since the last order"
+        do: [{ show: { type: chip, id: rec4, x: 8, y: 5.15, text: "days_since_last", tone: sea } }]
+      - at: "a trend and timing"
+        do: [{ tone: { id: wk4, tone: sea } }, { tone: { id: mo4, tone: brass } }]
+      - at: "Ratios"
+        do: [{ show: { type: card, id: rat4, x: 3.2, y: 6.5, text: "ratios", sub: "returns per order", icon: chart, w: 4.2 } }]
+      - at: "Calendar parts"
+        do: [{ show: { type: card, id: cal4, x: 8, y: 6.5, text: "calendar", sub: "payday week, holidays", w: 4.2 } }]
+      - at: "categories such as city tier"
+        do: [{ show: { type: card, id: catg4, x: 12.8, y: 6.5, text: "categories", sub: "city tier, encoded", w: 4.2 } }]
+
+  - chapter: "One function, as of a cutoff"
+    voice: "Calm, like walking through code with a colleague. A small emphasis on 'empty, not zero'."
+    say: "Here's the core as code. One function takes the orders and a cutoff. It keeps only orders strictly before the cutoff, counts orders and spend in the last thirty days, and measures days since the last order. Customer three has never ordered, so their recency stays empty, not zero, because never ordering is different from a quiet month."
+    beats:
+      - at: "Here's the core as code"
+        do:
+          - { pan: left }
+          - { show: { type: code, id: fn5, x: 6.2, y: 4.1, code: "def features_as_of(orders, cutoff):\n    past = orders[orders.ts < cutoff]\n    start = cutoff - pd.Timedelta(days=30)\n    g = past[past.ts >= start].groupby(\"customer\")\n    f = pd.DataFrame({\"orders_30d\": g.size(),\n                      \"spend_30d\": g.amount.sum()})\n    f = f.reindex(CUSTOMERS).fillna(0)\n    last = past.groupby(\"customer\").ts.max()\n    f[\"days_since_last\"] = (cutoff - last).dt.days\n    return f", output: "   orders_30d  spend_30d  days_since_last\n1         2.0      500.0              3.0\n2         1.0      800.0             11.0\n3         0.0        0.0              NaN" } }
+      - at: "strictly before the cutoff"
+        do: [{ show: { type: label, id: lt5, x: 13.4, y: 1.6, text: "ts < cutoff", tone: sea } }]
+      - at: "counts orders and spend"
+        do: [{ show: { type: chip, id: c5, x: 13.4, y: 2.6, text: "orders_30d, spend_30d" } }]
+      - at: "days since the last order"
+        do: [{ show: { type: chip, id: r5, x: 13.4, y: 3.6, text: "days_since_last" } }]
+      - at: "Customer three has never ordered"
+        do: [{ show: { type: card, id: c35, x: 13.4, y: 5.0, text: "customer 3", sub: "never ordered: NaN", tone: brass, w: 4 } }]
+      - at: "empty, not zero"
+        do: [{ show: { type: label, id: nz5, x: 13.4, y: 6.2, text: "empty, not zero", tone: brass } }]
+      - at: "different from a quiet month"
+        do: [{ tone: { id: c35, tone: sea } }, { tone: { id: nz5, tone: sea } }]
+
+  - chapter: "Do they help?"
+    voice: "Like reading out test results: measured, a little suspense before each number. Say 'A U C' as letters. Thoughtful on the last two sentences."
+    say: "Do they help? Here's a synthetic example, so treat the numbers as illustrations. Tested on later months, thirty-day orders alone score an A U C of zero point eight zero. Adding seven and ninety day counts lifts it to zero point eight three, and all the honest features reach zero point eight five. But the late-delivery share, a real cause in this data, adds almost nothing on its own, which is why every sensible idea still has to earn its place in a test."
+    beats:
+      - at: "Do they help"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: auc6, x: 7, y: 1.3, text: "test AUC, later months", size: 52 } }
+          - { show: { type: lottie, id: ana6, x: 13.9, y: 4.6, name: analyst, size: 2.8 } }
+      - at: "a synthetic example"
+        do: [{ show: { type: label, id: syn6, x: 7, y: 2.1, text: "synthetic data: illustration only", tone: dim } }]
+      - at: "thirty-day orders alone"
+        do: [{ show: { type: bar, id: b30, x: 6.6, y: 3.1, w: 9, label: "orders_30d only", value: 0.803, tone: dim } }]
+      - at: "seven and ninety day counts"
+        do: [{ show: { type: bar, id: bwin, x: 6.6, y: 4.2, w: 9, label: "+ 7 and 90 day counts", value: 0.832, tone: sea } }]
+      - at: "all the honest features"
+        do: [{ show: { type: bar, id: ball, x: 6.6, y: 5.3, w: 9, label: "all honest features", value: 0.848, tone: sea } }]
+      - at: "the late-delivery share"
+        do: [{ show: { type: bar, id: blate, x: 6.6, y: 6.4, w: 9, label: "+ late-delivery share", value: 0.805, tone: brass } }]
+      - at: "adds almost nothing"
+        do: [{ show: { type: label, id: lit6, x: 13.9, y: 6.9, text: "real cause, little gain", tone: brass } }]
+
+  - chapter: "The leak"
+    voice: "A short cautionary tale: a touch of suspense through the bad join, then firm and clear on the advice. Weight on 'next seven days'."
+    say: "Now add one more column, from a bad join. A weekly table keyed by the week's last day was joined as if keyed by its first, so last seven days quietly became next seven days. The score jumps to zero point nine three. Remove the newest columns one at a time to find which one carries it, and always validate on a later period, because a random split mixes the future into training. A jump that big is a leak until proven otherwise."
+    beats:
+      - at: "Now add one more column"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: res7, x: 13.6, y: 5.6, name: research, size: 2.8 } }
+          - { show: { type: chip, id: leaky7, x: 4.6, y: 1.5, text: "leaky_orders_7d", tone: brass } }
+      - at: "A weekly table"
+        do: [{ show: { type: card, id: wk7, x: 4.6, y: 2.85, text: "weekly table", sub: "keyed by the week's last day", icon: database, w: 6.4 } }]
+      - at: "as if keyed by its first"
+        do: [{ show: { type: card, id: l7, x: 11.6, y: 2.85, text: "last 7 days", tone: sea, w: 4.6 } }]
+      - at: "next seven days"
+        do: [{ become: { id: l7, into: { type: card, id: n7, x: 11.6, y: 2.85, text: "next 7 days", tone: red, w: 4.6 } } }]
+      - at: "The score jumps"
+        do:
+          - { show: { type: bar, id: hon7, x: 6.0, y: 4.45, w: 8.4, label: "all honest features", value: 0.848, tone: sea } }
+          - { show: { type: bar, id: lk7, x: 6.0, y: 5.55, w: 8.4, label: "+ the leaky join", value: 0.935, tone: red } }
+      - at: "Remove the newest columns"
+        do: [{ show: { type: label, id: rm7, x: 6.0, y: 6.6, text: "remove newest columns, one at a time", tone: brass } }]
+      - at: "validate on a later period"
+        do:
+          - { hide: rm7 }
+          - { show: { type: label, id: val7, x: 6.0, y: 6.6, text: "test on later months, not a random split", tone: sea } }
+      - at: "A jump that big"
+        do: [{ show: { type: statement, id: st7, text: "Too good? Suspect a *leak*." } }]
+
+  - chapter: "Same in training and production"
+    voice: "Confident and practical. A small dip on 'quietly worse', then steady through the fix."
+    say: "Last trap: training-serving skew. If training counts days in UTC and production counts local days, or defines an active customer differently, the model doesn't crash; it just gets quietly worse. So write the feature function once and call it from both places: many past cutoffs build the training rows, and a cutoff of now builds the live features. At scale, an open-source feature store such as Feast does this for you."
+    beats:
+      - at: "Last trap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: sk8, x: 8, y: 1.3, text: "training-serving skew", size: 52 } }
+      - at: "counts days in UTC"
+        do: [{ show: { type: card, id: tr8, x: 4.4, y: 2.75, text: "training", sub: "UTC days", w: 5 } }]
+      - at: "production counts local days"
+        do: [{ show: { type: card, id: pr8, x: 11.6, y: 2.75, text: "production", sub: "local days", tone: brass, w: 5 } }]
+      - at: "quietly worse"
+        do: [{ show: { type: icon, id: warn8, x: 8, y: 2.75, name: warning, tone: red, size: 0.9 } }]
+      - at: "write the feature function once"
+        do:
+          - { hide: warn8 }
+          - { tone: { id: tr8, tone: dim } }
+          - { tone: { id: pr8, tone: dim } }
+          - { show: { type: node, id: fn8, x: 8, y: 4.4, text: "features_as_of", icon: code, tone: sea } }
+      - at: "many past cutoffs"
+        do:
+          - { show: { type: chip, id: trn8, x: 4.0, y: 6.3, text: "training rows" } }
+          - { show: { type: arrow, id: a_trn8, from: fn8, to: trn8, label: "past cutoffs" } }
+      - at: "a cutoff of now"
+        do:
+          - { show: { type: chip, id: liv8, x: 12.0, y: 6.3, text: "live features", tone: sea } }
+          - { show: { type: arrow, id: a_liv8, from: fn8, to: liv8, label: "cutoff = now", tone: sea } }
+      - at: "feature store such as Feast"
+        do: [{ show: { type: chip, id: feast8, x: 8, y: 7.0, text: "feature store: Feast", sub: "open source", tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: features summarise the past, as of a prediction time. Two: count over several windows, and add recency. Three: use only events strictly before the cutoff, and validate on a later period. Four: treat a score that looks too good as a leak until proven otherwise. And five: compute features with one shared function in training and production. Now try it yourself: build features as of a date, then add a future order and check that nothing changes."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Features summarise the past, as of a prediction time" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Count over 7, 30 and 90 days, and add recency" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Only events before the cutoff; test on later months" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "A score that looks too good is a leak until proven not" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "One feature function for training and production" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: add a future order and check no feature changes", tone: sea, w: 12.4, icon: sparkle } }]
