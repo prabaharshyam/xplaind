@@ -16,6 +16,15 @@ case "$VERCEL_GIT_COMMIT_REF" in
     exit 0
     ;;
 esac
+# - Owner request 11 Dec 2026: a content batch PR (280 commits of explainer scripts) built a full preview per push,
+#   about 100 paid builds a day. A preview is only built when code changed since this branch's last deployment;
+#   content, video, docs and scripts are checked free by GitHub Actions and show on the site once main builds.
+#   If the earlier commit is unknown or missing from Vercel's shallow clone, git diff fails and we build (safe side).
+if [ -n "$VERCEL_GIT_PREVIOUS_SHA" ] && git diff --quiet "$VERCEL_GIT_PREVIOUS_SHA" HEAD -- . \
+  ':(exclude)content' ':(exclude)video' ':(exclude)docs' ':(exclude)scripts' ':(exclude)*.md' 2>/dev/null; then
+  echo "Skipped: only content, video, docs or scripts changed since $VERCEL_GIT_PREVIOUS_SHA (main builds on merge)."
+  exit 0
+fi
 if [ -n "$VERCEL_GIT_PULL_REQUEST_ID" ]; then
   echo "Preview for pull request #$VERCEL_GIT_PULL_REQUEST_ID: building."
   exit 1
