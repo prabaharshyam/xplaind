@@ -1,0 +1,258 @@
+id: linux-shell-ssh
+title: "The server stopped answering: Linux, the shell and SSH"
+summary: "Your AI app runs on a Linux server you reach only through a text shell. Follow one evening outage: connect with SSH keys through a jump host, read the logs, find what filled the disk, avoid the deleted-log trap, read memory correctly and write a script that fails safely."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/B3/linux-shell-ssh.mdx. The running example is the lesson's worked example (a full disk of debug
+# logs), with the place removed. Its numbers (50 GB disk, 38 GB of logs: 17 GB old files, 21 GB live file, 66% then 24%,
+# restarts every 30 seconds, 13:38 UTC) are the lesson's illustration. The memory numbers (7.7 GB total, 0.1 GB available,
+# eight 0.8 GB workers, a 1.3 GB API) come from the lesson's exercise. Error counts in the pipe output are illustrative.
+scenes:
+  - chapter: "The 7 pm call"
+    voice: "Open with quiet urgency, like an on-call phone ringing in the evening. Pause after 'a client calls.' Then calm and reassuring from 'You don't need to be a Linux expert.'"
+    say: "Seven in the evening, a client calls. Their AI assistant has stopped answering. It runs on a cloud Linux server: no desktop, no mouse, no file explorer, just a text shell over S S H. You don't need to be a Linux expert to fix it. Most outage mistakes aren't missing commands; they're misread output."
+    beats:
+      - at: "Seven in the evening"
+        do: [{ show: { type: title, id: call1, x: 8, y: 1.35, text: "7 pm, a phone call", size: 56 } }]
+      - at: "a client calls"
+        do:
+          - { show: { type: lottie, id: cust1, x: 2.4, y: 6.0, name: customer, size: 2.6 } }
+          - { show: { type: ui, id: chat1, x: 5.2, y: 3.5, kind: chat, title: "Delivery assistant", w: 7.2, rows: [{ text: "Where is my delivery?", meta: "you" }, { text: "...", meta: "no reply", tone: red }] } }
+      - at: "Linux server"
+        do: [{ show: { type: node, id: srv1, x: 12.4, y: 2.7, text: "Linux server", icon: layers } }]
+      - at: "no desktop"
+        do: [{ show: { type: card, id: gui1, x: 12.4, y: 4.5, text: "desktop, mouse, file explorer", w: 5.6 } }]
+      - at: "just a text shell"
+        do:
+          - { strike: gui1 }
+          - { tone: { id: gui1, tone: dim } }
+          - { show: { type: code, id: sh1, x: 12.4, y: 6.2, code: "deploy@assistant-01:~$ _" } }
+      - at: "You don't need to be"
+        do: [{ tone: { id: srv1, tone: sea } }]
+      - at: "Most outage mistakes"
+        do: [{ show: { type: statement, id: st1, text: "It's *misread output*." } }]
+
+  - chapter: "Getting in with keys"
+    voice: "Clear and steady, like drawing on a whiteboard. Slow down on 'never leaves your machine'."
+    say: "First, get in, and use keys, not passwords. S S H keygen makes a key pair on your laptop. S S H copy I D puts the public half on the server. The private half never leaves your machine, so there's no password to guess. This server sits behind a bastion, the only door in. S S H dash capital J hops through it, safer than agent forwarding, which lets the bastion use your keys."
+    beats:
+      - at: "First, get in"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: lap2, x: 2.6, y: 2.4, text: "your laptop", icon: user } }
+          - { show: { type: node, id: app2, x: 13.4, y: 2.4, text: "app server", icon: layers } }
+      - at: "S S H keygen"
+        do: [{ show: { type: code, id: kg2, x: 3.8, y: 6.0, code: "$ ssh-keygen -t ed25519", output: "id_ed25519      private\nid_ed25519.pub  public" } }]
+      - at: "a key pair"
+        do:
+          - { show: { type: chip, id: priv2, x: 1.8, y: 4.1, text: "private key", tone: brass } }
+          - { show: { type: chip, id: pub2, x: 4.5, y: 4.1, text: "public key" } }
+      - at: "the public half on the server"
+        do: [{ become: { id: pub2, into: { type: chip, id: pubs2, x: 13.4, y: 4.1, text: "public key", tone: sea } } }]
+      - at: "never leaves your machine"
+        do: [{ tone: { id: priv2, tone: sea } }]
+      - at: "no password to guess"
+        do: [{ show: { type: label, id: nopw2, x: 8, y: 4.1, text: "no password to guess", tone: sea } }]
+      - at: "behind a bastion"
+        do:
+          - { hide: nopw2 }
+          - { show: { type: node, id: bas2, x: 8, y: 2.4, text: "bastion", icon: globe, tone: brass } }
+          - { show: { type: arrow, id: a1_2, from: lap2, to: bas2 } }
+          - { show: { type: arrow, id: a2_2, from: bas2, to: app2 } }
+      - at: "S S H dash capital J"
+        do:
+          - { show: { type: code, id: j2, x: 11.2, y: 5.2, code: "$ ssh -J bastion deploy@assistant-01" } }
+          - { tone: { id: a1_2, tone: sea } }
+          - { tone: { id: a2_2, tone: sea } }
+      - at: "safer than agent forwarding"
+        do: [{ show: { type: chip, id: fw2, x: 11.2, y: 6.7, text: "agent forwarding (ssh -A)", tone: brass } }]
+      - at: "lets the bastion use your keys"
+        do: [{ strike: fw2 }, { tone: { id: fw2, tone: red } }]
+
+  - chapter: "Read before you touch"
+    voice: "Practical and calm, like a senior engineer thinking aloud. A small lift on 'no space left on device'."
+    say: "You're in. Before touching anything, run date: cloud servers often log in U T C, so you search the right hours. Then system C T L status: the service is up, but restarting every thirty seconds. Journal C T L shows its own log, and the reason: no space left on device. So the next place to look is the disk."
+    beats:
+      - at: "You're in"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: dev3, x: 2.6, y: 5.8, name: developer, size: 2.8 } }
+      - at: "run date"
+        do: [{ show: { type: code, id: date3, x: 4.2, y: 2.2, code: "$ date", output: "Fri Dec  4 13:38:02 UTC 2026" } }]
+      - at: "search the right hours"
+        do: [{ show: { type: label, id: utc3, x: 4.2, y: 3.95, text: "server clock: UTC", tone: brass } }]
+      - at: "system C T L status"
+        do: [{ show: { type: code, id: st3, x: 11.4, y: 2.2, code: "$ systemctl status ai-assistant", output: "active, restarting every 30 s" } }]
+      - at: "restarting every thirty seconds"
+        do: [{ tone: { id: st3, tone: brass } }]
+      - at: "Journal C T L"
+        do: [{ show: { type: code, id: jr3, x: 10.6, y: 5.2, code: "$ journalctl -u ai-assistant | tail", output: "OSError: [Errno 28]\nNo space left on device" } }]
+      - at: "the next place to look"
+        do: [{ show: { type: label, id: next3, x: 10.6, y: 7.1, text: "next: check the disk", tone: red } }]
+
+  - chapter: "What filled the disk"
+    voice: "Like a detective laying out evidence. Give each number a moment, especially 'thirty eight gigabytes'."
+    say: "D F dash H shows how full each disk is: fifty gigabytes, all used. D U dash S H shows which folders use the space. Here, the log folder holds thirty eight gigabytes. Fourteen old files make about seventeen, and the live log, still open, is twenty one. Debug logging was left on after a test, and nothing rotates the logs."
+    beats:
+      - at: "D F dash H"
+        do:
+          - { pan: down }
+          - { show: { type: code, id: df4, x: 3.9, y: 2.3, code: "$ df -h /", output: "Size  Used  Use%\n 50G   50G  100%" } }
+          - { show: { type: label, id: ill4, x: 11.4, y: 1.3, text: "example numbers", tone: dim } }
+      - at: "fifty gigabytes"
+        do: [{ show: { type: bar, id: disk4, x: 11.4, y: 2.4, w: 7, label: "root disk, used", value: 1, format: count, max: 50, unit: "GB", tone: red } }]
+      - at: "D U dash S H"
+        do: [{ show: { type: code, id: du4, x: 4.6, y: 5.3, code: "$ sudo du -sh /var/* | sort -h", output: "38G  /var/log" } }]
+      - at: "thirty eight gigabytes"
+        do: [{ show: { type: bar, id: logs4, x: 11.4, y: 3.7, w: 7, label: "the service's log folder", value: 0.76, format: count, max: 50, unit: "GB", tone: brass } }]
+      - at: "Fourteen old files"
+        do: [{ show: { type: bar, id: old4, x: 11.4, y: 4.8, w: 7, label: "app.log.1 to app.log.14", value: 0.34, format: count, max: 50, unit: "GB", tone: dim } }]
+      - at: "the live log"
+        do: [{ show: { type: bar, id: live4, x: 11.4, y: 5.9, w: 7, label: "live app.log, still open", value: 0.42, format: count, max: 50, unit: "GB", tone: brass } }]
+      - at: "Debug logging was left on"
+        do: [{ show: { type: chip, id: dbg4, x: 2.6, y: 7.0, text: "debug logging on", tone: red } }]
+      - at: "nothing rotates the logs"
+        do: [{ show: { type: chip, id: rot4, x: 6.4, y: 7.0, text: "no log rotation", tone: red } }]
+
+  - chapter: "The deleted-log trap"
+    voice: "A friendly warning: lean in on 'Now the trap.' Then confident and satisfied on the last sentence."
+    say: "Now the trap. The obvious move is to delete the live log, but that only removes the file's name. While the service holds it open, the space isn't freed, and L S O F plus L one shows the deleted file still held. So empty it in place instead, with truncate. Delete the old files, truncate the live one, and the disk drops from full to twenty four percent."
+    beats:
+      - at: "Now the trap"
+        do:
+          - { pan: left }
+          - { show: { type: icon, id: warn5, x: 8, y: 1.6, name: warning, tone: brass, size: 0.9 } }
+          - { show: { type: bar, id: disk5, x: 11.6, y: 3.4, w: 6.4, label: "root disk, used", value: 1, format: percent, tone: red } }
+      - at: "delete the live log"
+        do: [{ show: { type: card, id: rm5, x: 4.4, y: 3.4, text: "sudo rm app.log", icon: code, w: 5.4 } }]
+      - at: "only removes the file's name"
+        do: [{ strike: rm5 }, { tone: { id: rm5, tone: red } }]
+      - at: "the space isn't freed"
+        do: [{ show: { type: label, id: full5, x: 11.6, y: 4.5, text: "still 100%", tone: red } }]
+      - at: "L S O F plus L one"
+        do: [{ show: { type: code, id: lsof5, x: 4.6, y: 5.6, code: "$ sudo lsof +L1", output: "app.log (deleted), still open" } }]
+      - at: "empty it in place"
+        do: [{ become: { id: rm5, into: { type: card, id: tr5, x: 4.4, y: 3.4, text: "sudo truncate -s 0 app.log", icon: code, tone: sea, w: 5.4 } } }]
+      - at: "Delete the old files"
+        do:
+          - { hide: full5 }
+          - { move: { id: disk5, value: 0.66 } }
+          - { tone: { id: disk5, tone: brass } }
+      - at: "truncate the live one"
+        do:
+          - { move: { id: disk5, value: 0.24 } }
+          - { tone: { id: disk5, tone: sea } }
+      - at: "twenty four percent"
+        do: [{ show: { type: icon, id: ok5, x: 11.6, y: 5.6, name: check, tone: sea, size: 1, label: "service stays up" } }]
+
+  - chapter: "Is memory really full?"
+    voice: "Thoughtful, like solving a puzzle. A small pause before 'Now run free dash H'. Land 'What matters is available' slowly and with weight."
+    say: "Memory has a trap too. Another server's A P I keeps dying, and the kernel log shows the out-of-memory killer. It kills the biggest single process, so eight batch workers starve the server, but the one point three gigabyte A P I gets killed. Now run free dash H. Used near the total is normal: Linux lends spare memory to the disk cache. What matters is available, and here it's nearly zero."
+    beats:
+      - at: "Memory has a trap too"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: conf6, x: 2.4, y: 2.7, name: confused, size: 2.8 } }
+      - at: "the kernel log"
+        do: [{ show: { type: card, id: oom6, x: 10.4, y: 1.7, text: "Out of memory: Killed process", sub: "sudo journalctl -k", tone: red, w: 7 } }]
+      - at: "the biggest single process"
+        do: [{ show: { type: chip, id: api6, x: 3.8, y: 6.0, text: "API", sub: "1.3 GB", tone: sea } }]
+      - at: "eight batch workers"
+        do:
+          - { show: { type: chip, id: w1, x: 6.6, y: 5.3, text: "worker", sub: "0.8 GB", tone: brass } }
+          - { show: { type: chip, id: w2, x: 8.6, y: 5.3, text: "worker", sub: "0.8 GB", tone: brass } }
+          - { show: { type: chip, id: w3, x: 10.6, y: 5.3, text: "worker", sub: "0.8 GB", tone: brass } }
+          - { show: { type: chip, id: w4, x: 12.6, y: 5.3, text: "worker", sub: "0.8 GB", tone: brass } }
+          - { show: { type: chip, id: w5, x: 6.6, y: 6.7, text: "worker", sub: "0.8 GB", tone: brass } }
+          - { show: { type: chip, id: w6, x: 8.6, y: 6.7, text: "worker", sub: "0.8 GB", tone: brass } }
+          - { show: { type: chip, id: w7, x: 10.6, y: 6.7, text: "worker", sub: "0.8 GB", tone: brass } }
+          - { show: { type: chip, id: w8, x: 12.6, y: 6.7, text: "worker", sub: "0.8 GB", tone: brass } }
+      - at: "gets killed"
+        do: [{ strike: api6 }, { tone: { id: api6, tone: red } }]
+      - at: "run free dash H"
+        do: [{ show: { type: bar, id: used6, x: 10.4, y: 3.0, w: 7, label: "used: 7.5 of 7.7 GB", value: 0.97, format: percent, tone: dim } }]
+      - at: "is normal"
+        do: [{ tone: { id: used6, tone: sea } }]
+      - at: "Linux lends spare memory"
+        do: [{ show: { type: bar, id: avail6, x: 10.4, y: 4.0, w: 7, label: "available: 0.1 GB", value: 0.013, format: percent, tone: red } }]
+      - at: "What matters is available"
+        do: [{ show: { type: statement, id: st6, text: "Read *available*, not used." } }]
+
+  - chapter: "Pipes: count the errors"
+    voice: "Upbeat, like showing a neat trick. Even rhythm through the five tools, then a knowing tone on the last sentence."
+    say: "Back to logs. To see the most common errors, join small tools with pipes. Grep keeps the error lines. Cut drops the date and time. Sort groups identical messages, unique dash C counts them, and sort again puts the biggest first. Skip the cut, and timestamps make every line unique, so every count comes out as one."
+    beats:
+      - at: "Back to logs"
+        do:
+          - { pan: down }
+          - { show: { type: card, id: line7, x: 8, y: 1.6, text: "2026-12-04 19:08:03 ERROR Timeout calling embeddings API", icon: doc, w: 11.6 } }
+      - at: "join small tools with pipes"
+        do: [{ show: { type: label, id: pipe7, x: 8, y: 2.65, text: "a | b sends a's output into b", tone: dim } }]
+      - at: "Grep keeps"
+        do: [{ show: { type: chip, id: g7, x: 2.0, y: 3.6, text: "grep ERROR", tone: sea } }]
+      - at: "Cut drops"
+        do:
+          - { show: { type: chip, id: c7, x: 5.0, y: 3.6, text: "cut -f3-", tone: sea } }
+          - { become: { id: line7, into: { type: card, id: msg7, x: 8, y: 1.6, text: "ERROR Timeout calling embeddings API", icon: doc, w: 11.6 } } }
+      - at: "Sort groups"
+        do: [{ show: { type: chip, id: s7, x: 7.6, y: 3.6, text: "sort", tone: sea } }]
+      - at: "unique dash C"
+        do: [{ show: { type: chip, id: u7, x: 10.0, y: 3.6, text: "uniq -c", tone: sea } }]
+      - at: "biggest first"
+        do:
+          - { show: { type: chip, id: r7, x: 12.8, y: 3.6, text: "sort -rn", tone: sea } }
+          - { show: { type: code, id: cmd7, x: 7.4, y: 5.6, code: "$ grep ERROR app.log | cut -d' ' -f3- \\\n    | sort | uniq -c | sort -rn | head", output: "  41 ERROR Timeout calling embeddings API\n   9 ERROR Rate limit from model API" } }
+          - { show: { type: label, id: ex7, x: 14.3, y: 5.0, text: "example counts", tone: dim } }
+      - at: "Skip the cut"
+        do: [{ strike: c7 }, { tone: { id: c7, tone: red } }]
+      - at: "every count comes out as one"
+        do: [{ show: { type: label, id: one7, x: 7.4, y: 7.2, text: "without cut: every count is 1", tone: red } }]
+
+  - chapter: "Scripts that fail safely"
+    voice: "Confident and practical, like passing on a hard-won lesson. A small pause after 'But it has gaps.'"
+    say: "Last, scripts. Start every one with set dash E U O pipefail: it stops at a failed command, an unset variable, or a failed step in a pipe. But it has gaps. A failure before and-and or or-or slips through, so here the backup fails, and the delete still runs. Check vital steps yourself, and exit the moment one fails."
+    beats:
+      - at: "Last, scripts"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: robo8, x: 13.6, y: 5.6, name: robot, size: 2.8 } }
+      - at: "Start every one"
+        do: [{ show: { type: code, id: sh8, x: 4.0, y: 1.9, code: "#!/usr/bin/env bash\nset -euo pipefail" } }]
+      - at: "a failed command"
+        do: [{ show: { type: chip, id: e8, x: 9.0, y: 1.5, text: "-e", sub: "failed cmd", tone: sea } }]
+      - at: "an unset variable"
+        do: [{ show: { type: chip, id: uu8, x: 11.4, y: 1.5, text: "-u", sub: "unset var", tone: sea } }]
+      - at: "a failed step in a pipe"
+        do: [{ show: { type: chip, id: p8, x: 13.9, y: 1.5, text: "pipefail", sub: "failed step", tone: sea } }]
+      - at: "But it has gaps"
+        do: [{ show: { type: icon, id: warn8, x: 9.2, y: 3.6, name: warning, tone: brass, size: 0.9 } }]
+      - at: "slips through"
+        do: [{ show: { type: code, id: gap8, x: 4.6, y: 4.6, code: "backup_db && echo \"backup done\"\nrm -rf /data/old-index", output: "backup_db failed: no exit\nrm still runs" } }]
+      - at: "the delete still runs"
+        do: [{ tone: { id: gap8, tone: red } }]
+      - at: "Check vital steps yourself"
+        do: [{ show: { type: card, id: fix8, x: 6.0, y: 6.85, text: "backup_db || { echo \"backup failed\" >&2; exit 1; }", icon: check, tone: sea, w: 10.4 } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: connect with S S H keys; the private key stays on your laptop. Two: read before you touch, from the date to the logs. Three: D F says how full, D U says what fills it, and live logs get emptied, not deleted. Four: for memory, read available, not used. And five: pipes join small tools, and vital script steps need their own checks. Now try it yourself: hold a big file open, delete it, and watch D F refuse to drop."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "SSH keys: the private key stays on your laptop" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Read before you touch: date, status, then logs" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "df: how full; du: what fills it; truncate live logs" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Memory: read available, not used" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Pipes join tools; check vital script steps yourself" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: hold a big file open, delete it, watch df", tone: sea, w: 12.4, icon: sparkle } }]
