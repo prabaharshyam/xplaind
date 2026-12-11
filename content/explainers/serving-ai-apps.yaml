@@ -1,0 +1,271 @@
+id: serving-ai-apps
+title: "Why your AI app crawls every evening: serving it properly"
+summary: "An AI app that works on your laptop can fall over at the evening rush. Follow a homework-help assistant as it gets workers, layered timeouts, streaming that survives proxies, a cap that sheds extra load with a fast 429, cheap health checks and a graceful shutdown."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/serving-ai-apps.mdx. The before numbers (about 12 s to first text, about a third of requests
+# timing out) are the lesson's illustrative case. Timeout values (10 s SDK, 1 retry, 25 s deadline, 30 s balancer),
+# 40 slots x 4 workers x 2 containers = 320, and 30 s / 40 s grace periods are the lesson's example values.
+scenes:
+  - chapter: "The evening rush"
+    voice: "Open like telling a short story about a bad night: vivid, a little wry. Pause after 'Picture this.' Land the last sentence with quiet confidence."
+    say: "Picture this. Your homework-help assistant works perfectly on your laptop. Then the evening rush arrives. Students wait about twelve seconds before any text appears. About a third of requests hit the load balancer's thirty second limit, and one upload freezes the server for everyone. The model is fine; how you serve it is the problem, so let's fix it."
+    beats:
+      - at: "Picture this"
+        do: [{ show: { type: title, id: rush, x: 8, y: 1.35, text: "the evening rush", size: 56 } }]
+      - at: "works perfectly on your laptop"
+        do:
+          - { show: { type: ui, id: chat1, x: 4.6, y: 3.5, kind: chat, title: "Homework help", w: 7.2, rows: [{ text: "Why do leaves change colour in autumn?", meta: "you" }] } }
+          - { show: { type: label, id: local1, x: 12, y: 2.6, text: "on localhost: fast", tone: sea } }
+      - at: "the evening rush arrives"
+        do:
+          - { tone: { id: local1, tone: dim } }
+          - { show: { type: lottie, id: conf1, x: 2.6, y: 6.1, name: confused, size: 2.6 } }
+      - at: "about twelve seconds"
+        do: [{ show: { type: bar, id: wait1, x: 12, y: 3.7, w: 6, label: "wait for first text (illustration)", value: 0.4, format: count, max: 30, unit: "s", tone: brass } }]
+      - at: "About a third of requests"
+        do: [{ show: { type: bar, id: tout1, x: 12, y: 5.0, w: 6, label: "requests timing out (illustration)", value: 0.33, format: percent, tone: red } }]
+      - at: "freezes the server"
+        do: [{ show: { type: chip, id: froze1, x: 12, y: 6.4, text: "notes upload: server frozen", tone: red } }]
+      - at: "how you serve it"
+        do: [{ show: { type: statement, id: st1, text: "The model is fine. *Serving* isn't." } }]
+
+  - chapter: "What serving means"
+    voice: "Clear and steady, like sketching an architecture on a whiteboard. A little weight on 'not your CPU'."
+    say: "Serving means running your app so real users can rely on it. In Python, that's usually FastAPI on Uvicorn, with several worker processes. A load balancer in front spreads the traffic. AI requests are different: they're slow, often two to thirty seconds, and the bottleneck is the provider's rate limit, not your CPU."
+    beats:
+      - at: "Serving means"
+        do:
+          - { pan: right }
+          - { show: { type: icon, id: users2, x: 3.6, y: 1.9, name: user, label: "students", size: 1 } }
+      - at: "rely on it"
+        do: [{ show: { type: label, id: rely2, x: 8, y: 1.3, text: "starts, restarts, handles many at once", tone: dim } }]
+      - at: "FastAPI on Uvicorn"
+        do: [{ show: { type: card, id: box1, x: 9.0, y: 3.0, text: "container 1", sub: "FastAPI on Uvicorn", icon: layers, w: 4.2 } }]
+      - at: "several worker processes"
+        do:
+          - { show: { type: card, id: box2, x: 9.0, y: 5.6, text: "container 2", sub: "same app", icon: layers, w: 4.2 } }
+          - { show: { type: label, id: wk2, x: 9.0, y: 4.3, text: "4 workers each", tone: brass } }
+      - at: "A load balancer"
+        do:
+          - { show: { type: node, id: lb2, x: 3.6, y: 4.3, text: "load balancer", icon: globe } }
+          - { show: { type: arrow, id: a_in2, from: users2, to: lb2 } }
+      - at: "spreads the traffic"
+        do:
+          - { show: { type: arrow, id: a_b1, from: lb2, to: box1 } }
+          - { show: { type: arrow, id: a_b2, from: lb2, to: box2 } }
+      - at: "they're slow"
+        do:
+          - { show: { type: node, id: mdl2, x: 13.8, y: 4.3, text: "model API", icon: model, tone: sea } }
+          - { show: { type: arrow, id: a_m1, from: box1, to: mdl2 } }
+          - { show: { type: arrow, id: a_m2, from: box2, to: mdl2 } }
+      - at: "two to thirty seconds"
+        do: [{ show: { type: chip, id: slow2, x: 13.8, y: 2.3, text: "2 to 30 s", tone: brass } }]
+      - at: "the provider's rate limit"
+        do: [{ show: { type: label, id: quota2, x: 8, y: 7.0, text: "bottleneck: provider rate limit, not CPU", tone: brass } }]
+      - at: "not your CPU"
+        do: [{ tone: { id: mdl2, tone: brass } }]
+
+  - chapter: "One loop, many requests"
+    voice: "Explain like a patient mentor. Slow down on 'freezes every request in that worker'. Brisk through the three fixes."
+    say: "Inside each worker, async endpoints share one event loop. While a request awaits the model, the loop serves others, so one process holds hundreds of waiting requests. But one blocking call, like a sync database client or PDF parsing, freezes every request in that worker. Use an async client, a plain def endpoint that runs in a thread, or a background queue that returns a job id at once."
+    beats:
+      - at: "Inside each worker"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: loop3, x: 4.4, y: 3.4, text: "event loop", icon: play, tone: sea } }
+      - at: "awaits the model"
+        do:
+          - { show: { type: chip, id: q31, x: 2.4, y: 5.4, text: "awaiting model", tone: sea } }
+          - { show: { type: chip, id: q32, x: 6.4, y: 5.4, text: "awaiting model", tone: sea } }
+      - at: "hundreds of waiting requests"
+        do: [{ show: { type: label, id: many3, x: 4.4, y: 6.5, text: "one process, hundreds waiting", tone: sea } }]
+      - at: "one blocking call"
+        do:
+          - { show: { type: chip, id: blk3, x: 4.4, y: 1.5, text: "sync DB call, PDF parsing", tone: red } }
+          - { show: { type: arrow, id: a_blk3, from: blk3, to: loop3, tone: red } }
+      - at: "freezes every request"
+        do: [{ tone: { id: loop3, tone: red } }, { tone: { id: q31, tone: red } }, { tone: { id: q32, tone: red } }, { hide: many3 }, { show: { type: label, id: froze3, x: 4.4, y: 6.5, text: "every request in the worker stalls", tone: red } }]
+      - at: "use an async client"
+        do: [{ show: { type: card, id: fx1, x: 11.8, y: 2.0, text: "async client", sub: "for every network call", icon: code, w: 5.6, tone: sea } }]
+      - at: "a plain def endpoint"
+        do: [{ show: { type: card, id: fx2, x: 11.8, y: 3.7, text: "plain def endpoint", sub: "FastAPI runs it in a thread", icon: code, w: 5.6, tone: sea } }]
+      - at: "a background queue"
+        do: [{ show: { type: card, id: fx3, x: 11.8, y: 5.4, text: "background queue", sub: "heavy work, like OCR", icon: layers, w: 5.6, tone: sea } }]
+      - at: "returns a job id"
+        do:
+          - { show: { type: chip, id: job3, x: 11.8, y: 6.8, text: "job_id: index-notes-42", tone: brass } }
+          - { tone: { id: loop3, tone: sea } }
+          - { tone: { id: q31, tone: sea } }
+          - { tone: { id: q32, tone: sea } }
+          - { hide: froze3 }
+          - { show: { type: label, id: free3, x: 4.4, y: 6.5, text: "the loop keeps serving", tone: sea } }
+
+  - chapter: "Timeouts in layers"
+    voice: "Like pointing out a hidden trap to a friend: lean in on 'a trap'. Then calm and orderly through the three layers."
+    say: "Every wait needs a limit, inner shorter than outer. Here's a trap in the Anthropic Python SDK: its timeout isn't a total deadline. It applies per attempt, per chunk, and retries twice by default, so thirty seconds can stretch past ninety. Instead, layer it: ten seconds per attempt with one retry, your own twenty five second deadline around the whole call, and the load balancer's thirty seconds outside, so users see your message, not a blank error."
+    beats:
+      - at: "Every wait needs a limit"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: lay4, x: 8, y: 1.35, text: "timeouts in layers", size: 52 } }
+          - { show: { type: lottie, id: bot4, x: 2.4, y: 4.6, name: robot, size: 2.8 } }
+      - at: "Here's a trap"
+        do: [{ show: { type: card, id: trap4, x: 9.6, y: 3.0, text: "timeout=30 means 30 s total?", icon: warning, tone: brass, w: 7 } }]
+      - at: "isn't a total deadline"
+        do: [{ strike: trap4 }, { tone: { id: trap4, tone: red } }]
+      - at: "per attempt"
+        do: [{ become: { id: trap4, into: { type: card, id: real4, x: 9.6, y: 3.0, text: "per attempt, per chunk", icon: warning, tone: brass, w: 7 } } }]
+      - at: "retries twice by default"
+        do: [{ show: { type: chip, id: rt4, x: 9.6, y: 4.4, text: "+ 2 retries", tone: brass } }]
+      - at: "past ninety"
+        do: [{ show: { type: label, id: p904, x: 9.6, y: 5.3, text: "can run well past 90 s", tone: red } }]
+      - at: "ten seconds per attempt"
+        do:
+          - { hide: [real4, rt4, p904] }
+          - { show: { type: bar, id: sdk4, x: 9.6, y: 2.8, w: 8, label: "SDK timeout, per attempt, 1 retry", value: 0.25, format: count, max: 40, unit: "s", tone: sea } }
+      - at: "twenty five second deadline"
+        do: [{ show: { type: bar, id: dl4, x: 9.6, y: 4.0, w: 8, label: "your deadline, retries included", value: 0.625, format: count, max: 40, unit: "s", tone: sea } }]
+      - at: "the load balancer's thirty seconds"
+        do: [{ show: { type: bar, id: lb4, x: 9.6, y: 5.2, w: 8, label: "load balancer", value: 0.75, format: count, max: 40, unit: "s", tone: brass } }]
+      - at: "see your message"
+        do: [{ show: { type: card, id: msg4, x: 9.6, y: 6.6, text: "This is taking longer than usual.", sub: "your message, at 25 s", icon: chat, tone: sea, w: 7.4 } }]
+
+  - chapter: "Stream the answer"
+    voice: "Upbeat, like a live demo that works. A small smile on 'feel shorter'."
+    say: "Now that twelve second wait. Stream the answer as server-sent events: the response stays open and each piece goes out as a data line. Streaming doesn't make the model faster; it makes waiting feel shorter, because the first words arrive in a second or two. In FastAPI zero point one three five or later, set the response class to EventSourceResponse and yield each piece."
+    beats:
+      - at: "Now that twelve second wait"
+        do:
+          - { pan: left }
+          - { show: { type: bar, id: wait5, x: 4.4, y: 1.6, w: 6.4, label: "wait for first text (illustration)", value: 0.4, format: count, max: 30, unit: "s", tone: brass } }
+      - at: "server-sent events"
+        do: [{ show: { type: ui, id: chat5, x: 4.4, y: 4.3, kind: chat, title: "Homework help", w: 7, rows: [{ text: "Why do leaves change colour in autumn?", meta: "you" }, { text: "Leaves stop making chlorophyll, so...", meta: "streaming" }] } }]
+      - at: "a data line"
+        do: [{ show: { type: label, id: data5, x: 4.4, y: 6.8, text: "data: {\"text\": \"Leaves stop\"}", tone: sea } }]
+      - at: "feel shorter"
+        do: [{ move: { id: wait5, value: 0.05 } }, { tone: { id: wait5, tone: sea } }]
+      - at: "In FastAPI"
+        do: [{ show: { type: code, id: code5, x: 11.7, y: 3.9, code: "@app.post(\"/answer\",\n  response_class=EventSourceResponse)\nasync def answer(q: Question):\n    async for t in model_text(q.text):\n        yield {\"text\": t}\n    yield {\"done\": True}", output: "data: {\"text\": \"Leaves stop\"}\ndata: {\"done\": true}" } }]
+      - at: "yield each piece"
+        do: [{ tone: { id: chat5, tone: sea } }]
+
+  - chapter: "What breaks a stream"
+    voice: "A friendly warning from someone who learnt it the hard way. Slow and firm on the final sentence."
+    say: "Two production surprises. If the model fails halfway, the two hundred has already gone, so send an error event, show the partial text as interrupted, and log it. A stream that flows on localhost can arrive all at once in production, because a proxy buffers it. Nginx buffers by default, so turn buffering off for that route, and always test streaming through the real path."
+    beats:
+      - at: "Two production surprises"
+        do:
+          - { pan: left }
+          - { show: { type: icon, id: warn6, x: 8, y: 1.5, name: warning, tone: brass, size: 0.9 } }
+      - at: "fails halfway"
+        do: [{ show: { type: card, id: half6, x: 4.2, y: 3.2, text: "200 sent, half an answer", sub: "the status can't change now", tone: brass, w: 5.8 } }]
+      - at: "send an error event"
+        do:
+          - { tone: { id: half6, tone: sea } }
+          - { show: { type: label, id: err6, x: 4.2, y: 4.6, text: "error event: answer interrupted", tone: sea } }
+      - at: "and log it"
+        do: [{ show: { type: label, id: log6, x: 4.2, y: 5.3, text: "status dashboards miss it", tone: dim } }]
+      - at: "flows on localhost"
+        do:
+          - { show: { type: node, id: app6, x: 11.6, y: 2.0, text: "your app", icon: code } }
+          - { show: { type: node, id: br6, x: 11.6, y: 6.7, text: "browser", icon: user } }
+          - { show: { type: arrow, id: a_dir6, from: app6, to: br6, label: "localhost: word by word", tone: sea } }
+      - at: "a proxy buffers it"
+        do:
+          - { hide: a_dir6 }
+          - { show: { type: node, id: px6, x: 11.6, y: 4.4, text: "nginx proxy", icon: layers, tone: brass } }
+          - { show: { type: arrow, id: a_p1, from: app6, to: px6 } }
+          - { show: { type: arrow, id: a_p2, from: px6, to: br6, label: "all at once", tone: red } }
+      - at: "turn buffering off"
+        do:
+          - { hide: a_p2 }
+          - { show: { type: arrow, id: a_p3, from: px6, to: br6, label: "proxy_buffering off", tone: sea } }
+          - { tone: { id: px6, tone: sea } }
+      - at: "always test streaming"
+        do: [{ show: { type: statement, id: st6, text: "Test through the *real* path." } }]
+
+  - chapter: "Shed extra load"
+    voice: "Practical and confident, like an engineer at a design review. Give the multiplication a counting rhythm."
+    say: "At the evening peak, cap model calls, say forty per worker, and wait at most a second for a free slot. Past that, reply at once with a four twenty nine and Retry-After. Take the slot before the response starts: once the two hundred has gone, a four twenty nine is impossible. And caps multiply: forty slots, four workers and two containers make three hundred and twenty calls, which must fit the provider's quota."
+    beats:
+      - at: "At the evening peak"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: dash7, x: 13.2, y: 3.4, name: dashboard, size: 2.8 } }
+      - at: "cap model calls"
+        do: [{ show: { type: bar, id: slots7, x: 5.2, y: 1.8, w: 7.4, label: "model slots in use, this worker", value: 0.75, format: count, max: 40, unit: "slots", tone: sea } }]
+      - at: "wait at most a second"
+        do:
+          - { move: { id: slots7, value: 1 } }
+          - { tone: { id: slots7, tone: brass } }
+          - { show: { type: chip, id: wait7, x: 5.2, y: 3.0, text: "request 41: wait up to 1 s", tone: brass } }
+      - at: "a four twenty nine"
+        do: [{ show: { type: card, id: busy7, x: 5.2, y: 4.4, text: "429: busy, retrying in 5 s", sub: "Retry-After: 5", icon: chat, w: 6.4 } }]
+      - at: "Take the slot before"
+        do: [{ show: { type: label, id: before7, x: 5.2, y: 5.55, text: "take the slot before the 200 goes", tone: brass } }]
+      - at: "is impossible"
+        do: [{ tone: { id: before7, tone: red } }, { tone: { id: busy7, tone: sea } }]
+      - at: "caps multiply"
+        do:
+          - { show: { type: chip, id: m40, x: 2.0, y: 6.7, text: "40 slots" } }
+          - { show: { type: chip, id: m4, x: 4.9, y: 6.7, text: "x 4 workers" } }
+      - at: "two containers"
+        do: [{ show: { type: chip, id: m2, x: 8.2, y: 6.7, text: "x 2 containers" } }]
+      - at: "three hundred and twenty"
+        do: [{ show: { type: chip, id: m320, x: 11.8, y: 6.7, text: "= 320 calls at once", tone: sea } }]
+      - at: "the provider's quota"
+        do: [{ tone: { id: m320, tone: brass } }, { show: { type: label, id: quota7, x: 11.8, y: 5.85, text: "fits the quota?", tone: brass } }]
+
+  - chapter: "Health and deploys"
+    voice: "Calm and reassuring, like a checklist before launch. A little weight on 'Neither calls the model'."
+    say: "Keep health checks cheap. Slash health says the process is alive; slash ready says this instance can take traffic. Neither calls the model, or a slow provider marks every instance unhealthy at once. On a deploy, graceful shutdown lets streams finish: give the server thirty seconds and the platform forty, so the platform never kills it before the last stream ends."
+    beats:
+      - at: "Keep health checks cheap"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: launch8, x: 2.4, y: 6.0, name: launch, size: 2.6 } }
+      - at: "Slash health"
+        do: [{ show: { type: card, id: hl8, x: 4.4, y: 2.0, text: "/health", sub: "the process is alive", icon: check, tone: sea, w: 5.4 } }]
+      - at: "slash ready"
+        do: [{ show: { type: card, id: rd8, x: 4.4, y: 3.7, text: "/ready", sub: "this instance can take traffic", icon: check, tone: sea, w: 5.4 } }]
+      - at: "Neither calls the model"
+        do:
+          - { show: { type: node, id: mdl8, x: 11.6, y: 1.9, text: "model API", icon: model, tone: dim } }
+          - { show: { type: chip, id: call8, x: 11.6, y: 3.4, text: "health check calls the model", tone: brass } }
+      - at: "a slow provider"
+        do: [{ strike: call8 }, { tone: { id: call8, tone: red } }]
+      - at: "every instance unhealthy"
+        do: [{ show: { type: label, id: all8, x: 11.6, y: 4.2, text: "slow provider = all instances restarted", tone: red } }]
+      - at: "graceful shutdown"
+        do: [{ show: { type: label, id: sig8, x: 10.2, y: 4.85, text: "deploy: stop new requests, finish streams", tone: sea } }]
+      - at: "thirty seconds"
+        do: [{ show: { type: bar, id: srv8, x: 10.2, y: 5.95, w: 7, label: "server grace period", value: 0.75, format: count, max: 40, unit: "s", tone: sea } }]
+      - at: "the platform forty"
+        do: [{ show: { type: bar, id: plt8, x: 10.2, y: 7.0, w: 7, label: "platform grace period", value: 1, format: count, max: 40, unit: "s", tone: sea } }]
+      - at: "the last stream ends"
+        do: [{ show: { type: icon, id: ok8, x: 14.7, y: 6.45, name: check, tone: sea, size: 0.9 } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: remove blocking calls, then run several workers. Two: one deadline around each model call, retries inside. Three: stream the answer, and test through the real proxy. Four: cap model calls and shed load with a fast four twenty nine. And five: cheap health checks, and let streams finish on shutdown. Now try it yourself: set a cap of two, send three requests, and watch the third get refused fast."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Remove blocking calls, then run several workers" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "One deadline per model call, retries inside" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Stream answers; test through the real proxy" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Cap model calls; shed extra load with a fast 429" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Cheap health checks; let streams finish on shutdown" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a cap of 2, three requests, one fast 429", tone: sea, w: 12.4, icon: sparkle } }]
