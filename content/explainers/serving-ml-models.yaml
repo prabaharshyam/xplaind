@@ -1,0 +1,295 @@
+id: serving-ml-models
+title: "Your model works in a notebook. Now serve it: batch, real time, shadow and canary"
+summary: "A model in a notebook decides nothing. Follow one lender's loan default model served two ways, as a nightly batch job and a live API, with one shared feature function, two-tier input checks, a logged version number, and a safe shadow-then-canary rollout."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/serving-ml-models.mdx. The lender and its figures (80 ms p95, 300 ms caller limit, 20% canary,
+# about 3,000 applications a day) are the lesson's illustrative example. Sample sizes (about 4,200 and 22,700 per group)
+# and the "500 of 500" and "slept, then crashed" results are from the lesson. bucket() outputs (7, 76) are real.
+scenes:
+  - chapter: "The gap"
+    voice: "Open like pointing out an awkward truth to a friend: warm, a little wry. Pause briefly after 'looks great in a notebook.'"
+    say: "Your loan default model looks great in a notebook. Yet it hasn't made a single decision. Serving brings a model's predictions to where decisions are made, and it's where many machine learning projects stall. Let's follow one lender that serves the same model two ways: nightly in batch, and live through an API."
+    beats:
+      - at: "Your loan default"
+        do:
+          - { show: { type: card, id: nb, x: 5.4, y: 2.6, text: "loan_default.ipynb", sub: "back-test: looks great", icon: code, tone: sea, w: 5.4 } }
+          - { show: { type: lottie, id: dev, x: 2.6, y: 5.6, name: developer, size: 3 } }
+      - at: "a single decision"
+        do: [{ show: { type: label, id: zero, x: 5.4, y: 4.0, text: "decisions made: 0", tone: brass } }]
+      - at: "Serving brings"
+        do:
+          - { show: { type: node, id: mdl, x: 11.6, y: 2.6, text: "served model", icon: model } }
+          - { show: { type: arrow, id: a_nb, from: nb, to: mdl, label: "serving" } }
+      - at: "where decisions are made"
+        do:
+          - { show: { type: card, id: dec, x: 11.6, y: 5.0, text: "where decisions are made", icon: check, tone: sea, w: 5.2 } }
+          - { show: { type: arrow, id: a_dec, from: mdl, to: dec } }
+      - at: "projects stall"
+        do: [{ show: { type: label, id: stall, x: 9.4, y: 6.7, text: "where many ML projects stall", tone: red } }]
+      - at: "the same model two ways"
+        do: [{ show: { type: statement, id: st1, text: "One model, *two* ways." } }]
+
+  - chapter: "Batch or real time"
+    voice: "Clear and steady, like drawing on a whiteboard. Give 'Pattern one' and 'Pattern two' a small lift. Land 'whenever the business can wait' with weight."
+    say: "Pattern one is batch inference. Every night, a job scores all active loans into a table for the collections team's ranked list. Pattern two is real-time inference: an API that scores one application within milliseconds, while the applicant waits. Real time adds a service, a fallback and on-call duty. So choose batch whenever the business can wait: it's simpler, cheaper and easier to monitor."
+    beats:
+      - at: "Pattern one"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: bt, x: 4.2, y: 1.4, text: "batch", size: 52 } }
+      - at: "Every night"
+        do: [{ show: { type: node, id: job, x: 4.2, y: 2.9, text: "nightly job", icon: play } }]
+      - at: "scores all active loans"
+        do: [{ show: { type: chip, id: all, x: 4.2, y: 4.35, text: "score all active loans" } }]
+      - at: "into a table"
+        do: [{ show: { type: card, id: tbl, x: 4.2, y: 5.5, text: "loan_id, score, version, time", icon: database, w: 6.4 } }]
+      - at: "ranked list"
+        do: [{ show: { type: label, id: rank, x: 4.2, y: 6.7, text: "collections team's ranked list", tone: sea } }]
+      - at: "Pattern two"
+        do: [{ show: { type: title, id: rt, x: 11.4, y: 1.4, text: "real time", size: 52 } }]
+      - at: "an API that scores"
+        do:
+          - { show: { type: node, id: api, x: 10.8, y: 2.9, text: "scoring API", icon: model } }
+          - { show: { type: chip, id: one, x: 10.8, y: 4.35, text: "one application" } }
+      - at: "within milliseconds"
+        do: [{ show: { type: label, id: ms, x: 10.8, y: 5.3, text: "milliseconds, per request", tone: brass } }]
+      - at: "the applicant waits"
+        do: [{ show: { type: lottie, id: cust, x: 14.3, y: 4.0, name: customer, size: 2.4 } }]
+      - at: "Real time adds"
+        do:
+          - { show: { type: chip, id: c_svc, x: 8.9, y: 6.6, text: "a service", tone: brass } }
+          - { show: { type: chip, id: c_fb, x: 11.4, y: 6.6, text: "a fallback", tone: brass } }
+          - { show: { type: chip, id: c_on, x: 14.0, y: 6.6, text: "on-call duty", tone: brass } }
+      - at: "So choose batch whenever"
+        do: [{ tone: { id: bt, tone: sea } }, { tone: { id: tbl, tone: sea } }]
+      - at: "simpler, cheaper"
+        do: [{ show: { type: statement, id: st2, text: "If it can wait, *batch*." } }]
+
+  - chapter: "The silent bug"
+    voice: "Lean in like sharing a war story. Slow and flat on 'Nothing crashes'. Then brighter and confident from 'The fix is'."
+    say: "Either way, watch for training-serving skew. Someone rewrites the feature code in the service, and one detail differs: gross income instead of net. Nothing crashes; the model just returns confident, wrong scores. The fix is one feature function, make features, imported by training, the batch job and the API. Then a consistency test scores one sample both ways, and every single score must match."
+    beats:
+      - at: "Either way, watch"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: sk, x: 8, y: 1.4, text: "training-serving skew", size: 52 } }
+      - at: "rewrites the feature code"
+        do:
+          - { show: { type: card, id: trn, x: 3.8, y: 3.0, text: "training: net income", icon: code, w: 5.2 } }
+          - { show: { type: card, id: svc, x: 12.2, y: 3.0, text: "service: gross income", icon: code, tone: brass, w: 5.2 } }
+      - at: "gross income instead of net"
+        do: [{ show: { type: lottie, id: conf, x: 8, y: 5.3, name: confused, size: 2.8 } }]
+      - at: "Nothing crashes"
+        do: [{ show: { type: label, id: noerr, x: 12.2, y: 4.25, text: "no error", tone: dim } }]
+      - at: "confident, wrong scores"
+        do:
+          - { show: { type: label, id: wrong, x: 12.2, y: 4.9, text: "confident, wrong scores", tone: red } }
+          - { tone: { id: svc, tone: red } }
+      - at: "one feature function"
+        do:
+          - { hide: [trn, noerr, wrong, conf] }
+          - { become: { id: svc, into: { type: card, id: mf, x: 8, y: 3.0, text: "make_features()", sub: "one function, shared", icon: code, tone: sea, w: 5.2 } } }
+      - at: "imported by training"
+        do:
+          - { show: { type: node, id: n_tr, x: 3.4, y: 5.1, text: "training" } }
+          - { show: { type: arrow, id: a_tr, from: mf, to: n_tr } }
+      - at: "the batch job"
+        do:
+          - { show: { type: node, id: n_bj, x: 8, y: 5.1, text: "batch job" } }
+          - { show: { type: arrow, id: a_bj, from: mf, to: n_bj } }
+      - at: "and the API"
+        do:
+          - { show: { type: node, id: n_api, x: 12.6, y: 5.1, text: "API" } }
+          - { show: { type: arrow, id: a_api, from: mf, to: n_api } }
+      - at: "consistency test"
+        do: [{ show: { type: label, id: cons, x: 8, y: 6.75, text: "consistency test: score a sample both ways", tone: brass } }]
+      - at: "every single score must match"
+        do:
+          - { hide: cons }
+          - { show: { type: label, id: cons2, x: 8, y: 6.75, text: "500 of 500 scores match", tone: sea } }
+
+  - chapter: "Check inputs in two tiers"
+    voice: "Practical and even, like a careful reviewer. A firm 'reject them'; a warmer, kinder tone on 'Don't turn that applicant away.'"
+    say: "Next, check inputs in two tiers. Tier one is impossible values, like a negative income or a missing field: reject them with a clear error, before the model sees them. Tier two is unusual but possible, like an income far above anything in training. Don't turn that applicant away. Score it, flag it and route it to manual review, since the score there is only a guess."
+    beats:
+      - at: "Next, check inputs"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: tw, x: 8, y: 1.4, text: "two tiers", size: 52 } }
+      - at: "Tier one"
+        do: [{ show: { type: card, id: t1, x: 4.2, y: 2.9, text: "tier 1: impossible", icon: warning, w: 5.6 } }]
+      - at: "a negative income"
+        do: [{ show: { type: chip, id: neg, x: 4.2, y: 4.25, text: "income: negative" } }]
+      - at: "a missing field"
+        do: [{ show: { type: chip, id: miss, x: 4.2, y: 5.25, text: "a field: missing" } }]
+      - at: "reject them"
+        do:
+          - { tone: { id: t1, tone: red } }
+          - { show: { type: label, id: e422, x: 4.2, y: 6.5, text: "422 error: the model never runs", tone: red } }
+      - at: "Tier two"
+        do: [{ show: { type: card, id: t2, x: 11.8, y: 2.9, text: "tier 2: unusual", icon: chart, tone: brass, w: 5.6 } }]
+      - at: "an income far above"
+        do: [{ show: { type: chip, id: big, x: 11.8, y: 4.25, text: "income: far above training", tone: brass } }]
+      - at: "turn that applicant away"
+        do: [{ show: { type: label, id: notaway, x: 11.8, y: 5.2, text: "don't reject a real applicant", tone: dim } }]
+      - at: "Score it, flag it"
+        do:
+          - { hide: notaway }
+          - { show: { type: card, id: rv, x: 11.8, y: 5.6, text: "manual review", sub: "scored and flagged", icon: user, tone: sea, w: 4.8 } }
+      - at: "only a guess"
+        do: [{ show: { type: label, id: guess, x: 11.8, y: 6.9, text: "outside training, the score is a guess", tone: dim } }]
+
+  - chapter: "Load once, log the version"
+    voice: "Calm and precise, like a senior engineer's code review. A small, knowing beat on 'doesn't say which model decided'."
+    say: "At start-up, the service loads the model once, not per request, since loading takes seconds and memory. It resolves the champion alias to a version number and logs it with every score, because champion in a log doesn't say which model decided. And plan a fallback: in the example, the service answers in under eighty milliseconds, and the caller waits at most three hundred, then routes to manual review."
+    beats:
+      - at: "At start-up"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: boot, x: 3.8, y: 2.2, text: "service start-up", icon: play } }
+      - at: "loads the model once"
+        do: [{ show: { type: chip, id: once, x: 3.8, y: 3.65, text: "load once, not per request", tone: sea } }]
+      - at: "seconds and memory"
+        do: [{ show: { type: icon, id: mem, x: 10.4, y: 3.2, name: layers, label: "seconds and memory to load", tone: brass, size: 1.2 } }]
+      - at: "the champion alias"
+        do: [{ show: { type: chip, id: al, x: 2.2, y: 5.0, text: "champion" } }]
+      - at: "to a version number"
+        do:
+          - { show: { type: chip, id: v6, x: 5.6, y: 5.0, text: "version 6", tone: sea } }
+          - { show: { type: arrow, id: a_v6, from: al, to: v6 } }
+      - at: "logs it with"
+        do:
+          - { hide: mem }
+          - show:
+              type: ui
+              id: log
+              x: 11.6
+              y: 2.9
+              w: 7.8
+              kind: inbox
+              title: "Prediction log (illustrative)"
+              rows: [{ text: "APP-00002 · score 0.12 · auto", meta: "v6" }, { text: "APP-00003 · score 0.41 · review", meta: "v6" }]
+      - at: "champion in a log"
+        do:
+          - { strike: al }
+          - { tone: { id: al, tone: dim } }
+          - { show: { type: label, id: lognum, x: 3.9, y: 6.35, text: "log the number, not the alias", tone: sea } }
+      - at: "plan a fallback"
+        do: [{ show: { type: lottie, id: bot, x: 14.4, y: 6.0, name: robot, size: 2.2 } }]
+      - at: "under eighty milliseconds"
+        do: [{ show: { type: bar, id: p95, x: 10.2, y: 5.5, w: 5.4, label: "p95 latency (example)", value: 0.2667, format: count, max: 300, unit: "ms", tone: sea } }]
+      - at: "at most three hundred"
+        do: [{ show: { type: label, id: fb, x: 10.2, y: 6.6, text: "past 300 ms: manual review", tone: brass } }]
+
+  - chapter: "Shadow mode"
+    voice: "A little suspense, like testing something risky safely. Slow on 'only its log sees the result'; relieved and light on the last sentence."
+    say: "Version seven is ready, with new bank-statement features. Don't switch it on yet. Run it in shadow mode: it scores every real application, but only its log sees the result. It runs after the reply, inside error handling, so it can never slow or break a live decision. In a test, a shadow model that slept and then crashed left every reply fast and successful."
+    beats:
+      - at: "Version seven is ready"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: rocket, x: 2.4, y: 5.6, name: launch, size: 2.8 } }
+          - { show: { type: card, id: app, x: 3.6, y: 2.4, text: "loan application", icon: doc, w: 4.6 } }
+      - at: "bank-statement features"
+        do: [{ show: { type: node, id: v7, x: 8.6, y: 5.1, text: "version 7", tone: dim } }]
+      - at: "Don't switch it on"
+        do:
+          - { show: { type: node, id: v6s, x: 8.6, y: 2.4, text: "version 6, live", tone: sea } }
+          - { show: { type: arrow, id: a_live, from: app, to: v6s } }
+      - at: "Run it in shadow mode"
+        do:
+          - { show: { type: label, id: shd, x: 8.6, y: 6.5, text: "shadow", tone: brass } }
+          - { show: { type: arrow, id: a_shd, from: app, to: v7, dashed: true } }
+      - at: "only its log sees"
+        do:
+          - { show: { type: icon, id: lg, x: 13.2, y: 5.1, name: doc, label: "log only", size: 1 } }
+          - { show: { type: arrow, id: a_lg, from: v7, to: lg } }
+      - at: "after the reply"
+        do:
+          - { show: { type: card, id: rep, x: 13.2, y: 2.4, text: "reply", sub: "score, version, route", tone: sea, w: 4.2 } }
+          - { show: { type: arrow, id: a_rep, from: v6s, to: rep } }
+      - at: "inside error handling"
+        do: [{ hide: shd }, { show: { type: label, id: tryx, x: 8.6, y: 6.5, text: "after the reply, inside try/except", tone: brass } }]
+      - at: "slept and then crashed"
+        do:
+          - { tone: { id: v7, tone: red } }
+          - { hide: tryx }
+          - { show: { type: label, id: crash, x: 8.6, y: 6.5, text: "test: sleep, then raise an error", tone: red } }
+      - at: "every reply fast and successful"
+        do:
+          - { show: { type: label, id: ok, x: 13.2, y: 3.75, text: "every reply: a fast 200", tone: sea } }
+          - { tone: { id: lg, tone: brass } }
+
+  - chapter: "The canary"
+    voice: "Practical and upbeat, like a live demo. Emphasise 'stable' and 'always'."
+    say: "Next comes a canary: a small, stable share of applicants get real decisions from version seven. Hash each applicant's id into a hundred buckets, and send buckets below the canary percent to the new model. Never pick at random per request: the same person must always meet the same model. Twenty percent of about three thousand applications a day gives version seven around six hundred."
+    beats:
+      - at: "Next comes a canary"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: can, x: 4.6, y: 1.4, text: "canary", size: 56 } }
+          - { show: { type: lottie, id: ana, x: 1.8, y: 6.0, name: analyst, size: 2.2 } }
+      - at: "a small, stable share"
+        do: [{ show: { type: bar, id: share, x: 4.6, y: 2.9, w: 6, label: "decided by version 7", value: 0.2, format: percent, tone: brass } }]
+      - at: "Hash each applicant's id"
+        do: [{ show: { type: code, id: cd, x: 11.6, y: 3.3, code: "import hashlib\n\ndef bucket(applicant_id):\n    h = hashlib.sha256(applicant_id.encode())\n    return int(h.hexdigest()[:8], 16) % 100\n\nbucket(\"APP-00002\"), bucket(\"APP-00003\")", output: "(7, 76)" } }]
+      - at: "below the canary percent"
+        do: [{ show: { type: label, id: rule, x: 11.6, y: 6.0, text: "7 < 20: version 7 · 76: version 6", tone: brass } }]
+      - at: "Never pick at random"
+        do:
+          - { show: { type: chip, id: rnd, x: 5.4, y: 4.2, text: "random() per request", tone: red } }
+          - { strike: rnd }
+      - at: "always meet the same model"
+        do: [{ show: { type: label, id: same, x: 5.4, y: 5.1, text: "same id, same model", tone: sea } }]
+      - at: "around six hundred"
+        do: [{ show: { type: label, id: n600, x: 5.6, y: 6.6, text: "about 600 of 3,000 a day", tone: dim } }]
+
+  - chapter: "Reading the canary"
+    voice: "Thoughtful and honest, like advice from someone who has been burned before. Slow down on the two big numbers."
+    say: "Defaults take months, so judge a canary on what you see now: approvals, reviews, scores, errors and latency. Work out the sample size first. Telling a sixty percent approval rate from fifty seven needs about four thousand two hundred applications per group. Early missed payments need about twenty two thousand seven hundred approved loans per group. If they hold, move the champion alias to version seven, and keep version six one alias move away."
+    beats:
+      - at: "Defaults take months"
+        do:
+          - { pan: right }
+          - { show: { type: chip, id: late, x: 8, y: 1.4, text: "defaults: months later", tone: dim } }
+      - at: "what you see now"
+        do:
+          - { show: { type: chip, id: s_ap, x: 2.4, y: 2.6, text: "approval rate", tone: sea } }
+          - { show: { type: chip, id: s_rv, x: 5.9, y: 2.6, text: "review rate", tone: sea } }
+          - { show: { type: chip, id: s_sc, x: 9.2, y: 2.6, text: "scores", tone: sea } }
+          - { show: { type: chip, id: s_er, x: 12.9, y: 2.6, text: "errors, latency", tone: sea } }
+      - at: "Work out the sample size"
+        do: [{ show: { type: label, id: pw, x: 8, y: 3.65, text: "5% significance, 80% power", tone: dim } }]
+      - at: "sixty percent approval rate"
+        do: [{ show: { type: bar, id: b_ap, x: 8, y: 4.6, w: 9, label: "approval 60% vs 57%", value: 0.168, format: count, max: 25000, unit: "per group", tone: sea } }]
+      - at: "Early missed payments"
+        do: [{ show: { type: bar, id: b_dl, x: 8, y: 5.6, w: 9, label: "early delinquency 4.0% vs 3.5%", value: 0.908, format: count, max: 25000, unit: "per group", tone: brass } }]
+      - at: "move the champion alias"
+        do: [{ show: { type: chip, id: ch7, x: 5.4, y: 6.8, text: "champion → version 7", tone: sea } }]
+      - at: "keep version six"
+        do: [{ show: { type: chip, id: pv6, x: 10.8, y: 6.8, text: "previous → version 6", tone: dim } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: batch when the business can wait; an API when it can't. Two: one feature function for training, batch and the API. Three: reject impossible inputs; score and flag unusual ones. Four: load once, and log the version number with every score. And five: shadow first, then a hash-based canary. Now try it yourself: send a thousand fake ids through a ten percent canary, and check that each id stays in one group."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Batch when the business can wait; an API when it can't" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "One feature function for training, batch and API" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Reject impossible inputs; score and flag unusual ones" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Load once; log the version number with every score" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Shadow after the reply, then a hash-based canary" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a 10% canary over 1,000 ids, each id stays put", tone: sea, w: 12.4, icon: sparkle } }]
