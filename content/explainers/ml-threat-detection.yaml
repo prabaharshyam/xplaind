@@ -1,0 +1,286 @@
+id: ml-threat-detection
+title: "Why a 99% accurate detector still cries wolf: machine learning for threat detection"
+summary: "Machine learning finds suspicious logins, phishing and malware by learning normal behaviour or labelled examples. Follow a login detector from features to an Isolation Forest, see why rare attacks make most alerts false, and tune a threshold a security team can live with."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/ml-threat-detection.mdx. The login features [3, 6800, 1, 6] and the predict output
+# [1 1 -1 -1] are the lesson's scikit-learn example. The million-logins base-rate sum is the lesson's labelled
+# illustration. The 5 / 40 / 300 alerts-a-day run (2, 5, 5 of 6 caught; precision 0.057, 0.018, 0.002) is the
+# lesson's made-up-data sketch. The lesson's Pune, Delhi and IST details are swapped for neutral ones.
+scenes:
+  - chapter: "The 3 a.m. login"
+    voice: "Open like the start of a short thriller: low, a little tense. Pause after 'Three a.m.' Lift into curiosity on 'Here's how that works'."
+    say: "Three a.m. Someone signs in to a finance analyst's account from another country, on a new device, after six failed passwords. No rule covers this exact case, yet a machine learning model flags it in seconds. Here's how that works, and why the same model can bury a security team in false alarms."
+    beats:
+      - at: "Three a.m."
+        do: [{ show: { type: title, id: t3am, x: 8, y: 1.35, text: "3 a.m.", size: 64 } }]
+      - at: "Someone signs in"
+        do:
+          - show:
+              type: ui
+              id: log1
+              x: 5.2
+              y: 4.1
+              w: 8.6
+              kind: inbox
+              title: "Sign-in log · finance analyst"
+              rows:
+                - { text: "Mon 10:04 · office network · usual laptop", meta: "normal" }
+                - { text: "Tue 09:58 · office network · usual laptop", meta: "normal" }
+                - { text: "Wed 03:00 · another country · new device", meta: "6 failed tries", tone: red }
+      - at: "after six failed passwords"
+        do: [{ show: { type: icon, id: warn1, x: 13.2, y: 2.4, name: warning, tone: red, size: 0.9 } }]
+      - at: "No rule covers"
+        do:
+          - { show: { type: chip, id: norule, x: 13.2, y: 3.8, text: "rule for this case", tone: dim } }
+          - { strike: norule }
+      - at: "a machine learning model"
+        do:
+          - { show: { type: node, id: ml1, x: 13.2, y: 5.3, text: "ML model", icon: model, tone: sea } }
+          - { show: { type: arrow, id: a_log, from: log1, to: ml1 } }
+      - at: "flags it in seconds"
+        do:
+          - { tone: { id: warn1, tone: sea } }
+          - { show: { type: label, id: flag1, x: 13.2, y: 6.6, text: "flagged", tone: red } }
+      - at: "bury a security team"
+        do: [{ show: { type: label, id: flood1, x: 5.2, y: 6.9, text: "the catch: a flood of false alarms", tone: brass } }]
+
+  - chapter: "Two ways to learn"
+    voice: "Clear and friendly, like drawing two columns on a whiteboard. A small lift on 'nobody has seen before'."
+    say: "Machine learning finds threats in two ways. Anomaly detection learns what normal looks like and flags what's different. It needs no labelled attacks, so it can catch ones nobody has seen before. Supervised classifiers learn from labelled examples, like emails marked phishing or genuine. They're precise on familiar attacks, and weaker on new ones. Keep rules too: they catch known attacks cheaply and clearly."
+    beats:
+      - at: "Machine learning finds threats"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: two, x: 8, y: 1.3, text: "two ways to learn", size: 52 } }
+      - at: "Anomaly detection learns"
+        do: [{ show: { type: card, id: anom, x: 4.2, y: 2.9, text: "anomaly detection", sub: "learns normal, flags different", icon: chart, w: 6.2 } }]
+      - at: "needs no labelled attacks"
+        do: [{ show: { type: label, id: nolab, x: 4.2, y: 4.1, text: "no labels needed", tone: sea } }]
+      - at: "nobody has seen before"
+        do: [{ show: { type: lottie, id: res2, x: 3.8, y: 5.6, name: research, size: 2.6 } }]
+      - at: "Supervised classifiers"
+        do: [{ show: { type: card, id: clf, x: 11.8, y: 2.9, text: "supervised classifier", sub: "learns from labelled examples", icon: mail, w: 6.2 } }]
+      - at: "phishing or genuine"
+        do:
+          - show:
+              type: ui
+              id: mail2
+              x: 11.8
+              y: 5.2
+              w: 6.6
+              kind: inbox
+              title: "Labelled email"
+              rows:
+                - { text: "Account locked, verify now", meta: "phishing", tone: red }
+                - { text: "Team lunch moved to Friday", meta: "genuine", tone: sea }
+                - { text: "Invoice overdue, open file", meta: "phishing", tone: red }
+      - at: "precise on familiar attacks"
+        do: [{ tone: { id: clf, tone: sea } }]
+      - at: "weaker on new ones"
+        do: [{ tone: { id: clf, tone: brass } }]
+      - at: "Keep rules too"
+        do: [{ show: { type: chip, id: rules2, x: 8, y: 7.0, text: "keep rules for known attacks", tone: brass } }]
+
+  - chapter: "Features"
+    voice: "Practical and hands-on, like showing a colleague a spreadsheet. Slow slightly through the four login features."
+    say: "A model can't read a log line, so you turn each event into features, numbers an analyst would check: the hour, the distance from the user's usual city, whether the device is new, and failed tries before success. Build them per user, because a travelling salesperson and a back-office clerk have different normals. Keep each one explainable, so an alert can say why it fired."
+    beats:
+      - at: "A model can't read"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: line3, x: 8, y: 1.8, text: "Wed 03:00 · another country · new device · 6 fails", icon: doc, w: 10 } }
+      - at: "turn each event into features"
+        do: [{ become: { id: line3, into: { type: numbers, id: feat3, x: 8, y: 1.8, values: [3, 6800, 1, 6] } } }]
+      - at: "the hour"
+        do: [{ show: { type: chip, id: f_hour, x: 2.4, y: 3.3, text: "hour: 3" } }]
+      - at: "usual city"
+        do: [{ show: { type: chip, id: f_km, x: 6.2, y: 3.3, text: "km from usual: 6,800" } }]
+      - at: "the device is new"
+        do: [{ show: { type: chip, id: f_dev, x: 10.2, y: 3.3, text: "new device: 1" } }]
+      - at: "failed tries before success"
+        do: [{ show: { type: chip, id: f_fail, x: 13.6, y: 3.3, text: "failed tries: 6" } }]
+      - at: "Build them per user"
+        do: [{ tone: { id: feat3, tone: sea } }]
+      - at: "a travelling salesperson"
+        do:
+          - { show: { type: lottie, id: sales3, x: 2.8, y: 5.4, name: customer, size: 2.6 } }
+          - { show: { type: label, id: sales_l, x: 2.8, y: 6.75, text: "travels every week" } }
+      - at: "a back-office clerk"
+        do:
+          - { show: { type: lottie, id: clerk3, x: 13.2, y: 5.4, name: reader, size: 2.6 } }
+          - { show: { type: label, id: clerk_l, x: 13.2, y: 6.75, text: "one office, 9 to 7" } }
+      - at: "Keep each one explainable"
+        do: [{ show: { type: card, id: why3, x: 8, y: 5.4, text: "why it fired", sub: "new device · 6 fails · 03:00", icon: check, tone: sea, w: 5.4 } }]
+
+  - chapter: "A small example"
+    voice: "Like a live demo: crisp on the code, then slow down and land 'unusual is not the same as malicious' with weight."
+    say: "Here's a small scikit-learn example. An Isolation Forest learns from five thousand normal logins, then scores four new ones. Strange points get isolated in fewer random splits. The morning login passes, and so does the late-night one. The three a.m. attacker is flagged, but so is an employee on a genuine work trip with a new phone: a false positive. The model did its job: unusual is not the same as malicious."
+    beats:
+      - at: "Here's a small"
+        do:
+          - { pan: down }
+          - show:
+              type: code
+              id: code4
+              x: 5.0
+              y: 3.6
+              code: "from sklearn.ensemble import IsolationForest\n\nmodel = IsolationForest(\n    n_estimators=200,\n    contamination=0.01)\nmodel.fit(normal)  # 5,000 logins\nmodel.predict(new_logins)"
+              output: "[ 1  1 -1 -1]   # -1 = anomaly"
+      - at: "scores four new ones"
+        do:
+          - { show: { type: chip, id: l1, x: 12.4, y: 2.0, text: "morning, usual laptop", tone: dim } }
+          - { show: { type: chip, id: l2, x: 12.4, y: 3.1, text: "late night, usual laptop", tone: dim } }
+          - { show: { type: chip, id: l3, x: 12.4, y: 4.2, text: "3 a.m., new country, 6 fails", tone: dim } }
+          - { show: { type: chip, id: l4, x: 12.4, y: 5.3, text: "work trip, new phone", tone: dim } }
+      - at: "fewer random splits"
+        do: [{ show: { type: label, id: split4, x: 5.0, y: 6.5, text: "strange = isolated in fewer splits", tone: dim } }]
+      - at: "The morning login passes"
+        do: [{ tone: { id: l1, tone: sea } }]
+      - at: "the late-night one"
+        do: [{ tone: { id: l2, tone: sea } }]
+      - at: "attacker is flagged"
+        do: [{ tone: { id: l3, tone: red } }]
+      - at: "a genuine work trip"
+        do: [{ tone: { id: l4, tone: red } }]
+      - at: "a false positive"
+        do: [{ show: { type: label, id: fp4, x: 12.4, y: 6.4, text: "flagged, but genuine: false positive", tone: brass } }]
+      - at: "unusual is not the same"
+        do: [{ show: { type: statement, id: st4, text: "Unusual is not *malicious*." } }]
+
+  - chapter: "The base rate"
+    voice: "Slow and deliberate, like revealing a trick. Say 'Sounds excellent.' with a hint of irony, then let the ten thousand land."
+    say: "Now the most important idea: the base rate. Take round numbers, as an illustration. Picture a million logins a day, and ten are attackers. A detector catches ninety nine percent of attacks, and wrongly flags one percent of normal logins. Sounds excellent. But one percent of a million is about ten thousand false alarms, to find ten attackers. Roughly one alert in a thousand is real, so ninety nine percent accurate tells you almost nothing."
+    beats:
+      - at: "Now the most important idea"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: base5, x: 8, y: 1.3, text: "the base rate", size: 56 } }
+      - at: "Take round numbers"
+        do: [{ show: { type: label, id: illus5, x: 8, y: 2.2, text: "illustration: round numbers, not a statistic", tone: dim } }]
+      - at: "a million logins a day"
+        do: [{ show: { type: card, id: logins5, x: 4.0, y: 3.5, text: "1,000,000 logins a day", icon: user, w: 6 } }]
+      - at: "ten are attackers"
+        do: [{ show: { type: chip, id: att5, x: 4.0, y: 4.7, text: "10 are attackers", tone: red } }]
+      - at: "A detector catches"
+        do: [{ show: { type: card, id: det5, x: 12.0, y: 3.5, text: "detector", sub: "catches 99% · flags 1% of normal", icon: model, w: 6 } }]
+      - at: "Sounds excellent"
+        do: [{ tone: { id: det5, tone: sea } }]
+      - at: "about ten thousand false alarms"
+        do:
+          - { tone: { id: det5, tone: brass } }
+          - { show: { type: bar, id: fa5, x: 6.6, y: 5.6, w: 8, label: "false alarms a day", value: 1, format: count, max: 10000, unit: "alerts", tone: brass } }
+          - { show: { type: lottie, id: conf5, x: 13.6, y: 5.9, name: confused, size: 2.6 } }
+      - at: "to find ten attackers"
+        do: [{ show: { type: bar, id: ra5, x: 6.6, y: 6.5, w: 8, label: "real attackers caught", value: 0.001, format: count, max: 10000, unit: "attackers", tone: sea } }]
+      - at: "one alert in a thousand"
+        do: [{ show: { type: label, id: one5, x: 6.6, y: 7.2, text: "precision: about 1 in 1,000", tone: red } }]
+      - at: "tells you almost nothing"
+        do: [{ show: { type: statement, id: st5, text: "Ask: how many are *real*?" } }]
+
+  - chapter: "Precision, recall, capacity"
+    voice: "Precise and calm, like a good maths teacher. Give the three alert counts a counting rhythm."
+    say: "Track two numbers instead. Precision: of the alerts raised, how many were real. Recall: of the real attacks, how many raised an alert. The threshold trades one for the other, so set it from your team's capacity. In a made-up week with six attacks, five alerts a day catches two. Forty a day catches five. Three hundred a day still catches five, and precision falls more than sevenfold."
+    beats:
+      - at: "Track two numbers"
+        do:
+          - { pan: left }
+          - { show: { type: card, id: prec6, x: 4.2, y: 1.7, text: "precision", sub: "of alerts, how many were real", icon: check, w: 6.4 } }
+      - at: "Recall"
+        do: [{ show: { type: card, id: rec6, x: 11.8, y: 1.7, text: "recall", sub: "of attacks, how many alerted", icon: search, w: 6.4 } }]
+      - at: "The threshold trades"
+        do: [{ show: { type: scale, id: thr6, x: 8, y: 3.45, w: 10, band: [0.75, 1], label: "threshold: scores above it alert" } }]
+      - at: "your team's capacity"
+        do: [{ show: { type: lottie, id: dash6, x: 13.8, y: 5.6, name: dashboard, size: 2.6 } }]
+      - at: "In a made-up week"
+        do: [{ show: { type: label, id: wk6, x: 6.2, y: 4.35, text: "made-up week: 6 real attacks", tone: dim } }]
+      - at: "five alerts a day catches two"
+        do: [{ show: { type: bar, id: b5, x: 6.2, y: 4.95, w: 7, label: "5 alerts a day", value: 0.333, format: count, max: 6, unit: "caught" } }]
+      - at: "Forty a day"
+        do: [{ show: { type: bar, id: b40, x: 6.2, y: 5.7, w: 7, label: "40 alerts a day", value: 0.833, format: count, max: 6, unit: "caught", tone: sea } }]
+      - at: "Three hundred a day"
+        do: [{ show: { type: bar, id: b300, x: 6.2, y: 6.45, w: 7, label: "300 alerts a day", value: 0.833, format: count, max: 6, unit: "caught", tone: brass } }]
+      - at: "precision falls"
+        do: [{ show: { type: label, id: pr6, x: 6.2, y: 7.15, text: "precision 0.057 → 0.018 → 0.002", tone: red } }]
+
+  - chapter: "Combine signals"
+    voice: "Confident and practical, like a team lead sharing what works. A small build-up through 'plus a new device plus failed tries'."
+    say: "To raise precision without losing recall, combine weak signals. An odd hour alone is noise. An odd hour plus a new device plus failed tries is worth a look. Add context: approved travel and the company VPN lose points. Score the user across a whole day, not each event. Give each group its own baseline, so two a.m. is normal for the night shift."
+    beats:
+      - at: "To raise precision"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: raise7, x: 8, y: 1.3, text: "raise precision", size: 52 } }
+      - at: "An odd hour alone"
+        do: [{ show: { type: chip, id: s_hour, x: 2.6, y: 3.0, text: "odd hour", sub: "alone: noise", tone: dim } }]
+      - at: "plus a new device"
+        do: [{ show: { type: chip, id: s_dev, x: 2.6, y: 4.4, text: "new device" } }]
+      - at: "plus failed tries"
+        do:
+          - { show: { type: chip, id: s_fail, x: 2.6, y: 5.8, text: "failed tries" } }
+          - { show: { type: node, id: alert7, x: 7.0, y: 4.4, text: "alert", icon: warning, tone: brass } }
+          - { show: { type: arrow, id: a7a, from: s_hour, to: alert7 } }
+          - { show: { type: arrow, id: a7b, from: s_dev, to: alert7 } }
+          - { show: { type: arrow, id: a7c, from: s_fail, to: alert7 } }
+      - at: "worth a look"
+        do: [{ tone: { id: alert7, tone: sea } }, { tone: { id: s_hour, tone: mist } }]
+      - at: "Add context"
+        do: [{ show: { type: chip, id: ctx7, x: 7.0, y: 6.3, text: "approved travel · VPN", sub: "fewer points", tone: dim } }]
+      - at: "Score the user"
+        do:
+          - { show: { type: card, id: user7, x: 11.2, y: 2.8, text: "score the user, not the event", sub: "5 weak signals → 1 strong alert", icon: user, w: 6 } }
+          - { show: { type: lottie, id: team7, x: 12.8, y: 5.4, name: data-team, size: 2.6 } }
+      - at: "its own baseline"
+        do: [{ show: { type: label, id: night7, x: 12.0, y: 7.1, text: "night shift: 2 a.m. is normal", tone: sea } }]
+
+  - chapter: "Keep it honest"
+    voice: "Thoughtful, like advice from someone who has been burned before. Firm and clear on the last sentence."
+    say: "Keep the detector honest. Analysts only see alerted events, so their verdicts never show what the model missed. Each week, review a random sample of unalerted logins, and replay known attacks. Split data by time, not randomly. Retrain on a schedule, because attackers change, and this concept drift quietly lowers recall. Machine learning gives coverage, so keep precise rules for attacks you must never miss."
+    beats:
+      - at: "Keep the detector honest"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: an8, x: 2.4, y: 4.2, name: analyst, size: 2.8 } }
+      - at: "only see alerted events"
+        do: [{ show: { type: card, id: seen8, x: 7.4, y: 1.7, text: "analyst verdicts", sub: "only on alerted events", icon: ticket, w: 5 } }]
+      - at: "what the model missed"
+        do: [{ show: { type: card, id: miss8, x: 12.6, y: 1.7, text: "missed attacks", sub: "never reviewed", tone: red, w: 4.6 } }]
+      - at: "a random sample"
+        do: [{ show: { type: chip, id: samp8, x: 7.4, y: 3.3, text: "random no-alert sample", tone: sea } }]
+      - at: "replay known attacks"
+        do:
+          - { show: { type: chip, id: replay8, x: 12.6, y: 3.3, text: "replay known attacks", tone: sea } }
+          - { tone: { id: miss8, tone: brass } }
+      - at: "Split data by time"
+        do:
+          - { show: { type: chip, id: tr8, x: 7.4, y: 4.7, text: "train: Jan to Jun" } }
+          - { show: { type: chip, id: te8, x: 12.6, y: 4.7, text: "test: Jul to Aug" } }
+          - { show: { type: arrow, id: a8, from: tr8, to: te8 } }
+      - at: "concept drift"
+        do: [{ show: { type: chip, id: drift8, x: 7.4, y: 6.3, text: "concept drift", sub: "recall drops", tone: brass } }]
+      - at: "keep precise rules"
+        do: [{ show: { type: card, id: rule8, x: 12.6, y: 6.3, text: "rules: must-catch attacks", sub: "ML adds coverage", icon: check, tone: sea, w: 5.8 } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: anomaly detection learns normal; classifiers learn from labels. Two: features should be explainable, per user. Three: attacks are rare, so even accurate models raise mostly false alarms. Four: set the threshold from capacity; track precision and recall. And five: combine signals, sample misses, and retrain as attackers change. Now try it yourself: work the base-rate sum for your own numbers, and see how many alerts are real."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Anomaly detection learns normal; classifiers learn labels" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Features are explainable and built per user" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Rare attacks mean mostly false alarms, even at 99%" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Threshold from capacity; track precision and recall" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Combine signals, sample misses, retrain as attackers change" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: the base-rate sum with your own numbers", tone: sea, w: 12.4, icon: sparkle } }]
