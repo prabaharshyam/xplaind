@@ -1,0 +1,231 @@
+id: latency-load-testing
+title: "Will it survive the rush? Latency budgets and load testing for AI apps"
+summary: "A demo serves one person; a sale opening brings hundreds at once. Set a latency budget per step, track p95 and p99 instead of the average, see why percentiles never add, and load-test with a ramp, a fake model and an open burst test to find what breaks first."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P2/latency-load-testing.mdx. The budget (2 s / 10 s / 1%, step split 50/300/400/700/550 ms),
+# 1.5 s average hiding 4 to 9 s, 18% over 20 messages, 2.03 s vs 1.67 s, 60 tokens/s, and the Little's law numbers
+# (17/s, 4.5 s, 75; 25/s, 113; 96 capacity) are the lesson's. The lesson marks the worked example as illustrative.
+scenes:
+  - chapter: "The rush"
+    voice: "Open like a story at a tense moment: a little urgency on 'Hundreds of travellers', then a small drop on 'replies crawl'. Land 'bursts' with weight."
+    say: "Ten o'clock, and a bus company opens its holiday seat sale. Hundreds of travellers ask its booking assistant for seats at once. In the demo, one person got a quick answer. Today, replies crawl, and some never arrive. Traffic comes in bursts, so here's how to find what breaks first, before your users do."
+    beats:
+      - at: "Ten o'clock"
+        do: [{ show: { type: title, id: ten, x: 8, y: 1.35, text: "10:00, seat sale", size: 56 } }]
+      - at: "Hundreds of travellers"
+        do:
+          - { show: { type: ui, id: chat, x: 4.6, y: 3.6, kind: chat, title: "Booking assistant", w: 7.2, rows: [{ text: "Two seats to the coast on Friday?", meta: "you" }] } }
+          - { show: { type: lottie, id: cust, x: 2.6, y: 6.0, name: customer, size: 3 } }
+      - at: "In the demo"
+        do: [{ show: { type: card, id: demo, x: 12.2, y: 3.0, text: "the demo", sub: "one user, a quick answer", icon: user, tone: sea, w: 4.8 } }]
+      - at: "replies crawl"
+        do: [{ show: { type: card, id: sale, x: 12.2, y: 4.9, text: "the sale", sub: "hundreds at once: replies crawl", icon: warning, tone: brass, w: 4.8 } }]
+      - at: "some never arrive"
+        do:
+          - { tone: { id: sale, tone: red } }
+          - { show: { type: label, id: lost, x: 12.2, y: 6.2, text: "some time out", tone: red } }
+      - at: "Traffic comes in bursts"
+        do: [{ show: { type: statement, id: st1, text: "Traffic comes in *bursts*." } }]
+
+  - chapter: "A latency budget"
+    voice: "Clear and steady, like drawing on a whiteboard. Read the step times as a calm list, with a small pause between each."
+    say: "Start with a latency budget: the slowest response you accept, at a stated percentile. For the booking assistant, p ninety five time to first token under two seconds, and full answer under ten. Then split the first-token budget by step: auth fifty milliseconds, rewrite three hundred, retrieval and reranking four hundred, the model seven hundred, and five hundred and fifty of slack."
+    beats:
+      - at: "Start with a latency budget"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: budget, x: 8, y: 1.3, text: "latency budget", size: 56 } }
+      - at: "at a stated percentile"
+        do: [{ show: { type: label, id: bdef, x: 8, y: 2.25, text: "the slowest response you accept, at a percentile", tone: dim } }]
+      - at: "time to first token"
+        do: [{ show: { type: card, id: ftok, x: 4.6, y: 3.6, text: "p95 first token", sub: "under 2 s", icon: play, tone: sea, w: 5.4 } }]
+      - at: "full answer under ten"
+        do: [{ show: { type: card, id: full, x: 11.4, y: 3.6, text: "p95 full answer", sub: "under 10 s", icon: chat, w: 5.4 } }]
+      - at: "auth fifty milliseconds"
+        do: [{ show: { type: chip, id: s_auth, x: 1.6, y: 5.4, text: "auth", sub: "50 ms" } }]
+      - at: "rewrite three hundred"
+        do: [{ show: { type: chip, id: s_rw, x: 4.5, y: 5.4, text: "rewrite", sub: "300 ms" } }]
+      - at: "retrieval and reranking"
+        do: [{ show: { type: chip, id: s_ret, x: 8, y: 5.4, text: "retrieve + rerank", sub: "400 ms" } }]
+      - at: "the model seven hundred"
+        do: [{ show: { type: chip, id: s_mod, x: 11.5, y: 5.4, text: "model", sub: "700 ms", tone: sea } }]
+      - at: "five hundred and fifty of slack"
+        do:
+          - { show: { type: chip, id: s_sl, x: 14.4, y: 5.4, text: "slack", sub: "550 ms", tone: dim } }
+          - { show: { type: label, id: bsum, x: 8, y: 6.85, text: "together: 2,000 ms, the first-token budget", tone: sea } }
+
+  - chapter: "Percentiles, not averages"
+    voice: "Curious, then a friendly warning. Slow down on 'four to nine seconds' and on 'eighteen percent'."
+    say: "Why not the average? An average of one and a half seconds can hide five percent of users waiting four to nine seconds. So track the median, p ninety five and p ninety nine, the times that half, ninety five and ninety nine percent of requests beat. The tail matters: over twenty messages, a user has about an eighteen percent chance of at least one reply slower than p ninety nine."
+    beats:
+      - at: "Why not the average"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: avg, x: 4.8, y: 2.2, text: "average: 1.5 s", icon: chart, w: 5 } }
+      - at: "hide five percent"
+        do:
+          - { strike: avg }
+          - { show: { type: label, id: hid, x: 4.8, y: 3.4, text: "hidden: 5% wait 4 to 9 s", tone: red } }
+      - at: "track the median"
+        do:
+          - { hide: hid }
+          - { become: { id: avg, into: { type: title, id: pcts, x: 4.8, y: 2.2, text: "p50  p95  p99", tone: sea, size: 60 } } }
+      - at: "the times that half"
+        do: [{ show: { type: label, id: pdef, x: 4.8, y: 3.4, text: "times that 50%, 95%, 99% of requests beat" } }]
+      - at: "The tail matters"
+        do: [{ show: { type: lottie, id: conf, x: 13.2, y: 3.0, name: confused, size: 3 } }]
+      - at: "over twenty messages"
+        do: [{ show: { type: chip, id: msg20, x: 13.2, y: 5.2, text: "20 messages" } }]
+      - at: "eighteen percent chance"
+        do: [{ show: { type: bar, id: tail, x: 5.6, y: 5.6, w: 8, label: "chance of a reply slower than p99", value: 0.18, format: percent, tone: brass } }]
+
+  - chapter: "Percentiles don't add"
+    voice: "Precise and calm, like a good maths teacher. A small pause before each rule, and weight on 'do not add up'."
+    say: "Two rules experts follow. Percentiles do not add up. Simulate four independent steps: their p ninety fives sum to two point zero three seconds, but the total's p ninety five is one point six seven, because slow steps rarely land together. And they do not average across servers either. So compute percentiles from raw timings, and read the end-to-end p ninety five straight from traces."
+    beats:
+      - at: "Two rules"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: rules, x: 11.8, y: 1.4, text: "two rules", size: 52 } }
+      - at: "do not add up"
+        do: [{ show: { type: card, id: r_add, x: 11.8, y: 2.85, text: "percentiles don't add up", tone: brass, w: 6 } }]
+      - at: "Simulate four"
+        do: [{ show: { type: code, id: sim, x: 4.6, y: 3.9, code: "def p95(xs):\n    xs = sorted(xs)\n    return xs[int(0.95 * (len(xs) - 1))]\n\n# 10,000 requests, 4 steps each\nsteps = [auth, retrieve, rerank, model]\nprint(sum(p95(s) for s in steps))\nprint(p95(total))", output: "2.03  sum of the step p95s\n1.67  p95 of the total" } }]
+      - at: "sum to two point zero three"
+        do: [{ show: { type: label, id: l_sum, x: 11.8, y: 4.0, text: "sum of step p95s: 2.03 s", tone: brass } }]
+      - at: "one point six seven"
+        do: [{ show: { type: label, id: l_tot, x: 11.8, y: 4.7, text: "p95 of the total: 1.67 s", tone: sea } }]
+      - at: "rarely land together"
+        do: [{ show: { type: label, id: l_why, x: 11.8, y: 5.4, text: "slow steps rarely coincide", tone: dim } }]
+      - at: "do not average"
+        do: [{ show: { type: card, id: r_avg, x: 11.8, y: 6.6, text: "percentiles don't average", tone: brass, w: 6 } }]
+      - at: "So compute percentiles"
+        do: [{ show: { type: statement, id: st2, text: "Use *raw* timings. Always." } }]
+
+  - chapter: "What makes AI slow"
+    voice: "Practical and brisk, like a colleague sharing a tip. A little lift on 'the cheapest speed-up'."
+    say: "What makes an AI reply slow? The full answer takes output tokens times time per token. At sixty tokens a second, four hundred and fifty tokens take seven and a half seconds, and two hundred take about three point three, so capping answer length is often the cheapest speed-up. And provider rate limits reject calls with four two nine errors, however many servers you run."
+    beats:
+      - at: "What makes an AI reply slow"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: slow, x: 8, y: 1.3, text: "what makes it slow?", size: 52 } }
+      - at: "output tokens times time per token"
+        do: [{ show: { type: label, id: gen, x: 5.6, y: 2.5, text: "full answer = output tokens x time per token" } }]
+      - at: "four hundred and fifty tokens"
+        do: [{ show: { type: bar, id: t450, x: 5.6, y: 3.8, w: 8, label: "at 60 tokens a second: 7.5 s to stream", value: 1, format: count, max: 450, unit: "tokens", tone: brass } }]
+      - at: "two hundred take"
+        do: [{ show: { type: bar, id: t200, x: 5.6, y: 5.0, w: 8, label: "about 3.3 s to stream", value: 0.4444445, format: count, max: 450, unit: "tokens", tone: sea } }]
+      - at: "capping answer length"
+        do: [{ show: { type: label, id: cap, x: 5.6, y: 6.3, text: "cap answers: often the cheapest speed-up", tone: sea } }]
+      - at: "provider rate limits"
+        do: [{ show: { type: node, id: prov, x: 13.2, y: 3.2, text: "provider", icon: model } }]
+      - at: "four two nine errors"
+        do: [{ show: { type: chip, id: e429, x: 13.2, y: 5.0, text: "429 Too Many Requests", tone: red } }]
+      - at: "however many servers"
+        do: [{ show: { type: label, id: srv, x: 13.2, y: 6.0, text: "more servers won't help", tone: brass } }]
+
+  - chapter: "The load test"
+    voice: "Upbeat and practical, like a live demo. Give 'Ramp past your expected peak' a rising feel."
+    say: "Now the load test. Use real questions, real answer lengths, and think time between messages. Ramp past your expected peak, holding each step for a couple of minutes so percentiles settle. Run most rounds against a fake model server with realistic delays, which costs nothing, and one short run on the real model to check the provider."
+    beats:
+      - at: "Now the load test"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: dev, x: 3.4, y: 5.5, name: developer, size: 2.8 } }
+      - at: "real questions"
+        do: [{ show: { type: card, id: real, x: 3.4, y: 2.6, text: "realistic traffic", sub: "real questions, lengths, think time", icon: chat, w: 5.4 } }]
+      - at: "Ramp past"
+        do:
+          - { show: { type: chip, id: u50, x: 7.6, y: 6.2, text: "50", sub: "users" } }
+          - { show: { type: chip, id: u100, x: 8.95, y: 5.5, text: "100" } }
+          - { show: { type: chip, id: u200, x: 10.3, y: 4.8, text: "200" } }
+      - at: "expected peak"
+        do:
+          - { show: { type: chip, id: u300, x: 11.65, y: 4.1, text: "300" } }
+          - { show: { type: chip, id: u500, x: 13.0, y: 3.4, text: "500", sub: "peak", tone: sea } }
+          - { show: { type: chip, id: u550, x: 14.35, y: 2.7, text: "550", tone: brass } }
+      - at: "holding each step"
+        do: [{ show: { type: label, id: hold, x: 11.4, y: 7.0, text: "hold each step about 2 minutes", tone: dim } }]
+      - at: "fake model server"
+        do: [{ become: { id: real, into: { type: card, id: fake, x: 3.4, y: 2.6, text: "fake model server", sub: "same API, realistic delays", icon: model, tone: sea, w: 5.4 } } }]
+      - at: "which costs nothing"
+        do: [{ show: { type: icon, id: free, x: 9.0, y: 2.2, name: check, label: "no model bill", tone: sea, size: 0.9 } }]
+      - at: "one short run on the real model"
+        do: [{ show: { type: label, id: realrun, x: 9.6, y: 1.2, text: "then one short real-model run", tone: brass } }]
+
+  - chapter: "Closed versus open"
+    voice: "Tell it like revealing a hidden trap: lean in on 'Real users don't.' Then firm and clear on the last sentence."
+    say: "One trap hides the worst moment. In a closed test, each simulated user waits for a reply before sending again, so when the system slows, the test backs off. Real users don't. In an open test, requests arrive at a set rate whatever happens, like travellers rushing in as the sale opens. Use a closed ramp to find bottlenecks, then an open burst to see the queue."
+    beats:
+      - at: "One trap"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: trap, x: 8, y: 1.6, name: warning, tone: brass, size: 0.9 } }
+      - at: "In a closed test"
+        do: [{ show: { type: card, id: closed, x: 4.2, y: 3.3, text: "closed test", sub: "each user waits for a reply", icon: user, w: 6 } }]
+      - at: "the test backs off"
+        do: [{ show: { type: label, id: backoff, x: 4.2, y: 4.6, text: "system slows, test sends less", tone: brass } }]
+      - at: "Real users don't"
+        do: [{ show: { type: lottie, id: crowd, x: 8, y: 5.9, name: customer, size: 2.6 } }]
+      - at: "In an open test"
+        do: [{ show: { type: card, id: open, x: 11.8, y: 3.3, text: "open test", sub: "requests arrive at a set rate", icon: globe, tone: sea, w: 6 } }]
+      - at: "rushing in"
+        do: [{ show: { type: label, id: rush, x: 11.8, y: 4.6, text: "a burst: now the queue shows", tone: sea } }]
+      - at: "Use a closed ramp"
+        do: [{ show: { type: statement, id: st3, text: "Ramp closed. Burst *open*." } }]
+
+  - chapter: "Sizing the burst"
+    voice: "Confident, working a quick sum out loud. Slow slightly on 'only ninety six', then relieved on 'fixed it'."
+    say: "Size the burst with Little's law: requests in flight equal arrival rate times time in the system. In this illustration, seventeen requests a second at four and a half seconds each means about seventy five streams. When the sale opens, arrivals jump to twenty five a second, about a hundred and thirteen in flight, but two instances hold only ninety six. A third instance started early, plus a short queue and a polite busy message, fixed it."
+    beats:
+      - at: "Size the burst"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: little, x: 7, y: 1.3, text: "in flight = rate x time", size: 52 } }
+          - { show: { type: lottie, id: anl, x: 13.6, y: 4.2, name: analyst, size: 2.8 } }
+      - at: "arrival rate times time"
+        do: [{ tone: { id: little, tone: sea } }]
+      - at: "In this illustration"
+        do: [{ show: { type: label, id: illus, x: 7, y: 2.2, text: "Little's law, illustrative numbers", tone: dim } }]
+      - at: "seventeen requests a second"
+        do: [{ show: { type: bar, id: f75, x: 6, y: 3.4, w: 8, label: "normal: 17 a second x 4.5 s", value: 0.625, format: count, max: 120, unit: "streams", tone: dim } }]
+      - at: "seventy five streams"
+        do: [{ tone: { id: f75, tone: sea } }]
+      - at: "When the sale opens"
+        do: [{ show: { type: label, id: opens, x: 13.6, y: 2.2, text: "10:00, the sale opens", tone: brass } }]
+      - at: "a hundred and thirteen in flight"
+        do: [{ show: { type: bar, id: f113, x: 6, y: 4.6, w: 8, label: "sale opens: 25 a second x 4.5 s", value: 0.9416667, format: count, max: 120, unit: "streams", tone: brass } }]
+      - at: "only ninety six"
+        do: [{ show: { type: bar, id: f96, x: 6, y: 5.8, w: 8, label: "what two instances can hold", value: 0.8, format: count, max: 120, unit: "streams", tone: red } }]
+      - at: "A third instance"
+        do: [{ show: { type: chip, id: inst3, x: 3.4, y: 6.95, text: "+1 instance, early", tone: sea } }]
+      - at: "a short queue"
+        do: [{ show: { type: chip, id: queue, x: 8.4, y: 6.95, text: "short queue + busy message", tone: sea } }]
+      - at: "fixed it"
+        do: [{ show: { type: icon, id: ok8, x: 12.0, y: 6.95, name: check, tone: sea, size: 0.8 } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: set a latency budget at a percentile, with a target per step. Two: track p ninety five and p ninety nine, and never add or average them. Three: cap answer length, because output tokens set generation time. Four: ramp past peak on a fake model, then check provider limits. And five: add an open burst test, because real users keep arriving. Now try it yourself: write a latency budget for your app from ten real traces."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "A latency budget: a percentile, a target per step" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Track p95 and p99; never add or average them" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Output tokens set generation time: cap answers" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Ramp past peak on a fake model, then one real run" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "An open burst test shows the queue" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a latency budget from ten real traces", tone: sea, w: 12.4, icon: sparkle } }]
