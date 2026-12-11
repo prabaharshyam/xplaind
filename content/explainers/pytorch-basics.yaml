@@ -1,0 +1,258 @@
+id: pytorch-basics
+title: "Training loss falls, validation stuck at chance: PyTorch from tensors to checkpoint"
+summary: "Build a PyTorch training pipeline piece by piece: tensors and devices, Dataset and DataLoader, a model as an nn.Module, the five-line training loop, evaluation mode and checkpoints. Then use the shape check and the overfit-one-batch test to find a bug that never crashes."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/pytorch-basics.mdx. The running example is the lesson's fabric-defect classifier (six
+# classes, 224 x 224 images, batches of 64); the lesson's city is dropped for a global audience. The 17% and 70%
+# validation accuracies are the lesson's illustrative numbers; the one-batch loss values are illustrations too.
+scenes:
+  - chapter: "A bug that never crashes"
+    voice: "Open with a puzzle, slightly hushed on 'Seventeen percent.' Pause after it. Curious and warm through the story, a beat of weight on 'Nothing crashed.'"
+    say: "Seventeen percent. An engineer at a textile factory trains her first PyTorch model to sort fabric defects into six types. Training loss falls steadily, yet validation accuracy sits near seventeen percent: pure chance for six classes. Nothing crashed. To find it, let's build the pipeline, from tensors to a saved checkpoint, and see what each piece does."
+    beats:
+      - at: "Seventeen percent"
+        do: [{ show: { type: title, id: hook, x: 3.0, y: 2.0, text: "17%", tone: brass, size: 120 } }]
+      - at: "An engineer at a textile factory"
+        do: [{ show: { type: lottie, id: dev1, x: 3.0, y: 5.3, name: developer, size: 3 } }]
+      - at: "six types"
+        do: [{ show: { type: chip, id: six, x: 10.2, y: 1.6, text: "6 defect types", tone: sea } }]
+      - at: "Training loss falls steadily"
+        do: [{ show: { type: ui, id: run1, x: 10.2, y: 3.4, kind: inbox, title: "Training run: fabric defects", w: 8.6, rows: [{ text: "Training loss: falling steadily", meta: "good", tone: sea }] } }]
+      - at: "validation accuracy sits"
+        do: [{ show: { type: bar, id: val1, x: 10.2, y: 5.4, w: 8, label: "validation accuracy (illustrative)", value: 0.17, format: percent, tone: red } }]
+      - at: "pure chance"
+        do: [{ show: { type: label, id: chance, x: 10.2, y: 6.5, text: "1 in 6 is pure chance", tone: brass } }]
+      - at: "Nothing crashed"
+        do: [{ show: { type: statement, id: st1, text: "No crash. Still *wrong*." } }]
+
+  - chapter: "Tensors and devices"
+    voice: "Clear and steady, like drawing on a whiteboard. Read the four numbers of the shape slowly, with a small pause between them."
+    say: "Everything starts with tensors: multi-dimensional arrays, like NumPy arrays, that can live on a CPU or a GPU. Always know three things about one: its shape, its type and its device. One batch of colour images is sixty four, by three, by two twenty four, by two twenty four. Set the device once, then move the model and every batch to it, because a mismatch crashes with an error about different devices."
+    beats:
+      - at: "Everything starts with tensors"
+        do:
+          - { pan: right }
+          - { show: { type: icon, id: tens, x: 2.9, y: 2.2, name: layers, label: "a tensor", size: 1.3 } }
+      - at: "like NumPy arrays"
+        do: [{ show: { type: label, id: nplike, x: 2.9, y: 3.75, text: "like a NumPy array", tone: dim } }]
+      - at: "a CPU or a GPU"
+        do:
+          - { show: { type: chip, id: cpu, x: 2.0, y: 4.7, text: "CPU" } }
+          - { show: { type: chip, id: gpu, x: 3.8, y: 4.7, text: "GPU", tone: sea } }
+      - at: "three things"
+        do:
+          - { show: { type: chip, id: k_shape, x: 7.8, y: 1.6, text: "shape" } }
+          - { show: { type: chip, id: k_type, x: 10.4, y: 1.6, text: "dtype" } }
+          - { show: { type: chip, id: k_dev, x: 13.0, y: 1.6, text: "device" } }
+      - at: "One batch of colour images"
+        do:
+          - { tone: { id: k_shape, tone: sea } }
+          - { show: { type: card, id: shp, x: 10.4, y: 2.9, text: "[64, 3, 224, 224]", sub: "batch, colour channels, height, width", tone: sea, w: 7.4 } }
+      - at: "Set the device once"
+        do:
+          - { tone: { id: k_dev, tone: sea } }
+          - { show: { type: code, id: dev2, x: 10.4, y: 5.1, code: "device = (\"cuda\" if torch.cuda.is_available()\n          else \"cpu\")\nmodel.to(device)\nx, y = x.to(device), y.to(device)" } }
+      - at: "a mismatch crashes"
+        do:
+          - { show: { type: icon, id: warn2, x: 2.9, y: 5.75, name: warning, tone: red, size: 0.8 } }
+          - { show: { type: card, id: err2, x: 2.9, y: 6.85, text: "Expected all tensors on the same device", tone: red, w: 4.6 } }
+
+  - chapter: "Datasets and loaders"
+    voice: "Practical and even, like walking a colleague through a diagram. Give 'training split only' a little weight, and a knowing tone on the last sentence."
+    say: "Next, the data. A Dataset returns one example and its label by index. A DataLoader serves shuffled batches of sixty four. Shuffle the training loader only. And anything learned from the data, like the label map or the normalisation mean, gets built once, from the training split only, and reused for validation and prediction. Remember that rule, because it comes back later."
+    beats:
+      - at: "Next, the data"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: ds, x: 3.2, y: 2.0, text: "Dataset", sub: "__getitem__(i)", icon: database, w: 4.4 } }
+      - at: "one example and its label"
+        do: [{ show: { type: chip, id: ex1, x: 3.2, y: 3.5, text: "(image tensor, label 4)" } }]
+      - at: "A DataLoader"
+        do:
+          - { show: { type: node, id: dl, x: 8.2, y: 2.0, text: "DataLoader", icon: layers, tone: sea } }
+          - { show: { type: arrow, id: a_dsdl, from: ds, to: dl } }
+      - at: "shuffled batches of sixty four"
+        do:
+          - { show: { type: card, id: bat, x: 13.0, y: 2.0, text: "batch of 64", sub: "shuffled", tone: sea, w: 3.6 } }
+          - { show: { type: arrow, id: a_dlb, from: dl, to: bat } }
+      - at: "Shuffle the training loader only"
+        do: [{ show: { type: label, id: shuf, x: 13.0, y: 3.3, text: "shuffle: training only", tone: brass } }]
+      - at: "anything learned from the data"
+        do:
+          - { show: { type: chip, id: lm3, x: 8.2, y: 5.0, text: "label map" } }
+          - { show: { type: chip, id: ms3, x: 8.2, y: 6.4, text: "mean and std" } }
+      - at: "from the training split only"
+        do:
+          - { show: { type: card, id: trs, x: 3.2, y: 5.7, text: "training split", icon: doc, tone: sea, w: 4.2 } }
+          - { show: { type: arrow, id: a_lm, from: trs, to: lm3, tone: sea } }
+          - { show: { type: arrow, id: a_ms, from: trs, to: ms3, tone: sea } }
+      - at: "reused for validation and prediction"
+        do:
+          - { show: { type: chip, id: use_v, x: 13.0, y: 5.0, text: "validation" } }
+          - { show: { type: chip, id: use_p, x: 13.0, y: 6.4, text: "prediction" } }
+          - { show: { type: arrow, id: a_uv, from: lm3, to: use_v } }
+          - { show: { type: arrow, id: a_up, from: ms3, to: use_p } }
+      - at: "Remember that rule"
+        do: [{ tone: { id: lm3, tone: brass } }]
+
+  - chapter: "Defining the model"
+    voice: "Confident and clear, like reading good code aloud. A friendly warning tone on 'Don't add a softmax'."
+    say: "Now the model. You subclass nn dot Module, create the layers in init, and write the computation in forward. Here, two small convolution layers feed a linear head that gives six raw scores, one per defect type. Don't add a softmax at the end, because cross entropy loss already applies one inside, and applying it twice quietly slows learning."
+    beats:
+      - at: "Now the model"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: brain4, x: 2.8, y: 4.3, name: brain, size: 3 } }
+      - at: "subclass nn dot Module"
+        do: [{ show: { type: code, id: net4, x: 10.2, y: 3.3, code: "class SmallNet(nn.Module):\n    def __init__(self, classes=6):\n        super().__init__()\n        self.body = nn.Sequential(...)  # convs\n        self.head = nn.Linear(32, classes)\n    def forward(self, x):\n        return self.head(self.body(x).flatten(1))\n\nprint(SmallNet()(x).shape)", output: "torch.Size([64, 6])" } }]
+      - at: "six raw scores"
+        do: [{ show: { type: chip, id: logits, x: 2.8, y: 1.7, text: "6 raw scores (logits)", tone: sea } }]
+      - at: "Don't add a softmax"
+        do: [{ show: { type: card, id: smx, x: 10.2, y: 6.6, text: "softmax at the end", tone: brass, w: 6 } }]
+      - at: "already applies one inside"
+        do: [{ strike: smx }, { tone: { id: smx, tone: red } }]
+      - at: "quietly slows learning"
+        do: [{ become: { id: smx, into: { type: card, id: ce4, x: 10.2, y: 6.6, text: "CrossEntropyLoss does it", tone: sea, w: 6 } } }]
+
+  - chapter: "The training loop"
+    voice: "Rhythmic, like counting off steps: a small pause after each of the five lines. Then lean in on the question and land 'adds' firmly."
+    say: "The training loop is five lines you should know by heart. Move the batch to the device. Clear the old gradients with zero grad. Run the forward pass and compute the loss. Call backward, and autograd works out every gradient. Then the optimiser step updates the weights. Why clear the gradients each time? PyTorch adds new gradients to old ones, so skip that line and training becomes unstable."
+    beats:
+      - at: "The training loop"
+        do:
+          - { pan: left }
+          - { show: { type: code, id: loop5, x: 5.9, y: 4.2, code: "for x, y in train_loader:\n    x, y = x.to(device), y.to(device)\n    opt.zero_grad()              # clear old\n    loss = loss_fn(model(x), y)  # forward, loss\n    loss.backward()              # gradients\n    opt.step()                   # update" } }
+      - at: "Move the batch"
+        do: [{ show: { type: chip, id: s1, x: 13.2, y: 1.6, text: "1  to(device)" } }]
+      - at: "Clear the old gradients"
+        do:
+          - { show: { type: chip, id: s2, x: 13.2, y: 2.85, text: "2  zero_grad()", tone: brass } }
+          - { show: { type: arrow, id: a12, from: s1, to: s2 } }
+      - at: "Run the forward pass"
+        do:
+          - { show: { type: chip, id: s3, x: 13.2, y: 4.1, text: "3  forward + loss" } }
+          - { show: { type: arrow, id: a23, from: s2, to: s3 } }
+      - at: "Call backward"
+        do:
+          - { show: { type: chip, id: s4, x: 13.2, y: 5.35, text: "4  backward()" } }
+          - { show: { type: arrow, id: a34, from: s3, to: s4 } }
+      - at: "autograd works out every gradient"
+        do: [{ tone: { id: s4, tone: sea } }]
+      - at: "the optimiser step"
+        do:
+          - { show: { type: chip, id: s5, x: 13.2, y: 6.6, text: "5  step()", tone: sea } }
+          - { show: { type: arrow, id: a45, from: s4, to: s5 } }
+      - at: "Why clear the gradients"
+        do: [{ tone: { id: s2, tone: red } }]
+      - at: "PyTorch adds new gradients"
+        do: [{ show: { type: statement, id: st5, text: "PyTorch *adds* gradients." } }]
+
+  - chapter: "Evaluate and save"
+    voice: "Calm and precise, like a careful checklist from a senior engineer. Slight contrast between 'behaviour' and 'cost'."
+    say: "After each epoch, validate. Call model dot eval first, so dropout switches off and batch norm uses its saved statistics; forget it, and scores turn noisy. Wrap validation in no grad, which saves memory and time but doesn't change the results. Then save a checkpoint only when validation loss improves: weights, label map, preprocessing statistics, epoch and library versions."
+    beats:
+      - at: "After each epoch"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: an6, x: 2.6, y: 4.4, name: analyst, size: 3 } }
+      - at: "Call model dot eval"
+        do: [{ show: { type: card, id: ev6, x: 8.2, y: 1.9, text: "model.eval()", sub: "dropout off, saved batch norm stats", icon: check, w: 5.6 } }]
+      - at: "scores turn noisy"
+        do: [{ show: { type: label, id: noisy, x: 8.2, y: 3.05, text: "forget it: noisy, usually worse", tone: brass } }]
+      - at: "Wrap validation in no grad"
+        do: [{ show: { type: card, id: ng6, x: 8.2, y: 4.3, text: "torch.no_grad()", sub: "less memory and time", icon: play, w: 5.6 } }]
+      - at: "doesn't change the results"
+        do: [{ show: { type: label, id: same6, x: 8.2, y: 5.45, text: "same scores", tone: sea } }]
+      - at: "save a checkpoint"
+        do: [{ show: { type: icon, id: ck6, x: 13.3, y: 1.9, name: database, label: "best.pt", tone: sea, size: 1.1 } }]
+      - at: "weights"
+        do: [{ show: { type: chip, id: c_sd, x: 13.3, y: 3.6, text: "state_dict" } }]
+      - at: "label map"
+        do: [{ show: { type: chip, id: c_lm, x: 13.3, y: 4.5, text: "label map", tone: brass } }]
+      - at: "preprocessing statistics"
+        do: [{ show: { type: chip, id: c_ms, x: 13.3, y: 5.4, text: "mean and std" } }]
+      - at: "epoch and library versions"
+        do: [{ show: { type: chip, id: c_ev, x: 13.3, y: 6.3, text: "epoch, score, versions" } }]
+
+  - chapter: "Debug before you train"
+    voice: "Like a detective returning to the case: curious, then brisk through the two checks. A small turn of surprise on 'Hers did'."
+    say: "Back to our seventeen percent. Before any long run, do two checks. First, pass one batch through and print the shapes; sixty four by six should come out. Second, overfit one batch: train on thirty two examples for a few hundred steps. A working model memorises them, so the loss falls close to zero. Hers did, so the loop and model can learn, and the bug must lie somewhere else."
+    beats:
+      - at: "Back to our seventeen percent"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: puz7, x: 2.7, y: 4.6, name: puzzle, size: 3 } }
+          - { show: { type: title, id: hook7, x: 2.7, y: 1.8, text: "17%", tone: red, size: 90 } }
+      - at: "do two checks"
+        do: [{ show: { type: label, id: two7, x: 10.4, y: 1.2, text: "two checks before a long run", tone: dim } }]
+      - at: "print the shapes"
+        do:
+          - { show: { type: chip, id: in7, x: 7.0, y: 2.2, text: "[64, 3, 224, 224]" } }
+          - { show: { type: node, id: m7, x: 10.4, y: 2.2, text: "model", icon: model } }
+          - { show: { type: arrow, id: a_in7, from: in7, to: m7 } }
+      - at: "sixty four by six"
+        do:
+          - { show: { type: chip, id: out7, x: 13.7, y: 2.2, text: "[64, 6]", tone: sea } }
+          - { show: { type: arrow, id: a_out7, from: m7, to: out7, tone: sea } }
+      - at: "overfit one batch"
+        do: [{ show: { type: code, id: of7, x: 10.4, y: 4.75, code: "xb, yb = xb[:32], yb[:32]\nfor step in range(200):\n    opt.zero_grad()\n    loss_fn(model(xb), yb).backward()\n    opt.step()" } }]
+      - at: "the loss falls close to zero"
+        do: [{ show: { type: bar, id: l7, x: 10.4, y: 6.85, w: 7.6, label: "one-batch loss (illustrative)", value: 0.03, tone: sea } }]
+      - at: "Hers did"
+        do: [{ show: { type: icon, id: ok7, x: 2.7, y: 6.75, name: check, tone: sea, size: 0.8 } }]
+      - at: "the bug must lie somewhere else"
+        do: [{ tone: { id: hook7, tone: brass } }]
+
+  - chapter: "The real bug"
+    voice: "The reveal: satisfying and a little amused at how small the cause is. Bright and steady on the fix and the result."
+    say: "Falling training loss with chance-level validation means the two datasets were prepared differently. Here, each Dataset built its own label map from the order it met the labels, so hole was class two in training and class four in validation. The fix is one label map, built from training data, saved in the checkpoint and passed to every Dataset. On the rerun, validation accuracy climbs to around seventy percent, a sensible baseline."
+    beats:
+      - at: "Falling training loss"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: tr8, x: 4.0, y: 1.8, text: "training data", icon: doc, w: 4.6 } }
+      - at: "prepared differently"
+        do: [{ show: { type: card, id: va8, x: 12.0, y: 1.8, text: "validation data", icon: doc, w: 4.6 } }]
+      - at: "its own label map"
+        do: [{ show: { type: label, id: own8, x: 8.0, y: 2.9, text: "two label maps", tone: brass } }]
+      - at: "hole was class two"
+        do: [{ show: { type: chip, id: h2, x: 4.0, y: 3.7, text: "hole = class 2" } }]
+      - at: "class four in validation"
+        do: [{ show: { type: chip, id: h4, x: 12.0, y: 3.7, text: "hole = class 4", tone: red } }]
+      - at: "The fix is one label map"
+        do:
+          - { hide: own8 }
+          - { become: { id: h4, into: { type: chip, id: h4b, x: 12.0, y: 3.7, text: "hole = class 2", tone: sea } } }
+      - at: "saved in the checkpoint"
+        do:
+          - { show: { type: card, id: one8, x: 6.6, y: 5.0, text: "one label_map", sub: "from training, saved in the checkpoint", icon: database, tone: sea, w: 6.4 } }
+          - { show: { type: lottie, id: idea8, x: 13.3, y: 5.8, name: idea, size: 2.6 } }
+      - at: "validation accuracy climbs"
+        do: [{ show: { type: bar, id: b17, x: 6.6, y: 6.25, w: 8, label: "validation accuracy, before", value: 0.17, format: percent, tone: red } }]
+      - at: "around seventy percent"
+        do: [{ show: { type: bar, id: b70, x: 6.6, y: 6.95, w: 8, label: "after the fix (illustrative)", value: 0.70, format: percent, tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: tensors hold the data, and the model and every batch share one device. Two: a Dataset gives one example, and a DataLoader serves shuffled batches. Three: the loop is zero grad, forward, loss, backward, step. Four: validate in eval mode, and keep the best checkpoint. And five: print shapes and overfit one batch before a long run. Now try it yourself: write the loop from memory, then predict from your checkpoint with the same preprocessing."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Tensors hold data; model and batches share one device" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Dataset gives one example; DataLoader serves batches" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "zero_grad, forward, loss, backward, step" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "model.eval() to validate; keep the best checkpoint" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Print shapes and overfit one batch first" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: write the loop from memory, then predict", tone: sea, w: 12.4, icon: sparkle } }]
