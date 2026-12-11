@@ -1,0 +1,265 @@
+id: cnns-images
+title: "How a CNN spots a 2 mm hole in cloth: CNNs for images"
+summary: "Follow a textile mill's fabric-inspection model. See how a small sliding filter finds edges, how layers build edges into objects, why you fine-tune a pre-trained backbone instead of training from scratch, and why 94.5% accuracy can still ship holes to a customer."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/cnns-images.mdx. The mill's accuracy, recall, threshold and line-2 numbers are the lesson's
+# illustrative worked example (labelled as illustrations on screen). The edge filter and its output are computed
+# with the lesson's conv2d on its 5 x 6 dark-to-bright image, using a 3 x 3 [-1, 0, 1] filter.
+scenes:
+  - chapter: "The hook"
+    voice: "Open like setting a scene for a friend: curious and vivid. A small pause before 'A hole can be just two millimetres wide.'"
+    say: "Picture a camera above a loom in a textile mill. It photographs the cloth, and a model sorts every image into six classes: good fabric, or one of five defects, like a slub, an oil stain or a hole. A hole can be just two millimetres wide. To find something that small, the model relies on a convolutional neural network."
+    beats:
+      - at: "Picture a camera"
+        do:
+          - { show: { type: title, id: mill, x: 8, y: 1.35, text: "a textile mill", size: 56 } }
+          - { show: { type: ui, id: feed, x: 4.2, y: 4.3, kind: inbox, title: "Loom camera", w: 6.6, rows: [{ text: "Cloth image 1041", meta: "line 1" }, { text: "Cloth image 1042", meta: "line 1" }, { text: "Cloth image 1043", meta: "line 1" }] } }
+      - at: "a model sorts every image"
+        do:
+          - { show: { type: node, id: m1, x: 9.2, y: 4.3, text: "model", icon: model, tone: sea } }
+          - { show: { type: arrow, id: a_feed, from: feed, to: m1 } }
+      - at: "good fabric"
+        do: [{ show: { type: chip, id: c_good, x: 13.4, y: 2.45, text: "good", tone: sea } }]
+      - at: "five defects"
+        do:
+          - { show: { type: chip, id: c_slub, x: 13.4, y: 3.35, text: "slub" } }
+          - { show: { type: chip, id: c_thick, x: 13.4, y: 4.25, text: "thick place" } }
+          - { show: { type: chip, id: c_oil, x: 13.4, y: 5.15, text: "oil stain" } }
+          - { show: { type: chip, id: c_pick, x: 13.4, y: 6.05, text: "broken pick" } }
+      - at: "or a hole"
+        do: [{ show: { type: chip, id: c_hole, x: 13.4, y: 6.95, text: "hole", tone: red } }]
+      - at: "two millimetres wide"
+        do: [{ show: { type: label, id: mm, x: 9.2, y: 6.2, text: "a hole: about 2 mm", tone: brass } }]
+      - at: "convolutional neural network"
+        do: [{ show: { type: statement, id: st1, text: "Meet the *CNN*." } }]
+
+  - chapter: "One filter"
+    voice: "Clear and steady, like drawing on a whiteboard. Slow down a little on 'adds the results into a single number'."
+    say: "Start with one filter. A three by three filter holds nine learned weights. It multiplies them with the nine pixels underneath and adds the results into a single number. Slide it across the image, and you get a map that lights up wherever its pattern appears, such as a vertical edge. In code it's two loops and a sum, and the biggest responses land where dark meets bright."
+    beats:
+      - at: "Start with one filter"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: one, x: 3.9, y: 1.4, text: "one filter", size: 52 } }
+      - at: "nine learned weights"
+        do:
+          - { show: { type: chip, id: k1, x: 3.9, y: 2.75, text: "−1   0   +1" } }
+          - { show: { type: chip, id: k2, x: 3.9, y: 3.55, text: "−1   0   +1" } }
+          - { show: { type: chip, id: k3, x: 3.9, y: 4.35, text: "−1   0   +1" } }
+      - at: "multiplies them"
+        do: [{ show: { type: label, id: mul, x: 3.9, y: 5.2, text: "9 pixels × 9 weights, added up" } }]
+      - at: "a single number"
+        do: [{ show: { type: chip, id: one_n, x: 3.9, y: 6.15, text: "one number", tone: sea } }]
+      - at: "Slide it across"
+        do:
+          - { tone: { id: k1, tone: brass } }
+          - { tone: { id: k2, tone: brass } }
+          - { tone: { id: k3, tone: brass } }
+          - { show: { type: code, id: conv, x: 11.4, y: 4.1, code: "def conv2d(img, k):\n    kh, kw = k.shape\n    out = np.zeros((img.shape[0] - kh + 1,\n                    img.shape[1] - kw + 1))\n    for i in range(out.shape[0]):\n        for j in range(out.shape[1]):\n            patch = img[i:i+kh, j:j+kw]\n            out[i, j] = (patch * k).sum()\n    return out\n\nEDGE = np.array([[-1, 0, 1]] * 3)\nprint(conv2d(image, EDGE)[0])  # dark | bright", output: "[ 0. 27. 27.  0.]" } }
+      - at: "such as a vertical edge"
+        do: [{ show: { type: label, id: edge, x: 3.9, y: 7.0, text: "this one fires on a vertical edge", tone: brass } }]
+      - at: "where dark meets bright"
+        do: [{ tone: { id: one_n, tone: brass } }]
+
+  - chapter: "Layers build up"
+    voice: "Paint a picture, building momentum through 'edges, then textures, then parts'. Land 'learns a pattern once' slowly."
+    say: "A real layer has many filters: sixty four filters make sixty four maps. Early layers find edges, then textures, then parts, while pooling shrinks the maps so deeper layers see larger regions. At the end, a classifier names the defect. Because the same filter slides everywhere, the network learns a pattern once and finds it anywhere in the picture, with far fewer weights."
+    beats:
+      - at: "A real layer"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: img, x: 1.9, y: 3.6, text: "image", sub: "224 × 224", icon: layers, w: 2.8 } }
+      - at: "sixty four filters make"
+        do: [{ show: { type: label, id: l64, x: 8, y: 1.45, text: "64 filters → 64 maps", tone: brass } }]
+      - at: "Early layers find edges"
+        do:
+          - { show: { type: chip, id: f_edge, x: 5.2, y: 3.6, text: "edges" } }
+          - { show: { type: arrow, id: a1, from: img, to: f_edge } }
+      - at: "then textures"
+        do:
+          - { show: { type: chip, id: f_tex, x: 8.0, y: 3.6, text: "textures" } }
+          - { show: { type: arrow, id: a2, from: f_edge, to: f_tex } }
+      - at: "then parts"
+        do:
+          - { show: { type: chip, id: f_parts, x: 10.8, y: 3.6, text: "parts" } }
+          - { show: { type: arrow, id: a3, from: f_tex, to: f_parts } }
+      - at: "pooling shrinks the maps"
+        do: [{ show: { type: label, id: pool, x: 8, y: 5.0, text: "pooling: smaller maps, larger regions", tone: dim } }]
+      - at: "a classifier names the defect"
+        do:
+          - { show: { type: card, id: cls, x: 14.0, y: 3.6, text: "classifier", sub: "slub 0.91", tone: sea, w: 2.9 } }
+          - { show: { type: arrow, id: a4, from: f_parts, to: cls } }
+      - at: "the same filter slides everywhere"
+        do: [{ show: { type: lottie, id: brain3, x: 8, y: 6.3, name: brain, size: 2.4 } }]
+      - at: "learns a pattern once"
+        do: [{ show: { type: statement, id: st2, text: "Learn once, find *anywhere*." } }]
+
+  - chapter: "Don't start from scratch"
+    voice: "Practical and confident, like advice from an experienced engineer. Read the three results as a rising build."
+    say: "In practice, you rarely train a CNN from scratch. You start from a backbone already trained on millions of general images. Freeze it, add a new head with one output per class, and train only that head. Optionally, unfreeze the last blocks with a learning rate about ten times smaller. In the lesson's illustration, from scratch reached seventy one percent, a new head eighty six, and fine-tuning with augmentation ninety three."
+    beats:
+      - at: "In practice"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: dev4, x: 2.4, y: 6.2, name: developer, size: 2.4 } }
+          - { show: { type: card, id: scratch, x: 4.6, y: 1.5, text: "train from scratch", tone: brass, w: 5.2 } }
+      - at: "You start from a backbone"
+        do:
+          - { become: { id: scratch, into: { type: card, id: pre, x: 4.6, y: 1.5, text: "start pre-trained", tone: sea, w: 5.2 } } }
+          - { show: { type: node, id: bb, x: 3.0, y: 3.5, text: "backbone", icon: layers, tone: sea } }
+      - at: "Freeze it"
+        do:
+          - { tone: { id: bb, tone: dim } }
+          - { show: { type: label, id: frz, x: 3.0, y: 4.55, text: "frozen", tone: dim } }
+      - at: "add a new head"
+        do:
+          - { show: { type: chip, id: head, x: 6.9, y: 3.5, text: "new head", sub: "6 outputs", tone: sea } }
+          - { show: { type: arrow, id: a_bh, from: bb, to: head } }
+      - at: "unfreeze the last blocks"
+        do: [{ show: { type: label, id: lr, x: 6.6, y: 5.0, text: "last blocks: lr ÷ 10", tone: brass } }]
+      - at: "In the lesson's illustration"
+        do: [{ show: { type: label, id: illus, x: 11.9, y: 1.5, text: "validation accuracy (illustration)", tone: dim } }]
+      - at: "seventy one percent"
+        do: [{ show: { type: bar, id: b_scr, x: 11.9, y: 2.7, w: 6.2, label: "from scratch", value: 0.71, format: percent, tone: dim } }]
+      - at: "eighty six"
+        do: [{ show: { type: bar, id: b_frz, x: 11.9, y: 3.9, w: 6.2, label: "frozen backbone, new head", value: 0.86, format: percent } }]
+      - at: "fine-tuning with augmentation"
+        do: [{ show: { type: bar, id: b_ft, x: 11.9, y: 5.1, w: 6.2, label: "fine-tuned, augmented", value: 0.93, format: percent, tone: sea } }]
+
+  - chapter: "Augment like reality"
+    voice: "Friendly and practical. Give 'Rotating cloth is fine' a light, easy tone, then turn more careful on 'watch your crops'."
+    say: "Stretch a small dataset with augmentation. Random crops, small rotations and brightness changes create varied copies, which reduces overfitting. But only augment the way real images vary. Rotating cloth is fine. Flipping text is wrong, and so is flipping a defect whose direction is part of the label. And watch your crops, because an aggressive crop can cut a tiny hole out of frame and leave a hole label on good cloth."
+    beats:
+      - at: "Stretch a small"
+        do:
+          - { pan: left }
+          - { show: { type: card, id: photo, x: 8, y: 1.6, text: "one cloth photo", icon: doc, w: 4.6 } }
+      - at: "Random crops"
+        do: [{ show: { type: chip, id: g_crop, x: 4.6, y: 3.1, text: "random crop" } }]
+      - at: "small rotations"
+        do: [{ show: { type: chip, id: g_rot, x: 8, y: 3.1, text: "rotate 10°" } }]
+      - at: "brightness changes"
+        do: [{ show: { type: chip, id: g_bri, x: 11.4, y: 3.1, text: "brightness ±30%" } }]
+      - at: "reduces overfitting"
+        do: [{ show: { type: label, id: lofit, x: 8, y: 3.95, text: "varied copies → less overfitting", tone: sea } }]
+      - at: "only augment the way real images vary"
+        do: [{ show: { type: icon, id: ok5, x: 3.4, y: 5.4, name: check, label: "rotate cloth", tone: sea, size: 1 } }]
+      - at: "Flipping text is wrong"
+        do: [{ show: { type: card, id: flip, x: 8, y: 5.4, text: "flip text", sub: "or a direction-specific defect", tone: red, w: 4.8 } }]
+      - at: "part of the label"
+        do: [{ strike: flip }]
+      - at: "watch your crops"
+        do: [{ show: { type: icon, id: cut5, x: 12.8, y: 5.4, name: scissors, label: "aggressive crop", tone: brass, size: 1 } }]
+      - at: "leave a hole label"
+        do: [{ show: { type: label, id: wrong, x: 12.4, y: 7.0, text: "label: hole · image: good cloth", tone: red } }]
+
+  - chapter: "The accuracy trap"
+    voice: "Tell it like a twist: upbeat on 'ninety four and a half percent', then lean in, slower and lower, from 'The confusion matrix says otherwise.'"
+    say: "The mill's final model scores ninety four and a half percent. Sounds ready. The confusion matrix says otherwise. Holes, the costliest defect, have the worst recall, seventy five percent: four of twenty real holes were called good and would ship to a customer. Across all the defect images, sixteen were passed as good. Accuracy hides that, so report recall for each class."
+    beats:
+      - at: "The mill's final model"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: ana6, x: 2.6, y: 6.1, name: analyst, size: 2.4 } }
+      - at: "ninety four and a half"
+        do:
+          - { show: { type: title, id: acc, x: 3.6, y: 2.4, text: "94.5%", tone: sea, size: 120 } }
+          - { show: { type: label, id: accl, x: 3.6, y: 3.6, text: "accuracy (illustration)", tone: dim } }
+      - at: "says otherwise"
+        do:
+          - { tone: { id: acc, tone: brass } }
+          - { show: { type: label, id: rtitle, x: 11.2, y: 1.3, text: "recall per class", tone: dim } }
+          - { show: { type: bar, id: r_good, x: 11.2, y: 2.05, w: 6.4, label: "good", value: 0.977, format: percent } }
+          - { show: { type: bar, id: r_slub, x: 11.2, y: 2.8, w: 6.4, label: "slub", value: 0.867, format: percent } }
+          - { show: { type: bar, id: r_thick, x: 11.2, y: 3.55, w: 6.4, label: "thick place", value: 0.86, format: percent } }
+          - { show: { type: bar, id: r_oil, x: 11.2, y: 4.3, w: 6.4, label: "oil stain", value: 0.95, format: percent } }
+          - { show: { type: bar, id: r_pick, x: 11.2, y: 5.05, w: 6.4, label: "broken pick", value: 0.975, format: percent } }
+      - at: "the worst recall"
+        do: [{ show: { type: bar, id: r_hole, x: 11.2, y: 5.8, w: 6.4, label: "hole", value: 0.75, format: percent, tone: red } }]
+      - at: "four of twenty"
+        do: [{ show: { type: label, id: four, x: 11.2, y: 6.6, text: "4 of 20 holes called good", tone: red } }]
+      - at: "sixteen were passed as good"
+        do: [{ show: { type: label, id: sixteen, x: 3.6, y: 4.3, text: "16 of 360 defects passed", tone: red } }]
+      - at: "Accuracy hides that"
+        do: [{ show: { type: statement, id: st3, text: "Accuracy *hides* the holes." } }]
+
+  - chapter: "Set the threshold"
+    voice: "Calm problem-solving, like a team that found a fix. Slight lift on 'nineteen of twenty'."
+    say: "So the team set a target: catch at least ninety five percent of holes. They now flag a hole whenever its probability is at least zero point one five. Hole recall rose to nineteen of twenty, while false rejects rose from fifteen to twenty seven of six hundred and forty. And any image where no class reaches zero point six goes to a human inspector."
+    beats:
+      - at: "So the team set a target"
+        do:
+          - { pan: down }
+          - { show: { type: card, id: target, x: 4.6, y: 1.6, text: "catch at least 95% of holes", icon: check, tone: sea, w: 6.8 } }
+      - at: "They now flag"
+        do: [{ show: { type: scale, id: thr, x: 4.6, y: 3.3, w: 6.4, band: [0.15, 1], label: "flag 'hole' when p(hole) ≥ 0.15" } }]
+      - at: "Hole recall rose"
+        do: [{ show: { type: bar, id: hrec, x: 4.6, y: 4.8, w: 6.4, label: "hole recall", value: 0.75, format: percent, tone: red } }]
+      - at: "nineteen of twenty"
+        do: [{ move: { id: hrec, value: 0.95 } }, { tone: { id: hrec, tone: sea } }]
+      - at: "false rejects"
+        do: [{ show: { type: bar, id: frej, x: 4.6, y: 5.9, w: 6.4, label: "good cloth rejected", value: 0.0234, format: count, max: 640, unit: "of 640", tone: brass } }]
+      - at: "twenty seven"
+        do: [{ move: { id: frej, value: 0.0422 } }]
+      - at: "six hundred and forty"
+        do: [{ show: { type: label, id: cost, x: 4.6, y: 6.85, text: "a reject costs seconds; a miss, far more", tone: brass } }]
+      - at: "no class reaches zero point six"
+        do:
+          - { show: { type: ui, id: queue, x: 11.9, y: 3.6, kind: inbox, title: "Inspector queue", w: 6.8, rows: [{ text: "Image 2210 · p(hole) 0.18", meta: "flagged", tone: brass }, { text: "Image 2214 · top class 0.52", meta: "unsure" }, { text: "Image 2231 · top class 0.47", meta: "unsure" }] } }
+      - at: "a human inspector"
+        do: [{ show: { type: lottie, id: insp7, x: 11.9, y: 6.2, name: teacher, size: 2.4 } }]
+
+  - chapter: "Test like the real world"
+    voice: "Confident and practical, like a checklist from experience. A small pause before 'When the mill tested on the second line'."
+    say: "Finally, test the way the model gets used. Hold out images from a different week, line or camera, never a random slice of the same session, because near-duplicates inflate scores. On the mill's second line, with different lighting, accuracy fell to eighty eight percent. Adding four hundred images from that line brought it back to ninety three, with hole recall on target."
+    beats:
+      - at: "Finally, test"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: team8, x: 2.4, y: 5.4, name: data-team, size: 2.8 } }
+          - { show: { type: title, id: test8, x: 8, y: 1.35, text: "test like the real world", size: 52 } }
+      - at: "a different week"
+        do:
+          - { show: { type: chip, id: h_week, x: 6.0, y: 2.8, text: "new week", tone: sea } }
+          - { show: { type: chip, id: h_line, x: 9.0, y: 2.8, text: "new line", tone: sea } }
+          - { show: { type: chip, id: h_cam, x: 12.0, y: 2.8, text: "new camera", tone: sea } }
+      - at: "never a random slice"
+        do: [{ show: { type: card, id: rand, x: 9.0, y: 4.1, text: "random split", sub: "near-duplicates inflate scores", tone: red, w: 6 } }]
+      - at: "inflate scores"
+        do: [{ strike: rand }]
+      - at: "second line"
+        do: [{ show: { type: bar, id: line2, x: 9.4, y: 5.5, w: 6.6, label: "line 2 accuracy", value: 0.88, format: percent, tone: brass } }]
+      - at: "four hundred images"
+        do: [{ show: { type: chip, id: add400, x: 14.0, y: 4.1, text: "+400 images", sub: "from line 2", tone: sea } }]
+      - at: "brought it back"
+        do:
+          - { move: { id: line2, value: 0.93 } }
+          - { tone: { id: line2, tone: sea } }
+      - at: "hole recall on target"
+        do:
+          - { show: { type: label, id: hback, x: 9.4, y: 6.35, text: "hole recall: back on target", tone: sea } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: a CNN slides small learned filters over an image, building edges into objects. Two: start from a pre-trained backbone and train a new head. Three: augment only the way real images vary. Four: accuracy hides rare misses, so read recall per class. And five: test on new weeks, lines and cameras. Now try it yourself: write one convolution filter by hand and watch it find an edge."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Small sliding filters build edges into objects" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Start pre-trained, train a new head, fine-tune gently" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Augment only the way real images vary" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Accuracy hides rare misses: read recall per class" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Test on new weeks, lines and cameras, not a random split" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: write one filter by hand and find the edge", tone: sea, w: 12.4, icon: sparkle } }]
