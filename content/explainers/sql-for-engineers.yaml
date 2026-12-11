@@ -1,0 +1,253 @@
+id: sql-for-engineers
+title: "Before any AI, the baseline: SQL for engineers"
+summary: "Before you build an AI assistant, you need to know how things work today, and that answer sits in a database. Follow one refund baseline through joins, fan-out, NULLs, GROUP BY, window functions and a slow query fixed with an index."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/B3/sql-for-engineers.mdx. City names are swapped for neutral ones. The 30 million rows,
+# 40 s and 2 s timings, the 98% / 2% plan and the baseline table (372,400 refunds, 35,500 open, average 31.4 h,
+# median 19.8 h) are the lesson's illustrative numbers. The $40 order and the five sample rows are examples.
+scenes:
+  - chapter: "The first question"
+    voice: "Open like a colleague sharing a lesson from a real project: warm, a little knowing. Pause after 'how does it work today?'"
+    say: "Before you build any AI, someone will ask: how does it work today? A food delivery company wants an AI assistant for refund requests. First question: how long does a refund take right now? The answer sits in a relational database, in tables of customers, orders and refunds. SQL is how you ask, and the answer is your baseline, the bar any assistant must beat."
+    beats:
+      - at: "Before you build"
+        do: [{ show: { type: title, id: q1, x: 8, y: 1.35, text: "how does it work today?", size: 56 } }]
+      - at: "A food delivery company"
+        do:
+          - { show: { type: ui, id: chat1, x: 4.9, y: 3.4, kind: chat, title: "Project kickoff", w: 7.6, rows: [{ text: "We want an AI assistant for refunds", meta: "client" }, { text: "How long does a refund take today?", meta: "you" }] } }
+          - { show: { type: lottie, id: ana1, x: 2.4, y: 6.1, name: analyst, size: 2.8 } }
+      - at: "First question"
+        do: [{ show: { type: chip, id: q_time1, x: 12.4, y: 6.6, text: "refund time today: ?", tone: brass } }]
+      - at: "relational database"
+        do: [{ show: { type: icon, id: db1, x: 12.4, y: 3.0, name: database, label: "relational database", size: 1.2 } }]
+      - at: "customers, orders and refunds"
+        do:
+          - { show: { type: chip, id: t_cust1, x: 10.6, y: 5.2, text: "customers" } }
+          - { show: { type: chip, id: t_ord1, x: 12.6, y: 5.2, text: "orders" } }
+          - { show: { type: chip, id: t_ref1, x: 14.4, y: 5.2, text: "refunds" } }
+      - at: "SQL is how you ask"
+        do:
+          - { show: { type: arrow, id: a_sql1, from: chat1, to: db1, label: "SQL", tone: sea } }
+          - { tone: { id: t_ref1, tone: sea } }
+          - { tone: { id: q_time1, tone: sea } }
+      - at: "your baseline"
+        do: [{ show: { type: statement, id: st1, text: "First, the *baseline*." } }]
+
+  - chapter: "Joins"
+    voice: "Clear and steady, like drawing on a whiteboard. Slight emphasis on 'inner' and 'left'."
+    say: "Tables connect through matching ids. Each refund points to an order, and each order points to a customer. A join combines them on that match. An inner join keeps only rows that match on both sides. A left join keeps every row from the left table and fills the missing side with NULL. That finds customers who never ordered: left join, then keep rows where the order is NULL."
+    beats:
+      - at: "Tables connect"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: n_ref2, x: 2.6, y: 1.8, text: "refunds", icon: database } }
+          - { show: { type: node, id: n_ord2, x: 8, y: 1.8, text: "orders", icon: database } }
+          - { show: { type: node, id: n_cust2, x: 13.4, y: 1.8, text: "customers", icon: database } }
+      - at: "points to an order"
+        do: [{ show: { type: arrow, id: a_ro2, from: n_ref2, to: n_ord2, label: "order_id" } }]
+      - at: "points to a customer"
+        do: [{ show: { type: arrow, id: a_oc2, from: n_ord2, to: n_cust2, label: "customer_id" } }]
+      - at: "A join combines them"
+        do: [{ tone: { id: a_ro2, tone: sea } }, { tone: { id: a_oc2, tone: sea } }]
+      - at: "An inner join"
+        do: [{ show: { type: card, id: c_inner2, x: 3.9, y: 4.0, text: "JOIN (inner)", sub: "only rows that match on both sides", w: 6.4 } }]
+      - at: "A left join keeps"
+        do: [{ show: { type: card, id: c_left2, x: 3.9, y: 5.9, text: "LEFT JOIN", sub: "every left row; NULL where nothing matches", tone: sea, w: 6.4 } }]
+      - at: "fills the missing side"
+        do: [{ show: { type: label, id: nul2, x: 3.9, y: 7.0, text: "no match: right side is NULL", tone: brass } }]
+      - at: "customers who never ordered"
+        do: [{ show: { type: code, id: code2, x: 11.4, y: 5.0, code: "SELECT c.id\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.id\nWHERE o.id IS NULL;", output: "id 5: never ordered" } }]
+      - at: "where the order is NULL"
+        do: [{ tone: { id: c_inner2, tone: dim } }]
+
+  - chapter: "Two join traps"
+    voice: "A friendly warning, lean in. Slow down a little on 'a hundred and twenty'."
+    say: "Two join traps catch almost everyone. First, fan-out. Join orders to their items, and each order repeats once per item. A forty dollar order with three items gets summed as a hundred and twenty. So add up items per order first, then join. Second, a WHERE condition on the right table of a left join quietly turns it back into an inner join, so put that condition in the ON clause."
+    beats:
+      - at: "Two join traps"
+        do:
+          - { pan: right }
+          - { show: { type: icon, id: warn3, x: 8, y: 1.5, name: warning, tone: brass, size: 0.9 } }
+      - at: "First, fan-out"
+        do: [{ show: { type: card, id: ord3, x: 2.8, y: 3.4, text: "order: $40", sub: "3 items (example)", w: 3.8 } }]
+      - at: "once per item"
+        do:
+          - { show: { type: chip, id: rep_a3, x: 7.2, y: 2.6, text: "$40", sub: "item 1" } }
+          - { show: { type: chip, id: rep_b3, x: 7.2, y: 3.6, text: "$40", sub: "item 2" } }
+          - { show: { type: chip, id: rep_c3, x: 7.2, y: 4.6, text: "$40", sub: "item 3" } }
+          - { show: { type: arrow, id: a_join3, from: ord3, to: rep_b3, label: "JOIN items" } }
+      - at: "summed as a hundred and twenty"
+        do:
+          - { show: { type: label, id: sum3, x: 11.2, y: 3.6, text: "SUM(total) = $120", tone: red } }
+          - { tone: { id: rep_b3, tone: brass } }
+          - { tone: { id: rep_c3, tone: brass } }
+      - at: "items per order first"
+        do:
+          - { become: { id: sum3, into: { type: label, id: fix3, x: 11.2, y: 3.6, text: "per order first: $40", tone: sea } } }
+          - { tone: { id: rep_b3, tone: dim } }
+          - { tone: { id: rep_c3, tone: dim } }
+      - at: "Second, a WHERE condition"
+        do: [{ show: { type: card, id: where3, x: 4.4, y: 6.2, text: "WHERE o.status = 'delivered'", sub: "turns it back into an inner join", tone: brass, w: 6.6 } }]
+      - at: "quietly turns it back"
+        do: [{ strike: where3 }, { tone: { id: where3, tone: red } }]
+      - at: "in the ON clause"
+        do: [{ show: { type: card, id: on3, x: 11.6, y: 6.2, text: "ON ... AND o.status = 'delivered'", sub: "every customer stays", tone: sea, w: 6.6 } }]
+
+  - chapter: "The NULL trap"
+    voice: "Slower and a little conspiratorial, like revealing a trick. Weight on 'the slowest ones'."
+    say: "Under all of this sits one trap: NULL. It means unknown, or not there yet, like a refund that's still open. Comparisons with NULL are never true, so write IS NULL, not equals NULL. And aggregates skip NULLs. Count star counts every row, but the average leaves out the open refunds, which are the slowest ones. The fix is to report the open count beside every average."
+    beats:
+      - at: "Under all of this"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: conf4, x: 2.4, y: 4.4, name: confused, size: 3 } }
+      - at: "It means unknown"
+        do: [{ show: { type: ui, id: rows4, x: 9.8, y: 2.6, kind: inbox, title: "refunds · hours to resolve", w: 8.4, rows: [{ text: "Refund 101 · resolved", meta: "6 h" }, { text: "Refund 102 · resolved", meta: "18 h" }, { text: "Refund 103 · still open", meta: "NULL", tone: brass }] } }]
+      - at: "never true"
+        do: [{ show: { type: chip, id: eq4, x: 7.4, y: 5.1, text: "resolved_at = NULL", tone: red } }]
+      - at: "write IS NULL"
+        do:
+          - { strike: eq4 }
+          - { show: { type: chip, id: is4, x: 12.4, y: 5.1, text: "resolved_at IS NULL", tone: sea } }
+      - at: "Count star"
+        do: [{ show: { type: chip, id: cnt4, x: 7.4, y: 6.5, text: "COUNT(*) = 3 rows", tone: sea } }]
+      - at: "leaves out the open refunds"
+        do: [{ show: { type: chip, id: avg4, x: 12.4, y: 6.5, text: "AVG(hours): 2 rows only", tone: brass } }]
+      - at: "the slowest ones"
+        do: [{ tone: { id: avg4, tone: red } }]
+      - at: "report the open count"
+        do: [{ show: { type: statement, id: st4, text: "Report the *open* count." } }]
+
+  - chapter: "GROUP BY and HAVING"
+    voice: "Brisk and practical, like a pairing session. A small pause before 'that condition belongs in HAVING'."
+    say: "Now the counting. GROUP BY collapses rows into one row per group, such as refunds per city. WHERE filters rows before grouping, and HAVING filters the groups after it. So WHERE count star greater than a hundred fails, because no groups exist yet, and that condition belongs in HAVING, after GROUP BY."
+    beats:
+      - at: "Now the counting"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: r_a5, x: 2.4, y: 1.8, text: "refund · Lisbon" } }
+          - { show: { type: chip, id: r_b5, x: 2.4, y: 2.65, text: "refund · Denver" } }
+          - { show: { type: chip, id: r_c5, x: 2.4, y: 3.5, text: "refund · Lisbon" } }
+          - { show: { type: chip, id: r_d5, x: 2.4, y: 4.35, text: "refund · Leeds" } }
+          - { show: { type: chip, id: r_e5, x: 2.4, y: 5.2, text: "refund · Lisbon" } }
+      - at: "one row per group"
+        do:
+          - { show: { type: chip, id: g_a5, x: 6.2, y: 2.6, text: "Lisbon", sub: "3 refunds", tone: sea } }
+          - { show: { type: chip, id: g_b5, x: 6.2, y: 3.55, text: "Denver", sub: "1 refund", tone: sea } }
+          - { show: { type: chip, id: g_c5, x: 6.2, y: 4.5, text: "Leeds", sub: "1 refund", tone: sea } }
+      - at: "refunds per city"
+        do: [{ show: { type: code, id: code5, x: 11.5, y: 3.3, code: "SELECT c.city, COUNT(*)\nFROM refunds r\nJOIN orders o ON o.id = r.order_id\nJOIN customers c\n  ON c.id = o.customer_id\nWHERE r.created_at >= :start\nGROUP BY c.city\nHAVING COUNT(*) > 100;" } }]
+      - at: "WHERE filters rows"
+        do: [{ tone: { id: r_a5, tone: brass } }, { tone: { id: r_b5, tone: brass } }, { tone: { id: r_c5, tone: brass } }, { tone: { id: r_d5, tone: brass } }, { tone: { id: r_e5, tone: brass } }]
+      - at: "HAVING filters the groups"
+        do: [{ tone: { id: g_a5, tone: brass } }, { tone: { id: g_b5, tone: brass } }, { tone: { id: g_c5, tone: brass } }]
+      - at: "greater than a hundred fails"
+        do:
+          - { show: { type: card, id: wh5, x: 4.4, y: 6.6, text: "WHERE COUNT(*) > 100", sub: "fails: no groups yet", tone: red, w: 6.4 } }
+          - { strike: wh5 }
+      - at: "belongs in HAVING"
+        do: [{ show: { type: card, id: hv5, x: 11.6, y: 6.6, text: "HAVING COUNT(*) > 100", sub: "filters groups, after GROUP BY", tone: sea, w: 6.4 } }]
+
+  - chapter: "Window functions"
+    voice: "Curious and clear, like showing a neat tool. Count 'one, two, three' slowly."
+    say: "GROUP BY loses the rows. A window function calculates across related rows and keeps every one. For training examples, you want each customer's first refund only, so repeat complainers don't dominate. ROW NUMBER, partitioned by customer and ordered by date, numbers each customer's refunds one, two, three. Wrap that in a named WITH step, a common table expression, and keep the rows where n is one."
+    beats:
+      - at: "GROUP BY loses the rows"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: w_a6, x: 2.9, y: 2.0, text: "customer 7 · 2 Jul" } }
+          - { show: { type: chip, id: w_b6, x: 2.9, y: 3.0, text: "customer 7 · 9 Aug" } }
+          - { show: { type: chip, id: w_c6, x: 2.9, y: 4.0, text: "customer 9 · 4 Jul" } }
+          - { show: { type: chip, id: w_d6, x: 2.9, y: 5.0, text: "customer 7 · 1 Sep" } }
+      - at: "keeps every one"
+        do: [{ show: { type: label, id: keep6, x: 3.6, y: 6.2, text: "every row stays", tone: sea } }]
+      - at: "first refund only"
+        do: [{ show: { type: title, id: first6, x: 11.6, y: 1.35, text: "first refund each", size: 48 } }]
+      - at: "ROW NUMBER"
+        do: [{ show: { type: code, id: code6, x: 11.6, y: 4.6, code: "WITH numbered AS (\n  SELECT r.*, o.customer_id,\n    ROW_NUMBER() OVER (\n      PARTITION BY o.customer_id\n      ORDER BY r.created_at) AS n\n  FROM refunds r\n  JOIN orders o ON o.id = r.order_id\n)\nSELECT * FROM numbered WHERE n = 1;", output: "one row per customer: the first" } }]
+      - at: "one, two, three"
+        do:
+          - { show: { type: chip, id: n_a6, x: 6.6, y: 2.0, text: "n = 1" } }
+          - { show: { type: chip, id: n_b6, x: 6.6, y: 3.0, text: "n = 2" } }
+          - { show: { type: chip, id: n_c6, x: 6.6, y: 4.0, text: "n = 1" } }
+          - { show: { type: chip, id: n_d6, x: 6.6, y: 5.0, text: "n = 3" } }
+      - at: "a common table expression"
+        do: [{ show: { type: label, id: cte6, x: 3.6, y: 6.9, text: "WITH = a named step (CTE)", tone: brass } }]
+      - at: "where n is one"
+        do:
+          - { tone: { id: n_a6, tone: sea } }
+          - { tone: { id: n_c6, tone: sea } }
+          - { tone: { id: w_a6, tone: sea } }
+          - { tone: { id: w_c6, tone: sea } }
+          - { tone: { id: w_b6, tone: dim } }
+          - { tone: { id: w_d6, tone: dim } }
+
+  - chapter: "The slow query"
+    voice: "A short detective story: a touch of suspense through the plan, then a satisfied lift on 'about two seconds'."
+    say: "Then the baseline query takes about forty seconds, on thirty million rows. Run EXPLAIN ANALYZE: it really runs the query and shows the plan. A sequential scan read every row and threw away ninety eight percent. Keeping two percent is a good case for an index on created at. The client's data team adds one, and the same query now takes about two seconds."
+    beats:
+      - at: "Then the baseline query"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: slow7, x: 4.6, y: 1.4, text: "about 40 seconds", tone: brass, size: 52 } }
+          - { show: { type: bar, id: b_no7, x: 11.6, y: 5.6, w: 6, label: "no index, example: about", value: 1, format: count, max: 40, unit: "s", tone: brass } }
+      - at: "thirty million rows"
+        do: [{ show: { type: label, id: rows7, x: 11.6, y: 1.4, text: "refunds: 30,000,000 rows (example)" } }]
+      - at: "Run EXPLAIN ANALYZE"
+        do: [{ show: { type: code, id: code7, x: 4.6, y: 4.5, code: "EXPLAIN ANALYZE\nSELECT * FROM refunds\nWHERE created_at >= :start\n  AND created_at <  :end;", output: "Seq Scan on refunds\n  rows=600400\n  Rows Removed by Filter: 29399600" } }]
+      - at: "threw away ninety eight percent"
+        do: [{ show: { type: bar, id: b_drop7, x: 11.6, y: 2.5, w: 6, label: "rows thrown away", value: 0.98, format: percent, tone: red } }]
+      - at: "Keeping two percent"
+        do: [{ show: { type: bar, id: b_keep7, x: 11.6, y: 3.4, w: 6, label: "rows kept", value: 0.02, format: percent, tone: sea } }]
+      - at: "an index on created at"
+        do: [{ show: { type: chip, id: idx7, x: 11.6, y: 4.4, text: "index on refunds(created_at)", tone: brass } }]
+      - at: "data team adds one"
+        do: [{ tone: { id: idx7, tone: sea } }, { tone: { id: b_no7, tone: dim } }]
+      - at: "about two seconds"
+        do: [{ show: { type: bar, id: b_yes7, x: 11.6, y: 6.5, w: 6, label: "with index, example: about", value: 0.05, format: count, max: 40, unit: "s", tone: sea } }]
+
+  - chapter: "The baseline"
+    voice: "Confident and honest, like presenting findings to a client. Weight on 'a long tail takes days'."
+    say: "Back to the question. The report shows refunds, how many are still open, the average and the median. In this illustrative city, about one refund in ten is still open. The median is about twenty hours, but the average is thirty one, because a long tail takes days. Record the numbers, the exact query and the run date: that's the baseline your assistant must beat."
+    beats:
+      - at: "Back to the question"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: dash8, x: 2.6, y: 4.4, name: dashboard, size: 3.0 } }
+      - at: "report shows refunds"
+        do: [{ show: { type: ui, id: rep8, x: 10, y: 2.9, kind: inbox, title: "Refunds, Jul to Sep 2026 (illustrative)", w: 8.6, rows: [{ text: "Refunds", meta: "372,400" }, { text: "Still open", meta: "35,500" }, { text: "Average hours", meta: "31.4" }, { text: "Median hours", meta: "19.8" }] } }]
+      - at: "one refund in ten"
+        do: [{ show: { type: label, id: open8, x: 2.6, y: 6.6, text: "about 1 in 10 still open", tone: brass } }]
+      - at: "The median is"
+        do: [{ show: { type: bar, id: b_med8, x: 10, y: 5.5, w: 7, label: "median", value: 0.495, format: count, max: 40, unit: "h", tone: sea } }]
+      - at: "the average is thirty one"
+        do: [{ show: { type: bar, id: b_avg8, x: 10, y: 6.4, w: 7, label: "average", value: 0.785, format: count, max: 40, unit: "h", tone: brass } }]
+      - at: "Record the numbers"
+        do: [{ show: { type: icon, id: chk8, x: 14.9, y: 6.0, name: check, tone: sea, size: 0.9 } }]
+      - at: "the baseline your assistant must beat"
+        do: [{ show: { type: label, id: beat8, x: 10, y: 7.15, text: "numbers + query + date = the bar to beat", tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: joins match tables on ids, and a left join keeps rows with no match. Two: watch for fan-out, and keep right-table conditions in ON. Three: aggregates skip NULLs, so report the open count. Four: GROUP BY collapses rows; window functions keep them. And five: read the plan with EXPLAIN ANALYZE before adding an index. Now try it yourself: time a one-day query on millions of rows, then add an index and compare the plans."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Joins match ids; a LEFT JOIN keeps unmatched rows" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Watch fan-out; right-table conditions go in ON" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Aggregates skip NULLs: report the open count" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "GROUP BY collapses rows; window functions keep them" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Read the plan with EXPLAIN ANALYZE, then index" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a one-day query on millions of rows, then index it", tone: sea, w: 12.4, icon: sparkle } }]
