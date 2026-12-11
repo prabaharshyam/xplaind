@@ -1,0 +1,252 @@
+id: design-url-shortener
+title: "Design a URL shortener: from estimates to fast redirects"
+summary: "The URL shortener is the classic first system design interview question because one small app touches every building block. Walk through requirements, estimates, short-code generation, sharding, caching, takedowns, viral links and click analytics, with the numbers behind each decision."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P1/design-url-shortener.mdx. The lesson's "1 crore links a day" is said as ten million.
+# 115 writes/s, 11,500 and 34,500 redirects/s (peak 3x is the lesson's assumption), 9 TB, 62^7 ~ 3.5 trillion,
+# 90% hit rate (assumed), 3,500 DB reads/s, 8 shards and the 5-second local cache are the lesson's numbers.
+# The codes 01IVE1D, 03rRi3g, 05aMW4T, 3tAdHhD are the real output of the lesson's shuffle code.
+# go.example and bank.example are placeholder domains.
+scenes:
+  - chapter: "One small app"
+    voice: "Open like sharing an everyday mystery: curious and light. A small pause after 'in a blink'."
+    say: "Tap a short link in a text from your bank, and in a blink you land on a long page. That blink is a URL shortener at work. It's the classic first system design interview question, because one small app touches estimates, ID generation, storage, caching, queues and abuse prevention."
+    beats:
+      - at: "Tap a short"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.35, text: "a short link", size: 56 } }
+          - { show: { type: lottie, id: cust, x: 2.4, y: 6.0, name: customer, size: 2.6 } }
+      - at: "a text from your bank"
+        do: [{ show: { type: ui, id: sms, x: 4.8, y: 3.4, kind: chat, title: "Messages", w: 7.4, rows: [{ text: "Your statement is ready: go.example/3tAdHhD", meta: "your bank" }] } }]
+      - at: "a long page"
+        do: [{ show: { type: card, id: longp, x: 12.2, y: 3.4, text: "the long page", sub: "bank.example/statements/2026/...", icon: globe, w: 5 } }]
+      - at: "That blink"
+        do:
+          - { show: { type: arrow, id: a_blink, from: sms, to: longp, label: "redirect", tone: sea } }
+          - { tone: { id: longp, tone: sea } }
+      - at: "a URL shortener at work"
+        do: [{ show: { type: node, id: short1, x: 10.6, y: 5.8, text: "URL shortener", icon: layers, tone: sea } }]
+      - at: "the classic first"
+        do: [{ show: { type: label, id: classic, x: 10.6, y: 7.05, text: "interview question no. 1", tone: brass } }]
+      - at: "one small app touches"
+        do: [{ show: { type: statement, id: st1, text: "Small app, *every* block." } }]
+
+  - chapter: "Requirements"
+    voice: "Clear and organised, like a candidate thinking aloud at a whiteboard. Lean on 'matters more'."
+    say: "Step one: requirements. Functional: create a short code for a long URL and redirect the code back to it, maybe with custom codes, expiry and click stats. Non-functional matters more: redirects must be fast, well under a hundred milliseconds, and highly available, because a broken link in a bank's text is very visible. Codes must be unique and hard to guess."
+    beats:
+      - at: "Step one"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t_req, x: 8, y: 1.3, text: "step 1: requirements", size: 52 } }
+      - at: "create a short code"
+        do: [{ show: { type: card, id: c_make, x: 4.2, y: 2.7, text: "create", sub: "long URL in, short code out", icon: code, w: 5.6 } }]
+      - at: "redirect the code back"
+        do: [{ show: { type: card, id: c_redir, x: 4.2, y: 4.0, text: "redirect", sub: "short code to its long URL", icon: globe, w: 5.6 } }]
+      - at: "maybe with custom codes"
+        do:
+          - { show: { type: label, id: opt, x: 4.2, y: 5.05, text: "maybe: custom codes, expiry, stats", tone: dim } }
+          - { show: { type: lottie, id: think2, x: 4.2, y: 6.45, name: idea, size: 2.4 } }
+      - at: "Non-functional matters more"
+        do: [{ show: { type: label, id: nf, x: 11.4, y: 2.45, text: "non-functional", tone: brass } }]
+      - at: "well under a hundred milliseconds"
+        do: [{ show: { type: scale, id: ms, x: 11.4, y: 3.5, w: 6, min: 0, max: 200, band: [0, 100], label: "redirect: well under 100 ms" } }]
+      - at: "highly available"
+        do: [{ show: { type: chip, id: avail, x: 11.4, y: 4.85, text: "highly available", tone: sea } }]
+      - at: "very visible"
+        do: [{ show: { type: label, id: vis, x: 11.4, y: 5.7, text: "a broken link is very public", tone: brass } }]
+      - at: "unique and hard to guess"
+        do: [{ show: { type: chip, id: uniq, x: 11.4, y: 6.65, text: "unique, hard to guess", tone: sea } }]
+
+  - chapter: "Estimates"
+    voice: "Brisk and confident with the numbers, like doing quick sums on a napkin. Slow down for the last sentence."
+    say: "Step two: estimates. Say ten million new links a day. Over eighty six thousand four hundred seconds, that's about a hundred and fifteen writes per second. If each link is opened a hundred times, redirects average eleven thousand five hundred a second, with a peak of three times that: thirty four thousand five hundred. Five years of links is about nine terabytes. Reads outnumber writes a hundred to one, so design around the redirect path."
+    beats:
+      - at: "Step two"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t_est, x: 8, y: 1.3, text: "step 2: estimates", size: 52 } }
+          - { show: { type: lottie, id: calc3, x: 13.6, y: 4.6, name: analyst, size: 2.8 } }
+      - at: "ten million new links"
+        do: [{ show: { type: chip, id: perday, x: 6.5, y: 2.4, text: "10 million new links a day", tone: brass } }]
+      - at: "a hundred and fifteen writes"
+        do: [{ show: { type: bar, id: b_w, x: 6.5, y: 3.55, w: 9, label: "writes per second", value: 0.0033333, format: count, max: 34500, unit: "/s", tone: brass } }]
+      - at: "eleven thousand five hundred"
+        do: [{ show: { type: bar, id: b_avg, x: 6.5, y: 4.65, w: 9, label: "redirects, average", value: 0.3333333, format: count, max: 34500, unit: "/s" } }]
+      - at: "thirty four thousand five hundred"
+        do: [{ show: { type: bar, id: b_peak, x: 6.5, y: 5.75, w: 9, label: "redirects, peak (assumed 3x)", value: 1, format: count, max: 34500, unit: "/s", tone: sea } }]
+      - at: "about nine terabytes"
+        do: [{ show: { type: label, id: tb, x: 6.5, y: 6.85, text: "5 years x 500 bytes a link: about 9 TB", tone: dim } }]
+      - at: "Reads outnumber writes"
+        do: [{ show: { type: statement, id: st2, text: "Design for the *redirect*." } }]
+
+  - chapter: "Short codes"
+    voice: "Explaining a neat trick, with a little delight on 'three point five trillion'."
+    say: "Step three: short codes. Write a unique number in base sixty two, using digits and letters. Seven characters give about three point five trillion codes. A counter service hands each server a block of ten thousand IDs, so servers don't coordinate on every request. Hashing the URL needs collision checks, and random codes need a check on every insert."
+    beats:
+      - at: "Step three"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t_code, x: 8, y: 1.3, text: "step 3: short codes", size: 52 } }
+      - at: "base sixty two"
+        do: [{ show: { type: card, id: b62, x: 4.2, y: 2.9, text: "0-9, a-z, A-Z", sub: "62 digits: base 62", icon: code, w: 4.6 } }]
+      - at: "Seven characters"
+        do: [{ show: { type: label, id: space7, x: 4.2, y: 4.1, text: "7 characters: about 3.5 trillion codes", tone: sea } }]
+      - at: "A counter service"
+        do: [{ show: { type: node, id: ctr, x: 12, y: 2.9, text: "counter service", icon: database } }]
+      - at: "a block of ten thousand"
+        do:
+          - { show: { type: chip, id: blk_a, x: 12, y: 4.7, text: "server A: IDs 1-10,000" } }
+          - { show: { type: chip, id: blk_b, x: 12, y: 5.6, text: "server B: IDs 10,001-20,000" } }
+          - { show: { type: arrow, id: a_blk, from: ctr, to: blk_a } }
+      - at: "don't coordinate"
+        do:
+          - { tone: { id: blk_a, tone: sea } }
+          - { tone: { id: blk_b, tone: sea } }
+          - { show: { type: label, id: nocoord, x: 12, y: 6.6, text: "no call to the counter per link", tone: sea } }
+      - at: "Hashing the URL"
+        do: [{ show: { type: chip, id: hashc, x: 4.2, y: 5.5, text: "hash of URL: collision checks", tone: brass } }]
+      - at: "random codes"
+        do: [{ show: { type: chip, id: randc, x: 4.2, y: 6.5, text: "random: check every insert", tone: brass } }]
+
+  - chapter: "Shuffle, then encode"
+    voice: "Hands-on, like a live coding demo. Spell the code slowly and evenly. Gentle caution on 'still show a pattern'."
+    say: "Plain counters are guessable, so shuffle each ID first: multiply it by a large number that shares no factor with sixty two, keep it within seven characters, then encode it. Row one hundred and twenty five becomes three t A d H h D. The shuffle can be undone, so codes never clash. But rows one, two and three still show a pattern, so for private documents, use random codes instead."
+    beats:
+      - at: "Plain counters are guessable"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: row125, x: 11.8, y: 2.0, text: "row 125", tone: brass } }
+      - at: "multiply it by a large number"
+        do: [{ show: { type: code, id: shuf, x: 4.6, y: 4.15, code: "SPACE = 62 ** 7  # all 7-char codes\nMULT = 1_580_030_173  # coprime to 62\n\ndef to_code(row_id):\n    n = (row_id * MULT) % SPACE\n    return encode(n).rjust(7, \"0\")\n\nfor i in (1, 2, 3, 125):\n    print(i, to_code(i))", output: "1 01IVE1D\n2 03rRi3g\n3 05aMW4T\n125 3tAdHhD" } }]
+      - at: "Row one hundred and twenty five"
+        do: [{ become: { id: row125, into: { type: title, id: code125, x: 11.8, y: 2.6, text: "3tAdHhD", tone: sea, size: 80 } } }]
+      - at: "can be undone"
+        do: [{ show: { type: label, id: undo, x: 11.8, y: 3.9, text: "reversible: every ID, its own code", tone: sea } }]
+      - at: "still show a pattern"
+        do: [{ show: { type: label, id: patt, x: 11.8, y: 4.8, text: "01..., 03..., 05...: a pattern", tone: brass } }]
+      - at: "private documents"
+        do: [{ show: { type: card, id: priv, x: 11.8, y: 6.2, text: "private links?", sub: "use random codes instead", icon: warning, tone: brass, w: 5.4 } }]
+
+  - chapter: "Storage and caching"
+    voice: "Steady and practical, like sizing a system with a colleague. A small lift on 'Assume ninety percent'."
+    say: "Step four: storage and caching. The table is keyed by code, and every redirect is one exact lookup. Nine terabytes is too much for one machine, so shard by code, or use a managed key-value store. Links rarely change, so put Redis in front. Assume ninety percent of redirects hit the cache. At peak, about three thousand five hundred reads a second reach the database, under five hundred per shard across eight shards."
+    beats:
+      - at: "Step four"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: t_store, x: 8, y: 1.3, text: "step 4: storage and caching", size: 48 } }
+      - at: "keyed by code"
+        do: [{ show: { type: card, id: tbl, x: 4.2, y: 2.9, text: "links table", sub: "code (key), long_url, expires_at, status", icon: database, w: 6.4 } }]
+      - at: "one exact lookup"
+        do: [{ show: { type: label, id: lookup, x: 4.2, y: 4.05, text: "one lookup by code, no joins", tone: sea } }]
+      - at: "Nine terabytes"
+        do: [{ show: { type: node, id: db6, x: 12, y: 5.0, text: "links DB, 9 TB", icon: database } }]
+      - at: "shard by code"
+        do: [{ show: { type: chip, id: shards, x: 12, y: 6.35, text: "sharded by code" } }]
+      - at: "managed key-value store"
+        do: [{ show: { type: label, id: kv, x: 12, y: 7.1, text: "or a managed key-value store", tone: dim } }]
+      - at: "put Redis in front"
+        do:
+          - { show: { type: node, id: redis6, x: 12, y: 2.9, text: "Redis cache", icon: layers, tone: sea } }
+          - { show: { type: arrow, id: a_miss, from: redis6, to: db6, label: "on a miss", dashed: true } }
+      - at: "Assume ninety percent"
+        do: [{ show: { type: bar, id: hit, x: 4.2, y: 5.15, w: 6.2, label: "cache hits (assumed)", value: 0.9, format: percent, tone: sea } }]
+      - at: "three thousand five hundred"
+        do: [{ show: { type: bar, id: dbreads, x: 4.2, y: 6.3, w: 6.2, label: "DB reads at peak", value: 0.1014493, format: count, max: 34500, unit: "/s", tone: brass } }]
+      - at: "under five hundred per shard"
+        do:
+          - { tone: { id: shards, tone: sea } }
+          - { show: { type: label, id: pershard, x: 4.2, y: 7.15, text: "8 shards: under 500 reads/s each", tone: sea } }
+
+  - chapter: "The follow-ups"
+    voice: "A little more tension, like an interviewer pushing back. Calm and sure on each fix."
+    say: "Now the follow-ups. A user reports a phishing link. Blocking it in the database alone isn't enough, because Redis keeps redirecting for up to a day. So the same step deletes the cache key and purges the CDN. Then a link in a sports ad goes viral, and every request hits the one Redis node that owns its code. The fix is a five-second cache inside every API server."
+    beats:
+      - at: "Now the follow-ups"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: warn7, x: 8, y: 1.6, name: warning, tone: brass, size: 0.9 } }
+      - at: "reports a phishing link"
+        do: [{ show: { type: ui, id: reports, x: 4.3, y: 2.9, kind: inbox, title: "Abuse reports", w: 7, rows: [{ text: "Phishing: go.example/9xQ2LmP", meta: "reported", tone: red }] } }]
+      - at: "in the database alone"
+        do: [{ show: { type: chip, id: dbblk, x: 2.6, y: 4.7, text: "DB: blocked", tone: sea } }]
+      - at: "Redis keeps redirecting"
+        do:
+          - { show: { type: chip, id: rlive, x: 6.0, y: 4.7, text: "Redis: still live", tone: red } }
+          - { show: { type: label, id: day, x: 4.3, y: 5.6, text: "cached for up to a day", tone: brass } }
+      - at: "the same step"
+        do:
+          - { strike: rlive }
+          - { show: { type: card, id: oneop, x: 4.3, y: 6.65, text: "one step: DB, Redis key and CDN", icon: check, tone: sea, w: 6.6 } }
+      - at: "goes viral"
+        do:
+          - { show: { type: label, id: owner, x: 12, y: 2.4, text: "one code lives on one node", tone: dim } }
+          - { show: { type: chip, id: n1, x: 9.9, y: 3.4, text: "node 1", sub: "idle", tone: dim } }
+          - { show: { type: chip, id: n2, x: 12, y: 3.4, text: "node 2", sub: "idle", tone: dim } }
+      - at: "the one Redis node"
+        do: [{ show: { type: chip, id: n3, x: 14.1, y: 3.4, text: "node 3", sub: "overloaded", tone: red } }]
+      - at: "a five-second cache"
+        do:
+          - { show: { type: card, id: local, x: 12, y: 5.4, text: "in-process cache on every server", sub: "5-second TTL", icon: layers, tone: sea, w: 6.4 } }
+          - { tone: { id: n3, tone: brass } }
+      - at: "every API server"
+        do: [{ show: { type: label, id: once, x: 12, y: 6.7, text: "each server asks Redis once per 5 s", tone: sea } }]
+
+  - chapter: "Counting clicks"
+    voice: "Relaxed and clear, like the last stretch of a good interview. A small emphasis on 'three-oh-two'."
+    say: "Last, clicks. Counting them during the redirect would slow it, so the handler puts a click event on a queue and returns at once. Workers roll clicks up into hourly counts. Queues deliver at least once, so a crash may count a few clicks twice, fine for marketing stats. And return a three-oh-two, not a three-oh-one, because browsers may cache a permanent redirect and skip your server."
+    beats:
+      - at: "Last, clicks"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: api8, x: 2.6, y: 2.4, text: "redirect API", icon: code } }
+      - at: "would slow it"
+        do:
+          - { tone: { id: api8, tone: brass } }
+          - { show: { type: chip, id: ev8, x: 2.6, y: 3.75, text: "{code, time, country}", tone: brass } }
+      - at: "on a queue"
+        do:
+          - { show: { type: node, id: q8, x: 8, y: 2.4, text: "queue", icon: layers } }
+          - { move: { id: ev8, x: 5.3, y: 3.75 } }
+          - { show: { type: arrow, id: a_q, from: api8, to: q8, label: "click event" } }
+      - at: "returns at once"
+        do: [{ tone: { id: api8, tone: sea } }, { move: { id: ev8, x: 8, y: 3.75 } }]
+      - at: "Workers roll clicks up"
+        do:
+          - { show: { type: node, id: w8, x: 13.4, y: 2.4, text: "workers", icon: code } }
+          - { show: { type: arrow, id: a_w, from: q8, to: w8 } }
+          - { show: { type: icon, id: ch8, x: 13.4, y: 4.4, name: chart, label: "hourly counts", tone: sea, size: 1 } }
+      - at: "at least once"
+        do: [{ show: { type: label, id: twice, x: 8, y: 4.75, text: "at least once: a few clicks counted twice", tone: dim } }]
+      - at: "not a three-oh-one"
+        do: [{ show: { type: card, id: r301, x: 4.4, y: 6.1, text: "301: permanent", sub: "browsers may cache it", tone: brass, w: 5.4 } }]
+      - at: "may cache a permanent redirect"
+        do:
+          - { strike: r301 }
+          - { show: { type: card, id: r302, x: 11.4, y: 6.1, text: "302: temporary", sub: "every click reaches you", icon: check, tone: sea, w: 5.4 } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: start with requirements and estimates; it's read heavy. Two: hand out ID blocks, shuffle, and encode in base sixty two. Three: shard by code, cache hot links, and size for the peak. Four: a takedown clears every copy in one step. And five: count clicks through a queue, and redirect with a three-oh-two. Now try it yourself: build a mini shortener with a cache and queued click counts."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Requirements and estimates first: it is read heavy" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "ID blocks, shuffled, written in base 62" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Shard by code, cache hot links, size for the peak" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "A takedown clears DB, Redis and CDN in one step" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Count clicks through a queue; redirect with 302" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a mini shortener with a cache and click queue", tone: sea, w: 12.4, icon: sparkle } }]
