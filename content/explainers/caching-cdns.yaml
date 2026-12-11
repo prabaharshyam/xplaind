@@ -1,0 +1,284 @@
+id: caching-cdns
+title: "Why a flash sale doesn't melt the database: caching and CDNs explained"
+summary: "A cache keeps a copy of data somewhere faster, so repeat requests skip slow work, and a CDN keeps files on servers near users. Follow one online shop through a flash sale: cache-aside, TTLs, why you delete a key instead of updating it, cache stampedes, HTTP cache headers, and what never to cache."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/caching-cdns.mdx. The simulation (5,000 requests, 83 pages, 80/96/98% hits), the 50-thread
+# lock test, the latencies and the header values are the lesson's. The shop, the phone and the $245/$255 prices are
+# illustrative, standing in for the lesson's rupee example.
+scenes:
+  - chapter: "The flash sale"
+    voice: "Open like setting a scene: a little urgency on 'At noon'. Pause after 'Picture a flash sale.' Land the last sentence calmly."
+    say: "Picture a flash sale. At noon, thousands of shoppers open the same phone page at once. Without a cache, each request makes the database redo the same slow work. A cache keeps a copy somewhere faster, so repeat requests skip that work. The catch is staleness: every cache trades speed against how out of date a copy may be."
+    beats:
+      - at: "Picture a flash"
+        do: [{ show: { type: title, id: sale, x: 8, y: 1.35, text: "a flash sale", size: 56 } }]
+      - at: "thousands of shoppers"
+        do:
+          - { show: { type: ui, id: shop, x: 5.0, y: 3.7, kind: search, title: "Shop · flash sale", query: "phone", w: 7.4, rows: [{ text: "Phone X, 128 GB", meta: "top result", tone: sea }, { text: "Phone X case" }, { text: "Phone X charger" }] } }
+          - { show: { type: lottie, id: cust, x: 2.0, y: 6.5, name: customer, size: 2.4 } }
+      - at: "each request makes the database"
+        do:
+          - { show: { type: node, id: db1, x: 13.2, y: 2.9, text: "database", icon: database } }
+          - { show: { type: arrow, id: a_db1, from: shop, to: db1, label: "every request" } }
+      - at: "the same slow work"
+        do:
+          - { tone: { id: db1, tone: brass } }
+          - { show: { type: label, id: slow1, x: 13.2, y: 4.3, text: "same query, again and again", tone: brass } }
+      - at: "A cache keeps a copy"
+        do:
+          - { show: { type: node, id: cache1, x: 13.2, y: 6.0, text: "cache", icon: layers, tone: sea } }
+          - { hide: a_db1 }
+          - { show: { type: arrow, id: a_c1, from: shop, to: cache1, label: "repeat requests", tone: sea } }
+      - at: "skip that work"
+        do: [{ tone: { id: db1, tone: dim } }, { tone: { id: slow1, tone: dim } }]
+      - at: "The catch is staleness"
+        do: [{ show: { type: statement, id: st1, text: "Fast copies can go *stale*." } }]
+
+  - chapter: "Caches everywhere"
+    voice: "Clear and steady, like drawing on a whiteboard. Let the three timings build: under a microsecond, milliseconds, hundreds of milliseconds."
+    say: "How much faster? Reading memory takes well under a microsecond. A database query may take milliseconds. A server on another continent takes hundreds of milliseconds. So caches sit at every layer: the browser keeps downloaded files, a CDN keeps files in many cities, Redis keeps query results, and the database keeps hot data in memory."
+    beats:
+      - at: "How much faster"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: fast, x: 8, y: 1.3, text: "how far away is the data?", size: 52 } }
+      - at: "Reading memory"
+        do: [{ show: { type: chip, id: t_mem, x: 3.2, y: 3.0, text: "memory", sub: "under 1 µs", tone: sea } }]
+      - at: "A database query"
+        do: [{ show: { type: chip, id: t_db, x: 8, y: 3.0, text: "database query", sub: "milliseconds" } }]
+      - at: "another continent"
+        do: [{ show: { type: chip, id: t_far, x: 12.8, y: 3.0, text: "another continent", sub: "100s of ms", tone: brass } }]
+      - at: "caches sit at every layer"
+        do: [{ show: { type: label, id: layers, x: 8, y: 4.4, text: "a cache at every layer", tone: dim } }]
+      - at: "the browser keeps"
+        do: [{ show: { type: node, id: l_br, x: 2.2, y: 5.9, text: "browser", icon: user, tone: sea } }]
+      - at: "a CDN keeps files"
+        do:
+          - { show: { type: node, id: l_cdn, x: 6.1, y: 5.9, text: "CDN", icon: globe, tone: sea } }
+          - { show: { type: arrow, id: la1, from: l_br, to: l_cdn } }
+      - at: "Redis keeps query results"
+        do:
+          - { show: { type: node, id: l_rd, x: 9.9, y: 5.9, text: "Redis", icon: layers, tone: sea } }
+          - { show: { type: arrow, id: la2, from: l_cdn, to: l_rd } }
+      - at: "the database keeps hot data"
+        do:
+          - { show: { type: node, id: l_db, x: 13.8, y: 5.9, text: "database", icon: database, tone: sea } }
+          - { show: { type: arrow, id: la3, from: l_rd, to: l_db } }
+
+  - chapter: "Why small caches win"
+    voice: "Curious, then a small reveal. Give the percentages room to land, and slow down on the last sentence."
+    say: "Why does a small cache help so much? Traffic is skewed: a few pages get most requests. In one simulation, five thousand requests hit eighty three pages. Caching just five pages answered eighty percent. Twenty slots answered ninety six. Room for every page added only two points, so the first small slice of memory buys most of the benefit."
+    beats:
+      - at: "Why does a small cache"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: anal3, x: 2.7, y: 4.6, name: analyst, size: 3.2 } }
+      - at: "Traffic is skewed"
+        do: [{ show: { type: title, id: skew, x: 10, y: 1.5, text: "skewed traffic", size: 56 } }]
+      - at: "a few pages get most"
+        do: [{ show: { type: label, id: few, x: 10, y: 2.55, text: "a few pages get most of the requests", tone: brass } }]
+      - at: "In one simulation"
+        do:
+          - { hide: [skew, few] }
+          - { show: { type: label, id: sim, x: 10, y: 1.6, text: "simulation: 5,000 requests, 83 pages, LRU cache", tone: dim } }
+      - at: "just five pages"
+        do: [{ show: { type: bar, id: b5, x: 10, y: 3.0, w: 8, label: "cache of 5 pages", value: 0.80, format: percent, tone: sea } }]
+      - at: "Twenty slots"
+        do: [{ show: { type: bar, id: b20, x: 10, y: 4.2, w: 8, label: "cache of 20 pages", value: 0.96, format: percent, tone: sea } }]
+      - at: "Room for every page"
+        do: [{ show: { type: bar, id: b100, x: 10, y: 5.4, w: 8, label: "cache of 100 (every page)", value: 0.98, format: percent, tone: dim } }]
+      - at: "the first small slice"
+        do: [{ show: { type: label, id: slice, x: 10, y: 6.7, text: "the first small slice buys most of the benefit", tone: sea } }]
+
+  - chapter: "Cache-aside"
+    voice: "Practical and upbeat, like a live demo. Crisp on 'On a hit' and 'On a miss'. Weigh the two questions."
+    say: "The everyday pattern is cache-aside. The app checks the cache first. On a hit, it returns the copy. On a miss, it reads the database, stores it with an expiry, called a TTL, and returns it. If the cache dies, the app still works, just slower. Set each TTL by what a stale copy costs: a stale blog post costs nothing, while a stale price costs money and trust."
+    beats:
+      - at: "The everyday pattern"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: aside, x: 4.2, y: 1.35, text: "cache-aside", size: 56 } }
+          - { show: { type: lottie, id: dev4, x: 2.0, y: 6.3, name: developer, size: 2.4 } }
+      - at: "checks the cache first"
+        do:
+          - { show: { type: node, id: app4, x: 1.9, y: 3.2, text: "app", icon: code } }
+          - { show: { type: node, id: cache4, x: 5.9, y: 3.2, text: "cache", icon: layers } }
+          - { show: { type: arrow, id: a_chk, from: app4, to: cache4, label: "check" } }
+      - at: "On a hit"
+        do: [{ tone: { id: cache4, tone: sea } }, { tone: { id: a_chk, tone: sea } }]
+      - at: "On a miss"
+        do:
+          - { tone: { id: cache4, tone: brass } }
+          - { show: { type: node, id: db4, x: 5.9, y: 5.9, text: "database", icon: database } }
+          - { show: { type: arrow, id: a_miss, from: cache4, to: db4, label: "miss", tone: brass } }
+      - at: "stores it with an expiry"
+        do: [{ show: { type: code, id: code4, x: 11.6, y: 3.75, code: "def get_price(item, now):\n    if item in CACHE:\n        price, stored = CACHE[item]\n        if now - stored < TTL:\n            return price      # hit\n    price = db_get(item)      # miss\n    CACHE[item] = (price, now)\n    return price", output: "TTL = 60: reads at t = 0, 5, 30, 61\ndatabase reads: 2" } }]
+      - at: "If the cache dies"
+        do: [{ tone: { id: cache4, tone: dim } }, { tone: { id: db4, tone: sea } }]
+      - at: "Set each TTL"
+        do: [{ tone: { id: cache4, tone: sea } }]
+      - at: "a stale blog post"
+        do: [{ show: { type: chip, id: blog4, x: 9.6, y: 7.0, text: "blog post", sub: "long TTL", tone: sea } }]
+      - at: "a stale price"
+        do: [{ show: { type: chip, id: price4, x: 13.4, y: 7.0, text: "price", sub: "short TTL", tone: brass } }]
+
+  - chapter: "Delete, don't update"
+    voice: "Tell it like a short whodunit: clear and even through requests A and B, then firm and calm from 'The safe default'."
+    say: "When a price changes, the cached copy is wrong. Updating the cache too seems natural, but writes can race. Request A saves two hundred forty five dollars, then request B saves two fifty five. B updates the cache, then the slower A overwrites it with two forty five. The cache stays wrong until the TTL runs out. The safe default is to write the database, then delete the key, so the next read loads the fresh value."
+    beats:
+      - at: "When a price changes"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: db5, x: 8.2, y: 3.6, text: "database", icon: database } }
+          - { show: { type: node, id: cache5, x: 13.4, y: 3.6, text: "cache", icon: layers } }
+      - at: "Updating the cache too"
+        do: [{ show: { type: card, id: upd5, x: 8, y: 1.5, text: "update the cache too?", tone: brass, w: 6 } }]
+      - at: "Request A saves"
+        do:
+          - { show: { type: chip, id: ra, x: 2.6, y: 3.0, text: "request A" } }
+          - { show: { type: arrow, id: a_ra, from: ra, to: db5, label: "$245" } }
+          - { show: { type: label, id: ex5, x: 2.6, y: 6.9, text: "example prices", tone: dim } }
+      - at: "request B saves"
+        do:
+          - { show: { type: chip, id: rb, x: 2.6, y: 5.2, text: "request B" } }
+          - { show: { type: arrow, id: a_rb, from: rb, to: db5, label: "$255" } }
+          - { show: { type: label, id: dbv5, x: 8.2, y: 5.3, text: "database: $255", tone: sea } }
+      - at: "B updates the cache"
+        do: [{ show: { type: label, id: cv5, x: 13.4, y: 5.3, text: "cache: $255", tone: sea } }]
+      - at: "overwrites it"
+        do:
+          - { hide: cv5 }
+          - { show: { type: label, id: cvw5, x: 13.4, y: 5.3, text: "cache: $245", tone: red } }
+          - { tone: { id: cache5, tone: red } }
+      - at: "stays wrong until the TTL"
+        do: [{ strike: upd5 }, { tone: { id: upd5, tone: red } }]
+      - at: "The safe default"
+        do: [{ become: { id: upd5, into: { type: card, id: del5, x: 8, y: 1.5, text: "write the database, then delete the key", tone: sea, w: 8 } } }]
+      - at: "delete the key"
+        do:
+          - { hide: cvw5 }
+          - { show: { type: label, id: gone5, x: 13.4, y: 5.3, text: "key deleted", tone: dim } }
+          - { tone: { id: cache5, tone: dim } }
+      - at: "the next read loads"
+        do: [{ show: { type: statement, id: st5, text: "Write, then *delete* the key." } }]
+
+  - chapter: "The stampede"
+    voice: "A touch of suspense on 'all hit the database', then calm and practical for the fixes. Lift slightly on 'one database read instead of fifty'."
+    say: "Now the hottest item's key expires. Thousands of requests miss at once and all hit the database: a cache stampede. The fix is a rebuild lock. Redis SET with NX lets exactly one request reload the value while the rest wait. In a test with fifty threads, that meant one database read instead of fifty. Add random jitter to TTLs, so keys don't all expire together."
+    beats:
+      - at: "Now the hottest"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: conf6, x: 2.7, y: 4.4, name: confused, size: 3.2 } }
+          - { show: { type: chip, id: hot6, x: 9.8, y: 1.5, text: "price:phone-x", tone: brass } }
+      - at: "key expires"
+        do: [{ strike: hot6 }]
+      - at: "Thousands of requests miss"
+        do:
+          - { show: { type: node, id: db6, x: 9.8, y: 4.9, text: "database", icon: database, tone: red } }
+          - { show: { type: chip, id: q1, x: 7.0, y: 3.0, text: "miss", tone: brass } }
+          - { show: { type: chip, id: q2, x: 9.8, y: 3.0, text: "miss", tone: brass } }
+          - { show: { type: chip, id: q3, x: 12.6, y: 3.0, text: "miss", tone: brass } }
+          - { show: { type: arrow, id: aq1, from: q1, to: db6, tone: red } }
+          - { show: { type: arrow, id: aq2, from: q2, to: db6, tone: red } }
+          - { show: { type: arrow, id: aq3, from: q3, to: db6, tone: red } }
+          - { show: { type: label, id: miss6, x: 9.8, y: 6.3, text: "thousands of misses at once", tone: red } }
+      - at: "a cache stampede"
+        do: [{ become: { id: hot6, into: { type: title, id: stamp6, x: 9.8, y: 1.5, text: "cache stampede", tone: brass, size: 56 } } }]
+      - at: "a rebuild lock"
+        do:
+          - { hide: [db6, miss6, q1, q2, q3, aq1, aq2, aq3] }
+          - { show: { type: chip, id: lock6, x: 9.8, y: 2.9, text: "rebuild lock: SET lock NX", tone: sea } }
+      - at: "exactly one request"
+        do: [{ show: { type: label, id: one6, x: 9.8, y: 3.75, text: "one request rebuilds, the rest wait", tone: sea } }]
+      - at: "fifty threads"
+        do: [{ show: { type: bar, id: bno6, x: 9.8, y: 4.8, w: 8, label: "50 threads, no lock", value: 1, format: count, max: 50, unit: "reads", tone: brass } }]
+      - at: "one database read"
+        do: [{ show: { type: bar, id: bya6, x: 9.8, y: 5.8, w: 8, label: "50 threads, with the lock", value: 0.02, format: count, max: 50, unit: "read", tone: sea } }]
+      - at: "random jitter"
+        do: [{ show: { type: label, id: jit6, x: 9.8, y: 6.9, text: "TTL = 300 s + random 0 to 60 s", tone: sea } }]
+
+  - chapter: "CDNs and headers"
+    voice: "Confident and practical. Slow down on 'private, no store'. A friendly warning tone for the last sentence."
+    say: "For images and scripts, use a CDN such as Cloudflare or Amazon CloudFront. It keeps copies in many cities, so shoppers download nearby, and most traffic never reaches your origin. You steer it with HTTP headers. A file with a content hash in its name never changes, so cache it for a year. A shopper's own data gets private, no store. And careful: no cache doesn't mean don't store; it means check with the server first."
+    beats:
+      - at: "For images and scripts"
+        do:
+          - { pan: down }
+          - { show: { type: node, id: user7, x: 2.4, y: 2.4, text: "shopper", icon: user } }
+          - { show: { type: lottie, id: read7, x: 2.3, y: 5.6, name: reader, size: 2.6 } }
+          - { show: { type: node, id: edge7, x: 7.8, y: 2.4, text: "CDN edge", icon: globe, tone: sea } }
+      - at: "copies in many cities"
+        do: [{ show: { type: arrow, id: a_e7, from: user7, to: edge7, label: "hit: about 20 ms", tone: sea } }]
+      - at: "never reaches your origin"
+        do:
+          - { show: { type: node, id: orig7, x: 13.2, y: 2.4, text: "origin", icon: database, tone: dim } }
+          - { show: { type: arrow, id: a_o7, from: edge7, to: orig7, label: "misses only", dashed: true } }
+      - at: "HTTP headers"
+        do: [{ show: { type: ui, id: hdr7, x: 9.6, y: 5.3, kind: inbox, title: "Network tab · Cache-Control", w: 9.4, rows: [{ text: "app.3f9a1c.js", meta: "1 year" }, { text: "/api/me", meta: "never shared" }, { text: "/product/phone-x", meta: "short TTL" }] } }]
+      - at: "a content hash in its name"
+        do: [{ show: { type: label, id: h1, x: 9.6, y: 7.2, text: "public, max-age=31536000, immutable", tone: sea } }]
+      - at: "private, no store"
+        do:
+          - { hide: h1 }
+          - { show: { type: label, id: h2, x: 9.6, y: 7.2, text: "private, no-store", tone: brass } }
+      - at: "no cache doesn't mean"
+        do:
+          - { hide: h2 }
+          - { show: { type: label, id: h3, x: 9.6, y: 7.2, text: "no-cache = store, but check first", tone: red } }
+
+  - chapter: "What not to cache"
+    voice: "Steady and firm on what never to cache, then brisk and practical through the three things to measure."
+    say: "Some data should never be cached. Stock at checkout and account balances must come from the source of truth, because wrong numbers cost money. Then measure: the hit ratio, the p95 response time, and database load. If the hit ratio falls after a release, check your keys: a timestamp or session ID in a key means nothing is reused."
+    beats:
+      - at: "Some data should never"
+        do:
+          - { pan: right }
+          - { show: { type: icon, id: warn8, x: 4.2, y: 1.7, name: warning, tone: brass, size: 1 } }
+      - at: "Stock at checkout"
+        do: [{ show: { type: card, id: stock8, x: 4.2, y: 3.4, text: "stock left at checkout", sub: "read live", tone: brass, w: 5.6 } }]
+      - at: "account balances"
+        do: [{ show: { type: card, id: bal8, x: 4.2, y: 4.8, text: "account balances", sub: "read live", tone: brass, w: 5.6 } }]
+      - at: "the source of truth"
+        do:
+          - { show: { type: node, id: src8, x: 4.2, y: 6.4, text: "source of truth", icon: database, tone: sea } }
+      - at: "Then measure"
+        do: [{ show: { type: icon, id: chart8, x: 11.8, y: 1.8, name: chart, label: "measure", tone: sea, size: 1 } }]
+      - at: "the hit ratio"
+        do: [{ show: { type: chip, id: m_hit, x: 11.8, y: 3.4, text: "hit ratio", tone: sea } }]
+      - at: "the p95 response time"
+        do: [{ show: { type: chip, id: m_p95, x: 11.8, y: 4.3, text: "p95 response time", tone: sea } }]
+      - at: "and database load"
+        do: [{ show: { type: chip, id: m_load, x: 11.8, y: 5.2, text: "database load", tone: sea } }]
+      - at: "falls after a release"
+        do: [{ tone: { id: m_hit, tone: red } }]
+      - at: "a timestamp or session ID"
+        do:
+          - { show: { type: chip, id: key8, x: 11.8, y: 6.5, text: "price:phone-x:<timestamp>", tone: red } }
+      - at: "nothing is reused"
+        do: [{ strike: key8 }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: a cache trades a little staleness for speed. Two: use cache-aside, and give every key a TTL. Three: on a write, update the database, then delete the key. Four: protect hot keys with a rebuild lock and TTL jitter. And five: serve hashed static files from a CDN, and keep private data out of shared caches. Now try it yourself: cache a slow function and measure the hit ratio before and after."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "A cache trades a little staleness for a lot of speed" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Cache-aside, and every key gets a TTL" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "On writes: update the database, then delete the key" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Rebuild lock and TTL jitter stop stampedes" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "CDN for hashed static files; private data stays private" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: cache a slow function, measure the hit ratio", tone: sea, w: 12.4, icon: sparkle } }]
