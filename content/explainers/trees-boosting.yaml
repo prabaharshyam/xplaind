@@ -1,0 +1,293 @@
+id: trees-boosting
+title: "Why small trees beat big networks on tables: decision trees and gradient boosting"
+summary: "For tables of business data, the strongest everyday model is often a team of small decision trees. See how one tree asks yes or no questions, how random forests and gradient boosting fix its overfitting, boosting worked by hand on four loans, how to tune it, and how to catch leaks, explain predictions and check calibration."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/trees-boosting.mdx, with the lesson's lender made global (debt-to-income for EMI-to-income).
+# Real numbers from the lesson: the tree's risks (0.41, 0.18, 0.12, 0.03); the four-loan boosting example; the
+# scikit-learn run (test AUC 0.810, 0.930, 0.933; 242 of 2,000 trees). The 0.86 / 0.79 leak scores, the four loans'
+# debt-to-income values, the 400 / 800 tree counts and the 30% vs 22% band are illustrative, as in the lesson.
+scenes:
+  - chapter: "The surprise"
+    voice: "Open like letting a friend in on a secret: curious, a little playful. Pause after 'Here's a surprise.'"
+    say: "Here's a surprise. Take a table of past loans, with income, debts, payment history and whether each one defaulted. To predict the next default, the best tool usually isn't a giant neural network. It's a team of small decision trees, and here's how they work together."
+    beats:
+      - at: "Here's a surprise"
+        do: [{ show: { type: title, id: surprise, x: 8, y: 1.35, text: "a surprise", size: 56 } }]
+      - at: "a table of past loans"
+        do:
+          - show:
+              type: ui
+              id: loans
+              x: 5.2
+              y: 4.4
+              w: 8.4
+              kind: inbox
+              title: "Past loans"
+              rows: [{ text: "Loan A · debt-to-income 0.52", meta: "defaulted", tone: brass }, { text: "Loan B · debt-to-income 0.48", meta: "defaulted", tone: brass }, { text: "Loan C · debt-to-income 0.47", meta: "repaid" }, { text: "Loan D · debt-to-income 0.31", meta: "repaid" }]
+      - at: "whether each one defaulted"
+        do: [{ show: { type: lottie, id: analyst, x: 13.2, y: 5.9, name: analyst, size: 2.6 } }]
+      - at: "To predict the next default"
+        do: [{ show: { type: card, id: nextapp, x: 12.6, y: 2.6, text: "New applicant", sub: "default risk: ?", icon: user, w: 4.4 } }]
+      - at: "the best tool"
+        do:
+          - { show: { type: chip, id: bignet, x: 12.6, y: 3.95, text: "giant neural network?", tone: brass } }
+      - at: "isn't a giant"
+        do: [{ strike: bignet }, { tone: { id: bignet, tone: dim } }]
+      - at: "It's a team of small decision trees"
+        do: [{ show: { type: statement, id: st1, text: "A team of small *trees*." } }]
+
+  - chapter: "One tree"
+    voice: "Clear and steady, like drawing on a whiteboard. Read each question as a real question, with a small rise."
+    say: "A decision tree predicts by asking yes or no questions. Is debt-to-income above zero point four five? If yes, did they miss a payment last year? If no, is their credit history under two years? Each answer leads down a branch to a leaf that holds the prediction, such as a risk of zero point four one, and the tree learns these questions from data."
+    beats:
+      - at: "A decision tree predicts"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: onetree, x: 8, y: 1.3, text: "one decision tree", size: 52 } }
+      - at: "Is debt-to-income above"
+        do:
+          - { hide: onetree }
+          - { show: { type: node, id: root, x: 8, y: 1.8, text: "debt-to-income > 0.45?", tone: sea } }
+      - at: "miss a payment"
+        do:
+          - { show: { type: node, id: missed, x: 4.2, y: 4.0, text: "missed a payment last year?" } }
+          - { show: { type: arrow, id: a_yes, from: root, to: missed, label: "yes" } }
+      - at: "credit history under two years"
+        do:
+          - { show: { type: node, id: hist, x: 11.8, y: 4.0, text: "credit history < 2 years?" } }
+          - { show: { type: arrow, id: a_no, from: root, to: hist, label: "no" } }
+      - at: "leads down a branch"
+        do:
+          - { show: { type: chip, id: l1, x: 2.2, y: 6.3, text: "risk 0.41", tone: brass } }
+          - { show: { type: chip, id: l2, x: 6.0, y: 6.3, text: "risk 0.18" } }
+          - { show: { type: chip, id: l3, x: 10.0, y: 6.3, text: "risk 0.12" } }
+          - { show: { type: chip, id: l4, x: 13.8, y: 6.3, text: "risk 0.03" } }
+          - { show: { type: arrow, id: a_l1, from: missed, to: l1, label: "yes" } }
+          - { show: { type: arrow, id: a_l2, from: missed, to: l2, label: "no" } }
+          - { show: { type: arrow, id: a_l3, from: hist, to: l3, label: "yes" } }
+          - { show: { type: arrow, id: a_l4, from: hist, to: l4, label: "no" } }
+      - at: "a risk of zero point four one"
+        do: [{ tone: { id: l1, tone: red } }, { tone: { id: a_yes, tone: brass } }, { tone: { id: a_l1, tone: brass } }]
+      - at: "the tree learns"
+        do: [{ show: { type: label, id: learned, x: 8, y: 7.15, text: "questions and their order: learned from data", tone: sea } }]
+
+  - chapter: "Two ways to fix it"
+    voice: "Even and confident, contrasting two ideas. A slight lift on 'opposite ways'."
+    say: "But one deep tree overfits: it memorises quirks of the training rows. Two fixes go opposite ways. A random forest grows many deep trees on random samples of rows and features, then averages them, so their noise cancels out. Gradient boosting builds small trees one after another, each learning the errors the model still makes. With XGBoost or LightGBM, boosting usually wins on tables, but needs more care."
+    beats:
+      - at: "But one deep tree overfits"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: deep, x: 8, y: 1.7, text: "one deep tree", sub: "memorises quirks of training rows", tone: red, w: 6.2 } }
+      - at: "opposite ways"
+        do: [{ become: { id: deep, into: { type: title, id: twofix, x: 8, y: 1.4, text: "two fixes", size: 56 } } }]
+      - at: "A random forest"
+        do: [{ show: { type: node, id: rf, x: 4.2, y: 3.0, text: "random forest", icon: layers, tone: sea } }]
+      - at: "many deep trees"
+        do:
+          - { show: { type: chip, id: rt1, x: 2.2, y: 4.7, text: "tree 1" } }
+          - { show: { type: chip, id: rt2, x: 4.2, y: 4.7, text: "tree 2" } }
+          - { show: { type: chip, id: rt3, x: 6.2, y: 4.7, text: "tree 3" } }
+      - at: "averages them"
+        do:
+          - { show: { type: chip, id: avg, x: 4.2, y: 6.2, text: "average", tone: sea } }
+          - { show: { type: arrow, id: a_r1, from: rt1, to: avg } }
+          - { show: { type: arrow, id: a_r2, from: rt2, to: avg } }
+          - { show: { type: arrow, id: a_r3, from: rt3, to: avg } }
+      - at: "noise cancels out"
+        do: [{ show: { type: label, id: cancel, x: 4.2, y: 7.05, text: "noise cancels out", tone: sea } }]
+      - at: "Gradient boosting builds"
+        do: [{ show: { type: node, id: gb, x: 11.8, y: 3.0, text: "gradient boosting", icon: chart, tone: brass } }]
+      - at: "one after another"
+        do:
+          - { show: { type: chip, id: bt1, x: 9.7, y: 4.7, text: "tree 1" } }
+          - { show: { type: chip, id: bt2, x: 11.8, y: 4.7, text: "tree 2" } }
+          - { show: { type: chip, id: bt3, x: 13.9, y: 4.7, text: "tree 3" } }
+          - { show: { type: arrow, id: a_b1, from: bt1, to: bt2 } }
+          - { show: { type: arrow, id: a_b2, from: bt2, to: bt3 } }
+      - at: "learning the errors"
+        do: [{ show: { type: label, id: fixes, x: 11.8, y: 5.6, text: "each fixes the errors left", tone: brass } }]
+      - at: "XGBoost or LightGBM"
+        do: [{ show: { type: chip, id: libs, x: 11.8, y: 6.4, text: "XGBoost · LightGBM · CatBoost" } }]
+      - at: "needs more care"
+        do: [{ tone: { id: gb, tone: sea } }, { tone: { id: libs, tone: sea } }]
+
+  - chapter: "Boosting by hand"
+    voice: "Patient and precise, like working an example on the board. Slow down on the numbers; a small pause after 'zero point five'."
+    say: "Let's boost by hand with four loans: A and B defaulted, C and D repaid. Start every loan at the average, zero point five, so the residuals are plus or minus zero point five. A small tree puts A, B and C in a leaf worth plus zero point one seven, and D at minus zero point five. Add a tenth of that, the learning rate: A, B and C move to zero point five one seven, D to zero point four five. C moved the wrong way, and later trees, using other features, correct it."
+    beats:
+      - at: "Let's boost by hand"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: byhand, x: 6.4, y: 1.3, text: "boosting by hand", size: 52 } }
+          - { show: { type: lottie, id: teacher, x: 14.0, y: 4.6, name: teacher, size: 2.8 } }
+      - at: "A and B defaulted"
+        do:
+          - { show: { type: bar, id: ba, x: 4.8, y: 2.6, w: 7, label: "loan A · defaulted (1)", value: 0 } }
+          - { show: { type: bar, id: bb, x: 4.8, y: 3.6, w: 7, label: "loan B · defaulted (1)", value: 0 } }
+      - at: "C and D repaid"
+        do:
+          - { show: { type: bar, id: bc, x: 4.8, y: 4.6, w: 7, label: "loan C · repaid (0)", value: 0 } }
+          - { show: { type: bar, id: bd, x: 4.8, y: 5.6, w: 7, label: "loan D · repaid (0)", value: 0 } }
+      - at: "the average, zero point five"
+        do: [{ move: { id: ba, value: 0.5 } }, { move: { id: bb, value: 0.5 } }, { move: { id: bc, value: 0.5 } }, { move: { id: bd, value: 0.5 } }]
+      - at: "so the residuals"
+        do:
+          - { show: { type: chip, id: ra, x: 10.6, y: 2.6, text: "residual +0.5", tone: brass } }
+          - { show: { type: chip, id: rb, x: 10.6, y: 3.6, text: "residual +0.5", tone: brass } }
+          - { show: { type: chip, id: rc, x: 10.6, y: 4.6, text: "residual −0.5", tone: brass } }
+          - { show: { type: chip, id: rd, x: 10.6, y: 5.6, text: "residual −0.5", tone: brass } }
+      - at: "A small tree puts"
+        do:
+          - { show: { type: label, id: leaf, x: 4.8, y: 6.5, text: "leaf for A, B, C: +0.167", tone: brass } }
+          - { tone: { id: ra, tone: sea } }
+          - { tone: { id: rb, tone: sea } }
+          - { tone: { id: rc, tone: sea } }
+      - at: "and D at minus"
+        do: [{ show: { type: label, id: leafd, x: 10.6, y: 6.5, text: "leaf for D: −0.5", tone: brass } }]
+      - at: "Add a tenth of that"
+        do:
+          - { show: { type: label, id: rule, x: 6.4, y: 7.15, text: "0.5 + 0.1 × 0.167 = 0.517", tone: sea } }
+          - { move: { id: ba, value: 0.517 } }
+          - { move: { id: bb, value: 0.517 } }
+          - { move: { id: bc, value: 0.517 } }
+      - at: "D to zero point four five"
+        do: [{ move: { id: bd, value: 0.45 } }]
+      - at: "C moved the wrong way"
+        do: [{ tone: { id: bc, tone: red } }, { tone: { id: rc, tone: red } }]
+      - at: "later trees"
+        do:
+          - { hide: [ra, rb, rc, rd] }
+          - { show: { type: card, id: nexttree, x: 10.6, y: 3.6, text: "next tree", sub: "fits the new residuals", tone: sea, w: 3.6 } }
+
+  - chapter: "Tuning"
+    voice: "Practical, like passing on hard-won advice. Small emphasis on 'twice as many' and 'early stopping'."
+    say: "The learning rate sets the step size: halve it, and you need roughly twice as many trees. Too many trees fit noise, so let early stopping choose: it stops once the validation score stops improving. And in LightGBM, which grows trees leaf by leaf, limit num leaves rather than max depth alone."
+    beats:
+      - at: "The learning rate sets"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: tuning, x: 8, y: 1.3, text: "tuning boosting", size: 52 } }
+          - { show: { type: card, id: lr, x: 4.2, y: 2.9, text: "learning rate", sub: "start at 0.03 to 0.1", w: 5.4 } }
+      - at: "halve it"
+        do: [{ show: { type: bar, id: tr1, x: 4.2, y: 4.4, w: 6, label: "rate 0.1 (illustration)", value: 0.4, format: count, max: 1000, unit: "trees" } }]
+      - at: "twice as many trees"
+        do: [{ show: { type: bar, id: tr2, x: 4.2, y: 5.5, w: 6, label: "rate 0.05: about twice as many", value: 0.8, format: count, max: 1000, unit: "trees", tone: brass } }]
+      - at: "fit noise"
+        do: [{ show: { type: icon, id: valid, x: 11.8, y: 3.0, name: chart, label: "validation score", tone: brass, size: 1 } }]
+      - at: "let early stopping choose"
+        do: [{ tone: { id: valid, tone: sea } }]
+      - at: "stops once the validation score"
+        do: [{ show: { type: chip, id: stop, x: 11.8, y: 4.75, text: "no gain for N rounds: stop", tone: sea } }]
+      - at: "in LightGBM"
+        do: [{ show: { type: card, id: lgbm, x: 11.8, y: 6.2, text: "LightGBM: limit num_leaves", sub: "max_depth is only a safety cap", tone: brass, w: 6.4 } }]
+      - at: "rather than max depth alone"
+        do: [{ tone: { id: lgbm, tone: sea } }, { tone: { id: lr, tone: sea } }]
+
+  - chapter: "Three models, one split"
+    voice: "Upbeat, like a live demo. Read the scores clearly, with a little lift on 'edges ahead'."
+    say: "In scikit-learn, on a made-up loan table of twelve thousand rows, we score three models by test AUC, where one means perfect ranking. A single tree gets zero point eight one. The random forest reaches zero point nine three. Boosting edges ahead at zero point nine three three, and early stopping kept only two hundred and forty two of two thousand trees."
+    beats:
+      - at: "In scikit-learn"
+        do:
+          - { pan: left }
+          - show:
+              type: code
+              id: cmp
+              x: 5.0
+              y: 4.2
+              code: "tree   = DecisionTreeClassifier(max_depth=6)\nforest = RandomForestClassifier(n_estimators=300)\nboost  = HistGradientBoostingClassifier(\n    learning_rate=0.05, max_iter=2000,\n    early_stopping=True)\nfor m in (tree, forest, boost):\n    m.fit(X_tr, y_tr)\n    p = m.predict_proba(X_te)[:, 1]\n    print(roc_auc_score(y_te, p))"
+              output: "0.810\n0.930\n0.933   (242 trees)"
+      - at: "twelve thousand rows"
+        do: [{ show: { type: label, id: made, x: 12.4, y: 1.5, text: "made-up: 12,000 rows, 20 features", tone: dim } }]
+      - at: "test AUC"
+        do: [{ show: { type: lottie, id: dev, x: 12.4, y: 6.0, name: developer, size: 2.4 } }]
+      - at: "A single tree gets"
+        do: [{ show: { type: bar, id: auc1, x: 12.4, y: 2.5, w: 5.6, label: "single tree · test AUC", value: 0.81, tone: dim } }]
+      - at: "The random forest reaches"
+        do: [{ show: { type: bar, id: auc2, x: 12.4, y: 3.5, w: 5.6, label: "random forest", value: 0.93 } }]
+      - at: "Boosting edges ahead"
+        do: [{ show: { type: bar, id: auc3, x: 12.4, y: 4.5, w: 5.6, label: "boosting · 0.933, 242 trees", value: 0.933, tone: sea } }]
+      - at: "two hundred and forty two"
+        do: [{ tone: { id: auc3, tone: sea } }, { tone: { id: auc2, tone: dim } }]
+
+  - chapter: "Too good to be true"
+    voice: "A friendly warning: lean in, a touch of suspense on 'zero point eight six', then calm and firm on the question."
+    say: "Now a trap. One lender's top feature was the number of collection calls, and validation AUC hit zero point eight six. But those calls happen after a loan goes bad, so the feature leaks the outcome; without it, the honest score was zero point seven nine. Whenever a feature looks too good, ask whether you would know it on the day you approve the loan."
+    beats:
+      - at: "Now a trap"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: warn, x: 2.8, y: 1.9, name: warning, tone: brass, size: 0.9 } }
+          - { show: { type: lottie, id: confused, x: 2.8, y: 5.0, name: confused, size: 3 } }
+      - at: "collection calls"
+        do: [{ show: { type: card, id: calls, x: 10, y: 2.0, text: "number of collection calls", sub: "top feature", icon: chart, tone: brass, w: 6.4 } }]
+      - at: "zero point eight six"
+        do: [{ show: { type: bar, id: leakauc, x: 10, y: 3.7, w: 7, label: "validation AUC (illustrative)", value: 0.86, tone: brass } }]
+      - at: "after a loan goes bad"
+        do: [{ show: { type: label, id: after, x: 10, y: 4.8, text: "recorded after the loan went bad", tone: red } }]
+      - at: "leaks the outcome"
+        do: [{ strike: calls }, { tone: { id: calls, tone: red } }]
+      - at: "the honest score"
+        do: [{ move: { id: leakauc, value: 0.79 } }, { tone: { id: leakauc, tone: sea } }, { show: { type: label, id: honest, x: 10, y: 6.0, text: "without the leak: 0.79, the honest score", tone: sea } }]
+      - at: "Whenever a feature looks too good"
+        do: [{ show: { type: statement, id: st2, text: "Known on *approval day*?" } }]
+
+  - chapter: "Explain, then calibrate"
+    voice: "Confident and practical, like a senior colleague. A short pause before 'Then check calibration'."
+    say: "Two more checks before real decisions. SHAP splits one prediction into pushes from each feature, adding up exactly to its gap from the average. Turn the top three into reviewed sentences, and rejected applicants get real reasons. Then check calibration, because AUC only measures ranking: if the top risk band predicts thirty percent but only twenty two percent default, recalibrate before setting a cut-off."
+    beats:
+      - at: "Two more checks"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: explain, x: 8, y: 1.3, text: "explain, then calibrate", size: 52 } }
+      - at: "SHAP splits"
+        do: [{ show: { type: node, id: pred, x: 4.4, y: 2.7, text: "one prediction", icon: user, tone: brass } }]
+      - at: "adding up exactly"
+        do: [{ show: { type: label, id: adds, x: 4.4, y: 3.8, text: "pushes add up to the gap from average", tone: brass } }]
+      - at: "Turn the top three"
+        do:
+          - show:
+              type: ui
+              id: letter
+              x: 4.4
+              y: 5.75
+              w: 7.6
+              kind: inbox
+              title: "Decision · main reasons"
+              rows: [{ text: "Payments bounced in the last six months", meta: "SHAP +", tone: brass }, { text: "Debt payments are a high share of income", meta: "SHAP +", tone: brass }, { text: "Credit history is shorter than two years", meta: "SHAP +", tone: brass }]
+      - at: "real reasons"
+        do: [{ tone: { id: pred, tone: sea } }, { tone: { id: adds, tone: sea } }]
+      - at: "Then check calibration"
+        do: [{ show: { type: label, id: rank, x: 12, y: 2.4, text: "AUC measures ranking only", tone: dim } }]
+      - at: "predicts thirty percent"
+        do: [{ show: { type: bar, id: predbar, x: 12, y: 3.6, w: 5.8, label: "top band · predicted (illustrative)", value: 0.3, format: percent, tone: brass } }]
+      - at: "twenty two percent default"
+        do: [{ show: { type: bar, id: realbar, x: 12, y: 4.7, w: 5.8, label: "top band · actually defaulted", value: 0.22, format: percent, tone: red } }]
+      - at: "recalibrate before"
+        do: [{ show: { type: chip, id: recal, x: 12, y: 6.0, text: "recalibrate, then set cut-offs", tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: a decision tree is a chain of yes or no questions. Two: forests average deep trees; boosting adds small trees that fix what's left. Three: lower learning rates need more trees; let early stopping choose. Four: distrust any feature that looks too good. And five: explain predictions with SHAP, and calibrate before setting cut-offs. Now try it yourself: redo the four-loan example at a learning rate of zero point five, and watch the predictions move."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "A decision tree is a chain of yes or no questions" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Forests average; boosting fixes the errors left" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Lower learning rate, more trees: use early stopping" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "A feature that looks too good may be a leak" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Explain with SHAP; calibrate before cut-offs" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: the four-loan example at learning rate 0.5", tone: sea, w: 12.4, icon: sparkle } }]
