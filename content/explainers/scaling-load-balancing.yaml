@@ -1,0 +1,282 @@
+id: scaling-load-balancing
+title: "Why one big server falls over: scaling and load balancing explained"
+summary: "Vertical scaling makes one server bigger; horizontal scaling adds more servers behind a load balancer. Follow a fantasy football app through a final's rush: routing rules, stateless servers, shallow health checks, autoscaling and draining, and the database connection limit that bites when you scale out."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I2/scaling-load-balancing.mdx. The lesson's cricket fantasy app becomes a football fantasy app;
+# its numbers (about 20x traffic, 2,000 to 40,000 req/s, 4 to 96 servers, 2 crashes, an 8 s Redis pause) are the
+# lesson's illustrative ones. The 58.5 / 27.0 worst queues come from the lesson's simulation. 300 s deregistration
+# delay, 60 x 10 = 600 connections and PostgreSQL's default of 100 are from the lesson.
+scenes:
+  - chapter: "The rush"
+    voice: "Open like telling a short story with a ticking clock: a little urgency on 'Ten minutes'. Calm and matter-of-fact on the last sentence."
+    say: "Ten minutes before a big football final locks, fans of a fantasy football app rush to edit their team, and traffic jumps about twenty times. Last season the app ran on one large server. It hit a hundred percent CPU, requests queued, and many fans couldn't save their teams. A bigger server would have cost twice as much and still not been enough."
+    beats:
+      - at: "Ten minutes"
+        do: [{ show: { type: title, id: lock, x: 8, y: 1.35, text: "ten minutes to lock", size: 56 } }]
+      - at: "a fantasy football app"
+        do:
+          - { show: { type: ui, id: chat1, x: 4.8, y: 3.5, kind: chat, title: "Fantasy football", w: 7.4, rows: [{ text: "Save team: new captain", meta: "you" }] } }
+          - { show: { type: lottie, id: fan, x: 2.2, y: 6.2, name: customer, size: 2.6 } }
+      - at: "about twenty times"
+        do: [{ show: { type: label, id: x20, x: 12, y: 2.4, text: "traffic: about 20x normal", tone: brass } }]
+      - at: "one large server"
+        do: [{ show: { type: node, id: big1, x: 12, y: 4.0, text: "one large server", icon: layers } }]
+      - at: "a hundred percent CPU"
+        do:
+          - { show: { type: bar, id: cpu1, x: 12, y: 5.6, w: 6, label: "CPU", value: 1, format: percent, tone: red } }
+          - { tone: { id: big1, tone: red } }
+      - at: "couldn't save their teams"
+        do:
+          - { hide: chat1 }
+          - { show: { type: ui, id: chat1b, x: 4.8, y: 3.5, kind: chat, title: "Fantasy football", w: 7.4, rows: [{ text: "Save team: new captain", meta: "you" }, { text: "Couldn't save. Please try again.", meta: "timed out", tone: red }] } }
+      - at: "A bigger server"
+        do: [{ show: { type: statement, id: st1, text: "Bigger isn't *enough*." } }]
+
+  - chapter: "Up or out"
+    voice: "Clear and steady, like drawing two columns on a whiteboard. A small pause before 'Horizontal scaling'."
+    say: "There are two ways to scale. Vertical scaling makes one machine bigger, with more CPU, memory and disk. It needs no code changes, so it's often the first step. But one machine has a ceiling, the price climbs steeply near the top, and if it fails, everything stops. Horizontal scaling adds more machines that share the work, and survives losing any one of them."
+    beats:
+      - at: "two ways to scale"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: upout, x: 8, y: 1.35, text: "up or out?", size: 56 } }
+      - at: "Vertical scaling"
+        do: [{ show: { type: card, id: vert, x: 4.2, y: 3.0, text: "scale up", sub: "one machine, made bigger", icon: layers, w: 5.6 } }]
+      - at: "more CPU"
+        do: [{ show: { type: chip, id: more, x: 4.2, y: 4.4, text: "more CPU, memory, disk" } }]
+      - at: "no code changes"
+        do: [{ tone: { id: more, tone: sea } }]
+      - at: "has a ceiling"
+        do: [{ show: { type: chip, id: ceil, x: 4.2, y: 5.5, text: "a ceiling, steep price", tone: brass } }]
+      - at: "if it fails"
+        do: [{ show: { type: chip, id: spof, x: 4.2, y: 6.6, text: "single point of failure", tone: red } }]
+      - at: "Horizontal scaling"
+        do: [{ show: { type: card, id: horiz, x: 11.8, y: 3.0, text: "scale out", sub: "more machines share the work", icon: layers, tone: sea, w: 5.6 } }]
+      - at: "share the work"
+        do:
+          - { show: { type: chip, id: h1, x: 10.0, y: 4.6, text: "app 1" } }
+          - { show: { type: chip, id: h2, x: 11.8, y: 4.6, text: "app 2" } }
+          - { show: { type: chip, id: h3, x: 13.6, y: 4.6, text: "app 3" } }
+      - at: "and survives"
+        do: [{ show: { type: chip, id: h4, x: 11.8, y: 5.6, text: "app 4 ... app 96", tone: sea } }]
+      - at: "survives losing"
+        do:
+          - { tone: { id: h2, tone: red } }
+          - { strike: h2 }
+          - { show: { type: label, id: stillup, x: 11.8, y: 6.6, text: "one fails, the rest carry on", tone: sea } }
+
+  - chapter: "The load balancer"
+    voice: "Practical, like a live demo. Read the two numbers slowly and clearly."
+    say: "Scaling out needs a load balancer in front. It forwards each request to a healthy server. The simplest rule is round robin: the next server in turn. Least connections picks the server with the fewest open requests, which suits uneven requests. In a small simulation where one request in ten is slow, the worst queue is fifty eight point five with round robin, and twenty seven with least busy."
+    beats:
+      - at: "Scaling out needs"
+        do:
+          - { pan: right }
+          - { show: { type: icon, id: users3, x: 3.4, y: 1.7, name: user, label: "fans", size: 1 } }
+          - { show: { type: node, id: lb3, x: 3.4, y: 4.4, text: "load balancer", icon: globe, tone: sea } }
+      - at: "forwards each request"
+        do: [{ show: { type: arrow, id: a_in3, from: users3, to: lb3 } }]
+      - at: "a healthy server"
+        do:
+          - { show: { type: chip, id: s31, x: 8.1, y: 2.6, text: "app 1", sub: "3 open" } }
+          - { show: { type: chip, id: s32, x: 8.1, y: 4.4, text: "app 2", sub: "1 open" } }
+          - { show: { type: chip, id: s33, x: 8.1, y: 6.2, text: "app 3", sub: "2 open" } }
+      - at: "round robin"
+        do:
+          - { show: { type: chip, id: rule3, x: 3.4, y: 6.6, text: "round robin", tone: brass } }
+          - { show: { type: arrow, id: r31, from: lb3, to: s31, tone: brass } }
+      - at: "the next server in turn"
+        do:
+          - { show: { type: arrow, id: r32, from: lb3, to: s32, tone: brass } }
+          - { show: { type: arrow, id: r33, from: lb3, to: s33, tone: brass } }
+      - at: "Least connections"
+        do:
+          - { hide: [r31, r32, r33] }
+          - { become: { id: rule3, into: { type: chip, id: rule3b, x: 3.4, y: 6.6, text: "least connections", tone: sea } } }
+      - at: "the fewest open requests"
+        do:
+          - { show: { type: arrow, id: r3l, from: lb3, to: s32, tone: sea } }
+          - { tone: { id: s32, tone: sea } }
+      - at: "In a small simulation"
+        do: [{ show: { type: code, id: sim3, x: 12.6, y: 3.6, code: "def pick(policy, busy, counter):\n    if policy == \"round robin\":\n        return counter % len(busy)\n    return busy.index(min(busy))\n\n# 3 servers, 1 in 10 requests slow", output: "round robin  worst queue: 58.5\nleast busy   worst queue: 27.0" } }]
+      - at: "twenty seven with"
+        do: [{ show: { type: label, id: half3, x: 12.6, y: 6.9, text: "least busy: worst wait about half", tone: sea } }]
+
+  - chapter: "Stateless servers"
+    voice: "A friendly warning, then relief. Lean in on 'logged out', and land the last sentence warmly."
+    say: "But there's a catch. Say app one keeps a fan's session in its own memory. Their next request lands on app two, which has never heard of them, so they're logged out. The fix is stateless servers. Move sessions to Redis, photos to object storage, and carry identity in a signed token. Now any server can handle any request, and you can add, remove or restart any of them."
+    beats:
+      - at: "there's a catch"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: conf4, x: 2.3, y: 4.4, name: confused, size: 2.8 } }
+      - at: "app one keeps"
+        do:
+          - { show: { type: node, id: a41, x: 7.0, y: 2.2, text: "app 1" } }
+          - { show: { type: card, id: mem4, x: 7.0, y: 3.9, text: "session in app 1 memory", tone: brass, w: 4.8 } }
+      - at: "lands on app two"
+        do:
+          - { show: { type: node, id: a42, x: 12.6, y: 2.2, text: "app 2" } }
+          - { show: { type: arrow, id: nx4, from: a41, to: a42, label: "next request", dashed: true } }
+      - at: "logged out"
+        do: [{ show: { type: chip, id: out4, x: 12.6, y: 3.9, text: "who are you? logged out", tone: red } }]
+      - at: "The fix is stateless servers"
+        do: [{ hide: [out4, nx4] }, { tone: { id: a42, tone: sea } }, { tone: { id: a41, tone: sea } }]
+      - at: "Move sessions to Redis"
+        do:
+          - { become: { id: mem4, into: { type: card, id: redis4, x: 9.8, y: 5.2, text: "sessions in Redis", sub: "shared by every server", icon: database, tone: sea, w: 5.4 } } }
+      - at: "object storage"
+        do:
+          - { show: { type: chip, id: obj4, x: 7.0, y: 6.8, text: "photos: object storage" } }
+          - { show: { type: arrow, id: r41, from: a41, to: redis4, tone: sea } }
+          - { show: { type: arrow, id: r42, from: a42, to: redis4, tone: sea } }
+      - at: "signed token"
+        do: [{ show: { type: chip, id: tok4, x: 12.6, y: 6.8, text: "identity: signed token" } }]
+      - at: "Now any server"
+        do: [{ show: { type: statement, id: st4, text: "Any server, *any request*." } }]
+
+  - chapter: "Health checks"
+    voice: "Measured at first, then a touch of suspense on 'the expert's gotcha'. Slow and firm on the last sentence."
+    say: "The balancer also sends each server a health check, a request to slash health every few seconds. Fail a few in a row, and that server leaves the rotation. Now the expert's gotcha. If that check also tests the shared database, a ten second database hiccup fails every server at once, and the balancer removes them all. So route on a shallow liveness check, and alert on a deep dependency check."
+    beats:
+      - at: "The balancer also sends"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: lb5, x: 3.0, y: 2.6, text: "load balancer", icon: globe, tone: sea } }
+          - { show: { type: chip, id: p51, x: 8.4, y: 2.6, text: "app 1" } }
+          - { show: { type: chip, id: p52, x: 11.0, y: 2.6, text: "app 2" } }
+          - { show: { type: chip, id: p53, x: 13.6, y: 2.6, text: "app 3" } }
+      - at: "slash health"
+        do:
+          - { show: { type: label, id: hc5, x: 11.0, y: 1.4, text: "GET /health, every few seconds", tone: dim } }
+          - { show: { type: arrow, id: h51, from: lb5, to: p51, label: "health check", dashed: true } }
+          - { tone: { id: p51, tone: sea } }
+          - { tone: { id: p52, tone: sea } }
+          - { tone: { id: p53, tone: sea } }
+      - at: "Fail a few in a row"
+        do: [{ tone: { id: p52, tone: red } }]
+      - at: "leaves the rotation"
+        do: [{ show: { type: label, id: out5, x: 11.0, y: 3.5, text: "app 2 out of rotation", tone: brass } }]
+      - at: "the expert's gotcha"
+        do:
+          - { hide: out5 }
+          - { tone: { id: p52, tone: sea } }
+          - { show: { type: icon, id: warn5, x: 3.0, y: 5.4, name: warning, tone: brass, size: 1 } }
+      - at: "tests the shared database"
+        do:
+          - { show: { type: node, id: db5, x: 11.0, y: 5.6, text: "shared database", icon: database } }
+          - { show: { type: arrow, id: d51, from: p51, to: db5, dashed: true } }
+          - { show: { type: arrow, id: d53, from: p53, to: db5, dashed: true } }
+      - at: "a ten second database hiccup"
+        do: [{ tone: { id: db5, tone: red } }, { show: { type: label, id: blip5, x: 11.0, y: 7.0, text: "10 s hiccup", tone: red } }]
+      - at: "fails every server at once"
+        do: [{ tone: { id: p51, tone: red } }, { tone: { id: p52, tone: red } }, { tone: { id: p53, tone: red } }]
+      - at: "removes them all"
+        do: [{ show: { type: chip, id: zero5, x: 3.0, y: 3.9, text: "0 servers in rotation", tone: red } }, { tone: { id: h51, tone: red } }]
+      - at: "So route on"
+        do: [{ show: { type: statement, id: st5, text: "Route *shallow*, alert *deep*." } }]
+
+  - chapter: "Autoscaling and draining"
+    voice: "Practical and brisk, like a checklist read by someone who has been paged at night. A small pause before 'When scaling in'."
+    say: "Autoscaling adds servers when a metric, like requests per second, stays high, and removes them when it falls. New servers take a minute or two to start, so for known spikes, scale up early on a schedule. When scaling in, drain first: stop new requests and let open ones finish. AWS calls this the deregistration delay, and it's three hundred seconds by default."
+    beats:
+      - at: "Autoscaling adds"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: ana6, x: 2.4, y: 4.4, name: analyst, size: 3 } }
+          - { show: { type: title, id: auto6, x: 9.6, y: 1.4, text: "autoscaling", size: 52 } }
+      - at: "requests per second"
+        do: [{ show: { type: bar, id: srv6, x: 9.6, y: 2.9, w: 8, label: "servers running (illustration)", value: 0.04, format: count, max: 100, unit: "servers", tone: sea } }]
+      - at: "stays high"
+        do: [{ move: { id: srv6, value: 0.5 } }]
+      - at: "removes them when it falls"
+        do: [{ move: { id: srv6, value: 0.1 } }]
+      - at: "a minute or two to start"
+        do: [{ show: { type: chip, id: slow6, x: 7.4, y: 4.3, text: "new server: 1-2 min to start", tone: brass } }]
+      - at: "on a schedule"
+        do:
+          - { show: { type: chip, id: sch6, x: 12.4, y: 4.3, text: "scheduled before the lock", tone: sea } }
+          - { move: { id: srv6, value: 0.96 } }
+      - at: "drain first"
+        do: [{ show: { type: card, id: drain6, x: 9.6, y: 5.7, text: "drain, then remove", sub: "no new requests; open ones finish", icon: check, tone: sea, w: 7.2 } }, { move: { id: srv6, value: 0.6 } }]
+      - at: "the deregistration delay"
+        do: [{ show: { type: label, id: dereg6, x: 9.6, y: 7.0, text: "AWS deregistration delay: 300 s by default", tone: brass } }]
+
+  - chapter: "The database limit"
+    voice: "Explaining a trap with quiet surprise on 'six hundred'. Even and practical through the fixes."
+    say: "Scaling out has one more trap. Each app server keeps a pool of database connections. Sixty servers with a pool of ten each want six hundred connections, while PostgreSQL's default limit is typically one hundred. Keep pools small, cap the server count, or put a connection pooler such as PgBouncer between the app and the database."
+    beats:
+      - at: "one more trap"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: warn7, x: 8, y: 1.5, name: warning, tone: brass, size: 0.9 } }
+          - { show: { type: node, id: db7, x: 13.2, y: 5.6, text: "PostgreSQL", icon: database } }
+      - at: "a pool of database connections"
+        do: [{ show: { type: chip, id: pool7, x: 5.6, y: 2.9, text: "each app server: a pool of 10" } }]
+      - at: "Sixty servers"
+        do: [{ show: { type: bar, id: want7, x: 5.6, y: 4.3, w: 8, label: "connections wanted: 60 x 10", value: 1, format: count, max: 600, unit: "conns", tone: brass } }]
+      - at: "default limit"
+        do:
+          - { show: { type: bar, id: lim7, x: 5.6, y: 5.6, w: 8, label: "PostgreSQL default limit", value: 0.16667, format: count, max: 600, unit: "conns", tone: sea } }
+          - { tone: { id: want7, tone: red } }
+          - { tone: { id: db7, tone: red } }
+      - at: "Keep pools small"
+        do: [{ show: { type: chip, id: fix7, x: 5.6, y: 7.0, text: "small pools, a server cap", tone: sea } }]
+      - at: "PgBouncer"
+        do:
+          - { show: { type: node, id: pgb7, x: 13.2, y: 2.9, text: "PgBouncer", icon: layers, tone: sea } }
+          - { show: { type: arrow, id: a_pg7, from: pgb7, to: db7, label: "few real connections", tone: sea } }
+          - { tone: { id: db7, tone: sea } }
+
+  - chapter: "Final night"
+    voice: "Tell the payoff with quiet satisfaction: build through the numbers, then relaxed and warm on the last sentence."
+    say: "Back to the final. With all of this in place, traffic rose from about two thousand to forty thousand requests per second. The group grew from four servers to ninety six. Two servers crashed at the peak, and liveness checks pulled them within seconds. When Redis paused for eight seconds, alerts fired but no server was pulled, and the app recovered by itself."
+    beats:
+      - at: "Back to the final"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: dev8, x: 2.4, y: 4.6, name: developer, size: 3 } }
+          - { show: { type: title, id: night8, x: 9.6, y: 1.35, text: "final night", size: 52 } }
+      - at: "traffic rose"
+        do: [{ show: { type: bar, id: rps8, x: 9.6, y: 2.6, w: 8, label: "requests per second (illustration)", value: 0.05, format: count, max: 40000, unit: "req/s", tone: sea } }]
+      - at: "forty thousand"
+        do: [{ move: { id: rps8, value: 1 } }]
+      - at: "from four servers"
+        do: [{ show: { type: bar, id: sv8, x: 9.6, y: 3.8, w: 8, label: "servers", value: 0.04, format: count, max: 100, unit: "servers", tone: sea } }]
+      - at: "ninety six"
+        do: [{ move: { id: sv8, value: 0.96 } }]
+      - at: "Two servers crashed"
+        do: [{ show: { type: ui, id: al8, x: 9.6, y: 5.7, kind: inbox, title: "Alerts", w: 8, rows: [{ text: "2 servers failed liveness, removed", meta: "peak", tone: red }] } }]
+      - at: "within seconds"
+        do: [{ show: { type: icon, id: ok8, x: 14.8, y: 5.7, name: check, tone: sea, size: 0.9 } }]
+      - at: "When Redis paused"
+        do:
+          - { hide: [al8, ok8] }
+          - { show: { type: ui, id: al8b, x: 9.6, y: 5.7, kind: inbox, title: "Alerts", w: 8, rows: [{ text: "2 servers failed liveness, removed", meta: "peak", tone: red }, { text: "Redis dependency check failing", meta: "8 s", tone: brass }] } }
+      - at: "no server was pulled"
+        do: [{ show: { type: label, id: kept8, x: 9.6, y: 7.2, text: "servers in rotation: all of them", tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap. One: scaling up makes one server bigger, while scaling out adds servers. Two: a load balancer spreads requests, and least connections wins when requests vary. Three: keep app servers stateless, with sessions in Redis or a token. Four: route on shallow health checks, and alert on deep ones. And five: pre-scale for known spikes, drain before removing, and watch database connections. Now try it yourself: put two app copies behind a balancer, then stop one and watch traffic shift."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Scale up makes one server bigger; scale out adds servers" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "A balancer spreads load; least connections for uneven work" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Stateless servers: sessions in Redis or a token" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Route on shallow health checks, alert on deep ones" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Pre-scale, drain, and watch database connections" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: two app copies behind a balancer, then stop one", tone: sea, w: 12.4, icon: sparkle } }]
