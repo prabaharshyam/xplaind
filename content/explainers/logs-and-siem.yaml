@@ -1,0 +1,237 @@
+id: logs-and-siem
+title: "You can't investigate what you never logged: logs and SIEM explained"
+summary: "A customer's loan details leak, and nobody can say who read them. Follow one lending app as it chooses what to log, writes structured logs, ships them to a SIEM, writes a detection rule, tunes away false alarms and catches a real bulk download."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/logs-and-siem.mdx. The lending app, its Wazuh rule (500 reads by one actor in 3,600 s),
+# the svc-recon exception and the incident times (01:46, 01:50, 01:52, about 02:05, 02:20, about 1,100 records,
+# about 13 minutes) are the lesson's worked example, which the lesson itself labels an illustration. The 300-a-day
+# noisy rule is the lesson's hypothetical. Timestamps use UTC (Z) instead of the lesson's +05:30 for a global audience.
+scenes:
+  - chapter: "Who read it?"
+    voice: "Open like the start of a mystery: calm, a little tense. Pause after 'who read her record?' and after 'Nobody can say.'"
+    say: "One morning, a customer finds her loan details posted in a group chat. The lending company asks one question: who read her record? Nobody can say. The app wrote its logs to a local file that rotated away after three days, and the database kept no audit log. You can't investigate what you never recorded."
+    beats:
+      - at: "One morning"
+        do:
+          - { show: { type: ui, id: chat1, x: 5.0, y: 2.9, kind: chat, title: "Support chat", w: 7.6, rows: [{ text: "My loan details are in a group chat. How?", meta: "you" }] } }
+          - { show: { type: lottie, id: cust1, x: 2.6, y: 5.7, name: customer, size: 2.8 } }
+      - at: "who read her record"
+        do: [{ show: { type: title, id: who1, x: 12, y: 1.5, text: "who read it?", size: 56 } }]
+      - at: "Nobody can say"
+        do: [{ show: { type: icon, id: warn1, x: 12, y: 3.0, name: warning, tone: brass, size: 1 } }]
+      - at: "a local file"
+        do: [{ show: { type: card, id: file1, x: 12, y: 4.7, text: "api.log", sub: "rotated after 3 days", icon: doc, w: 5 } }]
+      - at: "rotated away"
+        do: [{ strike: file1 }, { tone: { id: file1, tone: red } }]
+      - at: "kept no audit log"
+        do: [{ show: { type: card, id: db1, x: 12, y: 6.3, text: "database audit log", sub: "never switched on", icon: database, tone: dim, w: 5 } }]
+      - at: "You can't investigate"
+        do: [{ show: { type: statement, id: st1, text: "No log, *no evidence*." } }]
+
+  - chapter: "What a log is"
+    voice: "Clear and friendly, like a good teacher. Give each of the five fields its own small beat: when, who, what, where, outcome."
+    say: "A log is a timestamped record of something that happened: a sign-in, a file read, a firewall drop. Every security event needs five fields. When, with a time zone. Who, the user or service. What action. Where: the host, IP address or resource. And the outcome, success or failure. Never log passwords, session tokens or card numbers, because that turns your logs into a target."
+    beats:
+      - at: "A log is"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: alog, x: 8, y: 1.35, text: "a log", size: 56 } }
+      - at: "a timestamped record"
+        do: [{ show: { type: card, id: rec2, x: 8, y: 2.75, text: "a timestamped record of what happened", icon: doc, w: 8.4 } }]
+      - at: "a firewall drop"
+        do: [{ show: { type: label, id: ex2, x: 8, y: 3.75, text: "sign-in · file read · firewall drop", tone: dim } }]
+      - at: "When, with a time zone"
+        do: [{ show: { type: chip, id: f_when, x: 2.2, y: 5.0, text: "when", sub: "+ time zone", tone: sea } }]
+      - at: "Who, the user"
+        do: [{ show: { type: chip, id: f_who, x: 5.1, y: 5.0, text: "who", sub: "user/service", tone: sea } }]
+      - at: "What action"
+        do: [{ show: { type: chip, id: f_what, x: 8.0, y: 5.0, text: "what", sub: "action", tone: sea } }]
+      - at: "Where"
+        do: [{ show: { type: chip, id: f_where, x: 10.9, y: 5.0, text: "where", sub: "host, IP", tone: sea } }]
+      - at: "the outcome"
+        do: [{ show: { type: chip, id: f_out, x: 13.8, y: 5.0, text: "outcome", sub: "success/fail", tone: sea } }]
+      - at: "Never log passwords"
+        do: [{ show: { type: card, id: sec2, x: 8, y: 6.75, text: "passwords, session tokens, card numbers", icon: warning, tone: red, w: 8.4 } }]
+      - at: "turns your logs into a target"
+        do: [{ strike: sec2 }]
+
+  - chapter: "Structured logs"
+    voice: "Practical, like pointing at a screen. Slight emphasis on 'the year and the time zone' and on 'one named field per value'."
+    say: "Old systems write free text, like this failed login. Notice what's missing: the year and the time zone. Modern systems write structured logs, usually JSON, with one named field per value, so a SIEM can search and count without fragile parsing. The lending app now writes one line for every customer record a staff member reads, with no personal details."
+    beats:
+      - at: "Old systems"
+        do:
+          - { pan: right }
+          - { show: { type: card, id: old3, x: 8, y: 1.6, text: "Nov 18 02:14:07 api-01 sshd: Failed password for admin", tone: dim, w: 12 } }
+      - at: "the year"
+        do: [{ show: { type: chip, id: noyr3, x: 4.6, y: 2.75, text: "no year", tone: red } }]
+      - at: "the time zone"
+        do: [{ show: { type: chip, id: notz3, x: 7.2, y: 2.75, text: "no time zone", tone: red } }]
+      - at: "Modern systems"
+        do: [{ show: { type: lottie, id: dev3, x: 2.6, y: 5.3, name: developer, size: 2.8 } }]
+      - at: "usually JSON"
+        do: [{ show: { type: code, id: json3, x: 9.8, y: 4.9, code: "{\"ts\": \"2026-11-15T01:52:40Z\",\n \"actor\": \"agent-0417\",\n \"action\": \"customer.read\",\n \"customer_id\": \"C-88213\",\n \"src_ip\": \"198.51.100.20\",\n \"outcome\": \"success\"}" } }]
+      - at: "search and count"
+        do: [{ tone: { id: noyr3, tone: dim } }, { tone: { id: notz3, tone: dim } }]
+      - at: "one line for every customer record"
+        do: [{ show: { type: label, id: one3, x: 9.8, y: 7.05, text: "one line per record read", tone: sea } }]
+      - at: "no personal details"
+        do: [{ show: { type: icon, id: ok3, x: 14.4, y: 7.0, name: check, tone: sea, size: 0.8 } }]
+
+  - chapter: "Which logs?"
+    voice: "Thoughtful and brisk, like a checklist read by someone who has done this before. Lift each question slightly."
+    say: "You can't log everything, and commercial SIEMs mostly charge by the gigabytes you send in. Start from an investigator's questions. The identity provider answers who got in. Servers answer what ran. The network answers what talked to what. The cloud control plane answers who changed the cloud. And your app answers what users did with data. A source that answers no question is probably noise."
+    beats:
+      - at: "You can't log everything"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: ana4, x: 2.6, y: 4.6, name: analyst, size: 3 } }
+      - at: "charge by the gigabytes"
+        do: [{ show: { type: chip, id: cost4, x: 2.8, y: 1.6, text: "billed per GB sent in", tone: brass } }]
+      - at: "The identity provider"
+        do: [{ show: { type: card, id: idp4, x: 7.7, y: 2.0, text: "identity provider", sub: "who got in?", icon: user, w: 4.8 } }]
+      - at: "Servers answer"
+        do: [{ show: { type: card, id: srv4, x: 12.9, y: 2.0, text: "servers, laptops", sub: "what ran?", icon: code, w: 4.8 } }]
+      - at: "The network"
+        do: [{ show: { type: card, id: net4, x: 7.7, y: 3.85, text: "network, firewall", sub: "what talked to what?", icon: globe, w: 4.8 } }]
+      - at: "The cloud control plane"
+        do: [{ show: { type: card, id: cld4, x: 12.9, y: 3.85, text: "cloud control plane", sub: "who changed the cloud?", icon: layers, w: 4.8 } }]
+      - at: "And your app"
+        do: [{ show: { type: card, id: app4, x: 7.7, y: 5.7, text: "your app", sub: "what did users do?", icon: doc, tone: sea, w: 4.8 } }]
+      - at: "answers no question"
+        do: [{ show: { type: card, id: dbg4, x: 12.9, y: 5.7, text: "verbose debug logs", sub: "answers no question", tone: dim, w: 4.8 } }]
+      - at: "probably noise"
+        do: [{ strike: dbg4 }]
+
+  - chapter: "Into one place"
+    voice: "Steady, like walking along a pipeline. A small warning tone from 'And alert when a busy source goes quiet'."
+    say: "Next, ship every log, as it's written, to a SIEM: security information and event management. Agents on each machine send logs over an encrypted connection. It normalises them into common fields, stores them for search, and correlates related events. Sync every clock with NTP, because correlation puts events in order. And alert when a busy source goes quiet: the agent may have died, or an attacker cleared the log."
+    beats:
+      - at: "Next, ship every log"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: agt5, x: 2.3, y: 2.8, text: "agents", icon: code } }
+      - at: "security information"
+        do: [{ show: { type: label, id: siem5, x: 8, y: 1.3, text: "SIEM: security information and event management", tone: brass } }]
+      - at: "encrypted connection"
+        do: [{ show: { type: label, id: enc5, x: 2.3, y: 4.0, text: "encrypted", tone: dim } }]
+      - at: "normalises them"
+        do:
+          - { show: { type: node, id: norm5, x: 6.1, y: 2.8, text: "normalise" } }
+          - { show: { type: arrow, id: a_n5, from: agt5, to: norm5 } }
+          - { show: { type: label, id: flds5, x: 6.1, y: 4.0, text: "user, src_ip, action", tone: dim } }
+      - at: "stores them for search"
+        do:
+          - { show: { type: node, id: store5, x: 9.9, y: 2.8, text: "store", icon: database } }
+          - { show: { type: arrow, id: a_s5, from: norm5, to: store5 } }
+      - at: "correlates related events"
+        do:
+          - { show: { type: node, id: corr5, x: 13.7, y: 2.8, text: "correlate", icon: search, tone: sea } }
+          - { show: { type: arrow, id: a_c5, from: store5, to: corr5 } }
+      - at: "Sync every clock"
+        do: [{ show: { type: card, id: ntp5, x: 4.4, y: 5.9, text: "every clock synced", sub: "NTP, so events line up", icon: check, tone: sea, w: 6 } }]
+      - at: "a busy source goes quiet"
+        do: [{ show: { type: card, id: quiet5, x: 11.6, y: 5.9, text: "a busy source goes quiet", sub: "agent died, or log cleared?", icon: warning, tone: brass, w: 6.4 } }]
+      - at: "an attacker cleared the log"
+        do: [{ tone: { id: quiet5, tone: red } }]
+
+  - chapter: "A detection rule"
+    voice: "Curious and precise, like explaining a clever trick. Slow down a little on the rule itself."
+    say: "One failed login means nothing; a SIEM looks for patterns. Twenty failed logins, then a success from the same IP within ten minutes. Or a user who normally reads twenty records a day suddenly exports five thousand. Each pattern is a detection rule. Here's the team's first one, in the free, open source Wazuh: alert when one account reads over five hundred customer records in an hour."
+    beats:
+      - at: "One failed login"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: one6, x: 3.6, y: 1.6, text: "1 failed login", tone: dim } }
+      - at: "Twenty failed logins"
+        do: [{ show: { type: chip, id: tw6, x: 3.6, y: 2.9, text: "20 failed logins", tone: brass } }]
+      - at: "then a success"
+        do:
+          - { show: { type: chip, id: suc6, x: 3.6, y: 4.3, text: "then a success", sub: "same IP", tone: red } }
+          - { show: { type: arrow, id: a_t6, from: tw6, to: suc6, label: "10 min" } }
+      - at: "reads twenty records a day"
+        do: [{ show: { type: chip, id: exp6, x: 3.6, y: 5.75, text: "20 reads a day", tone: dim } }]
+      - at: "exports five thousand"
+        do: [{ show: { type: chip, id: exp6b, x: 3.6, y: 6.75, text: "then exports 5,000", tone: red } }]
+      - at: "Each pattern is a detection rule"
+        do: [{ show: { type: label, id: rule6, x: 11.2, y: 1.4, text: "condition, threshold, window, severity", tone: brass } }]
+      - at: "the free, open source Wazuh"
+        do: [{ show: { type: code, id: code6, x: 11.2, y: 4.1, code: "<rule id=\"100101\" level=\"12\"\n      frequency=\"500\"\n      timeframe=\"3600\">\n  <if_matched_sid>100100</if_matched_sid>\n  <same_field>actor</same_field>\n</rule>", output: "level 12: over 500 reads, one actor, 1 hour" } }]
+
+  - chapter: "Too many alerts"
+    voice: "A friendly warning with some weight. Lean in on 'the real attack gets closed too', then practical and calm for the fix."
+    say: "A security team's biggest problem is too many alerts. If one rule fires three hundred times a day and two hundred ninety nine are harmless, analysts close it unread, and the real attack gets closed too. In week one, our rule fired twice, both for the monthly reconciliation job. The fix is a narrow exception: that one account, from one IP. A broad exception for all service accounts would also hide an attacker who steals one."
+    beats:
+      - at: "biggest problem"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: conf7, x: 2.6, y: 4.4, name: confused, size: 3 } }
+      - at: "three hundred times a day"
+        do: [{ show: { type: bar, id: all7, x: 10, y: 1.6, w: 8, label: "one noisy rule (example), per day", value: 1, format: count, max: 300, unit: "alerts", tone: brass } }]
+      - at: "two hundred ninety nine are harmless"
+        do: [{ show: { type: bar, id: harm7, x: 10, y: 2.55, w: 8, label: "harmless", value: 0.997, format: count, max: 300, unit: "alerts", tone: dim } }]
+      - at: "the real attack gets closed too"
+        do: [{ show: { type: chip, id: real7, x: 10, y: 3.6, text: "the 1 real attack: closed", tone: red } }]
+      - at: "In week one"
+        do: [{ show: { type: card, id: svc7, x: 10, y: 5.0, text: "2 alerts at 1 a.m.: svc-recon", sub: "monthly reconciliation job", icon: ticket, tone: brass, w: 7.4 } }]
+      - at: "a narrow exception"
+        do: [{ become: { id: svc7, into: { type: card, id: exc7, x: 10, y: 5.0, text: "except svc-recon from 10.0.2.15", sub: "one account, one IP, no alert", icon: check, tone: sea, w: 7.4 } } }]
+      - at: "A broad exception"
+        do: [{ show: { type: card, id: broad7, x: 10, y: 6.6, text: "ignore all service accounts", tone: red, w: 7.4 } }]
+      - at: "would also hide"
+        do: [{ strike: broad7 }]
+      - at: "an attacker who steals one"
+        do: [{ show: { type: statement, id: st7, text: "Exceptions: *narrow* only." } }]
+
+  - chapter: "The real alert"
+    voice: "Tell it like a short true-crime moment: quiet suspense through the times, then calm and firm from 'and disables the account'."
+    say: "Two weeks later, at one fifty a.m., a support account signs in from a brand new IP. Reads begin at one fifty two. By about two oh five, it passes five hundred, and the rule fires. The analyst finds a password reset the employee never asked for, and disables the account at two twenty. Detection didn't stop about eleven hundred records being read, but the team noticed in about thirteen minutes, not days."
+    beats:
+      - at: "Two weeks later"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: dash8, x: 2.6, y: 4.9, name: dashboard, size: 2.6 } }
+      - at: "signs in from"
+        do: [{ show: { type: chip, id: t1_8, x: 3.0, y: 1.5, text: "01:50 new-IP sign-in", tone: brass } }]
+      - at: "Reads begin"
+        do:
+          - { show: { type: chip, id: t2_8, x: 8.0, y: 1.5, text: "01:52 reads begin", tone: brass } }
+          - { show: { type: arrow, id: a1_8, from: t1_8, to: t2_8 } }
+      - at: "the rule fires"
+        do:
+          - { show: { type: chip, id: t3_8, x: 12.9, y: 1.5, text: "~02:05 rule fires", tone: red } }
+          - { show: { type: arrow, id: a2_8, from: t2_8, to: t3_8 } }
+          - { show: { type: ui, id: q8, x: 10.3, y: 3.3, kind: inbox, title: "Alert queue (illustration)", w: 9, rows: [{ text: "Level 12: over 500 reads by agent-0417", meta: "02:05", tone: red }] } }
+      - at: "a password reset"
+        do: [{ show: { type: card, id: pw8, x: 10.3, y: 5.2, text: "password reset at 01:46", sub: "the employee never asked for it", icon: warning, tone: brass, w: 9 } }]
+      - at: "disables the account"
+        do: [{ show: { type: chip, id: dis8, x: 10.3, y: 6.5, text: "02:20 account disabled", tone: sea } }]
+      - at: "eleven hundred records"
+        do: [{ show: { type: label, id: rec8, x: 2.8, y: 6.75, text: "~1,100 records read", tone: red } }]
+      - at: "thirteen minutes"
+        do: [{ show: { type: label, id: min8, x: 10.3, y: 7.3, text: "noticed in ~13 min, not days", tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: log what answers a question, with the five core fields. Two: write structured JSON, and never log secrets. Three: ship logs off the machine to a SIEM, with synced clocks. Four: detection rules turn patterns into alerts. And five: tune rules with narrow exceptions to beat alert fatigue. Now try it yourself: install Wazuh, make ten failed logins, and find them on its dashboard."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Log what answers a question, with the five core fields" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Structured JSON logs, and never log secrets" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Ship logs off the machine to a SIEM; sync clocks" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Detection rules turn patterns into alerts" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Tune rules with narrow exceptions to beat alert fatigue" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: install Wazuh, find ten failed logins", tone: sea, w: 12.4, icon: sparkle } }]
