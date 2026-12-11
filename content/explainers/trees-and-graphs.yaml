@@ -1,0 +1,365 @@
+id: trees-and-graphs
+title: "How a metro app finds the fewest stops: trees and graphs explained"
+summary: "A metro map is a graph: stations are nodes and tracks are edges. Follow one small metro from adjacency lists to breadth-first search for the fewest stops, depth-first search for a closed station, a safe order for dependent tasks, and Dijkstra's algorithm when edges have weights."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/trees-and-graphs.mdx. The lesson's Delhi Metro slice becomes a small made-up metro
+# (Campus, Park, Junction, Market, Central, Museum, Docks) with the same shape: an obvious one-line route that BFS
+# beats by one stop, a loop that needs a visited set, and stations cut off when an interchange closes. Its stop
+# counts (5 vs 4) follow from that illustrative map. The minutes in the Dijkstra part are illustrative, as the
+# lesson's were. The org chart, the BST values 50..80 (height 3, height 7 when sorted) and the course prerequisites
+# come from the lesson.
+scenes:
+  - chapter: "The puzzle"
+    voice: "Open like sharing a riddle with a friend: curious, a little playful. Pause briefly after 'It didn't guess.'"
+    say: "Picture a metro app. You ask for the fewest stops from Campus to Museum. Staying on one line takes five stops, but the app suggests four, with a change at Junction. It didn't guess. It treated the map as a graph and searched it breadth-first, the same idea behind route planners, friend suggestions and retrieval in AI apps."
+    beats:
+      - at: "Picture a metro"
+        do:
+          - { show: { type: lottie, id: rider, x: 2.6, y: 4.4, name: customer, size: 3.2 } }
+          - show:
+              type: ui
+              id: app
+              x: 9.6
+              y: 3.3
+              w: 9
+              kind: search
+              title: "Metro app · fewest stops"
+              query: "Campus to Museum"
+              rows: [{ text: "Stay on Line A", meta: "5 stops" }, { text: "Change at Junction", meta: "4 stops", tone: sea }]
+      - at: "Staying on one line"
+        do: [{ show: { type: label, id: obv, x: 9.6, y: 5.9, text: "the obvious route: 5 stops", tone: dim } }]
+      - at: "the app suggests four"
+        do: [{ show: { type: label, id: best, x: 9.6, y: 6.6, text: "the app's route: 4 stops", tone: sea } }]
+      - at: "It didn't guess"
+        do: [{ show: { type: icon, id: srch1, x: 2.6, y: 1.9, name: search, tone: sea, size: 0.9 } }]
+      - at: "treated the map as a graph"
+        do: [{ show: { type: statement, id: st1, text: "A metro map is a *graph*." } }]
+
+  - chapter: "Nodes and edges"
+    voice: "Clear and steady, like drawing a map on a whiteboard. Slow down a little through the loop at the end."
+    say: "A graph is nodes joined by edges. Here each station is a node, and each stretch of track is an edge. Line A runs from Campus to Museum, and Line B branches off at Junction, through Docks. Edges can have a direction, like a one-way street, and a weight, like minutes. Now notice the loop: Junction, Market, Central, Museum, Docks, and back again."
+    beats:
+      - at: "A graph is"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: tg, x: 8, y: 1.4, text: "a graph", size: 56 } }
+      - at: "each station is a node"
+        do:
+          - { show: { type: chip, id: g_cam, x: 1.4, y: 3.2, text: "Campus" } }
+          - { show: { type: chip, id: g_par, x: 3.7, y: 3.2, text: "Park" } }
+          - { show: { type: chip, id: g_jun, x: 6.2, y: 3.2, text: "Junction", tone: brass } }
+          - { show: { type: chip, id: g_mar, x: 8.9, y: 3.2, text: "Market" } }
+          - { show: { type: chip, id: g_cen, x: 11.5, y: 3.2, text: "Central" } }
+          - { show: { type: chip, id: g_mus, x: 14.3, y: 3.2, text: "Museum" } }
+      - at: "each stretch of track"
+        do:
+          - { show: { type: arrow, id: ga1, from: g_cam, to: g_par } }
+          - { show: { type: arrow, id: ga2, from: g_par, to: g_jun } }
+          - { show: { type: arrow, id: ga3, from: g_jun, to: g_mar } }
+          - { show: { type: arrow, id: ga4, from: g_mar, to: g_cen } }
+          - { show: { type: arrow, id: ga5, from: g_cen, to: g_mus } }
+      - at: "Line A runs"
+        do: [{ show: { type: label, id: la, x: 8, y: 2.35, text: "Line A", tone: dim } }]
+      - at: "Line B branches off"
+        do:
+          - { show: { type: chip, id: g_doc, x: 10.2, y: 5.4, text: "Docks" } }
+          - { show: { type: arrow, id: ga6, from: g_jun, to: g_doc } }
+          - { show: { type: arrow, id: ga7, from: g_doc, to: g_mus } }
+          - { show: { type: label, id: lb, x: 12.6, y: 5.9, text: "Line B", tone: dim } }
+      - at: "a direction"
+        do: [{ show: { type: label, id: dir, x: 3.6, y: 5.4, text: "direction: a one-way street" } }]
+      - at: "a weight"
+        do: [{ show: { type: label, id: wt, x: 3.6, y: 6.3, text: "weight: minutes between stations" } }]
+      - at: "notice the loop"
+        do:
+          - { tone: { id: ga3, tone: brass } }
+          - { tone: { id: ga4, tone: brass } }
+          - { tone: { id: ga5, tone: brass } }
+          - { tone: { id: ga6, tone: brass } }
+          - { tone: { id: ga7, tone: brass } }
+          - { show: { type: label, id: loop, x: 10.2, y: 6.7, text: "a loop", tone: brass } }
+
+  - chapter: "Trees"
+    voice: "Calm and precise, like a good teacher. A small lift on 'one rule', then slower and a touch serious on 'a long chain'."
+    say: "A tree is a connected graph with no loops, so there's exactly one path between any two nodes: a root at the top, children below, and leaves at the ends, like a company org chart. A binary search tree adds one rule: smaller values go left, larger go right, so a search walks down one path. Insert the values already sorted, though, and you get a long chain, so every search slows right down."
+    beats:
+      - at: "A tree is"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: tt, x: 4.2, y: 1.3, text: "a tree", size: 52 } }
+      - at: "exactly one path"
+        do:
+          - { show: { type: chip, id: t_ceo, x: 4.2, y: 2.6, text: "CEO", tone: sea } }
+          - { show: { type: chip, id: t_cto, x: 2.5, y: 4.0, text: "CTO" } }
+          - { show: { type: chip, id: t_cfo, x: 5.9, y: 4.0, text: "CFO" } }
+          - { show: { type: arrow, id: ta1, from: t_ceo, to: t_cto } }
+          - { show: { type: arrow, id: ta2, from: t_ceo, to: t_cfo } }
+      - at: "children below"
+        do:
+          - { show: { type: chip, id: t_dat, x: 1.5, y: 5.5, text: "Data lead" } }
+          - { show: { type: chip, id: t_app, x: 4.1, y: 5.5, text: "App lead" } }
+          - { show: { type: chip, id: t_pay, x: 6.6, y: 5.5, text: "Payroll" } }
+          - { show: { type: arrow, id: ta3, from: t_cto, to: t_dat } }
+          - { show: { type: arrow, id: ta4, from: t_cto, to: t_app } }
+          - { show: { type: arrow, id: ta5, from: t_cfo, to: t_pay } }
+      - at: "like a company org chart"
+        do:
+          - { show: { type: label, id: troot, x: 5.6, y: 2.6, text: "root", tone: sea } }
+          - { show: { type: label, id: tleaf, x: 4.1, y: 6.5, text: "leaves: no children", tone: brass } }
+      - at: "A binary search tree"
+        do:
+          - { show: { type: chip, id: b50, x: 12, y: 1.9, text: "50" } }
+          - { show: { type: chip, id: b30, x: 10.2, y: 3.4, text: "30" } }
+          - { show: { type: chip, id: b70, x: 13.8, y: 3.4, text: "70" } }
+          - { show: { type: arrow, id: ba1, from: b50, to: b30 } }
+          - { show: { type: arrow, id: ba2, from: b50, to: b70 } }
+      - at: "smaller values go left"
+        do:
+          - { show: { type: chip, id: b20, x: 9.4, y: 4.9, text: "20" } }
+          - { show: { type: chip, id: b40, x: 11.0, y: 4.9, text: "40" } }
+          - { show: { type: chip, id: b60, x: 13.0, y: 4.9, text: "60" } }
+          - { show: { type: chip, id: b80, x: 14.6, y: 4.9, text: "80" } }
+          - { show: { type: arrow, id: ba3, from: b30, to: b20 } }
+          - { show: { type: arrow, id: ba4, from: b30, to: b40 } }
+          - { show: { type: arrow, id: ba5, from: b70, to: b60 } }
+          - { show: { type: arrow, id: ba6, from: b70, to: b80 } }
+      - at: "walks down one path"
+        do:
+          - { tone: { id: b50, tone: sea } }
+          - { tone: { id: b70, tone: sea } }
+          - { tone: { id: b60, tone: sea } }
+          - { show: { type: label, id: h3, x: 12, y: 6.0, text: "find 60: 3 steps (height 3)", tone: sea } }
+      - at: "a long chain"
+        do: [{ become: { id: h3, into: { type: label, id: h7, x: 12, y: 6.0, text: "sorted inserts: a chain of height 7", tone: red } } }]
+      - at: "every search slows right down"
+        do: [{ show: { type: label, id: on, x: 12, y: 6.75, text: "search becomes O(n)", tone: brass } }]
+
+  - chapter: "Storing a graph"
+    voice: "Practical and upbeat, like pairing with a friend at a laptop. A little weight on 'default to the list'."
+    say: "In code, the usual way to store a graph is an adjacency list: a dictionary that maps each station to its neighbours. Tracks run both ways, so add every edge in both directions. The other option, a matrix, always takes V times V cells. Real networks are sparse, so default to the list, since its memory grows with nodes plus edges."
+    beats:
+      - at: "In code"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: dev4, x: 2.4, y: 3.8, name: developer, size: 3 } }
+      - at: "an adjacency list"
+        do: [{ show: { type: code, id: adj, x: 10, y: 3.4, code: "metro = {\n    \"Campus\": [\"Park\"],\n    \"Park\": [\"Campus\", \"Junction\"],\n    \"Junction\": [\"Park\", \"Market\", \"Docks\"],\n    # ... one entry per station\n}\nprint(metro[\"Junction\"])", output: "['Park', 'Market', 'Docks']" } }]
+      - at: "both directions"
+        do: [{ show: { type: label, id: both, x: 2.4, y: 1.5, text: "add each edge both ways", tone: brass } }]
+      - at: "The other option"
+        do: [{ show: { type: chip, id: mat, x: 11.6, y: 6.8, text: "matrix: always V × V", tone: dim } }]
+      - at: "V times V cells"
+        do: [{ show: { type: icon, id: grid4, x: 15.0, y: 5.6, name: layers, tone: dim, size: 0.8 } }]
+      - at: "Real networks are sparse"
+        do: [{ show: { type: chip, id: lst, x: 4.6, y: 6.8, text: "list: grows with V + E", tone: sea } }]
+      - at: "default to the list"
+        do: [{ tone: { id: mat, tone: dim } }, { tone: { id: adj, tone: sea } }]
+
+  - chapter: "Breadth-first search"
+    voice: "Steady and a little suspenseful, like ripples spreading on a pond. Give 'one stop away' and 'two stops away' a small lift each."
+    say: "Now, the search. Breadth-first search explores in rings: the start, then every station one stop away, then two stops away. It keeps a queue, first in, first out, so stations are handled in the order they were found. So the first time it reaches a station is by the fewest stops. That's how the app found four stops through Docks, while the obvious route needed five."
+    beats:
+      - at: "Now, the search"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: s_cam, x: 1.4, y: 2.4, text: "Campus" } }
+          - { show: { type: chip, id: s_par, x: 3.7, y: 2.4, text: "Park" } }
+          - { show: { type: chip, id: s_jun, x: 6.2, y: 2.4, text: "Junction" } }
+          - { show: { type: chip, id: s_mar, x: 8.9, y: 2.4, text: "Market" } }
+          - { show: { type: chip, id: s_cen, x: 11.5, y: 2.4, text: "Central" } }
+          - { show: { type: chip, id: s_mus, x: 14.3, y: 2.4, text: "Museum" } }
+          - { show: { type: chip, id: s_doc, x: 10.2, y: 4.4, text: "Docks" } }
+      - at: "explores in rings"
+        do:
+          - { show: { type: arrow, id: sa1, from: s_cam, to: s_par } }
+          - { show: { type: arrow, id: sa2, from: s_par, to: s_jun } }
+          - { show: { type: arrow, id: sa3, from: s_jun, to: s_mar } }
+          - { show: { type: arrow, id: sa4, from: s_mar, to: s_cen } }
+          - { show: { type: arrow, id: sa5, from: s_cen, to: s_mus } }
+          - { show: { type: arrow, id: sa6, from: s_jun, to: s_doc } }
+          - { show: { type: arrow, id: sa7, from: s_doc, to: s_mus } }
+      - at: "the start"
+        do:
+          - { tone: { id: s_cam, tone: sea } }
+          - { show: { type: label, id: r0, x: 3.4, y: 4.4, text: "ring 0: Campus", tone: sea } }
+      - at: "one stop away"
+        do:
+          - { tone: { id: s_par, tone: sea } }
+          - { hide: r0 }
+          - { show: { type: label, id: r1, x: 3.4, y: 4.4, text: "ring 1: Park", tone: sea } }
+      - at: "two stops away"
+        do:
+          - { tone: { id: s_jun, tone: sea } }
+          - { hide: r1 }
+          - { show: { type: label, id: r2, x: 3.4, y: 4.4, text: "ring 2: Junction", tone: sea } }
+      - at: "It keeps a queue"
+        do: [{ show: { type: card, id: queue, x: 8, y: 6.3, text: "queue: Market, Docks", sub: "first in, first out", icon: layers, tone: brass, w: 6.4 } }]
+      - at: "in the order they were found"
+        do:
+          - { tone: { id: s_mar, tone: sea } }
+          - { tone: { id: s_doc, tone: sea } }
+          - { hide: r2 }
+          - { show: { type: label, id: r3, x: 3.4, y: 4.4, text: "ring 3: Market, Docks", tone: sea } }
+      - at: "the first time it reaches"
+        do:
+          - { tone: { id: s_cen, tone: sea } }
+          - { tone: { id: s_mus, tone: sea } }
+          - { hide: r3 }
+          - { show: { type: label, id: r4, x: 3.4, y: 4.4, text: "ring 4: Central, Museum", tone: sea } }
+      - at: "four stops through Docks"
+        do:
+          - { tone: { id: sa1, tone: sea } }
+          - { tone: { id: sa2, tone: sea } }
+          - { tone: { id: sa6, tone: sea } }
+          - { tone: { id: sa7, tone: sea } }
+          - { tone: { id: s_mus, tone: brass } }
+      - at: "the obvious route needed five"
+        do: [{ show: { type: label, id: five, x: 13.0, y: 5.5, text: "Line A only: 5 stops", tone: dim } }]
+
+  - chapter: "Depth-first search"
+    voice: "Like a short what-if story: a touch of tension on 'Junction closes', then firm and clear on 'a visited set'."
+    say: "Depth-first search goes as deep as it can, then backs up and tries the next branch, using a stack. It's the natural way to find everything reachable. Say Junction closes. Run it from Central, skipping Junction, and Campus and Park never show up, so they get a warning. Either search needs a visited set, or that loop would send it round forever."
+    beats:
+      - at: "Depth-first search goes"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: d_cam, x: 1.4, y: 2.4, text: "Campus" } }
+          - { show: { type: chip, id: d_par, x: 3.7, y: 2.4, text: "Park" } }
+          - { show: { type: chip, id: d_jun, x: 6.2, y: 2.4, text: "Junction" } }
+          - { show: { type: chip, id: d_mar, x: 8.9, y: 2.4, text: "Market" } }
+          - { show: { type: chip, id: d_cen, x: 11.5, y: 2.4, text: "Central" } }
+          - { show: { type: chip, id: d_mus, x: 14.3, y: 2.4, text: "Museum" } }
+          - { show: { type: chip, id: d_doc, x: 10.2, y: 4.4, text: "Docks" } }
+      - at: "backs up and tries"
+        do:
+          - { show: { type: arrow, id: da1, from: d_cam, to: d_par } }
+          - { show: { type: arrow, id: da2, from: d_par, to: d_jun } }
+          - { show: { type: arrow, id: da3, from: d_jun, to: d_mar } }
+          - { show: { type: arrow, id: da4, from: d_mar, to: d_cen } }
+          - { show: { type: arrow, id: da5, from: d_cen, to: d_mus } }
+          - { show: { type: arrow, id: da6, from: d_jun, to: d_doc } }
+          - { show: { type: arrow, id: da7, from: d_doc, to: d_mus } }
+      - at: "using a stack"
+        do: [{ show: { type: card, id: stack, x: 4.0, y: 6.2, text: "stack: last in, first out", icon: layers, w: 5.6 } }]
+      - at: "Say Junction closes"
+        do:
+          - { strike: d_jun }
+          - { tone: { id: d_jun, tone: red } }
+          - { show: { type: icon, id: warn6, x: 6.2, y: 4.3, name: warning, tone: red, size: 0.9 } }
+      - at: "Run it from Central"
+        do:
+          - { tone: { id: d_cen, tone: sea } }
+          - { tone: { id: d_mar, tone: sea } }
+          - { tone: { id: d_mus, tone: sea } }
+          - { tone: { id: d_doc, tone: sea } }
+          - { show: { type: label, id: reach, x: 12.4, y: 5.4, text: "reached: Central, Market, Museum, Docks", tone: sea } }
+      - at: "Campus and Park never show up"
+        do:
+          - { tone: { id: d_cam, tone: brass } }
+          - { tone: { id: d_par, tone: brass } }
+          - { show: { type: label, id: cut, x: 2.6, y: 3.5, text: "cut off", tone: brass } }
+      - at: "they get a warning"
+        do: [{ show: { type: card, id: alert, x: 12.0, y: 6.6, text: "Campus, Park: no service", sub: "warning banner", tone: brass, w: 5.6 } }]
+      - at: "Either search needs a visited set"
+        do: [{ show: { type: statement, id: st6, text: "Always keep a *visited* set." } }]
+
+  - chapter: "A safe order"
+    voice: "Thoughtful, like explaining a schedule to a colleague. Slow down through the three states, and give 'looped back' a small weight."
+    say: "Depth-first search also finds a safe order for dependent tasks, like course prerequisites: Python before NumPy and Statistics, Pandas after NumPy, and machine learning last. Give each node three states: new, open, or done. Reaching a node that's still open means the path has looped back, so no valid order exists. Backpropagation in PyTorch walks this same kind of order, in reverse."
+    beats:
+      - at: "Depth-first search also"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: teach7, x: 14.0, y: 5.4, name: teacher, size: 2.8 } }
+          - { show: { type: title, id: ord, x: 8, y: 1.3, text: "a safe order", size: 52 } }
+      - at: "Python before NumPy"
+        do:
+          - { show: { type: chip, id: c_py, x: 1.8, y: 3.4, text: "Python", tone: sea } }
+          - { show: { type: chip, id: c_np, x: 4.9, y: 2.5, text: "NumPy" } }
+          - { show: { type: chip, id: c_st, x: 5.4, y: 4.5, text: "Statistics" } }
+          - { show: { type: arrow, id: ca1, from: c_py, to: c_np } }
+          - { show: { type: arrow, id: ca2, from: c_py, to: c_st } }
+      - at: "Pandas after NumPy"
+        do:
+          - { show: { type: chip, id: c_pd, x: 8.2, y: 2.5, text: "Pandas" } }
+          - { show: { type: arrow, id: ca3, from: c_np, to: c_pd } }
+      - at: "machine learning last"
+        do:
+          - { show: { type: chip, id: c_ml, x: 10.9, y: 3.4, text: "Machine learning" } }
+          - { show: { type: arrow, id: ca4, from: c_pd, to: c_ml } }
+          - { show: { type: arrow, id: ca5, from: c_st, to: c_ml } }
+      - at: "three states"
+        do:
+          - { show: { type: chip, id: s_new, x: 2.6, y: 6.2, text: "new", tone: dim } }
+          - { show: { type: chip, id: s_open, x: 4.6, y: 6.2, text: "open", tone: brass } }
+          - { show: { type: chip, id: s_done, x: 6.6, y: 6.2, text: "done", tone: sea } }
+      - at: "still open"
+        do:
+          - { show: { type: arrow, id: cyc, from: c_ml, to: c_py, tone: red, dashed: true } }
+          - { tone: { id: c_py, tone: brass } }
+      - at: "no valid order exists"
+        do: [{ show: { type: label, id: nov, x: 10.4, y: 5.6, text: "cycle: no valid order", tone: red } }]
+      - at: "Backpropagation in PyTorch"
+        do: [{ show: { type: label, id: bp, x: 9.6, y: 6.6, text: "backprop: same idea, in reverse", tone: sea } }]
+
+  - chapter: "When edges have weights"
+    voice: "Confident, with a small reveal at the end: 'the route through Market wins'."
+    say: "Now you want the quickest route, not the fewest stops. Rides take different times, so each edge gets a weight, and breadth-first search, which only counts edges, can pick the slow one. Use Dijkstra's algorithm: it always expands the station with the smallest total so far, and it's correct as long as no weight is negative. With these example minutes, the route through Market wins, nine minutes against fifteen."
+    beats:
+      - at: "Now you want"
+        do:
+          - { pan: right }
+          - { show: { type: chip, id: w_jun, x: 1.9, y: 4.4, text: "Junction", tone: sea } }
+          - { show: { type: chip, id: w_mar, x: 5.4, y: 3.0, text: "Market" } }
+          - { show: { type: chip, id: w_cen, x: 10.6, y: 3.0, text: "Central" } }
+          - { show: { type: chip, id: w_mus, x: 14.1, y: 4.4, text: "Museum", tone: sea } }
+          - { show: { type: chip, id: w_doc, x: 8.0, y: 5.4, text: "Docks" } }
+      - at: "each edge gets a weight"
+        do:
+          - { show: { type: arrow, id: wa1, from: w_jun, to: w_mar, label: "3 min" } }
+          - { show: { type: arrow, id: wa2, from: w_mar, to: w_cen, label: "3 min" } }
+          - { show: { type: arrow, id: wa3, from: w_cen, to: w_mus, label: "3 min" } }
+          - { show: { type: arrow, id: wa4, from: w_jun, to: w_doc, label: "11 min" } }
+          - { show: { type: arrow, id: wa5, from: w_doc, to: w_mus, label: "4 min" } }
+      - at: "can pick the slow one"
+        do:
+          - { tone: { id: wa4, tone: brass } }
+          - { tone: { id: wa5, tone: brass } }
+          - { show: { type: bar, id: bdoc, x: 4.4, y: 6.7, w: 6, label: "BFS pick, via Docks (example)", value: 0.75, format: count, max: 20, unit: "min", tone: brass } }
+      - at: "Use Dijkstra's algorithm"
+        do: [{ show: { type: card, id: dij, x: 8, y: 1.6, text: "Dijkstra: expand the smallest total", sub: "every weight zero or more", icon: chart, tone: sea, w: 7.4 } }]
+      - at: "no weight is negative"
+        do: [{ show: { type: chip, id: neg, x: 13.6, y: 1.6, text: "-2 min", tone: red } }, { strike: neg }]
+      - at: "the route through Market wins"
+        do:
+          - { tone: { id: wa1, tone: sea } }
+          - { tone: { id: wa2, tone: sea } }
+          - { tone: { id: wa3, tone: sea } }
+          - { tone: { id: wa4, tone: dim } }
+          - { tone: { id: wa5, tone: dim } }
+          - { show: { type: bar, id: bmar, x: 11.6, y: 6.7, w: 6, label: "Dijkstra, via Market (example)", value: 0.45, format: count, max: 20, unit: "min", tone: sea } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: a graph is nodes joined by edges, and a tree is one with no loops. Two: store graphs as adjacency lists. Three: breadth-first search uses a queue and finds the fewest stops. Four: depth-first search finds everything reachable, and spots loops with three states. And five: keep a visited set, and use Dijkstra when edges have weights. Now try it yourself: model your own city's metro, and find the fewest-stops route between two stations."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: p1, x: 6.4, y: 2.25, n: 1, text: "A graph is nodes and edges; a tree has no loops" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: p2, x: 6.4, y: 3.1, n: 2, text: "Store a graph as an adjacency list" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: p3, x: 6.4, y: 3.95, n: 3, text: "BFS uses a queue and finds the fewest stops" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: p4, x: 6.4, y: 4.8, n: 4, text: "DFS finds what's reachable; three states spot loops" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: p5, x: 6.4, y: 5.65, n: 5, text: "Keep a visited set; weights mean Dijkstra" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: your own metro, fewest stops between two stations", tone: sea, w: 12.4, icon: sparkle } }]

@@ -1,0 +1,290 @@
+id: threat-detection-attack
+title: "Catch the attack before the ransom note: MITRE ATT&CK and detection rules"
+summary: "Ransomware takes many steps before it encrypts anything, and each one is a chance to catch it. Learn MITRE ATT&CK tactics and techniques, why behaviour beats indicators, how to write and tune a Sigma rule without blinding it, and how to run a hypothesis-driven threat hunt."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/threat-detection-attack.mdx. The software company, its red-team test, the 212 / 209 / 3
+# matches, the 90-day RDP hunt and its one policy-breach finding are the lesson's worked example, which the lesson
+# labels illustrative; the lesson's Indian setting is dropped for a global audience. 15 tactics since v19 (April 2026).
+# The Sigma rule on screen is a shortened form of the lesson's teaching rule (no OriginalFileName check, no filter).
+scenes:
+  - chapter: "Too late"
+    voice: "Open like the start of a mystery: calm, a little tense. Slow down on 'by then it's too late.'"
+    say: "Picture a ransomware attack. Most people only notice when files are encrypted, and by then it's too late. But attackers took many steps first: a phishing email, a hidden script, stolen passwords, a hop between servers. Each step is a chance to catch them. To choose which steps to watch, defenders use a free map called MITRE ATT&CK."
+    beats:
+      - at: "Picture a ransomware"
+        do:
+          - { show: { type: title, id: rw, x: 8, y: 1.35, text: "a ransomware attack", size: 56 } }
+          - { show: { type: lottie, id: conf, x: 2.8, y: 3.5, name: confused, size: 2.6 } }
+      - at: "files are encrypted"
+        do: [{ show: { type: card, id: enc, x: 12.4, y: 3.3, text: "files encrypted", sub: "the step everyone sees", icon: warning, tone: red, w: 5 } }]
+      - at: "too late"
+        do: [{ show: { type: label, id: late, x: 8.4, y: 4.3, text: "noticed here: too late", tone: red } }]
+      - at: "a phishing email"
+        do: [{ show: { type: chip, id: ph, x: 2.0, y: 6.1, text: "phishing email" } }]
+      - at: "a hidden script"
+        do:
+          - { show: { type: chip, id: sc, x: 5.6, y: 6.1, text: "hidden script" } }
+          - { show: { type: arrow, id: a1, from: ph, to: sc } }
+      - at: "stolen passwords"
+        do:
+          - { show: { type: chip, id: pw, x: 9.3, y: 6.1, text: "stolen passwords" } }
+          - { show: { type: arrow, id: a2, from: sc, to: pw } }
+      - at: "a hop between servers"
+        do:
+          - { show: { type: chip, id: hop, x: 13.3, y: 6.1, text: "server hop" } }
+          - { show: { type: arrow, id: a3, from: pw, to: hop } }
+          - { show: { type: arrow, id: a4, from: hop, to: enc } }
+      - at: "Each step is a chance"
+        do: [{ tone: { id: ph, tone: sea } }, { tone: { id: sc, tone: sea } }, { tone: { id: pw, tone: sea } }, { tone: { id: hop, tone: sea } }]
+      - at: "To choose which steps"
+        do: [{ show: { type: statement, id: st1, text: "A free map: *MITRE ATT&CK*." } }]
+
+  - chapter: "Tactics and techniques"
+    voice: "Clear and steady, like drawing on a whiteboard. Give 'the why' and 'the how' a small, distinct lift."
+    say: "MITRE, a US non-profit, built ATT&CK from public reports of real intrusions. Tactics are the attacker's goal at each step: the why. The Enterprise matrix has fifteen, from Reconnaissance to Impact. Techniques are the how, and each has an id. Brute Force, T one one one zero, serves the tactic Credential Access."
+    beats:
+      - at: "MITRE, a US non-profit"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: att, x: 8, y: 1.7, text: "MITRE ATT&CK", icon: globe, tone: sea } }
+      - at: "public reports"
+        do: [{ show: { type: icon, id: rep, x: 3.0, y: 1.9, name: doc, label: "real intrusion reports", size: 0.9 } }]
+      - at: "real intrusions"
+        do: [{ show: { type: arrow, id: ra, from: rep, to: att } }]
+      - at: "Tactics are"
+        do: [{ show: { type: card, id: tac, x: 4.3, y: 3.8, text: "Tactic", sub: "the goal: why", tone: sea, w: 5 } }]
+      - at: "fifteen"
+        do: [{ show: { type: label, id: n15, x: 4.3, y: 5.0, text: "15 tactics (since v19, April 2026)", tone: brass } }]
+      - at: "from Reconnaissance to Impact"
+        do:
+          - { show: { type: chip, id: recon, x: 2.5, y: 6.3, text: "Reconnaissance" } }
+          - { show: { type: chip, id: impact, x: 6.4, y: 6.3, text: "Impact", tone: red } }
+          - { show: { type: arrow, id: ri, from: recon, to: impact, dashed: true } }
+      - at: "Techniques are the how"
+        do: [{ show: { type: card, id: tech, x: 11.7, y: 3.8, text: "Technique", sub: "the method: how", tone: brass, w: 5 } }]
+      - at: "each has an id"
+        do: [{ show: { type: label, id: ids, x: 11.7, y: 5.0, text: "every technique has an id" } }]
+      - at: "Brute Force"
+        do: [{ show: { type: chip, id: bf, x: 11.7, y: 6.3, text: "T1110 Brute Force", tone: brass } }]
+      - at: "Credential Access"
+        do: [{ show: { type: label, id: ca, x: 11.7, y: 7.1, text: "tactic: Credential Access", tone: sea } }]
+
+  - chapter: "Behaviour beats indicators"
+    voice: "Thoughtful, like sharing a hard-won lesson. A little weight on 'cheaply' and on 'painful'."
+    say: "Why aim at techniques? Many teams start with indicators of compromise: a bad IP address, a domain, a file hash. They help with blocking, but attackers change them cheaply. Behaviour, like PowerShell running an encoded command, is much harder to change. This is the Pyramid of Pain: hashes and IPs at the bottom are trivial to swap; tools and techniques at the top hurt."
+    beats:
+      - at: "Why aim at techniques"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: whyt, x: 8, y: 1.3, text: "what should you detect?", size: 52 } }
+      - at: "indicators of compromise"
+        do:
+          - { show: { type: card, id: hash, x: 6, y: 6.5, text: "file hashes", w: 8.4 } }
+          - { show: { type: card, id: ipd, x: 6, y: 5.2, text: "IP addresses and domains", w: 6.8 } }
+      - at: "attackers change them cheaply"
+        do:
+          - { tone: { id: hash, tone: red } }
+          - { tone: { id: ipd, tone: red } }
+          - { show: { type: label, id: cheap, x: 13.1, y: 5.85, text: "cheap to change", tone: red } }
+      - at: "Behaviour, like PowerShell"
+        do:
+          - { show: { type: card, id: tools, x: 6, y: 3.9, text: "tools", w: 5.2 } }
+          - { show: { type: card, id: ttp, x: 6, y: 2.6, text: "techniques", tone: sea, w: 3.6 } }
+      - at: "much harder to change"
+        do:
+          - { tone: { id: tools, tone: sea } }
+          - { show: { type: label, id: hard, x: 12.8, y: 3.25, text: "painful to change", tone: sea } }
+      - at: "This is the Pyramid of Pain"
+        do:
+          - { hide: whyt }
+          - { show: { type: title, id: pyr, x: 8, y: 1.3, text: "the Pyramid of Pain", size: 52 } }
+      - at: "at the top hurt"
+        do: [{ show: { type: chip, id: enc_ps, x: 12.8, y: 2.2, text: "encoded PowerShell", tone: sea } }]
+
+  - chapter: "The logs come first"
+    voice: "Practical, like opening a real case file. Slight emphasis on 'went unnoticed for a week'."
+    say: "Follow one small software company. A red-team test there went unnoticed for a week. The testers ran encoded PowerShell, dumped passwords from memory, and reached a database server over RDP: Execution, Credential Access and Lateral Movement. But a rule only sees what is logged, so the team adds Sysmon: event one records each new process, and event ten, one program reading another's memory."
+    beats:
+      - at: "Follow one"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: an, x: 2.4, y: 4.2, name: analyst, size: 3 } }
+      - at: "A red-team test"
+        do: [{ show: { type: chip, id: rtt, x: 2.4, y: 1.7, text: "red-team test", tone: brass } }]
+      - at: "went unnoticed for a week"
+        do: [{ show: { type: label, id: wk, x: 2.4, y: 6.4, text: "unnoticed: 1 week", tone: red } }]
+      - at: "encoded PowerShell"
+        do: [{ show: { type: card, id: k1, x: 6.2, y: 2.4, text: "PowerShell -enc", sub: "T1059.001", w: 3.5 } }]
+      - at: "dumped passwords"
+        do: [{ show: { type: card, id: k2, x: 10.0, y: 2.4, text: "passwords dumped", sub: "T1003", w: 3.5 } }]
+      - at: "over RDP"
+        do: [{ show: { type: card, id: k3, x: 13.8, y: 2.4, text: "RDP to database", sub: "T1021", w: 3.5 } }]
+      - at: "Execution"
+        do:
+          - { show: { type: chip, id: t_ex, x: 6.2, y: 4.3, text: "Execution", tone: sea } }
+          - { show: { type: arrow, id: m1, from: k1, to: t_ex } }
+      - at: "Credential Access"
+        do:
+          - { show: { type: chip, id: t_ca, x: 10.0, y: 4.3, text: "Credential Access", tone: sea } }
+          - { show: { type: arrow, id: m2, from: k2, to: t_ca } }
+      - at: "Lateral Movement"
+        do:
+          - { show: { type: chip, id: t_lm, x: 13.8, y: 4.3, text: "Lateral Movement", tone: sea } }
+          - { show: { type: arrow, id: m3, from: k3, to: t_lm } }
+      - at: "a rule only sees what is logged"
+        do: [{ show: { type: label, id: sys, x: 10.0, y: 5.5, text: "a rule only sees what is logged: add Sysmon", tone: brass } }]
+      - at: "event one"
+        do: [{ show: { type: card, id: ev1, x: 7.4, y: 6.7, text: "Event 1: process creation", w: 5 } }]
+      - at: "event ten"
+        do: [{ show: { type: card, id: ev10, x: 12.8, y: 6.7, text: "Event 10: process access", w: 5 } }]
+
+  - chapter: "Write the rule in Sigma"
+    voice: "Precise and calm, like a good engineer pairing with you. A small pause before 'This one flags'."
+    say: "Now write a rule. Sigma is an open YAML format for detection rules. A converter such as sigma-cli turns it into queries for Splunk, Sentinel or Elastic. A good rule names the technique, the log source, the condition, known false positives and a severity. This one flags PowerShell started with an encoded command, and checks every short spelling, not just dash E N C, because attackers read the same blogs you do."
+    beats:
+      - at: "Now write a rule"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: sig, x: 2.9, y: 1.9, text: "Sigma rule", icon: code, tone: sea } }
+      - at: "open YAML format"
+        do: [{ show: { type: label, id: yml, x: 2.9, y: 3.0, text: "open, vendor-neutral YAML" } }]
+      - at: "Splunk"
+        do:
+          - { show: { type: chip, id: spl, x: 2.9, y: 4.1, text: "Splunk" } }
+          - { show: { type: chip, id: sen, x: 2.9, y: 5.1, text: "Sentinel" } }
+          - { show: { type: chip, id: ela, x: 2.9, y: 6.1, text: "Elastic" } }
+      - at: "A good rule names"
+        do:
+          - show:
+              type: code
+              id: rule
+              x: 10.6
+              y: 4.2
+              code: "tags: [attack.t1059.001]\nlogsource: {category: process_creation}\ndetection:\n  selection_img:\n    Image|endswith:\n      ['\\powershell.exe', '\\pwsh.exe']\n  selection_cli:\n    CommandLine|contains: [' -e ', ' -ec ',\n      ' -en', ' /e ', ' /ec ', ' /en']\n  condition: all of selection_*\nfalsepositives: [deployment tools]\nlevel: medium"
+              output: "catches -e, -en, -enc, -EncodedCommand, -ec, /e ..."
+      - at: "This one flags"
+        do: [{ hide: yml }, { show: { type: label, id: what, x: 2.9, y: 3.0, text: "a teaching rule, shortened", tone: dim } }]
+      - at: "every short spelling"
+        do: [{ show: { type: chip, id: only, x: 2.9, y: 7.0, text: "only -enc?", tone: brass } }]
+      - at: "not just dash E N C"
+        do: [{ strike: only }, { tone: { id: only, tone: red } }]
+
+  - chapter: "Tune it without blinding it"
+    voice: "A friendly warning in the middle: lean in on 'exactly where an attacker would hide'. Upbeat again at the end."
+    say: "The first run, on thirty days of logs, gives two hundred and twelve matches. Two hundred and nine are the company's deployment tool; only three are the red team. Ignoring the IT team is tempting, but that's where an attacker would hide. Instead, add a narrow exception: one parent program, run by one service account. Rerun it: three matches, all real. Then a safe Atomic Red Team test from an ordinary laptop proves the rule still fires."
+    beats:
+      - at: "The first run"
+        do:
+          - { pan: left }
+          - { show: { type: bar, id: before, x: 8, y: 1.6, w: 11, label: "30 days of past logs, before tuning", value: 1, format: count, max: 212, unit: "matches", tone: brass } }
+      - at: "Two hundred and nine"
+        do: [{ show: { type: chip, id: dep, x: 4.6, y: 3.2, text: "deployment tool", sub: "209", tone: dim } }]
+      - at: "only three"
+        do: [{ show: { type: chip, id: rt, x: 11.4, y: 3.2, text: "red-team test", sub: "3", tone: sea } }]
+      - at: "Ignoring the IT team"
+        do: [{ show: { type: card, id: wide, x: 8, y: 4.9, text: "ignore the IT team", tone: red, w: 6.4 } }]
+      - at: "where an attacker would hide"
+        do: [{ strike: wide }]
+      - at: "a narrow exception"
+        do: [{ become: { id: wide, into: { type: card, id: narrow, x: 8, y: 4.9, text: "except deploy-agent.exe", sub: "run by svc-deploy only", tone: sea, w: 6.4 } } }]
+      - at: "Rerun it"
+        do: [{ show: { type: bar, id: after, x: 8, y: 6.3, w: 11, label: "after the narrow exception", value: 0.01415, format: count, max: 212, unit: "matches", tone: sea } }]
+      - at: "all real"
+        do: [{ show: { type: label, id: illus, x: 4.4, y: 7.1, text: "numbers: the lesson's illustration", tone: dim } }]
+      - at: "Atomic Red Team test"
+        do: [{ show: { type: icon, id: ok, x: 13.6, y: 4.9, name: check, label: "still fires", tone: sea, size: 0.9 } }]
+
+  - chapter: "Covered means tested"
+    voice: "Confident and firm. Slow down and land the last sentence with weight."
+    say: "To track coverage, the free ATT&CK Navigator colours each technique you detect. Keep rules in Git and test each against two sample events, one that should fire and one that shouldn't. And be strict about the colour. A rule that never fired may read a log you don't collect, so a technique is covered only when a simulation has made its rule fire in your environment."
+    beats:
+      - at: "To track coverage"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: nav, x: 8, y: 1.3, text: "ATT&CK Navigator", size: 52 } }
+          - { show: { type: chip, id: c1, x: 4.4, y: 2.7, text: "T1059.001", sub: "PowerShell", tone: dim } }
+          - { show: { type: chip, id: c2, x: 8, y: 2.7, text: "T1003", sub: "Cred dumping", tone: dim } }
+          - { show: { type: chip, id: c3, x: 11.6, y: 2.7, text: "T1021", sub: "RDP", tone: dim } }
+      - at: "colours each technique"
+        do:
+          - { show: { type: chip, id: c4, x: 4.4, y: 4.3, text: "T1566", sub: "Phishing", tone: dim } }
+          - { show: { type: chip, id: c5, x: 8, y: 4.3, text: "T1110", sub: "Brute Force", tone: dim } }
+          - { show: { type: chip, id: c6, x: 11.6, y: 4.3, text: "T1486", sub: "Encryption", tone: dim } }
+          - { tone: { id: c1, tone: sea } }
+          - { tone: { id: c2, tone: sea } }
+          - { tone: { id: c3, tone: sea } }
+      - at: "in Git"
+        do: [{ show: { type: card, id: git, x: 4.6, y: 6.2, text: "rules in Git", sub: "every change reviewed", icon: code, w: 5.4 } }]
+      - at: "sample events"
+        do: [{ show: { type: card, id: smp, x: 11.4, y: 6.2, text: "two sample events", sub: "one must fire, one must not", w: 5.4 } }]
+      - at: "be strict about the colour"
+        do: [{ tone: { id: c3, tone: brass } }]
+      - at: "never fired"
+        do: [{ show: { type: label, id: nf, x: 11.6, y: 5.15, text: "never fired? not covered", tone: brass } }]
+      - at: "is covered only"
+        do: [{ show: { type: statement, id: st2, text: "Covered means *tested*." } }]
+
+  - chapter: "Hunt for what rules miss"
+    voice: "Curious, like a detective following a hunch. A small pause after 'what you didn't.'"
+    say: "Rules catch what you predicted. Threat hunting looks for what you didn't. Start with a hypothesis: an RDP sign-in to the database server from any server except the admin jump host is suspicious. Searching ninety days of sign-in logs, the team found one case: an engineer cutting through a build server. It was a policy breach, not an attack, so they fixed the firewall and turned the hunt into a new detection."
+    beats:
+      - at: "Rules catch"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: hunt, x: 2.4, y: 3.0, name: research, size: 3 } }
+          - { show: { type: chip, id: h1, x: 2.0, y: 6.4, text: "hypothesis" } }
+      - at: "Threat hunting"
+        do: [{ show: { type: title, id: th, x: 9.6, y: 1.3, text: "threat hunting", size: 52 } }]
+      - at: "Start with a hypothesis"
+        do: [{ tone: { id: h1, tone: sea } }]
+      - at: "an RDP sign-in"
+        do: [{ show: { type: card, id: hyp, x: 9.6, y: 2.75, text: "RDP to the database, not from the jump host", sub: "hypothesis: suspicious", tone: sea, w: 9 } }]
+      - at: "Searching ninety days"
+        do:
+          - { show: { type: chip, id: h2, x: 5.6, y: 6.4, text: "search 90 days" } }
+          - { show: { type: arrow, id: ha1, from: h1, to: h2 } }
+          - show:
+              type: ui
+              id: siem
+              x: 9.6
+              y: 4.6
+              w: 9
+              kind: search
+              title: "SIEM · sign-in logs, last 90 days"
+              query: "RDP to db-server, source not jump host"
+              rows: [{ text: "build-server-02 to db-server, engineer", meta: "1 match", tone: brass }]
+      - at: "the team found one case"
+        do:
+          - { show: { type: chip, id: h3, x: 9.4, y: 6.4, text: "policy breach", tone: brass } }
+          - { show: { type: arrow, id: ha2, from: h2, to: h3 } }
+      - at: "fixed the firewall"
+        do: [{ tone: { id: h3, tone: sea } }]
+      - at: "a new detection"
+        do:
+          - { show: { type: chip, id: h4, x: 13.3, y: 6.4, text: "new rule", tone: sea } }
+          - { show: { type: arrow, id: ha3, from: h3, to: h4 } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap. One: tactics are the attacker's goals, and techniques are how they reach them. Two: detect behaviour, because IP addresses and hashes are cheap to change. Three: check the logs exist, then write the rule in Sigma. Four: tune with narrow exceptions, and prove the rule still fires. And five: hunt from a hypothesis for what your rules missed. Now try it yourself: label two SigmaHQ rules and compare them with the teaching rule."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Tactics are the goal, techniques the method, each with an id" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Detect behaviour; IPs and hashes are cheap to change" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Check the logs exist, then write the rule in Sigma" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Tune with narrow exceptions; prove it still fires" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Hunt from a hypothesis for what rules missed" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: label two SigmaHQ rules, compare with ours", tone: sea, w: 12.4, icon: sparkle } }]
