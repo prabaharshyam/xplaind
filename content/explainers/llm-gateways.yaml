@@ -1,0 +1,264 @@
+id: llm-gateways
+title: "LLM gateways: one front door for every model provider"
+summary: "When several teams call model providers with their own keys, one outage, one noisy job or one mystery bill can hurt everyone. See how an LLM gateway routes through model aliases, fails over in two layers with cool-downs, and gives each feature its own key, rate limit and budget."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P1/llm-gateways.mdx. The quota split (400,000 / 200,000 / 100,000 / 60,000 tokens a minute),
+# the 92% and 88% eval scores and the 40% share of spend are the lesson's illustration, not measured results.
+# The lesson's Indian regions are swapped for neutral example regions (Frankfurt and Paris).
+scenes:
+  - chapter: "Three problems"
+    voice: "Open like describing a bad week at work: brisk, a little wry. Slow down and land the last sentence with confidence."
+    say: "Five AI features, four teams, and each team calls the model providers directly, with its own keys. Then one provider has an outage, and the customer chatbot is down for about fifty minutes. That same month, a nightly job eats the shared quota, and nobody can say which feature drives the bill. An LLM gateway is built to fix all three problems at once."
+    beats:
+      - at: "Five AI features"
+        do:
+          - { show: { type: chip, id: f_chat, x: 3.0, y: 1.6, text: "chatbot" } }
+          - { show: { type: chip, id: f_claims, x: 3.0, y: 2.6, text: "claims extraction" } }
+          - { show: { type: chip, id: f_batch, x: 3.0, y: 3.6, text: "nightly summaries" } }
+          - { show: { type: label, id: f_more, x: 3.0, y: 4.45, text: "+ two more features", tone: dim } }
+      - at: "calls the model providers"
+        do:
+          - { show: { type: node, id: prov_a, x: 12.6, y: 2.0, text: "provider A", icon: model } }
+          - { show: { type: node, id: prov_b, x: 12.6, y: 5.4, text: "provider B", icon: model } }
+      - at: "with its own keys"
+        do:
+          - { show: { type: arrow, id: k1, from: f_chat, to: prov_a, label: "key 1", tone: brass } }
+          - { show: { type: arrow, id: k2, from: f_claims, to: prov_a, label: "key 2", tone: brass } }
+          - { show: { type: arrow, id: k3, from: f_batch, to: prov_b, label: "key 3", tone: brass } }
+      - at: "has an outage"
+        do:
+          - { tone: { id: prov_a, tone: red } }
+          - { show: { type: lottie, id: confused1, x: 2.6, y: 6.3, name: confused, size: 2.4 } }
+      - at: "down for about fifty minutes"
+        do:
+          - { tone: { id: f_chat, tone: red } }
+          - { tone: { id: k1, tone: red } }
+          - { show: { type: label, id: down1, x: 12.6, y: 3.7, text: "chatbot down ~50 min", tone: red } }
+      - at: "eats the shared quota"
+        do: [{ show: { type: bar, id: quota1, x: 11.9, y: 7.0, w: 5, label: "shared quota used", value: 0.97, format: percent, tone: red } }]
+      - at: "which feature drives the bill"
+        do: [{ show: { type: card, id: bill1, x: 6.9, y: 6.4, text: "monthly bill", sub: "by feature: unknown", icon: chart, w: 4 } }]
+      - at: "An LLM gateway"
+        do: [{ show: { type: statement, id: st1, text: "One *gateway* fixes all three." } }]
+
+  - chapter: "What a gateway is"
+    voice: "Clear and steady, like drawing a diagram on a whiteboard. Give each of the gateway's jobs its own small beat."
+    say: "A gateway is one service between your apps and the providers. Every app sends requests to it in one format, usually the OpenAI style chat format. The gateway then does the shared work once: it routes each request, fails over when a provider breaks, holds the real provider keys, enforces rate limits and budgets, and logs the tokens, cost and latency of every call."
+    beats:
+      - at: "A gateway is one service"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: gw2, x: 8, y: 3.2, text: "gateway", icon: layers, tone: sea } }
+      - at: "your apps"
+        do:
+          - { show: { type: chip, id: a_chat2, x: 2.4, y: 2.2, text: "chatbot" } }
+          - { show: { type: chip, id: a_claims2, x: 2.4, y: 3.2, text: "claims" } }
+          - { show: { type: chip, id: a_batch2, x: 2.4, y: 4.2, text: "summaries" } }
+      - at: "the providers"
+        do:
+          - { show: { type: node, id: pa2, x: 13.6, y: 2.0, text: "provider A", icon: model } }
+          - { show: { type: node, id: pb2, x: 13.6, y: 4.4, text: "provider B", icon: model } }
+          - { show: { type: arrow, id: g_pa, from: gw2, to: pa2 } }
+          - { show: { type: arrow, id: g_pb, from: gw2, to: pb2 } }
+      - at: "in one format"
+        do:
+          - { show: { type: arrow, id: c_g, from: a_chat2, to: gw2 } }
+          - { show: { type: arrow, id: cl_g, from: a_claims2, to: gw2 } }
+          - { show: { type: arrow, id: b_g, from: a_batch2, to: gw2 } }
+      - at: "OpenAI style chat format"
+        do: [{ show: { type: label, id: fmt2, x: 8, y: 1.4, text: "one API format: OpenAI-style chat", tone: brass } }]
+      - at: "routes each request"
+        do: [{ show: { type: chip, id: j_route, x: 3.6, y: 5.7, text: "routing", tone: sea } }]
+      - at: "fails over"
+        do: [{ show: { type: chip, id: j_fail, x: 8, y: 5.7, text: "failover", tone: sea } }]
+      - at: "holds the real provider keys"
+        do: [{ show: { type: chip, id: j_keys, x: 12.4, y: 5.7, text: "provider keys", tone: sea } }]
+      - at: "rate limits and budgets"
+        do: [{ show: { type: chip, id: j_lim, x: 5.4, y: 6.8, text: "rate limits and budgets", tone: sea } }]
+      - at: "logs the tokens"
+        do: [{ show: { type: chip, id: j_logs, x: 10.8, y: 6.8, text: "tokens, cost, latency", tone: sea } }]
+
+  - chapter: "Call the alias"
+    voice: "Confident, with a small reveal on 'an alias'. Relaxed and reassuring for the last sentence."
+    say: "Here's the trick that makes it work: apps never name a real model. They call an alias, such as chat default, and the gateway maps it to a model. To upgrade every app at once, you change one reviewed line in the gateway's config, after the new model passes your golden set, and not a single line of app code has to change."
+    beats:
+      - at: "Here's the trick"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: dev3, x: 2.4, y: 5.6, name: developer, size: 2.8 } }
+      - at: "never name a real model"
+        do: [{ show: { type: card, id: name3, x: 4.6, y: 1.8, text: "model=\"provider-model-x\"", sub: "in app code", tone: brass, w: 6.4, icon: code } }]
+      - at: "They call an alias"
+        do: [{ become: { id: name3, into: { type: card, id: alias3, x: 4.6, y: 1.8, text: "model=\"chat-default\"", sub: "the alias", tone: sea, w: 6.4, icon: code } } }]
+      - at: "maps it to a model"
+        do: [{ show: { type: code, id: cfg3, x: 11.3, y: 2.9, code: "model_list:\n  - model_name: chat-default\n    litellm_params:\n      model: provider/model-x", output: "chat-default -> model-x" } }]
+      - at: "change one reviewed line"
+        do:
+          - { hide: cfg3 }
+          - { show: { type: code, id: cfg3b, x: 11.3, y: 2.9, code: "model_list:\n  - model_name: chat-default\n    litellm_params:\n      model: provider/model-y", output: "chat-default -> model-y" } }
+      - at: "passes your golden set"
+        do: [{ show: { type: label, id: gold3, x: 11.3, y: 5.5, text: "tested on the golden set first", tone: sea } }]
+      - at: "not a single line of app code"
+        do: [{ show: { type: icon, id: ok3, x: 7.0, y: 5.6, name: check, label: "no app changes", tone: sea, size: 1.2 } }]
+
+  - chapter: "Two layers of failover"
+    voice: "Calm and methodical, like walking through a safety plan. A slight lift on 'First' and 'Second'. Serious on the rules sentence."
+    say: "Failover has two layers. First, the same model deployed in two places behind one alias, say Frankfurt and Paris. If Frankfurt fails, the gateway retries in Paris. Second, a fallback alias: a different, approved model, used only when every deployment of the first has failed. Some rules and contracts require data to be processed only in certain regions, so every step in that chain must be an allowed one."
+    beats:
+      - at: "Failover has two layers"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t4, x: 8, y: 1.3, text: "two layers of failover", size: 52 } }
+      - at: "the same model deployed"
+        do:
+          - { show: { type: node, id: al4, x: 2.4, y: 4.2, text: "chat-default", tone: sea } }
+          - { show: { type: node, id: fr4, x: 7.4, y: 3.0, text: "model X, Frankfurt", icon: model } }
+          - { show: { type: arrow, id: a_fr, from: al4, to: fr4 } }
+      - at: "Frankfurt and Paris"
+        do:
+          - { show: { type: node, id: pa4, x: 7.4, y: 5.4, text: "model X, Paris", icon: model } }
+          - { show: { type: arrow, id: a_pa, from: al4, to: pa4, dashed: true } }
+      - at: "If Frankfurt fails"
+        do: [{ tone: { id: fr4, tone: red } }, { tone: { id: a_fr, tone: red } }]
+      - at: "retries in Paris"
+        do: [{ tone: { id: pa4, tone: sea } }, { tone: { id: a_pa, tone: sea } }]
+      - at: "a fallback alias"
+        do:
+          - { show: { type: node, id: bk4, x: 12.8, y: 4.2, text: "chat-backup: model Y", icon: model, tone: brass } }
+          - { show: { type: arrow, id: a_bk, from: pa4, to: bk4, label: "all failed", dashed: true } }
+      - at: "approved model"
+        do: [{ show: { type: label, id: appr4, x: 12.8, y: 5.6, text: "approved, passed the evals", tone: brass } }]
+      - at: "Some rules and contracts"
+        do: [{ show: { type: icon, id: globe4, x: 3.0, y: 6.6, name: globe, tone: brass, size: 1 } }]
+      - at: "every step in that chain"
+        do: [{ show: { type: card, id: rule4, x: 10.2, y: 6.8, text: "every step in an allowed region", tone: brass, w: 7.4 } }]
+
+  - chapter: "Cool-downs"
+    voice: "Practical and a little brisk, like a live demo. Emphasise 'sixty seconds'. Relaxed on the last sentence."
+    say: "But a dead deployment shouldn't slow every request. That's the job of a cool-down, also called a circuit breaker. In this config, after more than three failures in a minute, the gateway skips Frankfurt for sixty seconds, so requests stop waiting on its timeout. When the cool-down ends, the gateway gives Frankfurt another try."
+    beats:
+      - at: "But a dead deployment"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: dead5, x: 11.6, y: 5.6, text: "Frankfurt: timing out", tone: red } }
+      - at: "slow every request"
+        do: [{ show: { type: label, id: wait5, x: 11.6, y: 6.6, text: "each request waits for the timeout", tone: red } }]
+      - at: "a cool-down"
+        do: [{ show: { type: card, id: cd5, x: 4.6, y: 1.7, text: "cool-down", sub: "also called a circuit breaker", tone: brass, w: 6.4 } }]
+      - at: "In this config"
+        do: [{ show: { type: code, id: rs5, x: 4.6, y: 4.6, code: "router_settings:\n  num_retries: 2\n  allowed_fails: 3    # per minute\n  cooldown_time: 60   # seconds\n  fallbacks:\n    [{\"chat-default\": [\"chat-backup\"]}]", output: "frankfurt: cooling down for 60 s" } }]
+      - at: "skips Frankfurt for sixty seconds"
+        do:
+          - { tone: { id: dead5, tone: dim } }
+          - { hide: wait5 }
+          - { show: { type: label, id: skip5, x: 11.6, y: 6.6, text: "skipped for 60 s", tone: brass } }
+      - at: "stop waiting on its timeout"
+        do: [{ show: { type: ui, id: chat5, x: 11.6, y: 2.8, kind: chat, title: "Customer chatbot", w: 6.6, rows: [{ text: "Why was my card charged twice?", meta: "you" }, { text: "That was a pending hold; it drops off soon.", meta: "served by Paris" }] } }]
+      - at: "When the cool-down ends"
+        do:
+          - { become: { id: dead5, into: { type: chip, id: back5, x: 11.6, y: 5.6, text: "Frankfurt: tried again", tone: sea } } }
+          - { hide: skip5 }
+          - { show: { type: label, id: again5, x: 11.6, y: 6.6, text: "tried again after the cool-down", tone: sea } }
+
+  - chapter: "Keys, limits, budgets"
+    voice: "Clear and firm, like explaining house rules. Contrast 'four twenty nine' and 'budget exceeded' clearly, and slow down on 'treat it as final'."
+    say: "Next, keys. Each feature gets its own virtual key from the gateway, with a rate limit and a budget, and teams never see the real provider keys. The two limits fail differently. Over the rate limit, you get a four twenty nine error, so wait and retry. A spent budget returns a budget exceeded error, and retrying it won't help, so treat it as final and alert a person."
+    beats:
+      - at: "Next, keys"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: dev6, x: 2.3, y: 4.6, name: data-team, size: 3.4 } }
+      - at: "its own virtual key"
+        do: [{ show: { type: card, id: key6, x: 9.0, y: 1.7, text: "virtual key: chatbot", sub: "team support, feature chatbot", icon: card, w: 6.4 } }]
+      - at: "a rate limit"
+        do: [{ show: { type: chip, id: rl6, x: 7.0, y: 3.2, text: "rpm_limit: 600", sub: "requests/min" } }]
+      - at: "a budget"
+        do: [{ show: { type: chip, id: bd6, x: 11.2, y: 3.2, text: "max_budget", sub: "per 30 days" } }]
+      - at: "never see the real provider keys"
+        do: [{ show: { type: label, id: real6, x: 9.0, y: 4.2, text: "real provider keys stay inside the gateway", tone: dim } }]
+      - at: "Over the rate limit"
+        do: [{ show: { type: card, id: e429, x: 6.6, y: 5.5, text: "HTTP 429", sub: "rate limit: wait, then retry", tone: brass, w: 4.6 } }]
+      - at: "A spent budget"
+        do: [{ show: { type: card, id: e422, x: 12.0, y: 5.5, text: "budget_exceeded", sub: "spent: retrying won't help", tone: red, w: 5.2 } }]
+      - at: "retrying it won't help"
+        do:
+          - { show: { type: chip, id: retry6, x: 12.0, y: 6.9, text: "retry" } }
+          - { strike: retry6 }
+      - at: "treat it as final"
+        do: [{ become: { id: retry6, into: { type: chip, id: alert6, x: 12.0, y: 6.9, text: "alert a person", tone: red } } }]
+
+  - chapter: "Sharing the quota"
+    voice: "Even and patient through the numbers, like adding up a bill aloud. A small reveal on 'about forty percent'."
+    say: "Keys also share the provider's quota fairly. Suppose the quota is four hundred thousand tokens a minute. The chatbot gets two hundred thousand, claims extraction one hundred thousand, and the nightly job sixty thousand, after midnight. That totals three hundred and sixty thousand, which leaves headroom. And with every request logged by key, the first cost report shows the nightly job using about forty percent of spend."
+    beats:
+      - at: "Keys also share"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: t7, x: 8, y: 1.3, text: "one shared quota", size: 52 } }
+      - at: "Suppose the quota"
+        do: [{ show: { type: bar, id: q7, x: 8, y: 2.5, w: 9, label: "provider quota (example)", value: 1, format: count, max: 400, unit: "k tok/min" } }]
+      - at: "The chatbot gets"
+        do: [{ show: { type: bar, id: b_chat7, x: 8, y: 3.4, w: 9, label: "chatbot key", value: 0.5, format: count, max: 400, unit: "k tok/min", tone: sea } }]
+      - at: "claims extraction"
+        do: [{ show: { type: bar, id: b_cl7, x: 8, y: 4.3, w: 9, label: "claims key", value: 0.25, format: count, max: 400, unit: "k tok/min", tone: sea } }]
+      - at: "the nightly job"
+        do: [{ show: { type: bar, id: b_job7, x: 8, y: 5.2, w: 9, label: "nightly job key, after midnight", value: 0.15, format: count, max: 400, unit: "k tok/min", tone: brass } }]
+      - at: "That totals"
+        do: [{ show: { type: label, id: sum7, x: 8, y: 6.05, text: "limits total 360k: 40k headroom", tone: dim } }]
+      - at: "leaves headroom"
+        do: [{ tone: { id: sum7, tone: sea } }, { tone: { id: q7, tone: sea } }]
+      - at: "the first cost report"
+        do: [{ show: { type: card, id: rep7, x: 8, y: 6.95, text: "nightly job: about 40% of spend", icon: chart, tone: brass, w: 7.4 } }]
+
+  - chapter: "When fallbacks hide trouble"
+    voice: "Lower and more serious, like a lesson learnt the hard way. Pause before 'so alert on the fallback rate' and land it."
+    say: "Fallbacks are also where gateways fail in production. A backup model may format JSON or tool calls differently, so run your evals on it too. In the example, the primary scores ninety two percent and the backup eighty eight. And a wrong key on the primary makes every request fall back while users see nothing wrong, so alert on the fallback rate, not only on errors."
+    beats:
+      - at: "Fallbacks are also"
+        do:
+          - { pan: right }
+          - { show: { type: icon, id: warn8, x: 3.0, y: 1.8, name: warning, tone: brass, size: 1 } }
+          - { show: { type: lottie, id: ana8, x: 3.0, y: 5.2, name: analyst, size: 3 } }
+      - at: "format JSON or tool calls"
+        do: [{ show: { type: chip, id: json8, x: 10.4, y: 1.6, text: "JSON and tool-call shape", tone: brass } }]
+      - at: "run your evals on it"
+        do: [{ show: { type: label, id: gs8, x: 10.4, y: 2.6, text: "example: 300-question golden set", tone: dim } }]
+      - at: "the primary scores"
+        do: [{ show: { type: bar, id: p8, x: 10.4, y: 3.5, w: 7, label: "primary", value: 0.92, format: percent, tone: sea } }]
+      - at: "the backup eighty eight"
+        do: [{ show: { type: bar, id: bk8, x: 10.4, y: 4.4, w: 7, label: "backup", value: 0.88, format: percent, tone: brass } }]
+      - at: "a wrong key on the primary"
+        do: [{ show: { type: chip, id: key8, x: 7.7, y: 5.8, text: "primary: 401, bad key", tone: red } }]
+      - at: "every request fall back"
+        do:
+          - { show: { type: chip, id: fb8, x: 13.1, y: 5.8, text: "backup answers", tone: sea } }
+          - { show: { type: arrow, id: a_fb8, from: key8, to: fb8 } }
+      - at: "users see nothing wrong"
+        do: [{ show: { type: label, id: quiet8, x: 10.4, y: 6.8, text: "no errors, so no alerts", tone: red } }]
+      - at: "so alert on the fallback rate"
+        do: [{ show: { type: statement, id: st8, text: "Alert on the *fallback rate*." } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: apps call one gateway with a model alias, never a provider's model name. Two: fail over to a second region, then to an approved, tested backup model. Three: cool-downs skip a dead deployment. Four: one key per feature, with limits that add up to less than the quota. And five: alert on the fallback rate, not only on errors. Now try it yourself: break the primary key on purpose, and check that the fallback answers."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Apps call one gateway with a model alias" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Fail over: second region, then a tested backup" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Cool-downs skip a dead deployment" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "One key per feature; limits sum below quota" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Alert on the fallback rate, not only errors" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: break the primary key, watch the fallback", tone: sea, w: 12.4, icon: sparkle } }]
