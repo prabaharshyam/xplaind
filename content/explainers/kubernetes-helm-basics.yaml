@@ -1,0 +1,262 @@
+id: kubernetes-helm-basics
+title: "Three copies, always running: Kubernetes and Helm basics"
+summary: "Kubernetes keeps reality matching what you describe, and Helm packages that description as a chart. Follow one contract-analysis API through pods, Services, probes, requests and limits, a Helm upgrade that goes wrong, and the fix."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P1/kubernetes-helm-basics.mdx: contracts-api in namespace contracts, 3 replicas, 500m CPU and 1Gi
+# requested, 2Gi memory limit, 2.3.1 to 2.4.0 upgrade, OOMKilled. The 2.4 GB peak is the lesson's "suppose" figure.
+# Pod addresses (10.1.0.x) are illustrations.
+scenes:
+  - chapter: "Three copies, always"
+    voice: "Open with quiet confidence, like revealing a promise. Pause after 'even when a machine dies.'"
+    say: "Three copies, always running, even when a machine dies. That's the promise of Kubernetes. You've built a contract-analysis API, and a bank's platform team runs the cluster. You describe what you want: three copies of your image, each guaranteed half a CPU and one gigabyte of memory, and Kubernetes keeps reality matching that description, restarting crashed copies and moving them off failed machines."
+    beats:
+      - at: "Three copies"
+        do:
+          - { show: { type: title, id: three, x: 8, y: 1.3, text: "three copies, always running", size: 52 } }
+          - { show: { type: node, id: c1, x: 9.8, y: 3.1, text: "copy 1", tone: sea } }
+          - { show: { type: node, id: c2, x: 11.9, y: 3.1, text: "copy 2", tone: sea } }
+          - { show: { type: node, id: c3, x: 14.0, y: 3.1, text: "copy 3", tone: sea } }
+      - at: "a machine dies"
+        do: [{ tone: { id: c3, tone: red } }]
+      - at: "the promise of Kubernetes"
+        do: [{ show: { type: label, id: kube, x: 11.9, y: 4.35, text: "Kubernetes keeps them running", tone: sea } }]
+      - at: "a contract-analysis API"
+        do:
+          - { show: { type: ui, id: chat1, x: 4.6, y: 3.3, kind: chat, title: "Bank platform team", w: 7.2, rows: [{ text: "You get namespace contracts. Please send a Helm chart.", meta: "platform team" }] } }
+          - { show: { type: lottie, id: dev1, x: 2.3, y: 6.1, name: developer, size: 2.6 } }
+      - at: "You describe what you want"
+        do: [{ show: { type: card, id: spec1, x: 11.9, y: 5.8, text: "3 copies of contracts-api:2.3.1", sub: "each: 0.5 CPU, 1 GB of memory", icon: doc, w: 6.6 } }]
+      - at: "keeps reality matching"
+        do: [{ tone: { id: spec1, tone: sea } }]
+      - at: "restarting crashed copies"
+        do: [{ tone: { id: c3, tone: sea } }]
+      - at: "moving them off"
+        do: [{ show: { type: statement, id: st1, text: "Describe it. It *stays* true." } }]
+
+  - chapter: "The pieces"
+    voice: "Clear and steady, like drawing on a whiteboard. A small lift on 'disposable'."
+    say: "Here are the pieces. A pod is one or more containers running together. Pods are disposable: each replacement gets a new address. A Deployment says how many pods of which image to run, and stamps a label on each pod. A Service gives them one stable name, and sends traffic to the ready pods carrying that label, while an Ingress brings in outside traffic."
+    beats:
+      - at: "Here are the pieces"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: pieces, x: 8, y: 1.3, text: "the pieces", size: 52 } }
+          - { show: { type: chip, id: p1, x: 10.4, y: 3.9, text: "pod", sub: "10.1.0.4" } }
+      - at: "one or more containers"
+        do: [{ show: { type: label, id: podl, x: 10.4, y: 2.75, text: "pod = containers running together" } }]
+      - at: "Pods are disposable"
+        do: [{ become: { id: p1, into: { type: chip, id: p1b, x: 10.4, y: 3.9, text: "new pod", sub: "10.1.0.9", tone: brass } } }]
+      - at: "A Deployment"
+        do:
+          - { show: { type: node, id: dep, x: 14.1, y: 5.2, text: "Deployment", icon: layers } }
+          - { show: { type: chip, id: p2, x: 10.4, y: 5.2, text: "pod" } }
+          - { show: { type: chip, id: p3, x: 10.4, y: 6.5, text: "pod" } }
+          - { show: { type: arrow, id: a_d1, from: dep, to: p1b } }
+          - { show: { type: arrow, id: a_d2, from: dep, to: p2 } }
+          - { show: { type: arrow, id: a_d3, from: dep, to: p3 } }
+      - at: "stamps a label"
+        do: [{ show: { type: label, id: lab, x: 14.1, y: 6.7, text: "app: contracts-api", tone: brass } }]
+      - at: "one stable name"
+        do:
+          - { show: { type: node, id: svc, x: 6.0, y: 5.2, text: "Service", icon: globe, tone: sea } }
+          - { show: { type: label, id: svcl, x: 6.0, y: 6.7, text: "contracts-api, port 80" } }
+      - at: "the ready pods"
+        do:
+          - { show: { type: arrow, id: a_s1, from: svc, to: p1b, tone: sea } }
+          - { show: { type: arrow, id: a_s2, from: svc, to: p2, tone: sea } }
+          - { show: { type: arrow, id: a_s3, from: svc, to: p3, tone: sea } }
+      - at: "an Ingress"
+        do:
+          - { show: { type: node, id: ing, x: 2.1, y: 5.2, text: "Ingress", icon: user } }
+          - { show: { type: arrow, id: a_in, from: ing, to: svc, label: "HTTPS" } }
+
+  - chapter: "Labels fail silently"
+    voice: "A friendly warning, a little lower. Lean in on 'nothing errors'."
+    say: "That label is the glue, and it fails silently. If the Service selector and the pod labels differ by one character, nothing errors. The Service just has no endpoints, and every request fails. So when pods look healthy but get no traffic, check the Service's endpoint slices first."
+    beats:
+      - at: "That label is the glue"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: glue, x: 8, y: 1.3, text: "one character off", size: 52 } }
+          - { show: { type: lottie, id: conf3, x: 2.4, y: 5.6, name: confused, size: 2.8 } }
+      - at: "the Service selector"
+        do: [{ show: { type: chip, id: sel, x: 5.2, y: 2.9, text: "selector: contract-api", tone: brass } }]
+      - at: "the pod labels"
+        do: [{ show: { type: chip, id: plab, x: 11.2, y: 2.9, text: "pod label: contracts-api", tone: sea } }]
+      - at: "nothing errors"
+        do: [{ show: { type: label, id: noerr, x: 8.2, y: 3.9, text: "no error, no warning", tone: dim } }]
+      - at: "no endpoints"
+        do: [{ show: { type: code, id: eps, x: 9.6, y: 5.6, code: "kubectl get endpointslices -n contracts \\\n  -l kubernetes.io/service-name=contracts-api", output: "no addresses" } }]
+      - at: "every request fails"
+        do: [{ strike: sel }, { tone: { id: sel, tone: red } }]
+      - at: "check the Service's endpoint slices"
+        do: [{ show: { type: icon, id: look3, x: 14.6, y: 5.6, name: search, tone: sea, size: 0.9 } }]
+
+  - chapter: "Three probes"
+    voice: "Clear and practical. Give each question its own small pause, then speed up slightly through the failure."
+    say: "Next, three probes, three questions. Has the app finished starting? Should it get traffic now? Is it stuck for good? The startup probe matters most for AI services, because loading a model can take minutes. Without one, a liveness probe that begins after twenty seconds kills the pod mid-load, and it loops in CrashLoopBackOff. Keep liveness simple, and put dependency checks in readiness, or one provider outage restarts every pod at once."
+    beats:
+      - at: "Next, three probes"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: probes, x: 8, y: 1.3, text: "three probes, three questions", size: 52 } }
+      - at: "Has the app finished starting"
+        do: [{ show: { type: card, id: pst, x: 3.0, y: 3.0, text: "Started yet?", sub: "startupProbe, /health", icon: play, w: 4.6 } }]
+      - at: "Should it get traffic now"
+        do: [{ show: { type: card, id: prd, x: 8.0, y: 3.0, text: "Traffic now?", sub: "readinessProbe, /ready", icon: globe, w: 4.6 } }]
+      - at: "Is it stuck for good"
+        do: [{ show: { type: card, id: plv, x: 13.0, y: 3.0, text: "Stuck for good?", sub: "livenessProbe, /health", icon: warning, w: 4.6 } }]
+      - at: "loading a model"
+        do:
+          - { tone: { id: pst, tone: sea } }
+          - { show: { type: lottie, id: brain4, x: 3.0, y: 5.4, name: brain, size: 2.4 } }
+      - at: "can take minutes"
+        do: [{ show: { type: label, id: mins, x: 3.0, y: 7.1, text: "loading a model: minutes", tone: brass } }]
+      - at: "Without one"
+        do: [{ strike: pst }, { tone: { id: pst, tone: dim } }]
+      - at: "after twenty seconds"
+        do:
+          - { tone: { id: plv, tone: red } }
+          - { show: { type: chip, id: kill, x: 10.0, y: 5.0, text: "liveness at 20 s: restart", tone: red } }
+      - at: "CrashLoopBackOff"
+        do:
+          - { show: { type: chip, id: clb, x: 10.0, y: 6.4, text: "CrashLoopBackOff", tone: red } }
+          - { show: { type: arrow, id: a_clb, from: kill, to: clb, tone: red } }
+      - at: "Keep liveness simple"
+        do: [{ show: { type: statement, id: st2, text: "Keep liveness *simple*." } }]
+
+  - chapter: "Requests, limits, rollouts"
+    voice: "Even and practical, like a checklist read by someone who has been burned before. Slight weight on 'killed'."
+    say: "Each container declares requests, what the scheduler reserves, and limits, the most it may use. Go over the memory limit and the container is killed: OOMKilled. Go over a CPU limit and it only slows down. For rollouts, our API runs three replicas with max unavailable zero and max surge one, so a new pod is added before an old one goes, and you never drop below three ready."
+    beats:
+      - at: "Each container declares"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: rl, x: 4.6, y: 1.3, text: "requests and limits", size: 48 } }
+      - at: "requests"
+        do: [{ show: { type: bar, id: breq, x: 4.6, y: 2.8, w: 6.4, label: "memory request", value: 0.5, format: count, max: 2, unit: "Gi", tone: sea } }]
+      - at: "the most it may use"
+        do: [{ show: { type: bar, id: blim, x: 4.6, y: 4.0, w: 6.4, label: "memory limit", value: 1, format: count, max: 2, unit: "Gi", tone: brass } }]
+      - at: "the container is killed"
+        do: [{ show: { type: chip, id: oom, x: 4.6, y: 5.3, text: "over memory limit: OOMKilled", tone: red } }]
+      - at: "it only slows down"
+        do: [{ show: { type: chip, id: cpu, x: 4.6, y: 6.5, text: "over CPU limit: slowed down", tone: brass } }]
+      - at: "For rollouts"
+        do: [{ show: { type: code, id: roll, x: 11.8, y: 2.6, code: "replicas: 3\nstrategy:\n  rollingUpdate:\n    maxUnavailable: 0\n    maxSurge: 1" } }]
+      - at: "a new pod is added"
+        do:
+          - { show: { type: chip, id: o1, x: 9.7, y: 5.0, text: "old" } }
+          - { show: { type: chip, id: o2, x: 11.0, y: 5.0, text: "old" } }
+          - { show: { type: chip, id: o3, x: 12.3, y: 5.0, text: "old" } }
+          - { show: { type: chip, id: n1, x: 13.8, y: 5.0, text: "new", tone: brass } }
+      - at: "before an old one goes"
+        do: [{ tone: { id: n1, tone: sea } }, { strike: o1 }, { tone: { id: o1, tone: dim } }]
+      - at: "never drop below three ready"
+        do: [{ show: { type: label, id: neverl, x: 11.8, y: 6.2, text: "4 running at most, never under 3 ready", tone: sea } }]
+
+  - chapter: "Inside a Helm chart"
+    voice: "Upbeat and clear, a small reveal on 'what each blank became'. Firm on the last sentence."
+    say: "Now Helm. It packages these files into a chart: templates with blanks in them, plus a values file that fills the blanks. The same chart installs into staging with one replica, and production with three. Before any change, helm template prints the final YAML without touching the cluster, so you see exactly what each blank became. And never put a secret in a values file, because values end up in Git."
+    beats:
+      - at: "Now Helm"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: helm, x: 8, y: 1.25, text: "a Helm chart", size: 52 } }
+      - at: "templates with blanks"
+        do:
+          - { show: { type: card, id: tpl, x: 4.2, y: 2.8, text: "templates/", sub: "your YAML, with blanks", icon: layers, w: 5.6 } }
+          - { show: { type: chip, id: blank, x: 11.6, y: 2.8, text: "{{ .Values.image.tag }}", tone: brass } }
+      - at: "a values file"
+        do: [{ show: { type: card, id: vals, x: 4.2, y: 4.3, text: "values-prod.yaml", sub: "fills the blanks", icon: doc, w: 5.6 } }]
+      - at: "staging with one replica"
+        do: [{ show: { type: chip, id: stg, x: 2.5, y: 5.7, text: "staging: 1 replica" } }]
+      - at: "production with three"
+        do: [{ show: { type: chip, id: prd6, x: 6.1, y: 5.7, text: "prod: 3 replicas", tone: sea } }]
+      - at: "helm template prints"
+        do: [{ show: { type: code, id: ht, x: 11.4, y: 4.9, code: "helm template contracts-api \\\n  ./contracts-api -f values-prod.yaml", output: "replicas: 3\nimage: \"contracts-api:2.3.1\"" } }]
+      - at: "what each blank became"
+        do: [{ become: { id: blank, into: { type: chip, id: tag, x: 11.6, y: 2.8, text: "2.3.1", tone: sea } } }]
+      - at: "never put a secret"
+        do: [{ show: { type: chip, id: sec, x: 4.2, y: 6.9, text: "a secret in values", tone: brass } }]
+      - at: "end up in Git"
+        do: [{ strike: sec }, { tone: { id: sec, tone: red } }]
+
+  - chapter: "An upgrade goes wrong"
+    voice: "Tell it like a short incident story: a touch of tension through the restarts, then relief on 'rolls back'."
+    say: "Here's how it goes wrong. Version two point four adds a larger tokenizer and a new PDF library. You run helm diff, see only the image tag change, and upgrade with rollback on failure. But the new pods restart whenever a large contract arrives, and land in CrashLoopBackOff. The rollout stalls, the timeout passes, and Helm rolls back to two point three point one. Because max unavailable was zero, most requests still reached the old pods."
+    beats:
+      - at: "Here's how it goes wrong"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: lau7, x: 2.4, y: 5.9, name: launch, size: 2.8 } }
+          - { show: { type: chip, id: v24, x: 4.2, y: 1.6, text: "contracts-api:2.4.0", tone: brass } }
+      - at: "a larger tokenizer"
+        do: [{ show: { type: label, id: tok, x: 4.2, y: 2.45, text: "larger tokenizer, new PDF library", tone: dim } }]
+      - at: "You run helm diff"
+        do: [{ show: { type: card, id: diff, x: 4.2, y: 3.7, text: "helm diff", sub: "only the image tag changes", icon: check, w: 5.6 } }]
+      - at: "and upgrade"
+        do: [{ show: { type: code, id: up, x: 11.6, y: 2.4, code: "helm upgrade --install contracts-api \\\n  ./contracts-api -n contracts \\\n  -f values-prod.yaml \\\n  --rollback-on-failure --timeout 10m" } }]
+      - at: "a large contract arrives"
+        do: [{ show: { type: ui, id: ev, x: 11.4, y: 5.5, kind: inbox, title: "Cluster events: contracts", w: 7.6, rows: [{ text: "contracts-api-7d9c-xk2lp restarted", meta: "2.4.0", tone: brass }] } }]
+      - at: "land in CrashLoopBackOff"
+        do:
+          - { hide: ev }
+          - { show: { type: ui, id: ev2, x: 11.4, y: 5.5, kind: inbox, title: "Cluster events: contracts", w: 7.6, rows: [{ text: "contracts-api-7d9c-xk2lp restarted", meta: "2.4.0", tone: brass }, { text: "contracts-api-7d9c-xk2lp: CrashLoopBackOff", meta: "2.4.0", tone: red }] } }
+      - at: "Helm rolls back"
+        do:
+          - { hide: ev2 }
+          - { show: { type: ui, id: ev3, x: 11.4, y: 5.5, kind: inbox, title: "Cluster events: contracts", w: 7.6, rows: [{ text: "contracts-api-7d9c-xk2lp: CrashLoopBackOff", meta: "2.4.0", tone: red }, { text: "Rollout stalled, timeout passed", meta: "2.4.0", tone: brass }, { text: "Rolled back to 2.3.1", meta: "helm", tone: sea }] } }
+      - at: "most requests still reached"
+        do: [{ show: { type: label, id: most, x: 4.2, y: 4.85, text: "maxUnavailable 0: old pods kept serving", tone: sea } }]
+
+  - chapter: "Find out why"
+    voice: "Calm and methodical, like a good debugger thinking aloud. Slight emphasis on 'OOMKilled' and 'in the chart'."
+    say: "Now find out why. kubectl describe pod says the last state was terminated, OOMKilled. You load-test on staging with the bank's largest contracts. Suppose memory peaks at two point four gigabytes, above the two gibibyte limit. Raise the limit to three gibibytes, agreed with the platform team. Make that change in the chart, never with kubectl edit, because the next Helm upgrade quietly reverts it."
+    beats:
+      - at: "Now find out why"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: ana8, x: 2.4, y: 5.7, name: analyst, size: 2.8 } }
+      - at: "describe pod says"
+        do: [{ show: { type: code, id: desc, x: 5.3, y: 2.4, code: "kubectl describe pod \\\n  contracts-api-7d9c-xk2lp -n contracts", output: "Last State: Terminated\nReason:     OOMKilled" } }]
+      - at: "you load-test on staging"
+        do: [{ show: { type: label, id: lt, x: 12.0, y: 1.4, text: "staging load test, largest contracts", tone: dim } }]
+      - at: "Suppose memory peaks"
+        do: [{ show: { type: bar, id: bpk, x: 12.0, y: 2.5, w: 6, label: "peak memory (suppose)", value: 0.6, format: count, max: 4000, unit: "MB", tone: red } }]
+      - at: "the two gibibyte limit"
+        do: [{ show: { type: bar, id: blim8, x: 12.0, y: 3.6, w: 6, label: "limit 2Gi", value: 0.525, format: count, max: 4000, unit: "MB", tone: brass } }]
+      - at: "Raise the limit"
+        do: [{ show: { type: bar, id: bnew, x: 12.0, y: 4.7, w: 6, label: "new limit 3Gi (about)", value: 0.8, format: count, max: 4000, unit: "MB", tone: sea } }]
+      - at: "agreed with the platform team"
+        do: [{ show: { type: label, id: agr, x: 12.0, y: 5.6, text: "agreed with the platform team", tone: sea } }]
+      - at: "in the chart"
+        do: [{ show: { type: card, id: ch8, x: 12.4, y: 6.75, text: "change the chart", icon: layers, tone: sea, w: 4.6 } }]
+      - at: "never with kubectl edit"
+        do: [{ show: { type: chip, id: ed, x: 7.2, y: 6.75, text: "kubectl edit in production", tone: brass } }]
+      - at: "quietly reverts it"
+        do: [{ strike: ed }, { tone: { id: ed, tone: red } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: Kubernetes keeps reality matching what you describe. Two: Deployments run pods, and Services find them by label. Three: a startup probe protects slow model loads. Four: set requests and limits from load tests. And five: preview a Helm upgrade, then deploy with rollback on failure. Now try it yourself: break a Service selector on a free local cluster, and watch its endpoints go empty."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Describe what you want; Kubernetes keeps it true" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Deployments run pods; Services find them by label" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "A startup probe protects slow model loads" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Set requests and limits from load tests" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Preview with helm diff; deploy with rollback-on-failure" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: break a Service selector, watch endpoints empty", tone: sea, w: 12.4, icon: sparkle } }]
