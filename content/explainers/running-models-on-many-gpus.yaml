@@ -1,0 +1,276 @@
+id: running-models-on-many-gpus
+title: "Copy it or split it: running one AI model on many GPUs"
+summary: "When a model is too big for one GPU, or one copy cannot serve the busy hour, you either copy it or split it. Follow a 70B model for 2,000 staff through replicas, tensor and pipeline parallelism, and see how mixture-of-experts models change the sizing."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P2/running-models-on-many-gpus.mdx. All numbers are the lesson's: 140 GB of weights, 80 GB GPUs
+# with 72 GB usable, 60 requests x 4,000 tokens, 0.33 MB per token, 79 GB cache, 219 GB needed, 288 GB usable at size 4,
+# 148 GB left, about 112 requests, 160 exchanges per token, NVLink 900 GB/s and PCIe Gen5 128 GB/s, Qwen3-235B-A22B.
+# The lesson's insurer is placed in an Indian city and costed in rupees; both are left out here, so no price is shown.
+scenes:
+  - chapter: "Too big for one GPU"
+    voice: "Open with a hook, a little dramatic on the first two words. Pause before 'copy the model, or split it'."
+    say: "Seventy billion parameters. At sixteen-bit precision, that model needs about a hundred and forty gigabytes for its weights alone, and one big GPU holds eighty. Even when a model fits, one copy may not serve everyone at the busy hour. So every plan starts with two moves: copy the model, or split it."
+    beats:
+      - at: "Seventy billion"
+        do: [{ show: { type: title, id: t70, x: 8, y: 1.4, text: "70B parameters", size: 64 } }]
+      - at: "a hundred and forty gigabytes"
+        do: [{ show: { type: bar, id: w140, x: 6.4, y: 3.2, w: 9.6, label: "weights at 16-bit", value: 0.875, format: count, max: 160, unit: GB, tone: brass } }]
+      - at: "one big GPU holds eighty"
+        do:
+          - { show: { type: bar, id: g80, x: 6.4, y: 4.5, w: 9.6, label: "one GPU's memory", value: 0.5, format: count, max: 160, unit: GB, tone: sea } }
+          - { show: { type: lottie, id: conf1, x: 13.6, y: 4.0, name: confused, size: 3 } }
+      - at: "one copy may not serve everyone"
+        do:
+          - { show: { type: chip, id: q1, x: 3.0, y: 6.1, text: "request", tone: brass } }
+          - { show: { type: chip, id: q2, x: 5.4, y: 6.1, text: "request", tone: brass } }
+          - { show: { type: chip, id: q3, x: 7.8, y: 6.1, text: "request", tone: brass } }
+          - { show: { type: chip, id: q4, x: 10.2, y: 6.1, text: "request", tone: red } }
+      - at: "the busy hour"
+        do: [{ show: { type: label, id: queue1, x: 6.6, y: 7.0, text: "busy hour: the queue grows", tone: red } }]
+      - at: "copy the model, or split it"
+        do: [{ show: { type: statement, id: st1, text: "Copy it, or *split* it." } }]
+
+  - chapter: "One running example"
+    voice: "Friendly and concrete, like setting up a case study. Slow down a little on the first question."
+    say: "Let's follow one team. An insurance company wants to self-host a seventy billion parameter model for two thousand staff, to summarise claim notes. Each server has eight GPUs of eighty gigabytes, joined by fast NVLink. The first question: do the weights, plus the KV cache for your busy hour, fit on one GPU, with about ten percent spare?"
+    beats:
+      - at: "Let's follow one team"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: team2, x: 2.2, y: 6.0, name: analyst, size: 2.8 } }
+      - at: "An insurance company"
+        do: [{ show: { type: ui, id: chat2, x: 4.4, y: 2.8, kind: chat, title: "Claims assistant", w: 7.2, rows: [{ text: "Summarise this claim note: burst pipe, kitchen", meta: "you" }, { text: "Water damage to the kitchen floor; two repair quotes", meta: "70B model" }] } }]
+      - at: "two thousand staff"
+        do: [{ show: { type: chip, id: staff2, x: 6.3, y: 5.1, text: "2,000 staff", tone: brass } }]
+      - at: "Each server has eight GPUs"
+        do:
+          - { show: { type: label, id: srv2, x: 12.0, y: 1.6, text: "one server: 8 GPUs x 80 GB" } }
+          - { show: { type: chip, id: g1, x: 9.45, y: 2.6, text: "GPU" } }
+          - { show: { type: chip, id: g2, x: 11.15, y: 2.6, text: "GPU" } }
+          - { show: { type: chip, id: g3, x: 12.85, y: 2.6, text: "GPU" } }
+          - { show: { type: chip, id: g4, x: 14.55, y: 2.6, text: "GPU" } }
+          - { show: { type: chip, id: g5, x: 9.45, y: 3.6, text: "GPU" } }
+          - { show: { type: chip, id: g6, x: 11.15, y: 3.6, text: "GPU" } }
+          - { show: { type: chip, id: g7, x: 12.85, y: 3.6, text: "GPU" } }
+      - at: "eighty gigabytes"
+        do: [{ show: { type: chip, id: g8, x: 14.55, y: 3.6, text: "GPU" } }]
+      - at: "joined by fast NVLink"
+        do: [{ show: { type: label, id: nvl2, x: 12.0, y: 4.5, text: "joined by NVLink", tone: sea } }]
+      - at: "The first question"
+        do: [{ show: { type: card, id: q2card, x: 10.2, y: 6.2, w: 9.8, text: "Weights + busy-hour KV cache fit on one GPU?", sub: "keep about 10% spare", icon: layers } }]
+      - at: "about ten percent spare"
+        do: [{ tone: { id: q2card, tone: brass } }]
+
+  - chapter: "Replicas"
+    voice: "Calm and reassuring: this is the easy case. A small lift on 'the others keep serving'."
+    say: "If yes, run replicas: full copies of the model behind a load balancer, each serving different requests. Copies never talk to each other, so any network works, and if one fails, the others keep serving. Packing is simple: about two bytes per parameter at sixteen-bit, one at eight-bit. So one eighty gigabyte GPU holds two eight billion models, with about forty gigabytes left for their caches."
+    beats:
+      - at: "If yes, run replicas"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: lb3, x: 4.8, y: 1.7, text: "load balancer", icon: globe } }
+      - at: "full copies of the model"
+        do:
+          - { show: { type: node, id: c1, x: 2.0, y: 4.0, text: "copy", icon: model, tone: sea } }
+          - { show: { type: node, id: c2, x: 4.8, y: 4.0, text: "copy", icon: model, tone: sea } }
+          - { show: { type: node, id: c3, x: 7.6, y: 4.0, text: "copy", icon: model, tone: sea } }
+      - at: "each serving different requests"
+        do:
+          - { show: { type: arrow, id: a_c1, from: lb3, to: c1 } }
+          - { show: { type: arrow, id: a_c2, from: lb3, to: c2 } }
+          - { show: { type: arrow, id: a_c3, from: lb3, to: c3 } }
+      - at: "Copies never talk"
+        do: [{ show: { type: chip, id: net3, x: 4.8, y: 5.6, text: "any network works", tone: sea } }]
+      - at: "if one fails"
+        do: [{ tone: { id: c2, tone: red } }, { tone: { id: a_c2, tone: dim } }]
+      - at: "the others keep serving"
+        do: [{ show: { type: label, id: keep3, x: 4.8, y: 6.7, text: "the others keep serving", tone: sea } }]
+      - at: "two bytes per parameter"
+        do: [{ show: { type: chip, id: b16, x: 12.4, y: 1.7, text: "16-bit: 2 bytes/param" } }]
+      - at: "one at eight-bit"
+        do: [{ show: { type: chip, id: b8, x: 12.4, y: 2.8, text: "8-bit: 1 byte/param" } }]
+      - at: "two eight billion models"
+        do: [{ show: { type: bar, id: used3, x: 12.5, y: 4.2, w: 5.8, label: "two 8B models", value: 0.4444, format: count, max: 72, unit: GB } }]
+      - at: "about forty gigabytes"
+        do:
+          - { show: { type: bar, id: free3, x: 12.5, y: 5.4, w: 5.8, label: "left for caches", value: 0.5556, format: count, max: 72, unit: GB, tone: sea } }
+          - { show: { type: label, id: use3, x: 12.5, y: 6.5, text: "one GPU: 72 GB usable", tone: dim } }
+
+  - chapter: "Sizing the busy hour"
+    voice: "Methodical, like working a sum on a whiteboard. Let each number land. Firm on 'It doesn't fit'."
+    say: "Now our insurer. At the busy hour they expect sixty requests in flight, each holding about four thousand tokens. The KV cache takes about a third of a megabyte per token, so roughly seventy nine gigabytes. Add a hundred and forty for weights, and they need about two hundred and nineteen, while one GPU gives seventy two usable. It doesn't fit, so they must split the model."
+    beats:
+      - at: "Now our insurer"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: dt4, x: 13.6, y: 5.9, name: data-team, size: 2.8 } }
+      - at: "sixty requests in flight"
+        do: [{ show: { type: chip, id: req4, x: 3.2, y: 1.6, text: "60 requests in flight" } }]
+      - at: "four thousand tokens"
+        do: [{ show: { type: chip, id: tok4, x: 7.9, y: 1.6, text: "x 4,000 tokens" } }]
+      - at: "a third of a megabyte per token"
+        do: [{ show: { type: chip, id: mb4, x: 12.6, y: 1.6, text: "x 0.33 MB/token" } }]
+      - at: "roughly seventy nine gigabytes"
+        do: [{ show: { type: bar, id: kv4, x: 6.2, y: 3.0, w: 9.6, label: "KV cache, busy hour", value: 0.3292, format: count, max: 240, unit: GB, tone: brass } }]
+      - at: "a hundred and forty for weights"
+        do: [{ show: { type: bar, id: wt4, x: 6.2, y: 4.2, w: 9.6, label: "weights, 16-bit", value: 0.5833, format: count, max: 240, unit: GB, tone: brass } }]
+      - at: "two hundred and nineteen"
+        do: [{ show: { type: bar, id: need4, x: 6.2, y: 5.4, w: 9.6, label: "needed", value: 0.9125, format: count, max: 240, unit: GB, tone: brass } }]
+      - at: "seventy two usable"
+        do: [{ show: { type: bar, id: one4, x: 6.2, y: 6.6, w: 9.6, label: "one GPU, usable", value: 0.3, format: count, max: 240, unit: GB, tone: sea } }]
+      - at: "It doesn't fit"
+        do:
+          - { tone: { id: need4, tone: red } }
+          - { show: { type: icon, id: warn4, x: 13.6, y: 3.3, name: warning, label: "does not fit", tone: red, size: 1 } }
+
+  - chapter: "Tensor parallelism"
+    voice: "Clear and visual, like explaining a diagram. Lean on 'twice per layer' and 'every token'."
+    say: "The first split is tensor parallelism. A layer is mostly matrix maths, so cut every matrix across, say, four GPUs. Each holds a quarter and computes its slice at the same time, which can cut the time per token. The catch: the GPUs combine results twice per layer. With eighty layers, that's a hundred and sixty exchanges for every token, so keep tensor parallelism on NVLink inside one server."
+    beats:
+      - at: "The first split"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: tp5, x: 8, y: 1.3, text: "tensor parallelism", size: 56 } }
+      - at: "matrix maths"
+        do: [{ show: { type: card, id: layer5, x: 4.6, y: 3.0, w: 6, text: "one layer's matrices", icon: layers } }]
+      - at: "four GPUs"
+        do:
+          - { show: { type: chip, id: t1, x: 1.7, y: 4.7, text: "GPU 1", sub: "1/4" } }
+          - { show: { type: chip, id: t2, x: 3.65, y: 4.7, text: "GPU 2", sub: "1/4" } }
+          - { show: { type: chip, id: t3, x: 5.6, y: 4.7, text: "GPU 3", sub: "1/4" } }
+          - { show: { type: chip, id: t4, x: 7.55, y: 4.7, text: "GPU 4", sub: "1/4" } }
+      - at: "computes its slice at the same time"
+        do: [{ tone: { id: t1, tone: sea } }, { tone: { id: t2, tone: sea } }, { tone: { id: t3, tone: sea } }, { tone: { id: t4, tone: sea } }]
+      - at: "cut the time per token"
+        do: [{ show: { type: label, id: fast5, x: 4.6, y: 6.3, text: "less time per token (not 4x less)", tone: sea } }]
+      - at: "twice per layer"
+        do: [{ show: { type: chip, id: ex5, x: 12.2, y: 3.0, text: "2 exchanges per layer", tone: brass } }]
+      - at: "a hundred and sixty exchanges"
+        do: [{ become: { id: ex5, into: { type: chip, id: ex160, x: 12.2, y: 3.0, text: "160 exchanges per token", tone: red } } }]
+      - at: "keep tensor parallelism on NVLink"
+        do:
+          - { show: { type: bar, id: nv5, x: 12.2, y: 4.6, w: 6.2, label: "NVLink (H100 SXM)", value: 1, format: count, max: 900, unit: GB/s, tone: sea } }
+          - { show: { type: bar, id: pc5, x: 12.2, y: 5.8, w: 6.2, label: "PCIe Gen5", value: 0.14223, format: count, max: 900, unit: GB/s, tone: brass } }
+      - at: "inside one server"
+        do: [{ show: { type: label, id: in5, x: 12.2, y: 6.8, text: "fast links live inside a server", tone: dim } }]
+
+  - chapter: "How many GPUs?"
+    voice: "Brisk and practical, like solving it live. A small beat of surprise on 'won't even start'."
+    say: "How many GPUs? The split must divide the sixty four attention heads, so three GPUs won't even start. Four give two hundred and eighty eight gigabytes usable: after the weights, about a hundred and forty eight are left for cache, room for about a hundred and twelve requests. So tensor size four, and two copies fill one server, so one GPU fault won't stop the service."
+    beats:
+      - at: "How many GPUs"
+        do:
+          - { pan: left }
+          - { show: { type: code, id: code6, x: 10.4, y: 3.3, code: "def smallest_tp(need_gb, gpu_gb, heads):\n    for tp in (1, 2, 4, 8):\n        if heads % tp == 0 and \\\n           tp * gpu_gb * 0.9 >= need_gb:\n            return tp\n\nsmallest_tp(219, gpu_gb=80, heads=64)", output: "4    # 4 x 72 = 288 GB usable" } }
+          - { show: { type: lottie, id: dev6, x: 2.2, y: 6.0, name: developer, size: 2.8 } }
+      - at: "sixty four attention heads"
+        do: [{ show: { type: chip, id: heads6, x: 3.4, y: 1.6, text: "64 attention heads" } }]
+      - at: "three GPUs won't even start"
+        do:
+          - { show: { type: chip, id: tp3, x: 3.4, y: 2.7, text: "tensor size 3", tone: red } }
+          - { strike: tp3 }
+      - at: "Four give"
+        do: [{ show: { type: chip, id: tp4, x: 3.4, y: 3.8, text: "tensor size 4", tone: sea } }]
+      - at: "after the weights"
+        do: [{ show: { type: label, id: split6, x: 10.4, y: 6.0, text: "288 GB = 140 weights + 148 cache" } }]
+      - at: "a hundred and twelve requests"
+        do: [{ show: { type: label, id: room6, x: 10.4, y: 6.7, text: "room for about 112 requests", tone: sea } }]
+      - at: "two copies fill one server"
+        do:
+          - { hide: code6 }
+          - { show: { type: card, id: srv6, x: 10.4, y: 2.6, w: 7.4, text: "one server, two copies", sub: "copy A: GPUs 1-4, copy B: 5-8", icon: model, tone: sea } }
+      - at: "one GPU fault"
+        do: [{ show: { type: icon, id: ok6, x: 10.4, y: 4.3, name: check, label: "survives a GPU fault", tone: sea, size: 0.9 } }]
+
+  - chapter: "Pipeline parallelism"
+    voice: "Even and explanatory, then firm and clear on the last sentence: this is the misconception to fix."
+    say: "The other split is pipeline parallelism: layers one to forty on one server, forty one to eighty on the next. Each stage sends only its output, once, so a slower network is enough. But a request still runs through every layer in order, so it gets no faster. For our insurer, pipeline would add a network hop and use sixteen GPUs to do the work of eight, because its real job is spanning servers, not speed."
+    beats:
+      - at: "The other split"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: pp7, x: 8, y: 1.3, text: "pipeline parallelism", size: 56 } }
+      - at: "layers one to forty"
+        do: [{ show: { type: card, id: sa7, x: 3.4, y: 3.1, w: 5, text: "server A", sub: "layers 1 to 40", icon: layers } }]
+      - at: "forty one to eighty"
+        do: [{ show: { type: card, id: sb7, x: 12.6, y: 3.1, w: 5, text: "server B", sub: "layers 41 to 80", icon: layers } }]
+      - at: "sends only its output"
+        do: [{ show: { type: arrow, id: a_ab, from: sa7, to: sb7, label: "output, once per stage", tone: sea } }]
+      - at: "a slower network"
+        do: [{ show: { type: label, id: net7, x: 8, y: 4.4, text: "a normal network is enough", tone: sea } }]
+      - at: "every layer in order"
+        do:
+          - { show: { type: chip, id: req7, x: 3.4, y: 5.5, text: "request", tone: brass } }
+          - { move: { id: req7, x: 12.6 } }
+      - at: "it gets no faster"
+        do: [{ show: { type: label, id: slow7, x: 12.6, y: 6.4, text: "no faster per request", tone: brass } }]
+      - at: "sixteen GPUs"
+        do: [{ show: { type: chip, id: g16, x: 6.6, y: 6.1, text: "16 GPUs for the work of 8", tone: red } }]
+      - at: "its real job"
+        do: [{ show: { type: statement, id: st7, text: "Spans servers. Not *faster*." } }]
+
+  - chapter: "Mixture of experts"
+    voice: "Curious, like revealing a twist. Slow down on 'total' and 'active' so the contrast lands."
+    say: "Mixture-of-experts models are different. A router sends each token to only a few experts, but every expert must be loaded. So memory follows total parameters, and compute follows active ones. Qwen3 two thirty five B has two hundred and thirty five billion parameters, only about twenty two billion active per token. At eight-bit, it still needs at least four eighty gigabyte GPUs. Expert parallelism puts different experts on different GPUs, so watch for popular experts getting overloaded."
+    beats:
+      - at: "Mixture-of-experts models"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: moe8, x: 8, y: 1.3, text: "mixture of experts", size: 56 } }
+          - { show: { type: lottie, id: brain8, x: 14.0, y: 6.3, name: brain, size: 2.6 } }
+      - at: "A router"
+        do:
+          - { show: { type: node, id: rt8, x: 2.6, y: 3.1, text: "router", icon: model } }
+          - { show: { type: chip, id: e1, x: 6.2, y: 2.6, text: "expert" } }
+          - { show: { type: chip, id: e2, x: 8.3, y: 2.6, text: "expert" } }
+          - { show: { type: chip, id: e3, x: 10.4, y: 2.6, text: "expert" } }
+          - { show: { type: chip, id: e4, x: 12.5, y: 2.6, text: "expert" } }
+      - at: "only a few experts"
+        do:
+          - { show: { type: chip, id: e5, x: 6.2, y: 3.6, text: "expert" } }
+          - { show: { type: chip, id: e6, x: 8.3, y: 3.6, text: "expert" } }
+          - { show: { type: chip, id: e7, x: 10.4, y: 3.6, text: "expert" } }
+          - { show: { type: chip, id: e8, x: 12.5, y: 3.6, text: "expert" } }
+          - { tone: { id: e2, tone: sea } }
+          - { tone: { id: e7, tone: sea } }
+      - at: "every expert must be loaded"
+        do: [{ show: { type: label, id: load8, x: 9.0, y: 4.5, text: "all of them in memory", tone: brass } }]
+      - at: "memory follows total parameters"
+        do: [{ tone: { id: e1, tone: brass } }, { tone: { id: e3, tone: brass } }, { tone: { id: e4, tone: brass } }, { tone: { id: e5, tone: brass } }, { tone: { id: e6, tone: brass } }, { tone: { id: e8, tone: brass } }]
+      - at: "compute follows active ones"
+        do: [{ tone: { id: e1, tone: dim } }, { tone: { id: e3, tone: dim } }, { tone: { id: e4, tone: dim } }, { tone: { id: e5, tone: dim } }, { tone: { id: e6, tone: dim } }, { tone: { id: e8, tone: dim } }]
+      - at: "thirty five billion parameters"
+        do: [{ show: { type: bar, id: tot8, x: 6.6, y: 5.5, w: 9.6, label: "Qwen3-235B total: sets memory", value: 1, format: count, max: 235, unit: B, tone: brass } }]
+      - at: "twenty two billion active"
+        do: [{ show: { type: bar, id: act8, x: 6.6, y: 6.6, w: 9.6, label: "active per token: sets compute", value: 0.0936, format: count, max: 235, unit: B, tone: sea } }]
+      - at: "at least four"
+        do: [{ show: { type: chip, id: four8, x: 13.1, y: 4.4, text: "8-bit: 4+ GPUs", tone: brass } }]
+      - at: "Expert parallelism"
+        do: [{ show: { type: arrow, id: a_e2, from: rt8, to: e2, tone: sea } }, { show: { type: arrow, id: a_e7, from: rt8, to: e7, tone: sea } }]
+      - at: "popular experts getting overloaded"
+        do: [{ tone: { id: e2, tone: red } }, { tone: { id: a_e2, tone: red } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: if one copy plus its busy-hour cache fits, run replicas. Two: size from weights plus KV cache, never weights alone. Three: tensor parallelism splits every layer and needs NVLink. Four: pipeline spans servers but never speeds up a request. And five: size mixture-of-experts memory by total parameters. Now try it yourself: find the smallest valid split for your model and traffic."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "If one copy and its cache fit, run replicas" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Size from weights plus busy-hour KV cache" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Tensor splits every layer; keep it on NVLink" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Pipeline spans servers; one request is no faster" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Mixture of experts: memory follows total parameters" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: the smallest valid split for your model and traffic", tone: sea, w: 12.4, icon: sparkle } }]
