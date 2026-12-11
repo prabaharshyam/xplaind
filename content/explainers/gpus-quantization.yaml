@@ -1,0 +1,283 @@
+id: gpus-quantization
+title: "Same model, half the cost: GPU memory and quantization explained"
+summary: "Running a model on your own GPU is mostly a memory question. Follow an invoice-extraction model from a two-H100 plan to three cheaper L40S cards: weights, the KV cache, sizing for the peak, quantization to 4-bit and 8-bit, and checking quality and speed before you ship."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/P1/gpus-quantization.mdx, worked example: a 14B model (14.8B parameters, 40 layers, 8 key-value
+# heads, head size 128), peak 80 requests of 6,000 tokens. Memory figures are the lesson's calculations; quality scores
+# and latencies are the lesson's illustrations. The cost comparison (about 42%) is the ratio of the lesson's example
+# hourly rates, checked 28 November 2026; no currency is shown.
+scenes:
+  - chapter: "Two plans"
+    voice: "Open like telling a short story with a twist: curious and a little playful. Lift slightly on 'less than half as much', then land the last sentence clearly."
+    say: "An analytics firm wants to run its own model to pull fields out of invoices. The first plan needed two top-end H100 GPUs. The plan they shipped runs on three cheaper L40S cards, serves more requests at once, survives a failed card, and costs less than half as much per hour. What changed is how they used GPU memory, with a trick called quantization."
+    beats:
+      - at: "An analytics firm"
+        do:
+          - { show: { type: title, id: plans, x: 8, y: 1.35, text: "two plans, one model", size: 56 } }
+          - { show: { type: lottie, id: anl, x: 2.4, y: 6.1, name: analyst, size: 2.8 } }
+      - at: "pull fields out of invoices"
+        do:
+          - show:
+              type: ui
+              id: inbox
+              x: 4.8
+              y: 3.4
+              w: 7.2
+              kind: inbox
+              title: "Invoices to read"
+              rows: [{ text: "Invoice 1042: supplier, date, total", meta: "queued" }, { text: "Invoice 1043: supplier, date, total", meta: "queued" }, { text: "Invoice 1044: supplier, date, total", meta: "extracted", tone: sea }]
+      - at: "two top-end H100 GPUs"
+        do: [{ show: { type: card, id: plana, x: 12, y: 2.9, text: "2 × H100, 80 GB each", sub: "the first plan", icon: layers, w: 5.6 } }]
+      - at: "three cheaper L40S cards"
+        do:
+          - { show: { type: card, id: planb, x: 12, y: 4.5, text: "3 × L40S, 48 GB each", sub: "the plan they shipped", icon: layers, tone: sea, w: 5.6 } }
+          - { tone: { id: plana, tone: dim } }
+      - at: "survives a failed card"
+        do: [{ show: { type: label, id: fail1, x: 12, y: 5.75, text: "more requests, survives a failed card", tone: sea } }]
+      - at: "less than half as much"
+        do:
+          - { show: { type: label, id: cost1, x: 12, y: 6.4, text: "under half the hourly cost", tone: brass } }
+          - { show: { type: label, id: date1, x: 12, y: 6.95, text: "example rates, checked 28 Nov 2026", tone: dim } }
+      - at: "What changed"
+        do: [{ show: { type: statement, id: st1, text: "It's all about *memory*." } }]
+
+  - chapter: "The weights"
+    voice: "Clear and steady, like drawing on a whiteboard. Slow down a touch on 'fourteen point eight billion'."
+    say: "A model on a GPU is mostly a question of memory. First, the weights. At sixteen-bit precision, every parameter takes two bytes. This model has fourteen point eight billion parameters, so about thirty gigabytes of a forty-eight gigabyte card are gone before it reads a single invoice."
+    beats:
+      - at: "A model on a GPU"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: circ, x: 2.6, y: 4.6, name: circuit, size: 3 } }
+          - { show: { type: title, id: fills, x: 9.6, y: 1.35, text: "what fills GPU memory", size: 52 } }
+      - at: "First, the weights"
+        do: [{ show: { type: node, id: mdl2, x: 7.4, y: 3.2, text: "the weights", icon: model, tone: sea } }]
+      - at: "two bytes"
+        do: [{ show: { type: chip, id: b2, x: 12, y: 3.2, text: "2 bytes each", sub: "at 16-bit", tone: brass } }]
+      - at: "fourteen point eight billion"
+        do: [{ show: { type: label, id: p148, x: 9.6, y: 4.45, text: "14.8 billion parameters × 2 bytes" } }]
+      - at: "about thirty gigabytes"
+        do: [{ show: { type: bar, id: wbar, x: 9.6, y: 5.5, w: 9, label: "weights at 16-bit, on one 48 GB L40S", value: 0.6167, format: count, max: 48, unit: "GB", tone: brass } }]
+      - at: "before it reads a single invoice"
+        do: [{ show: { type: label, id: nothing, x: 9.6, y: 6.7, text: "and no request has run yet", tone: brass } }]
+
+  - chapter: "The KV cache"
+    voice: "Precise and calm, like a good maths teacher. Give each 'times' a small, even beat, as if writing the sum on the board."
+    say: "Second, the KV cache. For every token, each layer stores a key and a value for each key-value head. So two, times forty layers, times eight heads, times a head size of one twenty eight, times two bytes: about zero point one six megabytes per token. Read them from the model's config file, and count key-value heads, not attention heads."
+    beats:
+      - at: "Second, the KV cache"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: kvt, x: 8, y: 1.35, text: "the KV cache", size: 56 } }
+      - at: "a key and a value"
+        do:
+          - { show: { type: chip, id: key, x: 6.8, y: 2.65, text: "key", tone: sea } }
+          - { show: { type: chip, id: val, x: 9.2, y: 2.65, text: "value", tone: sea } }
+      - at: "So two"
+        do: [{ show: { type: chip, id: f1, x: 2.0, y: 4.0, text: "2", sub: "key + value" } }]
+      - at: "times forty layers"
+        do: [{ show: { type: chip, id: f2, x: 5.0, y: 4.0, text: "× 40", sub: "layers" } }]
+      - at: "times eight heads"
+        do: [{ show: { type: chip, id: f3, x: 8.0, y: 4.0, text: "× 8", sub: "KV heads" } }]
+      - at: "one twenty eight"
+        do: [{ show: { type: chip, id: f4, x: 11.0, y: 4.0, text: "× 128", sub: "head size" } }]
+      - at: "times two bytes"
+        do: [{ show: { type: chip, id: f5, x: 14.0, y: 4.0, text: "× 2", sub: "bytes" } }]
+      - at: "about zero point one six"
+        do: [{ show: { type: title, id: per, x: 8, y: 5.6, text: "≈ 0.16 MB per token", tone: sea, size: 64 } }]
+      - at: "config file"
+        do: [{ show: { type: chip, id: cfg, x: 3.4, y: 7.0, text: "config.json", tone: dim } }]
+      - at: "count key-value heads"
+        do: [{ show: { type: chip, id: kvh, x: 8, y: 7.0, text: "num_key_value_heads", tone: sea } }]
+      - at: "not attention heads"
+        do:
+          - { show: { type: chip, id: atth, x: 12.6, y: 7.0, text: "attention heads", tone: red } }
+          - { strike: atth }
+
+  - chapter: "Size for the peak"
+    voice: "Practical, with a little weight on 'always size for the peak'. Land the last sentence slowly: it is the big idea."
+    say: "The cache grows with every token in flight. One six-thousand-token request holds about one gigabyte. Replaying a busy day, this firm peaks at eighty requests at once, against an average of thirty five, and you size for the peak. Eighty requests need about seventy nine gigabytes of cache, more than double the weights. So weights set the cost of entry, and the cache decides how many users fit."
+    beats:
+      - at: "The cache grows"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: team, x: 2.6, y: 4.6, name: data-team, size: 3 } }
+          - { show: { type: title, id: flight, x: 10, y: 1.35, text: "tokens in flight", size: 52 } }
+      - at: "One six-thousand-token request"
+        do: [{ show: { type: card, id: req, x: 10, y: 2.75, text: "one request, 6,000 tokens", sub: "about 1 GB of cache", icon: doc, w: 6.4 } }]
+      - at: "Replaying a busy day"
+        do: [{ tone: { id: req, tone: dim } }]
+      - at: "peaks at eighty requests"
+        do: [{ show: { type: chip, id: peak, x: 8.4, y: 4.1, text: "peak: 80 at once", tone: brass } }]
+      - at: "an average of thirty five"
+        do: [{ show: { type: chip, id: avg, x: 12.2, y: 4.1, text: "average: 35", tone: dim } }]
+      - at: "size for the peak"
+        do: [{ strike: avg }]
+      - at: "seventy nine gigabytes"
+        do: [{ show: { type: bar, id: kvbar, x: 10, y: 5.3, w: 8, label: "KV cache at the peak", value: 0.9875, format: count, max: 80, unit: "GB", tone: brass } }]
+      - at: "more than double the weights"
+        do: [{ show: { type: bar, id: wbar2, x: 10, y: 6.45, w: 8, label: "weights at 16-bit", value: 0.375, format: count, max: 80, unit: "GB" } }]
+      - at: "So weights set the cost"
+        do: [{ show: { type: statement, id: st2, text: "The cache decides *who fits*." } }]
+
+  - chapter: "The first plan"
+    voice: "Even and factual, then a small pause before 'But', and a firmer tone for the last sentence."
+    say: "The first plan split one sixteen-bit copy across two H100s with tensor parallelism. After ten percent spare for working space, that's about a hundred and forty four gigabytes, with room for about a hundred and sixteen requests. It fits. But the two cards work as one, so if either one fails, the whole service stops."
+    beats:
+      - at: "The first plan"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: first, x: 8, y: 1.35, text: "the first plan", size: 56 } }
+          - { show: { type: card, id: copy5, x: 8, y: 2.65, text: "one 16-bit copy, split in two", icon: model, w: 6.4 } }
+      - at: "two H100s"
+        do:
+          - { show: { type: node, id: h1, x: 4.4, y: 4.3, text: "H100 · 80 GB", icon: layers } }
+          - { show: { type: node, id: h2, x: 11.6, y: 4.3, text: "H100 · 80 GB", icon: layers } }
+      - at: "tensor parallelism"
+        do:
+          - { show: { type: arrow, id: a51, from: copy5, to: h1 } }
+          - { show: { type: arrow, id: a52, from: copy5, to: h2 } }
+          - { show: { type: label, id: tp, x: 8, y: 4.3, text: "tensor parallelism", tone: dim } }
+      - at: "ten percent spare"
+        do: [{ show: { type: label, id: use5, x: 8, y: 5.6, text: "about 144 GB usable after 10% spare" } }]
+      - at: "a hundred and sixteen requests"
+        do: [{ show: { type: label, id: fit5, x: 8, y: 6.3, text: "room for about 116 requests", tone: sea } }]
+      - at: "work as one"
+        do: [{ tone: { id: tp, tone: brass } }]
+      - at: "if either one fails"
+        do:
+          - { tone: { id: h2, tone: red } }
+          - { tone: { id: h1, tone: red } }
+          - { show: { type: icon, id: warn5, x: 14.2, y: 6.4, name: warning, tone: red, size: 0.9 } }
+      - at: "the whole service stops"
+        do: [{ show: { type: label, id: stop5, x: 8, y: 7.0, text: "one card fails: the service stops", tone: red } }]
+
+  - chapter: "Quantization"
+    voice: "Explaining a clever trick, with a hint of delight on 'about ten gigabytes, not thirty'."
+    say: "Enter quantization: storing numbers in fewer bits, eight or four instead of sixteen. Four-bit weights need about a quarter of the memory, plus a little, because each small group keeps a scale, and the embeddings often stay at sixteen-bit. This model's four-bit file is about ten gigabytes, not thirty. Try FP8 first where the GPU supports it, then four-bit AWQ or GPTQ."
+    beats:
+      - at: "Enter quantization"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: idea6, x: 2.6, y: 4.6, name: idea, size: 3 } }
+          - { show: { type: title, id: quant, x: 9.6, y: 1.35, text: "quantization", size: 60 } }
+      - at: "fewer bits"
+        do: [{ show: { type: chip, id: c16, x: 7.2, y: 2.8, text: "16 bits", tone: dim } }]
+      - at: "eight or four"
+        do:
+          - { show: { type: chip, id: c8, x: 9.6, y: 2.8, text: "8 bits" } }
+          - { show: { type: chip, id: c4, x: 12, y: 2.8, text: "4 bits", tone: sea } }
+      - at: "about a quarter of the memory"
+        do: [{ show: { type: card, id: w16, x: 9.6, y: 4.2, text: "16-bit weights: about 30 GB", icon: layers, tone: brass, w: 7.2 } }]
+      - at: "keeps a scale"
+        do: [{ show: { type: chip, id: scale6, x: 7.6, y: 5.55, text: "+ a scale per group" } }]
+      - at: "the embeddings often stay"
+        do: [{ show: { type: chip, id: emb6, x: 11.8, y: 5.55, text: "embeddings at 16-bit", tone: dim } }]
+      - at: "about ten gigabytes"
+        do: [{ become: { id: w16, into: { type: card, id: w4, x: 9.6, y: 4.2, text: "4-bit weights: about 10 GB", icon: layers, tone: sea, w: 7.2 } } }]
+      - at: "Try FP8 first"
+        do: [{ show: { type: label, id: order6, x: 9.6, y: 6.75, text: "FP8 first, then 4-bit AWQ or GPTQ", tone: brass } }]
+
+  - chapter: "Does it still work?"
+    voice: "Careful and honest, like a good engineer reviewing results. Slow down a little through the scores."
+    say: "The catch is quality, so measure it on your own task. On five hundred real invoices, field accuracy was ninety five point one percent at sixteen-bit, and ninety four point five with four-bit weights and an eight-bit cache. The client's limit was ninety four, so it passes. Score each slice too, like maths, code and less common languages, because an overall average can hide losses."
+    beats:
+      - at: "The catch is quality"
+        do:
+          - { pan: down }
+          - { show: { type: title, id: still, x: 6.2, y: 1.35, text: "does it still work?", size: 52 } }
+          - { show: { type: lottie, id: res7, x: 13.6, y: 2.6, name: research, size: 2.6 } }
+      - at: "five hundred real invoices"
+        do:
+          - show:
+              type: ui
+              id: evalui
+              x: 6.2
+              y: 3.5
+              w: 9.6
+              kind: search
+              title: "Eval · 500 invoices · illustrative"
+              query: "field accuracy by precision"
+              rows: [{ text: "16-bit weights and cache", meta: "95.1%" }, { text: "4-bit weights", meta: "94.6%" }, { text: "4-bit weights, 8-bit cache", meta: "94.5%", tone: sea }]
+      - at: "ninety four point five"
+        do: [{ show: { type: label, id: drop7, x: 6.2, y: 5.45, text: "0.6 points lower, 20 GB less for weights", tone: sea } }]
+      - at: "The client's limit"
+        do:
+          - { hide: drop7 }
+          - { show: { type: scale, id: lim7, x: 6.2, y: 6.35, w: 8, min: 93, max: 96, band: [94, 96], label: "client's limit: 94.0% and up" } }
+      - at: "so it passes"
+        do: [{ show: { type: icon, id: ok7, x: 13.6, y: 5.0, name: check, label: "4-bit passes", tone: sea, size: 0.9 } }]
+      - at: "Score each slice"
+        do:
+          - { show: { type: chip, id: sl1, x: 3.4, y: 7.25, text: "maths", tone: brass } }
+          - { show: { type: chip, id: sl2, x: 6.2, y: 7.25, text: "code", tone: brass } }
+          - { show: { type: chip, id: sl3, x: 9.6, y: 7.25, text: "less common languages", tone: brass } }
+      - at: "can hide losses"
+        do: [{ tone: { id: ok7, tone: brass } }]
+
+  - chapter: "Fit it, then check speed"
+    voice: "Practical and upbeat, like a live demo. A small lift on 'a third keeps it running'. Steady through the speed part."
+    say: "Now fit it. One L40S keeps about forty three gigabytes usable. Four-bit weights take ten, and an eight-bit cache halves each request's share, so one card holds about sixty seven requests. Two cards, each running its own copy, carry the peak of eighty, and a third keeps it running if one fails. Then check speed: each new token reads every weight, so memory bandwidth sets tokens per second. In the load test, the first token took one point eight seconds, inside the three-second target."
+    beats:
+      - at: "Now fit it"
+        do:
+          - { pan: right }
+          - { show: { type: code, id: plan8, x: 4.6, y: 2.9, code: "usable  = 48 * 0.9   # GB, 10% spare\nweights = 10         # 4-bit file\nper_req = 0.98 / 2   # 6,000 tokens, 8-bit cache\n\nprint(int((usable - weights) / per_req))", output: "67" } }
+      - at: "forty three gigabytes usable"
+        do: [{ show: { type: label, id: u8, x: 12.4, y: 1.35, text: "48 GB card: about 43 GB usable" } }]
+      - at: "Four-bit weights take ten"
+        do:
+          - { hide: u8 }
+          - { show: { type: label, id: k8, x: 12.4, y: 1.35, text: "43 - 10 = 33 GB for the cache" } }
+      - at: "halves each request's share"
+        do:
+          - { hide: k8 }
+          - { show: { type: label, id: h8, x: 12.4, y: 1.35, text: "about 0.49 GB per request", tone: brass } }
+      - at: "about sixty seven requests"
+        do:
+          - { hide: h8 }
+          - { show: { type: label, id: per8, x: 12.4, y: 1.35, text: "about 67 requests per card", tone: sea } }
+      - at: "Two cards"
+        do:
+          - { show: { type: chip, id: g1, x: 10.2, y: 2.6, text: "copy 1", sub: "L40S", tone: sea } }
+          - { show: { type: chip, id: g2, x: 12.4, y: 2.6, text: "copy 2", sub: "L40S", tone: sea } }
+      - at: "the peak of eighty"
+        do: [{ show: { type: label, id: cap8, x: 12.4, y: 3.9, text: "2 copies: about 134 at once", tone: sea } }]
+      - at: "a third keeps it running"
+        do:
+          - { show: { type: chip, id: g3, x: 14.6, y: 2.6, text: "spare", sub: "L40S", tone: dim } }
+      - at: "Then check speed"
+        do: [{ show: { type: card, id: dec8, x: 4.6, y: 6.1, text: "decode: one token per step", sub: "reads every weight, every step", icon: layers, w: 7 } }]
+      - at: "memory bandwidth"
+        do:
+          - { tone: { id: dec8, tone: sea } }
+          - { show: { type: label, id: bw8, x: 4.6, y: 7.2, text: "memory bandwidth sets tokens per second", tone: brass } }
+      - at: "one point eight seconds"
+        do:
+          - { show: { type: scale, id: ttft, x: 12, y: 6.0, w: 6, min: 0, max: 3, band: [0, 1.8], label: "first token, p95: 1.8 s" } }
+          - { show: { type: label, id: lt8, x: 12, y: 7.1, text: "target 3 s · an illustration", tone: dim } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: GPU memory holds the weights, the KV cache and some working space. Two: size the cache for the peak, because it decides how many users fit. Three: quantization stores weights, and often the cache, in eight or four bits. Four: check quality on each slice before you ship. And five: if one copy fits on a GPU, run copies plus a spare, not a split. Now try it yourself: check whether an eight B model fits a twenty-four gigabyte card for twenty users at four thousand tokens."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "GPU memory holds weights, KV cache and working space" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Size the cache for the peak: it decides who fits" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Quantization stores weights and cache in 8 or 4 bits" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Check quality per slice before you ship" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "If a copy fits one GPU, run copies plus a spare" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: 8B model, 20 users, 4,000 tokens, one 24 GB card", tone: sea, w: 12.4, icon: sparkle } }]
