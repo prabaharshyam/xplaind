@@ -1,0 +1,313 @@
+id: queues-async-work
+title: "Reply now, work later: message queues and background jobs"
+summary: "Slow work such as LLM calls does not belong inside a request. Follow an AI study-notes app as it moves to a queue and workers, and learn acks and visibility timeouts, idempotent workers with an atomic claim, backoff with jitter, dead-letter queues, sizing for rate limits, and when Kafka fits better."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I3/queues-async-work.mdx. The study-notes numbers (40 to 90 s calls, a 5-minute timeout,
+# 150 requests a minute, 3,000 jobs drained in about 20 minutes) are the lesson's illustration, not measurements.
+# SQS default visibility timeout (30 s) and Anthropic Message Batches pricing (50%, as of December 2026) are from the lesson.
+scenes:
+  - chapter: "The frozen upload"
+    voice: "Open like telling a short story with a problem in it: easy and curious. A small sigh on 'has already timed out'. Land 'a message queue' with weight."
+    say: "Picture this. A student uploads a chapter PDF and asks for AI study notes. The app calls the model right inside the upload. Each call takes forty to ninety seconds, so the phone times out, and at exam time the rate limit makes uploads fail. The fix is a core idea in system design: a message queue."
+    beats:
+      - at: "Picture this"
+        do: [{ show: { type: title, id: hook, x: 8, y: 1.35, text: "the upload that froze", size: 56 } }]
+      - at: "A student uploads"
+        do:
+          - { show: { type: ui, id: chat1, x: 4.8, y: 3.4, kind: chat, title: "Study notes", w: 7.4, rows: [{ text: "Chapter 7.pdf: make me study notes", meta: "you" }] } }
+      - at: "asks for AI study notes"
+        do: [{ show: { type: lottie, id: reader1, x: 2.2, y: 6.0, name: reader, size: 2.6 } }]
+      - at: "calls the model"
+        do: [{ show: { type: node, id: llm1, x: 12.2, y: 5.0, text: "LLM call", icon: model, tone: sea } }]
+      - at: "right inside the upload"
+        do:
+          - { show: { type: node, id: req1, x: 12.2, y: 2.9, text: "upload request", icon: code } }
+          - { show: { type: arrow, id: a_req1, from: req1, to: llm1, label: "waits" } }
+      - at: "forty to ninety seconds"
+        do: [{ show: { type: label, id: secs1, x: 12.2, y: 6.2, text: "40 to 90 s per call", tone: brass } }]
+      - at: "the phone times out"
+        do:
+          - { show: { type: chip, id: tout1, x: 6.6, y: 6.2, text: "request timed out", tone: red } }
+          - { tone: { id: req1, tone: red } }
+      - at: "the rate limit"
+        do:
+          - { tone: { id: llm1, tone: red } }
+          - { show: { type: label, id: rate1, x: 12.2, y: 6.95, text: "exam season: rate limited", tone: red } }
+      - at: "The fix is"
+        do: [{ show: { type: statement, id: st1, text: "Reply now. Work *later*." } }]
+
+  - chapter: "Producer, queue, workers"
+    voice: "Clear and steady, like drawing on a whiteboard. A little lift on 'within a second'. Slow down on 'backpressure'."
+    say: "Here's the redesign. The upload endpoint saves a job row marked queued, publishes a message, and replies within a second: your notes are being prepared. That endpoint is the producer. Workers, the consumers, call the model at their own pace. A spike only makes the queue longer. This is called backpressure: the model only ever sees a steady stream."
+    beats:
+      - at: "Here's the redesign"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: api2, x: 2.8, y: 2.4, text: "upload API", icon: code } }
+      - at: "saves a job row"
+        do:
+          - { show: { type: card, id: job2, x: 2.8, y: 4.6, text: "notes_job 42", sub: "status: queued", icon: database, w: 4.2 } }
+          - { show: { type: arrow, id: a_job2, from: api2, to: job2, label: "save" } }
+      - at: "publishes a message"
+        do:
+          - { show: { type: node, id: q2, x: 8, y: 2.4, text: "queue", icon: layers, tone: brass } }
+          - { show: { type: arrow, id: a_pub2, from: api2, to: q2, label: "publish" } }
+      - at: "replies within a second"
+        do: [{ show: { type: ui, id: chat2, x: 8.4, y: 5.9, kind: chat, title: "Study notes", w: 6.6, rows: [{ text: "Your notes are being prepared", meta: "under 1 s" }] } }]
+      - at: "the producer"
+        do:
+          - { tone: { id: api2, tone: sea } }
+          - { show: { type: label, id: prod2, x: 2.8, y: 1.3, text: "producer", tone: sea } }
+      - at: "Workers, the consumers"
+        do:
+          - { show: { type: chip, id: wk2a, x: 13.4, y: 1.6, text: "worker 1" } }
+          - { show: { type: chip, id: wk2b, x: 13.4, y: 2.6, text: "worker 2" } }
+          - { show: { type: chip, id: wk2c, x: 13.4, y: 3.6, text: "worker 3" } }
+          - { show: { type: arrow, id: a_w2a, from: q2, to: wk2a } }
+          - { show: { type: arrow, id: a_w2b, from: q2, to: wk2b } }
+          - { show: { type: arrow, id: a_w2c, from: q2, to: wk2c } }
+      - at: "call the model"
+        do: [{ show: { type: label, id: cons2, x: 13.4, y: 4.6, text: "consumers", tone: sea } }]
+      - at: "A spike"
+        do:
+          - { hide: chat2 }
+          - { tone: { id: q2, tone: red } }
+          - { show: { type: label, id: spike2, x: 8, y: 3.6, text: "spike: queue grows", tone: brass } }
+      - at: "called backpressure"
+        do: [{ show: { type: title, id: bp2, x: 9.2, y: 6.4, text: "backpressure", tone: sea, size: 60 } }]
+      - at: "a steady stream"
+        do:
+          - { tone: { id: q2, tone: brass } }
+          - { show: { type: label, id: steady2, x: 13.4, y: 5.4, text: "steady pace", tone: sea } }
+
+  - chapter: "Acks and the timeout"
+    voice: "Precise and calm, like explaining a rule of the road. A small pause before 'So you get'."
+    say: "A queue doesn't delete a message when a worker takes it. It hides it for a while. The worker sends an ack when the work is safely done, and only then is it deleted. If no ack arrives in time, the queue assumes the worker died and delivers it again. In Amazon SQS, this visibility timeout defaults to thirty seconds. That's at-least-once delivery: nothing is lost, but some messages arrive twice."
+    beats:
+      - at: "A queue doesn't"
+        do:
+          - { pan: right }
+          - { show: { type: node, id: q3, x: 2.6, y: 2.6, text: "queue", icon: layers, tone: brass } }
+          - { show: { type: node, id: wk3, x: 13.4, y: 2.6, text: "worker", icon: code } }
+      - at: "a worker takes it"
+        do:
+          - { show: { type: card, id: msg3, x: 8, y: 2.6, text: "job 42", icon: mail, w: 3.2 } }
+          - { show: { type: arrow, id: a_take3, from: msg3, to: wk3, label: "take" } }
+      - at: "hides it"
+        do:
+          - { tone: { id: msg3, tone: dim } }
+          - { show: { type: label, id: hid3, x: 8, y: 1.45, text: "hidden, not deleted", tone: dim } }
+      - at: "sends an ack"
+        do: [{ show: { type: chip, id: ack3, x: 13.4, y: 4.2, text: "ack", tone: sea } }]
+      - at: "only then"
+        do: [{ strike: msg3 }]
+      - at: "If no ack arrives"
+        do:
+          - { hide: ack3 }
+          - { show: { type: chip, id: noack3, x: 13.4, y: 4.2, text: "no ack in time", tone: red } }
+      - at: "the worker died"
+        do: [{ tone: { id: wk3, tone: red } }]
+      - at: "delivers it again"
+        do:
+          - { show: { type: card, id: msg3b, x: 8, y: 5.0, text: "job 42, again", icon: mail, tone: brass, w: 4 } }
+          - { show: { type: arrow, id: a_again3, from: q3, to: msg3b, label: "redeliver", tone: brass } }
+      - at: "In Amazon SQS"
+        do: [{ show: { type: label, id: sqs3, x: 8, y: 6.5, text: "SQS default visibility timeout: 30 s", tone: brass } }]
+      - at: "at-least-once delivery"
+        do: [{ show: { type: statement, id: st3, text: "Some messages arrive *twice*." } }]
+
+  - chapter: "Slow calls, double bills"
+    voice: "A friendly warning: lean in on 'you pay twice'. Then practical and reassuring for the fix."
+    say: "Two things cause duplicates. A worker can crash after the work but before its ack. Or, the classic with LLM calls, the job outlasts the timeout. A ninety second call on a thirty second timeout goes to a second worker mid-call, and you pay twice. So set the timeout above your slowest normal job, say five minutes, and extend it every minute while the worker runs."
+    beats:
+      - at: "Two things cause"
+        do:
+          - { pan: down }
+          - { show: { type: icon, id: warn4, x: 8, y: 1.5, name: warning, tone: brass, size: 0.9 } }
+      - at: "crash after the work"
+        do: [{ show: { type: chip, id: c4a, x: 4.2, y: 2.8, text: "crash before the ack", tone: brass } }]
+      - at: "outlasts the timeout"
+        do: [{ show: { type: chip, id: c4b, x: 11.8, y: 2.8, text: "job outlasts the timeout", tone: brass } }]
+      - at: "A ninety second call"
+        do: [{ show: { type: bar, id: call4, x: 8, y: 4.1, w: 9, label: "LLM call (example)", value: 0.3, format: count, max: 300, unit: "s", tone: brass } }]
+      - at: "thirty second timeout"
+        do: [{ show: { type: bar, id: vis4, x: 8, y: 5.1, w: 9, label: "visibility timeout", value: 0.1, format: count, max: 300, unit: "s", tone: red } }]
+      - at: "a second worker"
+        do: [{ show: { type: label, id: dup4, x: 8, y: 6.2, text: "a second worker starts the same job", tone: red } }]
+      - at: "you pay twice"
+        do: [{ tone: { id: c4b, tone: red } }]
+      - at: "above your slowest normal job"
+        do:
+          - { hide: dup4 }
+          - { move: { id: vis4, value: 1 } }
+          - { tone: { id: vis4, tone: sea } }
+      - at: "say five minutes"
+        do: [{ show: { type: label, id: p99_4, x: 8, y: 6.2, text: "above your p99 job: 5 minutes", tone: sea } }]
+      - at: "extend it every minute"
+        do:
+          - { show: { type: label, id: hb4, x: 8, y: 6.95, text: "heartbeat: extend every minute", tone: sea } }
+          - { tone: { id: c4b, tone: sea } }
+
+  - chapter: "Claim it, don't check it"
+    voice: "Explaining a clever trick, with a small reveal on 'one database statement'. Crisp on 'One row' and 'Zero rows'."
+    say: "So also make the worker idempotent: running a job twice has the same effect as once. Checking first isn't enough: two workers can both check, both see nothing, and both pay. Instead, claim the job in one database statement. One row changed means it's yours. Zero rows means another worker has it or it's done, so ack it and move on."
+    beats:
+      - at: "So also make"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: idem5, x: 8, y: 1.35, text: "idempotent", size: 56 } }
+      - at: "the same effect as once"
+        do: [{ show: { type: label, id: once5, x: 8, y: 2.3, text: "twice = once", tone: sea } }]
+      - at: "Checking first"
+        do: [{ show: { type: card, id: naive5, x: 4.2, y: 3.7, text: "if no notes yet: call the model", tone: brass, w: 6.4 } }]
+      - at: "Two workers"
+        do:
+          - { show: { type: chip, id: wa5, x: 2.6, y: 5.2, text: "worker A" } }
+          - { show: { type: chip, id: wb5, x: 5.8, y: 5.2, text: "worker B" } }
+      - at: "both pay"
+        do:
+          - { tone: { id: wa5, tone: red } }
+          - { tone: { id: wb5, tone: red } }
+          - { show: { type: label, id: race5, x: 4.2, y: 6.3, text: "check-then-act race: 2 paid calls", tone: red } }
+      - at: "claim the job"
+        do:
+          - { hide: wa5 }
+          - { hide: wb5 }
+          - { hide: race5 }
+          - { become: { id: naive5, into: { type: card, id: claim5, x: 4.2, y: 3.7, text: "claim it in one statement", tone: sea, w: 6.4, icon: database } } }
+      - at: "one database statement"
+        do: [{ show: { type: code, id: sql5, x: 11.6, y: 4.2, code: "UPDATE notes_job\nSET status = 'running'\nWHERE id = 42\n  AND status = 'queued';", output: "1 row changed: this worker owns it" } }]
+      - at: "One row changed"
+        do: [{ show: { type: chip, id: one5, x: 4.2, y: 5.4, text: "1 row: yours", tone: sea } }]
+      - at: "Zero rows"
+        do: [{ show: { type: chip, id: zero5, x: 4.2, y: 6.5, text: "0 rows: ack and skip", tone: brass } }]
+
+  - chapter: "Retry, back off, dead-letter"
+    voice: "Steady, with a light rhythm on the counting: 'one second, then two, four, eight'. Firm on 'never blocks the rest'."
+    say: "Many failures are temporary, like a rate limit. Retry them with exponential backoff: about one second, then two, four, eight, up to a cap. Add jitter, a random wait up to that value, so failed workers don't retry in lockstep. Errors that will never succeed, like a scanned PDF with no text, go to a dead-letter queue, so one bad message never blocks the rest, and someone gets an alert."
+    beats:
+      - at: "Many failures"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: bot6, x: 2.4, y: 4.4, name: robot, size: 3 } }
+      - at: "exponential backoff"
+        do: [{ show: { type: title, id: eb6, x: 9.6, y: 1.4, text: "exponential backoff", size: 52 } }]
+      - at: "about one second"
+        do: [{ show: { type: bar, id: b6a, x: 9.6, y: 2.5, w: 9, label: "retry 1", value: 0.125, format: count, max: 8, unit: "s" } }]
+      - at: "then two"
+        do: [{ show: { type: bar, id: b6b, x: 9.6, y: 3.35, w: 9, label: "retry 2", value: 0.25, format: count, max: 8, unit: "s" } }]
+      - at: "four, eight"
+        do:
+          - { show: { type: bar, id: b6c, x: 9.6, y: 4.2, w: 9, label: "retry 3", value: 0.5, format: count, max: 8, unit: "s" } }
+          - { show: { type: bar, id: b6d, x: 9.6, y: 5.05, w: 9, label: "retry 4", value: 1, format: count, max: 8, unit: "s", tone: brass } }
+      - at: "Add jitter"
+        do: [{ show: { type: label, id: jit6, x: 9.6, y: 6.0, text: "jitter: random wait from 0 to the backoff", tone: sea } }]
+      - at: "in lockstep"
+        do: [{ show: { type: label, id: herd6, x: 9.6, y: 6.75, text: "no retry stampede at one instant", tone: dim } }]
+      - at: "Errors that will never succeed"
+        do:
+          - { hide: eb6 }
+          - { hide: b6a }
+          - { hide: b6b }
+          - { hide: b6c }
+          - { hide: b6d }
+          - { hide: jit6 }
+          - { hide: herd6 }
+          - { show: { type: card, id: pdf6, x: 6.6, y: 2.4, text: "scanned PDF, no text", sub: "permanent error", icon: doc, tone: brass, w: 4.6 } }
+      - at: "a dead-letter queue"
+        do:
+          - { show: { type: node, id: dlq6, x: 12.9, y: 2.4, text: "dead-letter queue", icon: layers, tone: red } }
+          - { show: { type: arrow, id: a_dlq6, from: pdf6, to: dlq6, label: "no retries" } }
+      - at: "never blocks the rest"
+        do: [{ show: { type: label, id: rest6, x: 10, y: 3.9, text: "the other jobs keep flowing", tone: sea } }]
+      - at: "someone gets an alert"
+        do: [{ show: { type: ui, id: inbox6, x: 10, y: 5.8, kind: inbox, title: "Alerts", w: 8, rows: [{ text: "DLQ depth above zero: 1 message", meta: "now", tone: red }, { text: "Oldest message age: normal", meta: "ok" }] } }]
+
+  - chapter: "Sizing for an LLM"
+    voice: "Practical and upbeat, like a live demo. Slow down on 'speed, not spending', and give the date a clear, careful read."
+    say: "LLM calls are the classic queued job, so size workers from the rate limit. For example, at a hundred and fifty requests a minute and sixty seconds a call, about a hundred and fifty calls can run at once. An exam rush of about three thousand jobs drained in about twenty minutes. But concurrency limits speed, not spending. For work nobody waits for, Anthropic's batch API costs half the standard price, as of December 2026."
+    beats:
+      - at: "LLM calls are"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: an7, x: 2.4, y: 5.0, name: analyst, size: 3 } }
+      - at: "size workers"
+        do: [{ show: { type: card, id: f7, x: 9.4, y: 1.7, text: "calls in flight = calls per second x seconds per call", w: 10.4 } }]
+      - at: "a hundred and fifty requests"
+        do: [{ show: { type: chip, id: r7a, x: 6.4, y: 3.1, text: "150 a min = 2.5/s", sub: "example" } }]
+      - at: "sixty seconds a call"
+        do: [{ show: { type: chip, id: r7b, x: 9.9, y: 3.1, text: "60 s a call" } }]
+      - at: "calls can run at once"
+        do: [{ show: { type: chip, id: r7c, x: 13.2, y: 3.1, text: "about 150", tone: sea } }]
+      - at: "about three thousand jobs"
+        do: [{ show: { type: bar, id: q7, x: 9.4, y: 4.6, w: 9, label: "queue in the exam rush (illustration)", value: 1, format: count, max: 3000, unit: "jobs", tone: brass } }]
+      - at: "drained in about twenty minutes"
+        do:
+          - { move: { id: q7, value: 0 } }
+          - { show: { type: label, id: dr7, x: 9.4, y: 5.6, text: "drained in about 20 min, no timeouts", tone: sea } }
+      - at: "speed, not spending"
+        do:
+          - { hide: dr7 }
+          - { show: { type: label, id: sp7, x: 9.4, y: 5.6, text: "concurrency caps speed, not the bill", tone: brass } }
+      - at: "batch API"
+        do: [{ show: { type: card, id: batch7, x: 9.4, y: 6.75, text: "Batch API: 50% of standard price", sub: "Anthropic, as of December 2026", icon: card, tone: sea, w: 8 } }]
+
+  - chapter: "Queue or stream?"
+    voice: "Thoughtful, like giving advice to a colleague. A small pause before 'And if the work'."
+    say: "Queue or stream? A task queue like SQS hands each job to one worker and deletes it when done. An event stream like Kafka keeps an ordered log, so analytics, notifications and a fraud check each read every event, and can replay old ones. And if the work takes well under a second, and failure can be shown to the user, do it in the request."
+    beats:
+      - at: "Queue or stream"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: team8, x: 13.6, y: 6.0, name: data-team, size: 2.8 } }
+      - at: "A task queue"
+        do: [{ show: { type: node, id: tq8, x: 3.2, y: 2.2, text: "task queue", icon: layers } }]
+      - at: "to one worker"
+        do:
+          - { show: { type: chip, id: one8, x: 3.2, y: 3.7, text: "one worker per job" } }
+          - { show: { type: arrow, id: a_one8, from: tq8, to: one8 } }
+      - at: "deletes it when done"
+        do: [{ show: { type: chip, id: del8, x: 3.2, y: 4.8, text: "deleted when done", tone: dim } }]
+      - at: "An event stream like Kafka"
+        do: [{ show: { type: node, id: ks8, x: 10.2, y: 2.2, text: "Kafka: ordered log", icon: layers, tone: sea } }]
+      - at: "analytics, notifications"
+        do:
+          - { show: { type: chip, id: g8a, x: 7.4, y: 3.8, text: "analytics" } }
+          - { show: { type: chip, id: g8b, x: 10.2, y: 3.8, text: "notifications" } }
+          - { show: { type: arrow, id: a_g8a, from: ks8, to: g8a } }
+          - { show: { type: arrow, id: a_g8b, from: ks8, to: g8b } }
+      - at: "a fraud check"
+        do:
+          - { show: { type: chip, id: g8c, x: 13.1, y: 3.8, text: "fraud check" } }
+          - { show: { type: arrow, id: a_g8c, from: ks8, to: g8c } }
+      - at: "replay old ones"
+        do: [{ show: { type: label, id: rp8, x: 10.2, y: 4.85, text: "each group reads and can replay", tone: sea } }]
+      - at: "well under a second"
+        do: [{ show: { type: card, id: none8, x: 6.0, y: 6.4, text: "under a second? do it in the request", sub: "no queue needed", icon: check, w: 8 } }]
+      - at: "do it in the request"
+        do: [{ tone: { id: none8, tone: sea } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: reply fast, and let workers do slow work from a queue. Two: delivery is at least once, so set the timeout above your slowest job. Three: claim jobs atomically so workers are idempotent. Four: back off with jitter, then dead-letter what keeps failing. And five: use a stream when many services need one event. Now try it yourself: write a worker that retries, dead-letters and skips duplicates."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Reply fast; workers do the slow work from a queue" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "At-least-once: timeout above your slowest job" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "Idempotent workers claim jobs atomically" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "Backoff with jitter, then a dead-letter queue" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Many readers of one event? Use a stream" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: a worker that retries, dead-letters, skips repeats", tone: sea, w: 12.4, icon: sparkle } }]
