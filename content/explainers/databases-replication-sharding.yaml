@@ -1,0 +1,257 @@
+id: databases-replication-sharding
+title: "Index first, shard last: how databases scale with replicas and shards"
+summary: "A slow page does not mean you need more servers. Follow a ticket site as its bookings table grows: indexes, pooling and partitions first, then read replicas and their lag, safe failover for money, and finally sharding with a good key and room to grow."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I3/databases-replication-sharding.mdx and its worked example (a ticket site, 300 million
+# bookings rows, 50 app servers x 40 connections, 256 logical shards on 4 servers). The lesson marks the example's
+# timings and percentages as illustrative, so the screen labels them "example". 75% and 29% keys moved are the
+# lesson's own hash % N vs consistent-hashing run.
+scenes:
+  - chapter: "The slow page"
+    voice: "Open like telling a friend about a familiar problem: curious, a little playful. Pause briefly after 'Hold on.'"
+    say: "Picture a ticket site on sale day. Its bookings table has grown to three hundred million rows, and the My bookings page takes seconds to load. The tempting fix is to split the database across servers now. Hold on. There's an order, each step cheaper than the next: fix queries and indexes first, then add replicas, and shard only when one server truly can't keep up."
+    beats:
+      - at: "Picture a ticket"
+        do: [{ show: { type: title, id: sale, x: 8, y: 1.35, text: "sale day", size: 56 } }]
+      - at: "three hundred million rows"
+        do: [{ show: { type: card, id: tbl, x: 12.2, y: 3.0, text: "bookings table", sub: "300 million rows", icon: database, w: 5 } }]
+      - at: "My bookings page"
+        do:
+          - { show: { type: ui, id: page, x: 4.9, y: 3.6, kind: search, title: "My bookings", query: "user 42: latest bookings", w: 7.2, rows: [{ text: "Loading your bookings...", meta: "slow", tone: brass }] } }
+          - { show: { type: lottie, id: fan, x: 2.4, y: 6.2, name: confused, size: 2.6 } }
+      - at: "takes seconds to load"
+        do: [{ show: { type: label, id: slow, x: 12.2, y: 4.5, text: "page load: seconds", tone: red } }]
+      - at: "split the database"
+        do: [{ show: { type: card, id: shardnow, x: 12.2, y: 5.9, text: "shard it right now?", tone: brass, w: 5 } }]
+      - at: "Hold on"
+        do: [{ strike: shardnow }, { tone: { id: shardnow, tone: dim } }]
+      - at: "fix queries and indexes first"
+        do: [{ show: { type: statement, id: st1, text: "Index first. Shard *last*." } }]
+
+  - chapter: "Indexes"
+    voice: "Clear and steady, like drawing on a whiteboard. A light, knowing tone on the phone book comparison."
+    say: "Start with the query behind that page: one user's latest twenty bookings. The query plan shows a full scan that reads every row. A composite index on user ID, then created at, keeps entries sorted, so it jumps to that user, reads twenty entries and stops. Column order matters, like a phone book sorted by surname, useless for first names alone. Every index costs storage and slows writes, so index only the queries you run."
+    beats:
+      - at: "Start with the query"
+        do:
+          - { pan: right }
+          - { show: { type: code, id: q, x: 4.4, y: 3.4, code: "EXPLAIN\nSELECT * FROM bookings\nWHERE user_id = 42\nORDER BY created_at DESC\nLIMIT 20;", output: "Seq Scan on bookings" } }
+      - at: "reads every row"
+        do: [{ show: { type: bar, id: full, x: 11.8, y: 1.9, w: 6.6, label: "no index: reads", value: 1, format: count, max: 300000000, unit: "rows", tone: red } }]
+      - at: "A composite index"
+        do: [{ show: { type: chip, id: idx, x: 11.8, y: 3.2, text: "index (user_id, created_at)", tone: sea } }]
+      - at: "reads twenty entries"
+        do: [{ show: { type: bar, id: withix, x: 11.8, y: 4.4, w: 6.6, label: "with index: reads", value: 0.0000000667, format: count, max: 300000000, unit: "rows", tone: sea } }]
+      - at: "Column order matters"
+        do:
+          - { show: { type: label, id: phone, x: 11.8, y: 5.6, text: "phone book: surname, then first name" } }
+          - { show: { type: lottie, id: rdr, x: 4.4, y: 6.3, name: reader, size: 2.2 } }
+      - at: "costs storage"
+        do: [{ show: { type: card, id: cost, x: 11.8, y: 6.7, text: "every index costs", sub: "storage, slower writes", tone: brass, w: 5.4 } }]
+
+  - chapter: "Cheap fixes first"
+    voice: "Practical and brisk, like a senior engineer's checklist. A small lift on 'one fast step'."
+    say: "Two more cheap fixes come before new servers. In PostgreSQL, each connection is its own process, so fifty app servers with forty connections each means two thousand processes. A pooler such as PgBouncer lets them share a small pool. Then partition the table by month, inside the same server. Queries skip months that can't match, and old data leaves in one fast step. But partitioning adds no capacity: the CPU, memory and disk stay the same."
+    beats:
+      - at: "Two more cheap fixes"
+        do:
+          - { pan: right }
+          - { show: { type: lottie, id: dev, x: 2.4, y: 6.0, name: developer, size: 2.6 } }
+          - { show: { type: node, id: apps, x: 2.9, y: 2.4, text: "50 app servers", icon: code } }
+      - at: "its own process"
+        do:
+          - { show: { type: node, id: pg, x: 13.2, y: 2.4, text: "PostgreSQL", icon: database } }
+          - { show: { type: arrow, id: many, from: apps, to: pg, label: "40 connections each", tone: brass } }
+      - at: "two thousand processes"
+        do: [{ show: { type: label, id: procs, x: 7.9, y: 3.7, text: "50 x 40 = 2,000 processes", tone: red } }]
+      - at: "PgBouncer"
+        do:
+          - { hide: [many, procs] }
+          - { show: { type: node, id: pool, x: 7.9, y: 2.4, text: "PgBouncer", tone: sea } }
+          - { show: { type: arrow, id: a_in, from: apps, to: pool, label: "2,000" } }
+          - { show: { type: arrow, id: a_out, from: pool, to: pg, label: "small pool", tone: sea } }
+      - at: "partition the table by month"
+        do:
+          - { show: { type: label, id: parts, x: 10, y: 4.6, text: "bookings: one partition per month", tone: dim } }
+          - { show: { type: chip, id: m1, x: 6.0, y: 5.5, text: "Jan" } }
+          - { show: { type: chip, id: m2, x: 7.6, y: 5.5, text: "Feb" } }
+          - { show: { type: chip, id: m3, x: 9.2, y: 5.5, text: "Mar" } }
+          - { show: { type: chip, id: m4, x: 10.8, y: 5.5, text: "Apr" } }
+          - { show: { type: chip, id: m5, x: 12.4, y: 5.5, text: "May" } }
+          - { show: { type: chip, id: m6, x: 14.0, y: 5.5, text: "Jun" } }
+      - at: "skip months that can't match"
+        do:
+          - { tone: { id: m1, tone: dim } }
+          - { tone: { id: m2, tone: dim } }
+          - { tone: { id: m3, tone: dim } }
+          - { tone: { id: m4, tone: dim } }
+          - { tone: { id: m5, tone: sea } }
+          - { tone: { id: m6, tone: sea } }
+      - at: "one fast step"
+        do: [{ strike: m1 }, { tone: { id: m1, tone: red } }]
+      - at: "adds no capacity"
+        do: [{ show: { type: label, id: cap, x: 10, y: 6.7, text: "same server: same CPU, memory, disk", tone: brass } }]
+
+  - chapter: "Replicas"
+    voice: "Calm and clear, like showing a map. Even pace through 'Writes go to the primary.'"
+    say: "Now the reads. On a ticket site, browsing events and viewing bookings are most of the traffic. Replication copies every change from a primary database to one or more replicas. Writes go to the primary. Reads spread across the replicas, and if the primary fails, a replica can take over."
+    beats:
+      - at: "Now the reads"
+        do:
+          - { pan: down }
+          - { show: { type: node, id: app4, x: 2.6, y: 3.6, text: "app servers", icon: code } }
+      - at: "most of the traffic"
+        do: [{ show: { type: bar, id: rshare, x: 3.6, y: 6.6, w: 5.6, label: "reads, for example", value: 0.9, format: percent, tone: sea } }]
+      - at: "a primary database"
+        do: [{ show: { type: node, id: prim, x: 11.6, y: 2.0, text: "primary", icon: database, tone: sea } }]
+      - at: "one or more replicas"
+        do:
+          - { show: { type: node, id: rep1, x: 9.4, y: 5.4, text: "replica 1", icon: database } }
+          - { show: { type: node, id: rep2, x: 13.8, y: 5.4, text: "replica 2", icon: database } }
+          - { show: { type: arrow, id: c1, from: prim, to: rep1, dashed: true } }
+          - { show: { type: arrow, id: c2, from: prim, to: rep2, label: "copies, may lag", dashed: true } }
+      - at: "Writes go to the primary"
+        do: [{ show: { type: arrow, id: wr, from: app4, to: prim, label: "writes", tone: brass } }]
+      - at: "Reads spread"
+        do: [{ show: { type: arrow, id: rd, from: app4, to: rep1, label: "reads", tone: sea } }]
+      - at: "a replica can take over"
+        do:
+          - { tone: { id: rep2, tone: sea } }
+          - { show: { type: label, id: stby, x: 13.8, y: 6.9, text: "ready to take over", tone: sea } }
+
+  - chapter: "Replication lag"
+    voice: "Tell it like a small, relatable mishap, then confident on 'read your own writes'."
+    say: "But most replicas are asynchronous, so they can be milliseconds or seconds behind. During a sale, a fan books a ticket, opens My bookings, and it isn't there. Support fills up with worried messages. The fix is called read your own writes: for thirty seconds after someone books, read their bookings from the primary, not a replica."
+    beats:
+      - at: "But most replicas"
+        do:
+          - { pan: left }
+          - { show: { type: title, id: lag, x: 11.6, y: 1.4, text: "replication lag", size: 52 } }
+          - { show: { type: lottie, id: cust, x: 2.4, y: 6.1, name: customer, size: 2.8 } }
+      - at: "seconds behind"
+        do: [{ show: { type: label, id: behind, x: 11.6, y: 2.5, text: "replica: about 2 s behind (example)", tone: brass } }]
+      - at: "a fan books a ticket"
+        do: [{ show: { type: chip, id: saved, x: 11.6, y: 3.6, text: "booking saved on primary", tone: sea } }]
+      - at: "it isn't there"
+        do: [{ show: { type: chip, id: missing, x: 11.6, y: 4.9, text: "My bookings read from replica", tone: red, sub: "missing" } }]
+      - at: "Support fills up"
+        do: [{ show: { type: ui, id: sup, x: 4.6, y: 3.0, kind: chat, title: "Support chat", w: 7.2, rows: [{ text: "I booked, but my ticket is not showing", meta: "you" }] } }]
+      - at: "read your own writes"
+        do: [{ become: { id: missing, into: { type: card, id: ryow, x: 11.6, y: 5.0, text: "read your own writes", sub: "30 s after a booking: use the primary", tone: sea, w: 6.6 } } }]
+      - at: "from the primary"
+        do: [{ show: { type: icon, id: ok5, x: 11.6, y: 6.6, name: check, tone: sea, size: 0.9 } }]
+
+  - chapter: "When the primary dies"
+    voice: "A friendly warning: lean in, slightly lower on 'can vanish'. Then firm and steady for the fix."
+    say: "Lag has a worse side. If the primary crashes, the promoted replica may be missing writes the primary had already confirmed. A booking the fan was told succeeded can vanish. For payments, use a synchronous standby, ideally in another zone, so a commit returns only after the standby has the change. Writes get a little slower, so name a second candidate standby, and test failover on purpose."
+    beats:
+      - at: "Lag has a worse side"
+        do:
+          - { pan: left }
+          - { show: { type: node, id: p6, x: 3.2, y: 2.4, text: "primary", icon: database } }
+          - { show: { type: node, id: r6, x: 3.2, y: 5.8, text: "async replica", icon: database } }
+          - { show: { type: arrow, id: lag6, from: p6, to: r6, label: "lagging", dashed: true } }
+      - at: "the primary crashes"
+        do:
+          - { tone: { id: p6, tone: red } }
+          - { show: { type: icon, id: warn6, x: 6.0, y: 2.4, name: warning, tone: red, size: 0.9 } }
+      - at: "the promoted replica"
+        do: [{ tone: { id: r6, tone: sea } }, { show: { type: label, id: promo, x: 6.3, y: 5.8, text: "promoted", tone: sea } }]
+      - at: "missing writes"
+        do: [{ show: { type: chip, id: lastw, x: 11.4, y: 1.9, text: "last confirmed booking", tone: brass } }]
+      - at: "can vanish"
+        do: [{ strike: lastw }, { tone: { id: lastw, tone: red } }]
+      - at: "use a synchronous standby"
+        do: [{ show: { type: card, id: async6, x: 11.4, y: 3.6, text: "asynchronous", sub: "fast, may lose the last writes", tone: brass, w: 6.4 } }]
+      - at: "a commit returns only after"
+        do: [{ become: { id: async6, into: { type: card, id: sync6, x: 11.4, y: 3.6, text: "synchronous standby", sub: "commit waits for its copy", tone: sea, w: 6.4 } } }]
+      - at: "a little slower"
+        do: [{ show: { type: label, id: rtt, x: 11.4, y: 4.9, text: "+ one network round trip per commit", tone: brass } }]
+      - at: "a second candidate standby"
+        do: [{ show: { type: chip, id: cand2, x: 11.4, y: 6.0, text: "second candidate standby", tone: sea } }]
+      - at: "test failover on purpose"
+        do: [{ show: { type: statement, id: st2, text: "Test failover *on purpose*." } }]
+
+  - chapter: "Sharding"
+    voice: "Build a little tension on the superstar's tour sale, then clear and even through the two keys."
+    say: "A year later, a superstar's tour sale pushes writes past what one primary can take. Now you shard: split the table across servers by a shard key. Key it by user ID and writes spread evenly, and each user's history stays on one shard. Key it by event ID, and the hit tour piles onto a single overloaded server, called a hot shard."
+    beats:
+      - at: "A year later"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: tour, x: 2.4, y: 5.9, name: launch, size: 2.8 } }
+          - { show: { type: card, id: onep, x: 4.6, y: 2.0, text: "one primary", sub: "writes past its limit", icon: database, tone: red, w: 5 } }
+      - at: "Now you shard"
+        do: [{ show: { type: label, id: share, x: 11.4, y: 1.6, text: "share of writes (illustration)", tone: dim } }]
+      - at: "by a shard key"
+        do:
+          - { show: { type: chip, id: key, x: 5.6, y: 3.9, text: "shard key: user_id", tone: sea } }
+          - { show: { type: bar, id: sa, x: 11.4, y: 2.6, w: 6, label: "shard A", value: 0, format: percent, tone: sea } }
+          - { show: { type: bar, id: sb, x: 11.4, y: 3.6, w: 6, label: "shard B", value: 0, format: percent, tone: sea } }
+          - { show: { type: bar, id: sc, x: 11.4, y: 4.6, w: 6, label: "shard C", value: 0, format: percent, tone: sea } }
+          - { show: { type: bar, id: sd, x: 11.4, y: 5.6, w: 6, label: "shard D", value: 0, format: percent, tone: sea } }
+      - at: "writes spread evenly"
+        do:
+          - { move: { id: sa, value: 0.26 } }
+          - { move: { id: sb, value: 0.24 } }
+          - { move: { id: sc, value: 0.25 } }
+          - { move: { id: sd, value: 0.25 } }
+      - at: "each user's history"
+        do: [{ show: { type: label, id: hist, x: 11.4, y: 6.7, text: "one user's bookings: one shard", tone: sea } }]
+      - at: "Key it by event ID"
+        do:
+          - { hide: hist }
+          - { become: { id: key, into: { type: chip, id: key2, x: 5.6, y: 3.9, text: "shard key: event_id", tone: brass } } }
+      - at: "piles onto"
+        do:
+          - { move: { id: sa, value: 0.85 } }
+          - { move: { id: sb, value: 0.05 } }
+          - { move: { id: sc, value: 0.05 } }
+          - { move: { id: sd, value: 0.05 } }
+          - { tone: { id: sa, tone: red } }
+      - at: "a hot shard"
+        do: [{ show: { type: label, id: hot, x: 11.4, y: 6.7, text: "hot shard: one tour, one server", tone: red } }]
+
+  - chapter: "Room to grow"
+    voice: "Confident and practical, with a small reveal on 'three quarters'."
+    say: "With hash of the key mod N, going from three shards to four moves about three quarters of all keys. Instead, start with many logical shards, say two hundred and fifty six on four servers, or use consistent hashing, which moves close to a fair share. Queries that need every shard, like all bookings for one event, belong on an analytics copy."
+    beats:
+      - at: "With hash of the key"
+        do:
+          - { pan: right }
+          - { show: { type: code, id: mv, x: 4.7, y: 3.6, code: "keys = [f\"user-{i}\" for i in range(10_000)]\nold = [\"A\", \"B\", \"C\"]\nnew = [\"A\", \"B\", \"C\", \"D\"]\nmoved = sum(modulo(k, old) != modulo(k, new)\n            for k in keys)", output: "hash % N:           75% of keys moved\nconsistent hashing: 29% of keys moved" } }
+      - at: "three shards to four"
+        do: [{ show: { type: bar, id: bmod, x: 12.2, y: 1.9, w: 6, label: "hash % N: keys moved", value: 0.75, format: percent, tone: red } }]
+      - at: "many logical shards"
+        do: [{ show: { type: chip, id: logical, x: 12.2, y: 5.0, text: "256 logical shards", sub: "on 4 servers", tone: sea } }]
+      - at: "consistent hashing"
+        do: [{ show: { type: bar, id: bring, x: 12.2, y: 2.9, w: 6, label: "consistent hashing", value: 0.29, format: percent, tone: sea } }]
+      - at: "a fair share"
+        do: [{ show: { type: bar, id: bfair, x: 12.2, y: 3.9, w: 6, label: "fair share, 1 of 4", value: 0.25, format: percent, tone: dim } }]
+      - at: "Queries that need every shard"
+        do: [{ show: { type: card, id: everyq, x: 12.2, y: 6.6, text: "all bookings for one event", sub: "served from an analytics copy", icon: chart, w: 6.4 } }]
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap what you learnt. One: indexes, pooling and partitions come first, each cheaper than the next. Two: replicas spread reads, but lag means reading your own writes from the primary. Three: for money, use a synchronous standby and test failover. Four: pick a shard key with many evenly used values that keeps common queries on one shard. And five: plan growth with logical shards or consistent hashing. Now try it yourself: time a query before and after adding an index."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "Indexes, pooling, partitions first: each step is cheaper" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Replicas spread reads; read your own writes from the primary" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "For money: a synchronous standby, and test failover" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "A shard key with many even values keeps queries on one shard" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "Plan growth: logical shards or consistent hashing" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: time a query before and after an index", tone: sea, w: 12.4, icon: sparkle } }]
