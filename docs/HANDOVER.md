@@ -351,6 +351,8 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 ## 11. Gotchas and lessons learned
 
+- **Test figures on a production build, not only `next dev` (2026-12-12, FG-1).** In dev, pages hydrate slowly, so axe scans saw each figure at its server-rendered last step. On `next start` (what CI runs) the figure hydrated fast and faded back to step 1 while the scan ran, and axe flagged the half-faded text, failing lesson tests all over the suite. Figures now change without transitions until first on screen (`data-still`). Also measure the whole figure, not just its panels: a 7-step figure's control row was 46 px wider than a 360 px phone. And `pkill -f "next start"` leaves the `next-server` process holding port 3000; kill `next-server` too before starting a fresh build.
+
 - **The content sync must not tidy blank lines (2026-12-12, FG-3).** A first version of scripts/figure-translations.ts collapsed runs of blank lines in the whole file, which also changed Python code blocks in 8 translations (two blank lines between functions). Scripts that edit content should only touch the block they own; check `git diff --numstat` shows no deletions.
 
 - **`next dev` keeps lesson content in memory (2026-12-12, FG-2).** After editing an .mdx file under content/, the page kept showing the old text until the dev server was restarted. Restart it before judging a content change in a screenshot.
@@ -619,7 +621,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 - **9 Dec (VID-1):** explainer video pilot: five 3 to 3.5 minute videos narrated by OpenAI's Marin voice and animated with Remotion from scripts in content/explainers. The owner rejected the slide look the same day; redone as one continuous stage with word-cued animation, embeddings re-rendered for approval. Then: white minimal look, constant motion, no blank screens; then music and sound effects, a summary page, global examples, and platform and YouTube cuts.
 - **9 Dec (RS-1 to RS-3):** calmer look: neutral ground, quieter headings, app-like lesson page; the owner kept the stickers, the hand note and the highlighter.
 - **12 Dec (DOC-4):** strategy docs saved in `docs/strategy/`: the owner's 70:30 audience split (career switchers to freshers), a product summary for marketing and the nine-competitor teardown with 12 ranked upgrades. Docs only.
-- **12 Dec (FG-3):** a figure in every roadmap lesson (200 more, written in ten parallel batches), copied into the 800 translation files; no code change, so no preview build.
+- **12 Dec (FG-3):** a figure in every roadmap lesson (200 more, written in ten parallel batches), copied into the 800 translation files. CI then showed two player bugs (fade on load failing axe, step dots too wide at 360 px), fixed in one code push (one preview build); the remaining 3 e2e failures are the same as on main (home, VI-11, VI-13).
 - **12 Dec (FG-1, FG-2):** animated lesson figures after the owner pointed at log2base2.com/ai-visualized: a ```figure block played step by step, piloted in six lessons; plan approved the same day (English figure on translated pages, six-lesson pilot, auto-play).
 - **11 Dec (CO-3):** Vercel previews skip content, video, docs and scripts-only pushes; the owner to set deployment retention.
 - **10 Dec (LS-5):** reading-progress line moved to the top edge (it floated mid-screen on phones).
