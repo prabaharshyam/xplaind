@@ -343,6 +343,56 @@ Walk through what each caller sees:
 - The model gateway times out after 20 seconds: **503**, so the mobile app shows "Triage is busy, try again in a minute" instead of crashing.
 - Success: **200** with `category` and `summary`. The model client also returned `cost_inr`, but `response_model=ClaimOut` drops it.
 
+```figure
+title: Five callers, five answers from the claims-triage API
+takeaway: Cheap checks run before the model call, and each status code tells the caller what to do next.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      class ClaimIn(BaseModel):
+          policy_no: str = Field(pattern=r"^[A-Z]{3}\d{7}$")
+          description: str = Field(min_length=20, max_length=5000)
+      @app.post("/v1/claims/triage", response_model=ClaimOut)
+      async def triage(claim: ClaimIn, team: str = Depends(current_team),
+                       llm=Depends(get_llm)):
+          if claim.policy_no[:3] not in ALLOWED.get(team, set()):
+              raise HTTPException(
+                  403, "Your team may not triage this product line")
+          try:
+              return await llm.classify(claim.description)
+          except ProviderDown:
+              raise HTTPException(
+                  503, "Triage is unavailable; try again shortly")
+  - id: path
+    kind: pipeline
+    wide: true
+    label: The order of the checks
+    stages: [API key, Validate the body, Team may see policy?, Call the model, response_model filter]
+  - id: seen
+    kind: card
+    label: What each caller gets back
+    lines:
+      - "No X-API-Key header → 401, before the body is used"
+      - "Policy number abc123 → 422 naming policy_no; no model call"
+      - "Agents' portal sends an HLT policy → 403: motor claims only"
+      - "Model gateway times out after 20 seconds → 503, try again shortly"
+      - "Success → 200 with category and summary; cost_inr is dropped"
+steps:
+  - caption: "A request arrives with no API key. The current_team dependency runs first and answers 401."
+    do: { code: { highlight: 5 }, path: { active: 1, packet: "401" }, seen: { reveal: 1 } }
+  - caption: "A bad policy number fails the Pydantic pattern: 422, naming the field. The model is never called, so it costs nothing."
+    do: { code: { highlight: [1, 2, 3] }, path: { active: 2, packet: "422" }, seen: { reveal: 2 } }
+  - caption: "The agents' key is valid, but HLT is a health policy and that team handles motor only: 403."
+    do: { code: { highlight: [7, 8, 9] }, path: { active: 3, packet: "403" }, seen: { reveal: 3 } }
+  - caption: The model gateway times out. The client raises ProviderDown and the endpoint turns it into a 503 the app can handle.
+    do: { code: { highlight: [10, 12, 13, 14] }, path: { active: 4, packet: "503" }, seen: { reveal: 4 } }
+  - caption: "Success: 200. The model client also returned the internal cost_inr, but response_model=ClaimOut drops it."
+    do: { code: { highlight: [4, 11] }, path: { active: 5, packet: "200" }, seen: { reveal: all } }
+```
+
 The endpoint is `async def` because everything slow inside it is awaited (`httpx.AsyncClient`). If the broker's model SDK were synchronous, the right fix would be to make the endpoint plain `def` and drop the `await`.
 
 The tests fake the model and the keys, and cover every path:

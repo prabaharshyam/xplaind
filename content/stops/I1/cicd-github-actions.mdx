@@ -397,6 +397,57 @@ You hand over the claims assistant to the Kochi insurer's engineering team. Thei
 
 **Week 2: a prompt change.** A teammate shortens the system prompt to save tokens. The smoke eval runs because `prompts/` changed. First pass: 39 of 50. Two of the 11 failures pass on retry, so the score is 41 of 50 (0.82). That is 5 cases below main's 46, more than the tolerance of 2, so the check fails and the pull request cannot merge. A fixed threshold of 0.80 would have let it through. The teammate restores two sentences about policy numbers, scores 45, and merges.
 
+```figure
+title: The week 2 prompt change, through the smoke-eval gate
+takeaway: Comparing with main's score, not a fixed number, is what caught a 5-case drop the 0.80 floor would let through.
+numbers: illustrative
+panels:
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: From pull request to production
+    stages: [Pull request, CI and smoke eval, Merge and build image, Staging smoke test, Approved to production]
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      cases = [json.loads(line) for line in open("evals/smoke.jsonl")]
+      correct = sum(ok(c) or ok(c) for c in cases)   # one retry
+      base = json.load(open(args.baseline))["correct"]
+      failed = (correct < base - args.tolerance
+                or correct / len(cases) < args.floor)
+      sys.exit(1 if failed else 0)
+  - id: scores
+    kind: bars
+    label: Smoke eval, correct out of 50
+    max: 50
+    items:
+      - { label: Main (baseline), value: 46 }
+      - { label: First pass, value: 39 }
+      - { label: After one retry, value: 41 }
+      - { label: Two sentences back, value: 45 }
+  - id: gate
+    kind: calc
+    label: The gate's two tests
+    lines:
+      - "against main: 41 < 46 − 2 = 44   → fail"
+      - "fixed floor:  41 ÷ 50 = 0.82 ≥ 0.80 → would pass"
+      - "after the fix: 45 ≥ 44           → pass, merge"
+steps:
+  - caption: A teammate shortens the system prompt. The pull request touches prompts/, so the smoke eval runs.
+    do: { flow: { active: 1, packet: shorter prompt }, scores: { reveal: 1 }, code: { highlight: 1 } }
+  - caption: "First pass on the 50 golden questions: 39 correct, against main's 46."
+    do: { flow: { active: 2 }, scores: { reveal: 2 }, code: { highlight: 2 } }
+  - caption: Each failed case gets one retry. Two of the 11 pass, so the score is 41. Noise gets a second chance; a real drop does not.
+    do: { scores: { reveal: 3, highlight: After one retry }, code: { highlight: [2, 3] } }
+  - caption: "41 is 5 cases below main, more than the tolerance of 2. The check fails and the merge is blocked."
+    do: { gate: { reveal: 1 }, code: { highlight: [4, 6] }, flow: { packet: blocked } }
+  - caption: A fixed threshold of 0.80 alone would have passed it, because 41 of 50 is 0.82.
+    do: { gate: { reveal: 2 }, code: { highlight: 5 } }
+  - caption: The teammate restores two sentences. 45 passes and merges; the image passes staging and a named reviewer approves it.
+    do: { scores: { reveal: all, highlight: Two sentences back }, gate: { reveal: all }, flow: { active: 5, packet: approved image }, code: { highlight: [] } }
+```
+
 **Week 5: a slow release.** A new retrieval setting passes every check but makes answers slow in production. Anjali opens the rollback workflow, pastes the previous commit hash and approves. The last good image is back in about two minutes, with no rebuild. The release had only added a column, so the old image runs fine against the database.
 
 **What changed for the insurer.** Before, deploys happened from a laptop, and nobody was sure which version was live. Now every production version is a commit hash with a named approver. When a claims manager reports a bad answer, the team can say exactly which code and prompt produced it.
