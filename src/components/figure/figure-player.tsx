@@ -60,6 +60,9 @@ export function FigurePlayer({ figure }: { figure: Figure }) {
   const [mode, setMode] = useState<"auto" | "playing" | "paused">("auto");
   const [picked, setPicked] = useState<number | null>(null);
   const [inView, setInView] = useState(false);
+  // Until the figure first comes into view it changes without transitions, so the jump from the server's last step
+  // back to step 1 is instant: no half-faded text for a moment after load (an axe scan once caught it mid-fade).
+  const [seen, setSeen] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const ref = useRef<HTMLElement>(null);
   const step = picked ?? (motionOk ? 0 : last);
@@ -71,7 +74,11 @@ export function FigurePlayer({ figure }: { figure: Figure }) {
     if (!el) return;
     // "Half in view" means half of the figure, or half of the screen for a figure taller than the screen (phones).
     const io = new IntersectionObserver(
-      ([e]) => setInView(e.isIntersecting && e.intersectionRect.height >= Math.min(e.boundingClientRect.height, window.innerHeight) * 0.5),
+      ([e]) => {
+        const on = e.isIntersecting && e.intersectionRect.height >= Math.min(e.boundingClientRect.height, window.innerHeight) * 0.5;
+        setInView(on);
+        if (on) setSeen(true);
+      },
       { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1] },
     );
     io.observe(el);
@@ -108,6 +115,7 @@ export function FigurePlayer({ figure }: { figure: Figure }) {
   return (
     <figure
       ref={ref}
+      data-still={seen ? undefined : ""}
       aria-label={`Animated figure: ${figure.title}`}
       className="not-prose my-6 rounded-2xl border border-zinc-200 bg-white p-4 md:p-5 dark:border-zinc-800 dark:bg-zinc-950 [&_li]:mt-0! [&_ol]:list-none! [&_ol]:pl-0! [&_p]:mt-0! [&_ul]:list-none! [&_ul]:pl-0!"
     >
@@ -140,7 +148,7 @@ export function FigurePlayer({ figure }: { figure: Figure }) {
           </span>
           {figure.steps[step].caption}
         </p>
-        <div className="mt-1 flex items-center gap-1">
+        <div className="mt-1 flex flex-wrap items-center gap-1">
           <button type="button" className={BTN} onClick={() => go(step - 1)} disabled={step === 0} aria-label="Previous step">
             <Glyph d={BACK} />
           </button>
