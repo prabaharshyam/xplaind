@@ -1,6 +1,6 @@
 # Animated figures in lessons ("Watch it work"): plan
 
-Status: approved by the owner on 2026-12-12 (English figure on translated pages until FG-4, a six-lesson pilot, auto-play). FG-1 and FG-2 built; FG-3 and FG-4 pending the owner's review of the pilot.
+Status: approved by the owner on 2026-12-12 (English figure on translated pages until FG-4, a six-lesson pilot, auto-play). FG-1 and FG-2 built; the owner approved the pilot the same day and FG-3 put a figure in all 206 roadmap lessons. FG-4 (translated captions) pending.
 
 ## What the reference does (log2base2.com/ai-visualized, studied 2026-12-12)
 
