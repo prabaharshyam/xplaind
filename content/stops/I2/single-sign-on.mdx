@@ -153,6 +153,55 @@ The recommended flow is the **authorisation code flow with PKCE** (Proof Key for
 
 Never write token validation yourself. Use the provider's SDK or a well-known library for your framework.
 
+```figure
+title: One sign-in, from redirect to session
+takeaway: The password stays with the identity provider; your server checks the token, then keeps its own short session.
+numbers: illustrative
+panels:
+  - id: flow
+    kind: pipeline
+    wide: true
+    stages: [App redirects to sign in, Password and MFA, Code sent back, Code swapped for tokens, "Verify, start session"]
+  - id: claims
+    kind: card
+    tone: code
+    label: The ID token's claims, decoded
+    lines:
+      - "\"sub\": \"u-441\""
+      - "\"email\": \"priya@example.in\""
+      - "\"groups\": [\"claims-south\"]"
+      - "\"exp\": 1900000000"
+  - id: checks
+    kind: tokens
+    label: What the library checks before you trust a claim
+    tokens: [signature, issuer, audience, expiry]
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      @app.get("/auth/callback")
+      async def callback(request: Request):
+          token = await oauth.corp.authorize_access_token(request)
+          claims = token["userinfo"]
+          sid = secrets.token_urlsafe(32)
+          SESSIONS[sid] = {"iss": claims["iss"], "sub": claims["sub"],
+                           "groups": claims.get("groups", []),
+                           "expires": time.time() + SESSION_SECONDS}
+          request.session["sid"] = sid
+          return RedirectResponse("/")
+steps:
+  - caption: "The user opens the app, which sends them to the identity provider. They sign in there, with MFA."
+    do: { flow: { active: 2, packet: your app never sees this } }
+  - caption: "The provider sends them back with a short-lived code. PKCE makes sure only this app can use it."
+    do: { flow: { active: 3, packet: short-lived code }, code: { highlight: [1, 2] } }
+  - caption: "Your server swaps the code for an ID token, which says who the user is and which groups they are in."
+    do: { flow: { active: 4, packet: null }, code: { highlight: [3, 4] }, claims: { reveal: all } }
+  - caption: "The library checks signature, issuer, audience and expiry. Until then, the claims are just text."
+    do: { checks: { reveal: all, highlight: [1, 2, 3, 4] } }
+  - caption: "The server stores the user under issuer plus sub, with groups and an expiry. The cookie holds only a random id."
+    do: { flow: { active: 5 }, code: { highlight: [5, 6, 7, 8, 9] }, checks: { highlight: [] } }
+```
+
 ### Claims and groups
 
 The ID token can carry the user's groups or roles ("quality-engineers", "hr-admins"). These drive what the user may do in your app and, later, which documents retrieval may return. Groups do not appear by default: the identity team must add a groups claim or define **app roles** for your app. After your first test sign-in, decode the token and confirm the groups are there; an empty list means every user is rejected.

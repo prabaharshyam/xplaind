@@ -289,6 +289,64 @@ def test_cap_holds_under_concurrency(tmp_path):
 
 In our runs this passed every time, with ₹13.50 spent. The check-then-spend version, in the same test, let up to ₹42 through against the ₹15 cap. Keep the test in CI so nobody "simplifies" the reservation away.
 
+```figure
+title: Check-then-act lets the cap leak; reserve-then-settle holds it
+takeaway: Count every in-flight call before it runs, in one conditional statement, and no request sees a stale total.
+numbers: illustrative
+panels:
+  - id: naive
+    kind: calc
+    label: Check, call, record
+    lines:
+      - "1. read today's total: ₹14, cap ₹15"
+      - "2. a ₹1 call fits, so call the model"
+      - "3. add the real cost to the total"
+      - "20 requests can all pass step 1 before any reaches step 3"
+  - id: spent
+    kind: bars
+    label: Spent by one user in the 100-call test, ₹
+    digits: 2
+    items:
+      - { label: Daily cap, value: 15 }
+      - { label: Check then spend, value: 42 }
+      - { label: Reserve then settle, value: 13.5 }
+  - id: sql
+    kind: code
+    lang: sql
+    code: |
+      -- reserve: add the estimate only if it stays within the cap
+      INSERT INTO spend (scope, day, paise) VALUES (?, ?, ?)
+        ON CONFLICT (scope, day) DO UPDATE
+        SET paise = spend.paise + excluded.paise
+        WHERE spend.paise + excluded.paise <= ?
+        RETURNING paise;
+      -- no row back: refuse politely
+      -- settle: swap the estimate for the real cost
+      UPDATE spend SET paise = paise + (actual - estimate)
+        WHERE scope = ? AND day = ?;
+  - id: paise
+    kind: calc
+    label: The test in paise, cap 1,500
+    lines:
+      - "reserve the estimate: ₹2 = 200 paise"
+      - "settle at ₹1.50: 150 − 200 = −50"
+      - "9 calls × 150 = 1,350 paise = ₹13.50"
+      - "a 10th: 1,350 + 200 = 1,550 > 1,500, refused"
+steps:
+  - caption: "Check, call, record: today's total is ₹14 and the cap is ₹15, so a ₹1 call looks allowed."
+    do: { naive: { reveal: 2 } }
+  - caption: Twenty requests can all read ₹14 before any records its cost, so all twenty pass. This is check-then-act.
+    do: { naive: { reveal: 4 } }
+  - caption: In the lesson's test of 100 calls for one user, check-then-spend let up to ₹42 through.
+    do: { spent: { reveal: 2, highlight: Check then spend } }
+  - caption: "Reserve first: one statement adds the ₹2 estimate only if the new total stays within the cap."
+    do: { sql: { highlight: [2, 3, 4, 5, 6] }, paise: { reveal: 1 } }
+  - caption: After the call, settle swaps the estimate for the real cost of ₹1.50.
+    do: { sql: { highlight: [9, 10] }, paise: { reveal: 2 } }
+  - caption: Nine calls settle at ₹13.50. A tenth would reserve past ₹15, so no row comes back and it is refused.
+    do: { sql: { highlight: 7 }, paise: { reveal: all }, spent: { reveal: all, highlight: Reserve then settle } }
+```
+
 ### Rate and concurrency limits
 
 Two more limits protect your systems rather than your money:
