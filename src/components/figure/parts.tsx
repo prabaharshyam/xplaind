@@ -282,7 +282,7 @@ export function Scatter({ p, s }: P<"scatter">) {
 export function Code({ p, s }: P<"code">) {
   // A div, not a pre: the lesson text styles every pre inside it, which would turn this panel light.
   return (
-    <div className="rounded-2xl bg-zinc-950 p-3 font-mono text-[13px] leading-6 text-zinc-100">
+    <div className="rounded-2xl bg-zinc-950 p-3 font-mono text-[12px] leading-5 text-zinc-100 sm:text-[13px] sm:leading-6">
       {codeLines(p.code).map((l, i) => (
         <span key={i} className={`-mx-3 block border-l-4 px-3 break-words whitespace-pre-wrap ${EASE} ${s.highlight.includes(i) ? "border-brass-400 bg-brand-800" : "border-transparent"}`}>
           {l || " "}
