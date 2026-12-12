@@ -1,0 +1,276 @@
+id: fastapi-rest-apis
+title: "From typed Python to a real API: REST with FastAPI"
+summary: "Follow one claims-triage service from endpoint to tests. See what methods and status codes mean, how Pydantic models reject bad input before your code runs, how a response model keeps internal fields private, why 401, 403 and 503 differ, and when to use async def."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-09
+video:
+  url: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/fastapi-rest-apis-bf0526e6f4.mp4"
+  poster: "https://jdubyzkocougvs9t.public.blob.vercel-storage.com/explainers/fastapi-rest-apis-bf0526e6f4.jpg"
+  seconds: 235
+# The stage is 16 x 9 grid units; x, y are the centre of each thing. Each "pan" moves to a fresh screen.
+# Follows content/stops/I1/fastapi-rest-apis.mdx: the insurance broker's claims-triage service (place left out),
+# ClaimIn / ClaimOut models, the X-API-Key dependency, the 401/403/422/503 paths and the five tests.
+# The internal cost field is renamed "cost" (the lesson's was in rupees). The one-second blocking test and the
+# 40-thread pool are from the lesson. GET /v1/claims/42 is an illustration of a read endpoint.
+scenes:
+  - chapter: "One service, many callers"
+    voice: "Open with energy, like starting a build with a friend. Slight pause after 'another service.'"
+    say: "Every AI service you build for a client is reached through an API: by their app, their workflow tool, or another service. Take an insurance broker. Its mobile app and its agents' portal both call one claims-triage service: send a claim description, get back a category and a short summary. FastAPI builds that in Python, from ordinary typed functions."
+    beats:
+      - at: "Every AI service"
+        do:
+          - { show: { type: title, id: hook, x: 8, y: 1.35, text: "every AI service needs an API", size: 52 } }
+          - { show: { type: lottie, id: dev1, x: 2.6, y: 4.7, name: developer, size: 3.0 } }
+      - at: "by their app"
+        do: [{ show: { type: card, id: app1, x: 7.0, y: 3.2, text: "mobile app", icon: user, w: 4 } }]
+      - at: "their workflow tool"
+        do: [{ show: { type: card, id: wf1, x: 7.0, y: 5.2, text: "workflow tool", icon: layers, w: 4 } }]
+      - at: "Take an insurance broker"
+        do: [{ show: { type: node, id: api1, x: 12.8, y: 4.2, text: "claims triage", icon: model, tone: sea } }]
+      - at: "agents' portal"
+        do: [{ become: { id: wf1, into: { type: card, id: portal1, x: 7.0, y: 5.2, text: "agents' portal", icon: globe, w: 4 } } }]
+      - at: "one claims-triage service"
+        do:
+          - { show: { type: arrow, id: a_app1, from: app1, to: api1 } }
+          - { show: { type: arrow, id: a_por1, from: portal1, to: api1 } }
+      - at: "send a claim description"
+        do: [{ show: { type: label, id: in1, x: 12.8, y: 2.5, text: "in: claim description", tone: dim } }]
+      - at: "a category and a short summary"
+        do: [{ show: { type: label, id: out1, x: 12.8, y: 5.9, text: "out: category + summary", tone: sea } }]
+      - at: "FastAPI builds that"
+        do: [{ show: { type: chip, id: fa1, x: 8.8, y: 6.9, text: "FastAPI: typed Python functions", tone: brass } }]
+
+  - chapter: "Endpoints and methods"
+    voice: "Clear and crisp, like a quick whiteboard lesson. Read the paths slowly; give each method a small beat."
+    say: "An endpoint is a URL plus a method. POST to slash claims slash triage triggers work; GET slash claims slash forty two reads one claim. GET only reads. POST creates or triggers work, PUT replaces, PATCH updates part, and DELETE removes. A gateway may safely retry a failed GET, but retrying a POST could create a second claim."
+    beats:
+      - at: "An endpoint is"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: ep2, x: 8, y: 1.35, text: "endpoint = method + URL", size: 52 } }
+      - at: "POST to slash claims"
+        do: [{ show: { type: card, id: post2, x: 8, y: 2.85, text: "POST /v1/claims/triage", sub: "triggers work", icon: code, w: 7.6 } }]
+      - at: "GET slash claims"
+        do: [{ show: { type: card, id: get2, x: 8, y: 4.3, text: "GET /v1/claims/42", sub: "reads one claim", icon: search, w: 7.6 } }]
+      - at: "GET only reads"
+        do: [{ show: { type: chip, id: m_get, x: 2.4, y: 5.6, text: "GET", sub: "reads", tone: sea } }]
+      - at: "POST creates"
+        do: [{ show: { type: chip, id: m_post, x: 5.2, y: 5.6, text: "POST", sub: "creates", tone: brass } }]
+      - at: "PUT replaces"
+        do: [{ show: { type: chip, id: m_put, x: 8.0, y: 5.6, text: "PUT", sub: "replaces" } }]
+      - at: "PATCH updates part"
+        do: [{ show: { type: chip, id: m_patch, x: 10.8, y: 5.6, text: "PATCH", sub: "updates part" } }]
+      - at: "DELETE removes"
+        do: [{ show: { type: chip, id: m_del, x: 13.6, y: 5.6, text: "DELETE", sub: "removes" } }]
+      - at: "safely retry a failed GET"
+        do: [{ show: { type: label, id: rget2, x: 4.4, y: 7.0, text: "retry a GET: safe", tone: sea } }]
+      - at: "a second claim"
+        do: [{ show: { type: label, id: rpost2, x: 11.4, y: 7.0, text: "retry a POST: two claims", tone: red } }]
+
+  - chapter: "What comes in"
+    voice: "Practical, like a live demo. A little emphasis on 'before your function even runs'."
+    say: "Next, the request body, described as a Pydantic model: a policy number that must match a pattern, and a description of twenty to five thousand characters. Send policy abc one two three, and FastAPI answers four twenty two, naming the bad field, before your function even runs. The model is never called, so it costs nothing in tokens, and the length limit blocks huge pasted documents."
+    beats:
+      - at: "Next, the request body"
+        do:
+          - { pan: right }
+          - { show: { type: label, id: body3, x: 4.6, y: 1.3, text: "request body: a Pydantic model", tone: brass } }
+      - at: "a Pydantic model"
+        do: [{ show: { type: code, id: model3, x: 4.6, y: 3.9, code: "class ClaimIn(BaseModel):\n    policy_no: str = Field(\n        pattern=r\"^[A-Z]{3}\\d{7}$\")\n    description: str = Field(\n        min_length=20, max_length=5000)", output: "422 {\"detail\": [{\"loc\": [\"body\",\n  \"policy_no\"], \"msg\": ...}]}" } }]
+      - at: "Send policy"
+        do: [{ show: { type: card, id: req3, x: 12.2, y: 1.9, text: "policy_no: \"abc123\"", sub: "POST /v1/claims/triage", w: 6 } }]
+      - at: "four twenty two"
+        do:
+          - { show: { type: chip, id: e422, x: 12.2, y: 3.4, text: "422: policy_no", tone: red } }
+          - { show: { type: arrow, id: a_422, from: req3, to: e422 } }
+      - at: "before your function even runs"
+        do:
+          - { show: { type: card, id: fn3, x: 12.2, y: 4.8, text: "your function", icon: code, w: 4.4 } }
+          - { strike: fn3 }
+          - { tone: { id: fn3, tone: dim } }
+      - at: "costs nothing in tokens"
+        do: [{ show: { type: label, id: free3, x: 12.2, y: 5.9, text: "model never called: 0 tokens", tone: sea } }]
+      - at: "the length limit"
+        do: [{ show: { type: chip, id: max3, x: 12.2, y: 6.9, text: "max_length=5000", tone: brass } }]
+
+  - chapter: "What goes out"
+    voice: "Confident and calm, a small reveal on 'drops every field'."
+    say: "What goes out matters too. The model client returns a category, a summary, and one internal field: what the call cost you. Set response model to ClaimOut, and FastAPI drops every field it doesn't list, so the cost never reaches the caller. It's a filter you set once, not a rule to remember in every endpoint."
+    beats:
+      - at: "What goes out"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: ana4, x: 2.3, y: 4.6, name: analyst, size: 2.8 } }
+          - { show: { type: label, id: tri4, x: 5.6, y: 1.5, text: "model client returns", tone: dim } }
+      - at: "a category"
+        do: [{ show: { type: chip, id: c_cat, x: 5.6, y: 2.7, text: "category" } }]
+      - at: "a summary"
+        do: [{ show: { type: chip, id: c_sum, x: 5.6, y: 4.0, text: "summary" } }]
+      - at: "one internal field"
+        do: [{ show: { type: chip, id: c_cost, x: 5.6, y: 5.3, text: "cost", tone: brass } }]
+      - at: "Set response model"
+        do:
+          - { show: { type: node, id: rm4, x: 10.2, y: 4.0, text: "response_model", icon: layers, tone: sea } }
+          - { show: { type: arrow, id: a_rm4, from: c_sum, to: rm4 } }
+      - at: "drops every field"
+        do:
+          - { show: { type: label, id: out4, x: 14.4, y: 1.5, text: "caller sees", tone: sea } }
+          - { show: { type: chip, id: o_cat, x: 14.4, y: 2.7, text: "category", tone: sea } }
+          - { show: { type: chip, id: o_sum, x: 14.4, y: 4.0, text: "summary", tone: sea } }
+          - { show: { type: arrow, id: a_out4, from: rm4, to: o_sum, tone: sea } }
+      - at: "never reaches the caller"
+        do: [{ strike: c_cost }, { tone: { id: c_cost, tone: red } }, { show: { type: label, id: leak4, x: 5.6, y: 6.4, text: "never leaks", tone: red } }]
+      - at: "a filter you set once"
+        do: [{ show: { type: statement, id: st4, text: "A filter you set *once*." } }]
+
+  - chapter: "Who is calling?"
+    voice: "Like explaining a door policy: steady, with clear contrast between 'who you are' and 'what you may do'."
+    say: "Now, who's calling? Depends runs a small function first and hands your endpoint the result. Here, current team reads the X API key header and finds the team. No key, or an unknown one: four oh one, we don't know you. But a valid key isn't permission for everything. The agents' portal handles motor claims only, so a health policy gets four oh three: we know you, but you may not do this."
+    beats:
+      - at: "Now, who's calling"
+        do:
+          - { pan: left }
+          - { show: { type: lottie, id: agt5, x: 13.4, y: 5.6, name: agent, size: 2.8 } }
+          - { show: { type: icon, id: who5, x: 2.4, y: 5.3, name: user, tone: brass, size: 1 } }
+      - at: "Depends runs"
+        do: [{ show: { type: node, id: dep5, x: 7.6, y: 2.0, text: "Depends(current_team)", icon: code, tone: sea } }]
+      - at: "hands your endpoint the result"
+        do: [{ show: { type: label, id: first5, x: 7.6, y: 3.3, text: "runs before the endpoint", tone: dim } }]
+      - at: "X API key header"
+        do:
+          - { show: { type: chip, id: key5, x: 2.4, y: 2.0, text: "X-API-Key" } }
+          - { show: { type: arrow, id: a_key5, from: key5, to: dep5 } }
+      - at: "finds the team"
+        do:
+          - { show: { type: chip, id: team5, x: 12.8, y: 2.0, text: "team: agents", tone: sea } }
+          - { show: { type: arrow, id: a_team5, from: dep5, to: team5 } }
+      - at: "No key"
+        do:
+          - { show: { type: chip, id: e401, x: 2.4, y: 3.6, text: "401: who are you?", tone: red } }
+          - { show: { type: arrow, id: a_401, from: key5, to: e401, tone: red, dashed: true } }
+          - { tone: { id: who5, tone: red } }
+      - at: "a valid key isn't permission"
+        do: [{ show: { type: label, id: perm5, x: 12.8, y: 3.2, text: "agents: motor claims only", tone: brass } }]
+      - at: "a health policy"
+        do: [{ show: { type: card, id: pol5, x: 7.6, y: 5.0, text: "HLT1234567", sub: "health policy", w: 3.8 } }]
+      - at: "four oh three"
+        do:
+          - { show: { type: chip, id: e403, x: 7.6, y: 6.7, text: "403: not allowed", tone: red } }
+          - { show: { type: arrow, id: a_403, from: pol5, to: e403, tone: red } }
+
+  - chapter: "Cheap checks first"
+    voice: "Brisk and organised, walking down a checklist. Firm on 'Never send two hundred with error true'."
+    say: "Notice the order. Who are you, is the body valid, are you allowed: cheap checks, all before the expensive model call, which gets a timeout. If the provider is down or slow, return five oh three, so the mobile app shows a calm message. Never send two hundred with error true: retry logic and monitoring trust the code. Four hundreds mean the caller must fix something; five hundreds mean try again later."
+    beats:
+      - at: "Notice the order"
+        do:
+          - { pan: left }
+          - { show: { type: chip, id: k6, x: 1.8, y: 1.8, text: "API key" } }
+      - at: "is the body valid"
+        do:
+          - { show: { type: chip, id: b6, x: 4.9, y: 1.8, text: "body" } }
+          - { show: { type: arrow, id: a_kb6, from: k6, to: b6 } }
+      - at: "are you allowed"
+        do:
+          - { show: { type: chip, id: p6, x: 8.0, y: 1.8, text: "allowed?" } }
+          - { show: { type: arrow, id: a_bp6, from: b6, to: p6 } }
+          - { show: { type: chip, id: f401, x: 1.8, y: 3.2, text: "401", tone: red } }
+          - { show: { type: chip, id: f422, x: 4.9, y: 3.2, text: "422", tone: red } }
+          - { show: { type: chip, id: f403, x: 8.0, y: 3.2, text: "403", tone: red } }
+      - at: "before the expensive model call"
+        do:
+          - { show: { type: chip, id: m6, x: 11.2, y: 1.8, text: "model call", tone: brass } }
+          - { show: { type: arrow, id: a_pm6, from: p6, to: m6 } }
+      - at: "gets a timeout"
+        do:
+          - { show: { type: chip, id: ok6, x: 14.2, y: 1.8, text: "200", tone: sea } }
+          - { show: { type: arrow, id: a_mo6, from: m6, to: ok6, tone: sea } }
+      - at: "return five oh three"
+        do: [{ show: { type: chip, id: f503, x: 11.2, y: 3.2, text: "503", tone: red } }]
+      - at: "the mobile app shows"
+        do: [{ show: { type: ui, id: app6, x: 4.6, y: 5.6, kind: chat, title: "Mobile app", w: 7.4, rows: [{ text: "Car was hit from behind at a signal", meta: "you" }, { text: "Triage is busy, try again in a minute", meta: "503" }] } }]
+      - at: "Never send two hundred"
+        do: [{ show: { type: card, id: bad6, x: 12.2, y: 5.4, text: "200 {\"error\": true}", sub: "looks like success", tone: brass, w: 5.4 } }]
+      - at: "trust the code"
+        do: [{ strike: bad6 }, { tone: { id: bad6, tone: red } }]
+      - at: "Four hundreds mean"
+        do: [{ show: { type: statement, id: st6, text: "4xx: *fix it*. 5xx: *retry*." } }]
+
+  - chapter: "async def or def?"
+    voice: "Like sharing a hard-won lesson: a little suspense on 'five seconds', relief on 'about one second'."
+    say: "One trap is easy to miss. FastAPI runs async def endpoints on one event loop shared by every request, and plain def endpoints in a pool of worker threads. So a blocking call inside async def makes everyone queue. In one test, five requests that each block for a second took five seconds for the last caller. As plain def, all five finished in about one second."
+    beats:
+      - at: "One trap"
+        do:
+          - { pan: down }
+          - { show: { type: lottie, id: conf7, x: 2.4, y: 4.6, name: confused, size: 2.8 } }
+      - at: "one event loop"
+        do: [{ show: { type: node, id: loop7, x: 6.6, y: 2.0, text: "async def: one loop", icon: play } }]
+      - at: "a pool of worker threads"
+        do: [{ show: { type: node, id: pool7, x: 12.6, y: 2.0, text: "def: 40 threads", icon: layers } }]
+      - at: "a blocking call inside async def"
+        do:
+          - { show: { type: card, id: blk7, x: 9.8, y: 3.7, text: "async def + a blocking call", sub: "requests.post, a sync SDK", tone: brass, w: 7 } }
+          - { tone: { id: loop7, tone: brass } }
+      - at: "In one test"
+        do: [{ show: { type: label, id: test7, x: 9.8, y: 4.9, text: "five requests, each blocks for 1 s", tone: dim } }]
+      - at: "five seconds for the last caller"
+        do: [{ show: { type: bar, id: slow7, x: 9.8, y: 5.8, w: 8, label: "async def: last caller", value: 1, format: count, max: 5, unit: "s", tone: red } }]
+      - at: "As plain def"
+        do:
+          - { become: { id: blk7, into: { type: card, id: fix7, x: 9.8, y: 3.7, text: "plain def, or an async client", sub: "keeps the event loop free", tone: sea, w: 7 } } }
+          - { tone: { id: pool7, tone: sea } }
+      - at: "about one second"
+        do: [{ show: { type: bar, id: fast7, x: 9.8, y: 6.8, w: 8, label: "plain def: all five", value: 0.2, format: count, max: 5, unit: "s", tone: sea } }]
+
+  - chapter: "Prove every path"
+    voice: "Upbeat and satisfying, like ticking off a checklist. Count the status codes evenly."
+    say: "Finally, prove every path with tests. Dependency overrides swap the real model client for a fake, so tests are fast, free and need no network. TestClient runs your app in memory, with no server. One test each for two hundred, four oh one, four oh three, four twenty two and five oh three, and all five pass in well under a second."
+    beats:
+      - at: "Finally, prove every path"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: t8, x: 8, y: 1.3, text: "test every path", size: 52 } }
+          - { show: { type: card, id: real8, x: 11.8, y: 2.9, text: "real model client", icon: model, w: 5.4 } }
+      - at: "swap the real model client"
+        do: [{ show: { type: code, id: code8, x: 4.3, y: 4.5, code: "app.dependency_overrides[get_llm] = (\n    lambda: FakeLLM(down=True))\nr = client.post(\"/v1/claims/triage\",\n                json=CLAIM, headers=KEY)\nassert r.status_code == 503", output: "5 passed" } }]
+      - at: "for a fake"
+        do: [{ become: { id: real8, into: { type: card, id: fake8, x: 11.8, y: 2.9, text: "FakeLLM", sub: "fast, free, no network", icon: model, tone: sea, w: 5.4 } } }]
+      - at: "TestClient runs your app"
+        do: [{ show: { type: label, id: tc8, x: 11.8, y: 4.2, text: "TestClient: in memory, no server", tone: dim } }]
+      - at: "two hundred"
+        do: [{ show: { type: chip, id: s200, x: 9.0, y: 5.3, text: "200", tone: sea } }]
+      - at: "four oh one"
+        do: [{ show: { type: chip, id: s401, x: 10.4, y: 5.3, text: "401", tone: sea } }]
+      - at: "four oh three"
+        do: [{ show: { type: chip, id: s403, x: 11.8, y: 5.3, text: "403", tone: sea } }]
+      - at: "four twenty two"
+        do: [{ show: { type: chip, id: s422, x: 13.2, y: 5.3, text: "422", tone: sea } }]
+      - at: "five oh three"
+        do: [{ show: { type: chip, id: s503, x: 14.6, y: 5.3, text: "503", tone: sea } }]
+      - at: "all five pass"
+        do:
+          - { show: { type: icon, id: ok8, x: 11.8, y: 6.6, name: check, label: "all pass, well under 1 s", tone: sea, size: 0.9 } }
+
+  - chapter: "What you learnt"
+    voice: "Warm and encouraging, like wrapping up a good class. A clear pause after each number."
+    say: "Let's recap. One: an endpoint is a method plus a URL, Two: Pydantic models reject bad input with four twenty two, before your code runs. Three: a response model keeps internal fields private. Four: four oh one is who are you, four oh three is not allowed, five oh three is try again later. And five: no blocking calls in async def, and fake the model in tests. Now try it yourself: build one typed endpoint behind an API key, and test every status code."
+    beats:
+      - at: "Let's recap"
+        do:
+          - { pan: right }
+          - { show: { type: title, id: learnt, x: 8, y: 1.2, text: "what you learnt", size: 60 } }
+          - { show: { type: lottie, id: stud, x: 13.9, y: 4.0, name: student, size: 3.2 } }
+      - at: "One"
+        do: [{ show: { type: point, id: r1, x: 6.4, y: 2.25, n: 1, text: "An endpoint is a method plus a URL" } }]
+      - at: "Two"
+        do: [{ show: { type: point, id: r2, x: 6.4, y: 3.1, n: 2, text: "Pydantic models reject bad input with a 422" } }]
+      - at: "Three"
+        do: [{ show: { type: point, id: r3, x: 6.4, y: 3.95, n: 3, text: "response_model keeps internal fields private" } }]
+      - at: "Four"
+        do: [{ show: { type: point, id: r4, x: 6.4, y: 4.8, n: 4, text: "401 who are you, 403 not allowed, 503 retry later" } }]
+      - at: "And five"
+        do: [{ show: { type: point, id: r5, x: 6.4, y: 5.65, n: 5, text: "No blocking calls in async def; fake the model in tests" } }]
+      - at: "Now try it yourself"
+        do: [{ show: { type: card, id: try, x: 8, y: 6.95, text: "Try it: one typed endpoint, an API key, a test per status", tone: sea, w: 12.4, icon: sparkle } }]
