@@ -4,6 +4,8 @@ Free-first AI learning path for India. Read docs/PRD.md before changing anything
 
 New to this repo, or taking over from another account? Read docs/HANDOVER.md first: it covers the product, the owner, the services, the content system, the workflow and what is pending.
 
+Marketing, positioning or growth work? Read docs/strategy/README.md: the owner's audience split, the product summary for marketing and the competitor teardown.
+
 ## Stack
 Next.js App Router, TypeScript strict, Tailwind, Supabase (Postgres, auth with Google, GitHub, email and password or an email link, row-level security), Zod, Vitest, Playwright, GitHub Actions.
 
