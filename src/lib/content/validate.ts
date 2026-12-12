@@ -6,6 +6,7 @@ import { PRICE_STALE_DAYS } from "@/lib/roadmap/cost";
 import { LEVEL_IDS, type LevelId, levelIndex } from "@/lib/levels";
 import { parseFlow } from "@/lib/diagram/flow";
 import { diagramBlocks, parseBlock } from "@/lib/diagram/blocks";
+import { figureBlocks, parseFigure } from "@/lib/figure/figure";
 import { isHumanName } from "./review";
 import { cueIndexes } from "@/lib/video/align";
 import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
@@ -167,6 +168,14 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
         error(file, `${d.kind} diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-1");
       }
     }
+    // FG-1: and every animated figure, so a step never points at something that is not there.
+    for (const src of figureBlocks(s.body)) {
+      try {
+        parseFigure(src);
+      } catch (e) {
+        error(file, `figure: ${e instanceof Error ? e.message : String(e)}`, "FG-1");
+      }
+    }
     for (const t of s.key_terms) if (!termIds.has(t)) error(file, `key term "${t}" is not in the glossary`);
     if (s.format === "brief") {
       gap(file, `lesson "${s.id}" is still a brief; write it as an explainer`, "RM-2");
@@ -180,7 +189,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     }
     // DG-1: the newer diagram blocks are drawings, not prose, so they do not count towards a lesson's length,
     // and neither does a flowchart's takeaway line.
-    const words = wordCount(s.body.replace(/^```(compare|layers|stat|beforeafter|cycle)[^\S\n]*\n[\s\S]*?^```/gm, "").replace(/^takeaway:.*$/gm, ""));
+    const words = wordCount(s.body.replace(/^```(compare|layers|stat|beforeafter|cycle|figure)[^\S\n]*\n[\s\S]*?^```/gm, "").replace(/^takeaway:.*$/gm, ""));
     if (s.format === "explainer") {
       if (words < EXPLAINER_MIN_WORDS || words > EXPLAINER_MAX_WORDS) {
         error(file, `an explainer is ${EXPLAINER_MIN_WORDS} to ${EXPLAINER_MAX_WORDS} words; this one is ${words}`);
@@ -298,6 +307,16 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
         error(file, `${d.kind} diagram: ${e instanceof Error ? e.message : String(e)}`, "DG-3");
       }
     }
+    // FG-1: a translation carries the English lesson's figures at the same places (in English until FG-4).
+    const tFigures = figureBlocks(t.body);
+    for (const src of tFigures) {
+      try {
+        parseFigure(src);
+      } catch (e) {
+        error(file, `figure: ${e instanceof Error ? e.message : String(e)}`, "FG-1");
+      }
+    }
+    if (tFigures.length !== figureBlocks(en.body).length) error(file, `has ${tFigures.length} figures; the English lesson has ${figureBlocks(en.body).length}`, "FG-1");
     const kinds = (list: { kind: string }[]) => list.map((d) => d.kind).join(", ") || "none";
     if (kinds(tBlocks) !== kinds(diagramBlocks(en.body))) error(file, `has diagrams ${kinds(tBlocks)}; the English lesson has ${kinds(diagramBlocks(en.body))}`, "DG-3");
     if (t.flashcards.length !== en.flashcards.length) error(file, `has ${t.flashcards.length} flashcards; the English lesson has ${en.flashcards.length}`, "LT-1");

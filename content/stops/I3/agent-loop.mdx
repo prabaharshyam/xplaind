@@ -204,6 +204,66 @@ raise RuntimeError("Step limit reached; hand over to a person")
 
 Each round, the model sees the task, everything so far and the tool list, and either answers or asks for tools. The model never runs anything itself; your code does, which is why every safety check lives in the loop, not in the prompt.
 
+```figure
+title: The Coorg trip, one loop at a time
+takeaway: The model only asks for tools; your loop runs them, adds the results and calls the model again.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      messages = [{"role": "user", "content": task}]
+      for step in range(MAX_STEPS):
+          reply = call_model(messages, tools=TOOLS)
+          if reply.stop_reason != "tool_use":
+              return handle_stop(reply)
+          messages.append({"role": "assistant", "content": reply.content})
+          results = [run_tool(c) for c in reply.tool_calls]
+          messages.append({"role": "user", "content": results})
+      raise RuntimeError("Step limit reached; hand over to a person")
+  - id: loop
+    kind: cycle
+    label: The loop
+    nodes: [Think, Act, Observe, Answer]
+  - id: tools
+    kind: card
+    tone: code
+    label: Tool calls and results
+    lines:
+      - Tool calls, run in parallel
+      - get_weather("Coorg", dates)
+      - get_travel_options("Bengaluru", "Coorg", date)
+      - "→ light rain · 6-hour drive or overnight bus"
+      - "search_stays(budget=14000) → three homestays"
+  - id: tokens
+    kind: bars
+    label: Run total, tokens (each call resends the history)
+    items:
+      - { label: Call 1, value: 2280 }
+      - { label: Call 2, value: 5060 }
+      - { label: Call 3, value: 9440 }
+  - id: chat
+    kind: chat
+    label: What the user sees
+    messages:
+      - { from: user, text: "Plan a 3-day weekend in Coorg for two, under ₹25,000, from Bengaluru" }
+      - { from: model, text: "Drive, stay in a homestay with a covered sit-out, two rain-friendly activities: about ₹22,000.", mark: "about ₹22,000" }
+steps:
+  - caption: The task goes into the messages list.
+    do: { code: { highlight: 1 }, chat: { reveal: 1 } }
+  - caption: The model sees the task, the history and the tool list, and thinks.
+    do: { code: { highlight: [2, 3] }, loop: { active: Think }, tokens: { reveal: 1 } }
+  - caption: "Its stop reason is tool_use: it asks for two tools at once. It runs nothing itself."
+    do: { code: { highlight: [4, 6] }, loop: { active: Act }, tools: { reveal: 3 } }
+  - caption: Your code runs the tools and appends every result in one message.
+    do: { code: { highlight: [7, 8] }, loop: { active: Observe }, tools: { reveal: 4 }, tokens: { reveal: 2 } }
+  - caption: Round two. With rain and travel known, it searches stays within ₹14,000 for two nights.
+    do: { code: { highlight: [3, 7] }, loop: { active: Think }, tools: { reveal: 5 }, tokens: { reveal: 3 } }
+  - caption: "Stop reason end_turn: the loop returns the answer. Three model calls, three tool calls."
+    do: { code: { highlight: [4, 5] }, loop: { active: Answer }, chat: { reveal: 2 } }
+```
+
 ### Read the stop reason, not just the tool calls
 
 The most common bug in home-made loops is "no tool call means done". A reply can end without a tool call for several reasons, and only one is a finished answer. Anthropic's API reports the reason in `stop_reason`; other providers have an equivalent field (OpenAI's Chat Completions API calls it `finish_reason`).

@@ -225,6 +225,66 @@ Ek **chain** fixed steps ko order mein chalaati hai (extract, check, draft). Ek 
 
 Steps ke saath errors judte jaate hain, aur agents pehchaane ja sakne waale tareekon se fail hote hain: galat tools, gadhe hue results, jhootha "done". Agent failures lesson har ek ka naam aur uska guard batata hai. Shuruaati runs mein bees real tasks ke liye har step print karo aur dekho: chhote-chhote badlaavon ke saath dohraayi gayi calls, kabhi use na hue tools aur galat padhe gaye results; har ek kisi tool description, error message ya stop rule mein ek fix ki taraf ishaara karta hai.
 
+```figure
+title: The Coorg trip, one loop at a time
+takeaway: The model only asks for tools; your loop runs them, adds the results and calls the model again.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      messages = [{"role": "user", "content": task}]
+      for step in range(MAX_STEPS):
+          reply = call_model(messages, tools=TOOLS)
+          if reply.stop_reason != "tool_use":
+              return handle_stop(reply)
+          messages.append({"role": "assistant", "content": reply.content})
+          results = [run_tool(c) for c in reply.tool_calls]
+          messages.append({"role": "user", "content": results})
+      raise RuntimeError("Step limit reached; hand over to a person")
+  - id: loop
+    kind: cycle
+    label: The loop
+    nodes: [Think, Act, Observe, Answer]
+  - id: tools
+    kind: card
+    tone: code
+    label: Tool calls and results
+    lines:
+      - Tool calls, run in parallel
+      - get_weather("Coorg", dates)
+      - get_travel_options("Bengaluru", "Coorg", date)
+      - "→ light rain · 6-hour drive or overnight bus"
+      - "search_stays(budget=14000) → three homestays"
+  - id: tokens
+    kind: bars
+    label: Run total, tokens (each call resends the history)
+    items:
+      - { label: Call 1, value: 2280 }
+      - { label: Call 2, value: 5060 }
+      - { label: Call 3, value: 9440 }
+  - id: chat
+    kind: chat
+    label: What the user sees
+    messages:
+      - { from: user, text: "Plan a 3-day weekend in Coorg for two, under ₹25,000, from Bengaluru" }
+      - { from: model, text: "Drive, stay in a homestay with a covered sit-out, two rain-friendly activities: about ₹22,000.", mark: "about ₹22,000" }
+steps:
+  - caption: The task goes into the messages list.
+    do: { code: { highlight: 1 }, chat: { reveal: 1 } }
+  - caption: The model sees the task, the history and the tool list, and thinks.
+    do: { code: { highlight: [2, 3] }, loop: { active: Think }, tokens: { reveal: 1 } }
+  - caption: "Its stop reason is tool_use: it asks for two tools at once. It runs nothing itself."
+    do: { code: { highlight: [4, 6] }, loop: { active: Act }, tools: { reveal: 3 } }
+  - caption: Your code runs the tools and appends every result in one message.
+    do: { code: { highlight: [7, 8] }, loop: { active: Observe }, tools: { reveal: 4 }, tokens: { reveal: 2 } }
+  - caption: Round two. With rain and travel known, it searches stays within ₹14,000 for two nights.
+    do: { code: { highlight: [3, 7] }, loop: { active: Think }, tools: { reveal: 5 }, tokens: { reveal: 3 } }
+  - caption: "Stop reason end_turn: the loop returns the answer. Three model calls, three tool calls."
+    do: { code: { highlight: [4, 5] }, loop: { active: Answer }, chat: { reveal: 2 } }
+```
+
 ## Ek worked example
 
 Bengaluru ke travel startup ka assistant is request ka jawaab deta hai: "Bengaluru se do logon ke liye, ₹25,000 ke andar, Coorg mein 3-day weekend plan karo".

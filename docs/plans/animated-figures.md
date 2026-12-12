@@ -1,6 +1,6 @@
 # Animated figures in lessons ("Watch it work"): plan
 
-Status: draft for the owner's approval, 2026-12-12. Proposed requirement IDs: FG-1 to FG-4.
+Status: approved by the owner on 2026-12-12 (English figure on translated pages until FG-4, a six-lesson pilot, auto-play). FG-1 and FG-2 built; FG-3 and FG-4 pending the owner's review of the pilot.
 
 ## What the reference does (log2base2.com/ai-visualized, studied 2026-12-12)
 
@@ -43,7 +43,8 @@ not copy their SVG, examples or layout (and their monospace "FIG." labels clash 
 ### Authoring: a ```figure block in the lesson MDX
 
 YAML inside the fence, validated by Zod in `content:validate`. Panels are the moving parts; steps say what
-changes and carry a one-line caption. Example (from the agent-loop lesson's own example, not theirs):
+changes and carry a one-line caption. The draft example below shows the idea; the built syntax (`do:` maps a panel id to
+its changes) is in the header of `src/lib/figure/figure.ts`, and content/stops/I3/agent-loop.mdx has a full figure.
 
 ```figure
 title: One turn of the agent loop
@@ -132,9 +133,8 @@ Step actions: `show`, `hide`, `highlight`, `activate`, `set` (a number changes a
 bandwidth and no API calls. The only spend is Vercel build minutes: one preview build per batch pull request
 (engine + pilot together in one PR), and one production build per merge.
 
-## Open questions for the owner
+## Owner decisions (2026-12-12)
 
-1. Translations: until FG-4, should translated pages show the English figure, or no figure? (The DG-3
-   validator check that translations carry the same diagram kinds would skip `figure` until then.)
-2. Pilot size: 6 lessons first (recommended), or go straight to the 40?
-3. Auto-play when in view (recommended, like the reference), or wait for the learner to press Play?
+1. Translated pages show the English figure until FG-4.
+2. A six-lesson pilot first.
+3. Auto-play when in view. It stops at the last step rather than looping.

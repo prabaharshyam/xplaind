@@ -212,6 +212,67 @@ Models को बहुत सारे text पर अगला token (decoders
 
 Transformers इसलिए जीते क्योंकि attention दूर के tokens को सीधे जोड़ता है और सारी positions GPUs पर parallel में train होती हैं, जिससे बहुत बड़े models और datasets तक scale करना मुमकिन हुआ।
 
+```figure
+title: "Attention for one word: \"she\""
+takeaway: Attention gives each word a weighted blend of the words it finds relevant; here "she" draws most from "Priya".
+numbers: illustrative
+panels:
+  - id: toks
+    kind: tokens
+    wide: true
+    label: Score of each word for "she" (query · key ÷ √d)
+    tokens: [Priya, paid, the, bill, because, she]
+    values: [2.0, 0.3, -0.5, 0.6, 0.1, 1.0]
+  - id: soft
+    kind: calc
+    label: Softmax turns scores into weights
+    lines:
+      - "e^2.0 = 7.39   e^1.0 = 2.72"
+      - "e^0.6 = 1.82   e^0.3 = 1.35   …"
+      - "sum over all six words = 14.99"
+      - "weight(Priya) = 7.39 ÷ 14.99 = 49%"
+  - id: w
+    kind: bars
+    label: Attention weights for "she" (add up to 100%)
+    unit: "%"
+    digits: 1
+    items:
+      - { label: Priya, value: 49.3 }
+      - { label: she, value: 18.1 }
+      - { label: bill, value: 12.2 }
+      - { label: paid, value: 9.0 }
+      - { label: because, value: 7.4 }
+      - { label: the, value: 4.0 }
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      scores = Q @ K.T / np.sqrt(d)                # relevance of every token
+      scores = np.where(future, -np.inf, scores)   # hide future tokens
+      weights = softmax(scores)                    # each row sums to 1
+      return weights @ V, weights                  # blend the values
+  - id: out
+    kind: card
+    tone: code
+    label: The new vector for "she"
+    lines:
+      - out(she) =
+      - "0.49 × v(Priya) + 0.18 × v(she) + 0.12 × v(bill) + …"
+steps:
+  - caption: We follow one word. "she" builds a query; every word, itself included, offers a key.
+    do: { toks: { reveal: all, highlight: she } }
+  - caption: Each score is the query of "she" times a word's key, divided by the square root of the key size.
+    do: { toks: { values: true }, code: { highlight: 1 } }
+  - caption: In a decoder, words after "she" are hidden. "she" is last here, so nothing is masked.
+    do: { code: { highlight: 2 } }
+  - caption: Softmax raises e to each score and divides by the total, so the weights add up to 100%.
+    do: { soft: { reveal: all }, code: { highlight: 3 } }
+  - caption: In a trained model "she" puts most of its weight on "Priya", the person it refers to.
+    do: { w: { reveal: all, highlight: Priya }, toks: { arcs: [[she, Priya], [she, bill]], highlight: [Priya, she] } }
+  - caption: The output is the weighted sum of the values, a new vector for "she" that now carries "Priya".
+    do: { out: { reveal: all }, code: { highlight: 4 } }
+```
+
 ## एक worked example
 
 Chennai के एक legal-tech startup के पास Indian court judgments पर तीन काम हैं।
