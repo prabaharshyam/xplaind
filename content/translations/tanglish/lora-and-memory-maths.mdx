@@ -230,6 +230,58 @@ Trainer settings-la, `paged_adamw_8bit` maadhiri oru optimizer paged optimizers-
 
 **Startup mudhalla enna pannuchu.** edhaiyum train panradhukku munnaadi, oru kavanamaana prompt ezhudhi, review panna 200 agreements-oda locked test set-la score pannaanga. Avanga checklist-kku edhiraa adhu 71% score pannuchu. Vera 1,200 reviewed summaries-la train panna oru QLoRA trial, **adhe** 200 agreements-la 88% ettuchu. Rendum ore set-la score pannappattadhaala, andha idaiveli niyaayamaana oppeedu, oru trained model-a maintain panradhai niyaayappaduththa adhu podhumaana alavu perusaa irundhuchu. Indha figures muraiyai kaattura udhaaranam, alandha result illa.
 
+```figure
+title: Fitting a 13B model on one 24 GB card
+takeaway: Freeze the weights in 4-bit, train thin adapters and recompute activations, and a 208 GB job fits in about 14 GB.
+numbers: illustrative
+panels:
+  - id: lora
+    kind: calc
+    label: What LoRA trains in one 4096 × 4096 matrix
+    lines:
+      - "4096 × 4096 = 16,777,216 numbers, frozen"
+      - "A and B at r = 8: 4096 × 8 × 2 = 65,536"
+      - "65,536 ÷ 16,777,216 ≈ 0.4% of the numbers"
+  - id: mem
+    kind: calc
+    label: The 13B model, in bytes
+    lines:
+      - "13B × 2 bytes   = 26 GB: it does not even load"
+      - "13B × 16 bytes  = 208 GB to fully fine-tune"
+      - "13B × 0.5 bytes = 6.5 GB of 4-bit weights"
+      - "LoRA, r = 16: 62.6M numbers × 16 bytes ≈ 1 GB"
+  - id: gpu
+    kind: bars
+    label: Against one 24 GB GPU, in GB
+    digits: 1
+    items:
+      - { label: The GPU, value: 24 }
+      - { label: 16-bit weights, value: 26 }
+      - { label: 4-bit weights, value: 6.5 }
+      - { label: LoRA training state, value: 1 }
+      - { label: Trial run peak, value: 14 }
+  - id: acts
+    kind: card
+    label: The activations, for 4,000-token agreements
+    lines:
+      - "No checkpointing: tens of GB even at batch size 1"
+      - "Batch size 1, gradient accumulation over 16 steps"
+      - "Gradient checkpointing: a few GB, about 20% slower"
+steps:
+  - caption: LoRA freezes each big matrix and trains two thin ones beside it. At rank 8 that is 0.4% of the numbers.
+    do: { lora: { reveal: all } }
+  - caption: The startup has one 24 GB card. At 16-bit the 13B model's weights are 26 GB, so it does not even load.
+    do: { mem: { reveal: 1 }, gpu: { reveal: 2, highlight: 16-bit weights } }
+  - caption: Full fine-tuning needs about 16 bytes per parameter for weights, gradients and Adam values. About 208 GB.
+    do: { mem: { reveal: 2 } }
+  - caption: QLoRA stores the frozen weights in 4-bit, 6.5 GB. All-linear adapters at rank 16 add about 1 GB to train.
+    do: { mem: { reveal: all }, gpu: { reveal: 4, highlight: [4-bit weights, LoRA training state] } }
+  - caption: The 4,000-token agreements are the last problem. Batch size 1, accumulation and checkpointing tame the activations.
+    do: { acts: { reveal: all } }
+  - caption: A short trial run peaks at about 14 GB, which leaves headroom for the occasional longer agreement.
+    do: { gpu: { reveal: all, highlight: Trial run peak } }
+```
+
 ## Settings-a therndhedukkuradhu
 
 | Setting | adhu enna pannum | Starting point |

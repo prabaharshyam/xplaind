@@ -285,6 +285,63 @@ WHERE n = 1;
 
 முதல் draft மறைச்ச ரெண்டு விஷயங்கள். Hyderabad-ல சுமார் பத்துல ஒரு refund இன்னும் open-ல இருக்கு, அவை தான் assistant கையாளணும்ங்கற மெதுவான, கஷ்டமான cases. அப்புறம் median, average-ஐ விட ரொம்பவே கம்மி, அதனால "ஒரு வழக்கமான refund-க்கு சுமார் 20 மணி நேரம் ஆகும், ஆனா ஒரு நீளமான tail-க்கு நாட்கள் ஆகும்"ங்கறதுதான் நேர்மையான summary. Numbers-ஐயும், சரியான query-யையும், அதை run பண்ண date-ஐயும் எழுதி வைங்க. உங்க assistant முறியடிக்க வேண்டிய baseline அதுதான்.
 
+```figure
+title: The refund baseline, with the open cases left in
+takeaway: AVG skips NULLs, so report the open count beside the average, and the median beside both.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: sql
+    code: |
+      WITH base AS (
+        SELECT c.city, r.resolved_at,
+               EXTRACT(EPOCH FROM r.resolved_at - r.created_at) / 3600
+                 AS hours
+        FROM refunds r  -- joined to orders and customers, July to September
+      )
+      SELECT city,
+             COUNT(*) AS refunds,
+             COUNT(resolved_at) AS resolved,
+             COUNT(*) FILTER (WHERE resolved_at IS NULL) AS still_open,
+             ROUND(AVG(hours), 1) AS avg_hours,
+             ROUND(PERCENTILE_CONT(0.5)
+                   WITHIN GROUP (ORDER BY hours)::numeric, 1) AS median_hours
+      FROM base GROUP BY city;
+  - id: hours
+    kind: tokens
+    label: Hours for ten Hyderabad refunds (illustrative)
+    wide: true
+    tokens: [4 h, 9 h, 12 h, 17 h, 20 h, 24 h, 31 h, 70 h, 140 h, "NULL"]
+  - id: counts
+    kind: bars
+    label: Hyderabad refunds, July to September 2026
+    items:
+      - { label: Refunds, value: 372400 }
+      - { label: Resolved, value: 336900 }
+      - { label: Still open, value: 35500 }
+  - id: typical
+    kind: bars
+    label: Hyderabad, hours to resolve
+    digits: 1
+    items:
+      - { label: Average, value: 31.4 }
+      - { label: Median, value: 19.8 }
+steps:
+  - caption: Each refund's hours are resolved minus created. An open refund has no resolved_at, so its hours are NULL.
+    do: { code: { highlight: [1, 2, 3, 4, 5, 6] }, hours: { reveal: all, highlight: 10 } }
+  - caption: AVG skips NULLs without a word. The first draft averaged only finished refunds and hid the open backlog.
+    do: { code: { highlight: 11 }, typical: { reveal: 1 } }
+  - caption: The fixed query counts every refund, the resolved ones and the open ones, side by side.
+    do: { code: { highlight: [8, 9, 10] }, counts: { reveal: all } }
+  - caption: "In Hyderabad 35,500 of 372,400 refunds are still open: about one in ten, and they are the hard cases."
+    do: { counts: { highlight: Still open }, hours: { highlight: [] } }
+  - caption: Resolution times are skewed. A few refunds that take days pull the average up.
+    do: { hours: { highlight: [8, 9] }, typical: { highlight: Average } }
+  - caption: The median, 19.8 hours, sits well below the 31.4-hour average. Report both, with the open count beside them.
+    do: { code: { highlight: [12, 13] }, typical: { reveal: all, highlight: Median } }
+```
+
 ## பொதுவான தப்புகள்
 
 - **Join பண்ணி பெருக்குறது.** Orders-ஐ order items-ஓட join பண்ணி, அப்புறம் order totals-ஐ sum பண்ணா, ஒவ்வொரு order-ஐயும் ஒவ்வொரு item-க்கும் ஒரு தடவை எண்ணிடும். Join பண்றதுக்கு முன்னாடி சரியான level-ல aggregate பண்ணுங்க.

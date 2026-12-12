@@ -291,6 +291,61 @@ for i, (xb, yb) in enumerate(train_dl):
 
 **एक से ज़्यादा GPU.** `DistributedDataParallel` (DDP) use करो, जिसे `torchrun` से launch करते हैं: हर GPU के लिए एक process, हर एक को `DistributedSampler` से data का अपना हिस्सा मिलता है, और हर backward pass के बाद gradients सारे GPUs में औसत किए जाते हैं। PyTorch Lightning, fastai और Hugging Face Accelerate जैसी libraries ये आपके लिए set up कर देती हैं। पहले सादा loop सीखो ताकि wrappers को debug कर सको।
 
+```figure
+title: One batch of fabric photos through the training loop
+takeaway: Clear, forward, loss, backward, step. Repeat for every batch, and the loss falls.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      model.to(device)
+      opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+      loss_fn = nn.CrossEntropyLoss()
+
+      for epoch in range(epochs):
+          model.train()
+          for x, y in train_loader:
+              x, y = x.to(device), y.to(device)
+              opt.zero_grad()              # clear old gradients
+              loss = loss_fn(model(x), y)  # forward pass and loss
+              loss.backward()              # backpropagation
+              opt.step()                   # update weights
+  - id: loop
+    kind: cycle
+    label: Every batch
+    nodes: [Clear gradients, Forward and loss, Backward, Update weights]
+  - id: shapes
+    kind: calc
+    label: One batch, shape by shape
+    lines:
+      - "x:           [64, 3, 224, 224]"
+      - "after body:  [64, 32, 1, 1]"
+      - "flatten(1):  [64, 32]"
+      - "head:        [64, 6]  raw scores, no softmax"
+      - "loss:        one number, near 1.79 at the start"
+  - id: curve
+    kind: line
+    label: Training loss, batch by batch
+    x: batches
+    y: loss
+    points: [1.79, 1.62, 1.45, 1.3, 1.17, 1.06, 0.97, 0.9, 0.84, 0.79]
+steps:
+  - caption: "Set up once: move the model to the device, make the optimiser and the loss function."
+    do: { code: { highlight: [1, 2, 3] } }
+  - caption: "A batch of 64 photos arrives on the CPU and must move to the model's device, every time."
+    do: { code: { highlight: [7, 8] }, shapes: { reveal: 1 } }
+  - caption: "zero_grad clears old gradients first, because PyTorch adds new gradients to old ones."
+    do: { code: { highlight: 9 }, loop: { active: Clear gradients } }
+  - caption: "Forward pass: six raw scores per photo. A guess of 1 in 6 gives a loss near −log(1/6) ≈ 1.79."
+    do: { code: { highlight: 10 }, loop: { active: Forward and loss }, shapes: { reveal: all }, curve: { reveal: 2 } }
+  - caption: backward() works out every weight's share of the loss.
+    do: { code: { highlight: 11 }, loop: { active: Backward } }
+  - caption: step() nudges every weight. Batch after batch, the training loss falls.
+    do: { code: { highlight: 12 }, loop: { active: Update weights }, curve: { reveal: all } }
+```
+
 ## एक worked example
 
 Pune की एक textile manufacturer fabric defect की images को छह types में छाँटना चाहती है। अपने पहले PyTorch project के तौर पर एक engineer पूरी pipeline शुरू से आखिर तक बनाता है:

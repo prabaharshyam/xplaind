@@ -229,6 +229,60 @@ Security engineer का review:
 | Enforcement | हर developer पर भरोसा | CI check unpinned या असुरक्षित loads fail करता है |
 | Record | कुछ नहीं | CycloneDX format में AI-BOM, हर release पर updated |
 
+```figure
+title: A model from the Hub that should never have been loaded
+takeaway: Treat model files like programs. Review, scan and pin them before anyone loads them, and only from your registry.
+numbers: illustrative
+panels:
+  - id: gate
+    kind: pipeline
+    wide: true
+    label: The intake gate
+    stages: [Model hub, Intake review, Scan and pin, Internal registry, Production]
+  - id: review
+    kind: card
+    label: Reviewing IndicLaw-Summariser
+    lines:
+      - "Publisher: an account two months old"
+      - "Files: only pytorch_model.bin, a pickle"
+      - "Model card: one line; licence: none"
+      - "README asks for trust_remote_code=True"
+      - "ModelScan: the file calls an operating-system function on load"
+  - id: ci
+    kind: code
+    lang: python
+    code: |
+      RULES = [
+          (re.compile(r"trust_remote_code\s*=\s*True"),
+           "trust_remote_code=True"),
+          (re.compile(r"weights_only\s*=\s*False"), "weights_only=False"),
+          (re.compile(r"\.from_pretrained\((?![^)]*revision=)"),
+           "from_pretrained without revision="),
+      ]
+  - id: response
+    kind: card
+    label: The response
+    lines:
+      - "Quarantine the file; treat the GPU server as compromised"
+      - "Rotate cloud keys and Hugging Face tokens; rebuild the machine"
+      - "Upgrade PyTorch 2.4, which was open to CVE-2025-32434"
+      - "Replace it: known publisher, safetensors, a commercial licence"
+      - "Pin the commit and record model, licence and data hash in the AI-BOM"
+steps:
+  - caption: A developer finds IndicLaw-Summariser, from a two-month-old account. Only a pickle file, and no licence.
+    do: { gate: { active: 1, packet: IndicLaw-Summariser }, review: { reveal: 3 } }
+  - caption: The README asks for trust_remote_code=True, which runs the repository's Python on your machine.
+    do: { gate: { active: 2 }, review: { reveal: 4 }, ci: { highlight: [2, 3] } }
+  - caption: ModelScan flags the pickle for calling an operating-system function on load. The file is quarantined.
+    do: { gate: { active: 3, packet: quarantined }, review: { reveal: 5 }, response: { reveal: 1 }, ci: { highlight: [] } }
+  - caption: It was already loaded on a shared server, so the keys are rotated and the machine rebuilt.
+    do: { response: { reveal: 2 } }
+  - caption: The image's PyTorch 2.4 was open to CVE-2025-32434 even with weights_only=True, so it is upgraded.
+    do: { response: { reveal: 3 }, ci: { highlight: 4 } }
+  - caption: The replacement is pinned by commit and recorded in the AI-BOM. CI now fails any unpinned load.
+    do: { gate: { active: 5, packet: pinned base model }, response: { reveal: 5 }, ci: { highlight: [5, 6] } }
+```
+
 ## आम गलतियाँ
 
 - **Model file को data मानना।** Pickle और Keras files code चला सकती हैं। उन्हें programs की तरह लो।

@@ -335,6 +335,52 @@ Usi ticket ke do variations:
 - **Supervisor reject kar deta hai.** `approve_credit` ke baad route seedha `reply` par jaata hai, `apply_credit` kabhi nahi chalta, aur customer ko bataya jaata hai ki koi credit nahi banta.
 - **Customer ek hafte baad complain karta hai.** Aap thread TKT-4471 kholte ho, har step padhte ho, aur original history ko chhue bina step 2 se fork karke test kar sakte ho ki alag credit se kya hota.
 
+```figure
+title: Ticket TKT-4471 through the graph
+takeaway: Each node adds to a saved state; the run pauses at the approval and the credit is applied once, in its own node.
+numbers: illustrative
+panels:
+  - id: path
+    kind: pipeline
+    wide: true
+    stages: [classify, billing_agent, approve_credit, apply_credit, reply]
+  - id: state
+    kind: vector
+    label: Saved state for thread TKT-4471
+    rows:
+      - { label: category, cells: [billing] }
+      - { label: outage_days, cells: [3] }
+      - { label: proposed_credit_inr, cells: [300] }
+      - { label: approved_credit_inr, cells: [300] }
+      - { label: credit_ref, cells: [CR-0001] }
+  - id: credit
+    kind: calc
+    label: "The lesson's example credit rule"
+    lines:
+      - "₹100 per day without service, at most ₹500"
+      - "3 days × ₹100 = ₹300"
+      - "min(300, 500) = ₹300 proposed"
+  - id: chat
+    kind: chat
+    label: The thread's messages
+    messages:
+      - { from: user, text: "Net was down 3 days. Why is my bill the full amount?" }
+      - { from: model, text: "We have added a ₹300 credit to your next bill (ref CR-0001).", mark: "ref CR-0001" }
+steps:
+  - caption: "The ticket starts a thread named after it. classify reads the message and sets the category to billing."
+    do: { chat: { reveal: 1 }, path: { active: 1 }, state: { reveal: 1 } }
+  - caption: "billing_agent finds 3 days without service and proposes a credit under the example rule."
+    do: { path: { active: 2 }, state: { reveal: 3 }, credit: { reveal: all } }
+  - caption: "approve_credit calls interrupt(). The run stops, the state is saved, and the dashboard shows the proposal."
+    do: { path: { active: 3, packet: "paused: ₹300 proposed" }, state: { highlight: proposed_credit_inr } }
+  - caption: "Hours later the supervisor approves. The node reruns from its first line, and interrupt() returns the decision."
+    do: { path: { packet: "resumed: approved ₹300" }, state: { reveal: 4, highlight: approved_credit_inr } }
+  - caption: "apply_credit uses the ticket id as an idempotency key, so even a rerun gives one credit."
+    do: { path: { active: 4, packet: null }, state: { reveal: all, highlight: credit_ref } }
+  - caption: "reply appends one message. The add_messages reducer keeps the customer's message too: two in all."
+    do: { path: { active: 5 }, chat: { reveal: all }, state: { highlight: [] } }
+```
+
 ## Aam galtiyaan
 
 - **Ek bahut bada node.** Classify, look up, approve aur reply sab ek function mein karne se wo visibility, testability aur safe pause points chale jaate hain jinke liye graph banaya jaata hai.

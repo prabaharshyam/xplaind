@@ -256,6 +256,62 @@ Provider-oda fee-yaiyum model-oda cost-aiyum serunga. Client-kkaana paadam: 3,00
 
 **Mudhal maasathukkaana targets (illustrative, results illa).** Launch-kku munnaadi clinic kooda targets-a agree pannunga: udhaaranamaa, 60% chats staff illaama handle aaganum, oru thappaana fee allathu timing kooda irukka koodaadhu, test set-la irukkura ovvoru emergency phrasing-um sariyaa route aaganum. Ovvoru thappaana badhilaiyum adhoda kaaranam varai trace pannunga. Oru typical udhaaranam: yaarum sheet-a update pannaadhadhaala, oru doctor leave-la irukkura naalla avanga irukkaanga-nnu oru patient-kitta sollappadudhu. Fix oru pudhu prompt illa, dhinamum oru sheet check thaan.
 
+```figure
+title: Three messages, three routes, decided in code
+takeaway: Emergencies and hand-overs are decided in code before any model answers, and a failed check falls back to a person.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def route(text, state, classify_urgent):
+          if URGENT_RE.search(text):
+              return "emergency"
+          try:
+              if classify_urgent(text):     # a small yes-or-no model call
+                  return "emergency"
+          except Exception:
+              return "person"               # fail towards a human
+          t = text.lower()
+          if (any(w in t for w in HANDOVER_WORDS)
+                  or state["failed_answers"] >= 2
+                  or state.get("asked_for_person")):
+              return "person"
+          return "bot"
+  - id: msgs
+    kind: vector
+    label: "Message, route, and what decided it"
+    rows:
+      - { label: Appa ku nenju vali, cells: [emergency, Tamil rule] }
+      - { label: My son is not feeling well since morning, cells: [emergency, classifier] }
+      - { label: I want to make a complaint about my bill, cells: [person, word list] }
+      - { label: "Dr Meena's timings on Tuesday?", cells: [bot, sheet row] }
+  - id: chat
+    kind: chat
+    label: What the patient sees
+    messages:
+      - { from: user, text: Appa ku nenju vali }
+      - { from: model, text: "This may be an emergency. Call 108 now, or the clinic's emergency line. Our staff have been alerted.", mark: Call 108 now }
+      - { from: user, text: I want to make a complaint about my bill }
+      - { from: model, text: A staff member will reply within two working hours. }
+steps:
+  - caption: Every message goes through route, in code, before any retrieval or model answer.
+    do: { code: { highlight: 1 } }
+  - caption: "\"Appa ku nenju vali\", my father has chest pain, matches the Tamil rule in the urgent list."
+    do: { code: { highlight: [2, 3] }, msgs: { reveal: 1, highlight: 1 }, chat: { reveal: 1 } }
+  - caption: The bot sends the fixed emergency message, marks the chat urgent in the staff inbox and stays silent.
+    do: { chat: { reveal: 2 } }
+  - caption: The word list misses "not feeling well since morning". A small classifier catches what the list misses.
+    do: { code: { highlight: [4, 5, 6] }, msgs: { reveal: 2, highlight: 2 } }
+  - caption: If that check itself fails, the message goes to a person. False alarms are acceptable; a missed emergency is not.
+    do: { code: { highlight: [7, 8] }, msgs: { highlight: [] } }
+  - caption: A complaint goes to staff with a one-line summary, and the patient is told when to expect a reply.
+    do: { code: { highlight: [10, 11, 12, 13] }, msgs: { reveal: 3, highlight: 3 }, chat: { reveal: all } }
+  - caption: A routine question goes to the bot, which answers from the sheet reception updates every morning.
+    do: { code: { highlight: 14 }, msgs: { reveal: all, highlight: 4 } }
+```
+
 ## Podhuvaa panra thappugal
 
 **Product**

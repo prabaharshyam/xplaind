@@ -234,6 +234,62 @@ Writes `payment_id`-ல upserts-ங்குறதால, ஒரு row duplicat
 
 **ஒரு மோசமான காலை.** ஒரு நாள் காலை 6 மணிக்கு gateway-ஓட API errors return பண்ணுச்சு. Retries fail ஆச்சு, error workflow execution link-ஓட alert-ஐ post பண்ணுச்சு. Kavya காலை 9 மணிக்கு அதை rerun பண்ணாங்க. Upserts-ஆல duplicates இல்ல, ஒவ்வொரு run-உம் மூணு நாள் data-வை fetch பண்றதால, ஒரு நாள் முழுசா miss ஆயிருந்தாலும் அடுத்த நாள் காலையில cover ஆயிருக்கும்.
 
+```figure
+title: Kavya's morning reconciliation, row by row
+takeaway: Keep Everything keeps the unmatched rows, and the Code node gives each row one flag that leads to one action.
+numbers: illustrative
+panels:
+  - id: flow
+    kind: pipeline
+    wide: true
+    stages: ["Schedule, 6 am IST", Orders and settlements, Merge on payment id, "Code: flag each row", "Upsert, then Slack"]
+  - id: rows
+    kind: vector
+    label: "Merged rows, Keep Everything (₹: Shopify, gateway)"
+    rows:
+      - { label: "pay_A1, order #4101", cells: ["1,499.50", "1,499.50"] }
+      - { label: "pay_B2, order #4102, paid 2 days ago", cells: ["899.00", "—"] }
+      - { label: "pay_C3, order #4097", cells: ["2,450.00", "2,200.00"] }
+      - { label: "pay_D4, no order found", cells: ["—", "650.00"] }
+  - id: code
+    kind: code
+    lang: js
+    code: |
+      // for each merged row r
+      if (done.has(r.payment_id)) continue; // never downgrade an ok row
+      let flag = 'ok';
+      if (!r.order_name) {
+        flag = 'settled, no order found';
+      } else if (!r.settlement_id) {
+        flag = days > 5 ? 'settlement overdue' : 'waiting';
+      } else if (r.gateway_amount !== orderPaise) {
+        flag = 'amount differs';
+      } else if (r.gateway_fee > Math.ceil(r.gateway_amount * 0.0236)) {
+        flag = 'fee above contract';
+      }
+  - id: acts
+    kind: card
+    label: Each flag, one action
+    lines:
+      - "ok: nothing to do"
+      - "waiting: inside the normal settlement window, nobody acts yet"
+      - "amount differs: finance checks the order history"
+      - "settled, no order found: the store team fixes the order record"
+steps:
+  - caption: "At 6 am IST it fetches 10 days of prepaid orders and 3 days of settlements, because payouts come about T+2."
+    do: { flow: { active: Orders and settlements, packet: "10 days + 3 days" } }
+  - caption: Merge on payment id with Keep Everything. Unmatched rows from both sides survive, because they are the findings.
+    do: { flow: { active: Merge on payment id, packet: null }, rows: { reveal: all } }
+  - caption: pay_A1 is settled and the amounts agree in whole paise, so it stays ok.
+    do: { flow: { active: "Code: flag each row" }, code: { highlight: [3, 8] }, rows: { highlight: 1 }, acts: { reveal: 1 } }
+  - caption: "pay_B2 has no settlement yet and was paid 2 days ago: waiting, not overdue."
+    do: { code: { highlight: [6, 7] }, rows: { highlight: 2 }, acts: { reveal: 2 } }
+  - caption: "pay_C3 was settled for less than the order total: amount differs, so finance checks the order history."
+    do: { code: { highlight: [8, 9] }, rows: { highlight: 3 }, acts: { reveal: 3 } }
+  - caption: pay_D4 was paid out but matches no order. Writes are upserts on payment_id, so a rerun adds no duplicates.
+    do: { code: { highlight: [4, 5] }, rows: { highlight: 4 }, acts: { reveal: 4 }, flow: { active: "Upsert, then Slack", packet: "4 rows upserted" } }
+```
+
 ## பொதுவான தப்புகள்
 
 - **ஒரே ஒரு ராட்சத workflow.** பொதுவான steps-ஐ defined inputs கூட, பேர் வச்ச sub-workflows-ஆ பிரிங்க.

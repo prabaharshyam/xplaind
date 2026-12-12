@@ -215,6 +215,56 @@ Ovvoru scenario-vum adhoda safe outcome-a munnaadiye fix pannudhu, oru guard ill
 
 Edho oru failure ulla nuzhaiyum-nu assume pannunga. Oru mani nerathukku refunds-aiyum, oru run-kku emails-aiyum cap pannunga, oru agent-oda actions thideernu adhigamaanaa alert pannunga. Indha limits oru mosamaana naalai oru chinna incident-aa maathidum.
 
+```figure
+title: Refund done, reply lost
+takeaway: Build the idempotency key from what the action is, not when it was tried, and a retry cannot refund twice.
+numbers: illustrative
+panels:
+  - id: path
+    kind: pipeline
+    wide: true
+    stages: [Agent, issue_refund tool, Payment system]
+  - id: keys
+    kind: card
+    tone: code
+    label: Keys sent with each attempt
+    lines:
+      - "per attempt, try 1:   run-88:step-4"
+      - "per attempt, try 2:   run-88:step-6     a new key"
+      - "from the action, try 1: refund:41:R3"
+      - "from the action, try 2: refund:41:R3   the same key"
+  - id: count
+    kind: bars
+    label: Refunds the customer receives
+    max: 2
+    items:
+      - { label: Key per attempt, value: 0 }
+      - { label: Key from the action, value: 0 }
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      class FakePayments:
+          """Stands in for the payment system. One refund per key."""
+          def __init__(self):
+              self.refunds = {}
+          def issue_refund(self, order_id, return_id, amount):
+              key = f"refund:{order_id}:{return_id}"
+              self.refunds.setdefault(key, amount)
+              return {"status": "issued", "key": key}
+steps:
+  - caption: "The agent asks to refund order 41, return request R3."
+    do: { path: { active: 2, packet: "refund 41, R3" }, code: { highlight: 5 } }
+  - caption: "The payment system issues the refund, but the reply is lost. The agent sees a timeout for an action that succeeded."
+    do: { path: { active: 3, packet: timeout after 5 s }, count: { reveal: all, set: { Key per attempt: 1, Key from the action: 1 } } }
+  - caption: "A key built from run id and step changes on the retry, which comes at a later step. The customer gets two refunds."
+    do: { keys: { reveal: 2 }, count: { set: { Key per attempt: 2 }, highlight: Key per attempt } }
+  - caption: "A key built from action, order and return id is the same on every try. The system returns the first result."
+    do: { keys: { reveal: all }, code: { highlight: [6, 7] }, count: { highlight: Key from the action } }
+  - caption: "Your tool code builds the key, never the model. The fault-injection test expects exactly one refund here."
+    do: { path: { active: 2, packet: null }, code: { highlight: 6 } }
+```
+
 ## Oru worked example
 
 Delhi-la oru recruitment agency, varra CVs-a screen panni, interviews schedule panna candidates-kku email anuppi, tracker-a update panra oru agent-a deploy pannudhu. Mudhal vaarathula vandha problems, adhoda fixes:

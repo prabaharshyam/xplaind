@@ -213,6 +213,62 @@ Ek baar mein ek passage se check karne par, isne 60 claims flag kiye, aur 42 sac
 
 Yahaan ke saare numbers illustrative hain. Aakhri row par dhyaan do: zyada sakht checks se assistant thoda zyada baar mana karta hai. Team dono track karti hai, kyunki har cheez se mana karne waala assistant bhi ek failure hai.
 
+```figure
+title: Measuring the hallucination checker itself
+takeaway: Read the checker's mistakes, fix the patterns, and measure precision and recall again on the same labelled claims.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def check_claims(claims, passages, support, threshold=0.5):
+          pieces = [c for p in passages for c in chunks(p)]
+          results = []
+          for claim in claims:
+              scores = sorted(((support(p, claim), p) for p in pieces),
+                              reverse=True)
+              best = scores[0][0]
+              if best < threshold and len(scores) > 1:
+                  # Some claims need two passages together.
+                  joined = scores[0][1] + " " + scores[1][1]
+                  best = max(best, support(joined, claim))
+              results.append({"claim": claim, "support": round(best, 2),
+                              "flag": best < threshold})
+          return results
+  - id: calc
+    kind: calc
+    label: 600 labelled claims, 50 of them unsupported
+    lines:
+      - "precision = 42 correct ÷ 60 flags = 0.70"
+      - "recall    = 42 caught ÷ 50 unsupported = 0.84"
+      - "18 false flags: 11 needed two passages together"
+      - "8 misses: mostly a changed number, such as a rupee limit"
+      - "with pairs and a number check: 47 ÷ 54 = 0.87"
+      - "recall: 47 ÷ 50 = 0.94"
+  - id: bars
+    kind: bars
+    label: The checker on the same 600 claims
+    digits: 2
+    max: 1
+    items:
+      - { label: Precision, value: 0.70 }
+      - { label: Recall, value: 0.84 }
+steps:
+  - caption: Every claim is scored against each passage chunk. Below 0.5 support, it is flagged.
+    do: { code: { highlight: [4, 5, 6, 7, 13] } }
+  - caption: The checker flagged 60 claims, and 42 were really unsupported. Precision is 0.70.
+    do: { calc: { reveal: 1 }, bars: { reveal: 1 } }
+  - caption: It caught 42 of the 50 unsupported claims. Recall is 0.84.
+    do: { calc: { reveal: 2 }, bars: { reveal: all, highlight: Recall } }
+  - caption: "The mistakes have patterns: most false flags needed two passages, most misses had a changed number."
+    do: { calc: { reveal: 4 }, bars: { highlight: [] } }
+  - caption: "The fix: when one passage is not enough, score the two best pieces joined, and check numbers in code."
+    do: { code: { highlight: [8, 9, 10, 11] } }
+  - caption: Precision rises to 0.87 and recall to 0.94. With 50 positives, recall could still be 0.84 to 0.98.
+    do: { calc: { reveal: all }, bars: { set: { Precision: 0.87, Recall: 0.94 } }, code: { highlight: [] } }
+```
+
 ## Aam galtiyaan
 
 - **Evals ko sirf accuracy par score karna.** Aap wo setup chunoge jo sabse achha guess karta hai. Galat jawaabon ko "jawaab nahi de sakte" se neeche score karo.

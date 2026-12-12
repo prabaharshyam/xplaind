@@ -230,6 +230,56 @@ OWASP ने August 2026 में नया edition publish किया। अ
 | 9. Vector and embedding weaknesses | Retrieval पर permission filters; हर tenant का अलग index |
 | 10. Improper output handling | Output escape करो; SQL, shell या HTML से पहले validate करो |
 
+```figure
+title: Mask, call, unmask
+takeaway: The model only ever sees placeholders; the real values stay on your server and go back in afterwards.
+numbers: illustrative
+panels:
+  - id: pipe
+    kind: pipeline
+    wide: true
+    label: One message through the backend
+    stages: [Customer message, "mask()", Model call, "unmask()", Reply shown]
+  - id: orig
+    kind: tokens
+    wide: true
+    label: What the customer typed
+    tokens: [PAN, ABCDE1234F, call, "+91 98765 43210", or, "9876543210", UPI, ravi@okaxis]
+  - id: masked
+    kind: tokens
+    wide: true
+    label: What the model receives
+    tokens: [PAN, "[PAN_1]", call, "[PHONE_1]", or, "[PHONE_2]", UPI, "[UPI_1]"]
+  - id: map
+    kind: card
+    tone: code
+    label: The map, kept on your server
+    lines:
+      - "[PAN_1]   → ABCDE1234F"
+      - "[PHONE_1] → +91 98765 43210"
+      - "[PHONE_2] → 9876543210"
+      - "[UPI_1]   → ravi@okaxis"
+  - id: chat
+    kind: chat
+    label: The reply, before and after unmask
+    messages:
+      - { from: model, text: "We will call you on [PHONE_1].", mark: "[PHONE_1]" }
+      - { from: model, text: "We will call you on +91 98765 43210.", mark: "+91 98765 43210" }
+steps:
+  - caption: A message arrives with a PAN, two phone numbers and a UPI id. None of them helps the model answer.
+    do: { pipe: { active: 1 }, orig: { reveal: all, highlight: [2, 4, 6, 8] } }
+  - caption: "mask() swaps each match for a placeholder and writes the pair into a map on your server."
+    do: { pipe: { active: 2 }, masked: { reveal: all, highlight: [2, 4, 6, 8] }, map: { reveal: all }, orig: { highlight: [] } }
+  - caption: The model call carries only placeholders, so logs, the provider and a clever question have nothing to leak.
+    do: { pipe: { active: 3, packet: "placeholders only" }, masked: { highlight: [] } }
+  - caption: The reply refers to the placeholder, not the number.
+    do: { chat: { reveal: 1 }, pipe: { packet: null } }
+  - caption: "unmask() puts the real value back on your server, just before the customer sees the reply."
+    do: { pipe: { active: 4 }, chat: { reveal: 2 } }
+  - caption: If the model rewrites a placeholder, unmask fails silently, so check replies for leftover placeholders.
+    do: { pipe: { active: 5 } }
+```
+
 ## एक example से समझो
 
 Bengaluru का एक D2C brand ऐसा support bot बनाता है जो order के सवालों का जवाब देता है और छोटे discount coupons दे सकता है। Launch से पहले एक reviewer पूरा दिन उसे तोड़ने की कोशिश करता है। नीचे का हर check कुछ मिनट लेता है और किसी special tool की ज़रूरत नहीं।

@@ -231,6 +231,50 @@ Totals से ज़्यादा मायने रखता है failed �
 
 Reranking ने हर query में करीब 180 milliseconds जोड़े। Client ने इसे इसलिए मान लिया कि हर 100 में 9 और सवालों का सही passage top 5 में आया, और आपने दोनों numbers eval report में लिखे।
 
+```figure
+title: Each step fixes a different failure
+takeaway: Hybrid search finds both codes and paraphrases, the reranker lifts them into the top 5, and filters drop old wording.
+numbers: illustrative
+panels:
+  - id: path
+    kind: pipeline
+    wide: true
+    label: One query, two searches, one reranker
+    stages: [BM25 and vector search, Reciprocal rank fusion, Cross-encoder reranker, Top 5 to the prompt]
+  - id: rrf
+    kind: calc
+    label: Reciprocal rank fusion
+    lines:
+      - "each list adds 1 ÷ (60 + rank)"
+      - "BM25 1st, vector 3rd: 1/61 + 1/63 ≈ 0.0323"
+      - "one list only, 2nd: 1/62 ≈ 0.0161"
+      - "a passage both lists like rises to the top"
+  - id: recall
+    kind: bars
+    label: Recall at 5 on 100 golden questions
+    unit: "%"
+    max: 100
+    items:
+      - { label: Vector only, value: 68 }
+      - { label: BM25 only, value: 61 }
+      - { label: Hybrid with RRF, value: 79 }
+      - { label: Plus reranker, value: 88 }
+      - { label: Plus filters, value: 93 }
+steps:
+  - caption: Vector search alone misses questions that name codes such as END-17. Recall at 5 is 68%.
+    do: { recall: { reveal: 1 }, path: { active: BM25 and vector search, packet: "vector: codes missed" } }
+  - caption: BM25 alone misses paraphrases, such as water entering the house for a clause about inundation. 61%.
+    do: { recall: { reveal: 2 }, path: { packet: "BM25: paraphrases missed" } }
+  - caption: Run both and fuse by position, not raw score, so a passage both lists like rises to the top.
+    do: { rrf: { reveal: all }, path: { active: Reciprocal rank fusion, packet: null } }
+  - caption: Hybrid recovers both kinds of question, 79%. But the right passage often sits at rank 8 or 9.
+    do: { recall: { reveal: 3 }, path: { packet: right passage at rank 8 } }
+  - caption: A cross-encoder reads the query and each passage together and lifts them into the top 5. 88%, for about 180 ms.
+    do: { recall: { reveal: 4 }, path: { active: Cross-encoder reranker, packet: about 180 ms } }
+  - caption: Filtering for wording in force on the query date drops the superseded 2024 HOME-PLUS text. 93%.
+    do: { recall: { reveal: all, highlight: Plus filters }, path: { active: Top 5 to the prompt, packet: null } }
+```
+
 ## आम गलतियाँ
 
 - **Raw scores जोड़ देना।** BM25 और cosine scores अलग scales पर हैं; बड़ा वाला चुपचाप हावी हो जाता है। Normalise करो या RRF use करो।

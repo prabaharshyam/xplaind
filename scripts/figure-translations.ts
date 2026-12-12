@@ -34,7 +34,8 @@ for (const en of globSync("content/stops/*/*.mdx").sort()) {
     const current = [...tBody.matchAll(FIG)].map((m) => m[0].trim());
     if (current.join("\n") === figs.map((f) => f.text.trim()).join("\n")) continue;
     if (keep && current.length === figs.length) continue;
-    let body = tBody.replace(FIG, "").replace(/\n{3,}/g, "\n\n");
+    // Remove only the old figure blocks (and the blank line after each); nothing else in the file changes.
+    let body = tBody.replace(/^```figure[^\S\n]*\n[\s\S]*?^```\n?\n?/gm, "");
     // Insert from the last section backwards so earlier offsets stay right.
     for (const f of [...figs].reverse()) {
       const heads = [...body.matchAll(/^## /gm)].map((m) => m.index!);

@@ -243,6 +243,55 @@ print(claims)
 print("never trust these until the signature, issuer, audience and expiry are checked")
 ```
 
+```figure
+title: One sign-in, from redirect to session
+takeaway: The password stays with the identity provider; your server checks the token, then keeps its own short session.
+numbers: illustrative
+panels:
+  - id: flow
+    kind: pipeline
+    wide: true
+    stages: [App redirects to sign in, Password and MFA, Code sent back, Code swapped for tokens, "Verify, start session"]
+  - id: claims
+    kind: card
+    tone: code
+    label: The ID token's claims, decoded
+    lines:
+      - "\"sub\": \"u-441\""
+      - "\"email\": \"priya@example.in\""
+      - "\"groups\": [\"claims-south\"]"
+      - "\"exp\": 1900000000"
+  - id: checks
+    kind: tokens
+    label: What the library checks before you trust a claim
+    tokens: [signature, issuer, audience, expiry]
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      @app.get("/auth/callback")
+      async def callback(request: Request):
+          token = await oauth.corp.authorize_access_token(request)
+          claims = token["userinfo"]
+          sid = secrets.token_urlsafe(32)
+          SESSIONS[sid] = {"iss": claims["iss"], "sub": claims["sub"],
+                           "groups": claims.get("groups", []),
+                           "expires": time.time() + SESSION_SECONDS}
+          request.session["sid"] = sid
+          return RedirectResponse("/")
+steps:
+  - caption: "The user opens the app, which sends them to the identity provider. They sign in there, with MFA."
+    do: { flow: { active: 2, packet: your app never sees this } }
+  - caption: "The provider sends them back with a short-lived code. PKCE makes sure only this app can use it."
+    do: { flow: { active: 3, packet: short-lived code }, code: { highlight: [1, 2] } }
+  - caption: "Your server swaps the code for an ID token, which says who the user is and which groups they are in."
+    do: { flow: { active: 4, packet: null }, code: { highlight: [3, 4] }, claims: { reveal: all } }
+  - caption: "The library checks signature, issuer, audience and expiry. Until then, the claims are just text."
+    do: { checks: { reveal: all, highlight: [1, 2, 3, 4] } }
+  - caption: "The server stores the user under issuer plus sub, with groups and an expiry. The cookie holds only a random id."
+    do: { flow: { active: 5 }, code: { highlight: [5, 6, 7, 8, 9] }, checks: { highlight: [] } }
+```
+
 ## Oru worked example
 
 Microsoft Entra ID use panra oru Chennai automobile-parts manufacturer, unga quality-documents assistant-ai 1,200 plant staff-kku kidaikka vaikka virumbudhu. Avangalla niraiya per shop floor-la shared terminals-ai use panraanga.

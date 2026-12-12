@@ -287,6 +287,67 @@ Limit कैसे चुनें। Requests per minute लगभग इतन
 
 ये समय 2-second की मान्यता से निकला हिसाब है, measurements नहीं; असली latency model और हर email की लंबाई के हिसाब से बदलती है।
 
+```figure
+title: 200 loan emails, ten at a time
+takeaway: A semaphore keeps concurrency inside your rate limit, and return_exceptions=True keeps every result.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      sem = asyncio.Semaphore(10)   # at most 10 calls in flight
+      async def extract(
+          client: httpx.AsyncClient, email: str
+      ) -> Enquiry | None:
+          async with sem:
+              return parse(await call_model(client, email))
+      async def main(
+          emails: list[str],
+      ) -> list[Enquiry | None | BaseException]:
+          async with httpx.AsyncClient(timeout=30) as client:
+              return await asyncio.gather(
+                  *(extract(client, e) for e in emails),
+                  return_exceptions=True,
+              )
+  - id: sums
+    kind: calc
+    label: The arithmetic, if each call takes about 2 seconds
+    lines:
+      - "one at a time: 200 × 2 s = 400 s, nearly 7 minutes"
+      - "limit of 10: 200 ÷ 10 = 20 rounds"
+      - "20 rounds × 2 s = about 40 s, plus any retries"
+      - "rate: 10 in flight × 60 ÷ 2 s = 300 requests a minute"
+  - id: time
+    kind: bars
+    label: Time for 200 emails, seconds
+    unit: " s"
+    items:
+      - { label: One at a time, value: 400 }
+      - { label: "Async, limit of 10", value: 40 }
+  - id: results
+    kind: card
+    label: Each result is one of three things
+    lines:
+      - "An Enquiry: the reply passed validation"
+      - "None: the reply failed validation, and the log names the field"
+      - "An exception: the call still failed after all its retries"
+      - "to_review pairs each failure with its email, for a person to check"
+steps:
+  - caption: One at a time, 200 calls of about 2 seconds each take about 400 seconds, nearly 7 minutes.
+    do: { sums: { reveal: 1 }, time: { reveal: 1 } }
+  - caption: Firing all 200 at once is fast but trips the rate limit. A semaphore of 10 caps the calls in flight.
+    do: { code: { highlight: [1, 5] } }
+  - caption: Each task waits for a free slot, calls the model with retries, then validates the reply with Pydantic.
+    do: { code: { highlight: [2, 3, 4, 5, 6] }, results: { reveal: 2 } }
+  - caption: 200 emails in rounds of 10 is 20 rounds of 2 seconds, about 40 seconds plus any retries.
+    do: { sums: { reveal: 3 }, time: { reveal: all, highlight: 2 } }
+  - caption: "Check the rate: 10 in flight × 60 ÷ 2 s is about 300 requests a minute. Lower the semaphore if your limit is below that."
+    do: { sums: { reveal: all }, code: { highlight: 1 } }
+  - caption: gather with return_exceptions=True keeps all 200 results in order, so each failure pairs with its email.
+    do: { code: { highlight: [11, 12, 13, 14] }, results: { reveal: all } }
+```
+
 ## आम गलतियाँ
 
 - **Hints को checks समझ लेना।** `amount: int` run time पर string को नहीं रोकता, और mypy live API replies के अंदर नहीं देख सकता। बाहर के data को Pydantic से validate करो; अपने code के लिए hints और checker use करो।

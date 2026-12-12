@@ -198,6 +198,54 @@ Hyderabad ki ek insurer 2,000 staff ke liye ek 70B open model (80 layers, 64 att
 
 Memory waale columns hisaab se nikaale gaye hain; latency waala column bas ye dikhaata hai ki ek load test kya dikha sakta hai. 8-bit option ko pehle asli claim notes par quality tests pass karne honge.
 
+```figure
+title: Sizing the Hyderabad insurer's 70B model
+takeaway: Size for weights plus the busy hour's KV cache, pick the smallest valid tensor split, then add a copy for failover.
+numbers: illustrative
+panels:
+  - id: work
+    kind: calc
+    label: "Sizing and cost (GPU price as of 28 November 2026)"
+    lines:
+      - "5 a second × 12 s each = 60 requests in flight"
+      - "KV: 2 × 80 × 8 × 128 × 2 bytes ≈ 0.33 MB a token"
+      - "60 × 4,000 × 0.33 MB ≈ 79 GB + 140 GB weights = 219 GB"
+      - "4 GPUs: 288 GB usable − 140 GB = 148 GB of cache"
+      - "8 GPUs × ₹362 × 730 h ≈ ₹21.1 lakh a month, before GST"
+      - "≈ 7 billion tokens a month → about ₹300 per million"
+  - id: mem
+    kind: bars
+    label: Usable memory against what is needed, GB
+    max: 300
+    items:
+      - { label: Needed, value: 219 }
+      - { label: 1 GPU, value: 72 }
+      - { label: 2 GPUs, value: 144 }
+      - { label: 3 GPUs (not valid), value: 216 }
+      - { label: 4 GPUs, value: 288 }
+  - id: reqs
+    kind: bars
+    label: Requests of 4,000 tokens one copy can hold
+    max: 120
+    items:
+      - { label: Busy hour needs, value: 60 }
+      - { label: "Tensor 4, 16-bit", value: 112 }
+      - { label: "Tensor 2, 8-bit", value: 56 }
+steps:
+  - caption: "Busy hour: 600 staff each send a request every 2 minutes, 5 a second. At 12 s each, 60 are in flight."
+    do: { work: { reveal: 1 }, reqs: { reveal: 1 } }
+  - caption: "Each token's keys and values take about 0.33 MB, so 60 requests of 4,000 tokens need about 79 GB of cache."
+    do: { work: { reveal: 2 }, mem: { reveal: 1 } }
+  - caption: "With 140 GB of weights that is 219 GB. One 80 GB GPU gives 72 GB usable, and two give only 144 GB."
+    do: { work: { reveal: 3 }, mem: { reveal: 3 } }
+  - caption: "Three GPUs fall just short and do not divide 64 heads. Four give 288 GB, leaving about 148 GB of cache."
+    do: { work: { reveal: 4 }, mem: { reveal: all, highlight: 4 GPUs } }
+  - caption: "One 4-GPU copy holds about 112 requests, enough for the busy hour. An 8-bit copy on 2 GPUs holds about 56."
+    do: { reqs: { reveal: all, highlight: "Tensor 4, 16-bit" } }
+  - caption: "Two copies fill one 8-GPU server and survive a GPU fault. A month costs about ₹21.1 lakh before GST."
+    do: { work: { reveal: all } }
+```
+
 ## Aam galtiyaan
 
 - **Jo model ek GPU mein aa jaaye, use baantna.** Replicas aasaan hain, unhe tez links nahi chahiye, aur wo failures jhel lete hain.

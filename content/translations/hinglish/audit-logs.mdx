@@ -255,6 +255,67 @@ FROM audit_events ap JOIN audit_events pr
 WHERE ap.action = 'approve' AND ap.actor = 'emp-0457' ORDER BY ap.at;
 ```
 
+```figure
+title: How a hash chain catches a rewritten row
+takeaway: Change any row and its hash stops matching; rewrite every later hash and the copy kept outside no longer matches.
+numbers: illustrative
+panels:
+  - id: rows
+    kind: vector
+    label: "Each row: previous hash, then its own (shortened)"
+    rows:
+      - { label: "1 · ask, emp-2213", cells: ["prev: none", "9c41…"] }
+      - { label: "2 · retrieve, agent", cells: ["9c41…", "27be…"] }
+      - { label: "3 · propose, agent", cells: ["27be…", "e08d…"] }
+      - { label: "4 · approve, emp-0457", cells: ["e08d…", "5a7f…"] }
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def event_hash(event, prev_hash):
+          data = (prev_hash or "") + canonical(event)
+          return hashlib.sha256(data.encode()).hexdigest()
+
+      def verify(rows):                        # rows ordered by id
+          prev = None
+          for r in rows:
+              if r["prev_hash"] != prev or event_hash(r, prev) != r["hash"]:
+                  return f"chain broken at event {r['id']}"
+              prev = r["hash"]
+          return "ok"
+  - id: check
+    kind: calc
+    label: Nightly verify, after row 3 was edited
+    lines:
+      - "row 1: recomputed 9c41… = stored"
+      - "row 2: recomputed 27be… = stored"
+      - "row 3: recomputed 4d12… ≠ stored e08d…"
+      - "→ chain broken at event 3"
+  - id: anchor
+    kind: card
+    label: The copy kept outside
+    lines:
+      - "Latest hash, copied off-site every night"
+      - "Copy held by compliance: 5a7f…"
+      - "Table after a full rewrite ends in b6c0…"
+      - "They differ, so the rewrite shows"
+steps:
+  - caption: Each event's hash covers its own fields plus the previous row's hash.
+    do: { code: { highlight: [1, 2, 3] }, rows: { reveal: 1 } }
+  - caption: The Kochi loan request leaves four events, each chained to the one before it.
+    do: { rows: { reveal: all }, code: { highlight: [] } }
+  - caption: Each night the latest hash, 5a7f…, is copied somewhere the database administrators cannot write.
+    do: { anchor: { reveal: 2 }, rows: { highlight: 4 } }
+  - caption: Suppose an administrator disables the triggers and edits the proposal in row 3.
+    do: { rows: { highlight: 3 } }
+  - caption: The nightly verify recomputes every hash in order. Rows 1 and 2 still match.
+    do: { code: { highlight: [7, 8] }, check: { reveal: 2 } }
+  - caption: "Row 3's fields changed, so its hash no longer matches: the chain is broken at event 3."
+    do: { code: { highlight: 9 }, check: { reveal: all } }
+  - caption: Recomputing every later hash would pass verify, but the table would then end in b6c0…, not the copy's 5a7f….
+    do: { anchor: { reveal: all }, code: { highlight: [] } }
+```
+
 ## Ek example se samjho
 
 Kochi ka ek cooperative bank loan-restructuring requests ke jawab draft karne mein staff ki madad ke liye AI agent use karta hai. Chaar mahine baad ek borrower shikayat karta hai ki uski request anyaay se reject hui, aur bank ka ombudsman office poori history maangta hai. Kyunki har step ka audit hua tha, compliance officer ek ghante mein ye nikaal leta hai (samjhane ke liye banaye gaye records):

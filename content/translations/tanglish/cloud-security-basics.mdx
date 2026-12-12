@@ -204,6 +204,51 @@ Critical findings irukkaa? -[illa]-> SIEM-kku alerts | policy changes, pudhu key
 
 Clients allathu regulators data India-kkullaye irukkanumnu edhirpaarkkumbodhu, oru Indhiya region-a therndhedungga (AWS Mumbai allathu Hyderabad, Azure Central India, Google Cloud Mumbai allathu Delhi).
 
+```figure
+title: How SSRF turns a photo fetch into stolen credentials
+takeaway: Stolen role credentials can do exactly what the role can, so require IMDSv2, keep the role narrow and check URLs.
+numbers: illustrative
+panels:
+  - id: path
+    kind: pipeline
+    wide: true
+    label: An app that fetches profile photos from user-given URLs
+    stages: [URL from the attacker, App fetches it, Metadata service, Role credentials, Your cloud account]
+  - id: policy
+    kind: code
+    lang: json
+    code: |
+      // The app role before: anything, anywhere
+      {"Effect": "Allow", "Action": "*", "Resource": "*"}
+
+      // After: one folder of one bucket
+      {"Effect": "Allow",
+       "Action": ["s3:GetObject", "s3:PutObject"],
+       "Resource": "arn:aws:s3:::student-docs-prod/uploads/*"}
+  - id: fixes
+    kind: card
+    label: Three fixes, used together
+    lines:
+      - "Require IMDSv2: a session token from a separate PUT first"
+      - "A narrow role: one bucket prefix, not AdministratorAccess"
+      - "Check fetched URLs: https only, no private or link-local addresses"
+steps:
+  - caption: An attacker gives the photo fetcher the metadata address instead of a photo.
+    do: { path: { active: URL from the attacker, packet: "http://169.254.169.254/…" } }
+  - caption: The request comes from inside the VM, so a private subnet does not help. The metadata service answers it.
+    do: { path: { active: Metadata service, packet: request from inside the VM } }
+  - caption: It hands back the role's temporary credentials, which work from anywhere until they expire.
+    do: { path: { active: Role credentials, packet: shown to the attacker } }
+  - caption: The credentials can do what the role can. With every action on every resource, that is everything.
+    do: { path: { active: Your cloud account, packet: limited only by the role }, policy: { highlight: [1, 2] } }
+  - caption: "Fix one: require IMDSv2. It needs a session token from a separate PUT, which a GET-only SSRF cannot get."
+    do: { fixes: { reveal: 1 }, path: { active: Metadata service, packet: "no token: refused" }, policy: { highlight: [] } }
+  - caption: "Fix two: scope the role to one bucket prefix, so a theft becomes a contained incident."
+    do: { fixes: { reveal: 2 }, policy: { highlight: [4, 5, 6, 7] }, path: { active: Your cloud account, packet: one folder at most } }
+  - caption: "Fix three: check every fetched URL, including after redirects, and refuse link-local addresses."
+    do: { fixes: { reveal: all }, path: { active: URL from the attacker, packet: "link-local: blocked" } }
+```
+
 ## Oru worked example
 
 Jaipur-la irukkura oru edtech startup, students-oda ID scans, marksheets-a Mumbai region-la irukkura oru S3 bucket-la vachirukku. Oru security researcher email panraaru: bucket publicly listable. Visaarikkumbodhu, app-oda EC2 role-kku AdministratorAccess irukkunnum, oru developer-oda access key oru public GitHub repository-la irukkunnum, endha CloudTrail trail-um orupodhum uruvaakkalainnum team-kku theriya varudhu.

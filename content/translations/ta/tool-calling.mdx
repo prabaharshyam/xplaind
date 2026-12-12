@@ -282,6 +282,65 @@ Gurugram site தன் support chat-க்கு மூணு tools கொட�
 | "Where is ORD-55500012?" (இன்னொரு customer-ஓட order) | Ownership check fail ஆகும்; "No order ... on this account"-ஐ திருப்பும் | அவங்க confirmation SMS-ல id-ஐ check பண்ண சொல்லும் |
 | "Where is 48213907?" | Pattern check fail ஆகும்; சரியான format-ஓட error result | ORD-12345678 மாதிரி முழு id-ஐ கேக்கும் |
 
+```figure
+title: One customer question, two tool calls, one answer
+takeaway: The model only asks; your code checks every request, runs it and returns one result per request id.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      for _ in range(MAX_STEPS):
+          reply = client.messages.create(model=MODEL, max_tokens=600,
+                                         tools=TOOL_DEFS, messages=messages)
+          messages.append({"role": "assistant", "content": reply.content})
+          calls = [b for b in reply.content if b.type == "tool_use"]
+          if not calls:
+              return "".join(b.text for b in reply.content
+                             if b.type == "text")
+          results = []
+          for call in calls:
+              out, err = run_tool(customer_id, call, confirmed)
+              results.append({"type": "tool_result", "tool_use_id": call.id,
+                              "content": out, "is_error": err})
+          messages.append({"role": "user", "content": results})
+  - id: trip
+    kind: pipeline
+    wide: true
+    label: The round trip
+    stages: [Message and 3 tools, Model asks for 2 tools, "Validate, check owner", Results matched by id, Model answers]
+  - id: calls
+    kind: card
+    tone: code
+    label: Requests and results
+    lines:
+      - 'get_order_status {"order_id": "ORD-48213907"}'
+      - "get_return_policy {}"
+      - "→ Shipped 3 Nov; out for delivery today, Gurugram hub"
+      - "→ Returns within 15 days of delivery, unworn with tags. Free pickup."
+      - "start_return: not called, because the order is not late"
+  - id: chat
+    kind: chat
+    label: What the customer sees
+    messages:
+      - { from: user, text: "Where is my kurta order ORD-48213907? If it's late I want to return it." }
+      - { from: model, text: "It arrives today, so it is not late. If it does not fit, you can return it within 15 days of delivery, with free pickup.", mark: "arrives today" }
+steps:
+  - caption: The app sends the customer's message with the three tool definitions.
+    do: { chat: { reveal: 1 }, trip: { active: 1 }, code: { highlight: [2, 3] } }
+  - caption: The two lookups do not depend on each other, so the model asks for both in one reply.
+    do: { trip: { active: 2 }, calls: { reveal: 2 }, code: { highlight: [4, 5] } }
+  - caption: Your code validates each argument and checks the order belongs to c_101 before running anything.
+    do: { trip: { active: 3 }, code: { highlight: [10, 11] } }
+  - caption: Both results go back in one message, each linked to its request id.
+    do: { trip: { active: 4 }, calls: { reveal: 4 }, code: { highlight: [12, 13, 14] } }
+  - caption: On the next call the model asks for no tools, so the loop returns its text answer.
+    do: { trip: { active: 5 }, chat: { reveal: 2 }, code: { highlight: [6, 7, 8] } }
+  - caption: "No write yet: start_return needs the customer's tap on a button, and the order is not late."
+    do: { calls: { reveal: 5 }, code: { highlight: [] } }
+```
+
 ## பொதுவா பண்ற தப்புகள்
 
 - **தெளிவில்லாத tool descriptions.** Model தப்பான tool-ஐ call பண்ணும், அல்லது எதையுமே பண்ணாது. அது என்ன பண்ணும், எப்போ use பண்ணணும், எப்போ பண்ணக்கூடாதுன்னு எழுதி, real கேள்விகளோட test பண்ணுங்க.
