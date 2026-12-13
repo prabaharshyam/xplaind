@@ -202,6 +202,62 @@ Recall at 5 = 3 of 4 = 75%. MRR = (1.0 + 0.33 + 0 + 0.5) ÷ 4, about 0.46.
 
 Recall keeps rising, but each step adds less. A sensible rule: pick the smallest k after which recall barely moves, within your context budget. Here the gap between recall at 5 (83%) and recall at 20 (93%) says the right passage is often found but ranked too low. That is the job of a reranker (see [hybrid search and reranking](/stop/hybrid-search-reranking)): fetch 20 or 50, then rerank down to 5. There is no universal "good" recall at 5; compare against your own baseline and against how costly a miss is for each question type.
 
+```figure
+title: Recall, MRR and how far to go with k
+takeaway: Recall says whether the right passage came back, MRR says how high, and a bigger k buys less recall for more tokens.
+numbers: illustrative
+panels:
+  - id: hits
+    kind: vector
+    label: "Top 5 results per question (✓ = first correct passage)"
+    rows:
+      - { label: Q1, cells: ["✓", "–", "–", "–", "–"] }
+      - { label: Q2, cells: ["–", "–", "✓", "–", "–"] }
+      - { label: Q3, cells: ["–", "–", "–", "–", "–"] }
+      - { label: Q4, cells: ["–", "✓", "–", "–", "–"] }
+  - id: math
+    kind: calc
+    label: Recall at 5 and MRR
+    lines:
+      - "Q1: first correct at 1 → 1 ÷ 1 = 1.0"
+      - "Q2: first correct at 3 → 1 ÷ 3 = 0.33"
+      - "Q3: not in the top 5 → 0"
+      - "Q4: first correct at 2 → 1 ÷ 2 = 0.5"
+      - "recall at 5 = 3 of 4 = 75%"
+      - "MRR = (1.0 + 0.33 + 0 + 0.5) ÷ 4 ≈ 0.46"
+  - id: byk
+    kind: bars
+    label: Recall at k, chunks of about 400 tokens
+    unit: "%"
+    max: 100
+    items:
+      - { label: k = 1, value: 52 }
+      - { label: k = 3, value: 74 }
+      - { label: k = 5, value: 83 }
+      - { label: k = 10, value: 90 }
+      - { label: k = 20, value: 93 }
+  - id: cost
+    kind: card
+    label: What a bigger k costs
+    lines:
+      - "k = 5: 83%, about 2,000 tokens in the prompt"
+      - "k = 20: 93%, about 8,000 tokens"
+      - "Found but ranked low: fetch 20, then rerank down to 5"
+steps:
+  - caption: Four test questions, top 5 results each. A tick marks where the first correct passage sits.
+    do: { hits: { reveal: all } }
+  - caption: Reciprocal rank is 1 divided by that position, and 0 when nothing correct comes back.
+    do: { math: { reveal: 4 }, hits: { highlight: Q3 } }
+  - caption: "Recall at 5 is 3 of 4, or 75%. MRR averages the reciprocal ranks: about 0.46."
+    do: { math: { reveal: all }, hits: { highlight: [] } }
+  - caption: On a fuller test set, recall rises with k, but each step adds less.
+    do: { byk: { reveal: all } }
+  - caption: From k = 5 to k = 20, recall gains 10 points for four times as much text in the prompt.
+    do: { byk: { highlight: [k = 5, k = 20] }, cost: { reveal: 2 } }
+  - caption: So the right passage is often found but ranked too low. Fetch 20, then let a reranker pick the top 5.
+    do: { cost: { reveal: all } }
+```
+
 **Evaluate a reranker in two stages.** Recall at 50 of the first-stage search is the ceiling: the reranker cannot promote a passage that was never fetched. Then measure recall at 5 after reranking. If the ceiling is low, fix search; if the ceiling is high but recall at 5 is low, fix or add the reranker. Report latency and cost per query next to recall, because a reranker or a larger k that adds a second of waiting may not be worth two points.
 
 **Building the test set fast.** Start from real questions in support tickets, search logs or chats. For each, a person who knows the documents finds the answering passage and records its document and section. Thirty questions can be done in an afternoon. Include questions the documents cannot answer, with "none" as the expected passage, so you can check the system says it does not know. Add a new question every time a user reports a wrong answer.

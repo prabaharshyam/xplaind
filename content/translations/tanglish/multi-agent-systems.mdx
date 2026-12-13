@@ -249,6 +249,60 @@ Complaint replies-kku mattum oru generator-reviewer jodi serkkappaduthu; anga or
 | Token use | Baseline | Sumaar 30% adhigam |
 | Security review | Approve aagala | Approve aachu |
 
+```figure
+title: A balance question that turns into a card block
+takeaway: A hand-off carries a summary so the customer never repeats themselves, and your code caps transfers.
+numbers: illustrative
+panels:
+  - id: route
+    kind: pipeline
+    wide: true
+    label: Who holds the conversation
+    stages: [Front desk, Cards agent, Loans agent, Human queue]
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def handle_transfer(state, args):
+          state["transfers"] += 1
+          bad = args["to"] == state["agent"] or args["to"] not in AGENTS
+          if state["transfers"] > MAX_TRANSFERS or bad:
+              state["agent"] = "human_queue"
+              return "Passing you to a person who can help with all of this."
+          note = {"from": state["agent"], "to": args["to"]}
+          note["summary"] = args["summary"]
+          state["handoff_notes"].append(note)
+          state["agent"] = args["to"]
+          return f"Transferred to {args['to']}."
+  - id: chat
+    kind: chat
+    label: What the customer sees
+    messages:
+      - { from: user, text: "What's my savings balance? Also, I think I lost my debit card yesterday." }
+      - { from: model, text: "Here is your balance. Only our cards team can block a card, so I'm passing you to them now." }
+      - { from: model, text: "I can see you're verified and lost your debit card yesterday. Shall I block it now?", mark: "you're verified" }
+  - id: result
+    kind: bars
+    label: Wrong tool choices, 400 test conversations
+    unit: "%"
+    items:
+      - { label: "One agent, 22 tools", value: 9 }
+      - { label: Hand-offs, value: 2 }
+steps:
+  - caption: The front desk has read-only tools, so it answers the balance itself. It cannot block a card.
+    do: { route: { active: Front desk }, chat: { reveal: 2 } }
+  - caption: It calls the transfer tool with a summary of who the verified customer is, what is done and what remains.
+    do: { code: { highlight: 1 }, route: { packet: "summary + last few turns" } }
+  - caption: Your code, not the model, records the note and moves the conversation. Only the cards agent holds block_card.
+    do: { code: { highlight: [7, 8, 9, 10] }, route: { active: Cards agent } }
+  - caption: The cards agent starts from the summary, so the customer never has to repeat who they are.
+    do: { chat: { reveal: all }, route: { packet: null } }
+  - caption: Two hand-offs are allowed. A third, or a transfer to itself, goes to a person rather than ping-pong between agents.
+    do: { code: { highlight: [2, 3, 4, 5, 6] }, route: { active: Human queue, packet: "transfer 3" } }
+  - caption: On the same 400 test conversations, wrong tool choices fall from 9% to 2%, for about 30% more tokens.
+    do: { result: { reveal: all, highlight: Hand-offs }, code: { highlight: [] }, route: { active: null, packet: null } }
+```
+
 ## Podhuvaa panra thappugal
 
 - **Eliya task-kku pala agents.** Onnula aarambinga; oru prachanaiyai measure pannumbodhu piringa.

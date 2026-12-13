@@ -323,6 +323,58 @@ A Chennai insurance company must keep claim documents on its own servers. It wan
 
 **Traffic.** 30,000 requests over a 10-hour working day is about 0.8 a second; suppose the peak is double, about 1.7 a second. If each request takes about 6 seconds, then requests in flight = arrival rate × time each takes (Little's law) = 1.7 × 6, about 10. One GPU holds 33, so it carries the peak. A second GPU adds headroom and keeps service up during failures and upgrades. A load test confirms p95 first-token time under 2 seconds at 30 concurrent requests.
 
+```figure
+title: Does the 27B model fit one 48 GB L40S?
+takeaway: Weights decide whether a model fits; the KV cache left over decides how many requests it can serve.
+numbers: illustrative
+panels:
+  - id: mem
+    kind: bars
+    label: One 48 GB L40S, in GB
+    unit: GB
+    max: 54
+    digits: 0
+    items:
+      - { label: Weights, value: 54 }
+      - { label: Runtime overhead, value: 7 }
+      - { label: KV cache, value: 26 }
+  - id: kv
+    kind: calc
+    label: KV cache per token (64 layers, 8 KV heads, head 128)
+    lines:
+      - "2 × 64 × 8 × 128 × 2 bytes = 262,144 bytes"
+      - "≈ 0.26 MB per token"
+      - "26 GB ÷ 0.26 MB ≈ 99,000 tokens"
+      - "÷ 3,000 tokens a request ≈ 33 requests"
+  - id: traffic
+    kind: calc
+    label: Peak traffic (Little's law)
+    lines:
+      - "30,000 requests ÷ 10 hours ≈ 0.8 a second"
+      - "peak, about double: 1.7 a second"
+      - "in flight = 1.7 a second × 6 s ≈ 10"
+  - id: fit
+    kind: bars
+    label: Requests in flight
+    digits: 0
+    items:
+      - { label: One GPU holds, value: 33 }
+      - { label: Peak needs, value: 10 }
+steps:
+  - caption: At 16-bit the 27B model's weights need about 54 GB, more than the whole 48 GB card.
+    do: { mem: { reveal: 1, highlight: Weights } }
+  - caption: "The maker's 4-bit AWQ checkpoint needs about 15 GB, and evals drop only from 95% to 94.5%."
+    do: { mem: { set: { Weights: 15 }, reveal: 1 }, kv: { reveal: 1 } }
+  - caption: About 7 GB goes on runtime overhead, leaving about 26 GB for the KV cache.
+    do: { mem: { reveal: all, highlight: KV cache }, kv: { reveal: 2 } }
+  - caption: "At 0.26 MB a token, 26 GB holds about 99,000 tokens: about 33 requests of 3,000 tokens."
+    do: { kv: { reveal: all }, fit: { reveal: 1 }, traffic: { reveal: 1 } }
+  - caption: "At peak about 1.7 requests arrive a second, each taking 6 seconds, so about 10 are in flight."
+    do: { traffic: { reveal: all }, fit: { reveal: all } }
+  - caption: One GPU carries the peak with room to spare. A second adds headroom for failures and upgrades.
+    do: { fit: { highlight: [1, 2] }, mem: { highlight: [] } }
+```
+
 **Cost.** Suppose each GPU costs ₹100 an hour, an illustrative figure rather than a quote. Two GPUs for a 730-hour month cost ₹1,46,000, or about ₹162 per 1,000 requests at 9,00,000 requests a month. Suppose the API charges ₹100 per million input tokens and ₹400 per million output tokens, also illustrative. Each request of 3,000 input and 300 output tokens costs ₹0.42, or ₹420 per 1,000. Break-even is ₹1,46,000 ÷ ₹0.42, about 3,48,000 requests a month or 11,600 a day. At 3,000 requests a day, self-hosting would cost about ₹1,620 per 1,000. Neither figure includes GST or the engineer's time to run it.
 
 | Option | Field accuracy | Weight memory | Cost per 1,000 requests | Notes |

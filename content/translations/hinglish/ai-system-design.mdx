@@ -205,6 +205,51 @@ Jaano ki ek chhota set kya dikha sakta hai: 120 sawaalon par 85% sahi ka 95% mar
 
 Ise repository mein Markdown ke roop mein rakho, pull requests mein review karo, aur aakhir mein open questions aur ek decision log ho: date, decision, options, reason, kisne maana. Jaise: "2026-11-02: reranker ke saath hybrid search. Vector-only search policy codes miss kar raha tha (recall at 5: eval set par 71% banaam 89%). Client IT ke saath tay." Pehle hafte mein hi kisi compliance reviewer ko ise samjha do, jab "Ye kahaan store hota hai?" ka jawaab dena abhi sasta hai.
 
+```figure
+title: One underwriter's question, in time and money
+takeaway: Give every step a latency allowance and a cost, so you know which one to cut when the total slips.
+numbers: illustrative
+panels:
+  - id: pipe
+    kind: pipeline
+    wide: true
+    label: The request path
+    stages: [Checks, Query rewrite, Hybrid search, Reranker, Main model]
+  - id: lat
+    kind: bars
+    label: Allowance at p95, in milliseconds
+    unit: ms
+    digits: 0
+    items:
+      - { label: Login and checks, value: 50 }
+      - { label: Query rewrite, value: 300 }
+      - { label: Hybrid search, value: 150 }
+      - { label: Reranking 40, value: 200 }
+      - { label: "Main model, 1st token", value: 1000 }
+  - id: cost
+    kind: calc
+    label: Cost of one question (prices as of 28 November 2026)
+    lines:
+      - "rewrite: (300 × $0.10 + 40 × $0.50) ÷ 1M = $0.00005"
+      - "fresh in: 2,700 × $2 ÷ 1M = $0.0054"
+      - "cached:   1,500 × $0.10 ÷ 1M = $0.00015"
+      - "output:     350 × $10 ÷ 1M = $0.0035"
+      - "total ≈ $0.0091 ≈ ₹0.86 at ₹94 to the dollar"
+steps:
+  - caption: Login, the daily cap and input checks come first, with masking before anything is logged. Allowance 50 ms.
+    do: { pipe: { active: 1, packet: "question + department" }, lat: { reveal: 1 } }
+  - caption: A small model rewrites the question into a search query. It costs almost nothing but takes 300 ms.
+    do: { pipe: { active: 2 }, lat: { reveal: 2, highlight: Query rewrite }, cost: { reveal: 1 } }
+  - caption: Keyword and vector search run in parallel, filtered by department and date; the reranker keeps 6 of 40.
+    do: { pipe: { active: 4, packet: "top 6 passages" }, lat: { reveal: 4, highlight: [] } }
+  - caption: "The main model gets 1,500 cached and 2,700 fresh tokens, and must show its first words within 1,000 ms."
+    do: { pipe: { active: 5, packet: "4,200 tokens in" }, lat: { reveal: all, highlight: "Main model, 1st token" }, cost: { reveal: 4 } }
+  - caption: The allowances add up to 1.7 s, under the 2 s target with about 300 ms spare. The rewrite is the first to cut.
+    do: { lat: { highlight: Query rewrite }, pipe: { packet: null } }
+  - caption: "Fresh input is the biggest cost: $0.0054 of $0.0091, about ₹0.86 a question. Fewer passages would cut it."
+    do: { cost: { reveal: all }, lat: { highlight: [] } }
+```
+
 ## Ek example se samjho
 
 Insurer ke design document ka pehla page:

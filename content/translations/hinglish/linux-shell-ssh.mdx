@@ -219,6 +219,60 @@ Logrotate rule (`/etc/logrotate.d/` mein ek file) log ko roz rotate karta hai, s
 
 Apne incident note mein aap kaaran, fix aur do follow-ups likhte ho: 80% par disk-space alert, aur CI mein ek check ki production mein log level DEBUG na ho.
 
+```figure
+title: Freeing a full disk on the Pune assistant server
+takeaway: Find what fills the disk before you delete anything, and empty a live log in place instead of removing it.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: bash
+    code: |
+      ssh -J bastion.client.in deploy@assistant-01
+      date                                  # server clock is UTC: 13:38
+      systemctl status ai-assistant         # restarting every 30 seconds
+      journalctl -u ai-assistant --since "13:30" | tail -50
+      df -h /                               # 50G size, 50G used, 100%
+      sudo du -sh /var/* | sort -h | tail -3
+      ls -lh /var/log/ai-assistant/
+      cd /var/log/ai-assistant
+      sudo rm app.log.*                     # the 14 old rotated files
+      sudo truncate -s 0 app.log            # the live file, emptied in place
+      sudo systemctl restart ai-assistant   # after INFO level and logrotate
+  - id: disk
+    kind: bars
+    label: Root disk, GB used (a 50 GB disk)
+    max: 50
+    items:
+      - { label: "Old logs app.log.1–14", value: 17 }
+      - { label: Live app.log, value: 21 }
+      - { label: Everything else, value: 12 }
+  - id: sums
+    kind: calc
+    label: What df -h shows
+    lines:
+      - "50 of 50 GB used: 100%, no space left"
+      - "50 − 17 GB of old logs = 33 GB used: 66%"
+      - "33 − 21 GB of live log = 12 GB used: 24%"
+  - id: steps
+    kind: pipeline
+    wide: true
+    stages: [Connect via bastion, Read the logs, Check the disk, Free space safely, Fix the cause]
+steps:
+  - caption: "You connect through the bastion and check the clock first: 13:38 UTC is 19:08 in Pune."
+    do: { code: { highlight: [1, 2] }, steps: { active: Connect via bastion } }
+  - caption: "The service restarts every 30 seconds, and its log says No space left on device."
+    do: { code: { highlight: [3, 4] }, steps: { active: Read the logs, packet: "Errno 28" } }
+  - caption: "The disk is 100% full. du and ls find 38 GB of debug logs: 17 GB of old files and a 21 GB live file."
+    do: { code: { highlight: [5, 6, 7] }, disk: { reveal: all, highlight: [1, 2] }, sums: { reveal: 1 }, steps: { active: Check the disk, packet: null } }
+  - caption: "gzip needs free space to write, so you delete the old rotated files first. The disk drops to 66%."
+    do: { code: { highlight: [8, 9] }, disk: { set: { "Old logs app.log.1–14": 0 }, highlight: [2] }, sums: { reveal: 2 }, steps: { active: Free space safely } }
+  - caption: "The service holds the live log open, so you empty it in place rather than delete it. Now 24% is used."
+    do: { code: { highlight: 10 }, disk: { set: { Live app.log: 0 }, highlight: [] }, sums: { reveal: 3 } }
+  - caption: "Log level back to INFO, a logrotate rule and a restart. At 19:20 the assistant answers again."
+    do: { code: { highlight: 11 }, steps: { active: Fix the cause } }
+```
+
 ## Aam galtiyaan
 
 - **`free` mein `available` ki jagah `used` padhna.** Aap ek healthy server ko "theek" karne lagte ho, ya bewajah memory badhaate ho. `available` padho, aur OOM killer ke liye kernel log dekho.

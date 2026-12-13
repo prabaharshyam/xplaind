@@ -240,6 +240,67 @@ For LSASS they adapt a SigmaHQ process-access rule. Its first run matches 45 tim
 
 They colour these three techniques green in the Navigator only after each rule has fired on a simulation, and they put all three rules in Git with a sample event each.
 
+```figure
+title: Tuning the encoded PowerShell rule without blinding it
+takeaway: A narrow exception removes the known noise, and a fresh simulation proves the rule still fires on a real attack.
+numbers: illustrative
+panels:
+  - id: rule
+    kind: code
+    lang: yaml
+    code: |
+      tags: [attack.execution, attack.t1059.001]
+      logsource: { product: windows, category: process_creation }
+      detection:
+        selection_img:
+          - Image|endswith: ['\powershell.exe', '\pwsh.exe']
+          - OriginalFileName: ['PowerShell.EXE', 'pwsh.dll']
+        selection_cli:
+          CommandLine|contains:
+            [' -e ', ' -ec ', ' -en', ' /e ', ' /ec ', ' /en']
+        filter_deploy_tool:
+          ParentImage|endswith: '\deploy-agent.exe'
+          User|endswith: '\svc-deploy'
+        condition: all of selection_* and not filter_deploy_tool
+      level: medium
+  - id: cycle
+    kind: pipeline
+    wide: true
+    label: The tuning cycle
+    stages: [Pick a technique, Check the logs exist, Write the rule, Test on 30 days of logs, Deploy with an owner]
+  - id: hits
+    kind: bars
+    label: Matches in 30 days of past logs
+    items:
+      - { label: "PowerShell, untuned", value: 212 }
+      - { label: "PowerShell, filtered", value: 3 }
+      - { label: "LSASS, untuned", value: 45 }
+      - { label: "LSASS, filtered", value: 2 }
+  - id: why
+    kind: card
+    label: What the PowerShell matches were
+    lines:
+      - "209: the deployment agent, run by its service account"
+      - "3: the red team's encoded PowerShell on a build server"
+      - "After the filter: 3 matches, all real"
+      - "Atomic Red Team test from a developer laptop: the rule fires"
+steps:
+  - caption: "From the red-team report, the team picks T1059.001: encoded PowerShell run on a build server."
+    do: { cycle: { active: Pick a technique }, rule: { highlight: 1 } }
+  - caption: The build servers sent only the default log, so they add Sysmon. Event 1, process creation, feeds this rule.
+    do: { cycle: { active: Check the logs exist }, rule: { highlight: 2 } }
+  - caption: The rule matches the file name or the original name, and every short form of -EncodedCommand.
+    do: { cycle: { active: Write the rule }, rule: { highlight: [4, 5, 6, 7, 8, 9] } }
+  - caption: "Without the filter it matches 212 times in 30 days: 209 are the deployment agent, 3 are the red team."
+    do: { cycle: { active: Test on 30 days of logs }, hits: { reveal: 1 }, why: { reveal: 2 }, rule: { highlight: [] } }
+  - caption: The filter needs that parent program and that one account together. Now 3 matches, all real.
+    do: { rule: { highlight: [10, 11, 12, 13] }, hits: { reveal: 2 }, why: { reveal: 3 } }
+  - caption: An Atomic Red Team test from an ordinary laptop still fires, so the filter has not blinded the rule.
+    do: { why: { reveal: all }, rule: { highlight: [] } }
+  - caption: The LSASS rule goes the same way, from 45 matches to 2. Each rule ships with a severity and an owner.
+    do: { hits: { reveal: all }, cycle: { active: Deploy with an owner } }
+```
+
 ## Common mistakes
 
 - **Treating ATT&CK as a checklist to "complete".** You will never cover every technique. Prioritise by what threatens you and what logs you have.

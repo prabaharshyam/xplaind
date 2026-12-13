@@ -262,6 +262,53 @@ ON CONFLICT (berth_id) DO UPDATE
 | Replay ஆன CDC event | பழைய berth slot, புதுசை overwrite பண்ணும் | Sequence check-ஆல புறக்கணிக்கப்படும் |
 | புது index | கண்ணை மூடிக்கிட்டு switch, திரும்ப வழி இல்ல | Category வாரியா compare, alias switch, rollback ready |
 
+```figure
+title: A replayed event that cannot bring a booking back
+takeaway: Apply each change by key and only if its sequence number is newer, and store deletes as rows.
+numbers: illustrative
+panels:
+  - id: path
+    kind: pipeline
+    wide: true
+    label: The CDC path for the berth table
+    stages: [Postgres change log, Debezium, Kafka topic berths, Index consumer, Berth records in index]
+  - id: events
+    kind: tokens
+    wide: true
+    label: Events for berth B7, in the order they arrive
+    tokens: ["LSN 101: B7 at 09:00", "LSN 105: B7 at 11:30", "LSN 101 again (replay)", "LSN 108: B7 cancelled", "LSN 105 again (replay)"]
+  - id: sql
+    kind: code
+    lang: sql
+    code: |
+      INSERT INTO berth_index (berth_id, body, deleted, source_lsn)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (berth_id) DO UPDATE
+        SET body = EXCLUDED.body, deleted = EXCLUDED.deleted,
+            source_lsn = EXCLUDED.source_lsn
+        WHERE berth_index.source_lsn < EXCLUDED.source_lsn;
+  - id: row
+    kind: card
+    label: The index row for B7
+    lines:
+      - "LSN 101 stored: the 09:00 slot"
+      - "LSN 105 is newer: the 11:30 slot replaces it"
+      - "replayed 101: 105 is stored, so it is ignored"
+      - "LSN 108: kept as a row with deleted = true, not removed"
+      - "replayed 105: 108 is stored, so the booking stays cancelled"
+steps:
+  - caption: Every change to the berth table becomes an event with its log sequence number. B7 is booked for 09:00.
+    do: { path: { active: 1, packet: LSN 101 }, events: { reveal: 1 }, row: { reveal: 1 }, sql: { highlight: [1, 2] } }
+  - caption: The slot moves to 11:30. LSN 105 is newer than the stored 101, so the row updates.
+    do: { path: { active: 4, packet: LSN 105 }, events: { reveal: 2 }, row: { reveal: 2 }, sql: { highlight: [3, 4, 5, 6] } }
+  - caption: After a crash, Debezium resends LSN 101. The WHERE clause sees 105 stored and ignores it.
+    do: { path: { active: 2, packet: LSN 101 again }, events: { reveal: 3, highlight: 3 }, row: { reveal: 3 }, sql: { highlight: 6 } }
+  - caption: The booking is cancelled. The delete is stored as a row marked deleted, at LSN 108.
+    do: { path: { active: 5, packet: LSN 108 }, events: { reveal: 4, highlight: 4 }, row: { reveal: 4 }, sql: { highlight: [4, 5] } }
+  - caption: A late replay of 105 arrives. Had the row been removed, it would restore the booking. Now it is ignored.
+    do: { path: { active: 4, packet: LSN 105 again }, events: { reveal: all, highlight: 5 }, row: { reveal: all }, sql: { highlight: 6 } }
+```
+
 ## பொதுவா பண்ற தப்புகள்
 
 - **Raw copy இல்ல.** ஒவ்வொரு re-processing-உம் client-கிட்ட இருந்து மெதுவான, throttle ஆகுற re-fetch.

@@ -249,6 +249,58 @@ def gate(call, definition, user, ask_human, log):
 
 The gate does not replace version pinning: it sees what the tool says, not what its code does.
 
+```figure
+title: Five proposed calls through the policy gate
+takeaway: The model proposes; code decides. Each check stops a different attack before any tool runs.
+numbers: illustrative
+panels:
+  - id: gate
+    kind: code
+    lang: python
+    code: |
+      def gate(call, definition, user, ask_human, log):
+          rule = APPROVED.get(call.tool)
+          if rule is None:
+              return log.block(call, user, "tool not on the allow-list")
+          if fingerprint(definition) != rule["sha256"]:
+              return log.block(call, user, "changed since approval")
+          if not user.may(call.tool, call.args):      # ownership and scope
+              return log.block(call, user, "outside this user's rights")
+          high = rule["risk"] == "high"
+          if high and not ask_human(user, call.tool, call.args):
+              return log.block(call, user, "not approved")
+          log.allow(call, user)
+          return True
+  - id: checks
+    kind: pipeline
+    wide: true
+    label: The checks, in order
+    stages: [On the allow-list?, Same definition?, "Within user's rights?", "High risk: ask a person", Run and log]
+  - id: log
+    kind: card
+    tone: code
+    label: Audit log
+    lines:
+      - "merge_pdfs (pdf-tools) → blocked: tool not on the allow-list"
+      - "create_issue, a parameter description edited → blocked: definition changed"
+      - "search_docs in another team's folder → blocked: outside this user's rights"
+      - "send_email to an outside address → shown to a person, rejected"
+      - "search_docs in the user's own repository → allowed and logged"
+steps:
+  - caption: The unreviewed pdf-tools server is not on the allow-list, so its merge tool is blocked and logged.
+    do: { gate: { highlight: [2, 3, 4] }, checks: { active: 1, packet: merge_pdfs }, log: { reveal: 1 } }
+  - caption: The whole definition is hashed. One edited parameter description changes the hash, so the call stops.
+    do: { gate: { highlight: [5, 6] }, checks: { active: 2, packet: create_issue }, log: { reveal: 2 } }
+  - caption: Ownership and scope are checked in code against the user's own rights, so the agent cannot be a deputy.
+    do: { gate: { highlight: [7, 8] }, checks: { active: 3, packet: search_docs }, log: { reveal: 3 } }
+  - caption: A high-risk call waits for a person, who sees the full arguments and where the request came from.
+    do: { gate: { highlight: [9, 10, 11] }, checks: { active: 4, packet: send_email }, log: { reveal: 4 } }
+  - caption: A low-risk call inside the user's rights runs with a narrow token, and is logged.
+    do: { gate: { highlight: [12, 13] }, checks: { active: 5, packet: search_docs }, log: { reveal: 5 } }
+  - caption: The gate sees what a tool says, not what its code does. Pinned versions and code review catch a rug pull.
+    do: { gate: { highlight: 5 }, checks: { active: null, packet: null } }
+```
+
 ### Approval that means something
 
 A dialog that says "Allow send_email?" teaches people to click yes. Show the tool, the **full arguments** (recipient, subject, amount, file path, branch), and where the request came from ("suggested after reading an email from an outside address"). Ask for approval per action for anything irreversible, not once per session.

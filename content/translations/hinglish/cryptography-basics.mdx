@@ -204,6 +204,44 @@ otp = f"{secrets.randbelow(1_000_000):06d}"  # a 6-digit code
 - **Least privilege, chhoti umr.** Har key ko ek service aur sabse chhoti permissions tak seemit rakho; short-lived tokens aur cloud roles ko tarjeeh do.
 - **Scan ho aur rotate ho sake.** Repositories aur CI mein secret scanning chaalu karo. Secret leak ho toh **pehle revoke aur rotate karo**, phir history saaf karo; file delete karne se copies nahi hatti.
 
+```figure
+title: Envelope encryption with a cloud KMS
+takeaway: The master key never leaves the KMS, so a stolen backup holds only locked data and a locked key.
+numbers: illustrative
+panels:
+  - id: steps
+    kind: pipeline
+    wide: true
+    label: Encrypting a backup, then reading it again
+    stages: [Ask KMS for a data key, Encrypt the data, Throw plain key away, Store wrapped key, KMS unwraps to read]
+  - id: keys
+    kind: tokens
+    label: Who holds what
+    tokens: [master key (in KMS), plain data key, encrypted data key, encrypted data]
+  - id: result
+    kind: card
+    tone: note
+    label: What this buys you
+    lines:
+      - "Stored together: the encrypted data and the encrypted data key"
+      - "A stolen backup is useless without KMS access"
+      - "The KMS unwraps only for roles that are allowed, and can log each unwrap"
+      - "Rotate the master key; old versions still unwrap old data keys"
+steps:
+  - caption: "A master key sits inside the KMS. It never leaves it."
+    do: { keys: { reveal: 1, highlight: 1 } }
+  - caption: "To encrypt, the app asks the KMS for a fresh data key. It gets a plain copy and an encrypted copy."
+    do: { steps: { active: 1, packet: two copies }, keys: { reveal: 3, highlight: [2, 3] } }
+  - caption: "The app encrypts the data with the plain data key, using a fast symmetric cipher such as AES-GCM."
+    do: { steps: { active: 2, packet: AES-GCM }, keys: { reveal: 4, highlight: [2, 4] } }
+  - caption: "Then it throws the plain key away and stores the encrypted data key next to the data."
+    do: { steps: { active: 4, packet: wrapped key + data }, keys: { highlight: [3, 4] }, result: { reveal: 1 } }
+  - caption: "A stolen backup now holds only locked data and a locked key. Without KMS access, it is useless."
+    do: { result: { reveal: 2 }, keys: { highlight: 1 } }
+  - caption: "To read, the app sends the wrapped key to the KMS, which unwraps it only if the app's role is allowed."
+    do: { steps: { active: 5, packet: role allowed? }, result: { reveal: all }, keys: { highlight: [] } }
+```
+
 ## Ek worked example
 
 Ahmedabad ki ek kaalpanik SaaS company chartered accountants ke liye AI assistant banati hai. Launch se pehle ek engineer uski cryptography review karta hai aur paanch samasyaen paata hai.

@@ -268,6 +268,64 @@ Kyunki kuch bhi invalid database tak nahi pahunchta, price filter aur city searc
 
 **Moderators ko ye kyun pasand aaya.** 16 mein se har ek original text, model ki koshish aur theek wajah ke saath aayi, isliye zyaadatar mein second lage. Pipeline se pehle, moderators roz saikdon listings haath se theek karte the.
 
+```figure
+title: "\"S21, 18 final\": perfect JSON, wrong price, fixed by one retry"
+takeaway: The schema guarantees the shape, not the values; a business check plus a retry with the exact error catches the rest.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    label: The extract loop, trimmed
+    code: |
+      for _ in range(max_attempts):
+          reply = client.messages.create(model=MODEL, max_tokens=max_tokens,
+              output_config=FORMAT, messages=messages)
+          if reply.stop_reason in ("refusal", "max_tokens"):
+              ...                              # moderator, or more room
+          reply_text = next(b.text for b in reply.content if b.type == "text")
+          item = Listing.model_validate_json(reply_text)   # shape and types
+          if item.price_inr is None:
+              return None, "to moderator: no price in the listing"
+          problems = business_errors(item)                 # the values
+          if not problems:
+              return item, "ok"
+          messages += [{"role": "assistant", "content": reply_text},
+                       {"role": "user", "content": "; ".join(problems)}]
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: One listing's path
+    stages: [Model with the schema, Pydantic validation, Business checks, Retry with the error, Saved]
+  - id: chat
+    kind: chat
+    label: The listing, and the model's two replies
+    messages:
+      - { from: user, text: "S21, 18 final" }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18, \"city\": null, … }", mark: "18" }
+      - { from: user, text: "Your reply failed these checks: price_inr 18 is outside 100 to 500000. Read the listing again." }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18000, \"city\": null, … }", mark: "18000" }
+  - id: runs
+    kind: bars
+    label: 500 listings, one run
+    max: 500
+    items:
+      - { label: Passed first time, value: 474 }
+      - { label: Fixed by one retry, value: 10 }
+      - { label: Sent to a moderator, value: 16 }
+steps:
+  - caption: "Most listings pass every check first time: 474 of 500. This seller wrote only \"S21, 18 final\"."
+    do: { runs: { reveal: 1 }, chat: { reveal: 1 }, flow: { active: 1, packet: listing } }
+  - caption: The grammar guarantees the shape. The reply is valid JSON, and price_inr is a whole number, as the schema asks.
+    do: { chat: { reveal: 2 }, code: { highlight: [2, 3, 6, 7] }, flow: { active: 2, packet: price_inr 18 } }
+  - caption: "But ₹18 is absurd for a phone; the seller meant ₹18,000. The business check finds it outside 100 to 500,000."
+    do: { code: { highlight: 10 }, flow: { active: 3 } }
+  - caption: The retry sends back the model's reply and the exact problem, not a blind second try.
+    do: { chat: { reveal: 3 }, code: { highlight: [13, 14] }, flow: { active: 4 } }
+  - caption: "The corrected reply passes: 18000. Ten listings were fixed this way; 16 went to a moderator with the reason attached."
+    do: { chat: { reveal: all }, code: { highlight: [11, 12] }, flow: { active: 5, packet: saved }, runs: { reveal: all, highlight: Fixed by one retry } }
+```
+
 ## Aam galtiyan
 
 - **String tricks se free text ko parse karna.** Prose par regular expressions tab toot jaate hain jab koi seller pehli baar alag tarah se likhta hai. JSON maango aur validate karo.

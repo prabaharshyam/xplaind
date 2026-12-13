@@ -337,6 +337,54 @@ kubectl logs contracts-api-7d9c-xk2lp -n contracts --previous
 
 The reason is `OOMKilled`, and the logs stop while a large contract is being parsed. You load-test 2.4.0 on staging with the largest contracts the bank sends. Suppose memory peaks at 2.4 GB on a 300-page contract. That is above the 2Gi limit (about 2.1 GB), so the kernel killed the container.
 
+```figure
+title: The 2.4.0 rollout that ran out of memory
+takeaway: Safe rollout settings limit the damage; the pod's state and a load test tell you what to fix.
+numbers: illustrative
+panels:
+  - id: pods
+    kind: bars
+    label: Ready pods by version
+    max: 4
+    items:
+      - { label: 2.3.1 ready, value: 3 }
+      - { label: 2.4.0 ready, value: 0 }
+  - id: mem
+    kind: line
+    label: Memory of a 2.4.0 pod parsing a 300-page contract
+    x: time
+    y: GB
+    points: [0.9, 1.0, 1.2, 1.5, 1.8, 2.1, 2.4]
+  - id: describe
+    kind: card
+    tone: code
+    label: The first command
+    lines:
+      - "kubectl describe pod contracts-api-7d9c-xk2lp -n contracts"
+      - "Last State: Terminated, Reason: OOMKilled"
+      - "kubectl logs ... --previous: stops mid-parse of a large contract"
+  - id: fix
+    kind: calc
+    label: Measure, then set the limit
+    lines:
+      - "limit 2Gi = 2 × 1,073,741,824 bytes ≈ 2.1 GB"
+      - "staging peak 2.4 GB > 2.1 GB → OOMKilled"
+      - "new limit 3Gi ≈ 3.2 GB, request 1.5Gi"
+steps:
+  - caption: Three 2.3.1 pods serve traffic. With maxUnavailable 0, an old pod goes only once a new one is ready.
+    do: { pods: { reveal: all, highlight: 2.3.1 ready } }
+  - caption: maxSurge 1 adds one 2.4.0 pod. It becomes ready and takes traffic, so one old pod is removed.
+    do: { pods: { set: { 2.3.1 ready: 2, 2.4.0 ready: 1 }, highlight: 2.4.0 ready } }
+  - caption: A large contract arrives. Memory in the new pod climbs while the PDF is parsed.
+    do: { mem: { reveal: all } }
+  - caption: Past the limit the kernel kills the container. The pod restarts on every large contract and stops being ready.
+    do: { describe: { reveal: all }, pods: { set: { 2.4.0 ready: 0 } } }
+  - caption: The rollout stalls, the timeout passes, and --rollback-on-failure returns every pod to 2.3.1.
+    do: { pods: { set: { 2.3.1 ready: 3 }, highlight: 2.3.1 ready } }
+  - caption: A staging load test finds a 2.4 GB peak, above the 2Gi limit. The fix is a 3Gi limit, agreed with the platform team.
+    do: { fix: { reveal: all } }
+```
+
 | Step | Command or change | Why |
 | --- | --- | --- |
 | Preview | `helm diff` before upgrading | Confirm only the image tag changes |

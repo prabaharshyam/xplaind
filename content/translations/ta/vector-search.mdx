@@ -317,6 +317,52 @@ Hyderabad retailer 3,000 manuals-ஐயும் help articles-ஐயும் 4
 
 **Memory-ஐ முன்னாடியே plan பண்ணாங்க, அப்புறம் தெரிஞ்சுக்கல.** 400,000 x 768 x 4 bytes-னா சுமார் 1.2 GB raw vectors. மேல pgvector 0.6.0-ல measure பண்ண 2.7 மடங்கை table-க்கும் index-க்கும் ஒரு estimate-ஆ use பண்ணி, ஒரு 8 GB database server-ல சுமார் 3.3 GB-க்கு plan பண்ணாங்க. Catalogue இரட்டிப்பானதும், இன்னொரு golden-set run-க்கு அப்புறம், அதை சுருக்க ஒரு `halfvec` copy-ஐ index பண்ணுவாங்க.
 
+```figure
+title: Tuning the Hyderabad index against exact search
+takeaway: Exact search sets the ceiling; measure the index, the model and the data against it, one change at a time.
+numbers: illustrative
+panels:
+  - id: mem
+    kind: calc
+    label: Memory, planned before building
+    lines:
+      - "400,000 chunks × 768 dims × 4 bytes"
+      - "= 1.23 GB of raw vectors"
+      - "× 2.7 for table and HNSW index ≈ 3.3 GB"
+      - "fits on an 8 GB database server"
+  - id: recall
+    kind: bars
+    label: Recall at 5, 80 golden questions (illustrative)
+    unit: "%"
+    max: 100
+    items:
+      - { label: Exact search, value: 82 }
+      - { label: "HNSW, ef_search 40", value: 77 }
+      - { label: "HNSW, ef_search 100", value: 81 }
+      - { label: Half re-embedded, value: 49 }
+      - { label: All re-embedded, value: 86 }
+      - { label: Duplicates removed, value: 90 }
+  - id: check
+    kind: card
+    tone: code
+    label: The nightly check that would have caught it
+    lines:
+      - "SELECT embed_model, count(*) FROM chunks GROUP BY embed_model;"
+      - "→ 2 rows: the old model and the new one"
+      - "one table, two models: a mixed index"
+steps:
+  - caption: "Size it first: 400,000 vectors of 768 numbers need about 1.2 GB raw, about 3.3 GB with table and index."
+    do: { mem: { reveal: all } }
+  - caption: "Exact search compares the question with every vector. Its 82% is the ceiling for this model and chunking."
+    do: { recall: { reveal: 1, highlight: Exact search } }
+  - caption: "HNSW at the default ef_search of 40 misses some true neighbours. At 100 it is close to exact."
+    do: { recall: { reveal: 3, highlight: "HNSW, ef_search 100" } }
+  - caption: "After a model upgrade only changed manuals were re-embedded. Recall fell to 49%, with no error anywhere."
+    do: { recall: { reveal: 4, highlight: Half re-embedded }, check: { reveal: all } }
+  - caption: "Re-embedding all 400,000 chunks lifts it to 86%, and removing duplicate safety pages to 90%."
+    do: { recall: { reveal: all, highlight: Duplicates removed } }
+```
+
 ## பொதுவான தப்புகள்
 
 - **Embedding models-ஐ கலக்குறது**, இல்லைன்னா upgrade-க்கு அப்புறம் பாதி மட்டும் migrate பண்றது. Results error இல்லாமலே மோசமாகும்; `embed_model` வாரியா rows-ஐ எண்ணுங்க.

@@ -295,6 +295,64 @@ Table-ல இருந்து ரெண்டு decisions வருது. �
 
 **இதை useful ஆக்குனது என்ன.** ஒரு வாரத்துக்குள்ள, எல்லாத்தையும் விட அதிகமா use ஆன feature summary இல்ல, fixed "owner: task: due date" format-ல இருக்குற action-item list தான்; teammates அதை நேரா அவங்க tracker-ல paste பண்ணாங்க. அது முழுக்க system prompt-ல இருந்து தான் வந்துச்சு. ஒரு LLM app-ஓட value-ல ஒரு பெரிய பகுதி clever code-ல இருந்து இல்ல, clear instructions-ல இருந்து தான் வருது.
 
+```figure
+title: Vikram's summary call, from request to cost line
+takeaway: Each call sends everything the model needs and returns content blocks, a stop reason and token counts to log.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      load_dotenv()                     # copies .env into the environment
+      client = anthropic.Anthropic()    # finds ANTHROPIC_API_KEY there
+      reply = client.messages.create(
+          model=MODEL, max_tokens=2000, system=SYSTEM,
+          output_config={"effort": "low"},
+          messages=[{"role": "user", "content": notes}])
+      text = "".join(b.text for b in reply.content if b.type == "text")
+      if reply.stop_reason == "max_tokens":
+          print("[Warning: the summary was cut off.]")
+      u = reply.usage
+      usd = (u.input_tokens * PRICE_IN
+             + u.output_tokens * PRICE_OUT) / 1_000_000
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: One call, end to end
+    stages: [Load the key, Send the request, Provider runs the model, Read the text blocks, Log tokens and cost]
+  - id: reply
+    kind: card
+    tone: code
+    label: What comes back
+    lines:
+      - "content[0]: a thinking block, its text often empty"
+      - "content[1]: text, five bullets and the action items"
+      - "stop_reason: end_turn"
+      - "usage: 1,800 input tokens, 450 output (thinking included)"
+  - id: cost
+    kind: calc
+    label: "One run on Sonnet 5.5 (prices as of 29 November 2026)"
+    lines:
+      - "input:  1,800 × $2 ÷ 1,000,000  = $0.0036"
+      - "output:   450 × $10 ÷ 1,000,000 = $0.0045"
+      - "total $0.0081, about ₹0.76 at ₹94 to the dollar"
+      - "Haiku 5.5 at $0.10 and $0.50: about $0.0004, 20 times less"
+steps:
+  - caption: The script loads the key from .env into the environment, where the SDK looks for it.
+    do: { code: { highlight: [1, 2] }, flow: { active: 1 } }
+  - caption: "The API keeps nothing between calls, so the request carries everything: model, output cap, system prompt and the notes."
+    do: { code: { highlight: [3, 4, 5, 6] }, flow: { active: 3, packet: notes and system prompt } }
+  - caption: The reply is a list of blocks. Thinking comes first, so the script joins only the text blocks, never just content[0].
+    do: { code: { highlight: 7 }, flow: { active: 4, packet: content blocks }, reply: { reveal: 2 } }
+  - caption: "stop_reason end_turn means it finished; max_tokens would mean cut off. Usage counts thinking as output."
+    do: { code: { highlight: [8, 9, 10] }, reply: { reveal: all } }
+  - caption: Tokens times the price gives the cost line. One two-page note costs under a rupee.
+    do: { code: { highlight: [11, 12] }, flow: { active: 5, packet: null }, cost: { reveal: 3 } }
+  - caption: The smaller model is about twenty times cheaper per run, so Vikram tests it on 20 real notes before switching.
+    do: { cost: { reveal: all }, code: { highlight: [] } }
+```
+
 ## பொதுவா பண்ற தப்புகள்
 
 - **API key-ஐ hard-code பண்றது**, அல்லது `.env`-ஐ commit பண்றது. எப்பவாவது commit ஆன எந்த key-ஐயும், கொஞ்ச நேரம் தான்னாலும், rotate பண்ணுங்க; commit-ஐ delete பண்றது மட்டும் போதாது.

@@ -139,6 +139,51 @@ The official Anthropic Python SDK has a trap. Its `timeout` applies to connectin
 | Load balancer | Usually idle | 30 s | A hung instance; never fires first if the layers are right |
 | Shutdown grace | Total | 30 s server, 40 s platform | Streams cut off during a deploy |
 
+```figure
+title: Timeouts in layers, inner shorter than outer
+takeaway: Put one deadline around the whole model call, shorter than the balancer's limit, so the user reads your message.
+numbers: illustrative
+panels:
+  - id: path
+    kind: pipeline
+    wide: true
+    stages: [Student's browser, Load balancer, Uvicorn worker, Model API]
+  - id: limits
+    kind: bars
+    label: How long each layer can wait, seconds
+    unit: s
+    items:
+      - { label: "SDK, per attempt", value: 30 }
+      - { label: Whole model call, value: 90 }
+      - { label: Load balancer idle, value: 30 }
+  - id: why
+    kind: calc
+    label: Before and after
+    lines:
+      - "before: timeout=30, max_retries=2"
+      - "  3 attempts × 30 s = 90 s, plus retry waits"
+      - "  the balancer's 30 s fires first: a blank error"
+      - "after: timeout=10, max_retries=1, inside 25 s"
+      - "  25 s < 30 s, so your own message arrives first"
+  - id: chat
+    kind: chat
+    label: What the student sees
+    messages:
+      - { from: user, text: "Why is the derivative of sin x equal to cos x?" }
+      - { from: model, text: "This is taking longer than usual. Please try again.", mark: "Please try again." }
+steps:
+  - caption: "A student's question goes through the load balancer to a worker, which calls the model API."
+    do: { path: { active: 4, packet: question }, chat: { reveal: 1 } }
+  - caption: "The SDK's timeout is per attempt, and it retries. With 30 s and two retries, one call can run 90 s or more."
+    do: { limits: { reveal: all, highlight: Whole model call }, why: { reveal: 2 } }
+  - caption: "The balancer gives up at 30 s first, so the student gets a blank error instead of your message."
+    do: { path: { active: 2, packet: blank error at 30 s }, why: { reveal: 3 } }
+  - caption: "Fix: 10 s per attempt, one retry, and one 25-second deadline of your own around the whole call."
+    do: { limits: { set: { "SDK, per attempt": 10, Whole model call: 25 }, highlight: Whole model call }, why: { reveal: all } }
+  - caption: "Now the deadline fires before the balancer, and the student reads a message you wrote."
+    do: { path: { active: 3, packet: your message at 25 s }, chat: { reveal: all }, limits: { highlight: [] } }
+```
+
 ### Streaming, and what breaks it
 
 With **server-sent events** (SSE), the server keeps the response open and sends each piece as a `data:` line. Since version 0.135.0, FastAPI supports this directly: set `response_class=EventSourceResponse` and `yield` from the endpoint. FastAPI encodes each item as JSON, so a newline in the answer cannot break the format. It sets `Cache-Control: no-cache` and `X-Accel-Buffering: no` (a hint for nginx), and sends a keep-alive comment after 15 quiet seconds.

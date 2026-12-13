@@ -231,6 +231,56 @@ Mumbai ki ek infrastructure finance company hazaaron project reports, contractor
 
 **Aage unhone kya try kiya.** FastGraphRAG ne index cost ghataayi par uske co-occurrence links ye nahi bata sake ki kisne kisko sub-contract kiya, jo multi-hop sawaalon ko chahiye tha. Toh company ne contracts aur inspection notes ke liye standard extraction rakha, contract register ko ek property graph mein daala, aur sawaalon ko route kiya: relationship aur poore-collection waale sawaal graph par, baaki sab hybrid RAG par.
 
+```figure
+title: Building the graph for the Mumbai pilot, then asking it
+takeaway: A graph answers questions that follow links, but every chunk costs a model call to build it.
+numbers: illustrative
+panels:
+  - id: index
+    kind: pipeline
+    wide: true
+    label: Indexing, GraphRAG style
+    stages: [Chunk, Extract triples, Merge names, Communities, Reports]
+  - id: bill
+    kind: calc
+    label: Generation tokens to index 3,000 documents
+    lines:
+      - "extraction in:  20,000 × 1,800 = 36M"
+      - "extraction out: 20,000 × 400   =  8M"
+      - "summaries and 1,500 reports: +6M in, +1M out"
+      - "= 42M in + 9M out = 51M, against 12M to embed"
+  - id: hops
+    kind: card
+    tone: code
+    label: One multi-hop question, answered by following edges
+    lines:
+      - "Which contractors work on projects with overruns above 20%?"
+      - "Metro Pkg 4 (overrun 27%) —contractor→ ABC Infra"
+      - "ABC Infra —also on→ Pune Ring Road"
+      - "ABC Infra —sub-contracts to→ XYZ Steel"
+  - id: score
+    kind: bars
+    label: Answered well, of 24 multi-hop and 16 global
+    items:
+      - { label: "Multi-hop, hybrid RAG", value: 8 }
+      - { label: "Multi-hop, graph", value: 18 }
+      - { label: "Global, hybrid RAG", value: 4 }
+      - { label: "Global, graph", value: 10 }
+steps:
+  - caption: The pilot splits 3,000 documents, about 12 million tokens, into 20,000 chunks of 600 tokens.
+    do: { index: { active: Chunk, packet: "20,000 chunks" } }
+  - caption: A model reads every chunk and extracts entities and relationships. That one step is most of the bill.
+    do: { index: { active: Extract triples, packet: "subject, relation, object" }, bill: { reveal: 2 } }
+  - caption: One contractor appears under four spellings. The team merges them by PAN from the contract register.
+    do: { index: { active: Merge names, packet: "4 spellings → 1 company" } }
+  - caption: Clusters of linked entities get a report each. In all, 51 million generation tokens against 12 million to embed.
+    do: { index: { active: Reports, packet: "1,500 reports" }, bill: { reveal: all } }
+  - caption: "A multi-hop question now follows edges: from the overrun project to its contractor, then to its other work."
+    do: { hops: { reveal: all }, index: { active: null, packet: null } }
+  - caption: "On 40 test questions the graph answers 28 well and hybrid RAG 12. Single-document questions get no better."
+    do: { score: { reveal: all, highlight: ["Multi-hop, graph", "Global, graph"] } }
+```
+
 ## Aam galtiyaan
 
 - **Simple lookups ke liye Graph RAG.** Ye bina kisi faayde ke cost aur failure points jodta hai.

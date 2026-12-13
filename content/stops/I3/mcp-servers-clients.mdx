@@ -362,6 +362,50 @@ We tested this server with stand-in tokens for two users (`find_machine` is the 
 
 Ravi, a contractor whose token says PUN-2 and `maintenance.read` only, asks the same from his IDE. The same query runs with `plant_id = 'PUN-2'`, finds nothing, and returns "No machine 'CNC-14' in your plant." His `log_observation` call gets "Your sign-in does not allow writing notes." Both are results with `isError: true`, so the assistant explains them. The audit log has one line per call, for example `{"user": "ravi.contractor", "client": "ide-assistant", "tool": "get_maintenance_history", "args": {"tag": "CNC-14", "limit": 2}}`.
 
+```figure
+title: One tool call, two engineers, two tokens
+takeaway: The plant and scopes come from the signed-in token, never from the model, so the same call is safe for everyone.
+numbers: illustrative
+panels:
+  - id: chat
+    kind: chat
+    label: In chat and in the IDE
+    messages:
+      - { from: user, text: "Anita: When was CNC-14's spindle last serviced, and has anyone reported vibration since?" }
+      - { from: model, text: "Bearings replaced on 2 October 2026; vibration at high RPM reported on 18 November 2026." }
+      - { from: user, text: "Ravi, from his IDE: the same question." }
+      - { from: model, text: "No machine 'CNC-14' in your plant. Call find_machine to search by name.", mark: "No machine 'CNC-14' in your plant." }
+  - id: wire
+    kind: card
+    tone: code
+    label: The request on the wire
+    lines:
+      - "{\"method\": \"tools/call\", \"id\": 7,"
+      - " \"params\": {\"name\": \"get_maintenance_history\","
+      - "  \"arguments\": {\"tag\": \"CNC-14\", \"limit\": 2}}}"
+  - id: path
+    kind: pipeline
+    wide: true
+    stages: [Assistant's client, MCP server, Token check, Maintenance database]
+  - id: tokens
+    kind: vector
+    label: What the server reads from each token
+    rows:
+      - { label: "Anita, engineer", cells: [PUN-1, read, write] }
+      - { label: "Ravi, contractor", cells: [PUN-2, read] }
+steps:
+  - caption: Anita asks in chat. The assistant picks get_maintenance_history.
+    do: { chat: { reveal: 1 }, path: { active: 1 } }
+  - caption: "The client sends one JSON-RPC request. Note there is no plant argument: the model cannot ask for another plant."
+    do: { wire: { reveal: all }, path: { active: 2, packet: "tools/call, id 7" } }
+  - caption: "The server checks the token was issued for this server, then reads the plant and scopes from it."
+    do: { path: { active: 3, packet: null }, tokens: { reveal: 1, highlight: "Anita, engineer" } }
+  - caption: "The query filters on PUN-1 and finds two events. The assistant answers with both."
+    do: { path: { active: 4 }, chat: { reveal: 2 } }
+  - caption: "Ravi's token says PUN-2, read only. The same call finds nothing and returns a tool error the model can explain."
+    do: { tokens: { reveal: all, highlight: "Ravi, contractor" }, chat: { reveal: all }, path: { active: 3, packet: "isError: true" } }
+```
+
 Two more layers make this production-grade. The server's database account should only read machines and events and insert into notes, so a bug in your filter cannot delete anything. And the server must **never forward Anita's token** to another API. That is token passthrough, which the MCP security guidance forbids; if a downstream API needs the user, get a separate token issued for that API.
 
 When IT later adds a spare-parts system, they deploy a second server with the same sign-in, and both assistants gain its tools unchanged.

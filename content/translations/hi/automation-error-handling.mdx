@@ -210,6 +210,55 @@ Bengaluru का एक logistics startup एक automation चलाता ह�
 
 जब provider बता नहीं सकता कि क्या हुआ, तो आपको एक कभी-कभार के duplicate और एक कभी-कभार छूटे update में से चुनना पड़ता है। Delivery updates के लिए team ने duplicate चुना।
 
+```figure
+title: Fixing the delivery-update automation
+takeaway: Throttle below the limit, retry with growing waits, log each send by key, and check before you resend.
+numbers: illustrative
+panels:
+  - id: month
+    kind: bars
+    label: Messages affected in a month
+    items:
+      - { label: Duplicate messages, value: 900 }
+      - { label: Lost to rate limits, value: 1200 }
+  - id: pace
+    kind: calc
+    label: Throttle to the plan's limit
+    lines:
+      - "plan limit: 10 messages a second"
+      - "send batches of 8 a second: 20% headroom"
+      - "3,000 ÷ 8 = 375 batches = 375 seconds"
+      - "375 s ≈ 6 minutes 15 seconds for the evening peak"
+  - id: retry
+    kind: pipeline
+    wide: true
+    label: One message that gets a 429
+    stages: [Attempt 1, Attempt 2, Attempt 3, Attempt 4, Needs attention]
+  - id: log
+    kind: card
+    tone: code
+    label: The send log for ORD-4471
+    hidden: true
+    lines:
+      - "key ORD-4471 + out for delivery → status sending"
+      - "call the SMS provider → timeout: did it go out?"
+      - "check delivery status by the key → it exists → mark sent"
+      - "manual rerun → key already sent → skip"
+steps:
+  - caption: "Month one: about 900 duplicate messages, and about 1,200 lost to rate limits at the evening peak."
+    do: { month: { reveal: all } }
+  - caption: "Fix one is to slow down. The plan allows 10 a second; batches of 8 send 3,000 messages in about six minutes."
+    do: { pace: { reveal: all } }
+  - caption: "A 429 can still happen. Wait 5 to 10 seconds, then try again: double the wait and add a random amount."
+    do: { retry: { active: 2, packet: "wait 5 to 10 s" } }
+  - caption: "Waits grow to 10 to 20 s, then 20 to 40 s. After four attempts the item goes to needs attention."
+    do: { retry: { active: 5, packet: after 4 attempts } }
+  - caption: "Each send is logged as sending under order id plus status before the call. A timeout means check first."
+    do: { log: { show: true, reveal: 3 } }
+  - caption: "A rerun skips anything already sent. Month two: 3 duplicates and no messages lost to rate limits."
+    do: { log: { reveal: all }, month: { set: { Duplicate messages: 3, Lost to rate limits: 0 } } }
+```
+
 ## आम गलतियाँ
 
 - **सब कुछ retry करना।** Permanent errors को ठीक करना पड़ता है; जो record हर बार fail हो उसकी जगह "needs attention" में है।

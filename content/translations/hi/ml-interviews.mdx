@@ -221,6 +221,61 @@ Goal और गलत जवाब की cost clear करो, फिर सब
 | Monitoring | "कभी-कभी retrain कर लेंगे" | Drift checks, feedback loops, एक holdout, एक retrain trigger |
 | Communication | लंबी चुप्पी, कोई structure नहीं | हर step को signpost करता है और numbers बताता है |
 
+```figure
+title: The UPI burst problem, one payment at a time
+takeaway: A hash map of queues turns a window question into one pass over the payments, O(n) time.
+numbers: illustrative
+panels:
+  - id: events
+    kind: tokens
+    label: Payments in time order (merchant @ seconds)
+    tokens: ["m1 @ 0", "m2 @ 5", "m1 @ 10", "m1 @ 20", "m1 @ 70", "m2 @ 80"]
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def flag_bursts(events, k, window_s):
+          recent = defaultdict(deque)      # merchant -> times in the window
+          flagged = set()
+          for merchant, t in events:
+              q = recent[merchant]
+              q.append(t)
+              while q[0] <= t - window_s:  # drop payments outside the window
+                  q.popleft()
+              if len(q) > k:
+                  flagged.add(merchant)
+          return flagged
+  - id: trace
+    kind: calc
+    label: The queues, with k = 2 and a 60-second window
+    lines:
+      - "m1 @ 0  → m1 [0]"
+      - "m2 @ 5  → m2 [5]"
+      - "m1 @ 10 → m1 [0, 10]"
+      - "m1 @ 20 → m1 [0, 10, 20]: 3 > 2, flag m1"
+      - "m1 @ 70 → drop 0 and 10 → m1 [20, 70]"
+      - "m2 @ 80 → drop 5 → m2 [80]; result {'m1'}"
+  - id: cost
+    kind: card
+    label: Say this before they ask
+    lines:
+      - "Each timestamp enters and leaves its queue at most once: O(n) time"
+      - "Risk: memory grows with every merchant ever seen; idle queues stay"
+steps:
+  - caption: Payments arrive in time order. Flag any merchant with more than k = 2 payments inside any 60 seconds.
+    do: { events: { reveal: all }, code: { highlight: 1 } }
+  - caption: Each payment joins its own merchant's queue. One hash map holds a queue per merchant.
+    do: { events: { highlight: [1, 2] }, trace: { reveal: 2 }, code: { highlight: [4, 5, 6] } }
+  - caption: "m1 at 20 seconds: three payments inside 60 seconds, more than k, so m1 is flagged."
+    do: { events: { highlight: [3, 4] }, trace: { reveal: 4 }, code: { highlight: [9, 10] } }
+  - caption: "m1 at 70: the payments at 0 and 10 are now 60 or more seconds old, so the window slides past them."
+    do: { events: { highlight: 5 }, trace: { reveal: 5 }, code: { highlight: [7, 8] } }
+  - caption: m2 at 80 drops its old payment too. Only m1 ever had a burst.
+    do: { events: { highlight: 6 }, trace: { reveal: all }, code: { highlight: 11 } }
+  - caption: Then talk about cost. Linear time, but memory grows with every merchant, which is the follow-up they want to hear.
+    do: { cost: { reveal: all }, code: { highlight: [] }, events: { highlight: [] } }
+```
+
 ## एक example से समझो
 
 सवाल: "एक payments company के लिए fraudulent UPI merchant payments detect करने का system design करो।" नीचे के numbers वो assumptions हैं जो आप interview में बताओगे, असली figures नहीं।

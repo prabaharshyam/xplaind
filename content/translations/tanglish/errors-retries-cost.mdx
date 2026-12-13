@@ -269,6 +269,65 @@ Nija job-la, loop-in body-a `try`-la suththuvaanga, appo oru review-la error van
 
 Aduththa iravu marubadi $2.25 thaan aagi, job mudiyudhu. Oru vaaram kazhichchu, sellers kaalaila thaan summaries padikkiradhaal, job-a batch API-kku maaththuraanga: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125, oru iravukku sumaar ₹106, rate-limit sandaiye illaama.
 
+```figure
+title: Fatima's bad night, and the line that fixes each problem
+takeaway: Retry only temporary errors, in one layer, skip finished work and cap output, and the same job costs $2.25 again.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      client = anthropic.Anthropic(max_retries=0, timeout=60.0)
+      done = load_done_ids()
+      for review in reviews:
+          if review.id in done:
+              continue                     # a restart skips finished work
+          if not review.text.strip():
+              log_skip(review.id, "empty") # nothing to summarise
+              continue
+          msgs = [{"role": "user", "content": PROMPT + review.text}]
+          reply = with_retries(lambda: client.messages.create(
+              model=MODEL, max_tokens=300, messages=msgs))
+          if reply.stop_reason == "max_tokens":
+              continue                     # cut off: do not save it
+          save_summary(review.id, reply.content[0].text); mark_done(review.id)
+  - id: runs
+    kind: calc
+    label: What the logs showed
+    lines:
+      - "each attempt: up to 3 requests, as the SDK retried too"
+      - "item 151 empty → 400, retried 200 times → crash"
+      - "restarted from item 1, crashed at 151 twice more"
+      - "3 runs × 150 items = 450 summaries paid, 150 kept"
+  - id: cost
+    kind: calc
+    label: "One night on Sonnet 5.5 (prices as of 4 December 2026)"
+    lines:
+      - "normal: 300 × (2,500 × $2 + 250 × $10) ÷ 1M = $2.25"
+      - "bad:    450 × (2,500 × $2 + 900 × $10) ÷ 1M = $6.30"
+      - "batch:  300 × (2,500 × $1 + 250 × $5) ÷ 1M = $1.125"
+  - id: bars
+    kind: bars
+    label: "Cost per night, $ (prices as of 4 December 2026)"
+    digits: 2
+    items:
+      - { label: Normal night, value: 2.25 }
+      - { label: Bad night, value: 6.3 }
+      - { label: Batch API, value: 1.125 }
+steps:
+  - caption: "At peak the API returned 429s. Her loop retried at once, and the SDK retried inside it. Fix: one retry layer."
+    do: { code: { highlight: 1 }, runs: { reveal: 1 } }
+  - caption: "Item 151 was empty, so the API returned a 400. Her loop retried it 200 times, then crashed. Fix: never send an empty review."
+    do: { code: { highlight: [6, 7, 8] }, runs: { reveal: 2 } }
+  - caption: "The scheduler restarted from item 1, twice: 450 summaries paid for, 150 kept. Fix: save each finished id and skip it."
+    do: { code: { highlight: [2, 4, 5, 14] }, runs: { reveal: all } }
+  - caption: "No length in the prompt and max_tokens at 4,096: summaries ran to 900 tokens, not 250. Fix: ask for 80 words, cap at 300."
+    do: { code: { highlight: [9, 10, 11, 12, 13] }, cost: { reveal: 2 }, bars: { reveal: 2, highlight: Bad night } }
+  - caption: The next night costs $2.25 again and finishes. The Batch API halves the price, to about $1.13 a night.
+    do: { code: { highlight: [] }, cost: { reveal: all }, bars: { reveal: all, highlight: Batch API } }
+```
+
 ## Podhuvaana thavarugal
 
 - **Ellaaththaiyum retry panradhu.** `400`, `401`, `404` thaanaa sariyaagaadhu; retry panradhu unmaiyaana fix-a thaamadhappaduththa mattum seiyum.

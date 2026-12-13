@@ -191,6 +191,55 @@ Here is the trap that makes correct-looking systems fail. An approximate nearest
 
 In pgvector, an HNSW scan returns at most `ef_search` candidates (40 by default). If an analyst can read 2% of chunks, few of those 40 pass the filter, so `LIMIT 20` returns fewer than one row on average (2% of 40 is 0.8). The query is still secure, but recall collapses for restricted users, and a leak test will never notice.
 
+```figure
+title: One analyst's search, and the recall trap behind it
+takeaway: Filter inside the search so nothing forbidden leaves the store, then test that narrow users still get results.
+numbers: illustrative
+panels:
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: From sign-on to prompt
+    stages: [Verified token, Expand groups, Search with filter, Prompt]
+  - id: sql
+    kind: code
+    lang: sql
+    code: |
+      SET LOCAL hnsw.iterative_scan = relaxed_order;  -- pgvector 0.8.0+
+      SELECT id, body FROM chunks
+      WHERE allowed_groups && $2
+      ORDER BY embedding <=> $1
+      LIMIT 20;
+  - id: trap
+    kind: calc
+    label: Why a narrow user gets almost nothing back
+    lines:
+      - "HNSW returns ef_search = 40 candidates"
+      - "the filter runs on those 40, after the scan"
+      - "she can read 2% of chunks: 2% × 40 = 0.8 rows"
+  - id: rows
+    kind: bars
+    label: Rows the analyst gets from LIMIT 20
+    digits: 1
+    max: 20
+    items:
+      - { label: Plain HNSW scan, value: 0.8 }
+      - { label: Iterative scan on, value: 20 }
+steps:
+  - caption: The analyst's groups come from her verified sign-on token, never from a field in the request body.
+    do: { flow: { active: Verified token, packet: "groups: all-staff" } }
+  - caption: Nested groups are expanded and her personal group added, so a memo shared with her by name still counts.
+    do: { flow: { active: Expand groups, packet: "all-staff + user:kavya" } }
+  - caption: The filter runs in the same query as the search, so nothing she may not read ever reaches the prompt.
+    do: { flow: { active: Search with filter, packet: "allowed_groups && $2" }, sql: { highlight: [2, 3, 4, 5] } }
+  - caption: "The trap: an approximate index looks at only 40 candidates, then filters. At 2% access, about 0.8 rows survive."
+    do: { trap: { reveal: all }, sql: { highlight: 3 } }
+  - caption: Still secure, but her leave-policy question comes back empty. Only a persona test with a must-see chunk notices.
+    do: { rows: { reveal: 1, highlight: Plain HNSW scan } }
+  - caption: An iterative scan keeps going until enough rows pass the filter. Her results come back and the test goes green.
+    do: { sql: { highlight: 1 }, rows: { reveal: all, highlight: Iterative scan on }, flow: { active: Prompt, packet: "20 permitted chunks" } }
+```
+
 Fixes, roughly in this order:
 
 - **Iterative index scans** (pgvector 0.8.0 or later; off by default in 0.8.x releases): `SET hnsw.iterative_scan = relaxed_order` makes the scan continue until enough rows pass the filter or `hnsw.max_scan_tuples` (20,000 by default) is reached.

@@ -321,6 +321,57 @@ In one chat the customer mentions an allergy to sulfa drugs. The job does not sa
 | A new item in the cart | Added without a check | Checked against the patient record and flagged for review |
 | "Forget my delivery time" | No way to do it | Deleted from the memory page |
 
+```figure
+title: What the after-chat job keeps, and what it refuses
+takeaway: Memory takes only allowed keys from trusted sources; facts another system owns, and injected text, never get in.
+numbers: illustrative
+panels:
+  - id: chat
+    kind: chat
+    label: The customer, over a month
+    messages:
+      - { from: user, text: "Please deliver between 5 and 9 pm from now on." }
+      - { from: user, text: "Same as last time." }
+      - { from: model, text: "(in Bengali) Your last order again, delivered 5-9 pm?", mark: "5-9 pm" }
+  - id: rules
+    kind: code
+    lang: python
+    code: |
+      RULES = {  # key: (allowed values, lifetime in days)
+          "delivery_window": (
+              {"7-9 am", "9 am-1 pm", "1-5 pm", "5-9 pm"}, 365),
+          "language": ({"English", "Bengali", "Hindi"}, None),
+          "payment": ({"UPI", "card", "cash on delivery"}, 365),
+      }
+      TRUSTED = ("chat:", "order:")  # never email or web
+  - id: decide
+    kind: vector
+    label: The after-chat job's decisions
+    rows:
+      - { label: "delivery_window = 5-9 pm", cells: [allowed key, from chat, saved] }
+      - { label: Allergy to sulfa drugs, cells: [no key, pharmacist, not saved] }
+      - { label: "Email: send invoices to a new address", cells: [no key, from email, not saved] }
+  - id: store
+    kind: card
+    tone: code
+    label: Memory store, user 88213
+    lines:
+      - "delivery_window = 5-9 pm  | chat:2026-11-20 (replaced 7-9 am)"
+      - "language = Bengali        | chat:2026-09-14"
+      - "past chat: asked to switch metformin brand; needs doctor approval"
+steps:
+  - caption: The customer asks for evening delivery.
+    do: { chat: { reveal: 1 }, rules: { highlight: [2, 3] } }
+  - caption: "The after-chat job finds an allowed key, an allowed value and a chat source, so it replaces the old 7-9 am slot."
+    do: { decide: { reveal: 1 }, store: { reveal: 1 } }
+  - caption: "A sulfa allergy is a patient-safety fact. It goes to a pharmacist for the patient record, not into memory."
+    do: { decide: { reveal: 2, highlight: Allergy to sulfa drugs }, rules: { highlight: [] } }
+  - caption: "A forwarded email asks to send invoices elsewhere. There is no such key, and email is not a trusted source."
+    do: { decide: { reveal: all, highlight: "Email: send invoices to a new address" }, rules: { highlight: 7 } }
+  - caption: "Next month, \"same as last time\": the agent recalls the slot and language, and reads the last order through a tool."
+    do: { chat: { reveal: all }, store: { reveal: all }, decide: { highlight: [] }, rules: { highlight: [] } }
+```
+
 ## Common mistakes
 
 - **Sending the whole history every turn.** Cost and latency grow and quality drops. Trim and summarise.

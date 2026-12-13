@@ -268,6 +268,58 @@ Chennai ki ek insurance company ko claim documents apne hi servers par rakhne ha
 
 vLLM company ke Kubernetes cluster par pinned containers mein chalta hai, pehle waale usi gateway ke peeche, isliye application mein sirf ek model alias badalta hai. Upgrades har timaahi hote hain, eval suite pass hone ke baad.
 
+```figure
+title: Does the 27B model fit one 48 GB L40S?
+takeaway: Weights decide whether a model fits; the KV cache left over decides how many requests it can serve.
+numbers: illustrative
+panels:
+  - id: mem
+    kind: bars
+    label: One 48 GB L40S, in GB
+    unit: GB
+    max: 54
+    digits: 0
+    items:
+      - { label: Weights, value: 54 }
+      - { label: Runtime overhead, value: 7 }
+      - { label: KV cache, value: 26 }
+  - id: kv
+    kind: calc
+    label: KV cache per token (64 layers, 8 KV heads, head 128)
+    lines:
+      - "2 × 64 × 8 × 128 × 2 bytes = 262,144 bytes"
+      - "≈ 0.26 MB per token"
+      - "26 GB ÷ 0.26 MB ≈ 99,000 tokens"
+      - "÷ 3,000 tokens a request ≈ 33 requests"
+  - id: traffic
+    kind: calc
+    label: Peak traffic (Little's law)
+    lines:
+      - "30,000 requests ÷ 10 hours ≈ 0.8 a second"
+      - "peak, about double: 1.7 a second"
+      - "in flight = 1.7 a second × 6 s ≈ 10"
+  - id: fit
+    kind: bars
+    label: Requests in flight
+    digits: 0
+    items:
+      - { label: One GPU holds, value: 33 }
+      - { label: Peak needs, value: 10 }
+steps:
+  - caption: At 16-bit the 27B model's weights need about 54 GB, more than the whole 48 GB card.
+    do: { mem: { reveal: 1, highlight: Weights } }
+  - caption: "The maker's 4-bit AWQ checkpoint needs about 15 GB, and evals drop only from 95% to 94.5%."
+    do: { mem: { set: { Weights: 15 }, reveal: 1 }, kv: { reveal: 1 } }
+  - caption: About 7 GB goes on runtime overhead, leaving about 26 GB for the KV cache.
+    do: { mem: { reveal: all, highlight: KV cache }, kv: { reveal: 2 } }
+  - caption: "At 0.26 MB a token, 26 GB holds about 99,000 tokens: about 33 requests of 3,000 tokens."
+    do: { kv: { reveal: all }, fit: { reveal: 1 }, traffic: { reveal: 1 } }
+  - caption: "At peak about 1.7 requests arrive a second, each taking 6 seconds, so about 10 are in flight."
+    do: { traffic: { reveal: all }, fit: { reveal: all } }
+  - caption: One GPU carries the peak with room to spare. A second adds headroom for failures and upgrades.
+    do: { fit: { highlight: [1, 2] }, mem: { highlight: [] } }
+```
+
 ## Aam galtiyaan
 
 - **Leaderboard se model chunna.** Apne data par, apne users ki bhashaon aur scripts mein test karo.

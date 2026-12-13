@@ -80,6 +80,48 @@ Poora hua? -[Nahi]-> Decode step
 Poora hua? -[Haan]-> Reply poora
 ```
 
+```figure
+title: One support reply, prefill then decode
+takeaway: The wait for the first word is prefill and queueing; the speed of the text after it is decode.
+numbers: illustrative
+panels:
+  - id: pipe
+    kind: pipeline
+    wide: true
+    label: Inside the server
+    stages: [Queue, Prefill, Decode step, Reply complete]
+  - id: prompt
+    kind: tokens
+    label: "Prompt: about 6,000 tokens, read all at once"
+    tokens: [policies, "…", history, "…", Why, is, my, bill, higher, "?"]
+  - id: reply
+    kind: tokens
+    label: "Reply: about 250 tokens, one per step"
+    tokens: [Your, data, pack, renewed, on, the, 3rd, "…"]
+  - id: math
+    kind: calc
+    wide: true
+    label: Why the stream cannot go much faster
+    lines:
+      - "each decode step reads all weights: about 16 GB"
+      - "600 GB/s ÷ 16 GB ≈ 37 tokens/s ≈ 27 ms per token"
+      - "measured: 30 ms per token, already near the ceiling"
+      - "total ≈ 4 s to first token + 0.030 s × 250 ≈ 11.5 s"
+steps:
+  - caption: The request waits in the queue if the GPU is busy.
+    do: { pipe: { active: Queue, packet: waiting } }
+  - caption: Prefill reads every prompt token in parallel and fills the KV cache. Users feel it as the blank wait.
+    do: { pipe: { active: Prefill, packet: "about 4 s" }, prompt: { reveal: all, highlight: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }
+  - caption: Decode writes one token per step, adding one key and value to the cache each time.
+    do: { pipe: { active: Decode step, packet: "1 token" }, prompt: { highlight: [] }, reply: { reveal: 1, highlight: 1 } }
+  - caption: Every step reads all the model's weights from memory, so memory bandwidth sets the pace.
+    do: { pipe: { packet: "4 tokens" }, reply: { reveal: 4, highlight: 4 }, math: { reveal: 1 } }
+  - caption: "Bandwidth divided by weight bytes is the best speed one user can see: about 37 tokens a second."
+    do: { pipe: { packet: "7 tokens" }, reply: { reveal: 7, highlight: 7 }, math: { reveal: 3 } }
+  - caption: A stop token ends the loop. The 4-second first-word wait, not the stream, is what to fix.
+    do: { pipe: { active: Reply complete, packet: null }, reply: { reveal: all, highlight: [] }, math: { reveal: 4 } }
+```
+
 ## Ye kaam kaise karta hai
 
 ### KV cache

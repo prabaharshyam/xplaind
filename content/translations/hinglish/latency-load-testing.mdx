@@ -240,6 +240,55 @@ Jaipur ka bus operator festival travel ke dauraan ek saath chat kar rahe kareeb 
 
 **Report** mein budget line ke saath users ke muqaable p95 ka chart hai, har mila bottleneck aur uska fix, aur agli ceiling: kareeb 700 steady users (2.5 million bhaag 3,500 tokens per user per minute), aur bursts mein usse pehle.
 
+```figure
+title: Getting the Jaipur booking assistant ready for the 10 am sale
+takeaway: "Each round finds a different ceiling: the database pool, then the token limit, then the burst queue."
+numbers: illustrative
+panels:
+  - id: little
+    kind: calc
+    label: Sizing with Little's law
+    lines:
+      - "500 users × 2 messages a minute ÷ 60 ≈ 17 a second"
+      - "17 a second × 4.5 s each ≈ 75 streams in flight"
+      - "10 am burst: 25 a second × 4.5 s ≈ 113 in flight"
+      - "2 instances × 48 streams = 96, short of 113"
+      - "3 instances × 48 = 144, started at 9:45 am"
+  - id: pool10
+    kind: line
+    label: "p95 first token, pool of 10: 50, 100, 200 users"
+    x: concurrent users
+    y: seconds
+    points: [1.1, 2.4, 6.0]
+  - id: pool40
+    kind: line
+    label: "Pool of 40 plus an index: 50 to 550 users"
+    x: concurrent users
+    y: seconds
+    points: [1.1, 1.1, 1.2, 1.2, 1.3, 1.4]
+  - id: tokens
+    kind: calc
+    label: The provider's token limit
+    lines:
+      - "2 messages a minute × 2,000 tokens = 4,000 per user"
+      - "900,000 a minute ÷ 4,000 = 225 users, then 429s"
+      - "200-token answers: 1,750 a message, 3,500 per user"
+      - "new limit 2.5M ÷ 3,500 ≈ 714, about 700 users"
+steps:
+  - caption: "Size it first. At 500 users, about 17 requests arrive a second; at 4.5 s each, about 75 stream at once."
+    do: { little: { reveal: 2 } }
+  - caption: "Round 1, a closed ramp on a fake model. p95 first token reaches 6 s at 200 users while CPU sits at 25%."
+    do: { pool10: { reveal: all } }
+  - caption: The slowest traces all wait for one of 10 database connections. A pool of 40 and an index fix it.
+    do: { pool40: { reveal: all } }
+  - caption: "Round 2, a short real-model run: 429 errors start near 220 users. The token arithmetic says 225."
+    do: { tokens: { reveal: 2 } }
+  - caption: Shorter answers cut each user's need, and the provider raises the limit to 2.5 million tokens a minute.
+    do: { tokens: { reveal: all } }
+  - caption: "Round 3, an open burst test: two instances hold 96 streams, not 113. A third instance and a short queue fix it."
+    do: { little: { reveal: all } }
+```
+
 ## Aam galtiyaan
 
 - **Averages report karna.** First token aur full answer ke liye p50, p95 aur p99 report karo.

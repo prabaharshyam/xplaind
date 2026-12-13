@@ -218,6 +218,54 @@ Measure பண்ற வரைக்கும் merge settings வெறும�
 | DARE | Random drop, அப்புறம் rescale | TIES கூட நல்லா சேரும் | Random: சில seeds-ஐ compare பண்ணுங்க |
 | Layer stacking | Layers-ஐ சேர்க்கும், size-ஐ பெரிசாக்கலாம் | பெரிய model-ஐ உருவாக்கலாம் | பொதுவா further training தேவை |
 
+```figure
+title: TIES on eight weights, step by step
+takeaway: TIES keeps single-task changes at full size and clears noise, but on a conflict it picks a winner and the other task pays.
+numbers: illustrative
+panels:
+  - id: vec
+    kind: vector
+    label: Changes to the same 8 weights (weights 0 to 7)
+    rows:
+      - { label: Task vector A, cells: [0.9, 0.02, -0.03, 0.8, 0.01, -0.7, 0.02, 0] }
+      - { label: Task vector B, cells: [-0.85, 0.03, 0.02, 0.75, 0.6, 0.01, -0.02, 0.01] }
+      - { label: Plain average, cells: [0.03, 0.02, 0, 0.78, 0.3, -0.34, 0, 0] }
+      - { label: "A trimmed, top 40% kept", cells: [0.9, 0, 0, 0.8, 0, -0.7, 0, 0] }
+      - { label: "B trimmed, top 40% kept", cells: [-0.85, 0, 0, 0.75, 0.6, 0, 0, 0] }
+      - { label: TIES merge, cells: [0.9, 0, 0, 0.78, 0.6, -0.7, 0, 0] }
+  - id: sign
+    kind: calc
+    label: Elect a sign, then a disjoint mean
+    lines:
+      - "weight 0: +0.90 − 0.85 = +0.05, so plus wins"
+      - "  keep only A's 0.90; B's change is thrown away"
+      - "weight 3: both plus, mean (0.80 + 0.75) ÷ 2 ≈ 0.78"
+      - "weights 4 and 5: one task each, kept at full size"
+  - id: kyc
+    kind: bars
+    label: "Mumbai bank: KYC fields exactly right (bar: 94%)"
+    unit: "%"
+    max: 100
+    items:
+      - { label: Separate adapter, value: 96 }
+      - { label: Average of three, value: 84 }
+      - { label: TIES of three, value: 88 }
+      - { label: "TIES, KYC weight 1.5", value: 91 }
+steps:
+  - caption: Two adapters fine-tuned from one base. Each task vector is the change its fine-tune made to the weights.
+    do: { vec: { reveal: 2 } }
+  - caption: A plain average cancels weight 0 and halves weights 4 and 5. In the bank's test, KYC falls from 96% to 84%.
+    do: { vec: { reveal: 3, highlight: Plain average }, kyc: { reveal: 2 } }
+  - caption: "TIES step 1, trim: in each vector keep only the largest 40% of changes. The tiny noisy ones go."
+    do: { vec: { reveal: 5, highlight: ["A trimmed, top 40% kept", "B trimmed, top 40% kept"] } }
+  - caption: "Steps 2 and 3: for each weight the direction with more total change wins, and only agreeing changes are averaged."
+    do: { sign: { reveal: all } }
+  - caption: "Weights 4 and 5 keep full size, but weight 0 keeps only task A's change. The losing task pays."
+    do: { vec: { reveal: all, highlight: TIES merge }, kyc: { reveal: 3 } }
+  - caption: "KYC, the most precise task, loses conflicts it cannot afford. Even weighted up it misses the 94% bar."
+    do: { kyc: { reveal: all, highlight: "TIES, KYC weight 1.5" } }
+```
+
 ## ஒரு worked example
 
 Mumbai-ல ஒரு bank-கிட்ட மூணு LoRA adapters இருக்கு, எல்லாமே ஒரே open 8B base model மேல rank 16: complaint classification, English-லயும் Hindi-லயும் reply drafting, KYC field extraction. Branch staff ஒரு முழு customer letter-ஐ paste பண்றாங்க, நிறைய letters reply-உம் தேவைப்படுற complaints. Bank-ஓட IT team approve பண்ணின offline app ஒரு தடவைக்கு ஒரு model file-ஐ தான் load பண்ணும், ஒவ்வொரு request-க்கும் ஒரு adapter-ஐ தேர்ந்தெடுக்க முடியாது. KYC scanning app-ல ஒரு தனி screen, ஒரு நாளைக்கு சில தடவை தான் use ஆகும்.

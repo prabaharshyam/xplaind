@@ -242,6 +242,63 @@ Rows मुश्किल से हिलीं (0.4%), पर positive labels
 
 **Team ने क्या बचाकर रखा।** Fix में एक दिन लगा क्योंकि सबूत पहले से मौजूद था: दो manifests साथ-साथ रखने पर label share का बदलाव दिख गया, और pipeline commit सीधे refactor तक ले गया। Versioning के बिना यही जाँच अक्सर हफ़्तों के अंदाज़ों में बदल जाती है, या होती ही नहीं, और कमज़ोर model चुपचाप ship हो जाता है।
 
+```figure
+title: Two manifests explain a drop in recall
+takeaway: Rows barely moved but the label share fell, and the pipeline commit pointed straight at the cause.
+numbers: illustrative
+panels:
+  - id: recall
+    kind: bars
+    label: Fraud recall after each retrain
+    digits: 2
+    max: 1
+    items:
+      - { label: Previous data, value: 0.72 }
+      - { label: New data, value: 0.61 }
+      - { label: Label query fixed, value: 0.73 }
+  - id: manifests
+    kind: vector
+    label: "The two manifests (previous, new)"
+    rows:
+      - { label: Rows, cells: ["812,440", "809,100"] }
+      - { label: Positive labels, cells: ["18,690", "16,073"] }
+      - { label: Positive share, cells: ["2.30%", "1.99%"] }
+      - { label: Pipeline commit, cells: [a1b2c3d, e4f5a6b] }
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def compare(old, new, max_row_change=0.2, max_share_change=0.1):
+          problems = []
+          if abs(new["rows"] - old["rows"]) / old["rows"] > max_row_change:
+              problems.append(f"rows {old['rows']} -> {new['rows']}")
+          o, n = old["positive_share"], new["positive_share"]
+          if abs(n - o) / max(o, 1e-9) > max_share_change:
+              problems.append(f"positive share {o:.2%} -> {n:.2%}")
+          return problems
+  - id: math
+    kind: calc
+    label: What changed
+    lines:
+      - "rows: 3,340 fewer of 812,440 = 0.4%"
+      - "positive labels: 2,617 fewer of 18,690 = 14%"
+      - "share: 2.30% → 1.99%, a 13.6% relative drop"
+      - "z ≈ 14: far beyond sampling noise"
+steps:
+  - caption: After a monthly retrain, fraud recall drops from 0.72 to 0.61. Something changed.
+    do: { recall: { reveal: 2 } }
+  - caption: Compare the two manifests. Rows moved only 0.4%, well inside the 20% row limit.
+    do: { manifests: { reveal: 1 }, math: { reveal: 1 }, code: { highlight: [3, 4] } }
+  - caption: Positive labels fell 14%, a 13.6% drop in share, though the claims team saw no fall in fraud.
+    do: { manifests: { reveal: 3, highlight: 3 }, math: { reveal: 3 }, code: { highlight: [5, 6, 7] } }
+  - caption: With z about 14, this is not noise. A 10% share limit flags it; the 20% limit first proposed would stay silent.
+    do: { math: { reveal: all } }
+  - caption: The new pipeline commit points at a refactor of the label query that dropped claims still under investigation.
+    do: { manifests: { reveal: all, highlight: 4 }, code: { highlight: [] } }
+  - caption: Fix the query, rebuild the data as a new version and retrain. Recall is back at 0.73.
+    do: { recall: { reveal: all, highlight: Label query fixed } }
+```
+
 ## आम गलतियाँ
 
 - **Datasets को उसी जगह overwrite करना।** आप compare या reproduce करने की ताकत खो देते हो। हमेशा नए id के साथ नया version लिखो।

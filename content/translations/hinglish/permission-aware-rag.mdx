@@ -234,6 +234,55 @@ Pehla assert leaks ko tab pakadta hai jab model kuch dohra bhi nahi paya. Doosra
 
 Restricted chunks se bane caches, conversation summaries aur agent memories par wahi rights lagne chahiye, ya unhe har user ke hisaab se key kiya jaye. Sirf sawaal ke text se key kiya hua cached answer, HR head ka jawab agle poochne waale ko parosega. Aakhir mein, har answer ke liye user, uske groups aur model ko bheje gaye chunk ids log karo, taaki koi auditor baad mein saabit kar sake ki kisne kya dekha.
 
+```figure
+title: One analyst's search, and the recall trap behind it
+takeaway: Filter inside the search so nothing forbidden leaves the store, then test that narrow users still get results.
+numbers: illustrative
+panels:
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: From sign-on to prompt
+    stages: [Verified token, Expand groups, Search with filter, Prompt]
+  - id: sql
+    kind: code
+    lang: sql
+    code: |
+      SET LOCAL hnsw.iterative_scan = relaxed_order;  -- pgvector 0.8.0+
+      SELECT id, body FROM chunks
+      WHERE allowed_groups && $2
+      ORDER BY embedding <=> $1
+      LIMIT 20;
+  - id: trap
+    kind: calc
+    label: Why a narrow user gets almost nothing back
+    lines:
+      - "HNSW returns ef_search = 40 candidates"
+      - "the filter runs on those 40, after the scan"
+      - "she can read 2% of chunks: 2% × 40 = 0.8 rows"
+  - id: rows
+    kind: bars
+    label: Rows the analyst gets from LIMIT 20
+    digits: 1
+    max: 20
+    items:
+      - { label: Plain HNSW scan, value: 0.8 }
+      - { label: Iterative scan on, value: 20 }
+steps:
+  - caption: The analyst's groups come from her verified sign-on token, never from a field in the request body.
+    do: { flow: { active: Verified token, packet: "groups: all-staff" } }
+  - caption: Nested groups are expanded and her personal group added, so a memo shared with her by name still counts.
+    do: { flow: { active: Expand groups, packet: "all-staff + user:kavya" } }
+  - caption: The filter runs in the same query as the search, so nothing she may not read ever reaches the prompt.
+    do: { flow: { active: Search with filter, packet: "allowed_groups && $2" }, sql: { highlight: [2, 3, 4, 5] } }
+  - caption: "The trap: an approximate index looks at only 40 candidates, then filters. At 2% access, about 0.8 rows survive."
+    do: { trap: { reveal: all }, sql: { highlight: 3 } }
+  - caption: Still secure, but her leave-policy question comes back empty. Only a persona test with a must-see chunk notices.
+    do: { rows: { reveal: 1, highlight: Plain HNSW scan } }
+  - caption: An iterative scan keeps going until enough rows pass the filter. Her results come back and the test goes green.
+    do: { sql: { highlight: 1 }, rows: { reveal: all, highlight: Iterative scan on }, flow: { active: Prompt, packet: "20 permitted chunks" } }
+```
+
 ## Ek worked example
 
 Mumbai ki ek asset management company research notes, HR policies, board papers aur client agreements par ek hi assistant chahti hai. Neeche ke numbers sirf samjhane ke liye hain.

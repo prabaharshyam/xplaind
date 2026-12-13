@@ -234,6 +234,57 @@ Company clinic-க்கு request id, clear பண்ண stores, என்ன 
 
 **Security, buyers.** Security logs Mumbai-ல 180 days-க்கு மாறுது, CERT-In runbook ஒரு contact-ஐயும் 6-hour step-ஐயும் குறிப்பிடுது. Company ஒரு SOC 2 Type II audit ஆரம்பிக்குது, ஒவ்வொரு vendor-ஓட report-ஐயும் file பண்ணுது.
 
+```figure
+title: One erasure request, walked through every store
+takeaway: Erasure works only if every derived copy carries the patient's id from the moment it is created.
+numbers: illustrative
+panels:
+  - id: route
+    kind: pipeline
+    wide: true
+    label: Who decides and who acts
+    stages: [Patient withdraws, Clinic decides, Company acts, Every store checked, Reply to the clinic]
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def erase_patient(patient_id, db, index, cache, tracer):
+          request_id = str(uuid.uuid4())
+          for table in ["audio", "transcripts", "drafts", "content_logs"]:
+              db.execute(f"DELETE FROM {table} WHERE patient_id = %s",
+                         (patient_id,))
+          index.delete(filter={"patient_id": patient_id})   # embeddings
+          cache.delete_pattern(f"patient:{patient_id}:*")
+          tracer.delete_traces(tag=f"patient:{patient_id}")
+          tag = hmac.new(ERASURE_KEY, patient_id.encode(),
+                         hashlib.sha256).hexdigest()
+          db.execute("INSERT INTO erasure_log (request_id, subject_tag, at)"
+                     " VALUES (%s, %s, now())", (request_id, tag))
+          return request_id
+  - id: stores
+    kind: card
+    label: What happened in each store
+    lines:
+      - "Audio: already gone, deleted 7 days after sign-off"
+      - "Transcripts, drafts, content logs: deleted by patient id"
+      - "Index: the first run missed 12 chunks that had no patient id"
+      - "Cache and traces: deleted by tag; the speech provider kept nothing"
+      - "Kept: security logs (record id only), backups up to 35 days, final note"
+steps:
+  - caption: A patient in Nashik withdraws consent. The clinic, as fiduciary, instructs the company, its processor.
+    do: { route: { active: 2, packet: erasure request } }
+  - caption: The company runs erase_patient. The audio is already gone, by the 7-day rule.
+    do: { route: { active: 3 }, code: { highlight: [1, 2] }, stores: { reveal: 1 } }
+  - caption: Transcripts, drafts and content logs are deleted by patient id.
+    do: { route: { active: 4 }, code: { highlight: [3, 4, 5] }, stores: { reveal: 2 } }
+  - caption: The index missed 12 chunks with no patient id. The fix is to tag every chunk at ingestion.
+    do: { code: { highlight: 6 }, stores: { reveal: 3 } }
+  - caption: Cache and traces go by tag. The speech provider kept nothing, under its zero-retention terms.
+    do: { code: { highlight: [7, 8] }, stores: { reveal: 4 } }
+  - caption: A keyed hash logs the request without naming her. The clinic gets the id, what went and what stays.
+    do: { route: { active: 5, packet: request id }, code: { highlight: [9, 10, 11, 12, 13] }, stores: { reveal: 5 } }
+```
+
 ## பொதுவா பண்ற தப்புகள்
 
 - **Check பண்ணாமலே "நாங்க data store பண்றதில்லை".** Logs, traces, caches, indexes, backups, vendors எல்லாமே data-வை store பண்ணுது.

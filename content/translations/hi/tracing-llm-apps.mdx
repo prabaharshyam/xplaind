@@ -289,6 +289,52 @@ Doc 87 scheme के पुराने version के बारे में 20
 
 आप `effective_from` और `superseded_by` metadata जोड़ते हो, reranking से पहले superseded documents filter करते हो, trace का सवाल एक test में दोबारा चलाते हो, और trace को golden set में save करते हो। Cost column ये भी दिखाता है कि large model पर चलने वाला rewrite step हर request का लगभग 7% है; एक small model काफ़ी होगा। पूरी जाँच में लगभग पंद्रह मिनट लगे क्योंकि हर step record था।
 
+```figure
+title: Trace 8f3a, walked step by step
+takeaway: The trace showed retrieval let a stale document compete, so the fix was metadata, not the model.
+numbers: illustrative
+panels:
+  - id: chat
+    kind: chat
+    label: What the farmer was told
+    messages:
+      - { from: user, text: "What is the instalment under the crop-support scheme?" }
+      - { from: model, text: "The instalment is ₹4,000.", mark: "₹4,000" }
+  - id: spans
+    kind: pipeline
+    wide: true
+    label: "Trace 8f3a: 3.8 s in total"
+    stages: [rewrite_query 0.4 s, hybrid_search 0.3 s, rerank 0.2 s, generate 2.9 s]
+  - id: ranks
+    kind: vector
+    label: Top documents at each span
+    rows:
+      - { label: hybrid_search, cells: [doc 112, doc 87, doc 113] }
+      - { label: rerank, cells: [doc 87, doc 112, doc 113] }
+  - id: cause
+    kind: card
+    tone: note
+    label: Doc 87
+    lines:
+      - A 2019 note on an earlier version of the scheme, with a different amount
+      - It has no effective date, so nothing marked it as out of date
+      - "Fix: add effective_from and superseded_by metadata"
+      - Filter out superseded documents before reranking; save the trace as a test
+steps:
+  - caption: "An official reports the assistant told a farmer ₹4,000. It is ₹2,000. (Made-up scheme and amounts.)"
+    do: { chat: { reveal: all } }
+  - caption: "The trace is still stored, so you open it. The rewrite kept the key words: fine."
+    do: { spans: { active: 1 } }
+  - caption: "hybrid_search put the right doc, 112, first, but stale doc 87 was still eligible. This is the root cause."
+    do: { spans: { active: 2 }, ranks: { reveal: 1, highlight: hybrid_search } }
+  - caption: "The reranker moved doc 87 above doc 112, so the stale document won."
+    do: { spans: { active: 3 }, ranks: { reveal: all, highlight: rerank } }
+  - caption: "generate quoted ₹4,000 from doc 87. The model did its job with what it was given."
+    do: { spans: { active: 4 }, cause: { reveal: 2 } }
+  - caption: The fix is in retrieval. The whole investigation took about fifteen minutes because every step was recorded.
+    do: { cause: { reveal: all }, ranks: { highlight: [] } }
+```
+
 ## आम गलतियाँ
 
 - **सिर्फ़ final answer log करना**, या सिर्फ़ model call trace करना। Retrieval और tool की problems दिखती ही नहीं।

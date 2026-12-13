@@ -262,6 +262,68 @@ def reconcile(source_ids: set, index_ids: set, index):
 
 Airbyte, Fivetran மாதிரி integration platforms பொதுவான systems-க்கு வாரக்கணக்கான நேரத்தை மிச்சப்படுத்தும். ஒண்ணை நம்புறதுக்கு முன்னாடி, அது deletions-ஐ report பண்ணுதா, access rights-ஐ கொண்டு வருதா, நீங்க alert பண்ணக் கூடிய run counts-ஐ expose பண்ணுதான்னு check பண்ணுங்க. ஒரு in-house database மாதிரி அசாதாரணமான systems-க்கு, அல்லது client-ஓட security team ஒரு third-party tool-ஐ approve பண்ணாதப்போ, உங்க சொந்த connector-ஐ எழுதுங்க.
 
+```figure
+title: One delta run, page by page
+takeaway: Process every item, keep failures on a retry list, and save the position only after each page is done.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      while True:
+          page = get(client, url, token, prefer=PREFER)  # 429: wait, retry
+          for item in page.get("value", []):
+              try:
+                  process(client, token, drive_id, item, index, counts, retry)
+              except Exception:
+                  counts["failed"] += 1
+                  retry.append(item["id"])
+          if "@odata.nextLink" in page:     # page done: save where to resume
+              url = state["next_link"] = page["@odata.nextLink"]
+              save(state)
+          else:                             # last page: keep for next run
+              state["delta_link"] = page["@odata.deltaLink"]
+              save(state); break
+  - id: loop
+    kind: cycle
+    label: Each page
+    nodes: [Fetch a page, Process each item, Save position]
+  - id: what
+    kind: card
+    label: What process() does with each item
+    lines:
+      - "Deleted marker: remove it from the index"
+      - "Same text hash: update metadata and permissions only"
+      - "New hash: upsert the text with the ids allowed to read it"
+      - "Failure: onto the retry list, and the feed keeps moving"
+  - id: counts
+    kind: bars
+    label: One delta run, counted
+    items:
+      - { label: Read, value: 312 }
+      - { label: Deleted, value: 6 }
+      - { label: Unchanged, value: 253 }
+      - { label: Added, value: 12 }
+      - { label: Changed, value: 41 }
+      - { label: Failed, value: 0 }
+steps:
+  - caption: The run starts from the saved delta link and fetches a page of changes. If throttled, it waits as told.
+    do: { code: { highlight: [1, 2] }, loop: { active: Fetch a page }, counts: { reveal: 1 } }
+  - caption: A deleted item comes back with a marker and no content, so it is removed from the index.
+    do: { code: { highlight: [3, 4, 5] }, loop: { active: Process each item }, what: { reveal: 1 }, counts: { reveal: 2 } }
+  - caption: Same text, same hash. A rename or a sharing change updates metadata and permissions with no re-embedding.
+    do: { what: { reveal: 2 }, counts: { reveal: 3 } }
+  - caption: A new hash means new or changed text. It is upserted with the user and group ids allowed to read it.
+    do: { what: { reveal: 3 }, counts: { reveal: 5 } }
+  - caption: A failed item goes on the retry list. One corrupt file does not freeze the feed.
+    do: { code: { highlight: [6, 7, 8] }, what: { reveal: all }, counts: { reveal: all } }
+  - caption: Only when the page is done is the position saved, in one atomic write, so a crash replays just that page.
+    do: { code: { highlight: [9, 10, 11] }, loop: { active: Save position } }
+  - caption: On the last page the new delta link is saved. The next run, 15 minutes later, starts there.
+    do: { code: { highlight: [12, 13, 14] }, loop: { active: Fetch a page } }
+```
+
 ## ஒரு worked example
 
 Gurugram-ல ஒரு consumer-goods company, SharePoint (product sheets, trade-scheme circulars), Salesforce (accounts, opportunities) மேல ஒரு sales assistant வேணும்னு கேக்குது. கீழே இருக்குற figures illustrative தான், வேலை எப்படி இருக்கும்னு காட்ட.

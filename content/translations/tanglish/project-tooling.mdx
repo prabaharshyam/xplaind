@@ -376,6 +376,57 @@ Avar fake reply-aiyum `"1,500.00"`-aa maathuraaru, yenna oru fake neenga adhukku
 | Server-la vera package versions | Ella idathulayum `uv sync --locked` |
 | Karthik ungalukku WhatsApp-la message panraaru | Karthik thaniyaave fix panraaru, avar velaiya CI check pannudhu |
 
+```figure
+title: Karthik's 20-minute fix, from log line to green CI
+takeaway: A log line that names the value, and a test that fails before the fix, let a stranger fix your code alone.
+numbers: illustrative
+panels:
+  - id: log
+    kind: card
+    tone: code
+    label: The production log line
+    lines:
+      - "2026-12-18 10:14:03,512 WARNING invoice_extractor.extract"
+      - "invoice=INV-8812 field=total"
+      - "model_value='12,40,000.00' error=not a number"
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      # extract.py, before: Decimal rejects commas
+      return Decimal(value)
+
+      # tests/test_extract.py: reproduce it first
+      def test_reads_indian_digit_grouping():
+          assert str(parse_amount("12,40,000.00")) == "1240000.00"
+
+      # extract.py, after
+      return Decimal(value.replace(",", ""))
+  - id: tests
+    kind: bars
+    label: uv run pytest
+    items:
+      - { label: passed, value: 12 }
+      - { label: failed, value: 0 }
+  - id: path
+    kind: pipeline
+    wide: true
+    stages: [Read the log, Reproduce in a test, Fix one line, ruff and pytest, CI on a clean runner]
+steps:
+  - caption: Day one. uv sync --locked installs the versions you tested, and uv run pytest reports 12 passed.
+    do: { tests: { reveal: all } }
+  - caption: A month later one invoice fails. The log line names the invoice, the field and the value the model returned.
+    do: { log: { reveal: all }, path: { active: Read the log } }
+  - caption: The model copied the total with Indian digit grouping, and Decimal(value) rejects commas. The fake reply had used 1500.00.
+    do: { code: { highlight: [1, 2] } }
+  - caption: "He reproduces it first: a new test that fails before any fix. 12 passed, 1 failed."
+    do: { code: { highlight: [4, 5, 6] }, tests: { set: { failed: 1 }, highlight: failed }, path: { active: Reproduce in a test } }
+  - caption: The fix is one line. Decimal, not float, keeps paise exact.
+    do: { code: { highlight: [8, 9] }, path: { active: Fix one line } }
+  - caption: All 13 tests pass and ruff is clean. CI repeats the checks on a clean runner before the change merges.
+    do: { tests: { set: { passed: 13, failed: 0 }, highlight: passed }, path: { active: CI on a clean runner } }
+```
+
 ## Podhuvaa panra thappugal
 
 - **System Python-la install panradhu.** Unga laptop-la velai seyyum, vera engeyum seyyaadhu. Ovvoru project-kkum adhukkunnu oru `.venv` venum.

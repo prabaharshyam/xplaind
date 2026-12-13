@@ -330,6 +330,62 @@ Shadow-ஓட முதல் நாள்ல, ஒரு partner channel-ஓட 
 | Canary, 2 வாரம் | 20% | மீதி 80% | Approval, review rates limits-குள்ள |
 | Full rollout | 100% | எதுவும் இல்ல | Version 6 `previous`-ஆ வச்சுக்கப்பட்டது |
 
+```figure
+title: Version 7 takes over, one stage at a time
+takeaway: Shadow first, then a hashed canary, then full rollout, with the previous version one alias move away.
+numbers: illustrative
+panels:
+  - id: stages
+    kind: pipeline
+    wide: true
+    stages: ["Shadow, 2 weeks", "Canary at 20%, 2 weeks", Full rollout]
+  - id: share
+    kind: bars
+    label: Share of applications each version decides
+    unit: "%"
+    max: 100
+    items:
+      - { label: Version 6, value: 100 }
+      - { label: Version 7, value: 0 }
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      CANARY_PERCENT = int(os.environ.get("CANARY_PERCENT", "0"))
+
+      def bucket(applicant_id: str) -> int:
+          h = hashlib.sha256(applicant_id.encode()).hexdigest()
+          return int(h[:8], 16) % 100
+
+      canary = ("challenger" in MODELS
+                and bucket(a.applicant_id) < CANARY_PERCENT)
+      live, other = (("challenger", "champion") if canary
+                     else ("champion", "challenger"))
+      version, p = predict(live, X)
+      if other in MODELS:
+          tasks.add_task(shadow_score, other, X, a.applicant_id)
+  - id: size
+    kind: calc
+    label: Is a 20% canary big enough?
+    lines:
+      - "3,000 applications a day × 20% = 600 a day"
+      - "approval 60% vs 57% needs about 4,200 per group"
+      - "4,200 ÷ 600 = 7 days, about a week"
+steps:
+  - caption: "Version 6 is the champion and decides every application. CANARY_PERCENT starts at 0."
+    do: { share: { reveal: all }, code: { highlight: 1 } }
+  - caption: "Shadow: version 7 scores every application after the reply is sent. Only the log sees its score."
+    do: { stages: { active: 1 }, code: { highlight: [12, 13] } }
+  - caption: "Canary: each applicant id is hashed into 100 buckets, so the same applicant always meets the same model."
+    do: { stages: { active: 2 }, code: { highlight: [3, 4, 5, 7, 8] } }
+  - caption: "Buckets below 20 go to version 7. The other 80% stay on version 6, scored in shadow by version 7."
+    do: { share: { set: { Version 6: 80, Version 7: 20 }, highlight: Version 7 }, code: { highlight: [9, 10, 11] }, size: { reveal: 1 } }
+  - caption: "At 600 a day, comparing approval rates of 60% and 57% takes about a week."
+    do: { size: { reveal: all } }
+  - caption: "Full rollout: champion moves to version 7, and version 6 stays one alias move away as previous."
+    do: { stages: { active: 3 }, share: { set: { Version 6: 0, Version 7: 100 } }, code: { highlight: [] } }
+```
+
 ## பொதுவா பண்ற தப்புகள்
 
 - **Batch போதுமான இடத்துல real-time.** அது ஒரு service, ஒரு fallback, on-call duty-ஐ சேர்க்கும்.

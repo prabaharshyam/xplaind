@@ -225,6 +225,57 @@ Agar `svc-recon` kabhi kisi aur address se records padhe, toh alert phir bhi fir
 
 Rule ne 1,100 records ki chori nahi roki; detection nuksaan ko seemit karta hai, rokta nahi. Agla kadam API mein hi ek rate limit ho sakta hai, taaki koi support account ek ghante mein tay sankhya se zyada records na padh sake.
 
+```figure
+title: The 2 a.m. bulk read, from log line to disabled account
+takeaway: One log line per read, one counting rule and one SIEM holding every source turned days of silence into 13 minutes.
+numbers: illustrative
+panels:
+  - id: time
+    kind: tokens
+    label: The night, IST
+    tokens: ["1:46", "1:50", "1:52", "2:05", "2:20"]
+    values: [reset, new IP, reads begin, rule fires, disabled]
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: How one read becomes an alert
+    stages: [JSON audit line, Wazuh agent ships it, Rule 100100 matches, Rule 100101 counts, Analyst acts]
+  - id: rule
+    kind: code
+    lang: xml
+    code: |
+      <rule id="100100" level="3">
+        <decoded_as>json</decoded_as>
+        <field name="action">^customer.read$</field>
+        <description>Customer record read</description>
+      </rule>
+      <rule id="100101" level="12" frequency="500" timeframe="3600">
+        <if_matched_sid>100100</if_matched_sid>
+        <same_field>actor</same_field>
+        <description>
+          Over 500 customer reads by one account in an hour
+        </description>
+      </rule>
+  - id: count
+    kind: bars
+    label: Customer reads by agent-0417
+    max: 1200
+    items:
+      - { label: Alert threshold, value: 500 }
+      - { label: Reads so far, value: 0 }
+steps:
+  - caption: "At 1:50 a support account signs in from an IP address the company has never seen."
+    do: { time: { reveal: 2, values: true }, count: { reveal: all } }
+  - caption: Reads begin at 1:52. The API writes one JSON line per record read, and the agent ships each line to Wazuh.
+    do: { time: { reveal: 3 }, flow: { active: 2, packet: customer.read }, rule: { highlight: [1, 2, 3, 4, 5] } }
+  - caption: "Rule 100101 counts matches from the same actor. At about 2:05 it passes 500 within the hour and fires."
+    do: { time: { reveal: 4 }, flow: { active: 4, packet: "alert, level 12" }, rule: { highlight: [6, 7, 8] }, count: { set: { Reads so far: 500 }, highlight: Reads so far } }
+  - caption: The analyst checks the Google Workspace logs in the same SIEM and finds a password reset at 1:46 the employee did not ask for.
+    do: { time: { highlight: 1 }, flow: { active: 5, packet: null }, rule: { highlight: [] } }
+  - caption: "She disables the account at 2:20. About 1,100 records were read in all: detection limits damage, it does not prevent it."
+    do: { time: { reveal: all, highlight: 5 }, count: { set: { Reads so far: 1100 } } }
+```
+
 ## Aam galtiyaan
 
 - **Sab kuch log karna, sab par alert dena.** Tum noise ko ingest aur store karne ka paisa dete ho, aur analysts ko alerts ignore karna sikhate ho.

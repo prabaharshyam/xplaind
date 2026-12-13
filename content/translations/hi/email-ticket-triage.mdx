@@ -273,6 +273,54 @@ English, Tamil और Tanglish के 400-email labelled test set पर 368 स
 
 Relocation acknowledgements छह हफ़्तों तक 95% बार lightly edited रहे, इसलिए वो अपने आप भेजे जाने वाले पहले replies बने, साथ में एक weekly sample जिसे कोई इंसान पढ़ता है।
 
+```figure
+title: Two first-week emails, through rules, model and floor
+takeaway: Rules read the message and sender first and set a floor, so the model can raise a priority but never lower it.
+numbers: illustrative
+panels:
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      def triage(message, sender_account, classify):
+          queue, floor, why = None, "p3", []
+          if LEGAL.search(message):
+              queue, floor, why = "senior", "p1", ["legal words"]
+          elif PRIVACY.search(message):
+              queue, floor, why = "privacy", "p2", ["data request"]
+          if sender_account in KEY_ACCOUNTS:
+              floor = "p1"
+          t = classify(message)              # structured output, validated
+          if queue is None:
+              queue = ("general" if t.unsure or t.category == "other"
+                       else t.category)
+          return {"queue": queue, "priority": higher(floor, t.priority)}
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: Where each email goes
+    stages: [Intake, Rules on the message, Model classifies, The floor, Queue and priority]
+  - id: mail
+    kind: chat
+    label: The emails, and what the model said
+    messages:
+      - { from: user, text: "Our lines are acting up again (from a hospital, a key account)" }
+      - { from: model, text: "unsure: true, priority: p3", mark: "p3" }
+      - { from: user, text: "நுகர்வோர் நீதிமன்றத்தில் வழக்கு தொடர்வேன் (I will file a case in the consumer court)" }
+      - { from: model, text: "category: billing", mark: "billing" }
+steps:
+  - caption: A hospital writes in. It is one of the key accounts.
+    do: { mail: { reveal: 1 }, flow: { active: 1, packet: hospital email }, code: { highlight: 1 } }
+  - caption: Rules run first and read only the message and the sender. No legal words, but a key account sets the floor at p1.
+    do: { flow: { active: 2 }, code: { highlight: [7, 8] } }
+  - caption: The model is unsure and says p3. Vague emails like this are exactly where it is weakest.
+    do: { mail: { reveal: 2 }, flow: { active: 3 }, code: { highlight: 9 } }
+  - caption: "Every path passes the floor: the higher of p1 and p3 is p1. It lands in the general queue and is answered in 20 minutes."
+    do: { flow: { active: 5, packet: "general, p1" }, code: { highlight: [10, 11, 12, 13] } }
+  - caption: A Tamil email threatens the consumer court. The model calls it billing, but the phrase rule has already sent it to a senior person.
+    do: { mail: { reveal: all }, flow: { active: 2, packet: "senior, p1" }, code: { highlight: [3, 4] } }
+```
+
 ## आम गलतियाँ
 
 - **ऐसी categories गढ़ना जिन्हें team use नहीं करती।**

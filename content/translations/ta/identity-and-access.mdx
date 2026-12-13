@@ -184,6 +184,57 @@ Gurugram-ல இருக்குற ஒரு கற்பனையான HR-t
 
 ரெண்டாவது fix ஏன் "forbidden"-க்கு பதிலா "not found"-ஐ திருப்புதுன்னு கவனிங்க: ஒரு "forbidden" பதில், payslip 1235 இருக்குன்னு உறுதிப்படுத்திடும். ஒவ்வொரு fix-உம் சாதாரணமானது. எல்லாம் சேர்ந்தா, ஒரு திருடப்பட்ட password, ஒரு bug அல்லது ஏமாத்தப்பட்ட ஒரு AI assistant, இனி எல்லா companies-ஓட payroll-ஐயும் வெளிப்படுத்த முடியாது.
 
+```figure
+title: An IDOR at TeamKhata, and its fix
+takeaway: Signed in is not allowed. Check the role and the record on every request, on the server, in one place.
+numbers: illustrative
+panels:
+  - id: checks
+    kind: pipeline
+    wide: true
+    label: What each request should pass
+    stages: [Signed in?, Role is HR manager?, Same company?, Return the payslip]
+  - id: calls
+    kind: card
+    tone: code
+    label: Requests from one client's HR manager
+    lines:
+      - "GET /api/payslips?employee=1234   → 200, her own company"
+      - "GET /api/payslips?employee=1235   → 200, another company's payslip"
+      - "after the fix: employee=1235      → 404 not found"
+  - id: code
+    kind: code
+    lang: python
+    label: The endpoint, before and after (simplified)
+    code: |
+      # Before: role checked, record not
+      if caller.role != "HR manager":
+          raise Forbidden()
+      return db.payslips.get(employee=employee_id)
+
+      # After: one data-access function scopes every query
+      if caller.role != "HR manager":
+          raise Forbidden()
+      slip = db.payslips.get(employee=employee_id,
+                             company_id=caller.company_id)
+      if slip is None:
+          raise NotFound()
+      return slip
+steps:
+  - caption: "An HR manager at one client signs in properly. Authentication answers who she is, once."
+    do: { checks: { active: 1, packet: signed in } }
+  - caption: "She asks for payslip 1234. The endpoint checks her role and returns it."
+    do: { checks: { active: 2, packet: HR manager }, calls: { reveal: 1 }, code: { highlight: [2, 3, 4] } }
+  - caption: "She changes 1234 to 1235, an employee of another company. The role check passes again, and the payslip comes back."
+    do: { checks: { active: 4, packet: another company }, calls: { reveal: 2 }, code: { highlight: 4 } }
+  - caption: "The role says what kind of action. Nothing checked which record. That missing object check is an IDOR."
+    do: { checks: { active: 3, packet: never checked }, code: { highlight: 1 } }
+  - caption: "The fix: one data-access function adds the caller's company to every payslip query."
+    do: { code: { highlight: [6, 9, 10] } }
+  - caption: "Payslip 1235 now returns not found, not forbidden, so the reply does not even confirm that it exists."
+    do: { code: { highlight: [11, 12] }, calls: { reveal: all }, checks: { active: null } }
+```
+
 ## பொதுவான தவறுகள்
 
 - **"Signed in"-ஐ "allowed"-ஆ எடுத்துக்கிறது.** Role-ஐ check பண்ணி record-ஐ check பண்ணாட்டி IDOR வரும். ஒவ்வொரு object-க்கும் authorisation-ஐ server-ல check பண்ணுங்க.

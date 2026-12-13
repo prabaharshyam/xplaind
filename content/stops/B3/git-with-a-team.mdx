@@ -210,6 +210,64 @@ Your side wraps the call in retries; hers replaces the fixed 5-second timeout wi
 
 You remove the markers, run the tests, `git add` the file and commit the merge. One more thought before you push: if someone sets the timeout above 3 seconds, a single slow call already uses the whole retry budget. You add a line about it under Risks and ask Priya what values the client uses. That is the kind of point a reviewer will thank you for.
 
+```figure
+title: Ticket MD-214, from branch to merge
+takeaway: Small commits, an honest PR, quick fixes after review, and a conflict resolved by keeping both people's work.
+numbers: illustrative
+panels:
+  - id: flow
+    kind: pipeline
+    wide: true
+    label: The team routine
+    stages: [Branch, Commit, Pull request, Review and fix, Merge]
+  - id: cmds
+    kind: card
+    tone: code
+    label: In the terminal
+    lines:
+      - "git switch -c feat/retry-market-data"
+      - 'git commit -m "MD-214: retry market data calls with backoff on 429 and 503"'
+      - "git push -u origin feat/retry-market-data"
+      - "git merge main          # stops on client.py"
+  - id: risk
+    kind: calc
+    label: Under Risks in the PR
+    lines:
+      - "three retries wait 1 + 2 + 4 = 7 seconds at worst"
+      - "the dashboard gives up after 10 seconds"
+      - "Farhan: cap total retry time at 3 seconds"
+  - id: clash
+    kind: code
+    lang: python
+    hidden: true
+    code: |
+      <<<<<<< HEAD
+      resp = with_retries(lambda: self.session.get(url, timeout=5),
+                          max_total_s=3.0)
+      =======
+      resp = self.session.get(url, timeout=self.timeout)
+      >>>>>>> main
+
+      # Resolved: keep both changes
+      resp = with_retries(
+          lambda: self.session.get(url, timeout=self.timeout),
+          max_total_s=3.0,
+      )
+steps:
+  - caption: "Start from an up-to-date main, on a branch named for the work."
+    do: { flow: { active: 1 }, cmds: { reveal: 1 } }
+  - caption: "One commit that names the ticket, the change and the reason, not wip or changes."
+    do: { flow: { active: 2 }, cmds: { reveal: 2 } }
+  - caption: "Push and open a PR. Under Risks: three retries waiting 1, 2 and 4 seconds add 7 seconds at worst."
+    do: { flow: { active: 3 }, cmds: { reveal: 3 }, risk: { reveal: 2 } }
+  - caption: "Farhan asks for a 3-second cap on total retry time. You add it with a test and push a new commit."
+    do: { flow: { active: 4, packet: "cap + test" }, risk: { reveal: 3 } }
+  - caption: "Meanwhile Priya made the timeout configurable on main. git merge main stops with conflict markers."
+    do: { cmds: { reveal: 4 }, clash: { show: true, highlight: [1, 2, 3, 4, 5, 6] } }
+  - caption: "Keeping either side alone throws away someone's work. Combine both, run the tests, then merge."
+    do: { clash: { highlight: [9, 10, 11, 12] }, flow: { active: 5, packet: both changes kept } }
+```
+
 | Step | Command or action | Result |
 | --- | --- | --- |
 | Start | `git switch -c feat/retry-market-data` | Your own branch |

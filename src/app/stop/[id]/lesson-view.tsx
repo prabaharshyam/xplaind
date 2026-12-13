@@ -38,6 +38,8 @@ import { levelWords } from "@/lib/levels";
 import { CopyCode } from "@/components/copy-code";
 import { FlowDiagram } from "@/components/flow-diagram";
 import { LessonDiagram } from "@/components/lesson-diagram";
+import { FigurePlayer } from "@/components/figure/figure-player";
+import { parseFigure } from "@/lib/figure/figure";
 import { xplorablesFor } from "@/lib/xplorables/catalog";
 import type { BlockKind } from "@/lib/diagram/blocks";
 import { runsInBrowser } from "@/lib/playground/runs-in-browser";
@@ -63,6 +65,16 @@ function LessonPre(props: React.ComponentProps<"pre">) {
   const text = typeof child?.props?.children === "string" ? child.props.children : null;
   // RM-14: a ```flow block is a diagram, drawn as SVG.
   if (/\blanguage-flow\b/.test(lang) && text) return <FlowDiagram source={text} />;
+  // FG-1: an animated figure that builds up step by step. content:validate stops a broken one before release.
+  if (/\blanguage-figure\b/.test(lang) && text) {
+    let figure;
+    try {
+      figure = parseFigure(text);
+    } catch {
+      return null;
+    }
+    return <FigurePlayer figure={figure} />;
+  }
   // DG-1: the other diagram kinds, drawn as HTML that restacks on phones.
   const diagram = lang.match(/\blanguage-(compare|layers|stat|beforeafter|cycle)\b/)?.[1] as BlockKind | undefined;
   if (diagram && text) return <LessonDiagram kind={diagram} source={text} />;

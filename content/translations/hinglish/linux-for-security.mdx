@@ -228,6 +228,62 @@ Roko aur theek karo | isolate karo, saboot bachao, upload page hatao, rebuild ka
 
 Team server ko isolate karti hai, saboot ke liye logs aur malicious files ki copy rakhti hai, use clean image se rebuild karti hai, upload page hatati hai, www-data jo bhi keys padh sakta tha unhein rotate karti hai, aur naye cron jobs, naye timers aur /tmp se chalne waale processes ke liye alerts jodti hai. Wo sirf safaai karne ki jagah rebuild karte hain, kyunki wo saabit nahi kar sakte ki hamlawar ne aur kuch nahi chhoda.
 
+```figure
+title: The first fifteen minutes on the inference server
+takeaway: Ask what is running, how it started, how they got in and what it could reach; least privilege limited the damage.
+numbers: illustrative
+panels:
+  - id: trail
+    kind: pipeline
+    wide: true
+    label: The questions, in order
+    stages: [What uses the CPU?, How did it start?, How did they get in?, What could it reach?, Contain and fix]
+  - id: cmds
+    kind: code
+    lang: bash
+    code: |
+      ps aux --sort=-%cpu | head
+      crontab -l -u www-data
+      systemctl list-timers --all
+      sudo less /var/log/nginx/access.log
+      sudo journalctl -u ssh --since "2026-11-18 00:00"
+      sudo find /etc /usr/bin -type f -mtime -3
+      sudo dpkg --verify
+  - id: found
+    kind: card
+    tone: note
+    label: What each command showed
+    lines:
+      - "kworkerd, user www-data, running from /tmp, using every CPU"
+      - "a www-data cron job re-downloads it every 10 minutes; no new timers"
+      - "access.log: a script uploaded through an old image-upload page"
+      - "no logins from strangers, no changed system files or binaries"
+  - id: perms
+    kind: calc
+    label: Why www-data could not read the keys
+    hidden: true
+    lines:
+      - "-rw-------  1 app  app  .env"
+      - "owner rw- = 4 + 2 = 6"
+      - "group --- = 0, others --- = 0"
+      - "mode 600: only the app user can read it"
+steps:
+  - caption: "CPU has sat at 100 percent for two days. The first command asks which process is using it."
+    do: { trail: { active: 1, packet: "100% CPU" }, cmds: { highlight: 1 } }
+  - caption: "A process named kworkerd runs as www-data from /tmp. Real kernel threads never run from /tmp: it is a miner."
+    do: { found: { reveal: 1 } }
+  - caption: "Killing it does not help: a cron job for www-data fetches it again every ten minutes."
+    do: { trail: { active: 2, packet: cron }, cmds: { highlight: [2, 3] }, found: { reveal: 2 } }
+  - caption: "The web log shows how: an old upload page accepted any file, and the attacker ran a script through it."
+    do: { trail: { active: 3, packet: upload page }, cmds: { highlight: 4 }, found: { reveal: 3 } }
+  - caption: "No stranger logins and no altered system files, so the attacker likely stayed as www-data."
+    do: { trail: { active: 4, packet: www-data only }, cmds: { highlight: [5, 6, 7] }, found: { reveal: 4 } }
+  - caption: "The model files and keys were mode 600, owned by another user, so www-data could not read them."
+    do: { perms: { show: true, reveal: all }, cmds: { highlight: [] } }
+  - caption: "Isolate, keep the evidence, rebuild from a clean image, remove the upload page and rotate keys."
+    do: { trail: { active: 5, packet: rebuild } }
+```
+
 ## Aam galtiyaan
 
 - **Permission error "theek" karne ke liye chmod 777.** Iski jagah sahi owner aur sabse chhota mode dhoondho.

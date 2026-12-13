@@ -253,6 +253,45 @@ Jaipur-la irukkura oru handicrafts store Razorpay use pannudhu, oru payment succ
 
 Store-oda mudhal version udane reply pannuchu, oru sheet lookup use pannuchu. Crash aana invoice nirandharamaa tholainjirukkum, yenna gateway-kku adhoda `200` kidaichuduchu; duplicate pay_771 oru rendaavadhu invoice-a uruvaakkiyirukkum: nadakkavae nadakkaadha ₹4,200 sales.
 
+```figure
+title: Save, reply, then work
+takeaway: Save the event before you reply 200, do the slow work after, and let a unique key stop every duplicate.
+numbers: illustrative
+panels:
+  - id: sender
+    kind: cycle
+    label: What Razorpay sees
+    nodes: [Payment captured, Signed POST, Your reply, Retry later]
+  - id: steps
+    kind: pipeline
+    wide: true
+    label: The store's n8n workflow
+    stages: [Check signature, Insert event id, Reply 200, Invoice and email, Mark done]
+  - id: log
+    kind: card
+    tone: code
+    label: What happened to pay_771 (₹4,200)
+    lines:
+      - "HMAC of the raw body matches the header → INSERT, status received"
+      - "reply 200 inside the 5-second limit → Razorpay stops sending"
+      - "n8n restarts mid-invoice → the row stays received"
+      - "sweep, 10 minutes later → invoice emailed → status done"
+      - "same event id delivered again → duplicate key → reply 200, stop"
+steps:
+  - caption: "A ₹4,200 payment is captured. Razorpay signs the raw body with the shared secret and posts it to your URL."
+    do: { sender: { active: 2 }, steps: { active: 1, packet: pay_771 } }
+  - caption: "The signature matches, so the event id goes into a table with a unique key, status received. It is now safe."
+    do: { steps: { active: 2, packet: received }, log: { reveal: 1 } }
+  - caption: "Only then does n8n reply 200, well inside Razorpay's 5-second limit. The sender marks it delivered."
+    do: { sender: { active: 3 }, steps: { active: 3, packet: "200" }, log: { reveal: 2 } }
+  - caption: "The PDF service hangs and n8n restarts mid-invoice. Razorpay will not resend, but the saved row is still there."
+    do: { steps: { active: 4, packet: restart }, log: { reveal: 3 } }
+  - caption: "The 15-minute sweep finds the row still received after 10 minutes, sends the invoice and marks it done."
+    do: { steps: { active: 5, packet: done }, log: { reveal: 4 } }
+  - caption: "If a 200 is lost and the event comes again, the insert hits the duplicate key: reply 200, no second invoice."
+    do: { sender: { active: 4 }, steps: { active: 2, packet: duplicate }, log: { reveal: 5 } }
+```
+
 ## Podhuvaa panra thappugal
 
 - **Production-la test URL-a use panradhu.** Editor-a close pannadhum events varradhu ninnudum.

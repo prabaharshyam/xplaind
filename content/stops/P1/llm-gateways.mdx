@@ -317,6 +317,56 @@ for t in range(16):
 
 Requests 3 to 5 each wait for a Mumbai timeout. Then Mumbai cools down and requests 6 to 9 go straight to Hyderabad. Request 8 shows the second layer: Hyderabad has a random timeout, so the backup answers. At request 10 the cool-down ends while Mumbai is still down, so requests 10 to 12 wait on it again and a second cool-down starts. Mumbai is back from request 13, but it is still cooling down, so it is not used. Try `COOLDOWN = 2` and `ALLOWED_FAILS = 0` to see the trade-off between waiting on timeouts and missing a recovery.
 
+```figure
+title: A Mumbai outage, request by request
+takeaway: A cool-down stops requests paying for a timeout, and a fallback alias catches what both regions miss.
+numbers: illustrative
+panels:
+  - id: route
+    kind: pipeline
+    wide: true
+    label: Where the gateway sends chat-default
+    stages: [App calls chat-default, Gateway, Mumbai, Hyderabad, chat-backup]
+  - id: rules
+    kind: card
+    tone: code
+    label: The simulation's settings
+    lines:
+      - "Mumbai is down from request 3 to request 12"
+      - "ALLOWED_FAILS = 2: a third failure in a row starts a cool-down"
+      - "COOLDOWN = 5: a cooling deployment is skipped for 5 requests"
+  - id: reqs
+    kind: tokens
+    wide: true
+    label: "Who served each request (waited: paid for a timeout first)"
+    tokens:
+      - "2: Mumbai"
+      - "3: Hyderabad, waited"
+      - "4: Hyderabad, waited"
+      - "5: Hyderabad, waited"
+      - "6: Hyderabad"
+      - "7: Hyderabad"
+      - "8: backup, waited"
+      - "9: Hyderabad"
+      - "10: Hyderabad, waited"
+      - "11: Hyderabad, waited"
+      - "12: Hyderabad, waited"
+      - "13: Hyderabad"
+steps:
+  - caption: The app only knows the alias chat-default. While Mumbai is healthy, the gateway sends every request there.
+    do: { route: { active: Mumbai, packet: request 2 }, reqs: { reveal: 1 }, rules: { reveal: 1 } }
+  - caption: Mumbai goes down at request 3. Requests 3 to 5 each wait for a Mumbai timeout before Hyderabad answers.
+    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 4, highlight: [2, 3, 4] } }
+  - caption: The third failure starts a cool-down, so requests 6 and 7 skip Mumbai and go straight to Hyderabad.
+    do: { rules: { reveal: all }, reqs: { reveal: 6, highlight: [5, 6] }, route: { packet: skipping Mumbai } }
+  - caption: At request 8 Hyderabad times out by chance, so the fallback alias answers. That is the second layer.
+    do: { route: { active: chat-backup, packet: request 8 }, reqs: { reveal: 8, highlight: 7 } }
+  - caption: The cool-down ends at request 10 while Mumbai is still down, so three more requests wait and a second cool-down starts.
+    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 11, highlight: [9, 10, 11] } }
+  - caption: Mumbai is back at request 13 but still cooling, so it is not used. A cool-down's length trades waiting against missing a recovery.
+    do: { reqs: { reveal: all, highlight: 12 }, route: { packet: Mumbai still cooling } }
+```
+
 ### Region-aware routing and logs
 
 For Indian personal data, the aliases those features use should point only at Indian-region deployments. Keep a separate alias for features allowed to use other regions. Log the alias, deployment and region of every call, so an audit can confirm the rule held. Mask personal data in the gateway's logs: it sees every prompt, so unmasked logs make it your biggest sensitive data store.

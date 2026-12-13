@@ -332,6 +332,54 @@ Keep both tests: the first stops a "fix" that blocks everyone.
 | Script in a chat message | Ran in the agent dashboard | Shown as plain text; CSP is a second layer |
 | Metadata address as a link | Metadata returned | Feature replaced by upload |
 
+```figure
+title: Asha asks for Ravi's statement
+takeaway: Authentication says who the user is; only a server-side check on every object says what they may read.
+numbers: illustrative
+panels:
+  - id: path
+    kind: pipeline
+    wide: true
+    stages: [Request with a session, Who is this user?, May they touch it?, Parameterised query, Encode the response]
+  - id: code
+    kind: code
+    lang: python
+    code: |
+      # Vulnerable: returns any order whose id is asked for
+      @app.get("/api/orders/{order_id}")
+      def get_order(order_id: int, user = Depends(current_user)):
+          return db.fetch_order(order_id)
+
+      # Fixed: the query itself is scoped to the signed-in user
+      @app.get("/api/orders/{order_id}")
+      def get_order(order_id: int, user = Depends(current_user)):
+          order = db.fetch_order_for_user(order_id, user.id)
+          if order is None:
+              raise HTTPException(status_code=404)  # do not reveal it exists
+          return order
+  - id: review
+    kind: card
+    label: The review at PaisaPath, before and after
+    lines:
+      - "Asha requests Ravi's statement: shown → 404, logged, test in CI"
+      - "Single quote in branch search: query text shown → 'no results' page"
+      - "Script in a chat message: ran → shown as plain text, CSP as a 2nd layer"
+      - "Metadata address as a link: metadata returned → upload instead"
+steps:
+  - caption: Signed in as Asha, the tester opens her own loan statement, 88217.
+    do: { path: { active: Request with a session, packet: "Asha: statement 88217" } }
+  - caption: She changes the id to 88218, one of Ravi's statements. Her session is valid, so authentication passes.
+    do: { path: { active: Who is this user?, packet: "Asha: statement 88218" } }
+  - caption: The handler fetched by id alone and never asked whose statement it was, so Ravi's statement loads.
+    do: { path: { active: May they touch it?, packet: "no check: shown" }, code: { highlight: [1, 2, 3, 4] } }
+  - caption: The fix scopes the query to the signed-in user. Anyone else's id gets 404, which does not reveal it exists.
+    do: { path: { packet: "not Asha's: 404" }, code: { highlight: [9, 10, 11] }, review: { reveal: 1 } }
+  - caption: A single quote in the branch search showed a database error. A parameterised query sends the city as a value.
+    do: { path: { active: Parameterised query, packet: city sent as a value }, code: { highlight: [] }, review: { reveal: 2 } }
+  - caption: A script in a chat message ran for agents until escaping was restored. The salary-slip link fetcher became an upload.
+    do: { path: { active: Encode the response, packet: "<script> shown as text" }, review: { reveal: all } }
+```
+
 Under India's DPDP Act the company is responsible for protecting borrowers' personal data, so these fixes are not optional extras.
 
 ## Common mistakes

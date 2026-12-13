@@ -252,6 +252,56 @@ Indian personal data-க்கு, அந்த features use பண்ற aliase
 
 அது ஓட்ட, secure பண்ண, available-ஆ வச்சுக்க வேண்டிய இன்னொரு service, ஒவ்வொரு AI feature-உம் அதை நம்பியிருக்கு. அதோட சொந்த overhead-ஐ measure பண்ணுங்க: அதே set of requests-ஐ நேரடியாவும் gateway வழியாவும் அனுப்பி, median, slow (p95) latency-ஐ compare பண்ணுங்க, முக்கியமா streams-க்கு time to first token. அதை உங்க apps-க்கு பக்கத்துலயே வைங்க, அதோட error rate-ஐயும் database-ஐயும் monitor பண்ணுங்க, documented emergency path ஒண்ணு வச்சுக்கோங்க, உதாரணமா ஒரு critical feature-ஐ நேரா அதோட provider-க்கு அனுப்புற feature flag.
 
+```figure
+title: A Mumbai outage, request by request
+takeaway: A cool-down stops requests paying for a timeout, and a fallback alias catches what both regions miss.
+numbers: illustrative
+panels:
+  - id: route
+    kind: pipeline
+    wide: true
+    label: Where the gateway sends chat-default
+    stages: [App calls chat-default, Gateway, Mumbai, Hyderabad, chat-backup]
+  - id: rules
+    kind: card
+    tone: code
+    label: The simulation's settings
+    lines:
+      - "Mumbai is down from request 3 to request 12"
+      - "ALLOWED_FAILS = 2: a third failure in a row starts a cool-down"
+      - "COOLDOWN = 5: a cooling deployment is skipped for 5 requests"
+  - id: reqs
+    kind: tokens
+    wide: true
+    label: "Who served each request (waited: paid for a timeout first)"
+    tokens:
+      - "2: Mumbai"
+      - "3: Hyderabad, waited"
+      - "4: Hyderabad, waited"
+      - "5: Hyderabad, waited"
+      - "6: Hyderabad"
+      - "7: Hyderabad"
+      - "8: backup, waited"
+      - "9: Hyderabad"
+      - "10: Hyderabad, waited"
+      - "11: Hyderabad, waited"
+      - "12: Hyderabad, waited"
+      - "13: Hyderabad"
+steps:
+  - caption: The app only knows the alias chat-default. While Mumbai is healthy, the gateway sends every request there.
+    do: { route: { active: Mumbai, packet: request 2 }, reqs: { reveal: 1 }, rules: { reveal: 1 } }
+  - caption: Mumbai goes down at request 3. Requests 3 to 5 each wait for a Mumbai timeout before Hyderabad answers.
+    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 4, highlight: [2, 3, 4] } }
+  - caption: The third failure starts a cool-down, so requests 6 and 7 skip Mumbai and go straight to Hyderabad.
+    do: { rules: { reveal: all }, reqs: { reveal: 6, highlight: [5, 6] }, route: { packet: skipping Mumbai } }
+  - caption: At request 8 Hyderabad times out by chance, so the fallback alias answers. That is the second layer.
+    do: { route: { active: chat-backup, packet: request 8 }, reqs: { reveal: 8, highlight: 7 } }
+  - caption: The cool-down ends at request 10 while Mumbai is still down, so three more requests wait and a second cool-down starts.
+    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 11, highlight: [9, 10, 11] } }
+  - caption: Mumbai is back at request 13 but still cooling, so it is not used. A cool-down's length trades waiting against missing a recovery.
+    do: { reqs: { reveal: all, highlight: 12 }, route: { packet: Mumbai still cooling } }
+```
+
 ## ஒரு worked example
 
 Bengaluru fintech-ல நாலு teams-ஓட அஞ்சு AI features இருக்கு. ஒவ்வொரு team-உம் தன்னோட சொந்த provider keys-ஐ வச்சிருக்கு, finance-க்கு ஒரு பெரிய monthly bill மட்டும் தெரியுது. கீழ இருக்குற numbers ஒரு typical rollout-ஓட illustration தான், measure பண்ண results இல்ல.

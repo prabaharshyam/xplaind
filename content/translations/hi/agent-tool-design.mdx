@@ -195,6 +195,50 @@ Anthropic का API इसके लिए built-in tool search देता �
 
 उन्हीं 50 tasks पर गलत tool चुनना 3% पर आ गया और हर task में औसत tool calls 4.1 से घटकर 2.3 हो गईं। (ये आँकड़े इस बात का example हैं कि क्या measure करना है, कोई benchmark नहीं; आपके numbers अलग होंगे।) `cancel_trip` अब human approval step के पीछे है जो quote दिखाता है। फिर team बारी-बारी से हर tool हटाती है और वही 50 tasks दोबारा चलाती है: हर tool के हटने से नुकसान होता है, इसलिए तीनों रहते हैं।
 
+```figure
+title: From 14 API-shaped tools to 3 task-shaped ones
+takeaway: Few clear tools, chained so each action needs the last check's output, cut wrong choices and calls per task.
+numbers: illustrative
+panels:
+  - id: api
+    kind: tokens
+    wide: true
+    label: Some of the 14 tools that mirrored the booking API
+    tokens: [get_booking, get_booking_v2, list_segments, get_pnr_status, get_fare_rules, get_passengers, create_refund_request]
+  - id: chain
+    kind: pipeline
+    wide: true
+    label: "Task-shaped: each tool needs the last one's output"
+    stages: [get_trip, cancellation quote, Person approves, cancel_trip]
+  - id: err
+    kind: card
+    tone: code
+    label: An error written as an instruction
+    lines:
+      - "Before: Error 400"
+      - "After: No trip found for ABC12. References are 6 letters or digits;"
+      - "ask the customer to read it from their e-ticket."
+  - id: score
+    kind: vector
+    label: On the same 50 tasks (illustrative)
+    rows:
+      - { label: "API-shaped, 14 tools", cells: [22% wrong, 4.1 calls] }
+      - { label: "Task-shaped, 3 tools", cells: [3% wrong, 2.3 calls] }
+steps:
+  - caption: "The model sees only names, descriptions and schemas. Here it had 14 tools that mirrored every API endpoint."
+    do: { api: { reveal: all } }
+  - caption: "Overlapping tools confused it: the wrong tool in 22% of tasks, and often both get_booking calls, doubling cost."
+    do: { api: { highlight: [get_booking, get_booking_v2] }, score: { reveal: 1 } }
+  - caption: "get_trip reads one trip by a 6-character reference. A bad reference gets an error that says how to recover."
+    do: { chain: { active: 1 }, err: { reveal: all }, api: { highlight: [] } }
+  - caption: The quote tool is read-only and gives the refund amount and fees.
+    do: { chain: { active: 2 } }
+  - caption: "cancel_trip needs the quote id, so the model must quote first, a person approves, and a retry cannot cancel twice."
+    do: { chain: { active: 4, packet: quote_id } }
+  - caption: "On the same 50 tasks, wrong choices fall to 3% and calls per task to 2.3."
+    do: { score: { reveal: all, highlight: "Task-shaped, 3 tools" } }
+```
+
 ## आम गलतियाँ
 
 - **हर API endpoint के लिए एक tool।** Model को बहुत सारे छोटे tools जोड़ने में दिक्कत होती है। Tasks के हिसाब से बनाओ।
