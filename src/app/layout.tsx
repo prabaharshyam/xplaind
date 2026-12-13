@@ -22,23 +22,29 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/lib/browser/theme";
 
-// BR-13 (2026-12-10, owner: not satisfied with the BR-12 fonts; "exactly or similar to Anthropic's font family"):
-// Anthropic's own faces (Anthropic Serif and Anthropic Sans, before them Tiempos and Styrene) are commercial and cannot
-// be used here, so these are the closest open ones: Newsreader, a warm editorial serif, for headings, and Hanken
-// Grotesk, a clean humanist sans, for text and interface. Headings are capped at weight 500 (the font-face range stops
-// there, so a "font-semibold" heading renders as medium), which keeps the light, bookish look. Self-hosted from the
-// packages so builds need no network. Tamil and Hindi use Anek Tamil and Anek Devanagari, loaded only when a page has
-// those scripts. Geist Mono stays for code.
+// BR-14 (2026-12-13, owner: titles did not look bold and the site looked dull; "change the font to the one we have in
+// cvtweak.in"): the same pair as the owner's CV Tweak site, both by Indian Type Foundry from Fontshare, free for
+// commercial use under the ITF Free Font License (fontshare.com/terms). Headings in Cabinet Grotesk, a bold grotesque
+// (500, 700 and 800), text in General Sans (400 to 700). Self-hosted from src/fonts so builds need no network. They
+// replace BR-13's Newsreader and Hanken Grotesk. Tamil and Hindi use Anek Tamil and Anek Devanagari, loaded only when a
+// page has those scripts. Geist Mono stays for code.
 const display = localFont({
-  src: "../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2",
-  variable: "--font-newsreader",
-  weight: "200 500",
+  src: [
+    { path: "../fonts/cabinet-grotesk-500.woff2", weight: "500" },
+    { path: "../fonts/cabinet-grotesk-700.woff2", weight: "700" },
+    { path: "../fonts/cabinet-grotesk-800.woff2", weight: "800" },
+  ],
+  variable: "--font-cabinet",
   display: "swap",
 });
 const sans = localFont({
-  src: "../../node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2",
-  variable: "--font-hanken",
-  weight: "100 900",
+  src: [
+    { path: "../fonts/general-sans-400.woff2", weight: "400" },
+    { path: "../fonts/general-sans-500.woff2", weight: "500" },
+    { path: "../fonts/general-sans-600.woff2", weight: "600" },
+    { path: "../fonts/general-sans-700.woff2", weight: "700" },
+  ],
+  variable: "--font-general",
   display: "swap",
 });
 const tamil = localFont({
