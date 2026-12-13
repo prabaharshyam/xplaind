@@ -17,28 +17,25 @@ import { Toaster } from "@/components/toast";
 import { APP_SCRIPT } from "@/lib/app-frame";
 import { allowIndexing } from "@/lib/indexing";
 import { siteUrl } from "@/lib/site";
+import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import localFont from "next/font/local";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/lib/browser/theme";
 
-// BR-13 (2026-12-10, owner: not satisfied with the BR-12 fonts; "exactly or similar to Anthropic's font family"):
-// Anthropic's own faces (Anthropic Serif and Anthropic Sans, before them Tiempos and Styrene) are commercial and cannot
-// be used here, so these are the closest open ones: Newsreader, a warm editorial serif, for headings, and Hanken
-// Grotesk, a clean humanist sans, for text and interface. Headings are capped at weight 500 (the font-face range stops
-// there, so a "font-semibold" heading renders as medium), which keeps the light, bookish look. Self-hosted from the
-// packages so builds need no network. Tamil and Hindi use Anek Tamil and Anek Devanagari, loaded only when a page has
-// those scripts. Geist Mono stays for code.
+// BR-14 (2026-12-13, owner: titles did not look bold and the site looked dull; "change the font to the one we have in
+// cvtweak.in", then, after comparing, Geist Sans for text): headings in Cabinet Grotesk, the bold grotesque of the
+// owner's CV Tweak site (Indian Type Foundry, from Fontshare, free for commercial use under the ITF Free Font License,
+// fontshare.com/terms), self-hosted from src/fonts in weights 500, 700 and 800. Text in Geist Sans, the site's original
+// body font (SIL Open Font License, from the geist package). They replace BR-13's Newsreader and Hanken Grotesk. Tamil
+// and Hindi use Anek Tamil and Anek Devanagari, loaded only when a page has those scripts. Geist Mono stays for code.
 const display = localFont({
-  src: "../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2",
-  variable: "--font-newsreader",
-  weight: "200 500",
-  display: "swap",
-});
-const sans = localFont({
-  src: "../../node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2",
-  variable: "--font-hanken",
-  weight: "100 900",
+  src: [
+    { path: "../fonts/cabinet-grotesk-500.woff2", weight: "500" },
+    { path: "../fonts/cabinet-grotesk-700.woff2", weight: "700" },
+    { path: "../fonts/cabinet-grotesk-800.woff2", weight: "800" },
+  ],
+  variable: "--font-cabinet",
   display: "swap",
 });
 const tamil = localFont({
@@ -95,7 +92,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
+      className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable} ${tamil.variable} ${devanagari.variable} ${hand.variable} h-full antialiased`}
       // BR-6: the theme script sets data-theme before React loads. UX-24: light until it does, even without JavaScript.
       data-theme="light"
       suppressHydrationWarning
