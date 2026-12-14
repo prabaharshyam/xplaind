@@ -51,6 +51,8 @@ Owner: "Let's have only one site with global content." Asked whether India shoul
 
 Held for the owner (topic is India itself): the lessons "AI careers in India" (B1/ai-careers-india), "AI rules in India and abroad" (B1/ai-rules-india-abroad) and "AI in Indian languages" (I2/ai-in-indian-languages), and the two India blog guides.
 
+Owner decision (14 Dec, "go with your suggestion"): "AI careers in India" becomes "AI careers around the world", with India as one of the job markets; "AI rules in India and abroad" becomes "AI rules around the world", keeping India as one country covered; "AI in Indian languages" stays as it is (it teaches something true about AI in languages other than English); the two India blog guides stay (they bring search traffic from India). Lesson file names, ids and web addresses do not change.
+
 ### Rewriting rules (every batch)
 
 1. **Change only what is India-specific**, plus anything that depends on it (totals, table rows, figure numbers, quiz answers and explanations, code output, check questions). Do not touch the rest of the text.
