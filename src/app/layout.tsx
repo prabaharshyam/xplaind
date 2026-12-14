@@ -14,7 +14,7 @@ import { SiteHeader } from "@/components/site-header";
 import { PhoneTabBar } from "@/components/phone-tab-bar";
 import { AppFrameSync, AppRail } from "@/components/app-frame";
 import { Toaster } from "@/components/toast";
-import { APP_SCRIPT } from "@/lib/app-frame";
+import { APP_SCRIPT, FOCUS_SCRIPT } from "@/lib/app-frame";
 import { allowIndexing } from "@/lib/indexing";
 import { siteUrl } from "@/lib/site";
 import { GeistSans } from "geist/font/sans";
@@ -101,6 +101,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* APP-1: the app frame for a learner signed in on this device, chosen before paint. */}
         <script dangerouslySetInnerHTML={{ __html: APP_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: FOCUS_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         <SkipLink />

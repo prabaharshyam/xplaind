@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_SCRIPT, frameFor } from "./app-frame";
+import { APP_SCRIPT, FOCUS_SCRIPT, frameFor } from "./app-frame";
 
 describe("APP-1 frames", () => {
   it("gives visitors the website everywhere", () => {
@@ -17,5 +17,18 @@ describe("APP-1 frames", () => {
     expect(APP_SCRIPT).toContain('"/dashboard"');
     expect(APP_SCRIPT).toContain('"/interview/for"');
     expect(() => new Function(APP_SCRIPT)).not.toThrow();
+  });
+});
+
+describe("FOCUS_SCRIPT (FM-1)", () => {
+  const run = (path: string, stored: string | null) => {
+    const html = { dataset: {} as Record<string, string> };
+    new Function("location", "localStorage", "document", FOCUS_SCRIPT)({ pathname: path }, { getItem: () => stored }, { documentElement: html });
+    return html.dataset.focus;
+  };
+  it("turns focus mode on before paint only on lesson pages, and only when the learner chose it", () => {
+    expect(run("/stop/rag-app", "1")).toBe("on");
+    expect(run("/stop/rag-app", null)).toBeUndefined();
+    expect(run("/library", "1")).toBeUndefined();
   });
 });

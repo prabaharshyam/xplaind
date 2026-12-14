@@ -1,0 +1,37 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+// FM-1: focus mode on lesson pages hides everything but the lesson, is remembered on this device, and stays on lessons.
+test("focus mode leaves only the lesson, survives a reload, ends with Esc and never follows the learner off lessons (FM-1)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/stop/rag-app");
+  const toggle = page.getByRole("switch", { name: "Focus mode" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".site-header")).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1, name: "Build a RAG app" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Done/ }).first()).toBeVisible(); // the lesson bar stays
+  await expect(toggle).toBeInViewport();
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".site-header")).toBeHidden();
+
+  // Other pages keep their menu.
+  await page.goto("/library");
+  await expect(page.locator(".site-header")).toBeVisible();
+
+  await page.goto("/stop/rag-app");
+  await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "true"); // hydrated
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".site-header")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "false");
+});

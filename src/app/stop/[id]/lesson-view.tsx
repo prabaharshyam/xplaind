@@ -1,3 +1,4 @@
+import { FocusMode } from "./focus-mode";
 import { ReadingProgress } from "@/components/reading-progress";
 import Link from "next/link";
 import { ContentGate } from "@/components/account/content-gate";
@@ -221,9 +222,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       <header className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #0a2e33, #0e4a50)" }}>
         <Cover theme={stop.theme} seed={stop.id} plain className="absolute inset-0 opacity-60" />
         <div aria-hidden="true" className="absolute inset-0 bg-black/[0.22]" />
-        <div className="relative mx-auto flex max-w-page flex-col gap-4 px-4 py-6 md:flex-row md:items-end md:justify-between md:px-6 md:py-12">
+        <div className="lesson-head relative mx-auto flex max-w-page flex-col gap-4 px-4 py-6 md:flex-row md:items-end md:justify-between md:px-6 md:py-12">
           <div className="max-w-3xl">
-            <nav aria-label="Breadcrumb" className="text-sm text-white/90">
+            <nav aria-label="Breadcrumb" className="focus-hide text-sm text-white/90">
               <RoadmapCrumbs />
               <span> / </span>
               <Link href={`/topics/${theme.id}`} className="underline underline-offset-2">
@@ -233,6 +234,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-balance drop-shadow-sm md:text-5xl">{stop.title}</h1>
             <p className="mt-3 text-base leading-7 text-white md:text-lg md:leading-8">{stop.outcome}</p>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+              <FocusMode />
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
               {[`${levelWords(stop.level)} · ${level?.name ?? ""}`, `about ${stop.hours} ${stop.hours === 1 ? "hour" : "hours"}`, `${sections.length || 1} sections`].map((c) => (
                 <span key={c} className="rounded-full bg-black/35 px-3 py-1">
@@ -243,13 +245,13 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
           </div>
           {/* MO-8: the lesson's topic as a particle sculpture. */}
           {/* White particles: the lesson header is already in the topic's colours. */}
-          <ParticleScene shape={THEME_SHAPE[stop.theme]} colors={["#ffffff", "#fdf2f8", "#fef9c3"]} icon={theme.icon} className="hidden h-64 w-96 shrink-0 md:block" />
+          <ParticleScene shape={THEME_SHAPE[stop.theme]} colors={["#ffffff", "#fdf2f8", "#fef9c3"]} icon={theme.icon} className="focus-hide hidden h-64 w-96 shrink-0 md:block" />
         </div>
       </header>
 
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px]">
-        <div className="min-w-0">
+      <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px]">
+        <div className="focus-hide min-w-0">
           <LessonNav sections={navSections} course={<RoadmapLessons />} />
         </div>
         <div className="min-w-0 pt-6 lg:pt-10 xl:order-2">
@@ -570,7 +572,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             </p>
           </section>
         </div>
-        <aside className="hidden min-w-0 xl:order-3 xl:block xl:pt-10">
+        <aside className="focus-hide hidden min-w-0 xl:order-3 xl:block xl:pt-10">
           <div className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 overflow-y-auto pb-4">
             <ContentGate reason="lesson" title="" text="" fallback={null}>
               <LearnPanel stopId={stop.id} items={learn} headingId="learn-side" />
