@@ -27,12 +27,12 @@ export default function BooksPage() {
         icon="book"
         eyebrow="Books"
         title="Books worth reading"
-        lead={`${books.length} books we recommend for learning AI, from your first read to the textbooks professionals keep on their desk. Grouped by topic, best first.`}
+        lead={`${books.length} books, first read to desk reference, best first.`}
       />
       <div className="mx-auto max-w-4xl px-4 py-8 md:px-6">
         <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-          The buy links go to Amazon in your country. Where Xplaind is an Amazon Associate (Amazon India today), we may earn a small commission if you buy, at no extra cost to you.
-          It never changes which books we pick or their order. <Link href="/disclosure" className={textLink}>Read our disclosure</Link>.
+          Amazon links may earn us a small commission (India today), at no cost to you, and never change the order.{" "}
+          <Link href="/disclosure" className={textLink}>Read our disclosure</Link>.
         </p>
         <nav aria-label="Book topics" className="mt-6 flex flex-wrap gap-2">
           {groups.map((g) => (

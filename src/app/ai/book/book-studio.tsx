@@ -608,7 +608,7 @@ function SetForm({ book, access, mode, onReady, onDeck, onNotes }: { book: Book;
           </button>
         )}
         <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-          Only short passages from the chapters you chose are sent to Claude, Anthropic&apos;s AI model, to write the questions, cards or notes. We keep no copy of your file on our servers. Tests, decks and notes share one daily allowance.
+          Only short passages go to Claude (Anthropic). No copy kept. One daily allowance.
         </p>
         {error && (
           <p role="alert" className="mt-2 text-sm text-rose-800 dark:text-rose-300">

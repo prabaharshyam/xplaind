@@ -33,8 +33,16 @@ export default function CertificationsPage() {
         icon="cert"
         eyebrow="Certifications"
         title="AI certifications"
-        lead="Exams from Anthropic (Claude), AWS, Microsoft, Google Cloud, NVIDIA and Databricks: who each suits, what it costs and the free courses that prepare you. A certification helps when a job asks for one; projects you can show matter more."
-      />
+        lead="Who it suits, the fee and free prep. Projects still matter more."
+      >
+        <ul aria-label="Exam providers" className="flex flex-wrap gap-2 text-sm">
+          {["Anthropic", "AWS", "Microsoft", "Google Cloud", "NVIDIA", "Databricks"].map((p) => (
+            <li key={p} className="rounded-full border border-zinc-300 px-3 py-1 dark:border-zinc-700">
+              {p}
+            </li>
+          ))}
+        </ul>
+      </PageHero>
       <div className="mx-auto max-w-5xl px-4 py-8">
 
       <h2 className="mt-10 text-xl font-semibold">Exams worth considering</h2>
@@ -115,8 +123,7 @@ export default function CertificationsPage() {
 
       <h2 className="mt-12 text-xl font-semibold">Free courses that give a certificate or badge</h2>
       <p className={`mt-2 leading-7 ${muted}`}>
-        These cost nothing and end with a certificate of completion or a badge you can add to LinkedIn. They show you
-        finished a course, not that you passed a proctored exam.
+        Free, with a LinkedIn badge. Shows completion, not a proctored exam.
       </p>
       <ul className="mt-4 grid gap-x-8 gap-y-2 md:grid-cols-2">
         {freeCerts.map((r) => (

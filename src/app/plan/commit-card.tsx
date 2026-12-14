@@ -55,7 +55,7 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
           A Monday email for 13 weeks
         </h2>
         <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-          With an account, get one short email each Monday: what you finished and your next three lessons. Stop with one click.
+          Your progress and next 3 lessons. Needs an account.
         </p>
         <AuthChoice reason="progress" className="mt-3" />
       </section>
@@ -72,7 +72,7 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
       {status.active ? (
         <>
           <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">
-            You are in week {status.week} of 13 on {pathName(status.pathId)}. Every Monday morning you get one email with your progress and the next lessons.
+            Week {status.week} of 13 on {pathName(status.pathId)}.
           </p>
           <button type="button" className={`${secondaryButton} mt-4`} disabled={busy} onClick={() => void call("DELETE")}>
             Stop the weekly emails
@@ -81,7 +81,7 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
       ) : (
         <>
           <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">
-            Learning sticks when it is steady. Get one short email every Monday for 13 weeks: what you finished, and the next three lessons on your path. Stop with one click, any time.
+            One Monday email for 13 weeks: your progress and next 3 lessons. One-click stop.
           </p>
           <div className="mt-4 flex flex-col gap-3">
             <label htmlFor={ids.path} className="text-sm font-medium">

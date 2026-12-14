@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMeta({
 
 export default function VideosPage() {
   const data = videoPageData();
-  const { rows, teachers, courses } = data;
+  const { rows, courses } = data;
   return (
     <main>
       <PageHero
@@ -26,7 +26,7 @@ export default function VideosPage() {
         icon="play"
         eyebrow="Video lessons"
         title="AI video lessons, by topic"
-        lead={`${rows.length} hand-picked videos from ${teachers} teachers, and ${courses.length} video courses from DeepLearning.AI, Anthropic, Google, Microsoft, Harvard, NVIDIA, fast.ai and Andrew Ng's Stanford lectures. Choose a topic, level and length.`}
+        lead={`${rows.length} videos and ${courses.length} courses. Filter by topic, level and length.`}
       />
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <VideosBody data={data} />

@@ -56,11 +56,17 @@ export default function ResourcesPage() {
         title="AI courses, hand-picked"
         lead={
           <>
-            {rows.length} courses, docs and books from {providers} providers, including Google, Microsoft, AWS, NVIDIA,
-            OpenAI and Anthropic. Each one chosen for a lesson. Free first; a price always shows the day we checked it.
+            {rows.length} courses from {providers} providers, each picked for a lesson.
           </>
         }
       >
+        <ul className="mb-4 flex flex-wrap gap-2 text-sm">
+          {["Free first", "Prices show their check date"].map((c) => (
+            <li key={c} className="rounded-full border border-zinc-300 px-3 py-1 dark:border-zinc-700">
+              {c}
+            </li>
+          ))}
+        </ul>
         <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <Link href="/certifications" className={textLink}>
             AI certifications and exam fees

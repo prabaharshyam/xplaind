@@ -73,11 +73,11 @@ export default function ContactPage() {
             Payments and refunds
           </h2>
           <p className="mt-3 leading-7 text-zinc-800 dark:text-zinc-200">
-            For a payment, write from the email address on your account and include the order number from{" "}
+            Payments: email from your account address with the order number (
             <Link href="/settings/billing" className={A}>
-              Settings, Billing
+              Settings › Billing
             </Link>
-            . Refunds follow our{" "}
+            ). Refunds follow our{" "}
             <Link href="/refunds" className={A}>
               refund and cancellation policy
             </Link>

@@ -66,7 +66,7 @@ export default function JobsPage() {
         icon="target"
         eyebrow="Jobs and salaries"
         title="AI jobs and salaries"
-        lead="What each AI role typically pays at each stage in the United States, the United Kingdom and India, the skills job posts ask for, and live openings."
+        lead="What AI roles pay, by level."
       />
 
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
@@ -166,8 +166,7 @@ export default function JobsPage() {
             Sources
           </h2>
           <p className="mt-1">
-            Salary bands are middle-of-the-road readings of these sources, checked on the dates shown. We re-check them every quarter. Job links open a
-            live search on the job site; Xplaind does not list, rank or earn from jobs.
+            Median bands, checked on the dates shown and re-checked quarterly. Job links open a live search; we earn nothing from jobs.
           </p>
           {(
             [
