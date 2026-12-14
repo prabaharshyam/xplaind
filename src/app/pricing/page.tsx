@@ -94,9 +94,12 @@ export default function PricingPage() {
           Get interview-ready, with proof
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
-          Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume
-          matched to each job post. Also included: a verified certificate, the AI tutor in your language and study from your notes. From{" "}
-          <DualPrice inr={perDayIn(PLANS.pass_year, "INR")} usd={perDayIn(PLANS.pass_year, "USD")} /> a day.
+          {/* UX-23 (2026-12-14, owner: "users will just skim"): one line with the offer and the price; the deck below has the details. */}
+          AI mock interviews, resume reviews and a certificate. From{" "}
+          <span className="font-semibold text-zinc-950 dark:text-white">
+            <DualPrice inr={perDayIn(PLANS.pass_year, "INR")} usd={perDayIn(PLANS.pass_year, "USD")} /> a day
+          </span>
+          . Lessons stay free.
         </p>
         <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-zinc-800 md:text-base dark:text-zinc-200">
           {[
@@ -180,8 +183,7 @@ export default function PricingPage() {
           })}
         </ul>
         <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
-          <DualPrice inr="Prices in Indian rupees, GST included." usd="Prices in US dollars. In India, passes are sold in rupees." /> Every pass
-          includes everything in Pro below.
+          Every pass includes everything below.
         </p>
       </section>
 
@@ -321,7 +323,7 @@ export default function PricingPage() {
         {/* PAY-13 (2026-11-21, owner): the fair-use allowance comes first, so the daily numbers below never read as a promise it can break. */}
         {/* UX-22: the same facts as three short points. */}
         <ul className="mt-4 flex flex-col gap-1.5 text-sm leading-6 text-zinc-700 sm:flex-row sm:flex-wrap sm:gap-x-6 dark:text-zinc-300">
-          {["Daily maximums, within a fair-use allowance sized to your pass (any 30 days)", "Reach it and AI helpers pause, then free up day by day", "Lessons, roadmaps, videos and practice are never limited"].map((t) => (
+          {["Daily maximums, within a fair-use allowance", "Over it, AI helpers free up day by day", "Lessons and roadmaps are never limited"].map((t) => (
             <li key={t} className="flex items-start gap-2">
               <Icon name="tick" size={14} className="mt-1 shrink-0 text-brand-700 dark:text-brand-300" />
               {t}
@@ -384,7 +386,7 @@ export default function PricingPage() {
             <h2 id="batch-h" className="text-xl font-semibold tracking-tight">
               Buying for a batch?
             </h2>
-            <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">Colleges, training institutes and companies can get Pro for 10 or more learners, with one invoice with GST.</p>
+            <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">Pro for 10 or more learners, on one invoice.</p>
           </div>
           <Link href="/colleges" className={`${secondaryButton} shrink-0`}>
             Plans for colleges
@@ -400,8 +402,7 @@ export default function PricingPage() {
               Try Pro for 7 days, risk free
             </h2>
             <p className="mt-4 max-w-xl text-lg leading-8">
-              If Pro is not for you, ask within 7 days of buying and get the full amount back, whatever the reason. A pass never renews by
-              itself, so there is nothing to cancel.
+              Full refund within 7 days, any reason. Nothing renews.
             </p>
           </div>
           <div className="flex flex-col items-start gap-3 md:items-end">
