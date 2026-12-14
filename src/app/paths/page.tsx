@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { Cover } from "@/components/art/cover";
+import { Icon } from "@/components/art/icons";
 import { PageHero } from "@/components/page-hero";
 import { ProductFrame } from "@/components/product-frame";
 import { MiniRoadmap } from "@/components/home/showcase";
@@ -34,7 +35,20 @@ export default function PathsPage() {
         icon="map"
         eyebrow="Role roadmaps"
         title="Choose your AI role"
-        lead="Ten step-by-step roadmaps. Every topic has a short lesson, the best course and a check, and what you finish counts on every roadmap."
+        lead={
+          <>
+            <p>Ten roadmaps, step by step.</p>
+            {/* UX-23: what every topic gives you, as chips rather than a sentence to read. */}
+            <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+              {["Short lesson", "Best course", "Quick check", "Progress counts everywhere"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800">
+                  <Icon name="tick" size={14} className="text-emerald-700 dark:text-emerald-400" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </>
+        }
       />
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <YourPath paths={paths.map((p) => ({ id: p.id, name: p.name }))} />

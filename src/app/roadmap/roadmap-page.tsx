@@ -67,22 +67,19 @@ export function RoadmapPage({ path }: { path: Goal }) {
         <RememberRoadmap pathId={path.id} />
         <RoadmapView model={model} lessons={lessons} known={getPaths().map((p) => p.id)} stageQuestions={stageQuestions} />
         {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
-        <ProveIt pathId={path.id} role={view.name} />
+        <ProveIt pathId={path.id} />
       </div>
     </main>
   );
 }
 
 /** PS-2: the last step of every roadmap: the mock interview for this role, then the resume. */
-function ProveIt({ pathId, role }: { pathId: string; role: string }) {
+function ProveIt({ pathId }: { pathId: string }) {
   return (
     <section aria-labelledby="prove-it-h" className="mt-12 rounded-2xl bg-brand-50 p-5 md:p-8 dark:bg-brand-950/40">
       <h2 id="prove-it-h" className="text-xl font-semibold text-balance">
         Last step: prove you are ready
       </h2>
-      <p className="mt-2 max-w-2xl leading-7 text-zinc-800 dark:text-zinc-200">
-        This roadmap covers what {role} interviews ask about. Run a mock interview for this role, then match your resume to a real job post.
-      </p>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row">
         <Link href={`/interview/simulator?path=${pathId}`} prefetch={false} className={primaryButton}>
           Start the mock interview
@@ -109,7 +106,7 @@ function InterviewTracks() {
       <h2 id="interview-tracks-h" className="text-lg font-semibold">
         Interview foundations for this role
       </h2>
-      <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">Coding interviews for this role usually include a DSA round and a system design round, and the job expects solid engineering habits. Add these tracks alongside your roadmap.</p>
+      <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">Coding interviews here add DSA and system design rounds.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tracks.map((t) => (
           <Link key={t.theme} href={`/topics/${t.theme}`} className="flex items-start gap-3 rounded-2xl bg-zinc-100/80 p-4 hover:bg-zinc-200/70 dark:bg-zinc-900 dark:hover:bg-zinc-800">

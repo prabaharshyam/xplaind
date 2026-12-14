@@ -57,7 +57,7 @@ export default async function PathInterviewPage({ params }: PageProps<"/intervie
         icon="mic"
         eyebrow="Interview prep"
         title={`${path.name} interview questions`}
-        lead={`${questions.length} questions ${withArticle(path.name)} interview is likely to ask, with short answers you can say out loud. Then practice them in a timed mock interview.`}
+        lead={`${questions.length} likely ${questions.length === 1 ? "question" : "questions"}, each with a short answer to say out loud.`}
         crumbs={[{ href: "/interview", label: "Interview questions" }]}
       >
         <div className="flex flex-wrap gap-3">

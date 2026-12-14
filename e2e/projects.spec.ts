@@ -54,6 +54,6 @@ test("a guided project's steps, rubric and submission are kept and show on the r
   await page.reload();
   await expect(page.getByText("2 of 6 done")).toBeVisible();
   await page.goto("/roadmap/forward-deployed-engineer#projects");
-  await expect(page.getByText("1 of 6 projects done.")).toBeVisible();
+  await expect(page.getByText("1 of 6 done.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Open the step-by-step guide/ }).first()).toHaveAttribute("href", "/projects/document-qa-api");
 });

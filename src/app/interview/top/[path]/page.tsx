@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
 import { primaryButton, textLink } from "@/components/ui";
+import { Icon } from "@/components/art/icons";
 import { getPath, getPaths } from "@/lib/content";
 import { topInterview } from "@/lib/content/interview";
 import { siteUrl } from "@/lib/site";
@@ -52,7 +53,20 @@ export default async function TopInterviewPage({ params }: PageProps<"/interview
         icon="trophy"
         eyebrow="Interview prep"
         title={`Top 25 ${path.name} interview questions`}
-        lead={`${practical} of these 25 are scenario, use-case or real-life questions, the kind that decide an interview. Each has a short answer to say out loud, the explanation behind it, and an example you can tell.`}
+        lead={
+          <>
+            <p>{practical} of 25 are real-life scenarios.</p>
+            {/* UX-23: what each answer has, as chips rather than a sentence. */}
+            <ul className="mt-3 flex flex-wrap gap-2 text-sm">
+              {["Say-out-loud answer", "Why it works", "An example to tell"].map((t) => (
+                <li key={t} className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800">
+                  <Icon name="tick" size={14} className="text-emerald-700 dark:text-emerald-400" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </>
+        }
         crumbs={[
           { href: "/interview", label: "Interview questions" },
           { href: `/interview/for/${path.id}`, label: path.name },

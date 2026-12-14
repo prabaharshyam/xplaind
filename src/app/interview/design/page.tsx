@@ -15,8 +15,17 @@ export default function DesignsPage() {
   const designs = getDesigns();
   return (
     <main>
-      <InterviewHeader current="design" title="LLM system design answers" lead="Worked answers to the design questions AI interviews ask, in the order you would say them in 35 minutes: clarify, size it, draw it, go deep, name the failures, prove it with evals." />
+      <InterviewHeader current="design" title="LLM system design answers" lead="Worked answers in the 35-minute order." />
       <div className="mx-auto max-w-page px-4 py-10 md:px-6">
+        {/* UX-23: the answer order as a strip rather than a sentence. */}
+        <ol aria-label="The 35-minute order" className="mb-6 flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm font-medium">
+          {["Clarify", "Size", "Draw", "Deep dive", "Failures", "Evals"].map((s, i) => (
+            <li key={s} className="flex items-center gap-1.5">
+              {i > 0 && <span aria-hidden="true" className="text-zinc-400">&rarr;</span>}
+              <span className="rounded-full bg-zinc-100 px-3 py-1 dark:bg-zinc-800">{s}</span>
+            </li>
+          ))}
+        </ol>
         <ul className="grid gap-4 md:grid-cols-2">
           {designs.map((d) => (
             <li key={d.id}>
