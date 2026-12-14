@@ -62,3 +62,5 @@ Owner decision (14 Dec, "go with your suggestion"): "AI careers in India" become
 5. **People's names.** Keep a mix from around the world; change about half of the Indian names so a cast is not all Indian.
 6. **Structure stays.** Same ids, slugs, front-matter keys, ## parts, figures, diagrams, flashcards, Try it questions and code blocks; code must still run and print what the text says.
 7. **No new facts.** No invented statistics, salaries or prices. Where an Indian statistic cannot be generalised truthfully, describe the point without the number.
+
+Owner decision (14 Dec): labour costs in worked examples are rescaled to typical global levels instead of converted at the exchange rate (a straight conversion gave $3 to $7 an hour, which reads as implausible abroad). Reference levels, fully loaded: support and operations staff $30/hour ($5,000/month); analysts, loan officers and similar $40/hour; engineers $60/hour ($10,000/month); senior engineers and consultants $90/hour; managers $70/hour; doctors and lawyers $120/hour. Every dependent total, ROI and payback is recomputed. Real salary data labelled as India's stays as it is.
