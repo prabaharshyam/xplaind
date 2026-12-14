@@ -205,7 +205,7 @@ export const XPLORABLES: Xplorable[] = [
     id: "token-cost",
     name: "Token cost",
     title: "Work out what an AI feature costs a month",
-    summary: "Set requests a day and tokens in and out, type in your model's price, and see the monthly bill in rupees.",
+    summary: "Set requests a day and tokens in and out, type in your model's price, and see the monthly bill in US dollars.",
     minutes: 3,
     topic: "Cost and speed",
     lessons: ["cost-control", "pricing-ai-features", "ai-cost-of-ownership"],

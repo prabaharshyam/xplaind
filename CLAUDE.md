@@ -27,7 +27,7 @@ The owner is bootstrapping this project from their own salary. Act as the projec
 - No ads, no sponsored placement, no tracking scripts beyond the analytics chosen in the PRD.
 - Under-18 learners get no account and nothing stored on the server (PV-2).
 - Mobile first at 360 px wide. WCAG 2.1 AA on test, result, roadmap and stop pages.
-- Weeks and dates use Asia/Kolkata.
+- Weeks, days and schedules are stored and computed in Asia/Kolkata; times shown to learners are in their own local time (GL-1, owner 2026-12-14; `src/components/local-time.tsx`).
 - Commit messages start with the requirement ID.
 - Before finishing a slice run lint, typecheck, tests and content:validate.
 - Keep docs/HANDOVER.md current (owner request, 2026-11-16): at the end of every slice update its "Last updated" line and the built (8), pending (12) and timeline (13) sections, and add a gotcha (11) when you learn one the hard way. Add the PRD row and a docs/decisions.md note too.

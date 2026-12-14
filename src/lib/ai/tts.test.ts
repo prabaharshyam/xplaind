@@ -18,7 +18,7 @@ describe("the interviewer's voice (VI-6)", () => {
 
   it("cleans text so symbols are not read out, writes big numbers with commas, and caps the length", () => {
     expect(speakable("Use `top_k` *carefully*\n\n# now")).toBe("Use top k carefully now");
-    expect(speakable("About 100000 tokens")).toBe("About 1,00,000 tokens");
+    expect(speakable("About 100000 tokens")).toBe("About 100,000 tokens");
     expect(speakable("x".repeat(2000))).toHaveLength(MAX_TTS_CHARS);
   });
 });

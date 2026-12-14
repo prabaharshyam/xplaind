@@ -2,6 +2,7 @@ import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/art/icons";
+import { LocalTime } from "@/components/local-time";
 import { LessonCard } from "@/components/lesson-card";
 import { PageHero } from "@/components/page-hero";
 import { ProductFrame } from "@/components/product-frame";
@@ -170,11 +171,11 @@ export default function AiToolsPage() {
           </h2>
           {[
             // UX-22: one line each.
-            ["A daily allowance", "It resets at midnight India time (18:30 UTC)."],
+            ["A daily allowance", <>It resets every day at <LocalTime utc="18:30" />, your time.</>],
             ["Your words stay yours", "Sent to Anthropic only to answer you; never sold."],
             ["AI can be wrong", "Check anything important against a trusted source."],
           ].map(([h, p]) => (
-            <div key={h} className="rounded-2xl bg-zinc-100 p-5 dark:bg-zinc-900">
+            <div key={String(h)} className="rounded-2xl bg-zinc-100 p-5 dark:bg-zinc-900">
               <h3 className="font-semibold">{h}</h3>
               <p className="mt-1 leading-6 text-zinc-700 dark:text-zinc-300">{p}</p>
             </div>

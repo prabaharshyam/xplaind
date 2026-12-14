@@ -44,8 +44,8 @@ export default function ModelMemory() {
       }
     >
       <div className="grid gap-2 sm:grid-cols-3">
-        <Readout label="Weights" value={`${weights.toLocaleString("en-IN", { maximumFractionDigits: 1 })} GB`} note={`${size} billion × ${bytes} byte${bytes === 1 ? "" : "s"}`} />
-        <Readout label="With working memory" value={`${total.toLocaleString("en-IN", { maximumFractionDigits: 1 })} GB`} note="about 20% more, rough" />
+        <Readout label="Weights" value={`${weights.toLocaleString("en-US", { maximumFractionDigits: 1 })} GB`} note={`${size} billion × ${bytes} byte${bytes === 1 ? "" : "s"}`} />
+        <Readout label="With working memory" value={`${total.toLocaleString("en-US", { maximumFractionDigits: 1 })} GB`} note="about 20% more, rough" />
         <Readout label={`On a ${card} GB GPU`} value={fits ? "Fits" : "Too big"} tone={fits ? "good" : "warn"} note={fits ? `${Math.round(share * 100)}% full` : `needs ${Math.ceil(total / card)} such GPUs, or a smaller format`} />
       </div>
       <div className="mt-6">

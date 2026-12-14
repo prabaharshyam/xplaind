@@ -149,7 +149,7 @@ describe("runAi (CO-1, SC-5, PV-2)", () => {
     rpc.mockResolvedValueOnce({ data: "day", error: null });
     const res = (await runAi(req)) as Response;
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_kind: "tutor", p_daily_max: 5 });
-    expect(await res.json()).toMatchObject({ upgrade: "/pricing", error: expect.stringMatching(/resets at midnight/) });
+    expect(await res.json()).toMatchObject({ upgrade: "/pricing", error: expect.stringMatching(/resets once a day/) });
     pastUsage = [];
   });
 
@@ -203,7 +203,7 @@ describe("runAi (CO-1, SC-5, PV-2)", () => {
     rpc.mockResolvedValueOnce({ data: "day", error: null });
     const day = (await runAi(req)) as Response;
     expect(day.status).toBe(429);
-    expect((await day.json()).error).toMatch(/resets at midnight India time/);
+    expect((await day.json()).error).toMatch(/resets once a day, at 18:30 UTC/);
     rpc.mockResolvedValueOnce({ data: "month", error: null });
     const month = (await runAi(req)) as Response;
     expect(month.status).toBe(429);

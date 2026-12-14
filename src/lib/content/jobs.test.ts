@@ -24,9 +24,29 @@ describe("AI jobs and salaries (JB-1, JB-2)", () => {
     for (const m of jobs.market.stats) expect(m.url.startsWith("https://"), m.label).toBe(true);
   });
 
-  it("links to live openings on Naukri and LinkedIn, searched across India", () => {
-    const l = jobLinks("AI Product Manager");
-    expect(l.naukri).toBe("https://www.naukri.com/ai-product-manager-jobs");
-    expect(l.linkedin).toBe("https://www.linkedin.com/jobs/search/?keywords=AI%20Product%20Manager&location=India");
+  it("links to live openings on the job sites each region uses (JB-2, GL-1)", () => {
+    expect(jobLinks("AI Product Manager", "in")).toEqual([
+      { name: "Naukri", href: "https://www.naukri.com/ai-product-manager-jobs" },
+      { name: "LinkedIn", href: "https://www.linkedin.com/jobs/search/?keywords=AI%20Product%20Manager&location=India" },
+    ]);
+    expect(jobLinks("AI Engineer", "us")).toEqual([
+      { name: "Indeed", href: "https://www.indeed.com/jobs?q=AI%20Engineer" },
+      { name: "LinkedIn", href: "https://www.linkedin.com/jobs/search/?keywords=AI%20Engineer&location=United%20States" },
+    ]);
+    expect(jobLinks("AI Engineer", "uk")[0].href).toBe("https://uk.indeed.com/jobs?q=AI%20Engineer");
+  });
+
+  it("has US and UK bands that rise with experience, dated and sourced (GL-1)", () => {
+    expect(jobs.global.checked <= todayInIST()).toBe(true);
+    for (const r of jobs.roles) {
+      for (const bands of [r.us, r.uk]) {
+        if (!bands) continue;
+        expect(bands.map((b) => b.years), r.path).toEqual(r.bands.map((b) => b.years));
+        for (let i = 1; i < bands.length; i++) expect(bands[i].min, r.path).toBeGreaterThanOrEqual(bands[i - 1].min);
+        expect(bands.at(-1)!.max, r.path).toBeLessThan(400); // thousand a year: a sanity bound against typos
+      }
+    }
+    expect(jobs.roles.filter((r) => r.us).length).toBeGreaterThanOrEqual(8);
+    expect(jobs.roles.every((r) => r.uk)).toBe(true);
   });
 });

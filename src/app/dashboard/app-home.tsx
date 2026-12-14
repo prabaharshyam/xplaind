@@ -12,22 +12,23 @@ import { drillStreak } from "@/lib/interview/drill";
 import { TILE, type Tone } from "@/lib/tones";
 
 const noSubscription = () => () => {};
-const hourInIndia = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+// GL-1: the learner's own clock, wherever they are.
+const localHour = () => new Date().getHours();
 
-/** The greeting by India time; "Welcome back" while the page is prepared ahead of time. */
+/** The greeting by the learner's local time; "Welcome back" while the page is prepared ahead of time. */
 function useGreeting(): { greeting: string; nudge: string | null } {
-  const h = useSyncExternalStore(noSubscription, hourInIndia, () => -1);
+  const h = useSyncExternalStore(noSubscription, localHour, () => -1);
   const greeting = h < 0 ? "Welcome back" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   return { greeting, nudge: nudgeFor(h) };
 }
 
-/** FUN-4: one line under the greeting by India time. Worked out on the device; nothing is sent. */
+/** FUN-4: one line under the greeting by local time. Worked out on the device; nothing is sent. */
 function nudgeFor(h: number): string | null {
   if (h < 0) return null;
   if (h < 5 || h >= 22) return "Late one. A short lesson, then sleep: memory sets overnight.";
   if (h < 12) return "Fresh brain. Spend it on the hard lesson first.";
   if (h < 17) return "Post-lunch slump? Ten minutes of flashcards beats scrolling.";
-  return "Evening batch. Chai first, then attention heads.";
+  return "Evening session. Tea first, then attention heads.";
 }
 
 type Action = { href: string; label: string; note: string; icon: IconName; tone: Tone };

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { Icon } from "@/components/art/icons";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
@@ -696,7 +697,7 @@ function Reminder({ setup }: { setup: PrepSetup }) {
       </h2>
       {account === "out" ? (
         <p className="mt-2 leading-7">
-          With an account, get one short email at 7:30 am India time with that day&apos;s questions, until your interview.{" "}
+          With an account, get one short email at <LocalTime utc="02:00" /> your time with that day&apos;s questions, until your interview.{" "}
           <Link href="/signin?next=/interview/prep" className={textLink}>
             Sign in or make an account
           </Link>
@@ -707,7 +708,7 @@ function Reminder({ setup }: { setup: PrepSetup }) {
       ) : active ? (
         <>
           <p className="mt-2 leading-7" role="status">
-            On. You get one email at 7:30 am India time with that day&apos;s questions, until your interview.
+            On. You get one email at <LocalTime utc="02:00" /> your time with that day&apos;s questions, until your interview.
           </p>
           <button type="button" className={`${secondaryButton} mt-3`} onClick={() => call("DELETE")} aria-disabled={busy}>
             Stop the emails
@@ -715,7 +716,7 @@ function Reminder({ setup }: { setup: PrepSetup }) {
         </>
       ) : (
         <>
-          <p className="mt-2 leading-7">One short email at 7:30 am India time with that day&apos;s questions. It stops after your interview.</p>
+          <p className="mt-2 leading-7">One short email at <LocalTime utc="02:00" /> your time with that day&apos;s questions. It stops after your interview.</p>
           <label htmlFor={boxId} className="mt-3 flex items-start gap-3 leading-7">
             <input id={boxId} type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1.5 size-5 shrink-0 accent-brand-700" />
             <span>{PREP_REMIND_CONSENT}</span>

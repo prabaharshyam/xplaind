@@ -237,7 +237,7 @@ function choreograph({ gsap }: Engine): () => void {
         el.textContent = `0${suffix}`;
       },
       onUpdate: () => {
-        el.textContent = `${Math.round(value.n).toLocaleString("en-IN")}${suffix}`;
+        el.textContent = `${Math.round(value.n).toLocaleString("en-US")}${suffix}`;
       },
       onComplete: () => {
         el.textContent = text;

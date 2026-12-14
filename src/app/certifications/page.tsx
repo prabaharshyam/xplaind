@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 /** US dollars, labelled so nobody reads them as rupees. */
-const usd = (n: number) => `US$${n.toLocaleString("en-IN")}`;
+const usd = (n: number) => `US$${n.toLocaleString("en-US")}`;
 
 /** Paid exams with free prep (RM-6: a fee always shows its check date), then free certificates of completion. */
 export default function CertificationsPage() {

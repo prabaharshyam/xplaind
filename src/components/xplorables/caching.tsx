@@ -23,7 +23,7 @@ export function cacheStats(requests: number, repeatShare: number, fresh: number,
 }
 
 const STEPS = [100, 300, 1000, 3000, 10000, 30000, 100000];
-const fmtN = (n: number) => n.toLocaleString("en-IN");
+const fmtN = (n: number) => n.toLocaleString("en-US");
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export default function Caching() {

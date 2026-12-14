@@ -82,7 +82,7 @@ export function ResumeStudio({ enabled, roles }: { enabled: boolean; roles: stri
             {reading && <p className="mt-2 text-sm">Reading your file…</p>}
             {fileName && !reading && (
               <p className="mt-2 flex items-center gap-2 text-sm font-medium text-emerald-800 dark:text-emerald-300">
-                <Icon name="tick" size={16} /> Read {fileName}: {text.length.toLocaleString("en-IN")} characters
+                <Icon name="tick" size={16} /> Read {fileName}: {text.length.toLocaleString("en-US")} characters
               </p>
             )}
           </div>

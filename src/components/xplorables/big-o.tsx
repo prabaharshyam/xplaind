@@ -27,7 +27,7 @@ export function duration(steps: number) {
 }
 
 const TOP = 12; // log10 of 10¹², the most steps the bars show
-const fmt = (v: number) => Math.round(v).toLocaleString("en-IN");
+const fmt = (v: number) => Math.round(v).toLocaleString("en-US");
 
 export default function BigO() {
   const [e, setE] = useState(1.3);

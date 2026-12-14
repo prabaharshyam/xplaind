@@ -117,4 +117,5 @@ export function Bar({ label, share, value, highlight = false }: { label: string;
   );
 }
 
-export const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+/** GL-1: whole US dollars, "$1,234". */
+export const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;

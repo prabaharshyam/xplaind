@@ -13,7 +13,7 @@ export const HOT = "border-brass-500 bg-brass-100 text-zinc-950 dark:border-bras
 const BOX = "border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
 const EASE = "transition-[opacity,transform,background-color,border-color,color] duration-500 ease-out motion-reduce:transition-none";
 const shown = (on: boolean) => (on ? "opacity-100 translate-y-0" : "opacity-0 translate-y-1");
-const fmt = (v: number | string) => (typeof v === "number" ? v.toLocaleString("en-IN", { maximumFractionDigits: 3 }) : v);
+const fmt = (v: number | string) => (typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: 3 }) : v);
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 const onMotionChange = (cb: () => void) => {
@@ -47,7 +47,7 @@ function CountUp({ value, digits }: { value: number; digits: number }) {
       from.current = value;
     };
   }, [value, reduced]);
-  return <>{(reduced ? value : v).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits })}</>;
+  return <>{(reduced ? value : v).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}</>;
 }
 
 export function Tokens({ p, s }: P<"tokens">) {

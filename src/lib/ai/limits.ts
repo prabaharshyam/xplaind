@@ -96,13 +96,13 @@ export function positiveNumber(value: string | undefined, fallback: number): num
 }
 
 export const LIMIT_MESSAGE = {
-  day: "That was today's last turn for this tool. It resets at midnight India time (18:30 UTC).",
+  day: "That was today's last turn for this tool. It resets once a day, at 18:30 UTC.",
   /** PAY-7: a free account has used its one-time trial of this feature. */
   trial: "That was your last free try of this tool. Pro includes it every day.",
   /** PS-5: the resume review says what a pass is for. */
   trialResume: "You have used your free checks. A pass checks every version of your resume against every job post you apply to.",
   /** PAY-4: the same, when a Pro pass would give more today. */
-  dayUpgrade: "That was today's last turn for this tool. It resets at midnight India time (18:30 UTC), or Pro gives you more today.",
+  dayUpgrade: "That was today's last turn for this tool. It resets once a day, at 18:30 UTC, or Pro gives you more today.",
   month: "This month's AI allowance is used up. It resets on the 1st. Everything else on Xplaind still works.",
   /** PAY-13: a Pro learner has used their pass's fair-use AI allowance for the last 30 days. */
   allowance: "You have used your pass's AI allowance for the last 30 days. It frees up day by day. Lessons, roadmaps and practice still work as usual.",

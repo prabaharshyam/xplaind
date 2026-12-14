@@ -21,7 +21,7 @@ const LENGTHS = [
   { value: "1000", label: "Long (1,000)" },
 ] as const;
 const SIZES = Array.from({ length: MAX }, (_, i) => i + 1);
-const fmt = (n: number, d = 0) => n.toLocaleString("en-IN", { maximumFractionDigits: d });
+const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { maximumFractionDigits: d });
 
 function MiniChart({ title, values, current, unit }: { title: string; values: number[]; current: number; unit: string }) {
   const W = 300, H = 120, P = 8;

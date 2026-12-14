@@ -42,13 +42,27 @@ test("a Python lesson has a Write the code task checked in the browser (PG-7)", 
 
 test("jobs and salaries show every role with dated pay, skills and live job links (JB-1 to JB-3)", async ({ page }) => {
   await page.goto("/jobs");
-  await expect(page.getByRole("heading", { level: 1, name: "AI jobs and salaries in India" })).toBeVisible();
-  await expect(page.getByText(/Salaries checked on \d{1,2} \w{3} 20\d\d/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "AI jobs and salaries" })).toBeVisible();
   const card = page.locator("#ai-engineer");
   await expect(card.getByRole("heading", { name: "AI Engineer" })).toBeVisible();
+  // GL-1: the region switch shows one country's pay, dated, and that country's job sites.
+  const regions = page.getByRole("group", { name: "Salaries and jobs in" });
+  await regions.getByRole("button", { name: "United States" }).click();
+  await expect(card.getByText(/^\$\d+k–\d+k$/).first()).toBeVisible();
+  await expect(card.locator(".rg-us").getByText(/Base salary, checked on \d{1,2} \w{3} 20\d\d/)).toBeVisible();
+  await expect(card.getByRole("link", { name: /Live jobs on Indeed/ })).toHaveAttribute("href", "https://www.indeed.com/jobs?q=AI%20Engineer");
+  await regions.getByRole("button", { name: "United Kingdom" }).click();
+  await expect(regions.getByRole("button", { name: "United Kingdom" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByText(/^£\d+k–\d+k$/).first()).toBeVisible();
+  await regions.getByRole("button", { name: "India" }).click();
   await expect(card.getByText(/₹\d+–\d+ LPA/).first()).toBeVisible();
   await expect(card.getByRole("link", { name: /Live jobs on Naukri/ })).toHaveAttribute("href", "https://www.naukri.com/ai-engineer-jobs");
   await expect(card.getByRole("link", { name: /Live jobs on LinkedIn/ })).toHaveAttribute("href", /linkedin\.com\/jobs\/search\/\?keywords=AI%20Engineer&location=India/);
+  // A role with no checkable US data says so instead of guessing.
+  await regions.getByRole("button", { name: "United States" }).click();
+  await page.getByRole("combobox", { name: "Role" }).selectOption("forward-deployed-engineer");
+  await expect(page.locator("#forward-deployed-engineer").getByText(/Not enough public salary data for this role in United States/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Role" }).selectOption("ai-engineer");
   expect(await page.locator("main li[id]").count()).toBe(10);
   // JB-5: one role at a time; the Role list on a phone switches it and updates the address.
   await expect(page.locator("main li[id]:visible")).toHaveCount(1);
