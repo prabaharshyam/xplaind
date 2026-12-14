@@ -113,7 +113,7 @@ export default function AgentLoop() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Readout label="Model calls" value={`${last?.calls ?? 0} of ${max}`} tone={last && last.calls >= max ? "warn" : "plain"} />
-            <Readout label="Tokens used" value={(last?.tokens ?? 0).toLocaleString("en-IN")} />
+            <Readout label="Tokens used" value={(last?.tokens ?? 0).toLocaleString("en-US")} />
           </div>
         </>
       }
@@ -131,7 +131,7 @@ export default function AgentLoop() {
             <li key={i} className={`rounded-2xl border p-3 text-sm ${p.kind === "stop" ? "border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950" : "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950"}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLE[p.kind].cls}`}>{STYLE[p.kind].label}</span>
-                {(p.kind === "plan" || p.kind === "decide") && <span className="text-xs text-zinc-600 tabular-nums dark:text-zinc-400">model call {p.calls}, {callTokens(p.calls).toLocaleString("en-IN")} tokens</span>}
+                {(p.kind === "plan" || p.kind === "decide") && <span className="text-xs text-zinc-600 tabular-nums dark:text-zinc-400">model call {p.calls}, {callTokens(p.calls).toLocaleString("en-US")} tokens</span>}
               </div>
               <p className={`mt-1.5 leading-6 ${p.kind === "act" || p.kind === "observe" ? "font-mono text-xs break-words" : ""}`}>{p.text}</p>
             </li>

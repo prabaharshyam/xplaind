@@ -41,15 +41,15 @@ export default function Fairness() {
     <Lab
       controls={
         <>
-          <Slider label="City approval rate" value={city} min={0} max={100} onChange={setCity} format={pct} hint={`${CITY.toLocaleString("en-IN")} applicants`} />
-          <Slider label="Rural approval rate" value={rural} min={0} max={100} onChange={setRural} format={pct} hint={`${RURAL.toLocaleString("en-IN")} applicants, similar income and repayment records`} />
+          <Slider label="City approval rate" value={city} min={0} max={100} onChange={setCity} format={pct} hint={`${CITY.toLocaleString("en-US")} applicants`} />
+          <Slider label="Rural approval rate" value={rural} min={0} max={100} onChange={setRural} format={pct} hint={`${RURAL.toLocaleString("en-US")} applicants, similar income and repayment records`} />
           <Slider label="Overall accuracy" value={accuracy} min={50} max={99} onChange={setAccuracy} format={pct} hint="Move it: the ratio does not change." />
         </>
       }
     >
       <div className="grid gap-2 sm:grid-cols-3">
-        <Readout label="City approvals" value={Math.round((CITY * city) / 100).toLocaleString("en-IN")} note={`of ${CITY.toLocaleString("en-IN")}`} />
-        <Readout label="Rural approvals" value={Math.round((RURAL * rural) / 100).toLocaleString("en-IN")} note={`of ${RURAL.toLocaleString("en-IN")}`} />
+        <Readout label="City approvals" value={Math.round((CITY * city) / 100).toLocaleString("en-US")} note={`of ${CITY.toLocaleString("en-US")}`} />
+        <Readout label="Rural approvals" value={Math.round((RURAL * rural) / 100).toLocaleString("en-US")} note={`of ${RURAL.toLocaleString("en-US")}`} />
         <Readout label="Selection-rate ratio" value={ratio.toFixed(2)} note={warn ? "below 0.8: look closer" : "0.8 or above: no flag"} tone={warn ? "warn" : "good"} />
       </div>
       <div className="mt-5 grid grid-cols-2 gap-4">

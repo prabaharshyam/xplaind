@@ -27,7 +27,7 @@ export function ttsSettings(env: Record<string, string | undefined> = process.en
 export function speakable(text: string): string {
   return text
     .replace(/[`*_#>|[\]{}]/g, " ")
-    .replace(/\b(\d{5,})\b/g, (n) => Number(n).toLocaleString("en-IN"))
+    .replace(/\b(\d{5,})\b/g, (n) => Number(n).toLocaleString("en-US"))
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_TTS_CHARS);

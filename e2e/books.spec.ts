@@ -10,7 +10,7 @@ test("the books page lists books by topic, labels every affiliate link and fits 
   await page.goto("/books");
   await expect(page.getByRole("heading", { level: 1, name: "Books worth reading" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "System design" })).toBeVisible();
-  const buy = page.getByRole("link", { name: /^See it on Amazon India/ });
+  const buy = page.getByRole("link", { name: /^See it on Amazon/ });
   const labels = page.getByText("Affiliate link: we may earn a commission", { exact: false });
   expect(await buy.count()).toBeGreaterThan(20);
   expect(await labels.count()).toBe(await buy.count());
@@ -20,10 +20,14 @@ test("the books page lists books by topic, labels every affiliate link and fits 
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("a book link redirects to Amazon India, and an unknown book is a 404", async ({ request }) => {
-  const res = await request.get("/go/book/designing-data-intensive-applications", { maxRedirects: 0 });
-  expect(res.status()).toBe(302);
-  expect(res.headers().location).toMatch(/^https:\/\/www\.amazon\.in\/s\?k=Designing/);
+test("a book link goes to the reader's own Amazon store, and an unknown book is a 404 (BK-2, GL-1)", async ({ request }) => {
+  const go = (country?: string) =>
+    request.get("/go/book/designing-data-intensive-applications", { maxRedirects: 0, headers: country ? { "x-vercel-ip-country": country } : {} });
+  const india = await go("IN");
+  expect(india.status()).toBe(302);
+  expect(india.headers().location).toMatch(/^https:\/\/www\.amazon\.in\/s\?k=Designing/);
+  expect((await go("GB")).headers().location).toMatch(/^https:\/\/www\.amazon\.co\.uk\/s\?k=Designing/);
+  expect((await go()).headers().location).toMatch(/^https:\/\/www\.amazon\.com\/s\?k=Designing/);
   expect((await request.get("/go/book/nope", { maxRedirects: 0 })).status()).toBe(404);
 });
 
@@ -31,7 +35,7 @@ test("lesson and topic pages show labelled books for their topic (BK-4)", async 
   await page.goto("/stop/big-o-complexity");
   const books = page.locator("#books");
   await expect(books.getByRole("heading", { name: "Books on this topic" })).toBeVisible();
-  await expect(books.getByRole("link", { name: /^See it on Amazon India/ }).first()).toBeVisible();
+  await expect(books.getByRole("link", { name: /^See it on Amazon/ }).first()).toBeVisible();
   await expect(books.getByText(/Affiliate link: we may earn a commission/).first()).toBeVisible();
 
   await page.goto("/topics/system-design");

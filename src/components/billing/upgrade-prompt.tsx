@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { useCurrency } from "@/components/billing/currency";
+import { LocalTime } from "@/components/local-time";
 import { PLANS, money, priceMinor } from "@/lib/billing/plans";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import { UPGRADE_EVENT } from "@/components/ai/ai-client";
@@ -51,6 +52,10 @@ export function UpgradePrompt() {
           Today&apos;s AI turns are used
         </h2>
         <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">{state?.message}</p>
+        {/* GL-1: the daily reset (midnight India time) in the learner's own time. */}
+        <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">
+          Daily turns come back at <LocalTime utc="18:30" /> your time.
+        </p>
         <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">
           Lessons, roadmaps, videos, practice cards and the code playground stay free with your account, with no limit.
         </p>

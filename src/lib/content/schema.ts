@@ -718,11 +718,20 @@ export const JobsFile = z
           /** The words to search for on job sites. */
           search: Text,
           bands: z.array(SalaryBand).min(2),
+          /** GL-1: base salary in the United States (thousand US$) and United Kingdom (thousand GBP) a year; left out when no source supports a band. */
+          us: z.array(SalaryBand).min(2).optional(),
+          uk: z.array(SalaryBand).min(2).optional(),
           skills: z.array(Text).min(4).max(10),
         }),
       )
       .min(1),
-    /** JB-4: India's AI job market in a few dated, sourced figures. */
+    /** GL-1: when the US and UK bands were checked, and their sources. */
+    global: z.strictObject({
+      checked: z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), IsoDate),
+      us: z.strictObject({ sources: z.array(z.strictObject({ name: Text, url: HttpsUrl })).min(1) }),
+      uk: z.strictObject({ sources: z.array(z.strictObject({ name: Text, url: HttpsUrl })).min(1) }),
+    }),
+    /** JB-4: the AI job market in a few dated, sourced figures. */
     market: z.strictObject({
       checked: z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), IsoDate),
       stats: z.array(z.strictObject({ value: Text.max(12), label: Text.max(80), source: Text, url: HttpsUrl })).min(2).max(4),

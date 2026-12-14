@@ -92,7 +92,7 @@ async function Board() {
           Growth and engagement
         </h2>
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Learners (accounts)" value={m.learners.toLocaleString("en-IN")} note={`${m.signups_7d} new this week, ${m.signups_30d} in 30 days`} />
+          <Stat label="Learners (accounts)" value={m.learners.toLocaleString("en-US")} note={`${m.signups_7d} new this week, ${m.signups_30d} in 30 days`} />
           <Stat label="Active today" value={String(m.dau)} note={`Stickiness (today vs 30 days): ${stickiness(m)}`} />
           <Stat label="Active this week" value={String(m.wau)} />
           <Stat label="Active in 30 days" value={String(m.mau)} />

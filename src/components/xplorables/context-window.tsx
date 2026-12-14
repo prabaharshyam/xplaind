@@ -26,7 +26,7 @@ export function fitWindow(budget: number, system: number, docs: number, reply: n
   return { kept, used, replyRoom: Math.max(0, budget - used), dropped: kept.filter((k) => !k).length, tooBig: fixed > budget };
 }
 
-const k = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString("en-IN", { maximumFractionDigits: 1 })}K` : String(n));
+const k = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}K` : String(n));
 
 const COLOURS = {
   system: "bg-brand-900 dark:bg-brand-200",

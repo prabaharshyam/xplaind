@@ -42,7 +42,7 @@ export function BookCard({ book, compact = false }: { book: Book; compact?: bool
             rel="sponsored noopener"
             className="inline-flex min-h-11 items-center rounded-full bg-amber-500 px-4 text-sm font-semibold text-zinc-950 hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
           >
-            See it on Amazon India<span className="sr-only">: {book.title} (affiliate link, opens in a new tab)</span>
+            See it on Amazon<span className="sr-only">: {book.title} (your country&apos;s Amazon store; may be an affiliate link; opens in a new tab)</span>
           </a>
           {book.hosted_pdf_url && (
             <a href={book.hosted_pdf_url} target="_blank" rel="noopener" className={`text-sm ${textLink}`}>
