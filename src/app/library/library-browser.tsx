@@ -9,11 +9,11 @@ import type { LibraryItem, LibraryKind } from "@/lib/content/library";
 import type { ThemeId } from "@/lib/themes";
 import { levelText } from "@/lib/levels";
 
-const KINDS: { id: LibraryKind | "all"; label: string }[] = [
-  { id: "all", label: "Everything" },
-  { id: "lesson", label: "Lessons" },
+/** LY-4: the Library lists videos and glossary terms; lessons have their own view, "All lessons". */
+const KINDS: { id: "video" | "skill" | "all"; label: string }[] = [
+  { id: "all", label: "Videos and glossary" },
   { id: "video", label: "Video lessons" },
-  { id: "skill", label: "Skills" },
+  { id: "skill", label: "Glossary terms" },
 ];
 const LEVELS = ["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3"] as const;
 const PAGE = 30;
@@ -29,9 +29,9 @@ const KIND_TEXT: Record<LibraryKind, string> = {
   skill: "font-medium text-zinc-800 dark:text-zinc-200",
 };
 const field = "min-h-11 w-full min-w-0 rounded-2xl border border-zinc-300 bg-white px-3 text-base sm:text-sm dark:border-zinc-700 dark:bg-zinc-950";
-const KIND_LABEL: Record<LibraryKind, string> = { lesson: "Lesson", video: "Video lesson", skill: "Skill" };
+const KIND_LABEL: Record<LibraryKind, string> = { lesson: "Lesson", video: "Video lesson", skill: "Glossary term" };
 
-/** RM-10: filter lessons, video lessons and skills by tag. Filters live in the address, so a tag link opens the right view. */
+/** RM-10: filter video lessons and glossary terms (or, in the All lessons view, lessons) by tag. Filters live in the address, so a tag link opens the right view. */
 export function LibraryBrowser({
   items,
   topics,
@@ -47,8 +47,11 @@ export function LibraryBrowser({
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const byTopic = params.get("view") === "topics";
-  const kind = (params.get("kind") as LibraryKind | null) ?? "all";
+  const view = params.get("view");
+  const byTopic = view === "topics";
+  // The old ?kind=lesson address opens the All lessons view.
+  const lessons = view === "lessons" || params.get("kind") === "lesson";
+  const kind = lessons ? "lesson" : ((params.get("kind") as LibraryKind | null) ?? "all");
   const topic = params.get("topic") as ThemeId | null;
   const level = params.get("level");
   const channel = params.get("channel");
@@ -61,6 +64,7 @@ export function LibraryBrowser({
     if (value === null || value === "" || value === "all") next.delete(key);
     else next.set(key, value);
     if (key === "kind" && value !== "video") next.delete("channel");
+    if (key === "view") next.delete("kind");
     setShown(PAGE);
     router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
   };
@@ -68,7 +72,7 @@ export function LibraryBrowser({
   const results = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return items.filter((i) => {
-      if (kind !== "all" && i.kind !== kind) return false;
+      if (kind === "all" ? i.kind === "lesson" : i.kind !== kind) return false;
       if (topic && !i.topics.includes(topic)) return false;
       if (level && i.level !== level) return false;
       if (channel && i.channel !== channel) return false;
@@ -80,18 +84,22 @@ export function LibraryBrowser({
     });
   }, [items, kind, topic, level, channel, q]);
 
-  const count = (k: LibraryKind | "all") => (k === "all" ? items.length : items.filter((i) => i.kind === k).length);
+  const count = (k: LibraryKind | "all") => items.filter((i) => (k === "all" ? i.kind !== "lesson" : i.kind === k)).length;
+  const views = [
+    { id: null, label: "Videos and glossary", on: !byTopic && !lessons },
+    { id: "lessons", label: `All lessons (${count("lesson")})`, on: lessons },
+    { id: "topics", label: "Lessons by topic", on: byTopic },
+  ];
 
   return (
     <div className="flex flex-col gap-5">
       {/* LY-2: Library and Topics are one page with two views. */}
-      <div role="group" aria-label="View" className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={!byTopic} className={chip(!byTopic)} onClick={() => set("view", null)}>
-          All lessons, videos and skills
-        </button>
-        <button type="button" aria-pressed={byTopic} className={chip(byTopic)} onClick={() => set("view", "topics")}>
-          By topic
-        </button>
+      <div role="group" aria-label="View" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        {views.map((v) => (
+          <button key={v.label} type="button" aria-pressed={v.on} className={`${chip(v.on)} shrink-0 whitespace-nowrap`} onClick={() => set("view", v.id)}>
+            {v.label}
+          </button>
+        ))}
       </div>
 
       {byTopic ? (
@@ -100,18 +108,18 @@ export function LibraryBrowser({
         <>
       {/* LY-3 (2026-11-27, owner: "fix/do the 4-12", item 6): one toolbar of lists instead of walls of buttons, and
           compact rows instead of cards, so the results start on the first screen and the page is not 17 screens long. */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+      <div className={`grid grid-cols-2 gap-2 ${lessons ? "md:grid-cols-[minmax(0,1.6fr)_repeat(2,minmax(0,1fr))]" : "md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]"}`}>
         <label className="col-span-2 md:col-span-1">
           <span className="sr-only">Search</span>
           <input
             type="search"
             value={q}
             onChange={(e) => set("q", e.target.value)}
-            placeholder="Search: RAG, Python, agents…"
+            placeholder={lessons ? "Search lessons: RAG, Python, agents…" : "Search videos and terms: RAG, agents…"}
             className={field}
           />
         </label>
-        <label className="col-span-2 md:col-span-1">
+        {!lessons && <label className="col-span-2 md:col-span-1">
           <span className="sr-only">Show</span>
           <select aria-label="Show" value={kind} onChange={(e) => set("kind", e.target.value)} className={field}>
             {KINDS.map((k) => (
@@ -120,7 +128,7 @@ export function LibraryBrowser({
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <label>
           <span className="sr-only">Topic</span>
           <select aria-label="Topic" value={topic ?? ""} onChange={(e) => set("topic", e.target.value || null)} className={field}>
@@ -161,7 +169,7 @@ export function LibraryBrowser({
           {results.length} {results.length === 1 ? "result" : "results"}
         </p>
         {active > 0 && (
-          <button type="button" onClick={() => router.replace(`${pathname}${kind !== "all" ? `?kind=${kind}` : ""}`, { scroll: false })} className="min-h-11 px-2 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+          <button type="button" onClick={() => router.replace(`${pathname}${lessons ? "?view=lessons" : kind !== "all" ? `?kind=${kind}` : ""}`, { scroll: false })} className="min-h-11 px-2 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
             Clear filters
           </button>
         )}

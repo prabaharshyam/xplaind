@@ -7,12 +7,12 @@ import { expect, test } from "@playwright/test";
 const titles = (page: import("@playwright/test").Page) => page.locator('main ul[aria-label="Results"] > li > div > a').allInnerTexts();
 
 test("LY-1: the Library starts at What automation is and ends the Beginner 1 list with the good-to-know lessons", async ({ page }) => {
-  await page.goto("/library?kind=lesson");
+  await page.goto("/library?view=lessons");
   await expect(page.locator("main").getByRole("status")).toContainText("results");
   const first = await titles(page);
   expect(first[0]).toBe("What automation is");
 
-  await page.goto("/library?kind=lesson&level=B1");
+  await page.goto("/library?view=lessons&level=B1");
   await expect(page.locator("main").getByRole("status")).toContainText("results");
   const b1 = await titles(page);
   expect(b1.slice(0, 2)).toEqual(["What automation is", "Mapping a process"]);
@@ -25,12 +25,12 @@ test("LY-1: the Library starts at What automation is and ends the Beginner 1 lis
 test("LY-2: Library and Topics are one page, and /topics lands on its By topic view", async ({ page }) => {
   await page.goto("/topics");
   await expect(page).toHaveURL(/\/library\?view=topics$/);
-  await expect(page.getByRole("button", { name: "By topic" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Lessons by topic" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: /^Agents/ }).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "All lessons, videos and skills" }).click();
+  await page.getByRole("button", { name: "Videos and glossary" }).click();
   await expect(page.getByRole("searchbox", { name: "Search" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "All lessons, videos and skills" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Videos and glossary" })).toHaveAttribute("aria-pressed", "true");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflow).toBe(false);
 });
@@ -103,4 +103,23 @@ test("NV-8: the menu calls the pricing page Pricing, with no always-on dot", asy
   await expect(bar.getByRole("link", { name: "Pro", exact: true })).toHaveCount(0);
   // Not the current page, so no dot at all. (MO-9: the hover letter roll is aria-hidden too, so it is left out.)
   await expect(link.locator("span[aria-hidden='true']:not(.xp-roll)")).toHaveCount(0);
+});
+
+test("LY-4: the Library lists videos and glossary terms, links its shelves (not Xplorables), and keeps every lesson one button away", async ({ page }) => {
+  await page.goto("/library");
+  const shelves = page.getByRole("navigation", { name: "Library shelves" });
+  for (const [name, href] of [["Videos", "/videos"], ["Glossary", "/glossary"], ["Papers and free books", "/papers"]]) {
+    await expect(shelves.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
+  }
+  await expect(shelves.getByRole("link", { name: /Xplorables/ })).toHaveCount(0); // it has its own menu entry
+  await expect(page.locator("main").getByRole("status")).toContainText("results");
+  const kinds = await page.locator('main ul[aria-label="Results"] > li > div > span').allInnerTexts();
+  expect(kinds.some((k) => k.startsWith("Lesson"))).toBe(false);
+
+  await page.getByRole("button", { name: /^All lessons \(\d+\)$/ }).click();
+  await expect(page).toHaveURL(/view=lessons/);
+  await expect(page.locator('main ul[aria-label="Results"] > li > div > span').first()).toHaveText(/^Lesson/);
+  // The old address still opens the lessons.
+  await page.goto("/library?kind=lesson");
+  await expect(page.getByRole("button", { name: /^All lessons/ })).toHaveAttribute("aria-pressed", "true");
 });

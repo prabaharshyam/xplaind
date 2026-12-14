@@ -40,6 +40,11 @@ describe("menu structure (LY-2, IP-4, NV-8)", () => {
     expect(items("learn")).toContain("/library");
   });
 
+  it("puts Xplorables back in Learn, and leaves Library to videos, glossary and books (LY-4)", () => {
+    expect(items("learn")).toContain("/xplorables");
+    expect(activeGroup("/xplorables/neuron")).toBe("learn");
+  });
+
   it("has the Interview prep entries: mock interview, resume review, prep plan and questions (IP-6, PS-1)", () => {
     expect(items("interview")).toEqual(["/interview/simulator", "/ai/resume", "/interview/prep", "/interview"]);
     expect(NAV_GROUPS.find((g) => g.id === "interview")!.label).toBe("Interview prep");

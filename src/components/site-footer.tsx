@@ -16,7 +16,7 @@ const COLUMNS: Col[] = [
     links: [
       ...g.items.map((i) => ({ href: i.href, label: i.label })),
       ...(g.id === "interview" ? [{ href: "/practice", label: "Practice cards" }, { href: "/interview/drill", label: "Daily drill" }, { href: "/interview/reports", label: "My interviews" }] : []),
-      ...(g.id === "learn" ? [{ href: "/videos", label: "Videos" }, { href: "/glossary", label: "Glossary" }, { href: "/papers", label: "Papers and free books" }, { href: "/xplorables", label: "Xplorables" }] : []),
+      ...(g.id === "learn" ? [{ href: "/videos", label: "Videos" }, { href: "/glossary", label: "Glossary" }, { href: "/papers", label: "Papers and free books" }] : []),
     ],
   })),
   {

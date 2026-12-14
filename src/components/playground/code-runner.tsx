@@ -173,10 +173,11 @@ export function CodeRunner({
         )}
       </div>
       <div id={`${id}-out`} className="border-t border-white/10 bg-black/60 px-4 py-3">
-        <p className="text-xs font-medium text-zinc-400">Output</p>
-        <pre role="log" aria-live="polite" className="mt-1 max-h-80 overflow-auto font-mono text-sm leading-6 whitespace-pre-wrap">
+        <p className="text-xs font-medium text-zinc-300">Output</p>
+        {/* The lesson body styles every <pre> as a light grey box; the output keeps its dark panel so its light text stays readable. */}
+        <pre role="log" aria-live="polite" className="mt-1! max-h-80 overflow-auto rounded-none! bg-transparent! p-0! font-mono text-sm leading-6 whitespace-pre-wrap text-zinc-100">
           {lines.map((l, i) => (
-            <span key={i} className={l.kind === "err" ? "text-rose-300" : "text-emerald-200"}>
+            <span key={i} className={l.kind === "err" ? "text-rose-300" : "text-emerald-100"}>
               {l.text}
               {"\n"}
             </span>
@@ -191,7 +192,7 @@ export function CodeRunner({
             </p>
           )}
         </div>
-        {took !== null && !running && <p className="mt-1 text-xs text-zinc-400">Finished in {(took / 1000).toFixed(2)} s</p>}
+        {took !== null && !running && <p className="mt-1 text-xs text-zinc-300">Finished in {(took / 1000).toFixed(2)} s</p>}
         {error && aiOn && (
           <div className="mt-3">
             {!explain.text && (

@@ -20,7 +20,8 @@ export function SiteHeader() {
   return (
     <header className="site-header pointer-events-none sticky top-0 z-50 px-2 pt-2 md:px-4 md:pt-3">
       <div className="xp-glass pointer-events-auto relative mx-auto flex h-14 max-w-page items-center justify-between gap-4 rounded-full pr-1.5 pl-4 md:pr-2 md:pl-5">
-        <Link href="/" className="site-logo shrink-0" aria-label="Xplaind home">
+        {/* The logo link is a flex box, not inline: an inline link sat the logo on the text baseline, a few pixels above the capsule's centre. */}
+        <Link href="/" className="site-logo flex shrink-0 items-center" aria-label="Xplaind home">
           <BrandLogo height={22} className="max-sm:[&_img]:h-[17px] max-sm:[&_img]:w-auto" />
         </Link>
         {/* NV-9 (2026-11-18, site review: the bar was cut off at 768 to 1100 px): the full menu only from

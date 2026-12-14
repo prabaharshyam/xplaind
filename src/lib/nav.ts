@@ -16,7 +16,8 @@ type Group = { id: string; label: string; items: Item[] };
 /** NV-1: the main menu, grouped by what the visitor wants to do. */
 /* NV-13 (2026-12-10, owner: too many options under Learn and Interview prep): Learn holds five entries and Interview prep four.
    Videos, Glossary, Papers and Xplorables sit as links on Library; the daily drill and saved reports are one tap from the mock
-   interview and Prep plan pages, and every dropped page stays in the footer. */
+   interview and Prep plan pages, and every dropped page stays in the footer.
+   LY-4 (2026-12-14, owner): Xplorables is back in Learn, and Library holds videos, glossary, papers and books, not lessons. */
 export const NAV_GROUPS: Group[] = [
   {
     id: "learn",
@@ -41,15 +42,22 @@ export const NAV_GROUPS: Group[] = [
       {
         href: "/library",
         label: "Library",
-        note: "Lessons, videos, glossary and books",
+        note: "Videos, glossary, papers and books",
         icon: "table",
         tone: "sky",
       },
-      // XP-1 (2026-12-09): interactive explainers.
+      // XP-1 (2026-12-09): interactive explainers. LY-4: their own menu entry again.
+      {
+        href: "/xplorables",
+        label: "Xplorables",
+        note: "AI ideas you can move and try",
+        icon: "bolt",
+        tone: "sky",
+      },
       {
         href: "/projects",
         label: "Projects",
-        note: "Guided builds and Xplorables",
+        note: "Guided builds you finish",
         icon: "rocket",
         tone: "amber",
       },
@@ -190,7 +198,7 @@ export function activeGroup(path: string): string | null {
     under(path, "/stop") ||
     under(path, "/start") ||
     under(path, "/resources") ||
-    ["/videos", "/glossary", "/papers", "/xplorables", "/topics"].some((h) =>
+    ["/videos", "/glossary", "/papers", "/topics"].some((h) =>
       under(path, h),
     )
   )
