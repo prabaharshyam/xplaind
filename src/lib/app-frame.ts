@@ -27,6 +27,9 @@ export const APP_PREFIXES = [
   "/settings",
   "/start",
   "/result",
+  // NAV-APP (2026-12-14, owner): every Learn menu entry opens in the app, these two included.
+  "/switch",
+  "/xplorables",
 ] as const;
 
 /** Pages under a product prefix that stay website pages (search landing pages). */
@@ -48,3 +51,6 @@ export const APP_HINT = "xplaind.app.v1";
 
 /** Runs in <head> before paint, like the theme script. Presentation only; AppFrameSync corrects it once the account is known. */
 export const APP_SCRIPT = `(function(){try{if(localStorage.getItem(${JSON.stringify(APP_HINT)})!=="1")return;var p=location.pathname,u=function(h){return p===h||p.indexOf(h+"/")===0};if(${JSON.stringify(WEBSITE_PREFIXES)}.some(u))return;if(${JSON.stringify(APP_PREFIXES)}.some(u))document.documentElement.dataset.frame="app"}catch(e){}})()`;
+
+/** FM-1: focus mode on lesson pages, set before paint from the choice stored on this device (focus-mode.tsx, key "xp-focus"). */
+export const FOCUS_SCRIPT = `(function(){try{if(location.pathname.indexOf("/stop/")===0&&localStorage.getItem("xp-focus")==="1")document.documentElement.dataset.focus="on"}catch(e){}})()`;
