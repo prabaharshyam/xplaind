@@ -122,7 +122,7 @@ test("topics can be marked Learning, Done or Skip on the map, and the counts, fi
   await expect(first.getByRole("alert")).toContainText("Paste a full web link");
   await first.getByLabel("Link to your project").fill("https://github.com/learner/doc-qa");
   await first.getByRole("button", { name: "Mark project done" }).click();
-  await expect(page.getByText("1 of 6 projects done.")).toBeVisible();
+  await expect(page.getByText("1 of 6 done.")).toBeVisible();
   await expect(first.getByRole("link", { name: "https://github.com/learner/doc-qa" })).toBeVisible();
   expect((await wcag(page)).violations).toEqual([]);
 });

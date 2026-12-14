@@ -115,7 +115,7 @@ test("CB-1, OS-1: the colleges page takes a batch enquiry and learner stories sh
 
   await page.goto("/stories");
   await expect(page.getByRole("heading", { level: 1, name: "What learners say" })).toBeVisible();
-  await expect(page.getByText(/No outcomes to show yet/)).toBeVisible();
+  await expect(page.getByText(/No outcomes yet/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "In their own words" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Share your story" })).toHaveAttribute("href", /^mailto:/);
   expect(await overflow(page)).toBe(false);

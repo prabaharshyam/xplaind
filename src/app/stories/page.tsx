@@ -23,7 +23,7 @@ export default function StoriesPage() {
   const share = `mailto:${BUSINESS.email}?subject=${encodeURIComponent("My Xplaind story")}`;
   return (
     <main>
-      <PageHero theme="career" shape="icon:star" icon="star" eyebrow="Learner stories" title="What learners say" lead="Real people, in their own words, shared with their permission. We never invent a story or an outcome." />
+      <PageHero theme="career" shape="icon:star" icon="star" eyebrow="Learner stories" title="What learners say" lead="Real learners, their words, with permission." />
       <div className="mx-auto max-w-4xl px-4 pt-4 pb-16 md:px-6">
         <section aria-labelledby="outcomes-h">
           <h2 id="outcomes-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
@@ -46,8 +46,7 @@ export default function StoriesPage() {
             </ul>
           ) : (
             <p className="mt-4 rounded-2xl bg-zinc-50 p-5 leading-7 dark:bg-zinc-900">
-              No outcomes to show yet. When a learner tells us they landed a role, switched careers or cleared an interview, and agrees to share it, it
-              appears here with the month they confirmed it.
+              No outcomes yet. Confirmed ones appear here with their month.
             </p>
           )}
         </section>
@@ -68,8 +67,7 @@ export default function StoriesPage() {
             Did Xplaind help you?
           </h2>
           <p className="mt-2 leading-7">
-            Tell us what changed: a new role, a switch, an interview you cleared. We share it only with your permission, in your words, and you can ask us to take
-            it down any time.
+            New role, switch or cleared interview? Tell us. Shared only with your OK; removable any time.
           </p>
           <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
             <a href={share} className={A}>

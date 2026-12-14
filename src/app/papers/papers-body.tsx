@@ -18,8 +18,7 @@ export function PapersBody() {
   return (
     <>
         <p className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-6 dark:border-zinc-800 dark:bg-zinc-900">
-          We link only to copies the authors or publishers share themselves, such as arXiv or the book&apos;s own site, and say who hosts
-          each one. New to papers? Start with Attention Is All You Need, read the figures and the conclusion first, then the method.
+          Links go only to author or publisher copies. New? Start with Attention Is All You Need.
         </p>
         <nav aria-label="Library sections" className="mt-6 flex flex-wrap gap-2">
           {sections.map((s) => (

@@ -213,7 +213,7 @@ export function CourseBrowser({ rows, topics }: { rows: CourseRow[]; topics: Top
         </p>
       )}
       <p className="mt-10 text-sm text-zinc-600 dark:text-zinc-400">
-        Lecture series on YouTube play here. DeepLearning.AI courses play on their site after a free sign-up. A person picked the topic and lesson for every course; none of these links earns us money.
+        YouTube plays here; DeepLearning.AI opens on its site. Hand-picked, no affiliate links.
       </p>
     </>
   );

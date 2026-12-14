@@ -5,7 +5,7 @@ import { Icon } from "@/components/art/icons";
 import { JsonLd } from "@/components/json-ld";
 import { PageHero } from "@/components/page-hero";
 import { primaryButton, secondaryButton, secondaryButtonSm } from "@/components/ui";
-import { getContent, getPaths, getStops } from "@/lib/content";
+import { getPaths, getStops } from "@/lib/content";
 import { proOpen } from "@/lib/billing/config";
 import { pageMeta } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
@@ -59,7 +59,6 @@ const STORY = [
 export default function AboutPage() {
   const roles = getPaths().length;
   const lessons = getStops().length;
-  const picks = getContent().resources.length;
   const pro = proOpen();
   return (
     <main>
@@ -87,7 +86,7 @@ export default function AboutPage() {
         icon="compass"
         eyebrow="About Xplaind"
         title="Help anyone learn AI faster, in the right order"
-        lead={`All ${roles} roadmaps, ${lessons} written lessons and ${picks} course picks, in order: a step-by-step place to learn AI for a career, with projects and interview practice.`}
+        lead="Learn AI for a career, in the right order."
       />
 
       <div className="mx-auto max-w-3xl px-4 py-10 md:px-6 md:py-14">
@@ -180,8 +179,7 @@ export default function AboutPage() {
                 </p>
                 <p>Then I thought: why not build one place that does this for everyone?</p>
                 <p>
-                  That&apos;s Xplaind: a clear path, in the right order, in simple English. Most courses and videos on it cost nothing to learn, and only a
-                  handful charge if you want the certificate.
+                  That&apos;s Xplaind: a clear path, in the right order, in simple English. Most of it is free to learn.
                 </p>
                 <p>You don&apos;t need an expensive school, perfect English or lakhs of rupees. I didn&apos;t.</p>
                 <p className="text-xl font-semibold text-brand-800 dark:text-brand-300">Let&apos;s learn AI together.</p>

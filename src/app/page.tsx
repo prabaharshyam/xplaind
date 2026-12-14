@@ -116,7 +116,7 @@ export default function Home() {
       tab: "Roadmaps",
       eyebrow: "Roadmaps",
       title: "See the whole journey on one map",
-      text: "Every topic your AI role needs, in order, from your first lesson to interview day. Tap any topic to see what it is.",
+      text: "Every topic your AI role needs, in order, to interview day.",
       cta: { href: "/paths", label: "Choose your role" },
       more: { href: "/roadmap/genai-engineer", label: "See a roadmap" },
       tone: "violet",
@@ -131,7 +131,7 @@ export default function Home() {
       tab: "Lessons",
       eyebrow: "Lessons and courses",
       title: "Understand any topic in 20 minutes",
-      text: "An explainer in simple English, an example from real work, a quick check, and the one course or video worth your time.",
+      text: "A simple explainer, a real example and the one course worth your time.",
       cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
       more: { href: "/library/topics", label: "Browse topics" },
       tone: "sky",
@@ -146,7 +146,8 @@ export default function Home() {
       tab: "Interviews",
       eyebrow: "AI mock interview",
       title: "Then prove it, out loud",
-      text: "An AI interviewer asks the questions your role gets asked, follows up on what you actually say and scores you like a hiring panel. Your report gives a hiring verdict, a score for each skill and a 4-week plan for your gaps.",
+      text: "An AI interviewer asks, follows up and scores you.",
+      points: ["Hiring verdict", "Score per skill", "4-week plan"],
       cta: { href: "/interview/simulator", label: "Try 2 questions with your account" },
       more: { href: "/interview", label: "Question bank" },
       tone: "rose",
@@ -161,7 +162,7 @@ export default function Home() {
       tab: "Resume",
       eyebrow: "Resume review",
       title: "Get past the first filter",
-      text: "Upload your resume and the job post. Get a match score, the keywords the job asks for and line-by-line fixes, most important first.",
+      text: "Get a match score and line-by-line fixes for the job you want.",
       cta: { href: "/ai/resume", label: "Check my resume" },
       more: { href: "/jobs", label: "Jobs and salaries" },
       tone: "teal",
@@ -210,8 +211,7 @@ export default function Home() {
             </span>
           </h1>
           <p data-hero-fade className="mt-5 max-w-2xl text-base leading-7 text-zinc-900 sm:mt-7 sm:text-lg sm:leading-8 md:text-xl md:leading-9 dark:text-zinc-100">
-            IT, operations, support, sales or still in college: see the AI roles that fit you, what you already know and what to learn next, even if you have never
-            written code.
+            See the AI roles that fit you and what to learn next.
           </p>
           <div data-hero-fade className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row">
             <Link href="/switch" prefetch={false} className={goButtonLg}>
@@ -304,14 +304,9 @@ export default function Home() {
       <section aria-labelledby="do-heading" className="pt-6 pb-10 md:pt-10 md:pb-28">
         <div className="mx-auto max-w-page px-4 md:px-6">
           <Gate n={2} label="Learn it in order. Prove it in the interview." />
-          <div className="mt-4 grid gap-4 md:grid-cols-[1.3fr_1fr] md:items-end">
-            <h2 id="do-heading" data-words className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-              <Words text="Learn the topics, then prove you are ready" />
-            </h2>
-            <p className="max-w-md text-lg leading-8 text-zinc-800 md:justify-self-end dark:text-zinc-200">
-              A map for your role and a 20-minute lesson for every topic. Then a mock interview that scores you, and a resume matched to the job.
-            </p>
-          </div>
+          <h2 id="do-heading" data-words className="mt-4 max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+            <Words text="Learn the topics, then prove you are ready" />
+          </h2>
           {/* MO-9: phones keep the swipeable deck; wider screens tell the same four steps as a scroll story. */}
           <div className="mt-10 md:hidden">
             <FeatureDeck cards={features} />
@@ -350,7 +345,7 @@ export default function Home() {
       {/* MO-9 (Scale): the promise, filling in word by word as it scrolls past. Wide screens only: phones keep their length budget. */}
       <section aria-label="Our promise" className="hidden pt-24 pb-4 md:block">
         <p data-fill className="xp-fill mx-auto max-w-5xl px-6 text-5xl leading-[1.12] font-semibold tracking-tight text-zinc-950 lg:text-6xl dark:text-white">
-          {"No ads. No paid rankings. One clear path from the job you have to the AI job you want, in simple English, until you walk into the interview ready.".split(" ").map((w, i, all) => (
+          {"No ads. No paid rankings. One clear path from your job to the AI job you want.".split(" ").map((w, i, all) => (
             <Fragment key={i}>
               <span data-fill-word>{w}</span>
               {i < all.length - 1 ? " " : null}

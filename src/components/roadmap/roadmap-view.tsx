@@ -428,9 +428,7 @@ function ProgressSummary({
         })}
       </div>
       <p className={`mt-2 text-xs ${muted}`}>
-        Mark each topic as Learning, Done or Skip to track how much of the
-        roadmap you have covered. Saved on this device, and to your account when
-        you sign in.
+        Mark topics Learning, Done or Skip. Syncs when you sign in.
       </p>
     </section>
   );
@@ -740,11 +738,9 @@ function ProjectsTab({
   return (
     <div className="flex flex-col gap-4">
       <p className="leading-7">
-        Each stage ends in a project that proves you can use what it teaches.
-        Build them in order: a project is ready once you have finished most of
-        its stage.{" "}
+        One project per stage, in order.{" "}
         <span className="font-medium">
-          {done} of {sections.length} projects done.
+          {done} of {sections.length} done.
         </span>
       </p>
       <ol className="flex flex-col gap-4">

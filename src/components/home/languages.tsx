@@ -36,7 +36,7 @@ export function LanguagesSection() {
             <Words text="Learn AI in the language you think in" />
           </h2>
           <p className="mt-4 max-w-md text-lg leading-8 text-zinc-700 dark:text-zinc-300">
-            Every lesson also comes in everyday Tamil and Hindi, and in Tanglish and Hinglish if you read faster in English letters. Technical terms stay in English, as they do at work.
+            Every lesson in Tamil, Hindi, Tanglish and Hinglish. Tech terms stay in English.
           </p>
         </div>
         <LanguageSample cards={[inEnglish, ...cards]} />

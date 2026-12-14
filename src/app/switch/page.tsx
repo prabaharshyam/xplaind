@@ -48,9 +48,14 @@ export default function SwitchPage() {
         <div className="md:col-span-7">
           <p className="text-sm font-medium text-brand-800 dark:text-brand-300">Your path into AI</p>
           <h1 className="mt-3 text-4xl leading-[1.05] font-semibold tracking-tight text-balance text-zinc-950 md:text-6xl dark:text-white">Move into AI from the work you do today</h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">
-            Choose your field, or student. You get the AI roles that fit you, the skills you already have, what to learn next and how long it takes alongside your job or studies, even if you have never written code.
-          </p>
+          <p className="mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick your field. See the roles that fit and how long it takes.</p>
+          <ul className="mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-5 dark:text-zinc-200" aria-label="What you get">
+            {["Roles that fit", "Skills you have", "What to learn", "Time alongside your job"].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" /> {t}
+              </li>
+            ))}
+          </ul>
         </div>
         <ol className="self-end rounded-3xl bg-zinc-100 p-2 md:col-span-5 dark:bg-zinc-900">
           {STEPS.map((s, i) => (

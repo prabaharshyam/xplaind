@@ -125,7 +125,7 @@ export function DownloadChecklist({ model }: { model: RoadmapModel }) {
               Get the {model.name} checklist
             </h3>
             <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-              Every topic and project with a box to tick, ready to print. Tell us a little about you first; we use it to send roadmap updates and tips, never to sell.
+              A printable tick-list of every topic and project. We email updates; we never sell your details.
             </p>
           </div>
 

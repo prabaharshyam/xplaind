@@ -113,8 +113,7 @@ export function ResumeStudio({ enabled, roles }: { enabled: boolean; roles: stri
             Review my resume
           </button>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Your file is read in your browser. Only its text is sent to the AI, for this one review, and Xplaind does not store it. You may remove your phone number and
-            address before reviewing.
+            Read in your browser; only the text goes to the AI, not stored. Tip: remove your phone and address.
           </p>
         </form>
       )}

@@ -37,7 +37,7 @@ export default function CollegesPage() {
         icon="people"
         eyebrow="For colleges and institutes"
         title="Placement prep for your whole batch"
-        lead="Give every student Xplaind Pro: a roadmap for the AI role they want, mock interviews with a readiness score, resume match and verified certificates."
+        lead="Xplaind Pro for every student in your batch."
       />
       <div className="mx-auto max-w-5xl px-4 pt-4 pb-16 md:px-6">
         <section aria-labelledby="gets-h">
@@ -88,7 +88,7 @@ export default function CollegesPage() {
             <h2 id="quote-h" className="text-2xl font-semibold tracking-tight">
               Ask for a quote
             </h2>
-            <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">The price per student depends on the batch size and how long the passes run. A person replies within 2 working days.</p>
+            <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">Priced by batch size and length. Reply in 2 working days.</p>
             <p className="mt-4 flex items-center gap-2 text-sm">
               <Icon name="send" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" />
               Or write to{" "}

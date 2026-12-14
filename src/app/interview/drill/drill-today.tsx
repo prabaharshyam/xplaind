@@ -96,7 +96,7 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
                 <p className="text-xs font-semibold tracking-widest text-brand-800 uppercase dark:text-brand-300">Most like the real thing</p>
                 <h3 className="text-lg font-semibold">A real interview with Zarina</h3>
                 <p className="text-sm leading-6">
-                  She asks the question out loud, listens, follows up on what you actually said, and scores you like a hiring panel, with a report on what to fix.
+                  Spoken question, follow-ups, a panel-style score and a fix list.
                 </p>
                 <p className={`text-xs leading-5 ${muted}`}>Part of Pro. Your account includes one free 2-question AI interview.</p>
                 <Link href={`/interview/simulator?question=${q.id}&drill=1#setup`} className={`${primaryButton} mt-auto`}>
@@ -107,7 +107,7 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
                 <p className={`text-xs font-semibold tracking-widest uppercase ${muted}`}>Free, 2 minutes</p>
                 <h3 className="text-lg font-semibold">A quick self-check</h3>
                 <p className="text-sm leading-6">
-                  Answer by speaking or typing, and see straight away which key points you covered. No follow-up questions and no hiring score.
+                  Speak or type; see the key points you covered.
                 </p>
                 <Link href={`/interview/simulator?question=${q.id}&drill=1#warm-up`} className={`${secondaryButton} mt-auto`}>
                   Do a quick self-check

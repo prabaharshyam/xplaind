@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/page-hero";
+import { Icon } from "@/components/art/icons";
 import { pageMeta } from "@/lib/seo";
 import { XPLORABLES, X_TOPICS } from "@/lib/xplorables/catalog";
 
@@ -20,8 +21,16 @@ export default function XplorablesPage() {
         icon="bolt"
         eyebrow="Learn · Xplorables"
         title="AI ideas you can move with your hands"
-        lead={`${XPLORABLES.length} small interactive explainers. Drag, switch and type to see how tokens, search, agents and costs really behave. Free, no account, and nothing leaves your device.`}
-      />
+        lead={`${XPLORABLES.length} explainers you drag, switch and type into.`}
+      >
+        <ul className="grid grid-cols-1 gap-y-2 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-5 dark:text-zinc-200" aria-label="Good to know">
+          {["Free", "No account", "Runs on your device"].map((t) => (
+            <li key={t} className="flex items-center gap-2">
+              <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" /> {t}
+            </li>
+          ))}
+        </ul>
+      </PageHero>
       <div className="mx-auto max-w-page px-4 py-8 md:px-6 md:py-12">
         <nav aria-label="Topics" className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
           {X_TOPICS.map((t) => (
