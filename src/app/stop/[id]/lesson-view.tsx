@@ -215,7 +215,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       {/* MO-2: a reading-progress bar under the top bar. */}
       <ReadingProgress />
       <LessonVisit stopId={stop.id} />
-      {lang === "en" && <JsonLd data={lessonGraph(stop, paths)} />}
+      {lang === "en" && <JsonLd data={lessonGraph(stop, paths, explainerVideo)} />}
       {/* A11Y-1: the light end of a topic's colours is blended in only a third of the way, and a dark layer sits
           over the art, so white text keeps at least 4.5:1 contrast on every topic. */}
       <header className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #0a2e33, #0e4a50)" }}>

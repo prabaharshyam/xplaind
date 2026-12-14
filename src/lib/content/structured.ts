@@ -1,6 +1,6 @@
 // SE-5: schema.org structured data, so search engines and AI answer engines understand
 // what a page teaches, at what level, who reviewed it and how it fits a roadmap. Node only.
-import { getGlossary, getLevel, getPath } from "./index";
+import { getGlossary, getLevel, getPath, type ExplainerVideo } from "./index";
 import { isHumanName } from "./review";
 import type { Goal, Stop } from "./schema";
 import { siteUrl } from "@/lib/site";
@@ -55,12 +55,31 @@ export function siteGraph(): Record<string, unknown> {
   };
 }
 
-export function lessonGraph(stop: Stop, paths: Goal[]): Record<string, unknown> {
+/** SE-9: a lesson's explainer as a VideoObject, so Google can show it in video results. Needs a poster (Google requires a thumbnail). */
+export function videoNode(video: ExplainerVideo, lessonUrl: string): Record<string, unknown> | null {
+  if (!video.poster) return null;
+  return {
+    "@type": "VideoObject",
+    "@id": `${lessonUrl}#video`,
+    name: video.title,
+    description: video.summary,
+    thumbnailUrl: [video.poster],
+    uploadDate: video.date,
+    contentUrl: video.url,
+    ...(video.seconds ? { duration: `PT${Math.floor(video.seconds / 60)}M${video.seconds % 60}S` } : {}),
+    inLanguage: "en-IN",
+    isFamilyFriendly: true,
+    publisher: ORG,
+  };
+}
+
+export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | null): Record<string, unknown> {
   const url = `${siteUrl()}/stop/${stop.id}`;
   const terms = new Map(getGlossary().map((g) => [g.id, g.term]));
   const level = getLevel(stop.level);
   const reviewer = isHumanName(stop.reviewed_by) ? { "@type": "Person", name: stop.reviewed_by } : undefined;
   const home = paths[0];
+  const videoLd = video ? videoNode(video, url) : null;
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -81,7 +100,9 @@ export function lessonGraph(stop: Stop, paths: Goal[]): Record<string, unknown> 
         publisher: ORG,
         ...(reviewer ? { reviewedBy: reviewer, lastReviewed: stop.reviewed_on } : {}),
         isPartOf: paths.map((p) => ({ "@type": "Course", name: `${p.name} roadmap`, url: `${siteUrl()}/roadmap/${p.id}` })),
+        ...(videoLd ? { video: { "@id": videoLd["@id"] } } : {}),
       },
+      ...(videoLd ? [videoLd] : []),
       ...(stop.flashcards.length
         ? [
             {
