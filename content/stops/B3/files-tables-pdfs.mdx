@@ -23,7 +23,7 @@ flashcards:
     a: "UTF-8 text was decoded with a one-byte encoding. Latin-1 garbles it silently; cp1252 usually crashes with a UnicodeDecodeError. Read it as utf-8, or utf-8-sig if Excel added a byte-order mark."
   - q: "How do you keep leading zeros in branch codes and item codes?"
     a: "Read those columns as text, for example with dtype=str in pandas, instead of letting pandas turn them into numbers."
-  - q: "How do you read Indian dates like 05/11/2026 correctly?"
+  - q: "How do you read day-first dates like 05/11/2026 correctly?"
     a: "Give the format: pd.to_datetime(col, format='%d/%m/%Y', errors='coerce'), then count the rows that became NaT. 05/11/2026 is then 5 November. dayfirst=True is only a hint."
   - q: "What does pd.json_normalize do?"
     a: "Flattens a list of nested JSON records into a table, with dotted column names for nested fields."
@@ -35,7 +35,7 @@ flashcards:
     a: "So answers can cite their source, and so you can find and debug a wrong answer later."
 exercise:
   title: "Diagnose the client's folder"
-  setup: "A cooperative bank in Thrissur sends a folder for an assistant project: (1) members.csv, where Malayalam names show as 'à´°à´¾à´®àµ', (2) the same file where branch codes like '0042' appear as 42, (3) loans.xlsx with two banner rows above the header and amounts like '2,50,000', (4) 60 circular PDFs: 9 return almost no text, and 5 digital ones end with a few scanned annexure pages, (5) a rates PDF where the interest table comes out as one long jumbled line."
+  setup: "A cooperative bank sends a folder for an assistant project: (1) members.csv, where Malayalam names show as 'à´°à´¾à´®àµ', (2) the same file where branch codes like '0042' appear as 42, (3) loans.xlsx with two banner rows above the header and amounts like '250,000', (4) 60 circular PDFs: 9 return almost no text, and 5 digital ones end with a few scanned annexure pages, (5) a rates PDF where the interest table comes out as one long jumbled line."
   questions:
     - q: "What is wrong with (1), and the first fix to try?"
       a: "The encoding. Those are UTF-8 bytes decoded as Latin-1 (or opened in Excel, which guessed wrong). Read the file with encoding='utf-8', or 'utf-8-sig' if it starts with a byte-order mark."
@@ -52,7 +52,7 @@ code_task:
 
     import pandas as pd
 
-    CSV = """Madurai pharmacy price list (sample data),,,
+    CSV = """Hospital pharmacy price list (sample data),,,
     item_code,name,price,updated
     000412,Paracetamol 500 mg strip,32.50,05/11/2026
     001250,Glucometer,"1,250.00",12/10/2026
@@ -77,7 +77,7 @@ code_task:
 
     import pandas as pd
 
-    CSV = """Madurai pharmacy price list (sample data),,,
+    CSV = """Hospital pharmacy price list (sample data),,,
     item_code,name,price,updated
     000412,Paracetamol 500 mg strip,32.50,05/11/2026
     001250,Glucometer,"1,250.00",12/10/2026
@@ -113,9 +113,9 @@ The work splits by file type:
 
 | File type | What usually goes wrong | Main tool |
 | --- | --- | --- |
-| **CSV and Excel** | Encodings, lost leading zeros, Indian number and date formats, banner rows | pandas |
+| **CSV and Excel** | Encodings, lost leading zeros, local number and date formats, banner rows | pandas |
 | **JSON** | Deep nesting, lists inside records | `json`, `pd.json_normalize` |
-| **Digital PDF** | Columns interleave, headers and footers repeat, legacy Indian fonts | pypdf, pdfplumber |
+| **Digital PDF** | Columns interleave, headers and footers repeat, legacy non-Unicode fonts | pypdf, pdfplumber |
 | **Scanned PDF or page** | No text at all, only images | OCR, such as Tesseract or a cloud service |
 | **PDF tables** | Table comes out as a jumbled line | pdfplumber, Camelot, a layout-aware parser or a vision-capable model |
 
@@ -130,7 +130,7 @@ Extract text page by page -[wrong script]-> Legacy font, convert or OCR
 Extract text page by page -[has tables]-> Table tool -> Check rows
 ```
 
-This lesson follows a hospital chain in Madurai whose policies and pharmacy price list must feed an assistant. By the end you will load messy tables correctly, route each PDF page to the right path, and prove with simple checks that nothing was lost.
+This lesson follows a hospital chain whose policies and pharmacy price list must feed an assistant. By the end you will load messy tables correctly, route each PDF page to the right path, and prove with simple checks that nothing was lost.
 
 ## How it works
 
@@ -148,7 +148,7 @@ This lesson follows a hospital chain in Madurai whose policies and pharmacy pric
 | Broken rows crash the load | `on_bad_lines="warn"` to see them |
 | File too big for memory | `chunksize=100_000`, then process one piece at a time |
 
-**Encodings, properly.** Indian scripts take three bytes per letter in UTF-8. If you decode those bytes with a one-byte encoding, each letter becomes three Latin-1 characters (some of them invisible), so "രാമു" (Ramu) turns into "à´°à´¾à´®àµ". Look for runs of "à´", "à®" or "à¤": that pattern is the fingerprint of UTF-8 read the wrong way. Two details matter in Python. `encoding="latin-1"` never fails, so it garbles silently. `encoding="cp1252"` usually crashes with a `UnicodeDecodeError`, because some UTF-8 bytes have no meaning in cp1252. So when someone "fixed" a crash by switching to Latin-1, suspect garbled names next.
+**Encodings, properly.** Many non-Latin scripts, such as Tamil, Hindi and Malayalam, take three bytes per letter in UTF-8. If you decode those bytes with a one-byte encoding, each letter becomes three Latin-1 characters (some of them invisible), so "രാമു" (Ramu) turns into "à´°à´¾à´®àµ". Look for runs of "à´", "à®" or "à¤": that pattern is the fingerprint of UTF-8 read the wrong way. Two details matter in Python. `encoding="latin-1"` never fails, so it garbles silently. `encoding="cp1252"` usually crashes with a `UnicodeDecodeError`, because some UTF-8 bytes have no meaning in cp1252. So when someone "fixed" a crash by switching to Latin-1, suspect garbled names next.
 
 **Excel is often the culprit, not the file.** If Excel shows junk but Python reads the file fine with UTF-8, the file is fine: Excel guessed the encoding. The danger is when a person then saves it back from Excel, which can change its encoding for good. When you send a CSV to Excel users, write it with `df.to_csv("out.csv", index=False, encoding="utf-8-sig")`. The byte-order mark tells Excel the file is UTF-8.
 
@@ -173,7 +173,7 @@ A PDF is a set of drawing instructions ("put this glyph at this position"), not 
 | Latin gibberish where Hindi should be | Legacy non-Unicode font, such as Kruti Dev | Zero characters in the expected Unicode block | Font-conversion tool, or OCR the page |
 | Table as one long line | Layout lost | Numbers run together | Table-aware tool, then check rows |
 
-The legacy-font case catches many teams. Before Unicode was common, many Indian government and bank documents were typed in fonts that draw Devanagari shapes on top of ordinary Latin letter codes. On screen the PDF looks perfect. Extracted, it is a string of Latin letters and symbols, and a characters-per-page check passes it as fine. The only reliable test is the script itself: Devanagari letters sit in the Unicode block U+0900 to U+097F, Tamil in U+0B80 to U+0BFF and Malayalam in U+0D00 to U+0D7F. A page that should be Hindi with zero Devanagari characters is wrong, however much text it has. Converters exist, but the mapping is not one to one (vowel signs are stored in a different order), so spot-check their output or OCR the page instead.
+The legacy-font case catches many teams. Before Unicode was common, many Hindi government and bank documents were typed in fonts that draw Devanagari shapes on top of ordinary Latin letter codes. On screen the PDF looks perfect. Extracted, it is a string of Latin letters and symbols, and a characters-per-page check passes it as fine. The only reliable test is the script itself: Devanagari letters sit in the Unicode block U+0900 to U+097F, Tamil in U+0B80 to U+0BFF and Malayalam in U+0D00 to U+0D7F. A page that should be Hindi with zero Devanagari characters is wrong, however much text it has. Converters exist, but the mapping is not one to one (vowel signs are stored in a different order), so spot-check their output or OCR the page instead.
 
 Always check **per page, not per file**. Real circulars are often a digital letter with a scanned annexure at the end. A per-file average hides those pages, and their content silently disappears.
 
@@ -204,7 +204,7 @@ For PDFs, the equivalents are: pages in versus pages kept plus pages sent to OCR
 
 ## A worked example
 
-A hospital chain in Madurai wants an assistant over its policies and its pharmacy price list. They send a ZIP file. The counts below are illustrative, but the problems are the ones real folders have.
+A hospital chain wants an assistant over its policies and its pharmacy price list. They send a ZIP file. The counts below are illustrative, but the problems are the ones real folders have.
 
 **The price list CSV.** The old loading script used `encoding="latin-1"` (someone had switched from cp1252 to stop a crash), so Tamil drug names were junk. The file is UTF-8 with a byte-order mark added by Excel, so `encoding="utf-8-sig"` fixes it. Item codes like "000412" lost their zeros; `dtype={"item_code": str}` keeps them. Prices such as "1,250.00" become numbers with `thousands=","`. The client says the list has 4,812 rows, and the assert above confirms it.
 
@@ -305,7 +305,7 @@ The notes for the client list exactly which files and pages needed OCR and which
 ## Common mistakes
 
 - **Trusting defaults.** pandas guesses types and turns 000412 into 412. Set `dtype=str` for every id-like column.
-- **"Fixing" an encoding crash with Latin-1.** It stops the error and silently garbles every Indian name. Find the real encoding, usually UTF-8.
+- **"Fixing" an encoding crash with Latin-1.** It stops the error and silently garbles every name written in a non-Latin script. Find the real encoding, usually UTF-8.
 - **Blaming the file for what Excel shows.** If Python reads it with UTF-8, the file is fine. Write CSVs for Excel users with `utf-8-sig`.
 - **Letting pandas guess dates.** Give the format, use `errors="coerce"`, and count the `NaT` rows.
 - **Checking scans per file.** A digital letter with a scanned annexure passes a per-file check and loses its last pages. Check every page.
@@ -317,9 +317,9 @@ The notes for the client list exactly which files and pages needed OCR and which
 
 Read the pandas IO page sections on CSV and Excel, linked below, and pypdf's text extraction page.
 
-1. **A messy CSV.** Make one yourself: a banner row, Indian-format amounts, dates like 05/11/2026 with two rows in 2026-11-12 format, an item-code column with leading zeros, and a Tamil or Hindi name column saved with a byte-order mark. Load it correctly, count the `NaT` dates, and write it back with `utf-8-sig` so it opens cleanly in Excel.
+1. **A messy CSV.** Make one yourself: a banner row, amounts with thousands separators, dates like 05/11/2026 with two rows in 2026-11-12 format, an item-code column with leading zeros, and a Tamil or Hindi name column saved with a byte-order mark. Load it correctly, count the `NaT` dates, and write it back with `utf-8-sig` so it opens cleanly in Excel.
 2. **Three PDFs.** Download a digital government circular, a scanned one and one with a table. Extract text page by page with page numbers, and route near-empty pages to an OCR list automatically.
-3. **A script check.** Find an older state-government Hindi PDF and count Devanagari characters per page. If the count is zero on a page that looks Hindi, you have found a legacy font.
+3. **A script check.** Find an older government Hindi PDF and count Devanagari characters per page. If the count is zero on a page that looks Hindi, you have found a legacy font.
 4. **A report.** Write a short report: files, pages, pages kept, pages sent to OCR, suspect pages, and what you would do about each. Make the page counts add up.
 
-**You are done when you can** explain why a page can return empty text or Latin gibberish, route each page to the right fix, and load a CSV that keeps leading zeros, reads Indian dates the right way round and proves its row count.
+**You are done when you can** explain why a page can return empty text or Latin gibberish, route each page to the right fix, and load a CSV that keeps leading zeros, reads day-first dates the right way round and proves its row count.

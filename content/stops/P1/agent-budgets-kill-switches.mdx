@@ -34,12 +34,12 @@ flashcards:
   - q: "Why use idempotency keys for actions?"
     a: "So a retried or looped action with the same key, such as a refund, happens only once."
   - q: "How do you count a per-user daily budget safely?"
-    a: "Before each model call, reserve an upper-bound estimate in one conditional update in a shared store, keyed by user and Asia/Kolkata day. Afterwards, settle it to the real cost."
+    a: "Before each model call, reserve an upper-bound estimate in one conditional update in a shared store, keyed by user and by day in the users' time zone. Afterwards, settle it to the real cost."
   - q: "Why must a kill switch be checked at runtime, not at start-up?"
     a: "Servers can run for days. A flag read only at start-up does nothing until the next restart, which defeats the point."
 exercise:
   title: "Set the limits"
-  setup: "An Indore logistics startup runs an agent that re-plans delivery routes and messages drivers. Typical tasks take 6 to 10 steps and about ₹2 of model spend. Last month a map tool returned errors for a new area, the agent retried for hours, sent 400 duplicate messages to drivers, and spent ₹60,000. Stopping it needed an emergency deploy. Budgets are counted in each server's memory."
+  setup: "A logistics startup runs an agent that re-plans delivery routes and messages drivers. Typical tasks take 6 to 10 steps and about $0.02 of model spend. Last month a map tool returned errors for a new area, the agent retried for hours, sent 400 duplicate messages to drivers, and spent $680. Stopping it needed an emergency deploy. Budgets are counted in each server's memory."
   questions:
     - q: "What per-task limits would you set?"
       a: "About 20 steps (twice the normal 10), a token cap and a time limit, and end the task after three identical tool errors."
@@ -50,13 +50,13 @@ exercise:
     - q: "How should budgets be counted?"
       a: "In a shared database or Redis: reserve an estimate atomically before each call, settle after, with a daily feature cap, alerts at 50% and 80%, and a provider limit."
 code_task:
-  task: "Write reserve(spend, caps, day, paise). spend maps (scope, day) to paise used; caps maps each scope to its daily cap. Reserve on every scope or on none: if adding paise would push any scope over its cap, change nothing and return False; else add it to each scope and return True. Then write settle(spend, scopes, day, estimate, actual), which swaps the estimate for the real cost."
+  task: "Write reserve(spend, caps, day, micros). spend maps (scope, day) to micros used; caps maps each scope to its daily cap. Reserve on every scope or on none: if adding micros would push any scope over its cap, change nothing and return False; else add it to each scope and return True. Then write settle(spend, scopes, day, estimate, actual), which swaps the estimate for the real cost."
   starter: |
-    def reserve(spend, caps, day, paise):
-        # First check every scope: spend.get((scope, day), 0) + paise <= cap.
-        # Only if all fit, add paise to each and return True.
+    def reserve(spend, caps, day, micros):
+        # First check every scope: spend.get((scope, day), 0) + micros <= cap.
+        # Only if all fit, add micros to each and return True.
         for scope in caps:
-            spend[(scope, day)] = spend.get((scope, day), 0) + paise
+            spend[(scope, day)] = spend.get((scope, day), 0) + micros
         return True
 
     def settle(spend, scopes, day, estimate, actual):
@@ -64,13 +64,13 @@ code_task:
         pass
 
     spend = {}
-    caps = {"user:asha": 5000, "app": 200000}      # paise: 50 and 2,000 rupees
-    print(reserve(spend, caps, "2026-12-02", 3000), spend)
-    print(reserve(spend, caps, "2026-12-02", 3000), spend)
+    caps = {"user:asha": 570_000, "app": 23_000_000}   # micro-dollars: $0.57 and $23
+    print(reserve(spend, caps, "2026-12-02", 340_000), spend)
+    print(reserve(spend, caps, "2026-12-02", 340_000), spend)
   check: |
     assert "reserve" in globals() and "settle" in globals(), "Keep the functions reserve and settle."
     s, caps = {}, {"user:a": 5000, "app": 8000}
-    assert reserve(s, caps, "d1", 3000) is True and s == {("user:a", "d1"): 3000, ("app", "d1"): 3000}, "A reservation within every cap should add paise to every scope and return True."
+    assert reserve(s, caps, "d1", 3000) is True and s == {("user:a", "d1"): 3000, ("app", "d1"): 3000}, "A reservation within every cap should add micros to every scope and return True."
     assert reserve(s, caps, "d1", 3000) is False and s == {("user:a", "d1"): 3000, ("app", "d1"): 3000}, "3000 more would take user:a to 6000, over its 5000 cap. Return False and change no scope at all, not even app."
     assert reserve(s, caps, "d2", 5000) is True and s[("user:a", "d2")] == 5000, "Each day has its own total, and a spend exactly at the cap is allowed."
     s2 = {}
@@ -78,11 +78,11 @@ code_task:
     settle(s2, ["user:b"], "d1", 2000, 1200)
     assert s2 == {("user:b", "d1"): 1200}, "settle should replace the estimate with the actual cost: add actual - estimate to each scope."
   solution: |
-    def reserve(spend, caps, day, paise):
-        if any(spend.get((scope, day), 0) + paise > cap for scope, cap in caps.items()):
+    def reserve(spend, caps, day, micros):
+        if any(spend.get((scope, day), 0) + micros > cap for scope, cap in caps.items()):
             return False                         # all or nothing
         for scope in caps:
-            spend[(scope, day)] = spend.get((scope, day), 0) + paise
+            spend[(scope, day)] = spend.get((scope, day), 0) + micros
         return True
 
     def settle(spend, scopes, day, estimate, actual):
@@ -90,10 +90,10 @@ code_task:
             spend[(scope, day)] = spend.get((scope, day), 0) + actual - estimate
 
     spend = {}
-    caps = {"user:asha": 5000, "app": 200000}      # paise: 50 and 2,000 rupees
-    print(reserve(spend, caps, "2026-12-02", 3000), spend)
-    print(reserve(spend, caps, "2026-12-02", 3000), spend)
-    settle(spend, list(caps), "2026-12-02", 3000, 2100)
+    caps = {"user:asha": 570_000, "app": 23_000_000}   # micro-dollars: $0.57 and $23
+    print(reserve(spend, caps, "2026-12-02", 340_000), spend)
+    print(reserve(spend, caps, "2026-12-02", 340_000), spend)
+    settle(spend, list(caps), "2026-12-02", 340_000, 240_000)
     print(spend)
 ask:
   - "How do I stop an AI agent from looping?"
@@ -125,17 +125,17 @@ title: Where each limit is checked
 Every task | up to 15 steps, 60,000 tokens, 90 s -> Shared store | Postgres or Redis
 Every model call | reserve the estimate, then settle -> Shared store
 Every tool call | kill switch, circuit breaker, idempotency key -> Shared store
-Every day | ₹15 per student, ₹8,000 for the feature -> Shared store
+Every day | $0.17 per student, $90 for the feature -> Shared store
 Shared store -> Provider spend limit | the backstop
 ```
 
-This lesson follows an illustrative case: a homework-help agent at a Bengaluru edtech company that spent ten times its weekly budget in one night.
+This lesson follows an illustrative case: a homework-help agent at an edtech company that spent ten times its weekly budget in one night.
 
 ## How it works
 
 ### Per-task limits
 
-Count steps, tool calls, tokens and elapsed time in the loop. Choose each cap from a week of real runs: about twice the 95th percentile. If 95% of tasks finish in 12 steps and ₹2, a cap of 25 steps and ₹5 stops runaways without cutting off normal work. Revisit the numbers when you change the model or the prompt.
+Count steps, tool calls, tokens and elapsed time in the loop. Choose each cap from a week of real runs: about twice the 95th percentile. If 95% of tasks finish in 12 steps and $0.02, a cap of 25 steps and $0.06 stops runaways without cutting off normal work. Revisit the numbers when you change the model or the prompt.
 
 On hitting a limit, stop cleanly: save state, tell the user in plain words what was done and what they can do instead, and log it as a failure to investigate. A stopped task should never look like a crash.
 
@@ -151,11 +151,11 @@ When a planner hands work to sub-agents, each one may respect its own 15-step ca
 
 ### Budgets per user and per day
 
-Count spend per user per day and refuse politely past the cap. Count the whole feature per day too, with alerts at 50% and 80% that list the top users and task types, so someone acts before the cap cuts everyone off. Use Asia/Kolkata days, so limits reset at your users' midnight.
+Count spend per user per day and refuse politely past the cap. Count the whole feature per day too, with alerts at 50% and 80% that list the top users and task types, so someone acts before the cap cuts everyone off. Use your users' time zone for days, so limits reset at their midnight.
 
 The counts must live in a shared store, such as a database or Redis: six servers counting in memory allow six times the cap. But a shared store is not enough. The natural code is "check, call, record":
 
-1. Read today's total. It is ₹14 and the cap is ₹15, so a ₹1 call is allowed.
+1. Read today's total. It is $0.16 and the cap is $0.17, so a $0.01 call is allowed.
 2. Call the model.
 3. Add the real cost to the total.
 
@@ -175,25 +175,25 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 # Adds the estimate only if the new total stays within the cap; else returns no row.
-RESERVE = """INSERT INTO spend (scope, day, paise) VALUES (?, ?, ?)
-  ON CONFLICT (scope, day) DO UPDATE SET paise = spend.paise + excluded.paise
-  WHERE spend.paise + excluded.paise <= ?
-  RETURNING paise"""
+RESERVE = """INSERT INTO spend (scope, day, micros) VALUES (?, ?, ?)
+  ON CONFLICT (scope, day) DO UPDATE SET micros = spend.micros + excluded.micros
+  WHERE spend.micros + excluded.micros <= ?
+  RETURNING micros"""
 
 @dataclass(frozen=True)
 class Reservation:
     scopes: tuple
     day: str
-    paise: int
+    micros: int
 
 def connect(path):
     db = sqlite3.connect(path, timeout=10, isolation_level=None)  # we run our own transactions
     db.execute("CREATE TABLE IF NOT EXISTS spend (scope TEXT, day TEXT,"
-               " paise INTEGER NOT NULL, PRIMARY KEY (scope, day))")
+               " micros INTEGER NOT NULL, PRIMARY KEY (scope, day))")
     return db
 
 def today():
-    return datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    return datetime.now(ZoneInfo("America/New_York")).date().isoformat()
 
 @contextmanager
 def write_tx(db):
@@ -208,26 +208,26 @@ def write_tx(db):
 class OverBudget(Exception):
     pass
 
-def reserve(db, caps, paise):
-    """caps is {scope: cap in paise}. Reserve on every scope, or on none."""
-    if paise > min(caps.values()):
+def reserve(db, caps, micros):
+    """caps is {scope: cap in micros}. Reserve on every scope, or on none."""
+    if micros > min(caps.values()):
         return None
     day = today()
     try:
         with write_tx(db):
             for scope, cap in sorted(caps.items()):       # same order everywhere
-                if not db.execute(RESERVE, (scope, day, paise, cap)).fetchall():
+                if not db.execute(RESERVE, (scope, day, micros, cap)).fetchall():
                     raise OverBudget(scope)               # rolls back earlier scopes
     except OverBudget:
         return None
-    return Reservation(tuple(sorted(caps)), day, paise)
+    return Reservation(tuple(sorted(caps)), day, micros)
 
-def settle(db, r, actual_paise):
+def settle(db, r, actual_micros):
     """Swap the estimate for the real cost, on the day it was reserved."""
     with write_tx(db):
         for scope in r.scopes:
-            db.execute("UPDATE spend SET paise = paise + ? WHERE scope = ? AND day = ?",
-                       (actual_paise - r.paise, scope, r.day))
+            db.execute("UPDATE spend SET micros = micros + ? WHERE scope = ? AND day = ?",
+                       (actual_micros - r.micros, scope, r.day))
 ```
 
 Call `reserve` with the user and feature caps together. If it returns `None`, refuse politely; otherwise call the model, then `settle` with the cost from the usage report.
@@ -235,7 +235,7 @@ Call `reserve` with the user and feature caps together. If it returns `None`, re
 The details matter:
 
 - **All or none.** The user and feature counters change in one transaction, so a refusal from the feature cap does not leave the user charged.
-- **Money in whole paise.** Integers add exactly; floating-point rupees drift.
+- **Money in whole micro-dollars** (millionths of a dollar). Integers add exactly; floating-point dollars drift.
 - **The reservation keeps its day.** A call that starts at 11:59 pm settles against the day it was reserved on, not the next one.
 - **Failures land on the safe side.** If the server crashes before `settle`, the estimate stays counted; no one overspends. If a call never reached the provider, settle with 0. If you cannot tell what was billed, keep the reservation.
 - **The same shape works elsewhere.** Postgres supports `INSERT ... ON CONFLICT DO UPDATE ... WHERE ... RETURNING`; the conflicting row is locked, so a second request waits and then sees the new total. Lock scopes in a fixed order (the `sorted` call) to avoid deadlocks. In Redis, put the read, compare and `INCRBY` in one Lua script, which Redis runs atomically.
@@ -246,13 +246,13 @@ The details matter:
 The cap holds only if the reservation is an upper bound. Count the input tokens (with your provider's token counter, or over-estimate) and assume the model writes the full `max_tokens`:
 
 ```python
-def estimate_paise(input_tokens, max_tokens, in_paise_per_m, out_paise_per_m):
+def estimate_micros(input_tokens, max_tokens, in_micros_per_m, out_micros_per_m):
     """Upper bound: every input token, plus the most output max_tokens allows."""
-    cost = input_tokens * in_paise_per_m + max_tokens * out_paise_per_m
-    return -(-cost // 1_000_000)                     # round up to whole paise
+    cost = input_tokens * in_micros_per_m + max_tokens * out_micros_per_m
+    return -(-cost // 1_000_000)                     # round up to whole micro-dollars
 ```
 
-For example, suppose a model costs ₹25 per million input tokens and ₹125 per million output tokens (made-up numbers; use your provider's price page and record the date you checked it). A 3,000-token prompt with `max_tokens` of 1,000 reserves `estimate_paise(3000, 1000, 2500, 12500)`, which is 20 paise. Most calls finish early and `settle` returns the rest.
+For example, suppose a model costs $0.30 per million input tokens and $1.50 per million output tokens (made-up numbers; use your provider's price page and record the date you checked it). A 3,000-token prompt with `max_tokens` of 1,000 reserves `estimate_micros(3000, 1000, 300_000, 1_500_000)`, which is 2,400 micro-dollars. Most calls finish early and `settle` returns the rest.
 
 Two gotchas. Check that `max_tokens` bounds everything your provider bills as output, including any reasoning tokens. And if you stream, you can count output as it arrives and close the stream when a run budget or kill switch says stop; until you know how your provider bills a cancelled stream, keep the whole reservation.
 
@@ -264,15 +264,15 @@ A race shows up only under real concurrency. Here twenty workers, each with its 
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-CAPS = {"user:u42": 1500, "feature:homework": 800_000}   # ₹15 and ₹8,000
+CAPS = {"user:u42": 170_000, "feature:homework": 90_000_000}   # $0.17 and $90
 
 def one_call(db):
-    r = reserve(db, CAPS, 200)          # estimate: ₹2
+    r = reserve(db, CAPS, 20_000)       # estimate: $0.02
     if r is None:
         return 0
     time.sleep(0.01)                    # stands in for the model call
-    settle(db, r, 150)                  # real cost: ₹1.50
-    return 150
+    settle(db, r, 17_000)               # real cost: $0.017
+    return 17_000
 
 def test_cap_holds_under_concurrency(tmp_path):
     path = tmp_path / "budgets.db"
@@ -283,11 +283,11 @@ def test_cap_holds_under_concurrency(tmp_path):
     with ThreadPoolExecutor(max_workers=20) as pool:
         spent = sum(pool.map(server, range(20)))
     total = connect(path).execute(
-        "SELECT paise FROM spend WHERE scope = 'user:u42' AND day = ?", (today(),)).fetchone()[0]
-    assert 0 < spent == total <= 1500
+        "SELECT micros FROM spend WHERE scope = 'user:u42' AND day = ?", (today(),)).fetchone()[0]
+    assert 0 < spent == total <= 170_000
 ```
 
-In our runs this passed every time, with ₹13.50 spent. The check-then-spend version, in the same test, let up to ₹42 through against the ₹15 cap. Keep the test in CI so nobody "simplifies" the reservation away.
+In our runs this passed every time, with $0.153 spent. The check-then-spend version, in the same test, let up to about $0.48 through against the $0.17 cap. Keep the test in CI so nobody "simplifies" the reservation away.
 
 ```figure
 title: Check-then-act lets the cap leak; reserve-then-settle holds it
@@ -298,52 +298,52 @@ panels:
     kind: calc
     label: Check, call, record
     lines:
-      - "1. read today's total: ₹14, cap ₹15"
-      - "2. a ₹1 call fits, so call the model"
+      - "1. read today's total: $0.16, cap $0.17"
+      - "2. a $0.01 call fits, so call the model"
       - "3. add the real cost to the total"
       - "20 requests can all pass step 1 before any reaches step 3"
   - id: spent
     kind: bars
-    label: Spent by one user in the 100-call test, ₹
-    digits: 2
+    label: Spent by one user in the 100-call test, $
+    digits: 3
     items:
-      - { label: Daily cap, value: 15 }
-      - { label: Check then spend, value: 42 }
-      - { label: Reserve then settle, value: 13.5 }
+      - { label: Daily cap, value: 0.17 }
+      - { label: Check then spend, value: 0.48 }
+      - { label: Reserve then settle, value: 0.153 }
   - id: sql
     kind: code
     lang: sql
     code: |
       -- reserve: add the estimate only if it stays within the cap
-      INSERT INTO spend (scope, day, paise) VALUES (?, ?, ?)
+      INSERT INTO spend (scope, day, micros) VALUES (?, ?, ?)
         ON CONFLICT (scope, day) DO UPDATE
-        SET paise = spend.paise + excluded.paise
-        WHERE spend.paise + excluded.paise <= ?
-        RETURNING paise;
+        SET micros = spend.micros + excluded.micros
+        WHERE spend.micros + excluded.micros <= ?
+        RETURNING micros;
       -- no row back: refuse politely
       -- settle: swap the estimate for the real cost
-      UPDATE spend SET paise = paise + (actual - estimate)
+      UPDATE spend SET micros = micros + (actual - estimate)
         WHERE scope = ? AND day = ?;
   - id: paise
     kind: calc
-    label: The test in paise, cap 1,500
+    label: The test in micro-dollars, cap 170,000
     lines:
-      - "reserve the estimate: ₹2 = 200 paise"
-      - "settle at ₹1.50: 150 − 200 = −50"
-      - "9 calls × 150 = 1,350 paise = ₹13.50"
-      - "a 10th: 1,350 + 200 = 1,550 > 1,500, refused"
+      - "reserve the estimate: $0.02 = 20,000"
+      - "settle at $0.017: 17,000 − 20,000 = −3,000"
+      - "9 calls × 17,000 = 153,000 = $0.153"
+      - "a 10th: 153,000 + 20,000 = 173,000 > 170,000, refused"
 steps:
-  - caption: "Check, call, record: today's total is ₹14 and the cap is ₹15, so a ₹1 call looks allowed."
+  - caption: "Check, call, record: today's total is $0.16 and the cap is $0.17, so a $0.01 call looks allowed."
     do: { naive: { reveal: 2 } }
-  - caption: Twenty requests can all read ₹14 before any records its cost, so all twenty pass. This is check-then-act.
+  - caption: Twenty requests can all read $0.16 before any records its cost, so all twenty pass. This is check-then-act.
     do: { naive: { reveal: 4 } }
-  - caption: In the lesson's test of 100 calls for one user, check-then-spend let up to ₹42 through.
+  - caption: In the lesson's test of 100 calls for one user, check-then-spend let up to about $0.48 through.
     do: { spent: { reveal: 2, highlight: Check then spend } }
-  - caption: "Reserve first: one statement adds the ₹2 estimate only if the new total stays within the cap."
+  - caption: "Reserve first: one statement adds the $0.02 estimate only if the new total stays within the cap."
     do: { sql: { highlight: [2, 3, 4, 5, 6] }, paise: { reveal: 1 } }
-  - caption: After the call, settle swaps the estimate for the real cost of ₹1.50.
+  - caption: After the call, settle swaps the estimate for the real cost of $0.017.
     do: { sql: { highlight: [9, 10] }, paise: { reveal: 2 } }
-  - caption: Nine calls settle at ₹13.50. A tenth would reserve past ₹15, so no row comes back and it is refused.
+  - caption: Nine calls settle at $0.153. A tenth would reserve past $0.17, so no row comes back and it is refused.
     do: { sql: { highlight: 7 }, paise: { reveal: all }, spent: { reveal: all, highlight: Reserve then settle } }
 ```
 
@@ -400,13 +400,13 @@ Once a month, in staging and then in production at a quiet hour, flip each switc
 
 ## A worked example
 
-The homework-help agent ran fine for a month, at about ₹18,000 of model spend a week. Then, on a Sunday night, a change in a maths tool made it return an error for one type of question. The agent retried with small variations, and students kept pressing "try again". By Monday morning the feature had spent ₹1.8 lakh, ten times a normal week.
+The homework-help agent ran fine for a month, at about $200 of model spend a week. Then, on a Sunday night, a change in a maths tool made it return an error for one type of question. The agent retried with small variations, and students kept pressing "try again". By Monday morning the feature had spent $2,000, ten times a normal week.
 
 The team pulled a month of runs and set limits from them:
 
 - **Per task.** 95% of tasks finished in 7 steps, 25,000 tokens and 40 seconds, so the caps are 15 steps, 60,000 tokens and 90 seconds. Three identical tool errors end the task with "I couldn't solve this one; your teacher can help."
-- **Per student.** 95% of students spent under ₹6 a day, so the cap is ₹15, shown as a friendly "come back tomorrow". Each student may run 2 tasks at once.
-- **Feature per day.** ₹18,000 a week is about ₹2,600 a day, and the busiest normal day was about ₹4,000. The cap is ₹8,000, about three times an average day and twice the busiest. Alerts go to the on-call engineer's phone at 50% (₹4,000) and 80% (₹6,400).
+- **Per student.** 95% of students spent under $0.07 a day, so the cap is $0.17, shown as a friendly "come back tomorrow". Each student may run 2 tasks at once.
+- **Feature per day.** $200 a week is about $29 a day, and the busiest normal day was about $45. The cap is $90, about three times an average day and twice the busiest. Alerts go to the on-call engineer's phone at 50% ($45) and 80% ($72).
 - **Circuit breaker** on the maths tool: 20 failures in a minute pauses it for five minutes.
 - **Kill switch.** An admin toggle per tool and for the agent. Turning off the agent shows a "homework help is resting" banner; the rest of the app keeps running.
 - **Provider.** A hard monthly spend limit as the backstop.
@@ -418,10 +418,10 @@ What each control would have done on that Sunday night:
 | Circuit breaker | Pauses the maths tool within a minute of the fault, for every student |
 | Repetition check | Ends each looping task after three errors |
 | Per-student cap and 2 running tasks | Stops "try again" from multiplying the damage |
-| Feature cap of ₹8,000 | No day can cost more than ₹8,000, against ₹1.8 lakh that night |
-| Alert at ₹4,000 | Wakes someone while it is still cheap |
+| Feature cap of $90 | No day can cost more than $90, against $2,000 that night |
+| Alert at $45 | Wakes someone while it is still cheap |
 
-Two weeks later a similar tool fault tripped the circuit breaker within a minute. The bill was a few hundred rupees, and the alert reached the team before any student complained.
+Two weeks later a similar tool fault tripped the circuit breaker within a minute. The bill was a few dollars, and the alert reached the team before any student complained.
 
 ## Common mistakes
 
@@ -436,7 +436,7 @@ Two weeks later a similar tool fault tripped the circuit breaker within a minute
 - **Failing open.** If the flag store is down for long, treat write tools as off.
 - **Silent stops.** Tell the user what happened and log it; a stopped task is a bug to fix.
 - **Retrying non-idempotent actions.** Use idempotency keys so loops cannot repeat payments or messages.
-- **Floating-point money.** Count paise as integers.
+- **Floating-point money.** Count micro-dollars as integers.
 
 ## When simpler limits are enough
 

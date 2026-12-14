@@ -36,7 +36,7 @@ flashcards:
     a: "Once, at the program's entry point, with logging.basicConfig. Modules only create a logger with logging.getLogger(__name__). Configuring in many places duplicates lines or silently does nothing."
 exercise:
   title: "Review a teammate's project"
-  setup: "A teammate in a Gurugram AI startup hands you a resume-screening helper. You find: all code in one file main.py; no tests; packages installed into the system Python with no pyproject.toml or lock file; print('done') and print(api_key) for debugging; a .env file with the real key committed to git; and a README that says only 'run main.py'."
+  setup: "A teammate in an AI startup hands you a resume-screening helper. You find: all code in one file main.py; no tests; packages installed into the system Python with no pyproject.toml or lock file; print('done') and print(api_key) for debugging; a .env file with the real key committed to git; and a README that says only 'run main.py'."
   questions:
     - q: "What is the most urgent problem, and what do you do first?"
       a: "The leaked key. Revoke and rotate it now, because it is in git history and maybe in terminal logs. Then delete print(api_key), add .env to .gitignore and commit a .env.example."
@@ -76,7 +76,7 @@ Code that works on your laptop is the start, not the finish. **Project tooling**
 
 None of this is glamorous. All of it is noticed when missing, usually by the client's engineer the week after you hand over.
 
-This lesson follows an invoice extractor you built for a textile exporter in Coimbatore, as their engineer, Karthik, takes it over. It uses **uv**, a fast tool from Astral that creates the environment, installs packages, writes the lock file and can install Python itself. Plain `venv` and `pip` work too; each section shows the difference.
+This lesson follows an invoice extractor you built for a textile exporter, as their engineer, Karthik, takes it over. It uses **uv**, a fast tool from Astral that creates the environment, installs packages, writes the lock file and can install Python itself. Plain `venv` and `pip` work too; each section shows the difference.
 
 ```flow
 title: From clone to a trusted change
@@ -250,7 +250,7 @@ Pass values as arguments, as above, rather than building an f-string; the loggin
 | WARNING | Odd but handled: a retry that succeeded, a bad input skipped | On |
 | ERROR | Something failed and needs a person | On, and alerts |
 
-Never log API keys, passwords, full documents or personal data such as customer phone numbers or PAN numbers. Log ids, sizes and timings instead.
+Never log API keys, passwords, full documents or personal data such as customer phone numbers or tax ID numbers. Log ids, sizes and timings instead.
 
 ### Tests, and a fake model client
 
@@ -288,7 +288,7 @@ def fake_client() -> FakeModelClient:
     return FakeModelClient(
         {
             "id": "INV-0001",
-            "gstin": "33ABCDE1234F1Z5",
+            "tax_id": "TX12345678901AB",
             "total": "1500.00",
             "items": [
                 {"description": "Cotton yarn", "amount": "1000.00"},
@@ -338,7 +338,7 @@ Write it, then follow it yourself in a fresh clone under `/tmp`. Most READMEs br
 
 ## A worked example
 
-You built the invoice extractor for the Coimbatore exporter. Next month Karthik must run and maintain it without you.
+You built the invoice extractor for the textile exporter. Next month Karthik must run and maintain it without you.
 
 **Day one.** He clones the repository and follows the README. `uv sync --locked` installs exactly the versions you tested, and `uv run pytest` reports 12 passed. Two of the twelve tests:
 
@@ -356,29 +356,29 @@ def test_total_matches_line_items(sample_invoice, fake_client):
     assert "Cotton yarn" in fake_client.prompts[0]
 
 
-def test_rejects_gstin_with_wrong_length():
+def test_rejects_tax_id_with_wrong_length():
     with pytest.raises(ValidationError):
-        Invoice(gstin="33ABCDE1234", total=100, items=[])
+        Invoice(tax_id="TX123456789", total=100, items=[])
 ```
 
-The first test hands `parse_invoice` the fake client from `conftest.py`, so it checks the parsing logic and that the invoice text reached the prompt, with no network call. A GSTIN is always 15 characters, and the `Invoice` model rejects the 11-character one.
+The first test hands `parse_invoice` the fake client from `conftest.py`, so it checks the parsing logic and that the invoice text reached the prompt, with no network call. In this exporter's country a supplier tax ID is always 15 characters, and the `Invoice` model rejects the 11-character one.
 
 **A month later.** One invoice fails in production. The log line reads:
 
 ```text
-2026-12-18 10:14:03,512 WARNING invoice_extractor.extract invoice=INV-8812 field=total model_value='12,40,000.00' error=not a number
+2026-12-18 10:14:03,512 WARNING invoice_extractor.extract invoice=INV-8812 field=total model_value='1,240,000.00' error=not a number
 ```
 
-Karthik sees at once what happened. The model copied the total with Indian digit grouping (12 lakh 40 thousand), and `parse_amount` called `Decimal(value)` directly, which rejects commas. Every test passed because the fake reply used `"1500.00"`, a format real invoices never had. He works in three steps:
+Karthik sees at once what happened. The model copied the total with thousands separators (1,240,000.00), and `parse_amount` called `Decimal(value)` directly, which rejects commas. Every test passed because the fake reply used `"1500.00"`, a format real invoices never had. He works in three steps:
 
 1. **Reproduce.** He adds a test that fails before any fix:
 
 ```python
-def test_reads_indian_digit_grouping():
-    assert str(parse_amount("12,40,000.00")) == "1240000.00"
+def test_reads_thousands_separators():
+    assert str(parse_amount("1,240,000.00")) == "1240000.00"
 ```
 
-2. **Fix.** He changes one line: `return Decimal(value.replace(",", ""))`. Using `Decimal` rather than `float` keeps paise exact.
+2. **Fix.** He changes one line: `return Decimal(value.replace(",", ""))`. Using `Decimal` rather than `float` keeps cents exact.
 3. **Prove.** All 13 tests pass, ruff is clean, and he pushes. CI repeats the checks on a clean runner before the change merges.
 
 He also changes the fake reply to `"1,500.00"`, because a fake is only as good as the replies you give it; copy their shape from real logs. The whole fix takes him about 20 minutes, alone.
@@ -395,7 +395,7 @@ panels:
     lines:
       - "2026-12-18 10:14:03,512 WARNING invoice_extractor.extract"
       - "invoice=INV-8812 field=total"
-      - "model_value='12,40,000.00' error=not a number"
+      - "model_value='1,240,000.00' error=not a number"
   - id: code
     kind: code
     lang: python
@@ -404,8 +404,8 @@ panels:
       return Decimal(value)
 
       # tests/test_extract.py: reproduce it first
-      def test_reads_indian_digit_grouping():
-          assert str(parse_amount("12,40,000.00")) == "1240000.00"
+      def test_reads_thousands_separators():
+          assert str(parse_amount("1,240,000.00")) == "1240000.00"
 
       # extract.py, after
       return Decimal(value.replace(",", ""))
@@ -424,11 +424,11 @@ steps:
     do: { tests: { reveal: all } }
   - caption: A month later one invoice fails. The log line names the invoice, the field and the value the model returned.
     do: { log: { reveal: all }, path: { active: Read the log } }
-  - caption: The model copied the total with Indian digit grouping, and Decimal(value) rejects commas. The fake reply had used 1500.00.
+  - caption: The model copied the total with thousands separators, and Decimal(value) rejects commas. The fake reply had used 1500.00.
     do: { code: { highlight: [1, 2] } }
   - caption: "He reproduces it first: a new test that fails before any fix. 12 passed, 1 failed."
     do: { code: { highlight: [4, 5, 6] }, tests: { set: { failed: 1 }, highlight: failed }, path: { active: Reproduce in a test } }
-  - caption: The fix is one line. Decimal, not float, keeps paise exact.
+  - caption: The fix is one line. Decimal, not float, keeps cents exact.
     do: { code: { highlight: [8, 9] }, path: { active: Fix one line } }
   - caption: All 13 tests pass and ruff is clean. CI repeats the checks on a clean runner before the change merges.
     do: { tests: { set: { passed: 13, failed: 0 }, highlight: passed }, path: { active: CI on a clean runner } }

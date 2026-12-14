@@ -2,6 +2,12 @@
 
 Decisions from the owner, Shyam, in his own words. Saved to the repo on 12 Dec 2026.
 
+## Market (14 Dec 2026)
+
+> "In India, people don't pay for apps and websites, especially for learning. So we need to change our positioning - it's for a global audience."
+
+Xplaind now speaks to learners everywhere. India stays a market, with rupee prices and Indian-language lessons. Details: [../plans/global-positioning.md](../plans/global-positioning.md).
+
 ## Audience split
 
 > "Career Switch and as well the fresher 70:30 in ratio"

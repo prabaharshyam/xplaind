@@ -29,14 +29,14 @@ flashcards:
   - q: "What is concept drift in security?"
     a: "Attackers and users change behaviour, so what the model learned stops matching reality and its accuracy falls. Retrain and monitor."
   - q: "Give three good features for a login detector."
-    a: "Hour of the login in IST, distance from the user's usual city, a new device, and the number of failed attempts before success."
+    a: "Hour of the login in local time, distance from the user's usual city, a new device, and the number of failed attempts before success."
   - q: "Why must you split security data by time, not randomly?"
     a: "A random split leaks future patterns into training and flatters the model. Train on earlier months and test on later ones."
   - q: "Why keep rules alongside ML?"
     a: "Rules catch known attacks precisely and are easy to explain. ML adds coverage for the unknown. Most good detection stacks use both."
 exercise:
-  title: "Tune a login detector for a Pune fintech SOC"
-  setup: "A Pune fintech with 40,000 staff and agents sees about 2 million logins a week. A new anomaly model flags 1 per cent of logins. The SOC has three analysts per shift and can investigate about 60 alerts a day in total. Last quarter, real account takeovers were a handful per week."
+  title: "Tune a login detector for a fintech SOC"
+  setup: "A fintech with 40,000 staff and agents sees about 2 million logins a week. A new anomaly model flags 1 per cent of logins. The SOC has three analysts per shift and can investigate about 60 alerts a day in total. Last quarter, real account takeovers were a handful per week."
   questions:
     - q: "Roughly how many alerts a week does the model raise, and can the SOC handle them?"
       a: "About 20,000 a week, near 2,900 a day. The SOC can handle about 60, so almost everything goes uninvestigated."
@@ -100,7 +100,7 @@ ask:
   - "When should I use anomaly detection instead of a classifier?"
   - "How do attackers evade ML-based detection?"
 explain_in_interview:
-  answer: "Machine learning helps a security team find the few events that matter in huge volumes of logs. Anomaly detection learns what normal looks like and flags what is different, so it can catch new attacks without labels. Supervised classifiers learn from labelled examples, like phishing versus genuine emails, and are precise on attacks similar to their training data. For example, a fintech SOC in Pune flags a 3 a.m. login from a new country after six failed passwords. The catch is that attacks are rare, so most alerts are false; tune for precision and retrain as attackers change."
+  answer: "Machine learning helps a security team find the few events that matter in huge volumes of logs. Anomaly detection learns what normal looks like and flags what is different, so it can catch new attacks without labels. Supervised classifiers learn from labelled examples, like phishing versus genuine emails, and are precise on attacks similar to their training data. For example, a fintech SOC flags a 3 a.m. login from a new country after six failed passwords. The catch is that attacks are rare, so most alerts are false; tune for precision and retrain as attackers change."
   follow_up: "Why do even accurate threat detection models produce mostly false alarms?"
   follow_up_answer: "Because real attacks are a tiny fraction of events. A small false positive rate applied to millions of normal events still produces far more false alerts than true ones. So you set the threshold from analyst capacity, combine signals, add context, and retune using verdicts plus a random sample of non-alerted events."
 drafted_with_ai: true
@@ -112,16 +112,16 @@ reviewed_on: 2026-12-04
 
 Security teams drown in data: logins, firewall logs, DNS lookups, emails, files and process starts. Machine learning (ML) helps find the few events that matter. It does this in two broad ways.
 
-- **Anomaly detection** learns what normal looks like and flags what is different. A finance analyst in Pune usually signs in at 10 a.m. from the office network on the same laptop. A sign-in at 3 a.m. from another country on a new device, after six failed passwords, is far from normal. Anomaly detection needs no labelled attacks, so it can catch attacks nobody has seen before.
+- **Anomaly detection** learns what normal looks like and flags what is different. A finance analyst usually signs in at 10 a.m. from the office network on the same laptop. A sign-in at 3 a.m. from another country on a new device, after six failed passwords, is far from normal. Anomaly detection needs no labelled attacks, so it can catch attacks nobody has seen before.
 - **Supervised classifiers** learn from labelled examples: thousands of emails marked phishing or genuine, thousands of files marked malware or clean. They then score new items. They are precise on attacks that look like the training data, and weaker on truly new ones.
 
-Neither replaces the other, and neither replaces rules. A rule such as "alert on any login to the payments admin panel from outside India" is clear and cheap. ML adds coverage where writing rules by hand is impossible.
+Neither replaces the other, and neither replaces rules. A rule such as "alert on any login to the payments admin panel from outside the country" is clear and cheap. ML adds coverage where writing rules by hand is impossible.
 
-This lesson follows a Security Operations Centre (SOC) at a Pune fintech that adds an ML login detector to its SIEM, and learns why most of its alerts are false.
+This lesson follows a Security Operations Centre (SOC) at a fintech that adds an ML login detector to its SIEM, and learns why most of its alerts are false.
 
 ```flow
 title: An ML detection pipeline in a SOC
-Raw events | logins, VPN, DNS, email, endpoint logs in the SIEM -> Features | hour in IST, distance from usual city, new device, failed tries
+Raw events | logins, VPN, DNS, email, endpoint logs in the SIEM -> Features | local hour, distance from usual city, new device, failed tries
 Features -> Model scores each event | anomaly score or phishing probability
 Model scores each event -> Above threshold?
 Above threshold? -[no]-> Stored for hunting and baselines
@@ -139,13 +139,13 @@ A model cannot read a log line. You turn each event into **features**, numbers t
 
 | Data | Example features | Typical model |
 | --- | --- | --- |
-| Logins | hour in IST, km from usual city, new device, failed tries before success, impossible travel speed | Anomaly detection (Isolation Forest), per user or per role |
+| Logins | local hour, km from usual city, new device, failed tries before success, impossible travel speed | Anomaly detection (Isolation Forest), per user or per role |
 | Network traffic | bytes out per hour, new destination countries, rare ports, regular beaconing interval | Anomaly detection, time-series baselines |
 | Email | sender domain age, display name vs real address mismatch, link domains, urgency words, attachment type | Supervised classifier (logistic regression, gradient boosting) |
 | Files and processes | imports, entropy, signer, parent process, command-line length | Supervised classifier trained on labelled malware and clean files |
 | DNS | domain length, randomness of characters, first-seen date | Classifier for algorithm-generated domains |
 
-Two habits matter. First, build features **per user or per group**: a sales manager who travels weekly and a back-office clerk in one Hyderabad branch have very different normals. "1,150 km from Pune" means nothing on its own; "1,150 km from where this user has logged in for the last 90 days" means a lot. Second, keep each feature explainable, so an alert can say why it fired.
+Two habits matter. First, build features **per user or per group**: a sales manager who travels weekly and a back-office clerk in one branch have very different normals. "1,150 km from head office" means nothing on its own; "1,150 km from where this user has logged in for the last 90 days" means a lot. Second, keep each feature explainable, so an alert can say why it fired.
 
 The simplest useful explanation is the list of features furthest from the user's own baseline: "new device (first time in 90 days), 6 failed tries (user's usual: 0), login hour 03:00 (user's usual: 09:00 to 19:00)". An analyst can check each claim in a minute. A bare score cannot be checked at all.
 
@@ -264,7 +264,7 @@ from sklearn.ensemble import IsolationForest
 
 rng = np.random.default_rng(7)
 n = 5000
-# One row per login: hour (IST), km from usual city, new device (0/1), failed tries before success
+# One row per login: local hour, km from usual city, new device (0/1), failed tries before success
 normal = np.column_stack([
     rng.normal(11, 2.5, n).clip(0, 23),   # office hours
     rng.exponential(15, n),                # mostly close to home
@@ -276,10 +276,10 @@ model = IsolationForest(n_estimators=200, contamination=0.01, random_state=0)
 model.fit(normal)
 
 new_logins = np.array([
-    [10, 5, 0, 0],      # Pune analyst, usual laptop, morning
+    [10, 5, 0, 0],      # office analyst, usual laptop, morning
     [22, 8, 0, 1],      # same analyst, working late
     [3, 6800, 1, 6],    # 3 a.m., another country, new device, 6 failed tries
-    [14, 1150, 1, 0],   # a Delhi trip with a new phone
+    [14, 1150, 1, 0],   # a work trip with a new phone
 ])
 print(model.predict(new_logins))                      # 1 = looks normal, -1 = anomaly
 print(model.decision_function(new_logins).round(3))   # lower = stranger
@@ -292,7 +292,7 @@ Running it with scikit-learn 1.9 printed:
 [ 0.297  0.067 -0.141 -0.086]
 ```
 
-The late-night login passes. The attacker is flagged. So is the employee on a genuine trip to Delhi with a new phone: a **false positive**. The model did its job; unusual is simply not the same as malicious. That is why alerts need reasons and context.
+The late-night login passes. The attacker is flagged. So is the employee on a genuine work trip with a new phone: a **false positive**. The model did its job; unusual is simply not the same as malicious. That is why alerts need reasons and context.
 
 Two notes before you copy this. First, the toy uses one global baseline and raw kilometres; a real detector computes features against each user's own history, as described above. Second, `contamination` only moves the cut-off that `predict` uses. The ranking of events stays the same, so treat it as the capacity threshold from the previous section, not as a setting that makes the model smarter.
 
@@ -305,19 +305,19 @@ For email and files you usually have labels: user reports, sandbox verdicts, thr
 3. **Measure at the threshold you will deploy**, not only as an area-under-curve number.
 4. **Respect label quality and delay.** User reports are noisy: people report newsletters as phishing and miss real lures. Sandbox and threat-intelligence verdicts can arrive days later. Leave a gap between the end of training data and the test period, and do not trust last week's labels until they have settled.
 
-Choose features that are hard for attackers to fake. Language models now write fluent, error-free phishing in English and Indian languages, so wording features such as urgency words and spelling mistakes are weakening. Sender and infrastructure features hold up better: domain age, whether the display name matches the real address, authentication results, where the links really point, and whether the sender has ever written to this person before.
+Choose features that are hard for attackers to fake. Language models now write fluent, error-free phishing in English and many other languages, so wording features such as urgency words and spelling mistakes are weakening. Sender and infrastructure features hold up better: domain age, whether the display name matches the real address, authentication results, where the links really point, and whether the sender has ever written to this person before.
 
 ### Attackers adapt: concept drift
 
-A model learned from last year's attacks. Attackers read the same research and change their behaviour: new sender domains, phishing text written by AI in fluent Hindi or Tamil, malware that sleeps before acting, logins routed through home-broadband proxies in India so the country looks normal. Normal behaviour also changes: a new office in Kochi, a move to a new VPN. This is **concept drift**, and it quietly lowers recall.
+A model learned from last year's attacks. Attackers read the same research and change their behaviour: new sender domains, phishing text written by AI in fluent Hindi or Tamil, malware that sleeps before acting, logins routed through home-broadband proxies in the victim's country so the country looks normal. Normal behaviour also changes: a new office in another city, a move to a new VPN. This is **concept drift**, and it quietly lowers recall.
 
 Defences: retrain on a schedule, monitor the alert rate and the precision from analyst verdicts every week, replay known attacks as regression tests, and keep rules for the attacks you must never miss. Some attackers go further and deliberately craft inputs to slip past a model or poison its training data; that is covered in the later lesson on attacks against models.
 
 ## A worked example
 
-**The setup.** A Pune fintech runs a lending app and a UPI-linked wallet. Its SOC of three analysts per shift receives login events from the identity provider into the SIEM: about 2 million a week from staff, field agents and partner call centres. After a phishing campaign led to two account takeovers, the team adds an Isolation Forest login model.
+**The setup.** A fintech runs a lending app and a mobile payments wallet. Its SOC of three analysts per shift receives login events from the identity provider into the SIEM: about 2 million a week from staff, field agents and partner call centres. After a phishing campaign led to two account takeovers, the team adds an Isolation Forest login model.
 
-**Week one.** The model flags 1 per cent of logins: about 20,000 alerts a week. The queue is unworkable. A sample of 200 shows nearly all are field agents on new phones, staff on leave travelling home to Patna or Guwahati, and the night shift at a partner call centre in Mohali.
+**Week one.** The model flags 1 per cent of logins: about 20,000 alerts a week. The queue is unworkable. A sample of 200 shows nearly all are field agents on new phones, staff on leave travelling home to other cities, and the night shift at a partner call centre.
 
 **The changes.**
 
@@ -327,14 +327,14 @@ Defences: retrain on a schedule, monitor the alert rate and the precision from a
 4. **A capacity-based threshold.** The threshold is set so the model sends about 40 alerts a day, leaving room for other detections.
 5. **Feedback.** Each analyst verdict is stored and the model is retrained monthly.
 
-**Testing.** The team replays the two real takeovers from last quarter and 30 red-team logins. The red team mixes two styles: 26 logins from cloud servers abroad with a new browser and wrong passwords, and 4 quieter ones through Indian home-broadband proxies on devices already enrolled to the test accounts.
+**Testing.** The team replays the two real takeovers from last quarter and 30 red-team logins. The red team mixes two styles: 26 logins from cloud servers abroad with a new browser and wrong passwords, and 4 quieter ones through home-broadband proxies inside the country on devices already enrolled to the test accounts.
 
 | Version | Alerts per day | Share confirmed real or suspicious | Replayed attacks caught |
 | --- | --- | --- | --- |
 | Week one, one global model | about 2,900 | too few to measure; most never triaged | 30 of 32 |
 | After the five changes | about 40 | about 1 in 8 worth escalating | 30 of 32 |
 
-Both versions miss two of the quiet logins: from inside India, on a known device, with the right password, nothing about the login looks odd. No login model will catch these, so the team watches what happens after login instead. It adds a rule for the cases it cannot miss: any change of payee, UPI PIN or registered mobile number is held for review by a person, whatever the device. ML for coverage, rules for the must-catch cases.
+Both versions miss two of the quiet logins: from inside the country, on a known device, with the right password, nothing about the login looks odd. No login model will catch these, so the team watches what happens after login instead. It adds a rule for the cases it cannot miss: any change of payee, payment PIN or registered mobile number is held for review by a person, whatever the device. ML for coverage, rules for the must-catch cases.
 
 Treat "30 of 32" with care. The red team designed most of those attacks, and the team tuned the model while looking at them, so this recall is optimistic. To estimate real recall, the team also reviews 20 random non-alerted logins a week and replays every new confirmed incident.
 

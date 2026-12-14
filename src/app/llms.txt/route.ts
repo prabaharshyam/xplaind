@@ -67,7 +67,7 @@ export function GET(): Response {
     `- [Glossary](${base}/glossary): AI terms in plain words`,
     `- [Books](${base}/books): the best books on AI, ML, DSA and system design`,
     `- [Research papers and free books](${base}/papers): key AI papers and free AI books as PDFs`,
-    `- [AI jobs and salaries](${base}/jobs): roles, skills and salary ranges in India`,
+    `- [AI jobs and salaries](${base}/jobs): roles, skills, and salary ranges in India (global ranges to come)`,
     "",
     "## About",
     `- [About Xplaind](${base}/about): who builds it and why`,

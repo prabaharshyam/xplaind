@@ -90,3 +90,41 @@ describe("daysLeft (PAY-16)", () => {
     expect(daysLeft(undefined, now)).toBe(0);
   });
 });
+
+describe("two currencies (GL-2)", () => {
+  it("prices the passes on sale in US dollars, and keeps rupees for India", async () => {
+    const { ON_SALE_PLAN_IDS, money, priceMinor } = await import("./plans");
+    expect(ON_SALE_PLAN_IDS.map((id) => money(priceMinor(PLANS[id], "USD"), "USD"))).toEqual(["$12", "$49", "$79"]);
+    expect(ON_SALE_PLAN_IDS.map((id) => money(priceMinor(PLANS[id], "INR"), "INR"))).toEqual(["₹249", "₹999", "₹1,499"]);
+    expect(money(450, "USD")).toBe("$4.50");
+  });
+
+  it("shows India rupees, everyone else dollars, and everyone rupees until dollar prices are switched on", async () => {
+    const { currencyFor } = await import("./plans");
+    expect(currencyFor("IN", true)).toBe("INR");
+    expect(currencyFor("in", true)).toBe("INR");
+    expect(currencyFor("US", true)).toBe("USD");
+    expect(currencyFor(null, true)).toBe("USD");
+    expect(currencyFor("US", false)).toBe("INR");
+  });
+
+  it("works out savings and the daily price in each currency", async () => {
+    const { perDayIn, savingPercentIn } = await import("./plans");
+    expect(savingPercentIn(PLANS.pass_6month, "USD")).toBe(32);
+    expect(savingPercentIn(PLANS.pass_year, "USD")).toBe(45);
+    expect(perDayIn(PLANS.pass_year, "USD")).toBe("$0.22");
+    expect(perDayIn(PLANS.pass_year, "INR")).toBe(perDay(PLANS.pass_year));
+  });
+
+  it("guesses dollars before paint everywhere but in India's time zone", async () => {
+    const { CURRENCY_SCRIPT } = await import("./currency-script");
+    const run = (timeZone: string) => {
+      const html = { dataset: {} as Record<string, string> };
+      new Function("Intl", "document", CURRENCY_SCRIPT)({ DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone }) }) }, { documentElement: html });
+      return html.dataset.cur;
+    };
+    expect(run("Asia/Kolkata")).toBeUndefined();
+    expect(run("Asia/Calcutta")).toBeUndefined();
+    expect(run("America/New_York")).toBe("USD");
+  });
+});

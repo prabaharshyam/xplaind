@@ -40,14 +40,14 @@ flashcards:
     a: "The model must read the whole input (prefill) before it writes anything. Prompt caching skips re-reading the cached prefix, so the first token comes sooner."
 exercise:
   title: "Speed it up"
-  setup: "A Noida tax-filing app's assistant answers questions about a user's uploaded Form 16 and the tax rules. Each request starts with today's date and the user's name, then 8,000 tokens of tax rules, then the user's Form 16 (about 3,000 tokens), then the question. Nothing is cached, and answers take 7 seconds to appear in full. Many users ask the same general questions, such as 'What is the standard deduction?'"
+  setup: "A tax-filing app's assistant answers questions about a user's uploaded annual tax statement and the tax rules. Each request starts with today's date and the user's name, then 8,000 tokens of tax rules, then the user's annual tax statement (about 3,000 tokens), then the question. Nothing is cached, and answers take 7 seconds to appear in full. Many users ask the same general questions, such as 'What is the standard deduction?'"
   questions:
     - q: "How should the prompt be reordered, and where do the cache breakpoints go?"
-      a: "Tax rules first with a breakpoint after them, then the Form 16 with a second breakpoint, then the date, name and question last."
-    - q: "When is caching the Form 16 worth its write cost?"
+      a: "Tax rules first with a breakpoint after them, then the annual tax statement with a second breakpoint, then the date, name and question last."
+    - q: "When is caching the annual tax statement worth its write cost?"
       a: "Only when the same user asks again within the cache lifetime. A 5-minute write costs 1.25x and pays back after one read; if most users ask one question, cache the rules only."
     - q: "What can go in the response cache, and how must it be keyed?"
-      a: "General rule questions, shared by all users, keyed by question, rules version and assessment year. Answers about one user's Form 16 are never shared."
+      a: "General rule questions, shared by all users, keyed by question, rules version and tax year. Answers about one user's annual tax statement are never shared."
     - q: "What fixes the 7-second wait?"
       a: "Stream the answer so the first words appear within a second or two, read the rules from cache to cut prefill, and ask for shorter answers."
 code_task:
@@ -156,7 +156,7 @@ In my response cache? -[miss]-> Call the model -> Provider reads cached prefix |
 Provider reads cached prefix -> Stream tokens to the screen -> Store the finished answer | only if safe to reuse
 ```
 
-This lesson follows a contract assistant at a legal-tech company in Chennai. Lawyers upload an agreement and ask about ten questions on it.
+This lesson follows a contract assistant at a legal-tech company. Lawyers upload an agreement and ask about ten questions on it.
 
 ## How it works
 
@@ -325,13 +325,13 @@ Shorter outputs, since generation time grows with length. Smaller models for sim
 
 ## A worked example
 
-The Chennai contract assistant answers questions about a 40-page agreement. The numbers below are an **illustration** built on Claude Sonnet 5.5 list prices as of November 2026 ($2 per million input tokens, $10 per million output, cache writes $2.50 for 5 minutes or $4 for 1 hour, cache reads $0.10), with these assumptions: the instructions and contract are 30,000 tokens, each question is 100 tokens and is sent on its own, each answer uses 300 output tokens, and there are 10 questions per contract. Check current prices before you reuse the figures.
+The contract assistant answers questions about a 40-page agreement. The numbers below are an **illustration** built on Claude Sonnet 5.5 list prices as of November 2026 ($2 per million input tokens, $10 per million output, cache writes $2.50 for 5 minutes or $4 for 1 hour, cache reads $0.10), with these assumptions: the instructions and contract are 30,000 tokens, each question is 100 tokens and is sent on its own, each answer uses 300 output tokens, and there are 10 questions per contract. Check current prices before you reuse the figures.
 
 **Before.** Every question sends the full 30,100 tokens at full price: $0.0602 of input plus $0.003 of output, so $0.0632 per question and **$0.63 per contract**. Nothing streams, so the lawyer sees nothing for about 9 seconds.
 
 **After, first attempt.** The team moves the contract and instructions to the front, adds a breakpoint, and keeps the default 5-minute cache. If questions came less than 5 minutes apart, question 1 would cost $0.078 (the write premium makes it dearer than before) and each later question $0.0062, so **$0.13 per contract, 79% less**. But the logs show cache writes on almost every call. Lawyers read each answer against the clause before asking the next question, often 5 to 15 minutes later. Each entry expires, each question pays the write price, and the bill rises to **$0.78 per contract, 24% more than no caching**.
 
-**After, fixed.** They switch to the 1-hour cache. Question 1 now costs $0.12 for the write, and the next nine $0.0062 each: **$0.18 per contract, about 72% less** than before. At about ₹94 to the dollar (mid-November 2026), that is roughly ₹59 down to ₹17 per contract. Note that the output tokens ($0.003 per answer) are now half the cost of a cached question, so shorter answers are the next saving.
+**After, fixed.** They switch to the 1-hour cache. Question 1 now costs $0.12 for the write, and the next nine $0.0062 each: **$0.18 per contract, about 72% less** than before. Note that the output tokens ($0.003 per answer) are now half the cost of a cached question, so shorter answers are the next saving.
 
 | Per contract session (illustrative) | No caching | 5-minute cache, gaps over 5 min | 1-hour cache, streaming on |
 | --- | --- | --- | --- |

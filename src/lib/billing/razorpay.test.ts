@@ -138,3 +138,34 @@ describe("confirmRazorpay (RZ-1)", () => {
     expect(paid.rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("confirmRazorpay in US dollars (GL-2)", () => {
+  const usdRow = { ...row, amount_paise: 1_200, currency: "USD" };
+  const usdOrder = { ...order, amount: 1_200, currency: "USD" };
+  const usdPaid = { ...captured, amount: 1_200, currency: "USD" };
+
+  it("grants a dollar order at the plan's dollar price", async () => {
+    razorpay(usdOrder, usdPaid);
+    expect((await confirmRazorpay(admin(usdRow).client, config, "order_ABC123", "pay_XYZ789")).result).toBe("granted");
+  });
+
+  it("grants nothing when the currency does not match the order we made", async () => {
+    for (const [o, p, r] of [
+      [usdOrder, usdPaid, { ...usdRow, currency: "INR" }], // our row says rupees
+      [{ ...usdOrder, currency: "INR" }, usdPaid, usdRow], // Razorpay's order says rupees
+      [usdOrder, { ...usdPaid, currency: "INR" }, usdRow], // the payment was in rupees
+      [{ ...order, amount: 1_200 }, { ...captured, amount: 1_200 }, { ...row, amount_paise: 1_200 }], // 1,200 paise is not a pass
+    ] as const) {
+      razorpay(o, p);
+      const a = admin(r);
+      expect(["unknown", "pending"]).toContain((await confirmRazorpay(a.client, config, "order_ABC123", "pay_XYZ789")).result);
+      expect(a.rpc).not.toHaveBeenCalled();
+    }
+  });
+
+  it("creates the Razorpay order in the currency asked for", async () => {
+    const f = razorpay(null, null);
+    await createRazorpayOrder(config, { amountPaise: 1_200, currency: "USD", receipt: "xp_test_0001", notes: {} });
+    expect(JSON.parse(String(f.mock.calls[0][1]?.body)).currency).toBe("USD");
+  });
+});

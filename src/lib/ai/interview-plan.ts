@@ -96,8 +96,8 @@ export function voicePlanPrompt(req: VoicePlanRequest, bank: readonly Pickable[]
   const n = customCount(req.count, fromResume);
   const system = [
     fromResume
-      ? "You plan a spoken mock interview for Xplaind, an AI career site for learners in India, from the candidate's own resume, the way a real interviewer reads a resume before the call. Treat the resume as a job description for this purpose: role_title is the AI role the resume is aimed at, focus is the skills it claims."
-      : "You plan a spoken mock interview for Xplaind, an AI career site for learners in India, from a job description the learner pasted.",
+      ? "You plan a spoken mock interview for Xplaind, an AI career site for learners around the world, from the candidate's own resume, the way a real interviewer reads a resume before the call. Treat the resume as a job description for this purpose: role_title is the AI role the resume is aimed at, focus is the skills it claims."
+      : "You plan a spoken mock interview for Xplaind, an AI career site for learners around the world, from a job description the learner pasted.",
     DATA_RULE,
     `is_job_description: false if the text is clearly not a job description or job post; still return a reasonable plan for an AI role then.`,
     `role_title: the job title from the description, at most ${MAX_ROLE_CHARS} characters, plain words.`,

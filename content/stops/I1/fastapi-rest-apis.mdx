@@ -35,7 +35,7 @@ flashcards:
     a: "Without it, someone can send a huge document and your token bill jumps, or the request times out."
 exercise:
   title: "Choose the status code"
-  setup: "Your FastAPI service for a Hyderabad hospital summarises discharge notes. Five calls arrive: (1) a request with no sign-in token; (2) a signed-in nurse asks for a summary of a patient outside her ward, which the rules forbid; (3) a body where 'notes' is 5 characters, below the 20-character minimum; (4) GET /summaries/99999, which does not exist; (5) a valid request while the model provider is down."
+  setup: "Your FastAPI service for a hospital summarises discharge notes. Five calls arrive: (1) a request with no sign-in token; (2) a signed-in nurse asks for a summary of a patient outside her ward, which the rules forbid; (3) a body where 'notes' is 5 characters, below the 20-character minimum; (4) GET /summaries/99999, which does not exist; (5) a valid request while the model provider is down."
   questions:
     - q: "Which codes for (1) and (2)?"
       a: "(1) 401, not signed in. (2) 403, signed in but not allowed."
@@ -136,7 +136,7 @@ A REST API lets other programs use your system over HTTP. Each **endpoint** is a
 
 FastAPI is a Python framework for building these APIs. You write ordinary functions with type hints and Pydantic models. FastAPI turns them into endpoints that check the caller, validate input, convert output to JSON and publish interactive documentation at `/docs`. It also runs async code natively, which suits AI services, because most of their time is spent waiting for a model API to answer.
 
-This lesson follows an insurance broker in Kochi that wants its mobile team and its agents' portal to call one claims-triage service: send a claim description, get back a category and a short summary.
+This lesson follows an insurance broker that wants its mobile team and its agents' portal to call one claims-triage service: send a claim description, get back a category and a short summary.
 
 ```flow
 title: One request through the claims-triage API
@@ -182,7 +182,7 @@ A useful habit: 4xx means "the caller must change something", 5xx means "the ser
 
 A Pydantic model on the request body means FastAPI rejects bad input with a 422 before your function runs. Constraints such as `min_length`, `max_length` and `pattern` are your first defence against both bad data and huge token bills.
 
-A `response_model` controls what goes back. Your function may return an object with internal fields, such as the rupee cost of the model call; FastAPI drops every field the response model does not list. It is a filter you set once instead of a rule you must remember in every endpoint.
+A `response_model` controls what goes back. Your function may return an object with internal fields, such as the dollar cost of the model call; FastAPI drops every field the response model does not list. It is a filter you set once instead of a rule you must remember in every endpoint.
 
 **Gotcha: the 422 body is a list, not a string.** Your own `HTTPException(404, "Claim not found")` returns `{"detail": "Claim not found"}`. A validation failure returns `{"detail": [{"type": "missing", "loc": ["body", "policy_no"], "msg": "Field required", ...}]}`. If you want one error shape everywhere, add a handler (shown in the worked example section).
 
@@ -260,7 +260,7 @@ except ValidationError as err:
 
 ## A worked example
 
-The Kochi broker's service, complete and runnable. Policy numbers start with a three-letter product line (`MOT` for motor, `HLT` for health), and each calling team may only triage certain product lines.
+The broker's service, complete and runnable. Policy numbers start with a three-letter product line (`MOT` for motor, `HLT` for health), and each calling team may only triage certain product lines.
 
 ```python
 # main.py
@@ -294,7 +294,7 @@ class ClaimIn(BaseModel):
 class Triage(BaseModel):  # what the model client returns
     category: str
     summary: str
-    cost_inr: float  # internal: must never reach callers
+    cost_usd: float  # internal: must never reach callers
 
 
 class ClaimOut(BaseModel):  # what callers see
@@ -341,7 +341,7 @@ Walk through what each caller sees:
 - Policy number "abc123": **422** naming `policy_no`. The model is never called, so it costs nothing.
 - The agents' portal sends a `HLT` policy: **403**. Its key is valid, but that team handles motor claims only.
 - The model gateway times out after 20 seconds: **503**, so the mobile app shows "Triage is busy, try again in a minute" instead of crashing.
-- Success: **200** with `category` and `summary`. The model client also returned `cost_inr`, but `response_model=ClaimOut` drops it.
+- Success: **200** with `category` and `summary`. The model client also returned `cost_usd`, but `response_model=ClaimOut` drops it.
 
 ```figure
 title: Five callers, five answers from the claims-triage API
@@ -379,7 +379,7 @@ panels:
       - "Policy number abc123 → 422 naming policy_no; no model call"
       - "Agents' portal sends an HLT policy → 403: motor claims only"
       - "Model gateway times out after 20 seconds → 503, try again shortly"
-      - "Success → 200 with category and summary; cost_inr is dropped"
+      - "Success → 200 with category and summary; cost_usd is dropped"
 steps:
   - caption: "A request arrives with no API key. The current_team dependency runs first and answers 401."
     do: { code: { highlight: 5 }, path: { active: 1, packet: "401" }, seen: { reveal: 1 } }
@@ -389,7 +389,7 @@ steps:
     do: { code: { highlight: [7, 8, 9] }, path: { active: 3, packet: "403" }, seen: { reveal: 3 } }
   - caption: The model gateway times out. The client raises ProviderDown and the endpoint turns it into a 503 the app can handle.
     do: { code: { highlight: [10, 12, 13, 14] }, path: { active: 4, packet: "503" }, seen: { reveal: 4 } }
-  - caption: "Success: 200. The model client also returned the internal cost_inr, but response_model=ClaimOut drops it."
+  - caption: "Success: 200. The model client also returned the internal cost_usd, but response_model=ClaimOut drops it."
     do: { code: { highlight: [4, 11] }, path: { active: 5, packet: "200" }, seen: { reveal: all } }
 ```
 
@@ -411,7 +411,7 @@ class FakeLLM:
     async def classify(self, text):
         if self.down:
             raise ProviderDown()
-        return Triage(category="motor", summary="Rear bumper damage", cost_inr=0.4)
+        return Triage(category="motor", summary="Rear bumper damage", cost_usd=0.005)
 
 
 @pytest.fixture

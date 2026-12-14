@@ -16,7 +16,7 @@ export function LessonTutor({ enabled, lessonId, title, starters }: { enabled: b
         extra={{ lessonId, language }}
         compact
         greeting={`I've read "${title}" with you. Ask me to explain a part another way, show an example, or test you.`}
-        starters={starters.length ? [...starters, "Quiz me on this lesson"] : ["Explain this more simply", "Give me another example from India", "Quiz me on this lesson", "How is this used in a real job?"]}
+        starters={starters.length ? [...starters, "Quiz me on this lesson"] : ["Explain this more simply", "Give me a real-world example", "Quiz me on this lesson", "How is this used in a real job?"]}
         placeholder="Ask about this lesson"
       />
     </AiGate>

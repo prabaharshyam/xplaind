@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
+import { useCurrency } from "@/components/billing/currency";
+import { PLANS, money, priceMinor } from "@/lib/billing/plans";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import { UPGRADE_EVENT } from "@/components/ai/ai-client";
 
@@ -12,6 +14,8 @@ import { UPGRADE_EVENT } from "@/components/ai/ai-client";
  * Escape, the Not now button or a click outside.
  */
 export function UpgradePrompt() {
+  // GL-2: the cheapest pass in the visitor's own currency.
+  const currency = useCurrency();
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<{ message: string; href: string } | null>(null);
 
@@ -52,7 +56,7 @@ export function UpgradePrompt() {
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href={state?.href ?? "/pricing"} className={primaryButton} onClick={() => dialog.current?.close()}>
-            See Pro passes, from ₹249
+            See Pro passes, from {money(priceMinor(PLANS.pass_month, currency), currency)}
           </Link>
           <button type="button" className={secondaryButton} onClick={() => dialog.current?.close()}>
             Not now

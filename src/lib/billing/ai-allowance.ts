@@ -19,17 +19,23 @@ export const INR_PER_USD = 88;
 /** What Xplaind keeps from a payment, in rupees: price less GST and gateway fees. */
 export const netRupees = (paidPaise: number): number => Math.max(0, paidPaise / 100 / GST - (paidPaise / 100) * GATEWAY_SHARE);
 
+/** GL-2: Razorpay's fee on international cards (about 3%, plus 18% GST on the fee), as a share of the price. */
+const INTL_GATEWAY_SHARE = 0.0354;
+/** GL-2: what Xplaind keeps from a US dollar payment, in rupees. Export sales carry no GST when a LUT is filed. */
+export const netRupeesFromCents = (paidCents: number): number => Math.max(0, (paidCents / 100) * INR_PER_USD * (1 - INTL_GATEWAY_SHARE));
+
 /**
  * The AI allowance, in rupees for any 30 days, for a learner whose latest paid pass was `planId` at
  * `paidPaise` (after any promo code). A pass shorter than 30 days gets its whole share; a longer one is
  * spread evenly over its months. Unknown or missing payments (comp passes) get the floor.
  */
-export function aiAllowanceInr(paidPaise: number | null | undefined, planId: string | null | undefined): number {
+export function aiAllowanceInr(paidPaise: number | null | undefined, planId: string | null | undefined, currency: string | null = "INR"): number {
   const days = isPlanId(planId) ? PLANS[planId].days : AI_ALLOWANCE_WINDOW_DAYS;
-  const share = netRupees(paidPaise ?? 0) * AI_ALLOWANCE_SHARE * Math.min(1, AI_ALLOWANCE_WINDOW_DAYS / days);
+  const net = currency === "USD" ? netRupeesFromCents(paidPaise ?? 0) : netRupees(paidPaise ?? 0);
+  const share = net * AI_ALLOWANCE_SHARE * Math.min(1, AI_ALLOWANCE_WINDOW_DAYS / days);
   return Math.max(AI_ALLOWANCE_FLOOR_INR, Math.round(share));
 }
 
 /** The same in US dollars, the unit the usage table records. */
-export const aiAllowanceUsd = (paidPaise: number | null | undefined, planId: string | null | undefined): number =>
-  aiAllowanceInr(paidPaise, planId) / INR_PER_USD;
+export const aiAllowanceUsd = (paidPaise: number | null | undefined, planId: string | null | undefined, currency: string | null = "INR"): number =>
+  aiAllowanceInr(paidPaise, planId, currency) / INR_PER_USD;

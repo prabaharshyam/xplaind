@@ -11,8 +11,8 @@ import { pageMeta } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: ["About Xplaind: an AI Learning Platform Built in India", "About Xplaind"],
-  description: "Xplaind (xplaind.in) is an AI learning platform built in India for learners everywhere, founded by Shyam Prabahar: why it exists, what it believes and how its roadmaps and lessons are made.",
+  title: ["About Xplaind: an AI Learning Platform for Everyone", "About Xplaind"],
+  description: "Xplaind is an AI learning platform for learners everywhere, founded by Shyam Prabahar: why it exists, what it believes and how its roadmaps and lessons are made.",
   path: "/about",
 });
 

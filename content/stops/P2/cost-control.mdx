@@ -5,7 +5,7 @@ theme: ops
 title: "Cost control"
 outcome: "Know where an app's money goes, and cut it with model choice, effort, caching, batching and limits, showing the arithmetic for every saving."
 answer: "LLM app cost is tokens times price. Measure it per feature, then use the cheapest model and effort that pass your evals, cache long prompts, batch work that can wait and set hard limits."
-why_it_matters: "An AI feature can be profitable or ruinous depending on its cost per user, and Indian price points leave little room. Engineers who can read a cost report, find the hidden tokens and cut them safely are valued everywhere."
+why_it_matters: "An AI feature can be profitable or ruinous depending on its cost per user, and low price points leave little room. Engineers who can read a cost report, find the hidden tokens and cut them safely are valued everywhere."
 hours: 2
 gap_tags: [cost-control]
 primary_resource: huyen-llm-production
@@ -37,7 +37,7 @@ flashcards:
     a: "Retries with no backoff, agents looping with no step limit, full history resent at every step, one huge document or one heavy user."
 exercise:
   title: "Find the hidden tokens"
-  setup: "A Pune exam-prep app runs a doubt-solving agent for JEE students on a large reasoning model priced, for this exercise, at $4 per million input tokens, $20 per million output tokens, $5 per million for cache writes and $0.20 per million for cache reads. It spends ₹4 lakh a month. A week of logs shows: replies average 150 visible tokens, but output_tokens averages 1,350, because effort is set to high for every doubt, including 'what is the formula for kinetic energy'. Each doubt takes 5 agent steps, and every step resends the same 7,000-token system prompt with 25 tool definitions, uncached. On a timeout the client retries up to 3 times at once, with no backoff. A small model scored 81% on the 300-doubt eval set, against 95% for the large model and a pass mark of 92%. Students pay ₹149 a month."
+  setup: "An exam-prep app runs a doubt-solving agent for engineering entrance-exam students on a large reasoning model priced, for this exercise, at $4 per million input tokens, $20 per million output tokens, $5 per million for cache writes and $0.20 per million for cache reads. It spends $4,500 a month. A week of logs shows: replies average 150 visible tokens, but output_tokens averages 1,350, because effort is set to high for every doubt, including 'what is the formula for kinetic energy'. Each doubt takes 5 agent steps, and every step resends the same 7,000-token system prompt with 25 tool definitions, uncached. On a timeout the client retries up to 3 times at once, with no backoff. A small model scored 81% on the 300-doubt eval set, against 95% for the large model and a pass mark of 92%. Students pay $1.70 a month."
   questions:
     - q: "What share of each reply's output is hidden thinking, and what do you try first?"
       a: "1,200 of 1,350 output tokens, about 89%. Give easy factual doubts low effort, keep high effort for multi-step problems, and re-run the eval on each route before switching."
@@ -45,51 +45,47 @@ exercise:
       a: "Cache the 7,000-token prefix. Uncached, 5 steps cost 35,000 × $4 per million = $0.14. Cached: one write (7,000 × $5 per million = $0.035) plus four reads (28,000 × $0.20 per million = $0.0056), about $0.041, 71% less. Also send only the tools each step needs."
     - q: "What is wrong with the retry setup, and how do you fix it?"
       a: "One slow doubt can be billed up to four times, and instant retries pile onto an overloaded service. Allow at most two retries with exponential backoff and jitter, cap agent steps and stream long replies instead of waiting on a timeout."
-    - q: "After the fixes a doubt costs ₹1.20. A typical student asks 8 doubts a day on 25 days a month. Does the ₹149 plan work?"
-      a: "No: 200 × ₹1.20 = ₹240 a month, more than the fee before GST and payment charges. Add a daily doubt limit, send easy doubts to a cheaper route that passes its own eval, or price a heavier plan higher."
+    - q: "After the fixes a doubt costs $0.014. A typical student asks 8 doubts a day on 25 days a month. Does the $1.70 plan work?"
+      a: "No: 200 × $0.014 = $2.80 a month, more than the fee before sales tax or VAT and payment charges. Add a daily doubt limit, send easy doubts to a cheaper route that passes its own eval, or price a heavier plan higher."
 code_task:
-  task: "The prices below are made-up samples in US dollars per million tokens. Write cost_inr(model, fresh_in, out, cache_read=0, batch=False) that returns the rupee cost of one request: each token count times its price, divided by one million, times RATE, and halved when batch is True."
+  task: "The prices below are made-up samples in US dollars per million tokens. Write cost_usd(model, fresh_in, out, cache_read=0, batch=False) that returns the cost of one request in US dollars: each token count times its price, divided by one million, and halved when batch is True."
   starter: |
-    RATE = 90  # sample rupees per US dollar
-
     # Sample prices, US dollars per million tokens. Check your provider's page and date them.
     PRICES = {
         "large": {"in": 5.00, "out": 25.00, "cache_read": 0.50},
         "small": {"in": 1.00, "out": 5.00, "cache_read": 0.10},
     }
 
-    def cost_inr(model, fresh_in, out, cache_read=0, batch=False):
+    def cost_usd(model, fresh_in, out, cache_read=0, batch=False):
         p = PRICES[model]
-        # fill in: dollars for the three kinds of tokens, then rupees, then the batch discount
+        # fill in: dollars for the three kinds of tokens, then the batch discount
         return 0.0
 
-    before = cost_inr("large", 600, 100)
-    after = cost_inr("small", 600, 10)
-    print(f"classify: ₹{before:.4f} before, ₹{after:.4f} after")
-    print(f"saving on 300,000 a month: ₹{(before - after) * 300_000:,.0f}")
+    before = cost_usd("large", 600, 100)
+    after = cost_usd("small", 600, 10)
+    print(f"classify: ${before:.5f} before, ${after:.5f} after")
+    print(f"saving on 300,000 a month: ${(before - after) * 300_000:,.0f}")
   check: |
-    assert "cost_inr" in globals(), "Keep the function called cost_inr."
-    assert abs(cost_inr("large", 1_000_000, 0) - 450) < 1e-6, "One million fresh input tokens on large cost 5 dollars, which is 5 x 90 = ₹450."
-    assert abs(cost_inr("large", 2000, 500, cache_read=10_000) - 2.475) < 1e-6, "Add all three: fresh_in x in, out x out and cache_read x cache_read, then divide by 1,000,000 and multiply by RATE."
-    assert abs(cost_inr("small", 0, 1_000_000, batch=True) - 225) < 1e-6, "With batch=True the cost is half: multiply by 0.5."
+    assert "cost_usd" in globals(), "Keep the function called cost_usd."
+    assert abs(cost_usd("large", 1_000_000, 0) - 5) < 1e-9, "One million fresh input tokens on large cost 5 dollars."
+    assert abs(cost_usd("large", 2000, 500, cache_read=10_000) - 0.0275) < 1e-9, "Add all three: fresh_in x in, out x out and cache_read x cache_read, then divide by 1,000,000."
+    assert abs(cost_usd("small", 0, 1_000_000, batch=True) - 2.5) < 1e-9, "With batch=True the cost is half: multiply by 0.5."
   solution: |
-    RATE = 90  # sample rupees per US dollar
-
     # Sample prices, US dollars per million tokens. Check your provider's page and date them.
     PRICES = {
         "large": {"in": 5.00, "out": 25.00, "cache_read": 0.50},
         "small": {"in": 1.00, "out": 5.00, "cache_read": 0.10},
     }
 
-    def cost_inr(model, fresh_in, out, cache_read=0, batch=False):
+    def cost_usd(model, fresh_in, out, cache_read=0, batch=False):
         p = PRICES[model]
         usd = (fresh_in * p["in"] + out * p["out"] + cache_read * p["cache_read"]) / 1e6
-        return usd * RATE * (0.5 if batch else 1)
+        return usd * (0.5 if batch else 1)
 
-    before = cost_inr("large", 600, 100)
-    after = cost_inr("small", 600, 10)
-    print(f"classify: ₹{before:.4f} before, ₹{after:.4f} after")
-    print(f"saving on 300,000 a month: ₹{(before - after) * 300_000:,.0f}")
+    before = cost_usd("large", 600, 100)
+    after = cost_usd("small", 600, 10)
+    print(f"classify: ${before:.5f} before, ${after:.5f} after")
+    print(f"saving on 300,000 a month: ${(before - after) * 300_000:,.0f}")
 ask:
   - "How do I reduce my LLM API costs?"
   - "Why is my bill high when the model's replies are short?"
@@ -192,42 +188,40 @@ History that keeps growing | 42,000
 takeaway: An agent resends its whole history on every step, so cache the prefix and set a step limit.
 ```
 
-### Indian languages and self-hosting
+### Other languages and self-hosting
 
-The same reply can need several times more tokens in Hindi, Tamil or Bengali than in English, depending on the tokenizer, so measure tokens per request for each language you serve. The lesson on AI in Indian languages covers this.
+The same reply can need several times more tokens in Hindi, Tamil, Bengali and many other languages than in English, depending on the tokenizer, so measure tokens per request for each language you serve. The lesson on AI in Indian languages covers this.
 
-Self-hosting an open model swaps a per-token bill for a fixed monthly one. For example, suppose a GPU server costs ₹2.5 lakh a month to run, including people's time. At ₹0.47 per batched summary, the API costs the same once you send about 5.3 lakh summaries a month (2,50,000 ÷ 0.47). Below that the API wins, and above it self-hosting wins only if the open model passes the same evals and the server stays busy. The lessons on vLLM and on total cost of ownership show how to fill in real numbers.
+Self-hosting an open model swaps a per-token bill for a fixed monthly one. For example, suppose a GPU server costs $8,000 a month to run, including people's time. At $0.005 per batched summary, the API costs the same once you send about 1.6 million summaries a month (8,000 ÷ 0.005). Below that the API wins, and above it self-hosting wins only if the open model passes the same evals and the server stays busy. The lessons on vLLM and on total cost of ownership show how to fill in real numbers.
 
 ### A calculator
 
-This calculator uses the prices in the table and an illustrative rate of ₹94 to the dollar (the rupee traded at about ₹93 to ₹94 in mid November 2026). It prints the rows of the worked example below.
+This calculator uses the prices in the table. It prints the rows of the worked example below.
 
 ```python
-RATE = 94  # rupees per US dollar: illustrative (about 93 to 94 in mid November 2026)
-
 # US dollars per million tokens, Anthropic API pricing page, checked 28 November 2026
 PRICES = {
     "opus-5.5":  {"in": 4.00, "out": 20.00, "cache_read": 0.20, "cache_write": 5.00},
     "haiku-5.5": {"in": 0.10, "out": 0.50, "cache_read": 0.01, "cache_write": 0.125},
 }
 
-def cost_inr(model, fresh_in, out, cache_read=0, cache_write=0, batch=False):
-    """Rupees for one request. `out` includes thinking tokens, which bill as output."""
+def cost_usd(model, fresh_in, out, cache_read=0, cache_write=0, batch=False):
+    """US dollars for one request. `out` includes thinking tokens, which bill as output."""
     p = PRICES[model]
     usd = (fresh_in * p["in"] + out * p["out"]
            + cache_read * p["cache_read"] + cache_write * p["cache_write"]) / 1e6
-    return usd * RATE * (0.5 if batch else 1)
+    return usd * (0.5 if batch else 1)
 
-rows = {  # (rupees per request, requests per month)
-    "summary, before":  (cost_inr("opus-5.5", 1500, 200), 300_000),
-    "summary, batch":   (cost_inr("opus-5.5", 1500, 200, batch=True), 300_000),
-    "classify, before": (cost_inr("opus-5.5", 600, 100), 300_000),
-    "classify, small":  (cost_inr("haiku-5.5", 600, 10), 300_000),
-    "chat, before":     (cost_inr("opus-5.5", 6000, 750), 60_000),
-    "chat, after":      (cost_inr("opus-5.5", 1000, 500, cache_read=2700, cache_write=300), 60_000),
+rows = {  # (dollars per request, requests per month)
+    "summary, before":  (cost_usd("opus-5.5", 1500, 200), 300_000),
+    "summary, batch":   (cost_usd("opus-5.5", 1500, 200, batch=True), 300_000),
+    "classify, before": (cost_usd("opus-5.5", 600, 100), 300_000),
+    "classify, small":  (cost_usd("haiku-5.5", 600, 10), 300_000),
+    "chat, before":     (cost_usd("opus-5.5", 6000, 750), 60_000),
+    "chat, after":      (cost_usd("opus-5.5", 1000, 500, cache_read=2700, cache_write=300), 60_000),
 }
 for name, (per, n) in rows.items():
-    print(f"{name:17} ₹{per:.4f} each, ₹{per * n / 1e5:.2f} lakh a month")
+    print(f"{name:17} ${per:.6f} each, ${per * n:,.0f} a month")
 ```
 
 ### Cutting safely
@@ -236,31 +230,31 @@ Change one lever at a time and run the feature's evals before and after. Report 
 
 ### Pricing a feature before launch
 
-Estimate cost per user per month from the pilot: requests per user times cost per request. Compare it with what the user pays after GST and payment fees. For example, with the trimmed chat below at ₹1.51 a reply, a student who sends 600 messages a month costs ₹906, while a ₹149 plan might bring in about ₹120. Either the chat runs on a cheaper route that passes its eval, or the plan has a daily limit. Set caps before launch, and recheck in the first two weeks, because real users rarely behave like the pilot group.
+Estimate cost per user per month from the pilot: requests per user times cost per request. Compare it with what the user pays after sales tax or VAT and payment fees. For example, with the trimmed chat below at about $0.016 a reply, a student who sends 600 messages a month costs about $9.60, while a $1.70 plan might bring in about $1.40. Either the chat runs on a cheaper route that passes its eval, or the plan has a daily limit. Set caps before launch, and recheck in the first two weeks, because real users rarely behave like the pilot group.
 
 ## A worked example
 
-A customer-service platform in Kolkata spends about ₹6.3 lakh a month on model calls, all on Opus 5.5, and wants to halve it. All volumes and token counts below are illustrative, priced with the table above at ₹94 to the dollar.
+A customer-service platform spends about $6,700 a month on model calls, all on Opus 5.5, and wants to halve it. All volumes and token counts below are illustrative, priced with the table above.
 
 **Step 1: measure.** Tagged logs show three features:
 
-- **Nightly ticket summaries**: 10,000 a night, 3 lakh a month. Each has 1,500 input and 200 output tokens. Nobody reads them before 10 am.
-- **Ticket classification**: 3 lakh a month. Each has 600 input tokens, but output is 100 tokens: a 10-token label plus 90 tokens of thinking.
+- **Nightly ticket summaries**: 10,000 a night, 300,000 a month. Each has 1,500 input and 200 output tokens. Nobody reads them before 10 am.
+- **Ticket classification**: 300,000 a month. Each has 600 input tokens, but output is 100 tokens: a 10-token label plus 90 tokens of thinking.
 - **Live chat**: 60,000 replies a month. Each has a 5,000-token system prompt and tools, uncached, plus 1,000 tokens of history and question. Output is 750 tokens: 450 visible and 300 thinking.
 
 **Step 2: price each feature.**
 
-- Summaries: (1,500 × $4 + 200 × $20) ÷ 10 lakh = $0.0100, which is ₹0.94 each, so 3 lakh × ₹0.94 = ₹2.82 lakh (45%).
-- Classification: (600 × $4 + 100 × $20) ÷ 10 lakh = $0.0044, which is ₹0.41 each, so ₹1.24 lakh (20%). Thinking is 90 of the 100 output tokens.
-- Chat: (6,000 × $4 + 750 × $20) ÷ 10 lakh = $0.0390, which is ₹3.67 each, so 60,000 × ₹3.67 = ₹2.20 lakh (35%).
+- Summaries: (1,500 × $4 + 200 × $20) ÷ 1,000,000 = $0.0100 each, so 300,000 × $0.01 = $3,000 (45%).
+- Classification: (600 × $4 + 100 × $20) ÷ 1,000,000 = $0.0044 each, so $1,320 (20%). Thinking is 90 of the 100 output tokens.
+- Chat: (6,000 × $4 + 750 × $20) ÷ 1,000,000 = $0.0390 each, so 60,000 × $0.039 = $2,340 (35%).
 
-Total: ₹6.26 lakh.
+Total: $6,660.
 
 **Step 3: change one lever per feature.**
 
-- **Summaries move to the batch API.** Same tokens at half price: ₹0.47 each, ₹1.41 lakh a month. They are ready long before 10 am.
-- **Classification moves to Haiku 5.5 at low effort.** Lowering effort alone on Opus 5.5 removes the thinking (600 × $4 + 10 × $20 = $0.0026, ₹0.24 each, 41% less). The small model at low effort costs (600 × $0.10 + 10 × $0.50) ÷ 10 lakh = $0.000065, ₹0.0061 each, about ₹1,800 a month. On 400 labelled tickets, accuracy goes from 94% to 93%, and the team accepts it.
-- **Chat keeps Opus 5.5.** The system prompt is trimmed from 5,000 to 3,000 tokens and cached. Busy daytime traffic gives a 90% hit rate, so on average 2,700 tokens are cache reads at $0.20 per million and 300 are writes at $5 per million. The prompt asks for replies under about 150 words, which brings visible output from 450 to 200 tokens. Thinking stays at 300. `max_tokens` is set to 1,200, not 200, so the thinking never truncates a reply. Per reply: 1,000 × $4 + 2,700 × $0.20 + 300 × $5 + 500 × $20 = $0.01604, which is ₹1.51, so ₹0.90 lakh a month.
+- **Summaries move to the batch API.** Same tokens at half price: $0.005 each, $1,500 a month. They are ready long before 10 am.
+- **Classification moves to Haiku 5.5 at low effort.** Lowering effort alone on Opus 5.5 removes the thinking (600 × $4 + 10 × $20 = $0.0026 each, 41% less). The small model at low effort costs (600 × $0.10 + 10 × $0.50) ÷ 1,000,000 = $0.000065 each, about $20 a month. On 400 labelled tickets, accuracy goes from 94% to 93%, and the team accepts it.
+- **Chat keeps Opus 5.5.** The system prompt is trimmed from 5,000 to 3,000 tokens and cached. Busy daytime traffic gives a 90% hit rate, so on average 2,700 tokens are cache reads at $0.20 per million and 300 are writes at $5 per million. The prompt asks for replies under about 150 words, which brings visible output from 450 to 200 tokens. Thinking stays at 300. `max_tokens` is set to 1,200, not 200, so the thinking never truncates a reply. Per reply: 1,000 × $4 + 2,700 × $0.20 + 300 × $5 + 500 × $20 = $0.01604, so about $960 a month.
 
 ```beforeafter
 title: Trimming one live chat reply
@@ -278,58 +272,58 @@ takeaway: Cache the fixed prompt and ask for shorter replies, but leave room in 
 
 | Feature | Before | After | Lever | Quality check |
 | --- | --- | --- | --- | --- |
-| Nightly summaries | ₹2.82 lakh | ₹1.41 lakh | Batch API, half price | Ready before 10 am as before |
-| Classification | ₹1.24 lakh | ₹0.02 lakh | Small model, low effort | 94% to 93% on 400 tickets, accepted |
-| Live chat | ₹2.20 lakh | ₹0.90 lakh | Shorter cached prompt, shorter replies | Satisfaction scores unchanged |
-| Total | ₹6.26 lakh | ₹2.33 lakh | | 63% lower |
+| Nightly summaries | $3,000 | $1,500 | Batch API, half price | Ready before 10 am as before |
+| Classification | $1,320 | $20 | Small model, low effort | 94% to 93% on 400 tickets, accepted |
+| Live chat | $2,340 | $960 | Shorter cached prompt, shorter replies | Satisfaction scores unchanged |
+| Total | $6,660 | $2,480 | | 63% lower |
 
 ```figure
-title: Halving the Kolkata model bill, one lever per feature
+title: Halving the model bill, one lever per feature
 takeaway: "Measure by feature first, then pull one lever each and check quality: batch, smaller model, cached shorter prompt."
 numbers: illustrative
 panels:
   - id: spend
     kind: bars
-    label: "Monthly spend, ₹ lakh (prices as of 28 November 2026)"
+    label: "Monthly spend, $ thousand (prices as of 28 November 2026)"
     digits: 2
     max: 3
     items:
-      - { label: Nightly summaries, value: 2.82 }
-      - { label: Classification, value: 1.24 }
-      - { label: Live chat, value: 2.20 }
+      - { label: Nightly summaries, value: 3.00 }
+      - { label: Classification, value: 1.32 }
+      - { label: Live chat, value: 2.34 }
   - id: work
     kind: calc
-    label: "Per request, at ₹94 to the dollar (prices as of 28 Nov 2026)"
+    label: "Per request, in US dollars (prices as of 28 Nov 2026)"
     lines:
       - "label on Opus: 10 visible + 90 thinking = 100 output"
-      - "(600 × $4 + 100 × $20) ÷ 1M = $0.0044 ≈ ₹0.41"
+      - "(600 × $4 + 100 × $20) ÷ 1M = $0.0044"
       - "on Haiku, low effort: (600 × $0.10 + 10 × $0.50) ÷ 1M"
-      - "  = $0.000065 ≈ ₹0.0061"
+      - "  = $0.000065"
       - "chat: (1,000×$4 + 2,700×$0.20 + 300×$5 + 500×$20) ÷ 1M"
-      - "  = $0.01604 ≈ ₹1.51 a reply"
+      - "  = $0.01604 a reply"
   - id: total
     kind: bars
-    label: Total per month, ₹ lakh
+    label: Total per month, $ thousand
     digits: 2
     items:
-      - { label: Before, value: 6.26 }
-      - { label: After, value: 2.33 }
+      - { label: Before, value: 6.66 }
+      - { label: After, value: 2.48 }
 steps:
-  - caption: "Tagged logs split the ₹6.26 lakh bill into three features. Nightly summaries are the largest, at 45%."
+  - caption: "Tagged logs split the $6,660 bill into three features. Nightly summaries are the largest, at 45%."
     do: { spend: { reveal: all, highlight: Nightly summaries }, total: { reveal: 1 } }
   - caption: Nobody reads the summaries before 10 am, so they move to the batch API at exactly half price.
-    do: { spend: { set: { Nightly summaries: 1.41 } } }
+    do: { spend: { set: { Nightly summaries: 1.50 } } }
   - caption: "Each ticket label is 10 visible tokens, but the model thinks for 90 more, all billed as output."
     do: { work: { reveal: 2 }, spend: { highlight: Classification } }
-  - caption: "Haiku 5.5 at low effort costs about ₹1,800 a month. Accuracy goes from 94% to 93%, and the team accepts it."
+  - caption: "Haiku 5.5 at low effort costs about $20 a month. Accuracy goes from 94% to 93%, and the team accepts it."
     do: { work: { reveal: 4 }, spend: { set: { Classification: 0.02 } } }
   - caption: "Chat keeps Opus 5.5, with a shorter cached prompt and shorter replies, but room left for thinking."
-    do: { work: { reveal: all }, spend: { set: { Live chat: 0.90 }, highlight: Live chat } }
-  - caption: "In all, ₹2.33 lakh, 63% lower. The 90% cache hit rate is an assumption, so they check the next real bill."
+    do: { work: { reveal: all }, spend: { set: { Live chat: 0.96 }, highlight: Live chat } }
+  - caption: "In all, $2,480, 63% lower. The 90% cache hit rate is an assumption, so they check the next real bill."
     do: { total: { reveal: all, highlight: After }, spend: { highlight: [] } }
 ```
 
-The ₹2.33 lakh is an estimate. The team checks it against the next month's real bill, because the 90% cache hit rate is an assumption: at night, when chats are more than 5 minutes apart, the cache expires and every reply pays a write instead of a read.
+The $2,480 is an estimate. The team checks it against the next month's real bill, because the 90% cache hit rate is an assumption: at night, when chats are more than 5 minutes apart, the cache expires and every reply pays a write instead of a read.
 
 ## Common mistakes
 
@@ -344,7 +338,7 @@ The ₹2.33 lakh is an estimate. The team checks it against the next month's rea
 ## When cutting cost is the wrong goal
 
 - **The feature is not working yet.** Get quality right on your evals first; optimise later.
-- **The savings are tiny.** Saving ₹2,000 a month is not worth weeks of engineering or a measurable quality drop.
+- **The savings are tiny.** Saving $25 a month is not worth weeks of engineering or a measurable quality drop.
 - **Latency or trust matters more.** A cheaper model that is slower or makes more mistakes on a high-stakes task can cost more in support and lost users.
 
 ## From demo to production

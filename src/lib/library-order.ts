@@ -2,7 +2,7 @@
  * LY-1: the order the Library lists things in. A visitor who lands on the Library should meet the
  * technical lessons first, not the general-awareness ones, or the whole site looks basic. So the
  * list starts at "What automation is", runs through every technical lesson, and ends with the
- * "good to know" Beginner 1 lessons (AI rules in India and abroad, bias and fairness, your
+ * "good to know" Beginner 1 lessons (AI rules around the world, bias and fairness, your
  * company's AI policy, and so on). Pure, so it is unit-tested; no content or UI imports.
  */
 import type { LevelId } from "@/lib/levels";

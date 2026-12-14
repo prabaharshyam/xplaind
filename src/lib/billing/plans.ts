@@ -8,14 +8,21 @@ export type PlanId = (typeof PLAN_IDS)[number];
  *  their receipts, and the 7 days a referrer earns (RF-1). Only these can be ordered. */
 export const ON_SALE_PLAN_IDS = ["pass_month", "pass_6month", "pass_year"] as const satisfies readonly PlanId[];
 
-export type Plan = { id: PlanId; name: string; months: number; days: number; paise: number; note: string; popular?: boolean };
+/** GL-2 (2026-12-14, owner): learners in India pay in rupees, everyone else in US dollars. */
+export type Currency = "INR" | "USD";
+export const CURRENCIES = ["INR", "USD"] as const satisfies readonly Currency[];
+export const isCurrency = (v: unknown): v is Currency => v === "INR" || v === "USD";
+
+/** `paise` is the rupee price (₹1 = 100 paise); `cents` the US dollar price ($1 = 100 cents). */
+export type Plan = { id: PlanId; name: string; months: number; days: number; paise: number; cents: number; note: string; popular?: boolean };
 
 export const PLANS: Record<PlanId, Plan> = {
   // PAY-11 (2026-11-14): a small first purchase. PAY-19 (2026-12-05): withdrawn from sale, kept for existing passes.
-  pass_week: { id: "pass_week", name: "7-day pass", months: 0, days: 7, paise: 9_900, note: "For an interview this week" },
-  pass_month: { id: "pass_month", name: "30-day pass", months: 1, days: 30, paise: 24_900, note: "Try Pro for a month" },
-  pass_6month: { id: "pass_6month", name: "Placement pass, 6 months", months: 6, days: 182, paise: 99_900, note: "One full placement season", popular: true },
-  pass_year: { id: "pass_year", name: "Career pass, 12 months", months: 12, days: 365, paise: 149_900, note: "A whole year of steady learning" },
+  pass_week: { id: "pass_week", name: "7-day pass", months: 0, days: 7, paise: 9_900, cents: 500, note: "For an interview this week" },
+  pass_month: { id: "pass_month", name: "30-day pass", months: 1, days: 30, paise: 24_900, cents: 1_200, note: "Try Pro for a month" },
+  // GL-1: "placement" read as India-only; the 6-month pass is for a season of job hunting anywhere.
+  pass_6month: { id: "pass_6month", name: "Job-hunt pass, 6 months", months: 6, days: 182, paise: 99_900, cents: 4_900, note: "One full season of interviews", popular: true },
+  pass_year: { id: "pass_year", name: "Career pass, 12 months", months: 12, days: 365, paise: 149_900, cents: 7_900, note: "A whole year of steady learning" },
 };
 
 export const isPlanId = (v: unknown): v is PlanId => typeof v === "string" && (PLAN_IDS as readonly string[]).includes(v);
@@ -37,6 +44,35 @@ export const perDay = (p: Plan): string => {
 /** Whole rupees as ₹1,499; part rupees always with two decimals, as ₹124.50. */
 export const rupees = (paise: number) =>
   `₹${new Intl.NumberFormat("en-IN", paise % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}).format(paise / 100)}`;
+
+/** GL-2: a plan's price in the smallest unit of `currency` (paise or cents). Pure. */
+export const priceMinor = (p: Plan, currency: Currency): number => (currency === "USD" ? p.cents : p.paise);
+
+/** "$12", "$4.50", or the rupee form for INR. Pure. */
+export const money = (minor: number, currency: Currency): string =>
+  currency === "INR"
+    ? rupees(minor)
+    : `$${new Intl.NumberFormat("en-US", minor % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}).format(minor / 100)}`;
+
+/** GL-2: the saving and per-day price in either currency. */
+export const monthlyEquivalentMinor = (p: Plan, currency: Currency): number => priceMinor(PLANS.pass_month, currency) * p.months;
+export const savingPercentIn = (p: Plan, currency: Currency): number => Math.round((1 - priceMinor(p, currency) / monthlyEquivalentMinor(p, currency)) * 100);
+export const perDayIn = (p: Plan, currency: Currency): string => {
+  if (currency === "INR") return perDay(p);
+  const r = p.cents / 100 / p.days;
+  return `$${(Math.round(r * 100) / 100).toFixed(2)}`;
+};
+
+/**
+ * GL-2: which currency a visitor pays in. India (the visitor's country, from the host) pays rupees; everyone else pays
+ * US dollars once dollar payments are switched on (NEXT_PUBLIC_USD_PRICES=1, after Razorpay approves international
+ * payments). Until then everyone sees and pays rupees. An unknown country counts as abroad. Pure.
+ */
+export const currencyFor = (country: string | null | undefined, usdOn: boolean): Currency =>
+  !usdOn || (country ?? "").toUpperCase() === "IN" ? "INR" : "USD";
+
+/** GL-2: US dollar prices are on only when the host says so; read on the server and, at build, in the browser. */
+export const usdPricesOn = (): boolean => process.env.NEXT_PUBLIC_USD_PRICES === "1";
 
 /** Who is asking, for the AI limits: a visitor without an account, a signed-in learner, or a learner with a pass. */
 export type Tier = "guest" | "free" | "pro";

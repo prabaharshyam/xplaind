@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/skeleton";
 import { isOwner, pct, retentionCell, rupees, stickiness, type Metrics } from "@/lib/metrics";
+import { money } from "@/lib/billing/plans";
 import { currentUser, serviceClient, userClient } from "@/lib/supabase/server";
 
 // MX-1 (2026-12-01, owner chose it): the numbers for the owner and for investors. Only the emails in
@@ -98,6 +99,10 @@ async function Board() {
           <Stat label="Drills today" value={String(m.drills_today)} />
           <Stat label="Paying now" value={String(m.paying_now)} note={`${m.payers_total} have ever paid`} />
           <Stat label="Revenue, 30 days" value={rupees(m.revenue_paise_30d)} note={`${rupees(m.revenue_paise_total)} in total`} />
+          {/* GL-2: dollar sales shown apart, never added to rupees. */}
+          {(m.revenue_cents_total ?? 0) > 0 && (
+            <Stat label="Revenue in US dollars, 30 days" value={money(m.revenue_cents_30d ?? 0, "USD")} note={`${money(m.revenue_cents_total ?? 0, "USD")} in total`} />
+          )}
           <Stat label="AI cost, 30 days" value={`$${Number(m.ai_cost_usd_30d).toFixed(2)}`} note={`${m.ai_users_30d} learners used AI`} />
         </div>
       </section>

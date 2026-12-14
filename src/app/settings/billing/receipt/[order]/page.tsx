@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { PLANS, isPlanId, rupees } from "@/lib/billing/plans";
+import { PLANS, isCurrency, isPlanId, money } from "@/lib/billing/plans";
 import { currentUser, userClient } from "@/lib/supabase/server";
 import { PrintButton } from "./print-button";
 
@@ -18,21 +18,21 @@ async function Receipt({ params }: { params: PageProps<"/settings/billing/receip
   const client = await userClient();
   const user = client ? await currentUser(client) : null;
   if (!user) redirect(`/signin?next=/settings/billing/receipt/${encodeURIComponent(order)}`);
-  const { data: p } = await client!.from("payments").select("order_id, plan_id, amount_paise, status, environment, paid_at, cf_payment_id").eq("order_id", order).maybeSingle();
+  const { data: p } = await client!.from("payments").select("order_id, plan_id, amount_paise, currency, status, environment, paid_at, cf_payment_id").eq("order_id", order).maybeSingle();
   if (!p || p.status !== "paid" || !p.paid_at || !isPlanId(p.plan_id)) notFound();
   const rows: [string, string][] = [
     ["Order number", p.order_id],
     ["Payment reference", p.cf_payment_id ?? "—"],
     ["Date", istDate(p.paid_at)],
     ["Item", `Xplaind Pro, ${PLANS[p.plan_id].name}`],
-    ["Amount paid", rupees(p.amount_paise)],
+    ["Amount paid", money(p.amount_paise, isCurrency(p.currency) ? p.currency : "INR")],
     ["Paid by", user.email ?? "—"],
   ];
   return (
     <>
       <h1 className="text-3xl font-semibold tracking-tight">Payment receipt{p.environment === "sandbox" ? " (test payment)" : ""}</h1>
       <p className="mt-2 text-zinc-700 dark:text-zinc-300">
-        Xplaind (xplaind.in), a brand of {BUSINESS.legalName}, GSTIN {BUSINESS.gstin}. Paid through {providerName()}. Price includes GST.
+        Xplaind (xplaind.in), a brand of {BUSINESS.legalName}, GSTIN {BUSINESS.gstin}. Paid through {providerName()}. {p.currency === "USD" ? "Price in US dollars." : "Price includes GST."}
       </p>
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
         {rows.map(([k, v]) => (

@@ -9,7 +9,7 @@ export default function Image() {
   return ogCard({
     eyebrow: "Xplaind Pro",
     title: "Get interview-ready, with proof",
-    footer: "An AI interviewer, a resume matched to the job, a verified certificate · from ₹4.1 a day",
+    footer: "An AI interviewer, a resume matched to the job, a verified certificate · one payment, no auto-renewal",
     from: "#0e4a50",
     to: "#14b8a6",
   });

@@ -6,7 +6,8 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { proOpen, razorpayConfig } from "@/lib/billing/config";
-import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS, newOrderId, priceMinor } from "@/lib/billing/plans";
+import { requestCurrency } from "@/lib/billing/currency";
 import { cookies } from "next/headers";
 import { checkPromo, discountedPaise } from "@/lib/billing/promo";
 import { REF_COOKIE, REF_PERCENT, referralFor } from "@/lib/billing/referral";
@@ -40,7 +41,9 @@ export async function POST(request: Request) {
   // RF-1: without a promo code, a friend's link takes 10% off the first pass (never both).
   const ref = promo ? null : await referralFor(session.admin, (await cookies()).get(REF_COOKIE)?.value, session.user.id);
   const percentOff = promo?.percentOff ?? (ref ? REF_PERCENT : 0);
-  const amount = discountedPaise(plan.paise, percentOff);
+  // GL-2: the currency comes from the visitor's country on the server, never from the browser.
+  const currency = await requestCurrency();
+  const amount = discountedPaise(priceMinor(plan, currency), percentOff);
   if (amount > 0 && amount < MIN_PAISE) return problem(400, "That amount is too small to pay online.");
   const orderId = newOrderId(Date.now(), randomBytes(12).toString("base64url"));
   const { error } = await session.admin.from("payments").insert({
@@ -48,6 +51,7 @@ export async function POST(request: Request) {
     user_id: session.user.id,
     plan_id: plan.id,
     amount_paise: amount,
+    currency,
     environment: config.mode,
     ...(promo ? { promo_code: promo.code, discount_percent: promo.percentOff } : {}),
     ...(ref ? { referrer: ref.referrer, discount_percent: REF_PERCENT } : {}),
@@ -63,7 +67,7 @@ export async function POST(request: Request) {
     return json({ free: true, receipt: orderId });
   }
 
-  const created = await createRazorpayOrder(config, { amountPaise: amount, receipt: orderId, notes: { plan: plan.id, ...(promo ? { promo: promo.code } : {}) } });
+  const created = await createRazorpayOrder(config, { amountPaise: amount, currency, receipt: orderId, notes: { plan: plan.id, ...(promo ? { promo: promo.code } : {}) } });
   if (!created.ok) {
     await session.admin.from("payments").update({ status: "failed" }).eq("order_id", orderId);
     // A 401 from Razorpay means our keys are wrong: a problem on our side, so the learner is not sent to sign in.

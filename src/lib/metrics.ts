@@ -31,6 +31,9 @@ export type Metrics = {
   payers_total: number;
   revenue_paise_30d: number;
   revenue_paise_total: number;
+  /** GL-2: US dollar revenue, in cents; absent before the GL-2 migration. */
+  revenue_cents_30d?: number;
+  revenue_cents_total?: number;
   paid_by_plan: Record<string, number>;
   ai_cost_usd_30d: number;
   ai_users_30d: number;

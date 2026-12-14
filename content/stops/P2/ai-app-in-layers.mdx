@@ -35,8 +35,8 @@ flashcards:
   - q: "When should you add agent loops and write actions?"
     a: "Last, and only when tasks really need several steps or need to change something, with approvals, limits on what the agent can do, and budgets on steps and spend."
 exercise:
-  title: "An order assistant for a Bengaluru electronics shop"
-  setup: "An online electronics shop in Bengaluru runs a WhatsApp assistant that is a single model call with a long prompt. It answers questions about return policy, EMI options and delivery areas. Customers also ask where their order is, paste order numbers, phone numbers and sometimes card details, and ask for refunds. Costs are rising, and about a third of messages are the same few policy questions."
+  title: "An order assistant for an online electronics shop"
+  setup: "An online electronics shop runs a WhatsApp assistant that is a single model call with a long prompt. It answers questions about return policy, instalment options and delivery areas. Customers also ask where their order is, paste order numbers, phone numbers and sometimes card details, and ask for refunds. Costs are rising, and about a third of messages are the same few policy questions."
   questions:
     - q: "Customers ask where their order is and get vague answers. What should they add first, and why?"
       a: "Context: an order-lookup tool that reads the order system, after checking the order belongs to this customer's phone number. Facts come from the source, not from a guess."
@@ -45,7 +45,7 @@ exercise:
     - q: "How can they cut cost on the repeated questions without leaking anything?"
       a: "Route policy questions to stock answers or a shared exact cache. Never share-cache order-status replies: they depend on who asks. Add a semantic cache only after testing its matches."
     - q: "Should the assistant issue refunds by itself?"
-      a: "Not at first. Later, as a tool with customer confirmation, a rupee limit above which a person approves, a feature flag to switch it off, and a log of every refund."
+      a: "Not at first. Later, as a tool with customer confirmation, a refund amount above which a person approves, a feature flag to switch it off, and a log of every refund."
 code_task:
   task: "Write cache_key(question, template_version, model, day, scope=\"public\") for the answer cache. Questions that differ only in capital letters or extra spaces must give the same key. A change to the prompt version, model, day or scope must give a new key, so a patient-specific answer (scope set to that patient's id) can never be served to someone else. Return the sha256 hex digest of the five parts joined with |."
   starter: |
@@ -142,7 +142,7 @@ A model only knows its training data and what you put in the prompt. Most early 
 
 There are two kinds.
 
-- **Input guardrails** stop private data leaking to outside services, for example by masking Aadhaar numbers, phone numbers and names before the model call, and catch harmful or injected instructions.
+- **Input guardrails** stop private data leaking to outside services, for example by masking national ID numbers, phone numbers and names before the model call, and catch harmful or injected instructions.
 - **Output guardrails** check the answer before the user sees it: valid format, no unsupported claims, no personal data, nothing against your policy. When a check fails you can retry, fall back to another model, return a safe message or hand to a person.
 
 The key design choice is **blocking versus monitoring**:
@@ -221,19 +221,19 @@ Run the golden set before and after each new layer. Twenty to fifty real questio
 
 ## A worked example
 
-A chain of 40 clinics in Pune runs a WhatsApp assistant. It began as one model call with a long prompt listing timings and fees. Six months in, there are four problems: fees quoted are sometimes out of date, patients share Aadhaar and phone numbers in messages, the same ten questions make up 40% of traffic, and patients keep asking it to book appointments.
+A chain of 40 clinics runs a WhatsApp assistant. It began as one model call with a long prompt listing timings and fees. Six months in, there are four problems: fees quoted are sometimes out of date, patients share national ID and phone numbers in messages, the same ten questions make up 40% of traffic, and patients keep asking it to book appointments.
 
 Before changing anything, they build a golden set of 40 real patient questions with correct answers, and a weekly review of 200 sampled conversations.
 
 They grow it in order:
 
 1. **Context.** Timings, fees and doctor schedules now come from the clinic system at question time. Out-of-date fees disappear.
-2. **Guardrails.** Blocking, on every message: Aadhaar and phone numbers are masked before any model call, and any fee in an answer must match the clinic system or the answer is replaced with a link to the fee page. A rule-based check stops anything that reads like a diagnosis. Monitoring, on the weekly sample: a model-based judge rates tone and helpfulness.
+2. **Guardrails.** Blocking, on every message: national ID and phone numbers are masked before any model call, and any fee in an answer must match the clinic system or the answer is replaced with a link to the fee page. A rule-based check stops anything that reads like a diagnosis. Monitoring, on the weekly sample: a model-based judge rates tone and helpfulness.
 3. **Router.** A small classifier sends the top FAQs to fixed answers, lab-report questions to a secure link where the patient signs in, and anything urgent to a phone number, with no model call.
 4. **Exact cache** for the remaining repeated questions, keyed on the normalised question, prompt version, model and date, because schedules change daily. Only shared questions such as timings and fees are cached. Anything about a patient's own report or booking never reaches the cache.
 5. **Booking as a tool**, last, behind a feature flag: the assistant proposes a slot, the patient confirms with a button, and every booking is logged.
 
-The channel shapes the design too. On the WhatsApp Business Platform, a business can reply freely only within 24 hours of the patient's last message; after that it may send only pre-approved template messages. So an appointment reminder sent after that window has closed must be a template, not a free model answer. And the messages are personal data under India's DPDP Act: its Rules were notified in November 2025, and most duties, including security safeguards, are scheduled to apply from May 2027. Masking before the model call and keeping traces masked are part of meeting those duties.
+The channel shapes the design too. On the WhatsApp Business Platform, a business can reply freely only within 24 hours of the patient's last message; after that it may send only pre-approved template messages. So an appointment reminder sent after that window has closed must be a template, not a free model answer. And the messages are personal data under local data protection law, which usually requires security safeguards for it. Masking before the model call and keeping traces masked are part of meeting those duties.
 
 The numbers below are illustrative, to show the kind of before-and-after table you should keep:
 
@@ -241,11 +241,11 @@ The numbers below are illustrative, to show the kind of before-and-after table y
 | --- | --- | --- |
 | Model calls per 1,000 messages | 1,000 | 520 |
 | Wrong fee or timing answers (golden set) | 6 of 40 | 0 of 40 |
-| Aadhaar numbers reaching the model (weekly sample of 200) | 9 | none found |
+| National ID numbers reaching the model (weekly sample of 200) | 9 | none found |
 | Bookings completed in chat | 0 | 22% of booking requests |
 
 ```figure
-title: The Pune clinic assistant, one layer at a time
+title: The clinic assistant, one layer at a time
 takeaway: Add each layer for a measured problem, keep it only if its number moves, and fit it in the latency budget.
 numbers: illustrative
 panels:
@@ -283,8 +283,8 @@ steps:
     do: { path: { active: 4, packet: one long prompt }, wrong: { reveal: 1 }, calls: { reveal: 1 } }
   - caption: "Layer 1, context: fees and timings come from the clinic system at question time. Wrong answers fall to 0."
     do: { path: { packet: today's fees }, wrong: { reveal: 2, highlight: After } }
-  - caption: "Layer 2, guardrails: Aadhaar and phone numbers are masked before any model call, and every fee is checked."
-    do: { path: { active: 1, packet: Aadhaar masked }, budget: { reveal: 1 } }
+  - caption: "Layer 2, guardrails: national ID and phone numbers are masked before any model call, and every fee is checked."
+    do: { path: { active: 1, packet: ID numbers masked }, budget: { reveal: 1 } }
   - caption: "Layer 3, router: top FAQs get fixed answers, lab reports a secure link, urgent cases a phone number."
     do: { path: { active: 2, packet: no model call }, budget: { reveal: 2 } }
   - caption: "Layer 4, an exact cache for shared questions only. With the router, model calls fall to 520 per 1,000."
@@ -295,7 +295,7 @@ steps:
 
 "None found in a sample" is not "none". Masking misses numbers written with odd spacing, split across messages or inside a photo, so the review keeps running.
 
-They did not add a semantic cache: a test showed it matched "Dr Mehta's timings" with "Dr Mehra's timings".
+They did not add a semantic cache: a test showed it matched "Dr Hansen's timings" with "Dr Hanson's timings".
 
 ## Common mistakes
 

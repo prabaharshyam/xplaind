@@ -39,7 +39,7 @@ flashcards:
     a: "Send easy tasks to a smaller, cheaper model; cache a long repeated prompt prefix; and send work that can wait through the batch API, which Anthropic prices at half the normal rate (as of 4 December 2026)."
 exercise:
   title: "Fix the retry loop"
-  setup: "An app in Indore writes 2,000 product descriptions each night with a model API. Its code: while True: try the call; on any error, retry at once. It runs 50 calls at once, has no timeout, sets max_tokens=4096 and never checks stop_reason. A watchdog kills any job that runs over 30 minutes, and the scheduler then restarts it from the first product. One night the bill is about five times normal. Logs show many 429 errors, and one 400 error for an empty product near the end of the list, retried thousands of times until the watchdog killed the job. This happened five times."
+  setup: "An app writes 2,000 product descriptions each night with a model API. Its code: while True: try the call; on any error, retry at once. It runs 50 calls at once, has no timeout, sets max_tokens=4096 and never checks stop_reason. A watchdog kills any job that runs over 30 minutes, and the scheduler then restarts it from the first product. One night the bill is about five times normal. Logs show many 429 errors, and one 400 error for an empty product near the end of the list, retried thousands of times until the watchdog killed the job. This happened five times."
   questions:
     - q: "Why was retrying the 400 error pointless, and what did it really cost?"
       a: "A 400 means the request is wrong, so it never succeeds. The loop stalled the job until it was killed, and each restart paid again for descriptions already written."
@@ -271,26 +271,26 @@ async def limited(coro_factory):
 
 - **A spend limit and alerts** in the provider's console: the guard that still works when your code is wrong.
 - **`max_tokens` on every call**, and **check `stop_reason`**. If it is `"max_tokens"`, the reply was cut off mid-sentence. A summary is incomplete and a JSON reply will not parse, so never save or parse it as finished; retry with a higher cap or ask for a shorter answer.
-- **Count tokens, not characters.** The same character count can mean very different token counts: Hindi or Tamil text can need many more tokens than English for the same meaning. Anthropic's token-counting endpoint is free (it has its own rate limit): `client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens`.
+- **Count tokens, not characters.** The same character count can mean very different token counts: text in many non-English languages, such as Hindi or Tamil, can need many more tokens than English for the same meaning. Anthropic's token-counting endpoint is free (it has its own rate limit): `client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens`.
 - **A per-user daily budget**, so one user or one script cannot use everyone's share:
 
 ```python
-DAILY_LIMIT_RS = 20.0
-spent = {}   # in production: a database row per user per day (Asia/Kolkata date)
+DAILY_LIMIT_USD = 0.25
+spent = {}   # in production: a database row per user per day (in the users' time zone)
 
 def allow(user_id, today):
-    return spent.get((user_id, today), 0.0) < DAILY_LIMIT_RS
+    return spent.get((user_id, today), 0.0) < DAILY_LIMIT_USD
 
-def record(user_id, today, usage, in_price, out_price, rs_per_usd=94):
+def record(user_id, today, usage, in_price, out_price):
     usd = (usage.input_tokens * in_price + usage.output_tokens * out_price) / 1_000_000
-    spent[(user_id, today)] = spent.get((user_id, today), 0.0) + usd * rs_per_usd
+    spent[(user_id, today)] = spent.get((user_id, today), 0.0) + usd
 ```
 
 - **Log tokens and cost per request** with the request id, user and feature. A weekly look shows whether one feature, one user or one bug drives the bill.
 
 ### Spend less, not just cap
 
-Caps stop disasters; these three choices lower the normal bill. Prices below are Anthropic's, as of 4 December 2026, at ₹94 to the dollar.
+Caps stop disasters; these three choices lower the normal bill. Prices below are Anthropic's, as of 4 December 2026.
 
 | Lever | When it fits | Effect |
 | --- | --- | --- |
@@ -298,7 +298,7 @@ Caps stop disasters; these three choices lower the normal bill. Prices below are
 | Prompt caching | A long prefix repeated across calls: instructions, policies, a document | Sonnet 5.5 cache reads cost $0.10 per million tokens instead of $2; cached reads do not count toward the input-token rate limit |
 | Batch API | Work that can wait: nightly summaries, evals | Half the normal price; most batches finish within an hour, and they can take up to 24 hours |
 
-Caching rules: the prefix must be identical, byte for byte, it must be at least 512 tokens on these models, and the default cache lasts 5 minutes (refreshed each time it is used). Writing to the cache costs 1.25 times the normal input price, so caching pays off from the first reuse. For example, suppose a support bot sends a 4,000-token policy prompt in 10,000 chats a day. Uncached, that prefix costs about $80 (₹7,520) a day on Sonnet 5.5; read from the cache, about $4 (₹376) plus a few cache writes.
+Caching rules: the prefix must be identical, byte for byte, it must be at least 512 tokens on these models, and the default cache lasts 5 minutes (refreshed each time it is used). Writing to the cache costs 1.25 times the normal input price, so caching pays off from the first reuse. For example, suppose a support bot sends a 4,000-token policy prompt in 10,000 chats a day. Uncached, that prefix costs about $80 a day on Sonnet 5.5; read from the cache, about $4 plus a few cache writes.
 
 ### Circuit breaker and fallback
 
@@ -327,7 +327,7 @@ The fallback can be a smaller model, a cached answer, a clear "please try again 
 
 ## A worked example
 
-Fatima's app in Pune summarises customer reviews for 300 small sellers each night on Sonnet 5.5. One morning she finds the job never finished and the bill is nearly three times normal. The numbers below are illustrative, using the prices above.
+Fatima's app summarises customer reviews for 300 small sellers each night on Sonnet 5.5. One morning she finds the job never finished and the bill is nearly three times normal. The numbers below are illustrative, using the prices above.
 
 What the logs showed:
 
@@ -340,8 +340,8 @@ The cost, with about 2,500 input tokens per review:
 
 | Night | Requests | Output tokens each | Cost |
 | --- | --- | --- | --- |
-| Normal | 300 | 250 | 300 × (2,500 × $2 + 250 × $10) ÷ 1,000,000 = $2.25, about ₹212 |
-| Bad night | 450 | 900 | 450 × (2,500 × $2 + 900 × $10) ÷ 1,000,000 = $6.30, about ₹592 |
+| Normal | 300 | 250 | 300 × (2,500 × $2 + 250 × $10) ÷ 1,000,000 = $2.25 |
+| Bad night | 450 | 900 | 450 × (2,500 × $2 + 900 × $10) ÷ 1,000,000 = $6.30 |
 
 Her fixes, in the order she made them:
 
@@ -370,7 +370,7 @@ for review in reviews:
 
 In a real job she would wrap the body of the loop in `try`, so that an error on one review logs it and moves on rather than crashing the job. She also limits the job to five calls at once and sets a monthly spend limit with an alert at half.
 
-The next night costs $2.25 again and finishes. A week later she moves the job to the batch API, since sellers read summaries in the morning anyway: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125, about ₹106 a night, with no rate-limit fights at all.
+The next night costs $2.25 again and finishes. A week later she moves the job to the batch API, since sellers read summaries in the morning anyway: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125 a night, with no rate-limit fights at all.
 
 ```figure
 title: Fatima's bad night, and the line that fixes each problem
@@ -438,7 +438,7 @@ steps:
 - **Stacking retry layers.** SDK retries, your loop and a scheduler's restarts multiply. Keep one layer, and make jobs resumable.
 - **Retrying actions blindly.** A timed-out "send" may have been sent. Check first or use an idempotency key.
 - **Saving cut-off replies.** Always check `stop_reason` before you save or parse.
-- **Measuring input in characters.** Count tokens; Indian-language text can cost more per sentence.
+- **Measuring input in characters.** Count tokens; non-English text can cost more per sentence.
 - **No spend limit or alert.** It is the one guard that works when the code is wrong.
 - **Running urgent and batch work through the same limits**, so overnight jobs starve daytime users.
 
@@ -466,7 +466,7 @@ Read the API errors and rate limits pages linked below.
 1. Do the "Write the code" task, then add jitter and `retry-after` handling, and test it with a fake function that fails twice with `429` and then succeeds.
 2. Make it fail fast on a `400`, and check it obeys `x-should-retry: false`.
 3. Set a spending limit or alert on your API account. In one of your apps, add `max_tokens` and a `stop_reason` check to every call.
-4. Count the tokens in the same paragraph written in English and in Hindi, and compare.
+4. Count the tokens in the same paragraph written in English and in Hindi or another language you know, and compare.
 5. Add the circuit breaker, point the primary at a wrong URL, and confirm users get the fallback within a second once the breaker opens.
 
 **You are done when you can** say which errors to retry and when a retry is unsafe, and name three guards that cap spending and three choices that lower it.

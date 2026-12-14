@@ -5,7 +5,7 @@ theme: ops
 title: "GPUs and quantization"
 outcome: "Understand what limits a model on a GPU (memory for weights and cache, compute and bandwidth), choose GPU types and counts, and use quantization to fit and speed up models."
 answer: "A model on a GPU is limited by memory for its weights and KV cache. Quantization stores weights, and often the cache, in 8 or 4 bits, so more fits and runs cheaper, usually with a small loss."
-why_it_matters: "Self-hosting decisions are GPU decisions, and GPUs are expensive and often in short supply in Indian cloud regions. Platform engineers who can size a deployment on the back of an envelope save clients lakhs a month and avoid renting the wrong hardware."
+why_it_matters: "Self-hosting decisions are GPU decisions, and GPUs are expensive and often in short supply in cloud regions. Platform engineers who can size a deployment on the back of an envelope save clients thousands of dollars a month and avoid renting the wrong hardware."
 hours: 3
 gap_tags: []
 primary_resource: hf-4bit-quantization
@@ -29,7 +29,7 @@ flashcards:
   - q: "What is quantization?"
     a: "Storing numbers with fewer bits, such as 8 or 4 instead of 16. It cuts memory and often raises generation speed, at some quality cost you must measure."
   - q: "Why rerun your own evals after quantizing?"
-    a: "Averages hide losses. Maths, code, long reasoning and Indian-language text often lose more than an overall English benchmark suggests, so compare each slice of your golden set."
+    a: "Averages hide losses. Maths, code, long reasoning and non-English text often lose more than an overall English benchmark suggests, so compare each slice of your golden set."
   - q: "When are model copies better than tensor parallelism?"
     a: "When one copy, with its cache, fits on one GPU. Copies need no fast links, scale throughput simply and keep serving if one GPU fails."
   - q: "What is the difference between prefill and decode?"
@@ -40,7 +40,7 @@ flashcards:
     a: "FP8 runs natively on L4, L40S, H100 and newer. AWQ or GPTQ 4-bit runs on most NVIDIA GPUs. GGUF suits llama.cpp on laptops and CPUs. bitsandbytes NF4 suits experiments and QLoRA."
 exercise:
   title: "Size the deployment"
-  setup: "A Pune insurer wants to self-host an 8B model (32 layers, 8 key-value heads, head size 128) for claims summarisation. A load test shows a peak of 30 active requests, each with up to 4,000 tokens of context. Its cloud region offers NVIDIA L4 (24 GB) and A100 (80 GB) GPUs. On the team's eval, a 4-bit AWQ version scores 1 point lower than 16-bit, and an FP8 version scores the same."
+  setup: "An insurer wants to self-host an 8B model (32 layers, 8 key-value heads, head size 128) for claims summarisation. A load test shows a peak of 30 active requests, each with up to 4,000 tokens of context. Its cloud region offers NVIDIA L4 (24 GB) and A100 (80 GB) GPUs. On the team's eval, a 4-bit AWQ version scores 1 point lower than 16-bit, and an FP8 version scores the same."
   questions:
     - q: "How much memory do the 16-bit weights need?"
       a: "About 16 GB: 8 billion parameters × 2 bytes."
@@ -146,7 +146,7 @@ Eval holds? -[yes]-> Ship and load test
 Eval holds? -[no]-> Try 4-bit AWQ or GPTQ, or a bigger GPU
 ```
 
-This lesson follows an analytics firm in Hyderabad sizing GPUs for a self-hosted extraction model.
+This lesson follows an analytics firm sizing GPUs for a self-hosted extraction model.
 
 ## How it works
 
@@ -202,7 +202,7 @@ A quick ceiling for one request: bandwidth ÷ bytes of weights. An L40S reads 86
 
 Three gotchas. The A100 has no FP8 units: vLLM can load FP8 checkpoints on it as weight-only, which saves memory but not compute. Blackwell GPUs, such as the B200, add hardware 4-bit floating point (NVFP4 and MXFP4); OpenAI's gpt-oss models ship in MXFP4, which is why gpt-oss-120b fits on one 80 GB GPU. And H100 PCIe cards have less bandwidth (about 2,000 GB/s) than the SXM version.
 
-In India you can rent these from local GPU clouds such as E2E Networks (which lists H100 capacity in Delhi NCR and Chennai) and Yotta, or from global clouds' Indian regions. Eligible startups, researchers and institutions can apply for subsidised hours on the IndiaAI Compute Portal. As example rates, E2E's pages listed the L40S at ₹102 per GPU-hour and the H100 at ₹362 per GPU-hour on demand, before 18% GST (checked 28 November 2026). Prices and stock change often, so check the providers' pages, and your quota, on the day you plan.
+You can rent these from specialist GPU clouds or from the large clouds, and some governments offer subsidised hours to eligible startups, researchers and institutions. As example rates, one GPU cloud, India's E2E Networks, listed the L40S at $1.16 (₹102) per GPU-hour and the H100 at $4.11 (₹362) per GPU-hour on demand, before 18% sales tax (checked 28 November 2026; dollars at about ₹88). Prices and stock change often, so check the providers' pages, and your quota, on the day you plan.
 
 ### Quantization formats
 
@@ -267,13 +267,13 @@ Run the golden set at each precision and compare per slice, not just overall. Qu
 
 ## A worked example
 
-A Hyderabad analytics firm wants to self-host a model that extracts fields from invoices for 200 staff. Prompts plus replies run up to 6,000 tokens. The p95 time to first token must stay under 3 seconds. Quality scores and latencies below are illustrative, to show the method; memory figures are calculated.
+An analytics firm wants to self-host a model that extracts fields from invoices for 200 staff. Prompts plus replies run up to 6,000 tokens. The p95 time to first token must stay under 3 seconds. Quality scores and latencies below are illustrative, to show the method; memory figures are calculated.
 
 **1. Measure the peak.** Replaying a busy day's logs peaks at **80 active requests** (average about 35). Size for 80.
 
 **2. The model.** A 14B instruct model with 14.8 billion parameters, 40 layers, 8 key-value heads and head size 128. Cache per token: 2 × 40 × 8 × 128 × 2 bytes = 163,840 bytes, about 0.16 MB. A 6,000-token request holds about 0.98 GB; the peak needs about 79 GB of cache.
 
-**3. The original proposal.** Two H100 80 GB GPUs with tensor parallelism at 16-bit. Usable memory is 2 × 72 = 144 GB; weights take about 30 GB, leaving about 114 GB, or about 116 requests. It fits, but costs 2 × ₹362 = ₹724 an hour, and one GPU failure stops the service.
+**3. The original proposal.** Two H100 80 GB GPUs with tensor parallelism at 16-bit. Usable memory is 2 × 72 = 144 GB; weights take about 30 GB, leaving about 114 GB, or about 116 requests. It fits, but costs 2 × $4.11 = $8.22 an hour, and one GPU failure stops the service.
 
 **4. Quantize.** The maker's 4-bit AWQ checkpoint is about 10 GB. Field accuracy on 500 real invoices: 95.1% at 16-bit, 94.6% at 4-bit, 94.5% with an FP8 cache too. The client's limit is 94.0%, so both pass.
 
@@ -281,14 +281,14 @@ A Hyderabad analytics firm wants to self-host a model that extracts fields from 
 
 **6. Check speed.** A load test at 80 concurrent requests on three L40S cards gives a p95 time to first token of 1.8 seconds, inside the budget. Each user's tokens come slower than on H100s, which have about four times the bandwidth, but the target is met.
 
-| Option | GPUs | Requests at 6,000 tokens | Survives one GPU failure | Cost per hour (before GST) |
+| Option | GPUs | Requests at 6,000 tokens | Survives one GPU failure | Cost per hour (before tax) |
 | --- | --- | --- | --- | --- |
-| 16-bit, tensor parallelism | Two H100 | About 116 | No | ₹724 |
-| 16-bit, two copies | Two H100 | About 86 (43 each) | No, 43 is below 80 | ₹724 |
-| 4-bit weights, 16-bit cache, copies | Four L40S | About 132 (33 each) | Yes | ₹408 |
-| 4-bit weights, FP8 cache, copies (chosen) | Three L40S | About 201 (67 each) | Yes | ₹306 |
+| 16-bit, tensor parallelism | Two H100 | About 116 | No | $8.22 |
+| 16-bit, two copies | Two H100 | About 86 (43 each) | No, 43 is below 80 | $8.22 |
+| 4-bit weights, 16-bit cache, copies | Four L40S | About 132 (33 each) | Yes | $4.64 |
+| 4-bit weights, FP8 cache, copies (chosen) | Three L40S | About 201 (67 each) | Yes | $3.48 |
 
-Each L40S runs its own copy behind a load balancer. At the example rates checked on 28 November 2026, the chosen plan costs about ₹2.23 lakh for a 730-hour month against ₹5.29 lakh for the proposal, both before 18% GST. Reserved prices differ, so the firm still gets quotes.
+Each L40S runs its own copy behind a load balancer. At the example rates checked on 28 November 2026, the chosen plan costs about $2,540 for a 730-hour month against $6,000 for the proposal, both before 18% sales tax. Reserved prices differ, so the firm still gets quotes.
 
 ```figure
 title: Sizing GPUs for 80 invoice requests at once
@@ -320,23 +320,23 @@ panels:
       - "FP8 cache:    33 ÷ 0.49 GB ≈ 67 requests"
   - id: cost
     kind: bars
-    label: "₹ an hour, before GST (prices as of 28 November 2026)"
+    label: "$ an hour, before tax (prices as of 28 November 2026)"
     items:
-      - { label: "Two H100, 16-bit", value: 724 }
-      - { label: Four L40S, value: 408 }
-      - { label: Three L40S, value: 306 }
+      - { label: "Two H100, 16-bit", value: 8.22 }
+      - { label: Four L40S, value: 4.64 }
+      - { label: Three L40S, value: 3.48 }
 steps:
   - caption: Every token of every request keeps a key and a value in each layer. Here that is 0.98 GB for one 6,000-token request.
     do: { cache: { reveal: 3 } }
-  - caption: "The peak is 80 requests, so about 79 GB of cache. The first proposal, two H100s at 16-bit, costs ₹724 an hour."
+  - caption: "The peak is 80 requests, so about 79 GB of cache. The first proposal, two H100s at 16-bit, costs $8.22 an hour."
     do: { cache: { reveal: all }, cost: { reveal: 1 } }
   - caption: Quantizing the weights to 4-bit shrinks them to about 10 GB, and accuracy stays above the client's limit.
     do: { quality: { reveal: all } }
   - caption: An L40S has about 43 GB usable. After the weights, 33 GB holds 33 requests with a 16-bit cache.
     do: { fit: { reveal: 2 } }
-  - caption: That needs three cards for the peak and a fourth as a spare, ₹408 an hour.
+  - caption: That needs three cards for the peak and a fourth as a spare, $4.64 an hour.
     do: { cost: { reveal: 2, highlight: Four L40S } }
-  - caption: An FP8 cache halves each request, so 67 fit per card. Two carry the peak and a third is the spare, at ₹306 an hour.
+  - caption: An FP8 cache halves each request, so 67 fit per card. Two carry the peak and a third is the spare, at $3.48 an hour.
     do: { fit: { reveal: all }, cost: { reveal: all, highlight: Three L40S } }
 ```
 
@@ -346,7 +346,7 @@ steps:
 - **Sizing from average traffic.** Use the measured peak, or the service fails on the busiest morning.
 - **Using attention heads instead of key-value heads,** or dropping the factor of 2, in the cache formula.
 - **Taking 4-bit as exactly half a byte per parameter.** Scales and 16-bit embeddings add about 10 to 50%.
-- **Quantizing without evals per slice.** An English-only average hides losses in Indian languages, maths and code.
+- **Quantizing without evals per slice.** An English-only average hides losses in languages other than English, maths and code.
 - **Splitting a model that fits on one GPU.** Copies are simpler, scale better and survive failures.
 - **Assuming FP8 is fast everywhere.** The A100 has no FP8 units; check the GPU generation.
 - **Setting maximum context far above need.** One huge request can crowd out many small ones.

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { AI_KINDS, type AiKind } from "@/lib/ai/limits";
 import { activePayments, paymentProvider, proOpen, providerName } from "@/lib/billing/config";
-import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, monthlyEquivalentPaise, perDay, rupees, savingPercent } from "@/lib/billing/plans";
+import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, money, monthlyEquivalentMinor, perDayIn, priceMinor, savingPercentIn, usdPricesOn } from "@/lib/billing/plans";
+import { CurrencySync } from "@/components/billing/currency";
+import { DualPrice } from "@/components/billing/dual-price";
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
@@ -17,7 +19,7 @@ import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/com
 export const metadata: Metadata = pageMeta({
   title: "Xplaind Pro: AI Mock Interviews and Resume Reviews",
   description:
-    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. 30 days for ₹249, 6 months for ₹999, 7-day refund.",
+    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. One payment, no auto-renewal, 7-day refund.",
   path: "/pricing",
   ownImage: true,
 });
@@ -37,7 +39,7 @@ const ORDER: AiKind[] = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: "Which pass should I pick?",
-    a: "If you are preparing for placements or a job switch, the 6-month pass covers a full season of practice for ₹999. The 12-month pass costs the least per day. The 30-day pass is a low-cost way to try Pro.",
+    a: "If you are preparing for a job switch or your first job, the 6-month pass covers a full season of interviews. The 12-month pass costs the least per day. The 30-day pass is a low-cost way to try Pro.",
   },
   {
     q: "What happens when my free tries run out?",
@@ -61,7 +63,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How can I pay?",
-    a: `By UPI (Google Pay, PhonePe, Paytm and others), debit or credit card, or net banking, through ${providerName()}. We never see or store your card or UPI details.`,
+    a: `${usdPricesOn() ? "Outside India: by debit or credit card from any country, in US dollars. In India: " : ""}By UPI (Google Pay, PhonePe, Paytm and others), debit or credit card, or net banking, through ${providerName()}. We never see or store your card or UPI details.`,
   },
   {
     q: "Can I get a refund?",
@@ -85,6 +87,7 @@ export default function PricingPage() {
   return (
     <main>
       <FunnelPing event="pricing_view" />
+      {usdPricesOn() && <CurrencySync />}
       {/* Hero: the promise, the lowest daily price, and the four reasons it is safe to try. */}
       <section aria-labelledby="pricing-h" className="mx-auto max-w-page px-4 pt-12 pb-10 md:px-6 md:pt-20 md:pb-14">
         <h1 id="pricing-h" className="max-w-4xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl lg:text-7xl dark:text-white">
@@ -93,11 +96,16 @@ export default function PricingPage() {
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
           Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume
           matched to each job post. Also included: a verified certificate, the AI tutor in your language and study from your notes. From{" "}
-          {perDay(PLANS.pass_year)} a day.
+          <DualPrice inr={perDayIn(PLANS.pass_year, "INR")} usd={perDayIn(PLANS.pass_year, "USD")} /> a day.
         </p>
         <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-zinc-800 md:text-base dark:text-zinc-200">
-          {["One payment, no auto-renewal", "Full refund within 7 days", "UPI, cards and net banking", "Price includes GST"].map((t) => (
-            <li key={t} className="flex items-center gap-2">
+          {[
+            "One payment, no auto-renewal",
+            "Full refund within 7 days",
+            <DualPrice key="pay" inr="UPI, cards and net banking" usd="Cards from any country" />,
+            <DualPrice key="tax" inr="Price includes GST" usd="Prices in US dollars" />,
+          ].map((t, i) => (
+            <li key={i} className="flex items-center gap-2">
               <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" />
               {t}
             </li>
@@ -119,7 +127,8 @@ export default function PricingPage() {
         <ul className="grid items-stretch gap-5 md:grid-cols-3">
           {ON_SALE_PLAN_IDS.map((id) => {
             const p = PLANS[id];
-            const save = p.months > 1 ? savingPercent(p) : 0;
+            const save = p.months > 1 ? savingPercentIn(p, "INR") : 0;
+            const saveUsd = p.months > 1 ? savingPercentIn(p, "USD") : 0;
             const best = p.popular;
             return (
               <li
@@ -134,28 +143,34 @@ export default function PricingPage() {
                 </div>
                 <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{p.note}</p>
                 <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="text-5xl font-semibold tracking-[-0.04em] tabular-nums md:text-6xl">{rupees(p.paise)}</p>
+                  <p className="text-5xl font-semibold tracking-[-0.04em] tabular-nums md:text-6xl">
+                    <DualPrice inr={money(p.paise, "INR")} usd={money(priceMinor(p, "USD"), "USD")} />
+                  </p>
                   {save > 0 && (
                     <p className="text-lg text-zinc-600 dark:text-zinc-400">
-                      <s>{rupees(monthlyEquivalentPaise(p))}</s>
+                      <s>
+                        <DualPrice inr={money(monthlyEquivalentMinor(p, "INR"), "INR")} usd={money(monthlyEquivalentMinor(p, "USD"), "USD")} />
+                      </s>
                       <span className="sr-only"> if bought month by month</span>
                     </p>
                   )}
                 </div>
                 {save > 0 ? (
                   <p className="mt-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                    Save {save}% compared with {p.months} monthly passes
+                    Save <DualPrice inr={`${save}%`} usd={`${saveUsd}%`} /> compared with {p.months} monthly passes
                   </p>
                 ) : (
                   <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">The easiest way to try Pro</p>
                 )}
                 <p className="mt-4 text-base">
-                  <span className="font-semibold">{perDay(p)} a day</span>
+                  <span className="font-semibold">
+                    <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} /> a day
+                  </span>
                   <span className="text-zinc-700 dark:text-zinc-300"> · {p.days} days of Pro · one payment</span>
                 </p>
                 <div className="mt-auto pt-6">
                   {open ? (
-                    <BuyPass provider={provider} planId={id} label={p.name} price={rupees(p.paise)} popular={best} />
+                    <BuyPass provider={provider} planId={id} label={p.name} popular={best} />
                   ) : (
                     <p className="text-sm text-zinc-700 dark:text-zinc-300">Online payment opens shortly</p>
                   )}
@@ -165,7 +180,8 @@ export default function PricingPage() {
           })}
         </ul>
         <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
-          Prices in Indian rupees, GST included. Every pass includes everything in Pro below.
+          <DualPrice inr="Prices in Indian rupees, GST included." usd="Prices in US dollars. In India, passes are sold in rupees." /> Every pass
+          includes everything in Pro below.
         </p>
       </section>
 
@@ -443,9 +459,9 @@ export default function PricingPage() {
             review, resume review and study from your notes), within a fair-use allowance, and verified certificates
           </dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Length</dt>
-          <dd>7 days, 30 days, 6 months or 12 months, one payment, no auto-renewal</dd>
+          <dd>30 days, 6 months or 12 months, one payment, no auto-renewal</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Price</dt>
-          <dd>Indian rupees, GST included</dd>
+          <dd>{usdPricesOn() ? "Indian rupees in India, GST included; US dollars everywhere else" : "Indian rupees, GST included"}</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Delivery</dt>
           <dd>Digital: it starts on your account as soon as the payment is confirmed; nothing is shipped</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Free</dt>

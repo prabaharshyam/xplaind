@@ -35,12 +35,12 @@ flashcards:
   - q: "Why filter inside the search, not after?"
     a: "Filtering after taking the top 5 can leave nothing; filtering inside the query means only in-scope documents compete. With an HNSW index, check that a selective filter still returns enough rows."
   - q: "Why might you shift weight towards keyword search for some queries?"
-    a: "Queries with codes, part numbers, PAN-like strings or rare names depend on exact words, which keyword search matches better than embeddings."
+    a: "Queries with codes, part numbers, tax-ID-like strings or rare names depend on exact words, which keyword search matches better than embeddings."
   - q: "How do you keep superseded documents out of results?"
     a: "Store effective_from and effective_to on every chunk and keep only rows in force on the date asked about, on both the keyword and vector side, so old versions never compete."
 exercise:
   title: "Diagnose the retrieval"
-  setup: "A Mumbai bank's assistant over 9,000 pages of circulars and product terms has these failures on its golden set: (1) 'What is the penalty under circular RBI/2025-26/41?' returns unrelated circulars; (2) 'How do I stop my card if it is lost?' misses the passage titled 'Hotlisting a card'; (3) questions about current savings rates often return the 2024 rate sheet; (4) the right passage is often found at rank 9 or 12 but only the top 5 go to the prompt."
+  setup: "A retail bank's assistant over 9,000 pages of circulars and product terms has these failures on its golden set: (1) 'What is the penalty under circular REG/2025-26/41?' returns unrelated circulars; (2) 'How do I stop my card if it is lost?' misses the passage titled 'Hotlisting a card'; (3) questions about current savings rates often return the 2024 rate sheet; (4) the right passage is often found at rank 9 or 12 but only the top 5 go to the prompt."
   questions:
     - q: "Which failure needs keyword search, and why?"
       a: "(1): the circular number is an exact code that embeddings handle poorly; BM25 matches it directly."
@@ -88,7 +88,7 @@ ask:
   - "How does reciprocal rank fusion work?"
   - "Which reranker should I use?"
 explain_in_interview:
-  answer: "Hybrid search runs keyword search and vector search together and merges the results. Keyword search, usually BM25, catches exact terms like clause numbers or error codes, and vector search catches meaning. Because their scores are on different scales, you fuse them, often with reciprocal rank fusion. Then a cross-encoder reranker reads the query and each of the top results together and reorders them, and metadata filters keep the search to the right product or date. For example, an insurer in Chennai finds both 'clause 7.3(b)' and a 'cracked phone screen' question. The trade-off is extra latency and complexity, so measure that each part actually improves retrieval."
+  answer: "Hybrid search runs keyword search and vector search together and merges the results. Keyword search, usually BM25, catches exact terms like clause numbers or error codes, and vector search catches meaning. Because their scores are on different scales, you fuse them, often with reciprocal rank fusion. Then a cross-encoder reranker reads the query and each of the top results together and reorders them, and metadata filters keep the search to the right product or date. For example, an insurer finds both 'clause 7.3(b)' and a 'cracked phone screen' question. The trade-off is extra latency and complexity, so measure that each part actually improves retrieval."
   follow_up: "Why not run the cross-encoder reranker on every document?"
   follow_up_answer: "A cross-encoder reads the query and passage together, which is accurate but slow, so running it over millions of passages is far too costly. Retrieve wide first with hybrid search, rerank only the top 20 to 50, and keep the best few."
 drafted_with_ai: true
@@ -114,7 +114,7 @@ Fusion: reciprocal rank -> Cross-encoder reranker | reads the query and passage 
 Cross-encoder reranker -[top 5]-> Prompt
 ```
 
-This lesson follows an insurance company in Chennai whose agents ask detailed questions about policy wordings.
+This lesson follows an insurance company whose agents ask detailed questions about policy wordings.
 
 ## How it works
 
@@ -176,7 +176,7 @@ Tune on one part of the golden set and report on a part you did not tune on, and
 
 ### Hybrid search inside Postgres
 
-With full-text search and pgvector in one table, one query can run both searches and fuse them with RRF. `$1` is the query text, `$2` its embedding, `$3` the user's access groups and `$4` the date asked about, computed in Asia/Kolkata by your application (do not rely on `current_date`, which follows the database session's time zone).
+With full-text search and pgvector in one table, one query can run both searches and fuse them with RRF. `$1` is the query text, `$2` its embedding, `$3` the user's access groups and `$4` the date asked about, computed in the business's time zone by your application (do not rely on `current_date`, which follows the database session's time zone).
 
 ```sql
 WITH kw AS (
@@ -213,7 +213,7 @@ import re
 
 EXACT = re.compile(
     r"\b[A-Z]+-?\d{2,}\b"            # codes: E-4012, END-17
-    r"|\b[A-Z]{2,}/\d{4}-\d{2}/\d+"  # circulars: RBI/2025-26/41
+    r"|\b[A-Z]{2,}/\d{4}-\d{2}/\d+"  # circulars: REG/2025-26/41
     r"|\b\d+\.\d+\([a-z]\)"          # clauses: 7.3(b)
     r"|\b\d{6,}\b"                   # long numbers: policy or account numbers
 )
@@ -231,14 +231,14 @@ def weighted(query, kw_scores, vec_scores):
     ids = set(kw) | set(vec)
     return sorted(ids, key=lambda i: alpha * kw.get(i, 0) + (1 - alpha) * vec.get(i, 0), reverse=True)
 
-assert looks_exact("error E-4012") and looks_exact("penalty under RBI/2025-26/41")
+assert looks_exact("error E-4012") and looks_exact("penalty under REG/2025-26/41")
 assert looks_exact("What does clause 7.3(b) say?")
 assert not looks_exact("Is flood covered under HOME-PLUS after the 2026 revision?")
 ```
 
 The regex is case-sensitive, so "e-4012" typed in lower case is missed; check how your users really type codes before deciding. Pick alpha from your golden set: try 0.3, 0.5 and 0.7 on each query type and keep what wins.
 
-### Indian-language text
+### Text in other languages
 
 Keyword search splits text into words and may stem them (cut words to a root form) using English rules. For Hindi or Tamil, use a 'simple' configuration with no stemming. Consider storing transliterated copies of key fields so "biryani" and "बिरयानी" both match, and lean more on a multilingual embedding model and reranker.
 
@@ -256,7 +256,7 @@ Two searches plus a reranker add up. Run the keyword and vector searches in para
 
 ## A worked example
 
-An insurance company in Chennai has 4,000 pages of policy wordings, endorsements and circulars. Agents ask questions such as "Is flood covered under HOME-PLUS for Chennai after the 2026 revision?"
+An insurance company has 4,000 pages of policy wordings, endorsements and circulars. Agents ask questions such as "Is flood covered under HOME-PLUS for coastal homes after the 2026 revision?"
 
 You build a golden set of 100 questions with known source passages and measure each set-up. The numbers below are illustrative, of the kind such a project produces, not measured results:
 
@@ -331,7 +331,7 @@ steps:
 - **Filtering after retrieval.** Taking the top 5 and then dropping out-of-scope ones can leave you with nothing. Filter inside the search.
 - **Trusting a filtered HNSW search.** A selective filter can return far fewer rows than asked for. Test it and use iterative scans, partial indexes or partitions.
 - **Filtering on start date only.** `effective_from` alone keeps superseded versions; also check `effective_to`.
-- **English stemming on Indian-language text.** Matches fail silently. Use a 'simple' configuration and multilingual embeddings and rerankers.
+- **English stemming on text in other languages.** Matches fail silently. Use a 'simple' configuration and multilingual embeddings and rerankers.
 - **Different filters on the keyword and vector sides**, so one side returns documents the other would exclude.
 - **Ignoring reranker latency on CPU.** A large multilingual reranker over 50 long passages can blow the latency budget. Measure p95 before shipping.
 

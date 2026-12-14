@@ -35,8 +35,8 @@ flashcards:
   - q: "What are three first hardening steps for a new cloud account?"
     a: "Protect the root or owner account with strong MFA and stop using it day to day, turn on audit logging for all regions, and block public access to storage by default."
 exercise:
-  title: "The bucket full of marksheets"
-  setup: "A Jaipur edtech startup stores student ID scans and marksheets in an AWS S3 bucket in the Mumbai region. A security researcher emails to say the bucket is publicly listable. The team also finds that the app's EC2 instance uses an IAM role with AdministratorAccess, a developer's access key is in a public GitHub repo, and CloudTrail was never turned on."
+  title: "The bucket full of transcripts"
+  setup: "An edtech startup stores student ID scans and exam transcripts in an AWS S3 bucket in a region inside its own country. A security researcher emails to say the bucket is publicly listable. The team also finds that the app's EC2 instance uses an IAM role with AdministratorAccess, a developer's access key is in a public GitHub repo, and CloudTrail was never turned on."
   questions:
     - q: "Under the shared responsibility model, whose failure is the public bucket?"
       a: "The customer's. AWS secures the S3 service; the bucket's access settings are the startup's configuration."
@@ -44,8 +44,8 @@ exercise:
       a: "Block public access on the bucket and account-wide, deactivate the leaked key and check what it did in every region, then replace AdministratorAccess with a role for that one bucket."
     - q: "Without CloudTrail, what can and cannot the team find out?"
       a: "CloudTrail event history still shows 90 days of management calls, such as what the leaked key did. Who downloaded files needs S3 server access logs, if enabled. Create a trail now."
-    - q: "Which Indian obligations should they consider?"
-      a: "Report to CERT-In within 6 hours under its 2022 directions. The DPDP duty to tell users and the Data Protection Board is scheduled to apply from 13 May 2027. Involve legal counsel."
+    - q: "Which reporting obligations should they consider?"
+      a: "Breach-reporting deadlines differ by country: GDPR gives 72 hours to tell the regulator about a personal data breach, and India's CERT-In directions of 2022 ask for 6 hours. Check the duty to tell affected users too, and involve legal counsel."
     - q: "How do they stop this happening again?"
       a: "Run a CSPM such as Prowler or Security Hub continuously, require IMDSv2, use roles and OIDC instead of long-lived keys, turn on secret scanning with push protection, and set budget alerts."
 ask:
@@ -226,7 +226,7 @@ Every major cloud has a **control-plane audit log** recording who did what throu
 | Built-in threat detection | GuardDuty | Microsoft Defender for Cloud | Security Command Center |
 | Posture (CSPM) | Security Hub, AWS Config | Defender for Cloud | Security Command Center |
 
-A gotcha on AWS: even with no trail set up, **CloudTrail event history** keeps the last 90 days of management events (settings changes, key creation) in each region. It does not include data events such as who downloaded a file, and it disappears after 90 days. So create a trail for all regions, send it to a separate, locked-down account or project so an attacker cannot delete it, and forward it to your SIEM. In India, the CERT-In directions of 2022 also expect logs to be kept for 180 days within India.
+A gotcha on AWS: even with no trail set up, **CloudTrail event history** keeps the last 90 days of management events (settings changes, key creation) in each region. It does not include data events such as who downloaded a file, and it disappears after 90 days. So create a trail for all regions, send it to a separate, locked-down account or project so an attacker cannot delete it, and forward it to your SIEM. Local rules may also say how long logs must be kept and in which country.
 
 **Billing is a security signal too.** A sudden spend jump often means stolen credentials running crypto-miners or model calls. Set budget alerts on every account, including test accounts.
 
@@ -261,13 +261,13 @@ Critical findings? -[no]-> Alerts to SIEM | policy changes, new keys, public buc
 - **Azure**: Conditional Access with MFA for all users; few Owners; Privileged Identity Management for just-in-time admin; no anonymous Blob access; Defender for Cloud on; Azure Policy to block risky settings.
 - **Google Cloud**: organisation policies such as "enforce public access prevention"; avoid the basic Owner and Editor roles; attached service accounts, not downloaded keys; Security Command Center on.
 
-Pick an Indian region (AWS Mumbai or Hyderabad, Azure Central India, Google Cloud Mumbai or Delhi) when clients or regulators expect data to stay in India.
+Pick a region inside the country (for example AWS Frankfurt for Germany) when clients or regulators expect data to stay in that country.
 
 ## A worked example
 
-A Jaipur edtech startup stores student ID scans and marksheets in an S3 bucket in the Mumbai region. A security researcher emails: the bucket is publicly listable. Investigating, the team finds the app's EC2 role has AdministratorAccess, a developer's access key is in a public GitHub repository, and no CloudTrail trail was ever created.
+An edtech startup stores student ID scans and exam transcripts in an S3 bucket in a region inside its own country. A security researcher emails: the bucket is publicly listable. Investigating, the team finds the app's EC2 role has AdministratorAccess, a developer's access key is in a public GitHub repository, and no CloudTrail trail was ever created.
 
-**Hour 1: contain.** They turn on S3 Block Public Access for the bucket and the whole account, deactivate the leaked key and issue a new one, and create a CloudTrail trail for all regions. Then they search CloudTrail event history, which exists even without a trail, in every region for the leaked key's calls. In this example they find a new IAM user in a region they never use, delete it and set a budget alert. Event history cannot show who downloaded files, so they preserve the S3 server access logs that exist. CERT-In's 2022 directions require reporting a data breach within 6 hours of noticing it, so they report and bring in legal counsel. The DPDP Act's duty to tell affected users and the Data Protection Board is scheduled to apply from 13 May 2027; they follow it now anyway as good practice.
+**Hour 1: contain.** They turn on S3 Block Public Access for the bucket and the whole account, deactivate the leaked key and issue a new one, and create a CloudTrail trail for all regions. Then they search CloudTrail event history, which exists even without a trail, in every region for the leaked key's calls. In this example they find a new IAM user in a region they never use, delete it and set a budget alert. Event history cannot show who downloaded files, so they preserve the S3 server access logs that exist. Breach-reporting rules can have short deadlines, so they report to the national authority at once and bring in legal counsel. They also tell affected students, even where the law does not yet require it, as good practice.
 
 **Week 1: fix.** They replace AdministratorAccess with a role scoped to one bucket prefix, require IMDSv2 on the instance (the app fetches profile photos from user-given URLs, a classic SSRF path), move the GitHub Actions deploy to OIDC with no stored keys, and turn on GitHub secret scanning with push protection.
 

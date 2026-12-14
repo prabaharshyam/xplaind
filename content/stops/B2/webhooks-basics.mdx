@@ -35,7 +35,7 @@ flashcards:
     a: "A sweep reprocesses events you saved but did not finish. A reconciliation, for example nightly, compares your records with the provider's API to find events that never reached you."
 exercise:
   title: "Trace a festival-sale outage"
-  setup: "A sweets shop in Lucknow receives payment webhooks in n8n. The workflow: verify the signature on the raw body, insert the event id into a table where the id must be unique (status 'received'), reply 200, create the invoice keyed on the payment id, then mark the row 'done'. A sweep runs every 15 minutes and a reconciliation runs nightly. The gateway retries failed deliveries with backoff for 24 hours. During a Diwali sale the n8n server restarts and is down for 3 minutes. Just before the restart, the event for pay_771 was saved and answered with 200, but the invoice was never created."
+  setup: "A sweets shop receives payment webhooks in n8n. The workflow: verify the signature on the raw body, insert the event id into a table where the id must be unique (status 'received'), reply 200, create the invoice keyed on the payment id, then mark the row 'done'. A sweep runs every 15 minutes and a reconciliation runs nightly. The gateway retries failed deliveries with backoff for 24 hours. During a holiday sale the n8n server restarts and is down for 3 minutes. Just before the restart, the event for pay_771 was saved and answered with 200, but the invoice was never created."
   questions:
     - q: "Will the gateway resend pay_771? What finishes it?"
       a: "No. It got a 200, so it counts as delivered. The sweep finds the row still 'received' and creates the invoice."
@@ -70,10 +70,10 @@ code_task:
         return 200
 
 
-    raw = b'{"id": "evt_101", "event": "payment.captured", "payment_id": "pay_771", "amount": 420000}'
+    raw = b'{"id": "evt_101", "event": "payment.captured", "payment_id": "pay_771", "amount": 4800}'
     print(handle(raw, sign(raw)))                            # 200
     print(handle(raw, sign(raw)))                            # 200, a duplicate
-    print(handle(raw.replace(b"420000", b"1"), sign(raw)))   # tampered: should be 401
+    print(handle(raw.replace(b"4800", b"1"), sign(raw)))     # tampered: should be 401
     print(saved)
   check: |
     assert "handle" in globals() and "saved" in globals(), "Keep the names handle and saved."
@@ -107,17 +107,17 @@ code_task:
         return 200
 
 
-    raw = b'{"id": "evt_101", "event": "payment.captured", "payment_id": "pay_771", "amount": 420000}'
+    raw = b'{"id": "evt_101", "event": "payment.captured", "payment_id": "pay_771", "amount": 4800}'
     print(handle(raw, sign(raw)))                            # 200
     print(handle(raw, sign(raw)))                            # 200, a duplicate
-    print(handle(raw.replace(b"420000", b"1"), sign(raw)))   # 401
+    print(handle(raw.replace(b"4800", b"1"), sign(raw)))     # 401
     print(saved)
 ask:
   - "What is the difference between a webhook and an API?"
   - "How do I test a webhook in n8n from my laptop?"
   - "How do I stop duplicate webhook events from sending two invoices?"
 explain_in_interview:
-  answer: "A webhook is a message one app sends to a URL you provide the moment an event happens, usually an HTTP POST with a JSON body. Instead of polling every few minutes, you are told when it happens. For example, a handicrafts store in Jaipur emails an invoice the instant a payment succeeds. To make it reliable I verify the HMAC signature on the raw body, save the event with a unique event id, reply 2xx within the sender's timeout, then do the slow work from the saved copy. A sweep retries unfinished work and a nightly reconciliation against the provider's API catches events that never arrived."
+  answer: "A webhook is a message one app sends to a URL you provide the moment an event happens, usually an HTTP POST with a JSON body. Instead of polling every few minutes, you are told when it happens. For example, a handicrafts store emails an invoice the instant a payment succeeds. To make it reliable I verify the HMAC signature on the raw body, save the event with a unique event id, reply 2xx within the sender's timeout, then do the slow work from the saved copy. A sweep retries unfinished work and a nightly reconciliation against the provider's API catches events that never arrived."
   follow_up: "What happens if your webhook endpoint is slow or receives the same event twice?"
   follow_up_answer: "If I am slow, the sender times out and retries, so I save the event and reply quickly. Duplicates are normal, so I insert the event id under a unique key: the second copy hits a conflict, gets a 200 and stops, and the invoice is keyed on the payment id."
 drafted_with_ai: true
@@ -148,14 +148,14 @@ Your URL (n8n) -[200 OK]-> Store
 The message is usually an HTTP **POST** request with a **JSON** body describing the event. A simplified example, shaped like a payment gateway's event:
 
 ```json
-{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_771","amount":420000,"currency":"INR","status":"captured"}}}}
+{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_771","amount":4800,"currency":"USD","status":"captured"}}}}
 ```
 
-In this sample the amount is in paise, so 420000 means ₹4,200.
+In this sample the amount is in cents, so 4800 means $48.
 
 **Webhook or API?** With an API, *you* call the provider and ask. With a webhook, the provider calls *you* when something changes. Good automations use both: the webhook says something happened, and the API lets you check details and fill gaps.
 
-This lesson follows a handicrafts store in Jaipur that wants an invoice emailed the instant a payment succeeds.
+This lesson follows a handicrafts store that wants an invoice emailed the instant a payment succeeds.
 
 ## How it works
 
@@ -195,7 +195,7 @@ Field names vary by provider, so build mappings from a real sample. You can send
 ```bash
 curl -X POST "https://your-n8n.example.com/webhook-test/payments" \
   -H "Content-Type: application/json" \
-  -d '{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_771","amount":420000,"currency":"INR","status":"captured"}}}}'
+  -d '{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_771","amount":4800,"currency":"USD","status":"captured"}}}}'
 ```
 
 One trap stops many beginners. If n8n runs on your laptop, its URL starts with `localhost`, which a gateway on the internet cannot reach. Use a public n8n (n8n Cloud, or a server with HTTPS), a **tunnel** such as ngrok or Cloudflare Tunnel that gives your laptop a public address, or webhook.site to just inspect what the provider sends.
@@ -283,7 +283,7 @@ def is_genuine(raw_body: bytes, signature: str) -> bool:
     expected = hmac.new(SECRET, raw_body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature)  # constant-time
 
-raw = b'{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_771","amount":420000,"currency":"INR","status":"captured"}}}}'
+raw = b'{"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_771","amount":4800,"currency":"USD","status":"captured"}}}}'
 sig = hmac.new(SECRET, raw, hashlib.sha256).hexdigest()
 
 print(is_genuine(raw, sig))                          # True
@@ -305,7 +305,7 @@ Also set an alert: if no webhook arrives for an hour during business hours, or t
 
 ## A worked example
 
-A handicrafts store in Jaipur uses Razorpay and wants an invoice emailed the moment a payment succeeds. A typical order is ₹4,200. Gateway details are as of November 2026. They build this in n8n:
+A handicrafts store uses Razorpay and wants an invoice emailed the moment a payment succeeds. A typical order is $48. Gateway details are as of November 2026. They build this in n8n:
 
 | # | Step | Why |
 | --- | --- | --- |
@@ -317,7 +317,7 @@ A handicrafts store in Jaipur uses Razorpay and wants an invoice emailed the mom
 | 6 | Every 15 minutes: rerun step 5 for rows still `received` after 10 minutes. | Finish work that crashed |
 | 7 | Nightly: fetch the day's captured payments from the Razorpay API and compare them with the invoices. | Catch anything that never arrived |
 
-**The festival sale (an illustration).** During the Diwali sale, orders arrive every few seconds.
+**The festival sale (an illustration).** During the holiday sale, orders arrive every few seconds.
 
 - The PDF service hangs and n8n restarts mid-invoice for one payment. That event was already saved and answered, so Razorpay does not resend it. Ten minutes later the sweep finds the row still `received` and sends the invoice.
 - Another restart takes the server down for two minutes. Razorpay gets no reply for those payments and retries them once the server is back.
@@ -331,7 +331,7 @@ A handicrafts store in Jaipur uses Razorpay and wants an invoice emailed the mom
 | pay_771 delivered twice | Event id already in the table | Step 3: stopped with `200` |
 | A week of nightly reconciliation | No missing payments found | Step 7 |
 
-The store's first version replied immediately and used a sheet lookup. The crashed invoice would have been lost for good, because the gateway had its `200`, and the duplicate pay_771 would have created a second invoice: ₹4,200 of sales that never happened.
+The store's first version replied immediately and used a sheet lookup. The crashed invoice would have been lost for good, because the gateway had its `200`, and the duplicate pay_771 would have created a second invoice: $48 of sales that never happened.
 
 ```figure
 title: Save, reply, then work
@@ -350,7 +350,7 @@ panels:
   - id: log
     kind: card
     tone: code
-    label: What happened to pay_771 (₹4,200)
+    label: What happened to pay_771 ($48)
     lines:
       - "HMAC of the raw body matches the header → INSERT, status received"
       - "reply 200 inside the 5-second limit → Razorpay stops sending"
@@ -358,7 +358,7 @@ panels:
       - "sweep, 10 minutes later → invoice emailed → status done"
       - "same event id delivered again → duplicate key → reply 200, stop"
 steps:
-  - caption: "A ₹4,200 payment is captured. Razorpay signs the raw body with the shared secret and posts it to your URL."
+  - caption: "A $48 payment is captured. Razorpay signs the raw body with the shared secret and posts it to your URL."
     do: { sender: { active: 2 }, steps: { active: 1, packet: pay_771 } }
   - caption: "The signature matches, so the event id goes into a table with a unique key, status received. It is now safe."
     do: { steps: { active: 2, packet: received }, log: { reveal: 1 } }

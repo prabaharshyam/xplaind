@@ -3,7 +3,7 @@ id: scoring-open-ended-answers
 level: P1
 theme: evals
 title: "Scoring open-ended answers: exact checks, similarity and side-by-side comparison"
-outcome: "Pick the right way to score an AI answer: run it, match it, compare it with a reference by words or meaning, or compare two answers side by side, and know each method's blind spots, including in Hindi and other Indian languages."
+outcome: "Pick the right way to score an AI answer: run it, match it, compare it with a reference by words or meaning, or compare two answers side by side, and know each method's blind spots, including in Hindi and other languages besides English."
 answer: "Score what you can check exactly first. Where many answers are right, compare meaning or use a judge. To choose between two systems, compare answers side by side and check the win is not chance."
 why_it_matters: "A score that does not track quality sends a team in the wrong direction for weeks. Knowing which measure fits which task, and how each one can mislead, is the difference between an eval you can trust and a number on a dashboard."
 hours: 2.5
@@ -36,10 +36,10 @@ flashcards:
     a: "Functional checks first, then exact match, then a judge or similarity for open text, and pairwise comparison to choose between two systems."
 exercise:
   title: "Scoring a Hindi customer-reply assistant"
-  setup: "A Delhi electronics retailer has an assistant that drafts replies to customer emails in Hindi and English. Each reply must include the order number, the refund amount when there is one, and a polite closing. The team has 300 past emails with replies written by their best agents, and they want to compare two prompt versions."
+  setup: "An electronics retailer has an assistant that drafts replies to customer emails in Hindi and English. Each reply must include the order number, the refund amount when there is one, and a polite closing. The team has 300 past emails with replies written by their best agents, and they want to compare two prompt versions."
   questions:
     - q: "Which parts can be checked exactly, and what must you normalise first?"
-      a: "The order number and refund amount, against the order system. Normalise ₹, Rs, रुपये, commas and Hindi digits, then match whole tokens so ₹2,499 does not match inside ₹12,499."
+      a: "The order number and refund amount, against the order system. Normalise $, USD, डॉलर, commas and Hindi digits, then match whole tokens so $28 does not match inside $128."
     - q: "Why is ROUGE against the agents' replies a weak measure here?"
       a: "A good reply can use different words from the agent's and still be right, so ROUGE punishes it. The popular `rouge-score` package's default tokeniser also drops Hindi script, so Hindi replies may not be measured at all."
     - q: "How should they choose between the two prompt versions?"
@@ -62,10 +62,10 @@ code_task:
     DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
     def tokens(text):
-        # lower case, Hindi digits to 0-9, drop commas inside numbers and rupee marks
+        # lower case, Hindi digits to 0-9, drop commas inside numbers and dollar marks
         t = text.lower().translate(DIGITS)
         t = re.sub(r"(?<=\d),(?=\d)", "", t)
-        t = re.sub(r"₹|\brs\b\.?|रुपये|रुपए", " ", t)
+        t = re.sub(r"\$|\busd\b|\bdollars?\b|डॉलर", " ", t)
         return re.split(r"[\s.,!?;:()।]+", t.strip(" .,!?;:()।"))
 
     def cosine(a, b):
@@ -79,17 +79,17 @@ code_task:
         meaning = 0.0
         return {"facts_ok": facts_ok, "meaning": meaning}
 
-    reference = "Your refund of ₹2,499 for order ORD-4821 will reach you in 5 days."
-    draft = "Sorry, the refund of Rs 2499 for order ord-4821 is on its way and takes 5 days."
-    print(score(draft, reference, must_include=["ORD-4821", "₹2,499", "5 days"]))
+    reference = "Your refund of $28 for order ORD-4821 will reach you in 5 days."
+    draft = "Sorry, the refund of USD 28 for order ord-4821 is on its way and takes 5 days."
+    print(score(draft, reference, must_include=["ORD-4821", "$28", "5 days"]))
   check: |
     assert "score" in globals() and "cosine" in globals(), "Keep the functions called score and cosine."
     assert abs(cosine(np.array([1.0, 0.0]), np.array([1.0, 1.0])) - 0.7071) < 0.001, "cosine should be a @ b divided by (np.linalg.norm(a) * np.linalg.norm(b)). For [1, 0] and [1, 1] it is about 0.707."
     r = score("Refund in 5 days for ORD-1", "refund in 5 days for ORD-1", must_include=["ord-1", "5 days"])
     assert isinstance(r, dict) and r.get("facts_ok") is True, "facts_ok should be True when every fact is in the answer. Compare the facts after passing both texts through tokens()."
     assert score("refund soon", "refund in 5 days", must_include=["5 days"])["facts_ok"] is False, "facts_ok should be False when even one fact is missing from the answer."
-    assert score("refund of Rs. 2,499 sent", "x", must_include=["₹2499"])["facts_ok"] is True, "Rs. 2,499 and ₹2499 are the same amount. Run both the answer and the fact through tokens() before comparing."
-    assert score("refund of ₹12,499 for ORD-48213", "x", must_include=["₹2,499"])["facts_ok"] is False and score("order ORD-48213", "x", must_include=["ORD-4821"])["facts_ok"] is False, "Match whole tokens, not substrings: 2499 must not match inside 12499, and ORD-4821 must not match inside ORD-48213."
+    assert score("refund of USD 1,028 sent", "x", must_include=["$1028"])["facts_ok"] is True, "USD 1,028 and $1028 are the same amount. Run both the answer and the fact through tokens() before comparing."
+    assert score("refund of $128 for ORD-48213", "x", must_include=["$28"])["facts_ok"] is False and score("order ORD-48213", "x", must_include=["ORD-4821"])["facts_ok"] is False, "Match whole tokens, not substrings: 28 must not match inside 128, and ORD-4821 must not match inside ORD-48213."
     assert abs(r["meaning"] - 1.0) < 0.001 and abs(score("refund order", "refund days")["meaning"] - 0.5) < 0.001, "meaning should be cosine(embed(answer), embed(reference)), rounded to 3 places. The same words should score 1.0."
   solution: |
     import re
@@ -105,10 +105,10 @@ code_task:
     DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
     def tokens(text):
-        # lower case, Hindi digits to 0-9, drop commas inside numbers and rupee marks
+        # lower case, Hindi digits to 0-9, drop commas inside numbers and dollar marks
         t = text.lower().translate(DIGITS)
         t = re.sub(r"(?<=\d),(?=\d)", "", t)
-        t = re.sub(r"₹|\brs\b\.?|रुपये|रुपए", " ", t)
+        t = re.sub(r"\$|\busd\b|\bdollars?\b|डॉलर", " ", t)
         return re.split(r"[\s.,!?;:()।]+", t.strip(" .,!?;:()।"))
 
     def cosine(a, b):
@@ -120,9 +120,9 @@ code_task:
         meaning = round(cosine(embed(answer), embed(reference)), 3)
         return {"facts_ok": facts_ok, "meaning": meaning}
 
-    reference = "Your refund of ₹2,499 for order ORD-4821 will reach you in 5 days."
-    draft = "Sorry, the refund of Rs 2499 for order ord-4821 is on its way and takes 5 days."
-    print(score(draft, reference, must_include=["ORD-4821", "₹2,499", "5 days"]))
+    reference = "Your refund of $28 for order ORD-4821 will reach you in 5 days."
+    draft = "Sorry, the refund of USD 28 for order ord-4821 is on its way and takes 5 days."
+    print(score(draft, reference, must_include=["ORD-4821", "$28", "5 days"]))
 ask:
   - "How do I evaluate open-ended LLM answers?"
   - "Are BLEU and ROUGE still useful for LLMs, and do they work for Hindi?"
@@ -174,8 +174,8 @@ The gotcha: the score is only as good as the tests. If the tests miss edge cases
 Exact match sounds trivial, but most bugs live in the clean-up. Before comparing, **normalise** both sides:
 
 - Lower case and trim spaces.
-- Standardise numbers. "₹2,499", "Rs. 2499" and "२४९९ रुपये" are the same amount. Remove currency signs and words, remove commas inside numbers, and map Devanagari digits (० to ९) to 0 to 9. Decide how to treat paise, for example "2,499.00".
-- Then match **whole tokens**, not substrings. A substring check finds "2499" inside "12499" and "ORD-4821" inside "ORD-48213", so a wrong reply passes.
+- Standardise numbers. "$1,028", "USD 1028" and "१०२८ डॉलर" are the same amount. Remove currency signs and words, remove commas inside numbers, and map Devanagari digits (० to ९) to 0 to 9. Decide how to treat cents, for example "1,028.00".
+- Then match **whole tokens**, not substrings. A substring check finds "1028" inside "11028" and "ORD-4821" inside "ORD-48213", so a wrong reply passes.
 
 Even with tokens, a right value can sit inside a wrong answer. "Born on 12 September 1929" contains "1929" but is wrong if the true date is 12 June 1929. Where you can, extract the field (the date, the label, the amount) and compare the field, not the sentence.
 
@@ -189,7 +189,7 @@ Their weaknesses are serious for modern models:
 - A wrong answer that copies the reference's words scores high. "Let's eat, grandma" and "Let's eat grandma" are nearly identical by words.
 - References can miss good answers, or simply be wrong.
 
-**The Indian-language trap.** A metric is only as good as its tokeniser, the code that splits text into units. The widely used `rouge-score` Python package, by default, keeps only the letters a to z and digits. Run it on Hindi and the Devanagari disappears. In our test, "आपका रिफंड 5 दिन में आएगा" (your refund will come in 5 days) and an unrelated Hindi sentence that also contained "5" both scored a perfect ROUGE-L of 1.0, because only the "5" was compared. Before you trust any metric on Hindi, Tamil or code-mixed text:
+**The non-English trap.** A metric is only as good as its tokeniser, the code that splits text into units. The widely used `rouge-score` Python package, by default, keeps only the letters a to z and digits. Run it on Hindi and the Devanagari disappears. In our test, "आपका रिफंड 5 दिन में आएगा" (your refund will come in 5 days) and an unrelated Hindi sentence that also contained "5" both scored a perfect ROUGE-L of 1.0, because only the "5" was compared. Before you trust any metric on Hindi, Tamil or code-mixed text:
 
 1. Print the tokens it produces for a few of your sentences.
 2. Test it on a pair you know is close and a pair you know is unrelated.
@@ -217,12 +217,12 @@ DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 def tokens(text):
     t = text.lower().translate(DIGITS)                 # Hindi digits to 0-9
-    t = re.sub(r"(?<=\d),(?=\d)", "", t)                # 2,499 -> 2499
-    t = re.sub(r"₹|\brs\b\.?|रुपये|रुपए", " ", t)        # drop rupee marks
+    t = re.sub(r"(?<=\d),(?=\d)", "", t)                # 1,028 -> 1028
+    t = re.sub(r"\$|\busd\b|\bdollars?\b|डॉलर", " ", t)  # drop dollar marks
     return re.split(r"[\s.,!?;:()।]+", t.strip(" .,!?;:()।"))
 
 def has_fact(answer, fact):
-    # whole-token match: "2499" does not match inside "12499"
+    # whole-token match: "1028" does not match inside "11028"
     return " " + " ".join(tokens(fact)) + " " in " " + " ".join(tokens(answer)) + " "
 
 def cosine(a, b):
@@ -236,8 +236,8 @@ def score(answer, reference, embed, must_include=()):
         "meaning": round(cosine(embed(answer), embed(reference)), 3),
     }
 
-# has_fact("रिफंड २४९९ रुपये", "₹2,499") -> True
-# has_fact("Refund ₹12,499", "₹2,499")   -> False
+# has_fact("रिफंड १०२८ डॉलर", "$1,028") -> True
+# has_fact("Refund $11,028", "$1,028")   -> False
 ```
 
 ### Pairwise comparison
@@ -262,14 +262,14 @@ Turn it around to plan: a small true difference needs many comparisons. A 55% sh
 | --- | --- | --- | --- |
 | Functional check | Code, SQL, extraction, formats | Low once built | Tests that miss cases |
 | Exact match | Numbers, labels, IDs, short facts | Very low | Poor normalising; right value inside a wrong answer |
-| Lexical (BLEU, ROUGE, chrF) | Smoke tests, template drift | Very low | Rewards copied words; tokeniser may drop Indian scripts |
+| Lexical (BLEU, ROUGE, chrF) | Smoke tests, template drift | Very low | Rewards copied words; tokeniser may drop non-Latin scripts |
 | Semantic similarity, BERTScore | Paraphrased answers with a reference | Low | Opposite facts score close; threshold differs by language |
 | Judge with rubric | Open text without a reference | Medium | Judge bias; check it against people |
 | Pairwise comparison | Choosing between two systems | Medium to high | Preference mistaken for correctness; too few pairs |
 
 ## A worked example
 
-An electronics retailer in Delhi has an assistant that drafts replies to customer emails in Hindi and English. Each reply must quote the right order number and refund amount and close politely. The team wants to compare prompt A (current) with prompt B (new) using 300 past emails and their best agents' replies. All numbers in this example are for illustration.
+An electronics retailer has an assistant that drafts replies to customer emails in Hindi and English. Each reply must quote the right order number and refund amount and close politely. The team wants to compare prompt A (current) with prompt B (new) using 300 past emails and their best agents' replies. All numbers in this example are for illustration.
 
 **Step 1: ROUGE, and two surprises.** They run ROUGE-L against the agents' replies. On the English replies, prompt A scores 0.41 and prompt B 0.33, which suggests B is worse. Reading the drafts tells a different story: B writes shorter, clearer replies that share fewer words with the agents' longer ones. On the Hindi replies, scores jump around between 0 and 1 for no visible reason. Printing the tokens shows why: the default tokeniser kept only the numbers and the English order IDs. They switch the smoke test to chrF and stop treating any word-overlap score as a quality score.
 
@@ -339,7 +339,7 @@ steps:
 
 - **Using BLEU or ROUGE as the main quality score** for chat, summaries or explanations.
 - **Running a word metric on Hindi without looking at the tokens.** The default may silently drop Devanagari. Test on known pairs, or use chrF.
-- **Substring fact checks without normalising.** "₹2,499" fails against "Rs 2499", and "2499" passes inside "12499". Normalise, then match whole tokens.
+- **Substring fact checks without normalising.** "$1,028" fails against "USD 1028", and "1028" passes inside "11028". Normalise, then match whole tokens.
 - **Letting a similarity score check facts.** "Approved" and "rejected" can look close. Check key facts exactly.
 - **Using an English-only embedding model, or one threshold for all languages.**
 - **Voting on questions with right answers.** Preference finds what people like, not what is true.
@@ -364,7 +364,7 @@ steps:
 ## Practice
 
 1. Take ten answers from any AI feature with reference answers. Score them by exact match, by word overlap and by your own judgement. Where do the three disagree?
-2. Write the exact facts each answer must contain, and build a normalised whole-token check for them. Try it on "₹2,499", "Rs. 2499" and "२४९९ रुपये".
+2. Write the exact facts each answer must contain, and build a normalised whole-token check for them. Try it on "$1,028", "USD 1028" and "१०२८ डॉलर".
 3. Compare two prompts side by side on 30 questions in random order. Did your preferences match the word-overlap scores, and is the winner's share outside the 1/√n band?
 
 For more depth, chapter 3 of Chip Huyen's *AI Engineering* (O'Reilly, 2025) covers exact evaluation, similarity measures and comparative evaluation.

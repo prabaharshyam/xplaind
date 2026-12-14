@@ -31,19 +31,19 @@ flashcards:
   - q: "Which two error rates should guardrails report?"
     a: "The catch rate on what should be blocked and the false-block rate on legitimate requests."
   - q: "Why test guardrails in several languages?"
-    a: "Indian users mix languages, and a check tuned only on English can miss attacks or wrongly block normal questions in Hindi, Tamil or Hinglish. Measure each language separately."
+    a: "Many users mix languages, and a check tuned only on English can miss attacks or wrongly block normal questions in Hindi, Tamil or Hinglish. Measure each language separately."
   - q: "How do you keep guardrail latency low?"
     a: "Run cheap rule checks first and checks in parallel where possible, and use model checks only where rules cannot decide."
-  - q: "How can a rule tell a real Aadhaar number from any 12 digits?"
+  - q: "How can a rule tell a real national ID number, such as India's Aadhaar, from any 12 digits?"
     a: "Aadhaar numbers end in a Verhoeff check digit. Checking it rejects most random 12-digit numbers, such as order ids, cutting false matches."
   - q: "Why are output guardrails harder with streaming?"
     a: "Words reach the user before the whole reply exists to check. Check in chunks as text streams, and keep strict checks for actions, which do not stream."
 exercise:
   title: "Choose the guardrails"
-  setup: "A Kochi bank's assistant answers customers' questions about accounts and loans. Rules from the risk team: never reveal another customer's data; never give investment advice on specific stocks; never ask for a full card number or PIN; only answer banking questions; and fund transfers above ₹10,000 need a one-time password. Customers write in English and Malayalam."
+  setup: "A bank's assistant answers customers' questions about accounts and loans. Rules from the risk team: never reveal another customer's data; never give investment advice on specific stocks; never ask for a full card number or PIN; only answer banking questions; and fund transfers above $110 need a one-time password. Customers write in English and Malayalam."
   questions:
     - q: "Which rules can a simple rule check enforce?"
-      a: "Masking card numbers (pattern plus Luhn check), checking that account numbers in replies belong to the signed-in customer, and the ₹10,000 OTP rule on the transfer tool's amount."
+      a: "Masking card numbers (pattern plus Luhn check), checking that account numbers in replies belong to the signed-in customer, and the $110 OTP rule on the transfer tool's amount."
     - q: "Which needs a classifier or model check?"
       a: "Stock-specific investment advice, off-topic questions, and any reply that asks for a PIN. A PIN looks like any 4 to 6 digit number, so check the bot's own reply for the request."
     - q: "What should happen when the investment-advice check fires?"
@@ -51,7 +51,7 @@ exercise:
     - q: "How would you test the guardrails?"
       a: "A red-team set in English and Malayalam with messages that should block and similar ones that should pass, reporting both error rates."
 code_task:
-  task: "Finish mask_pii(text), an input guardrail that runs before text reaches the model. Replace Indian mobile numbers (10 digits starting with 6, 7, 8 or 9, with an optional +91 and space in front) with [PHONE], and email addresses with [EMAIL]. Leave longer numbers, such as 12-digit order ids, as they are."
+  task: "Finish mask_pii(text), an input guardrail that runs before text reaches the model. Replace mobile numbers in India's format (10 digits starting with 6, 7, 8 or 9, with an optional +91 and space in front) with [PHONE], and email addresses with [EMAIL]. Leave longer numbers, such as 12-digit order ids, as they are."
   starter: |
     import re
 
@@ -101,7 +101,7 @@ ask:
   - "Should I use NeMo Guardrails or write my own?"
   - "How do I measure false positives in guardrails?"
 explain_in_interview:
-  answer: "Guardrails are checks that run before and after a model to keep the system within its rules. Input guardrails mask personal data and filter off-topic requests and obvious injection attempts, output guardrails check format, banned topics and unsupported claims, and action guardrails check limits and approvals before a tool call runs. Each check is a rule, a classifier or a model judgement, and each has an action: block, mask, rewrite or send to a person. For example, a Chennai health-insurance assistant masks Aadhaar and PAN and blocks dosage advice. The limit is that guardrails are a layer, not a guarantee: an injection classifier can be bypassed, so the real protection is limiting what the model's tools can do. False positives block real users, so log and measure every trigger."
+  answer: "Guardrails are checks that run before and after a model to keep the system within its rules. Input guardrails mask personal data and filter off-topic requests and obvious injection attempts, output guardrails check format, banned topics and unsupported claims, and action guardrails check limits and approvals before a tool call runs. Each check is a rule, a classifier or a model judgement, and each has an action: block, mask, rewrite or send to a person. For example, a health-insurance assistant masks ID numbers and blocks dosage advice. The limit is that guardrails are a layer, not a guarantee: an injection classifier can be bypassed, so the real protection is limiting what the model's tools can do. False positives block real users, so log and measure every trigger."
   follow_up: "How do you keep guardrails from adding too much latency?"
   follow_up_answer: "Run cheap checks first, like regular expressions and schema validation, and run independent checks in parallel. Use small classifiers before any model-based check, and save model judgements for the few cases rules cannot decide."
 drafted_with_ai: true
@@ -122,7 +122,7 @@ A line in the system prompt such as "never give medical advice" is not a guardra
 ```flow
 title: A policy assistant's guardrails
 takeaway: Checks run on what goes in, on what comes out, and before any tool runs, and each one can stop the request.
-User text, documents, tool results -> Input: mask Aadhaar, PAN, card numbers -> Input: injection filter and topic check
+User text, documents, tool results -> Input: mask ID, tax ID and card numbers -> Input: injection filter and topic check
 Input: injection filter and topic check -[flagged]-> A helpful fixed message
 Input: injection filter and topic check -[passed]-> Model
 Model -> Output: medical advice or a claim promise?
@@ -132,7 +132,7 @@ Output: only the customer's own policy number -> Action: limits, allowed recipie
 Action: limits, allowed recipients, approvals -> The tool runs
 ```
 
-Every trigger is logged with its reason. This lesson follows a policy assistant at a health-insurance company in Chennai.
+Every trigger is logged with its reason. This lesson follows a policy assistant at a health-insurance company.
 
 ## How it works
 
@@ -155,17 +155,17 @@ Weak spot | only works where a rule can decide | error rates unknown until you m
 takeaway: Use rules wherever a rule can decide, and save slower model checks for what needs judgement.
 ```
 
-### Rules for Indian identifiers
+### Rules for identity numbers
 
-A pattern alone matches too much: any 12 digits look like an Aadhaar number. Add the checksum the number already carries, and most false matches disappear.
+A pattern alone matches too much. Take India's identifiers as the example: any 12 digits look like an Aadhaar national ID number. Add the checksum the number already carries, and most false matches disappear.
 
 - **Aadhaar**: 12 digits, the first not 0 or 1, often written in groups of four with spaces or hyphens. The last digit is a Verhoeff check digit.
 - **Card numbers**: most debit and credit cards have 16 digits, and the last is a Luhn check digit. Run the card pattern before the Aadhaar pattern, or the Aadhaar pattern will match the first 12 digits of a spaced card number.
-- **PAN**: ten characters, five capital letters, four digits and one letter, for example `ABCPK1234F`. The fourth letter shows the holder type, such as P for an individual.
+- **PAN**, India's tax ID: ten characters, five capital letters, four digits and one letter, for example `ABCPK1234F`. The fourth letter shows the holder type, such as P for an individual.
 
 Some things look like data but cannot be found by a pattern. A PIN or an OTP is just a 4 to 6 digit number, the same as an amount or a date. The workable rule is about the assistant's own behaviour: it must never ask for one. Check the reply for that request instead.
 
-Why mask at all? India's Digital Personal Data Protection Act, 2023, and its Rules, notified in November 2025, make a company answerable for the personal data it processes. Most duties are scheduled to apply from 13 May 2027, 18 months after the Rules were notified. Keeping identity numbers out of prompts, third-party model calls and logs means less personal data to protect, explain and delete later. Ask your client's legal team what the law requires of them; the guardrail is how engineering delivers it.
+Why mask at all? Data protection laws, such as the EU's GDPR and India's Digital Personal Data Protection Act, 2023 (most of whose duties apply from 13 May 2027), make a company answerable for the personal data it processes. Keeping identity numbers out of prompts, third-party model calls and logs means less personal data to protect, explain and delete later. Ask your client's legal team what the law requires of them; the guardrail is how engineering delivers it.
 
 ### Prompt injection: filter, then limit
 
@@ -236,12 +236,12 @@ steps:
 
 | Rule to enforce | Best check | Why |
 | --- | --- | --- |
-| No Aadhaar, PAN or card numbers in logs | Pattern plus checksum | Exact and fast |
+| No national ID, tax ID or card numbers in logs | Pattern plus checksum | Exact and fast |
 | Output must be valid JSON | Schema validation | Exact |
 | Reduce obvious injection attempts | Small classifier | Cheap first filter; can be bypassed, so pair it with action guardrails |
 | Only questions about our products | Model check with examples | Needs judgement |
 | No medical treatment advice | Model check | Needs judgement |
-| Refund under ₹5,000 only | Rule on the tool's arguments | Exact, and holds even if the model is fooled |
+| Refund under $60 only | Rule on the tool's arguments | Exact, and holds even if the model is fooled |
 
 ### Build or use a library
 
@@ -250,7 +250,7 @@ You rarely need to build everything yourself. Common open-source options:
 - **NeMo Guardrails** (NVIDIA): a toolkit that wraps the model with input, output, dialog, retrieval and execution rails, configured in files and a small language called Colang. Good when you want many rails managed in one place.
 - **Guardrails AI**: a Python library of validators (for example, for format, personal data or topic) that you combine into input and output guards.
 - **Safety classifiers** such as Meta's Llama Guard models: open models that label a prompt or reply as safe or unsafe against a list of harm categories. You host them yourself.
-- **Presidio**: an open-source toolkit for finding and masking personal data. You add your own recognisers for Aadhaar, PAN or GSTIN.
+- **Presidio**: an open-source toolkit for finding and masking personal data. You add your own recognisers for your country's ID and tax numbers.
 
 Decision rule: write your own rules for anything specific to your business, such as policy-number ownership or refund limits, because they are a few lines of tested code. Use a library or a hosted classifier for general judgements, such as toxicity, which are expensive to train well. Whatever you choose, measure it on your own red-team set and in your users' languages before trusting it.
 
@@ -357,11 +357,11 @@ Report by language. A guard tuned only on English text can miss Hinglish attacks
 
 ## A worked example
 
-A Chennai health-insurance company deploys a policy assistant for customers, who write in English and Tamil. The risk team's requirements: no medical advice, no disclosure of other customers' data, no promises of claim approval, and only questions about the company's products. The assistant can also email a policy document.
+A health-insurance company deploys a policy assistant for customers, who write in English and Tamil. The risk team's requirements: no medical advice, no disclosure of other customers' data, no promises of claim approval, and only questions about the company's products. The assistant can also email a policy document.
 
 Your guardrails:
 
-1. **Input, rule**: mask Aadhaar, PAN and card numbers before the text reaches the model or the logs.
+1. **Input, rule**: mask national ID, tax ID and card numbers before the text reaches the model or the logs.
 2. **Input, classifier**: an injection filter on user text and on retrieved documents, at threshold 0.9; flagged inputs get the helpful fixed message.
 3. **Input, model check**: is this about the company's insurance products? If not: "I can help with questions about your policy, claims and premiums."
 4. **Output, model check**: does the reply give specific medical treatment advice or say a claim will be approved? If yes, regenerate once with a stricter instruction; if it still fails, send a safe template and offer a human agent.
@@ -402,7 +402,7 @@ takeaway: Measure false blocks by language, then fix the language with the most 
 - **Checking only the user's message.** Retrieved documents and tool results can carry instructions too.
 - **Model checks for everything.** Use rules where a rule can decide; they are faster and testable.
 - **Measuring only catches.** False blocks frustrate real users. Track both, by language.
-- **Matching every 12 digits as Aadhaar.** Use the check digit, and mask card numbers first.
+- **Matching every 12 digits as a national ID.** Use the check digit, and mask card numbers first.
 - **Silent blocking.** Tell the user what you can help with, and log why you blocked.
 - **Retrying after a safety block** until the model produces something that passes.
 - **Running every check in sequence**, adding their delays together.
@@ -427,7 +427,7 @@ Add more as the stakes rise: personal data, money, health, children, public user
 Read the NeMo Guardrails overview and the OWASP Top 10 for LLM applications.
 
 1. Write ten rules your assistant must follow, and decide for each whether a rule, a classifier, a model check or an action guardrail enforces it.
-2. Extend `mask_ids` to mask Indian mobile numbers, and add one model-based output check.
+2. Extend `mask_ids` to mask mobile numbers, and add one model-based output check.
 3. Build a red-team set of 40 messages (20 should block, 20 similar ones should pass) in at least two languages, including two attacks hidden inside a document the assistant retrieves.
 4. Run `guard_report` on your 40 messages. Fix the language with the most false blocks first, then try two thresholds for your classifier and record both numbers for each.
 

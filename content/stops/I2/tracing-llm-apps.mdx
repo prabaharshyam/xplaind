@@ -39,7 +39,7 @@ flashcards:
     a: "Deciding whether to keep a trace after its spans arrive, for example in an OpenTelemetry Collector, so every trace with errors or slow steps is kept and only a share of normal ones."
 exercise:
   title: "Read the trace"
-  setup: "A Jaipur bank's assistant told a customer the fixed-deposit rate for senior citizens is 7.1%; the current rate is 7.6%. The trace shows: rewrite_query 0.3 s 'senior citizen FD rate'; hybrid_search top: doc 'FD rates April 2026' (0.74), 'FD rates October 2026' (0.72); rerank keeps the April document first; generate 2.1 s quotes 7.1% from the April document. The trace has no prompt version tag. (The rates are made up.)"
+  setup: "A regional bank's assistant told a customer the fixed-deposit rate for senior citizens is 7.1%; the current rate is 7.6%. The trace shows: rewrite_query 0.3 s 'senior citizen FD rate'; hybrid_search top: doc 'FD rates April 2026' (0.74), 'FD rates October 2026' (0.72); rerank keeps the April document first; generate 2.1 s quotes 7.1% from the April document. The trace has no prompt version tag. (The rates are made up.)"
   questions:
     - q: "Is this a model failure or a retrieval failure?"
       a: "Retrieval. The model faithfully quoted the top passage, which was an out-of-date rate sheet."
@@ -50,12 +50,12 @@ exercise:
     - q: "What should happen to this trace afterwards?"
       a: "Save it as an eval case in the golden set, so stale-rate retrieval is tested from now on."
 code_task:
-  task: "Finish the span() context manager, a tiny tracer. Each span row should get cost, in rupees from its tokens and PRICE, and ms, the time its body took in milliseconds, set even if the body fails. Then set total_cost to the sum of every span's cost."
+  task: "Finish the span() context manager, a tiny tracer. Each span row should get cost, in US cents from its tokens and PRICE, and ms, the time its body took in milliseconds, set even if the body fails. Then set total_cost to the sum of every span's cost."
   starter: |
     import time
     from contextlib import contextmanager
 
-    PRICE = {"in": 0.10, "out": 0.40}   # made-up rupees per 1,000 tokens
+    PRICE = {"in": 0.10, "out": 0.40}   # made-up US cents per 1,000 tokens
     spans = []
 
     @contextmanager
@@ -90,7 +90,7 @@ code_task:
     import time
     from contextlib import contextmanager
 
-    PRICE = {"in": 0.10, "out": 0.40}   # made-up rupees per 1,000 tokens
+    PRICE = {"in": 0.10, "out": 0.40}   # made-up US cents per 1,000 tokens
     spans = []
 
     @contextmanager
@@ -122,7 +122,7 @@ ask:
   - "Which tools can I use for tracing LLM apps?"
   - "How do I keep personal data out of traces?"
 explain_in_interview:
-  answer: "A trace records one request from start to finish as a set of spans, one per step: query rewrite, retrieval, reranking, each model call and each tool call. Every span stores inputs, outputs and timing, and model spans store tokens and cost. Tools like Langfuse or Arize Phoenix, often on OpenTelemetry, show the steps nested so you see why an answer came out. For example, a state helpdesk assistant in Bhubaneswar gave a farmer the wrong scheme amount, and the trace showed whether the right passage was retrieved and whether the model ignored it. The caution is that traces hold personal data, so mask fields, set retention and restrict access."
+  answer: "A trace records one request from start to finish as a set of spans, one per step: query rewrite, retrieval, reranking, each model call and each tool call. Every span stores inputs, outputs and timing, and model spans store tokens and cost. Tools like Langfuse or Arize Phoenix, often on OpenTelemetry, show the steps nested so you see why an answer came out. For example, a state helpdesk assistant gave a farmer the wrong scheme amount, and the trace showed whether the right passage was retrieved and whether the model ignored it. The caution is that traces hold personal data, so mask fields, set retention and restrict access."
   follow_up: "How do traces help you improve the app, not just debug it?"
   follow_up_answer: "They let you measure latency, tokens and cost per step and error rates by model. And you can save interesting or failed traces into a dataset, so they become eval cases that every future prompt or model change is tested against."
 drafted_with_ai: true
@@ -139,14 +139,14 @@ Logs tell you that something happened. Traces tell you why the system answered w
 Self-hostable tools such as Langfuse and Arize Phoenix, commercial tools and the cloud providers all store and display traces. Most accept **OpenTelemetry** (OTel), the open standard for traces, so you can instrument once and change tools later.
 
 ```flow
-title: Trace 8f3a, one citizen question: 3.8 s, ₹0.42
+title: Trace 8f3a, one citizen question: 3.8 s, 0.42¢
 Trace 8f3a | user anon-5521, session s-901, app 2.4.0, prompt v17 -> rewrite_query, 0.4 s | in: question, out: search text
 rewrite_query, 0.4 s -> hybrid_search, 0.3 s | out: doc ids and scores
 hybrid_search, 0.3 s -> rerank, 0.2 s | out: reordered ids
 rerank, 0.2 s -> generate, 2.9 s | model, tokens in and out, cost, output text
 ```
 
-This lesson follows a state-government helpdesk assistant in Bhubaneswar that gave a farmer the wrong scheme amount.
+This lesson follows a state-government helpdesk assistant that gave a farmer the wrong scheme amount.
 
 ## How it works
 
@@ -227,9 +227,9 @@ def answer(question, user_ref, session_id, prompt_version="v17"):
 Points to notice:
 
 - **Names.** The `gen_ai.*` names come from OpenTelemetry's GenAI semantic conventions. A model span is named `chat` plus the model name, following the pattern `{gen_ai.operation.name} {gen_ai.request.model}`. Names starting with `app.` are your own; that is the normal way to add fields the standard does not cover.
-- **Cost has no standard name.** The conventions define token counts but no cost attribute, so the code computes rupees from a price table and records when the prices were checked. Some tools can instead compute cost from the model name and tokens. Prices change, so in a real app keep them in config with a check date. The rates here are made up.
+- **Cost has no standard name.** The conventions define token counts but no cost attribute, so the code computes cost from a price table and records when the prices were checked. Some tools can instead compute cost from the model name and tokens. Prices change, so in a real app keep them in config with a check date. The rates here are made up.
 - **Text is off by default.** Prompts and answers are large and often personal. The conventions say instrumentation should not capture them unless you opt in. Here `CAPTURE_TEXT` gates them, and `mask()` strips phone numbers and other personal data before anything leaves the process.
-- **Export.** `OTLPSpanExporter()` reads `OTEL_EXPORTER_OTLP_ENDPOINT` and headers from environment variables. Point it at your tool, self-hosted in an Indian region if the client requires it. Changing tools then means changing the endpoint.
+- **Export.** `OTLPSpanExporter()` reads `OTEL_EXPORTER_OTLP_ENDPOINT` and headers from environment variables. Point it at your tool, self-hosted in a region inside the country if the client requires it. Changing tools then means changing the endpoint.
 
 The code was tested with OpenTelemetry Python SDK 1.45, current in November 2026.
 
@@ -312,7 +312,7 @@ A tiny tracer with no library: each step records its time and cost, and children
 import time, random
 from contextlib import contextmanager
 
-PRICE = {"in": 0.10, "out": 0.40}        # made-up ₹ per 1,000 tokens
+PRICE = {"in": 0.10, "out": 0.40}        # made-up US cents per 1,000 tokens
 spans, depth = [], [0]
 
 @contextmanager
@@ -335,27 +335,27 @@ with span("answer"):
     with span("generate", 3210, 182): time.sleep(0.1)
 
 for r in spans:
-    print(f"{r['name']:<12} {r['ms']:6.0f} ms   ₹{r['cost']:.3f}")
-print("total cost   ₹%.2f" % sum(r["cost"] for r in spans))
+    print(f"{r['name']:<12} {r['ms']:6.0f} ms   {r['cost']:.3f}¢")
+print("total cost   %.2f¢" % sum(r["cost"] for r in spans))
 ```
 
 Times change on every run; costs do not. The generate step dominates cost, while retrieval can be the slowest.
 
 ## A worked example
 
-A Bhubaneswar state-government helpdesk assistant answers citizens' questions about schemes. An official reports: "It told a farmer the instalment under the state's crop-support scheme is ₹4,000. It is ₹2,000." (The scheme, amounts and prices here are made up for the example.)
+A state-government helpdesk assistant answers citizens' questions about schemes. An official reports: "It told a farmer the instalment under the state's crop-support scheme is $46. It is $23." (The scheme, amounts and prices here are made up for the example.)
 
-The app sends every trace to a self-hosted Langfuse in an Indian region and keeps them for 14 days (self-hosted retention settings need Langfuse's enterprise licence), so the trace still exists. You filter by the session and time and open it:
+The app sends every trace to a self-hosted Langfuse in a region inside the country and keeps them for 14 days (self-hosted retention settings need Langfuse's enterprise licence), so the trace still exists. You filter by the session and time and open it:
 
 ```text
-trace 8f3a  user=anon-5521  app=2.4.0  prompt=v17   3.8 s  ₹0.42
-  rewrite_query        0.4 s   "crop-support scheme instalment amount"   ₹0.03
+trace 8f3a  user=anon-5521  app=2.4.0  prompt=v17   3.8 s  0.42¢
+  rewrite_query        0.4 s   "crop-support scheme instalment amount"   0.03¢
   hybrid_search        0.3 s   top: doc 112 (0.71), doc 87 (0.69), doc 113 (0.66)
   rerank               0.2 s   top: doc 87, doc 112, doc 113
-  generate             2.9 s   in 3,210 tok / out 182 tok                ₹0.39
+  generate             2.9 s   in 3,210 tok / out 182 tok                0.39¢
 ```
 
-The cost adds up from the price table: the answer call is 3,210 × ₹0.10 + 182 × ₹0.40 per 1,000 tokens, about ₹0.39, and the rewrite call adds ₹0.03.
+The cost adds up from the price table: the answer call is 3,210 × 0.10¢ + 182 × 0.40¢ per 1,000 tokens, about 0.39¢, and the rewrite call adds 0.03¢.
 
 Step by step:
 
@@ -364,7 +364,7 @@ Step by step:
 | rewrite_query | The search text kept the key words | Fine |
 | hybrid_search | Doc 112 ranked first, but stale doc 87 was still eligible | Root cause: no date filter |
 | rerank | Moved doc 87 above doc 112 | Made the stale doc win |
-| generate | The answer quoted ₹4,000 from doc 87 | The model did its job |
+| generate | The answer quoted $46 from doc 87 | The model did its job |
 
 Doc 87 is a 2019 note about an earlier version of the scheme, with a different amount. It has no effective date, so nothing told the system it was out of date. The bug is not the model; it is a stale document that should not have been eligible.
 
@@ -378,7 +378,7 @@ panels:
     label: What the farmer was told
     messages:
       - { from: user, text: "What is the instalment under the crop-support scheme?" }
-      - { from: model, text: "The instalment is ₹4,000.", mark: "₹4,000" }
+      - { from: model, text: "The instalment is $46.", mark: "$46" }
   - id: spans
     kind: pipeline
     wide: true
@@ -400,7 +400,7 @@ panels:
       - "Fix: add effective_from and superseded_by metadata"
       - Filter out superseded documents before reranking; save the trace as a test
 steps:
-  - caption: "An official reports the assistant told a farmer ₹4,000. It is ₹2,000. (Made-up scheme and amounts.)"
+  - caption: "An official reports the assistant told a farmer $46. It is $23. (Made-up scheme and amounts.)"
     do: { chat: { reveal: all } }
   - caption: "The trace is still stored, so you open it. The rewrite kept the key words: fine."
     do: { spans: { active: 1 } }
@@ -408,7 +408,7 @@ steps:
     do: { spans: { active: 2 }, ranks: { reveal: 1, highlight: hybrid_search } }
   - caption: "The reranker moved doc 87 above doc 112, so the stale document won."
     do: { spans: { active: 3 }, ranks: { reveal: all, highlight: rerank } }
-  - caption: "generate quoted ₹4,000 from doc 87. The model did its job with what it was given."
+  - caption: "generate quoted $46 from doc 87. The model did its job with what it was given."
     do: { spans: { active: 4 }, cause: { reveal: 2 } }
   - caption: The fix is in retrieval. The whole investigation took about fifteen minutes because every step was recorded.
     do: { cause: { reveal: all }, ranks: { highlight: [] } }

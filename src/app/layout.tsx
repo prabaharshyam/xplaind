@@ -15,6 +15,8 @@ import { PhoneTabBar } from "@/components/phone-tab-bar";
 import { AppFrameSync, AppRail } from "@/components/app-frame";
 import { Toaster } from "@/components/toast";
 import { APP_SCRIPT, FOCUS_SCRIPT } from "@/lib/app-frame";
+import { CURRENCY_SCRIPT } from "@/lib/billing/currency-script";
+import { usdPricesOn } from "@/lib/billing/plans";
 import { allowIndexing } from "@/lib/indexing";
 import { siteUrl } from "@/lib/site";
 import { GeistSans } from "geist/font/sans";
@@ -70,7 +72,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Xplaind: learn AI step by step, for the AI job you want", template: "%s | Xplaind" },
   description:
-    "Xplaind is an AI learning platform built in India, for learners everywhere: step-by-step AI career roadmaps, lessons in simple English, hand-picked courses, projects and interview practice.",
+    "Xplaind is an AI learning platform for learners everywhere: step-by-step AI career roadmaps, lessons in simple English, hand-picked courses, projects and interview practice.",
   applicationName: "Xplaind",
   openGraph: { siteName: "Xplaind", locale: "en_IN", type: "website" },
   twitter: { card: "summary_large_image" },
@@ -102,6 +104,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* APP-1: the app frame for a learner signed in on this device, chosen before paint. */}
         <script dangerouslySetInnerHTML={{ __html: APP_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: FOCUS_SCRIPT }} />
+        {/* GL-2: rupees or dollars, guessed before paint; only once US dollar prices are on. */}
+        {usdPricesOn() && <script dangerouslySetInnerHTML={{ __html: CURRENCY_SCRIPT }} />}
       </head>
       <body className="min-h-full flex flex-col">
         <SkipLink />

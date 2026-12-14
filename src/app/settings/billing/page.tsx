@@ -7,7 +7,7 @@ import { InviteFriends } from "@/components/billing/invite-friends";
 import { Skeleton } from "@/components/skeleton";
 import { primaryButton } from "@/components/ui";
 import { proOpen } from "@/lib/billing/config";
-import { PLANS, isPlanId, passIsActive, rupees } from "@/lib/billing/plans";
+import { PLANS, isCurrency, isPlanId, money, passIsActive } from "@/lib/billing/plans";
 
 /** The time of this request; kept out of the component so rendering stays pure. */
 const nowMs = () => Date.now();
@@ -28,7 +28,7 @@ async function Billing() {
   // Read under the learner's own session, so row-level security returns only their rows.
   const [{ data: pass }, { data: payments }] = await Promise.all([
     client!.from("entitlements").select("plan_id, valid_until").maybeSingle(),
-    client!.from("payments").select("order_id, plan_id, amount_paise, status, environment, created_at, paid_at").order("created_at", { ascending: false }).limit(50),
+    client!.from("payments").select("order_id, plan_id, amount_paise, currency, status, environment, created_at, paid_at").order("created_at", { ascending: false }).limit(50),
   ]);
   const active = pass && passIsActive(pass.valid_until, nowMs());
   return (
@@ -56,7 +56,7 @@ async function Billing() {
             {payments.map((p) => (
               <li key={p.order_id} className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
                 <p className="font-medium">
-                  {isPlanId(p.plan_id) ? PLANS[p.plan_id].name : p.plan_id}, {rupees(p.amount_paise)}
+                  {isPlanId(p.plan_id) ? PLANS[p.plan_id].name : p.plan_id}, {money(p.amount_paise, isCurrency(p.currency) ? p.currency : "INR")}
                   {p.environment === "sandbox" ? " (test)" : ""}
                 </p>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">

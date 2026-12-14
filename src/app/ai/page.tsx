@@ -170,7 +170,7 @@ export default function AiToolsPage() {
           </h2>
           {[
             // UX-22: one line each.
-            ["A daily allowance", "It resets at midnight India time."],
+            ["A daily allowance", "It resets at midnight India time (18:30 UTC)."],
             ["Your words stay yours", "Sent to Anthropic only to answer you; never sold."],
             ["AI can be wrong", "Check anything important against a trusted source."],
           ].map(([h, p]) => (

@@ -4,7 +4,8 @@
 import { z } from "zod";
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { proOpen, razorpayConfig } from "@/lib/billing/config";
-import { PLANS, ON_SALE_PLAN_IDS } from "@/lib/billing/plans";
+import { PLANS, ON_SALE_PLAN_IDS, priceMinor } from "@/lib/billing/plans";
+import { requestCurrency } from "@/lib/billing/currency";
 import { checkPromo, discountedPaise } from "@/lib/billing/promo";
 
 const Body = z.strictObject({ planId: z.enum(ON_SALE_PLAN_IDS), code: z.string().max(40) });
@@ -22,5 +23,7 @@ export async function POST(request: Request) {
   const check = await checkPromo(session.admin, parsed.data.code, parsed.data.planId, session.user.id);
   if (!check.ok) return problem(400, check.reason);
   const plan = PLANS[parsed.data.planId];
-  return json({ code: check.code, percentOff: check.percentOff, amount: discountedPaise(plan.paise, check.percentOff), was: plan.paise });
+  const currency = await requestCurrency();
+  const was = priceMinor(plan, currency);
+  return json({ code: check.code, percentOff: check.percentOff, amount: discountedPaise(was, check.percentOff), was, currency });
 }

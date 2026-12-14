@@ -3,7 +3,7 @@ id: cloud-fundamentals
 level: I1
 theme: ops
 title: "One cloud in depth"
-outcome: "Deploy an AI app on one major cloud (Azure in this lesson): pick a region and model deployment that keep data in India, keep services private, use managed identities, and estimate and cap the bill."
+outcome: "Deploy an AI app on one major cloud (Azure in this lesson): pick a region and model deployment that keep data in the client's country, keep services private, use managed identities, and estimate and cap the bill."
 answer: "Learning one cloud means knowing its regions, compute, storage, networking, identity, managed AI and monitoring well enough to deploy privately, keep data in-country and estimate the bill."
 why_it_matters: "Every client runs on AWS, Azure or Google Cloud, often by company policy. You will deploy into their account, under their rules, and their cloud team will judge you by whether you speak the language. Learn one cloud well; the others map closely."
 hours: 6
@@ -20,7 +20,7 @@ flashcards:
   - q: "What seven kinds of cloud service does an AI deployment usually use?"
     a: "Compute, storage, databases, networking, identity and access, managed AI models, and monitoring (logs and metrics)."
   - q: "What is the difference between a region and a zone?"
-    a: "A region is a geographic location, such as Pune. A zone is a separate data centre within it. Spreading replicas across zones survives one data centre failing. Not every region has zones."
+    a: "A region is a geographic location, such as Frankfurt. A zone is a separate data centre within it. Spreading replicas across zones survives one data centre failing. Not every region has zones."
   - q: "In what order do you weigh the reasons for choosing a region?"
     a: "Data residency rules first, then whether the services and model deployment type you need are offered there, then latency to users, then price."
   - q: "What is the default compute choice for a containerised AI API on Azure?"
@@ -33,16 +33,16 @@ flashcards:
     a: "Azure issues the identity short-lived tokens automatically, so there is no long-lived secret to store, leak or rotate, and its roles can be scoped to exactly what it needs."
   - q: "When should you request model and GPU quota?"
     a: "In the first week. Model quota is set per model, region and subscription, GPU quota often starts at zero, and increases are not instant or guaranteed."
-  - q: "Which cloud regions are in India?"
-    a: "Azure: Central India (Pune), South India (Chennai), West India (Mumbai) and India South Central (Hyderabad, live since August 2026). AWS: Mumbai and Hyderabad. Google Cloud: Mumbai and Delhi."
+  - q: "How do you find which cloud regions a country has?"
+    a: "Check each provider's current region list and its products-by-region page. Large countries often have several regions per provider, new ones open every year, and a new region may not offer every service yet."
   - q: "How do you enable pgvector on Azure Database for PostgreSQL?"
     a: "Allow-list it first by adding vector to the azure.extensions server parameter, then run CREATE EXTENSION vector in the database. The extension is named vector, not pgvector."
 exercise:
   title: "Review a cloud design"
-  setup: "A teammate's Azure design for a Mumbai NBFC's loan-document assistant: a VM in Southeast Asia (Singapore) because the quote was lower; PostgreSQL with public access and its password in the code; the app reads files with the storage account key copied from the portal; no budget; and the blob container set to public read 'so the app can read it'. The client's policy says customer data stays in India."
+  setup: "A teammate's Azure design for a consumer lender's loan-document assistant: a VM in Southeast Asia (Singapore) because the quote was lower; PostgreSQL with public access and its password in the code; the app reads files with the storage account key copied from the portal; no budget; and the blob container set to public read 'so the app can read it'. The lender is not in Singapore, and its policy says customer data stays in its home country."
   questions:
     - q: "What is wrong with the Singapore region?"
-      a: "It stores and processes customer data outside India, against the client's policy. Use an Indian region, after checking that every service and the model's deployment type are offered there."
+      a: "It stores and processes customer data outside the lender's country, against its policy. Use a region in that country, after checking that every service and the model's deployment type are offered there."
     - q: "How should the database be set up instead?"
       a: "Private access in its own subnet of the virtual network, no public endpoint, reachable only from the app, with the connection string in Key Vault and read by reference."
     - q: "What should replace the storage account key?"
@@ -50,14 +50,14 @@ exercise:
     - q: "How should the app read documents without a public container?"
       a: "Keep the container private and the account's public network access off. The app reads through a private endpoint, using its own identity."
 code_task:
-  task: "Finish monthly_cost(questions_per_day, input_tokens, output_tokens) with the illustrative prices given. Return one month's total in rupees: replica hours times their price, plus the fixed lines, plus the tokens for 30 days of questions."
+  task: "Finish monthly_cost(questions_per_day, input_tokens, output_tokens) with the illustrative prices given. Return one month's total in dollars: replica hours times their price, plus the fixed lines, plus the tokens for 30 days of questions."
   starter: |
     # Illustrative prices only, not real Azure prices.
-    REPLICA_RUPEES_PER_HOUR = 8
+    REPLICA_USD_PER_HOUR = 0.10
     REPLICA_HOURS = (2 * 12 + 1 * 12) * 30  # 2 replicas by day, 1 at night
-    FIXED = {"PostgreSQL": 12_000, "Blob, Key Vault, endpoints": 3_000,
-             "Log Analytics": 4_000, "Data transfer out": 500}
-    RUPEES_PER_M_IN, RUPEES_PER_M_OUT = 250, 1_000  # per million tokens
+    FIXED = {"PostgreSQL": 140, "Blob, Key Vault, endpoints": 35,
+             "Log Analytics": 45, "Data transfer out": 6}
+    USD_PER_M_IN, USD_PER_M_OUT = 3, 12  # per million tokens
 
 
     def monthly_cost(questions_per_day, input_tokens, output_tokens):
@@ -66,37 +66,37 @@ code_task:
         return 0
 
 
-    print(f"pilot: Rs {monthly_cost(1_500, 4_000, 500):,.0f} a month")
-    print(f"shorter chunks: Rs {monthly_cost(1_500, 2_000, 500):,.0f} a month")
+    print(f"pilot: ${monthly_cost(1_500, 4_000, 500):,.0f} a month")
+    print(f"shorter chunks: ${monthly_cost(1_500, 2_000, 500):,.0f} a month")
   check: |
     assert "monthly_cost" in globals(), "Keep the function called monthly_cost."
-    assert abs(monthly_cost(0, 4_000, 500) - 28_140) < 1, "With no questions only the infrastructure is left: 8,640 for replicas plus 19,500 of fixed lines = 28,140."
-    assert abs(monthly_cost(1_500, 4_000, 500) - 95_640) < 1, "The pilot (1,500 questions a day, 4,000 input and 500 output tokens) should cost 95,640: 28,140 of infrastructure plus 67,500 of tokens."
-    assert abs(monthly_cost(3_000, 2_000, 800) - 145_140) < 1, "Check another case: 3,000 questions a day, 2,000 input and 800 output tokens should cost 1,45,140. Tokens cost questions x 30 x (input x 250 + output x 1,000) / 10 lakh."
+    assert abs(monthly_cost(0, 4_000, 500) - 334) < 1, "With no questions only the infrastructure is left: 108 for replicas plus 226 of fixed lines = 334."
+    assert abs(monthly_cost(1_500, 4_000, 500) - 1_144) < 1, "The pilot (1,500 questions a day, 4,000 input and 500 output tokens) should cost 1,144: 334 of infrastructure plus 810 of tokens."
+    assert abs(monthly_cost(3_000, 2_000, 800) - 1_738) < 1, "Check another case: 3,000 questions a day, 2,000 input and 800 output tokens should cost 1,738. Tokens cost questions x 30 x (input x 3 + output x 12) / 1 million."
   solution: |
     # Illustrative prices only, not real Azure prices.
-    REPLICA_RUPEES_PER_HOUR = 8
+    REPLICA_USD_PER_HOUR = 0.10
     REPLICA_HOURS = (2 * 12 + 1 * 12) * 30  # 2 replicas by day, 1 at night
-    FIXED = {"PostgreSQL": 12_000, "Blob, Key Vault, endpoints": 3_000,
-             "Log Analytics": 4_000, "Data transfer out": 500}
-    RUPEES_PER_M_IN, RUPEES_PER_M_OUT = 250, 1_000  # per million tokens
+    FIXED = {"PostgreSQL": 140, "Blob, Key Vault, endpoints": 35,
+             "Log Analytics": 45, "Data transfer out": 6}
+    USD_PER_M_IN, USD_PER_M_OUT = 3, 12  # per million tokens
 
 
     def monthly_cost(questions_per_day, input_tokens, output_tokens):
-        infra = REPLICA_RUPEES_PER_HOUR * REPLICA_HOURS + sum(FIXED.values())
+        infra = REPLICA_USD_PER_HOUR * REPLICA_HOURS + sum(FIXED.values())
         questions = questions_per_day * 30
-        per_question = (input_tokens * RUPEES_PER_M_IN + output_tokens * RUPEES_PER_M_OUT) / 1_000_000
+        per_question = (input_tokens * USD_PER_M_IN + output_tokens * USD_PER_M_OUT) / 1_000_000
         return infra + questions * per_question
 
 
-    print(f"pilot: Rs {monthly_cost(1_500, 4_000, 500):,.0f} a month")
-    print(f"shorter chunks: Rs {monthly_cost(1_500, 2_000, 500):,.0f} a month")
+    print(f"pilot: ${monthly_cost(1_500, 4_000, 500):,.0f} a month")
+    print(f"shorter chunks: ${monthly_cost(1_500, 2_000, 500):,.0f} a month")
 ask:
   - "Which cloud should I learn first?"
-  - "What is data residency and why does it matter in India?"
+  - "What is data residency and why does it matter?"
   - "How do I estimate cloud costs for an AI app?"
 explain_in_interview:
-  answer: "A public cloud rents you computers, storage, networks and ready-made services by use. AWS, Azure and Google Cloud offer nearly the same building blocks under different names, so learning one well lets you map to the others. An AI deployment uses about seven: compute, storage, databases, networking, identity, managed models and monitoring. On Azure, I would run the API on Container Apps in an internal network in an Indian region, with private PostgreSQL, a managed identity and a regional model deployment, because a global one can process prompts abroad. Then I estimate the bill, cap replicas and set a budget alert."
+  answer: "A public cloud rents you computers, storage, networks and ready-made services by use. AWS, Azure and Google Cloud offer nearly the same building blocks under different names, so learning one well lets you map to the others. An AI deployment uses about seven: compute, storage, databases, networking, identity, managed models and monitoring. On Azure, I would run the API on Container Apps in an internal network in a region inside the client's country, with private PostgreSQL, a managed identity and a regional model deployment, because a global one can process prompts abroad. Then I estimate the bill, cap replicas and set a budget alert."
   follow_up: "Why does least-privilege access matter in the cloud?"
   follow_up_answer: "Each app or person gets only the permissions it needs. If a key or service is compromised, the damage is limited to that small set of resources, and access is easier to audit when a client's cloud team reviews it."
 drafted_with_ai: true
@@ -123,7 +123,7 @@ An AI deployment uses about seven kinds of service:
 **Shared responsibility.** The provider secures the buildings, hardware and managed services. You own what you configure: your data, who can access it, which endpoints are public, and what you spend. The lesson "Cloud security basics" goes deeper.
 
 ```flow
-title: The document assistant in Central India, inside one virtual network
+title: The document assistant in one region, inside one virtual network
 Staff | Entra ID sign-in -> Application Gateway | the only public entry, HTTPS
 Application Gateway -> Container Apps | internal-only environment, managed identity
 Container Apps -[private endpoint]-> Blob Storage
@@ -133,13 +133,13 @@ Container Apps -[private endpoint]-> Foundry model | regional Standard deploymen
 Container Apps -> Log Analytics
 ```
 
-This lesson follows a pharma company in Hyderabad as you design its document assistant on Azure.
+This lesson follows a pharma company as you design its document assistant on Azure.
 
 ## How it works
 
 ### Regions and zones
 
-A region is a group of data centres in one area. Azure has four in India: Central India (Pune), South India (Chennai), West India (Mumbai) and India South Central (Hyderabad), which launched in August 2026. AWS has Mumbai and Hyderabad; Google Cloud has Mumbai and Delhi.
+A region is a group of data centres in one area. Large countries often have several per provider; check each provider's current list.
 
 Some regions have availability zones: separate data centres with their own power and cooling, so replicas spread across zones survive one failing. Not every region has zones or every service, so check Azure's products-by-region page for each service you plan to use.
 
@@ -147,7 +147,7 @@ Choose a region in this order:
 
 1. **Residency**: what the client's policy, contracts and regulators require.
 2. **Availability**: are all your services, and the model with the right deployment type, offered there?
-3. **Latency**: distance to users. Every Indian region is close enough for a chat app.
+3. **Latency**: distance to users. Any region in the users' country is usually close enough for a chat app.
 4. **Price**: prices differ a little between regions; this matters least.
 
 Write the reasons down; the client's cloud team will ask.
@@ -197,9 +197,9 @@ Microsoft Foundry (renamed from Azure AI Foundry in November 2025) hosts models 
 | --- | --- | --- |
 | Global (Standard or provisioned) | Any Azure region where the model runs | No residency rule; you want the most quota |
 | Data Zone | Inside a Microsoft-defined zone: US, EU or Asia Pacific | The rule allows a multi-country zone |
-| Standard or provisioned, regional | The deployment's own region | Data must be processed in India |
+| Standard or provisioned, regional | The deployment's own region | Data must be processed in one country |
 
-Stored data stays in the resource's geography for every type; what changes is where each request is processed. A Global deployment on a Central India resource can still send a prompt abroad. New models are often offered as Global only at first, so check the region-availability table, and the deployment dialog in the portal, before you promise residency. AWS has the same switch: an India inference profile (model IDs starting `in.`) routes only between Mumbai and Hyderabad, while a `global.` profile can route anywhere.
+Stored data stays in the resource's geography for every type; what changes is where each request is processed. A Global deployment on a resource in an in-country region can still send a prompt abroad. New models are often offered as Global only at first, so check the region-availability table, and the deployment dialog in the portal, before you promise residency. AWS has the same switch: a geographic inference profile (model IDs starting with a prefix such as `us.` or `eu.`) routes only between regions in that geography, while a `global.` profile can route anywhere.
 
 The app calls its deployment with its managed identity, so there is no API key at all:
 
@@ -220,11 +220,11 @@ Model throughput is limited by a quota in tokens per minute, per model, per regi
 
 ### Deploy it from the command line
 
-These commands build what the diagram shows; the `$` variables hold IDs from earlier steps.
+These commands build what the diagram shows; the `$` variables hold the region you chose and IDs from earlier steps.
 
 ```bash
 # 1. Create the identity first, so it can be granted access before the app exists.
-az identity create -g rg-docassist -n id-docassist -l centralindia
+az identity create -g rg-docassist -n id-docassist -l "$REGION"
 ID=$(az identity show -g rg-docassist -n id-docassist --query id -o tsv)
 PRINCIPAL=$(az identity show -g rg-docassist -n id-docassist --query principalId -o tsv)
 CLIENT_ID=$(az identity show -g rg-docassist -n id-docassist --query clientId -o tsv)
@@ -234,7 +234,7 @@ az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal
   --role "Storage Blob Data Reader" --scope "$STORAGE_ID/blobServices/default/containers/source-pdfs"
 
 # 3. An internal-only environment on your own subnet, sending logs to Log Analytics.
-az containerapp env create -g rg-docassist -n env-docassist -l centralindia \
+az containerapp env create -g rg-docassist -n env-docassist -l "$REGION" \
   --infrastructure-subnet-resource-id "$APPS_SUBNET_ID" --internal-only true \
   --logs-destination log-analytics --logs-workspace-id "$WORKSPACE_GUID" --logs-workspace-key "$WORKSPACE_KEY"
 
@@ -280,31 +280,31 @@ Once the design works, describe it in Bicep (Azure's own language) or Terraform 
 | Private access to services | Private endpoint | VPC endpoint (PrivateLink) | Private Service Connect |
 | Logs and metrics | Azure Monitor, Log Analytics | CloudWatch | Cloud Logging, Cloud Monitoring |
 | Managed models | Microsoft Foundry | Bedrock | Vertex AI |
-| In-country model option | Regional Standard deployment | India inference profile | Regional endpoint |
+| In-country model option | Regional Standard deployment | Geographic inference profile | Regional endpoint |
 
 ## A worked example
 
-A Hyderabad pharma company on Azure wants a document assistant for its regulatory team. Requirements: data stored and processed in India, no public database, sign-in with company accounts, and a pilot of about 1,500 questions a day.
+A pharma company on Azure wants a document assistant for its regulatory team. Requirements: data stored and processed in its home country, no public database, sign-in with company accounts, and a pilot of about 1,500 questions a day.
 
-**1. Region.** India South Central in Hyderabad is nearest, but it opened in August 2026 and Microsoft is adding services over time. Suppose the products-by-region page shows everything the design needs in Central India: you choose it and note Hyderabad for later.
+**1. Region.** The country's newest region is nearest, but Microsoft is still adding services there. Suppose an older region in the same country has everything the design needs: you choose it and note the new one for later.
 
-**2. Model.** Suppose the team's first-choice model is offered in India only as Global Standard. That fails the processing rule. Suppose another model is offered as regional Standard in Central India and passes the team's 40 test questions: you deploy that one. You request its tokens-per-minute quota the same day.
+**2. Model.** Suppose the team's first-choice model is offered in the country only as Global Standard. That fails the processing rule. Suppose another model is offered as regional Standard in the chosen region and passes the team's 40 test questions: you deploy that one. You request its tokens-per-minute quota the same day.
 
 **3. Network and identity.** The design follows the diagram: an internal Container Apps environment behind the company's Application Gateway; Blob Storage, Key Vault and Foundry through private endpoints with their DNS zones; PostgreSQL with private access. One user-assigned identity holds the four roles listed earlier, each at the narrowest scope.
 
 ```figure
-title: One question to the Hyderabad document assistant, kept inside India
-takeaway: Region, deployment type, private endpoints and DNS together decide whether a prompt stays private and in India.
+title: One question to the document assistant, kept inside the country
+takeaway: Region, deployment type, private endpoints and DNS together decide whether a prompt stays private and in the country.
 numbers: illustrative
 panels:
   - id: choose
     kind: card
     label: Choosing the region and the model
     lines:
-      - "Rule: data stored and processed in India"
-      - "Region: Central India; Hyderabad noted for later"
+      - "Rule: data stored and processed in the home country"
+      - "Region: an established region; the newest noted for later"
       - "First-choice model: Global Standard only → fails the rule"
-      - "Second model: regional Standard in Central India → deploy"
+      - "Second model: regional Standard in that region → deploy"
       - "Tokens-per-minute quota requested the same day"
   - id: path
     kind: pipeline
@@ -328,7 +328,7 @@ panels:
       - "no private DNS zone: public address, now closed → fails"
       - "zone linked: a private IP in the network → works"
 steps:
-  - caption: Residency comes first. Every service the design needs is in Central India, so you choose it.
+  - caption: Residency comes first. Every service the design needs is in the established region, so you choose it.
     do: { choose: { reveal: 2 } }
   - caption: The deployment type, not the resource's region, decides where prompts are processed. Global fails; regional Standard passes.
     do: { choose: { reveal: all } }
@@ -338,49 +338,49 @@ steps:
     do: { path: { active: 3 }, roles: { reveal: all } }
   - caption: Foundry is reached through a private endpoint. Without a linked DNS zone the name still points at the closed public address.
     do: { path: { active: 4 }, dns: { reveal: all } }
-  - caption: The regional deployment processes the prompt in Central India, and the answer comes back the same way.
-    do: { path: { active: 5, packet: processed in India } }
+  - caption: The regional deployment processes the prompt in that region, and the answer comes back the same way.
+    do: { path: { active: 5, packet: processed in-country } }
 ```
 
 **4. Cost.** Estimate before you build. Every price below is a supposed figure for illustration, not a quote; replace each with the Azure pricing calculator's number for your region on the day you check. You can run it on this page.
 
 ```python
 # Illustrative prices only. Replace each with the Azure pricing calculator's figure.
-replica_rupees_per_hour = 8           # suppose: one replica, 1 vCPU and 2 GiB
+replica_usd_per_hour = 0.10           # suppose: one replica, 1 vCPU and 2 GiB
 replica_hours = (2 * 12 + 1 * 12) * 30  # 2 replicas by day, 1 at night
-fixed = {"PostgreSQL": 12_000, "Blob, Key Vault, private endpoints": 3_000,
-         "Log Analytics": 4_000, "Data transfer out": 500}
+fixed = {"PostgreSQL": 140, "Blob, Key Vault, private endpoints": 35,
+         "Log Analytics": 45, "Data transfer out": 6}
 
 questions = 1_500 * 30                 # per month
 input_tokens, output_tokens = 4_000, 500  # per question, with retrieved chunks
-rupees_per_m_in, rupees_per_m_out = 250, 1_000  # suppose
+usd_per_m_in, usd_per_m_out = 3, 12  # suppose
 
-compute = replica_rupees_per_hour * replica_hours
+compute = replica_usd_per_hour * replica_hours
 infra = compute + sum(fixed.values())
-tokens = questions * (input_tokens * rupees_per_m_in + output_tokens * rupees_per_m_out) / 1e6
-print(f"compute ₹{compute:,}  infrastructure ₹{infra:,}  tokens ₹{tokens:,.0f}")
-print(f"total ₹{infra + tokens:,.0f} a month, ₹{(infra + tokens) / questions:.2f} per question")
+tokens = questions * (input_tokens * usd_per_m_in + output_tokens * usd_per_m_out) / 1e6
+print(f"compute ${compute:,.0f}  infrastructure ${infra:,.0f}  tokens ${tokens:,.0f}")
+print(f"total ${infra + tokens:,.0f} a month, ${(infra + tokens) / questions:.3f} per question")
 ```
 
-It prints infrastructure ₹28,140 and tokens ₹67,500: ₹95,640 a month, or ₹2.13 a question. Tokens cost more than all the infrastructure together, so optimise them first.
+It prints infrastructure $334 and tokens $810: $1,144 a month, or $0.025 a question. Tokens cost more than all the infrastructure together, so optimise them first.
 
 | Line (illustrative) | Monthly | What drives it | How to reduce it |
 | --- | --- | --- | --- |
-| Model tokens | ₹67,500 | Questions × tokens per question | Fewer, shorter retrieved chunks; cache repeated answers |
-| PostgreSQL | ₹12,000 | Server size and storage | Start small; resize on measured load |
-| Container Apps | ₹8,640 | Replica-hours | One replica at night; scale to zero for dev |
-| Log Analytics | ₹4,000 | Gigabytes of logs ingested | Log metadata, not prompts |
-| Blob, Key Vault, endpoints | ₹3,000 | Stored data, endpoints per hour | Archive old versions |
-| Data transfer out | ₹500 | Data leaving Azure | Keep traffic inside the region |
+| Model tokens | $810 | Questions × tokens per question | Fewer, shorter retrieved chunks; cache repeated answers |
+| PostgreSQL | $140 | Server size and storage | Start small; resize on measured load |
+| Container Apps | $108 | Replica-hours | One replica at night; scale to zero for dev |
+| Log Analytics | $45 | Gigabytes of logs ingested | Log metadata, not prompts |
+| Blob, Key Vault, endpoints | $35 | Stored data, endpoints per hour | Archive old versions |
+| Data transfer out | $6 | Data leaving Azure | Keep traffic inside the region |
 
-The client is billed in rupees and the budget is ₹1,25,000 a month, so its 80% alert sits just above the ₹95,640 estimate. `--max-replicas 5` and a per-user limit of 60 questions an hour cap a runaway loop long before the budget email arrives.
+The client is billed in dollars and the budget is $1,450 a month, so its 80% alert ($1,160) sits just above the $1,144 estimate. `--max-replicas 5` and a per-user limit of 60 questions an hour cap a runaway loop long before the budget email arrives.
 
 **5. Review.** Cloud teams usually reject outside designs for public endpoints, stored keys, foreign regions or unclear model processing. This design avoids all four, uses services they already run, and comes with the diagram and a one-page note on region and deployment type. Their only change is their naming convention.
 
 ## Common mistakes
 
 - **Learning three clouds shallowly.** Learn one properly, then translate.
-- **Trusting the resource's region for model residency.** Global and Data Zone deployments can process prompts outside India. Check the deployment type.
+- **Trusting the resource's region for model residency.** Global and Data Zone deployments can process prompts outside the country. Check the deployment type.
 - **Public databases and storage.** Use private access and private endpoints, and turn public network access off.
 - **A private endpoint without its private DNS zone.** The name resolves to the closed public address and every call fails.
 - **Keys in code or settings.** This includes storage account keys copied from the portal. Use managed identities and Key Vault references, and turn off shared-key access.
@@ -400,8 +400,8 @@ The client is billed in rupees and the budget is ₹1,25,000 a month, so its 80%
 
 - **Everything as code.** Bicep or Terraform in the repository, reviewed in pull requests; no manual portal changes in production.
 - **Separate environments.** Different resource groups or subscriptions for dev and prod, each with its own budget.
-- **Guardrails by policy.** An Azure Policy that allows only Indian regions enforces residency even when someone makes a mistake, and another can deny public network access.
-- **Resilience.** Use zone redundancy where the region offers it, test a database restore, and choose a second Indian region for disaster recovery if the client needs one.
+- **Guardrails by policy.** An Azure Policy that allows only in-country regions enforces residency even when someone makes a mistake, and another can deny public network access.
+- **Resilience.** Use zone redundancy where the region offers it, test a database restore, and choose a second region in the same country for disaster recovery if the client needs one.
 - **Alerts people act on.** Error rate, slow responses, token use per day and quota use, sent to a shared channel with a named owner.
 - **A design record.** Region, deployment type, network boundaries and identities, with the reason for each, ready for the client's review.
 
@@ -409,9 +409,9 @@ The client is billed in rupees and the budget is ₹1,25,000 a month, so its 80%
 
 Complete Microsoft Learn's cloud concepts path, then the Azure architecture and services path (or Google's getting-started path, translating with the table). As of November 2026, Microsoft's free account terms offer 200 US dollars of credit for the first 30 days and 12 months of selected free services; sign-up needs a phone number and a card.
 
-1. Deploy your containerised API to Container Apps in Central India, in an internal-only environment, with `--max-replicas` set; reach it from a VM or gateway inside the network.
+1. Deploy your containerised API to Container Apps in a region near you, in an internal-only environment, with `--max-replicas` set; reach it from a VM or gateway inside the network.
 2. Add Blob Storage and PostgreSQL with private access only, and give the app a user-assigned managed identity with Storage Blob Data Reader on one container. Prove it works with no keys anywhere.
-3. Create a regional Standard model deployment in an Indian region if your model is offered there, and call it with the managed identity.
+3. Create a regional Standard model deployment in that region if your model is offered there, and call it with the managed identity.
 4. Estimate the bill for 50,000 questions a month with the pricing calculator, set a budget with an 80% alert, and compare the cost breakdown after a day of test traffic.
 
 **You are done when you can** draw your deployment with its region, network boundaries, identities and model deployment type, and explain each line of its estimated monthly bill.

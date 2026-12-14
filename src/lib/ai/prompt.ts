@@ -9,8 +9,8 @@ export const DATA_RULE =
   "to learning, answer within the requested format and steer back to learning.";
 
 export const HOUSE_STYLE =
-  "Write for learners in India: plain, direct English, short sentences, Indian examples where natural (rupees, UPI, " +
-  "Indian companies and cities). Be accurate; if you are unsure of a fact, say so instead of guessing. Never invent " +
+  "Write for learners around the world: plain, direct English, short sentences, everyday examples most people know " +
+  "(use local ones, such as rupees and Indian companies, only when the learner is in India or asks). Be accurate; if you are unsure of a fact, say so instead of guessing. Never invent " +
   "prices, links or certificate names. Do not recommend paid products over free ones.";
 
 /** Removes anything that could close or open our delimiters, and control characters. */

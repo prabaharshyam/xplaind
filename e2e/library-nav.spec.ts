@@ -17,7 +17,7 @@ test("LY-1: All lessons starts at What automation is and ends the Beginner 1 lis
   const b1 = await titles(page);
   expect(b1.slice(0, 2)).toEqual(["What automation is", "Mapping a process"]);
   // The awareness lessons come after the technical ones.
-  for (const t of ["AI rules in India and abroad", "Bias and fairness", "Your company's AI policy"]) {
+  for (const t of ["AI rules around the world", "Bias and fairness", "Your company's AI policy"]) {
     expect(b1.indexOf(t)).toBeGreaterThan(1);
   }
 });

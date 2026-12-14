@@ -25,8 +25,8 @@ flashcards:
     a: "A class marked with @dataclass that mainly holds data; Python writes its constructor, equality and printing for you. It does not check the values you pass in."
   - q: "How is a Pydantic model different from a dataclass?"
     a: "It validates. It converts what it safely can, such as \"3\" to 3, rejects what it cannot, and reports exactly which field failed."
-  - q: "How do you accept an amount like \"Rs. 5,00,000\" in a Pydantic model?"
-    a: "Add a field_validator with mode=\"before\" that strips the rupee sign, \"Rs.\" and the commas, then let Pydantic convert the rest to an integer."
+  - q: "How do you accept an amount like \"$5,700\" in a Pydantic model?"
+    a: "Add a field_validator with mode=\"before\" that strips the dollar sign and the commas, then let Pydantic convert the rest to an integer."
   - q: "What does async and await help with, and what does not?"
     a: "Waiting on many network calls at once in one process. It does not speed up heavy computation; for that use processes, such as ProcessPoolExecutor."
   - q: "What happens if you call requests.get or time.sleep inside async code?"
@@ -35,18 +35,18 @@ flashcards:
     a: "Wait and retry a few times: use the retry-after header if present, otherwise exponential backoff with jitter. Never retry 400 or 401, and cap concurrency with a semaphore."
 exercise:
   title: "Validate the model's reply"
-  setup: "A Pydantic model Order has fields: order_id (str), qty (int, greater than 0), price_inr (float, greater than 0) and pin (str, exactly 6 characters). An LLM extracting orders from WhatsApp messages returns four replies: (1) order_id 'A12', qty '3', price_inr 499, pin '411001'; (2) order_id 'A13', qty 'two', price_inr 250, pin '560001'; (3) order_id 'A14', qty 1, price_inr 120, pin 41100; (4) order_id 'A15', qty 2, price_inr 80, no pin field."
+  setup: "A Pydantic model Order has fields: order_id (str), qty (int, greater than 0), price_usd (float, greater than 0) and postcode (str, exactly 6 characters). An LLM extracting orders from WhatsApp messages returns four replies: (1) order_id 'A12', qty '3', price_usd 6, postcode '238801'; (2) order_id 'A13', qty 'two', price_usd 3, postcode '018956'; (3) order_id 'A14', qty 1, price_usd 1.5, postcode 23880; (4) order_id 'A15', qty 2, price_usd 1, no postcode field."
   questions:
     - q: "Which reply passes, and what does Pydantic do to it?"
-      a: "Reply 1 passes. Pydantic converts the text '3' to the integer 3 and the integer 499 to the float 499.0."
+      a: "Reply 1 passes. Pydantic converts the text '3' to the integer 3 and the integer 6 to the float 6.0."
     - q: "Why do replies 2 and 3 fail, and which field does each error name?"
-      a: "Reply 2: 'two' cannot become an integer, so the error names qty. Reply 3: Pydantic v2 does not turn a number into text, so the error names pin as not a string. Even as the text '41100' it would fail, because it has only 5 characters."
-    - q: "Why does reply 4 fail, and how would you let it pass if a missing PIN were acceptable?"
-      a: "pin is a required field and is missing, so the error says 'Field required' for pin. If a missing PIN is fine, declare it as pin: str | None = None. Then reply 4 passes with pin set to None."
+      a: "Reply 2: 'two' cannot become an integer, so the error names qty. Reply 3: Pydantic v2 does not turn a number into text, so the error names postcode as not a string. Even as the text '23880' it would fail, because it has only 5 characters."
+    - q: "Why does reply 4 fail, and how would you let it pass if a missing postcode were acceptable?"
+      a: "postcode is a required field and is missing, so the error says 'Field required' for postcode. If a missing postcode is fine, declare it as postcode: str | None = None. Then reply 4 passes with postcode set to None."
     - q: "What should the code do with failed replies?"
       a: "Log the validation errors, then retry once or twice with those errors in the prompt so the model can fix them. If it still fails, send the message to a person. Never store the bad data."
 code_task:
-  task: "Finish parse(reply) to validate a model's JSON reply at the boundary. Return an Enquiry with amount_inr as an int (\"500000\" becomes 500000). Return None for broken JSON, a missing field, or an amount that is not a whole number from 1 to 1,00,00,000."
+  task: "Finish parse(reply) to validate a model's JSON reply at the boundary. Return an Enquiry with amount_usd as an int (\"5700\" becomes 5700). Return None for broken JSON, a missing field, or an amount that is not a whole number from 1 to 110,000."
   starter: |
     import json
     from dataclasses import dataclass
@@ -56,7 +56,7 @@ code_task:
     class Enquiry:
         name: str
         city: str
-        amount_inr: int
+        amount_usd: int
         purpose: str | None = None
 
 
@@ -64,37 +64,37 @@ code_task:
         # Return an Enquiry, or None for anything wrong. Catch json.JSONDecodeError,
         # a missing key (KeyError) and a bad number (ValueError), and check the range.
         data = json.loads(reply)
-        return Enquiry(data["name"], data["city"], data["amount_inr"], data.get("purpose"))
+        return Enquiry(data["name"], data["city"], data["amount_usd"], data.get("purpose"))
 
 
-    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "500000"}'))
-    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "five lakh"}'))
+    print(parse('{"name": "Divya", "city": "Lyon", "amount_usd": "5700"}'))
+    print(parse('{"name": "Divya", "city": "Lyon", "amount_usd": "five thousand"}'))
   check: |
     assert "parse" in globals() and "Enquiry" in globals(), "Keep the names parse and Enquiry."
-    e = parse('{"name": "Divya", "city": "Pune", "amount_inr": "500000"}')
-    assert isinstance(e, Enquiry) and isinstance(e.amount_inr, int) and e.amount_inr == 500000, "A valid reply should give an Enquiry whose amount_inr is the int 500000, not the text \"500000\". Convert it with int()."
-    assert parse('{"name": "Divya", "city": "Pune", "amount_inr": "five lakh"}') is None and parse('{"name": "Anil", "city": "Agra", "amount_inr": -5}') is None, "A bad amount (\"five lakh\", or 0 and below) should give None. Catch ValueError and check the range."
-    assert parse('{"name": "Divya", "amount_inr": 200000}') is None, "A reply with a missing field (city here) should give None. Catch KeyError."
-    assert parse('Sure! Here is the JSON: {"name": "Divya"}') is None and parse('{"name": "Ravi", "city": "Surat", "amount_inr": 20000000}') is None, "Broken JSON should give None (catch json.JSONDecodeError), and so should an amount above 1,00,00,000."
+    e = parse('{"name": "Divya", "city": "Lyon", "amount_usd": "5700"}')
+    assert isinstance(e, Enquiry) and isinstance(e.amount_usd, int) and e.amount_usd == 5700, "A valid reply should give an Enquiry whose amount_usd is the int 5700, not the text \"5700\". Convert it with int()."
+    assert parse('{"name": "Divya", "city": "Lyon", "amount_usd": "five thousand"}') is None and parse('{"name": "Hassan", "city": "Leeds", "amount_usd": -5}') is None, "A bad amount (\"five thousand\", or 0 and below) should give None. Catch ValueError and check the range."
+    assert parse('{"name": "Divya", "amount_usd": 2300}') is None, "A reply with a missing field (city here) should give None. Catch KeyError."
+    assert parse('Sure! Here is the JSON: {"name": "Divya"}') is None and parse('{"name": "Ravi", "city": "Porto", "amount_usd": 230000}') is None, "Broken JSON should give None (catch json.JSONDecodeError), and so should an amount above 110,000."
   solution: |
     import json
     from dataclasses import dataclass
 
-    MAX_AMOUNT = 10_000_000  # 1 crore
+    MAX_AMOUNT = 110_000  # $110,000
 
 
     @dataclass
     class Enquiry:
         name: str
         city: str
-        amount_inr: int
+        amount_usd: int
         purpose: str | None = None
 
 
     def parse(reply):
         try:
             data = json.loads(reply)
-            amount = int(data["amount_inr"])
+            amount = int(data["amount_usd"])
             enquiry = Enquiry(str(data["name"]), str(data["city"]), amount, data.get("purpose"))
         except (json.JSONDecodeError, KeyError, TypeError, ValueError):
             return None
@@ -103,8 +103,8 @@ code_task:
         return enquiry
 
 
-    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "500000"}'))
-    print(parse('{"name": "Divya", "city": "Pune", "amount_inr": "five lakh"}'))
+    print(parse('{"name": "Divya", "city": "Lyon", "amount_usd": "5700"}'))
+    print(parse('{"name": "Divya", "city": "Lyon", "amount_usd": "five thousand"}'))
 ask:
   - "What is Pydantic and why do AI apps use it?"
   - "When should I use async in Python?"
@@ -142,25 +142,25 @@ LLM JSON reply -[validate with Pydantic]-> Typed, checked objects
 Typed, checked objects -> Your system | dataclasses inside, type hints on every function
 ```
 
-This lesson follows a lending startup in Bengaluru. It extracts fields from loan enquiry emails with an LLM, then needs to process 200 of them quickly without losing any. By the end you will validate and clean outside data, call a model API concurrently within its limits, and know when async does not help.
+This lesson follows a lending startup. It extracts fields from loan enquiry emails with an LLM, then needs to process 200 of them quickly without losing any. By the end you will validate and clean outside data, call a model API concurrently within its limits, and know when async does not help.
 
 ## How it works
 
 ### Type hints
 
 ```python
-def emi(principal: float, annual_rate: float, months: int) -> float:
+def monthly_payment(principal: float, annual_rate: float, months: int) -> float:
     r = annual_rate / 12
     return principal * r * (1 + r) ** months / ((1 + r) ** months - 1)
 
-emi("10 lakh", 0.10, 12)   # a bug: the principal is text
+monthly_payment("10 thousand", 0.10, 12)   # a bug: the principal is text
 ```
 
 Python ignores hints at run time. They do not make code faster, and they do not stop a wrong value. Their value comes from tools. Run a **type checker** over the project, and it finds the bug above without running anything:
 
 ```text
 $ mypy loans.py
-loans.py:5: error: Argument 1 to "emi" has incompatible type "str"; expected "float"  [arg-type]
+loans.py:5: error: Argument 1 to "monthly_payment" has incompatible type "str"; expected "float"  [arg-type]
 Found 1 error in 1 file (checked 1 source file)
 ```
 
@@ -187,22 +187,22 @@ class LineItem:
 A **Pydantic** model looks like a dataclass but **validates**. Give it a dictionary or JSON and it:
 
 - converts what it safely can, such as `"42"` to 42;
-- rejects what it cannot, such as "five lakh" for a number;
+- rejects what it cannot, such as "five thousand" for a number;
 - tells you exactly which field failed and why.
 
-Here is what a plain `amount_inr: int` field does with typical inputs:
+Here is what a plain `amount_usd: int` field does with typical inputs:
 
-| Input for `amount_inr: int` | Result |
+| Input for `amount_usd: int` | Result |
 | --- | --- |
-| `500000` | Accepted |
-| `"500000"` | Converted to 500000 |
-| `"5,00,000"` or `"Rs. 5,00,000"` | Rejected, unless you add a cleaning step |
-| `"five lakh"` | Rejected, with an error naming `amount_inr` |
+| `5700` | Accepted |
+| `"5700"` | Converted to 5700 |
+| `"5,700"` or `"$5,700"` | Rejected, unless you add a cleaning step |
+| `"five thousand"` | Rejected, with an error naming `amount_usd` |
 | missing | Rejected ("Field required"), unless the field has a default |
 
-Two defaults surprise people. Pydantic v2 will turn the text `"3"` into a number, but it will **not** turn a number into text: a PIN code sent as `411001` fails a `str` field. And extra keys the model invents are silently ignored; add `model_config = ConfigDict(extra="forbid")` if you want them rejected.
+Two defaults surprise people. Pydantic v2 will turn the text `"3"` into a number, but it will **not** turn a number into text: a postcode sent as `238801` fails a `str` field. And extra keys the model invents are silently ignored; add `model_config = ConfigDict(extra="forbid")` if you want them rejected.
 
-**Cleaning Indian number formats.** Model replies and CSV files in India often write amounts with lakh-style commas and a rupee sign. A **before validator** runs on the raw value before Pydantic converts it, so it can strip that noise:
+**Cleaning number formats.** Model replies and CSV files often write amounts with thousands separators and a currency sign. A **before validator** runs on the raw value before Pydantic converts it, so it can strip that noise:
 
 ```python
 from pydantic import BaseModel, Field, field_validator
@@ -210,22 +210,22 @@ from pydantic import BaseModel, Field, field_validator
 class Enquiry(BaseModel):
     name: str
     city: str
-    amount_inr: int = Field(gt=0, le=10_000_000)   # at most 1 crore
+    amount_usd: int = Field(gt=0, le=110_000)   # at most $110,000
     purpose: str | None = None
 
-    @field_validator("amount_inr", mode="before")
+    @field_validator("amount_usd", mode="before")
     @classmethod
     def clean_amount(cls, v: object) -> object:
         if isinstance(v, str):
-            v = v.replace("₹", "").replace("Rs.", "").replace(",", "").strip()
+            v = v.replace("$", "").replace(",", "").strip()
         return v
 
-def test_lakh_format() -> None:
-    e = Enquiry.model_validate({"name": "Divya", "city": "Pune", "amount_inr": "Rs. 5,00,000"})
-    assert e.amount_inr == 500000
+def test_currency_format() -> None:
+    e = Enquiry.model_validate({"name": "Divya", "city": "Lyon", "amount_usd": "$5,700"})
+    assert e.amount_usd == 5700
 ```
 
-The validator only removes formatting. It does not guess: "five lakh" still fails, which is what you want. Turning words into numbers is a judgement, and a wrong guess on a loan amount is worse than a clear error.
+The validator only removes formatting. It does not guess: "five thousand" still fails, which is what you want. Turning words into numbers is a judgement, and a wrong guess on a loan amount is worse than a clear error.
 
 Use Pydantic at every boundary where data enters: request bodies, config, CSV rows, and **especially LLM output**, which is often almost right. Validating at the edge means bad data never reaches the rest of your code, where it would cause a confusing error three functions later.
 
@@ -270,7 +270,7 @@ This helps only with **waiting on the network**. Two things do not overlap on th
 
 ## A worked example
 
-The Bengaluru lending startup wants fields extracted from loan enquiry emails with an LLM. The model returns JSON. It is usually correct, but sometimes a field is missing, or the amount says "five lakh". Sometimes the API itself answers 429, "too many requests".
+The lending startup wants fields extracted from loan enquiry emails with an LLM. The model returns JSON. It is usually correct, but sometimes a field is missing, or the amount says "five thousand". Sometimes the API itself answers 429, "too many requests".
 
 **Step 1: validate every reply.** Use the `Enquiry` model from above, and log the exact errors when a reply fails:
 
@@ -288,9 +288,9 @@ def parse(reply: str) -> Enquiry | None:
         return None
 ```
 
-`'{"name": "Divya", "city": "Pune", "amount_inr": "Rs. 5,00,000"}'` becomes a valid `Enquiry` with `amount_inr=500000`. A reply with `"amount_inr": "five lakh"` returns None, and the log names the field (`int_parsing` on `amount_inr`).
+`'{"name": "Divya", "city": "Lyon", "amount_usd": "$5,700"}'` becomes a valid `Enquiry` with `amount_usd=5700`. A reply with `"amount_usd": "five thousand"` returns None, and the log names the field (`int_parsing` on `amount_usd`).
 
-**Step 2: ask for the right shape in the first place.** Many model APIs now offer a structured-output mode that makes the model return JSON matching a schema you send; Anthropic's, for example, takes a JSON schema. Build that schema from the same model with `Enquiry.model_json_schema()`, so there is one source of truth, but do not always send it as it is. Anthropic's documentation lists numeric limits such as `minimum` and `maximum` as unsupported and answers a schema that uses them with a 400 error. Its Python SDK handles this for you: `client.messages.parse()` takes the Pydantic model, removes the unsupported limits from what it sends, and checks the reply locally. Either way, keep validating with Pydantic. The schema mode guarantees the shape, while your range rule (at most 1 crore) is checked only in your own code. When a reply fails, retry once with `e.errors()` in the prompt ("amount_inr: Input should be a valid integer"). Telling the model exactly which field failed usually helps more than a firmer tone.
+**Step 2: ask for the right shape in the first place.** Many model APIs now offer a structured-output mode that makes the model return JSON matching a schema you send; Anthropic's, for example, takes a JSON schema. Build that schema from the same model with `Enquiry.model_json_schema()`, so there is one source of truth, but do not always send it as it is. Anthropic's documentation lists numeric limits such as `minimum` and `maximum` as unsupported and answers a schema that uses them with a 400 error. Its Python SDK handles this for you: `client.messages.parse()` takes the Pydantic model, removes the unsupported limits from what it sends, and checks the reply locally. Either way, keep validating with Pydantic. The schema mode guarantees the shape, while your range rule (at most $110,000) is checked only in your own code. When a reply fails, retry once with `e.errors()` in the prompt ("amount_usd: Input should be a valid integer"). Telling the model exactly which field failed usually helps more than a firmer tone.
 
 **Step 3: a model call that survives 429s and timeouts.** Here the team calls its own small gateway service that returns the model's JSON reply as the response body. The URL is illustrative.
 
@@ -425,7 +425,7 @@ steps:
 
 - **Treating hints as checks.** `amount: int` does not stop a string at run time, and mypy cannot see inside live API replies. Validate outside data with Pydantic; use hints and a checker for your own code.
 - **Validating too late.** Bad data that slips past the boundary shows up three functions later as a confusing error. Validate on entry.
-- **Guessing in a validator.** Strip commas and "Rs.", but do not turn "five lakh" into a number with clever rules. Reject it and retry or send it to a person.
+- **Guessing in a validator.** Strip commas and "$", but do not turn "five thousand" into a number with clever rules. Reject it and retry or send it to a person.
 - **Blocking inside async code.** `requests.get`, `time.sleep` or a large `open().read()` inside `async def` freezes the whole event loop. Use async libraries or `asyncio.to_thread`.
 - **Unlimited concurrency.** Firing 5,000 requests at once trips rate limits and can get you blocked. Cap it with a semaphore sized from your limit.
 - **Retrying the wrong way.** Retrying forever, retrying a 400, or retrying at once without backoff. Each makes an outage worse. Cap the attempts, back off with jitter, and respect `retry-after`.
@@ -437,7 +437,7 @@ steps:
 
 Read the FastAPI introduction to Python types, linked below, then the Pydantic models page.
 
-1. **A model.** Write a Pydantic model for an invoice: number, date, vendor, a GSTIN of exactly 15 characters, line items and a total in rupees. Add a before validator so a total of "₹1,18,000" is accepted.
+1. **A model.** Write a Pydantic model for an invoice: number, date, vendor, a tax ID of exactly 15 characters, line items and a total in dollars. Add a before validator so a total of "$1,340" is accepted.
 2. **Break it.** Feed it five JSON strings, two of them broken in different ways (a missing field, a wrong type). Print `e.errors()` and check each error names the right field.
 3. **Type-check it.** Call one of your functions with a wrong type on purpose and run `mypy` on the file. Read the error, then fix the call.
 4. **Async.** Write an async function that "processes" 50 invoices, with `await asyncio.sleep(1)` standing in for a model call: first one at a time, then with `asyncio.gather` and a semaphore of 10. You should see about 50 seconds, then about 5. Make 1 call in 10 raise an error at random and confirm that `return_exceptions=True` keeps the other results.
