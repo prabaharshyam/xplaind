@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusMode } from "./focus-mode";
 import Link from "next/link";
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from "react";
 import { muted } from "@/components/ui";
@@ -112,7 +113,7 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
   const step = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-900/5 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10";
   return (
     <div className="lx-trackbar xp-glass-strong fixed inset-x-1 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[1.75rem] px-1 py-1.5 sm:inset-x-auto sm:px-2 sm:left-1/2 sm:-translate-x-1/2 print:hidden">
-      <div className="flex items-center justify-between gap-0.5 sm:justify-start sm:gap-2 [&_[role=group]]:flex-nowrap [&_[role=group]]:gap-1">
+      <div className="flex items-center justify-between sm:justify-start sm:gap-2 [&_[role=group]]:flex-nowrap [&_[role=group]]:gap-1 max-sm:[&_[role=group]_button]:gap-1 max-sm:[&_[role=group]_button]:px-1.5 max-[359px]:[&_[role=group]_svg]:hidden">
         {prev ? (
           <Link href={`/stop/${prev}`} data-no-splash="" aria-label={`Previous topic: ${titles[prev] ?? prev}`} className={step}>
             <Chevron back />
@@ -126,6 +127,9 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
           </span>
         )}
         <TopicStatus stopId={stopId} title={title} size="sm" label={`Track ${title}`} />
+        {/* FM-1: focus mode sits in this bar, which stays put whether it is on or off. */}
+        <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-zinc-900/10 sm:block dark:bg-white/15" />
+        <FocusMode />
         {next ? (
           <Link href={`/stop/${next}`} data-no-splash="" aria-label={`Next topic: ${titles[next] ?? next}`} className={`${step} sm:flex sm:w-auto sm:items-center sm:gap-2 sm:bg-brand-800 sm:px-4 sm:text-sm sm:font-medium sm:text-white sm:hover:bg-brand-700 dark:sm:bg-brand-300 dark:sm:text-brand-950`}>
             <span className="hidden sm:inline">Next</span>

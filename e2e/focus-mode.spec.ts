@@ -9,8 +9,12 @@ test("focus mode leaves only the lesson, survives a reload, ends with Esc and ne
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
 
+  // The switch sits in the lesson bar, which stays put, so it does not move when it is turned on (owner).
+  const before = await toggle.boundingBox();
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
+  const after = await toggle.boundingBox();
+  expect([Math.round(after!.x), Math.round(after!.y)]).toEqual([Math.round(before!.x), Math.round(before!.y)]);
   await expect(page.locator(".site-header")).toBeHidden();
   await expect(page.getByRole("navigation", { name: "On this page" })).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeHidden();
@@ -30,8 +34,13 @@ test("focus mode leaves only the lesson, survives a reload, ends with Esc and ne
   await page.goto("/stop/rag-app");
   await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "true"); // hydrated
   await page.keyboard.press("Escape");
+  // A phone fits the whole bar: previous, Learning, Done, Skip, the switch and next.
   await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "false");
   await expect(page.locator(".site-header")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "false");
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await page.locator(".lx-trackbar > div").evaluate((row) => row.scrollWidth <= row.clientWidth), `${width} px`).toBe(true);
+  }
 });

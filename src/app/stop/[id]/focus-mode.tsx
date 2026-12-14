@@ -21,7 +21,8 @@ function apply(next: boolean) {
 /**
  * FM-1 (2026-12-14, owner, after the AWS documentation's focus mode): a switch on the lesson page that leaves only the
  * lesson: the menu bar, app rail, "On this page", the videos panel, the header art and the footer step aside
- * (globals.css, html[data-focus]). The lesson bar with Learning, Done and Next stays, so the learner can keep going.
+ * (globals.css, html[data-focus]). The switch lives in the lesson bar, which stays in both modes, so it never moves
+ * (owner, 2026-12-14: "should be at the same place before and after toggling"); Learning, Done and Next stay too.
  * It is remembered on this device and applies to lesson pages only.
  */
 export function FocusMode() {
@@ -60,14 +61,15 @@ export function FocusMode() {
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label="Focus mode"
       onClick={() => toggle(!on)}
-      title={on ? "Leave focus mode (Esc)" : "Hide everything but the lesson"}
-      className="focus-toggle inline-flex min-h-11 items-center gap-2 rounded-full bg-black/35 py-1 pr-3.5 pl-2 text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      title={on ? "Leave focus mode (Esc)" : "Focus mode: hide everything but the lesson"}
+      className="focus-toggle flex min-h-11 shrink-0 items-center gap-2 rounded-full px-1 text-sm font-medium text-zinc-800 hover:bg-zinc-900/5 focus-visible:outline-2 focus-visible:outline-brand-700 sm:px-2.5 dark:text-zinc-100 dark:hover:bg-white/10"
     >
-      <span aria-hidden="true" className={`relative h-5 w-9 rounded-full transition-colors ${on ? "bg-white" : "bg-white/35"}`}>
-        <span className={`absolute top-0.5 left-0.5 size-4 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-4 bg-brand-800" : "bg-white"}`} />
+      <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-brand-800 dark:bg-brand-300" : "bg-zinc-300 dark:bg-zinc-600"}`}>
+        <span className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${on ? "translate-x-4" : ""}`} />
       </span>
-      Focus mode
+      <span className="hidden sm:inline">Focus</span>
     </button>
   );
 }

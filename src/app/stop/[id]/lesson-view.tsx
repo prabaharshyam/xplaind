@@ -1,4 +1,3 @@
-import { FocusMode } from "./focus-mode";
 import { ReadingProgress } from "@/components/reading-progress";
 import Link from "next/link";
 import { ContentGate } from "@/components/account/content-gate";
@@ -222,7 +221,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       <header className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #0a2e33, #0e4a50)" }}>
         <Cover theme={stop.theme} seed={stop.id} plain className="absolute inset-0 opacity-60" />
         <div aria-hidden="true" className="absolute inset-0 bg-black/[0.22]" />
-        <div className="lesson-head relative mx-auto flex max-w-page flex-col gap-4 px-4 py-6 md:flex-row md:items-end md:justify-between md:px-6 md:py-12">
+        <div className="relative mx-auto flex max-w-page flex-col gap-4 px-4 py-6 md:flex-row md:items-end md:justify-between md:px-6 md:py-12">
           <div className="max-w-3xl">
             <nav aria-label="Breadcrumb" className="focus-hide text-sm text-white/90">
               <RoadmapCrumbs />
@@ -234,7 +233,6 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-balance drop-shadow-sm md:text-5xl">{stop.title}</h1>
             <p className="mt-3 text-base leading-7 text-white md:text-lg md:leading-8">{stop.outcome}</p>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              <FocusMode />
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
               {[`${levelWords(stop.level)} · ${level?.name ?? ""}`, `about ${stop.hours} ${stop.hours === 1 ? "hour" : "hours"}`, `${sections.length || 1} sections`].map((c) => (
                 <span key={c} className="rounded-full bg-black/35 px-3 py-1">
