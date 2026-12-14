@@ -543,6 +543,9 @@ test("one mock interview: a Pro learner picks role, experience and company, and 
   const starts: { questionIds: string[]; setup?: unknown }[] = [];
   await startRoute(page, starts);
   await page.goto("/interview/simulator?path=genai-engineer");
+  // A choice made before hydration is reset when React takes over the form (seen as a flaky "experience" missing in CI):
+  // the start button is enabled only once React is ready, so wait for it before choosing.
+  await expect(page.getByRole("button", { name: "Start the AI interviewer" })).toBeEnabled();
   await expect(page.getByRole("heading", { name: "What are you preparing for?" })).toBeVisible();
   // VI-12: the page sells the AI interviewer; the free warm-up sits lower, marked as the lesser option.
   await expect(page.getByRole("heading", { level: 1, name: "Rehearse your AI interview before the real one" })).toBeVisible();
@@ -551,6 +554,7 @@ test("one mock interview: a Pro learner picks role, experience and company, and 
   await page.getByLabel("Experience needed").selectOption("mid");
   await page.getByLabel("Kind of questions").selectOption("scenarios");
   await page.getByLabel("Company (optional)").fill("Acme");
+  await expect(page.getByLabel("Experience needed")).toHaveValue("mid");
   await expect(page.getByText(/^“Hi, I'm your AI interviewer/)).toHaveCount(0);
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
@@ -589,6 +593,7 @@ test("a pasted job description plans the interview: bank questions plus one writ
     return route.fulfill({ json: { follow_up: null } });
   });
   await page.goto("/interview/simulator");
+  await expect(page.getByRole("button", { name: "Start the AI interviewer" })).toBeEnabled(); // hydrated, so choices count
   await page.getByRole("radio", { name: "Paste a job description" }).check({ force: true });
   const plan = page.getByRole("button", { name: "Plan and start the AI interview" });
   const box = page.getByRole("textbox", { name: /^Job description/ });
