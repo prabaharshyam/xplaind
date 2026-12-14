@@ -94,7 +94,7 @@ export default function PricingPage() {
           Get interview-ready, with proof
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
-          {/* UX-23 (2026-12-14, owner: "users will just skim"): one line with the offer and the price; the deck below has the details. */}
+          {/* UX-27 (2026-12-14, owner: "users will just skim"): one line with the offer and the price; the deck below has the details. */}
           AI mock interviews, resume reviews and a certificate. From{" "}
           <span className="font-semibold text-zinc-950 dark:text-white">
             <DualPrice inr={perDayIn(PLANS.pass_year, "INR")} usd={perDayIn(PLANS.pass_year, "USD")} /> a day
