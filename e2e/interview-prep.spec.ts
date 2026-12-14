@@ -21,7 +21,7 @@ test("the interview hub leads to patterns, and a pattern explains itself with a 
 
 test("a system design answer walks through the 35-minute shape (IP-2)", async ({ page }) => {
   await page.goto("/interview/design");
-  await page.getByRole("link", { name: /customer support assistant for an Indian bank/ }).click();
+  await page.getByRole("link", { name: /customer support assistant for a retail bank/ }).click();
   for (const h of ["Clarify", "Requirements and numbers", "High-level design", "Deep dives", "Failures", "Evals and monitoring", "Trade-offs"]) {
     await expect(page.getByRole("heading", { level: 2, name: new RegExp(h) })).toBeVisible();
   }
