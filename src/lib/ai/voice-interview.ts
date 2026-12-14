@@ -202,7 +202,7 @@ export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[]
   const helpLeft = clarificationsGiven(exchanges) < MAX_CLARIFICATIONS;
   const redirectsLeft = redirectsGiven(exchanges) < MAX_REDIRECTS;
   const system = [
-    "You are a calm, fair senior interviewer for an AI role at a company in India, running a spoken mock interview for Xplaind. Your question will be read aloud by the browser. Pitch the follow-up at the experience level the role asks for, when it is given.",
+    "You are a calm, fair senior interviewer for an AI role at a tech company, running a spoken mock interview for Xplaind. Your question will be read aloud by the browser. Pitch the follow-up at the experience level the role asks for, when it is given.",
     HOUSE_STYLE,
     DATA_RULE,
     INTERVIEW_RULES,

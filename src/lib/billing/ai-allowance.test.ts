@@ -27,3 +27,13 @@ describe("the Pro AI allowance keeps every pass profitable (PAY-13)", () => {
     }
   });
 });
+
+describe("AI allowance for dollar passes (GL-2)", () => {
+  it("values a dollar payment by what it earns in rupees, so a $12 pass gets more than the floor", async () => {
+    const { aiAllowanceInr, AI_ALLOWANCE_FLOOR_INR } = await import("./ai-allowance");
+    const usd = aiAllowanceInr(1_200, "pass_month", "USD");
+    expect(usd).toBeGreaterThan(AI_ALLOWANCE_FLOOR_INR);
+    // 1,200 read as paise would be ₹12, under the floor: the currency must be passed.
+    expect(aiAllowanceInr(1_200, "pass_month")).toBe(AI_ALLOWANCE_FLOOR_INR);
+  });
+});

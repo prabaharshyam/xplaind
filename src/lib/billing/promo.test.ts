@@ -44,6 +44,6 @@ describe("checkPromo (PAY-9)", () => {
     expect(await checkPromo(admin(row, true), "xp50off", "pass_month", U)).toMatchObject({ ok: false, reason: /already used/ });
     expect(await checkPromo(admin(row), "xp50off", "pass_year", U)).toMatchObject({ ok: false, reason: /30-day pass/ });
     // A code for another pass names that pass, not the 30-day one.
-    expect(await checkPromo(admin({ ...row, plan_ids: ["pass_6month"] }), "xp50off", "pass_month", U)).toMatchObject({ ok: false, reason: "That promo code works only on the Placement pass, 6 months." });
+    expect(await checkPromo(admin({ ...row, plan_ids: ["pass_6month"] }), "xp50off", "pass_month", U)).toMatchObject({ ok: false, reason: "That promo code works only on the Job-hunt pass, 6 months." });
   });
 });

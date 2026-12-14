@@ -6,7 +6,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import { useMyPass } from "@/components/billing/my-pass";
-import { PLANS, type PlanId, perDay, rupees } from "@/lib/billing/plans";
+import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
+import { useCurrency } from "@/components/billing/currency";
 
 type CashfreeCheckout = { checkout: (o: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
 type RazorpaySuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
@@ -62,7 +63,7 @@ type Promo = { code: string; percentOff: number; amount: number };
 /** PAY-9: promo codes work on the 30-day pass, through Razorpay. */
 const takesPromo = (planId: PlanId, provider: Provider) => provider === "razorpay" && planId === "pass_month";
 
-export function BuyPass({ planId, label, price, popular, provider = "cashfree" }: { planId: PlanId; label: string; price: string; popular?: boolean; provider?: Provider }) {
+export function BuyPass({ planId, label, popular, provider = "cashfree" }: { planId: PlanId; label: string; popular?: boolean; provider?: Provider }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   // PAY-16: with a pass running, the button says it adds time, so it never reads as if nothing were owned.
@@ -82,11 +83,15 @@ export function BuyPass({ planId, label, price, popular, provider = "cashfree" }
   const showPromo = takesPromo(planId, provider);
   // RF-1: a friend's link takes 10% off a first pass; a promo code replaces it rather than adding to it.
   const [friendOff, setFriendOff] = useState(0);
-  const friendPrice = friendOff ? rupees(Math.round((PLANS[planId].paise * (100 - friendOff)) / 100)) : null;
-  const toPay = promo ? (promo.amount === 0 ? "Free" : rupees(promo.amount)) : (friendPrice ?? price);
+  // GL-2: rupees in India, US dollars elsewhere; the server prices the order the same way.
+  const currency = useCurrency();
   const plan = PLANS[planId];
+  const full = priceMinor(plan, currency);
+  const price = money(full, currency);
+  const friendPrice = friendOff ? money(Math.round((full * (100 - friendOff)) / 100), currency) : null;
+  const toPay = promo ? (promo.amount === 0 ? "Free" : money(promo.amount, currency)) : (friendPrice ?? price);
   // PAY-12: the saving, shown as its own line in the summary.
-  const savedPaise = promo ? plan.paise - promo.amount : friendOff ? plan.paise - Math.round((plan.paise * (100 - friendOff)) / 100) : 0;
+  const savedPaise = promo ? full - promo.amount : friendOff ? full - Math.round((full * (100 - friendOff)) / 100) : 0;
   const checkOffer = () => {
     if (provider !== "razorpay") return;
     void fetch("/api/billing/offer")
@@ -265,16 +270,16 @@ export function BuyPass({ planId, label, price, popular, provider = "cashfree" }
                 </p>
                 <p className="flex justify-between gap-4 text-teal-800 dark:text-teal-300">
                   <span>{promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
-                  <span className="tabular-nums">−{rupees(savedPaise)}</span>
+                  <span className="tabular-nums">−{money(savedPaise, currency)}</span>
                 </p>
               </>
             )}
             <p className="flex items-baseline justify-between gap-4">
               <span className="font-semibold">Total today</span>
-              <span className="text-3xl font-semibold tracking-tight tabular-nums">{toPay === "Free" ? "₹0" : toPay}</span>
+              <span className="text-3xl font-semibold tracking-tight tabular-nums">{toPay === "Free" ? money(0, currency) : toPay}</span>
             </p>
             <p className="text-right text-sm text-zinc-600 dark:text-zinc-400">
-              {savedPaise > 0 ? "GST included" : `${perDay(plan)} a day · GST included`}
+              {[savedPaise > 0 ? null : `${perDayIn(plan, currency)} a day`, currency === "INR" ? "GST included" : "in US dollars"].filter(Boolean).join(" · ")}
             </p>
           </div>
 
@@ -373,7 +378,7 @@ export function BuyPass({ planId, label, price, popular, provider = "cashfree" }
             <p className="text-center text-sm leading-6 text-zinc-600 dark:text-zinc-400">
               Full refund within 7 days · No auto-renewal
               <br />
-              UPI, cards and net banking, secured by {provider === "razorpay" ? "Razorpay" : "Cashfree"}
+              {currency === "INR" ? "UPI, cards and net banking" : "Cards from any country"}, secured by {provider === "razorpay" ? "Razorpay" : "Cashfree"}
             </p>
           </div>
         </form>

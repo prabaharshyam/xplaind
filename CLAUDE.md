@@ -1,6 +1,6 @@
 # Xplaind
 
-Free-first AI learning path for India. Read docs/PRD.md before changing anything. Requirement IDs (PL-1, RM-2 and so on) are the spec.
+Free-first AI learning path for learners everywhere (global since 14 Dec 2026, GL-1; India keeps rupee prices). Read docs/PRD.md before changing anything. Requirement IDs (PL-1, RM-2 and so on) are the spec.
 
 New to this repo, or taking over from another account? Read docs/HANDOVER.md first: it covers the product, the owner, the services, the content system, the workflow and what is pending.
 

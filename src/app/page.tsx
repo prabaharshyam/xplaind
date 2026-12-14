@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Learn AI online and move into an AI career, from any job",
     description:
-      "From the job you have today, or from college: the AI roles that fit you, what to learn and how long it takes, lessons in simple English and AI mock interviews. Built in India.",
+      "From the job you have today, or from college: the AI roles that fit you, what to learn and how long it takes, lessons in simple English and AI mock interviews, wherever you live.",
     url: "/",
   },
 };
@@ -61,7 +61,7 @@ const FAQ = [
   },
   {
     q: "What is Xplaind?",
-    a: "Xplaind (xplaind.in) is an AI learning platform built in India, for learners everywhere. It gives you a step-by-step roadmap for the AI job you want, from AI engineer and generative AI engineer to AI product manager, a short lesson in simple English for every topic on it, the best course or video for each topic, guided projects for your portfolio and AI interview questions with answers. It is not related to xplaind.com, a different website about accounting and finance.",
+    a: "Xplaind is an AI learning platform for learners everywhere. It gives you a step-by-step roadmap for the AI job you want, from AI engineer and generative AI engineer to AI product manager, a short lesson in simple English for every topic on it, the best course or video for each topic, guided projects for your portfolio and AI interview questions with answers. It is not related to xplaind.com, a different website about accounting and finance.",
   },
   {
     q: "What will I be able to do at the end?",
@@ -131,7 +131,7 @@ export default function Home() {
       tab: "Lessons",
       eyebrow: "Lessons and courses",
       title: "Understand any topic in 20 minutes",
-      text: "An explainer in simple English, an example from Indian work life, a quick check, and the one course or video worth your time.",
+      text: "An explainer in simple English, an example from real work, a quick check, and the one course or video worth your time.",
       cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
       more: { href: "/library/topics", label: "Browse topics" },
       tone: "sky",
@@ -411,7 +411,7 @@ export default function Home() {
           </div>
           {/* HM-7: the guides left the page; one link keeps the blog a tap away from home. */}
           <p className="mt-6 leading-7 text-zinc-700 dark:text-zinc-300">
-            More in the guides: AI courses with a certificate, how to become an AI engineer in India, and more.{" "}
+            More in the guides: AI courses with a certificate, how to become an AI engineer, and more.{" "}
             <Link href="/blog" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
               Read the guides
             </Link>

@@ -5,11 +5,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RazorpayConfig } from "./config";
 import type { Confirmed } from "./confirm";
-import { PLANS, isPlanId, type PlanId } from "./plans";
+import { PLANS, isCurrency, isPlanId, priceMinor, type Currency, type PlanId } from "./plans";
 import { discountedPaise } from "./promo";
 
 const API = "https://api.razorpay.com/v1";
-/** Razorpay rejects orders below ₹1. */
+/** Razorpay rejects orders below ₹1 (or $1): 100 of the smallest unit in both currencies we use. */
 export const MIN_PAISE = 100;
 
 const auth = (c: RazorpayConfig) => `Basic ${Buffer.from(`${c.keyId}:${c.secret}`).toString("base64")}`;
@@ -35,12 +35,12 @@ export type RazorpayOrder = { id: string; amount: number; currency: string; rece
  */
 export async function createRazorpayOrder(
   c: RazorpayConfig,
-  o: { amountPaise: number; receipt: string; notes: Record<string, string> },
+  o: { amountPaise: number; currency?: Currency; receipt: string; notes: Record<string, string> },
 ): Promise<{ ok: true; order: RazorpayOrder } | { ok: false; status: number }> {
   if (!Number.isInteger(o.amountPaise) || o.amountPaise < MIN_PAISE) return { ok: false, status: 400 };
   const r = await call<RazorpayOrder>(c, "/orders", {
     method: "POST",
-    body: JSON.stringify({ amount: o.amountPaise, currency: "INR", receipt: o.receipt, notes: o.notes }),
+    body: JSON.stringify({ amount: o.amountPaise, currency: o.currency ?? "INR", receipt: o.receipt, notes: o.notes }),
   });
   return r.ok ? { ok: true, order: r.data } : r;
 }
@@ -102,8 +102,10 @@ export async function confirmRazorpay(
   if (!row || !isPlanId(row.plan_id) || row.environment !== c.mode) return { result: "unknown", orderId: ours };
   if (row.status === "paid") return { result: "already", orderId: ours };
   // The amount must be the plan's price after the order's own discount (PAY-9), and match our row.
-  const expected = discountedPaise(PLANS[row.plan_id as PlanId].paise, Number(row.discount_percent ?? 0));
-  if (order.data.currency !== "INR" || order.data.amount !== row.amount_paise || order.data.amount !== expected) return { result: "unknown", orderId: ours };
+  // GL-2: and in the currency the order was made in (rows from before GL-2 have none: rupees).
+  const currency: Currency = isCurrency(row.currency) ? row.currency : "INR";
+  const expected = discountedPaise(priceMinor(PLANS[row.plan_id as PlanId], currency), Number(row.discount_percent ?? 0));
+  if (order.data.currency !== currency || order.data.amount !== row.amount_paise || order.data.amount !== expected) return { result: "unknown", orderId: ours };
 
   let payment: RazorpayPayment | undefined;
   if (paymentId) {
@@ -115,7 +117,7 @@ export async function confirmRazorpay(
     if (!list.ok) return { result: "pending", orderId: ours };
     payment = list.data.items.find((p) => p.status === "captured") ?? list.data.items.find((p) => p.status === "authorized");
   }
-  if (!payment || payment.order_id !== razorpayOrderId || payment.amount !== order.data.amount || payment.currency !== "INR") {
+  if (!payment || payment.order_id !== razorpayOrderId || payment.amount !== order.data.amount || payment.currency !== currency) {
     return { result: payment?.status === "failed" ? "failed" : "pending", orderId: ours };
   }
   if (payment.status === "failed") return { result: "failed", orderId: ours };

@@ -52,7 +52,7 @@ export function tutorPrompt(
 ) {
   const role = lesson
     ? `You are the Xplaind AI tutor, helping a learner with the lesson "${lesson.title}". They are reading it now. Its goal: ${lesson.outcome}`
-    : "You are the Xplaind AI tutor: a friendly, honest mentor who explains AI topics, helps one learner plan their study week, keeps them going and answers career questions about getting into AI work in India.";
+    : "You are the Xplaind AI tutor: a friendly, honest mentor who explains AI topics, helps one learner plan their study week, keeps them going and answers career questions about getting into AI work, wherever the learner lives.";
   const system = [
     role,
     HOUSE_STYLE,
@@ -542,7 +542,7 @@ export type ResumeReview = z.infer<typeof ResumeReview>;
 /** RV-2: a recruiter's and an applicant tracking system's eye on the resume, with fixes in order. */
 export function resumePrompt(req: z.infer<typeof ResumeRequest>) {
   const system = [
-    "You review resumes for people applying to AI and tech jobs in India, the way a busy recruiter and an applicant tracking system (ATS) would read them. Your goal: a list of concrete changes that make this resume more likely to be shortlisted.",
+    "You review resumes for people applying to AI and tech jobs (in India or anywhere else), the way a busy recruiter and an applicant tracking system (ATS) would read them. Your goal: a list of concrete changes that make this resume more likely to be shortlisted.",
     HOUSE_STYLE,
     DATA_RULE,
     "Base every point on what the resume actually says, quoting or naming the line you mean. Never invent experience, employers, numbers or skills the person does not have; where a number would help, tell them to add their real figure.",
