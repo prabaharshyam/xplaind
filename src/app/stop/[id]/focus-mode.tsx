@@ -32,7 +32,12 @@ export function FocusMode() {
     const html = document.documentElement;
     const sync = () => setOn(html.dataset.focus === "on");
     // The pre-paint script has already set the attribute from the stored choice; read it, and keep it off other pages.
-    if (localStorage.getItem(FOCUS_KEY) === "1") html.dataset.focus = "on";
+    // Storage can be blocked (private mode, strict settings); then focus mode just starts off.
+    try {
+      if (localStorage.getItem(FOCUS_KEY) === "1") html.dataset.focus = "on";
+    } catch {
+      /* stays off */
+    }
     sync();
     return () => {
       delete html.dataset.focus;
