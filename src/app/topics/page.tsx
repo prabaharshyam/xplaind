@@ -6,5 +6,5 @@ import { permanentRedirect } from "next/navigation";
  * keeps its own page at /topics/<topic>.
  */
 export default function TopicsPage(): never {
-  permanentRedirect("/library?view=topics");
+  permanentRedirect("/library/topics");
 }

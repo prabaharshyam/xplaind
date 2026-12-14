@@ -5,6 +5,8 @@ export const SITE_MAP: { title: string; links: { href: string; label: string }[]
     links: [
       { href: "/paths", label: "Roadmaps" },
       { href: "/library", label: "Library" },
+      { href: "/library/lessons", label: "All lessons" },
+      { href: "/library/topics", label: "Lessons by topic" },
       { href: "/xplorables", label: "Xplorables" },
       { href: "/videos", label: "Videos" },
       { href: "/glossary", label: "Glossary" },

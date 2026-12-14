@@ -34,7 +34,7 @@ test("a roadmap leads with its first lesson and keeps the PDF as a second choice
 });
 
 test("the Library is one toolbar and compact rows, and names levels in words (BR-8, LY-3)", async ({ page }) => {
-  await page.goto("/library");
+  await page.goto("/library/lessons");
   // LY-3: the filters are lists in one toolbar, so the first results show on the first screen of a phone.
   await page.getByLabel("Level").selectOption({ label: "Intermediate 2" });
   await expect(page).toHaveURL(/level=I2/);
@@ -125,7 +125,7 @@ test("the menu is grouped and marks the section you are in (NV-1 to NV-3)", asyn
 test("a link clicked while the page is still scrolling opens the next page at the top (NV-4)", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
-  for (const from of ["/library", "/roadmap/ai-engineer", "/stop/evals-test-sets"]) {
+  for (const from of ["/library/lessons", "/roadmap/ai-engineer", "/stop/evals-test-sets"]) {
     await page.goto(from);
     await page.waitForTimeout(1500); // the smooth scroller loads
     await page.mouse.wheel(0, 1200);

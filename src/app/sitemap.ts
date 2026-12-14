@@ -66,6 +66,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/interview/design",
     ...getDesigns().map((d) => `/interview/design/${d.id}`),
     "/library",
+    "/library/lessons",
+    "/library/topics",
     "/videos",
     "/books",
     "/papers",
