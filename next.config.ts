@@ -37,11 +37,19 @@ const nextConfig: NextConfig = {
       { source: "/ai/roadmap", destination: "/paths", permanent: true },
       // The Rust track was dropped as off-topic for AI careers; its pages go to the topic list and the blog.
       // LY-2: the topic list is now the Library's "By topic" view.
-      { source: "/topics/rust", destination: "/library?view=topics", permanent: true },
+      { source: "/topics/rust", destination: "/library/topics", permanent: true },
       ...["why-rust", "rust-basics", "rust-ownership-borrowing", "rust-structs-enums-matching", "rust-errors-traits-generics", "rust-concurrency-async", "rust-for-ai-and-python"].map(
-        (id) => ({ source: `/stop/${id}`, destination: "/library?view=topics", permanent: true }),
+        (id) => ({ source: `/stop/${id}`, destination: "/library/topics", permanent: true }),
       ),
       { source: "/blog/rust-programming-language-2026", destination: "/blog", permanent: true },
+      // LY-5 (2026-12-14): the Library's views became parts with their own addresses. Old links and bookmarks land on the
+      // right part; the rest of the query (topic, level, q) comes along, and All lessons reads it.
+      { source: "/library", has: [{ type: "query", key: "view", value: "topics" }], destination: "/library/topics", permanent: true },
+      { source: "/library", has: [{ type: "query", key: "view", value: "lessons" }], destination: "/library/lessons", permanent: true },
+      { source: "/library", has: [{ type: "query", key: "kind", value: "lesson" }], destination: "/library/lessons", permanent: true },
+      { source: "/library", has: [{ type: "query", key: "kind", value: "skill" }], destination: "/library/glossary", permanent: true },
+      { source: "/library", has: [{ type: "query", key: "level" }], destination: "/library/lessons", permanent: true },
+      { source: "/library", has: [{ type: "query", key: "q" }], destination: "/library/lessons", permanent: true },
     ];
     // 2026-11-08: cheatsheets are paused for now; old links land on Practice. Temporary, since they come back.
     const paused = [

@@ -42,7 +42,7 @@ export const NAV_GROUPS: Group[] = [
       {
         href: "/library",
         label: "Library",
-        note: "Videos, glossary, papers and books",
+        note: "Videos, glossary, papers and lessons",
         icon: "table",
         tone: "sky",
       },

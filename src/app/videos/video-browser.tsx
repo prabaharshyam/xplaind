@@ -3,7 +3,7 @@
 import { GateCard, useContentLocked } from "@/components/account/content-gate";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CourseThumb } from "@/components/course-thumb";
 import { WatchButton } from "@/components/video-player";
 import { secondaryButtonSm } from "@/components/ui";
@@ -42,6 +42,15 @@ const field =
 export function VideoBrowser({ rows, topics, checkedOn }: { rows: VideoRow[]; topics: TopicChip[]; checkedOn: string | null }) {
   const [filter, setFilter] = useState<VideoFilter>(EMPTY_VIDEO_FILTER);
   const [limit, setLimit] = useState(PAGE);
+  // LY-5: a lesson's "Video lessons" tag opens /library?topic=<theme> with that topic chosen. Read after the first
+  // render, so the page stays static and the server still renders the full list.
+  useEffect(() => {
+    const fromAddress = () => {
+      const t = new URLSearchParams(window.location.search).get("topic");
+      if (t && topics.some((x) => x.id === t)) setFilter((f) => ({ ...f, topic: t }));
+    };
+    fromAddress();
+  }, [topics]);
   const locked = useContentLocked();
   const cap = locked ? PREVIEW : limit;
   const shown = useMemo(() => filterVideos(rows, filter), [rows, filter]);

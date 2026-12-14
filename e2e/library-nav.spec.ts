@@ -6,14 +6,14 @@ import { expect, test } from "@playwright/test";
 
 const titles = (page: import("@playwright/test").Page) => page.locator('main ul[aria-label="Results"] > li > div > a').allInnerTexts();
 
-test("LY-1: the Library starts at What automation is and ends the Beginner 1 list with the good-to-know lessons", async ({ page }) => {
-  await page.goto("/library?view=lessons");
-  await expect(page.locator("main").getByRole("status")).toContainText("results");
+test("LY-1: All lessons starts at What automation is and ends the Beginner 1 list with the good-to-know lessons", async ({ page }) => {
+  await page.goto("/library/lessons");
+  await expect(page.locator("main").getByRole("status")).toContainText("lessons");
   const first = await titles(page);
   expect(first[0]).toBe("What automation is");
 
-  await page.goto("/library?view=lessons&level=B1");
-  await expect(page.locator("main").getByRole("status")).toContainText("results");
+  await page.goto("/library/lessons?level=B1");
+  await expect(page.locator("main").getByRole("status")).toContainText("lessons");
   const b1 = await titles(page);
   expect(b1.slice(0, 2)).toEqual(["What automation is", "Mapping a process"]);
   // The awareness lessons come after the technical ones.
@@ -22,17 +22,17 @@ test("LY-1: the Library starts at What automation is and ends the Beginner 1 lis
   }
 });
 
-test("LY-2: Library and Topics are one page, and /topics lands on its By topic view", async ({ page }) => {
+test("LY-2, LY-5: /topics and the old view addresses land on the Library's parts", async ({ page }) => {
   await page.goto("/topics");
-  await expect(page).toHaveURL(/\/library\?view=topics$/);
-  await expect(page.getByRole("button", { name: "Lessons by topic" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/\/library\/topics$/);
+  const parts = page.getByRole("navigation", { name: "Library", exact: true });
+  await expect(parts.getByRole("link", { name: /^Lessons by topic/ })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: /^Agents/ }).first()).toBeVisible();
-
-  await page.getByRole("button", { name: "Videos and glossary" }).click();
-  await expect(page.getByRole("searchbox", { name: "Search" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Videos and glossary" })).toHaveAttribute("aria-pressed", "true");
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-  expect(overflow).toBe(false);
+  await page.goto("/library?view=topics");
+  await expect(page).toHaveURL(/\/library\/topics/);
+  await page.goto("/library?kind=lesson&level=B1");
+  await expect(page).toHaveURL(/\/library\/lessons\?.*level=B1/);
+  await expect(page.getByLabel("Level")).toHaveValue("B1");
 });
 
 test("IP-6: the Interview page is one app screen with tabs for questions, patterns and system design", async ({ page }) => {
@@ -105,21 +105,26 @@ test("NV-8: the menu calls the pricing page Pricing, with no always-on dot", asy
   await expect(link.locator("span[aria-hidden='true']:not(.xp-roll)")).toHaveCount(0);
 });
 
-test("LY-4: the Library lists videos and glossary terms, links its shelves (not Xplorables), and keeps every lesson one button away", async ({ page }) => {
+test("LY-5: the Library opens on Videos, and its five parts switch below a hero that stays", async ({ page }) => {
   await page.goto("/library");
-  const shelves = page.getByRole("navigation", { name: "Library shelves" });
-  for (const [name, href] of [["Videos", "/videos"], ["Glossary", "/glossary"], ["Papers and free books", "/papers"]]) {
-    await expect(shelves.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
-  }
-  await expect(shelves.getByRole("link", { name: /Xplorables/ })).toHaveCount(0); // it has its own menu entry
-  await expect(page.locator("main").getByRole("status")).toContainText("results");
-  const kinds = await page.locator('main ul[aria-label="Results"] > li > div > span').allInnerTexts();
-  expect(kinds.some((k) => k.startsWith("Lesson"))).toBe(false);
+  const parts = page.getByRole("navigation", { name: "Library", exact: true });
+  await expect(parts.getByRole("link")).toHaveText([/^Videos/, /^Glossary/, /^Papers and free books/, /^All lessons/, /^Lessons by topic/]);
+  await expect(parts.getByRole("link", { name: /^Videos/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("tab", { name: /^Videos/ })).toBeVisible(); // the video list itself, not a link to it
+  // The old filter chips are gone.
+  await expect(page.getByRole("button", { name: "Videos and glossary" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^All lessons \(\d+\)$/ }).click();
-  await expect(page).toHaveURL(/view=lessons/);
-  await expect(page.locator('main ul[aria-label="Results"] > li > div > span').first()).toHaveText(/^Lesson/);
-  // The old address still opens the lessons.
-  await page.goto("/library?kind=lesson");
-  await expect(page.getByRole("button", { name: /^All lessons/ })).toHaveAttribute("aria-pressed", "true");
+  for (const [name, url, check] of [
+    [/^Glossary/, /\/library\/glossary$/, () => page.getByRole("navigation", { name: "Letters" })],
+    [/^Papers and free books/, /\/library\/papers$/, () => page.getByRole("heading", { name: "Free books" })],
+    [/^All lessons/, /\/library\/lessons$/, () => page.getByRole("searchbox", { name: "Search" })],
+    [/^Lessons by topic/, /\/library\/topics$/, () => page.getByRole("link", { name: /^Agents/ }).first()],
+  ] as const) {
+    await parts.getByRole("link", { name }).click();
+    await expect(page).toHaveURL(url);
+    await expect(check()).toBeVisible();
+    await expect(parts.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1, name: "Videos, glossary, papers and lessons" })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });

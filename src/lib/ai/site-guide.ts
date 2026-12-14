@@ -62,7 +62,7 @@ export const SITE_GUIDE: GuideEntry[] = [
   {
     t: "Browse lessons by topic",
     a: "The Library's By topic view groups every lesson by subject, such as RAG, agents, evals or Python, whichever roadmap it belongs to.",
-    h: "/library?view=topics",
+    h: "/library/topics",
   },
   {
     t: "Test yourself on your own book",

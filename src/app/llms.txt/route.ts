@@ -31,7 +31,7 @@ export function GET(): Response {
     }),
     "",
     "## Find and watch",
-    `- [Library](${base}/library): every lesson, video lesson and skill, filterable by topic and level`,
+    `- [Library](${base}/library): video lessons, the glossary, papers and free books, all lessons (${base}/library/lessons) and lessons by topic (${base}/library/topics)`,
     `- [Video lessons](${base}/videos): hand-picked YouTube lessons you can filter by topic, level and length, with view counts, playable on the site`,
     `- [Topic tracks](${base}/topics): one subject at a time, including data structures and algorithms and system design`,
     "",
