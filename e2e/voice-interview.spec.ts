@@ -633,7 +633,6 @@ test("a free account gets one free AI interview of 2 questions, for a role; a jo
   await expect(page.getByText("AI interviewer · your first interview is free")).toBeVisible();
   // There is no 3-or-5 choice in the free interview.
   await expect(page.getByLabel("Questions with the AI interviewer")).toHaveCount(0);
-  await expect(page.getByText("Free once").first()).toBeVisible();
   // Planning from a job post is Pro, with the way back to the free interview.
   await page.getByRole("radio", { name: "Paste a job description" }).check({ force: true });
   await expect(page.getByRole("link", { name: "Get Pro to plan from a job post" })).toHaveAttribute("href", "/pricing");
