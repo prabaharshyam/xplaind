@@ -40,7 +40,7 @@ flashcards:
     a: "Finish with what the others found, say clearly which part is missing and why, and offer to retry that part, rather than failing the whole task."
 exercise:
   title: "Single agent or sub-agents?"
-  setup: "Three proposals at a Gurugram consultancy: (A) compare 12 Indian states' solar policies, reading long government documents for each; (B) fill a 40-field client onboarding form from one uploaded PDF; (C) refactor one 3,000-line Python module. A single-agent prototype of (A) runs out of context after five states. The client uses one model vendor under an enterprise contract and requires every step to appear in its observability tool."
+  setup: "Three proposals at a consultancy: (A) compare 12 states' solar policies, reading long government documents for each; (B) fill a 40-field client onboarding form from one uploaded PDF; (C) refactor one 3,000-line Python module. A single-agent prototype of (A) runs out of context after five states. The client uses one model vendor under an enterprise contract and requires every step to appear in its observability tool."
   questions:
     - q: "Which proposal benefits from sub-agents, and how?"
       a: "(A): one read-only sub-agent per state in parallel, each returning a fixed-format summary of about 300 words with sources, merged by a lead."
@@ -54,8 +54,8 @@ code_task:
   task: "A lead agent sends one brief per area to a sub-agent. Write fan_out(areas, sub_agent): call sub_agent(area) for each area, and return a dict of area to report. If a sub-agent raises, store 'FAILED: ' plus the error type name, so one failure does not sink the run. Keep at most 400 words of each report. Then write failed(reports), the sorted list of areas that FAILED."
   starter: |
     def fake_sub_agent(area):
-        # Stands in for a model call. Tamil Nadu times out on purpose.
-        if area == "Tamil Nadu":
+        # Stands in for a model call. New South Wales times out on purpose.
+        if area == "New South Wales":
             raise TimeoutError("no reply in 180 s")
         return f"{area}: sample report. " + "word " * 500
 
@@ -69,25 +69,25 @@ code_task:
         # Areas whose report starts with "FAILED", sorted.
         return []
 
-    reports = fan_out(["Maharashtra", "Karnataka", "Tamil Nadu"], fake_sub_agent)
+    reports = fan_out(["California", "Bavaria", "New South Wales"], fake_sub_agent)
     print({a: r[:40] for a, r in reports.items()})
     print("Missing:", failed(reports))
   check: |
     assert "fan_out" in globals() and "failed" in globals(), "Keep the functions fan_out and failed."
-    r = fan_out(["Maharashtra", "Karnataka", "Tamil Nadu"], fake_sub_agent)
-    assert isinstance(r, dict) and set(r) == {"Maharashtra", "Karnataka", "Tamil Nadu"}, "Return one entry per area, even for the area that failed."
-    assert r["Tamil Nadu"] == "FAILED: TimeoutError", "Catch the error and store 'FAILED: ' plus type(err).__name__, so the lead can name the gap."
-    assert len(r["Karnataka"].split()) == 400, "Trim each good report to its first 400 words: split, slice and join."
+    r = fan_out(["California", "Bavaria", "New South Wales"], fake_sub_agent)
+    assert isinstance(r, dict) and set(r) == {"California", "Bavaria", "New South Wales"}, "Return one entry per area, even for the area that failed."
+    assert r["New South Wales"] == "FAILED: TimeoutError", "Catch the error and store 'FAILED: ' plus type(err).__name__, so the lead can name the gap."
+    assert len(r["Bavaria"].split()) == 400, "Trim each good report to its first 400 words: split, slice and join."
     def boom(area):
-        if area == "Goa":
+        if area == "Victoria":
             raise KeyError(area)
         return "ok"
-    r2 = fan_out(["Kerala", "Goa", "Assam"], boom)
-    assert failed(r2) == ["Goa"] and failed(r) == ["Tamil Nadu"] and r2["Kerala"] == "ok", "failed should return the sorted areas whose report starts with 'FAILED'."
+    r2 = fan_out(["Texas", "Victoria", "Saxony"], boom)
+    assert failed(r2) == ["Victoria"] and failed(r) == ["New South Wales"] and r2["Texas"] == "ok", "failed should return the sorted areas whose report starts with 'FAILED'."
   solution: |
     def fake_sub_agent(area):
-        # Stands in for a model call. Tamil Nadu times out on purpose.
-        if area == "Tamil Nadu":
+        # Stands in for a model call. New South Wales times out on purpose.
+        if area == "New South Wales":
             raise TimeoutError("no reply in 180 s")
         return f"{area}: sample report. " + "word " * 500
 
@@ -105,7 +105,7 @@ code_task:
     def failed(reports):
         return sorted(a for a, r in reports.items() if r.startswith("FAILED"))
 
-    reports = fan_out(["Maharashtra", "Karnataka", "Tamil Nadu"], fake_sub_agent)
+    reports = fan_out(["California", "Bavaria", "New South Wales"], fake_sub_agent)
     print({a: r[:40] for a, r in reports.items()})
     print("Missing:", failed(reports))
 ask:
@@ -132,7 +132,7 @@ SDKs offer two ways for agents to work together, and they fail in different ways
 - **Agent as a tool.** The lead calls a sub-agent like any other tool and gets a result back. The lead keeps control and writes the final answer. Use this when you need several specialists' findings merged into one answer. The risk is a report that drops a key detail.
 - **Hand-off.** Control passes to another agent, which takes over the conversation and answers the user itself. Use this to route a user to a specialist, such as a billing agent. The risks are agents passing the user back and forth and details lost on transfer. Hand-offs are covered in depth in the multi-agent systems lesson.
 
-This lesson is about the first pattern. It follows a consulting firm in Hyderabad that produces due-diligence briefs on mid-sized manufacturers.
+This lesson is about the first pattern. It follows a consulting firm that produces due-diligence briefs on mid-sized manufacturers.
 
 ```flow
 title: A lead agent with five read-only sub-agents
@@ -195,7 +195,7 @@ async def research(question, areas):
                    "Use only these reports. Name every area that FAILED and say why.\n\n" + joined}])
     return text_of(final)
 
-# asyncio.run(research("EV subsidy policies", ["Maharashtra", "Karnataka", "Tamil Nadu"]))
+# asyncio.run(research("EV subsidy policies", ["California", "Bavaria", "New South Wales"]))
 ```
 
 Each sub-agent here makes one call. A real one runs its own tool loop (search, fetch, read), which you would also write, trace and cap.
@@ -207,7 +207,7 @@ import asyncio
 from claude_agent_sdk import query, ClaudeAgentOptions, AgentDefinition, ResultMessage
 
 researcher = AgentDefinition(
-    description="Researches one Indian state's policy. Start one per state.",
+    description="Researches one state's policy. Start one per state.",
     prompt="Research only the state in your brief. Report in at most 400 words, "
            "a source link per claim, then list open questions.",
     tools=["WebSearch", "WebFetch"],            # read-only: no file edits, no shell
@@ -216,7 +216,7 @@ researcher = AgentDefinition(
 
 async def main():
     async for msg in query(
-        prompt="Compare EV subsidy policies in Maharashtra, Karnataka and Tamil Nadu. "
+        prompt="Compare EV subsidy policies in California, Bavaria and New South Wales. "
                "Start one state-researcher per state, then merge their reports.",
         options=ClaudeAgentOptions(
             agents={"state-researcher": researcher},
@@ -265,12 +265,12 @@ The critique goes further. Builders of coding agents, Cognition among them, have
 
 A sub-agent knows only what its brief says. State:
 
-- the area and its boundaries ("legal cases in Indian courts since 2020; not regulatory filings, which another agent covers");
+- the area and its boundaries ("legal cases in national courts since 2020; not regulatory filings, which another agent covers");
 - the tools it has and the format to return, with headings;
 - a word limit and a source link for every claim;
 - a short "open questions" list at the end, so the lead knows what is uncertain.
 
-Include any facts the sub-agent needs, such as the company's legal name and its CIN (the registration number on the government company register), because it cannot read the lead's conversation. Clear briefs prevent the two commonest failures: overlapping work and reports that drop the one detail that mattered.
+Include any facts the sub-agent needs, such as the company's legal name and its registration number (from the government company register), because it cannot read the lead's conversation. Clear briefs prevent the two commonest failures: overlapping work and reports that drop the one detail that mattered.
 
 ### Sharing state safely
 
@@ -307,7 +307,7 @@ async def sub_agent(area, seconds):
 
 async def lead():
     t0 = time.perf_counter()
-    reports = await asyncio.gather(sub_agent("Maharashtra", 0.3), sub_agent("Karnataka", 0.5), sub_agent("Tamil Nadu", 0.2))
+    reports = await asyncio.gather(sub_agent("California", 0.3), sub_agent("Bavaria", 0.5), sub_agent("New South Wales", 0.2))
     print(reports)
     print(f"took {time.perf_counter() - t0:.1f} s, not {0.3 + 0.5 + 0.2:.1f} s")
 
@@ -316,11 +316,11 @@ await lead()
 
 ## A worked example
 
-The Hyderabad firm wants due-diligence briefs on mid-sized Indian manufacturers: financials, legal cases, management, market and ESG news. The figures below are illustrative, to show how the decision is made.
+The consulting firm wants due-diligence briefs on mid-sized manufacturers: financials, legal cases, management, market and ESG news. The figures below are illustrative, to show how the decision is made.
 
 Suppose a single agent takes about 40 minutes per brief and often runs out of context during the legal research, losing its earlier financial notes. You redesign:
 
-- A **lead agent** reads the request, writes a plan with five research areas and starts one read-only **sub-agent** per area in parallel. The company's legal name, CIN and the financial year go into every brief.
+- A **lead agent** reads the request, writes a plan with five research areas and starts one read-only **sub-agent** per area in parallel. The company's legal name, registration number and the financial year go into every brief.
 - Each sub-agent has only the tools its area needs: the legal one a court-records search, the financial one a filings tool. Each returns at most 400 words with source links and writes full notes to its own scratchpad file.
 - Each sub-agent has a limit of 20 turns and 10 minutes, and the whole run a token cap. If one fails, the brief goes out with that section marked as not covered.
 - The lead merges the reports, spots conflicts (two sources disagree on revenue) and sends the financial sub-agent one follow-up brief.
@@ -369,7 +369,7 @@ panels:
       - "Rubric score out of 10: 6.1 → 8.4"
       - "Each brief replaces about two days of analyst work"
 steps:
-  - caption: The lead writes five briefs, each with the company's legal name, CIN and financial year.
+  - caption: The lead writes five briefs, each with the company's legal name, registration number and financial year.
     do: { net: { active: 1, note: five briefs } }
   - caption: Five read-only sub-agents start at once, each in a fresh context with only its own tools.
     do: { net: { flow: forward, active: 2, note: "20 turns, 10 minutes each" } }
@@ -412,7 +412,7 @@ steps:
 
 Read Anthropic's write-up of its multi-agent research system, and skim the sub-agent docs of one agent SDK.
 
-1. Build a single-agent version of a research task (for example, "summarise the EV subsidy policies of three Indian states") with a vendor SDK or your own loop.
+1. Build a single-agent version of a research task (for example, "summarise the EV subsidy policies of three states") with a vendor SDK or your own loop.
 2. Rebuild it with a lead agent and one read-only sub-agent per state, each returning at most 400 words with sources.
 3. Make one sub-agent fail on purpose and check that the brief names the missing state.
 4. Compare time, tokens and a rubric score, and write three sentences on whether the split was worth it.

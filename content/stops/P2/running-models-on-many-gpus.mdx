@@ -35,8 +35,8 @@ flashcards:
   - q: "How much memory does full training need beyond the weights?"
     a: "With mixed precision and the Adam optimiser, about 16 bytes per parameter for weights, gradients and optimiser states, before activations. ZeRO or FSDP shard these across GPUs."
 exercise:
-  title: "Serving a 70B model for a Hyderabad insurer"
-  setup: "A Hyderabad insurer wants to self-host a 70-billion-parameter open model (80 layers, 64 attention heads, 8 key-value heads of size 128) for 2,000 staff, with a p95 first-token time under 2 seconds. Their estimate is 60 requests in flight at the busy hour, each holding about 4,000 tokens. Each server has 8 GPUs of 80 GB joined by NVLink."
+  title: "Serving a 70B model for an insurer"
+  setup: "An insurer wants to self-host a 70-billion-parameter open model (80 layers, 64 attention heads, 8 key-value heads of size 128) for 2,000 staff, with a p95 first-token time under 2 seconds. Their estimate is 60 requests in flight at the busy hour, each holding about 4,000 tokens. Each server has 8 GPUs of 80 GB joined by NVLink."
   questions:
     - q: "Does one copy fit on one GPU at 16-bit precision?"
       a: "No. The weights alone are 70 billion × 2 bytes, about 140 GB. One 80 GB GPU gives about 72 GB usable, before any KV cache."
@@ -233,14 +233,14 @@ It prints about 219 GB and size 4 at 16-bit, and about 149 GB and size 4 at 8-bi
 
 ## A worked example
 
-An insurer in Hyderabad wants to self-host a 70B open model (80 layers, 64 attention heads, 8 key-value heads of size 128) for 2,000 staff, with a p95 first-token time under 2 seconds. Each server has 8 GPUs of 80 GB joined by NVLink. The traffic figures below are their planning estimates, not measurements.
+An insurer wants to self-host a 70B open model (80 layers, 64 attention heads, 8 key-value heads of size 128) for 2,000 staff, with a p95 first-token time under 2 seconds. Each server has 8 GPUs of 80 GB joined by NVLink. The traffic figures below are their planning estimates, not measurements.
 
 1. **Busy-hour load.** Suppose 600 staff are active in the busy hour, each sending a request every 2 minutes: 5 requests a second. Each takes about 12 seconds to finish streaming. Requests in flight = arrivals × time each = 5 × 12 = **60**. Each holds about 4,000 tokens (instructions, policy text, chat history and reply).
 2. **KV cache.** 2 × 80 layers × 8 heads × 128 × 2 bytes = 327,680 bytes, about 0.33 MB per token. 60 × 4,000 tokens × 0.33 MB ≈ **79 GB**.
 3. **Does it fit on one GPU?** The weights alone are about 140 GB at 16-bit; one GPU gives 72 GB usable. No.
 4. **Smallest valid split.** Two GPUs give 144 GB usable: barely the weights, no cache. Three give 216 GB, just short of the 219 GB needed, and do not divide 64 heads anyway. Four give 288 GB: 140 GB of weights leaves about **148 GB** of cache, room for about 112 requests of 4,000 tokens. Tensor-parallel size 4.
 5. **Capacity and failover.** One copy holds the busy hour, but a single fault would stop the service. Two copies of 4 GPUs fill one server; a second server protects against the whole server failing.
-6. **Cost.** At an example rate of ₹362 per GPU-hour (the on-demand price on E2E Networks' H100 page, checked 28 November 2026, before 18% GST), one 8-GPU server for a 730-hour month costs 8 × 362 × 730 ≈ **₹21.1 lakh**, about ₹24.9 lakh with GST. Prices vary by provider and plan, so get quotes. At 40 requests per person per working day for 22 days, that is about 7 billion tokens a month, or about ₹300 per million tokens. A hosted API priced below that is cheaper, unless data must stay on their own servers. Running one copy at night also saves money.
+6. **Cost.** At an example rate of $4.11 (₹362) per GPU-hour (the on-demand price on the H100 page of E2E Networks, an Indian GPU cloud, checked 28 November 2026, before tax), one 8-GPU server for a 730-hour month costs 8 × $4.11 × 730 ≈ **$24,000**. Prices vary by provider and plan, so get quotes. At 40 requests per person per working day for 22 days, that is about 7 billion tokens a month, or about $3.40 per million tokens. A hosted API priced below that is cheaper, unless data must stay on their own servers. Running one copy at night also saves money.
 
 | Layout | GPUs | Cache room per copy | Requests per copy at 4,000 tokens | p95 first token (illustrative) |
 | --- | --- | --- | --- | --- |
@@ -250,7 +250,7 @@ An insurer in Hyderabad wants to self-host a 70B open model (80 layers, 64 atten
 | Tensor 8, pipeline 2, one copy | 16 | About 1,010 GB | Far more than needed | No faster; twice the GPUs |
 
 ```figure
-title: Sizing the Hyderabad insurer's 70B model
+title: Sizing the insurer's 70B model
 takeaway: Size for weights plus the busy hour's KV cache, pick the smallest valid tensor split, then add a copy for failover.
 numbers: illustrative
 panels:
@@ -262,8 +262,8 @@ panels:
       - "KV: 2 × 80 × 8 × 128 × 2 bytes ≈ 0.33 MB a token"
       - "60 × 4,000 × 0.33 MB ≈ 79 GB + 140 GB weights = 219 GB"
       - "4 GPUs: 288 GB usable − 140 GB = 148 GB of cache"
-      - "8 GPUs × ₹362 × 730 h ≈ ₹21.1 lakh a month, before GST"
-      - "≈ 7 billion tokens a month → about ₹300 per million"
+      - "8 GPUs × $4.11 × 730 h ≈ $24,000 a month, before tax"
+      - "≈ 7 billion tokens a month → about $3.40 per million"
   - id: mem
     kind: bars
     label: Usable memory against what is needed, GB
@@ -293,7 +293,7 @@ steps:
     do: { work: { reveal: 4 }, mem: { reveal: all, highlight: 4 GPUs } }
   - caption: "One 4-GPU copy holds about 112 requests, enough for the busy hour. An 8-bit copy on 2 GPUs holds about 56."
     do: { reqs: { reveal: all, highlight: "Tensor 4, 16-bit" } }
-  - caption: "Two copies fill one 8-GPU server and survive a GPU fault. A month costs about ₹21.1 lakh before GST."
+  - caption: "Two copies fill one 8-GPU server and survive a GPU fault. A month costs about $24,000 before tax."
     do: { work: { reveal: all } }
 ```
 

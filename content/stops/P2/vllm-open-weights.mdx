@@ -26,7 +26,7 @@ flashcards:
     a: "It stores each request's KV cache in small fixed-size pages allocated as the request grows, so memory is not reserved for unused length and far more requests fit."
   - q: "What is continuous batching?"
     a: "New requests join the running batch at every step as others finish, keeping the GPU busy instead of waiting for a whole batch to end."
-  - q: "How do you test a model for an Indian language?"
+  - q: "How do you test a model for a language other than English?"
     a: "Count tokens per word with its tokenizer, then score it on a set reviewed by native speakers, covering native script, romanised and code-mixed text."
   - q: "Why set --max-model-len below the model's maximum?"
     a: "vLLM checks at start-up that one request of that length fits in the KV cache. A very long limit can fail on a small GPU, and one huge prompt can crowd out many short ones."
@@ -40,7 +40,7 @@ flashcards:
     a: "Memory for all its parameters, because every expert is loaded. Speed follows the active parameters, so a 30B model with 3B active fits like a 30B model but generates nearly as fast as a small one."
 exercise:
   title: "Plan the self-hosting"
-  setup: "A Kochi hospital must keep patient discharge summaries on its own servers. It wants a model to draft summaries in English and Malayalam, about 8,000 requests a day, peaking at 25 concurrent requests with 6,000-token contexts. It has two 48 GB GPUs and a Kubernetes cluster. An engineer suggests taking the top model on a public leaderboard and serving it at its full context length."
+  setup: "A hospital must keep patient discharge summaries on its own servers. It wants a model to draft summaries in English and Malayalam, about 8,000 requests a day, peaking at 25 concurrent requests with 6,000-token contexts. It has two 48 GB GPUs and a Kubernetes cluster. An engineer suggests taking the top model on a public leaderboard and serving it at its full context length."
   questions:
     - q: "How should the model be chosen?"
       a: "Shortlist models whose licence allows this use, measure Malayalam tokens per word, then score each on the hospital's own English and Malayalam golden set, reviewed by clinicians who read Malayalam."
@@ -53,12 +53,12 @@ exercise:
 code_task:
   task: "Write weights_gb(params_billion, bits): the memory for the weights, params_billion x bits / 8. Then write pick_gpu(need_gb): from GPUS, return the name of the cheapest GPU per hour with at least need_gb of memory, or None if none is big enough. The GPU prices are made-up samples."
   starter: |
-    # Sample rupee prices per hour, made up for practice
+    # Sample US dollar prices per hour, made up for practice
     GPUS = [
-        {"name": "H100 80GB", "memory_gb": 80, "inr_per_hour": 350},
-        {"name": "L4 24GB", "memory_gb": 24, "inr_per_hour": 70},
-        {"name": "A100 80GB", "memory_gb": 80, "inr_per_hour": 250},
-        {"name": "A100 40GB", "memory_gb": 40, "inr_per_hour": 180},
+        {"name": "H100 80GB", "memory_gb": 80, "usd_per_hour": 4.00},
+        {"name": "L4 24GB", "memory_gb": 24, "usd_per_hour": 0.80},
+        {"name": "A100 80GB", "memory_gb": 80, "usd_per_hour": 2.80},
+        {"name": "A100 40GB", "memory_gb": 40, "usd_per_hour": 2.00},
     ]
 
     def weights_gb(params_billion, bits):
@@ -77,15 +77,15 @@ code_task:
     assert "weights_gb" in globals() and "pick_gpu" in globals(), "Keep weights_gb and pick_gpu."
     assert weights_gb(9, 16) == 18 and weights_gb(70, 4) == 35, "weights_gb is params_billion * bits / 8. A 9B model at 16-bit is 18 GB."
     assert pick_gpu(21.6) == "L4 24GB" and pick_gpu(30) == "A100 40GB", "pick_gpu should pick the cheapest GPU whose memory_gb is at least need_gb."
-    assert pick_gpu(64.8) == "A100 80GB", "Two GPUs have 80 GB. Pick the one with the lower inr_per_hour, for example min(fits, key=lambda g: g['inr_per_hour'])."
+    assert pick_gpu(64.8) == "A100 80GB", "Two GPUs have 80 GB. Pick the one with the lower usd_per_hour, for example min(fits, key=lambda g: g['usd_per_hour'])."
     assert pick_gpu(168) is None, "When no GPU has enough memory, return None. That model needs several GPUs or a smaller version."
   solution: |
-    # Sample rupee prices per hour, made up for practice
+    # Sample US dollar prices per hour, made up for practice
     GPUS = [
-        {"name": "H100 80GB", "memory_gb": 80, "inr_per_hour": 350},
-        {"name": "L4 24GB", "memory_gb": 24, "inr_per_hour": 70},
-        {"name": "A100 80GB", "memory_gb": 80, "inr_per_hour": 250},
-        {"name": "A100 40GB", "memory_gb": 40, "inr_per_hour": 180},
+        {"name": "H100 80GB", "memory_gb": 80, "usd_per_hour": 4.00},
+        {"name": "L4 24GB", "memory_gb": 24, "usd_per_hour": 0.80},
+        {"name": "A100 80GB", "memory_gb": 80, "usd_per_hour": 2.80},
+        {"name": "A100 40GB", "memory_gb": 40, "usd_per_hour": 2.00},
     ]
 
     def weights_gb(params_billion, bits):
@@ -95,7 +95,7 @@ code_task:
         fits = [g for g in GPUS if g["memory_gb"] >= need_gb]
         if not fits:
             return None
-        return min(fits, key=lambda g: g["inr_per_hour"])["name"]
+        return min(fits, key=lambda g: g["usd_per_hour"])["name"]
 
     for size in (9, 27, 70):
         for bits in (16, 4):
@@ -106,7 +106,7 @@ ask:
   - "Which open-weight model should I self-host for Hindi or Tamil?"
   - "How much GPU memory does a 27B model need?"
 explain_in_interview:
-  answer: "vLLM is an open-source engine that serves open-weight models, such as Qwen, Gemma or Sarvam, on your own GPUs behind an OpenAI-compatible API. Its two key ideas are PagedAttention, which stores each request's KV cache in small pages so many more requests fit on one GPU, and continuous batching, which adds new requests as soon as others finish. For example, an insurer in Chennai that must keep claim documents on its own servers can serve a quantized 27B model on one 48 GB GPU. The trade-off is cost at low use: you pay for the GPUs all month, busy or idle."
+  answer: "vLLM is an open-source engine that serves open-weight models, such as Qwen, Gemma or Sarvam, on your own GPUs behind an OpenAI-compatible API. Its two key ideas are PagedAttention, which stores each request's KV cache in small pages so many more requests fit on one GPU, and continuous batching, which adds new requests as soon as others finish. For example, an insurer that must keep claim documents on its own servers can serve a quantized 27B model on one 48 GB GPU. The trade-off is cost at low use: you pay for the GPUs all month, busy or idle."
   follow_up: "How do you know whether a model will fit on your GPU?"
   follow_up_answer: "Weights need about 2 bytes per parameter at 16-bit, so a 27B model needs about 54 GB, or about 15 GB at 4-bit. Then add the KV cache: bytes per token times the tokens in flight across all concurrent requests, plus a few GB of overhead."
 drafted_with_ai: true
@@ -133,7 +133,7 @@ KV cache in pages -> GPU memory | weights plus cache share it
 vLLM server -> Metrics | queue length, cache usage, time to first token
 ```
 
-This lesson follows an insurance company in Chennai that must keep claim documents on its own servers.
+This lesson follows an insurance company that must keep claim documents on its own servers.
 
 ## How it works
 
@@ -148,7 +148,7 @@ Start from the task and your own evals, not a leaderboard. Then check four thing
 
 As of November 2026, common starting points include Qwen3.5 (sizes from 0.8B to 397B, released February and March 2026), Qwen3.6 (April 2026) and Qwen3.8-27B (August 2026), Gemma 4 (from E2B to 31B), and OpenAI's gpt-oss-20b and gpt-oss-120b. New models appear every month, so treat this as a shortlist to test, not a ranking.
 
-### Choosing a model for Indian languages
+### Choosing a model for languages other than English
 
 Three checks tell you more than any benchmark.
 
@@ -166,12 +166,12 @@ for name in ["Qwen/Qwen3.5-9B", "google/gemma-4-E4B-it"]:   # add every candidat
 ```
 
 2. **A golden set reviewed by native speakers.** Include native script, romanised text (Manglish, Hinglish) and code-mixed messages, because real users mix them. Machine-translated test sets make weak models look better than they are.
-3. **Quantized quality, per language.** Quantization often costs more quality in lower-resource languages than in English. Run the Indian-language evals on the quantized checkpoint you will actually serve.
+3. **Quantized quality, per language.** Quantization often costs more quality in lower-resource languages than in English. Run the evals for each language on the quantized checkpoint you will actually serve.
 
 Candidates to include in the test:
 
 - **General multilingual models.** Qwen3.5 says it supports 201 languages and dialects; Gemma 4 is also widely used for multilingual work.
-- **Models built for India.** Sarvam AI launched Sarvam-30B and Sarvam-105B in February 2026, both mixture-of-experts models trained with Indian languages in mind, under Apache 2.0 according to Sarvam. BharatGen's Param2-17B-A2.4B-Thinking is also listed in vLLM's supported models.
+- **Regional models.** For India, Sarvam AI launched Sarvam-30B and Sarvam-105B in February 2026, both mixture-of-experts models trained with Indian languages in mind, under Apache 2.0 according to Sarvam. BharatGen's Param2-17B-A2.4B-Thinking is also listed in vLLM's supported models.
 - **A translation step.** AI4Bharat's IndicTrans2 (MIT licence) translates between English and 22 scheduled Indian languages. A pipeline that translates, runs a strong English model, and translates back is sometimes better, sometimes worse. Test it like any other option.
 
 Gotcha: check that your vLLM version supports the exact checkpoint. When Sarvam's models launched, their model card pointed to a pending vLLM pull request; the v0.34.0 supported-models list now includes Sarvam's architectures.
@@ -187,7 +187,7 @@ Memory decides what fits. **Memory bandwidth**, how fast the GPU reads its memor
 | 80 GB | NVIDIA A100 80 GB, H100 | 27B to 32B, little cache | About 70B, modest cache |
 | 141 GB | NVIDIA H200 | About 60B | MoE models of about 100B total |
 
-In India you can rent these from local GPU clouds such as E2E Networks, which lists H100 capacity in Delhi NCR and Chennai, and Yotta. Eligible startups, researchers and institutions can apply for subsidised hours on the government's IndiaAI Compute Portal. Prices change often, so check the providers' pages on the day you plan.
+You can rent these from large clouds or regional GPU clouds, such as E2E Networks and Yotta in India. Some governments subsidise GPU hours for eligible startups, researchers and institutions, as India does through its IndiaAI Compute Portal. Prices change often, so check the providers' pages on the day you plan.
 
 ### Sizing memory
 
@@ -257,13 +257,13 @@ from pydantic import BaseModel
 
 class Claim(BaseModel):
     policy_number: str
-    amount_inr: int
+    amount_usd: int
     reason: str
 
 client = OpenAI(base_url="http://localhost:8000/v1", api_key=os.environ["VLLM_API_KEY"])
 r = client.chat.completions.create(
     model="chat-local",
-    messages=[{"role": "user", "content": "Extract: Policy HX-22981, claim of Rs 18,400 for a cracked windscreen."}],
+    messages=[{"role": "user", "content": "Extract: Policy HX-22981, claim of $210 for a cracked windscreen."}],
     response_format={"type": "json_schema", "json_schema": {"name": "claim", "schema": Claim.model_json_schema()}},
 )
 print(Claim.model_validate_json(r.choices[0].message.content))
@@ -315,7 +315,7 @@ vLLM exposes Prometheus metrics on `/metrics`. Alert and scale on `vllm:num_requ
 
 ## A worked example
 
-A Chennai insurance company must keep claim documents on its own servers. It wants 20 fields extracted from claim forms and short grounded answers for its claims staff, about 30,000 requests a day. All numbers below are illustrative, to show the method.
+An insurance company must keep claim documents on its own servers. It wants 20 fields extracted from claim forms and short grounded answers for its claims staff, about 30,000 requests a day. All numbers below are illustrative, to show the method.
 
 **Model.** Evals on 300 real forms, including Tamil ones, compare three open-weight models against a frontier API. The best is a 27B dense model: 95% field accuracy against the API's 97%. The company accepts the gap to keep data on its premises.
 
@@ -375,13 +375,13 @@ steps:
     do: { fit: { highlight: [1, 2] }, mem: { highlight: [] } }
 ```
 
-**Cost.** Suppose each GPU costs ₹100 an hour, an illustrative figure rather than a quote. Two GPUs for a 730-hour month cost ₹1,46,000, or about ₹162 per 1,000 requests at 9,00,000 requests a month. Suppose the API charges ₹100 per million input tokens and ₹400 per million output tokens, also illustrative. Each request of 3,000 input and 300 output tokens costs ₹0.42, or ₹420 per 1,000. Break-even is ₹1,46,000 ÷ ₹0.42, about 3,48,000 requests a month or 11,600 a day. At 3,000 requests a day, self-hosting would cost about ₹1,620 per 1,000. Neither figure includes GST or the engineer's time to run it.
+**Cost.** Suppose each GPU costs $1 an hour, an illustrative figure rather than a quote. Two GPUs for a 730-hour month cost $1,460, or about $1.62 per 1,000 requests at 900,000 requests a month. Suppose the API charges $1 per million input tokens and $4 per million output tokens, also illustrative. Each request of 3,000 input and 300 output tokens costs $0.0042, or $4.20 per 1,000. Break-even is $1,460 ÷ $0.0042, about 348,000 requests a month or 11,600 a day. At 3,000 requests a day, self-hosting would cost about $16.20 per 1,000. Neither figure includes sales tax or VAT or the engineer's time to run it.
 
 | Option | Field accuracy | Weight memory | Cost per 1,000 requests | Notes |
 | --- | --- | --- | --- | --- |
-| Frontier API | 97% | Not applicable | ₹420 | Data would leave the premises |
+| Frontier API | 97% | Not applicable | $4.20 | Data would leave the premises |
 | 27B model, 16-bit | 95% | About 54 GB | Not tested | Needs an 80 GB GPU or two GPUs |
-| 27B model, 4-bit AWQ | 94.5% | About 15 GB | ₹162 on two GPUs | Chosen: 30 concurrent under 2 s at p95 |
+| 27B model, 4-bit AWQ | 94.5% | About 15 GB | $1.62 on two GPUs | Chosen: 30 concurrent under 2 s at p95 |
 
 vLLM runs in pinned containers on the company's Kubernetes cluster, behind the same gateway as before, so the application changes only one model alias. Upgrades happen quarterly, after the eval suite passes.
 
@@ -391,7 +391,7 @@ vLLM runs in pinned containers on the company's Kubernetes cluster, behind the s
 - **Forgetting the KV cache in sizing.** The weights fit, then the server slows or stalls under load. Size for tokens in flight.
 - **Setting `--max-model-len` to the model's maximum.** A 262,144-token limit can fail at start-up on one GPU. Set it to what your traffic needs.
 - **Carrying `--gpu-memory-utilization 0.9` forward by habit.** On v0.34.0 it withholds memory from the cache. Set it only when sharing a GPU.
-- **Quantizing without measuring,** especially in Indian languages, which can lose more quality than English.
+- **Quantizing without measuring,** especially in lower-resource languages, which can lose more quality than English.
 - **Ignoring licences.** Read the licence file for the exact weights.
 - **Unpinned image, engine or model revision,** so a restart quietly changes outputs.
 - **Exposing vLLM directly** with only `--api-key`; some routes stay open.
@@ -416,7 +416,7 @@ Follow the vLLM quickstart on any GPU you can reach, and read the PagedAttention
 
 1. Serve a small instruct model, such as Qwen3.5-2B, and call it with the OpenAI client.
 2. Work out the weight memory of a 9B, 27B and 70B model at 16-bit and 4-bit, and pick a GPU for each from the table.
-3. Measure tokens per word for two models on 200 sentences in an Indian language you know.
+3. Measure tokens per word for two models on 200 sentences in a language other than English that you know.
 4. Run your golden set against the self-hosted model and an API model, and compare accuracy, latency and cost per 1,000 requests.
 5. Run the load test at four concurrency levels and write down the highest that keeps p95 first-token time under 2 seconds.
 

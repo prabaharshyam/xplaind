@@ -36,7 +36,7 @@ flashcards:
     a: "When the budget is used up, the same check keeps failing, a decision needs a person, or an action needs a secret or a risky permission."
 exercise:
   title: "Plan an overnight run"
-  setup: "A Kochi agency wants an agent to build a small booking site for a homestay overnight: rooms, dates, a booking form, an admin page and email confirmations. Last time they gave a single long prompt to one session. By morning the agent had stopped after two hours, said the site was complete, and the booking form did not save anything."
+  setup: "An agency wants an agent to build a small booking site for a homestay overnight: rooms, dates, a booking form, an admin page and email confirmations. Last time they gave a single long prompt to one session. By morning the agent had stopped after two hours, said the site was complete, and the booking form did not save anything."
   questions:
     - q: "What should exist before the first coding session starts?"
       a: "A spec and a JSON feature list with every feature marked failing, a start script, a progress file and a first git commit."
@@ -47,9 +47,9 @@ exercise:
     - q: "What should make the run stop and wait for the team?"
       a: "The run or feature budget running out, the same feature failing its check several times, or needing a real email key or payment account."
 code_task:
-  task: "Finish run(features, build_and_check, state, budget_inr=3000, max_failures=3). Skip features already in state[\"done\"]. Before each try, return \"budget\" if state[\"spent_inr\"] has reached budget_inr. Otherwise call build_and_check(f, cap_inr) with cap_inr set to the budget left, so one session cannot overshoot. It returns (passed, cost): add the cost, mark passes as done, count failures in state[\"failures\"] and return \"needs_human\" at max_failures. Return \"done\" when all pass."
+  task: "Finish run(features, build_and_check, state, budget_usd=35, max_failures=3). Skip features already in state[\"done\"]. Before each try, return \"budget\" if state[\"spent_usd\"] has reached budget_usd. Otherwise call build_and_check(f, cap_usd) with cap_usd set to the budget left, so one session cannot overshoot. It returns (passed, cost): add the cost, mark passes as done, count failures in state[\"failures\"] and return \"needs_human\" at max_failures. Return \"done\" when all pass."
   starter: |
-    def run(features, build_and_check, state, budget_inr=3000, max_failures=3):
+    def run(features, build_and_check, state, budget_usd=35, max_failures=3):
         for f in features:
             # fill in: skip finished features, then keep trying this one until it
             # passes, the budget is used up, or it has failed max_failures times.
@@ -58,46 +58,46 @@ code_task:
         return "done"
 
     # State saved from an earlier run that crashed after "login" passed
-    state = {"done": ["login"], "failures": {}, "spent_inr": 120.0}
+    state = {"done": ["login"], "failures": {}, "spent_usd": 1.5}
     tries = {"search": [False, True], "cart": [True]}
 
-    def fake_build(f, cap_inr):
-        # fake agent session: passes or fails as scripted, costs ₹80 a try,
-        # and is stopped at cap_inr if that is lower
-        return tries[f["id"]].pop(0), min(80.0, cap_inr)
+    def fake_build(f, cap_usd):
+        # fake agent session: passes or fails as scripted, costs $1 a try,
+        # and is stopped at cap_usd if that is lower
+        return tries[f["id"]].pop(0), min(1.0, cap_usd)
 
     features = [{"id": "login"}, {"id": "search"}, {"id": "cart"}]
     print(run(features, fake_build, state))
     print(state)
   check: |
     assert "run" in globals(), "Keep the function called run."
-    st = {"done": ["login"], "failures": {}, "spent_inr": 0.0}
+    st = {"done": ["login"], "failures": {}, "spent_usd": 0.0}
     built = []
-    def ok(f, cap_inr):
+    def ok(f, cap_usd):
         built.append(f["id"])
-        return True, 10.0
+        return True, 0.1
     assert run([{"id": "login"}, {"id": "search"}], ok, st) == "done" and built == ["search"], "Skip features already in state['done']. After the restart only search should be built."
-    assert st["spent_inr"] == 10.0 and "search" in st["done"], "Add each try's cost to state['spent_inr'] and append a passed feature's id to state['done']."
-    st2 = {"done": [], "failures": {}, "spent_inr": 0.0}
-    assert run([{"id": "pay"}], lambda f, cap_inr: (False, 5.0), st2) == "needs_human" and st2["failures"].get("pay") == 3, "Retry a failing feature, counting failures in state['failures'][id]. Return 'needs_human' when the count reaches max_failures (3)."
-    st3 = {"done": [], "failures": {}, "spent_inr": 0.0}
+    assert st["spent_usd"] == 0.1 and "search" in st["done"], "Add each try's cost to state['spent_usd'] and append a passed feature's id to state['done']."
+    st2 = {"done": [], "failures": {}, "spent_usd": 0.0}
+    assert run([{"id": "pay"}], lambda f, cap_usd: (False, 0.05), st2) == "needs_human" and st2["failures"].get("pay") == 3, "Retry a failing feature, counting failures in state['failures'][id]. Return 'needs_human' when the count reaches max_failures (3)."
+    st3 = {"done": [], "failures": {}, "spent_usd": 0.0}
     caps = []
-    def costly(f, cap_inr):
-        caps.append(cap_inr)
-        return False, min(400.0, cap_inr)
-    assert run([{"id": "pay"}], costly, st3, budget_inr=1000, max_failures=10) == "budget", "Before each try, stop with 'budget' if state['spent_inr'] >= budget_inr."
-    assert caps == [1000.0, 600.0, 200.0] and st3["spent_inr"] == 1000.0, "Pass the budget left (budget_inr - state['spent_inr']) as cap_inr, so the run ends at exactly the budget, not above it."
+    def costly(f, cap_usd):
+        caps.append(cap_usd)
+        return False, min(4.0, cap_usd)
+    assert run([{"id": "pay"}], costly, st3, budget_usd=10, max_failures=10) == "budget", "Before each try, stop with 'budget' if state['spent_usd'] >= budget_usd."
+    assert caps == [10.0, 6.0, 2.0] and st3["spent_usd"] == 10.0, "Pass the budget left (budget_usd - state['spent_usd']) as cap_usd, so the run ends at exactly the budget, not above it."
   solution: |
-    def run(features, build_and_check, state, budget_inr=3000, max_failures=3):
+    def run(features, build_and_check, state, budget_usd=35, max_failures=3):
         for f in features:
             if f["id"] in state["done"]:
                 continue                     # finished before the restart
             while True:
-                left = budget_inr - state["spent_inr"]
+                left = budget_usd - state["spent_usd"]
                 if left <= 0:
                     return "budget"
                 passed, cost = build_and_check(f, left)   # the session stops at the cap
-                state["spent_inr"] += cost
+                state["spent_usd"] += cost
                 if passed:
                     state["done"].append(f["id"])
                     break
@@ -108,13 +108,13 @@ code_task:
         return "done"
 
     # State saved from an earlier run that crashed after "login" passed
-    state = {"done": ["login"], "failures": {}, "spent_inr": 120.0}
+    state = {"done": ["login"], "failures": {}, "spent_usd": 1.5}
     tries = {"search": [False, True], "cart": [True]}
 
-    def fake_build(f, cap_inr):
-        # fake agent session: passes or fails as scripted, costs ₹80 a try,
-        # and is stopped at cap_inr if that is lower
-        return tries[f["id"]].pop(0), min(80.0, cap_inr)
+    def fake_build(f, cap_usd):
+        # fake agent session: passes or fails as scripted, costs $1 a try,
+        # and is stopped at cap_usd if that is lower
+        return tries[f["id"]].pop(0), min(1.0, cap_usd)
 
     features = [{"id": "login"}, {"id": "search"}, {"id": "cart"}]
     print(run(features, fake_build, state))
@@ -172,7 +172,7 @@ Later sessions may only change `passes`. The coding prompt says plainly that rem
   "id": "split-bill-03",
   "category": "functional",
   "description": "A user can split a bill equally among flatmates",
-  "steps": ["Open a group", "Add a bill of ₹1,200", "Choose split equally", "Each of 3 members owes ₹400"],
+  "steps": ["Open a group", "Add a bill of $15", "Choose split equally", "Each of 3 members owes $5"],
   "passes": false
 }
 ```
@@ -205,7 +205,7 @@ Test the evaluator before you trust it. A practical loop, from the post plus sta
 1. **Write criteria with hard thresholds, not one overall score.** The post graded full apps on product depth, functionality, visual design and code quality, each with its own bar. For example, a criterion could read: "Functionality: every step in the feature's `steps` list works in the running app. Score 1 to 5. Below 4 fails the round."
 2. **Calibrate with examples.** For design work, the author gave the evaluator few-shot examples with detailed score breakdowns, which brought its judgement closer to his and reduced drift between rounds.
 3. **Read its logs and find disagreements.** The author read the evaluator's logs, found cases where its verdict differed from his own, and changed the prompt. This took several rounds. If it "found a bug, then approved anyway", add a rule: any bug in a required step means a fail.
-4. **Test it on work you know is broken.** Break a few features on purpose: a form that does not save, a total wrong by one rupee, a button dead at mobile width. As a starting rule (a choice, not a published number), do not start an overnight run until the evaluator fails every planted bug and passes the correct features. Re-run this set whenever its prompt or model changes.
+4. **Test it on work you know is broken.** Break a few features on purpose: a form that does not save, a total wrong by one cent, a button dead at mobile width. As a starting rule (a choice, not a published number), do not start an overnight run until the evaluator fails every planted bug and passes the correct features. Re-run this set whenever its prompt or model changes.
 5. **Make it show evidence.** Ask for the steps it clicked and what it saw for each criterion. A verdict with no evidence is a guess.
 
 Know its blind spots. In the first post the browser tool could not see native alert pop-ups, so features using them came out buggier. Keep unit tests and the linter as a second check.
@@ -234,30 +234,30 @@ STATE = Path("run_state.json")
 def load_state():
     if STATE.exists():
         return json.loads(STATE.read_text())
-    return {"done": [], "failures": {}, "feature_spent": {}, "spent_inr": 0.0}
+    return {"done": [], "failures": {}, "feature_spent": {}, "spent_usd": 0.0}
 
 def save_state(state):
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2))
     tmp.replace(STATE)                   # atomic: a crash never leaves half a file
 
-def run(features, build_and_check, budget_inr=3000, feature_cap_inr=400, max_failures=3):
-    """build_and_check(feature, cap_inr) runs one fresh session, stops it
-    once it has spent cap_inr, and returns (passed, cost_inr)."""
+def run(features, build_and_check, budget_usd=35, feature_cap_usd=4.5, max_failures=3):
+    """build_and_check(feature, cap_usd) runs one fresh session, stops it
+    once it has spent cap_usd, and returns (passed, cost_usd)."""
     state = load_state()
     for f in features:
         fid = f["id"]
         if fid in state["done"]:
             continue                     # finished before the restart
         while True:
-            run_left = budget_inr - state["spent_inr"]
-            feature_left = feature_cap_inr - state["feature_spent"].get(fid, 0.0)
+            run_left = budget_usd - state["spent_usd"]
+            feature_left = feature_cap_usd - state["feature_spent"].get(fid, 0.0)
             if run_left <= 0:
                 return "stop: run budget used, ask a human"
             if feature_left <= 0:
                 return f"stop: {fid} used its whole cap, ask a human"
             passed, cost = build_and_check(f, min(run_left, feature_left))
-            state["spent_inr"] += cost
+            state["spent_usd"] += cost
             state["feature_spent"][fid] = state["feature_spent"].get(fid, 0.0) + cost
             if passed:
                 state["done"].append(fid)
@@ -271,7 +271,7 @@ def run(features, build_and_check, budget_inr=3000, feature_cap_inr=400, max_fai
     return "all features pass"
 ```
 
-Inside `build_and_check`, add up the token usage the API reports after each model call and end the session when it reaches `cap_inr`. A crash in the middle of a session loses that session's spend from the state file, so also keep the provider's own usage dashboard or spend limit as a backstop.
+Inside `build_and_check`, add up the token usage the API reports after each model call and end the session when it reaches `cap_usd`. A crash in the middle of a session loses that session's spend from the state file, so also keep the provider's own usage dashboard or spend limit as a backstop.
 
 Durable-execution tools do the same at a finer grain:
 
@@ -302,17 +302,17 @@ Stop when the run or feature budget is used, when the same check fails several t
 
 ## A worked example
 
-A hypothetical three-person startup in Pune wants an agent to build a small expense-splitting app for flatmates overnight: groups, bills in rupees, equal and custom splits, a balances page and a settle-up screen. Last month one long session said "done" after two hours; suppose the same feature checks later passed 12 of 38 features, for ₹600 of model usage.
+A hypothetical three-person startup wants an agent to build a small expense-splitting app for flatmates overnight: groups, bills in dollars, equal and custom splits, a balances page and a settle-up screen. Last month one long session said "done" after two hours; suppose the same feature checks later passed 12 of 38 features, for $7 of model usage.
 
 **Before the run.** A planner turns four sentences into a spec and 38 features in JSON, all failing. An initializer creates the project, a `start.sh`, a `progress.md` and the first commit. The team reads the feature list first, because a wrong list sends every session the wrong way.
 
-**Testing the evaluator.** They break five features on purpose, including a balance off by ₹1. Suppose the evaluator fails only four: it passed the ₹1 error as "looks right". They add a hard rule ("every amount must match exactly"), rerun, and now it fails all five and passes the correct features.
+**Testing the evaluator.** They break five features on purpose, including a balance off by 1 cent. Suppose the evaluator fails only four: it passed the 1-cent error as "looks right". They add a hard rule ("every amount must match exactly"), rerun, and now it fails all five and passes the correct features.
 
 ```beforeafter
 title: Tuning the evaluator before the run
 before: First try
 - fails four of five planted bugs
-- passes a ₹1 error as "looks right"
+- passes a 1-cent error as "looks right"
 after: Hard rule added
 - "every amount must match exactly"
 - fails all five, passes correct features
@@ -326,10 +326,10 @@ takeaway: Test the evaluator on planted bugs before trusting it overnight.
 - The evaluator drives the app with Playwright and checks the feature's steps. Unit tests and the linter must also pass.
 - A sub-agent reads long test logs and returns a short summary.
 - State is saved to `run_state.json` after every try.
-- Budget: ₹3,000 for the run and ₹400 per feature, passed into each session as a cap. Any feature failing three times stops the run.
+- Budget: $35 for the run and $4.50 per feature, passed into each session as a cap. Any feature failing three times stops the run.
 - A container with network access only to the package registry and the model API, and no real payment keys.
 
-**During the night.** Around hour three the laptop sleeps. On restart the script reads the state file, skips passing features and carries on. Later, "settle up by UPI" fails three times, because a real payment link needs a merchant account the agent cannot have. The run stops with a note in `progress.md`.
+**During the night.** Around hour three the laptop sleeps. On restart the script reads the state file, skips passing features and carries on. Later, "settle up by instant payment" fails three times, because a real payment link needs a merchant account the agent cannot have. The run stops with a note in `progress.md`.
 
 **In the morning.** The team reads the progress file and git log, not a transcript. They mock the payment link, note it in the spec, and restart from where the run stopped.
 
@@ -338,9 +338,9 @@ takeaway: Test the evaluator on planted bugs before trusting it overnight.
 | | One long session (last month) | Harness run |
 |---|---|---|
 | Features passing the evaluator | Suppose 12 of 38 | Suppose 35 of 38 |
-| Model spend | Suppose ₹600 | Suppose ₹2,750 |
-| Cost per passing feature | ₹50 | About ₹79 |
-| Times a person had to step in | 0, but it wrongly said "done" | 2 (UPI link, one unclear spec line) |
+| Model spend | Suppose $7 | Suppose $31 |
+| Cost per passing feature | About $0.58 | About $0.89 |
+| Times a person had to step in | 0, but it wrongly said "done" | 2 (payment link, one unclear spec line) |
 
 ```figure
 title: The expense-splitting app, built overnight
@@ -365,7 +365,7 @@ panels:
     lines:
       - "Planner: 38 features in JSON, all failing; first commit made"
       - "Hour 3: laptop sleeps; restart reads run_state.json, skips done"
-      - "Settle up by UPI fails 3 times: needs a merchant account, stop"
+      - "Settle up by instant payment fails 3 times: needs a merchant account, stop"
       - "Morning: mock the payment link, restart where it stopped"
   - id: result
     kind: bars
@@ -378,11 +378,11 @@ panels:
     kind: calc
     label: Cost per passing feature (illustrative)
     lines:
-      - "long session: ₹600 ÷ 12 passing = ₹50 each"
-      - "harness run: ₹2,750 ÷ 35 passing ≈ ₹79 each"
+      - "long session: $7 ÷ 12 passing ≈ $0.58 each"
+      - "harness run: $31 ÷ 35 passing ≈ $0.89 each"
       - "about three times as many working features"
 steps:
-  - caption: "Last month one long session said done, but later checks passed only 12 of 38 features, for ₹600."
+  - caption: "Last month one long session said done, but later checks passed only 12 of 38 features, for $7."
     do: { result: { reveal: 1 }, cost: { reveal: 1 } }
   - caption: "This time a planner writes 38 features, all failing. The evaluator catches only 4 of 5 planted bugs."
     do: { night: { reveal: 1 }, planted: { reveal: 1 } }
@@ -390,9 +390,9 @@ steps:
     do: { planted: { reveal: all, highlight: Hard rule added }, session: { active: Pick a feature } }
   - caption: Around hour three the laptop sleeps. On restart the state file shows which features already pass.
     do: { session: { active: Get bearings }, night: { reveal: 2 } }
-  - caption: "Settle up by UPI fails three times: a real payment link needs a merchant account. The run stops with a note."
+  - caption: "Settle up by instant payment fails three times: a real payment link needs a merchant account. The run stops with a note."
     do: { session: { active: Evaluate }, night: { reveal: 3 } }
-  - caption: "In the morning: 35 of 38 pass. Each costs more, about ₹79 against ₹50, but three times as many work."
+  - caption: "In the morning: 35 of 38 pass. Each costs more, about $0.89 against $0.58, but three times as many work."
     do: { session: { active: Commit }, night: { reveal: all }, result: { reveal: all, highlight: Harness run }, cost: { reveal: all } }
 ```
 

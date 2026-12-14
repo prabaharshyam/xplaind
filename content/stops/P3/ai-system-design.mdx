@@ -39,16 +39,16 @@ flashcards:
     a: "With zero failures in 20, the true failure rate could still be about 15% (the rule of three: 3 divided by 20). Grow the trap set before trusting it."
 exercise:
   title: "Design it with numbers"
-  setup: "The Madhya Pradesh health department in Bhopal wants an assistant for 5,000 field health workers to answer questions about vaccination schedules and scheme rules from 300 guideline PDFs in Hindi and English. Workers use basic Android phones on patchy mobile data. Guidelines change a few times a year. Documents and logs must stay in India. For the estimate, suppose 4 questions per worker a day over 8 busy hours, a peak factor of 2.5, 26 working days a month and ₹0.50 of model cost per question."
+  setup: "A state health department wants an assistant for 5,000 field health workers to answer questions about vaccination schedules and scheme rules from 300 guideline PDFs in Hindi and English. Workers use basic Android phones on patchy mobile data. Guidelines change a few times a year. Documents and logs must stay in the country. For the estimate, suppose 4 questions per worker a day over 8 busy hours, a peak factor of 2.5, 26 working days a month and $0.006 of model cost per question."
   questions:
     - q: "What are the peak load and the model cost per worker per month?"
-      a: "20,000 questions a day, so 20,000 ÷ 480 minutes × 2.5 = about 104 a minute at peak. 20,000 × 26 × ₹0.50 = ₹2.6 lakh a month, about ₹52 per worker."
+      a: "20,000 questions a day, so 20,000 ÷ 480 minutes × 2.5 = about 104 a minute at peak. 20,000 × 26 × $0.006 = $3,120 a month, about $0.62 per worker."
     - q: "How do patchy data and basic phones change the components?"
       a: "All search and model calls stay on the server. Answers are short and plain text with a citation, sent whole rather than streamed, and the phone retries with a request id so nothing is answered twice."
     - q: "Name two failure modes, each with a detection signal and a guard."
       a: "A superseded schedule: chunks carry effective dates, the filter drops old ones, and a dated-trap eval fails if it slips. A Hindi question missing English text: hybrid search, with recall tracked per language."
     - q: "What would the evaluation and human review look like?"
-      a: "About 200 real questions in both languages, including unanswerable ones and outdated-schedule traps. Dose and age answers must quote the guideline; uncertain ones go to the block medical officer, with that queue sized in hours."
+      a: "About 200 real questions in both languages, including unanswerable ones and outdated-schedule traps. Dose and age answers must quote the guideline; uncertain ones go to the supervising medical officer, with that queue sized in hours."
 code_task:
   task: "Write peak_load(users, questions_per_user, busy_hours=8, peak_factor=2.5, in_tokens=2700, out_tokens=350). Spread the day's questions over the busy minutes, multiply by peak_factor, and return a dict with qpm (questions a minute), input_tpm and output_tpm (tokens a minute). Then write over_limits(load, limits) that returns the keys whose load is above the limit."
   starter: |
@@ -94,7 +94,7 @@ ask:
   - "What failure modes should an AI system design cover?"
   - "How do I set a latency budget for a RAG system?"
 explain_in_interview:
-  answer: "I design from the user and the numbers. For an underwriting assistant at a Mumbai insurer, I set the goal first: lookup time from 6 minutes to 2. Then I trace one question through two pipelines: ingestion, where documents get versions and effective dates, and the request path, where search filters by department before the model sees anything. I estimate load and cost: 7,500 questions a day, about 39 a minute at peak, roughly ₹670 per user a month. That showed the bill would exceed the lower API tiers' monthly spend caps, not the rate limit. Each step has a latency allowance and a failure row with a detection signal."
+  answer: "I design from the user and the numbers. For an underwriting assistant at an insurer, I set the goal first: lookup time from 6 minutes to 2. Then I trace one question through two pipelines: ingestion, where documents get versions and effective dates, and the request path, where search filters by department before the model sees anything. I estimate load and cost: 7,500 questions a day, about 39 a minute at peak, roughly $7 per user a month. That showed the bill would exceed the lower API tiers' monthly spend caps, not the rate limit. Each step has a latency allowance and a failure row with a detection signal."
   follow_up: "How would you protect the system if the model provider goes down?"
   follow_up_answer: "Retry short errors with backoff, honouring the retry-after header. Then switch to a fallback model behind the same gateway, already tested on the eval set. If both fail, show a clear message and the path to a senior underwriter. Alert when the fallback carries traffic for more than a few minutes."
 drafted_with_ai: true
@@ -131,7 +131,7 @@ title: The ingestion pipeline, nightly
 New wordings and circulars -> Parser and OCR | tables kept as tables -> Chunker | 400 tokens with section path -> Embeddings and keyword index -> Index | version, effective date, department
 ```
 
-The lesson follows one design: an assistant for 300 underwriters at a general insurer in Mumbai, answering from 2,000 policy wordings, circulars and guidelines. All volumes, token counts and timings are this design's assumptions, not measurements from a real insurer.
+The lesson follows one design: an assistant for 300 underwriters at a general insurer, answering from 2,000 policy wordings, circulars and guidelines. All volumes, token counts and timings are this design's assumptions, not measurements from a real insurer.
 
 ## How it works
 
@@ -141,7 +141,7 @@ Write the goal as a metric with a baseline: "median time to answer a policy ques
 
 - **Who reads the answer, and what does a wrong one cost?** A trained underwriter, but a wrong exclusion can misprice a policy. So every answer cites a clause.
 - **Volume and peaks.** 300 users, about 25 questions each a working day, mostly within 8 busy hours.
-- **Data rules.** Documents, the index and logs stay in India. Whether model calls may be processed outside India is for the compliance team to decide, and it decides between calling a provider directly and a cloud provider's regional endpoint, if one in India offers the chosen model. Ask in week one.
+- **Data rules.** Documents, the index and logs stay in the country. Whether model calls may be processed outside the country is for the compliance team to decide, and it decides between calling a provider directly and a cloud provider's regional endpoint, if one in the country offers the chosen model. Ask in week one.
 - **Access.** Motor underwriters must not see health reinsurance treaties, a rule that shapes the search.
 
 ### The decisions every design must state
@@ -183,34 +183,34 @@ HAIKU = {"in": 0.10, "out": 0.50}                          # Claude Haiku 5.5, p
 def estimate(users=300, questions_per_user=25, work_days=22, busy_hours=8, peak_factor=2.5,
              cached_in=1_500, fresh_in=2_700, out=350,   # main model, tokens per question
              rewrite_in=300, rewrite_out=40,             # small model rewrites the query
-             usd_to_inr=94, fixed_inr_month=60_000):     # suppose: search, hosting, tracing
+             fixed_usd_month=700):                       # suppose: search, hosting, tracing
     daily = users * questions_per_user
     peak_per_min = daily / (busy_hours * 60) * peak_factor
     usd = ((fresh_in * SONNET["in"] + cached_in * SONNET["cache_read"] + out * SONNET["out"])
            + (rewrite_in * HAIKU["in"] + rewrite_out * HAIKU["out"])) / 1e6
-    month_inr = daily * work_days * usd * usd_to_inr + fixed_inr_month
+    month_usd = daily * work_days * usd + fixed_usd_month
     return {
         "peak questions a minute": round(peak_per_min),
         "peak uncached input tokens a minute": round(peak_per_min * fresh_in),
         "peak output tokens a minute": round(peak_per_min * out),
-        "model cost per question (rupees)": round(usd * usd_to_inr, 2),
+        "model cost per question (US dollars)": round(usd, 4),
         "model spend a month (US dollars)": round(daily * work_days * usd),
-        "total a month (rupees)": round(month_inr),
-        "per user a month (rupees)": round(month_inr / users),
+        "total a month (US dollars)": round(month_usd),
+        "per user a month (US dollars)": round(month_usd / users, 2),
     }
 
 print(estimate())
 # {'peak questions a minute': 39, 'peak uncached input tokens a minute': 105469,
-#  'peak output tokens a minute': 13672, 'model cost per question (rupees)': 0.86,
-#  'model spend a month (US dollars)': 1502, 'total a month (rupees)': 201141,
-#  'per user a month (rupees)': 670}
+#  'peak output tokens a minute': 13672, 'model cost per question (US dollars)': 0.0091,
+#  'model spend a month (US dollars)': 1502, 'total a month (US dollars)': 2202,
+#  'per user a month (US dollars)': 7.34}
 ```
 
-The ₹94 to the dollar and ₹60,000 of fixed costs are illustrative. Compare it with published limits. On the Claude API, as of November 2026, the lowest standard tier (Start) allows Sonnet 5.5 2,000,000 input tokens and 400,000 output tokens a minute. Cache reads do not count towards the input limit. So peak load uses about 5% of it: the rate limit is not the problem.
+The $700 of fixed costs is illustrative. Compare it with published limits. On the Claude API, as of November 2026, the lowest standard tier (Start) allows Sonnet 5.5 2,000,000 input tokens and 400,000 output tokens a minute. Cache reads do not count towards the input limit. So peak load uses about 5% of it: the rate limit is not the problem.
 
 The monthly bill is. Each tier also has a monthly spend cap: $500 for Start, $1,000 for Build and $200,000 for Scale. At about $1,500 a month, this design would stop partway through the month on either lower tier, with errors retries cannot fix. The design must name the tier or cloud contract and set a lower budget alert. Cloud platforms set their own quotas, and their regional and multi-region endpoints cost 10% more than global ones, per Anthropic's pricing page, so redo the sum for the route compliance picks.
 
-Fresh input is the biggest cost: $0.0054 (2,700 tokens at $2 per million) of the $0.0091 per question. Sending 4 passages instead of 6 saves about 18%, if recall holds on the eval set. Cache writes are left out: at this traffic the cached prefix rarely expires. Fixed costs are 30% of the total, so cost per user falls as usage grows.
+Fresh input is the biggest cost: $0.0054 (2,700 tokens at $2 per million) of the $0.0091 per question. Sending 4 passages instead of 6 saves about 18%, if recall holds on the eval set. Cache writes are left out: at this traffic the cached prefix rarely expires. Fixed costs are about 32% of the total, so cost per user falls as usage grows.
 
 ### A latency budget, step by step
 
@@ -256,7 +256,7 @@ panels:
       - "fresh in: 2,700 × $2 ÷ 1M = $0.0054"
       - "cached:   1,500 × $0.10 ÷ 1M = $0.00015"
       - "output:     350 × $10 ÷ 1M = $0.0035"
-      - "total ≈ $0.0091 ≈ ₹0.86 at ₹94 to the dollar"
+      - "total ≈ $0.0091 a question"
 steps:
   - caption: Login, the daily cap and input checks come first, with masking before anything is logged. Allowance 50 ms.
     do: { pipe: { active: 1, packet: "question + department" }, lat: { reveal: 1 } }
@@ -268,7 +268,7 @@ steps:
     do: { pipe: { active: 5, packet: "4,200 tokens in" }, lat: { reveal: all, highlight: "Main model, 1st token" }, cost: { reveal: 4 } }
   - caption: The allowances add up to 1.7 s, under the 2 s target with about 300 ms spare. The rewrite is the first to cut.
     do: { lat: { highlight: Query rewrite }, pipe: { packet: null } }
-  - caption: "Fresh input is the biggest cost: $0.0054 of $0.0091, about ₹0.86 a question. Fewer passages would cut it."
+  - caption: "Fresh input is the biggest cost: $0.0054 of the $0.0091 a question. Fewer passages would cut it."
     do: { cost: { reveal: all }, lat: { highlight: [] } }
 ```
 
@@ -297,7 +297,7 @@ Then size it. At 7,500 questions a day, if 4% are routed, that is 300 reviews. A
 
 Build the test set from real questions, by category, for example 60 single-document questions, 25 needing two documents, 15 superseded-circular traps, and 20 the documents do not cover, which must be refused. Measure retrieval (recall at 5: is the right clause in the top five?) and answers (correct and cited, scored by a model judge checked against underwriter labels).
 
-Know what a small set can show: 85% correct on 120 questions has a 95% margin of about 6 points either way. So a 2-point difference between two models is noise. And 20 refusals out of 20 still allows a true failure rate of about 15%. Grow the traps as real traffic arrives. Run fast checks on every prompt or model change in CI: 120 questions at about ₹0.86 each is about ₹100 a run, plus the judge.
+Know what a small set can show: 85% correct on 120 questions has a 95% margin of about 6 points either way. So a 2-point difference between two models is noise. And 20 refusals out of 20 still allows a true failure rate of about 15%. Grow the traps as real traffic arrives. Run fast checks on every prompt or model change in CI: 120 questions at about $0.0091 each is about $1.10 a run, plus the judge.
 
 ### Keep the document alive
 
@@ -311,11 +311,11 @@ Page one of the insurer's design document:
 | --- | --- |
 | Goal | Median lookup time from 6 minutes to under 2 for 300 underwriters |
 | Launch bar | At least 85% correct with citations on 120 questions; all 20 out-of-scope questions refused; recall at 5 of 85% or more |
-| Load and cost | 7,500 questions a day, 39 a minute at peak; ₹0.86 of model cost a question; about ₹2 lakh a month, ₹670 per user, prices checked 28 November 2026 |
+| Load and cost | 7,500 questions a day, 39 a minute at peak; $0.0091 of model cost a question; about $2,200 a month, about $7.30 per user, prices checked 28 November 2026 |
 | Latency | First text under 2 s at p95; full answer in about 8 s |
 | Components | Nightly ingestion with OCR and table extraction; hybrid search with department and date filters; reranker; mid-sized model with a tested fallback; citation check |
 | Human review | About 4% of questions to senior underwriters, about two reviewers' time; 30 answers a month sampled |
-| Open questions | May model calls leave India? Which API tier or cloud contract covers about $1,500 a month? |
+| Open questions | May model calls leave the country? Which API tier or cloud contract covers about $1,500 a month? |
 
 What the numbers changed before any code:
 
@@ -324,7 +324,7 @@ What the numbers changed before any code:
 3. **The vector store.** 256 MB of vectors fits the insurer's existing Postgres: one less vendor to review.
 4. **The compliance question.** Raised in week one, so the model route was settled before the gateway was built.
 
-Now test it with a change. Suppose 2,700 claims staff join next year. Ten times the users gives about 390 questions a minute and about 1.05 million uncached input tokens a minute at peak: still under the Start tier's input limit, but about $15,000 a month. Cost per user falls to about ₹490, because fixed costs are shared. The first thing to break is the review queue: 4% of 75,000 is 3,000 reviews a day, so the routed share must fall first.
+Now test it with a change. Suppose 2,700 claims staff join next year. Ten times the users gives about 390 questions a minute and about 1.05 million uncached input tokens a minute at peak: still under the Start tier's input limit, but about $15,000 a month. Cost per user falls to about $5.20, because fixed costs are shared. The first thing to break is the review queue: 4% of 75,000 is 3,000 reviews a day, so the routed share must fall first.
 
 ## Common mistakes
 

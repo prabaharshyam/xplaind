@@ -40,7 +40,7 @@ flashcards:
     a: "Loading takes seconds and memory. Doing it once in the app's start-up keeps each prediction fast and avoids running out of memory under load."
 exercise:
   title: "Choose and plan the serving"
-  setup: "A Surat diamond exporter has two models: (A) a demand forecast per product for the next month, used by planners each Monday; (B) a price check that flags unusual quotes while a salesperson types into the order system, which must respond within 200 milliseconds. A new version of (B) is ready, and a partner system sends weights in carats while the internal system uses cents."
+  setup: "A diamond exporter has two models: (A) a demand forecast per product for the next month, used by planners each Monday; (B) a price check that flags unusual quotes while a salesperson types into the order system, which must respond within 200 milliseconds. A new version of (B) is ready, and a partner system sends weights in carats while the internal system uses cents."
   questions:
     - q: "Which serving pattern fits each model?"
       a: "(A) batch, scored weekly and written to a table; (B) real-time, as an API with a latency budget."
@@ -90,7 +90,7 @@ ask:
   - "How do I deploy a new model version safely?"
   - "What is a feature store?"
 explain_in_interview:
-  answer: "Serving makes a model's predictions available where they are used. Batch inference scores many records on a schedule and writes them to a table; real-time inference is an API that scores one request in milliseconds. Either way, training and serving share one feature function, inputs are validated in two tiers (reject impossible values, flag unusual ones for review) and every score records the model version number. For example, a finance company in Kolkata scores all active loans nightly and checks new applications live. Choose batch whenever the business can wait, because real time needs latency budgets, timeouts and a fallback."
+  answer: "Serving makes a model's predictions available where they are used. Batch inference scores many records on a schedule and writes them to a table; real-time inference is an API that scores one request in milliseconds. Either way, training and serving share one feature function, inputs are validated in two tiers (reject impossible values, flag unusual ones for review) and every score records the model version number. For example, a finance company scores all active loans nightly and checks new applications live. Choose batch whenever the business can wait, because real time needs latency budgets, timeouts and a fallback."
   follow_up: "How would you roll out a new model version safely?"
   follow_up_answer: "Shadow it first, scored after each reply so it cannot affect decisions. Then give a hash-based canary share real decisions, with the sample size worked out in advance, since defaults arrive slowly. Roll out fully if approval and error rates hold, keeping the old version one alias move away."
 drafted_with_ai: true
@@ -129,7 +129,7 @@ Live model scores -[after the reply]-> Other model scores in shadow | logged onl
 Reply with score, version, route -> Auto decision or manual review
 ```
 
-This lesson follows a non-banking finance company (NBFC) in Kolkata that serves one loan default model both ways. The company and its figures are illustrative.
+This lesson follows a consumer finance company (the lender) that serves one loan default model both ways. The company and its figures are illustrative.
 
 ## How it works
 
@@ -151,21 +151,21 @@ A prediction is the model plus the code that turns raw inputs into features. **T
 | Failure impact | A late list | A blocked customer, so a fallback is needed |
 | Typical examples | Collections lists, forecasts | Fraud checks, pricing, credit decisions |
 
-A real-time service needs a **fallback**: a decision the caller makes when the service times out or errors. For the NBFC, the application system waits at most 300 milliseconds and otherwise sends the application to manual review.
+A real-time service needs a **fallback**: a decision the caller makes when the service times out or errors. For the lender, the application system waits at most 300 milliseconds and otherwise sends the application to manual review.
 
 ### Validate in two tiers
 
-1. **Impossible values**: a negative income, a bureau score of 960 (CIBIL scores run from 300 to 900), a missing field. Reject them with a clear error. In FastAPI, a Pydantic schema returns a 422 before the model sees the request.
-2. **Unusual values**: possible, but outside what the model saw in training, such as a monthly income of ₹45 lakh when training stopped at ₹2 lakh. Rejecting them turns away a genuine business owner. Score, flag and route them to manual review: the score there is a guess.
+1. **Impossible values**: a negative income, a bureau score of 960 (this bureau's scores run from 300 to 900), a missing field. Reject them with a clear error. In FastAPI, a Pydantic schema returns a 422 before the model sees the request.
+2. **Unusual values**: possible, but outside what the model saw in training, such as a monthly income of $51,000 when training stopped at $2,300. Rejecting them turns away a genuine business owner. Score, flag and route them to manual review: the score there is a guess.
 
-Unit errors usually land in tier 2. If a partner channel sends income in lakhs, ₹85,000 arrives as 0.85: possible as a number, but far below the training minimum of ₹8,000, so it is flagged. Watch the share of flagged requests per channel; a jump points at one partner.
+Unit errors usually land in tier 2. If a partner channel sends income in thousands, $970 arrives as 0.97: possible as a number, but far below the training minimum of $90, so it is flagged. Watch the share of flagged requests per channel; a jump points at one partner.
 
 One gotcha: a first-time borrower has no bureau score (the report says NH, no history). Do not send 0 or the average; give that case its own route.
 
 ```compare
 title: The two tiers of validation
 columns: | Impossible values | Unusual values
-Example | a negative income, a bureau score of 960 | a monthly income of ₹45 lakh when training stopped at ₹2 lakh
+Example | a negative income, a bureau score of 960 | a monthly income of $51,000 when training stopped at $2,300
 What to do | reject with a clear error | score, flag and route to manual review
 In the code | a Pydantic schema returns a 422 | checked against the training range
 takeaway: Reject only impossible values; score and flag unusual ones so a genuine applicant is not turned away.
@@ -189,13 +189,13 @@ This runs on FastAPI 0.165, Pydantic 2.14 and MLflow 3.18. The real form has 42 
 # features.py
 import pandas as pd
 
-RAW = ["monthly_income_inr", "loan_amount_inr", "tenure_months", "existing_emi_inr", "bureau_score"]
-FEATURES = RAW + ["emi_to_income", "loan_to_annual_income"]
+RAW = ["monthly_income_usd", "loan_amount_usd", "tenure_months", "existing_instalment_usd", "bureau_score"]
+FEATURES = RAW + ["instalment_to_income", "loan_to_annual_income"]
 
 def make_features(df: pd.DataFrame) -> pd.DataFrame:
     out = df[RAW].astype(float)            # floats, to match the model's logged signature
-    out["emi_to_income"] = out["existing_emi_inr"] / out["monthly_income_inr"]
-    out["loan_to_annual_income"] = out["loan_amount_inr"] / (12 * out["monthly_income_inr"])
+    out["instalment_to_income"] = out["existing_instalment_usd"] / out["monthly_income_usd"]
+    out["loan_to_annual_income"] = out["loan_amount_usd"] / (12 * out["monthly_income_usd"])
     return out
 ```
 
@@ -211,8 +211,8 @@ from features import make_features, FEATURES
 
 NAME = "loan-default"
 CANARY_PERCENT = int(os.environ.get("CANARY_PERCENT", "0"))    # 0 means shadow only
-TRAIN_RANGE = {"monthly_income_inr": (8_000, 200_000),           # seen in training
-               "loan_amount_inr": (25_000, 3_000_000)}
+TRAIN_RANGE = {"monthly_income_usd": (90, 2_300),               # seen in training
+               "loan_amount_usd": (280, 34_000)}
 MODELS = {}
 log = logging.getLogger("uvicorn.error")
 
@@ -227,10 +227,10 @@ app = FastAPI(lifespan=lifespan)
 
 class Application(BaseModel):            # tier 1: impossible values get a 422
     applicant_id: str
-    monthly_income_inr: float = Field(gt=0)
-    loan_amount_inr: float = Field(gt=0)
+    monthly_income_usd: float = Field(gt=0)
+    loan_amount_usd: float = Field(gt=0)
     tenure_months: int = Field(ge=3, le=360)
-    existing_emi_inr: float = Field(ge=0)
+    existing_instalment_usd: float = Field(ge=0)
     bureau_score: int = Field(ge=300, le=900)
 
 def bucket(applicant_id: str) -> int:
@@ -335,13 +335,13 @@ If you convert to ONNX, rerun the consistency test: converters usually compute i
 
 Tree models usually score in a few milliseconds on a CPU and rarely need a GPU. GPUs pay off for large neural networks, especially with batching.
 
-Size from a load test. For example, if one 2-vCPU container keeps p95 under 80 ms up to 150 requests a second and the peak is 400, you need three; run four, so one can fail. At the NBFC's volume, about 3,000 applications a day, well under one request a second on average, availability sets the count instead: two small instances in different zones.
+Size from a load test. For example, if one 2-vCPU container keeps p95 under 80 ms up to 150 requests a second and the peak is 400, you need three; run four, so one can fail. At the lender's volume, about 3,000 applications a day, well under one request a second on average, availability sets the count instead: two small instances in different zones.
 
 Autoscale on CPU or requests in flight, keep at least one warm instance, and mark a new instance ready only after its models load.
 
 ### Judging a canary when outcomes are slow
 
-Defaults show up months after a loan is made. During the canary, compare what you can see now: approval rate, manual review rate, score distribution, errors and latency; later, early signs such as a missed first EMI.
+Defaults show up months after a loan is made. During the canary, compare what you can see now: approval rate, manual review rate, score distribution, errors and latency; later, early signs such as a missed first instalment.
 
 Do the arithmetic before you start. With the usual 5% significance and 80% power, telling an approval rate of 60% from 57% needs about 4,200 applications in each group. Telling an early delinquency rate of 4.0% from 3.5% needs about 22,700 approved loans in each group, which is months of lending for most lenders. That is why the decision to promote leans on the back-test.
 
@@ -363,15 +363,15 @@ Full rollout starts monitoring. Watch input distributions against training, scor
 
 ## A worked example
 
-The NBFC's champion is version 6. Version 7 adds bank-statement features and ranked defaults better in a back-test on 2024 loans with known outcomes. The numbers below are illustrative.
+The lender's champion is version 6. Version 7 adds bank-statement features and ranked defaults better in a back-test on 2024 loans with known outcomes. The numbers below are illustrative.
 
-- **Batch**: every night at 1 am IST, version 6 scores all active loans, and the collections team opens a ranked list at 9 am. An alert fires if the count or the share in any risk band moves sharply.
+- **Batch**: every night at 1 am local time, version 6 scores all active loans, and the collections team opens a ranked list at 9 am. An alert fires if the count or the share in any risk band moves sharply.
 - **Real-time**: the service answers in under 80 ms at p95; the caller waits at most 300 ms, then routes to manual review.
 - **Shadow, two weeks**: version 7 scores every application after the reply. Two weeks cannot show defaults, so the team checks what it can: no errors, unchanged latency, stable scores, and sensible cases among the 2% where the versions disagree most, read by an underwriter.
 - **Canary**: at about 3,000 applications a day, 20% gives 600 a day to version 7, enough to compare approval rates within about a week. Approval and review rates stay within the agreed limits.
 - **Full rollout**: `champion` moves to version 7, the `challenger` alias is removed, version 6 gets the alias `previous`, and the service restarts.
 
-On day one of shadow, the flagged share for one partner channel jumped to 30% while the others stayed under 1%. The partner was sending income in lakhs. Tier 2 sent those applications to manual review; the partner's adapter now converts units, with a test.
+On day one of shadow, the flagged share for one partner channel jumped to 30% while the others stayed under 1%. The partner was sending income in thousands. Tier 2 sent those applications to manual review; the partner's adapter now converts units, with a test.
 
 | Stage for version 7 | Decides for | Scored in shadow | Moved on because |
 | --- | --- | --- | --- |
@@ -467,7 +467,7 @@ steps:
 Read BentoML's introduction and the serving section of Google's Rules of ML.
 
 1. Train a small pipeline on a loan dataset, register two versions in MLflow, and set the `champion` and `challenger` aliases.
-2. Write the batch job and the API above. Send a negative income (expect 422) and an income of 0.85 (expect a score with `manual_review`).
+2. Write the batch job and the API above. Send a negative income (expect 422) and an income of 0.97 (expect a score with `manual_review`).
 3. Replace the challenger with one that sleeps and raises an error. Confirm replies stay fast and successful and the failure is logged.
 4. Set `CANARY_PERCENT=10`, send 1,000 fake applicant ids, and confirm about 100 reach the challenger and each id always lands in the same group.
 

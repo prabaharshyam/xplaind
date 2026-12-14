@@ -21,14 +21,14 @@ flashcards:
     a: "Creating model inputs from raw data, such as 'orders in the last 30 days' from a transactions table, so the model sees what a domain expert would look at."
   - q: "Name three kinds of time-window feature."
     a: "Aggregates over windows (counts, sums, averages over 7, 30, 90 days), trends (last 30 days versus the 90-day average), and recency (days since the last event)."
-  - q: "Why do Indian calendar features matter, and where should festival dates live?"
-    a: "Demand and payments follow festivals such as Diwali and Onam, and salary days early in the month. Dates move each year and differ by region, so keep them in a reviewed data table, not in code."
+  - q: "Why do calendar features matter, and where should holiday dates live?"
+    a: "Demand and payments follow holidays and festivals such as Christmas, Eid or Diwali, and pay days. Dates move each year and differ by region, so keep them in a reviewed data table, not in code."
   - q: "What is target encoding, and its risk?"
     a: "Replacing a category with the average outcome for it. Computed on all rows, each row's own label leaks into its feature. Fit it on training data only, with cross-fitting."
   - q: "What is the cardinal rule of features?"
     a: "A feature may use only information available at the moment of prediction. Compute every aggregate as of the prediction time, from events strictly before it."
   - q: "What is training-serving skew, and how do you prevent it?"
-    a: "Features computed differently in training and production, such as UTC versus IST days. Prevent it with one shared feature function or a feature store used by both."
+    a: "Features computed differently in training and production, such as UTC versus local-time days. Prevent it with one shared feature function or a feature store used by both."
   - q: "How do you join a slowly changing table, such as ratings, to labels without leakage in pandas?"
     a: "Use pd.merge_asof with by='customer' and allow_exact_matches=False, so each label row gets the latest value strictly before its cutoff."
   - q: "Why validate on a later time period instead of a random split?"
@@ -39,16 +39,16 @@ flashcards:
     a: "Suspect leakage first. Remove the newest features and joins one at a time and see which one carries the jump."
 exercise:
   title: "Build features as of a date"
-  setup: "A grocery app in Kochi predicts, at 00:00 IST on 1 November 2026, whether each customer will order in the next 14 days. You have an orders table (customer, ordered_at, amount, delivered_late) and a support table (customer, ticket_at). Candidate features: (A) orders in October 2026, (B) days since the last order before 1 November, (C) number of support tickets between 1 and 14 November, (D) share of October orders delivered late, (E) total amount spent in November."
+  setup: "A grocery app predicts, at 00:00 local time on 1 November 2026, whether each customer will order in the next 14 days. You have an orders table (customer, ordered_at, amount, delivered_late) and a support table (customer, ticket_at). Candidate features: (A) orders in October 2026, (B) days since the last order before 1 November, (C) number of support tickets between 1 and 14 November, (D) share of October orders delivered late, (E) total amount spent in November."
   questions:
     - q: "Which features are safe to use?"
-      a: "(A), (B) and (D). They use only events before 00:00 IST on 1 November, provided October's data has fully landed by then."
+      a: "(A), (B) and (D). They use only events before 00:00 local time on 1 November, provided October's data has fully landed by then."
     - q: "Why are (C) and (E) leaks, and how would they show up in validation?"
       a: "They use events after the prediction time, which a live model never has. Customers who order in November also raise tickets and spend, so validation AUC jumps suspiciously high."
     - q: "Give one useful seasonal feature for this prediction, and say where its dates come from."
-      a: "Days until the next festival in a dated festival table (check in past data that it moves demand in Kochi), or a flag for the salary week at the start of the month."
+      a: "Days until the next festival in a dated festival table (check in past data that it moves demand in your market), or a flag for the salary week at the start of the month."
     - q: "How would you make sure production computes (D) exactly like training?"
-      a: "Call the same feature function in both, with the same as-of cutoff, the same IST day boundaries and the same definition of late, and add a test comparing both outputs on sample customers."
+      a: "Call the same feature function in both, with the same as-of cutoff, the same local-time day boundaries and the same definition of late, and add a test comparing both outputs on sample customers."
 code_task:
   task: "Finish features_as_of(orders, cutoff). Use only orders strictly before cutoff, so no future data leaks in. Return a DataFrame with one row per customer in CUSTOMERS and three columns: orders_30d and spend_30d (orders and total amount in the 30 days before cutoff, 0 if none), and days_since_last (days from the last earlier order to cutoff, NaN if there is none)."
   starter: |
@@ -105,7 +105,7 @@ ask:
   - "What is training-serving skew?"
   - "How do I encode categories with many values?"
 explain_in_interview:
-  answer: "Feature engineering turns raw records into inputs a model can learn from. A transactions table says little on its own, so you build features such as orders in the last 7, 30 and 90 days, days since the last order, ratios, calendar parts and encoded categories. For a Bengaluru food-delivery company predicting repeat orders, recency and multi-window counts usually carry most of the signal. The key rule is no leakage: every feature uses only data from before the prediction time, and you validate on a later period, never a random split. A leaky feature looks brilliant offline and fails in production."
+  answer: "Feature engineering turns raw records into inputs a model can learn from. A transactions table says little on its own, so you build features such as orders in the last 7, 30 and 90 days, days since the last order, ratios, calendar parts and encoded categories. For a food-delivery company predicting repeat orders, recency and multi-window counts usually carry most of the signal. The key rule is no leakage: every feature uses only data from before the prediction time, and you validate on a later period, never a random split. A leaky feature looks brilliant offline and fails in production."
   follow_up: "How do you keep features the same in training and in production?"
   follow_up_answer: "Write the feature code once and call it from both training and serving, or use a feature store such as Feast. Fit encoders inside the model pipeline, and test that both paths give the same values, watching for timezone and definition mismatches."
 drafted_with_ai: true
@@ -123,12 +123,12 @@ Every feature has a **prediction time**: the moment the model would be asked. Ev
 
 ```flow
 dir: LR
-title: Prediction time: 00:00 IST, 1 November
+title: Prediction time: 00:00 local time, 1 November
 Events before 1 Nov | orders, ratings, tickets -> Features as of 1 Nov | counts, trends, recency
 Features as of 1 Nov -[model]-> Label: ordered 1 to 14 Nov | never used in a feature
 ```
 
-This lesson follows a food-delivery company in Bengaluru predicting which customers will order again within 14 days.
+This lesson follows a food-delivery company predicting which customers will order again within 14 days.
 
 ## How it works
 
@@ -162,10 +162,10 @@ Customer 1's cutoff on 1 October gets the rating of 5 from 20 August. The rating
 | --- | --- | --- |
 | Orders | Orders and spend in the last 7, 30 and 90 days; days since the last order | Habit and recency are the strongest signals for "will they come back" |
 | Changes | 30-day average basket versus 90-day average; this month versus last | Catches customers drifting away gradually |
-| Ratios | EMI to income, returns per order, price versus category average | Puts amounts on a comparable scale across people |
+| Ratios | Debt payments to income, returns per order, price versus category average | Puts amounts on a comparable scale across people |
 | Service | Share of late deliveries in the last 30 days; last rating; recent tickets | Captures bad experiences that push people to competitors |
-| Calendar | Day of week, salary week, days to the next festival | Indian demand and payments follow festivals and pay cycles |
-| Categories | City tier, channel, PIN code | Groups behave differently; needs encoding (below) |
+| Calendar | Day of week, salary week, days to the next festival | Demand and payments follow holidays and pay cycles |
+| Categories | City tier, channel, postcode | Groups behave differently; needs encoding (below) |
 | Text and location | Keyword flags, text embeddings; distance to the nearest kitchen | Turns unstructured data into numbers |
 
 **Start from experts.** Ask the people who run the business: "what makes you think a customer is about to leave?" Delivery managers will suggest late deliveries; finance will suggest payday timing. Then measure each idea, because a sensible idea can still add nothing (the worked example shows one).
@@ -173,16 +173,16 @@ Customer 1's cutoff on 1 October gets the rating of 5 from 20 August. The rating
 ### Numeric transforms
 
 - **Missing values.** Decide what a gap means. "No orders in 30 days" is a real zero; "no orders ever" makes an average undefined. Fill real zeros with 0, and add a missing flag (`never_ordered = 1`) where the absence itself is informative. `HistGradientBoostingClassifier` in scikit-learn accepts missing values directly.
-- **Skewed amounts.** Spend in rupees is long-tailed: most customers spend a few thousand, a few spend lakhs. Use `log1p(amount)` for linear models and neural networks.
+- **Skewed amounts.** Spend is long-tailed: most customers spend tens of dollars, a few spend thousands. Use `log1p(amount)` for linear models and neural networks.
 - **Scaling.** Standardise for linear models, k-nearest neighbours and neural networks. Tree models split on order, so scaling changes nothing for them.
 - **Interactions.** Trees find interactions on their own. Linear models need them written out, for example `late_share × orders_30d`.
 
 ### Categories
 
 - **Few values** (city tier, channel): one-hot encoding, with rare values grouped as "other".
-- **Many values** (PIN code, restaurant ID): frequency encoding, target encoding, or the **hashing trick** (`FeatureHasher` maps each value to one of a fixed number of columns; collisions cost a little accuracy but memory stays fixed). For millions of IDs, deep models learn an **embedding** per ID.
+- **Many values** (postcode, restaurant ID): frequency encoding, target encoding, or the **hashing trick** (`FeatureHasher` maps each value to one of a fixed number of columns; collisions cost a little accuracy but memory stays fixed). For millions of IDs, deep models learn an **embedding** per ID.
 
-**Target encoding** replaces each category with its average label. It is powerful and easy to leak. If you compute the averages on all rows, each row's own label is inside its feature. The demo below gives PIN codes no real signal at all:
+**Target encoding** replaces each category with its average label. It is powerful and easy to leak. If you compute the averages on all rows, each row's own label is inside its feature. The demo below gives postcodes no real signal at all:
 
 ```python
 import numpy as np, pandas as pd
@@ -193,18 +193,18 @@ from sklearn.pipeline import make_pipeline
 from sklearn.metrics import roc_auc_score
 
 rng = np.random.default_rng(0)
-df = pd.DataFrame({"pin_code": rng.integers(0, 2000, 6000).astype(str),
-                   "y": rng.random(6000) < 0.3})          # pin code carries NO real signal
+df = pd.DataFrame({"postcode": rng.integers(0, 2000, 6000).astype(str),
+                   "y": rng.random(6000) < 0.3})          # postcode carries NO real signal
 
 # Wrong: encode with means from ALL rows, then split
-df["pin_mean"] = df.groupby("pin_code").y.transform("mean")
+df["postcode_mean"] = df.groupby("postcode").y.transform("mean")
 tr, te = train_test_split(df, test_size=0.3, random_state=0)
-m = LogisticRegression().fit(tr[["pin_mean"]], tr.y)
-print("encoded before split:", round(roc_auc_score(te.y, m.predict_proba(te[["pin_mean"]])[:, 1]), 2))
+m = LogisticRegression().fit(tr[["postcode_mean"]], tr.y)
+print("encoded before split:", round(roc_auc_score(te.y, m.predict_proba(te[["postcode_mean"]])[:, 1]), 2))
 
 # Right: the encoder lives inside the pipeline and is fitted on training rows only
-pipe = make_pipeline(TargetEncoder(), LogisticRegression()).fit(tr[["pin_code"]], tr.y)
-print("encoded after split :", round(roc_auc_score(te.y, pipe.predict_proba(te[["pin_code"]])[:, 1]), 2))
+pipe = make_pipeline(TargetEncoder(), LogisticRegression()).fit(tr[["postcode"]], tr.y)
+print("encoded after split :", round(roc_auc_score(te.y, pipe.predict_proba(te[["postcode"]])[:, 1]), 2))
 ```
 
 It prints 0.85 for the wrong way and about 0.5 for the right way (the exact value varies a little between runs): pure noise scored as a strong feature. scikit-learn's `TargetEncoder` also cross-fits inside `fit_transform`, so even the training rows never see their own label. The same rule applies to scalers, imputers and feature selection: fit them after the split, inside the pipeline. This demo uses a random split only because the data has no time order.
@@ -216,9 +216,9 @@ import pandas as pd
 
 # In production this is a reviewed data file, one row per festival, year and region
 festivals = pd.DataFrame([
-    ("onam", "2026-08-26", "kerala"),          # Thiruvonam day
-    ("dussehra", "2026-10-20", "all"),
-    ("diwali", "2026-11-08", "all"),
+    ("diwali", "2026-11-08", "in"),
+    ("thanksgiving", "2026-11-26", "us"),      # fourth Thursday of November
+    ("christmas", "2026-12-25", "all"),
 ], columns=["festival", "date", "region"]).assign(date=lambda d: pd.to_datetime(d.date))
 
 def calendar_features(dates, region):
@@ -228,14 +228,14 @@ def calendar_features(dates, region):
     return pd.DataFrame({"date": d, "dow": d.dt.day_of_week, "salary_week": (d.dt.day <= 7).astype(int),
                          "days_to_festival": gap.clip(upper=60)})
 
-print(calendar_features(["2026-08-20", "2026-10-15", "2026-11-03"], "kerala"))
+print(calendar_features(["2026-11-03", "2026-11-20", "2026-12-20"], "us"))
 ```
 
 Festival dates move every year, and some (such as Eid) depend on the moon sighting, so dates can differ by a day between official lists. Keep a region column and update the table each year from official holiday lists.
 
 ### Training-serving consistency
 
-**Training-serving skew** is when production computes a feature differently from training. Common causes: UTC days in serving and IST days in training, a different definition of "active customer", or a serving query that misses the last hour of data. The model does not crash; it just gets quietly worse.
+**Training-serving skew** is when production computes a feature differently from training. Common causes: UTC days in serving and local-time days in training, a different definition of "active customer", or a serving query that misses the last hour of data. The model does not crash; it just gets quietly worse.
 
 ```flow
 dir: LR
@@ -253,7 +253,7 @@ More features are not always better. Each one costs a pipeline to maintain and a
 
 ## A worked example
 
-The Bengaluru team's question: will a customer order in the 14 days after each monthly cutoff? The code below uses synthetic data, so you can run it, see the numbers and break it. Two effects are planted: half the customers start drifting away at some point (smaller baskets first, then fewer orders two months later), and two late deliveries in a month can make a customer switch apps.
+The team's question: will a customer order in the 14 days after each monthly cutoff? The code below uses synthetic data, so you can run it, see the numbers and break it. Two effects are planted: half the customers start drifting away at some point (smaller baskets first, then fewer orders two months later), and two late deliveries in a month can make a customer switch apps.
 
 ```python
 import numpy as np, pandas as pd
@@ -382,7 +382,7 @@ steps:
 - **Using events at or after the cutoff.** Filter with `ts < cutoff`, and join slowly changing tables with an as-of join, not "latest value today".
 - **Random splits on time-ordered data.** The same customer appears at many cutoffs, and the future leaks into training. Train on earlier months, test on later ones.
 - **Fitting encoders, scalers or imputers before the split.** Put them inside the pipeline so they are fitted on training rows only.
-- **Separate feature code for training and serving.** Two versions drift apart (UTC versus IST, "active" defined twice). Share one function or use a feature store.
+- **Separate feature code for training and serving.** Two versions drift apart (UTC versus local time, "active" defined twice). Share one function or use a feature store.
 - **Hard-coding festival dates.** They move every year and differ by region. Keep a dated table.
 - **Celebrating a jump instead of investigating it.** A big gain from one feature or one join is a leak until proven otherwise.
 - **Adding hundreds of features at once.** Add them in groups and measure each group, so you know which ones pay for their maintenance.

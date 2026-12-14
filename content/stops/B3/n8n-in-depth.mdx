@@ -35,12 +35,12 @@ flashcards:
     a: "The encryption key (N8N_ENCRYPTION_KEY) and the data volume. Without the key, every saved credential is unreadable. Also back up the database, patch quickly and keep execution pruning on."
 exercise:
   title: "Plan a reconciliation workflow"
-  setup: "A pharmacy chain in Nagpur wants a nightly n8n workflow that compares about 3,000 UPI sales a day from its POS API with settlement rows from its payment gateway's API. Settlements arrive one or two working days after a sale and carry the gateway's payment id. Suppose the gateway allows 5 requests per second and returns at most 100 rows per page. Mismatches go to a sheet, and the finance head gets a summary on Teams. The workflow may be rerun if something fails."
+  setup: "A pharmacy chain wants a nightly n8n workflow that compares about 3,000 card and instant-payment sales a day from its POS API with settlement rows from its payment gateway's API. Settlements arrive one or two working days after a sale and carry the gateway's payment id. Suppose the gateway allows 5 requests per second and returns at most 100 rows per page. Mismatches go to a sheet, and the finance head gets a summary on Teams. The workflow may be rerun if something fails."
   questions:
     - q: "How do you fetch 3,000 settlement rows without breaking the limit?"
       a: "Page through 100 rows at a time, about 30 requests, with a pause between pages, for example 2 or 3 requests a second. That stays well under 5 a second and still takes under 20 seconds."
     - q: "How should sales and settlements be matched?"
-      a: "Merge node, combining by matching fields on the gateway payment id, keeping unmatched items from both sides. Compare amounts in paise, and match a few days of sales because settlements come later."
+      a: "Merge node, combining by matching fields on the gateway payment id, keeping unmatched items from both sides. Compare amounts in cents, and match a few days of sales because settlements come later."
     - q: "How do you make sure a rerun does not add the same mismatch twice?"
       a: "Do every write in one sub-workflow that upserts on the payment id, for example Sheets 'Append or Update Row'. A rerun then updates the same rows instead of adding new ones."
     - q: "What should happen if the gateway API is down at night?"
@@ -50,7 +50,7 @@ ask:
   - "When should I use a sub-workflow?"
   - "Should I self-host n8n or use n8n cloud?"
 explain_in_interview:
-  answer: "Production n8n workflows go beyond a trigger and a few nodes. I keep each workflow to one job and put shared steps, such as safe writes, in sub-workflows. I page and pace API calls to respect rate limits. When I merge two sources I keep unmatched items, because in a reconciliation those are the findings. Every write is an upsert on a unique id, so reruns are safe, and an error workflow alerts the team with the execution link. For example, a skincare brand in Bengaluru matches Razorpay settlements to Shopify orders by payment id, in paise, with no AI in the money path. The trade-off is maintainability: I keep Code nodes small and use version control with a separate test setup."
+  answer: "Production n8n workflows go beyond a trigger and a few nodes. I keep each workflow to one job and put shared steps, such as safe writes, in sub-workflows. I page and pace API calls to respect rate limits. When I merge two sources I keep unmatched items, because in a reconciliation those are the findings. Every write is an upsert on a unique id, so reruns are safe, and an error workflow alerts the team with the execution link. For example, a skincare brand matches payment-gateway settlements to Shopify orders by payment id, in cents, with no AI in the money path. The trade-off is maintainability: I keep Code nodes small and use version control with a separate test setup."
   follow_up: "What does an error workflow do in n8n?"
   follow_up_answer: "It starts with an Error Trigger and runs when a workflow that names it in its settings fails during an automatic run, not a manual test. It typically posts the workflow name, failing node and execution link to the team chat."
 drafted_with_ai: true
@@ -73,12 +73,12 @@ n8n has a building block for each of these:
 | **AI nodes** | Reading messy text, such as emails, into fields that rules can check |
 | **Error workflows** | Alerting a person when an automatic run fails |
 
-This lesson follows a skincare brand in Bengaluru as it automates its daily payment reconciliation, the job of checking that every prepaid order was really paid out by the payment gateway.
+This lesson follows a skincare brand as it automates its daily payment reconciliation, the job of checking that every prepaid order was really paid out by the payment gateway.
 
 ```flow
 title: Daily payment reconciliation
-Schedule: 6 am IST -> Shopify: prepaid orders, last 10 days
-Schedule: 6 am IST -> Gateway: settled payments, last 3 days | paged and paced
+Schedule: 6 am local time -> Shopify: prepaid orders, last 10 days
+Schedule: 6 am local time -> Gateway: settled payments, last 3 days | paged and paced
 Shopify: prepaid orders, last 10 days -> Merge on payment id | keeps unmatched items from both sides
 Gateway: settled payments, last 3 days -> Merge on payment id
 Merge on payment id -> Code: flag each row -> Sub-workflow: upsert to sheet -> Slack: summary
@@ -129,27 +129,27 @@ The labels above are those in recent versions; check the dropdown in yours. For 
 
 ### Code nodes
 
-A **Code** node runs JavaScript or Python. In "Run Once for All Items" mode, the default, it reads every item with `$input.all()`, can read another node's items with `$('Node name').all()`, and must return a list of objects, each with a `json` key. This one adds an amount written the Indian way:
+A **Code** node runs JavaScript or Python. In "Run Once for All Items" mode, the default, it reads every item with `$input.all()`, can read another node's items with `$('Node name').all()`, and must return a list of objects, each with a `json` key. This one adds an amount written as a currency string:
 
 ```js
 // Mode: Run Once for All Items
 return $input.all().map((item) => ({
   json: {
     ...item.json,
-    amount_text: (item.json.amount / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' }),
+    amount_text: (item.json.amount / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' }),
   },
 }));
 ```
 
-For an amount of 12500000 paise, `amount_text` is "₹1,25,000.00". Prefer JavaScript unless you need Python: since n8n 2.0 the Code node runs native Python, which reads items as `_items` and has none of n8n's other built-in helpers. Keep Code nodes short and commented. If one grows past a screen, it is a small service hiding inside a node, and it is hard to test there.
+For an amount of 142000 cents, `amount_text` is "$1,420.00". Prefer JavaScript unless you need Python: since n8n 2.0 the Code node runs native Python, which reads items as `_items` and has none of n8n's other built-in helpers. Keep Code nodes short and commented. If one grows past a screen, it is a small service hiding inside a node, and it is hard to test there.
 
 ### Schedules and time zones
 
-A Schedule trigger fires in the workflow's time zone. A self-hosted instance defaults to America/New_York unless you set the `GENERIC_TIMEZONE` variable, so a "6 am" job can run in the Indian afternoon. Set the time zone to Asia/Kolkata in the workflow's settings, then check the run times in the executions list. Expressions like `$now` follow the same setting, so "yesterday" means yesterday in India.
+A Schedule trigger fires in the workflow's time zone. A self-hosted instance defaults to America/New_York unless you set the `GENERIC_TIMEZONE` variable, so a "6 am" job can run hours off for a team in London. Set the time zone, for example Europe/London, in the workflow's settings, then check the run times in the executions list. Expressions like `$now` follow the same setting, so "yesterday" means yesterday where your team works.
 
 ### When to use AI, and when not to
 
-Use an AI node only where rules cannot do the job: reading free text. A good example is a wholesale buyer's email that says "paid ₹48,300 against invoices 112 and 118, less TDS". An **Information Extractor** with structured output can turn that into invoice numbers and an amount, which an IF node then checks against your invoice list before a person confirms. The rule: if an IF, Switch or Code node can decide it, do not ask a model. A model writing "reasons" for money mismatches adds cost and can invent a cause that sounds right. Keep the AI Agent for tasks where the next tool call depends on what the last one returned, with the safeguards from the lesson "Automation with n8n".
+Use an AI node only where rules cannot do the job: reading free text. A good example is a wholesale buyer's email that says "paid $550 against invoices 112 and 118, less withholding tax". An **Information Extractor** with structured output can turn that into invoice numbers and an amount, which an IF node then checks against your invoice list before a person confirms. The rule: if an IF, Switch or Code node can decide it, do not ask a model. A model writing "reasons" for money mismatches adds cost and can invent a cause that sounds right. Keep the AI Agent for tasks where the next tool call depends on what the last one returned, with the safeguards from the lesson "Automation with n8n".
 
 ### Reliability
 
@@ -165,7 +165,7 @@ Set the error workflow in the main workflow's settings, and publish the error wo
 
 ### Testing with pinned data
 
-**Pin** the output of a node, such as the gateway call, and the editor reuses it instead of calling the API again. Production runs ignore pinned data. Keep a set of awkward pinned cases, such as a refund, an amount in odd paise and an order with no payment id, and rerun them after every change.
+**Pin** the output of a node, such as the gateway call, and the editor reuses it instead of calling the API again. Production runs ignore pinned data. Keep a set of awkward pinned cases, such as a refund, an amount in odd cents and an order with no payment id, and rerun them after every change.
 
 ### Maintainability
 
@@ -182,17 +182,17 @@ n8n is not open source. Its Sustainable Use License allows self-hosting for your
 
 ## A worked example
 
-A D2C skincare brand in Bengaluru sells about 1,500 orders a day on Shopify. For example, suppose about 60% are prepaid through Razorpay and the rest are cash on delivery. Each morning, Kavya in finance spends two hours checking that every prepaid order was paid out. Three facts about the gateway shape the design:
+A D2C skincare brand sells about 1,500 orders a day on Shopify. For example, suppose about 60% are prepaid through its payment gateway and the rest are cash on delivery. Each morning, Kavya in finance spends two hours checking that every prepaid order was paid out. Three facts about the gateway shape the design (illustrative; check your own gateway's documentation):
 
-- **Settlements come later.** Razorpay's standard domestic cycle is T+2 working days from capture, and it varies by merchant. Yesterday's orders are not settled yet, so matching yesterday to yesterday flags everything.
-- **Rows are keyed by payment id.** Each settlement row has an `entity_id` (a payment id starting `pay_`), `amount`, `fee`, `tax` and `credit`. Its `order_id` is Razorpay's own order id, not the Shopify order number. So the store must save the Razorpay payment id on each order at checkout; where it lives depends on your checkout app.
-- **Amounts are in paise, and fees come off.** `amount` is the gross payment in paise. `fee` already includes the GST that `tax` shows, and `credit` is `amount` minus `fee`. Comparing `credit` with the order total flags every order. Compare `amount` instead, and check the fee on its own.
+- **Settlements come later.** Suppose the gateway's standard cycle is T+2 working days from capture; it varies by gateway and merchant. Yesterday's orders are not settled yet, so matching yesterday to yesterday flags everything.
+- **Rows are keyed by payment id.** Each settlement row has an `entity_id` (a payment id starting `pay_`), `amount`, `fee`, `tax` and `credit`. Its `order_id` is the gateway's own order id, not the Shopify order number. So the store must save the gateway payment id on each order at checkout; where it lives depends on your checkout app.
+- **Amounts are in cents, and fees come off.** `amount` is the gross payment in cents. `fee` already includes the sales tax or VAT that `tax` shows, and `credit` is `amount` minus `fee`. Comparing `credit` with the order total flags every order. Compare `amount` instead, and check the fee on its own.
 
-Kavya's workflow, with its time zone set to Asia/Kolkata:
+Kavya's workflow, with its time zone set to the team's own:
 
 | # | Node | What it does |
 | --- | --- | --- |
-| 1 | Schedule trigger and Sheets | Runs at 6 am IST; a Sheets node on the top branch, so it runs first, reads the results sheet as "Read results" |
+| 1 | Schedule trigger and Sheets | Runs at 6 am local time; a Sheets node on the top branch, so it runs first, reads the results sheet as "Read results" |
 | 2 | Shopify, then Filter | Gets orders from the last 10 days with Return All, keeps prepaid ones |
 | 3 | HTTP Request | Gets settlement rows for the last 3 days, page by page, about one request a second |
 | 4 | Filter and Edit Fields | Keeps payment rows (refunds have their own type), renames fields so nothing clashes |
@@ -212,26 +212,26 @@ const out = [];
 for (const item of $input.all()) {
   const r = item.json;
   if (done.has(r.payment_id)) continue; // never downgrade an ok row
-  const orderPaise = Math.round(Number(r.order_total) * 100);
+  const orderCents = Math.round(Number(r.order_total) * 100);
   let flag = 'ok';
   if (!r.order_name) {
     flag = 'settled, no order found';
   } else if (!r.settlement_id) {
     const days = $now.diff(DateTime.fromISO(r.paid_at), 'days').days;
     flag = days > 5 ? 'settlement overdue' : 'waiting';
-  } else if (r.gateway_amount !== orderPaise) {
+  } else if (r.gateway_amount !== orderCents) {
     flag = 'amount differs';
   } else if (r.gateway_fee > Math.ceil(r.gateway_amount * 0.0236)) {
-    flag = 'fee above contract'; // 2% plus 18% GST; use your rate
+    flag = 'fee above contract'; // 2% plus 18% tax; use your rate
   }
-  const paise = r.gateway_amount ?? orderPaise;
-  const amount_text = (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+  const cents = r.gateway_amount ?? orderCents;
+  const amount_text = (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   out.push({ json: { ...r, flag, amount_text } });
 }
 return out;
 ```
 
-`Math.round` turns the order total, which Shopify sends as text such as "1499.50", into whole paise, so tiny decimal errors, such as 114.99999 for ₹1.15, cannot cause a false alarm. `Math.ceil` allows for fee rounding. The 2% rate is only an illustration; use the rate in your contract. For example, a ₹1,000 UPI payment at 2% has a fee of ₹20 plus ₹3.60 GST, so `fee` is 2360 paise and `credit` is 97640.
+`Math.round` turns the order total, which Shopify sends as text such as "17.05", into whole cents, so tiny decimal errors, such as 114.99999 for $1.15, cannot cause a false alarm. `Math.ceil` allows for fee rounding. The 2% rate is only an illustration; use the rate in your contract. For example, a $25 card payment at 2% has a fee of $0.50 plus $0.09 tax, so `fee` is 59 cents and `credit` is 2441.
 
 Each flag leads to one clear action, written by a template, not a model:
 
@@ -253,15 +253,15 @@ panels:
   - id: flow
     kind: pipeline
     wide: true
-    stages: ["Schedule, 6 am IST", Orders and settlements, Merge on payment id, "Code: flag each row", "Upsert, then Slack"]
+    stages: ["Schedule, 6 am local", Orders and settlements, Merge on payment id, "Code: flag each row", "Upsert, then Slack"]
   - id: rows
     kind: vector
-    label: "Merged rows, Keep Everything (₹: Shopify, gateway)"
+    label: "Merged rows, Keep Everything ($: Shopify, gateway)"
     rows:
-      - { label: "pay_A1, order #4101", cells: ["1,499.50", "1,499.50"] }
-      - { label: "pay_B2, order #4102, paid 2 days ago", cells: ["899.00", "—"] }
-      - { label: "pay_C3, order #4097", cells: ["2,450.00", "2,200.00"] }
-      - { label: "pay_D4, no order found", cells: ["—", "650.00"] }
+      - { label: "pay_A1, order #4101", cells: ["17.05", "17.05"] }
+      - { label: "pay_B2, order #4102, paid 2 days ago", cells: ["10.20", "—"] }
+      - { label: "pay_C3, order #4097", cells: ["27.80", "25.00"] }
+      - { label: "pay_D4, no order found", cells: ["—", "7.40"] }
   - id: code
     kind: code
     lang: js
@@ -273,7 +273,7 @@ panels:
         flag = 'settled, no order found';
       } else if (!r.settlement_id) {
         flag = days > 5 ? 'settlement overdue' : 'waiting';
-      } else if (r.gateway_amount !== orderPaise) {
+      } else if (r.gateway_amount !== orderCents) {
         flag = 'amount differs';
       } else if (r.gateway_fee > Math.ceil(r.gateway_amount * 0.0236)) {
         flag = 'fee above contract';
@@ -287,11 +287,11 @@ panels:
       - "amount differs: finance checks the order history"
       - "settled, no order found: the store team fixes the order record"
 steps:
-  - caption: "At 6 am IST it fetches 10 days of prepaid orders and 3 days of settlements, because payouts come about T+2."
+  - caption: "At 6 am local time it fetches 10 days of prepaid orders and 3 days of settlements, because payouts come about T+2."
     do: { flow: { active: Orders and settlements, packet: "10 days + 3 days" } }
   - caption: Merge on payment id with Keep Everything. Unmatched rows from both sides survive, because they are the findings.
     do: { flow: { active: Merge on payment id, packet: null }, rows: { reveal: all } }
-  - caption: pay_A1 is settled and the amounts agree in whole paise, so it stays ok.
+  - caption: pay_A1 is settled and the amounts agree in whole cents, so it stays ok.
     do: { flow: { active: "Code: flag each row" }, code: { highlight: [3, 8] }, rows: { highlight: 1 }, acts: { reveal: 1 } }
   - caption: "pay_B2 has no settlement yet and was paid 2 days ago: waiting, not overdue."
     do: { code: { highlight: [6, 7] }, rows: { highlight: 2 }, acts: { reveal: 2 } }
@@ -308,10 +308,10 @@ steps:
 - **One giant workflow.** Split shared steps into named sub-workflows with defined inputs.
 - **Ignoring rate limits.** Page, batch and wait; retries are not pacing.
 - **Merging with Keep Matches for a reconciliation.** It silently drops the problems you are looking for.
-- **Comparing net with gross, or rupees with paise.** Compare like with like, in whole paise.
+- **Comparing net with gross, or dollars with cents.** Compare like with like, in whole cents.
 - **Matching yesterday to yesterday.** Settlements lag; use overlapping windows.
 - **Non-idempotent writes.** Plain appends create duplicates on every rerun.
-- **Leaving the time zone on the default.** Set Asia/Kolkata in the workflow settings.
+- **Leaving the time zone on the default.** Set your team's time zone in the workflow settings.
 - **Using AI where a rule would do.** Never let a model explain money.
 - **Testing the error workflow by hand.** It only fires for automatic runs.
 - **Losing the encryption key.** Back it up with the database before you need it.
@@ -322,6 +322,6 @@ Complete n8n's N8N102 Integrations course, linked below, and read the hosting ov
 
 1. **Volume.** Build a workflow that pages through at least 300 rows from an API or sheet and processes them in batches with a Wait. Work out the wait from the limit, and write the sum in a sticky note.
 2. **Merge and write.** Merge two sources on a shared id with Keep Everything, flag each row in a short Code node, and write through a sub-workflow that upserts on the id. Pin one awkward case for each flag.
-3. **Failure.** Set the time zone to Asia/Kolkata, add an error workflow, break a node on purpose, and let the workflow run on a short schedule. Confirm the alert, then rerun.
+3. **Failure.** Set the time zone to your own, add an error workflow, break a node on purpose, and let the workflow run on a short schedule. Confirm the alert, then rerun.
 
 **You are done when you can** rerun your workflow twice in a row without creating duplicates, and show an error alert with a link to the failed execution.

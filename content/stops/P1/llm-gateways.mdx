@@ -22,7 +22,7 @@ flashcards:
   - q: "Why do apps call a model alias such as chat-default?"
     a: "The gateway maps the alias to a real model. You can change or upgrade that model in one reviewed config change, after evals pass, without touching any app."
   - q: "What are the two layers of failover in a gateway?"
-    a: "First, other deployments of the same model behind the alias (for example, a second Indian region). Second, a fallback alias with a different approved model, used when every deployment of the first has failed."
+    a: "First, other deployments of the same model behind the alias (for example, a second region in the same area). Second, a fallback alias with a different approved model, used when every deployment of the first has failed."
   - q: "What is a cool-down (circuit breaker) for a deployment?"
     a: "After too many failures in a short window, the gateway skips that deployment for a set time. Requests stop waiting for its timeout, and it is tried again when the cool-down ends."
   - q: "Why can a stream not always fall back?"
@@ -39,26 +39,26 @@ flashcards:
     a: "Every AI feature now depends on it, and it sees every prompt. Run several instances with health checks, mask its logs, and keep a documented emergency bypass."
 exercise:
   title: "Plan the gateway"
-  setup: "A Pune healthtech has three AI features: a symptom-intake chatbot for patients in India, a coding assistant for its engineers, and a nightly job that summarises doctor notes. Each team calls providers directly with its own keys. Its contracts with hospitals say patient data must be processed only in India. Last month the nightly job ran late into the morning, used up the shared provider quota, and the chatbot returned rate-limit errors for 30 minutes. Nobody knows which feature drives the 9 lakh rupee monthly bill."
+  setup: "A healthtech has three AI features: a symptom-intake chatbot for patients in the EU, a coding assistant for its engineers, and a nightly job that summarises doctor notes. Each team calls providers directly with its own keys. Its contracts with hospitals say patient data must be processed only in the EU. Last month the nightly job ran late into the morning, used up the shared provider quota, and the chatbot returned rate-limit errors for 30 minutes. Nobody knows which feature drives the $10,000 monthly bill."
   questions:
     - q: "How do you stop the nightly job starving the chatbot again?"
       a: "Give each feature its own gateway key with a tokens-per-minute limit, so the chatbot's and job's limits sum below the provider quota, and the job waits on 429s instead of taking the chatbot's share."
     - q: "What failover suits the patient chatbot?"
-      a: "The same model in a second Indian region behind the alias, then an approved model hosted in India that passed the chatbot's evals. Never a region outside India, and no cross-region profile that can leave it."
+      a: "The same model in a second EU region behind the alias, then an approved model hosted in the EU that passed the chatbot's evals. Never a region outside the EU, and no cross-region profile that can leave it."
     - q: "How does the gateway answer the bill question?"
-      a: "Each feature's key logs tokens and cost with team and feature tags. A monthly report by key shows each feature's share, converted to rupees at a stated rate."
+      a: "Each feature's key logs tokens and cost with team and feature tags. A monthly report by key shows each feature's share, converted to euros at a stated rate."
     - q: "How should the gateway itself be run?"
       a: "At least two instances behind a load balancer, with health checks, its own monitoring, masked logs, and alerts on the fallback rate."
 code_task:
   task: "Finish call_with_fallback(chain, call, t, cooling). Try each deployment in chain in order, skipping any whose cooling time cooling.get(d, 0) is after t. When call(d, t) raises TimeoutError, add d to tried and set cooling[d] = t + COOLDOWN. Return (d, tried) for the first success, or (\"error\", tried) if all fail."
   starter: |
     COOLDOWN = 5
-    CHAIN = ["mumbai", "hyderabad", "backup"]
+    CHAIN = ["frankfurt", "paris", "backup"]
 
 
     def fake_call(deployment, t):
-        # A pretend provider: Mumbai is down from request 3 to request 12
-        if deployment == "mumbai" and 3 <= t <= 12:
+        # A pretend provider: Frankfurt is down from request 3 to request 12
+        if deployment == "frankfurt" and 3 <= t <= 12:
             raise TimeoutError("timed out")
         return f"reply from {deployment}"
 
@@ -75,19 +75,19 @@ code_task:
   check: |
     assert "call_with_fallback" in globals(), "Keep the function called call_with_fallback."
     c = {}
-    assert call_with_fallback(CHAIN, fake_call, 0, c) == ("mumbai", []), "At request 0 Mumbai works, so return ('mumbai', [])."
-    assert call_with_fallback(CHAIN, fake_call, 3, c) == ("hyderabad", ["mumbai"]) and c.get("mumbai") == 8, "At request 3 Mumbai times out: catch TimeoutError, add it to tried, set cooling['mumbai'] to 3 + COOLDOWN, and move to hyderabad."
-    assert call_with_fallback(CHAIN, fake_call, 4, c) == ("hyderabad", []) and call_with_fallback(CHAIN, fake_call, 8, c) == ("hyderabad", ["mumbai"]), "Skip Mumbai while t is before its cooling time, so no request waits on it. At t = 8 try it again."
+    assert call_with_fallback(CHAIN, fake_call, 0, c) == ("frankfurt", []), "At request 0 Frankfurt works, so return ('frankfurt', [])."
+    assert call_with_fallback(CHAIN, fake_call, 3, c) == ("paris", ["frankfurt"]) and c.get("frankfurt") == 8, "At request 3 Frankfurt times out: catch TimeoutError, add it to tried, set cooling['frankfurt'] to 3 + COOLDOWN, and move to paris."
+    assert call_with_fallback(CHAIN, fake_call, 4, c) == ("paris", []) and call_with_fallback(CHAIN, fake_call, 8, c) == ("paris", ["frankfurt"]), "Skip Frankfurt while t is before its cooling time, so no request waits on it. At t = 8 try it again."
     def always_down(d, t):
         raise TimeoutError("down")
     assert call_with_fallback(CHAIN, always_down, 0, {}) == ("error", CHAIN), "If every deployment fails, return ('error', tried) with all of them in tried."
   solution: |
     COOLDOWN = 5
-    CHAIN = ["mumbai", "hyderabad", "backup"]
+    CHAIN = ["frankfurt", "paris", "backup"]
 
 
     def fake_call(deployment, t):
-        if deployment == "mumbai" and 3 <= t <= 12:
+        if deployment == "frankfurt" and 3 <= t <= 12:
             raise TimeoutError("timed out")
         return f"reply from {deployment}"
 
@@ -114,7 +114,7 @@ ask:
   - "How do I set up model fallbacks safely?"
   - "How do I stop one team using up our shared rate limit?"
 explain_in_interview:
-  answer: "An LLM gateway is one service between your applications and the model providers. Apps call it with one API format and a model alias, and it handles the shared work once: routing, failover to a second region or an approved backup model, holding the real provider keys, per-team rate limits and budgets, and logging tokens and cost for every request. For example, a Bengaluru fintech with five AI features can stop a nightly batch job from using up the quota its customer chatbot needs. The trade-off is that the gateway becomes critical infrastructure, so it runs as several instances with an emergency bypass."
+  answer: "An LLM gateway is one service between your applications and the model providers. Apps call it with one API format and a model alias, and it handles the shared work once: routing, failover to a second region or an approved backup model, holding the real provider keys, per-team rate limits and budgets, and logging tokens and cost for every request. For example, a fintech with five AI features can stop a nightly batch job from using up the quota its customer chatbot needs. The trade-off is that the gateway becomes critical infrastructure, so it runs as several instances with an emergency bypass."
   follow_up: "How would you set up fallbacks without breaking data rules?"
   follow_up_answer: "Put deployments of the same model in two allowed regions behind one alias, then one fallback alias with an approved model that passed the evals. Include only allowed regions and providers, add a cool-down so a dead deployment is skipped, and alert on the fallback rate."
 drafted_with_ai: true
@@ -132,16 +132,16 @@ An **LLM gateway** is one service between your applications and the model provid
 - **Rate limits and budgets**: per team, per feature or per user.
 - **Logging and cost**: every request with its tokens, cost and latency, in one place.
 
-This lesson follows a Bengaluru fintech where five AI features from four teams each called providers directly, with their own keys.
+This lesson follows a fintech where five AI features from four teams each called providers directly, with their own keys.
 
 ```flow
 title: One gateway in front of every provider
 Chatbot -[key chatbot]-> Gateway, 2 or more instances
 Claims extraction -[key claims]-> Gateway, 2 or more instances
 Nightly summaries -[key batch]-> Gateway, 2 or more instances
-Gateway, 2 or more instances -[alias chat-default]-> Model X, Mumbai
-Model X, Mumbai -[fails, cool-down]-> Model X, Hyderabad
-Model X, Hyderabad -[fails]-> Fallback alias: approved model Y, India
+Gateway, 2 or more instances -[alias chat-default]-> Model X, Frankfurt
+Model X, Frankfurt -[fails, cool-down]-> Model X, Paris
+Model X, Paris -[fails]-> Fallback alias: approved model Y, EU
 ```
 
 Each key carries its own rate limit and budget. The gateway checks them before forwarding, logs the result, and keeps provider keys in a secret store.
@@ -166,7 +166,7 @@ Most gateways accept the OpenAI-style chat format and translate it for each prov
 
 Good failover has two layers, and it helps to keep them separate in your head.
 
-1. **Deployments behind one alias.** The same model in two places, for example Mumbai and Hyderabad. The gateway retries on another deployment when one fails.
+1. **Deployments behind one alias.** The same model in two places, for example Frankfurt and Paris. The gateway retries on another deployment when one fails.
 2. **A fallback alias.** A different, approved model, used only when every deployment of the first alias has failed.
 
 A failing deployment should not slow every request. A **cool-down** (also called a circuit breaker) handles this. After too many failures in a short window, the gateway skips that deployment for a set time. Requests stop paying the timeout first. When the cool-down ends, the gateway tries the deployment again.
@@ -178,27 +178,27 @@ LiteLLM's proxy is a common open-source choice; other gateways use the same idea
 ```yaml
 # gateway.yaml: the whole gateway in one reviewed file
 model_list:
-  # Alias chat-default: the same model deployed in two Indian regions.
+  # Alias chat-default: the same model deployed in two EU regions.
   - model_name: chat-default
     litellm_params:
-      model: bedrock/<model id>             # in-Region ID or India profile, never APAC or global
-      aws_region_name: ap-south-1           # Mumbai
+      model: bedrock/<model id>             # in-Region ID or EU profile, never global
+      aws_region_name: eu-central-1         # Frankfurt
       order: 1                              # used first while healthy
       timeout: 30                           # seconds, normal calls
       stream_timeout: 10                    # seconds, streaming calls
   - model_name: chat-default
     litellm_params:
       model: bedrock/<model id>
-      aws_region_name: ap-south-2           # Hyderabad
-      order: 2                              # used when Mumbai fails or cools down
+      aws_region_name: eu-west-3            # Paris
+      order: 2                              # used when Frankfurt fails or cools down
       timeout: 30
       stream_timeout: 10
-  # Fallback alias: another provider, also in India, approved and tested on the evals.
+  # Fallback alias: another provider, also in the EU, approved and tested on the evals.
   - model_name: chat-backup
     litellm_params:
       model: vertex_ai/<model id>
       vertex_project: os.environ/GCP_PROJECT
-      vertex_location: asia-south1          # Mumbai
+      vertex_location: europe-west3         # Frankfurt
       timeout: 30
 
 router_settings:
@@ -214,7 +214,7 @@ general_settings:
 
 Start it with `litellm --config gateway.yaml --port 4000`. Run two or more instances behind a load balancer, all pointing at the same database.
 
-**A region trap on Bedrock.** Bedrock's cross-Region inference profiles can process prompts outside the Region you call. An APAC profile stays within Asia Pacific, not India, and a global profile can use any supported commercial Region. For some Claude models Bedrock now has an India geographic profile that routes only between Mumbai and Hyderabad. If data must be processed in India, use that profile or an in-Region model ID, and check the Bedrock Regional availability table first: not every model is offered in-Region in Hyderabad.
+**A region trap on Bedrock.** Bedrock's cross-Region inference profiles can process prompts outside the Region you call. A global profile can use any supported commercial Region, while a geographic profile, such as the EU one offered for some Claude models, routes only between Regions in that area. If data must be processed in the EU, use that profile or an in-Region model ID, and check the Bedrock Regional availability table first: not every model is offered in-Region in Paris.
 
 ### Apps call the alias, not the provider
 
@@ -254,11 +254,11 @@ curl -s "$GATEWAY_URL/key/generate" \
 
 - **Rate limit and budget fail differently.** Going over `rpm_limit` returned HTTP 429, which a client can retry after a pause. A spent budget returned HTTP 422 with type `budget_exceeded`. Retrying that only wastes time, so clients must treat it as final and alert a person.
 - **Budgets are approximate.** The gateway checks the budget before each request, so the request that crosses the line still completes. In a test with a 0.05 dollar budget, spend reached 0.065 before requests were refused. Set the cap a little below what you can really afford.
-- **Check the reset date.** Read `budget_reset_at` from `/key/info` after creating a key, rather than assuming the period starts today. Budgets are in US dollars, so convert to rupees at a stated rate in your reports.
+- **Check the reset date.** Read `budget_reset_at` from `/key/info` after creating a key, rather than assuming the period starts today. Budgets are in US dollars, so convert to your reporting currency at a stated rate in your reports.
 
 ### Sharing a provider's quota fairly
 
-Your provider gives you a quota per model, for example a number of tokens per minute in Mumbai. Every key shares it. The rule: **the limits of the features that must never be starved should add up to less than the provider quota, with headroom.** Batch jobs get a smaller limit, run at night, and wait on 429s. Without per-key limits, the first busy job takes the whole quota, and the customer chatbot fails even though "the provider is up".
+Your provider gives you a quota per model, for example a number of tokens per minute in Frankfurt. Every key shares it. The rule: **the limits of the features that must never be starved should add up to less than the provider quota, with headroom.** Batch jobs get a smaller limit, run at night, and wait on 429s. Without per-key limits, the first busy job takes the whole quota, and the customer chatbot fails even though "the provider is up".
 
 ### Fallback edge cases
 
@@ -273,7 +273,7 @@ Fallbacks are where gateways fail in production. Plan for these:
 
 ### Try it: cool-downs in a fallback chain
 
-This simulation has a Mumbai outage from request 3 to request 12. Watch how the cool-down stops requests waiting on Mumbai, and how a cool-down that is too long keeps skipping Mumbai after it has recovered.
+This simulation has a Frankfurt outage from request 3 to request 12. Watch how the cool-down stops requests waiting on Frankfurt, and how a cool-down that is too long keeps skipping Frankfurt after it has recovered.
 
 ```python
 import random
@@ -281,18 +281,18 @@ import random
 random.seed(7)
 ALLOWED_FAILS = 2      # cool down after more than this many failures
 COOLDOWN = 5           # requests to skip a cooling deployment
-fails = {"mumbai": 0, "hyderabad": 0, "backup": 0}
-cooling_until = {"mumbai": 0, "hyderabad": 0, "backup": 0}
+fails = {"frankfurt": 0, "paris": 0, "backup": 0}
+cooling_until = {"frankfurt": 0, "paris": 0, "backup": 0}
 
 def call(deployment, t):
-    # Mumbai has an outage from request 3 to request 12.
-    if deployment == "mumbai" and 3 <= t <= 12:
+    # Frankfurt has an outage from request 3 to request 12.
+    if deployment == "frankfurt" and 3 <= t <= 12:
         raise TimeoutError("timed out")
     if random.random() < 0.05:
         raise TimeoutError("timed out")
     return deployment
 
-def gateway(t, chain=("mumbai", "hyderabad", "backup")):
+def gateway(t, chain=("frankfurt", "paris", "backup")):
     tried = []
     for d in chain:
         if t < cooling_until[d]:
@@ -315,10 +315,10 @@ for t in range(16):
     print(f"request {t:2}: served by {served:9} {note}")
 ```
 
-Requests 3 to 5 each wait for a Mumbai timeout. Then Mumbai cools down and requests 6 to 9 go straight to Hyderabad. Request 8 shows the second layer: Hyderabad has a random timeout, so the backup answers. At request 10 the cool-down ends while Mumbai is still down, so requests 10 to 12 wait on it again and a second cool-down starts. Mumbai is back from request 13, but it is still cooling down, so it is not used. Try `COOLDOWN = 2` and `ALLOWED_FAILS = 0` to see the trade-off between waiting on timeouts and missing a recovery.
+Requests 3 to 5 each wait for a Frankfurt timeout. Then Frankfurt cools down and requests 6 to 9 go straight to Paris. Request 8 shows the second layer: Paris has a random timeout, so the backup answers. At request 10 the cool-down ends while Frankfurt is still down, so requests 10 to 12 wait on it again and a second cool-down starts. Frankfurt is back from request 13, but it is still cooling down, so it is not used. Try `COOLDOWN = 2` and `ALLOWED_FAILS = 0` to see the trade-off between waiting on timeouts and missing a recovery.
 
 ```figure
-title: A Mumbai outage, request by request
+title: A Frankfurt outage, request by request
 takeaway: A cool-down stops requests paying for a timeout, and a fallback alias catches what both regions miss.
 numbers: illustrative
 panels:
@@ -326,13 +326,13 @@ panels:
     kind: pipeline
     wide: true
     label: Where the gateway sends chat-default
-    stages: [App calls chat-default, Gateway, Mumbai, Hyderabad, chat-backup]
+    stages: [App calls chat-default, Gateway, Frankfurt, Paris, chat-backup]
   - id: rules
     kind: card
     tone: code
     label: The simulation's settings
     lines:
-      - "Mumbai is down from request 3 to request 12"
+      - "Frankfurt is down from request 3 to request 12"
       - "ALLOWED_FAILS = 2: a third failure in a row starts a cool-down"
       - "COOLDOWN = 5: a cooling deployment is skipped for 5 requests"
   - id: reqs
@@ -340,36 +340,36 @@ panels:
     wide: true
     label: "Who served each request (waited: paid for a timeout first)"
     tokens:
-      - "2: Mumbai"
-      - "3: Hyderabad, waited"
-      - "4: Hyderabad, waited"
-      - "5: Hyderabad, waited"
-      - "6: Hyderabad"
-      - "7: Hyderabad"
+      - "2: Frankfurt"
+      - "3: Paris, waited"
+      - "4: Paris, waited"
+      - "5: Paris, waited"
+      - "6: Paris"
+      - "7: Paris"
       - "8: backup, waited"
-      - "9: Hyderabad"
-      - "10: Hyderabad, waited"
-      - "11: Hyderabad, waited"
-      - "12: Hyderabad, waited"
-      - "13: Hyderabad"
+      - "9: Paris"
+      - "10: Paris, waited"
+      - "11: Paris, waited"
+      - "12: Paris, waited"
+      - "13: Paris"
 steps:
-  - caption: The app only knows the alias chat-default. While Mumbai is healthy, the gateway sends every request there.
-    do: { route: { active: Mumbai, packet: request 2 }, reqs: { reveal: 1 }, rules: { reveal: 1 } }
-  - caption: Mumbai goes down at request 3. Requests 3 to 5 each wait for a Mumbai timeout before Hyderabad answers.
-    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 4, highlight: [2, 3, 4] } }
-  - caption: The third failure starts a cool-down, so requests 6 and 7 skip Mumbai and go straight to Hyderabad.
-    do: { rules: { reveal: all }, reqs: { reveal: 6, highlight: [5, 6] }, route: { packet: skipping Mumbai } }
-  - caption: At request 8 Hyderabad times out by chance, so the fallback alias answers. That is the second layer.
+  - caption: The app only knows the alias chat-default. While Frankfurt is healthy, the gateway sends every request there.
+    do: { route: { active: Frankfurt, packet: request 2 }, reqs: { reveal: 1 }, rules: { reveal: 1 } }
+  - caption: Frankfurt goes down at request 3. Requests 3 to 5 each wait for a Frankfurt timeout before Paris answers.
+    do: { route: { active: Paris, packet: after a Frankfurt timeout }, reqs: { reveal: 4, highlight: [2, 3, 4] } }
+  - caption: The third failure starts a cool-down, so requests 6 and 7 skip Frankfurt and go straight to Paris.
+    do: { rules: { reveal: all }, reqs: { reveal: 6, highlight: [5, 6] }, route: { packet: skipping Frankfurt } }
+  - caption: At request 8 Paris times out by chance, so the fallback alias answers. That is the second layer.
     do: { route: { active: chat-backup, packet: request 8 }, reqs: { reveal: 8, highlight: 7 } }
-  - caption: The cool-down ends at request 10 while Mumbai is still down, so three more requests wait and a second cool-down starts.
-    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 11, highlight: [9, 10, 11] } }
-  - caption: Mumbai is back at request 13 but still cooling, so it is not used. A cool-down's length trades waiting against missing a recovery.
-    do: { reqs: { reveal: all, highlight: 12 }, route: { packet: Mumbai still cooling } }
+  - caption: The cool-down ends at request 10 while Frankfurt is still down, so three more requests wait and a second cool-down starts.
+    do: { route: { active: Paris, packet: after a Frankfurt timeout }, reqs: { reveal: 11, highlight: [9, 10, 11] } }
+  - caption: Frankfurt is back at request 13 but still cooling, so it is not used. A cool-down's length trades waiting against missing a recovery.
+    do: { reqs: { reveal: all, highlight: 12 }, route: { packet: Frankfurt still cooling } }
 ```
 
 ### Region-aware routing and logs
 
-For Indian personal data, the aliases those features use should point only at Indian-region deployments. Keep a separate alias for features allowed to use other regions. Log the alias, deployment and region of every call, so an audit can confirm the rule held. Mask personal data in the gateway's logs: it sees every prompt, so unmasked logs make it your biggest sensitive data store.
+For personal data that must stay in the EU, the aliases those features use should point only at EU-region deployments. Keep a separate alias for features allowed to use other regions. Log the alias, deployment and region of every call, so an audit can confirm the rule held. Mask personal data in the gateway's logs: it sees every prompt, so unmasked logs make it your biggest sensitive data store.
 
 ### The cost of a gateway
 
@@ -377,7 +377,7 @@ It is one more service to run, secure and keep available, and every AI feature d
 
 ## A worked example
 
-The Bengaluru fintech has five AI features from four teams. Each team holds its own provider keys, and finance sees one big monthly bill. The figures below are an illustration of a typical rollout, not measured results.
+The fintech has five AI features from four teams. Each team holds its own provider keys, and finance sees one big monthly bill. The figures below are an illustration of a typical rollout, not measured results.
 
 **The trigger.** A provider outage took the customer chatbot down for about 50 minutes. In the same month, a nightly statement-summary job overran into the morning and used most of the shared token quota, so the chatbot also returned rate-limit errors.
 
@@ -385,17 +385,17 @@ The Bengaluru fintech has five AI features from four teams. Each team holds its 
 
 - **Keys.** Every feature gets its own gateway key, tagged with team and feature. Provider keys move into the gateway's secret store and are rotated. The old direct keys keep working for two weeks, then are revoked, so the gateway becomes the only path.
 - **Aliases.** `chat-default`, `extract-default` and `embed-default`, each mapped to a specific model.
-- **Failover for `chat-default`.** The same model in Mumbai and Hyderabad, with a 60-second cool-down, then a fallback alias with a model from a second provider, also hosted in India and approved by compliance.
+- **Failover for `chat-default`.** The same model in Frankfurt and Paris, with a 60-second cool-down, then a fallback alias with a model from a second provider, also hosted in the EU and approved by compliance.
 - **Evals on the fallback.** Before go-live, the team runs the chatbot's 300-question golden set on both. Suppose the primary scores 92% and the backup 88%, with two JSON format failures that a parser fix resolves. The team accepts 88% for outages and records it in the runbook.
-- **Quota sharing.** Suppose the Mumbai quota is 400,000 tokens per minute. The chatbot gets 200,000 and claims extraction 100,000. The batch job gets 60,000 and runs after midnight. That totals 360,000, which leaves headroom for spikes.
+- **Quota sharing.** Suppose the Frankfurt quota is 400,000 tokens per minute. The chatbot gets 200,000 and claims extraction 100,000. The batch job gets 60,000 and runs after midnight. That totals 360,000, which leaves headroom for spikes.
 - **Budgets and logs.** Each key has a monthly budget with an alert at 75%. Every request is logged with team, feature, alias, deployment, tokens, cost and latency, with personal data masked.
 
-**The result.** In the next provider incident, users see a short period of slower answers while Mumbai cools down and Hyderabad serves, instead of errors. The fallback-rate alert tells the on-call engineer what happened. The first cost report by feature shows the statement-summary job using about 40% of spend. That team moves it to a cheaper model and the provider's batch API.
+**The result.** In the next provider incident, users see a short period of slower answers while Frankfurt cools down and Paris serves, instead of errors. The fallback-rate alert tells the on-call engineer what happened. The first cost report by feature shows the statement-summary job using about 40% of spend. That team moves it to a cheaper model and the provider's batch API.
 
 ## Common mistakes
 
 - **One gateway instance.** You have created a new single point of failure for every AI feature. Run several.
-- **Fallbacks to unapproved models or regions.** An outage must not quietly send data somewhere it is not allowed to go. This includes Bedrock APAC or global profiles when data must stay in India.
+- **Fallbacks to unapproved models or regions.** An outage must not quietly send data somewhere it is not allowed to go. This includes Bedrock global profiles when data must stay in the EU.
 - **Model names in application code.** Use aliases so upgrades and swaps happen in one place.
 - **Key limits that add up to more than the provider quota.** Then one busy key can still starve the others.
 - **Retrying a budget error.** A spent budget will not refill in a few seconds. Treat it as final and alert someone.

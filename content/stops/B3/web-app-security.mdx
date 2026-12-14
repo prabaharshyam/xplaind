@@ -35,8 +35,8 @@ flashcards:
   - q: "What is server-side request forgery (SSRF), and why does it matter for AI tools?"
     a: "SSRF is when an attacker makes your server fetch a URL of their choice, often an internal address such as a cloud metadata endpoint. AI agents with a fetch-URL tool are a common way in. Defend with a host allow-list and by blocking private and link-local IPs after DNS lookup."
 exercise:
-  title: "Review the Jaipur clinic portal"
-  setup: "A clinic chain in Jaipur has a patient portal. A patient opens /reports?id=5120 to see a lab report. The search box builds this query: \"SELECT * FROM doctors WHERE name LIKE '%\" + term + \"%'\". Patients can leave a review of a doctor, and reviews are shown on the doctor's page exactly as typed. The admin page link is hidden from patients, but the /admin route itself checks only that the user is signed in."
+  title: "Review the clinic portal"
+  setup: "A clinic chain has a patient portal. A patient opens /reports?id=5120 to see a lab report. The search box builds this query: \"SELECT * FROM doctors WHERE name LIKE '%\" + term + \"%'\". Patients can leave a review of a doctor, and reviews are shown on the doctor's page exactly as typed. The admin page link is hidden from patients, but the /admin route itself checks only that the user is signed in."
   questions:
     - q: "Which OWASP category does the report URL risk, and how would you test it safely?"
       a: "Broken access control. With two test accounts you own, sign in as patient A and request patient B's report id. If it loads, the server is not checking ownership."
@@ -54,9 +54,9 @@ code_task:
     conn = sqlite3.connect(":memory:")
     conn.executescript("""
     CREATE TABLE doctors (name TEXT, city TEXT);
-    INSERT INTO doctors VALUES ('Dr Meena', 'Pune'), ('Dr Arjun', 'Nashik');
+    INSERT INTO doctors VALUES ('Dr Meena', 'Northside'), ('Dr Okafor', 'Riverside');
     CREATE TABLE statements (id INTEGER PRIMARY KEY, user_id TEXT, body TEXT);
-    INSERT INTO statements VALUES (88217, 'asha', 'Asha: EMI paid'), (88218, 'ravi', 'Ravi: EMI due');
+    INSERT INTO statements VALUES (88217, 'asha', 'Asha: instalment paid'), (88218, 'leo', 'Leo: instalment due');
     """)
 
 
@@ -75,22 +75,22 @@ code_task:
 
     print(find_doctors(conn, "Dr Meena"))
     print(find_doctors(conn, "x' OR '1'='1"))  # an attack: should be []
-    print(get_statement(conn, 88218, "asha"))   # Asha asks for Ravi's statement: should be None
+    print(get_statement(conn, 88218, "asha"))   # Asha asks for Leo's statement: should be None
   check: |
     assert "find_doctors" in globals() and "get_statement" in globals(), "Keep the functions find_doctors and get_statement."
-    assert find_doctors(conn, "Dr Arjun") == [("Dr Arjun", "Nashik")], "find_doctors should still find a doctor by exact name."
+    assert find_doctors(conn, "Dr Okafor") == [("Dr Okafor", "Riverside")], "find_doctors should still find a doctor by exact name."
     assert find_doctors(conn, "x' OR '1'='1") == [], "The input x' OR '1'='1 returned rows, so it changed the query. Pass name separately: conn.execute(\"... WHERE name = ?\", (name,))."
     assert find_doctors(conn, "D'Souza") == [], "A name with a quote, like D'Souza, should simply find nothing, not break the query."
-    assert get_statement(conn, 88218, "asha") is None and get_statement(conn, 88218, "ravi") == "Ravi: EMI due", "Asha must not read Ravi's statement, but Ravi must still read his own. Add AND user_id = ? to the query."
+    assert get_statement(conn, 88218, "asha") is None and get_statement(conn, 88218, "leo") == "Leo: instalment due", "Asha must not read Leo's statement, but Leo must still read his own. Add AND user_id = ? to the query."
   solution: |
     import sqlite3
 
     conn = sqlite3.connect(":memory:")
     conn.executescript("""
     CREATE TABLE doctors (name TEXT, city TEXT);
-    INSERT INTO doctors VALUES ('Dr Meena', 'Pune'), ('Dr Arjun', 'Nashik');
+    INSERT INTO doctors VALUES ('Dr Meena', 'Northside'), ('Dr Okafor', 'Riverside');
     CREATE TABLE statements (id INTEGER PRIMARY KEY, user_id TEXT, body TEXT);
-    INSERT INTO statements VALUES (88217, 'asha', 'Asha: EMI paid'), (88218, 'ravi', 'Ravi: EMI due');
+    INSERT INTO statements VALUES (88217, 'asha', 'Asha: instalment paid'), (88218, 'leo', 'Leo: instalment due');
     """)
 
 
@@ -299,9 +299,9 @@ LLM apps are web apps with a model inside, and model output is untrusted input, 
 
 ## A worked example
 
-A hypothetical Pune fintech, "PaisaPath", runs a small-loan app. During an internal security review before launch, the team tests its own staging site with two test accounts, one for "Asha" and one for "Ravi".
+A hypothetical fintech, "PennyPath", runs a small-loan app. During an internal security review before launch, the team tests its own staging site with two test accounts, one for "Asha" and one for "Leo".
 
-1. **Access control.** Signed in as Asha, the tester opens her loan statement at /api/statements/88217. They change the id to 88218, one of Ravi's statements. It loads. The handler fetched by id alone. Fix: every statement query now filters by the signed-in user's id, and the team adds a test that will fail if anyone removes the check later:
+1. **Access control.** Signed in as Asha, the tester opens her loan statement at /api/statements/88217. They change the id to 88218, one of Leo's statements. It loads. The handler fetched by id alone. Fix: every statement query now filters by the signed-in user's id, and the team adds a test that will fail if anyone removes the check later:
 
 ```python
 from fastapi.testclient import TestClient
@@ -310,10 +310,10 @@ from app.main import app
 client = TestClient(app)
 # In the real suite, a fixture signs each test user in; here a header stands in.
 ASHA = {"x-user": "asha"}
-RAVI = {"x-user": "ravi"}
+LEO = {"x-user": "leo"}
 
 def test_owner_can_read_own_statement():
-    assert client.get("/api/statements/88218", headers=RAVI).status_code == 200
+    assert client.get("/api/statements/88218", headers=LEO).status_code == 200
 
 def test_other_user_gets_404():
     assert client.get("/api/statements/88218", headers=ASHA).status_code == 404
@@ -327,13 +327,13 @@ Keep both tests: the first stops a "fix" that blocks everyone.
 
 | Test | Before | After |
 | --- | --- | --- |
-| Asha requests Ravi's statement | Statement shown | 404, attempt logged, test in CI |
+| Asha requests Leo's statement | Statement shown | 404, attempt logged, test in CI |
 | Single quote in branch search | Database error with query text | Normal "no results" page |
 | Script in a chat message | Ran in the agent dashboard | Shown as plain text; CSP is a second layer |
 | Metadata address as a link | Metadata returned | Feature replaced by upload |
 
 ```figure
-title: Asha asks for Ravi's statement
+title: Asha asks for Leo's statement
 takeaway: Authentication says who the user is; only a server-side check on every object says what they may read.
 numbers: illustrative
 panels:
@@ -359,18 +359,18 @@ panels:
           return order
   - id: review
     kind: card
-    label: The review at PaisaPath, before and after
+    label: The review at PennyPath, before and after
     lines:
-      - "Asha requests Ravi's statement: shown → 404, logged, test in CI"
+      - "Asha requests Leo's statement: shown → 404, logged, test in CI"
       - "Single quote in branch search: query text shown → 'no results' page"
       - "Script in a chat message: ran → shown as plain text, CSP as a 2nd layer"
       - "Metadata address as a link: metadata returned → upload instead"
 steps:
   - caption: Signed in as Asha, the tester opens her own loan statement, 88217.
     do: { path: { active: Request with a session, packet: "Asha: statement 88217" } }
-  - caption: She changes the id to 88218, one of Ravi's statements. Her session is valid, so authentication passes.
+  - caption: She changes the id to 88218, one of Leo's statements. Her session is valid, so authentication passes.
     do: { path: { active: Who is this user?, packet: "Asha: statement 88218" } }
-  - caption: The handler fetched by id alone and never asked whose statement it was, so Ravi's statement loads.
+  - caption: The handler fetched by id alone and never asked whose statement it was, so Leo's statement loads.
     do: { path: { active: May they touch it?, packet: "no check: shown" }, code: { highlight: [1, 2, 3, 4] } }
   - caption: The fix scopes the query to the signed-in user. Anyone else's id gets 404, which does not reveal it exists.
     do: { path: { packet: "not Asha's: 404" }, code: { highlight: [9, 10, 11] }, review: { reveal: 1 } }
@@ -380,7 +380,7 @@ steps:
     do: { path: { active: Encode the response, packet: "<script> shown as text" }, review: { reveal: all } }
 ```
 
-Under India's DPDP Act the company is responsible for protecting borrowers' personal data, so these fixes are not optional extras.
+Under data protection law the company is responsible for protecting borrowers' personal data, so these fixes are not optional extras.
 
 ## Common mistakes
 
@@ -391,7 +391,7 @@ Under India's DPDP Act the company is responsible for protecting borrowers' pers
 - **Building the query string yourself around a placeholder**, for example with an f-string, and believing it is parameterised.
 - **A CSP with `'unsafe-inline'`** in `script-src`, which blocks almost nothing an attacker needs.
 - **Checking a URL's hostname but not the IP it resolves to**, or following redirects, in a fetch tool.
-- **Testing on systems you do not own.** Practise only on your own apps and on purpose-built labs. Testing someone else's site without written permission can be a crime under India's IT Act.
+- **Testing on systems you do not own.** Practise only on your own apps and on purpose-built labs. Testing someone else's site without written permission can be a crime in most countries.
 
 ## Practice
 

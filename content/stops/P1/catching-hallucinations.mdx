@@ -35,8 +35,8 @@ flashcards:
   - q: "How do you know whether your hallucination detector works?"
     a: "Have people label claims as supported or not, then compute the detector's recall (share of unsupported claims it caught) and precision (share of its flags that were right), on at least about 50 unsupported claims."
 exercise:
-  title: "A tax-help assistant for Indian freelancers"
-  setup: "A Bengaluru fintech runs an assistant that answers freelancers' income tax questions using retrieved sections of the Income-tax Act and CBDT circulars. A lawyer reviewing 100 answers found 9 with an unsupported claim, mostly about rare deductions and about circulars that do not exist. Their eval scores only whether answers are correct."
+  title: "A tax-help assistant for freelancers"
+  setup: "A fintech runs an assistant that answers freelancers' income tax questions using retrieved sections of the income tax law and the tax authority's circulars. A lawyer reviewing 100 answers found 9 with an unsupported claim, mostly about rare deductions and about circulars that do not exist. Their eval scores only whether answers are correct."
   questions:
     - q: "What should they measure first, and how should they score it?"
       a: "Hallucination rate by question type, with rare deductions and false-premise questions as their own groups. Score three outcomes, correct, wrong and 'cannot answer', with wrong costing more."
@@ -133,7 +133,7 @@ The fix the authors propose is to change the scoring. State a confidence target,
 In practice, hallucinations cluster in a few places:
 
 - **Niche topics** the model saw rarely.
-- **False premises**: "What did the RBI say about X?" when it said nothing.
+- **False premises**: "What did the central bank say about X?" when it said nothing.
 - **Half-familiar names**, the misfire case above.
 - **Exact details**: numbers, dates, section numbers, citations and links.
 
@@ -184,8 +184,8 @@ The splitter is a weak point: if it merges two facts or drops a hedge such as "u
 Three limits matter:
 
 1. **Input length.** Many NLI models were trained on short texts, and older ones accept only about 512 tokens. Split long passages into overlapping chunks.
-2. **Claims that need two passages.** "Contract staff in Pune get 12 days of sick leave" may need one passage saying contract staff follow permanent-staff rules and another giving the Pune figure. Checked one passage at a time, a true claim gets flagged. Also test the best two pieces together.
-3. **Numbers.** Small checkers can miss a changed figure, such as ₹50 lakh written as ₹75 lakh. Add a code check that every number in the answer appears in a passage.
+2. **Claims that need two passages.** "Contract staff in Lisbon get 12 days of sick leave" may need one passage saying contract staff follow permanent-staff rules and another giving the Lisbon figure. Checked one passage at a time, a true claim gets flagged. Also test the best two pieces together.
+3. **Numbers.** Small checkers can miss a changed figure, such as $57,000 written as $85,000. Add a code check that every number in the answer appears in a passage.
 
 A checker that handles chunks and pairs of passages:
 
@@ -214,7 +214,7 @@ def check_claims(claims, passages, support, threshold=0.5):
 ### Detect with uncertainty signals
 
 - **Sampling again.** SelfCheckGPT (2023) samples fresh answers. Claims they disagree with are probably made up, because a model tends to repeat what it knows and vary what it invents.
-- **Semantic entropy.** A 2024 *Nature* paper by Farquhar and colleagues samples several answers, groups them by meaning using an entailment check, and measures how spread out the groups are. Many different meanings signal a guess. Grouping by meaning matters, because "Delhi" and "New Delhi" should count as one answer.
+- **Semantic entropy.** A 2024 *Nature* paper by Farquhar and colleagues samples several answers, groups them by meaning using an entailment check, and measures how spread out the groups are. Many different meanings signal a guess. Grouping by meaning matters, because "NYC" and "New York City" should count as one answer.
 - **Token probabilities.** Some APIs return the probability of each token (a word or part of one) they generate. A low probability on a name or a number is a cheap warning sign. But a fluent wrong answer can still have high probability, and these numbers describe wording, not truth.
 
 None of these needs a source. All three miss errors the model makes the same way every time, such as a wrong fact learned in training, and sampling multiplies cost.
@@ -246,17 +246,17 @@ def detector_scores(flagged, unsupported):
 
 ## A worked example
 
-A fintech in Bengaluru runs an assistant that answers freelancers' income tax questions from retrieved sections of the Income-tax Act and CBDT circulars. A tax lawyer reviews 100 answers and finds 9 with an unsupported claim. Six are about rare deductions, and three describe circulars that do not exist.
+A fintech runs an assistant that answers freelancers' income tax questions from retrieved sections of the income tax law and the tax authority's circulars. A tax lawyer reviews 100 answers and finds 9 with an unsupported claim. Six are about rare deductions, and three describe circulars that do not exist.
 
 Their steps:
 
-1. **Targeted test set.** 150 questions: common ones, rare deductions, and 30 questions with false premises, such as "What does the 2025 circular on freelancer GST under section 44ADA say?" Section 44ADA is an income tax provision, so the right answer is a refusal.
+1. **Targeted test set.** 150 questions: common ones, rare deductions, and 30 questions with false premises, such as "What does the 2025 circular on freelancer sales tax under the income tax section for professionals say?" That section is an income tax provision, so the right answer is a refusal.
 2. **Scoring that rewards honesty.** A correct answer earns 1 point, "cannot answer" 0, and a wrong answer loses 3.
-3. **Prevention.** The prompt says to answer only from the passages, gives the exact refusal sentence, and requires a section for each claim. Retrieval filters by tax year: the Income-tax Act, 2025 replaced the 1961 Act from 1 April 2026, so a real passage can still be the wrong law for the question.
+3. **Prevention.** The prompt says to answer only from the passages, gives the exact refusal sentence, and requires a section for each claim. Retrieval filters by tax year: when a new tax act replaces an old one, a real passage can still be the wrong law for the question.
 4. **Detection on every answer.** An entailment checker scores each claim. Unsupported claims are removed; if the core answer depends on one, the assistant refuses and suggests a chartered accountant.
 5. **Measuring the checker.** The lawyer labels every claim in 120 answers from the hard questions: 600 claims, 50 of them unsupported.
 
-Checking one passage at a time, it flagged 60 claims, and 42 were truly unsupported: precision 0.70, recall 0.84. The mistakes showed two patterns. Eleven of the 18 false flags were claims that needed two passages together. Most of the 8 misses had a changed number, such as a wrong rupee limit. The team added the paired-passage step and a number check.
+Checking one passage at a time, it flagged 60 claims, and 42 were truly unsupported: precision 0.70, recall 0.84. The mistakes showed two patterns. Eleven of the 18 false flags were claims that needed two passages together. Most of the 8 misses had a changed number, such as a wrong deduction limit. The team added the paired-passage step and a number check.
 
 | Checker on the 600 labelled claims | Flags | Correct flags | Precision | Recall |
 | --- | --- | --- | --- | --- |
@@ -295,7 +295,7 @@ panels:
       - "precision = 42 correct ÷ 60 flags = 0.70"
       - "recall    = 42 caught ÷ 50 unsupported = 0.84"
       - "18 false flags: 11 needed two passages together"
-      - "8 misses: mostly a changed number, such as a rupee limit"
+      - "8 misses: mostly a changed number, such as a deduction limit"
       - "with pairs and a number check: 47 ÷ 54 = 0.87"
       - "recall: 47 ÷ 50 = 0.94"
   - id: bars

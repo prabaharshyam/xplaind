@@ -38,7 +38,7 @@ export function siteGraph(): Record<string, unknown> {
         description:
           "Xplaind is a place to learn AI online, for learners everywhere. It helps people move into AI from any job, or from college: it shows which AI roles fit them and gives a step-by-step roadmap for each AI job, a lesson in simple English for every topic, the best course for it, guided projects and AI interview practice.",
         founder: { "@type": "Person", name: "Shyam Prabahar", sameAs: ["https://www.linkedin.com/in/shyam-prabahar/"] },
-        areaServed: { "@type": "Country", name: "India" },
+        // GL-1: learners everywhere, so no single country is named as the area served.
         knowsAbout: [
           "Artificial intelligence",
           "Generative AI",
@@ -48,7 +48,7 @@ export function siteGraph(): Record<string, unknown> {
           "Machine learning",
           "MLOps",
           "Prompt engineering",
-          "AI careers in India",
+          "AI careers",
         ],
       },
     ],

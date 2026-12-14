@@ -27,7 +27,7 @@ flashcards:
   - q: "What happens to precision and recall when you lower the threshold?"
     a: "Recall rises because more positives are flagged, and precision usually falls because more false alarms are flagged too."
   - q: "With calibrated probabilities, when should a case go for review?"
-    a: "When its probability times the loss from a miss is more than the cost of a review. For a ₹9,000 loss and a ₹150 review, that is any score above 150 ÷ 9,000, about 0.017, if the team has the capacity."
+    a: "When its probability times the loss from a miss is more than the cost of a review. For a $90 loss and a $1.50 review, that is any score above 1.50 ÷ 90, about 0.017, if the team has the capacity."
   - q: "What do class weights and resampling do, and what do they cost?"
     a: "They make the rare class count more in training, so the model does not ignore it. Both push scores far above real chances, so recalibrate on untouched data before using scores as probabilities."
   - q: "Why test on a later period for time-based data?"
@@ -40,16 +40,16 @@ flashcards:
     a: "It fits a mapping from a model's raw scores to probabilities on data the model did not train on, so a score of 0.3 means roughly a 30% chance."
 exercise:
   title: "Choose the threshold"
-  setup: "A telecom company in Kolkata predicts which prepaid customers will leave next month. A retention call costs ₹40 and saves a leaving customer 25% of the time; a saved customer is worth ₹1,200. The call centre can make 2,000 calls a month. Threshold A flags 2,000 customers, of whom 900 would leave. Threshold B flags 5,000, of whom 1,600 would leave."
+  setup: "A telecom company predicts which prepaid customers will leave next month. A retention call costs $1 and saves a leaving customer 25% of the time; a saved customer is worth $14. The call centre can make 2,000 calls a month. Threshold A flags 2,000 customers, of whom 900 would leave. Threshold B flags 5,000, of whom 1,600 would leave."
   questions:
     - q: "What is the precision of threshold A?"
       a: "900 ÷ 2,000 = 45%."
     - q: "What is the expected value of threshold A's calls?"
-      a: "Customers saved: 900 × 25% = 225, worth 225 × ₹1,200 = ₹2,70,000. Call cost: 2,000 × ₹40 = ₹80,000. Net about ₹1,90,000."
+      a: "Customers saved: 900 × 25% = 225, worth 225 × $14 = $3,150. Call cost: 2,000 × $1 = $2,000. Net about $1,150."
     - q: "Why can't the company simply use threshold B?"
       a: "It flags 5,000 customers but the call centre can only make 2,000 calls, so capacity limits the threshold."
     - q: "What would you report to the business about threshold A?"
-      a: "The confusion matrix in plain words: 2,000 calls, 900 of them to customers about to leave, about 225 saved, net value about ₹1.9 lakh a month."
+      a: "The confusion matrix in plain words: 2,000 calls, 900 of them to customers about to leave, about 225 saved, net value about $1,150 a month."
 code_task:
   task: "Finish at_budget(y_true, scores, k). Flag the k cases with the highest scores, as a team that can review k alerts would, and return (precision, recall): the share of flagged cases that are fraud, and the share of all fraud that was flagged."
   starter: |
@@ -130,7 +130,7 @@ Score from 0.0 to 1.0 -[between the two thresholds]-> An analyst reviews
 Score from 0.0 to 1.0 -[above the block threshold]-> Block, with a fast appeal
 ```
 
-This lesson follows a payments company in Pune replacing its UPI fraud rules with a classifier: the models, training on a rare class, splitting when labels arrive late, and calibration. How to choose among metrics such as precision, recall and PR AUC is covered in the Choosing a metric lesson; here we use them.
+This lesson follows a payments company replacing its instant-payment fraud rules with a classifier: the models, training on a rare class, splitting when labels arrive late, and calibration. How to choose among metrics such as precision, recall and PR AUC is covered in the Choosing a metric lesson; here we use them.
 
 ## How it works
 
@@ -186,7 +186,7 @@ With calibrated probabilities, the cost rule is simple. Review a payment when it
 
 ### The code: rules, three models, then calibration
 
-Synthetic UPI payments over 240 days, 0.3% fraud of two types: stolen phones (large amounts, new devices, night) and mule merchants (new, with bursts of payments). Fraud is confirmed 10 days later on average.
+Synthetic instant payments over 240 days, 0.3% fraud of two types: stolen phones (large amounts, new devices, night) and mule merchants (new, with bursts of payments). Fraud is confirmed 10 days later on average.
 
 ```python
 import numpy as np, pandas as pd
@@ -201,7 +201,7 @@ df = pd.DataFrame({
     "amount_vs_usual": rng.lognormal(0, 0.6, n) * np.where(stolen, 4, 1),  # amount ÷ payer's median
     "txns_last_hour": rng.poisson(np.where(mule, 3, 0.4)),                 # velocity on this device
     "new_device": rng.random(n) < np.where(stolen, 0.7, 0.05),
-    "night": rng.random(n) < np.where(stolen, 0.4, 0.12),                  # 00:00 to 05:00 IST
+    "night": rng.random(n) < np.where(stolen, 0.4, 0.12),                  # 00:00 to 05:00 local time
     "new_payee": rng.random(n) < np.where(fraud, 0.8, 0.15),
     "merchant_age_days": rng.exponential(np.where(mule, 30, 500)),
     "merchant_fraud_90d": rng.beta(1, np.where(mule, 150, 400)),           # merchant's recent fraud rate
@@ -267,7 +267,7 @@ boosting, weighted  caught 146   recall 64%   precision 37%   PR AUC 0.53   mean
 
 `early_stopping=False` matters: above 10,000 rows scikit-learn turns early stopping on by default, and on a rare class it can stop after about a dozen trees, which makes comparisons erratic.
 
-Now calibrate the weighted model, fitted on months 0 to 3 and calibrated on month 4, and apply the cost rule. A missed fraud loses ₹9,000 on average and a review costs ₹150 of analyst time (illustrative figures):
+Now calibrate the weighted model, fitted on months 0 to 3 and calibrated on month 4, and apply the cost rule. A missed fraud loses $90 on average and a review costs $1.50 of analyst time (illustrative figures):
 
 ```python
 from sklearn.calibration import CalibratedClassifierCV
@@ -281,19 +281,19 @@ cal.fit(cal_part[feats], cal_part.label)
 raw, p = weighted.predict_proba(X_te)[:, 1], cal.predict_proba(X_te)[:, 1]
 print(f"mean score: raw {raw.mean():.4f}   calibrated {p.mean():.4f}   actual {y_te.mean():.4f}")
 
-LOSS, REVIEW = 9_000, 150      # average loss per missed fraud; analyst cost per alert
-t = REVIEW / LOSS              # review when p × ₹9,000 is more than ₹150
+LOSS, REVIEW = 90, 1.5         # average loss per missed fraud; analyst cost per alert
+t = REVIEW / LOSS              # review when p × $90 is more than $1.50
 for name, s in [("raw", raw), ("calibrated", p)]:
     flag = s > t
     caught = int((flag & y_te.to_numpy()).sum())
     cost = (y_te.sum() - caught) * LOSS + flag.sum() * REVIEW
-    print(f"{name:<10} threshold {t:.4f}: {flag.sum():>5} alerts, caught {caught}, cost ₹{cost:,}")
+    print(f"{name:<10} threshold {t:.4f}: {flag.sum():>5} alerts, caught {caught}, cost ${cost:,.0f}")
 ```
 
 ```text
 mean score: raw 0.0402   calibrated 0.0027   actual 0.0030
-raw        threshold 0.0167: 15534 alerts, caught 220, cost ₹2,402,100
-calibrated threshold 0.0167:  1324 alerts, caught 178, cost ₹648,600
+raw        threshold 0.0167: 15534 alerts, caught 220, cost $24,021
+calibrated threshold 0.0167:  1324 alerts, caught 178, cost $6,486
 ```
 
 The raw weighted scores average 13 times the real fraud rate, so the cost rule floods the team with 15,534 alerts. Calibrated, it gives 1,324.
@@ -304,17 +304,17 @@ For five complaint types, read the confusion matrix to see which classes are mix
 
 ### Reading mistakes and explaining decisions
 
-Read 50 false positives and 50 false negatives by hand. Patterns appear quickly, such as festival-season spikes flagged as fraud, and each suggests a fix. For a logistic model, a feature's contribution is its coefficient times its scaled value; for boosted trees, tools such as SHAP explain single predictions, which credit and insurance decisions often need.
+Read 50 false positives and 50 false negatives by hand. Patterns appear quickly, such as holiday-season spikes flagged as fraud, and each suggests a fix. For a logistic model, a feature's contribution is its coefficient times its scaled value; for boosted trees, tools such as SHAP explain single predictions, which credit and insurance decisions often need.
 
 ## A worked example
 
-The Pune team runs the code above. The data is synthetic, so the numbers illustrate the method, not real results.
+The team runs the code above. The data is synthetic, so the numbers illustrate the method, not real results.
 
 1. **Labels.** The newest month shows 0.20% fraud against a true 0.29%. The team tests on month 6, keeps month 5 as a gap and does not judge anything on month 7.
 2. **Baseline.** Today's rules raise 397 alerts in the test month and catch 92 of 228 frauds: recall 40%, precision 23%. Precision and recall differ because the alert count (397) is not the fraud count (228); they are equal only when the two match.
 3. **Models at the same 397 alerts.** Logistic regression catches 126, plain boosting 132, and boosting with class weights 146: recall 64% and precision 37%. Boosting learns each fraud type as a combination (new device *and* large amount), which a linear model sees only as separate pushes. Weighting adds 14 frauds, a gap small enough to be luck; in two reruns with fresh random data (seeds 12 and 13) it stayed ahead by 7 to 10 points of recall, so the team keeps it and will recheck on the next matured month.
-4. **In rupees, at today's capacity.** With the rules, 136 missed frauds cost 136 × ₹9,000 = ₹12,24,000, plus 397 × ₹150 = ₹59,550 of reviews: about ₹12.8 lakh. With the weighted model, 82 misses cost ₹7,38,000 plus the same ₹59,550: about ₹8.0 lakh, for the same analyst time.
-5. **Calibration and the cost rule.** Calibrated scores average 0.27%, close to the 0.30% in the labels. The cost rule then asks for 1,324 alerts, over three times today's capacity, and would cut the cost to about ₹6.5 lakh. Do the extra reviews justify more analysts? (This step's model is fitted on one month less, so its numbers differ slightly from step 4.)
+4. **In dollars, at today's capacity.** With the rules, 136 missed frauds cost 136 × $90 = $12,240, plus 397 × $1.50 = $595.50 of reviews: about $12,800. With the weighted model, 82 misses cost $7,380 plus the same $595.50: about $8,000, for the same analyst time.
+5. **Calibration and the cost rule.** Calibrated scores average 0.27%, close to the 0.30% in the labels. The cost rule then asks for 1,324 alerts, over three times today's capacity, and would cut the cost to about $6,500. Do the extra reviews justify more analysts? (This step's model is fitted on one month less, so its numbers differ slightly from step 4.)
 
 ```figure
 title: Rules against models, at the same 397 alerts
@@ -344,12 +344,12 @@ panels:
       - "weighted: 146 ÷ 228 = 64% recall, 146 ÷ 397 = 37% precision"
   - id: cost
     kind: calc
-    label: "In rupees (₹9,000 per missed fraud, ₹150 per review)"
+    label: "In dollars ($90 per missed fraud, $1.50 per review)"
     lines:
-      - "rules:    136 missed × ₹9,000 = ₹12,24,000"
-      - "          + 397 reviews × ₹150 = ₹59,550 → about ₹12.8 lakh"
-      - "weighted:  82 missed × ₹9,000 = ₹7,38,000"
-      - "          + the same ₹59,550    → about ₹8.0 lakh"
+      - "rules:    136 missed × $90 = $12,240"
+      - "          + 397 reviews × $1.50 = $595.50 → about $12,800"
+      - "weighted:  82 missed × $90 = $7,380"
+      - "          + the same $595.50    → about $8,000"
 steps:
   - caption: Fraud labels arrive late. Month 7 shows 0.20% fraud against a true 0.29%, so it cannot be judged yet.
     do: { months: { reveal: all, highlight: month 7 } }
@@ -359,15 +359,15 @@ steps:
     do: { caught: { reveal: 1 }, rate: { reveal: 1 }, months: { highlight: [] } }
   - caption: Each model gets the same 397 alerts, its highest scores. Boosting learns combinations such as new device and large amount.
     do: { caught: { reveal: all, highlight: "Boosting, weighted" }, rate: { reveal: all } }
-  - caption: "In rupees, the rules cost about ₹12.8 lakh in the test month."
+  - caption: "In dollars, the rules cost about $12,800 in the test month."
     do: { cost: { reveal: 2 } }
-  - caption: The weighted model misses 82 instead of 136, about ₹8.0 lakh, with the same analyst time.
+  - caption: The weighted model misses 82 instead of 136, about $8,000, with the same analyst time.
     do: { cost: { reveal: all } }
 ```
 
 They also set a second, much higher threshold that blocks payments automatically only where precision exceeds 98% on matured months, with a fast appeal route for merchants.
 
-**Explaining it to the risk committee.** The committee asked three things: will analysts be overloaded, will genuine merchants be hurt, and what will it save? The team answered: the same alerts as today at 37% precision instead of 23%, automatic blocks only above a very high score, and losses from missed fraud down about 40% on the test month. It also showed results by merchant category and city, because a model can be good on average and poor for small kirana merchants. Models often know least about new merchants, so they go to review, never automatic blocking, for their first month.
+**Explaining it to the risk committee.** The committee asked three things: will analysts be overloaded, will genuine merchants be hurt, and what will it save? The team answered: the same alerts as today at 37% precision instead of 23%, automatic blocks only above a very high score, and losses from missed fraud down about 40% on the test month. It also showed results by merchant category and city, because a model can be good on average and poor for small corner-shop merchants. Models often know least about new merchants, so they go to review, never automatic blocking, for their first month.
 
 ## Common mistakes
 
@@ -400,6 +400,6 @@ Work through Google's classification module.
 1. Run the three code blocks above. Then change `lag` to `rng.exponential(25, n)`, rerun the first block, and say how long the gap should now be.
 2. On a public imbalanced dataset with a time column, such as credit card fraud, compare logistic regression and boosting on a later period at a fixed alert budget.
 3. Add SMOTE twice: once before the split and once inside an imbalanced-learn pipeline. Compare the scores, and explain the difference.
-4. In the calibration block, change `LOSS` to ₹3,000 and then to ₹30,000. Write down how the threshold, the number of alerts and the cost change, and whether the team could handle the alerts.
+4. In the calibration block, change `LOSS` to $30 and then to $300. Write down how the threshold, the number of alerts and the cost change, and whether the team could handle the alerts.
 
 **You are done when you can** justify a threshold with costs and capacity, design a time split around label delay, and explain why resampled scores need calibration.

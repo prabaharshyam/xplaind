@@ -40,10 +40,10 @@ flashcards:
     a: "If the reply hits max_tokens it is cut off mid-way, and a refusal replaces the schema with a message. Check the stop reason before parsing."
 exercise:
   title: "Design the schema"
-  setup: "A recruitment startup in Noida extracts job postings from WhatsApp messages like: 'Hiring 3 delivery executives in Gurgaon, 18k-22k pm + incentives, bike must, call 98xxxxxx10'. Some posts have no salary, some give a range, some list two roles. The site filters by city, role type (full-time, part-time, contract) and minimum salary."
+  setup: "A recruitment startup extracts job postings from WhatsApp messages like: 'Hiring 3 delivery executives in Riverside, 18k-22k pm + incentives, bike must, call xxxxxxxx10'. Some posts have no salary, some give a range, some list two roles. The site filters by city, role type (full-time, part-time, contract) and minimum salary."
   questions:
     - q: "How should salary be represented?"
-      a: "Two optional integer fields, salary_min_inr and salary_max_inr, monthly, null when not given. '18k-22k' becomes 18000 and 22000."
+      a: "Two optional integer fields, salary_min and salary_max, monthly in the local currency, null when not given. '18k-22k' becomes 18000 and 22000."
     - q: "How should role type be represented, and why?"
       a: "An enum of full-time, part-time and contract, with null if unclear, so the site filter works consistently."
     - q: "How should posts listing two roles be handled?"
@@ -51,17 +51,17 @@ exercise:
     - q: "What should happen if validation fails twice for a message?"
       a: "It goes to a moderator queue with the original message, and nothing invalid is saved."
 code_task:
-  task: "Never trust model JSON before you check it. Finish parse_listing(reply_text) to return (item, errors). If the text is not valid JSON, or any field breaks a rule, return None and a list of errors, each naming the field. Rules: product is a non-empty string, price_inr is a whole number above 0, condition is one of CONDITIONS, and city is missing, null, or one of CITIES. If all is well, return the dict and []."
+  task: "Never trust model JSON before you check it. Finish parse_listing(reply_text) to return (item, errors). If the text is not valid JSON, or any field breaks a rule, return None and a list of errors, each naming the field. Rules: product is a non-empty string, price_usd is a whole number above 0, condition is one of CONDITIONS, and city is missing, null, or one of CITIES. If all is well, return the dict and []."
   starter: |
     import json
 
     CONDITIONS = {"new", "used", "refurbished"}
-    CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
+    CITIES = {"Austin", "Dallas", "Houston", "San Antonio"}
 
     # What a fake model replied for three seller messages
     replies = [
-        '{"product": "Redmi Note 12", "price_inr": 9500, "condition": "used", "city": "Jaipur"}',
-        '{"product": "Study table", "price_inr": "2,000", "condition": "old", "city": null}',
+        '{"product": "Redmi Note 12", "price_usd": 110, "condition": "used", "city": "Austin"}',
+        '{"product": "Study table", "price_usd": "25", "condition": "old", "city": null}',
         'Sure! Here is the listing: {"product": "Cooler"',
     ]
 
@@ -69,7 +69,7 @@ code_task:
     def parse_listing(reply_text):
         errors = []
         # 1. json.loads inside try / except json.JSONDecodeError
-        # 2. Check each rule and add a message naming the field, e.g. "price_inr must be a whole number above 0"
+        # 2. Check each rule and add a message naming the field, e.g. "price_usd must be a whole number above 0"
         # 3. Return (None, errors) if anything failed, else (item, [])
         item = {}  # replace with the parsed reply_text
         return item, errors
@@ -79,13 +79,13 @@ code_task:
         print(parse_listing(r))
   check: |
     assert "parse_listing" in globals(), "Keep the function called parse_listing."
-    item, errs = parse_listing('{"product": "Study table", "price_inr": "2,000", "condition": "old", "city": null}')
-    assert item is None and len(errs) == 2 and any("price_inr" in e for e in errs) and any("condition" in e for e in errs), "'2,000' is text, not a whole number, and 'old' is not an allowed condition. Return None and two errors, one naming price_inr and one naming condition."
-    item, errs = parse_listing('{"product": "Redmi Note 12", "price_inr": 9500, "condition": "used", "city": "Jaipur"}')
-    assert errs == [] and item is not None and item.get("price_inr") == 9500, "A listing that follows every rule should come back as (the dict, [])."
-    item, errs = parse_listing('{"product": "Sofa", "price_inr": 12000, "condition": "new"}')
-    item2, errs2 = parse_listing('{"product": "Sofa", "price_inr": 0, "condition": "new", "city": "Mumbai"}')
-    assert errs == [] and item2 is None and any("city" in e for e in errs2) and any("price_inr" in e for e in errs2), "A missing city is fine. A city not in CITIES, or a price of 0, is an error. Use item.get('city')."
+    item, errs = parse_listing('{"product": "Study table", "price_usd": "25", "condition": "old", "city": null}')
+    assert item is None and len(errs) == 2 and any("price_usd" in e for e in errs) and any("condition" in e for e in errs), "'25' is text, not a whole number, and 'old' is not an allowed condition. Return None and two errors, one naming price_usd and one naming condition."
+    item, errs = parse_listing('{"product": "Redmi Note 12", "price_usd": 110, "condition": "used", "city": "Austin"}')
+    assert errs == [] and item is not None and item.get("price_usd") == 110, "A listing that follows every rule should come back as (the dict, [])."
+    item, errs = parse_listing('{"product": "Sofa", "price_usd": 140, "condition": "new"}')
+    item2, errs2 = parse_listing('{"product": "Sofa", "price_usd": 0, "condition": "new", "city": "Chicago"}')
+    assert errs == [] and item2 is None and any("city" in e for e in errs2) and any("price_usd" in e for e in errs2), "A missing city is fine. A city not in CITIES, or a price of 0, is an error. Use item.get('city')."
     try:
         item, errs = parse_listing('Sure! Here is the listing: {"product": "Cooler"')
     except Exception:
@@ -95,12 +95,12 @@ code_task:
     import json
 
     CONDITIONS = {"new", "used", "refurbished"}
-    CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
+    CITIES = {"Austin", "Dallas", "Houston", "San Antonio"}
 
     # What a fake model replied for three seller messages
     replies = [
-        '{"product": "Redmi Note 12", "price_inr": 9500, "condition": "used", "city": "Jaipur"}',
-        '{"product": "Study table", "price_inr": "2,000", "condition": "old", "city": null}',
+        '{"product": "Redmi Note 12", "price_usd": 110, "condition": "used", "city": "Austin"}',
+        '{"product": "Study table", "price_usd": "25", "condition": "old", "city": null}',
         'Sure! Here is the listing: {"product": "Cooler"',
     ]
 
@@ -116,9 +116,9 @@ code_task:
         product = item.get("product")
         if not isinstance(product, str) or not product.strip():
             errors.append("product must be a non-empty string")
-        price = item.get("price_inr")
+        price = item.get("price_usd")
         if not isinstance(price, int) or isinstance(price, bool) or price <= 0:
-            errors.append("price_inr must be a whole number above 0")
+            errors.append("price_usd must be a whole number above 0")
         if item.get("condition") not in CONDITIONS:
             errors.append(f"condition must be one of {sorted(CONDITIONS)}")
         city = item.get("city")
@@ -134,7 +134,7 @@ ask:
   - "How do I validate AI output with Pydantic?"
   - "Why does my model invent values for missing fields?"
 explain_in_interview:
-  answer: "Structured output means getting JSON from the model that matches a defined schema, because applications need data, not prose. You define the fields and types, for example with a Pydantic model, then ask for it through the provider's structured output feature or strict tool use. Then you validate the reply before your code uses it. For example, a marketplace in Jaipur turns a free-text listing into product, price in rupees, condition and city. The limit is that valid JSON can still hold wrong values, so validation checks types and ranges, and failures get one retry with the error, then go to a person."
+  answer: "Structured output means getting JSON from the model that matches a defined schema, because applications need data, not prose. You define the fields and types, for example with a Pydantic model, then ask for it through the provider's structured output feature or strict tool use. Then you validate the reply before your code uses it. For example, a marketplace turns a free-text listing into product, price in dollars, condition and city. The limit is that valid JSON can still hold wrong values, so validation checks types and ranges, and failures get one retry with the error, then go to a person."
   follow_up: "What do you do when the model's JSON fails validation?"
   follow_up_answer: "Retry once, sending the validation error back so the model can fix it. If it fails again, do not guess: route the item to a person, such as a moderator, and log the failure so you can improve the prompt or schema."
 drafted_with_ai: true
@@ -146,30 +146,30 @@ reviewed_on: 2026-12-04
 
 Applications need data, not prose. If your code must read a price, a category or a list of items from the model's reply, ask for **structured output**: JSON that matches a defined shape (a **schema**). Then validate it before your code uses it.
 
-Most providers can now constrain the model so that its reply always fits your schema. That solves the shape. It does not solve the values: a reply can be perfect JSON and still say the phone costs ₹18. So there are always two jobs, getting the shape and checking the content.
+Most providers can now constrain the model so that its reply always fits your schema. That solves the shape. It does not solve the values: a reply can be perfect JSON and still say the car costs $9. So there are always two jobs, getting the shape and checking the content.
 
 ```compare
 title: Shape versus values
 columns: | Shape | Values
 Handled by | the structured-output feature | validation and business checks in your code
-Example problem | a price as text like "18k" | price_inr 18 for a phone
+Example problem | a price as text like "9k" | price_usd 9 for a car
 Guaranteed? | yes, the reply fits the schema | no, perfect JSON can still be wrong
 takeaway: Structured output solves the shape; you still have to check the values.
 ```
 
 ```flow
 takeaway: The schema fixes the shape, and your checks catch wrong values before anything is saved.
-Messy text | "Selling my Samsung Galaxy S21, 2 yrs old, minor scratches, 18k negotiable, pickup Malviya Nagar" -> The model
-Schema | product, condition (enum), price_inr (int or null), city (str or null) -> The model
+Messy text | "Selling my 2017 Toyota Corolla, 2 owners, minor scratches, 9k negotiable, pickup Riverside" -> The model
+Schema | product, condition (enum), price_usd (int or null), city (str or null) -> The model
 The model -> JSON in the right shape -> Validate and run business checks
-Validate and run business checks -[ok]-> Save | product "Samsung Galaxy S21", condition "used", price_inr 18000, city null
+Validate and run business checks -[ok]-> Save | product "Toyota Corolla", condition "used", price_usd 9000, city null
 Validate and run business checks -[fails]-> Retry once with the error
 Retry once with the error -[fails again]-> A moderator
 ```
 
-Notice `city` is null. "Malviya Nagar" is a locality in both Jaipur and Delhi, and the seller never names a city, so the model must not guess. The site fills the city later from the seller's account, which is a fact, not a guess.
+Notice `city` is null. "Riverside" is a neighbourhood name in many cities, and the seller never names a city, so the model must not guess. The site fills the city later from the seller's account, which is a fact, not a guess.
 
-This lesson follows an online marketplace in Jaipur turning free-text seller listings into searchable records.
+This lesson follows an online marketplace turning free-text seller listings into searchable records.
 
 ## How it works
 
@@ -184,7 +184,7 @@ from pydantic import BaseModel, Field, field_validator
 class Listing(BaseModel):
     product: str
     condition: Literal["new", "used", "refurbished"]
-    price_inr: int | None = Field(default=None, gt=0)
+    price_usd: int | None = Field(default=None, gt=0)
     city: str | None = None
 
     @field_validator("condition", mode="before")
@@ -196,13 +196,13 @@ class Listing(BaseModel):
 
 Three design decisions sit in these few lines:
 
-- **Null for what may be missing.** Some sellers write "price on call". If `price_inr` were a required integer, the model would have to write *some* number, and an invented price is worse than no price. Allow null, then decide in code what a missing price means.
+- **Null for what may be missing.** Some sellers write "price on call". If `price_usd` were a required integer, the model would have to write *some* number, and an invented price is worse than no price. Allow null, then decide in code what a missing price means.
 - **Enums for categories.** A fixed list ("new", "used", "refurbished") keeps filters and reports consistent. "Second hand", "old" and "used" are the same thing to a buyer but three different values to a database.
-- **Integers for money.** Rupees as an integer, never text like "18k".
+- **Integers for money.** Dollars as an integer, never text like "9k".
 
 | Field kind | Good design | Avoid |
 | --- | --- | --- |
-| Money | Integer rupees, null if not stated, range-checked in code | Text like "18k", or a required number that forces a guess |
+| Money | Integer dollars, null if not stated, range-checked in code | Text like "9k", or a required number that forces a guess |
 | Category | Enum of allowed values, compared case-insensitively | Free text that varies |
 | Information that may be missing | Nullable, and say so in the instructions | Required fields that force invention |
 | Repeating items | A list of objects | Numbered fields like item1, item2 |
@@ -256,9 +256,9 @@ except ValidationError as err:
     ...  # err names each failing field: send it back in a retry
 ```
 
-**Valid JSON is not correct JSON.** Older "JSON mode" features promise only that the reply parses, not that it has your fields. Even schema-constrained output can carry a wrong value. Pydantic can confirm that `price_inr` is a positive integer, but not that ₹18 is absurd for a phone. So add business checks after validation: prices within a sensible range for the category (₹1,800 is a valid integer but absurd for a new iPhone), cities from a known list, dates not in the future. Values that fail a business check get the same treatment as invalid ones. The code below uses one wide price range to stay short; a real marketplace keeps a range per category.
+**Valid JSON is not correct JSON.** Older "JSON mode" features promise only that the reply parses, not that it has your fields. Even schema-constrained output can carry a wrong value. Pydantic can confirm that `price_usd` is a positive integer, but not that $9 is absurd for a car. So add business checks after validation: prices within a sensible range for the category ($60 is a valid integer but absurd for a new iPhone), cities from a known list, dates not in the future. Values that fail a business check get the same treatment as invalid ones. The code below uses one wide price range to stay short; a real marketplace keeps a range per category.
 
-**Retry with the error, not blindly.** Send the model its previous reply and the exact problem, such as "price_inr 18 is outside 100 to 500000". Retrying without the error usually repeats the mistake. Retry once; if it fails again, a person decides.
+**Retry with the error, not blindly.** Send the model its previous reply and the exact problem, such as "price_usd 9 is outside 50 to 100000". Retrying without the error usually repeats the mistake. Retry once; if it fails again, a person decides.
 
 **Repair when mistakes are small and repeat.** On the prompt-only route, models make the same few slips again and again: a code fence around the JSON, a missing closing bracket. LinkedIn's engineering team reported in 2024 that about 10% of its model's YAML replies had format mistakes, and that code which patched the common mistakes, plus prompt hints about them, cut this to about 0.01%, without a second model call.
 
@@ -278,12 +278,12 @@ takeaway: When the same small slips repeat, fix them in code instead of calling 
 This runs with Anthropic's Python SDK and the `Listing` model above; other providers have equivalents.
 
 ```python
-CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
+CITIES = {"Austin", "Dallas", "Houston", "San Antonio"}
 
 def business_errors(item):
     errors = []
-    if not 100 <= item.price_inr <= 500_000:
-        errors.append(f"price_inr {item.price_inr} is outside 100 to 500000")
+    if not 50 <= item.price_usd <= 100_000:
+        errors.append(f"price_usd {item.price_usd} is outside 50 to 100000")
     if item.city and item.city not in CITIES:
         errors.append(f"city {item.city!r} is not a city we serve")
     return errors
@@ -308,7 +308,7 @@ def extract(text, max_attempts=2, max_tokens=500):
         except ValidationError as err:
             problems = [str(err)]
         else:
-            if item.price_inr is None:
+            if item.price_usd is None:
                 return None, "to moderator: no price in the listing"   # a retry cannot invent one
             problems = business_errors(item)
             if not problems:
@@ -324,7 +324,7 @@ Every outcome is either a valid `Listing` or a clear reason. That is what lets t
 
 ### Two more tools: streaming and open models
 
-**Streaming.** You can stream structured output so a form fills in as the model writes. Mid-stream, the JSON is incomplete. A partial parser such as `pydantic_core.from_json(text, allow_partial=True)` reads what is there, but a half-written number is a trap: `{"price_inr": 180` may become 18000 a moment later. Show partial text in the interface if you like, but validate and save only the finished reply.
+**Streaming.** You can stream structured output so a form fills in as the model writes. Mid-stream, the JSON is incomplete. A partial parser such as `pydantic_core.from_json(text, allow_partial=True)` reads what is there, but a half-written number is a trap: `{"price_usd": 90` may become 9000 a moment later. Show partial text in the interface if you like, but validate and save only the finished reply.
 
 **Open models.** With Outlines (version 1.x) you get the same grammar trick on a model you host:
 
@@ -340,12 +340,12 @@ item = Listing.model_validate_json(reply_text)   # still validate: small models 
 
 ## A worked example
 
-The Jaipur marketplace runs `extract` on 500 seller listings. The numbers below are an illustration of a typical run, not a measured result.
+The marketplace runs `extract` on 500 seller listings. The numbers below are an illustration of a typical run, not a measured result.
 
-An earlier, prompt-only version had replies with prices as text ("18k", "around 20,000") and JSON wrapped in code fences. With structured output switched on, none of those shape errors appear. What is left are value problems, which the grammar cannot see:
+An earlier, prompt-only version had replies with prices as text ("9k", "around 300") and JSON wrapped in code fences. With structured output switched on, none of those shape errors appear. What is left are value problems, which the grammar cannot see:
 
 - **474 pass every check first time.**
-- **14 fail the price range check.** For example, "S21, 18 final" came back as `price_inr: 18`, because the seller meant ₹18,000. The retry sends "price_inr 18 is outside 100 to 500000", and 10 come back corrected (18000). Four still fail and go to a moderator.
+- **14 fail the price range check.** For example, "Corolla, 9 final" came back as `price_usd: 9`, because the seller meant $9,000. The retry sends "price_usd 9 is outside 50 to 100000", and 10 come back corrected (9000). Four still fail and go to a moderator.
 - **12 have no price at all** ("price on call", "best offer"). The model correctly returns null. A retry cannot create a price that is not there, so these go straight to a moderator, who asks the seller.
 - **0 are cut off**, because 500 tokens is far more than one listing needs.
 - A few replies said "Used" instead of "used"; the lower-casing validator fixed them silently, so they count as passing.
@@ -358,7 +358,7 @@ An earlier, prompt-only version had replies with prices as text ("18k", "around 
 | Invalid records in the database | 0 | 0% |
 
 ```figure
-title: "\"S21, 18 final\": perfect JSON, wrong price, fixed by one retry"
+title: "\"Corolla, 9 final\": perfect JSON, wrong price, fixed by one retry"
 takeaway: The schema guarantees the shape, not the values; a business check plus a retry with the exact error catches the rest.
 numbers: illustrative
 panels:
@@ -374,7 +374,7 @@ panels:
               ...                              # moderator, or more room
           reply_text = next(b.text for b in reply.content if b.type == "text")
           item = Listing.model_validate_json(reply_text)   # shape and types
-          if item.price_inr is None:
+          if item.price_usd is None:
               return None, "to moderator: no price in the listing"
           problems = business_errors(item)                 # the values
           if not problems:
@@ -390,10 +390,10 @@ panels:
     kind: chat
     label: The listing, and the model's two replies
     messages:
-      - { from: user, text: "S21, 18 final" }
-      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18, \"city\": null, … }", mark: "18" }
-      - { from: user, text: "Your reply failed these checks: price_inr 18 is outside 100 to 500000. Read the listing again." }
-      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18000, \"city\": null, … }", mark: "18000" }
+      - { from: user, text: "Corolla, 9 final" }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_usd\": 9, \"city\": null, … }", mark: "9" }
+      - { from: user, text: "Your reply failed these checks: price_usd 9 is outside 50 to 100000. Read the listing again." }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_usd\": 9000, \"city\": null, … }", mark: "9000" }
   - id: runs
     kind: bars
     label: 500 listings, one run
@@ -403,15 +403,15 @@ panels:
       - { label: Fixed by one retry, value: 10 }
       - { label: Sent to a moderator, value: 16 }
 steps:
-  - caption: "Most listings pass every check first time: 474 of 500. This seller wrote only \"S21, 18 final\"."
+  - caption: "Most listings pass every check first time: 474 of 500. This seller wrote only \"Corolla, 9 final\"."
     do: { runs: { reveal: 1 }, chat: { reveal: 1 }, flow: { active: 1, packet: listing } }
-  - caption: The grammar guarantees the shape. The reply is valid JSON, and price_inr is a whole number, as the schema asks.
-    do: { chat: { reveal: 2 }, code: { highlight: [2, 3, 6, 7] }, flow: { active: 2, packet: price_inr 18 } }
-  - caption: "But ₹18 is absurd for a phone; the seller meant ₹18,000. The business check finds it outside 100 to 500,000."
+  - caption: The grammar guarantees the shape. The reply is valid JSON, and price_usd is a whole number, as the schema asks.
+    do: { chat: { reveal: 2 }, code: { highlight: [2, 3, 6, 7] }, flow: { active: 2, packet: price_usd 9 } }
+  - caption: "But $9 is absurd for a car; the seller meant $9,000. The business check finds it outside 50 to 100,000."
     do: { code: { highlight: 10 }, flow: { active: 3 } }
   - caption: The retry sends back the model's reply and the exact problem, not a blind second try.
     do: { chat: { reveal: 3 }, code: { highlight: [13, 14] }, flow: { active: 4 } }
-  - caption: "The corrected reply passes: 18000. Ten listings were fixed this way; 16 went to a moderator with the reason attached."
+  - caption: "The corrected reply passes: 9000. Ten listings were fixed this way; 16 went to a moderator with the reason attached."
     do: { chat: { reveal: all }, code: { highlight: [11, 12] }, flow: { active: 5, packet: saved }, runs: { reveal: all, highlight: Fixed by one retry } }
 ```
 

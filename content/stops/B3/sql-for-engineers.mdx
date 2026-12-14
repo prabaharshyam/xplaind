@@ -35,7 +35,7 @@ flashcards:
     a: "It runs the query and shows the actual plan: index or full scan, rows kept and removed at each step, and time taken. It really executes, so wrap writes in a transaction and roll back."
 exercise:
   title: "Spot the bug in each query"
-  setup: "A Chennai grocery app has tables customers(id, city), orders(id, customer_id, total, created_at) and order_items(id, order_id, sku, qty). Four queries from a new analyst: (A) SUM(o.total) after joining orders to order_items, grouped by city. (B) A report of order counts per customer using an inner join from customers to orders, meant to include customers with zero orders. (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city. (D) A query that fetches one day of orders by created_at and takes 50 seconds on 40 million rows."
+  setup: "A grocery app has tables customers(id, city), orders(id, customer_id, total, created_at) and order_items(id, order_id, sku, qty). Four queries from a new analyst: (A) SUM(o.total) after joining orders to order_items, grouped by city. (B) A report of order counts per customer using an inner join from customers to orders, meant to include customers with zero orders. (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city. (D) A query that fetches one day of orders by created_at and takes 50 seconds on 40 million rows."
   questions:
     - q: "Why is total sales in (A) too high?"
       a: "Each order is repeated once per item after the join, so its total is added several times. Sum totals from orders alone, or aggregate items per order before joining."
@@ -55,7 +55,7 @@ code_task:
     CREATE TABLE customers (id INTEGER PRIMARY KEY, city TEXT);
     CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER);
     CREATE TABLE refunds (id INTEGER PRIMARY KEY, order_id INTEGER);
-    INSERT INTO customers VALUES (1, 'Hyderabad'), (2, 'Hyderabad'), (3, 'Warangal'), (4, 'Vijayawada'), (5, 'Warangal');
+    INSERT INTO customers VALUES (1, 'Tokyo'), (2, 'Tokyo'), (3, 'Nagoya'), (4, 'Osaka'), (5, 'Nagoya');
     INSERT INTO orders VALUES (10, 1), (11, 1), (12, 2), (13, 3), (14, 4);
     INSERT INTO refunds VALUES (100, 10), (101, 11), (102, 12), (103, 13);
     """)
@@ -70,10 +70,10 @@ code_task:
     print(conn.execute(NEVER_ORDERED).fetchall())
   check: |
     assert "REFUNDS_PER_CITY" in globals() and "NEVER_ORDERED" in globals(), "Keep the names REFUNDS_PER_CITY and NEVER_ORDERED."
-    assert conn.execute(REFUNDS_PER_CITY).fetchall() == [("Hyderabad", 3), ("Warangal", 1)], "REFUNDS_PER_CITY should give [('Hyderabad', 3), ('Warangal', 1)]. JOIN orders and customers, GROUP BY city, select COUNT(*) and ORDER BY it DESC."
+    assert conn.execute(REFUNDS_PER_CITY).fetchall() == [("Tokyo", 3), ("Nagoya", 1)], "REFUNDS_PER_CITY should give [('Tokyo', 3), ('Nagoya', 1)]. JOIN orders and customers, GROUP BY city, select COUNT(*) and ORDER BY it DESC."
     assert sorted(r[0] for r in conn.execute(NEVER_ORDERED).fetchall()) == [5], "NEVER_ORDERED should return only customer 5. LEFT JOIN orders and keep the rows WHERE the order id IS NULL."
-    conn.executescript("INSERT INTO customers VALUES (6, 'Vijayawada'); INSERT INTO orders VALUES (15, 5), (16, 4); INSERT INTO refunds VALUES (104, 14), (105, 16);")
-    assert conn.execute(REFUNDS_PER_CITY).fetchall() == [("Hyderabad", 3), ("Vijayawada", 2), ("Warangal", 1)] and sorted(r[0] for r in conn.execute(NEVER_ORDERED).fetchall()) == [6], "Your queries should work on new data too. After more rows are added, expect Hyderabad 3, Vijayawada 2, Warangal 1, and only customer 6 with no orders."
+    conn.executescript("INSERT INTO customers VALUES (6, 'Osaka'); INSERT INTO orders VALUES (15, 5), (16, 4); INSERT INTO refunds VALUES (104, 14), (105, 16);")
+    assert conn.execute(REFUNDS_PER_CITY).fetchall() == [("Tokyo", 3), ("Osaka", 2), ("Nagoya", 1)] and sorted(r[0] for r in conn.execute(NEVER_ORDERED).fetchall()) == [6], "Your queries should work on new data too. After more rows are added, expect Tokyo 3, Osaka 2, Nagoya 1, and only customer 6 with no orders."
   solution: |
     import sqlite3
 
@@ -82,7 +82,7 @@ code_task:
     CREATE TABLE customers (id INTEGER PRIMARY KEY, city TEXT);
     CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER);
     CREATE TABLE refunds (id INTEGER PRIMARY KEY, order_id INTEGER);
-    INSERT INTO customers VALUES (1, 'Hyderabad'), (2, 'Hyderabad'), (3, 'Warangal'), (4, 'Vijayawada'), (5, 'Warangal');
+    INSERT INTO customers VALUES (1, 'Tokyo'), (2, 'Tokyo'), (3, 'Nagoya'), (4, 'Osaka'), (5, 'Nagoya');
     INSERT INTO orders VALUES (10, 1), (11, 1), (12, 2), (13, 3), (14, 4);
     INSERT INTO refunds VALUES (100, 10), (101, 11), (102, 12), (103, 13);
     """)
@@ -143,7 +143,7 @@ refunds | id, order_id, created_at, resolved_at -[order_id = orders.id]-> orders
 orders -[customer_id = customers.id]-> customers | id, city
 ```
 
-This lesson follows a food delivery company in Hyderabad as you measure its refund baseline before building an AI assistant. The SQL is PostgreSQL; most of it works in MySQL and SQL Server with small changes.
+This lesson follows a food delivery company in Japan as you measure its refund baseline before building an AI assistant. The SQL is PostgreSQL; most of it works in MySQL and SQL Server with small changes.
 
 ## How it works
 
@@ -164,7 +164,7 @@ LEFT JOIN orders o ON o.customer_id = c.id
 WHERE o.id IS NULL;
 ```
 
-**The rule for LEFT JOIN.** Put conditions on the right-hand table in the `ON` clause, not in `WHERE`. Suppose you want every Pune customer with a count of their *delivered* orders:
+**The rule for LEFT JOIN.** Put conditions on the right-hand table in the `ON` clause, not in `WHERE`. Suppose you want every Osaka customer with a count of their *delivered* orders:
 
 ```sql
 -- Wrong: customers with no delivered order vanish,
@@ -205,12 +205,12 @@ SELECT c.city, COUNT(*) AS refunds
 FROM refunds r
 JOIN orders o    ON o.id = r.order_id
 JOIN customers c ON c.id = o.customer_id
-WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Tokyo'
 GROUP BY c.city
 HAVING COUNT(*) > 100;
 ```
 
-**Time zones.** Timestamps are usually stored as `timestamptz`, which PostgreSQL keeps in UTC. A bare `DATE '2026-07-01'` is read in the session's time zone, often UTC, so "1 July" starts at 5:30 am in India and the first five and a half hours of 1 July in IST land in June. Write the zone into the boundary, as above. To count per Indian calendar day, group by `(r.created_at AT TIME ZONE 'Asia/Kolkata')::date`.
+**Time zones.** Timestamps are usually stored as `timestamptz`, which PostgreSQL keeps in UTC. A bare `DATE '2026-07-01'` is read in the session's time zone, often UTC, so "1 July" starts at 9 am in Japan and the first nine hours of 1 July, Japan time, land in June. Write the zone into the boundary, as above. To count per Japanese calendar day, group by `(r.created_at AT TIME ZONE 'Asia/Tokyo')::date`.
 
 ### CTEs: name each step
 
@@ -220,7 +220,7 @@ A long query is easier to read and check when you name each step with `WITH`. Th
 WITH july_refunds AS (
   SELECT r.*
   FROM refunds r
-  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Tokyo'
 )
 SELECT COUNT(*) FROM july_refunds;
 ```
@@ -296,7 +296,7 @@ Keep transactions short. An open transaction that has changed rows holds locks o
 
 ## A worked example
 
-A food delivery company in Hyderabad wants an AI assistant for refund requests. Before building anything, you need the baseline: how long does a refund take today, by city, for July to September 2026?
+A food delivery company in Japan wants an AI assistant for refund requests. Before building anything, you need the baseline: how long does a refund take today, by city, for July to September 2026?
 
 **Step 1: the baseline, with NULLs handled.** A first draft used `AVG` alone. Because open refunds have `resolved_at` NULL, that draft averaged only the finished cases and hid the backlog. The fixed query counts open refunds and adds the median, because resolution times are skewed: a few refunds that take a week pull the average up.
 
@@ -308,8 +308,8 @@ WITH base AS (
   FROM refunds r
   JOIN orders o    ON o.id = r.order_id
   JOIN customers c ON c.id = o.customer_id
-  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
-    AND r.created_at <  TIMESTAMPTZ '2026-10-01 00:00 Asia/Kolkata'
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Tokyo'
+    AND r.created_at <  TIMESTAMPTZ '2026-10-01 00:00 Asia/Tokyo'
 )
 SELECT city,
        COUNT(*)                                    AS refunds,
@@ -328,11 +328,11 @@ ORDER BY median_hours DESC;
 
 ```text
 Seq Scan on refunds  (actual rows=600400 loops=1)
-  Filter: ((created_at >= '2026-06-30 18:30:00+00') AND (created_at < '2026-09-30 18:30:00+00'))
+  Filter: ((created_at >= '2026-06-30 15:00:00+00') AND (created_at < '2026-09-30 15:00:00+00'))
   Rows Removed by Filter: 29399600
 ```
 
-Read it like this: the database read all 30 million rows and threw away 98% of them. (On a big table you may see `Parallel Seq Scan`, with the counts given per worker; it means the same thing.) Notice the boundaries are shown in UTC: 18:30 the previous day is midnight in India. The filter keeps about 2% of the table, a good case for an index. You ask the client's data team, who run `CREATE INDEX CONCURRENTLY ON refunds (created_at)` on the primary database at a quiet hour; `CONCURRENTLY` avoids blocking writes while it builds, and the index then reaches the replica. The plan now shows an index or bitmap scan, and the query runs in about 2 seconds in this example.
+Read it like this: the database read all 30 million rows and threw away 98% of them. (On a big table you may see `Parallel Seq Scan`, with the counts given per worker; it means the same thing.) Notice the boundaries are shown in UTC: 15:00 the previous day is midnight in Japan. The filter keeps about 2% of the table, a good case for an index. You ask the client's data team, who run `CREATE INDEX CONCURRENTLY ON refunds (created_at)` on the primary database at a quiet hour; `CONCURRENTLY` avoids blocking writes while it builds, and the index then reaches the replica. The plan now shows an index or bitmap scan, and the query runs in about 2 seconds in this example.
 
 **Step 3: training examples.** For the assistant's examples you want each customer's **first** refund only, so repeat complainers do not dominate. A CTE keeps it readable:
 
@@ -352,11 +352,11 @@ WHERE n = 1;
 
 | City | Refunds | Resolved | Still open | Average hours | Median hours |
 | --- | --- | --- | --- | --- | --- |
-| Hyderabad | 372,400 | 336,900 | 35,500 | 31.4 | 19.8 |
-| Vijayawada | 141,700 | 129,600 | 12,100 | 27.9 | 18.5 |
-| Warangal | 86,300 | 80,200 | 6,100 | 22.6 | 15.2 |
+| Tokyo | 372,400 | 336,900 | 35,500 | 31.4 | 19.8 |
+| Osaka | 141,700 | 129,600 | 12,100 | 27.9 | 18.5 |
+| Nagoya | 86,300 | 80,200 | 6,100 | 22.6 | 15.2 |
 
-Two things the first draft hid. About one refund in ten in Hyderabad is still open, and those are the slow, hard cases the assistant must handle. And the median is well below the average, so "a typical refund takes about 20 hours, but a long tail takes days" is the honest summary. You write down the numbers, the exact query and the date you ran it. That is the baseline your assistant must beat.
+Two things the first draft hid. About one refund in ten in Tokyo is still open, and those are the slow, hard cases the assistant must handle. And the median is well below the average, so "a typical refund takes about 20 hours, but a long tail takes days" is the honest summary. You write down the numbers, the exact query and the date you ran it. That is the baseline your assistant must beat.
 
 ```figure
 title: The refund baseline, with the open cases left in
@@ -383,19 +383,19 @@ panels:
       FROM base GROUP BY city;
   - id: hours
     kind: tokens
-    label: Hours for ten Hyderabad refunds (illustrative)
+    label: Hours for ten Tokyo refunds (illustrative)
     wide: true
     tokens: [4 h, 9 h, 12 h, 17 h, 20 h, 24 h, 31 h, 70 h, 140 h, "NULL"]
   - id: counts
     kind: bars
-    label: Hyderabad refunds, July to September 2026
+    label: Tokyo refunds, July to September 2026
     items:
       - { label: Refunds, value: 372400 }
       - { label: Resolved, value: 336900 }
       - { label: Still open, value: 35500 }
   - id: typical
     kind: bars
-    label: Hyderabad, hours to resolve
+    label: Tokyo, hours to resolve
     digits: 1
     items:
       - { label: Average, value: 31.4 }
@@ -407,7 +407,7 @@ steps:
     do: { code: { highlight: 11 }, typical: { reveal: 1 } }
   - caption: The fixed query counts every refund, the resolved ones and the open ones, side by side.
     do: { code: { highlight: [8, 9, 10] }, counts: { reveal: all } }
-  - caption: "In Hyderabad 35,500 of 372,400 refunds are still open: about one in ten, and they are the hard cases."
+  - caption: "In Tokyo 35,500 of 372,400 refunds are still open: about one in ten, and they are the hard cases."
     do: { counts: { highlight: Still open }, hours: { highlight: [] } }
   - caption: Resolution times are skewed. A few refunds that take days pull the average up.
     do: { hours: { highlight: [8, 9] }, typical: { highlight: Average } }
@@ -423,7 +423,7 @@ steps:
 - **Forgetting NULLs in aggregates.** `AVG` skips open cases, so the baseline looks better than reality. Report `COUNT(*)`, the non-NULL count and the open count side by side.
 - **`= NULL` or `NOT IN` with NULLs.** Use `IS NULL`, and `NOT EXISTS` instead of `NOT IN` on a column that can be NULL.
 - **Filtering aggregates in WHERE.** `WHERE COUNT(*) > 5` fails; use `HAVING`.
-- **Date boundaries in the wrong time zone.** A bare `DATE '2026-07-01'` against `timestamptz` usually means midnight UTC, 5:30 am in India. Write the zone into the literal.
+- **Date boundaries in the wrong time zone.** A bare `DATE '2026-07-01'` against `timestamptz` usually means midnight UTC, 9 am in Japan. Write the zone into the literal.
 - **A "seven-day" average over rows.** `ROWS 6 PRECEDING` is seven rows, not seven days. Aggregate per day and fill missing days first.
 - **Expecting every index to help.** If the filter keeps most of the table, the database scans anyway. Check selectivity and the plan.
 - **Indexing everything.** Each index costs storage and write speed. Add them for real, slow queries, and confirm with `EXPLAIN ANALYZE`.
@@ -445,13 +445,13 @@ CREATE TABLE refunds (id bigint PRIMARY KEY, order_id bigint NOT NULL REFERENCES
 
 -- 100,500 customers; the last 500 never order
 INSERT INTO customers
-SELECT g, (ARRAY['Hyderabad', 'Vijayawada', 'Warangal'])[1 + g % 3]
+SELECT g, (ARRAY['Tokyo', 'Osaka', 'Nagoya'])[1 + g % 3]
 FROM generate_series(1, 100500) AS g;
 
--- 2 million orders, one every 10 seconds from 1 January 2026 (IST)
+-- 2 million orders, one every 10 seconds from 1 January 2026 (Japan time)
 INSERT INTO orders
 SELECT g, 1 + (g::bigint * 7919) % 100000, 100 + random() * 900,
-       TIMESTAMPTZ '2026-01-01 00:00 Asia/Kolkata' + g * INTERVAL '10 seconds'
+       TIMESTAMPTZ '2026-01-01 00:00 Asia/Tokyo' + g * INTERVAL '10 seconds'
 FROM generate_series(1, 2000000) AS g;
 
 -- a refund on every second order; about 1 in 10 is still open (NULL)

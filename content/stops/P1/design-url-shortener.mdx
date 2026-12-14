@@ -15,14 +15,14 @@ format: deep
 key_terms: [back-of-envelope-estimate, caching, sharding, message-queue]
 check:
   type: project
-  brief: "Build a working mini URL shortener with FastAPI and SQLite: POST a long URL to get a 7-character code, GET the code to be redirected, with a Redis or in-memory cache for redirects and a background task that counts clicks. Add a one-page design note scaling it to 1 crore new links a day. Share a link to the code and the note."
+  brief: "Build a working mini URL shortener with FastAPI and SQLite: POST a long URL to get a 7-character code, GET the code to be redirected, with a Redis or in-memory cache for redirects and a background task that counts clicks. Add a one-page design note scaling it to 10 million new links a day. Share a link to the code and the note."
 flashcards:
   - q: "What are the core functional requirements of a URL shortener?"
     a: "Create a short code for a long URL, redirect a short code to its long URL, and optionally track clicks and expiry."
   - q: "Why is a URL shortener read-heavy?"
     a: "Each link is created once but clicked many times, often 100 or more reads per write."
   - q: "How many codes do 7 base62 characters allow?"
-    a: "62⁷, about 3.5 lakh crore, far more than needed for years."
+    a: "62⁷, about 3.5 trillion, far more than needed for years."
   - q: "What are two ways to generate short codes?"
     a: "Encode a unique counter ID in base62, or hash the URL and take some characters, handling collisions."
   - q: "Should redirects be 301 or 302?"
@@ -33,16 +33,16 @@ flashcards:
     a: "The short code, because every redirect looks up exactly one code."
 exercise:
   title: "Size it"
-  setup: "Your shortener will create 1 crore new links a day and serve 100 redirects per link on average over its life, with each link row about 500 bytes. Links are kept for 5 years."
+  setup: "Your shortener will create 10 million new links a day and serve 100 redirects per link on average over its life, with each link row about 500 bytes. Links are kept for 5 years."
   questions:
     - q: "About how many new links per second on average?"
-      a: "1 crore ÷ 86,400 seconds ≈ 115 per second."
+      a: "10 million ÷ 86,400 seconds ≈ 115 per second."
     - q: "About how many redirects per second on average, and what does that suggest?"
       a: "100 times the writes: about 11,500 per second. Reads dominate, so a cache in front of the database is essential."
     - q: "How much storage for 5 years of links?"
-      a: "1 crore × 365 × 5 ≈ 1,825 crore links × 500 bytes ≈ 9 TB, before indexes and replicas."
+      a: "10 million × 365 × 5 ≈ 18.25 billion links × 500 bytes ≈ 9 TB, before indexes and replicas."
     - q: "Is 6 base62 characters enough for 5 years?"
-      a: "62⁶ is about 5,700 crore, enough for 1,825 crore links but with less headroom; 7 characters gives far more room for growth."
+      a: "62⁶ is about 57 billion, enough for 18.25 billion links but with less headroom; 7 characters gives far more room for growth."
 code_task:
   task: "Finish encode(n) so it turns a row number into a short code in base 62, using ALPHABET for the digits. encode(0) is \"0\", encode(61) is \"Z\" and encode(62) is \"10\". decode is already written; decode(encode(n)) must give back n."
   starter: |
@@ -135,13 +135,13 @@ API -[click event]-> Queue -> Analytics workers
 
 Functional: create a short code for a long URL; redirect a code to its URL; optionally custom codes, expiry dates and click stats. Non-functional: redirects must be very fast (well under 100 ms) and highly available, because a broken short link in a campaign SMS is very visible. Codes must be unique and hard to guess in sequence. The service must resist spam and phishing, and a reported link must stop working within minutes, not hours.
 
-Ask who the users are. In India this matters for SMS. Under a TRAI direction of August 2024, from 1 October 2024 telecom operators must block commercial SMS that contain links the sender has not whitelisted. So a bank that puts your short links in its SMS must register your short domain or links with its operator first. Senders prefer a short domain they control, and a public shortener whose domain is full of spam links is a poor fit for them. Say this in an India-focused interview: it shows you know the product, not only the boxes.
+Ask who the users are. If links go out by SMS, this matters. In some countries telecom operators must block commercial SMS that contain links the sender has not whitelisted. So a bank that puts your short links in its SMS must register your short domain or links with its operator first. Senders prefer a short domain they control, and a public shortener whose domain is full of spam links is a poor fit for them. Say this in the interview: it shows you know the product, not only the boxes.
 
 ### 2. Estimates
 
-Suppose 1 crore new links a day. A day has 86,400 seconds, so that is about **115 writes per second**. If each link is opened 100 times over its life, reads are about 100 times writes: **about 11,500 redirects per second on average**. Traffic is not flat. Evenings, festival sales and cricket matches bring peaks; for this design assume peak is **3 times average, about 34,500 redirects per second**.
+Suppose 10 million new links a day. A day has 86,400 seconds, so that is about **115 writes per second**. If each link is opened 100 times over its life, reads are about 100 times writes: **about 11,500 redirects per second on average**. Traffic is not flat. Evenings, holiday sales and big sports finals bring peaks; for this design assume peak is **3 times average, about 34,500 redirects per second**.
 
-Over 5 years that is 1 crore × 365 × 5 ≈ 1,825 crore links. At roughly 500 bytes each, about **9 TB** before indexes and replicas; with three copies of everything, plan for around 30 TB. This is a **read-heavy** system, so the redirect path matters most.
+Over 5 years that is 10 million × 365 × 5 ≈ 18.25 billion links. At roughly 500 bytes each, about **9 TB** before indexes and replicas; with three copies of everything, plan for around 30 TB. This is a **read-heavy** system, so the redirect path matters most.
 
 ### 3. Short codes
 
@@ -153,7 +153,7 @@ Three main approaches:
 | Hash of the URL | for example, first 7 characters of a hash of the URL | same URL gives same code | collisions must be detected and retried; two users share one code and one set of stats |
 | Random code | 7 random base62 characters | hard to guess | must check for a collision on every insert |
 
-A common choice is a counter service that hands out **blocks of IDs** (say 10,000 at a time) to each app server, so servers do not coordinate on every request. Each number is shuffled before base62 encoding and padded to seven characters, so codes do not look sequential. Seven base62 characters allow 62⁷, about 3.5 lakh crore codes; six allow about 5,700 crore, which would be used up in about 15 years at 1 crore a day.
+A common choice is a counter service that hands out **blocks of IDs** (say 10,000 at a time) to each app server, so servers do not coordinate on every request. Each number is shuffled before base62 encoding and padded to seven characters, so codes do not look sequential. Seven base62 characters allow 62⁷, about 3.5 trillion codes; six allow about 57 billion, which would be used up in about 15 years at 10 million a day.
 
 A gotcha: a simple reversible shuffle, like the one in the code below, hides order from a casual look but is not a secret. Someone who studies many codes can work it out. If links can point to private documents, use random codes (or a keyed cipher over the ID), because an attacker should not be able to list them.
 
@@ -174,7 +174,7 @@ The core table is simple: `code` (primary key), `long_url`, `created_at`, `expir
 
 The deciding numbers: about 3,500 database reads per second at peak (see the worked example) is modest for either option. The real pressure is size: 9 TB, growing by about 1.8 TB a year, is more than you want on one machine for backups and restores. So the decision is really "who handles sharding". A team that knows Postgres can shard by code and be fine; a small team may prefer a managed key-value store. Either answer is good if you give this reason.
 
-**Replication and regions.** Each shard has replicas, so a failed machine does not stop redirects. Because redirects matter more than creation, a strong design serves redirects from two regions (for example, Mumbai and Hyderabad), each with its own cache and read replicas. Writes can go to one primary region; if that region fails, redirects keep working and only link creation pauses. If both regions must create links, give each region its own ID blocks so codes never clash.
+**Replication and regions.** Each shard has replicas, so a failed machine does not stop redirects. Because redirects matter more than creation, a strong design serves redirects from two regions (for example, Frankfurt and Dublin), each with its own cache and read replicas. Writes can go to one primary region; if that region fails, redirects keep working and only link creation pauses. If both regions must create links, give each region its own ID blocks so codes never clash.
 
 **Caching.** Links almost never change after creation, so caching is safe and very effective. Put Redis in front of the database and let most redirects never reach it. Three details interviewers check:
 
@@ -182,7 +182,7 @@ The deciding numbers: about 3,500 database reads per second at peak (see the wor
 - **Takedown.** Disabling a code must update the database *and* delete the Redis key (or overwrite it with a "blocked" marker), and purge any CDN copy, in the same operation. Otherwise a reported phishing link keeps redirecting from cache for up to a day.
 - **Unknown codes.** Bots try random codes. Cache "not found" for a minute so they do not hammer the database.
 
-**Hot keys.** A link shown in a cricket match ad can suddenly get lakhs of clicks. With a normal Redis cluster every request for that code goes to the one node that owns it, which can overload while the others sit idle. Fixes, cheapest first: a tiny in-process cache on each API server with a few seconds' TTL (now the hot code is served from memory on every server); Redis read replicas; and, if needed, letting a CDN cache the redirect for a short time. A CDN-cached redirect never reaches your servers, so you must count those clicks from CDN logs instead.
+**Hot keys.** A link shown in an ad during a big sports final can suddenly get hundreds of thousands of clicks. With a normal Redis cluster every request for that code goes to the one node that owns it, which can overload while the others sit idle. Fixes, cheapest first: a tiny in-process cache on each API server with a few seconds' TTL (now the hot code is served from memory on every server); Redis read replicas; and, if needed, letting a CDN cache the redirect for a short time. A CDN-cached redirect never reaches your servers, so you must count those clicks from CDN logs instead.
 
 **301 or 302.** Return **302** (temporary) if you want to count every click. A 301 is permanent, so browsers may cache it and skip your server on later visits.
 
@@ -231,11 +231,11 @@ Look at the output for IDs 1, 2 and 3. The codes look different, but they still 
 
 ## A worked example
 
-Karthik is asked this question in an interview at a Bengaluru product company. He spends the first four minutes on requirements. He confirms with the interviewer: 1 crore links a day, redirects under 50 ms at p95, daily click counts are enough, links do not need to be private, and custom codes are a stretch goal.
+Karthik is asked this question in an interview at a product company. He spends the first four minutes on requirements. He confirms with the interviewer: 10 million links a day, redirects under 50 ms at p95, daily click counts are enough, links do not need to be private, and custom codes are a stretch goal.
 
 He writes the estimates on the board, then states the key insight: "This is about a hundred reads per write, so the design is built around the redirect path."
 
-For codes, he proposes a counter. A small ID service gives each app server a block of 10,000 IDs at a time. The ID is shuffled and encoded in base62 to seven characters. The interviewer asks what happens if the ID service is down. He points out that servers already hold blocks of IDs and can keep creating links for a while, and the ID service runs with a standby. A crashed server wastes the rest of its block, which is harmless with 3.5 lakh crore codes available. Custom codes, he adds, must be 8 or more characters, so they can never clash with generated ones.
+For codes, he proposes a counter. A small ID service gives each app server a block of 10,000 IDs at a time. The ID is shuffled and encoded in base62 to seven characters. The interviewer asks what happens if the ID service is down. He points out that servers already hold blocks of IDs and can keep creating links for a while, and the ID service runs with a standby. A crashed server wastes the rest of its block, which is harmless with 3.5 trillion codes available. Custom codes, he adds, must be 8 or more characters, so they can never clash with generated ones.
 
 For the redirect path: load balancer, stateless API servers, Redis keyed by code, and the links database sharded by code with replicas. Then he does the arithmetic out loud, using an assumed 90% cache hit rate:
 
@@ -247,7 +247,7 @@ He adds that a 90% hit rate is a cautious assumption: clicks bunch up on recent 
 
 The interviewer asks: "A user reports a phishing link. What happens?" Karthik answers that the admin action marks the row as blocked, deletes the Redis key and writes a "blocked" marker, so the next click shows a warning page instead of redirecting.
 
-Next: "This link is in a cricket match ad." He names the problem, a hot key: all requests for one code land on one Redis node. His fix is a 5-second in-process cache on every API server, so each server asks Redis for that code at most once every 5 seconds. Click events still flow through the queue as usual.
+Next: "This link is in a sports final ad." He names the problem, a hot key: all requests for one code land on one Redis node. His fix is a 5-second in-process cache on every API server, so each server asks Redis for that code at most once every 5 seconds. Click events still flow through the queue as usual.
 
 For analytics, each redirect pushes `{code, time, country}` to a queue. Workers roll these up into hourly counts. Counts may lag by a minute, which matches the "per day is enough" requirement.
 
@@ -271,11 +271,11 @@ The feedback afterwards was that he tied every decision to a number or a require
 
 **Using 301 when you need counts.** Browsers cache permanent redirects and stop asking your server.
 
-**Forgetting abuse.** Shorteners are popular with spammers and phishers. Rate limits, URL scanning and quick takedown are part of the design, and in India, commercial SMS senders must whitelist their links.
+**Forgetting abuse.** Shorteners are popular with spammers and phishers. Rate limits, URL scanning and quick takedown are part of the design, and in some countries, commercial SMS senders must whitelist their links.
 
 ## Practice
 
-1. Redo the sizing for 10 crore new links a day with the same 100 reads per link. Work out peak database reads at a 90% hit rate, five-year storage, and whether 7 characters are still enough. Say what breaks first.
+1. Redo the sizing for 100 million new links a day with the same 100 reads per link. Work out peak database reads at a 90% hit rate, five-year storage, and whether 7 characters are still enough. Say what breaks first.
 2. Do the sizing exercise above.
 3. Do the project check: build a mini shortener with a cache and background click counting, and write the scaling note. In the note, include how a takedown clears the cache.
 4. Run a 35-minute mock interview with a friend on this question, using the five steps, then swap roles. The interviewer must ask at least two follow-ups: a phishing takedown and a viral link.
