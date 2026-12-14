@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/art/icons";
 import { needAccount } from "@/lib/browser/account-sync";
 import { useHydrated } from "@/lib/browser/hooks";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -259,10 +260,14 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
             </span>
           </h1>
           <div className="xp-after-lines">
-            <p className="mt-8 max-w-[34rem] text-lg leading-8 md:text-xl md:leading-9">
-              Pick your role or paste the job post. Answer out loud. Zarina, our AI interviewer, follows up on what you actually say, then gives you a hiring verdict, a
-              score for each skill and a 4-week plan for what to fix.
-            </p>
+            <p className="mt-8 max-w-[34rem] text-lg leading-8 md:text-xl md:leading-9">Pick your role or paste the job post. Answer out loud to Zarina.</p>
+            <ul className="mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium sm:flex sm:flex-wrap sm:gap-x-5 md:text-base" aria-label="What your report gives you">
+              {["Hiring verdict", "Score per skill", "4-week fix plan"].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" /> {t}
+                </li>
+              ))}
+            </ul>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <a href="#setup" className={room.action}>
                 {freeTry ? "Try a 2-question interview" : "Set up my interview"}
