@@ -41,6 +41,22 @@ Started 14 Dec 2026. Owner: "I want to change the positioning of Xplaind to Inte
 - Books: Amazon links for other countries (Amazon.com and .co.uk affiliate programmes) beside Amazon India.
 - Blog guides with "in India" in the title: keep (they rank), add global versions.
 
-## Batch 4 onward: lessons and interview questions (mixed)
+## Batch 4 onward: lessons and interview questions (superseded: see "one global text for everyone" below)
 
 220 lessons and about 574 interview questions mention India (cities, companies, rupee prices, lakh salaries). For each, keep the Indian example and add a global one where it helps; show prices in USD with INR alongside, each with its check date. About 20 lessons per batch, fact-checked, with translations updated to match. Content-only branches skip preview builds (CO-3), so these batches cost no Vercel previews; production builds once per merge.
+
+## Update, 14 Dec: one global text for everyone (owner)
+
+Owner: "Let's have only one site with global content." Asked whether India should keep seeing today's Indian text, the owner chose **the same global text for everyone**. So lessons, interview and placement questions, and the other content are rewritten once, for all visitors. The Tamil, Hindi, Hinglish and Tanglish translations keep their Indian examples for now (their readers are Indian); they must keep the English structure (the same ## parts, figures, diagrams, flashcards and Try it questions), which the validator checks. Rendered explainer videos already use global examples, so their scripts are left alone.
+
+Held for the owner (topic is India itself): the lessons "AI careers in India" (B1/ai-careers-india), "AI rules in India and abroad" (B1/ai-rules-india-abroad) and "AI in Indian languages" (I2/ai-in-indian-languages), and the two India blog guides.
+
+### Rewriting rules (every batch)
+
+1. **Change only what is India-specific**, plus anything that depends on it (totals, table rows, figure numbers, quiz answers and explanations, code output, check questions). Do not touch the rest of the text.
+2. **Money.** Illustrative amounts (made-up business figures) become US dollars at about ₹88 = $1, rounded to natural numbers, and every sum, ratio and percentage built on them is recomputed so the arithmetic is still right. Real prices that came from US dollars (model APIs, cloud, SaaS) go back to their original dollar figure, keeping the "as of" check date (RM-6); drop the rupee conversion line. A real price that exists only in rupees is shown as "$X (₹Y)", keeping its check date.
+3. **Places and companies.** Indian cities become a neutral description ("a regional bank", "a hospital network") or, now and then, a city elsewhere; never make up facts about a real company. Indian firms named as examples become a description ("a large IT services firm"). Cloud regions: name the idea ("a region inside the country") or a non-India example.
+4. **India-only things.** UPI becomes an instant or card payment; Aadhaar a national ID number; PAN a tax ID; GST "sales tax or VAT"; IPL finals or festive sales "big sports finals or holiday sales"; lakh and crore become thousands and millions. Indian law (DPDP Act, RBI, SEBI) stays only where the lesson teaches regulation, beside the EU AI Act and GDPR; elsewhere make it generic ("local data protection law").
+5. **People's names.** Keep a mix from around the world; change about half of the Indian names so a cast is not all Indian.
+6. **Structure stays.** Same ids, slugs, front-matter keys, ## parts, figures, diagrams, flashcards, Try it questions and code blocks; code must still run and print what the text says.
+7. **No new facts.** No invented statistics, salaries or prices. Where an Indian statistic cannot be generalised truthfully, describe the point without the number.
