@@ -105,12 +105,13 @@ test("NV-8: the menu calls the pricing page Pricing, with no always-on dot", asy
   await expect(link.locator("span[aria-hidden='true']:not(.xp-roll)")).toHaveCount(0);
 });
 
-test("LY-4: the Library lists videos and glossary terms, links its shelves, and keeps every lesson one button away", async ({ page }) => {
+test("LY-4: the Library lists videos and glossary terms, links its shelves (not Xplorables), and keeps every lesson one button away", async ({ page }) => {
   await page.goto("/library");
   const shelves = page.getByRole("navigation", { name: "Library shelves" });
-  for (const [name, href] of [["Videos", "/videos"], ["Glossary", "/glossary"], ["Papers and free books", "/papers"], ["Xplorables", "/xplorables"]]) {
+  for (const [name, href] of [["Videos", "/videos"], ["Glossary", "/glossary"], ["Papers and free books", "/papers"]]) {
     await expect(shelves.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
   }
+  await expect(shelves.getByRole("link", { name: /Xplorables/ })).toHaveCount(0); // it has its own menu entry
   await expect(page.locator("main").getByRole("status")).toContainText("results");
   const kinds = await page.locator('main ul[aria-label="Results"] > li > div > span').allInnerTexts();
   expect(kinds.some((k) => k.startsWith("Lesson"))).toBe(false);

@@ -9,7 +9,6 @@ import { getStops } from "@/lib/content";
 import { libraryItems, TOPIC_LABEL } from "@/lib/content/library";
 import { getGlossary } from "@/lib/content";
 import { getLibrary } from "@/lib/content/papers";
-import { XPLORABLES } from "@/lib/xplorables/catalog";
 import type { IconName } from "@/lib/themes";
 import { THEMES } from "@/lib/themes";
 import { LibraryBrowser } from "./library-browser";
@@ -18,7 +17,7 @@ export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
   title: ["AI Library: Free AI Videos, Glossary, Papers and Books", "AI Library"],
   description:
-    "Free AI video lessons, a plain-English AI glossary, landmark research papers, free books and interactive Xplorables, by topic and level. Every lesson is one tap away.",
+    "Free AI video lessons, a plain-English AI glossary, landmark research papers and free books, by topic and level. Every lesson is one tap away.",
   path: "/library",
 });
 
@@ -51,7 +50,7 @@ export default function LibraryPage() {
     </ul>
   );
 
-  // LY-4 (2026-12-14, owner): the Library is for videos, the glossary, papers and free books, and Xplorables.
+  // LY-4 (2026-12-14, owner): the Library is for videos, the glossary, and papers and free books (Xplorables has its own menu entry).
   // Lessons are one button away ("All lessons"), not mixed into the list.
   const papers = getLibrary();
   const videoCount = items.filter((i) => i.kind === "video").length;
@@ -64,7 +63,6 @@ export default function LibraryPage() {
       note: `${papers.filter((p) => p.kind === "paper").length} landmark papers, ${papers.filter((p) => p.kind === "book").length} free books`,
       icon: "book",
     },
-    { href: "/xplorables", label: "Xplorables", note: `${XPLORABLES.length} AI ideas you can move and try`, icon: "bolt" },
   ];
 
   return (
@@ -75,12 +73,12 @@ export default function LibraryPage() {
         icon="search"
         eyebrow="Library"
         title="Videos, glossary, papers and free books"
-        lead="Watch, look up a word, read the research or play with an idea."
+        lead="Watch, look up a word or read the research."
       />
       <nav aria-label="Library shelves" className="mx-auto max-w-page px-4 pt-4 sm:pt-6 md:px-6">
-        <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
           {shelves.map((s) => (
-            <li key={s.href}>
+            <li key={s.href} className="last:col-span-2 lg:last:col-span-1">
               <Link
                 href={s.href}
                 className="group flex h-full items-center gap-2.5 rounded-2xl border border-zinc-200 bg-white px-3 py-2.5 transition-colors sm:items-start sm:gap-3 sm:p-4 hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-brand-700"
