@@ -27,6 +27,9 @@ export const APP_PREFIXES = [
   "/settings",
   "/start",
   "/result",
+  // NAV-APP (2026-12-14, owner): every Learn menu entry opens in the app, these two included.
+  "/switch",
+  "/xplorables",
 ] as const;
 
 /** Pages under a product prefix that stay website pages (search landing pages). */
