@@ -696,3 +696,41 @@ describe("Batch enquiries (CB-1)", () => {
     expect((await fails(q("insert into batch_enquiries (org_name, org_type, contact_name, email, learners, consent_text) values ('Tiny', 'college', 'Y', 'y@example.com', 3, 'Yes')"))).code).toBe("23514");
   });
 });
+
+describe("Proof Sprint (SP-1, SP-4, SP-5)", () => {
+  const S = "00000000-0000-4000-8000-0000000000d1";
+  const T = "00000000-0000-4000-8000-0000000000d2";
+  beforeAll(async () => {
+    await q("insert into auth.users (id, email) values ($1, 's@example.com'), ($2, 't@example.com')", [S, T]);
+    await q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-01-04', 'first-llm-app', 'testing')", [T]);
+    await q("insert into sprint_checkins (user_id, sprint_start, week, shipped) values ($1, '2027-01-04', 1, 'Set up the repo')", [T]);
+  });
+
+  it("a learner joins, checks in and ships only their own sprint", async () => {
+    const rows = await asUser(db.client, S, async () => {
+      await q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-01-04', 'first-llm-app', 'developer')", [S]);
+      await q("insert into sprint_checkins (user_id, sprint_start, week, shipped) values ($1, '2027-01-04', 1, 'Read the guide')", [S]);
+      await q(`update sprint_entries set demo_url = 'https://demo.example.com', numbers = '[{"label":"Accuracy","value":"85%"},{"label":"Cost per run","value":"$0.004"}]', shipped_at = now(), public = true`);
+      return {
+        entries: (await q("select project_id, public from sprint_entries")).rows,
+        checkins: (await q("select shipped from sprint_checkins")).rows,
+      };
+    });
+    expect(rows).toEqual({ entries: [{ project_id: "first-llm-app", public: true }], checkins: [{ shipped: "Read the guide" }] });
+    expect((await fails(asUser(db.client, S, () => q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-02-01', 'x', 'y')", [T])))).code).toBe("42501");
+    expect(await asUser(db.client, S, async () => (await q("update sprint_entries set public = true where user_id = $1", [T])).rowCount)).toBe(0);
+    expect((await fails(asUser(db.client, S, () => q("update sprint_entries set proof_id = 'mine'")))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(asUser(db.client, null, () => q("select * from sprint_entries")))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(asUser(db.client, null, () => q("select * from sprint_checkins")))).code).toBe(PERMISSION_DENIED);
+  });
+
+  it("checks dates, links, numbers and lengths, and goes with the account", async () => {
+    expect((await fails(q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-01-05', 'x', 'y')", [T]))).code).toBe("23514");
+    expect((await fails(q("update sprint_entries set demo_url = 'javascript:alert(1)' where user_id = $1", [T]))).code).toBe("23514");
+    expect((await fails(q(`update sprint_entries set numbers = '[{"label":"a","value":"1"}]' where user_id = $1`, [T]))).code).toBe("23514");
+    expect((await fails(q("insert into sprint_checkins (user_id, sprint_start, week, shipped) values ($1, '2027-01-04', 5, 'x')", [T]))).code).toBe("23514");
+    await q("delete from auth.users where id = $1", [T]);
+    expect((await q("select count(*)::int as n from sprint_entries where user_id = $1", [T])).rows[0].n).toBe(0);
+    expect((await q("select count(*)::int as n from sprint_checkins where user_id = $1", [T])).rows[0].n).toBe(0);
+  });
+});
