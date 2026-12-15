@@ -17,7 +17,12 @@ export type SprintNumber = z.infer<typeof SprintNumber>;
 export const JoinInput = z.strictObject({
   field: z.string().trim().min(1).max(40),
   projectId: z.string().trim().min(1).max(80),
+  /** SP-8: the learner ticked "Email me each Monday during the sprint". */
+  emails: z.boolean().default(false),
 });
+
+/** The words the learner agrees to when ticking the sprint email box (SP-8), stored with the consent. */
+export const SPRINT_EMAIL_CONSENT = "Email me each Monday during the sprint: what to do this week, and a reminder to ship and defend. Stop with one click.";
 
 export const CheckinInput = z.strictObject({
   week: z.number().int().min(1).max(4),

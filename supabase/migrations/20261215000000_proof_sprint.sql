@@ -15,6 +15,13 @@ create table public.sprint_entries (
   numbers jsonb check (numbers is null or (jsonb_typeof(numbers) = 'array' and jsonb_array_length(numbers) between 2 and 3)),
   public boolean not null default false,
   proof_id text not null unique default substr(md5(gen_random_uuid()::text), 1, 12),
+  -- SP-8: the sprint emails, only with the learner's own opt-in when joining; written by the server.
+  email text check (email is null or (char_length(email) <= 320 and email like '%@%')),
+  email_consent_text text check (char_length(email_consent_text) <= 300),
+  email_consent_at timestamptz,
+  unsubscribe_token uuid not null unique default gen_random_uuid(),
+  unsubscribed_at timestamptz,
+  last_emailed_on date,
   primary key (user_id, sprint_start)
 );
 alter table public.sprint_entries enable row level security;
@@ -23,7 +30,8 @@ create policy "read own sprint entries" on public.sprint_entries for select to a
 create policy "add own sprint entries" on public.sprint_entries for insert to authenticated with check (user_id = auth.uid());
 create policy "change own sprint entries" on public.sprint_entries for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "delete own sprint entries" on public.sprint_entries for delete to authenticated using (user_id = auth.uid());
-grant select, insert, delete on public.sprint_entries to authenticated;
+grant select, delete on public.sprint_entries to authenticated;
+grant insert (user_id, sprint_start, project_id, field) on public.sprint_entries to authenticated;
 grant update (project_id, field, shipped_at, demo_url, repo_url, writeup, numbers, public) on public.sprint_entries to authenticated;
 
 create table public.sprint_checkins (
@@ -45,3 +53,11 @@ grant update (shipped) on public.sprint_checkins to authenticated;
 
 -- SP-6: a project-defence interview report names its project; written by the server like the rest of the report.
 alter table public.interview_reports add column project_id text check (project_id is null or char_length(project_id) between 1 and 80);
+
+-- SP-9: the sprint funnel, counted per day without identifying anyone (AN-1).
+alter table public.funnel_daily drop constraint if exists funnel_daily_event_check;
+alter table public.funnel_daily add constraint funnel_daily_event_check
+  check (event in ('signup', 'first_lesson', 'ai_trial_used', 'pricing_view', 'checkout_start', 'purchase', 'referral_visit',
+                   'interview_trial_done', 'resume_check', 'trial_upgrade_click',
+                   'interview_started', 'interview_mic_blocked', 'interview_answered', 'interview_report',
+                   'sprint_view', 'sprint_join', 'sprint_checkin', 'sprint_ship', 'sprint_defend', 'proof_share'));

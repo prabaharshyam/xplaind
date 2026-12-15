@@ -9,6 +9,8 @@ const TEXT = {
   ok: ["Weekly emails stopped", "You will not get any more weekly emails from Xplaind. Your progress and roadmap stay as they are, and you can start again from your dashboard."],
   // PREP-7: the daily interview prep email lands here too.
   prep: ["Daily emails stopped", "You will not get any more daily interview prep emails from Xplaind. Your plan stays as it is, and you can turn them on again from your plan."],
+  // SP-8: the Proof Sprint emails land here too.
+  sprint: ["Sprint emails stopped", "You will not get any more Proof Sprint emails. Your sprint and your project stay as they are."],
   failed: ["That link did not work", "The link may be old or already used. You can stop the emails from your dashboard or your interview prep plan."],
 } as const;
 
@@ -28,7 +30,7 @@ export default function StoppedPage({ searchParams }: PageProps<"/commit/stopped
 
 async function Result({ searchParams }: { searchParams: PageProps<"/commit/stopped">["searchParams"] }) {
   const q = await searchParams;
-  return <Message kind={q.error === "1" ? "failed" : q.emails === "prep" ? "prep" : "ok"} />;
+  return <Message kind={q.error === "1" ? "failed" : q.emails === "prep" ? "prep" : q.emails === "sprint" ? "sprint" : "ok"} />;
 }
 
 function Message({ kind }: { kind: keyof typeof TEXT }) {

@@ -1,7 +1,8 @@
 // VI-4: the scored report for an AI voice interview, on the main model. Kept: one interview_readiness row
 // (the score out of 100, how many questions were answered, the role), so the role's readiness (IR-1) counts
 // voice interviews too, and since VI-24 the report itself (which quotes the learner's answers) in the
-// learner's account until they delete it. Never the transcript or the audio.
+// learner's account until they delete it. Never the transcript or the audio. SP-6: a sprint project
+// defence also records which project it defended, for the proof page.
 import { json, problem } from "@/lib/account/http";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
@@ -29,7 +30,8 @@ export async function POST(request: Request) {
   // VI-13: the free interview's report is its own allowance (one, plus a retry if it fails), so turns used
   // on an abandoned try never take it away.
   if (access.trial) {
-    if (req.items.length > TRIAL_QUESTIONS || plan) return problem(400, `The free AI interview has ${TRIAL_QUESTIONS} questions.`);
+    // SP-6: the sprint project defence is the one plan a free account may use, still with 2 questions.
+    if (req.items.length > TRIAL_QUESTIONS || (plan && !plan.project)) return problem(400, `The free AI interview has ${TRIAL_QUESTIONS} questions.`);
   }
   const out = await runAi({ kind: access.trial ? "voice_trial" : "voice", model: "main", caller: access.who, ...voiceReportPrompt(asked, ctx), maxTokens: 12_000, effort: "low", burst: VOICE_BURST });
   if (out instanceof Response) return out;
@@ -52,10 +54,11 @@ export async function POST(request: Request) {
       .limit(6);
     ready = readiness((data ?? []).map((r) => r.score as number));
     // VI-24: saved to the account, so it can be reopened and an answer practised again.
-    const saved = await access.admin.from("interview_reports").insert({ user_id: user.id, path_id: pathId, trial: access.trial, score: report.score, report }).select("id").single();
+    const saved = await access.admin.from("interview_reports").insert({ user_id: user.id, path_id: pathId, trial: access.trial, score: report.score, report, ...(plan?.project ? { project_id: plan.project.id } : {}) }).select("id").single();
     if (saved.error) console.error(`interview_reports insert failed: ${saved.error.message}`);
     else reportId = saved.data.id as string;
   }
   await bump(access.admin, "interview_report"); // VI-25
+  if (plan?.project) await bump(access.admin, "sprint_defend"); // SP-9: one per defence report
   return json({ report, readiness: ready, pathId, trial: access.trial, reportId });
 }

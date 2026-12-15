@@ -19,14 +19,15 @@ export async function POST(request: Request) {
   const req = await body(request, StartRequest, 30_000);
   if (req instanceof Response) return req;
   // VI-11: questions come from the bank or, for a job description, from the sealed plan.
-  const { ctx, find, expired } = interviewFrom(req);
+  const { plan, ctx, find, expired } = interviewFrom(req);
   if (expired) return problem(400, "That interview plan has expired. Set it up again.");
   const asked = req.questionIds.map(find);
   if (asked.some((q) => !q)) return problem(400, "Unknown question.");
-  // VI-13: a free account's one interview: 2 questions, for a role (a plan needs Pro), and only while its
-  // report has not been given. Starting mints voice and transcription tokens, so starts are counted too.
+  // VI-13: a free account's one interview: 2 questions, for a role (a plan needs Pro, except SP-6's sprint
+  // project defence, which the server planned from our own questions), and only while its report has not
+  // been given. Starting mints voice and transcription tokens, so starts are counted too.
   if (access.trial) {
-    if (req.plan) return json({ error: JD_PRO_ONLY, upgrade: "/pricing" }, 403);
+    if (req.plan && !plan?.project) return json({ error: JD_PRO_ONLY, upgrade: "/pricing" }, 403);
     if (asked.length > TRIAL_QUESTIONS) return problem(400, `The free AI interview has ${TRIAL_QUESTIONS} questions.`);
     if (!(await trialLeft(access))) return trialUsed();
     const refused = await reserveTrial(access, "voice_start");

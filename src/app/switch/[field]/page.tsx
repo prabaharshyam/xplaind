@@ -176,6 +176,14 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
             </li>
           ))}
         </ol>
+        {/* SP-2 (2026-12-15): the first month as a Proof Sprint, with a project from this field. */}
+        <p className="mt-8 leading-7 text-zinc-800 dark:text-zinc-200">
+          Want a deadline?{" "}
+          <Link href="/sprint" className={textLink}>
+            Join the Proof Sprint
+          </Link>{" "}
+          and ship one AI project that fits your work, in 30 days.
+        </p>
       </section>
 
       <section aria-labelledby="code-h" className="mx-auto mt-16 max-w-page px-4 md:mt-24 md:px-6">

@@ -720,6 +720,7 @@ describe("Proof Sprint (SP-1, SP-4, SP-5)", () => {
     expect((await fails(asUser(db.client, S, () => q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-02-01', 'x', 'y')", [T])))).code).toBe("42501");
     expect(await asUser(db.client, S, async () => (await q("update sprint_entries set public = true where user_id = $1", [T])).rowCount)).toBe(0);
     expect((await fails(asUser(db.client, S, () => q("update sprint_entries set proof_id = 'mine'")))).code).toBe(PERMISSION_DENIED);
+    expect((await fails(asUser(db.client, S, () => q("update sprint_entries set email = 'x@example.com', email_consent_at = now()")))).code).toBe(PERMISSION_DENIED);
     expect((await fails(asUser(db.client, null, () => q("select * from sprint_entries")))).code).toBe(PERMISSION_DENIED);
     expect((await fails(asUser(db.client, null, () => q("select * from sprint_checkins")))).code).toBe(PERMISSION_DENIED);
   });

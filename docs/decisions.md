@@ -910,3 +910,7 @@ The owner asked for pages a visitor can skim. Rule used: a hero sub-text is one 
 ## 2026-12-15: Home FAQ folded after five (HM-10)
 
 The owner found the home page too long at the end. Five questions show; the rest sit behind a native details "More questions" button, so it works without JavaScript and every question stays in the FAQPage data for search engines. The market sources became one small line, still linked from the hero's Sources anchor.
+
+## 2026-12-15: The 30-day Proof Sprint (SP-1 to SP-10)
+
+The owner asked for the one thing that would put Xplaind ahead. Usage showed nobody finishing (0 projects, 0 certificates, 2 interview reports from 375 monthly visitors), and hiring evidence favours shipped projects with numbers over courses. The Proof Sprint joins what was already built (guided projects, the voice interviewer, share cards) into one dated path with a public proof at the end. Owner decisions: monthly sprints on the first Monday; proof pages noindex; free accounts get the 2-question defence; no AI project review (the defence interview probes the work, CT-2 stands). Sprint emails use their own opt-in on the join form, not the consent given for other emails, and are sent from the existing Monday cron so the cron count stays at two.

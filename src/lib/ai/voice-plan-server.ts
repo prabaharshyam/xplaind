@@ -1,7 +1,8 @@
 // VI-11: reading the interview setup on the server. The sealed plan is signed with the AI key, which every
 // AI interviewer route already needs. Node only.
-import { getContent, getPaths } from "@/lib/content";
-import { asPlan, contextOf, findQuestion, PLAN_TTL_MS, type InterviewContext, type InterviewPlan, type InterviewSetup } from "./interview-plan";
+import { getContent, getPath, getPaths, getProject, getSwitch, stagesWithGuide } from "@/lib/content";
+import type { SprintEntry } from "@/lib/sprint/server";
+import { asPlan, contextOf, findQuestion, PLAN_TTL_MS, projectBriefOf, type InterviewContext, type InterviewPlan, type InterviewSetup, type ProjectBrief } from "./interview-plan";
 import { seal, unseal } from "./seal";
 import { aiSettings } from "./settings";
 import type { VoiceQuestion } from "./voice-interview";
@@ -21,6 +22,17 @@ export const openPlan = (token: string | undefined): InterviewPlan | null => {
 export const voiceBank = (): Map<string, VoiceQuestion> => new Map(getContent().interview.map((x) => [x.data.id, x.data]));
 
 export const rolePaths = () => getPaths().map((p) => ({ id: p.id, name: p.name }));
+
+/**
+ * SP-6: a shipped sprint entry's brief, and the role its defence counts towards (IR-1): the path whose
+ * stage links the project's guide, else the first role for the learner's field. Null when not shipped.
+ */
+export function projectFor(entry: SprintEntry): { brief: ProjectBrief; path: { id: string; name: string } | null } | null {
+  const brief = projectBriefOf(entry, getProject(entry.project_id));
+  if (!brief) return null;
+  const path = stagesWithGuide(brief.id)[0]?.path ?? getPath(getSwitch(entry.field)?.roles[0]?.path ?? "");
+  return { brief, path: path ? { id: path.id, name: path.name } : null };
+}
 
 /** The plan (or null), who the interview is for, and a lookup for its questions. */
 export function interviewFrom(req: { setup?: InterviewSetup; plan?: string }): {
