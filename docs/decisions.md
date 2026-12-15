@@ -906,3 +906,7 @@ Salaries: US and UK bands came from two research passes. The first read only sea
 ## 2026-12-14: Skimmable pages (UX-27)
 
 The owner asked for pages a visitor can skim. Rule used: a hero sub-text is one line with the offer and its number; an intro that repeats the cards or buttons below it goes; lists become chips. Facts the rules require (price check dates, refunds, under-18, affiliate disclosure, data-use notes) were shortened, never removed. The pricing fair-use note stays above the table (PAY-13), as three short points.
+
+## 2026-12-15: Home FAQ folded after five (HM-10)
+
+The owner found the home page too long at the end. Five questions show; the rest sit behind a native details "More questions" button, so it works without JavaScript and every question stays in the FAQPage data for search engines. The market sources became one small line, still linked from the hero's Sources anchor.

@@ -386,27 +386,31 @@ export default function Home() {
       </section>
 
       {/* FAQ: the doubts that stop people starting, answered honestly. */}
-      <section aria-labelledby="faq-heading" className="pt-8 pb-12 md:pb-20">
+      <section aria-labelledby="faq-heading" className="pt-8 pb-6 md:pb-10">
         <div className="mx-auto max-w-3xl px-4 md:px-6">
           <h2 id="faq-heading" data-words className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
             <Words text="Questions you might have" />
           </h2>
+          {/* HM-10 (2026-12-15, owner): five questions show; the rest open with "More questions", so the page ends sooner. */}
           <div className="mt-8 divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-            {FAQ.map((f) => (
-              <details key={f.q} className="group px-5 py-2 md:py-4">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span aria-hidden="true" className="text-xl text-zinc-500 transition-transform duration-200 group-open:rotate-45 dark:text-zinc-400">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-3 leading-7 text-zinc-700 dark:text-zinc-300">{f.a}</p>
-              </details>
+            {FAQ.slice(0, 5).map((f) => (
+              <FaqItem key={f.q} q={f.q} a={f.a} />
             ))}
           </div>
+          {FAQ.length > 5 && (
+            <details className="group/more mt-3 [&[open]>summary]:hidden">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-zinc-300 px-5 font-medium text-brand-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-700 dark:text-brand-300 dark:hover:bg-zinc-900 [&::-webkit-details-marker]:hidden">
+                More questions ({FAQ.length - 5})
+              </summary>
+              <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+                {FAQ.slice(5).map((f) => (
+                  <FaqItem key={f.q} q={f.q} a={f.a} />
+                ))}
+              </div>
+            </details>
+          )}
           {/* HM-7: the guides left the page; one link keeps the blog a tap away from home. */}
           <p className="mt-6 leading-7 text-zinc-700 dark:text-zinc-300">
-            More in the guides: AI courses with a certificate, how to become an AI engineer, and more.{" "}
             <Link href="/blog" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
               Read the guides
             </Link>
@@ -414,26 +418,39 @@ export default function Home() {
         </div>
       </section>
 
-      {/* JB-4: where the market figures in the hero come from. */}
-      <section id="market-sources" aria-labelledby="sources-heading" className="scroll-mt-20 pb-12 md:pb-32">
-        <div className="mx-auto max-w-3xl px-4 text-sm text-zinc-700 md:px-6 dark:text-zinc-300">
-          <h2 id="sources-heading" className="font-semibold">
-            Sources for the market figures
-          </h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            {market.stats.map((m) => (
-              <li key={m.url}>
-                {m.value} {m.label}:{" "}
-                <a href={m.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                  {m.source}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2">Checked on {checkedMonth}. Forecasts are the publishers&apos; estimates, not promises of jobs.</p>
-        </div>
+      {/* JB-4: where the market figures in the hero come from. HM-10: one short line, a small gap before the footer. */}
+      <section id="market-sources" aria-labelledby="sources-heading" className="scroll-mt-20 pb-6 md:pb-8">
+        <p className="mx-auto max-w-3xl px-4 text-xs leading-6 text-zinc-600 md:px-6 dark:text-zinc-400">
+          <span id="sources-heading" role="heading" aria-level={2} className="font-semibold">
+            Sources:
+          </span>{" "}
+          {market.stats.map((m, i) => (
+            <span key={m.url}>
+              {i > 0 && " · "}
+              <a href={m.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                {m.source}
+              </a>
+            </span>
+          ))}
+          . Checked {checkedMonth}; forecasts are estimates.
+        </p>
       </section>
     </main>
+  );
+}
+
+/** One folded question. */
+function FaqItem({ q, a }: { q: string; a: string }) {
+  return (
+    <details className="group px-5 py-2 md:py-4">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
+        {q}
+        <span aria-hidden="true" className="text-xl text-zinc-500 transition-transform duration-200 group-open:rotate-45 dark:text-zinc-400">
+          +
+        </span>
+      </summary>
+      <p className="mt-3 leading-7 text-zinc-700 dark:text-zinc-300">{a}</p>
+    </details>
   );
 }
 
