@@ -1,6 +1,6 @@
 # Plan: the 30-day Proof Sprint (SP-1 to SP-10)
 
-Written 15 Dec 2026, at the owner's request ("plan the Proof Sprint build"). Why we are building it: [../strategy/one-big-bet.md](../strategy/one-big-bet.md). The owner's decisions on the open questions are at the end; build only after they are answered.
+Written 15 Dec 2026, at the owner's request ("plan the Proof Sprint build"). Why we are building it: [../strategy/one-big-bet.md](../strategy/one-big-bet.md). The owner's decisions are at the end (answered 15 Dec).
 
 ## What the learner gets
 
@@ -42,7 +42,7 @@ Written 15 Dec 2026, at the owner's request ("plan the Proof Sprint build"). Why
 
 - **`/sprint`**: the landing page. Next start date, the five steps as chips, a Join button and the field picker. It is linked from the home hero, `/switch` and the menu.
 - **`/sprint/me`**: the learner's sprint. Week by week: the project guide, the lesson list with ticks from `stop_progress`, the weekly check-in box, the ship form, and the Defend button.
-- **`/proof/[id]`**: the public proof page. Problem, demo link, numbers, interview score card (if they did a defence interview), name and a Share on LinkedIn button, plus its own share image. Not shown to search engines unless the owner decides otherwise (see question 2).
+- **`/proof/[id]`**: the public proof page. Problem, demo link, numbers, interview score card (if they did a defence interview), name and a Share on LinkedIn button, plus its own share image. Hidden from search engines (noindex); anyone with the link can open it.
 - **API**: `POST /api/sprint/join`, `POST /api/sprint/checkin`, `POST /api/sprint/ship`, `POST /api/sprint/public`. Each checks the signed-in user, validates input with Zod and is rate limited like the other routes.
 - **Interview "project" mode**: `voicePlanPrompt` gets the project brief, the rubric, the learner's write-up and numbers, with the learner's text passed as data, not instructions. Zarina asks 4 to 6 questions: why this approach, how it was tested, what fails, cost and scale. The report counts as a normal interview report.
 
@@ -53,7 +53,7 @@ Week 0 "your sprint starts Monday", weeks 1 to 4 "this week: … and tell us wha
 ### Money
 
 - **Free:** joining, the lesson list, check-ins, shipping, and the proof page without an interview score.
-- **Pro:** the full defence interview, whose score goes on the proof page. A free account can use its one 2-question trial as a short defence, so everyone can try it (see question 3).
+- **Pro:** the full defence interview, whose score goes on the proof page. A free account can use its one 2-question trial as a short defence, so everyone can try it.
 
 ### Privacy and rules
 
@@ -107,11 +107,11 @@ Week 0 "your sprint starts Monday", weeks 1 to 4 "this week: … and tell us wha
 - Announce the 4 January sprint on LinkedIn and Instagram; joining opens as soon as it is merged.
 - After the first sprint, check the targets in [../strategy/one-big-bet.md](../strategy/one-big-bet.md): if fewer than 1 in 5 learners ship, change the format before spending on reach.
 
-## Owner decisions
+## Owner decisions (answered 15 Dec 2026)
 
-Asked 15 Dec 2026; answers recorded here before building.
+1. **How often sprints start:** monthly, on the first Monday. The first sprint starts Monday 4 January 2027.
+2. **Proof pages in search engines:** hidden (noindex). Anyone with the link can open the page.
+3. **The defence interview for free accounts:** a 2-question trial; the full scored defence is Pro.
+4. **AI review of the project:** none. The defence interview reviews the write-up and numbers; CT-2 stands.
 
-1. **How often sprints start:** monthly (first Monday) or every two weeks.
-2. **Proof pages in search engines:** hidden (noindex, like profiles today) or listed when the learner switches the page on.
-3. **The defence interview for free accounts:** a 2-question trial (as the mock interview is today), or Pro only.
-4. **AI review of the project:** none (the defence interview is the review, as CT-2 removed AI project review), or bring back an AI rubric review for sprint projects.
+The plan above is final with these answers. Build it as one batch.
