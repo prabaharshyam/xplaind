@@ -1,6 +1,6 @@
 import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
-import { getPaths } from "@/lib/content";
+import { getPaths, getProjects } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import type { Pickable } from "@/lib/interview/setup";
 import { aiEnabled } from "@/lib/ai/settings";
@@ -33,7 +33,12 @@ export default function SimulatorPage() {
   return (
     <main>
       {/* VI-12: the page is the interview room; the setup carries its own first screen and title. */}
-      <Simulator questions={questions} paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} aiOn={aiEnabled()} />
+      <Simulator
+        questions={questions}
+        paths={getPaths().map((p) => ({ id: p.id, name: p.name }))}
+        aiOn={aiEnabled()}
+        projectTitles={Object.fromEntries(getProjects().map((p) => [p.id, p.title]))}
+      />
     </main>
   );
 }

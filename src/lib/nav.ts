@@ -117,6 +117,14 @@ export const NAV_GROUPS: Group[] = [
     label: "Career",
     items: [
       {
+        // SP-2 (2026-12-15): the monthly Proof Sprint leads the Career menu.
+        href: "/sprint",
+        label: "Proof Sprint",
+        note: "Ship one AI project in 30 days",
+        icon: "trophy",
+        tone: "rose",
+      },
+      {
         href: "/jobs",
         label: "Jobs and salaries",
         note: "Pay, skills and live openings",

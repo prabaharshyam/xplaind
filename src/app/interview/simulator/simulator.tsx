@@ -11,6 +11,7 @@ import { AnswerReviewBlock, InterviewReviewPanel, useInterviewReview } from "@/c
 import { card, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { TRIAL_QUESTIONS, VOICE_QUESTION_COUNTS } from "@/lib/ai/voice-interview";
 import { VoiceInterviewer, primeCall, type CallQuestion } from "./voice-interviewer";
+import { ProjectDefence } from "./project-defence";
 import { Exchange, Reveal, Stages, room } from "./room";
 import { MAX_JD_CHARS, MIN_JD_CHARS, type InterviewSetup } from "@/lib/ai/interview-plan";
 import { EXPERIENCE, ROUNDS, STYLES, experienceOf, pickForSetup, type ExperienceId, type Pickable, type RoundId, type StyleId } from "@/lib/interview/setup";
@@ -51,7 +52,18 @@ type Answer = { text: string; seconds: number };
  * the microphone on and off) or by typing; at the end they get a report on the key
  * points covered and on delivery. Everything stays in this browser tab.
  */
-export function Simulator({ questions, paths, aiOn = false }: { questions: Pickable[]; paths: { id: string; name: string }[]; aiOn?: boolean }) {
+export function Simulator({
+  questions,
+  paths,
+  aiOn = false,
+  projectTitles = {},
+}: {
+  questions: Pickable[];
+  paths: { id: string; name: string }[];
+  aiOn?: boolean;
+  /** SP-6: guided project titles by id, for the sprint project defence. */
+  projectTitles?: Record<string, string>;
+}) {
   // VI-27: each question's lesson, for "Learn what you missed" in the report.
   const lessons = useMemo(() => Object.fromEntries(questions.map((q) => [q.id, { id: q.stop.id, title: q.stop.title }])), [questions]);
   const search = useSearch();
@@ -59,6 +71,8 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
   const fixedQuestion = questions.find((q) => q.id === params.get("question")) ?? null;
   // DR-1: opened from the daily drill, so a finished answer counts as today's drill.
   const drill = !!fixedQuestion && params.get("drill") === "1";
+  // SP-6: opened from the sprint page to defend the learner's own shipped project.
+  const projectMode = params.get("mode") === "project";
   const urlPath = paths.some((p) => p.id === params.get("path")) ? params.get("path") : null;
   const speechSupported = useSpeechSupported();
 
@@ -86,7 +100,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
   const [jd, setJd] = useState("");
   const [planning, setPlanning] = useState(false);
   const hydrated = useHydrated();
-  const [planError, setPlanError] = useState<{ message: string; upgrade?: string } | null>(null);
+  const [planError, setPlanError] = useState<{ message: string; upgrade?: string; sprint?: string } | null>(null);
   const [call, setCall] = useState<{ questions: CallQuestion[]; setup?: InterviewSetup; plan?: string | null; pathId: string | null; trial?: boolean } | null>(null);
   // VI-13: checked again after each AI interview, so a used free interview shows as used.
   const [checked, setChecked] = useState(0);
@@ -120,7 +134,7 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
     if (!needAccount("interview")) return; // SU-1, and PV-2: accounts are for adults only
     setPlanError(null);
     primeCall(); // VI-31: this tap is the agreement and the start, so unlock sound and the microphone now
-    if (source === "role" || fixedQuestion) {
+    if ((source === "role" || fixedQuestion) && !projectMode) {
       setCall({ questions: fixedQuestion ? [fixedQuestion] : preview.slice(0, callCount), setup: setupFields(), pathId: pathId || null, trial: pro === "trial" });
       reshuffle();
       setStage({ kind: "voice" });
@@ -132,13 +146,24 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
       const res = await fetch("/api/ai/voice/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [source === "resume" ? "resume" : "jd"]: jd, count: voiceCount, ...(experience ? { experience } : {}), ...(company.trim() ? { company: company.trim() } : {}) }),
+        // SP-6: the server reads the project from the learner's account; nothing about it is sent from here.
+        body: JSON.stringify(
+          projectMode
+            ? { mode: "project" }
+            : { [source === "resume" ? "resume" : "jd"]: jd, count: voiceCount, ...(experience ? { experience } : {}), ...(company.trim() ? { company: company.trim() } : {}) },
+        ),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; upgrade?: string; plan?: string | null; pathId?: string | null; questions?: CallQuestion[] };
-      if (!res.ok || !data.questions?.length) return setPlanError({ message: data.error ?? "We could not plan your interview. Try again in a minute.", upgrade: data.upgrade });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; upgrade?: string; sprint?: string; plan?: string | null; pathId?: string | null; questions?: CallQuestion[] };
+      if (!res.ok || !data.questions?.length) return setPlanError({ message: data.error ?? "We could not plan your interview. Try again in a minute.", upgrade: data.upgrade, sprint: data.sprint });
       // VI-29, VI-30: the company type and tough mode go with every call, plan or not.
       const extraSetup = { ...(companyType ? { companyType } : {}), ...(tough ? { tough: true } : {}) };
-      setCall({ questions: data.questions, plan: data.plan ?? null, pathId: data.pathId ?? null, ...(Object.keys(extraSetup).length ? { setup: extraSetup } : {}) });
+      setCall({
+        questions: data.questions,
+        plan: data.plan ?? null,
+        pathId: data.pathId ?? null,
+        ...(projectMode ? { trial: pro === "trial" } : {}),
+        ...(Object.keys(extraSetup).length ? { setup: extraSetup } : {}),
+      });
       setStage({ kind: "voice" });
       window.scrollTo({ top: 0 });
     } catch {
@@ -216,6 +241,10 @@ export function Simulator({ questions, paths, aiOn = false }: { questions: Picka
       {drill && <DrillDone />}
       </Stage>
     );
+  }
+
+  if (projectMode) {
+    return <ProjectDefence titles={projectTitles} pro={pro} hydrated={hydrated} planning={planning} error={planError} onStart={() => void startVoice()} />;
   }
 
   const jdMode = source !== "role" && !fixedQuestion;

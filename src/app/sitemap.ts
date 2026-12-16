@@ -54,6 +54,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/xplorables",
     ...XPLORABLES.map((x) => `/xplorables/${x.id}`),
     "/plan",
+    "/sprint",
     "/ai/book",
     "/ai/resume",
     ...getPaths().map((p) => `/interview/for/${p.id}`),

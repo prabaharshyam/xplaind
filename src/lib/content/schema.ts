@@ -569,6 +569,8 @@ export const CareerSwitch = z.strictObject({
   /** The first four weeks, one focus each. */
   first_month: z.array(Text.max(200)).length(4),
   faqs: z.array(z.strictObject({ q: Text.max(160), a: Text.max(700) })).min(2).max(6),
+  /** SP-2: three guided projects that suit this field for a Proof Sprint, easiest first. */
+  sprint_projects: z.array(Slug).length(3),
 });
 export type CareerSwitch = z.infer<typeof CareerSwitch>;
 

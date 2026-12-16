@@ -416,6 +416,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     for (const r of w.roles) if (!goalIds.has(r.path)) error(file, `role "${r.path}" is not a roadmap`, "SW-1");
     for (const id of w.known_lessons) if (!stopIds.has(id)) error(file, `known lesson "${id}" does not exist`, "SW-1");
     if (new Set(w.roles.map((r) => r.path)).size !== w.roles.length) error(file, "a role is listed twice", "SW-1");
+    for (const id of w.sprint_projects) if (!bundle.projects.some((p) => p.data.id === id)) error(file, `sprint project "${id}" does not exist`, "SP-2");
+    if (new Set(w.sprint_projects).size !== 3) error(file, "a sprint project is listed twice", "SP-2");
   }
 
   // ---- guided projects (GP-1, GP-4) ---------------------------------------

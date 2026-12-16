@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta({
   path: "/privacy",
 });
 
-const UPDATED = "30 November 2026";
+const UPDATED = "15 December 2026";
 
 const contact: string = BUSINESS.email;
 
@@ -65,6 +65,11 @@ const STORED: [string, string, string][] = [
     "Public profile and certificates (accounts only, your choice)",
     "If you turn on a public profile: the handle, name and headline you choose. If you claim a certificate: the name on it, the role and the date. Anyone with the link can see these pages; search engines are asked not to list them.",
     "Until you turn the profile off or delete your account. A certificate stays verifiable until you delete your account.",
+  ],
+  [
+    "Proof Sprint (accounts only)",
+    "If you join a Proof Sprint: the sprint date, your field and the project you chose, the one line you write each week about what you shipped, and, when you ship, your demo and code links, your write-up and the 2 or 3 numbers you measured. A public proof page shows the project, your write-up, numbers and links, your public-profile name if that profile is on, and the score and verdict of a defence interview, never its feedback or quotes. The page exists only while you switch it on; anyone with its link can see it, and search engines are asked not to list it. If you opted in to the Monday or daily prep emails, the sprint emails go to that address and stop with the same link.",
+    "To run your sprint and show your proof page. Turn the page off any time on your sprint page; everything is deleted with your account.",
   ],
   [
     "A batch enquiry (colleges and companies)",

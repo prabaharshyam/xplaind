@@ -1,12 +1,16 @@
 // CM-90: the weekly send, called by Vercel Cron on Monday mornings in India. Protected by
 // CRON_SECRET. For each active commitment with an email due, it reads progress, writes the
 // email and sends it through Resend, then records the week so nothing is sent twice.
+// SP-8: the same Monday run sends Proof Sprint emails (no new cron job: Vercel Hobby allows two), only to
+// sprint learners who opted in to the Monday or the daily prep emails and have not unsubscribed.
 import { json, problem } from "@/lib/account/http";
 import { dueWeek, weeklyEmail } from "@/lib/commit/plan";
-import { getPath, pathLessons } from "@/lib/content";
+import { getPath, getProject, pathLessons } from "@/lib/content";
 import { daysBetween, todayInIST } from "@/lib/dates";
 import { sendEmail } from "@/lib/email";
 import { siteUrl } from "@/lib/site";
+import { BUILD_DAYS, DEFEND_DAYS } from "@/lib/sprint/dates";
+import { sprintEmail, sprintRecipient } from "@/lib/sprint/email";
 import { adminClient } from "@/lib/supabase/server";
 
 export const maxDuration = 300;
@@ -55,5 +59,30 @@ export async function GET(request: Request) {
       sent++;
     } else failed++;
   }
-  return json({ sent, failed });
+
+  // SP-8: one email per opted-in sprint learner whose sprint is running (one email each Monday, for the
+  // week they are in) or in its first defend week; at most once a day, so a second run on the same Monday sends nothing.
+  const shift = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
+  const { data: entries } = await admin
+    .from("sprint_entries")
+    .select("user_id, sprint_start, project_id, shipped_at, email, email_consent_at, unsubscribed_at, unsubscribe_token, last_emailed_on")
+    .gte("sprint_start", shift(today, -(BUILD_DAYS + DEFEND_DAYS)))
+    .lte("sprint_start", today)
+    .not("email_consent_at", "is", null)
+    .is("unsubscribed_at", null);
+  let sprintSent = 0;
+  let sprintFailed = 0;
+  type SprintRow = { user_id: string; sprint_start: string; project_id: string; shipped_at: string | null; email: string | null; email_consent_at: string | null; unsubscribed_at: string | null; unsubscribe_token: string; last_emailed_on: string | null };
+  for (const e of (entries ?? []) as SprintRow[]) {
+    if (e.last_emailed_on === today) continue;
+    const to = sprintRecipient(e, siteUrl());
+    if (!to) continue;
+    const email = sprintEmail({ sprintStart: e.sprint_start, today, projectTitle: getProject(e.project_id)?.title ?? "your project", shipped: Boolean(e.shipped_at), siteUrl: siteUrl(), unsubscribeUrl: to.unsubscribeUrl });
+    if (!email) continue;
+    if (await sendEmail(to.email, email.subject, email.text, email.html, to.unsubscribeUrl)) {
+      await admin.from("sprint_entries").update({ last_emailed_on: today }).eq("user_id", e.user_id).eq("sprint_start", e.sprint_start);
+      sprintSent++;
+    } else sprintFailed++;
+  }
+  return json({ sent, failed, sprintSent, sprintFailed });
 }
