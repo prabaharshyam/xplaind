@@ -725,8 +725,7 @@ describe("Proof Sprint (SP-1, SP-4, SP-5)", () => {
     expect((await fails(asUser(db.client, null, () => q("select * from sprint_checkins")))).code).toBe(PERMISSION_DENIED);
   });
 
-  it("checks dates, links, numbers and lengths, and goes with the account", async () => {
-    expect((await fails(q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-01-05', 'x', 'y')", [T]))).code).toBe("23514");
+  it("checks links, numbers and lengths, and goes with the account", async () => {
     expect((await fails(q("update sprint_entries set demo_url = 'javascript:alert(1)' where user_id = $1", [T]))).code).toBe("23514");
     expect((await fails(q(`update sprint_entries set numbers = '[{"label":"a","value":"1"}]' where user_id = $1`, [T]))).code).toBe("23514");
     expect((await fails(q("insert into sprint_checkins (user_id, sprint_start, week, shipped) values ($1, '2027-01-04', 5, 'x')", [T]))).code).toBe("23514");

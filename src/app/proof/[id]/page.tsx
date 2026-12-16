@@ -28,8 +28,8 @@ async function Proof({ params }: { params: PageProps<"/proof/[id]">["params"] })
       <p className="font-mono text-sm tracking-widest text-zinc-500 uppercase dark:text-zinc-400">Proof Sprint · Xplaind</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight text-balance md:text-4xl">{projectTitle}</h1>
       <p className="mt-2 text-zinc-700 dark:text-zinc-300">
-        {name ? <>Built by {name} in the </> : "Built in the "}
-        {sprintLabel(proof.sprintStart)} Proof Sprint
+        {name ? <>Built by {name} in a 30-day Proof Sprint</> : "Built in a 30-day Proof Sprint"}
+        {/* SP-1: sprints start whenever the learner joins, so the page names the day it shipped. */} · shipped {sprintLabel(proof.shippedOn).replace(/^\w+ /, "")}
       </p>
 
       <ul className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Measured results">

@@ -1,10 +1,11 @@
--- SP-1 to SP-7 (2026-12-15, owner: "plan the Proof Sprint build"). A learner joins a monthly sprint, builds
+-- SP-1 to SP-7 (2026-12-15, owner: "plan the Proof Sprint build"; 2026-12-16: it starts the day the learner
+-- joins). A learner starts a 30-day sprint, builds
 -- one guided project, checks in each week and ships it with links, a short write-up and 2 or 3 measured
 -- numbers. Learners read and write only their own rows. The public proof page is read by the server, and
 -- only for an entry the learner has made public.
 create table public.sprint_entries (
   user_id uuid not null references auth.users on delete cascade,
-  sprint_start date not null check (extract(isodow from sprint_start) = 1),
+  sprint_start date not null,
   project_id text not null check (char_length(project_id) between 1 and 80),
   field text not null check (char_length(field) between 1 and 40),
   joined_at timestamptz not null default now(),

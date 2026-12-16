@@ -9,7 +9,7 @@ import type { IconName } from "@/lib/themes";
 import { useDrills } from "@/lib/browser/use-drills";
 import { useToday } from "@/lib/browser/hooks";
 import { drillStreak } from "@/lib/interview/drill";
-import { sprintLabel, sprintPhase } from "@/lib/sprint/dates";
+import { sprintEnd, sprintLabel, sprintPhase } from "@/lib/sprint/dates";
 import { TILE, type Tone } from "@/lib/tones";
 
 const noSubscription = () => () => {};
@@ -146,7 +146,7 @@ export function AppHome({ paths }: { paths: { id: string; name: string }[] }) {
 
 /** SP-9 (2026-12-15): the learner's Proof Sprint, or the next one to join. Hidden when signed out. */
 function SprintCard() {
-  const [s, setS] = useState<{ open: string; sprint: { entry: { sprint_start: string; shipped_at: string | null } } | null } | null>(null);
+  const [s, setS] = useState<{ today: string; sprint: { entry: { sprint_start: string; shipped_at: string | null } } | null } | null>(null);
   useEffect(() => {
     let live = true;
     fetch("/api/sprint")
@@ -159,16 +159,14 @@ function SprintCard() {
   }, []);
   if (!s) return null;
   const entry = s.sprint?.entry;
-  const phase = entry ? sprintPhase(entry.sprint_start) : null;
+  const phase = entry ? sprintPhase(entry.sprint_start, s.today) : null;
   const line = !entry
-    ? `Next Proof Sprint starts ${sprintLabel(s.open)}. Ship one AI project in 30 days.`
-    : phase?.kind === "before"
-      ? `Your Proof Sprint starts in ${phase.daysToStart} ${phase.daysToStart === 1 ? "day" : "days"}.`
-      : phase?.kind === "build"
-        ? `Proof Sprint: week ${phase.week} of 4. What will you ship this week?`
-        : entry.shipped_at
-          ? "Proof Sprint: shipped. Defend it and share your proof page."
-          : "Proof Sprint: time to ship and defend your project.";
+    ? `Start a Proof Sprint today and ship one AI project by ${sprintLabel(sprintEnd(s.today))}.`
+    : phase?.kind === "build"
+      ? `Proof Sprint: week ${phase.week} of 4, build ends ${sprintLabel(sprintEnd(entry.sprint_start))}.`
+      : entry.shipped_at
+        ? "Proof Sprint: shipped. Defend it and share your proof page."
+        : "Proof Sprint: time to ship and defend your project.";
   return (
     <Link href={entry ? "/sprint/me" : "/sprint"} className="flex items-center gap-3 rounded-3xl bg-white p-4 ring-1 ring-zinc-200 hover:ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-800">
       <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-2xl ${TILE.rose}`}>

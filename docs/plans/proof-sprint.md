@@ -109,7 +109,7 @@ Week 0 "your sprint starts Monday", weeks 1 to 4 "this week: … and tell us wha
 
 ## Owner decisions (answered 15 Dec 2026)
 
-1. **How often sprints start:** monthly, on the first Monday. The first sprint starts Monday 4 January 2027.
+1. **How often sprints start:** monthly, on the first Monday. **Changed 16 Dec (owner):** a sprint starts the day the learner joins, with a personal 30-day clock and a visible end date; a monthly group start can come later, once there are enough learners for a group.
 2. **Proof pages in search engines:** hidden (noindex). Anyone with the link can open the page.
 3. **The defence interview for free accounts:** a 2-question trial; the full scored defence is Pro.
 4. **AI review of the project:** none. The defence interview reviews the write-up and numbers; CT-2 stands.

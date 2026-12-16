@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { Icon } from "@/components/art/icons";
 import { FunnelPing } from "@/components/funnel-ping";
 import { PageHero } from "@/components/page-hero";
-import { joinableSprint, sprintLabel } from "@/lib/sprint/dates";
+import { todayInIST } from "@/lib/dates";
+import { sprintEnd, sprintLabel } from "@/lib/sprint/dates";
 import { sprintCatalog } from "@/lib/sprint/catalog";
 import { SprintJoin } from "./sprint-join";
 
 export const metadata: Metadata = {
   title: "The 30-day Proof Sprint: ship one AI project and defend it",
-  description: "Join a monthly sprint: build one AI project from your own field, measure it, defend it in an AI mock interview and get a proof page for your resume and LinkedIn.",
+  description: "Start today: build one AI project from your own field in 30 days, measure it, defend it in an AI mock interview and get a proof page for your resume and LinkedIn.",
   alternates: { canonical: "/sprint" },
 };
 
@@ -22,7 +23,7 @@ const STEPS = [
   { title: "Defend it", text: "Zarina interviews you about your own project." },
 ];
 
-/** SP-2 (2026-12-15, owner: "plan the Proof Sprint build"): the monthly sprint, and joining it. */
+/** SP-2 (2026-12-15, owner: "plan the Proof Sprint build"): the sprint, started the day the learner joins (SP-1, 16 Dec). */
 export default function SprintPage() {
   return (
     <main>
@@ -37,13 +38,13 @@ export default function SprintPage() {
         title="Ship one AI project in 30 days, and prove it"
         lead={
           <>
-            Next sprint starts{" "}
+            Start today, finish by{" "}
             <strong className="font-semibold text-zinc-950 dark:text-white">
-              <Suspense fallback="on the first Monday of the month">
-                <NextStart />
+              <Suspense fallback="30 days from now">
+                <FinishBy />
               </Suspense>
             </strong>
-            . Free to join.
+            . Free.
           </>
         }
       >
@@ -74,7 +75,7 @@ export default function SprintPage() {
 
       <section aria-labelledby="join-h" className="mx-auto max-w-page scroll-mt-20 px-4 pb-16 md:px-6" id="join">
         <h2 id="join-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
-          Join the next sprint
+          Start your sprint
         </h2>
         <SprintJoin fields={sprintCatalog()} />
         <p className="mt-6 text-sm text-zinc-700 dark:text-zinc-300">
@@ -85,8 +86,8 @@ export default function SprintPage() {
   );
 }
 
-/** The next sprint's start date. Read at request time, so the rest of the page can be built ahead (Cache Components). */
-async function NextStart() {
+/** The last build day for a sprint started today. Read at request time, so the rest of the page can be built ahead (Cache Components). */
+async function FinishBy() {
   await connection();
-  return sprintLabel(joinableSprint());
+  return sprintLabel(sprintEnd(todayInIST()));
 }

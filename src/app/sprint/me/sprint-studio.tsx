@@ -7,11 +7,11 @@ import { AuthChoice } from "@/components/account/auth-choice";
 import { useAccountState } from "@/components/account-link";
 import { primaryButton, secondaryButton } from "@/components/ui";
 import type { SprintProject } from "@/lib/sprint/catalog";
-import { sprintLabel, sprintPhase, type SprintPhase } from "@/lib/sprint/dates";
+import { sprintEnd, sprintLabel, sprintPhase, type SprintPhase } from "@/lib/sprint/dates";
 import type { SprintNumber } from "@/lib/sprint/proof";
 import type { SprintCheckin, SprintEntry } from "@/lib/sprint/server";
 
-type State = { open: string; sprint: { entry: SprintEntry; checkins: SprintCheckin[] } | null; done: string[] };
+type State = { today: string; sprint: { entry: SprintEntry; checkins: SprintCheckin[] } | null; done: string[] };
 
 const card = "rounded-2xl bg-white p-5 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800";
 const input = "mt-1 w-full rounded-2xl border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-950";
@@ -24,7 +24,6 @@ async function send(url: string, body: unknown): Promise<string | null> {
 }
 
 function phaseText(p: SprintPhase): string {
-  if (p.kind === "before") return `Starts in ${p.daysToStart} ${p.daysToStart === 1 ? "day" : "days"}`;
   if (p.kind === "build") return `Week ${p.week} of 4 · day ${p.day}`;
   if (p.kind === "defend") return `Ship and defend · ${p.daysLeft} ${p.daysLeft === 1 ? "day" : "days"} left`;
   return "Sprint finished";
@@ -61,26 +60,26 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
         <h1 id="sm-h" className="text-3xl font-semibold tracking-tight">
           My Proof Sprint
         </h1>
-        <p className="mt-2 text-zinc-700 dark:text-zinc-300">You have not joined a sprint yet. The next one starts {sprintLabel(state.open)}.</p>
+        <p className="mt-2 text-zinc-700 dark:text-zinc-300">You have not started a sprint yet. Start today and finish by {sprintLabel(sprintEnd(state.today))}.</p>
         <Link href="/sprint#join" className={`${primaryButton} mt-4`}>
-          Join the sprint
+          Start my sprint
         </Link>
       </section>
     );
 
   const { entry, checkins } = state.sprint;
   const project = projects[entry.project_id];
-  const phase = sprintPhase(entry.sprint_start);
+  const phase = sprintPhase(entry.sprint_start, state.today);
   const done = new Set(state.done);
   const lessons = project?.lessons ?? [];
   const shipped = Boolean(entry.shipped_at);
-  const openWeeks = phase.kind === "before" ? 0 : phase.kind === "build" ? phase.week : 4;
+  const openWeeks = phase.kind === "build" ? phase.week : 4;
 
   return (
     <div className="flex flex-col gap-6">
       <header>
         <p className="text-sm font-semibold text-brand-700 dark:text-brand-300">
-          {sprintLabel(entry.sprint_start)} sprint · {phaseText(phase)}
+          {phaseText(phase)} · build ends {sprintLabel(sprintEnd(entry.sprint_start))}
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-balance">{project?.title ?? "Your project"}</h1>
         {project && (

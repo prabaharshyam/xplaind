@@ -1,8 +1,11 @@
-// SP-2: join the open Proof Sprint with one project from the learner's field, or read where they stand.
+// SP-2: start a Proof Sprint today with one project from the learner's field, or read where they stand.
+// SP-1 (2026-12-16): the sprint starts the day the learner joins. In its first week they may change the
+// project; after that, one sprint at a time until it is over.
 import { json, problem, rateLimit, readJson, requireSession } from "@/lib/account/http";
 import { getProject, getSwitch } from "@/lib/content";
 import { bump } from "@/lib/funnel";
-import { canJoin, joinableSprint } from "@/lib/sprint/dates";
+import { todayInIST } from "@/lib/dates";
+import { CHANGE_DAYS, isActive, sprintPhase } from "@/lib/sprint/dates";
 import { JoinInput, SPRINT_EMAIL_CONSENT } from "@/lib/sprint/proof";
 import { latestSprint } from "@/lib/sprint/server";
 
@@ -12,7 +15,7 @@ export async function GET() {
   const sprint = await latestSprint(session.client);
   const lessons = sprint ? (getProject(sprint.entry.project_id)?.lessons ?? []) : [];
   const { data: done } = lessons.length ? await session.client.from("stop_progress").select("stop_id").eq("status", "done").in("stop_id", lessons) : { data: [] };
-  return json({ open: joinableSprint(), sprint, done: (done ?? []).map((d: { stop_id: string }) => d.stop_id) });
+  return json({ today: todayInIST(), sprint, done: (done ?? []).map((d: { stop_id: string }) => d.stop_id) });
 }
 
 export async function POST(request: Request) {
@@ -25,8 +28,13 @@ export async function POST(request: Request) {
   const { field, projectId, emails } = parsed.data;
   const sw = getSwitch(field);
   if (!sw || !sw.sprint_projects.includes(projectId) || !getProject(projectId)) return problem(400, "Choose one of the projects for your field.");
-  const start = joinableSprint();
-  if (!canJoin(start)) return problem(409, "Joining for this sprint has closed. The next one opens soon.");
+  const mine = await latestSprint(session.client);
+  let start = todayInIST();
+  if (mine && isActive(mine.entry.sprint_start)) {
+    const phase = sprintPhase(mine.entry.sprint_start);
+    if (phase.kind !== "build" || phase.day > CHANGE_DAYS) return problem(409, "You are already in a sprint. Finish it first.");
+    start = mine.entry.sprint_start; // still in the first week: change the project, keep the start date
+  }
   const { error } = await session.client
     .from("sprint_entries")
     .upsert({ user_id: session.user.id, sprint_start: start, project_id: projectId, field }, { onConflict: "user_id,sprint_start" });

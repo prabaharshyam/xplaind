@@ -8,7 +8,7 @@ import { primaryButton } from "@/components/ui";
 import type { SprintField } from "@/lib/sprint/catalog";
 import { SPRINT_EMAIL_CONSENT } from "@/lib/sprint/proof";
 
-/** SP-2: pick your field, then one of its three projects, then join. */
+/** SP-2: pick your field, then one of its three projects, then start today (SP-1). */
 export function SprintJoin({ fields }: { fields: SprintField[] }) {
   const account = useAccountState();
   const [fieldId, setFieldId] = useState("");
@@ -31,7 +31,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
   if (state.joined)
     return (
       <div role="status" className="mt-6 rounded-2xl bg-emerald-50 p-5 dark:bg-emerald-950">
-        <p className="font-semibold">You are in. See you on day 1.</p>
+        <p className="font-semibold">Your sprint has started. Today is day 1.</p>
         <Link href="/sprint/me" className={`${primaryButton} mt-3`}>
           Open my sprint
         </Link>
@@ -90,7 +90,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
 
       {account === "out" ? (
         <div>
-          <p className="text-sm text-zinc-700 dark:text-zinc-300">Joining needs a free account (18 and over).</p>
+          <p className="text-sm text-zinc-700 dark:text-zinc-300">Starting a sprint needs a free account (18 and over).</p>
           <AuthChoice reason="project" className="mt-3" />
         </div>
       ) : (
@@ -102,7 +102,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
             </label>
           </p>
           <button type="button" className={primaryButton} disabled={!projectId || state.busy || account !== "in"} onClick={join}>
-            {state.busy ? "Joining…" : "Join the sprint"}
+            {state.busy ? "Starting…" : "Start my sprint"}
           </button>
           {state.error && (
             <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">

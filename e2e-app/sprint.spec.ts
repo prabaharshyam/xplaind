@@ -3,7 +3,7 @@ import { expect, test } from "./signed-in";
 // SP-3 to SP-7: the learner's own sprint. The stand-in database has no sprint tables, so the sprint
 // routes are answered here; what is tested is the page: lessons, check-in, ship form and the proof switch.
 const entry = {
-  sprint_start: "2027-01-04",
+  sprint_start: "2026-12-21",
   project_id: "rag-app-with-test-set",
   field: "testing",
   joined_at: "2026-12-15T10:00:00Z",
@@ -18,7 +18,7 @@ const entry = {
 
 test("a learner sees their project's lessons, ships it and turns on the proof page (SP-3, SP-5, SP-7)", async ({ page }) => {
   const posts: { url: string; body: unknown }[] = [];
-  await page.route("**/api/sprint", (route) => route.fulfill({ json: { open: "2027-01-04", sprint: { entry, checkins: [] }, done: [] } }));
+  await page.route("**/api/sprint", (route) => route.fulfill({ json: { today: "2027-01-04", sprint: { entry, checkins: [] }, done: [] } }));
   await page.route("**/api/sprint/*", async (route) => {
     const body = route.request().postDataJSON();
     posts.push({ url: route.request().url(), body });

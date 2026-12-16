@@ -15,7 +15,6 @@ export async function POST(request: Request) {
   const mine = await latestSprint(session.client);
   if (!mine) return problem(404, "Join a sprint first.");
   const phase = sprintPhase(mine.entry.sprint_start);
-  if (phase.kind === "before") return problem(409, "Your sprint has not started yet.");
   if (phase.kind === "build" && parsed.data.week > phase.week) return problem(409, "That week has not started yet.");
   const { error } = await session.client
     .from("sprint_checkins")

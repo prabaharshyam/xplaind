@@ -22,7 +22,7 @@ export const JoinInput = z.strictObject({
 });
 
 /** The words the learner agrees to when ticking the sprint email box (SP-8), stored with the consent. */
-export const SPRINT_EMAIL_CONSENT = "Email me each Monday during the sprint: what to do this week, and a reminder to ship and defend. Stop with one click.";
+export const SPRINT_EMAIL_CONSENT = "Email me each Monday during my sprint: what to do this week, and a reminder to ship and defend. Stop with one click.";
 
 export const CheckinInput = z.strictObject({
   week: z.number().int().min(1).max(4),

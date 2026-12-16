@@ -1,7 +1,7 @@
 // SP-8: the Proof Sprint email for one Monday, sent from the existing Monday cron. At most six per sprint:
 // the Monday before it starts, each of the 4 build weeks, and the first Monday of the defend weeks.
 // Pure: no database or UI imports.
-import { sprintLabel, sprintPhase } from "./dates";
+import { sprintPhase } from "./dates";
 
 export type SprintEmailInput = {
   sprintStart: string;
@@ -29,13 +29,7 @@ export function sprintEmail(i: SprintEmailInput): { subject: string; text: strin
   let subject: string;
   let lead: string;
   let action: string;
-  if (phase.kind === "before") {
-    if (phase.daysToStart > 7) return null;
-    label = "Proof Sprint";
-    subject = "Your Proof Sprint starts Monday";
-    lead = `Your Proof Sprint starts ${sprintLabel(i.sprintStart)}. Your project: ${i.projectTitle}. Open the project guide and its lesson list before then.`;
-    action = "See your sprint";
-  } else if (phase.kind === "build") {
+  if (phase.kind === "build") {
     label = `Week ${phase.week} of 4`;
     subject = `Week ${phase.week}: ${WEEK_FOCUS[phase.week]}, then tell us what you shipped`;
     lead = `This week on ${i.projectTitle}: ${WEEK_FOCUS[phase.week]}. When you are done, write one line on your sprint page: what did you ship this week?`;

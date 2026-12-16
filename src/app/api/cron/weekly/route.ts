@@ -60,14 +60,14 @@ export async function GET(request: Request) {
     } else failed++;
   }
 
-  // SP-8: one email per opted-in sprint learner whose sprint is a week away, running, or in its first
-  // defend week; at most once a day, so a second run on the same Monday sends nothing.
+  // SP-8: one email per opted-in sprint learner whose sprint is running (one email each Monday, for the
+  // week they are in) or in its first defend week; at most once a day, so a second run on the same Monday sends nothing.
   const shift = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
   const { data: entries } = await admin
     .from("sprint_entries")
     .select("user_id, sprint_start, project_id, shipped_at, email, email_consent_at, unsubscribed_at, unsubscribe_token, last_emailed_on")
     .gte("sprint_start", shift(today, -(BUILD_DAYS + DEFEND_DAYS)))
-    .lte("sprint_start", shift(today, 7))
+    .lte("sprint_start", today)
     .not("email_consent_at", "is", null)
     .is("unsubscribed_at", null);
   let sprintSent = 0;

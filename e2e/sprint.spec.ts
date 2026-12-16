@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test";
 
 const axe = (page: import("@playwright/test").Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
 
-test("the Proof Sprint page says when the next sprint starts and offers three projects per field (SP-1, SP-2)", async ({ page }) => {
+test("the Proof Sprint page says a sprint started today ends on a set date, and offers three projects per field (SP-1, SP-2)", async ({ page }) => {
   await page.goto("/sprint");
   await expect(page.getByRole("heading", { level: 1, name: "Ship one AI project in 30 days, and prove it" })).toBeVisible();
-  await expect(page.getByText(/Next sprint starts Monday \d{1,2} \w+ \d{4}/)).toBeVisible();
+  await expect(page.getByText(/Start today, finish by \w+day \d{1,2} \w+ \d{4}/)).toBeVisible();
   await page.getByRole("radio", { name: "Software testing and QA" }).click();
   const projects = page.getByRole("radiogroup", { name: "2. Your project" }).getByRole("radio");
   await expect(projects).toHaveCount(3);

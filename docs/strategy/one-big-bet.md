@@ -61,7 +61,7 @@ The teardown's top finding was that competitors win on reach. A proof page is sh
 
 ## What the Proof Sprint is
 
-A 30-day sprint that starts on fixed dates (for example the 1st and 15th of each month), so learners join a group with a deadline.
+A 30-day sprint that starts the day the learner joins, with a fixed end date shown everywhere, so every learner has a deadline. (The first draft used fixed monthly start dates; on 16 Dec the owner chose a personal start, so nobody waits.)
 
 1. **Day 1: pick your project.** Choose your field (we already have /switch) and get three project ideas that use AI in that work, from the existing 26 guides.
 2. **Weeks 1 to 3: build it.** The roadmap shows only the lessons this project needs, about 10, not 231. One weekly check-in: "what did you ship this week?", with the streak and a Monday email.
@@ -81,7 +81,7 @@ Mostly existing parts, so the build is small:
 
 - **Already built:** project guides, project submissions and AI review, the voice interviewer, certificates, public profiles, weekly email, streaks.
 - **New:**
-  - sprint start dates and a sprint page
+  - a personal sprint clock and a sprint page
   - a project-only lesson list per project
   - a weekly "what did you ship" check-in
   - a project-defence interview mode (a new prompt on the existing interviewer)
@@ -104,7 +104,7 @@ If fewer than 1 in 5 who join a sprint ship a project, the format is wrong: fix 
 
 ## What it does not replace
 
-The teardown's free reach work is still worth doing. But the YouTube channel, clips and newsletter should point to the next sprint start date, because "join the 1 January sprint" gives someone a reason to act now.
+The teardown's free reach work is still worth doing. But the YouTube channel, clips and newsletter should end with "start your 30-day sprint today", which gives someone a reason to act now.
 
 ## Sources
 

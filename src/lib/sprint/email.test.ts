@@ -4,9 +4,10 @@ import { sprintEmail, sprintRecipient } from "./email";
 const base = { sprintStart: "2027-01-04", projectTitle: "RAG <bot>", shipped: false, siteUrl: "https://x.test", unsubscribeUrl: "https://x.test/stop?t=1" };
 
 describe("sprintEmail (SP-8)", () => {
-  it("sends week 0 on the Monday before, and nothing earlier", () => {
-    expect(sprintEmail({ ...base, today: "2026-12-28" })?.subject).toBe("Your Proof Sprint starts Monday");
-    expect(sprintEmail({ ...base, today: "2026-12-21" })).toBeNull();
+  it("sends the week a learner is in, whatever day they started (SP-1)", () => {
+    const wed = { ...base, sprintStart: "2026-12-16" };
+    expect(sprintEmail({ ...wed, today: "2026-12-21" })?.subject).toMatch(/^Week 1: /);
+    expect(sprintEmail({ ...wed, today: "2026-12-28" })?.subject).toMatch(/^Week 2: /);
   });
 
   it("sends each build week with a check-in link to /sprint/me", () => {

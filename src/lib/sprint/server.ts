@@ -1,7 +1,6 @@
 // SP-2 to SP-5: reading and writing a learner's Proof Sprint through their own client, so row-level
 // security keeps each learner to their own rows. Server only.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { joinableSprint } from "./dates";
 
 export const ENTRY_COLUMNS = "sprint_start, project_id, field, joined_at, shipped_at, demo_url, repo_url, writeup, numbers, public, proof_id";
 
@@ -26,9 +25,4 @@ export async function latestSprint(client: SupabaseClient): Promise<{ entry: Spr
   if (!entry) return null;
   const { data: checkins } = await client.from("sprint_checkins").select("week, shipped, created_at").eq("sprint_start", entry.sprint_start).order("week");
   return { entry, checkins: (checkins ?? []) as SprintCheckin[] };
-}
-
-/** The entry for the sprint that is open to join today, if the learner has one. */
-export function isCurrentJoin(entry: Pick<SprintEntry, "sprint_start"> | null, today?: string): boolean {
-  return Boolean(entry && entry.sprint_start === joinableSprint(today));
 }
