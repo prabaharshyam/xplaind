@@ -78,9 +78,6 @@ export default function SprintPage() {
           Start your sprint
         </h2>
         <SprintJoin fields={sprintCatalog()} />
-        <p className="mt-6 text-sm text-zinc-700 dark:text-zinc-300">
-          The defence interview&apos;s full score is part of Pro; a free account gets a 2-question trial.
-        </p>
       </section>
     </main>
   );

@@ -35,9 +35,13 @@ export async function POST(request: Request) {
     if (phase.kind !== "build" || phase.day > CHANGE_DAYS) return problem(409, "You are already in a sprint. Finish it first.");
     start = mine.entry.sprint_start; // still in the first week: change the project, keep the start date
   }
-  const { error } = await session.client
-    .from("sprint_entries")
-    .upsert({ user_id: session.user.id, sprint_start: start, project_id: projectId, field }, { onConflict: "user_id,sprint_start" });
+  // A plain insert for a new sprint, an update for a changed project: learners may not write the key
+  // columns of an existing row, so an upsert ("insert or update") is refused by the database.
+  const table = session.client.from("sprint_entries");
+  const { error } =
+    mine && mine.entry.sprint_start === start
+      ? await table.update({ project_id: projectId, field }).eq("sprint_start", start)
+      : await table.insert({ user_id: session.user.id, sprint_start: start, project_id: projectId, field });
   if (error) return problem(500, "We could not save your place. Please try again.");
   // SP-8: the email opt-in is stored by the server, with the account's own address and the words agreed to.
   if (emails && session.user.email)
