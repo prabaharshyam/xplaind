@@ -488,7 +488,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable names and GitHub Actions, because several chats had closed items without updating this list. Earlier items that are now done are listed at the end, so nobody redoes them.
 
-**Design backlog (UX-28):** docs/plans/design-audit-2026-12.md lists the pages to redesign, worst first; /interview/prep and /ai/tutor are done; item 0 (shared components, app header, motion off, top-bar names) is done.
+**Design backlog (UX-28):** docs/plans/design-audit-2026-12.md lists the pages to redesign, worst first; /interview/prep and /ai/tutor are done; item 0 (shared components, app header, motion off, top-bar names) and batch 2 (dashboard, roadmap, roles, lesson) are done.
 
 **Owner actions (Claude cannot do these):**
 0f. **Proof Sprint (SP-1 to SP-10):** migration `20261215000000_proof_sprint.sql` ran in production on 16 Dec (tables, row-level security and policies checked); announce the Proof Sprint (learners can start any day); after it, check the targets in docs/strategy/one-big-bet.md (fewer than 1 in 5 shipping means change the format before spending on reach).
@@ -648,6 +648,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 - **9 Dec (RS-1 to RS-3):** calmer look: neutral ground, quieter headings, app-like lesson page; the owner kept the stickers, the hand note and the highlighter.
 - **14 Dec (SE-9, VID-1):** every lesson's explainer added to its structured data as a VideoObject (name, summary, poster, upload date, MP4, duration) so Google can list lesson videos in search; the last explainer videos went live (231 of 231, PRs 229, 232, 233, 234).
 - **12 Dec (DOC-4):** strategy docs saved in `docs/strategy/`: the owner's 70:30 audience split (career switchers to freshers), a product summary for marketing and the nine-competitor teardown with 12 ranked upgrades. Docs only.
+- **16 Dec (UX-30):** design batch 2: dashboard, roadmap, roles and lesson pages redesigned with the shared app components. Next: batch 3 (practice, interview pages, AI Studio, library, projects).
 - **16 Dec (UX-29):** design backlog item 0: shared app components in `src/components/app/`, the hero restyled as an app header in the app frame (CSS on `.page-hero-*` classes), marketing motion off in the app, top-bar names fixed. Next: dashboard, roadmap, roles, lesson (batch 2).
 - **16 Dec (UX-28, prep):** owner asked for top 1% app design across the app. Audit and ranked backlog: docs/plans/design-audit-2026-12.md (shared app components first, then dashboard, roadmap, paths, lesson). /interview/prep redesigned first.
 - **16 Dec (AT-1):** owner: the tutor did not feel like a chatbot. `/ai/tutor` is now a full-page chat for signed-in learners (`src/components/ai/chat-page.tsx`), like Claude or ChatGPT; the lesson tutor keeps the compact `AiChat`.

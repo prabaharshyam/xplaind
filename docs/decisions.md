@@ -934,3 +934,7 @@ The owner wants every app page to feel like a top learning app. An audit of 24 p
 ## 2026-12-16: The app foundation (UX-29)
 
 Item 0 of the design backlog. The shared pieces live in `src/components/app/` and are adopted page by page in later batches. The hero is not replaced by a second component: rendering both and hiding one doubled every heading and lead in the page and broke text lookups, so in the app frame CSS restyles the same `PageHero` markup into the app header. The "?" and avatar overlap the audit reported was the Next.js development badge, not the product, so it needed no change.
+
+## 2026-12-16: Design batch 2 (UX-30)
+
+The four most visited signed-in screens were redesigned in parallel on the shared components: dashboard, roadmap, roles and lesson. Roadmap, roles and lesson are also public pages, so every heading, link and piece of structured data was kept and both frames were checked. The lesson header moved from a dark band with a particle sculpture to a light header with a reading-progress ring, which also fixed the lesson bar covering the video at 1280 px.
