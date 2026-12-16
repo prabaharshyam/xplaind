@@ -37,7 +37,7 @@ export function Panel({ title, action, children, className = "", padded = true }
 }
 
 const CALLOUT = {
-  info: { box: "bg-brand-50 text-brand-950 dark:bg-brand-950/50 dark:text-brand-100", icon: "sparkles" },
+  info: { box: "bg-brand-50 text-brand-950 dark:bg-brand-950/50 dark:text-brand-100", icon: "shield" },
   warn: { box: "bg-amber-50 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100", icon: "bolt" },
   paused: { box: "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200", icon: "timer" },
 } as const satisfies Record<string, { box: string; icon: IconName }>;
