@@ -922,3 +922,7 @@ The first plan started every sprint on the first Monday of the month, for a shar
 ## 2026-12-16: No letter roll on hover (MO-9 removed)
 
 The owner disliked the hover effect that rolled each letter of a button label up and back in. `Roll` now returns the plain label, so the menu, account link and home buttons keep their markup and accessible names; the `.xp-roll` CSS is deleted. Nothing else about the buttons changed.
+
+## 2026-12-16: The AI tutor as a full-page chat (AT-1)
+
+The owner said the tutor page did not feel like a chat app. It was a fixed-height box under a marketing hero, with a side panel and tool cards, and every message in a grey bubble. Chat products give the conversation the whole screen, read answers as plain text and keep the input at the foot. Signed-in learners now get that page; visitors keep the hero for search and the sign-in gate. The logic is shared (`useAiChat`), so the lesson tutor, which lives inside a lesson, keeps its compact box. No streaming yet: the API returns the answer with its follow-ups in one reply.

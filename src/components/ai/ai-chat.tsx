@@ -8,6 +8,44 @@ import { AiText } from "./ai-text";
 
 type Turn = { role: "user" | "assistant"; text: string; lessons?: { id: string; title: string }[] };
 type Reply = { reply: string; follow_ups: string[]; lessons: { id: string; title: string }[] };
+export type ChatTurn = Turn;
+
+/** The conversation state and sending, shared by the compact chat (lessons) and the full-page tutor (ChatPage). */
+export function useAiChat({ endpoint, extra, starters, initialDraft = "" }: { endpoint: string; extra: Record<string, unknown>; starters: string[]; initialDraft?: string }) {
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState(initialDraft.slice(0, 1000));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [followUps, setFollowUps] = useState<string[]>(starters);
+
+  const send = async (text: string) => {
+    const clean = text.trim();
+    if (!clean || busy) return;
+    const next = [...turns, { role: "user" as const, text: clean.slice(0, 1500) }];
+    setTurns(next);
+    setDraft("");
+    setBusy(true);
+    setError(null);
+    const res = await aiPost<Reply>(endpoint, { ...extra, turns: next.map(({ role, text: t }) => ({ role, text: t })) });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.message);
+      setTurns(turns);
+      setDraft(clean);
+      return;
+    }
+    setTurns([...next, { role: "assistant", text: res.data.reply, lessons: res.data.lessons }]);
+    setFollowUps(res.data.follow_ups);
+  };
+  const reset = () => {
+    setTurns([]);
+    setDraft("");
+    setError(null);
+    setFollowUps(starters);
+  };
+  return { turns, draft, setDraft, busy, error, followUps, send, reset };
+
+}
 
 /**
  * A chat with one of the AI helpers. The conversation lives in this component
@@ -32,39 +70,14 @@ export function AiChat({
   /** APP-3: a question brought from the app Home's "Ask anything" box. Typed in, not sent: the learner sends it. */
   initialDraft?: string;
 }) {
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [draft, setDraft] = useState(initialDraft.slice(0, 1000));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [followUps, setFollowUps] = useState<string[]>(starters);
+  const { turns, draft, setDraft, busy, error, followUps, send } = useAiChat({ endpoint, extra, starters, initialDraft });
   const log = useRef<HTMLDivElement>(null);
-
   // Keep the newest message in view by scrolling the chat's own list, never the page: a lesson
   // that opened with the page pulled down to its tutor (NV-4).
   useEffect(() => {
     const el = log.current;
     if (el && (turns.length > 0 || busy)) el.scrollTop = el.scrollHeight;
   }, [turns, busy]);
-
-  const send = async (text: string) => {
-    const clean = text.trim();
-    if (!clean || busy) return;
-    const next = [...turns, { role: "user" as const, text: clean.slice(0, 1500) }];
-    setTurns(next);
-    setDraft("");
-    setBusy(true);
-    setError(null);
-    const res = await aiPost<Reply>(endpoint, { ...extra, turns: next.map(({ role, text: t }) => ({ role, text: t })) });
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.message);
-      setTurns(turns);
-      setDraft(clean);
-      return;
-    }
-    setTurns([...next, { role: "assistant", text: res.data.reply, lessons: res.data.lessons }]);
-    setFollowUps(res.data.follow_ups);
-  };
 
   return (
     <div className="flex flex-col">
