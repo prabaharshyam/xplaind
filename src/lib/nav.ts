@@ -353,4 +353,4 @@ export function activeRail(path: string): string | null {
 
 /** The mock interview has its own controls at the bottom of a phone, and a lesson its Track bar (RM-7). */
 export const tabBarHidden = (path: string) =>
-  under(path, "/interview/simulator") || under(path, "/stop");
+  under(path, "/interview/simulator") || under(path, "/stop") || under(path, "/ai/tutor"); // AT-1: the chat's composer sits at the foot

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { AiChat } from "@/components/ai/ai-chat";
+import { ChatPage } from "@/components/ai/chat-page";
 import { useSearchParams } from "next/navigation";
 import { AiGate, useAiAccess } from "@/components/ai/ai-gate";
 import { LanguagePicker, useTutorLanguage } from "@/components/ai/language-picker";
@@ -37,29 +37,30 @@ export function TutorChat({ enabled, paths, titles, asked = "" }: Props & { aske
     ].join(" ");
   }, [progress.stops, result, game, pathName, titles]);
 
+  // AT-1 (2026-12-16, owner): a full-page chat, like Claude or ChatGPT. What the tutor sees moved from a side panel
+  // into a small "What your tutor sees" disclosure under the composer.
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <section aria-labelledby="tutor-chat" className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 md:p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 id="tutor-chat" className="sr-only">
-          Chat with your AI tutor
-        </h2>
-        <AiGate access={access} next="/ai/tutor" kind="tutor" label="tutor questions">
-          <LanguagePicker className="mb-4" />
-          <AiChat
-            endpoint="/api/ai/tutor"
-            extra={{ context, language }}
-            greeting="I'm your AI tutor. Ask me to explain any AI topic, plan your week, or work out your next step into an AI role."
-            starters={["Explain RAG like I am new to it", "Explain embeddings in Hindi", "What should I learn this week?", "I have 5 hours a week. Make me a plan.", "How do I get my first AI job in India?"]}
-            placeholder="Ask your AI tutor"
-            initialDraft={asked}
-          />
-        </AiGate>
-      </section>
-      <aside className="text-sm lg:sticky lg:top-20 lg:self-start">
-        <h2 className="font-semibold">What your tutor sees</h2>
-        <p className="mt-2 rounded-2xl bg-zinc-100 p-3 leading-6 dark:bg-zinc-800">{context}</p>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">Sent with each message so the advice fits you. Nothing else is shared; the chat is not saved.</p>
-      </aside>
-    </div>
+    <section aria-label="Chat with your AI tutor">
+      <AiGate access={access} next="/ai/tutor" kind="tutor" label="tutor questions">
+        <ChatPage
+          endpoint="/api/ai/tutor"
+          extra={{ context, language }}
+          heading="What do you want to learn today?"
+          starters={["Explain RAG like I am new to it", "What should I learn this week?", "I have 5 hours a week. Make me a plan.", "How do I get my first AI job?"]}
+          placeholder="Ask your AI tutor anything"
+          initialDraft={asked}
+          tools={<LanguagePicker compact />}
+          footnote={
+            <>
+              AI can be wrong. The chat is not saved; it is sent to Anthropic only to write the answer.{" "}
+              <details className="inline">
+                <summary className="inline cursor-pointer underline underline-offset-2">What your tutor sees</summary>
+                <span className="mt-1 block rounded-2xl bg-zinc-100 p-3 text-left text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{context}</span>
+              </details>
+            </>
+          }
+        />
+      </AiGate>
+    </section>
   );
 }
