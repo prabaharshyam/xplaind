@@ -50,7 +50,8 @@ test.describe("paths", () => {
     await expect(page.getByRole("region", { name: "Your next five steps" }).getByRole("link").first()).toHaveAttribute("href", "/stop/what-is-ai");
 
     await page.goto("/paths");
-    await expect(page.getByText("Your path is AI Governance & Compliance Specialist.")).toBeVisible();
+    // UX-28: the chosen role's card is marked "Your path".
+    await expect(page.getByRole("link", { name: /AI Governance & Compliance Specialist/ }).getByText("Your path", { exact: true })).toBeVisible();
 
     await page.goto("/stop/what-is-ai");
     await expect(page.getByRole("main").getByRole("link", { name: "AI Governance & Compliance Specialist" })).toBeVisible();

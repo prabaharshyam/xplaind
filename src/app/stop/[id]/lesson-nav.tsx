@@ -57,13 +57,11 @@ function useSectionsRead(sections: SectionLink[]) {
 export function LessonReadRing({ sections }: { sections: SectionLink[] }) {
   const { seen } = useSectionsRead(sections);
   return (
-    <div className="flex items-center gap-3">
-      <ProgressRing value={seen.size} max={sections.length} label="Lesson read" />
-      <span className="text-sm leading-5 text-zinc-600 tabular-nums dark:text-zinc-400">
-        {seen.size} of {sections.length}
-        <br />
-        sections read
+    <div className="flex items-center gap-2.5">
+      <span className="text-sm text-zinc-600 tabular-nums dark:text-zinc-400">
+        {seen.size} of {sections.length} read
       </span>
+      <ProgressRing value={seen.size} max={sections.length} label="Lesson read" />
     </div>
   );
 }

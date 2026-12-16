@@ -11,12 +11,9 @@ import { muted, textLink } from "@/components/ui";
 import { GENAI_PATH_ID, getContent, getExplainerVideo, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathsWithLesson, translationLangs } from "@/lib/content";
 import { LESSON_LANGS, type LessonLang } from "@/lib/content/schema";
 import { LessonLanguages } from "./lesson-languages";
-import { Cover } from "@/components/art/cover";
 import { Icon } from "@/components/art/icons";
-import { ParticleScene } from "@/components/three/particle-scene";
-import { THEME_SHAPE } from "@/components/three/particle-shapes";
 import { type IconName, themeOf } from "@/lib/themes";
-import { LessonNav, type SectionLink } from "./lesson-nav";
+import { LessonNav, LessonReadRing, type SectionLink } from "./lesson-nav";
 import { LearnPanel } from "./learn-panel";
 import { BookCard } from "@/components/book-card";
 import { booksForTheme } from "@/lib/roadmap/books-order";
@@ -216,51 +213,44 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       <ReadingProgress />
       <LessonVisit stopId={stop.id} />
       {lang === "en" && <JsonLd data={lessonGraph(stop, paths, explainerVideo)} />}
-      {/* A11Y-1: the light end of a topic's colours is blended in only a third of the way, and a dark layer sits
-          over the art, so white text keeps at least 4.5:1 contrast on every topic. */}
-      <header className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #0a2e33, #0e4a50)" }}>
-        <Cover theme={stop.theme} seed={stop.id} plain className="absolute inset-0 opacity-60" />
-        <div aria-hidden="true" className="absolute inset-0 bg-black/[0.22]" />
-        <div className="relative mx-auto flex max-w-page flex-col gap-4 px-4 py-6 md:flex-row md:items-end md:justify-between md:px-6 md:py-12">
-          <div className="max-w-3xl">
-            <nav aria-label="Breadcrumb" className="focus-hide text-sm text-white/90">
-              <RoadmapCrumbs />
-              <span> / </span>
-              <Link href={`/topics/${theme.id}`} className="underline underline-offset-2">
-                {theme.label}
-              </Link>
-            </nav>
-            <h1 className="mt-3 text-3xl leading-tight font-semibold tracking-tight text-balance drop-shadow-sm md:text-5xl">{stop.title}</h1>
-            <p className="mt-3 text-base leading-7 text-white md:text-lg md:leading-8">{stop.outcome}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
-              {[`${levelWords(stop.level)} · ${level?.name ?? ""}`, `about ${stop.hours} ${stop.hours === 1 ? "hour" : "hours"}`, `${sections.length || 1} sections`].map((c) => (
-                <span key={c} className="rounded-full bg-black/35 px-3 py-1">
-                  {c}
-                </span>
-              ))}
-            </div>
-          </div>
-          {/* MO-8: the lesson's topic as a particle sculpture. */}
-          {/* White particles: the lesson header is already in the topic's colours. */}
-          <ParticleScene shape={THEME_SHAPE[stop.theme]} colors={["#ffffff", "#fdf2f8", "#fef9c3"]} icon={theme.icon} className="focus-hide hidden h-64 w-96 shrink-0 md:block" />
-        </div>
-      </header>
-
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
       <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px]">
         <div className="focus-hide min-w-0">
           <LessonNav sections={navSections} course={<RoadmapLessons />} />
         </div>
         <div className="min-w-0 pt-6 lg:pt-10 xl:order-2">
+          {/* UX-28 (audit row 4): a light lesson header in the reading column, in place of the dark band and the
+              particle sculpture: crumbs, the title, one line of facts and how much has been read. */}
+          <header className="mb-6">
+            <div className="flex items-center justify-between gap-4">
+              <nav aria-label="Breadcrumb" className="focus-hide text-sm text-zinc-600 dark:text-zinc-400 [&_a]:hover:text-zinc-900 dark:[&_a]:hover:text-white">
+                <RoadmapCrumbs />
+                <span> / </span>
+                <Link href={`/topics/${theme.id}`} className="underline underline-offset-2">
+                  {theme.label}
+                </Link>
+              </nav>
+              <div className="ml-auto shrink-0 max-sm:hidden">
+                <LessonReadRing sections={navSections} />
+              </div>
+            </div>
+            <h1 className="mt-2 text-[1.75rem] leading-9 font-semibold tracking-tight text-balance md:text-[2.125rem] md:leading-[2.625rem]">{stop.title}</h1>
+            <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-700 md:text-[1.0625rem] dark:text-zinc-300">{stop.outcome}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                {levelWords(stop.level)} · {level?.name ?? ""} · about {stop.hours} {stop.hours === 1 ? "hour" : "hours"} · {sections.length || 1} sections
+              </p>
+            </div>
+          </header>
           {/* VID-1: the lesson's own animated explainer, first, once it is on YouTube. */}
           {explainerVideo && (
             // VID-1: the lesson's explainer in our own player: no YouTube frame, ads or "more videos" at the end.
-            <section aria-labelledby="explainer-h" className="mb-8 rounded-2xl bg-brand-950 p-4 text-white md:p-6">
-              <p className="text-sm font-medium text-brand-300">
+            <section aria-labelledby="explainer-h" className="mb-8">
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 Watch first{explainerVideo.seconds ? ` · ${Math.round(explainerVideo.seconds / 60)} minutes` : " · about 4 minutes"}
               </p>
-              <h2 id="explainer-h" className="mt-1 mb-4 text-xl font-semibold text-white">
+              <h2 id="explainer-h" className="mt-1 mb-3 text-lg font-semibold">
                 {explainerVideo.title}
               </h2>
               <video

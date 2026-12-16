@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { primaryButton, secondaryButton } from "@/components/ui";
+import { IconTile, List, ListRow } from "@/components/app";
 import { Icon } from "@/components/art/icons";
 import { JsonLd } from "@/components/json-ld";
-import { PageHero } from "@/components/page-hero";
 import { roadmapGraph } from "@/lib/content/structured";
-import { RoadmapStart } from "@/components/roadmap/roadmap-start";
+import { PathActions } from "@/components/roadmap/path-actions";
+import { headerLink } from "@/components/roadmap/styles";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
 import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
 import { getPaths, getStops } from "@/lib/content";
@@ -32,43 +33,58 @@ export function RoadmapPage({ path }: { path: Goal }) {
     if (q) stageQuestions[s.id] = q.id;
   }
   return (
-    <main>
+    <main className="mx-auto max-w-page px-4 pt-6 pb-16 md:px-6 md:pt-10">
       <JsonLd data={roadmapGraph(path.id, lessons.map((l) => ({ id: l.id, title: l.title })))} />
-      <PageHero theme={path.theme ?? "llm"} seed={path.id} eyebrow="Role roadmap" title={view.name} lead={view.description} crumbs={[{ href: "/paths", label: "Roadmaps" }]}>
-        <p className="flex flex-wrap gap-2 text-sm">
-          {[CODING_LABEL[view.coding], `${sections} ${path.layout === "levels" ? "levels" : "stages"}`, `${view.counts.lessons} lessons`].map((c) => (
-            <span key={c} className="rounded-full bg-white px-3 py-1 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
-              {c}
-            </span>
-          ))}
-        </p>
-        <p className="mt-3 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-          <span className="font-medium">Who it is for:</span> {view.who_for}
-        </p>
-        {/* PS-2: the roadmap's last step is the paid one, said from the top. */}
-        <p className="mt-2 flex items-center gap-2 text-sm leading-6 font-medium text-zinc-800 dark:text-zinc-200">
-          <Icon name="mic" size={16} className="text-brand-800 dark:text-brand-300" /> Ends with a mock interview for this role, scored like a hiring panel.
-        </p>
-        {/* RM-1: one main action, the first lesson (or the next one for a returning learner). */}
-        <div className="mt-5">
-          <RoadmapStart lessons={lessons.map((l) => ({ id: l.id, title: l.title }))} />
-        </div>
-        {/* JB-3: what the role pays and live openings, one tap away. */}
-        <p className="mt-3 flex flex-wrap gap-x-5 text-sm">
-          <Link href={`/jobs#${path.id}`} className="inline-flex min-h-11 items-center gap-1 font-medium text-brand-800 underline-offset-4 hover:underline dark:text-brand-300">
-            Salaries and live jobs for this role →
-          </Link>
-          <Link href="/plan" className="inline-flex min-h-11 items-center gap-1 font-medium text-brand-800 underline-offset-4 hover:underline dark:text-brand-300">
-            Plan my week →
-          </Link>
-        </p>
-      </PageHero>
-      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
-        <RememberRoadmap pathId={path.id} />
-        <RoadmapView model={model} lessons={lessons} known={getPaths().map((p) => p.id)} stageQuestions={stageQuestions} />
-        {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
-        <ProveIt pathId={path.id} />
-      </div>
+      <RememberRoadmap pathId={path.id} />
+      <RoadmapView
+        model={model}
+        lessons={lessons}
+        stageQuestions={stageQuestions}
+        head={
+          <>
+            {/* The app frame's top bar already says where you are, so the crumb is for the website only. */}
+            <nav aria-label="Breadcrumb" className="mb-2 text-sm text-zinc-600 [html[data-frame=app]_&]:hidden dark:text-zinc-400">
+              <Link href="/paths" className="underline underline-offset-2 hover:text-zinc-900 dark:hover:text-white">
+                Roadmaps
+              </Link>
+            </nav>
+            <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-balance md:text-4xl md:leading-[1.15]">{view.name}</h1>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+              {[CODING_LABEL[view.coding], `${view.counts.lessons} lessons`, `${sections} ${path.layout === "levels" ? "levels" : "stages"}`].join(" · ")}
+            </p>
+          </>
+        }
+        body={
+          <>
+            <p className="max-w-2xl text-[0.9375rem] leading-6 text-zinc-700 dark:text-zinc-300">{view.description}</p>
+            {/* PS-2: the roadmap's last step is the paid one, said from the top. */}
+            <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+              <Icon name="mic" size={16} className="mt-1 shrink-0 text-brand-800 dark:text-brand-300" /> Ends with a mock interview for this role, scored like a hiring panel.
+            </p>
+            <details className="group mt-1 max-w-2xl">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:text-zinc-100 [&::-webkit-details-marker]:hidden">
+                Who it is for
+                <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 text-zinc-500 transition-transform duration-200 group-open:rotate-180">
+                  <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </summary>
+              <p className="pb-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">{view.who_for}</p>
+            </details>
+            {/* JB-3: what the role pays and live openings, one tap away. */}
+            <div className="flex flex-wrap items-center gap-x-5">
+              <Link href={`/jobs#${path.id}`} className={headerLink}>
+                Salaries and live jobs for this role →
+              </Link>
+              <Link href="/plan" className={headerLink}>
+                Plan my week →
+              </Link>
+              <PathActions pathId={path.id} ladder={model.placement === "ladder"} known={getPaths().map((p) => p.id)} />
+            </div>
+          </>
+        }
+      />
+      {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
+      <ProveIt pathId={path.id} />
     </main>
   );
 }
@@ -76,11 +92,17 @@ export function RoadmapPage({ path }: { path: Goal }) {
 /** PS-2: the last step of every roadmap: the mock interview for this role, then the resume. */
 function ProveIt({ pathId }: { pathId: string }) {
   return (
-    <section aria-labelledby="prove-it-h" className="mt-12 rounded-2xl bg-brand-50 p-5 md:p-8 dark:bg-brand-950/40">
-      <h2 id="prove-it-h" className="text-xl font-semibold text-balance">
-        Last step: prove you are ready
-      </h2>
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+    <section aria-labelledby="prove-it-h" className="mt-12 flex flex-col gap-4 rounded-3xl bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between md:p-8 dark:bg-brand-950/40">
+      <div className="flex items-start gap-4">
+        <IconTile icon="mic" tone="teal" size="lg" />
+        <div>
+          <h2 id="prove-it-h" className="text-xl font-semibold text-balance">
+            Last step: prove you are ready
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">A mock interview for this role, scored like a hiring panel.</p>
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
         <Link href={`/interview/simulator?path=${pathId}`} prefetch={false} className={primaryButton}>
           Start the mock interview
         </Link>
@@ -96,30 +118,30 @@ function ProveIt({ pathId }: { pathId: string }) {
 function InterviewTracks() {
   const count = (theme: string) => getStops().filter((s) => s.theme === theme).length;
   const tracks = [
-    { theme: "dsa", icon: "tree" as const, title: "Data structures and algorithms", lead: "Big-O, hash maps, trees and graphs, binary search, dynamic programming." },
-    { theme: "system-design", icon: "server" as const, title: "System design", lead: "Scaling, databases, caching, queues and a full URL shortener design." },
-    { theme: "software-engineering", icon: "code" as const, title: "Software engineering and Git", lead: "Git branches and undo, tests, debugging, clean code, code review and design principles." },
+    { theme: "dsa", icon: "tree" as const, tone: "sky" as const, title: "Data structures and algorithms", lead: "Big-O, hash maps, trees and graphs, binary search, dynamic programming." },
+    { theme: "system-design", icon: "server" as const, tone: "emerald" as const, title: "System design", lead: "Scaling, databases, caching, queues and a full URL shortener design." },
+    { theme: "software-engineering", icon: "code" as const, tone: "teal" as const, title: "Software engineering and Git", lead: "Git branches and undo, tests, debugging, clean code, code review and design principles." },
   ];
   return (
-    // UX-12: one level of box: the section is plain and the three tracks are the boxes.
+    // UX-28: one list in one panel instead of three grey cards.
     <section aria-labelledby="interview-tracks-h" className="mt-12">
       <h2 id="interview-tracks-h" className="text-lg font-semibold">
         Interview foundations for this role
       </h2>
-      <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">Coding interviews here add DSA and system design rounds.</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {tracks.map((t) => (
-          <Link key={t.theme} href={`/topics/${t.theme}`} className="flex items-start gap-3 rounded-2xl bg-zinc-100/80 p-4 hover:bg-zinc-200/70 dark:bg-zinc-900 dark:hover:bg-zinc-800">
-            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-              <Icon name={t.icon} size={22} />
-            </span>
-            <span>
-              <span className="block font-semibold">{t.title}</span>
-              <span className="mt-0.5 block text-sm text-zinc-700 dark:text-zinc-300">{t.lead}</span>
-              <span className="mt-1 block text-xs font-medium text-brand-800 dark:text-brand-300">{count(t.theme)} lessons with video lessons</span>
-            </span>
-          </Link>
-        ))}
+      <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">Coding interviews here add DSA and system design rounds.</p>
+      <div className="mt-3">
+        <List label="Interview foundations">
+          {tracks.map((t) => (
+            <ListRow
+              key={t.theme}
+              href={`/topics/${t.theme}`}
+              leading={<IconTile icon={t.icon} tone={t.tone} />}
+              title={t.title}
+              meta={t.lead}
+              trailing={<span className="shrink-0 text-sm text-zinc-600 tabular-nums dark:text-zinc-400">{count(t.theme)} lessons</span>}
+            />
+          ))}
+        </List>
       </div>
     </section>
   );

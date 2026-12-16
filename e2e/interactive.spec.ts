@@ -76,7 +76,7 @@ test("the progress page shows the streak and counts without an account, and no X
     );
   });
   await page.goto("/dashboard");
-  await expect(page.getByRole("region", { name: "Streak" }).getByText("1 day", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your numbers" }).getByText("1 day", { exact: true })).toBeVisible();
   await expect(page.getByText(/\bXP\b/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Badges" })).toHaveCount(0);
   expect((await wcag(page)).violations).toEqual([]);

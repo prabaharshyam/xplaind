@@ -39,7 +39,7 @@ export default function PathsPage() {
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         {/* UX-28: role cards in the app's one card style: art kept but lower, the facts as one line, and progress
             once the learner has started the role. */}
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul data-no-motion="" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {paths.map((p) => {
             const lessons = pathLessons(p.id).map((l) => l.id);
             return (
