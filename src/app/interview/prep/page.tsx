@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { textLink } from "@/components/ui";
+import { secondaryButtonSm } from "@/components/ui";
+import { Icon } from "@/components/art/icons";
 import Link from "next/link";
 import { ExploreTools } from "@/components/explore-tools";
 import { getGlossary, getPaths, getStop } from "@/lib/content";
@@ -31,12 +32,14 @@ export default function InterviewPrepPage() {
   }));
   return (
     <main>
-      {/* PREP-9: an app screen, so a plain title in place of the big hero. */}
-      <div className="mx-auto max-w-3xl px-4 pt-8 md:px-6 md:pt-12">
-        {/* The countdown below is the big line on this screen; the page's name stays small above it. */}
-        <h1 className="text-sm font-medium text-brand-800 dark:text-brand-300">Your interview prep plan</h1>
+      {/* PREP-9: an app screen, so a plain title in place of the big hero. UX-28: an app header, title and one action. */}
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pt-8 md:px-6 md:pt-10">
+        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Interview prep</h1>
+        <Link href="/interview/reports" className={secondaryButtonSm}>
+          <Icon name="book" size={15} />
+          My interviews
+        </Link>
       </div>
-      <p className="mx-auto max-w-3xl px-4 pt-4 text-base md:px-6"><Link href="/interview/reports" className={textLink}>My interviews: your saved reports</Link></p>
       <div className="mx-auto max-w-3xl px-4 pt-6 pb-16 md:px-6">
         <PrepStudio paths={paths} questions={questions} />
       </div>

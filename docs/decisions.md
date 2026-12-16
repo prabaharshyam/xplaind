@@ -926,3 +926,7 @@ The owner disliked the hover effect that rolled each letter of a button label up
 ## 2026-12-16: The AI tutor as a full-page chat (AT-1)
 
 The owner said the tutor page did not feel like a chat app. It was a fixed-height box under a marketing hero, with a side panel and tool cards, and every message in a grey bubble. Chat products give the conversation the whole screen, read answers as plain text and keep the input at the foot. Signed-in learners now get that page; visitors keep the hero for search and the sign-in gate. The logic is shared (`useAiChat`), so the lesson tutor, which lives inside a lesson, keeps its compact box. No streaming yet: the API returns the answer with its follow-ups in one reply.
+
+## 2026-12-16: App-quality design, one page at a time (UX-28)
+
+The owner wants every app page to feel like a top learning app. An audit of 24 pages (docs/plans/design-audit-2026-12.md) found the same causes everywhere: website headers inside the app, six page widths, flat stat boxes with no progress visuals, thin empty states, five card styles, and marketing motion on work screens. The fix is a small shared set of app components first, then pages in batches, one PR and one production build per batch. /interview/prep went first, by hand, as the reference for the look: a summary card, a readiness ring, a week strip, segmented tabs and session cards.
