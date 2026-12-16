@@ -2,16 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/art/icons";
+import { ProgressRing } from "@/components/app";
 import type { IconName } from "@/lib/themes";
 
 export type SectionLink = { id: string; title: string; icon: IconName };
 
-/**
- * RM-15: "On this page", sticky in the LEFT column on big screens (owner request, 7 Nov 2026), so a
- * learner jumps straight to a section instead of scrolling. Every section the learner has reached or scrolled
- * past gets a tick. Phone: a slim reading bar under the header.
- */
-export function LessonNav({ sections, course }: { sections: SectionLink[]; course?: React.ReactNode }) {
+/** The sections the learner has reached or scrolled past, and the one at the reading line. */
+function useSectionsRead(sections: SectionLink[]) {
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const [current, setCurrent] = useState<string | null>(null);
 
@@ -50,6 +47,32 @@ export function LessonNav({ sections, course }: { sections: SectionLink[]; cours
     };
   }, [sections]);
 
+  return { seen, current };
+}
+
+/**
+ * UX-28: how much of the lesson has been read, as a ring in the light lesson header. It counts the same sections as
+ * "On this page".
+ */
+export function LessonReadRing({ sections }: { sections: SectionLink[] }) {
+  const { seen } = useSectionsRead(sections);
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="text-sm text-zinc-600 tabular-nums dark:text-zinc-400">
+        {seen.size} of {sections.length} read
+      </span>
+      <ProgressRing value={seen.size} max={sections.length} label="Lesson read" />
+    </div>
+  );
+}
+
+/**
+ * RM-15: "On this page", sticky in the LEFT column on big screens (owner request, 7 Nov 2026), so a
+ * learner jumps straight to a section instead of scrolling. Every section the learner has reached or scrolled
+ * past gets a tick. Phone: a slim reading bar under the header.
+ */
+export function LessonNav({ sections, course }: { sections: SectionLink[]; course?: React.ReactNode }) {
+  const { seen, current } = useSectionsRead(sections);
   const percent = sections.length ? Math.round((seen.size / sections.length) * 100) : 0;
 
   return (

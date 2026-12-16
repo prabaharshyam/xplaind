@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { List, ListRow } from "@/components/app";
 import { Icon } from "@/components/art/icons";
-import { NextStepsCard } from "@/components/next-steps-card";
 import { saveSpot } from "@/lib/browser/roadmap-return";
 import { STATE_STYLE, TopicStatus } from "@/components/roadmap/topic-status";
 import {
@@ -12,24 +12,17 @@ import {
   secondaryButton,
   textLink,
 } from "@/components/ui";
-import {
-  useAttempt,
-  useCurrentPathId,
-  useProgress,
-  useToday,
-} from "@/lib/browser/hooks";
-import {
-  type ProjectProgress,
-  setPath,
-  setProject,
-} from "@/lib/browser/progress-store";
+import { useAttempt, useProgress, useToday } from "@/lib/browser/hooks";
+import { type ProjectProgress, setProject } from "@/lib/browser/progress-store";
 import { read, serverSnapshot, subscribe, write } from "@/lib/browser/storage";
 import { todayInIST } from "@/lib/dates";
-import { type LevelId, levelIndex } from "@/lib/levels";
-import { type LessonSummary, startFor, testHref } from "@/lib/paths";
+import { type LevelId, levelIndex, levelText } from "@/lib/levels";
+import { DEFAULT_PATH_ID, type LessonSummary, startFor } from "@/lib/paths";
+import { nextSteps } from "@/lib/roadmap/next-steps";
 import {
   type StateCounts,
   type TopicState,
+  completedIds,
   coverage,
   isProjectUrl,
   stateCounts,
@@ -43,7 +36,9 @@ import {
   projectKey,
   roadmapStopIds,
 } from "@/lib/roadmap/view";
+import { tagLabel } from "@/lib/text";
 import { DownloadChecklist } from "./download-checklist";
+import { RoadmapStart } from "./roadmap-start";
 import { RoadmapGate, useRoadmapLocked } from "./roadmap-gate";
 
 // One roadmap design for every path (RM-1). A spine runs down the page; each section
@@ -143,18 +138,20 @@ function useTab(): [
 export function RoadmapView({
   model,
   lessons,
-  known,
   stageQuestions = {},
+  head,
+  body,
 }: {
   model: RoadmapModel;
   lessons: LessonSummary[];
-  known: string[];
   /** PS-2: section id to one of its interview questions. */
   stageQuestions?: Record<string, string>;
+  /** UX-28: the page header's title block and its text, rendered on the server; the actions go between them. */
+  head?: ReactNode;
+  body?: ReactNode;
 }) {
   const progress = useProgress();
   const { result } = useAttempt();
-  const current = useCurrentPathId(known);
   const [tab, setTab] = useTab();
   const [filter, setFilter] = useState<Filter>("all");
   const [hideFinished, setHideFinished] = useHideFinished();
@@ -165,7 +162,6 @@ export function RoadmapView({
     model.placement === "ladder" ? (result?.startLevel ?? null) : null;
   const start = startFor(model, tested);
   const cov = coverage(lessons, start, progress.stops);
-  const mine = current === model.pathId && progress.path === model.pathId;
   const projects = model.sections.filter((s) => s.project);
   const locked = useRoadmapLocked();
 
@@ -176,11 +172,29 @@ export function RoadmapView({
     return true;
   };
 
+  // UX-28: one compact header. Title and meta on the left, the progress ring and the main button on the right
+  // (straight under the title on a phone, so it is above the fold), and the longer text below.
+  const header = (
+    <header className="grid gap-x-10 gap-y-5 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0">{head}</div>
+      <div className="md:col-start-2 md:row-span-2 md:row-start-1 md:pt-1">
+        <RoadmapStart
+          lessons={lessons.map((l) => ({ id: l.id, title: l.title }))}
+          ids={ids}
+        >
+          {!locked && <DownloadChecklist model={model} />}
+        </RoadmapStart>
+      </div>
+      {body && <div className="min-w-0 md:col-start-1">{body}</div>}
+    </header>
+  );
+
   // RG-1: signed out, show the first stage as a preview and then the sign-up card.
   if (locked) {
     const first = model.sections[0];
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-8">
+        {header}
         <Legend />
         {first && (
           <ol className="relative flex flex-col gap-12">
@@ -200,57 +214,23 @@ export function RoadmapView({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <DownloadChecklist model={model} />
-      <ProgressSummary counts={counts} filter={filter} onFilter={setFilter} />
+    <div className="flex flex-col gap-8">
+      {header}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
-        <section
-          aria-labelledby="path-status"
-          className="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800"
-        >
-          <h2 id="path-status" className="font-semibold">
-            {mine ? "This is your path" : "Make this your path"}
-          </h2>
-          {tested && (
-            <p className="text-sm leading-6">
-              You start at <span className="font-semibold">{tested}</span>:{" "}
-              {cov.percent}% covered, {cov.doneHours} of {cov.totalHours} hours
-              from {tested} up.
-            </p>
-          )}
-          <p className={`text-sm ${muted}`}>
-            Lessons you finish on any path count here too.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {!mine && (
-              <button
-                type="button"
-                className={primaryButton}
-                onClick={() => setPath(model.pathId)}
-              >
-                Make this my path
-              </button>
-            )}
-            {model.placement === "ladder" && (
-              <Link
-                href={testHref(model.pathId)}
-                className={mine ? primaryButton : secondaryButton}
-              >
-                {tested ? "Retake the level test" : "Find my level"}
-              </Link>
-            )}
-          </div>
-        </section>
-
-        <div className="min-w-0">
-          <NextStepsCard
-            stops={lessons}
-            startLevel={start}
-            gapTags={tested ? (result?.gaps ?? []) : []}
-            pathId={model.pathId}
-          />
-        </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+        <NextFive
+          lessons={lessons}
+          startLevel={start}
+          gapTags={tested ? (result?.gaps ?? []) : []}
+          pathId={model.pathId}
+          progress={progress.stops}
+          note={
+            tested
+              ? `You start at ${tested}: ${cov.percent}% covered, ${cov.doneHours} of ${cov.totalHours} hours from ${tested} up.`
+              : "Lessons you finish on any path count here too."
+          }
+        />
+        <StageNav sections={model.sections} progress={progress.stops} />
       </div>
 
       <div
@@ -273,9 +253,9 @@ export function RoadmapView({
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             onClick={() => setTab(id)}
-            className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-4 font-medium ${
+            className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-4 font-medium transition-colors ${
               tab === id
-                ? "border-emerald-700 text-zinc-900 dark:text-white"
+                ? "border-brand-700 text-zinc-900 dark:border-brand-300 dark:text-white"
                 : "border-transparent text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
             }`}
           >
@@ -289,34 +269,15 @@ export function RoadmapView({
           id="panel-roadmap"
           role="tabpanel"
           aria-labelledby="tab-roadmap"
-          className="flex flex-col gap-6"
+          className="-mt-4 flex flex-col gap-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <nav aria-label="Sections">
-              <ol className="flex flex-wrap gap-1.5">
-                {model.sections.map((s, i) => (
-                  <li key={s.id}>
-                    <a
-                      href={`#${sectionAnchor(s.id)}`}
-                      className={`flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${SECTION_COLOURS[i % SECTION_COLOURS.length].chip}`}
-                    >
-                      {s.code}
-                      <span className="sr-only"> {s.title}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                className="size-5 accent-brand-700"
-                checked={hideFinished}
-                onChange={(e) => setHideFinished(e.target.checked)}
-              />
-              Hide done and skipped
-            </label>
-          </div>
+          <ProgressBar
+            counts={counts}
+            filter={filter}
+            onFilter={setFilter}
+            hideFinished={hideFinished}
+            onHideFinished={setHideFinished}
+          />
           <Legend />
           <ol className="relative flex flex-col gap-12">
             <span
@@ -356,107 +317,284 @@ export function RoadmapView({
   );
 }
 
-/** The headline: percent finished, a segmented bar, and counts that double as filters. */
-function ProgressSummary({
+/** RM-3 on the roadmap: the next five lessons as one list, each with its status. */
+function NextFive({
+  lessons,
+  startLevel,
+  gapTags,
+  pathId,
+  progress,
+  note,
+}: {
+  lessons: LessonSummary[];
+  startLevel: LevelId;
+  gapTags: string[];
+  pathId: string;
+  progress: ProgressMap;
+  note: string;
+}) {
+  const steps = nextSteps({
+    stops: lessons,
+    startLevel,
+    gapTags,
+    completed: completedIds(progress),
+  });
+  const byId = new Map(lessons.map((s) => [s.id, s]));
+  return (
+    <section
+      aria-labelledby="next-heading"
+      className="flex min-w-0 flex-col gap-3"
+    >
+      <div>
+        <h2 id="next-heading" className="text-lg font-semibold">
+          Your next five steps
+        </h2>
+        <p className={`mt-0.5 text-sm ${muted}`}>{note}</p>
+      </div>
+      {steps.length === 0 ? (
+        <p className="rounded-2xl bg-white px-5 py-4 leading-7 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+          {lessons.every((l) => progress[l.id]?.status === "done")
+            ? "You have done every written step on this path."
+            : "The next steps are still being written."}
+        </p>
+      ) : (
+        <List label="Next steps">
+          {steps.map((step, n) => {
+            const s = byId.get(step.stopId)!;
+            const state = topicStateOf(progress, s.id);
+            return (
+              <ListRow
+                key={s.id}
+                href={`/stop/${s.id}`}
+                leading={
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-10 shrink-0 place-items-center rounded-full ${n === 0 ? "bg-brand-700 text-white dark:bg-brand-300 dark:text-brand-950" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}
+                  >
+                    <Icon name={n === 0 ? "play" : "book"} size={16} />
+                  </span>
+                }
+                title={s.title}
+                meta={`${step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}about ${s.hours} ${s.hours === 1 ? "hour" : "hours"}`}
+                trailing={
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+                      state === "learning"
+                        ? "bg-amber-100 text-amber-950 dark:bg-amber-900 dark:text-amber-50"
+                        : n === 0
+                          ? "bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-100"
+                          : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                    }`}
+                  >
+                    {state === "learning"
+                      ? "Learning"
+                      : n === 0
+                        ? "Up next"
+                        : "To do"}
+                  </span>
+                }
+              />
+            );
+          })}
+        </List>
+      )}
+      {steps.length > 0 && steps.length < 5 && (
+        <p className={`text-sm ${muted}`}>
+          More steps are being written for this path.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The stages at a glance, each with how far through it the learner is; a tap jumps to it on the map. */
+function StageNav({
+  sections,
+  progress,
+}: {
+  sections: RoadmapSection[];
+  progress: ProgressMap;
+}) {
+  return (
+    <nav aria-label="Sections" className="flex min-w-0 flex-col gap-3">
+      <p className="text-lg font-semibold">Stages</p>
+      <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+        {sections.map((s, i) => {
+          const written = s.topics.flatMap((t) => (t.stopId ? [t.stopId] : []));
+          const c = stateCounts(written, progress);
+          const finished = c.done + c.skipped;
+          return (
+            <li key={s.id}>
+              <a
+                href={`#${sectionAnchor(s.id)}`}
+                className="flex min-h-12 items-center gap-3 px-4 py-2 transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 md:px-5 dark:hover:bg-white/5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-white ${finished === c.total && c.total > 0 ? "bg-brass-700" : SECTION_COLOURS[i % SECTION_COLOURS.length].badge}`}
+                >
+                  {s.code}
+                </span>
+                {!s.title.startsWith(s.code) && <span className="sr-only">{s.code} </span>}
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {s.title}
+                </span>
+                <span className={`shrink-0 text-xs tabular-nums ${muted}`}>
+                  {finished}/{written.length}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/**
+ * UX-28: progress and filters in one bar that stays at the top while the map scrolls. The counts double as filters.
+ */
+function ProgressBar({
   counts,
   filter,
   onFilter,
+  hideFinished,
+  onHideFinished,
 }: {
   counts: StateCounts;
   filter: Filter;
   onFilter: (f: Filter) => void;
+  hideFinished: boolean;
+  onHideFinished: (v: boolean) => void;
 }) {
   const seg = (n: number) => `${counts.total ? (n / counts.total) * 100 : 0}%`;
   return (
     <section
       aria-labelledby="progress-h"
-      className="rounded-2xl bg-zinc-100 p-4 md:p-5 dark:bg-zinc-900"
+      className="sticky top-16 z-20 -mx-4 bg-[var(--background)] px-4 py-2 md:top-[4.25rem] md:-mx-2 md:px-2 md:[html[data-frame=app]_&]:top-14"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="progress-h" className="font-semibold">
-          Your progress
-        </h2>
-        <p className="text-sm">
-          <span className="text-2xl font-semibold">{counts.percent}%</span>{" "}
-          <span className={muted}>finished</span>
-        </p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-3 py-2 ring-1 ring-zinc-900/[0.06] lg:flex lg:gap-5 lg:px-4 dark:bg-zinc-900 dark:ring-white/10">
+        <div className="flex min-w-0 items-center gap-3 pl-1 lg:w-72 lg:shrink-0 lg:pl-0">
+          <h2
+            id="progress-h"
+            className="shrink-0 text-sm font-semibold max-lg:sr-only"
+          >
+            Your progress
+          </h2>
+          <div
+            className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+            role="progressbar"
+            aria-label="Roadmap finished"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={counts.percent}
+          >
+            <span
+              className="bg-emerald-600 transition-[width] duration-500"
+              style={{ width: seg(counts.done) }}
+            />
+            <span
+              className="bg-zinc-400 transition-[width] duration-500"
+              style={{ width: seg(counts.skipped) }}
+            />
+            <span
+              className="bg-amber-400 transition-[width] duration-500"
+              style={{ width: seg(counts.learning) }}
+            />
+          </div>
+          <p className="shrink-0 text-sm font-semibold tabular-nums">
+            {counts.percent}%
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Show topics"
+          className="col-span-2 flex min-w-0 gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 [scrollbar-width:none] lg:flex-1 dark:bg-zinc-800"
+        >
+          {FILTERS.map((f) => {
+            const n = f.id === "all" ? counts.total : counts[f.id];
+            const active = filter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onFilter(f.id)}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 lg:flex-1 lg:justify-center ${
+                  active
+                    ? "bg-white text-zinc-950 shadow-sm ring-1 ring-black/5 dark:bg-zinc-950 dark:text-white"
+                    : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+                }`}
+              >
+                {f.id !== "all" && (
+                  <span
+                    aria-hidden="true"
+                    className={`size-2.5 rounded-full border-2 ${STATE_STYLE[f.id].dot}`}
+                  />
+                )}
+                {f.label}{" "}
+                <span className="text-zinc-600 tabular-nums dark:text-zinc-400">
+                  {n}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <label className="col-start-2 row-start-1 flex min-h-11 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            className="size-5 accent-brand-700"
+            checked={hideFinished}
+            onChange={(e) => onHideFinished(e.target.checked)}
+          />
+          {/* the full name stays for screen readers; a phone shows the short one */}
+          <span>
+            Hide done<span className="max-lg:sr-only"> and skipped</span>
+          </span>
+        </label>
       </div>
-      <div
-        className="mt-3 flex h-3 overflow-hidden rounded-full bg-white dark:bg-zinc-800"
-        role="progressbar"
-        aria-label="Roadmap finished"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={counts.percent}
-      >
-        <span className="bg-emerald-600" style={{ width: seg(counts.done) }} />
-        <span className="bg-zinc-400" style={{ width: seg(counts.skipped) }} />
-        <span
-          className="bg-amber-400"
-          style={{ width: seg(counts.learning) }}
-        />
-      </div>
-      <div
-        role="group"
-        aria-label="Show topics"
-        className="mt-3 flex flex-wrap gap-2"
-      >
-        {FILTERS.map((f) => {
-          const n = f.id === "all" ? counts.total : counts[f.id];
-          const active = filter === f.id;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onFilter(f.id)}
-              className={`flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-medium ${
-                active
-                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900"
-                  : "border-zinc-300 bg-white hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-900"
-              }`}
-            >
-              {f.id !== "all" && (
-                <span
-                  aria-hidden="true"
-                  className={`size-3 rounded-full border-2 ${STATE_STYLE[f.id].dot}`}
-                />
-              )}
-              {f.label} <span className="tabular-nums">{n}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className={`mt-2 text-xs ${muted}`}>
-        Mark topics Learning, Done or Skip. Syncs when you sign in.
-      </p>
     </section>
   );
 }
 
+/** UX-28: topic tiles are white with a hairline ring; the state tints them. */
+const TOPIC_CARD: Record<TopicState, string> = {
+  todo: "bg-white ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10",
+  learning:
+    "bg-amber-50 ring-1 ring-amber-300 dark:bg-amber-950/40 dark:ring-amber-700",
+  done: "bg-emerald-50 ring-1 ring-emerald-300 dark:bg-emerald-950/40 dark:ring-emerald-800",
+  skipped:
+    "bg-zinc-100 ring-1 ring-zinc-900/5 dark:bg-zinc-800/60 dark:ring-white/5",
+};
+
 function Legend() {
   return (
-    <ul
-      aria-label="Map key"
-      className={`flex flex-wrap gap-x-5 gap-y-2 text-sm ${muted}`}
+    <div
+      className={`flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between ${muted}`}
     >
-      {(["todo", "learning", "done", "skipped"] as const).map((s) => (
-        <li key={s} className="flex items-center gap-2">
+      <ul aria-label="Map key" className="flex flex-wrap gap-x-5 gap-y-2">
+        {(["todo", "learning", "done", "skipped"] as const).map((s) => (
+          <li key={s} className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={`size-4 rounded-full border-2 ${STATE_STYLE[s].dot}`}
+            />
+            {STATE_STYLE[s].label}
+          </li>
+        ))}
+        <li className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className={`size-4 rounded-full border-2 ${STATE_STYLE[s].dot}`}
+            className="size-4 rounded-full border-2 border-dashed border-zinc-400"
           />
-          {STATE_STYLE[s].label}
+          Coming soon
         </li>
-      ))}
-      <li className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="size-4 rounded-full border-2 border-dashed border-zinc-400"
-        />
-        Coming soon
-      </li>
-    </ul>
+      </ul>
+      <p>
+        Tap a topic&apos;s circle to mark it Learning, Done or Skip. Syncs when
+        you sign in.
+      </p>
+    </div>
   );
 }
 
@@ -508,7 +646,7 @@ function Section({
     <li
       id={sectionAnchor(section.id)}
       aria-labelledby={headingId}
-      className="relative scroll-mt-20"
+      className="relative scroll-mt-48 lg:scroll-mt-40"
     >
       <div className="grid gap-4 pl-12 md:grid-cols-[minmax(0,1fr)_minmax(13rem,16rem)_minmax(0,1fr)] md:items-center md:gap-0 md:pl-0">
         {/* the milestone on the spine */}
@@ -571,7 +709,7 @@ function Section({
                 aria-hidden="true"
                 className={`absolute top-1/2 hidden w-10 border-t-2 border-dotted border-brand-300 md:block dark:border-brand-800 ${ci === 0 ? "right-0" : "left-0"}`}
               />
-              <ul className="grid grid-cols-1 gap-2 rounded-2xl bg-zinc-100/80 p-2 sm:grid-cols-2 md:grid-cols-1 dark:bg-white/[0.04]">
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-1">
                 {c.map(tile)}
               </ul>
             </div>
@@ -584,13 +722,13 @@ function Section({
           <button
             type="button"
             onClick={onProject}
-            className="relative z-10 flex w-full items-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-left hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:hover:bg-amber-950"
+            className="relative z-10 flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-brass-300 transition-[background-color,transform] duration-150 hover:bg-brass-50 active:scale-[0.98] dark:bg-zinc-900 dark:ring-brass-700 dark:hover:bg-brass-900/40"
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-amber-400 text-amber-950">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brass-100 text-brass-800 dark:bg-brass-900 dark:text-brass-100">
               <Icon name="trophy" size={18} />
             </span>
             <span className="text-sm">
-              <span className="block text-xs font-semibold text-amber-900 dark:text-amber-200">
+              <span className="block text-xs font-semibold text-brass-800 dark:text-brass-200">
                 {/^\d+$/.test(section.code) ? "Stage project" : "Level project"}
               </span>
               <span className="font-medium">{section.project.title}</span>
@@ -602,8 +740,13 @@ function Section({
       {/* PS-2: after each stage, one of its interview questions to answer out loud. */}
       {question && (
         <p className="mt-3 pl-12 text-sm md:text-center md:pl-0">
-          Finished this stage? Answer one of its interview questions out loud and get it scored.{" "}
-          <Link href={`/interview/simulator?question=${question}`} prefetch={false} className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+          Finished this stage? Answer one of its interview questions out loud
+          and get it scored.{" "}
+          <Link
+            href={`/interview/simulator?question=${question}`}
+            prefetch={false}
+            className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300"
+          >
             Test me on this stage
           </Link>
         </p>
@@ -626,7 +769,7 @@ function TopicCard({
   if (!topic.stopId || !state) {
     return (
       <div
-        className="flex h-full min-h-12 flex-col justify-center rounded-2xl border-2 border-dashed border-zinc-300 px-3 py-2 dark:border-zinc-700"
+        className="flex h-full min-h-12 flex-col justify-center rounded-2xl border border-dashed border-zinc-300 px-3 py-2 dark:border-zinc-700"
         title={topic.summary}
       >
         <span className="text-sm leading-5 font-medium text-zinc-700 dark:text-zinc-300">
@@ -641,9 +784,9 @@ function TopicCard({
   const style = STATE_STYLE[state];
   return (
     <div
-      className={`h-full rounded-2xl border-2 transition-colors ${style.card} ${below && state === "todo" ? "opacity-80" : ""}`}
+      className={`h-full rounded-2xl transition-colors ${TOPIC_CARD[state]} ${below && state === "todo" ? "opacity-80" : ""}`}
     >
-      <div className="flex min-h-12 items-center gap-2 py-1.5 pr-1.5 pl-3">
+      <div className="flex min-h-12 items-center gap-2 py-0.5 pr-0.5 pl-3">
         <TopicLink
           id={topic.stopId}
           label={`${topic.title}, ${style.label}`}
@@ -662,7 +805,7 @@ function TopicCard({
           aria-label={`${marking ? "Close" : "Mark"} ${topic.title}`}
           title={`${style.label}${topic.hours !== null ? ` · about ${topic.hours} h` : ""}${below ? " · below your level" : ""}`}
           onClick={() => setMarking((m) => !m)}
-          className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10"
+          className="grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10"
         >
           {marking ? (
             <Icon name="close" size={14} />
@@ -676,7 +819,7 @@ function TopicCard({
         </button>
       </div>
       {marking && (
-        <div className="border-t border-zinc-200 px-2 py-2 dark:border-zinc-800">
+        <div className="border-t border-zinc-900/5 px-2 py-2 dark:border-white/10">
           <TopicStatus stopId={topic.stopId} title={topic.title} size="sm" />
         </div>
       )}
@@ -704,7 +847,9 @@ function TopicLink({
     <Link
       href={`/stop/${id}`}
       data-no-splash=""
-      onClick={() => saveSpot(location.pathname.split("/")[2] ?? "", window.scrollY)}
+      onClick={() =>
+        saveSpot(location.pathname.split("/")[2] ?? "", window.scrollY)
+      }
       aria-label={label}
       className={className}
     >
@@ -787,11 +932,11 @@ function ProjectCard({
   return (
     <li
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-4 md:p-5 dark:border-zinc-800"
+      className="flex flex-col gap-3 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-6 dark:bg-zinc-900 dark:ring-white/10"
     >
       <div className="flex items-start gap-3">
         <span
-          className={`grid size-11 shrink-0 place-items-center rounded-2xl ${state === "done" ? "bg-emerald-600 text-white" : "bg-amber-400 text-amber-950"}`}
+          className={`grid size-11 shrink-0 place-items-center rounded-2xl ${state === "done" ? "bg-emerald-600 text-white" : "bg-brass-100 text-brass-800 dark:bg-brass-900 dark:text-brass-100"}`}
         >
           <Icon name={state === "done" ? "tick" : "trophy"} size={22} />
         </span>

@@ -1,4 +1,3 @@
-import { Icon } from "@/components/art/icons";
 import { CourseThumb } from "@/components/course-thumb";
 import { ResourceNotice, resourceFacts, type ResourceCardData } from "@/components/resource-card";
 import { textLink, secondaryButtonSm } from "@/components/ui";
@@ -22,19 +21,17 @@ export function LearnPanel({ stopId, items, headingId }: { stopId: string; items
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const summary = [videos > 0 && count(videos, "video lesson", "video lessons"), courses > 0 && count(courses, "video course", "video courses")].filter(Boolean).join(" and ");
   return (
-    <section aria-labelledby={headingId} className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-      <h2 id={headingId} className="flex items-center gap-2 text-sm font-semibold">
-        <span className="grid size-7 place-items-center rounded-full bg-brand-700 text-white">
-          <Icon name="play" size={13} />
-        </span>
+    // UX-28: one panel, the videos as rows divided by a hairline, not cards inside a card.
+    <section aria-labelledby={headingId} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+      <h2 id={headingId} className="text-base font-semibold">
         Watch &amp; learn
       </h2>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
         {`${summary} for this topic.`}
       </p>
-      <ul className="mt-3 flex flex-col gap-3">
+      <ul className="mt-2 divide-y divide-zinc-100 dark:divide-white/10">
         {items.map((r, i) => (
-          <li key={r.id} className="rounded-2xl border border-zinc-100 bg-zinc-50/60 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+          <li key={r.id} className="py-4 last:pb-0">
             {r.embed && <CourseThumb provider={r.provider} kindLabel={r.kindLabel} embed={r.embed} hours={r.hours} certificate={r.certificate} size="sm" className="mb-2 aspect-video rounded-2xl" />}
             <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
               <span className={/video/i.test(r.kindLabel) ? "text-brand-800 dark:text-brand-300" : "text-teal-800 dark:text-teal-300"}>{r.kindLabel}</span>

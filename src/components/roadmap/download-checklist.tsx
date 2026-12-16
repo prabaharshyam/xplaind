@@ -2,9 +2,9 @@
 
 import { accountsOn, needAccount } from "@/lib/browser/account-sync";
 import { browserClient } from "@/lib/supabase/browser";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
-import { primaryButton, secondaryButton } from "@/components/ui";
+import { primaryButton, secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { useProgress } from "@/lib/browser/hooks";
 import { read, write } from "@/lib/browser/storage";
 import { todayInIST } from "@/lib/dates";
@@ -38,6 +38,13 @@ export function DownloadChecklist({ model }: { model: RoadmapModel }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", email: "", phone: "", experience: "", consent: false });
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
   const ids = { region: useId(), name: useId(), email: useId(), phone: useId(), exp: useId(), err: useId() };
 
   const make = async (name: string | null) => {
@@ -93,37 +100,35 @@ export function DownloadChecklist({ model }: { model: RoadmapModel }) {
   };
 
   return (
-    // APP-3: the app Home's "Download my roadmap PDF" lands here.
-    <div id="download" className="flex scroll-mt-24 flex-col gap-3">
-      {/* RD-1: a banner, not a small link, so learners see the download straight away. */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between md:p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex items-start gap-4">
-          <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-            <Icon name="download" size={26} />
-          </span>
-          <div>
-            <p className="text-lg font-semibold text-zinc-900 dark:text-white">Get this roadmap as a PDF</p>
-            <p className="mt-0.5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">Every topic and project with a box to tick. Print it or keep it on your phone.</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className={`${secondaryButton} shrink-0`}
-          onClick={() => void (open ? setOpen(false) : start())}
-          aria-expanded={open}
-          aria-controls={ids.region}
-          disabled={busy}
-        >
-          <Icon name="download" size={18} /> {busy ? "Making your roadmap…" : "Download the PDF"}
-        </button>
-      </div>
+    // APP-3: the app Home's "Download my roadmap PDF" lands here. UX-28: a header action that opens a dialog, not a banner.
+    <div id="download" className="scroll-mt-24">
+      <button
+        type="button"
+        className={`${secondaryButtonSm} min-w-11 px-3 sm:px-4`}
+        onClick={() => void (open ? setOpen(false) : start())}
+        aria-label={busy ? "Making your roadmap…" : "Download the PDF"}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={busy}
+      >
+        <Icon name="download" size={18} />
+        <span aria-hidden="true" className="max-sm:hidden">
+          {busy ? "Making…" : "PDF"}
+        </span>
+      </button>
 
+      <dialog
+        ref={dialog}
+        aria-labelledby={`${ids.region}-h`}
+        onClose={() => setOpen(false)}
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100%-2rem))] overflow-y-auto rounded-3xl bg-white p-0 text-zinc-900 shadow-lg ring-1 ring-zinc-900/10 backdrop:bg-zinc-950/40 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10"
+      >
       {open && (
-        <section id={ids.region} aria-labelledby={`${ids.region}-h`} className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-4 md:p-5 dark:border-zinc-800 dark:bg-zinc-950">
+        <section id={ids.region} aria-labelledby={`${ids.region}-h`} className="flex flex-col gap-4 p-5 md:p-6">
           <div>
-            <h3 id={`${ids.region}-h`} className="text-lg font-semibold">
+            <h2 id={`${ids.region}-h`} className="text-lg font-semibold">
               Get the {model.name} checklist
-            </h3>
+            </h2>
             <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
               A printable tick-list of every topic and project. We email updates; we never sell your details.
             </p>
@@ -193,6 +198,7 @@ export function DownloadChecklist({ model }: { model: RoadmapModel }) {
           </div>
         </section>
       )}
+      </dialog>
     </div>
   );
 }

@@ -53,15 +53,15 @@ export function Callout({ kind = "info", children }: { kind?: keyof typeof CALLO
   );
 }
 
-/** Figures that matter, in one panel split into cells (stacked on phones). */
+/** Figures that matter, in one panel split into cells; on phones a compact row without the hints. */
 export function StatRow({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
   return (
-    <dl className="grid divide-y divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] sm:grid-flow-col sm:auto-cols-fr sm:divide-x sm:divide-y-0 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+    <dl className="grid grid-flow-col auto-cols-fr divide-x divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
       {items.map((s) => (
-        <div key={s.label} className="px-5 py-4">
-          <dt className="text-sm text-zinc-600 dark:text-zinc-400">{s.label}</dt>
-          <dd className="mt-1 text-3xl leading-tight font-semibold tabular-nums">{s.value}</dd>
-          {s.hint && <dd className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{s.hint}</dd>}
+        <div key={s.label} className="min-w-0 px-3 py-3 sm:px-5 sm:py-4">
+          <dt className="text-xs text-zinc-600 sm:text-sm dark:text-zinc-400">{s.label}</dt>
+          <dd className="mt-1 text-2xl leading-tight font-semibold tabular-nums sm:text-3xl">{s.value}</dd>
+          {s.hint && <dd className="mt-1 hidden text-sm text-zinc-600 sm:block dark:text-zinc-400">{s.hint}</dd>}
         </div>
       ))}
     </dl>

@@ -13,10 +13,10 @@ export function LessonLanguages({ id, current, available }: { id: string; curren
   ];
   const now = options.find((o) => o.id === current) ?? options[0];
   return (
-    // The header clips what overflows it, so the list opens in the flow, on a row of its own, not as an overlay.
+    // The list opens in the flow, on a row of its own, not as an overlay.
     <nav aria-label="Read this lesson in" className="has-[details[open]]:basis-full">
       <details className="group">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full bg-white px-4 font-medium text-brand-900 [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full bg-white px-4 text-sm font-medium text-zinc-900 ring-1 ring-zinc-900/10 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/15 dark:hover:bg-zinc-800 [&::-webkit-details-marker]:hidden">
           <span lang="en">Read in</span>
           <span lang={labelLang(now.lang)}>{now.label}</span>
           <span aria-hidden="true" className="transition-transform group-open:rotate-180">
@@ -31,7 +31,7 @@ export function LessonLanguages({ id, current, available }: { id: string; curren
                 hrefLang={o.lang}
                 lang={labelLang(o.lang)}
                 aria-current={o.id === current ? "page" : undefined}
-                className="inline-flex min-h-11 items-center rounded-full bg-black/35 px-4 font-medium text-white hover:bg-black/50 aria-[current]:bg-white aria-[current]:text-brand-900"
+                className="inline-flex min-h-11 items-center rounded-full bg-zinc-100 px-4 text-sm font-medium text-zinc-800 hover:bg-zinc-200 aria-[current]:bg-brand-800 aria-[current]:text-white dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 dark:aria-[current]:bg-brand-300 dark:aria-[current]:text-brand-950"
               >
                 {o.label}
               </Link>

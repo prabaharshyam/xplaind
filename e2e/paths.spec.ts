@@ -45,12 +45,13 @@ test.describe("paths", () => {
     await page.goto("/roadmap/ai-governance-specialist");
     await expect(page.getByRole("main").getByRole("link", { name: "Find my level" })).toHaveCount(0); // no test on this path
     await page.getByRole("button", { name: "Make this my path" }).click();
-    await expect(page.getByRole("heading", { name: "This is your path" })).toBeVisible();
+    await expect(page.getByRole("main").getByText("This is your path")).toBeVisible(); // UX-28: a quiet header note, not a box
     // next steps start at the first lesson, with nothing skipped
     await expect(page.getByRole("region", { name: "Your next five steps" }).getByRole("link").first()).toHaveAttribute("href", "/stop/what-is-ai");
 
     await page.goto("/paths");
-    await expect(page.getByText("Your path is AI Governance & Compliance Specialist.")).toBeVisible();
+    // UX-28: the chosen role's card is marked "Your path".
+    await expect(page.getByRole("link", { name: /AI Governance & Compliance Specialist/ }).getByText("Your path", { exact: true })).toBeVisible();
 
     await page.goto("/stop/what-is-ai");
     await expect(page.getByRole("main").getByRole("link", { name: "AI Governance & Compliance Specialist" })).toBeVisible();
