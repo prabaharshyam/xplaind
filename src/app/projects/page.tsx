@@ -41,9 +41,11 @@ export default function ProjectsPage() {
         title="Guided projects"
         lead="Each roadmap stage ends in a project that proves you can do the work. Follow the steps, check yourself against the rubric, and share the link."
       />
-      <p className="mx-auto max-w-page px-4 pt-6 text-base md:px-6"><Link href="/xplorables" className={textLink}>Xplorables: AI ideas you can play with</Link></p>
-      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
+      <div className="mx-auto max-w-page px-4 pt-6 pb-10 md:px-6">
         <ProjectList projects={projects} paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} />
+        <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400">
+          Want to try ideas before you build? <Link href="/xplorables" className={textLink}>Xplorables: AI ideas you can play with</Link>
+        </p>
       </div>
     </main>
   );

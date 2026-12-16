@@ -12,7 +12,8 @@ import { card, muted, primaryButton, secondaryButton, textLink } from "@/compone
 import { TRIAL_QUESTIONS, VOICE_QUESTION_COUNTS } from "@/lib/ai/voice-interview";
 import { VoiceInterviewer, primeCall, type CallQuestion } from "./voice-interviewer";
 import { ProjectDefence } from "./project-defence";
-import { Exchange, Reveal, Stages, room } from "./room";
+import { Exchange, Stages, room } from "./room";
+import { AppPageHeader, Callout, Field, Panel, fieldControl } from "@/components/app";
 import { MAX_JD_CHARS, MIN_JD_CHARS, type InterviewSetup } from "@/lib/ai/interview-plan";
 import { EXPERIENCE, ROUNDS, STYLES, experienceOf, pickForSetup, type ExperienceId, type Pickable, type RoundId, type StyleId } from "@/lib/interview/setup";
 import { COMPANY_TYPES, type CompanyId } from "@/lib/prep/job";
@@ -271,113 +272,100 @@ export function Simulator({
 
   return (
     <div className={`${room.ground} overflow-x-clip`}>
-      {/* ---- the first screen: what this is, shown by a real follow-up ---- */}
-      <section aria-labelledby="sim-title" className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pt-12 pb-16 sm:px-8 md:pt-20 md:pb-28 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div>
-          <h1 id="sim-title" className="text-[clamp(2.6rem,5.5vw,4.25rem)] leading-[1] font-medium tracking-[-0.04em]">
-            <span className="xp-line">
-              <span>Rehearse your</span>
-            </span>
-            <span className="xp-line">
-              <span>AI interview</span>
-            </span>
-            <span className="xp-line">
-              <span>before the</span>
-            </span>
-            <span className="xp-line">
-              <span>real one</span>
-            </span>
-          </h1>
-          <div className="xp-after-lines">
-            <p className="mt-8 max-w-[34rem] text-lg leading-8 md:text-xl md:leading-9">Pick your role or paste the job post. Answer out loud to Zarina.</p>
-            <ul className="mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium sm:flex sm:flex-wrap sm:gap-x-5 md:text-base" aria-label="What your report gives you">
+      {/* UX-28 row 7 (2026-12-16): an app screen. One quiet header, the setup as form sections on the left, the
+          interviewer, the start and a real follow-up on the right. */}
+      <div data-no-motion className="mx-auto flex w-full max-w-[72rem] flex-col gap-10 px-4 pt-6 pb-24 md:px-8 md:pt-8">
+        <AppPageHeader
+          title="Rehearse your AI interview before the real one"
+          subtitle="Pick your role or paste the job post. Answer out loud to Zarina."
+          meta={
+            <ul aria-label="What your report gives you" className="flex flex-wrap gap-x-4 gap-y-1">
               {["Hiring verdict", "Score per skill", "4-week fix plan"].map((t) => (
-                <li key={t} className="flex items-center gap-2">
-                  <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" /> {t}
+                <li key={t} className="flex items-center gap-1.5">
+                  <Icon name="tick" size={14} className="shrink-0 text-brand-700 dark:text-brand-300" /> {t}
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <a href="#setup" className={room.action}>
-                {freeTry ? "Try a 2-question interview" : "Set up my interview"}
-              </a>
-              <a
-                href="#how"
-                onClick={() => setHowStage(3)}
-                className={`${room.link} inline-flex min-h-12 items-center`}
-              >
+          }
+          actions={
+            <>
+              <a href="#how" onClick={() => setHowStage(3)} className={quietPill}>
                 See a sample report
               </a>
-            </div>
-            {/* PS-4: say what the account gives, so the free try is not a surprise. */}
-            {freeTry && <p className="mt-4 text-base leading-7">Your account comes with one 2-question interview, full report included.</p>}
-          </div>
-        </div>
-        {/* VI-23 (2026-11-27, owner): no demo conversation on phones, so the setup starts a screen higher. */}
-        <Reveal className="flex justify-center max-md:hidden lg:justify-end">
-          <Exchange />
-        </Reveal>
-      </section>
+              {freeTry && (
+                <a href="#setup" className={room.action}>
+                  Try a 2-question interview
+                </a>
+              )}
+            </>
+          }
+        />
 
-      {/* ---- the setup: a sentence the learner fills in, and the line she will open with ---- */}
-      <section id="setup" aria-labelledby="setup-heading" className="scroll-mt-20 bg-white dark:bg-zinc-900">
-        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-10 px-4 py-16 sm:px-8 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:py-24">
-          <div className="flex min-w-0 flex-col gap-6">
-            <h2 id="setup-heading" className="text-[clamp(1.875rem,3vw,2.25rem)] leading-[1.05] font-medium tracking-[-0.03em]">
+        {/* Phones: setup, start, warm-up. Desktop: setup and warm-up on the left, the start column on the right. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25rem]">
+          {/* ---- the setup ---- */}
+          <section id="setup" aria-labelledby="setup-heading" className="flex min-w-0 scroll-mt-20 flex-col gap-4">
+            <h2 id="setup-heading" className="text-lg font-semibold">
               What are you preparing for?
             </h2>
             {fixedQuestion ? (
-              <p className="text-xl leading-8">
-                <span className={room.soft}>One question:</span> {fixedQuestion.question}
-              </p>
+              <Panel>
+                <p className="text-lg leading-7">
+                  <span className={room.soft}>One question:</span> {fixedQuestion.question}
+                </p>
+              </Panel>
             ) : (
               <>
-                <fieldset className="min-w-0">
-                  <legend className="sr-only">Set up the interview from</legend>
-                  <div className="grid w-full grid-cols-1 rounded-[1.5rem] bg-zinc-100 p-1 sm:inline-grid sm:grid-cols-3 dark:bg-zinc-800 sm:w-auto sm:rounded-full">
-                    {(
-                      [
-                        ["role", "Choose a role"],
-                        ["jd", "Paste a job description"],
-                        ["resume", "Use my resume"],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <label
-                        key={id}
-                        className="flex min-h-11 cursor-pointer items-center justify-center rounded-[1.25rem] px-3 py-1 text-center text-base leading-5 font-medium text-zinc-700 sm:rounded-full transition-colors has-[:checked]:bg-white has-[:checked]:text-zinc-900 has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-700 dark:text-zinc-300 dark:has-[:checked]:bg-zinc-950 dark:has-[:checked]:text-zinc-100 sm:px-5"
+                <FormSection title="Role and level">
+                  <fieldset className="min-w-0 md:col-span-2">
+                    <legend className="sr-only">Set up the interview from</legend>
+                    <div className="grid w-full grid-cols-[minmax(0,1fr)] gap-1 rounded-3xl bg-zinc-100 p-1 sm:inline-grid sm:w-auto sm:grid-cols-3 sm:rounded-full dark:bg-zinc-800">
+                      {(
+                        [
+                          ["role", "Choose a role"],
+                          ["jd", "Paste a job description"],
+                          ["resume", "Use my resume"],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <label
+                          key={id}
+                          className="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-4 text-center text-sm font-medium whitespace-nowrap text-zinc-600 transition-colors hover:text-zinc-900 has-[:checked]:bg-white has-[:checked]:text-zinc-950 has-[:checked]:shadow-sm has-[:checked]:ring-1 has-[:checked]:ring-black/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-700 dark:text-zinc-400 dark:hover:text-zinc-100 dark:has-[:checked]:bg-zinc-950 dark:has-[:checked]:text-zinc-100"
+                        >
+                          <input type="radio" name="source" checked={source === id} onChange={() => setSource(id)} className="sr-only" />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {source !== "role" && (
+                    <div className="md:col-span-2">
+                      <Field
+                        id="jd"
+                        label={fromResume ? "Your resume" : "Job description"}
+                        hint={
+                          <>
+                            {jd.length} of {MAX_JD_CHARS} characters.{" "}
+                            {fromResume
+                              ? "Zarina asks about your own projects, as a real interviewer does. Sent to our AI to plan the interview, and not stored. Leave out your name, phone number, email and address."
+                              : "Sent to our AI to plan the interview, and not stored. Leave out your name, phone number and email."}
+                          </>
+                        }
                       >
-                        <input type="radio" name="source" checked={source === id} onChange={() => setSource(id)} className="sr-only" />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-
-                {source !== "role" && (
-                  <label className="flex min-w-0 flex-col gap-2">
-                    <span className="text-base font-medium">{fromResume ? "Your resume" : "Job description"}</span>
-                    <textarea
-                      value={jd}
-                      onChange={(e) => setJd(e.target.value.slice(0, MAX_JD_CHARS))}
-                      rows={7}
-                      aria-describedby="jd-help"
-                      placeholder={fromResume ? "Paste your resume as text: your projects, roles and skills." : "Paste the job post: the role, what you would do and the skills it asks for."}
-                      className={`${room.field} min-h-44 py-3 leading-7`}
-                    />
-                    <span id="jd-help" className={`text-sm leading-6 ${room.soft}`}>
-                      {jd.length} of {MAX_JD_CHARS} characters.{" "}
-                      {fromResume
-                        ? "Zarina asks about your own projects, as a real interviewer does. Sent to our AI to plan the interview, and not stored. Leave out your name, phone number, email and address."
-                        : "Sent to our AI to plan the interview, and not stored. Leave out your name, phone number and email."}
-                    </span>
-                  </label>
-                )}
-
-                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+                        <textarea
+                          id="jd"
+                          value={jd}
+                          onChange={(e) => setJd(e.target.value.slice(0, MAX_JD_CHARS))}
+                          rows={7}
+                          aria-describedby="jd-hint"
+                          placeholder={fromResume ? "Paste your resume as text: your projects, roles and skills." : "Paste the job post: the role, what you would do and the skills it asks for."}
+                          className={`${fieldControl} min-h-44 py-3 leading-7 placeholder:text-zinc-500`}
+                        />
+                      </Field>
+                    </div>
+                  )}
                   {source === "role" && (
-                    <label className="flex min-w-0 flex-col gap-2">
-                      <span className="text-base font-medium">Role</span>
-                      <select value={pathId} onChange={(e) => setPathChoice(e.target.value)} className={room.field}>
+                    <Field id="sim-role" label="Role">
+                      <select id="sim-role" value={pathId} onChange={(e) => setPathChoice(e.target.value)} className={fieldControl}>
                         <option value="">Any AI role</option>
                         {paths.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -385,11 +373,10 @@ export function Simulator({
                           </option>
                         ))}
                       </select>
-                    </label>
+                    </Field>
                   )}
-                  <label className="flex min-w-0 flex-col gap-2">
-                    <span className="text-base font-medium">Experience needed</span>
-                    <select value={experience} onChange={(e) => setExperience(e.target.value as ExperienceId | "")} className={room.field}>
+                  <Field id="sim-experience" label="Experience needed">
+                    <select id="sim-experience" value={experience} onChange={(e) => setExperience(e.target.value as ExperienceId | "")} className={fieldControl}>
                       <option value="">{source === "jd" ? "As the job description says" : fromResume ? "As my resume shows" : "Any level"}</option>
                       {EXPERIENCE.map((x) => (
                         <option key={x.id} value={x.id}>
@@ -397,44 +384,44 @@ export function Simulator({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </Field>
+                </FormSection>
+
+                <FormSection title="The interview">
                   {source === "role" && (
-                    <label className="flex min-w-0 flex-col gap-2">
-                      <span className="text-base font-medium">Round</span>
-                      <select value={round} onChange={(e) => setRound(e.target.value as RoundId)} className={room.field}>
+                    <Field id="sim-round" label="Round">
+                      <select id="sim-round" value={round} onChange={(e) => setRound(e.target.value as RoundId)} className={fieldControl}>
                         {ROUNDS.map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.label}
                           </option>
                         ))}
                       </select>
-                    </label>
+                    </Field>
                   )}
                   {source === "role" && round === "technical" && (
-                    <label className="flex min-w-0 flex-col gap-2">
-                      <span className="text-base font-medium">Kind of questions</span>
-                      <select value={style} onChange={(e) => setStyle(e.target.value as StyleId)} className={room.field}>
+                    <Field id="sim-style" label="Kind of questions">
+                      <select id="sim-style" value={style} onChange={(e) => setStyle(e.target.value as StyleId)} className={fieldControl}>
                         {STYLES.map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.label}
                           </option>
                         ))}
                       </select>
-                    </label>
+                    </Field>
                   )}
-                  <label className="flex min-w-0 flex-col gap-2">
-                    <span className="text-base font-medium">Company (optional)</span>
+                  <Field id="sim-company" label="Company (optional)">
                     <input
+                      id="sim-company"
                       value={company}
                       onChange={(e) => setCompany(e.target.value.slice(0, 60))}
                       autoComplete="organization"
                       placeholder="For example, Infosys"
-                      className={room.field}
+                      className={`${fieldControl} placeholder:text-zinc-500`}
                     />
-                  </label>
-                  <label className="flex min-w-0 flex-col gap-2">
-                    <span className="text-base font-medium">Kind of company</span>
-                    <select value={companyType} onChange={(e) => setCompanyType(e.target.value as CompanyId | "")} className={room.field}>
+                  </Field>
+                  <Field id="sim-company-type" label="Kind of company">
+                    <select id="sim-company-type" value={companyType} onChange={(e) => setCompanyType(e.target.value as CompanyId | "")} className={fieldControl}>
                       <option value="">Any</option>
                       {COMPANY_TYPES.map((x) => (
                         <option key={x.id} value={x.id}>
@@ -442,213 +429,238 @@ export function Simulator({
                         </option>
                       ))}
                     </select>
+                  </Field>
+                  {/* VI-30: a tougher interviewer, for the last days before the real one. A switch row (UX-28). */}
+                  <label className="-mx-2 flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl px-2 py-2 transition-colors hover:bg-zinc-50 md:col-span-2 dark:hover:bg-white/5">
+                    <span className="min-w-0">
+                      <span id="tough-label" className="block text-[0.9375rem] font-medium">
+                        Tough interviewer
+                      </span>
+                      <span id="tough-hint" className={`block text-sm leading-5 ${room.soft}`}>
+                        Two follow-ups on every question, pressed harder. For the last days before your interview.
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={tough}
+                      onChange={(e) => setTough(e.target.checked)}
+                      aria-labelledby="tough-label"
+                      aria-describedby="tough-hint"
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="relative h-7 w-12 shrink-0 rounded-full bg-zinc-300 transition-colors peer-checked:bg-brand-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 dark:bg-zinc-700 dark:peer-checked:bg-brand-300 [input:checked+&>span]:translate-x-5"
+                    >
+                      <span className="absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]" />
+                    </span>
                   </label>
-                </div>
-                {/* VI-30: a tougher interviewer, for the last days before the real one. */}
-                <label className="flex min-h-11 cursor-pointer items-start gap-3 text-base leading-6">
-                  <input type="checkbox" checked={tough} onChange={(e) => setTough(e.target.checked)} className="mt-1 size-5 shrink-0 accent-brand-700" />
-                  <span>
-                    <span className="font-medium">Tough interviewer</span>{" "}
-                    <span className={room.soft}>Two follow-ups on every question, pressed harder. For the last days before your interview.</span>
-                  </span>
-                </label>
+                </FormSection>
               </>
             )}
-          </div>
+          </section>
 
-          {/* The interviewer, ready: her opening line, the length, and the one action. */}
-          <div className="flex min-w-0 flex-col gap-6 rounded-[2rem] bg-[var(--background)] p-6 ring-1 ring-zinc-200 md:p-8 dark:bg-zinc-950 dark:ring-zinc-800">
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-300 text-lg font-semibold text-brand-950">
-                Z
-              </span>
-              <span>
-                <span className="block text-lg font-semibold">Zarina</span>
-                <span className={`block text-sm ${room.soft}`}>{freeTry ? "AI interviewer · your first interview is free" : "AI interviewer · Pro"}</span>
-              </span>
-            </div>
-            {!fixedQuestion && freeTry && !jdMode && (
-              <p className="text-base leading-6">
-                <span className="font-medium">{TRIAL_QUESTIONS} questions, about 10 minutes,</span> <span className={room.soft}>with follow-ups and the full report. One free interview per account, no card needed.</span>
-              </p>
-            )}
-            {!fixedQuestion && !freeTry && (
-              <label className="flex max-w-xs flex-col gap-2">
-                <span className="text-base font-medium">Questions with the AI interviewer</span>
-                <select value={voiceCount} onChange={(e) => setVoiceCount(Number(e.target.value))} className={room.field}>
-                  {VOICE_QUESTION_COUNTS.map((n) => (
-                    <option key={n} value={n}>
-                      {n} questions, {minutesFor(n)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {/* VI-31 (2026-11-30, owner chose item 3): what the learner agrees to sits by the start button, so the
-                start goes straight into the call instead of a separate "Before you start" screen (VI-2 consent kept). */}
-            {!proNo && !(freeTry && jdMode) && (
-              <div role="note" aria-labelledby="agree-note" className="flex flex-col gap-2 rounded-2xl bg-zinc-100 p-4 text-sm leading-6 dark:bg-zinc-900">
-                <p id="agree-note" className="font-semibold">
-                  Before you start
-                </p>
-                <ul className="flex flex-col gap-1.5">
-                  <li>Sit somewhere quiet, ideally with earphones: other voices and noise lower your score.</li>
-                  <li>
-                    Your spoken answers go to Sarvam AI to become text; Xplaind does not keep the recordings. Only the text goes to Anthropic&apos;s Claude for
-                    follow-ups and your report, which is kept in your account until you delete it.
-                  </li>
-                  <li>Prefer not to send your voice? Tap Type on the call screen and write your answers.</li>
-                </ul>
-                <p className="font-medium">Starting means you agree to this.</p>
-              </div>
-            )}
-            <div className="flex flex-col gap-3">
-              {aiAction}
-              {freeTry && jdMode && (
-                <p className={`text-base leading-6 ${room.soft}`}>
-                  Your free AI interview works with a role.{" "}
-                  <button type="button" onClick={() => setSource("role")} className={`${room.link} min-h-11`}>
-                    Choose a role instead
-                  </button>
-                </p>
-              )}
-              {jdMode && jdShort && !proNo && !freeTry && (
-                <p className={`text-sm leading-6 ${room.soft}`}>Paste at least {MIN_JD_CHARS} characters of the job description to plan the interview.</p>
-              )}
-              <p role="status" className="sr-only">
-                {planning ? "Planning your interview from the job description." : ""}
-              </p>
-              {planError && (
-                <p role="alert" className="rounded-2xl bg-rose-50 p-3 text-base leading-6 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100">
-                  {planError.message}{" "}
-                  {planError.upgrade && (
-                    <Link href={planError.upgrade} className={room.link}>
-                      See Pro
-                    </Link>
-                  )}
-                </p>
-              )}
-              {proNo && (
-                <p className={`text-base leading-6 ${room.soft}`}>
-                  You have had your free AI interview. More are part of Pro.{" "}
-                  <a href="#warm-up" className={room.link}>
-                    Or warm up free
-                  </a>
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ---- how it works: drag through the four stages, the last is the report ---- */}
-      <section id="how" aria-labelledby="how-heading" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-14 sm:px-8 md:py-20">
-        <Reveal>
-          <h2 id="how-heading" className="max-w-3xl text-[clamp(1.875rem,3vw,2.25rem)] leading-[1.05] font-medium tracking-[-0.03em]">
-            Like a real interview, not a quiz
-          </h2>
-          <p className="mt-4 max-w-2xl text-lg leading-8">
-            Every follow-up is written from what you just said, and the report quotes your own words back to you, so you know exactly what to fix.
-          </p>
-        </Reveal>
-        <Reveal className="mt-10" delay={90}>
-          <Stages stage={howStage} onStage={setHowStage} />
-        </Reveal>
-
-        {/* NV-16: the free warm-up sits under the stages, in the same section, so the page stays short. */}
-        <div id="warm-up" role="group" aria-labelledby="menu-heading" className="mt-8 scroll-mt-20 rounded-[2rem] bg-white p-6 md:p-10 dark:bg-zinc-900">
-          <div>
-            <Reveal delay={180} className="grid gap-8 md:grid-cols-2 md:gap-12">
-              <div>
-              <h2 id="menu-heading" className="text-2xl font-medium">Free warm-up</h2>
-              <ul className="mt-6 flex flex-col gap-5">
-                {[
-                  ["Written questions, timed", "Read each one and answer by voice or typing."],
-                  ["Key points you covered", "Checked against our reviewed answer."],
-                  ["No follow-ups, no verdict", "It checks words, not how you would do in the room."],
-                ].map(([name, note]) => (
-                  <li key={name}>
-                    <span className="flex justify-between gap-4 text-lg font-medium">
-                      {name}
-                      <span className={`shrink-0 ${room.soft}`}>Free</span>
-                    </span>
-                    <span className={`block text-base leading-6 ${room.soft}`}>{note}</span>
-                  </li>
-                ))}
-              </ul>
-              </div>
-              {jdMode ? (
-                <p className="text-base leading-6 md:pt-14">
-                  Practising from a job description or resume needs the AI interviewer. To warm up free,{" "}
-                  <button type="button" onClick={() => setSource("role")} className={`${room.link} min-h-11`}>
-                    choose a role instead
-                  </button>
-                  .
-                </p>
-              ) : (
-                <div className="flex flex-col gap-4 md:pt-14">
-                  {!fixedQuestion && (
-                    <fieldset className="min-w-0">
-                      <legend className="text-base font-medium">Questions</legend>
-                      <div className="mt-2 flex max-w-xs gap-2">
-                        {COUNTS.map((n) => (
-                          <label
-                            key={n}
-                            className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full bg-zinc-100 text-base font-medium text-zinc-700 has-[:checked]:bg-brand-700 has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-700 dark:bg-zinc-800 dark:text-zinc-300"
-                          >
-                            <input type="radio" name="count" value={n} checked={count === n} onChange={() => setCount(n)} className="sr-only" />
-                            {n}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                  )}
-                  <div className="flex flex-wrap gap-3">
-                    {speechSupported ? (
-                      <>
-                        <button type="button" onClick={() => start(true)} className={room.quiet}>
-                          Allow the microphone and start
-                        </button>
-                        <button type="button" onClick={() => start(false)} className={room.quiet}>
-                          Type my answers instead
-                        </button>
-                      </>
-                    ) : (
-                      <button type="button" onClick={() => start(false)} className={room.quiet}>
-                        Start, typing my answers
-                      </button>
-                    )}
-                  </div>
-                  <p className={`text-sm leading-6 ${room.soft}`}>
-                    Uses the role and experience you chose above. Your voice and answers stay in this browser; Chrome and Edge send audio to Google or
-                    Microsoft to turn it into text. Prefer not to? Type instead.
-                  </p>
+          {/* ---- the interviewer, ready: the length, what you agree to, the one action; then a real follow-up ---- */}
+          <aside aria-label="Your interviewer" className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-11">
+            <Panel>
+              <div className="flex flex-col gap-5">
+                <div className="flex items-center gap-3">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-300 font-semibold text-brand-950">
+                    Z
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Zarina</span>
+                    <span className={`block text-sm ${room.soft}`}>{freeTry ? "AI interviewer · your first interview is free" : "AI interviewer · Pro"}</span>
+                  </span>
                 </div>
-              )}
-            </Reveal>
-          </div>
+                {!fixedQuestion && freeTry && !jdMode && (
+                  <p className="text-[0.9375rem] leading-6">
+                    <span className="font-medium">{TRIAL_QUESTIONS} questions, about 10 minutes,</span>{" "}
+                    <span className={room.soft}>with follow-ups and the full report. One free interview per account, no card needed.</span>
+                  </p>
+                )}
+                {!fixedQuestion && !freeTry && (
+                  <Field id="voice-count" label="Questions with the AI interviewer">
+                    <select id="voice-count" value={voiceCount} onChange={(e) => setVoiceCount(Number(e.target.value))} className={fieldControl}>
+                      {VOICE_QUESTION_COUNTS.map((n) => (
+                        <option key={n} value={n}>
+                          {n} questions, {minutesFor(n)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {/* VI-31 (2026-11-30, owner chose item 3): what the learner agrees to sits by the start button, so the
+                    start goes straight into the call instead of a separate "Before you start" screen (VI-2 consent kept). */}
+                {!proNo && !(freeTry && jdMode) && (
+                  <div role="note" aria-labelledby="agree-note">
+                    <Callout>
+                      <p id="agree-note" className="font-semibold">
+                        Before you start
+                      </p>
+                      <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 marker:text-brand-700">
+                        <li>Sit somewhere quiet, ideally with earphones: other voices and noise lower your score.</li>
+                        <li>
+                          Your spoken answers go to Sarvam AI to become text; Xplaind does not keep the recordings. Only the text goes to Anthropic&apos;s
+                          Claude for follow-ups and your report, which is kept in your account until you delete it.
+                        </li>
+                        <li>Prefer not to send your voice? Tap Type on the call screen and write your answers.</li>
+                      </ul>
+                      <p className="mt-2 font-medium">Starting means you agree to this.</p>
+                    </Callout>
+                  </div>
+                )}
+                <div className="flex flex-col gap-3 [&>a:first-child]:w-full [&>button:first-child]:w-full">
+                  {aiAction}
+                  {freeTry && jdMode && (
+                    <p className={`text-sm leading-6 ${room.soft}`}>
+                      Your free AI interview works with a role.{" "}
+                      <button type="button" onClick={() => setSource("role")} className={`${room.link} min-h-11`}>
+                        Choose a role instead
+                      </button>
+                    </p>
+                  )}
+                  {jdMode && jdShort && !proNo && !freeTry && (
+                    <p className={`text-sm leading-6 ${room.soft}`}>Paste at least {MIN_JD_CHARS} characters of the job description to plan the interview.</p>
+                  )}
+                  <p role="status" className="sr-only">
+                    {planning ? "Planning your interview from the job description." : ""}
+                  </p>
+                  {planError && (
+                    <p role="alert" className="rounded-2xl bg-rose-50 p-3 text-sm leading-6 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100">
+                      {planError.message}{" "}
+                      {planError.upgrade && (
+                        <Link href={planError.upgrade} className={room.link}>
+                          See Pro
+                        </Link>
+                      )}
+                    </p>
+                  )}
+                  {proNo && (
+                    <p className={`text-sm leading-6 ${room.soft}`}>
+                      You have had your free AI interview. More are part of Pro.{" "}
+                      <a href="#warm-up" className={room.link}>
+                        Or warm up free
+                      </a>
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Panel>
+            {/* VI-23 (2026-11-27, owner): no sample conversation on phones, so the setup stays short there. */}
+            <div className="max-md:hidden">
+              <p className={`mb-2 px-1 text-sm ${room.soft}`}>How a follow-up sounds</p>
+              <Exchange compact />
+            </div>
+          </aside>
+          {/* NV-16: the free warm-up, marked as the lesser option. */}
+          <section id="warm-up" aria-labelledby="menu-heading" className="min-w-0 scroll-mt-20 lg:col-start-1">
+            <Panel>
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 md:gap-10">
+                <div className="min-w-0">
+                  <h2 id="menu-heading" className="text-lg font-semibold">
+                    Free warm-up
+                  </h2>
+                  <p className={`mt-1 text-[0.9375rem] leading-6 ${room.soft}`}>No account and no AI. Timed questions, checked in this browser.</p>
+                  <ul className="mt-4 flex flex-col gap-3">
+                    {[
+                      ["Written questions, timed", "Read each one and answer by voice or typing."],
+                      ["Key points you covered", "Checked against our reviewed answer."],
+                      ["No follow-ups, no verdict", "It checks words, not how you would do in the room."],
+                    ].map(([name, note]) => (
+                      <li key={name} className="flex gap-3">
+                        <Icon name="tick" size={16} className="mt-1 shrink-0 text-brand-700 dark:text-brand-300" />
+                        <span className="min-w-0">
+                          <span className="block text-[0.9375rem] font-medium">{name}</span>
+                          <span className={`block text-sm leading-6 ${room.soft}`}>{note}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {jdMode ? (
+                  <p className="text-[0.9375rem] leading-6 md:pt-8">
+                    Practising from a job description or resume needs the AI interviewer. To warm up free,{" "}
+                    <button type="button" onClick={() => setSource("role")} className={`${room.link} min-h-11`}>
+                      choose a role instead
+                    </button>
+                    .
+                  </p>
+                ) : (
+                  <div className="flex min-w-0 flex-col gap-4 md:pt-8">
+                    {!fixedQuestion && (
+                      <fieldset className="min-w-0">
+                        <legend className="text-sm font-medium">Questions</legend>
+                        <div className="mt-1 inline-flex gap-1 rounded-full bg-zinc-100 p-1 dark:bg-zinc-800">
+                          {COUNTS.map((n) => (
+                            <label
+                              key={n}
+                              className="flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-full px-4 text-sm font-medium text-zinc-600 transition-colors has-[:checked]:bg-white has-[:checked]:text-zinc-950 has-[:checked]:shadow-sm has-[:checked]:ring-1 has-[:checked]:ring-black/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-700 dark:text-zinc-400 dark:has-[:checked]:bg-zinc-950 dark:has-[:checked]:text-zinc-100"
+                            >
+                              <input type="radio" name="count" value={n} checked={count === n} onChange={() => setCount(n)} className="sr-only" />
+                              {n}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
+                    <div className="flex flex-wrap gap-3">
+                      {speechSupported ? (
+                        <>
+                          <button type="button" onClick={() => start(true)} className={quietPill}>
+                            Allow the microphone and start
+                          </button>
+                          <button type="button" onClick={() => start(false)} className={quietPill}>
+                            Type my answers instead
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" onClick={() => start(false)} className={quietPill}>
+                          Start, typing my answers
+                        </button>
+                      )}
+                    </div>
+                    <p className={`text-sm leading-6 ${room.soft}`}>
+                      Uses the role and experience you chose above. Your voice and answers stay in this browser; Chrome and Edge send audio to Google or
+                      Microsoft to turn it into text. Prefer not to? Type instead.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </Panel>
+          </section>
         </div>
-      </section>
 
-      {/* ---- the close: one sentence, one action ---- */}
-      <section aria-labelledby="close-heading" className="mx-auto max-w-7xl px-4 pt-[6svh] pb-[10svh] sm:px-8">
-        <Reveal>
-          <h2 id="close-heading" className="max-w-[34ch] text-xl leading-8 font-normal md:text-2xl md:leading-9">
-            Your next interview will be spoken. Rehearse it out loud with Zarina first.
-          </h2>
-          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <a href="#setup" className={room.action}>
-              Set up my interview
-            </a>
-            {proNo && (
-              <Link href="/pricing" className={`${room.link} inline-flex min-h-12 items-center`}>
-                See Pro plans
-              </Link>
-            )}
+        {/* ---- how it works: drag through the four stages, the last is the report ---- */}
+        <section id="how" aria-labelledby="how-heading" className="flex scroll-mt-20 flex-col gap-4">
+          <div>
+            <h2 id="how-heading" className="text-lg font-semibold">
+              Like a real interview, not a quiz
+            </h2>
+            <p className={`mt-1 max-w-2xl text-[0.9375rem] leading-6 ${room.soft}`}>
+              Every follow-up is written from what you just said, and the report quotes your own words back to you, so you know exactly what to fix.
+            </p>
           </div>
-        </Reveal>
-      </section>
+          <Stages stage={howStage} onStage={setHowStage} />
+        </section>
+
+      </div>
     </div>
+  );
+}
+
+/** A secondary pill: white with a hairline ring, for the quieter actions of an app screen. */
+const quietPill =
+  "inline-flex min-h-11 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-zinc-900 ring-1 ring-zinc-900/10 transition-[transform,background-color] duration-150 hover:bg-zinc-50 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/15 dark:hover:bg-zinc-800";
+
+/** UX-28: one group of setup fields in a Panel, with its own small heading; two columns from tablet width. */
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Panel>
+      <h3 className="text-base font-semibold">{title}</h3>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">{children}</div>
+    </Panel>
   );
 }
 

@@ -5,16 +5,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { LibraryItem } from "@/lib/content/library";
 import type { ThemeId } from "@/lib/themes";
+import { EmptyState, fieldControl } from "@/components/app";
+import { secondaryButtonSm } from "@/components/ui";
 import { levelText } from "@/lib/levels";
 
 const LEVELS = ["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3"] as const;
 const PAGE = 30;
 
-const chip = (on: boolean) =>
-  `inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-    on ? "bg-brand-700 text-white shadow-sm" : "bg-white text-zinc-800 ring-1 ring-zinc-300 hover:bg-brand-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-brand-950"
-  }`;
-const field = "min-h-11 w-full min-w-0 rounded-2xl border border-zinc-300 bg-white px-3 text-base sm:text-sm dark:border-zinc-700 dark:bg-zinc-950";
+const field = `${fieldControl} sm:text-sm`;
 
 /**
  * RM-10, LY-3, LY-5: the Library's "All lessons" part. Every lesson, searchable and filtered by topic and level, in
@@ -52,8 +50,8 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
   }, [items, topic, level, q]);
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1.6fr)_repeat(2,minmax(0,1fr))]">
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
         <label className="col-span-2 md:col-span-1">
           <span className="sr-only">Search</span>
           <input type="search" value={q} onChange={(e) => set("q", e.target.value)} placeholder="Search lessons: RAG, Python, agents…" className={field} />
@@ -82,45 +80,50 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
-          {results.length} {results.length === 1 ? "lesson" : "lessons"}
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+          <span className="font-medium text-zinc-900 tabular-nums dark:text-zinc-100">{results.length}</span> {results.length === 1 ? "lesson" : "lessons"}
         </p>
         {active > 0 && (
-          <button type="button" onClick={() => router.replace(pathname, { scroll: false })} className="min-h-11 px-2 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+          <button type="button" onClick={() => router.replace(pathname, { scroll: false })} className="min-h-11 px-2 text-sm font-medium text-brand-800 underline-offset-4 hover:underline dark:text-brand-300">
             Clear filters
           </button>
         )}
       </div>
 
-      <ul aria-label="Results" className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
-        {results.slice(0, shown).map((i) => (
-          <li key={i.key} className="relative py-3">
-            {/* The link is the title only, stretched over the row, so a screen reader hears the title, not the whole row. */}
-            <div className="min-w-0">
-              <Link href={i.href} className="block leading-6 font-semibold hover:underline after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-brand-700">
-                {i.title}
-              </Link>
-              <span className="mt-0.5 block text-sm text-zinc-600 dark:text-zinc-400">
-                {[
-                  i.level ? levelText(i.level) : null,
-                  i.topics.map((t) => topics.find((x) => x.id === t)?.label ?? t)[0] ?? null,
-                  i.videos > 0 ? `${i.videos} video ${i.videos === 1 ? "lesson" : "lessons"}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+      {results.length > 0 && (
+        <ul aria-label="Results" className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+          {results.slice(0, shown).map((i) => (
+            <li key={i.key} className="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50 md:px-5 dark:hover:bg-white/5">
+              {/* The link is the title only, stretched over the row, so a screen reader hears the title, not the whole row. */}
+              <div className="min-w-0 flex-1">
+                <Link href={i.href} className="block text-[0.9375rem] leading-6 font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-700">
+                  {i.title}
+                </Link>
+                <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">
+                  {[
+                    i.level ? levelText(i.level) : null,
+                    i.topics.map((t) => topics.find((x) => x.id === t)?.label ?? t)[0] ?? null,
+                    i.videos > 0 ? `${i.videos} video ${i.videos === 1 ? "lesson" : "lessons"}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+                <span className="mt-0.5 line-clamp-1 block text-sm text-zinc-700 max-sm:hidden dark:text-zinc-300">{i.summary}</span>
+              </div>
+              <span aria-hidden="true" className="text-zinc-400">
+                ›
               </span>
-              <span className="mt-1 line-clamp-1 block text-sm text-zinc-700 max-sm:hidden dark:text-zinc-300">{i.summary}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      )}
       {results.length > shown && (
-        <button type="button" onClick={() => setShown((n) => n + PAGE)} className={`${chip(false)} self-center`}>
+        <button type="button" onClick={() => setShown((n) => n + PAGE)} className={`${secondaryButtonSm} mt-3 self-center`}>
           Show more ({results.length - shown} left)
         </button>
       )}
-      {results.length === 0 && <p className="rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-900">Nothing matches. Clear a filter or try another word.</p>}
+      {results.length === 0 && <EmptyState icon="search" title="No lessons match" text="Nothing matches. Clear a filter or try another word." />}
     </div>
   );
 }

@@ -83,35 +83,35 @@ const Z = ({ small = false }: { small?: boolean }) => (
   </span>
 );
 
-/** The hero's lit exhibit: one real exchange, where the follow-up is built from the learner's own words. */
-export function Exchange() {
+/** A real exchange, where the follow-up is built from the learner's own words; `compact` for the setup's side column. */
+export function Exchange({ compact = false }: { compact?: boolean }) {
   return (
-    <figure data-ui className="w-full max-w-[34rem] rounded-[1.75rem] bg-white p-5 ring-1 ring-zinc-200 md:p-7 dark:bg-zinc-900 dark:ring-zinc-800">
+    <figure data-ui className={`w-full rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10 ${compact ? "p-5" : "max-w-[34rem] p-5 md:p-7"}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-3">
-          <Z />
-          <span>
-            <span className="block font-semibold">Zarina</span>
-            <span className="block text-sm text-zinc-600 dark:text-zinc-400">GenAI Engineer · question 2 of 5</span>
+        <span className="flex min-w-0 items-center gap-3">
+          <Z small={compact} />
+          <span className="min-w-0">
+            <span className={`block font-semibold ${compact ? "text-sm" : ""}`}>Zarina</span>
+            <span className={`block text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>GenAI Engineer · question 2 of 5</span>
           </span>
         </span>
-        <span className="tabular-nums text-sm text-zinc-600 dark:text-zinc-400">06:42</span>
+        <span className={`tabular-nums text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>06:42</span>
       </div>
-      <ol className="mt-6 flex flex-col gap-4 text-lg leading-7">
+      <ol className={`flex flex-col ${compact ? "mt-4 gap-3 text-sm leading-6" : "mt-6 gap-4 text-lg leading-7"}`}>
         <li>
-          <span className="block text-sm text-zinc-600 dark:text-zinc-400">Zarina asked</span>
+          <span className={`block text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>Zarina asked</span>
           How would you split documents for a RAG system?
         </li>
-        <li className="rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-800">
-          <span className="block text-sm text-zinc-600 dark:text-zinc-400">You said</span>
-          I&apos;d use chunks of about <mark className="rounded bg-brass-300 px-1 text-brand-950">300 tokens</mark> with a little overlap, so
+        <li className={`rounded-2xl bg-zinc-100 dark:bg-zinc-800 ${compact ? "px-3 py-2.5" : "p-4"}`}>
+          <span className={`block text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>You said</span>
+          I&apos;d use chunks of about <mark className="rounded-full bg-brass-300 px-1.5 text-brand-950">300 tokens</mark> with a little overlap, so
           each one stays on one idea.
         </li>
         <li>
-          <span className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+          <span className={`flex items-center gap-2 text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>
             Zarina follows up <Bars />
           </span>
-          <span className="text-xl leading-8 font-medium text-zinc-900 dark:text-zinc-100">
+          <span className={`font-medium text-zinc-900 dark:text-zinc-100 ${compact ? "text-[0.9375rem] leading-6" : "text-xl leading-8"}`}>
             You said 300 tokens. Why that size, and what breaks first if your chunks are too small?
           </span>
         </li>
@@ -132,7 +132,7 @@ const STAGES = [
 
 function AskFragment() {
   return (
-    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-[1.75rem] bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-3xl bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
       <span className="flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
         <Z small /> Speaking <Bars />
       </span>
@@ -146,7 +146,7 @@ function AskFragment() {
 
 function AnswerFragment() {
   return (
-    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-[1.75rem] bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-3xl bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
       <span className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
         <span className="size-2.5 rounded-full bg-brand-300 motion-safe:animate-[xp-think_1.2s_ease-in-out_infinite]" aria-hidden="true" /> Listening
       </span>
@@ -161,7 +161,7 @@ function AnswerFragment() {
 
 function FollowFragment() {
   return (
-    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-4 rounded-[1.75rem] bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-4 rounded-3xl bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">You said &ldquo;first I&apos;d check the evals&rdquo;</p>
       <p className="text-2xl leading-9 font-medium">Which evals exactly? Name two numbers you would look at before deciding.</p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">Follow-up 1 of up to 2 · never a hint, never &ldquo;good answer&rdquo;</p>
@@ -177,7 +177,7 @@ export function ReportFragment() {
     { name: "Communication", score: 4, quote: "If the task needs a fixed output style" },
   ];
   return (
-    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-[1.75rem] bg-brand-50 p-6 text-brand-950 ring-1 ring-brand-100 dark:bg-brand-950/40 dark:text-brand-50 dark:ring-brand-900">
+    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-3xl bg-brand-50 p-6 text-brand-950 ring-1 ring-brand-100 dark:bg-brand-950/40 dark:text-brand-50 dark:ring-brand-900">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-lg font-semibold">Verdict: Lean hire</p>
         <p className="text-3xl font-semibold tabular-nums">
@@ -208,8 +208,8 @@ export function ReportFragment() {
 export function Stages({ stage, onStage }: { stage: number; onStage: (n: number) => void }) {
   const fragments = [<AskFragment key="a" />, <AnswerFragment key="b" />, <FollowFragment key="c" />, <ReportFragment key="d" />];
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[2rem] md:grid-cols-2">
-      <div className="order-2 flex flex-col justify-center gap-6 bg-white p-6 md:order-1 md:p-10 dark:bg-zinc-900">
+    <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl ring-1 ring-zinc-900/[0.06] md:grid-cols-2 dark:ring-white/10">
+      <div className="order-2 flex flex-col justify-center gap-6 bg-white p-5 md:order-1 md:p-6 dark:bg-zinc-900">
         <p aria-live="polite" className="sr-only">
           {STAGES[stage].clause}
         </p>
@@ -220,14 +220,14 @@ export function Stages({ stage, onStage }: { stage: number; onStage: (n: number)
                 type="button"
                 onClick={() => onStage(i)}
                 aria-pressed={i === stage}
-                className={`flex min-h-11 w-full items-start gap-4 rounded-2xl p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${i === stage ? "bg-brand-50 text-brand-950 ring-1 ring-brand-100 dark:bg-brand-950/40 dark:text-brand-50 dark:ring-brand-900" : "text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
+                className={`flex min-h-11 w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${i === stage ? "bg-brand-50 text-brand-950 ring-1 ring-brand-100 dark:bg-brand-950/40 dark:text-brand-50 dark:ring-brand-900" : "text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
               >
                 <span aria-hidden="true" className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${i === stage ? "bg-brand-700 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"}`}>
                   {i + 1}
                 </span>
                 <span className="flex flex-col gap-1">
-                  <span className="text-lg leading-6 font-semibold">{s.name}</span>
-                  <span className="text-base leading-6 font-normal">{s.detail}</span>
+                  <span className="text-[0.9375rem] leading-6 font-semibold">{s.name}</span>
+                  <span className="text-sm leading-6 font-normal">{s.detail}</span>
                 </span>
               </button>
             </li>
@@ -251,7 +251,7 @@ export function Stages({ stage, onStage }: { stage: number; onStage: (n: number)
           />
         </div>
       </div>
-      <div className="order-1 grid min-h-[22rem] place-items-center bg-zinc-100 p-5 md:order-2 dark:bg-zinc-800 md:min-h-[30rem] md:p-10">
+      <div className="order-1 grid min-h-[20rem] place-items-center bg-zinc-100 p-5 md:order-2 dark:bg-zinc-800 md:min-h-[26rem] md:p-8">
         <div key={stage} className="flex w-full justify-center motion-safe:animate-[xp-fade_220ms_ease-out]">
           {fragments[stage]}
         </div>

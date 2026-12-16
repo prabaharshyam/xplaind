@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
-import { VideosBody, videoPageData } from "../videos/videos-body";
+import { videoPageData } from "../videos/videos-body";
+import { LibraryVideos } from "./library-videos";
 
 export const metadata: Metadata = pageMeta({
   title: ["AI Library: Free AI Videos, Glossary, Papers and Lessons", "AI Library"],
@@ -11,5 +12,5 @@ export const metadata: Metadata = pageMeta({
 
 /** LY-5: the Library opens on its Videos part. */
 export default function LibraryVideosPage() {
-  return <VideosBody data={videoPageData()} />;
+  return <LibraryVideos data={videoPageData()} />;
 }
