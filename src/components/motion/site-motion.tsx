@@ -160,6 +160,8 @@ const below = (el: Element) => el.getBoundingClientRect().top > window.innerHeig
 const inside = (el: Element, sel: string) => el.parentElement?.closest(sel) != null;
 
 function choreograph({ gsap }: Engine): () => void {
+  // UX-28: inside the app (signed in) work screens get no entrance choreography: headings and cards are simply there.
+  if (document.documentElement.dataset.frame === "app") return () => {};
   const root = document.getElementById("page") ?? document.body;
   const cleanups: (() => void)[] = [];
 
