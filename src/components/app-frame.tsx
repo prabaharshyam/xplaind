@@ -34,13 +34,27 @@ export function AppFrameSync() {
   return null;
 }
 
+/** UX-28: names for app pages that are not menu entries, longest first. */
+const PAGE_NAMES: Record<string, string> = {
+  "/settings/billing": "Billing",
+  "/settings": "Settings",
+  "/interview/reports": "My interviews",
+  "/interview/drill": "Daily drill",
+  "/sprint/me": "My sprint",
+};
+
 /** The page's place and name for the app's top bar, from the menu. */
 export function AppTitle() {
   const path = usePathname() ?? "/";
   const place = RAIL.find((r) => r.id === activeRail(path));
-  const item = NAV_GROUPS.flatMap((g) => g.items)
-    .filter((i) => path === i.href || path.startsWith(`${i.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+  // UX-28: pages that are not menu entries get their own name, not their nearest menu entry's ("Interview / Questions"
+  // on My interviews, nothing on Settings).
+  const own = Object.entries(PAGE_NAMES).find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
+  const item =
+    (own && { label: own }) ||
+    NAV_GROUPS.flatMap((g) => g.items)
+      .filter((i) => path === i.href || path.startsWith(`${i.href}/`))
+      .sort((a, b) => b.href.length - a.href.length)[0];
   if (!place) return null;
   return (
     <p className="app-only min-w-0 items-center gap-2 truncate text-sm">
