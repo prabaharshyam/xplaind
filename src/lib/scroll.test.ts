@@ -10,6 +10,7 @@ const ALLOWED: Record<string, string> = {
   "src/components/roadmap/roadmap-view.tsx": "the learner clicks a stage's Projects link",
   "src/app/ai/book/book-studio.tsx": "the learner moves to the next screen of the book test",
   "src/app/jobs/role-switch.tsx": "a link to /jobs#role lands on that role, once, on arrival (JB-5)",
+  "src/components/ai/chat-page.tsx": "the full-page tutor follows the conversation after the learner sends a message; never on arrival (AT-1)",
 };
 
 function files(dir: string): string[] {

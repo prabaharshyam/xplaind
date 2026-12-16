@@ -645,6 +645,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 - **9 Dec (RS-1 to RS-3):** calmer look: neutral ground, quieter headings, app-like lesson page; the owner kept the stickers, the hand note and the highlighter.
 - **14 Dec (SE-9, VID-1):** every lesson's explainer added to its structured data as a VideoObject (name, summary, poster, upload date, MP4, duration) so Google can list lesson videos in search; the last explainer videos went live (231 of 231, PRs 229, 232, 233, 234).
 - **12 Dec (DOC-4):** strategy docs saved in `docs/strategy/`: the owner's 70:30 audience split (career switchers to freshers), a product summary for marketing and the nine-competitor teardown with 12 ranked upgrades. Docs only.
+- **16 Dec (AT-1):** owner: the tutor did not feel like a chatbot. `/ai/tutor` is now a full-page chat for signed-in learners (`src/components/ai/chat-page.tsx`), like Claude or ChatGPT; the lesson tutor keeps the compact `AiChat`.
 - **16 Dec (MO-9 removed):** owner: "the letter going up and down animation on hover - I don't like it, remove it". `Roll` now renders plain text and its CSS is gone; nothing else changed.
 - **16 Dec (SP-2 app frame):** owner: /sprint and /sprint/me open in the app frame for signed-in learners, like the rest of the menus (`src/lib/app-frame.ts`); the public /proof page stays a website page.
 - **16 Dec (SP-1 fix):** the first live sprint start failed ("permission denied": an upsert wrote key columns); join and check-in now insert or update. A Pro learner no longer sees the free-trial note.
