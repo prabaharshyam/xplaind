@@ -72,7 +72,7 @@ export function AppHome({ paths, lessons, titles }: { paths: PathRef[]; lessons:
           </>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
         <ContinueHero path={path} lessons={lessons} titles={titles} />
         <Today />
       </div>
@@ -108,7 +108,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
           </h2>
           {nextId ? (
             <>
-              <p className="mt-2 text-2xl leading-tight font-semibold tracking-tight text-balance md:text-[1.75rem] md:leading-9">{titles[nextId] ?? lesson?.title}</p>
+              <p className="mt-2 text-2xl leading-tight font-semibold tracking-tight text-balance break-words md:text-[1.75rem] md:leading-9">{titles[nextId] ?? lesson?.title}</p>
               {lesson && (
                 <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-zinc-600 dark:text-zinc-400">
                   <Icon name={themeOf(lesson.theme ?? "ai-basics").icon} size={14} />
