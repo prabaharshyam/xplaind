@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { AuthChoice } from "@/components/account/auth-choice";
 import { useAccountState } from "@/components/account-link";
+import { useMyPass } from "@/components/billing/my-pass";
 import { primaryButton } from "@/components/ui";
 import type { SprintField } from "@/lib/sprint/catalog";
 import { SPRINT_EMAIL_CONSENT } from "@/lib/sprint/proof";
@@ -11,6 +12,7 @@ import { SPRINT_EMAIL_CONSENT } from "@/lib/sprint/proof";
 /** SP-2: pick your field, then one of its three projects, then start today (SP-1). */
 export function SprintJoin({ fields }: { fields: SprintField[] }) {
   const account = useAccountState();
+  const pass = useMyPass();
   const [fieldId, setFieldId] = useState("");
   const [projectId, setProjectId] = useState("");
   const [emails, setEmails] = useState(false);
@@ -110,6 +112,12 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
             </p>
           )}
         </div>
+      )}
+      {/* Owner (16 Dec): a Pro learner must not be told about the free trial. Shown only once we know there is no pass. */}
+      {pass && !pass.active && (
+        <p className="text-sm text-zinc-700 dark:text-zinc-300">
+          The defence interview&apos;s full score is part of Pro; a free account gets a 2-question trial.
+        </p>
       )}
     </div>
   );

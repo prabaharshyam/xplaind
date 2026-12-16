@@ -16,9 +16,13 @@ export async function POST(request: Request) {
   if (!mine) return problem(404, "Join a sprint first.");
   const phase = sprintPhase(mine.entry.sprint_start);
   if (phase.kind === "build" && parsed.data.week > phase.week) return problem(409, "That week has not started yet.");
-  const { error } = await session.client
-    .from("sprint_checkins")
-    .upsert({ user_id: session.user.id, sprint_start: mine.entry.sprint_start, week: parsed.data.week, shipped: parsed.data.shipped }, { onConflict: "user_id,sprint_start,week" });
+  // Insert the week's line, or change it if the learner already wrote one (no upsert: see /api/sprint).
+  const { sprint_start } = mine.entry;
+  const { week, shipped } = parsed.data;
+  const table = session.client.from("sprint_checkins");
+  const { error } = mine.checkins.some((c) => c.week === week)
+    ? await table.update({ shipped }).eq("sprint_start", sprint_start).eq("week", week)
+    : await table.insert({ user_id: session.user.id, sprint_start, week, shipped });
   if (error) return problem(500, "We could not save your check-in. Please try again.");
   await bump(session.admin, "sprint_checkin");
   return json({ saved: true });

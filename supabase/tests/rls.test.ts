@@ -710,16 +710,21 @@ describe("Proof Sprint (SP-1, SP-4, SP-5)", () => {
     const rows = await asUser(db.client, S, async () => {
       await q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-01-04', 'first-llm-app', 'developer')", [S]);
       await q("insert into sprint_checkins (user_id, sprint_start, week, shipped) values ($1, '2027-01-04', 1, 'Read the guide')", [S]);
+      // What the routes do: change a check-in already written, and change the project in the first week.
+      await q("update sprint_checkins set shipped = 'Read the guide and set up the repo' where week = 1");
+      await q("update sprint_entries set project_id = 'first-llm-app', field = 'developer'");
       await q(`update sprint_entries set demo_url = 'https://demo.example.com', numbers = '[{"label":"Accuracy","value":"85%"},{"label":"Cost per run","value":"$0.004"}]', shipped_at = now(), public = true`);
       return {
         entries: (await q("select project_id, public from sprint_entries")).rows,
         checkins: (await q("select shipped from sprint_checkins")).rows,
       };
     });
-    expect(rows).toEqual({ entries: [{ project_id: "first-llm-app", public: true }], checkins: [{ shipped: "Read the guide" }] });
+    expect(rows).toEqual({ entries: [{ project_id: "first-llm-app", public: true }], checkins: [{ shipped: "Read the guide and set up the repo" }] });
     expect((await fails(asUser(db.client, S, () => q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-02-01', 'x', 'y')", [T])))).code).toBe("42501");
     expect(await asUser(db.client, S, async () => (await q("update sprint_entries set public = true where user_id = $1", [T])).rowCount)).toBe(0);
     expect((await fails(asUser(db.client, S, () => q("update sprint_entries set proof_id = 'mine'")))).code).toBe(PERMISSION_DENIED);
+    // An upsert also writes the key columns, which learners may not change, so the routes never use one (16 Dec).
+    expect((await fails(asUser(db.client, S, () => q("insert into sprint_entries (user_id, sprint_start, project_id, field) values ($1, '2027-01-04', 'x', 'y') on conflict (user_id, sprint_start) do update set user_id = excluded.user_id, sprint_start = excluded.sprint_start, project_id = excluded.project_id", [S])))).code).toBe(PERMISSION_DENIED);
     expect((await fails(asUser(db.client, S, () => q("update sprint_entries set email = 'x@example.com', email_consent_at = now()")))).code).toBe(PERMISSION_DENIED);
     expect((await fails(asUser(db.client, null, () => q("select * from sprint_entries")))).code).toBe(PERMISSION_DENIED);
     expect((await fails(asUser(db.client, null, () => q("select * from sprint_checkins")))).code).toBe(PERMISSION_DENIED);
