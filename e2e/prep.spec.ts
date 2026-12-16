@@ -9,7 +9,7 @@ test.use({ viewport: { width: 360, height: 740 } });
 
 test("an interview date, role and daily time make a day-by-day question plan with progress (PREP-1)", async ({ page }) => {
   await page.goto("/interview/prep");
-  await expect(page.getByRole("heading", { level: 1, name: "Your interview prep plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Interview prep" })).toBeVisible();
   expect((await wcag(page)).violations).toEqual([]);
 
   await page.getByLabel("Interview date").fill(inDays(10));

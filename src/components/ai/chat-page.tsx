@@ -157,7 +157,7 @@ export function ChatPage({
             <button
               type="submit"
               disabled={busy || !draft.trim()}
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-700 text-white transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:bg-zinc-300 disabled:text-zinc-500 dark:bg-brand-300 dark:text-brand-950 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-400"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-700 text-white transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:bg-zinc-300 disabled:text-zinc-500 dark:bg-brand-300 dark:text-brand-950 dark:disabled:bg-zinc-700 dark:disabled:text-zinc-400"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 19V5M5 12l7-7 7 7" />

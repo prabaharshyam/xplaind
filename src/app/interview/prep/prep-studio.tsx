@@ -30,7 +30,7 @@ const JOB_TOPIC = "Your job post";
 type PrepPath = { id: string; name: string; top: string[] };
 
 /** The setup form and the "date has passed" screen stand alone in a card. */
-const card = "rounded-2xl border border-zinc-200 bg-white p-5 md:p-7 dark:border-zinc-800 dark:bg-zinc-900";
+const card = "rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm md:p-8 dark:border-zinc-800 dark:bg-zinc-900";
 /** PREP-9: a section inside a tab is plain: the tab is its frame, so no box inside a box. */
 const panel = "";
 const TABS = [
@@ -130,10 +130,18 @@ function Setup({ paths, questions, today, current, onDone, onCancel }: { paths: 
         onDone();
       }}
     >
-      <h2 id="setup-h" className="text-xl font-semibold">
-        {current ? "Change your plan" : "Set up your plan"}
-      </h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="flex items-start gap-4">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+          <Icon name="map" size={20} />
+        </span>
+        <div className="min-w-0">
+          <h2 id="setup-h" className="text-xl font-semibold">
+            {current ? "Change your plan" : "Set up your plan"}
+          </h2>
+          <p className={`mt-1 text-sm ${muted}`}>Your interview date and role. We work out the questions to cover each day.</p>
+        </div>
+      </div>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <label className="block min-w-0 text-sm font-medium">
           Interview date
           {/* iPhone Safari sizes a date field by its own contents, so it ran past the card: take its native look off and let it shrink. */}
@@ -217,7 +225,7 @@ function Setup({ paths, questions, today, current, onDone, onCancel }: { paths: 
         </p>
       </div>
 
-      <p className="mt-5 leading-7" role="status">
+      <p className="mt-6 rounded-2xl bg-zinc-50 p-4 leading-7 dark:bg-zinc-950" role="status">
         <strong>{count(set.ids.length, "question", "questions")}</strong> for a {path.name} interview: {set.core} on the role and {set.behavioural} behavioural.
         {jd.trim() && (set.fromJob > 0 ? ` ${count(set.fromJob, "matches", "match")} your job post, and come first.` : " None matches the skills your job post names, so the order is by level.")}
         {set.stretch > 0 && ` ${count(set.stretch, "is", "are")} well above or below your level, and come last.`}
@@ -229,7 +237,7 @@ function Setup({ paths, questions, today, current, onDone, onCancel }: { paths: 
       </p>
 
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="submit" className={primaryButton}>
+        <button type="submit" className={`${primaryButton} w-full sm:w-auto`}>
           {current ? "Save my plan" : "Make my plan"}
         </button>
         {onCancel && (
@@ -319,7 +327,8 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
     return parts.length ? parts.join(" · ") : i === 0 ? "Done for today" : "Revise your weakest questions";
   };
   const dayItem = (d: PrepDay, i: number) => (
-    <li key={d.date} className="flex gap-4 py-3">
+    <li key={d.date} className="flex items-start gap-4 py-3.5">
+      <span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${d.kind === "interview" ? "bg-amber-500" : d.mock ? "bg-rose-500" : i === 0 ? "bg-brand-700 dark:bg-brand-300" : "bg-zinc-300 dark:bg-zinc-700"}`} />
       <span className="w-24 shrink-0 text-sm font-medium text-brand-800 dark:text-brand-300">{i === 0 ? "Today" : fmt(d.date)}</span>
       <span className="min-w-0 leading-6">{dayText(d, i)}</span>
     </li>
@@ -337,55 +346,67 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
 
   return (
     <div>
-      {/* PREP-9: one compact summary, then one thing at a time in tabs. */}
-      <header aria-labelledby="count-h">
-        <h2 id="count-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
-          {plan.daysLeft === 0 ? "Your interview is today" : `Your interview is in ${count(plan.daysLeft, "day", "days")}`}
-        </h2>
-        <p className={`mt-1 text-sm ${muted}`}>
-          {fmt(setup.interviewOn)} · {path.name} · {setup.minutes} minutes a day
-        </p>
-        <dl className="mt-5 grid grid-cols-3 gap-3">
-          {[
-            ["Today", first.kind === "interview" ? "Interview" : `${todo} to do`],
-            ["Covered", `${plan.covered} of ${fits}`],
-            ["Readiness", `${ready.score} / 100`],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-2xl bg-zinc-100 px-3 py-3 dark:bg-zinc-800/70">
-              <dt className={`text-xs ${muted}`}>{label}</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums md:text-xl">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div
-          role="progressbar"
-          aria-label="Questions covered"
-          aria-valuemin={0}
-          aria-valuemax={fits}
-          aria-valuenow={Math.min(plan.covered, fits)}
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-        >
-          <span className="block h-full rounded-full bg-brand-700 transition-[width] duration-300" style={{ width: `${Math.min(100, (plan.covered / Math.max(1, fits)) * 100)}%` }} />
+      {/* PREP-9: one compact summary, then one thing at a time in tabs. UX-28 (2026-12-16, owner: "make it look like a
+          top 1% app"): a summary card with the countdown, readiness ring and the week ahead. */}
+      <header aria-labelledby="count-h" className="overflow-hidden rounded-3xl bg-brand-900 text-white shadow-sm dark:bg-brand-950 dark:ring-1 dark:ring-brand-800">
+        <div className="flex items-start justify-between gap-5 p-5 md:p-7">
+          <div className="min-w-0">
+            <h2 id="count-h" className="text-lg font-medium text-brand-100">
+              {plan.daysLeft === 0 ? (
+                <span className="block text-4xl font-semibold tracking-tight text-white md:text-5xl">Your interview is today</span>
+              ) : (
+                <>
+                  Your interview is in{" "}
+                  <span className="mt-1 block text-5xl leading-none font-semibold tracking-tight text-white tabular-nums md:text-6xl">
+                    {plan.daysLeft} <span className="text-2xl font-medium text-brand-100 md:text-3xl">{plan.daysLeft === 1 ? "day" : "days"}</span>
+                  </span>
+                </>
+              )}
+            </h2>
+            <p className="mt-3 text-sm text-brand-100">
+              {fmt(setup.interviewOn)} · {path.name} · {setup.minutes} minutes a day
+            </p>
+          </div>
+          <ReadinessRing score={ready.score} />
         </div>
-        <p className={`mt-2 text-sm ${muted}`}>
-          {readinessLabel(ready.score)}.{" "}
-          {plan.leftOut > 0 && plan.daysLeft > 0
-            ? `Your plan covers the ${fits} most important of ${count(plan.total, "question", "questions")} for this role${setup.minutes < 90 ? "; more time each day covers more" : ""}.`
-            : `Your plan covers all ${count(plan.total, "question", "questions")} for this role.`}
-          {mockScore !== null && ` Readiness includes your mock interview score of ${mockScore}.`}
-        </p>
-        {account === "out" && (
-          <p className="mt-3 text-sm leading-6">
-            To rate your answers and count your progress,{" "}
-            <Link href="/signin?next=/interview/prep" className={textLink}>
-              sign in or make an account
-            </Link>
-            .
+        <WeekStrip days={plan.days} today={today} />
+        <div className="bg-white/5 px-5 py-4 md:px-7">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-medium">Questions covered</span>
+            <span className="tabular-nums text-brand-100">
+              {plan.covered} of {fits}
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Questions covered"
+            aria-valuemin={0}
+            aria-valuemax={fits}
+            aria-valuenow={Math.min(plan.covered, fits)}
+            className="mt-2 h-2 overflow-hidden rounded-full bg-white/15"
+          >
+            <span className="block h-full rounded-full bg-brand-300 transition-[width] duration-500" style={{ width: `${Math.min(100, (plan.covered / Math.max(1, fits)) * 100)}%` }} />
+          </div>
+          <p className="mt-2 text-sm text-brand-100">
+            {readinessLabel(ready.score)}.{" "}
+            {plan.leftOut > 0 && plan.daysLeft > 0
+              ? `Your plan covers the ${fits} most important of ${count(plan.total, "question", "questions")} for this role${setup.minutes < 90 ? "; more time each day covers more" : ""}.`
+              : `Your plan covers all ${count(plan.total, "question", "questions")} for this role.`}
+            {mockScore !== null && ` Readiness includes your mock interview score of ${mockScore}.`}
           </p>
-        )}
+        </div>
       </header>
+      {account === "out" && (
+        <p className="mt-3 text-sm leading-6">
+          To rate your answers and count your progress,{" "}
+          <Link href="/signin?next=/interview/prep" className={textLink}>
+            sign in or make an account
+          </Link>
+          .
+        </p>
+      )}
 
-      <div role="tablist" aria-label="Your plan" onKeyDown={onTabKey} className="mt-6 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+      <div role="tablist" aria-label="Your plan" onKeyDown={onTabKey} className="no-scrollbar mt-6 flex gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -396,8 +417,8 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
             aria-controls={`prep-panel-${t.id}`}
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
-            className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${
-              tab === t.id ? "border-brand-700 text-brand-800 dark:border-brand-300 dark:text-brand-200" : "border-transparent text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            className={`min-h-11 flex-1 shrink-0 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${
+              tab === t.id ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             }`}
           >
             {t.label}
@@ -407,7 +428,12 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
 
       <div {...tabPanel("today")}>
       <section aria-labelledby="today-h" className="flex flex-col gap-4">
-        <div>
+        <div className="rounded-3xl border border-zinc-200 bg-white p-5 md:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex items-start gap-4">
+          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+            <Icon name={first.kind === "interview" ? "trophy" : "check"} size={20} />
+          </span>
+          <div className="min-w-0">
           <h2 id="today-h" tabIndex={-1} className="text-xl font-semibold outline-none">
             {first.kind === "interview" ? "Interview day" : "Today's questions"}
           </h2>
@@ -416,11 +442,13 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
               ? "No new questions today. Go through the checklist below, and good luck."
               : `${plan.review.length} to revise, ${plan.fresh.length} new, ${plan.doneToday} done today.`}
           </p>
+          </div>
         </div>
         {queue === null || !byId.has(queue[index]) ? (
-          <div className="flex flex-wrap items-center gap-3" role="status">
+          <div className="mt-5 flex flex-wrap items-center gap-3" role="status">
             {todo > 0 ? (
-              <button type="button" className={primaryButton} onClick={() => start([...plan.review, ...plan.fresh])}>
+              <button type="button" className={`${primaryButton} w-full sm:w-auto`} onClick={() => start([...plan.review, ...plan.fresh])}>
+                <Icon name="play" size={16} />
                 {plan.doneToday > 0 ? "Carry on with today's questions" : "Start today's questions"}
               </button>
             ) : (
@@ -454,13 +482,19 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
             }
           />
         )}
+        </div>
         {first.mock && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-800/70">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-100 bg-rose-50/60 p-5 dark:border-rose-900/40 dark:bg-rose-950/20">
+            <div className="flex min-w-0 items-start gap-4">
+            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white text-rose-700 shadow-sm dark:bg-zinc-900 dark:text-rose-300">
+              <Icon name="mic" size={20} />
+            </span>
             <div className="min-w-0">
               <h3 className="font-semibold">{first.mock === "full" ? "Today: a full mock interview" : "Today: a short mock interview"}</h3>
               <p className={`mt-1 text-sm ${muted}`}>
                 {mockDone ? "Done today." : first.mock === "full" ? "A full round out loud for your role, with a report at the end. Choose five questions or more." : "A quick round out loud for your role, with a report at the end. Three questions is enough."}
               </p>
+            </div>
             </div>
             <Link href={mockHref} className={secondaryButton}>
               {mockDone ? "Do another" : "Open the mock interview"}
@@ -470,9 +504,9 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
         {ready.weak.length > 0 && (
           <div>
             <h3 className="text-sm font-medium">Weakest topics so far</h3>
-            <ul className={`mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm ${muted}`}>
+            <ul className="mt-2 flex flex-wrap gap-2 text-sm">
               {ready.weak.map((t) => (
-                <li key={t.topic}>
+                <li key={t.topic} className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-950 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:text-amber-100 dark:ring-amber-900">
                   {/* The questions written for the job post have no practice page of their own. */}
                   {t.topic === JOB_TOPIC ? (
                     JOB_TOPIC
@@ -805,5 +839,55 @@ function StoriesPanel() {
         ))}
       </div>
     </section>
+  );
+}
+
+/** UX-28: readiness out of 100 as a ring, in the summary card. The number is the accessible text. */
+function ReadinessRing({ score }: { score: number }) {
+  const r = 30;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(100, score)) / 100;
+  return (
+    <div className="relative grid size-24 shrink-0 place-items-center md:size-28">
+      <svg aria-hidden="true" viewBox="0 0 72 72" className="absolute inset-0 size-full -rotate-90">
+        <circle cx="36" cy="36" r={r} fill="none" stroke="currentColor" strokeWidth="6" className="text-white/15" />
+        <circle cx="36" cy="36" r={r} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="text-brand-300 transition-[stroke-dashoffset] duration-700" />
+      </svg>
+      <div className="text-center">
+        <p className="text-2xl leading-none font-semibold tabular-nums md:text-3xl">
+          {score}
+          <span className="sr-only"> / 100</span>
+        </p>
+        <p className="mt-1 text-xs text-brand-100">readiness</p>
+      </div>
+    </div>
+  );
+}
+
+/** UX-28: the next seven days at a glance: today, mock interview days and the interview day. */
+function WeekStrip({ days, today }: { days: PrepDay[]; today: string }) {
+  const shown = days.slice(0, 7);
+  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: "Asia/Kolkata" });
+  return (
+    <ol aria-label="The week ahead" className="no-scrollbar flex gap-2 overflow-x-auto px-5 pb-5 md:px-7">
+      {shown.map((d) => {
+        const at = new Date(`${d.date}T00:00:00+05:30`);
+        const isToday = d.date === today;
+        const label = d.kind === "interview" ? "Interview day" : d.mock ? (d.mock === "full" ? "Full mock interview" : "Short mock interview") : `${d.ids.length} questions`;
+        return (
+          <li
+            key={d.date}
+            aria-label={`${fmt(d.date)}: ${label}`}
+            className={`flex min-w-12 flex-1 flex-col items-center gap-1 rounded-2xl px-2 py-2.5 ${isToday ? "bg-white text-brand-950" : "bg-white/10"}`}
+          >
+            <span aria-hidden="true" className={`text-xs ${isToday ? "text-brand-800" : "text-brand-100"}`}>{weekday.format(at)}</span>
+            <span aria-hidden="true" className="text-base font-semibold tabular-nums">{Number(d.date.slice(8))}</span>
+            <span aria-hidden="true" className="h-4">
+              {d.kind === "interview" ? <Icon name="trophy" size={14} className="text-amber-400" /> : d.mock ? <Icon name="mic" size={14} className={isToday ? "text-rose-600" : "text-rose-300"} /> : <span className={`mt-1.5 block size-1.5 rounded-full ${isToday ? "bg-brand-700" : "bg-white/40"}`} />}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
