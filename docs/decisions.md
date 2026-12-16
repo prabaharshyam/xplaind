@@ -918,3 +918,7 @@ The owner asked for the one thing that would put Xplaind ahead. Usage showed nob
 ## 2026-12-16: A Proof Sprint starts the day the learner joins (SP-1)
 
 The first plan started every sprint on the first Monday of the month, for a shared deadline and a group. The owner asked why a learner should wait. With a few hundred visitors a month a monthly group would be two to five people, and a wait of up to four weeks loses people at the moment they decide to start. The deadline is what drives completion, and a personal start keeps it: each learner gets a 30-day clock with the end date shown on the sprint page, the dashboard and the emails. One sprint at a time; the project can be changed in the first week. A monthly group start can be added once there are enough learners.
+
+## 2026-12-16: No letter roll on hover (MO-9 removed)
+
+The owner disliked the hover effect that rolled each letter of a button label up and back in. `Roll` now returns the plain label, so the menu, account link and home buttons keep their markup and accessible names; the `.xp-roll` CSS is deleted. Nothing else about the buttons changed.
