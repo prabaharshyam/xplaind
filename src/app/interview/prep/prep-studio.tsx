@@ -869,7 +869,7 @@ function WeekStrip({ days, today }: { days: PrepDay[]; today: string }) {
   const shown = days.slice(0, 7);
   const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: "Asia/Kolkata" });
   return (
-    <ol aria-label="The week ahead" className="no-scrollbar flex gap-2 overflow-x-auto px-5 pb-5 md:px-7">
+    <ol aria-label="The week ahead" className="grid grid-cols-7 gap-1.5 px-5 pb-5 sm:gap-2 md:px-7">
       {shown.map((d) => {
         const at = new Date(`${d.date}T00:00:00+05:30`);
         const isToday = d.date === today;
@@ -878,7 +878,7 @@ function WeekStrip({ days, today }: { days: PrepDay[]; today: string }) {
           <li
             key={d.date}
             aria-label={`${fmt(d.date)}: ${label}`}
-            className={`flex min-w-12 flex-1 flex-col items-center gap-1 rounded-2xl px-2 py-2.5 ${isToday ? "bg-white text-brand-950" : "bg-white/10"}`}
+            className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl py-2.5 ${isToday ? "bg-white text-brand-950" : "bg-white/10"}`}
           >
             <span aria-hidden="true" className={`text-xs ${isToday ? "text-brand-800" : "text-brand-100"}`}>{weekday.format(at)}</span>
             <span aria-hidden="true" className="text-base font-semibold tabular-nums">{Number(d.date.slice(8))}</span>
