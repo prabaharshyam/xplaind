@@ -974,3 +974,7 @@ The Supabase advisor's performance findings are fixed in one migration. The 39 p
 ## 2026-12-17: Clipped pill borders in scrolling rows (UX-35)
 
 Owner's phone screenshot showed the role-chooser pills on the home page with their top border cut off. The row scrolls sideways (`overflow-x-auto`), which also clips vertically, and the pills draw their border with `ring-1`, outside the element. The row had 4 px of room below and none above. Each affected row (home chooser, Xplorables topics, Papers sections, dashboard "done" cards) now has 4 px of top padding with a matching negative margin, so the layout does not move.
+
+## 2026-12-17: Exact tokenizer and the last HD-4 items (XP-2)
+
+The owner said "Do the smaller items", which included the tokenizer package refused on 9 Dec, so `gpt-tokenizer` was added: free, MIT, pinned to 4.1.2, and imported dynamically inside the Xplorable so no other page downloads its tables. It counts with o200k_base and says so on the page; other models split differently, which the page also says. On /paths the HD-4 note asked for the home cards' "From ... to ..." line in place of the line art, but BR-4 (and its test) requires the line art on role cards, so the cards keep the art and gain the line. CQ-6, roadmap gaps, was listed with the smaller items but means new lessons and reshaped roadmaps, so it waits for its own plan.

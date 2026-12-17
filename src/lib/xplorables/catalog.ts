@@ -25,7 +25,7 @@ export const XPLORABLES: Xplorable[] = [
     id: "tokens",
     name: "Tokens",
     title: "Watch a sentence turn into tokens",
-    summary: "Type in English, Hindi or Tamil and see roughly how a model cuts it into pieces, and how many there are.",
+    summary: "Type in English, Hindi or Tamil and see how a GPT-4o-family model cuts it into pieces, and how many there are.",
     minutes: 3,
     topic: "Language models",
     lessons: ["tokens-and-context", "ai-in-indian-languages", "first-llm-api-call"],
