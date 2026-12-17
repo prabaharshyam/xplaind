@@ -20,4 +20,10 @@ describe("runsInBrowser (PG-6)", () => {
     expect(runsInBrowser("import torch\nfrom torch import nn")).toBe(false);
     expect(runsInBrowser("import numpy as np\nimport faiss")).toBe(false);
   });
+
+  it("refuses code that waits for typed input, but not names that merely contain input (CQ-7)", () => {
+    expect(runsInBrowser('name = input("Customer name: ")')).toBe(false);
+    expect(runsInBrowser('meals = int(input("How many meals? "))')).toBe(false);
+    expect(runsInBrowser("user_input(text)\nform.input(1)\nprint('ok')")).toBe(true);
+  });
 });
