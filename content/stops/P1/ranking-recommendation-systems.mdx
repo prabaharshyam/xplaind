@@ -1,0 +1,275 @@
+---
+id: ranking-recommendation-systems
+level: P1
+theme: ml
+title: "Ranking and recommendation systems"
+outcome: "Explain how a recommendation system works from the catalogue to the screen: candidate generation, scoring and re-ranking, the objective each stage optimises, cold start, and how to test it offline and online."
+answer: "A recommender narrows millions of items to a few hundred with cheap embedding similarity, ranks them with one richer model, then re-ranks for freshness and diversity."
+why_it_matters: "Feeds, shops, video apps and job boards all run on ranking, and ML interviews keep asking you to design one. The hard parts are rarely the model: they are choosing what to optimise, handling new users and items, and proving the change helps people. A candidate who names the three stages and their traps stands out."
+hours: 3
+gap_tags: []
+primary_resource: google-recsys-course
+alternates: [rules-of-ml, huyenchip-ml-systems-design]
+videos: []
+format: deep
+key_terms: [embedding, reranking, baseline, data-leakage, precision-recall]
+check:
+  type: mcq
+  question_ids: [ranking-recommendation-systems-1, ranking-recommendation-systems-2, ranking-recommendation-systems-3]
+flashcards:
+  - q: "What are the three stages of a typical recommendation system?"
+    a: "Candidate generation narrows the catalogue to a few hundred items, scoring ranks those with one model, and re-ranking applies extra rules such as filters, freshness and diversity."
+  - q: "Why not rank with the candidate generators' own scores?"
+    a: "With several generators, their scores may not be comparable. A later scoring model also sees a small pool, so it can afford more features and a heavier model."
+  - q: "How do content-based and collaborative filtering differ?"
+    a: "Content-based filtering recommends items similar to what the user already liked. Collaborative filtering uses similarities between users and items together, so it can suggest an item because a similar user liked it."
+  - q: "What does matrix factorization learn?"
+    a: "A user embedding and an item embedding, so that their dot product approximates the feedback matrix. In the weighted version, unobserved pairs count too, scaled by a weight."
+  - q: "Why does dot product favour popular items?"
+    a: "It grows with the length of an embedding, and items that appear often in training tend to get long embeddings. Cosine ignores length, so it favours the closest direction instead."
+  - q: "What goes wrong if the scoring objective is clicks, or watch time?"
+    a: "Clicks reward click-bait. Watch time rewards very long items, although several short watches can be as good as one long one. Pick an objective closer to what the user wants."
+  - q: "What is position bias and how can you handle it?"
+    a: "Items lower on the screen are clicked less, but at scoring time you do not know where an item will be shown. Rank all candidates as if they were in the top position."
+  - q: "How do you handle a brand-new user or item?"
+    a: "A model with side features, such as a softmax or two-tower model, can score users and items not seen in training. Matrix factorization alone cannot. A popularity or average-user fallback covers the gap."
+exercise:
+  title: "Plan a recipe app's recommender"
+  setup: "A recipe app has 400,000 recipes and 2 million users. The home screen shows 10 recipes. The team wants to 'recommend what people will cook'. You have 30 minutes to outline the system."
+  questions:
+    - q: "How would you split the work into stages?"
+      a: "Candidate generation pools a few hundred recipes from several sources: similar to recent recipes, popular in the user's region, and what similar users cooked. One scoring model ranks the pool. Re-ranking then removes recipes the user dismissed and mixes cuisines."
+    - q: "What should the scoring objective be, and what would you avoid?"
+      a: "Something close to 'cooked it and rated it well', for example a saved or cooked event, not only a click. Optimising clicks alone would favour recipes with attractive photos that people never cook."
+    - q: "What do you show someone who just signed up?"
+      a: "A popularity-based list for their region and diet, plus a short question about tastes. Once they cook or save a few recipes, the personal signals take over."
+    - q: "How would you test it before and after launch?"
+      a: "Offline, hide each user's most recent cooked recipes and train on earlier history only, compare recall at 10 with a most-popular baseline. Online, run an A/B test on cooked recipes and next-week return, with a guardrail on how varied the lists are."
+code_task:
+  task: "Finish two helpers for the last two steps of a recommender. rerank(ranked, genre, max_per_genre) walks down a ranked list, best first, and keeps an item only while fewer than max_per_genre items of its genre have been kept; return the kept items in order. recall_at_k(recommended, hidden, k) returns the share of the hidden items that appear in the first k recommended items."
+  starter: |
+    ranked = ["r1", "r2", "r3", "r4", "r5", "r6"]
+    genre = {"r1": "curry", "r2": "curry", "r3": "curry", "r4": "dessert", "r5": "salad", "r6": "curry"}
+
+
+    def rerank(ranked, genre, max_per_genre):
+        # Count how many items of each genre you have kept so far
+        # Keep an item only while its genre count is below max_per_genre
+        return ranked
+
+
+    def recall_at_k(recommended, hidden, k):
+        # Look only at recommended[:k], then count how many hidden items are in it
+        return 0.0
+
+
+    print(rerank(ranked, genre, 2))
+    print(recall_at_k(["r1", "r4", "r9"], ["r4", "r7"], 2))
+  check: |
+    assert "rerank" in globals() and "recall_at_k" in globals(), "Keep the functions rerank and recall_at_k."
+    assert rerank(ranked, genre, 2) == ["r1", "r2", "r4", "r5"], "With at most 2 per genre, r3 and r6 (the third and fourth curries) should be dropped: expected r1, r2, r4, r5."
+    assert rerank(ranked, genre, 1) == ["r1", "r4", "r5"], "With 1 per genre, only the first item of each genre stays."
+    assert rerank([], genre, 2) == [], "An empty list should give an empty list."
+    assert abs(recall_at_k(["r1", "r4", "r9"], ["r4", "r7"], 2) - 0.5) < 1e-9, "Only r4 of the two hidden items is in the first 2 recommended, so the share is 0.5."
+    assert recall_at_k(["r1", "r4", "r9"], ["r4", "r7"], 3) == 0.5 and recall_at_k(["r7"], ["r7"], 1) == 1.0, "k cuts the list; a hit in the first k counts."
+    assert recall_at_k(["r1"], [], 3) == 0.0, "With nothing hidden, return 0.0 rather than dividing by zero."
+  solution: |
+    ranked = ["r1", "r2", "r3", "r4", "r5", "r6"]
+    genre = {"r1": "curry", "r2": "curry", "r3": "curry", "r4": "dessert", "r5": "salad", "r6": "curry"}
+
+
+    def rerank(ranked, genre, max_per_genre):
+        kept, counts = [], {}
+        for item in ranked:
+            g = genre[item]
+            if counts.get(g, 0) < max_per_genre:
+                kept.append(item)
+                counts[g] = counts.get(g, 0) + 1
+        return kept
+
+
+    def recall_at_k(recommended, hidden, k):
+        if not hidden:
+            return 0.0
+        return len(set(recommended[:k]) & set(hidden)) / len(hidden)
+
+
+    print(rerank(ranked, genre, 2))
+    print(recall_at_k(["r1", "r4", "r9"], ["r4", "r7"], 2))
+ask:
+  - "How does a recommendation system work?"
+  - "What is the difference between candidate generation and ranking?"
+  - "How do recommenders handle new users and new items?"
+  - "How do I design a recommendation system in an ML interview?"
+explain_in_interview:
+  answer: "A recommender works in stages. Candidate generation uses cheap embedding similarity to cut millions of items to a few hundred, from several sources. One scoring model then ranks that pool with richer features and an objective close to what users want. Re-ranking applies filters, freshness and diversity. I would start from a popularity baseline, test offline on a time-based split, then run an A/B test."
+  follow_up: "Why not just optimise click rate?"
+  follow_up_answer: "The model learns whatever you reward. Clicks reward click-bait, so clicks can rise while the experience gets worse. I would pick an objective nearer to satisfaction, such as completed or saved items, filter click-bait in re-ranking and watch return visits as a guardrail."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-17
+---
+
+## What it is
+
+A **recommendation system** chooses a few items for one person out of a catalogue that may hold millions: videos, products, recipes, jobs. Nobody can score every item for every user on every visit, so real systems work in stages. Each stage trades a little accuracy for a lot of speed, and the pool gets smaller as the model gets richer:
+
+| Stage | Question it answers | Typical size out | What it uses |
+|---|---|---|---|
+| Candidate generation | Which items could be relevant to this user? | A few hundred | Cheap similarity between embeddings, popularity, location, friends' activity |
+| Scoring | Of those, which is best for this user, right now? | A ranked list | One model with many user, item and context features |
+| Re-ranking | Does the list obey our extra rules? | The handful shown | Filters, freshness, diversity, fairness checks |
+
+```flow
+title: From catalogue to screen
+Catalogue of millions -> Candidate generation
+Candidate generation -> Scoring
+Scoring -> Re-ranking
+Re-ranking -> The few items shown
+takeaway: Narrow with something cheap, rank with something rich, then fix the list with rules.
+```
+
+This lesson follows the structure of Google's free recommendation-systems course, then adds the evaluation and interview side. Its example is a small bookshop app, so the numbers stay easy to check.
+
+## How it works
+
+### Stage 1: candidate generation
+
+Two families of methods dominate. **Content-based filtering** uses similarity between items: if you read two crime novels, show more crime novels. **Collaborative filtering** uses similarities between users and items at the same time: if reader A is similar to reader B, and B loved a book, suggest it to A, even if A has never seen anything like it. That is how a recommender can surprise you in a good way.
+
+Both map every item, and every user or query, to an **embedding**: a short list of numbers in a shared space where similar things sit close together. A **similarity measure** then turns two embeddings into one score. The choice matters, because the three common ones rank the same items differently:
+
+```compare
+title: Three ways to say two embeddings are close
+columns: | Cosine | Dot product | Euclidean distance
+Measures | the angle between the vectors | angle and length together | straight-line distance
+Effect of a long embedding | none | higher score | less sensitive to length
+Favours | the closest direction | items that appear often in training | items physically near the query
+Watch out for | ignoring popularity completely | popular items taking over the list | a middle path between the other two
+takeaway: Dot product rewards popularity, cosine ignores it, and which you want is a product decision.
+```
+
+Items that appear often in training tend to get long embeddings, so dot product pushes them up. That can be what you want, since popularity is a real signal, but if you are careless the popular items dominate every list. One fix is to dampen the length, for example by scaling cosine similarity by the two lengths raised to a power between 0 and 1. Items that appear rarely are updated rarely, so a large random starting embedding can make a rare item look better than it is: initialise and regularise with care.
+
+### Matrix factorization in one paragraph
+
+Put users in rows and items in columns of a **feedback matrix**: explicit feedback is a rating, implicit feedback is "bought it" or "watched it". **Matrix factorization** learns a user embedding for each row and an item embedding for each column so that their dot product approximates the matrix entry. The full matrix has users times items entries; the two embedding tables have only users plus items times the embedding size, which is far smaller in a real system.
+
+The objective needs care. Summing the error over the observed ones only is a trap: a model that predicts one for every pair has zero error on those entries and recommends nothing useful. Treating every blank as zero and fitting the whole matrix is a trap too, since the matrix is very sparse and the fit collapses towards zero. **Weighted matrix factorization** sums over both groups and multiplies the unobserved part by a weight, w0, that you must tune. Two common ways to fit it are stochastic gradient descent, which is flexible and works with other losses, and **weighted alternating least squares (WALS)**, which fixes one embedding table, solves exactly for the other, and then swaps. Each WALS step lowers the loss, so it converges, and it does so faster than gradient descent.
+
+Matrix factorization has two limits. It struggles with side features beyond the user and item IDs, so it can only be queried for a user or item that was in the training set. And with dot product, popular items tend to be recommended to everyone. A deep model, such as a softmax model or a two-tower model, takes feature vectors as input, so it can score a user or item it has never seen and can pick up specific interests.
+
+### Stage 2: scoring
+
+After candidate generation, one model scores the pooled candidates. The generators can draw on different sources, such as related items from a factorization model, popular items, nearby items or items friends liked, and one scoring model puts them on a common scale. Do not rank with each generator's own score: with several generators the scores may not be comparable, and the pool is now small enough to afford more features and a heavier model.
+
+The **objective** decides everything, because the model will learn exactly what you reward:
+
+- **Clicks:** the system learns click-bait. Clicks rise, trust falls.
+- **Watch time:** the system learns to push very long items, although several short watches can be as good as one long one.
+- **Diversity plus session watch time:** shorter items that keep the person engaged across a session, a closer match to a good experience.
+
+**Position bias** is the second trap. Items lower on the screen get fewer clicks, yet at scoring time you do not know where an item will land, and scoring every item at every position is too expensive. A standard fix is to rank all candidates as if they were in the top position, which gives a position-independent ranking.
+
+### Stage 3: re-ranking
+
+The last stage applies constraints that a score cannot express:
+
+- **Filters** remove candidates, for example items a separate model flags as click-bait, or items the user already dismissed.
+- **Score transformations** nudge scores, for example by item age to favour fresher content.
+- **Freshness:** retrain as often as you can, ideally warm-starting from the last model, and use item age as a feature.
+- **Diversity:** if you always return the nearest items, the list becomes boring. Use several candidate generators, rankers with different objectives, or re-rank by genre or other metadata.
+- **Fairness:** check metrics on each group of users, because a model can learn biases from its training data.
+
+### New users and new items (cold start)
+
+A new user has no history and a new item has no feedback. Options, roughly in order of effort: show popular items for the user's region or language; ask two or three questions at sign-up; represent new users in a factorization model by an "average" user, or one per cluster of similar users; or use a model that takes features, so it can score a user or item it has never seen. Plan for this from day one, since every user is new once.
+
+### Testing it
+
+Offline, split by time: train on the past, test on later interactions, and never let information from the test period leak into training (see the data-leakage term and the ML interviews lesson). For candidate generation, a natural metric is **recall at k**: of the items the user later engaged with, what share is in the first k candidates? For the final list, use precision at k or a ranking metric. Always compare with a **baseline**, such as most popular, because a complex model that cannot beat it is not earning its cost.
+
+Offline scores come from past data and proxy labels, so they do not settle whether the change helps people. Confirm with an A/B test, using guardrail metrics such as return visits and how varied the lists are. A recommender also feeds on its own output: what it shows becomes tomorrow's training data, so watch for lists that narrow over time.
+
+## A worked example
+
+The bookshop has eight readers and eight books. Books 0 to 3 are crime novels, books 4 to 7 are cookbooks, and book 0 is a bestseller that every reader bought. The code fits a weighted matrix factorization with two dimensions, then runs a leave-one-out test: for each reader it hides their last purchase, retrains, and checks whether the hidden book appears in the top two recommendations. It compares that with the most-popular baseline, counted without the hidden purchase.
+
+```python
+import numpy as np
+
+# 8 readers (rows) x 8 books (columns): 1 = bought, 0 = no purchase yet.
+# Books 0 to 3 are crime novels and books 4 to 7 are cookbooks; book 0 is the bestseller.
+A = np.array([
+    [1, 1, 1, 0, 0, 0, 0, 0],
+    [1, 1, 0, 1, 0, 0, 0, 0],
+    [1, 0, 1, 1, 0, 0, 0, 0],
+    [1, 1, 1, 1, 0, 1, 0, 0],
+    [1, 0, 0, 0, 1, 1, 1, 0],
+    [1, 0, 0, 0, 1, 1, 0, 1],
+    [1, 0, 0, 0, 0, 1, 1, 1],
+    [1, 0, 0, 0, 1, 0, 1, 1],
+], dtype=float)
+
+
+def fit(A, d=2, w0=0.1, reg=0.1, steps=30, seed=0):
+    """Weighted matrix factorisation by alternating least squares (WALS)."""
+    rng = np.random.default_rng(seed)
+    m, n = A.shape
+    U, V = rng.normal(0, 0.1, (m, d)), rng.normal(0, 0.1, (n, d))
+    W = np.where(A > 0, 1.0, w0)           # observed pairs weigh 1, unobserved pairs weigh w0
+    for _ in range(steps):
+        for i in range(m):                  # fix V, solve each reader's embedding exactly
+            Wi = np.diag(W[i])
+            U[i] = np.linalg.solve(V.T @ Wi @ V + reg * np.eye(d), V.T @ Wi @ A[i])
+        for j in range(n):                  # fix U, solve each book's embedding exactly
+            Wj = np.diag(W[:, j])
+            V[j] = np.linalg.solve(U.T @ Wj @ U + reg * np.eye(d), U.T @ Wj @ A[:, j])
+    return U, V
+
+
+def top_k(scores, seen, k=2):
+    scores = np.where(seen > 0, -np.inf, scores)    # never recommend what the reader already has
+    return [int(j) for j in np.argsort(-scores)[:k]]
+
+
+def hit_rate(A, k=2):
+    """Leave one out: hide one purchase per reader, retrain, and check it comes back in the top k."""
+    mf_hits = pop_hits = 0
+    for i in range(len(A)):
+        hidden = np.flatnonzero(A[i])[-1]   # the reader's last purchase
+        train = A.copy()
+        train[i, hidden] = 0
+        U, V = fit(train)
+        popular = train.sum(axis=0)         # popularity counted without the hidden purchase
+        mf_hits += hidden in top_k(U[i] @ V.T, train[i], k)
+        pop_hits += hidden in top_k(popular, train[i], k)
+    return mf_hits / len(A), pop_hits / len(A)
+
+
+U, V = fit(A)
+print("reader 4 is offered books", top_k(U[4] @ V.T, A[4]))
+print("hit rate at 2: matrix factorisation, most popular =", hit_rate(A))
+#   reader 4 is offered books [7, 1]
+#   hit rate at 2: matrix factorisation, most popular = (0.875, 0.0)
+```
+
+Read the result carefully. Reader 4 bought the bestseller and three cookbooks, and is offered book 7, another cookbook, first. The factorization finds the crime and cookbook tastes without being told about them, and it finds the hidden book in 7 of 8 tests. The popular baseline finds 0 of 8: once the bestseller is excluded because everybody already owns it, the next most popular books are not the ones each reader is missing. This is a toy with eight readers, so treat the numbers as a demonstration of the mechanics, not as proof about real data. Two details are worth keeping: seen items are removed before ranking, and the baseline must not see the purchase that was hidden.
+
+## Common mistakes
+
+- **Optimising clicks** and then being surprised by click-bait. Choose an objective nearer to what the user wants, and filter in re-ranking.
+- **Ranking with candidate scores** from different generators. They may not be comparable; score the pooled candidates with one model.
+- **A random train and test split** for data with a time order. Use a time split with a gap, or the test score will be too good.
+- **No baseline.** Always compare with most popular, and with the previous production system.
+- **Ignoring position.** Clicks from the top slot do not mean the item is better; correct for position bias.
+- **Forgetting cold start**, then showing new users an empty page.
+- **Trusting offline numbers alone.** Offline metrics use past data; only an A/B test shows the effect on live behaviour.
+
+## Practice
+
+1. Take any app you use daily and name its three stages: where could candidates come from, what might it optimise, and what rules could a re-ranker apply?
+2. Explain in two sentences why dot product shows bestsellers more often than cosine does.
+3. Run the bookshop code and change w0 to 1.0. On this toy the hit rate rises to 1.0. Would you expect that on a real catalogue where almost every pair is unobserved, and what does the Google course say about tuning w0?
+4. In an interview you are asked to design a recommender for a recipe app. Use the exercise above as your outline and say each stage out loud in under three minutes.
+5. Read the Google course's sections on scoring and re-ranking, then list two things you would change in a recommender you have used.
