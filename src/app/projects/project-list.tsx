@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState, fieldControl, ProgressRing } from "@/components/app";
+import { Cover } from "@/components/art/cover";
 import { Icon } from "@/components/art/icons";
 import { useProgress } from "@/lib/browser/hooks";
 import { guideKey } from "@/lib/roadmap/view";
@@ -89,6 +90,7 @@ export function ProjectList({ projects, paths }: { projects: ProjectCardView[]; 
                       <Icon name={themeOf(p.theme).icon} size={18} />
                     </span>
                   )}
+                  <Cover theme={p.theme} seed={p.id} className="h-14 w-24 shrink-0 rounded-2xl max-sm:hidden" iconSize={20} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[0.9375rem] leading-6 font-medium">{p.title}</span>
                     <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">{p.summary}</span>
