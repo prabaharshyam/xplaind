@@ -47,7 +47,7 @@ export default function SwitchPage() {
       <div className="grid gap-8 md:grid-cols-12 md:gap-12">
         <div className="md:col-span-7">
           <p className="switch-eyebrow text-sm font-medium text-brand-800 dark:text-brand-300">Your path into AI</p>
-          <h1 className="switch-title mt-3 text-4xl leading-[1.05] font-semibold tracking-tight text-balance text-zinc-950 md:text-6xl dark:text-white">Move into AI from the work you do today</h1>
+          <h1 className="switch-title mt-3 text-4xl leading-[1.05] font-semibold tracking-tight text-balance text-zinc-950 md:text-6xl dark:text-white">Move into an AI career from the work you do today</h1>
           <p className="switch-lead mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick your field. See the roles that fit and how long it takes.</p>
           <ul className="switch-chips mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-5 dark:text-zinc-200" aria-label="What you get">
             {["Roles that fit", "Skills you have", "What to learn", "Time alongside your job"].map((t) => (

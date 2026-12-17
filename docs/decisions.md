@@ -978,3 +978,11 @@ Owner's phone screenshot showed the role-chooser pills on the home page with the
 ## 2026-12-17: Exact tokenizer and the last HD-4 items (XP-2)
 
 The owner said "Do the smaller items", which included the tokenizer package refused on 9 Dec, so `gpt-tokenizer` was added: free, MIT, pinned to 4.1.2, and imported dynamically inside the Xplorable so no other page downloads its tables. It counts with o200k_base and says so on the page; other models split differently, which the page also says. On /paths the HD-4 note asked for the home cards' "From ... to ..." line in place of the line art, but BR-4 (and its test) requires the line art on role cards, so the cards keep the art and gain the line. CQ-6, roadmap gaps, was listed with the smaller items but means new lessons and reshaped roadmaps, so it waits for its own plan.
+
+## 2026-12-17: "an AI career" in the headline (SW-6)
+
+The owner felt "Move into AI" was vague and suggested "Move into AI domain from any job". "AI domain" reads as office wording outside India and needs "the", so the owner chose "Move into an AI career", which says plainly that this is a job change. Applied to the home hero and the /switch heading; llms.txt already said "move into an AI career".
+
+## 2026-12-17: Roadmap gaps, phase 1 (CQ-6)
+
+Owner: "start with the phase 1". Only goal files changed, using lessons that already exist. portfolio-job-search was left off the Governance and Product Manager roadmaps because it teaches GitHub projects and engineering case studies. security-privacy stayed off Automation because it is a P2 lesson on a roadmap that tops out at I3. Months are hand-set and roadmaps run 15 to 25 hours a month, so months rose only where the new hours broke that band (Agentic AI Expert 4 to 5, AI Engineer 9 to 10); scaling every roadmap by its hours ratio would have stretched ML Engineer, which was already light. GenAI Engineer is untouched because its levels drive placement.
