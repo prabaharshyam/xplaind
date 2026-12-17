@@ -950,3 +950,7 @@ The last audit rows (11 to 17) were redesigned on the shared app components: pla
 ## 2026-12-17: Design batch 5, polish (UX-33)
 
 The leftovers from the four design batches: the course filters, glossary, papers, the sign-up prompt card, the resume page while AI is off, /sprint/me without a sprint, three top-bar names and about 300 lines of components nothing used any more. The signed-in screens were checked for the first time with the signed-in test build, light and dark, at 360 and 1280 px; all 51 signed-in tests pass. One finding was left for the owner: in dark mode the panels are neutral grey (`zinc-900`) on a teal-black page. It reads fine but is not tinted to the brand; changing it is a site-wide colour decision.
+
+## 2026-12-17: Dark mode cards in the brand colour (UX-34)
+
+Cards, inputs, chips and borders use Tailwind's dark greys (`dark:bg-zinc-900` alone appears about 240 times). Instead of editing every file, dark mode redefines `--color-zinc-950/900/800/700` in globals.css as teal-tinted shades (#0a2226, #0d2a2e, #15373b, #22494e), which works because the zinc colours come from the plain `@theme` block (not `@theme inline`), so utilities read the variables. Lighter greys used for text (zinc-600 down to zinc-50) stay neutral, so text contrast is unchanged; an axe scan of 13 pages in dark mode, including every page in the A11Y-3 test, found no violations.
