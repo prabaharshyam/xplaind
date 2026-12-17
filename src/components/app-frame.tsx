@@ -39,7 +39,10 @@ const PAGE_NAMES: Record<string, string> = {
   "/settings/billing": "Billing",
   "/settings": "Settings",
   "/interview/reports": "My interviews",
+  "/interview/patterns": "Patterns",
+  "/interview/design": "System design",
   "/interview/drill": "Daily drill",
+  "/videos": "Videos",
   "/sprint/me": "My sprint",
 };
 

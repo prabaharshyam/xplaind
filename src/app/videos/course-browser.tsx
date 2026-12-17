@@ -7,12 +7,12 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { CourseThumb } from "@/components/course-thumb";
 import { WatchButton } from "@/components/video-player";
-import { secondaryButtonSm } from "@/components/ui";
+import { secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { levelWords } from "@/lib/levels";
 import type { IconName } from "@/lib/themes";
 import { ALL } from "@/lib/videos/browse";
 import { ANDREW_NG, platformOf, type CourseFilter, type CourseLength, type CourseRow, type CourseSort, EMPTY_COURSE_FILTER, filterCourses, formatHours } from "@/lib/videos/courses";
-import type { TopicChip } from "./video-browser";
+import type { TopicChip } from "./videos-body";
 
 const BANDS = [
   { id: ALL, label: "Any level" },
@@ -37,7 +37,7 @@ const PAGE = 24;
 /** CG-1: how many a signed-out visitor sees before the free sign-up card. */
 const PREVIEW = 6;
 const field =
-  "min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700";
+  "min-h-11 w-full rounded-2xl bg-white px-3 py-2 ring-1 ring-zinc-300 outline-none focus:ring-2 focus:ring-brand-600 dark:bg-zinc-950 dark:ring-zinc-700 dark:focus:ring-brand-300";
 const chip = (on: boolean) =>
   `flex min-h-11 items-center gap-2 rounded-full border py-1.5 pr-3 pl-1.5 text-sm ${
     on ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-black" : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
@@ -73,36 +73,28 @@ export function CourseBrowser({ rows, topics }: { rows: CourseRow[]; topics: Top
           <input type="search" value={filter.query} onChange={(e) => set({ query: e.target.value })} placeholder="For example: agents, Andrew Ng, RAG" className={field} />
         </label>
 
-        <fieldset>
-          <legend className="text-sm font-medium">Teacher</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" aria-pressed={filter.andrewNg} onClick={() => set({ andrewNg: !filter.andrewNg })} className={chip(filter.andrewNg)}>
-              <span className="grid size-6 place-items-center rounded-full bg-brand-700 text-white">
-                <Icon name="star" size={13} />
-              </span>
-              Taught by Andrew Ng
-              <span className={filter.andrewNg ? "text-white/80 dark:text-black/70" : "text-zinc-600 dark:text-zinc-400"}>{ng}</span>
-            </button>
-          </div>
-        </fieldset>
+        {/* UX-33 (batch 5): the 19-chip topic wall became one Topic list beside the other filters; the teacher stays one tap. */}
+        <div>
+          <button type="button" aria-pressed={filter.andrewNg} onClick={() => set({ andrewNg: !filter.andrewNg })} className={chip(filter.andrewNg)}>
+            <span className="grid size-6 place-items-center rounded-full bg-brand-700 text-white">
+              <Icon name="star" size={13} />
+            </span>
+            Taught by Andrew Ng
+            <span className={filter.andrewNg ? "text-white/80 dark:text-black/70" : "text-zinc-600 dark:text-zinc-400"}>{ng}</span>
+          </button>
+        </div>
 
-        <fieldset>
-          <legend className="text-sm font-medium">Topic</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {chips.map((t) => {
-              const on = filter.topic === t.id;
-              return (
-                <button key={t.id} type="button" aria-pressed={on} onClick={() => set({ topic: t.id })} className={chip(on)}>
-                  <span aria-hidden="true" className="mx-1 size-2 shrink-0 rounded-full" style={{ background: t.from }} />
-                  {t.label}
-                  <span className={on ? "text-white/80 dark:text-black/70" : "text-zinc-600 dark:text-zinc-400"}>{t.count}</span>
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium">Topic</span>
+            <select value={filter.topic} onChange={(e) => set({ topic: e.target.value })} className={field}>
+              {chips.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label} ({t.count})
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium">From</span>
             <select value={filter.platform} onChange={(e) => set({ platform: e.target.value })} className={field}>
@@ -155,13 +147,13 @@ export function CourseBrowser({ rows, topics }: { rows: CourseRow[]; topics: Top
       <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {shown.slice(0, cap).map((c) => (
           <li key={c.id}>
-            <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby={`c-${c.id}`}>
+            <article className="flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10" aria-labelledby={`c-${c.id}`}>
               <CourseThumb provider={c.provider} kindLabel="Video course" embed={c.embed} hours={c.hours} certificate={false} className="h-36" />
               <div className="flex flex-1 flex-col p-4">
                 <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
                   {c.provider} · {topicName.get(c.topics[0]) ?? c.topics[0]}
                 </p>
-                <h2 id={`c-${c.id}`} className="mt-1 text-lg leading-6 font-semibold">
+                <h2 id={`c-${c.id}`} className="mt-1 text-base leading-6 font-semibold">
                   {c.title}
                 </h2>
                 <p className="mt-1 text-sm">Taught by {c.instructors.join(", ")}</p>
@@ -196,7 +188,7 @@ export function CourseBrowser({ rows, topics }: { rows: CourseRow[]; topics: Top
 
       {!locked && shown.length > limit && (
         <div className="mt-8 flex justify-center">
-          <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="min-h-12 rounded-full border border-zinc-300 px-6 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+          <button type="button" onClick={() => setLimit((l) => l + PAGE)} className={secondaryButton}>
             Show more courses
           </button>
         </div>

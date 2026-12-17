@@ -59,7 +59,7 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
   if (account === "off")
     return (
       <div className="flex flex-col gap-6">
-        <AppPageHeader title="My Proof Sprint" subtitle="Your 30 days: the project, daily check-ins and the proof page you share." />
+        <AppPageHeader title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
         <EmptyState
           icon="target"
           tone="amber"
@@ -76,15 +76,21 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
   if (account !== "in" || !state) return <Skeleton label="Loading your sprint…" rows={4} />;
   if (!state.sprint)
     return (
-      <section aria-labelledby="sm-h">
-        <h1 id="sm-h" className="text-3xl font-semibold tracking-tight">
-          My Proof Sprint
-        </h1>
-        <p className="mt-2 text-zinc-700 dark:text-zinc-300">You have not started a sprint yet. Start today and finish by {sprintLabel(sprintEnd(state.today))}.</p>
-        <Link href="/sprint#join" className={`${primaryButton} mt-4`}>
-          Start my sprint
-        </Link>
-      </section>
+      // UX-33 (batch 5): the no-sprint state as an empty state that shows what the 30 days hold.
+      <div className="flex flex-col gap-6">
+        <AppPageHeader title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
+        <EmptyState
+          icon="target"
+          tone="amber"
+          title="No sprint yet"
+          text={<>You have not started a sprint yet. Start today and finish by {sprintLabel(sprintEnd(state.today))}.</>}
+          action={
+            <Link href="/sprint#join" className={primaryButton}>
+              Start my sprint
+            </Link>
+          }
+        />
+      </div>
     );
 
   const { entry, checkins } = state.sprint;
