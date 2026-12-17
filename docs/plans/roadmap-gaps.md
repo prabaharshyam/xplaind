@@ -1,5 +1,7 @@
 # Roadmap gaps (CQ-6): plan
 
+**Status 17 Dec: Phase 1 built** (see "Phase 1 as built" below). Phase 2 and 3 wait for the owner.
+
 Written 2026-12-17 at the owner's request ("Plan the roadmap gaps (CQ-6) next"). Nothing here is built yet.
 
 ## Where the gaps come from
@@ -41,6 +43,26 @@ Only `content/goals/*.yaml` changes. No new writing and no translation work, bec
 - Not placed: ai-image-generation, animation-videos-with-claude, cinematic-video-with-veo-and-flow and vibe-coding-with-claude-code. They are tool lessons for any learner, not a role's core, so they stay in the library.
 
 Effort: under a day. Cost: one PR, so one preview build and one production build.
+
+## Phase 1 as built (17 Dec)
+
+Only `content/goals/*.yaml` changed. 7 of the 25 lessons that were on no roadmap are now placed (the warning count fell from 259 to 252 in the launch to-do list).
+
+| Roadmap | Added | Months |
+|---|---|---|
+| ML Engineer | new stage "Engineering for ML" (terminal-and-git, git-with-a-team, sql-for-engineers, writing-tests); docker-basics and fastapi-rest-apis before serving; portfolio-job-search before ml-interviews | 9 (112 to 139 hours, 15 hours a month) |
+| Agentic AI Expert | terminal-and-git, web-apis-json, writing-tests, debugging-systematically before the first API call; docker-basics, queues-async-work in production; portfolio-job-search last | 4 to 5 (86 to 105 hours) |
+| AI Automation Specialist | n8n-automation, voice-agents-with-vapi, checking-ai-answers; portfolio-job-search last | 3 (59 to 69 hours) |
+| AI Security Engineer | docker-basics, portfolio-job-search | 6 |
+| MLOps Engineer | fastapi-rest-apis, sql-for-engineers, portfolio-job-search | 6 |
+| AI Engineer | sql-for-engineers, git-branches-merging, writing-tests, code-review-practice, portfolio-job-search | 9 to 10 (228 to 241 hours) |
+
+Changes from the plan above, and why:
+- **Governance and Product Manager roadmaps got no portfolio lesson.** portfolio-job-search is about GitHub projects and engineering case studies, so it does not fit them. A non-coding portfolio lesson is a candidate for Phase 2.
+- **security-privacy was not added to Automation** (a P2 lesson on an automation roadmap that tops out at I3).
+- **Months are not recomputed by a formula.** Roadmaps run 15 to 25 hours a month (Forward Deployed Engineer is the exception at 49), so months changed only where the new hours pushed a roadmap past that band: Agentic AI Expert and AI Engineer.
+- Stage titles are not translated (only ids live in the goal files), so the new stage needed no translation work.
+- Of the 18 lessons still on no roadmap, 14 are the coding-interview, system design and code-quality lessons (reached through the interview tracks) and 4 are tool lessons (images, animation, video, vibe coding).
 
 ## Phase 2: new lessons where no lesson exists
 

@@ -982,3 +982,7 @@ The owner said "Do the smaller items", which included the tokenizer package refu
 ## 2026-12-17: "an AI career" in the headline (SW-6)
 
 The owner felt "Move into AI" was vague and suggested "Move into AI domain from any job". "AI domain" reads as office wording outside India and needs "the", so the owner chose "Move into an AI career", which says plainly that this is a job change. Applied to the home hero and the /switch heading; llms.txt already said "move into an AI career".
+
+## 2026-12-17: Roadmap gaps, phase 1 (CQ-6)
+
+Owner: "start with the phase 1". Only goal files changed, using lessons that already exist. portfolio-job-search was left off the Governance and Product Manager roadmaps because it teaches GitHub projects and engineering case studies. security-privacy stayed off Automation because it is a P2 lesson on a roadmap that tops out at I3. Months are hand-set and roadmaps run 15 to 25 hours a month, so months rose only where the new hours broke that band (Agentic AI Expert 4 to 5, AI Engineer 9 to 10); scaling every roadmap by its hours ratio would have stretched ML Engineer, which was already light. GenAI Engineer is untouched because its levels drive placement.
