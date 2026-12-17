@@ -32,14 +32,10 @@ export default function PlaygroundPage() {
       />
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         <PlaygroundStudio aiOn={aiEnabled()} lessonTitles={lessonTitles} />
-        {/* UX-22: the small print as short chips. */}
-        <ul className="mt-8 flex flex-wrap gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-          {["Runs on your device", "Only sent to the AI tutor if you ask it to explain an error", "First run downloads Python once (about 10 MB)", "input() is not supported yet"].map((t) => (
-            <li key={t} className="rounded-full bg-zinc-100 px-3 py-1 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
-              {t}
-            </li>
-          ))}
-        </ul>
+        {/* UX-32 (audit row 17): the small print as one line, not four chips. */}
+        <p className="mt-6 text-sm text-zinc-600 dark:text-zinc-400">
+          Runs on your device · only sent to the AI tutor if you ask it to explain an error · the first run downloads Python once (about 10 MB) · input() is not supported yet
+        </p>
       </div>
       <ExploreTools current="/playground" />
     </main>

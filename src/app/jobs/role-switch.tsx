@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldControl } from "@/components/app";
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 const onHash = (fn: () => void) => {
@@ -38,7 +39,7 @@ export function RoleSwitch({ roles }: { roles: { id: string; name: string; panel
         <select
           value={current}
           onChange={(e) => go(e.target.value)}
-          className="min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-950"
+          className={fieldControl}
         >
           {roles.map((r) => (
             <option key={r.id} value={r.id}>
@@ -52,7 +53,7 @@ export function RoleSwitch({ roles }: { roles: { id: string; name: string; panel
           {/* JB-6: the list reads as buttons that switch the panel on the right. */}
           <p id="roles-pick" className="text-sm font-semibold">Pick a role</p>
           <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">Its pay and openings show on the right.</p>
-          <ul className="mt-3 flex flex-col gap-2">
+          <ul className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
             {roles.map((r) => (
               <li key={r.id}>
                 <a
@@ -62,7 +63,7 @@ export function RoleSwitch({ roles }: { roles: { id: string; name: string; panel
                     go(r.id);
                   }}
                   aria-current={r.id === current ? "true" : undefined}
-                  className="group flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white py-2 pr-3 pl-4 text-sm font-medium shadow-sm transition-colors hover:border-brand-700 hover:text-brand-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 aria-[current]:border-brand-800 aria-[current]:bg-brand-800 aria-[current]:text-white dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-brand-300 dark:hover:text-brand-100 dark:aria-[current]:border-brand-300 dark:aria-[current]:bg-brand-300 dark:aria-[current]:text-brand-950"
+                  className="group flex min-h-11 items-center justify-between gap-2 py-2 pr-3 pl-4 text-sm font-medium transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 aria-[current]:bg-brand-50 aria-[current]:text-brand-900 aria-[current]:shadow-[inset_3px_0_0_var(--color-brand-700)] dark:hover:bg-white/5 dark:aria-[current]:bg-brand-950/60 dark:aria-[current]:text-brand-100"
                 >
                   {r.name}
                   <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 opacity-40 transition-transform group-hover:opacity-100 group-aria-[current]:opacity-100 motion-safe:group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -76,7 +77,7 @@ export function RoleSwitch({ roles }: { roles: { id: string; name: string; panel
       </nav>
       <ul className="min-w-0">
         {roles.map((r) => (
-          <li key={r.id} id={r.id} hidden={r.id !== current} className="scroll-mt-24">
+          <li key={r.id} id={r.id} hidden={r.id !== current} className="scroll-mt-24 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-6 dark:bg-zinc-900 dark:ring-white/10">
             {r.panel}
           </li>
         ))}

@@ -35,23 +35,26 @@ function choose(id: JobRegion) {
 export function RegionSwitch({ regions }: { regions: { id: JobRegion; name: string }[] }) {
   const current = useSyncExternalStore(subscribe, read, () => "us" as JobRegion);
   return (
-    <div role="group" aria-label="Salaries and jobs in" className="flex flex-wrap items-center gap-2">
+    // UX-32 (audit row 13): a segmented control, one track with the chosen country raised.
+    <div role="group" aria-label="Salaries and jobs in" className="flex flex-wrap items-center gap-3">
       <span className="text-sm font-medium">Show salaries and jobs in</span>
+      <span className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
       {regions.map((r) => (
         <button
           key={r.id}
           type="button"
           aria-pressed={current === r.id}
           onClick={() => choose(r.id)}
-          className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 ${
+          className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${
             current === r.id
-              ? "bg-brand-700 text-white ring-brand-700 dark:bg-brand-300 dark:text-brand-950 dark:ring-brand-300"
-              : "bg-white text-zinc-800 ring-zinc-300 hover:bg-brand-50 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-700"
+              ? "bg-white text-zinc-950 shadow-sm ring-1 ring-black/5 dark:bg-zinc-800 dark:text-white"
+              : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
           }`}
         >
           {r.name}
         </button>
       ))}
+      </span>
     </div>
   );
 }

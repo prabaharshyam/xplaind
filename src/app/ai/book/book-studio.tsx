@@ -287,9 +287,9 @@ function Home({ tests, decks, sets, onBook, onSet, onOpen, onDeck }: { tests: Bo
       )}
 
       {sets.length === 0 && !pending && (
-        <p className="text-zinc-700 dark:text-zinc-300">
-          {/* FUN-4: the empty state. */}
-          <span className="font-medium text-zinc-950 dark:text-white">No study sets yet. Dangerous.</span> An empty notebook is a promise to your future self: add a file above and it becomes notes and cards.
+        // UX-32 (audit row 15): plainer copy for the empty list.
+        <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+          <span className="font-medium text-zinc-950 dark:text-white">No study sets yet.</span> Add a file above and it becomes notes, a test and flashcards, kept on this device.
         </p>
       )}
       {sets.length > 0 && (

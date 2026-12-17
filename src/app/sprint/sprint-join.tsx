@@ -17,7 +17,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
   const [projectId, setProjectId] = useState("");
   const [emails, setEmails] = useState(false);
   const [state, setState] = useState<{ busy: boolean; error: string | null; joined: boolean }>({ busy: false, error: null, joined: false });
-  const ids = { field: useId(), project: useId(), emails: useId() };
+  const ids = { field: useId(), project: useId(), emails: useId(), hint: useId() };
   const field = fields.find((f) => f.id === fieldId);
 
   const join = async () => {
@@ -46,7 +46,8 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
         <legend id={ids.field} className="font-semibold">
           1. The work you do today
         </legend>
-        <div role="radiogroup" aria-labelledby={ids.field} className="mt-3 flex flex-wrap gap-2">
+        {/* UX-32 (audit row 16): the fields as a segmented grid instead of loose chips. */}
+        <div role="radiogroup" aria-labelledby={ids.field} className="mt-3 grid grid-cols-1 gap-1 rounded-2xl bg-zinc-100 p-1 sm:grid-cols-2 lg:grid-cols-3 dark:bg-zinc-900">
           {fields.map((f) => (
             <button
               key={f.id}
@@ -57,7 +58,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
                 setFieldId(f.id);
                 setProjectId("");
               }}
-              className={`min-h-11 rounded-full px-4 text-sm font-medium ring-1 transition ${fieldId === f.id ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-zinc-300 hover:bg-zinc-50 dark:bg-zinc-900 dark:ring-zinc-700"}`}
+              className={`min-h-11 rounded-2xl px-4 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${fieldId === f.id ? "bg-white text-zinc-950 shadow-sm ring-1 ring-black/5 dark:bg-zinc-800 dark:text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"}`}
             >
               {f.field}
             </button>
@@ -103,9 +104,19 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
               {SPRINT_EMAIL_CONSENT}
             </label>
           </p>
-          <button type="button" className={primaryButton} disabled={!projectId || state.busy || account !== "in"} onClick={join}>
+          <button type="button" className={primaryButton} disabled={!projectId || state.busy || account !== "in"} aria-describedby={ids.hint} onClick={join}>
             {state.busy ? "Starting…" : "Start my sprint"}
           </button>
+          {/* UX-32: a disabled button says why. */}
+          <p id={ids.hint} className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            {account === "off"
+              ? "Sign-ups are paused for a short while, so sprints open again soon."
+              : !fieldId
+                ? "Pick the work you do today, then a project."
+                : !projectId
+                  ? "Pick a project to start."
+                  : "Day 1 is today. You can stop at any time."}
+          </p>
           {state.error && (
             <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">
               {state.error}

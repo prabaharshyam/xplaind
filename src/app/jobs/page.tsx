@@ -69,7 +69,7 @@ export default function JobsPage() {
         lead="What AI roles pay, by level."
       />
 
-      <div className="mx-auto max-w-page px-4 py-8 md:px-6">
+      <div className="mx-auto w-full max-w-page px-4 pt-6 pb-16 md:px-6 md:pb-24">
         <div className="mb-6">
           <RegionSwitch regions={JOB_REGIONS.map(({ id, name }) => ({ id, name }))} />
         </div>
@@ -79,7 +79,7 @@ export default function JobsPage() {
             name: path.name,
             panel: (
               <>
-                <h2 className="text-2xl font-semibold tracking-tight">{path.name}</h2>
+                <h2 className="text-xl font-semibold tracking-tight">{path.name}</h2>
                 <p className={`mt-1 ${muted}`}>{path.tagline}</p>
 
                 {JOB_REGIONS.map(({ id: region, name: country }) => {
@@ -161,8 +161,14 @@ export default function JobsPage() {
           }))}
         />
 
-        <section aria-labelledby="sources" className="mt-16 max-w-3xl text-sm text-zinc-700 dark:text-zinc-300">
-          <h2 id="sources" className="font-semibold">
+        {/* UX-32: the ~40 source links fold away; each figure keeps its check date beside it (RM-6, JB-4). */}
+        <details className="group mt-10 max-w-3xl rounded-2xl bg-white text-sm text-zinc-700 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:text-zinc-300 dark:ring-white/10">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 font-semibold text-zinc-900 dark:text-zinc-100 [&::-webkit-details-marker]:hidden">
+            Sources and check dates
+            <span aria-hidden="true" className="text-zinc-400 transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <section aria-labelledby="sources" className="px-5 pb-5">
+          <h2 id="sources" className="sr-only">
             Sources
           </h2>
           <p className="mt-1">
@@ -190,7 +196,8 @@ export default function JobsPage() {
               </ul>
             </div>
           ))}
-        </section>
+          </section>
+        </details>
       </div>
     </main>
   );

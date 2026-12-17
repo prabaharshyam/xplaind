@@ -46,8 +46,8 @@ function Tile({ icon, tone }: { icon: IconName; tone: Tone }) {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="mb-2 px-4 text-xs font-semibold tracking-[0.12em] text-zinc-600 uppercase dark:text-zinc-400">{title}</h2>
-      <div className="divide-y divide-zinc-200 overflow-hidden rounded-3xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">{children}</div>
+      <h2 className="mb-2 px-1 text-sm font-semibold">{title}</h2>
+      <div className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">{children}</div>
     </section>
   );
 }

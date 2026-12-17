@@ -942,3 +942,7 @@ The four most visited signed-in screens were redesigned in parallel on the share
 ## 2026-12-17: Design batch 3 (UX-31)
 
 Practice, the interview questions page, the mock interview setup, AI Studio, the library and projects were redesigned on the shared app components, audit rows 5 to 10. The mock interview room kept its behaviour and changed only in styling, because the voice call logic is the riskiest code on the site. /videos now shows the same videos view as the library, so the two pages cannot drift apart. The Tough interviewer control is a switch whose real checkbox sits invisibly over the track, not a visually hidden one, so it stays clickable and testable.
+
+## 2026-12-17: Design batch 4 (UX-32)
+
+The last audit rows (11 to 17) were redesigned on the shared app components: plan, drill, jobs, certifications, the empty states, /switch, /sprint, Xplorables and the playground. Two choices differ from the audit. The drill keeps both of its options visible as two cards instead of a segmented choice plus one button, because both are real links that learners and tests use; the tracked capitals and amber fills are gone. Xplorables keeps every card on the page instead of filtering by topic, because the topic row already jumps to each section and hiding cards would drop links search engines use. /switch is a public landing page, so its app header is CSS under the app frame, the same way as the shared page header (UX-29).

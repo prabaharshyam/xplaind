@@ -10,7 +10,7 @@ export default function MyInterviewsPage() {
   const roles = Object.fromEntries(getPaths().map((p) => [p.id, p.name]));
   const lessons = Object.fromEntries(getInterviewViews().map((q) => [q.id, { id: q.stop.id, title: q.stop.title }]));
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 md:px-6 md:py-12">
+    <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
       <MyInterviews roles={roles} lessons={lessons} />
     </main>
   );

@@ -1,7 +1,7 @@
 "use client";
 
+import { fieldControl } from "@/components/app";
 import { useEffect, useId, useState } from "react";
-import { Icon } from "@/components/art/icons";
 import { AuthChoice } from "@/components/account/auth-choice";
 import { useAccountState } from "@/components/account-link";
 import { primaryButton, secondaryButton } from "@/components/ui";
@@ -50,7 +50,7 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
   if (account === "off" || account === "unknown") return null;
   if (account === "out")
     return (
-      <section aria-labelledby="commit-h" className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <section aria-labelledby="commit-h" className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
         <h2 id="commit-h" className="font-semibold">
           A Monday email for 13 weeks
         </h2>
@@ -64,9 +64,8 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
   const pathName = (id: string) => paths.find((p) => p.id === id)?.name ?? id;
 
   return (
-    <section aria-labelledby="commit-h" className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <section aria-labelledby="commit-h" className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
       <h2 id="commit-h" className="flex items-center gap-2 font-semibold">
-        <Icon name="fire" size={18} />
         A Monday email for 13 weeks
       </h2>
       {status.active ? (
@@ -87,7 +86,7 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
             <label htmlFor={ids.path} className="text-sm font-medium">
               Your path
             </label>
-            <select id={ids.path} value={pathId} onChange={(e) => setPathId(e.target.value)} className="min-h-11 rounded-2xl border border-zinc-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-950">
+            <select id={ids.path} value={pathId} onChange={(e) => setPathId(e.target.value)} className={fieldControl}>
               {paths.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

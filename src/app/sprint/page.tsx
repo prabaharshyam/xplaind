@@ -59,22 +59,31 @@ export default function SprintPage() {
       </PageHero>
 
       <section aria-labelledby="how-h" className="mx-auto max-w-page px-4 py-10 md:px-6">
-        <h2 id="how-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
+        <h2 id="how-h" className="text-xl font-semibold tracking-tight md:text-2xl">
           How it works
         </h2>
-        <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {/* UX-32 (audit row 16): the five steps as one track of stages, not five separate cards. */}
+        <ol className="mt-6 grid gap-0 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] lg:grid-cols-5 lg:gap-4 dark:bg-zinc-900 dark:ring-white/10">
           {STEPS.map((s, i) => (
-            <li key={s.title} className="rounded-2xl bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
-              <p className="text-sm font-semibold text-brand-700 dark:text-brand-300">{i < 4 ? `Week ${i + 1}` : "Then"}</p>
-              <p className="mt-1 font-semibold">{s.title}</p>
-              <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">{s.text}</p>
+            <li key={s.title} className="relative flex gap-4 pb-6 last:pb-0 lg:flex-col lg:gap-3 lg:pb-0">
+              {i < STEPS.length - 1 && (
+                <span aria-hidden="true" className="absolute top-9 bottom-0 left-4 w-px bg-zinc-200 lg:top-4 lg:right-[-1rem] lg:bottom-auto lg:left-10 lg:h-px lg:w-auto dark:bg-zinc-700" />
+              )}
+              <span aria-hidden="true" className={`relative grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${i === 0 ? "bg-brand-700 text-white dark:bg-brand-300 dark:text-brand-950" : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                {i + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-brand-700 dark:text-brand-300">{i < 4 ? `Week ${i + 1}` : "Then"}</p>
+                <p className="font-semibold">{s.title}</p>
+                <p className="mt-0.5 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{s.text}</p>
+              </div>
             </li>
           ))}
         </ol>
       </section>
 
       <section aria-labelledby="join-h" className="mx-auto max-w-page scroll-mt-20 px-4 pb-16 md:px-6" id="join">
-        <h2 id="join-h" className="text-2xl font-semibold tracking-tight md:text-3xl">
+        <h2 id="join-h" className="text-xl font-semibold tracking-tight md:text-2xl">
           Start your sprint
         </h2>
         <SprintJoin fields={sprintCatalog()} />

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
+import { AppPageHeader, Callout, EmptyState, ProgressRing } from "@/components/app";
+import { Skeleton } from "@/components/skeleton";
+import { muted, primaryButton, secondaryButton, secondaryButtonSm, textLink } from "@/components/ui";
 import type { VoiceReport } from "@/lib/ai/voice-interview";
 import type { SavedSummary } from "@/lib/interview/reports";
 import { VoiceReportView, type Lessons } from "../simulator/voice-interviewer";
@@ -58,50 +60,75 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
       </div>
     );
 
+  // UX-32 (audit row 15): an app header, list rows, and empty states that show what the page will hold.
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">My interviews</h1>
-        <p className={`mt-2 leading-7 ${muted}`}>Every AI interview report, kept in your account until you delete it. Open one to practise a weak answer again.</p>
-      </div>
+      <AppPageHeader
+        title="My interviews"
+        subtitle="Every AI interview report, kept in your account until you delete it. Open one to practise a weak answer again."
+        actions={
+          load.kind === "list" && load.reports.length > 0 ? (
+            <Link href="/interview/simulator" className={secondaryButtonSm}>
+              New mock interview
+            </Link>
+          ) : undefined
+        }
+      />
       <p className="sr-only" aria-live="polite">
         {note}
       </p>
-      {load.kind === "loading" && <p className={muted}>Loading your interviews…</p>}
-      {load.kind === "error" && <p role="alert">We could not load your interviews. Please refresh the page.</p>}
+      {load.kind === "loading" && <Skeleton label="Loading your interviews…" rows={3} />}
+      {load.kind === "error" && <Callout kind="warn"><span role="alert">We could not load your interviews. Please refresh the page.</span></Callout>}
       {load.kind === "signin" && (
-        <p className="leading-7">
-          <Link href="/signin?next=/interview/reports" className={textLink}>
-            Sign in
-          </Link>{" "}
-          to see the reports of your AI interviews.
-        </p>
+        <EmptyState
+          icon="mic"
+          tone="rose"
+          title="Your interview reports live here"
+          text={
+            <>
+              <Link href="/signin?next=/interview/reports" className={textLink}>
+                Sign in
+              </Link>{" "}
+              to see the reports of your AI interviews.
+            </>
+          }
+          preview={<SampleRows />}
+        />
       )}
       {load.kind === "list" && load.reports.length === 0 && (
-        <div className="flex flex-col items-start gap-4">
-          <p className="leading-7">No interviews yet. Finish an AI mock interview and its report is saved here. The first one is always the humblest.</p>
-          <Link href="/interview/simulator" className={primaryButton}>
-            Start a mock interview
-          </Link>
-        </div>
+        <EmptyState
+          icon="mic"
+          tone="rose"
+          title="No interviews yet"
+          text="Finish an AI mock interview and its report is saved here, with your score over time."
+          action={
+            <Link href="/interview/simulator" className={primaryButton}>
+              Start a mock interview
+            </Link>
+          }
+          preview={<SampleRows />}
+        />
       )}
       {load.kind === "list" && load.reports.length > 0 && (
-        <ol className="flex flex-col gap-3">
+        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {load.reports.map((r, i) => {
             const older = load.reports[i + 1];
             const change = older && older.pathId === r.pathId ? r.score - older.score : null;
             return (
-              <li key={r.id} className="flex flex-col gap-3 rounded-2xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-                <div className="min-w-0">
-                  <p className="font-semibold">{roles[r.pathId] ?? "Any AI role"}</p>
-                  <p className={`text-sm ${muted}`}>
-                    {when(r.at)} · {r.questions.length} answered{r.verdict ? ` · ${r.verdict}` : ""}
-                    {r.trial ? " · free interview" : ""}
-                  </p>
+              <li key={r.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <ProgressRing value={r.score} max={100} label="Score" />
+                  <div className="min-w-0">
+                    <p className="text-[0.9375rem] font-medium">{roles[r.pathId] ?? "Any AI role"}</p>
+                    <p className={`text-sm ${muted}`}>
+                      {when(r.at)} · {r.questions.length} answered{r.verdict ? ` · ${r.verdict}` : ""}
+                      {r.trial ? " · free interview" : ""}
+                    </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 sm:justify-end">
                   <p className="text-right tabular-nums">
-                    <span className="text-xl font-semibold">{r.score}</span>
+                    <span className="text-lg font-semibold">{r.score}</span>
                     <span className={muted}> / 100</span>
                     {change !== null && change !== 0 && (
                       <span className={`block text-xs ${change > 0 ? "text-emerald-800 dark:text-emerald-400" : "text-rose-800 dark:text-rose-400"}`}>
@@ -109,7 +136,7 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
                       </span>
                     )}
                   </p>
-                  <button type="button" onClick={() => void openReport(r.id)} className={secondaryButton}>
+                  <button type="button" onClick={() => void openReport(r.id)} className={secondaryButtonSm}>
                     Open<span className="sr-only"> the report from {when(r.at)}</span>
                   </button>
                 </div>
@@ -119,6 +146,26 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
         </ol>
       )}
     </div>
+  );
+}
+
+/** A muted picture of a filled list, for the empty and signed-out states. */
+function SampleRows() {
+  return (
+    <ul className="divide-y divide-zinc-100 rounded-2xl text-left ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:ring-white/10">
+      {[
+        ["Generative AI & LLM Engineer", "Hire · 5 answered", 72],
+        ["Generative AI & LLM Engineer", "Lean no · 3 answered", 50],
+      ].map(([role, meta, score]) => (
+        <li key={meta as string} className="flex items-center gap-3 px-4 py-3">
+          <ProgressRing value={score as number} max={100} label="Sample score" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">{role}</span>
+            <span className="block text-xs text-zinc-600 dark:text-zinc-400">{meta}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
