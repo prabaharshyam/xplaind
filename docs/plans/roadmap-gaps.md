@@ -130,4 +130,5 @@ How they were made, and what to re-check:
 - **No independent passes were run.** The plan called for a separate fact-check pass on the English and a checker pass on Hindi and Tamil. The lessons were written, checked and translated in one session on Sonnet 5.5, with an Opus 5.5 advisor reviewing the approach, because the owner asked for the same way as the pilot and no subagents. The owner should read the Tamil and Hindi first.
 - Two hosts were added to the environment's allowed list so sources could be read: developers.google.com and otexts.com.
 - New lessons have no explainer script or video yet: 231 of 238 lessons have a video.
-- The graph of lessons on no roadmap: 7 of the original 25 were placed in Phase 1; the 7 new lessons are all on a roadmap.
+- Lessons on no roadmap: 7 of the original 25 were placed in Phase 1; the 7 new lessons are all on a roadmap.
+- Months were rechecked after Phase 2 and left as they were: every roadmap stays between about 15 and 25 hours a month (Automation is the highest, at about 24).

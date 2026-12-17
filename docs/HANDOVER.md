@@ -517,7 +517,7 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 10. **Promo codes:** `xp50off`, `xp25pro` and `xp10new` expire on 31 Dec 2026, 23:59:59 India time (set 4 Dec). `xp100` and `producthunt` ended on 30 Nov. New codes go in the SQL editor, never in the repository.
 
 **Found on 18 Dec, not done (ask first):**
-- **152 lessons are stale in all four languages** (`npm run translations:status` lists 608 rows). They are the 152 lessons whose English code blocks gained "# Try it" lines on 17 Dec (PG-8 follow-up); only 29 translated variants were updated, so the others no longer match the English code. Needs a translation sync of those code blocks.
+- **152 lessons are stale in all four languages** (`npm run translations:status` lists 608 rows). Every one traces to a single commit: GL-1, GL-2 on 14 Dec (#240, "global positioning, one global text for everyone, and US dollar prices"), which rewrote the English of those lessons (dollar amounts, examples, numbers) without a matching translation sync. For example the Hindi of ai-pm-interviews still lacks the new dollar figures (0.0058, 75,000, 1,800). Needs a translation sync of those 152 lessons, following docs/plans/translation-sync.md.
 - **The OWASP question** `owasp-llm-top-ten` in the interview bank still says "The 2025 list", while the lessons now use the 2026 edition.
 
 **Work Claude can pick up (ask first):**
