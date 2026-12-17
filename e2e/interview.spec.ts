@@ -111,9 +111,10 @@ test.describe("practice (IQ-4, IQ-5)", () => {
     expect((await wcag(page)).violations).toEqual([]);
     await page.getByRole("button", { name: "Missed" }).click();
     await expect(page.getByText("Card 2 of")).toBeVisible();
-    await expect(
-      page.getByText(/^1 of \d+ practiced: 0 got it, 0 partly, 1 missed/),
-    ).toBeVisible();
+    // UX-28 row 5: the progress is a stat row (practised, got it, to review).
+    const stats = page.getByRole("main").getByRole("definition");
+    await expect(stats.first()).toHaveText(/^1 \/ \d+$/);
+    await expect(stats.filter({ hasText: /^1$/ })).toHaveCount(1); // to review: the missed one
 
     // the rating survives a reload, and the list shows it (IP-7: the list shows 20 at a time, so open its topic)
     await page.goto("/interview?topic=rag");

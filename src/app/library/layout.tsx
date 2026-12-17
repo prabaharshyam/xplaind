@@ -7,7 +7,7 @@ import { LibraryTabs } from "./library-tabs";
 
 /**
  * LY-5 (2026-12-14, owner): one Library with five parts: Videos (the default), Glossary, Papers and free books,
- * All lessons and Lessons by topic. The hero and the row of parts are this layout, so they stay while the part changes.
+ * All lessons and Lessons by topic. The header and the row of parts are this layout, so they stay while the part changes.
  */
 export default function LibraryLayout({ children }: { children: React.ReactNode }) {
   const stops = getStops();
@@ -27,11 +27,11 @@ export default function LibraryLayout({ children }: { children: React.ReactNode 
       />
       <LibraryTabs
         tabs={[
-          { href: "/library", label: "Videos", note: `${videos} videos`, icon: "play" },
-          { href: "/library/glossary", label: "Glossary", note: `${getGlossary().length} AI terms`, icon: "search" },
-          { href: "/library/papers", label: "Papers and free books", note: `${papers.length} papers, ${books.length} books`, icon: "book" },
-          { href: "/library/lessons", label: "All lessons", note: `${stops.length} lessons`, icon: "table" },
-          { href: "/library/topics", label: "Lessons by topic", note: `${topics} topics`, icon: "map" },
+          { href: "/library", label: "Videos", count: videos, note: `${videos} videos` },
+          { href: "/library/glossary", label: "Glossary", count: getGlossary().length, note: `${getGlossary().length} AI terms` },
+          { href: "/library/papers", label: "Papers and free books", count: papers.length + books.length, note: `${papers.length} papers, ${books.length} books` },
+          { href: "/library/lessons", label: "All lessons", count: stops.length, note: `${stops.length} lessons` },
+          { href: "/library/topics", label: "Lessons by topic", count: topics, note: `${topics} topics` },
         ]}
       />
       <div className="mx-auto max-w-page px-4 pt-6 pb-10 md:px-6">{children}</div>

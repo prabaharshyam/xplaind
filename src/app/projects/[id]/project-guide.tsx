@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Field, fieldControl } from "@/components/app";
 import { Icon } from "@/components/art/icons";
-import { muted, primaryButton, textLink } from "@/components/ui";
+import { muted, primaryButtonSm, textLink } from "@/components/ui";
 import { useProgress, useToday } from "@/lib/browser/hooks";
 import { type ProjectProgress, setProject } from "@/lib/browser/progress-store";
 import { todayInIST } from "@/lib/dates";
@@ -48,50 +49,39 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
 
   return (
     <div className="flex flex-col gap-8">
-      <section aria-labelledby="steps-h" className="flex flex-col gap-4">
+      <section aria-labelledby="steps-h" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="steps-h" className="text-2xl font-semibold tracking-tight">
+          <h2 id="steps-h" className="text-lg font-semibold tracking-tight">
             Steps
           </h2>
-          <p className="text-sm" aria-live="polite">
-            <span className="font-semibold">{ticked.size}</span> of {steps.length} done
+          <p className="text-sm text-zinc-600 tabular-nums dark:text-zinc-400" aria-live="polite">
+            <span className="font-semibold text-zinc-900 dark:text-zinc-100">{ticked.size}</span> of {steps.length} done
           </p>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
-          <div className="h-full bg-emerald-600 transition-[width]" style={{ width: `${(ticked.size / steps.length) * 100}%` }} />
-        </div>
-        <ol className="flex flex-col gap-3">
+        {/* UX-28 backlog row 10: the steps as one checklist. Each row is the step, what "done" means and its hint. */}
+        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {steps.map((st, i) => {
             const done = ticked.has(i);
             return (
-              <li
-                key={st.title}
-                className={`rounded-2xl border-2 p-4 md:p-5 ${done ? "border-emerald-500 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/40" : "border-zinc-200 dark:border-zinc-800"}`}
-              >
-                <div className="flex items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className={`grid size-9 shrink-0 place-items-center rounded-full font-semibold ${done ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100"}`}
-                  >
-                    {done ? <Icon name="tick" size={16} strokeWidth={2.5} /> : i + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-semibold">{st.title}</h3>
-                    <p className="mt-1 leading-7">{st.body}</p>
-                    <p className="mt-2 text-sm leading-6">
-                      <span className="font-semibold">Done when:</span> {st.done_when}
-                    </p>
-                    {st.hint && (
-                      <details className="mt-2 text-sm">
-                        <summary className={`cursor-pointer font-medium ${textLink}`}>Show a hint</summary>
-                        <p className="mt-1 leading-6">{st.hint}</p>
-                      </details>
-                    )}
-                    <label className="mt-3 flex min-h-11 w-fit cursor-pointer items-center gap-2 font-medium">
-                      <input type="checkbox" className="size-5 accent-brand-700" checked={done} onChange={() => save({ steps: toggle(record?.steps, i) })} />
-                      I have done this step
-                    </label>
-                  </div>
+              <li key={st.title} id={`step-${i + 1}`} className={`flex scroll-mt-24 gap-2 py-3 pr-4 pl-1.5 transition-colors md:gap-3 md:py-4 md:pr-5 md:pl-2.5 ${done ? "bg-brand-50/50 dark:bg-brand-950/30" : ""}`}>
+                <Check checked={done} label="I have done this step" onChange={() => save({ steps: toggle(record?.steps, i) })} />
+                <div className="min-w-0 flex-1 pt-2.5">
+                  <h3 className={`text-[0.9375rem] leading-6 font-semibold ${done ? "text-zinc-600 dark:text-zinc-400" : ""}`}>{st.title}</h3>
+                  <p className="mt-1 text-[0.9375rem] leading-6 text-zinc-800 dark:text-zinc-200">{st.body}</p>
+                  <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                    <span className="font-medium text-zinc-900 dark:text-zinc-100">Done when:</span> {st.done_when}
+                  </p>
+                  {st.hint && (
+                    <details className="group mt-1 text-sm">
+                      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-medium text-brand-800 hover:text-brand-950 dark:text-brand-300 dark:hover:text-brand-200 [&::-webkit-details-marker]:hidden">
+                        <span aria-hidden="true" className="inline-block transition-transform duration-150 ease-out group-open:rotate-90">
+                          ›
+                        </span>
+                        Show a hint
+                      </summary>
+                      <p className="mb-1 rounded-2xl bg-zinc-50 px-3 py-2 leading-6 text-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-200">{st.hint}</p>
+                    </details>
+                  )}
                 </div>
               </li>
             );
@@ -100,38 +90,61 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
       </section>
 
       <section aria-labelledby="rubric-h" className="flex flex-col gap-3">
-        <h2 id="rubric-h" className="text-2xl font-semibold tracking-tight">
+        <h2 id="rubric-h" className="text-lg font-semibold tracking-tight">
           Check your work
         </h2>
-        <p className={muted}>This is what a reviewer or interviewer looks for. Be honest: tick a line only when your project does what the strong column says.</p>
-        <ul className="flex flex-col gap-3">
-          {rubric.map((r, i) => (
-            <li key={r.criterion} className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-              <h3 className="font-semibold">{r.criterion}</h3>
-              <div className="mt-2 grid gap-2 text-sm leading-6 sm:grid-cols-2">
-                <p className="rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-950/40">
-                  <span className="font-semibold text-emerald-900 dark:text-emerald-200">Strong: </span>
+        <p className="text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">This is what a reviewer or interviewer looks for. Be honest: tick a line only when your project does what the strong column says.</p>
+        {/* UX-28 backlog row 10: one compact table, a criterion per row with its strong and weak versions side by side
+            (stacked on a phone), and the self-check at the end of the row. */}
+        <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+          <div aria-hidden="true" className="hidden grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-4 bg-zinc-50 px-5 py-2.5 text-sm font-medium text-zinc-600 md:grid dark:bg-white/5 dark:text-zinc-400">
+            <span>Criterion</span>
+            <span>Strong</span>
+            <span>Weak</span>
+            <span className="text-center">Meets</span>
+          </div>
+          <ul className="divide-y divide-zinc-100 dark:divide-white/10">
+            {rubric.map((r, i) => (
+              <li key={r.criterion} className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-x-3 gap-y-2 py-3 pr-1.5 pl-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem] md:gap-4 md:py-4 md:pr-2.5 md:pl-5">
+                <h3 className="self-center text-[0.9375rem] leading-6 font-semibold md:[grid-area:1/1] md:self-start md:pt-0.5">{r.criterion}</h3>
+                <div className="[grid-area:1/2/4/3] md:[grid-area:1/4/2/5]">
+                  <Check checked={met.has(i)} label="My project meets this" onChange={() => save({ rubric: toggle(record?.rubric, i) })} />
+                </div>
+                <p className="text-sm leading-6 md:[grid-area:1/2] md:pt-0.5">
+                  <span className="font-medium text-emerald-800 md:sr-only dark:text-emerald-300">Strong: </span>
                   {r.strong}
                 </p>
-                <p className="rounded-2xl bg-zinc-100 p-3 dark:bg-zinc-900">
-                  <span className="font-semibold">Weak: </span>
+                <p className="text-sm leading-6 text-zinc-600 md:[grid-area:1/3] md:pt-0.5 dark:text-zinc-400">
+                  <span className="font-medium text-zinc-900 md:sr-only dark:text-zinc-100">Weak: </span>
                   {r.weak}
                 </p>
-              </div>
-              <label className="mt-2 flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm font-medium">
-                <input type="checkbox" className="size-5 accent-brand-700" checked={met.has(i)} onChange={() => save({ rubric: toggle(record?.rubric, i) })} />
-                My project meets this
-              </label>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm" aria-live="polite">
-          You meet <span className="font-semibold">{met.size}</span> of {rubric.length} criteria.
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400" aria-live="polite">
+          You meet <span className="font-semibold text-zinc-900 tabular-nums dark:text-zinc-100">{met.size}</span> of {rubric.length} criteria.
         </p>
       </section>
 
       <Submit record={record} onSubmit={(url) => save({ status: "done", url })} onReopen={() => save({ status: "building", url: undefined })} />
     </div>
+  );
+}
+
+/** A round tick box with a 44 px target. The label is for screen readers; the row's heading says what is ticked. */
+function Check({ checked, label, onChange }: { checked: boolean; label: string; onChange: () => void }) {
+  return (
+    <label className="relative grid size-11 shrink-0 cursor-pointer place-items-center">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        className="peer size-6 cursor-pointer appearance-none rounded-full bg-white ring-2 ring-zinc-300 transition-[background-color,box-shadow,transform] duration-150 ease-out ring-inset checked:bg-brand-700 checked:ring-brand-700 hover:ring-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-90 dark:bg-zinc-900 dark:ring-zinc-600 dark:checked:bg-brand-400 dark:checked:ring-brand-400"
+      />
+      <Icon name="tick" size={14} strokeWidth={3} className="pointer-events-none absolute text-white opacity-0 transition-opacity duration-150 peer-checked:opacity-100 dark:text-brand-950" />
+      <span className="sr-only">{label}</span>
+    </label>
   );
 }
 
@@ -143,28 +156,37 @@ function sendLink(projectId: string, url: string | null) {
 function Submit({ record, onSubmit, onReopen }: { record: ProjectProgress | undefined; onSubmit: (url: string) => void; onReopen: () => void }) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const done = record?.status === "done" && record.url;
   return (
-    <section aria-labelledby="submit-h" className="flex flex-col gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 md:p-5 dark:border-amber-800 dark:bg-amber-950/30">
-      <h2 id="submit-h" className="text-2xl font-semibold tracking-tight">
-        Submit your project
-      </h2>
-      {record?.status === "done" && record.url ? (
-        <>
-          <p className="leading-7" role="status">
-            <Icon name="trophy" size={18} className="mr-1 inline" /> Project done. Your link:{" "}
+    <section aria-labelledby="submit-h" className="scroll-mt-24 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-6 dark:bg-zinc-900 dark:ring-white/10">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-2xl ${done ? "bg-brass-100 text-brass-800 dark:bg-brass-900/60 dark:text-brass-200" : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+          <Icon name="trophy" size={18} />
+        </span>
+        <div className="min-w-0">
+          <h2 id="submit-h" className="scroll-mt-24 text-lg font-semibold tracking-tight">
+            Submit your project
+          </h2>
+          <p className="text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">Share where it lives. It counts on every roadmap that has this project.</p>
+        </div>
+      </div>
+      {done ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="leading-7 break-words" role="status">
+            Project done. Your link:{" "}
             <a href={record.url} target="_blank" rel="noopener noreferrer" className={textLink}>
               {record.url}
             </a>
           </p>
           <p className={`text-sm ${muted}`}>Put this link on your CV and in your GitHub profile. It counts on every roadmap that has this project.</p>
-          <button type="button" onClick={onReopen} className="w-fit text-sm underline underline-offset-2">
+          <button type="button" onClick={onReopen} className="min-h-11 w-fit text-sm font-medium text-brand-800 underline-offset-4 hover:underline dark:text-brand-300">
             Change the link
           </button>
-        </>
+        </div>
       ) : (
         <form
           noValidate
-          className="flex flex-col gap-2 sm:flex-row sm:items-end"
+          className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start"
           onSubmit={(e) => {
             e.preventDefault();
             if (!isProjectUrl(url)) {
@@ -175,27 +197,24 @@ function Submit({ record, onSubmit, onReopen }: { record: ProjectProgress | unde
             onSubmit(url.trim());
           }}
         >
-          <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
-            Link to your project (a repository, a demo or a write-up)
-            <input
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "submit-error" : undefined}
-              className="min-h-11 rounded-2xl border border-zinc-300 bg-white px-3 font-normal dark:border-zinc-700 dark:bg-zinc-950"
-              placeholder="https://github.com/you/project"
-            />
-          </label>
-          <button type="submit" className={primaryButton}>
+          <div className="min-w-0 flex-1">
+            <Field id="submit" label="Link to your project" hint="A repository, a demo or a write-up." error={error}>
+              <input
+                id="submit"
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "submit-error" : "submit-hint"}
+                className={fieldControl}
+                placeholder="https://github.com/you/project"
+              />
+            </Field>
+          </div>
+          <button type="submit" className={`${primaryButtonSm} shrink-0 sm:mt-6`}>
             Mark project done
           </button>
         </form>
-      )}
-      {error && (
-        <p id="submit-error" role="alert" className="text-sm text-rose-700 dark:text-rose-400">
-          {error}
-        </p>
       )}
     </section>
   );

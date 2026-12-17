@@ -938,3 +938,7 @@ Item 0 of the design backlog. The shared pieces live in `src/components/app/` an
 ## 2026-12-16: Design batch 2 (UX-30)
 
 The four most visited signed-in screens were redesigned in parallel on the shared components: dashboard, roadmap, roles and lesson. Roadmap, roles and lesson are also public pages, so every heading, link and piece of structured data was kept and both frames were checked. The lesson header moved from a dark band with a particle sculpture to a light header with a reading-progress ring, which also fixed the lesson bar covering the video at 1280 px.
+
+## 2026-12-17: Design batch 3 (UX-31)
+
+Practice, the interview questions page, the mock interview setup, AI Studio, the library and projects were redesigned on the shared app components, audit rows 5 to 10. The mock interview room kept its behaviour and changed only in styling, because the voice call logic is the riskiest code on the site. /videos now shows the same videos view as the library, so the two pages cannot drift apart. The Tough interviewer control is a switch whose real checkbox sits invisibly over the track, not a visually hidden one, so it stays clickable and testable.

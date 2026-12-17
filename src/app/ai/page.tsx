@@ -1,14 +1,14 @@
 import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Icon } from "@/components/art/icons";
+import { Callout, IconTile, List, ListRow } from "@/components/app";
+import { levelText } from "@/lib/levels";
 import { LocalTime } from "@/components/local-time";
-import { LessonCard } from "@/components/lesson-card";
 import { PageHero } from "@/components/page-hero";
 import { ProductFrame } from "@/components/product-frame";
 import { MiniStudio } from "@/components/home/showcase";
 import { toolTone } from "@/lib/nav";
-import { TILE, type Tone } from "@/lib/tones";
+import type { Tone } from "@/lib/tones";
 import { getStops } from "@/lib/content";
 import { aiEnabled } from "@/lib/ai/settings";
 import type { IconName } from "@/lib/themes";
@@ -21,11 +21,11 @@ export const metadata: Metadata = pageMeta({
   path: "/ai",
 });
 
-type Tool = { href: string; title: string; text: string; icon: IconName; ai: boolean; give: string; get: string };
+type Tool = { href: string; title: string; text: string; icon: IconName; ai: boolean };
 
 /**
- * AI-1: the tools, shown like apps in a product launcher: an app icon, what it does in one line, what
- * you give it and what you get back, and an Open button. Grouped by the job the learner is doing.
+ * AI-1: the tools, shown like apps in a launcher: an app icon, the name, a status tag and what it does in one line;
+ * the whole card is the link. Grouped by the job the learner is doing.
  */
 const GROUPS: { id: string; title: string; lead: string; tools: Tool[] }[] = [
   {
@@ -33,8 +33,8 @@ const GROUPS: { id: string; title: string; lead: string; tools: Tool[] }[] = [
     title: "Study",
     lead: "Understand topics faster and know what to learn next.",
     tools: [
-      { href: "/ai/book", title: "Study from my notes & books", text: "Tests, flashcards and notes from your own files.", icon: "book", ai: true, give: "A PDF of your book or notes", get: "A test, flashcards or notes" },
-      { href: "/ai/tutor", title: "AI tutor", text: "Any AI topic, explained plainly, in your language.", icon: "chat", ai: true, give: "Your question", get: "A clear answer and lessons to read" },
+      { href: "/ai/book", title: "Study from my notes & books", text: "Tests, flashcards and notes from your own files.", icon: "book", ai: true },
+      { href: "/ai/tutor", title: "AI tutor", text: "Any AI topic, explained plainly, in your language.", icon: "chat", ai: true },
     ],
   },
   {
@@ -42,8 +42,8 @@ const GROUPS: { id: string; title: string; lead: string; tools: Tool[] }[] = [
     title: "Practice",
     lead: "Write real code and answer out loud before the real thing.",
     tools: [
-      { href: "/playground", title: "Code playground", text: "Run Python with NumPy and pandas in your browser.", icon: "code", ai: false, give: "Python code", get: "Output in seconds, nothing to install" },
-      { href: "/interview/simulator", title: "AI mock interviewer", text: "A spoken interview that follows up and scores you.", icon: "mic", ai: true, give: "Your spoken answers", get: "A verdict, skill scores and a 4-week plan" },
+      { href: "/playground", title: "Code playground", text: "Run Python with NumPy and pandas in your browser.", icon: "code", ai: false },
+      { href: "/interview/simulator", title: "AI mock interviewer", text: "A spoken interview that follows up and scores you.", icon: "mic", ai: true },
     ],
   },
   {
@@ -51,20 +51,24 @@ const GROUPS: { id: string; title: string; lead: string; tools: Tool[] }[] = [
     title: "Get hired",
     lead: "Get past the recruiter and into the interview.",
     tools: [
-      { href: "/ai/resume", title: "Resume review", text: "Ranked fixes and the keywords recruiters search for.", icon: "star", ai: true, give: "Your resume and target role", get: "A ranked list of fixes" },
-      { href: "/interview", title: "Interview questions and answers", text: "Every question for your role, with answers.", icon: "target", ai: false, give: "The role you want", get: "Every question with answers" },
+      { href: "/ai/resume", title: "Resume review", text: "Ranked fixes and the keywords recruiters search for.", icon: "star", ai: true },
+      { href: "/interview", title: "Interview questions and answers", text: "Every question for your role, with answers.", icon: "target", ai: false },
     ],
   },
 ];
 
-/** An app icon: a rounded square in the tool's colours with a soft highlight, like a product's icon. */
-function AppIcon({ icon, tone }: { icon: IconName; tone: Tone }) {
-  return (
-    <span aria-hidden="true" className={`lx-pop grid size-12 shrink-0 place-items-center rounded-2xl ${TILE[tone]}`}>
-      <Icon name={icon} size={22} strokeWidth={1.5} />
-    </span>
-  );
-}
+/** UX-28 row 8: each guide gets its own icon, so the list does not repeat one picture six times. */
+const GUIDE_ICON: { match: string; icon: IconName; tone: Tone }[] = [
+  { match: "image", icon: "sparkles", tone: "rose" },
+  { match: "n8n", icon: "flow", tone: "amber" },
+  { match: "vibe-coding", icon: "code", tone: "sky" },
+  { match: "animation", icon: "play", tone: "teal" },
+  { match: "cinematic", icon: "play", tone: "emerald" },
+  { match: "voice", icon: "mic", tone: "rose" },
+];
+const guideIcon = (id: string) => GUIDE_ICON.find((g) => id.includes(g.match)) ?? { icon: "sparkles" as IconName, tone: "teal" as Tone };
+
+const tag = "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium";
 
 export default function AiToolsPage() {
   const on = aiEnabled();
@@ -84,102 +88,90 @@ export default function AiToolsPage() {
         title="Learn faster with AI that knows our lessons"
         lead="AI helpers built on Claude, from Anthropic, for studying, interviews and your resume."
       />
-      <div className="mx-auto max-w-page px-4 py-10 md:px-6">
+      {/* UX-28 row 8 (2026-12-16): an app screen. One state callout, a real heading per section, one compact tool card,
+          the guides as a list and the fair-use notes as one footnote. Headings are simply there (no scroll wipe). */}
+      <div data-no-motion className="mx-auto flex w-full max-w-page flex-col gap-10 px-4 pt-6 pb-24 md:px-6 md:pt-8">
         {!on && (
-          <p className="mb-8 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          <Callout kind="paused">
             The AI-powered tools are paused right now. The tools marked &ldquo;No AI needed&rdquo;, and all roadmaps and lessons, work as usual.
-          </p>
+          </Callout>
         )}
-        <div className="flex flex-col gap-12">
-          {GROUPS.map((g) => (
-            <section key={g.id} aria-labelledby={`tools-${g.id}`}>
-              <h2 id={`tools-${g.id}`} className="text-2xl font-semibold tracking-tight">
-                {g.title}
-              </h2>
-              <p className="mt-1 text-zinc-600 dark:text-zinc-400">{g.lead}</p>
-              {/* SE-15 (2026-11-18, site review): two tools a group, so two columns that fill the width. */}
-              <ul className="lx-deal mt-5 grid gap-4 md:grid-cols-2">
-                {g.tools.map((t) => {
-                  const paused = t.ai && !on;
-                  return (
-                    <li key={t.href}>
-                      <Link
-                        href={t.href}
-                        className="group relative flex h-full flex-col lx-lift rounded-2xl border border-zinc-200 bg-white p-5 hover:border-brand-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-brand-800"
-                      >
-                        <span className="flex items-start gap-4">
-                          <AppIcon icon={t.icon} tone={toolTone(t.href)} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-lg leading-6 font-semibold">{t.title}</span>
-                            <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium">
-                              {t.ai ? (
-                                <span className="text-zinc-600 dark:text-zinc-400">
-                                  Uses AI
-                                </span>
-                              ) : (
-                                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">No AI needed</span>
-                              )}
-                              {paused && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">Paused</span>}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="text-card mt-4 text-zinc-700 dark:text-zinc-300">{t.text}</span>
-                        {/* UX-12: one level of box: what you give and get is plain text inside the card, not a box of its own. */}
-                        <span className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                          <span className="text-zinc-600 dark:text-zinc-400">You give</span>
-                          <span className="font-medium text-zinc-900 dark:text-zinc-100">{t.give}</span>
-                          <span className="text-zinc-600 dark:text-zinc-400">You get</span>
-                          <span className="font-medium text-zinc-900 dark:text-zinc-100">{t.get}</span>
-                        </span>
-                        <span className="mt-auto flex items-center justify-end pt-4">
-                          <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-700 px-4 text-sm font-semibold text-white transition group-hover:bg-brand-800">
-                            Open<span className="sr-only"> {t.title}</span>
-                            <span aria-hidden="true" className="transition group-hover:translate-x-0.5">
-                              →
-                            </span>
-                          </span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
-        {guides.length > 0 && (
-          <section aria-labelledby="guides-h" className="mt-14">
-            <h2 id="guides-h" className="text-2xl font-semibold tracking-tight">
-              Complete guides to the AI tools people use at work
+        {GROUPS.map((g) => (
+          <section key={g.id} aria-labelledby={`tools-${g.id}`} className="min-w-0">
+            <h2 id={`tools-${g.id}`} className="text-lg font-semibold">
+              {g.title}
             </h2>
-            <p className="mt-2 max-w-3xl leading-7 text-zinc-700 dark:text-zinc-300">
-              Step-by-step lessons with the most watched video tutorials and a real project: vibe coding with Claude Code, automation with
-              n8n, voice agents with Vapi, animated and cinematic AI video, and AI images.
-            </p>
-            <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {guides.map((g) => (
-                <li key={g.id}>
-                  <LessonCard l={g} />
-                </li>
-              ))}
+            <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">{g.lead}</p>
+            {/* SE-15: two tools a group, so two columns that fill the width. */}
+            <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
+              {g.tools.map((t) => {
+                const paused = t.ai && !on;
+                return (
+                  <li key={t.href} className="min-w-0">
+                    <Link
+                      href={t.href}
+                      className="group flex h-full min-h-20 items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-zinc-900/[0.06] transition-[transform,box-shadow] duration-150 hover:ring-brand-300 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:ring-white/10 dark:hover:ring-brand-800"
+                    >
+                      <IconTile icon={t.icon} tone={toolTone(t.href)} size="lg" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[0.9375rem] leading-6 font-semibold">{t.title}</span>
+                          {paused ? (
+                            <span className={`${tag} bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200`}>Paused</span>
+                          ) : t.ai ? (
+                            <span className={`${tag} bg-brand-50 text-brand-900 dark:bg-brand-950/60 dark:text-brand-200`}>Uses AI</span>
+                          ) : (
+                            <span className={`${tag} bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300`}>No AI needed</span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block text-sm leading-5 text-zinc-600 dark:text-zinc-400">{t.text}</span>
+                      </span>
+                      <span aria-hidden="true" className="shrink-0 text-lg text-zinc-400 transition-transform group-hover:translate-x-0.5">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </section>
+        ))}
+        {guides.length > 0 && (
+          <section aria-labelledby="guides-h" className="min-w-0">
+            <h2 id="guides-h" className="text-lg font-semibold">
+              Complete guides to the AI tools people use at work
+            </h2>
+            <p className="mt-0.5 max-w-3xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+              Step-by-step lessons with the most watched video tutorials and a real project: vibe coding with Claude Code, automation with n8n, voice
+              agents with Vapi, animated and cinematic AI video, and AI images.
+            </p>
+            <div className="mt-4">
+              <List label="Guides to AI tools">
+                {guides.map((l) => {
+                  const gi = guideIcon(l.id);
+                  return (
+                    <ListRow
+                      key={l.id}
+                      href={`/stop/${l.id}`}
+                      leading={<IconTile icon={gi.icon} tone={gi.tone} />}
+                      title={l.title}
+                      meta={`${levelText(l.level)} · about ${l.hours} h · ${l.outcome}`}
+                    />
+                  );
+                })}
+              </List>
+            </div>
+          </section>
         )}
-        <section aria-labelledby="fair-use" className="mt-12 grid gap-6 md:grid-cols-3">
+        <section aria-labelledby="fair-use">
           <h2 id="fair-use" className="sr-only">
             How the AI tools work
           </h2>
-          {[
-            // UX-22: one line each.
-            ["A daily allowance", <>It resets every day at <LocalTime utc="18:30" />, your time.</>],
-            ["Your words stay yours", "Sent to Anthropic only to answer you; never sold."],
-            ["AI can be wrong", "Check anything important against a trusted source."],
-          ].map(([h, p]) => (
-            <div key={String(h)} className="rounded-2xl bg-zinc-100 p-5 dark:bg-zinc-900">
-              <h3 className="font-semibold">{h}</h3>
-              <p className="mt-1 leading-6 text-zinc-700 dark:text-zinc-300">{p}</p>
-            </div>
-          ))}
+          {/* UX-22, UX-28: the three notes as one footnote line. */}
+          <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+            A daily allowance that resets at <LocalTime utc="18:30" />, your time. Your words go to Anthropic only to answer you, and are never sold. AI can
+            be wrong: check anything important against a trusted source.
+          </p>
         </section>
       </div>
     </main>

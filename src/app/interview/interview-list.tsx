@@ -1,18 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
+import { Field, List, ListRow, fieldControl } from "@/components/app";
 import { muted } from "@/components/ui";
 import { usePractice } from "@/lib/browser/hooks";
 import { INTERVIEW_TOPICS, interviewTopicLabel } from "@/lib/interview-topics";
 import type { InterviewView } from "@/lib/interview/types";
 import { LEVEL_IDS, levelText } from "@/lib/levels";
 import { RATINGS } from "@/lib/practice/queue";
+import { levelTag } from "./labels";
 
-const select =
-  "min-h-12 rounded-2xl border border-zinc-400 bg-white px-3 py-2 dark:border-zinc-600 dark:bg-zinc-950";
-
-/** IQ-3: browse and filter by topic and level. */
+/** IQ-3: browse and filter by topic and level. UX-28 row 6: app fields, and the questions as one list with level tags. */
 export function InterviewList({
   questions,
   paths,
@@ -36,23 +34,23 @@ export function InterviewList({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         {paths && (
-          <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-sm font-medium">Path</span>
-            <select className={select} value={path} onChange={(e) => setPath(e.target.value)}>
-              <option value="all">Every path</option>
-              {paths.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="sm:col-span-2">
+            <Field id="iq-path" label="Path">
+              <select id="iq-path" className={fieldControl} value={path} onChange={(e) => setPath(e.target.value)}>
+                <option value="all">Every path</option>
+                {paths.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
         )}
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">Topic</span>
-          <select className={select} value={topic} onChange={(e) => setTopic(e.target.value)}>
+        <Field id="iq-topic" label="Topic">
+          <select id="iq-topic" className={fieldControl} value={topic} onChange={(e) => setTopic(e.target.value)}>
             <option value="all">All topics</option>
             {INTERVIEW_TOPICS.map((t) => (
               <option key={t.id} value={t.id}>
@@ -60,10 +58,9 @@ export function InterviewList({
               </option>
             ))}
           </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">Level</span>
-          <select className={select} value={level} onChange={(e) => setLevel(e.target.value)}>
+        </Field>
+        <Field id="iq-level" label="Level">
+          <select id="iq-level" className={fieldControl} value={level} onChange={(e) => setLevel(e.target.value)}>
             <option value="all">All levels</option>
             {LEVEL_IDS.map((l) => (
               <option key={l} value={l}>
@@ -71,30 +68,27 @@ export function InterviewList({
               </option>
             ))}
           </select>
-        </label>
+        </Field>
       </div>
-      <p className={`text-sm ${muted}`} aria-live="polite">
+      <p className={`text-sm tabular-nums ${muted}`} aria-live="polite">
         {shown.length} {shown.length === 1 ? "question" : "questions"}
       </p>
-      <ul className="flex flex-col gap-2">
-        {shown.map((q) => {
-          const rating = practice.ratings[q.id];
-          return (
-            <li key={q.id}>
-              <Link
+      {shown.length > 0 && (
+        <List label="Questions">
+          {shown.map((q) => {
+            const rating = practice.ratings[q.id];
+            return (
+              <ListRow
+                key={q.id}
                 href={`/interview/${q.id}`}
-                className="block rounded-2xl border border-zinc-200 p-3 hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-800 dark:hover:border-zinc-600"
-              >
-                <span className="block font-medium">{q.question}</span>
-                <span className={`mt-1 block text-sm ${muted}`}>
-                  {interviewTopicLabel(q.topic)} · {levelText(q.level)}
-                  {rating ? ` · You said: ${RATINGS.find((r) => r.value === rating.rating)!.label.toLowerCase()}` : ""}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                title={q.question}
+                meta={`${interviewTopicLabel(q.topic)}${rating ? ` · You said: ${RATINGS.find((r) => r.value === rating.rating)!.label.toLowerCase()}` : ""}`}
+                trailing={<span className={levelTag(q.level)}>{levelText(q.level)}</span>}
+              />
+            );
+          })}
+        </List>
+      )}
     </div>
   );
 }

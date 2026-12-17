@@ -4,11 +4,14 @@ import Link from "next/link";
 import { ContentGate } from "@/components/account/content-gate";
 import { notFound } from "next/navigation";
 import { PageHero } from "@/components/page-hero";
-import { muted, textLink } from "@/components/ui";
+import { Panel } from "@/components/app";
+import { Icon } from "@/components/art/icons";
+import { textLink } from "@/components/ui";
 import { getProject, getProjects, getStop, stagesWithGuide } from "@/lib/content";
 import { roadmapHref } from "@/lib/paths";
-import { DIFFICULTY_LABEL } from "../shared";
+import { DIFFICULTY_LABEL, DIFFICULTY_TAG } from "../shared";
 import { ProjectGuide } from "./project-guide";
+import { ProjectProgress } from "./project-progress";
 
 export function generateStaticParams() {
   return getProjects().map((p) => ({ id: p.id }));
@@ -29,76 +32,79 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
 
   return (
     <main>
-      <PageHero shape="rocket" theme={theme} seed={p.id} icon="trophy" eyebrow="Guided project" title={p.title} lead={p.summary} crumbs={[{ href: "/projects", label: "Projects" }]}>
-        <p className="flex flex-wrap gap-2 text-sm">
-          {[DIFFICULTY_LABEL[p.difficulty], `about ${p.hours} hours`, `${p.steps.length} steps`].map((c) => (
-            <span key={c} className="rounded-full bg-zinc-200/70 px-3 py-1 dark:bg-zinc-800">
-              {c}
-            </span>
-          ))}
-        </p>
-        {on.length > 0 && (
-          <p className={`mt-3 text-sm ${muted}`}>
-            On{" "}
-            {on.map((o, i) => (
-              <span key={`${o.path.id}-${o.stageId}`}>
-                {i > 0 && ", "}
-                <Link href={`${roadmapHref(o.path.id)}#projects`} className={textLink}>
-                  {o.path.name}: {o.stageTitle}
-                </Link>
-              </span>
-            ))}
-          </p>
-        )}
-      </PageHero>
+      <PageHero shape="rocket" theme={theme} seed={p.id} icon="trophy" eyebrow="Guided project" title={p.title} lead={p.summary} crumbs={[{ href: "/projects", label: "Projects" }]} />
 
-      <div className="mx-auto grid max-w-page gap-8 px-4 py-8 md:px-6 lg:grid-cols-[1fr_300px]">
-        <div className="min-w-0 lg:order-2">
-          <div className="flex flex-col gap-4 lg:sticky lg:top-20">
-            <section aria-labelledby="need-h" className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-              <h2 id="need-h" className="font-semibold">
-                You will need
-              </h2>
-              <ul className="mt-2 list-disc pl-5 text-sm leading-6">
-                {p.you_will_need.map((n) => (
-                  <li key={n}>{n}</li>
-                ))}
-              </ul>
-            </section>
-            <section aria-labelledby="uses-h" className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-              <h2 id="uses-h" className="font-semibold">
-                Lessons it uses
-              </h2>
-              <ul className="mt-2 flex flex-col gap-1 text-sm">
-                {lessons.map((l) => (
-                  <li key={l.id}>
-                    <Link href={`/stop/${l.id}`} className={textLink}>
-                      {l.title}
-                    </Link>
+      <div className="mx-auto max-w-page px-4 pt-6 pb-10 md:px-6">
+        {/* UX-28 backlog row 10: the facts and the roadmap stages sit in the progress header, so both frames show them. */}
+        <ProjectProgress id={p.id} steps={p.steps.length} criteria={p.rubric.length}>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${DIFFICULTY_TAG[p.difficulty]}`}>{DIFFICULTY_LABEL[p.difficulty]}</span>
+            <span>
+              about {p.hours} hours · {p.steps.length} steps
+            </span>
+          </p>
+          {on.length > 0 && (
+            <p className="mt-1">
+              On{" "}
+              {on.map((o, i) => (
+                <span key={`${o.path.id}-${o.stageId}`}>
+                  {i > 0 && ", "}
+                  <Link href={`${roadmapHref(o.path.id)}#projects`} className={textLink}>
+                    {o.path.name}: {o.stageTitle}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
+        </ProjectProgress>
+
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0 lg:order-2">
+            <div className="flex flex-col gap-4 lg:sticky lg:top-20">
+              <Panel title="You will need">
+                <ul className="flex flex-col gap-2 text-sm leading-6">
+                  {p.you_will_need.map((n) => (
+                    <li key={n} className="flex gap-2.5">
+                      <span aria-hidden="true" className="mt-2.5 size-1.5 shrink-0 rounded-full bg-zinc-400" />
+                      <span className="min-w-0">{n}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+              <Panel title="Lessons it uses" padded={false}>
+                <ul className="flex flex-col pb-2">
+                  {lessons.map((l) => (
+                    <li key={l.id}>
+                      <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center justify-between gap-3 px-5 py-2 text-sm text-brand-800 transition-colors hover:bg-zinc-50 hover:text-brand-950 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 md:px-6 dark:text-brand-300 dark:hover:bg-white/5">
+                        <span className="min-w-0 underline-offset-2 hover:underline">{l.title}</span>
+                        <span aria-hidden="true" className="text-zinc-400">
+                          ›
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-8 lg:order-1">
+            <Panel title="What you will show">
+              <ul className="flex flex-col gap-2 leading-7">
+                {p.deliverables.map((d) => (
+                  <li key={d} className="flex gap-2.5">
+                    <Icon name="tick" size={16} strokeWidth={2.5} className="mt-1.5 shrink-0 text-brand-700 dark:text-brand-300" />
+                    <span className="min-w-0">{d}</span>
                   </li>
                 ))}
               </ul>
-            </section>
+            </Panel>
+
+            {/* CG-1: the brief, what you need and what you deliver are open; the steps need a free account. */}
+            <ContentGate reason="project" title="Sign up free to see every step" text={`The ${p.steps.length} steps and the rubric to check yourself against.`}>
+              <ProjectGuide id={p.id} steps={p.steps} rubric={p.rubric} />
+            </ContentGate>
           </div>
-        </div>
-
-        <div className="min-w-0 lg:order-1">
-          <section aria-labelledby="deliver-h" className="mb-8 rounded-2xl bg-zinc-100 p-5 dark:bg-zinc-900">
-            <h2 id="deliver-h" className="text-xl font-semibold">
-              What you will show
-            </h2>
-            <ul className="mt-2 list-disc pl-5 leading-7">
-              {p.deliverables.map((d) => (
-                <li key={d}>{d}</li>
-              ))}
-            </ul>
-          </section>
-
-          {/* CG-1: the brief, what you need and what you deliver are open; the steps need a free account. */}
-          <ContentGate reason="project" title="Sign up free to see every step" text={`The ${p.steps.length} steps and the rubric to check yourself against.`}>
-          <ProjectGuide id={p.id} steps={p.steps} rubric={p.rubric} />
-
-          </ContentGate>
         </div>
       </div>
     </main>
