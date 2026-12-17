@@ -954,3 +954,7 @@ The leftovers from the four design batches: the course filters, glossary, papers
 ## 2026-12-17: Dark mode cards in the brand colour (UX-34)
 
 Cards, inputs, chips and borders use Tailwind's dark greys (`dark:bg-zinc-900` alone appears about 240 times). Instead of editing every file, dark mode redefines `--color-zinc-950/900/800/700` in globals.css as teal-tinted shades (#0a2226, #0d2a2e, #15373b, #22494e), which works because the zinc colours come from the plain `@theme` block (not `@theme inline`), so utilities read the variables. Lighter greys used for text (zinc-600 down to zinc-50) stay neutral, so text contrast is unchanged; an axe scan of 13 pages in dark mode, including every page in the A11Y-3 test, found no violations.
+
+## 2026-12-17: Fragile lesson code (PG-7 follow-up)
+
+Of the five suspected bugs in the handover list, two were real and are fixed in English and all four translations: the recursive coin-change versions in dynamic-programming called `min()` on an empty list when no coin fits (now `default=float("inf")`, so that path counts as impossible), and `detector_scores` in catching-hallucinations divided by zero when nothing was flagged (now `None`, nothing to measure yet). The other three were tested and were already correct: the nearest-rank p95 in choosing-a-model, the legal-action-first order in human-approval, and the newest-first clearing in context-engineering.
