@@ -1,7 +1,30 @@
 "use client";
-// XP-1: an honest estimate of how text splits into tokens, and why Hindi and Tamil need more of them than English.
-import { useState } from "react";
+// XP-1: how text splits into tokens, and why Hindi and Tamil need more of them than English. XP-2 (17 Dec): once
+// the page has loaded it, the count and pieces come from a real tokenizer (o200k_base, used by OpenAI's GPT-4o family);
+// the estimate below shows until then.
+import { useEffect, useState } from "react";
 import { Lab, Readout } from "./kit";
+
+type Encoder = { encode: (text: string) => number[]; decode: (ids: number[]) => string };
+
+/**
+ * Turns token ids into the text pieces a learner sees. A token can hold only part of a character's bytes; such tokens
+ * are joined with the next until the text decodes cleanly, and the piece remembers how many tokens it holds.
+ */
+export function exactPieces(ids: number[], decode: (ids: number[]) => string): { text: string; tokens: number }[] {
+  const out: { text: string; tokens: number }[] = [];
+  let run: number[] = [];
+  for (const id of ids) {
+    run.push(id);
+    const text = decode(run);
+    if (!text.includes("\uFFFD")) {
+      out.push({ text, tokens: run.length });
+      run = [];
+    }
+  }
+  if (run.length) out.push({ text: decode(run), tokens: run.length });
+  return out;
+}
 
 /** About 150 frequent English words that a real tokenizer keeps whole. */
 const COMMON = new Set(
@@ -73,8 +96,20 @@ const chars = (t: string) => Array.from(t).length;
 
 export default function Tokens() {
   const [text, setText] = useState<string>(PRESETS[0].text);
-  const tokens = estimateTokens(text);
-  const count = tokens.length;
+  const [enc, setEnc] = useState<Encoder | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Loaded only on this page, after it has drawn: the encoding tables are large.
+    import("gpt-tokenizer/encoding/o200k_base")
+      .then((m) => live && setEnc({ encode: m.encode, decode: m.decode }))
+      .catch(() => undefined); // offline or blocked: the estimate stays
+    return () => {
+      live = false;
+    };
+  }, []);
+  const countOf = (t: string) => (enc ? enc.encode(t).length : estimateTokens(t).length);
+  const pieces = enc ? exactPieces(enc.encode(text), enc.decode) : estimateTokens(text).map((t) => ({ text: t, tokens: 1 }));
+  const count = countOf(text);
   const n = chars(text);
 
   return (
@@ -118,10 +153,11 @@ export default function Tokens() {
       }
     >
       <p className="text-sm font-medium">The pieces a model reads</p>
-      <ul className="mt-2 flex flex-wrap gap-1" aria-label={`${count} estimated tokens`}>
-        {tokens.map((t, i) => (
+      <ul className="mt-2 flex flex-wrap gap-1" aria-label={`${count} ${enc ? "" : "estimated "}tokens`}>
+        {pieces.map((t, i) => (
           <li key={i} className={`rounded-sm px-1.5 py-0.5 font-mono text-base whitespace-pre ${CHIP[i % 2]}`}>
-            {show(t)}
+            {show(t.text)}
+            {t.tokens > 1 && <sup className="ml-0.5 text-xs">×{t.tokens}</sup>}
           </li>
         ))}
       </ul>
@@ -141,13 +177,16 @@ export default function Tokens() {
             <tr key={p.value} className="border-t border-zinc-200 dark:border-zinc-800">
               <th scope="row" className="py-1.5 font-medium">{p.label}</th>
               <td className="py-1.5 text-right tabular-nums">{chars(p.text)}</td>
-              <td className="py-1.5 text-right font-semibold tabular-nums">{estimateTokens(p.text).length}</td>
+              <td className="py-1.5 text-right font-semibold tabular-nums">{countOf(p.text)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="mt-4 text-xs text-zinc-600 dark:text-zinc-400">
-        An estimate to show the idea. Real tokenizers (each model has its own) split differently, but the pattern holds: Indian scripts usually need more tokens than English for the same sentence.
+        {enc
+          ? "Exact for OpenAI's GPT-4o family (the o200k_base tokenizer). Other models have their own tokenizers and split differently, but the pattern holds: Indian scripts usually need more tokens than English for the same sentence."
+          : "An estimate while the real tokenizer loads. Real tokenizers (each model has its own) split differently, but the pattern holds: Indian scripts usually need more tokens than English for the same sentence."}
+        {enc && " A ×2 marks one character that takes more than one token."}
       </p>
     </Lab>
   );

@@ -46,7 +46,8 @@ const COLUMNS: Col[] = [
 ];
 
 const link = "xp-arrow-link inline-flex min-h-11 items-center rounded text-zinc-600 underline-offset-4 hover:text-zinc-950 hover:underline dark:text-zinc-400 dark:hover:text-white sm:min-h-0 sm:py-1.5";
-const heading = "flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-zinc-900 uppercase dark:text-zinc-100";
+// HD-4 follow-up (17 Dec): sentence-case group names, not small tracked capitals.
+const heading = "flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100";
 
 function Links({ col }: { col: Col }) {
   return (
