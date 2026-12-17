@@ -205,7 +205,7 @@ export default function Home() {
           <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.05rem] leading-[1.04] font-semibold tracking-[-0.035em] text-zinc-950 sm:text-5xl lg:text-6xl xl:text-[4.5rem] dark:text-white">
             {/* SW-3 (2026-12-02, owner): from any job, students second. "Learn AI online" is in the title and
                 metadata for search, not the headline (owner). */}
-            <Words text="Move into AI from any job." />{" "}
+            <Words text="Move into an AI career from any job." />{" "}
             <span data-hero-fade className="block pb-1 text-brand-700 dark:text-brand-300">
               We show you <span className="xp-highlight">the way</span>.
             </span>
