@@ -970,3 +970,7 @@ The OWASP Top 10 for LLM Applications 2026 order (prompt injection, sensitive in
 ## 2026-12-17: Database tidy-ups (DB-TIDY)
 
 The Supabase advisor's performance findings are fixed in one migration. The 39 policies are rewritten by a loop over `pg_policies` rather than by hand, because production had drifted from the migration files before (CO-1); the loop changes only the `auth.uid()` call and keeps each policy's rule, and a database test checks that none is left and that a learner still sees only their own rows. Eight indexes cover the unindexed foreign keys. Two AI accounting functions that an outside edit left in production, and that the code never calls, are dropped by exact signature. The two "unused index" notes were left alone: with little traffic, unused does not yet mean useless.
+
+## 2026-12-17: Clipped pill borders in scrolling rows (UX-35)
+
+Owner's phone screenshot showed the role-chooser pills on the home page with their top border cut off. The row scrolls sideways (`overflow-x-auto`), which also clips vertically, and the pills draw their border with `ring-1`, outside the element. The row had 4 px of room below and none above. Each affected row (home chooser, Xplorables topics, Papers sections, dashboard "done" cards) now has 4 px of top padding with a matching negative margin, so the layout does not move.
