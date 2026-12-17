@@ -1,0 +1,204 @@
+---
+id: agentic-ai-interviews
+level: P1
+theme: career
+title: "Agentic AI interviews"
+outcome: "Prepare for an agentic AI engineer interview: explain agents, tools, memory and context clearly, design for failure and cost, limit what an agent can do, evaluate trajectories, and tell an honest story about an agent that broke."
+answer: "Explain agents as a loop with tools, then show the guards: step and spend limits, least privilege, human approval, traces and trajectory evals. Use a real failure and say what you changed."
+why_it_matters: "Agent interviews test judgement more than vocabulary. Anyone can describe a loop with tools; interviewers want to hear what happens when it goes wrong: it loops overnight, it follows an instruction hidden in an email, it succeeds by luck. Candidates who answer with limits, permissions, traces and tests stand out."
+hours: 3
+gap_tags: []
+primary_resource: tech-interview-handbook-behavioral
+alternates: [mcp-security-best-practices]
+videos: []
+format: deep
+key_terms: [human-in-the-loop, prompt-injection, least-privilege, guardrails]
+check:
+  type: mcq
+  question_ids: [agentic-ai-interviews-1, agentic-ai-interviews-2, agentic-ai-interviews-3]
+flashcards:
+  - q: "What is the difference between an agent and a workflow?"
+    a: "A workflow follows steps fixed in code, so its path is predictable. An agent lets the model decide its next step in a loop: think, call a tool, observe, repeat until it decides it is done."
+  - q: "How does tool calling work?"
+    a: "You describe tools with a name, description and input schema. The model replies with a structured request to call one with arguments, your code runs it and sends the result back, and the loop continues."
+  - q: "What are common agent failure modes?"
+    a: "Looping on the same action, picking the wrong tool or arguments, stopping too early or never stopping, running up cost, and taking risky actions. Guard with step and spend limits, repeat detection and approvals."
+  - q: "An agent ran overnight and ran up a large bill. What do you do?"
+    a: "Read the trace to find the loop, then add hard limits: maximum steps, tokens and money per task, a stop after repeated identical failures, a budget at account level and alerts. Save the run as a regression test."
+  - q: "How do you limit what an agent can do?"
+    a: "Least privilege: scoped credentials per tool, read-only by default, allow-lists for commands, domains and paths, and separate credentials per user instead of one admin key."
+  - q: "When should an agent ask a human first?"
+    a: "Before actions that are irreversible, costly, affect other people or touch sensitive data, such as sending messages, payments, deleting records, deploying code or sharing private information."
+  - q: "How do you evaluate an agent beyond the final answer?"
+    a: "Check the outcome in a realistic environment and the trajectory: the right tools with valid arguments, number of steps and tokens, and safe behaviour. Run each task several times and report cost and latency."
+  - q: "What makes a good agent project story?"
+    a: "What the agent did and for whom, its tools, the failure you hit, how you found it in the logs, the fix, a number showing the result and the lesson, such as that limits and traces come first."
+exercise:
+  title: "Design a refund agent on the spot"
+  setup: "An interviewer says: 'Design an agent that handles refund requests for an online store.' You have five minutes."
+  questions:
+    - q: "How would you start?"
+      a: "With the policy, not the model: which refunds are automatic, which need approval and which are refused. Then pick narrow tools such as get_order, get_delivery_status and propose_refund."
+    - q: "How do you limit the damage the agent could do?"
+      a: "The payment action sits behind an approval step or a hard amount limit enforced by a separate service. The agent can read orders but can only propose a refund."
+    - q: "How do you treat the customer's message?"
+      a: "As untrusted input. Instructions inside it must not change what the agent may do, and there is an easy route to a human for angry or complex cases."
+    - q: "How would you evaluate it?"
+      a: "Replay a set of real past requests with known correct outcomes, check the trajectory and the refund amounts, run each case several times, and track the refund error rate and cost after launch."
+code_task:
+  task: "Finish within_budget(calls, max_steps, max_cost, cost_per_call). calls is a list of (tool, arguments, succeeded). Walk through the calls in order, adding cost_per_call each time. Return the number of calls made before the run must stop: stop right after the call that makes the step count reach max_steps or the spend reach max_cost (spend is checked with >=). If no limit is hit, return len(calls)."
+  starter: |
+    def within_budget(calls, max_steps, max_cost, cost_per_call):
+        spent = 0.0
+        # for each call: add cost_per_call, then check the step limit and the spend limit
+        return 0
+
+
+    calls = [("search", "q", False)] * 100
+    print(within_budget(calls, 25, 2.00, 0.05))
+  check: |
+    assert "within_budget" in globals(), "Keep the function within_budget."
+    calls = [("search", "q", False)] * 100
+    assert within_budget(calls, 25, 2.00, 0.05) == 25, "At 0.05 a call, 25 steps cost 1.25, below 2.00, so the step limit stops it at 25."
+    assert within_budget(calls, 50, 2.00, 0.05) == 40, "At 0.05 a call, the spend reaches 2.00 at call 40, before 50 steps."
+    assert within_budget(calls[:3], 25, 2.00, 0.05) == 3, "Only 3 calls and no limit hit: return 3."
+    assert within_budget([], 25, 2.00, 0.05) == 0, "No calls means 0."
+    assert within_budget(calls, 25, 0.10, 0.05) == 2, "Spend reaches 0.10 at call 2."
+  solution: |
+    def within_budget(calls, max_steps, max_cost, cost_per_call):
+        spent = 0.0
+        for step, _ in enumerate(calls, start=1):
+            spent += cost_per_call
+            if step >= max_steps or round(spent, 2) >= max_cost:
+                return step
+        return len(calls)
+
+
+    calls = [("search", "q", False)] * 100
+    print(within_budget(calls, 25, 2.00, 0.05))
+ask:
+  - "How do I prepare for an agentic AI engineer interview?"
+  - "How do I make an AI agent safe and reliable?"
+  - "How do I evaluate an AI agent?"
+  - "What agent questions come up in interviews?"
+explain_in_interview:
+  answer: "An agent is a model in a loop that decides its next step and calls tools. What I care about in production is the harness around it: step, token and spend limits, least-privilege tools, human approval for risky actions, logged traces and evals that check the trajectory as well as the answer. I treat anything the agent reads as untrusted data, and I save every failure as a regression test."
+  follow_up: "An agent ran up a big bill overnight. What happened and what do you change?"
+  follow_up_answer: "Most likely it got stuck in a loop, such as retrying a failing tool or re-planning. I read the trace to find it, then add limits on steps and money per task, a stop after repeated identical failures, a budget at the account level and an alert, and I keep that run as a test."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-18
+---
+
+## What it is
+
+An agentic AI engineer builds systems where a model decides what to do next and uses tools to do it. Interview loops vary, so ask the recruiter what to expect. The questions in the Xplaind bank for this role fall into six areas:
+
+| Area | Example question | What the interviewer listens for |
+|---|---|---|
+| Concepts | Agent versus workflow; how tool calling works; memory; planning and reflection | Plain definitions and when each helps |
+| Context and harness | What is context engineering; what is an agent harness; what is MCP | The agent is a model plus everything around it |
+| Reliability and cost | Common failure modes; an agent that ran up a bill overnight; debugging one that sometimes fails | Traces, hard limits and a regression test |
+| Safety | Prompt injection; limiting what an agent can do; when to ask a human; computer-use risks | Least privilege, untrusted input, approval for risky actions |
+| Evaluation and design | Beyond the final answer; a test set with no labels; design a refund agent; when multi-agent is worth it | Outcomes and trajectories, narrow tools, honest trade-offs |
+| Accountability and stories | Who is accountable; an agent you built and what broke | Named owners, logs, a real failure and a number |
+
+```flow
+title: When an agent goes wrong
+Run goes wrong -> Read the trace
+Read the trace -> Find the step where it diverged
+Find the step where it diverged -> Fix the cause
+Fix the cause -> Add a limit or a guard
+Add a limit or a guard -> Save the run as a test
+takeaway: Debug from the trace, fix the cause, then add a limit and a test so it cannot come back.
+```
+
+You can practise all six areas with the mock interview for this role.
+
+## How it works
+
+### Concepts in two sentences each
+
+A workflow runs model calls and tools along steps fixed in code, so its path is predictable. An agent lets the model decide its own next step in a loop: think, call a tool, observe the result and repeat until it decides it is done. Use a workflow when you can draw the steps in advance. For tool calling, you describe tools with a name, description and input schema, the model replies with a structured request to call one, your code runs it and sends the result back. Short-term memory is the conversation and working state in the context window, long-term memory persists across sessions in a database or vector store. Planning means breaking a goal into steps before acting, and reflection means reviewing its own output or progress. Context engineering is deciding what goes into the model's limited context at each step: instructions, tool definitions, retrieved documents, memory and previous results.
+
+### The harness: an agent is a model plus everything around it
+
+The harness is the loop and its stop rules, the tools and their descriptions, how context is managed, state kept on disk and the checks that run. A good tool has a clear name and description that say when to use it, a small strict input schema, concise outputs a model can use and helpful error messages. Several agents are worth it when a task splits into parts that need different tools, instructions or context, or can run in parallel, and the risks are more cost, more failure points and harder debugging.
+
+### Reliability and cost
+
+Common failure modes are looping on the same action, picking the wrong tool or arguments, stopping too early or never stopping, running up cost and taking risky actions. The guards are a step and spend limit, detecting repeated calls and approvals. When an agent works most of the time but sometimes goes badly wrong, collect traces of the failing runs, compare them with good runs and find the step where they diverge, usually a bad tool result, a misread or lost context. For a run that goes on for hours, keep state outside the context window: a feature list and a progress file, one item per session, tests, a commit and a note for the next session.
+
+### Safety: untrusted input and least privilege
+
+Prompt injection is text the model reads, from a user, a document, a web page or an email, that tries to override your instructions. There is no complete fix, so limit damage: least-privilege tools, human approval for risky actions, retrieved content treated as data and no secrets in prompts. If an email agent forwarded invoices because an email told it to, contain it first by revoking its send permission and telling security, then fix the design: text in emails is data, never instructions, the agent cannot email new external addresses without approval and forwarding is a narrow allow-listed tool. To limit an agent, use scoped credentials per tool, read-only by default, allow-lists for commands, domains and paths, and credentials per user, not one admin key. Ask a human before actions that are irreversible, costly, affect other people or touch sensitive data. Computer-use agents work with sites that have no API, but they are slower, more expensive and less reliable than API calls, and a malicious page can try to steer them.
+
+### Evaluation: outcomes and trajectories
+
+Check the final outcome in a realistic environment, for example the ticket was updated or the tests pass, and also the trajectory: the right tools with valid arguments, how many steps and tokens, and whether it behaved safely. Run each task several times: a task that passes three times out of five is not reliable. Report cost and latency next to success, because an agent that succeeds at ten times the cost may not be shippable. With no labelled data, start from real or realistic inputs, such as logs and tickets or examples written with domain experts, and keep a regression set of tasks that once failed.
+
+### Accountability and stories
+
+People and the organisation are accountable, not the agent. Design for it with a named owner, documented scope and permissions, human approval for consequential actions, complete logs and a way to stop it. For "tell me about an agent you built", use a real example: what it did and for whom, its tools, the failure you hit, how you found it in the logs, the fix, a number that shows the result and the lesson.
+
+## A worked example
+
+Question: "Your agent ran overnight and ran up a large API bill. What probably happened, and what do you change?" The spoken answer is: it most likely got stuck in a loop, for example retrying a failing tool or re-planning with an ever-growing context; read the trace to find it; then add layered limits. The code is those limits in miniature, run on three simulated runs at an assumed 0.05 dollars a call: one that repeats the same failing call, one that rewords the query each time so the calls look different, and a healthy one.
+
+```python
+MAX_STEPS = 25            # hard cap on steps for one task
+MAX_COST = 2.00           # dollars for one task
+MAX_SAME_FAILURES = 3     # stop when the same call fails this many times
+
+
+def guarded_run(calls, cost_per_call):
+    """calls is a list of (tool, arguments, succeeded). Returns why the run stopped, the step and the spend."""
+    spent = 0.0
+    failures = {}
+    for step, (tool, arguments, ok) in enumerate(calls, start=1):
+        spent += cost_per_call
+        if not ok:
+            key = (tool, arguments)
+            failures[key] = failures.get(key, 0) + 1
+            if failures[key] >= MAX_SAME_FAILURES:
+                return "same call failed 3 times", step, round(spent, 2)
+        if step >= MAX_STEPS:
+            return "step limit", step, round(spent, 2)
+        if spent >= MAX_COST:
+            return "spend limit", step, round(spent, 2)
+    return "finished", len(calls), round(spent, 2)
+
+
+stuck = [("search", "site-x report", False)] * 400                       # the same failing call, over and over
+rewording = [("search", f"site-x report v{i}", False) for i in range(400)]  # a new wording each time
+healthy = [("search", "q1", True), ("read", "page-3", True), ("write", "summary", True)]
+
+print("stuck:    ", guarded_run(stuck, 0.05))
+print("rewording:", guarded_run(rewording, 0.05))
+print("healthy:  ", guarded_run(healthy, 0.05))
+print("unguarded stuck run would have cost", round(400 * 0.05, 2))
+#   stuck:     ('same call failed 3 times', 3, 0.15)
+#   rewording: ('step limit', 25, 1.25)
+#   healthy:   ('finished', 3, 0.15)
+#   unguarded stuck run would have cost 20.0
+```
+
+The stuck run is stopped by the repeat rule after three calls and 0.15 dollars, where unguarded it would have cost 20. The rewording run slips past the repeat rule because each call looks new, so the step limit catches it at step 25 and 1.25 dollars. That is why the limits are layered: no single rule catches every loop. The spend limit of 2 dollars did not trigger here, but it protects a run whose calls cost more. In the interview, add the last pieces: a budget at the account or gateway level that stops many tasks, an alert at half the daily budget, and the stuck run saved as a test.
+
+## Common mistakes
+
+- **One guard only.** A repeat rule misses rewording, and a step cap alone lets a few expensive steps through. Layer them.
+- **Describing the loop and nothing else.** Interviewers want what happens when it goes wrong.
+- **Trusting what the agent reads.** Email, web pages and documents are data, not instructions.
+- **One admin key for every user.** Use scoped, per-user credentials.
+- **Judging an agent by its final answer.** Check the trajectory, and run each task several times.
+- **No trace, no fix.** You cannot debug a failure you cannot replay.
+- **A story with no failure.** Say what broke and what you changed.
+
+## Practice
+
+1. Pick five questions from the bank for this role, one from each of five areas. Answer each out loud in under two minutes.
+2. In the worked example, change the rewording run to 12 different failing queries followed by a success. Which guard does or does not trigger, and why?
+3. Draw the harness for the refund agent in the exercise: tools, limits, approval step and what you log.
+4. Write your own agent failure story in five lines: what it did, what broke, how you found it, the fix and a number.
+5. Run the mock interview for this role and note which answers had no limit, no permission boundary or no test.
