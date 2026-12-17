@@ -235,6 +235,12 @@ def process_file(path):
     out.write("Total with VAT: " + str(round(t, 2)) + "\n")
     out.close()
     return t
+
+# Try it
+with open("orders.csv", "w") as f:
+    f.write("order_id,status,amount,coupon\n1,paid,100,FEST10\n1,paid,100,FEST10\n2,refunded,50,\n3,paid,200,\n")
+print(process_file("orders.csv"))
+print(open("summary.txt").read())
 ```
 
 **First, characterisation tests.** She runs the function on tiny CSV files and writes down exactly what `summary.txt` says. A pytest fixture writes each CSV into a temporary folder and runs the function there:
@@ -291,6 +297,9 @@ def process_file(path) -> float:
             total = total + with_vat(apply_coupon(float(row["amount"]), row["coupon"]))
     write_summary(total)
     return total
+
+# Try it
+print(with_vat(100))
 ```
 
 The tools earned their place twice. When she added type hints, mypy flagged `total = 0` because an `int` later holds a float. Her first fix, `total = 0.0`, turned the missing-amount test red: the summary would say `0.0`, a change someone's script might notice. The annotation keeps the old output and satisfies mypy. And she kept the `for` loop instead of `sum()`, because since Python 3.12 `sum()` adds floats more accurately than a loop does. For orders of $99, $449 and $4,999, the loop gives 6545.459999999999 and `sum()` gives 6545.46. That would not have been a pure refactor.
@@ -309,6 +318,9 @@ def with_vat(amount: Decimal, scheme: str = "") -> Decimal:
     if scheme in VAT_FREE_SCHEMES:
         return amount
     return (amount * (1 + VAT_RATE)).quantize(CENT, rounding=ROUND_HALF_UP)
+
+# Try it
+print(with_vat(Decimal("100.00")), with_vat(Decimal("100.00"), "SKILL-GOV"))
 ```
 
 **Then the new rule.** The CSV gains a `scheme` column, and skipping VAT is one `if` in one function, plus a test that $1,000 under `SKILL-GOV` stays $1,000. Her pull request has three clear parts: refactor commits where no expected value moved, one bug-fix commit, and one feature commit. Her reviewer approves it the same day.
@@ -338,6 +350,9 @@ def p(d):
             if i["a"] > 0:
                 t = t + i["a"] * 1.18
     return t
+
+# Try it
+print(p([{"s": "paid", "a": 100}, {"s": "refunded", "a": 50}]))
 ```
 
 1. Write four characterisation tests first: one paid order of 100 gives `118.0` (compare with `pytest.approx`, as in *Writing tests with pytest*), an empty list gives `0`, an order with amount 0 is skipped, and a refunded order is skipped.

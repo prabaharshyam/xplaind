@@ -958,3 +958,7 @@ Cards, inputs, chips and borders use Tailwind's dark greys (`dark:bg-zinc-900` a
 ## 2026-12-17: Fragile lesson code (PG-7 follow-up)
 
 Of the five suspected bugs in the handover list, two were real and are fixed in English and all four translations: the recursive coin-change versions in dynamic-programming called `min()` on an empty list when no coin fits (now `default=float("inf")`, so that path counts as impossible), and `detector_scores` in catching-hallucinations divided by zero when nothing was flagged (now `None`, nothing to measure yet). The other three were tested and were already correct: the nearest-rank p95 in choosing-a-model, the legal-action-first order in human-approval, and the newest-first clearing in context-engineering.
+
+## 2026-12-17: Lesson code that prints nothing (PG-8 follow-up)
+
+172 runnable lesson blocks only defined functions, so Run showed "No output". 152 now end with a short "# Try it" section that calls what the block defines on small, realistic inputs (fake clients or a tiny CSV where needed); each was run with python3 before it went in, and translations that keep rupee examples got rupee versions. 20 stay silent on purpose because a call would need a real API, database, PyTorch or a function from another block; the page's "call one" hint covers those. Try-it lines are not counted towards the 1,000 to 3,000 word limit, like diagrams (DG-1), because they are not prose; nine lessons would otherwise have gone just over 3,000.

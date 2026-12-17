@@ -169,6 +169,15 @@ def settle(db, r, actual_paise):
         for scope in r.scopes:
             db.execute("UPDATE spend SET paise = paise + ? WHERE scope = ? AND day = ?",
                        (actual_paise - r.paise, scope, r.day))
+
+# Try it
+db = connect(":memory:")
+caps = {"user:u1": 5_000, "all": 100_000}   # in paise
+r = reserve(db, caps, 3_000)
+print(r)
+print(reserve(db, caps, 3_000))   # None: user u1 would pass the 5,000 paise cap
+settle(db, r, 1_200)
+print(db.execute("SELECT scope, paise FROM spend ORDER BY scope").fetchall())
 ```
 
 User, feature caps ரெண்டையும் சேர்த்து `reserve`-ஐ call பண்ணுங்க. அது `None` return பண்ணா, மரியாதையா மறுத்துடுங்க; இல்லைன்னா model-ஐ call பண்ணி, அப்புறம் usage report-ல இருக்குற cost-ஓட `settle` பண்ணுங்க.
@@ -191,6 +200,9 @@ def estimate_paise(input_tokens, max_tokens, in_paise_per_m, out_paise_per_m):
     """Upper bound: every input token, plus the most output max_tokens allows."""
     cost = input_tokens * in_paise_per_m + max_tokens * out_paise_per_m
     return -(-cost // 1_000_000)                     # round up to whole paise
+
+# Try it
+print(estimate_paise(12_000, 1_000, 25_000, 125_000))
 ```
 
 உதாரணமா, ஒரு model-க்கு ஒரு million input tokens-க்கு ₹25, ஒரு million output tokens-க்கு ₹125 ஆகுதுன்னு வச்சுக்குங்க (இது கற்பனை numbers; உங்க provider-ஓட price page-ஐ use பண்ணுங்க, அதை check பண்ண date-ஐ record பண்ணுங்க). 3,000-token prompt, `max_tokens` 1,000-ஓட `estimate_paise(3000, 1000, 2500, 12500)`-ஐ reserve பண்ணும், அது 20 paise. பெரும்பாலான calls சீக்கிரமே முடிஞ்சுடும், மீதியை `settle` திருப்பி கொடுக்கும்.
@@ -269,6 +281,10 @@ def allowed(agent, tool=None):
     if tool and f.get(f"tool_{tool}_off"):
         return False
     return not (tool in WRITE_TOOLS and f.get("write_tools_off"))
+
+# Try it
+# There is no flag store here, so the check fails safe: agents run, write tools are off.
+print(allowed("refund_bot"), allowed("refund_bot", "issue_refund"))
 ```
 
 `config_store`-னா உங்ககிட்ட இருக்குற எந்த shared store-ஆவும் இருக்கலாம்: ஒரு database row, Redis, அல்லது ஒரு feature-flag service. இந்த code ஒரு bounded வழியில safe-ஆ fail ஆகும். ஒரு சின்ன outage எதையும் மாத்தாது. ஒரு நல்ல read இல்லாம ஒரு நிமிஷம் ஆனா, அல்லது start-up-ல முதல் read fail ஆனா, emails, refunds மாதிரி write tools off ஆகும், read-only tools தொடர்ந்து work ஆகும். பழைய flags-ஐ என்னைக்குமே வச்சுக்கிட்டா, outage நேரத்துல flip பண்ண ஒரு switch வந்து சேரவே சேராது.

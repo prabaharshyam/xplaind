@@ -228,6 +228,15 @@ def settle(db, r, actual_micros):
         for scope in r.scopes:
             db.execute("UPDATE spend SET micros = micros + ? WHERE scope = ? AND day = ?",
                        (actual_micros - r.micros, scope, r.day))
+
+# Try it
+db = connect(":memory:")
+caps = {"user:u1": 50_000, "all": 1_000_000}
+r = reserve(db, caps, 30_000)
+print(r)
+print(reserve(db, caps, 30_000))   # None: user u1 would pass the 50,000 cap
+settle(db, r, 12_000)
+print(db.execute("SELECT scope, micros FROM spend ORDER BY scope").fetchall())
 ```
 
 Call `reserve` with the user and feature caps together. If it returns `None`, refuse politely; otherwise call the model, then `settle` with the cost from the usage report.
@@ -250,6 +259,9 @@ def estimate_micros(input_tokens, max_tokens, in_micros_per_m, out_micros_per_m)
     """Upper bound: every input token, plus the most output max_tokens allows."""
     cost = input_tokens * in_micros_per_m + max_tokens * out_micros_per_m
     return -(-cost // 1_000_000)                     # round up to whole micro-dollars
+
+# Try it
+print(estimate_micros(12_000, 1_000, 3_000_000, 15_000_000))
 ```
 
 For example, suppose a model costs $0.30 per million input tokens and $1.50 per million output tokens (made-up numbers; use your provider's price page and record the date you checked it). A 3,000-token prompt with `max_tokens` of 1,000 reserves `estimate_micros(3000, 1000, 300_000, 1_500_000)`, which is 2,400 micro-dollars. Most calls finish early and `settle` returns the rest.
@@ -386,6 +398,10 @@ def allowed(agent, tool=None):
     if tool and f.get(f"tool_{tool}_off"):
         return False
     return not (tool in WRITE_TOOLS and f.get("write_tools_off"))
+
+# Try it
+# There is no flag store here, so the check fails safe: agents run, write tools are off.
+print(allowed("refund_bot"), allowed("refund_bot", "issue_refund"))
 ```
 
 `config_store` is whatever shared store you have: a database row, Redis or a feature-flag service. The code fails safe in a bounded way. A short outage changes nothing. After a minute with no good read, or at start-up if the first read fails, write tools such as emails and refunds switch off while read-only tools keep working. Keeping old flags forever would mean a switch flipped during the outage never arrives.
