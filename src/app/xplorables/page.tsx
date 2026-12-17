@@ -35,7 +35,7 @@ export default function XplorablesPage() {
         </ul>
       </PageHero>
       <div className="mx-auto max-w-page px-4 py-8 md:px-6 md:py-12">
-        <nav aria-label="Topics" className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+        <nav aria-label="Topics" className="-mx-4 -mt-1 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pt-1 pb-1 md:mx-0 md:flex-wrap md:px-0">
           {X_TOPICS.map((t) => (
             <a key={t} href={`#${slug(t)}`} className="flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full bg-white px-4 text-sm font-medium ring-1 ring-zinc-900/[0.08] transition-colors hover:bg-zinc-50 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-white/5">
               {t}

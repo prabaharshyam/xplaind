@@ -20,7 +20,7 @@ export function PapersBody() {
     <>
         {/* UX-33 (batch 5): a callout, compact section links with counts, and each section as one list. */}
         <Callout>Links go only to author or publisher copies. New? Start with Attention Is All You Need.</Callout>
-        <nav aria-label="Library sections" className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+        <nav aria-label="Library sections" className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pt-1 pb-1 md:mx-0 md:flex-wrap md:px-0">
           {sections.map((s) => (
             <a key={s.id} href={`#${s.id}`} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-white px-4 text-sm font-medium ring-1 ring-zinc-900/[0.08] transition-colors hover:bg-zinc-50 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-white/5">
               {s.label}
