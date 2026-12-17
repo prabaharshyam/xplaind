@@ -54,7 +54,8 @@ test.describe("paths", () => {
     await expect(page.getByRole("link", { name: /AI Governance & Compliance Specialist/ }).getByText("Your path", { exact: true })).toBeVisible();
 
     await page.goto("/stop/what-is-ai");
-    await expect(page.getByRole("main").getByRole("link", { name: "AI Governance & Compliance Specialist" })).toBeVisible();
+    // exact: the breadcrumb and "Back to the ... roadmap" links also contain the role's name once the page has loaded.
+    await expect(page.getByRole("main").getByRole("link", { name: "AI Governance & Compliance Specialist", exact: true })).toBeVisible();
   });
 
   test("the level test can be taken for another path", async ({ page }) => {
