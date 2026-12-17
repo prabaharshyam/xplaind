@@ -62,7 +62,7 @@ Changes from the plan above, and why:
 - **security-privacy was not added to Automation** (a P2 lesson on an automation roadmap that tops out at I3).
 - **Months are not recomputed by a formula.** Roadmaps run 15 to 25 hours a month (Forward Deployed Engineer is the exception at 49), so months changed only where the new hours pushed a roadmap past that band: Agentic AI Expert and AI Engineer.
 - Stage titles are not translated (only ids live in the goal files), so the new stage needed no translation work.
-- Of the 18 lessons still on no roadmap, 14 are the coding-interview, system design and code-quality lessons (reached through the interview tracks) and 4 are tool lessons (images, animation, video, vibe coding).
+- Of the 18 lessons still on no roadmap, 4 are tool lessons (images, animation, video, vibe coding) and 14 are coding-interview, system design and code-quality lessons. Most of those are offered on coding roadmaps through the interview tracks; git-undo-and-history is on neither and could sit next to git-branches-merging on AI Engineer.
 
 ## Phase 2: new lessons where no lesson exists
 
