@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 const STEPS = [
   { title: "Pick a project", text: "Three ideas that fit the work you do today." },
-  { title: "Learn only what it needs", text: "About 10 lessons, not 231." },
+  { title: "Learn only what it needs", text: "About 10 lessons, not hundreds." },
   { title: "Check in each week", text: "One line: what did you ship?" },
   { title: "Ship and measure", text: "A link, a short write-up and 2 or 3 numbers." },
   { title: "Defend it", text: "Zarina interviews you about your own project." },

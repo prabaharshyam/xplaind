@@ -1,6 +1,6 @@
 # Roadmap gaps (CQ-6): plan
 
-**Status 18 Dec: Phase 1 built** (see "Phase 1 as built" below). **Phase 2 pilot built:** lesson 1 of 7, ranking-recommendation-systems, in English and all four languages; the other six wait for the owner to review the pilot. Phase 3 waits for the owner.
+**Status 18 Dec: Phases 1 and 2 built** (see "Phase 1 as built" and "Phase 2 as built" below). Phase 3 (tool-lesson research) has not been started and waits for the owner.
 
 Written 2026-12-17 at the owner's request ("Plan the roadmap gaps (CQ-6) next"). Nothing here is built yet.
 
@@ -107,3 +107,27 @@ How the pilot was made, so the rest can follow it:
 - **Translations:** Hindi and Tamil from the English, Hinglish from the Hindi and Tanglish from the Tamil, as the translation plan says. Each passes `content:validate`, the MDX compile test and `translations:status --check` for code and numbers. The `--check` command still reports "code block 1 differs" for the translated `compare` table, as it does for every existing translation that has one; the Python block and numbers match.
 - **Placed on the ML Engineer roadmap** in a new stage "Ranking and recommendations" (the forecasting lesson can join it).
 - **Model:** written on Sonnet 5.5 with an Opus 5.5 advisor reviewing the approach and the checks. No Opus subagents were used. The owner is asked to judge the quality, above all the Tamil and Hindi, before the other six lessons.
+
+## Phase 2 as built (18 Dec): all seven lessons
+
+All seven are on the branch with five files each (English, Hindi, Tamil, Hinglish, Tanglish), three check questions each and, where needed, a new resource:
+
+| Lesson | Level | Roadmap | Basis for the facts |
+|---|---|---|---|
+| ranking-recommendation-systems | P1 | ML Engineer | Google's Recommendation Systems course pages, read in full |
+| time-series-forecasting | P1 | ML Engineer | The forecaster's toolbox chapter of Forecasting: Principles and Practice (fpp3), read in full |
+| ai-security-interviews | P1 | AI Security Engineer | The repo's own fact-checked answers for the role's 25 interview questions |
+| ai-governance-interviews | P1 | AI Governance Specialist | The same, for the governance role |
+| ai-automation-interviews | I2 | AI Automation Specialist | The same, for the automation role |
+| agentic-ai-interviews | P1 | Agentic AI Expert | The same, for the agentic role |
+| mlops-interviews | P1 | MLOps Engineer | The same, for the MLOps role |
+
+How they were made, and what to re-check:
+- Every code block and every number in the lessons was run with python3. Each lesson has a code task whose starter fails its check and whose solution passes it.
+- The check questions never make the correct option the longest (checked by script).
+- `reviewed_by` and `verified_by` say "Pending owner review" on the seven lessons, their 21 questions and the two new resources (google-recsys-course, hyndman-fpp3). Each is a launch gap until the owner reads and signs it.
+- The interview lessons deliberately say "ask the recruiter what the loop includes" and make no claims about how any real company interviews.
+- **No independent passes were run.** The plan called for a separate fact-check pass on the English and a checker pass on Hindi and Tamil. The lessons were written, checked and translated in one session on Sonnet 5.5, with an Opus 5.5 advisor reviewing the approach, because the owner asked for the same way as the pilot and no subagents. The owner should read the Tamil and Hindi first.
+- Two hosts were added to the environment's allowed list so sources could be read: developers.google.com and otexts.com.
+- New lessons have no explainer script or video yet: 231 of 238 lessons have a video.
+- The graph of lessons on no roadmap: 7 of the original 25 were placed in Phase 1; the 7 new lessons are all on a roadmap.
