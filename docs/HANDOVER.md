@@ -538,7 +538,7 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 - **Flaky end-to-end tests:**
   - `home.spec.ts` "phones never download the 3D road (PF-1)" on the dev server;
   - the lesson flashcards test (wait for hydration before the first click).
-- **Database tidy-ups (Supabase advisor): migration written 17 Dec, `20261217000000_db_tidy.sql`.** It rewrites the 39 row-level security policies that called `auth.uid()` per row to `(select auth.uid())` (same rules; a read-only preview against production matched all 39), indexes the 8 unindexed foreign keys and drops the unused `ai_reserve(uuid, text, date, int, numeric)` and `ai_record(uuid, text, date, numeric, int, int, numeric)`. Apply it to production only after its PR merges and the owner says so. The advisor's two unused indexes were left: the site has little traffic yet.
+- **Database tidy-ups (Supabase advisor): migration written 17 Dec, `20261217000000_db_tidy.sql`.** It rewrites the 39 row-level security policies that called `auth.uid()` per row to `(select auth.uid())` (same rules; a read-only preview against production matched all 39), indexes the 8 unindexed foreign keys and drops the unused `ai_reserve(uuid, text, date, int, numeric)` and `ai_record(uuid, text, date, numeric, int, int, numeric)`. Applied to production on 17 Dec (owner: "Yes"); checked after: 0 bare policies, 39 wrapped, 8 indexes, only the two AI functions the code calls remain, and the advisor's RLS and foreign-key warnings are gone. The advisor's two unused indexes were left: the site has little traffic yet.
 - **Smaller items:**
   - cheat sheets redesigned;
   - a "reviewed" mark on translated lessons;
@@ -646,7 +646,7 @@ Dates are 2026. `git log` and the PR list hold the detail; `docs/decisions.md` r
 - **14 Dec (SE-9, VID-1):** every lesson's explainer added to its structured data as a VideoObject (name, summary, poster, upload date, MP4, duration) so Google can list lesson videos in search; the last explainer videos went live (231 of 231, PRs 229, 232, 233, 234).
 - **12 Dec (DOC-4):** strategy docs saved in `docs/strategy/`: the owner's 70:30 audience split (career switchers to freshers), a product summary for marketing and the nine-competitor teardown with 12 ranked upgrades. Docs only.
 - **17 Dec (UX-35):** owner phone screenshot: the role-chooser pills on the home page lost their top border; the same in the Xplorables, Papers and dashboard rows. Fixed with 4 px of top padding.
-- **17 Dec (DB-TIDY):** database tidy-ups migration (RLS `(select auth.uid())`, 8 foreign-key indexes, two unused AI functions dropped), with DB tests; not yet applied to production.
+- **17 Dec (DB-TIDY):** database tidy-ups migration (RLS `(select auth.uid())`, 8 foreign-key indexes, two unused AI functions dropped), with DB tests; applied to production the same day.
 - **17 Dec (CQ-7):** content clean-ups: OWASP LLM 2026 numbering in 7 lessons (all languages) and the glossary; input() code shown as plain code.
 - **17 Dec (PG-8):** lesson code that printed nothing now ends with a "# Try it" call (152 blocks, all languages); silent blocks down from 172 to 20. Try-it lines do not count towards a lesson's word limit.
 - **17 Dec (PG-7):** lesson code fixes: dynamic-programming (no coin fits) and catching-hallucinations (nothing flagged); three other suspected bugs checked and fine.
