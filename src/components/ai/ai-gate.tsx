@@ -45,7 +45,7 @@ export function AiGate({
     );
   if (access === "signin")
     return (
-      <div className="rounded-2xl border border-brand-200 bg-brand-50 p-5 dark:border-brand-900 dark:bg-brand-950">
+      <div className="rounded-2xl bg-brand-50 p-5 dark:bg-brand-950/60">
         <p className="flex items-center gap-2 font-semibold">
           <Icon name="lock" size={18} /> Sign in or sign up to use the AI tools
         </p>
@@ -60,17 +60,19 @@ export function AiGate({
       </div>
     );
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-900">
-      <p className="flex items-center gap-2 font-semibold">
-        AI features are not switched on yet
-      </p>
-      <p className="mt-1 text-zinc-700 dark:text-zinc-300">
-        They are coming soon. Everything else on Xplaind works today: the{" "}
-        <Link href="/paths" className="underline underline-offset-2">
-          roadmaps
-        </Link>
-        , lessons and interview practice.
-      </p>
+    // UX-32: a quiet paused state, the same look as the app's paused callout.
+    <div className="flex items-start gap-3 rounded-2xl bg-zinc-100 px-5 py-4 dark:bg-zinc-800">
+      <Icon name="timer" size={18} className="mt-0.5 shrink-0 text-zinc-600 dark:text-zinc-300" />
+      <div className="min-w-0">
+        <p className="font-semibold">AI features are not switched on yet</p>
+        <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+          They are coming soon. Everything else on Xplaind works today: the{" "}
+          <Link href="/paths" className="underline underline-offset-2">
+            roadmaps
+          </Link>
+          , lessons and interview practice.
+        </p>
+      </div>
     </div>
   );
 }

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function DrillPage() {
   const bank = getInterviewViews().map((q) => ({ id: q.id, question: q.question, paths: q.paths, topic: q.topic }));
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8 md:px-6 md:py-12">
+    <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
       <DrillToday bank={bank} paths={getPaths().map((p) => ({ id: p.id, name: p.name }))} />
     </main>
   );

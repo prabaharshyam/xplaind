@@ -7,6 +7,7 @@ import { currentUser, userClient } from "@/lib/supabase/server";
 import { PLANS, daysLeft, isPlanId, passIsActive } from "@/lib/billing/plans";
 import { Settings, type PlanSummary } from "./settings";
 import { Skeleton } from "@/components/skeleton";
+import { AppPageHeader, Callout } from "@/components/app";
 
 export const metadata: Metadata = { title: "Settings", robots: { index: false } };
 
@@ -32,14 +33,37 @@ async function SignedIn() {
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto max-w-xl px-4 py-8 md:py-12">
-      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+    <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
+      <AppPageHeader title="Settings" subtitle="Your account, plan, weekly hours, emails and data." />
       {accountsEnabled() ? (
         <Suspense fallback={<Skeleton label="Loading your settings…" className="mt-6" />}>
           <SignedIn />
         </Suspense>
       ) : (
-        <p className="mt-4 leading-7">Sign-ups are paused for a short while. Everything on the site works without an account.</p>
+        // UX-32 (audit row 15): the paused state says so once and shows what settings will hold.
+        <div className="mt-6 flex flex-col gap-6">
+          <Callout kind="paused">Sign-ups are paused for a short while. Everything on the site works without an account.</Callout>
+          <div aria-hidden="true" inert className="pointer-events-none flex flex-col gap-4 select-none">
+            {[
+              ["Account", ["Email", "Password", "Sign out"]],
+              ["Plan", ["Free plan", "Upgrade to Pro"]],
+              ["Learning", ["Weekly hours", "Weekly email"]],
+              ["Your data", ["Download my data", "Delete my account"]],
+            ].map(([title, rows]) => (
+              <div key={title as string} className="rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+                <p className="px-5 pt-4 pb-2 text-sm font-semibold text-zinc-600 dark:text-zinc-400">{title}</p>
+                <ul className="divide-y divide-zinc-100 dark:divide-white/10">
+                  {(rows as string[]).map((r) => (
+                    <li key={r} className="flex min-h-12 items-center justify-between px-5 text-sm text-zinc-600 dark:text-zinc-400">
+                      {r}
+                      <span className="text-zinc-400">›</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
     </main>
   );

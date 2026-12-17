@@ -10,6 +10,7 @@ import { setPath } from "@/lib/browser/progress-store";
 import { serverSnapshot, subscribe } from "@/lib/browser/storage";
 import { currentPlan, googleCalendarLink, HOUR_CHOICES, nextMonday, type PlanLesson, planWeek, reminderIcs, weekOf } from "@/lib/plan/weekly";
 import { Skeleton } from "@/components/skeleton";
+import { Callout, Field, fieldControl, IconTile, Panel, ProgressRing } from "@/components/app";
 import { CommitCard } from "./commit-card";
 
 const DEFAULT_HOURS = 6;
@@ -56,37 +57,35 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
     URL.revokeObjectURL(url);
   };
 
+  // UX-32 (audit row 11): the week as one list with a progress ring, settings and the reminder as one panel.
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <section aria-labelledby="week-heading" className="min-w-0">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-sm font-medium text-brand-800 dark:text-brand-300">
-              {fmt(week.start)} – {fmt(week.end)}
-            </p>
-            <h2 id="week-heading" className="mt-1 text-2xl font-semibold">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+      <section aria-labelledby="week-heading" className="flex min-w-0 flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <ProgressRing value={done} max={items.length} label="This week's lessons done" size="lg" />
+          <div className="min-w-0">
+            <h2 id="week-heading" className="text-xl font-semibold">
               Your week
             </h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {fmt(week.start)} – {fmt(week.end)} · {done} of {items.length} lessons done · about {total} h + 30 min practice
+            </p>
           </div>
-          <p className="text-sm text-zinc-700 dark:text-zinc-300">
-            {done} of {items.length} lessons done · about {total} h + 30 min practice
-          </p>
-        </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
-          <div className="h-full rounded-full bg-brand-700 transition-[width] dark:bg-brand-400" style={{ width: `${items.length ? (done / items.length) * 100 : 0}%` }} />
         </div>
 
-        <ol className="mt-6 space-y-3">
+        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {items.map((l, i) => {
             const isDone = progress.stops[l.id]?.status === "done";
             const started = progress.stops[l.id]?.status === "in_progress";
             return (
-              <li key={l.id} className={`flex items-center gap-4 rounded-2xl border p-4 ${isDone ? "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30" : "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"}`}>
-                <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold ${isDone ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>
-                  {isDone ? <Icon name="tick" size={16} label="Done" /> : i + 1}
+              <li key={l.id} className="flex min-h-14 items-center gap-3 px-4 py-3 md:px-5">
+                <span
+                  className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${isDone ? "bg-brass-100 text-brass-800 dark:bg-brass-900/60 dark:text-brass-200" : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}
+                >
+                  {isDone ? <Icon name="tick" size={16} strokeWidth={2.5} label="Done" /> : i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/stop/${l.id}`} className={`font-medium hover:underline ${isDone ? "text-zinc-600 line-through dark:text-zinc-400" : ""}`}>
+                  <Link href={`/stop/${l.id}`} className={`text-[0.9375rem] font-medium hover:underline ${isDone ? "text-zinc-600 line-through dark:text-zinc-400" : ""}`}>
                     {l.title}
                   </Link>
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -97,77 +96,74 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
               </li>
             );
           })}
-          <li className="flex items-center gap-4 rounded-2xl border border-dashed border-brand-300 p-4 dark:border-brand-800">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-              <Icon name="check" size={16} />
-            </span>
+          <li className="flex min-h-14 items-center gap-3 px-4 py-3 md:px-5">
+            <IconTile icon="check" tone="sky" />
             <div className="min-w-0 flex-1">
-              <Link href="/practice" className="font-medium hover:underline">
+              <Link href="/practice" className="text-[0.9375rem] font-medium hover:underline">
                 Practice interview flashcards
               </Link>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">30 minutes, any day this week</p>
             </div>
           </li>
         </ol>
-        {items.length === 0 && <p className="mt-4 rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/30">You have finished every lesson on this roadmap. Pick another role to keep going.</p>}
-        {items.length > 0 && done === items.length && (
-          <p className="mt-4 rounded-2xl bg-emerald-50 p-4 font-medium text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100">Week done. Next week&apos;s plan appears on Monday.</p>
-        )}
+        {items.length === 0 && <Callout>You have finished every lesson on this roadmap. Pick another role to keep going.</Callout>}
+        {items.length > 0 && done === items.length && <Callout>Week done. Next week&apos;s plan appears on Monday.</Callout>}
         {/* PREP-4: the interview date now lives in Interview prep, which plans questions day by day. */}
-        <section aria-labelledby="interview-prep-heading" className="mt-10 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 id="interview-prep-heading" className="text-xl font-semibold">
-            Got an interview coming up?
-          </h2>
-          <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">Give us the date and your role. You get the questions to cover each day until then, mock interviews and a readiness score.</p>
-          <Link href="/interview/prep" className={`${secondaryButton} mt-4`}>
+        <section aria-labelledby="interview-prep-heading" className="mt-4 flex flex-col gap-3 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] sm:flex-row sm:items-center dark:bg-zinc-900 dark:ring-white/10">
+          <IconTile icon="target" tone="rose" />
+          <div className="min-w-0 flex-1">
+            <h2 id="interview-prep-heading" className="text-base font-semibold">
+              Got an interview coming up?
+            </h2>
+            <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">Give us the date and your role: the questions to cover each day, mock interviews and a readiness score.</p>
+          </div>
+          <Link href="/interview/prep" className={`${secondaryButton} shrink-0`}>
             Plan my interview prep
           </Link>
         </section>
       </section>
 
-      <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <h2 className="font-semibold">Your settings</h2>
-          <label className="mt-3 block text-sm font-medium" htmlFor="plan-path">
-            Role
-          </label>
-          <select id="plan-path" value={pathId} onChange={(e) => setPath(e.target.value)} className="mt-1 min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-950">
-            {paths.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <label className="mt-3 block text-sm font-medium" htmlFor="plan-hours">
-            Hours a week
-          </label>
-          <select
-            id="plan-hours"
-            value={hours}
-            onChange={(e) => savePlan({ week: week.start, pathId, hours: Number(e.target.value), lessonIds: [] })}
-            className="mt-1 min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-950"
-          >
-            {HOUR_CHOICES.map((h) => (
-              <option key={h} value={h}>
-                {h} hours
-              </option>
-            ))}
-          </select>
-          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Changing these makes a new plan for this week. Saved on this device.</p>
-        </div>
-
-        <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/30">
-          <h2 className="font-semibold">Calendar reminder</h2>
-          <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">A reminder every Monday at 9 am that opens this plan. No account needed.</p>
-          <div className="mt-3 flex flex-col gap-2">
-            <a href={googleCalendarLink(remindFrom, planUrl)} target="_blank" rel="noopener noreferrer" className={primaryButton}>
-              Add to Google Calendar
-            </a>
-            <button type="button" onClick={downloadIcs} className={secondaryButton}>
-              Add to iPhone or Outlook (.ics)
-            </button>
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
+        <Panel title="Your settings">
+          <div className="flex flex-col gap-4">
+            <Field id="plan-path" label="Role">
+              <select id="plan-path" value={pathId} onChange={(e) => setPath(e.target.value)} className={fieldControl}>
+                {paths.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id="plan-hours" label="Hours a week" hint="Changing these makes a new plan for this week. Saved on this device.">
+              <select
+                id="plan-hours"
+                aria-describedby="plan-hours-hint"
+                value={hours}
+                onChange={(e) => savePlan({ week: week.start, pathId, hours: Number(e.target.value), lessonIds: [] })}
+                className={fieldControl}
+              >
+                {HOUR_CHOICES.map((h) => (
+                  <option key={h} value={h}>
+                    {h} hours
+                  </option>
+                ))}
+              </select>
+            </Field>
           </div>
-        </div>
+          <div className="mt-5 border-t border-zinc-100 pt-5 dark:border-white/10">
+            <h2 className="text-base font-semibold">Calendar reminder</h2>
+            <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Every Monday at 9 am, opening this plan. No account needed.</p>
+            <div className="mt-3 flex flex-col gap-2">
+              <a href={googleCalendarLink(remindFrom, planUrl)} target="_blank" rel="noopener noreferrer" className={primaryButton}>
+                Add to Google Calendar
+              </a>
+              <button type="button" onClick={downloadIcs} className={secondaryButton}>
+                Add to iPhone or Outlook (.ics)
+              </button>
+            </div>
+          </div>
+        </Panel>
 
         <CommitCard paths={paths} defaultPath={pathId} />
       </aside>

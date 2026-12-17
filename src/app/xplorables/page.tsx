@@ -3,7 +3,10 @@ import Link from "next/link";
 import { PageHero } from "@/components/page-hero";
 import { Icon } from "@/components/art/icons";
 import { pageMeta } from "@/lib/seo";
-import { XPLORABLES, X_TOPICS } from "@/lib/xplorables/catalog";
+import { XPLORABLES, X_TOPICS, type XTopic } from "@/lib/xplorables/catalog";
+import { IconTile } from "@/components/app";
+import type { IconName } from "@/lib/themes";
+import type { Tone } from "@/lib/tones";
 
 export const metadata: Metadata = pageMeta({
   title: ["Xplorables: interactive AI explainers you can play with", "Xplorables"],
@@ -34,8 +37,9 @@ export default function XplorablesPage() {
       <div className="mx-auto max-w-page px-4 py-8 md:px-6 md:py-12">
         <nav aria-label="Topics" className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
           {X_TOPICS.map((t) => (
-            <a key={t} href={`#${slug(t)}`} className="flex min-h-11 shrink-0 snap-start items-center rounded-full border border-zinc-200 px-4 text-sm font-medium hover:border-brand-700 dark:border-zinc-800 dark:hover:border-brand-300">
+            <a key={t} href={`#${slug(t)}`} className="flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full bg-white px-4 text-sm font-medium ring-1 ring-zinc-900/[0.08] transition-colors hover:bg-zinc-50 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-white/5">
               {t}
+              <span className="text-zinc-500 tabular-nums dark:text-zinc-400">{XPLORABLES.filter((x) => x.topic === t).length}</span>
             </a>
           ))}
         </nav>
@@ -52,14 +56,18 @@ export default function XplorablesPage() {
                   <li key={x.id}>
                     <Link
                       href={`/xplorables/${x.id}`}
-                      className="group flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-5 transition-colors hover:border-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-brand-300"
+                      className="group flex h-full gap-4 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-white/5"
                     >
-                      <span className="text-xs font-medium text-brand-800 dark:text-brand-300">
-                        {x.name} · {x.minutes} min
+                      {/* UX-32 (audit row 17): one card style with a topic tile, instead of identical text boxes. */}
+                      <IconTile icon={TOPIC[t].icon} tone={TOPIC[t].tone} />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-base leading-6 font-semibold text-balance">{x.title}</span>
+                        <span className="mt-1 flex-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{x.summary}</span>
+                        <span className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+                          {x.name} · {x.minutes} min
+                        </span>
                       </span>
-                      <span className="mt-1.5 text-lg leading-6 font-semibold text-balance">{x.title}</span>
-                      <span className="mt-2 flex-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{x.summary}</span>
-                      <span className="mt-4 text-sm font-medium text-brand-800 group-hover:underline dark:text-brand-300">Open →</span>
+                      <span aria-hidden="true" className="self-center text-zinc-400 transition-transform group-hover:translate-x-0.5">›</span>
                     </Link>
                   </li>
                 ))}
@@ -71,5 +79,15 @@ export default function XplorablesPage() {
     </main>
   );
 }
+
+/** A tile per topic, so the cards are told apart at a glance. */
+const TOPIC: Record<XTopic, { icon: IconName; tone: Tone }> = {
+  "Language models": { icon: "chat", tone: "teal" },
+  Retrieval: { icon: "search", tone: "sky" },
+  Agents: { icon: "robot", tone: "emerald" },
+  "Safety and trust": { icon: "shield", tone: "rose" },
+  "Machine learning": { icon: "neural", tone: "amber" },
+  "Cost and speed": { icon: "timer", tone: "sky" },
+};
 
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z]+/g, "-");

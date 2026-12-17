@@ -6,6 +6,8 @@ import { Icon } from "@/components/art/icons";
 import { AuthChoice } from "@/components/account/auth-choice";
 import { useAccountState } from "@/components/account-link";
 import { primaryButton, secondaryButton } from "@/components/ui";
+import { AppPageHeader, EmptyState } from "@/components/app";
+import { Skeleton } from "@/components/skeleton";
 import type { SprintProject } from "@/lib/sprint/catalog";
 import { sprintEnd, sprintLabel, sprintPhase, type SprintPhase } from "@/lib/sprint/dates";
 import type { SprintNumber } from "@/lib/sprint/proof";
@@ -13,7 +15,7 @@ import type { SprintCheckin, SprintEntry } from "@/lib/sprint/server";
 
 type State = { today: string; sprint: { entry: SprintEntry; checkins: SprintCheckin[] } | null; done: string[] };
 
-const card = "rounded-2xl bg-white p-5 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800";
+const card = "rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10";
 const input = "mt-1 w-full rounded-2xl border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-950";
 
 async function send(url: string, body: unknown): Promise<string | null> {
@@ -46,14 +48,32 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
   if (account === "out")
     return (
       <section aria-labelledby="sm-h">
-        <h1 id="sm-h" className="text-3xl font-semibold tracking-tight">
+        <h1 id="sm-h" className="text-2xl font-semibold tracking-tight md:text-[1.75rem]">
           My Proof Sprint
         </h1>
-        <p className="mt-2 text-zinc-700 dark:text-zinc-300">Sign in to see your sprint.</p>
+        <p className="mt-1 text-zinc-600 dark:text-zinc-400">Sign in to see your sprint.</p>
         <AuthChoice reason="project" className="mt-4" />
       </section>
     );
-  if (account !== "in" || !state) return <p className="text-zinc-700 dark:text-zinc-300">Loading your sprint…</p>;
+  // UX-32 (audit row 15): with accounts paused there is nothing to load, so say so instead of loading forever.
+  if (account === "off")
+    return (
+      <div className="flex flex-col gap-6">
+        <AppPageHeader title="My Proof Sprint" subtitle="Your 30 days: the project, daily check-ins and the proof page you share." />
+        <EmptyState
+          icon="target"
+          tone="amber"
+          title="Sign-ups are paused for a short while"
+          text="Your sprint needs an account, so it opens here once sign-ups are back. Everything else on the site works without one."
+          action={
+            <Link href="/sprint" className={secondaryButton}>
+              See how the sprint works
+            </Link>
+          }
+        />
+      </div>
+    );
+  if (account !== "in" || !state) return <Skeleton label="Loading your sprint…" rows={4} />;
   if (!state.sprint)
     return (
       <section aria-labelledby="sm-h">

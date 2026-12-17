@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { AppPageHeader } from "@/components/app";
 import { Icon } from "@/components/art/icons";
+import { Skeleton } from "@/components/skeleton";
 import { muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { useProgress, useToday } from "@/lib/browser/hooks";
 import { useDrills } from "@/lib/browser/use-drills";
@@ -44,23 +46,32 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
   const days = new Set(drills.map((d) => d.day));
   const role = paths.find((p) => p.id === pathId)?.name;
 
+  // UX-32 (audit row 12): an app header instead of tracked capitals; the streak as week dots with today marked.
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <p className={`font-mono text-xs tracking-widest uppercase ${muted}`}>Daily drill · about 10 minutes</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Today&apos;s interview question</h1>
-        <p className={`mt-2 leading-7 ${muted}`}>One question a day, out loud, scored. Weak answers come back after 1, 3 and 7 days until they are strong.</p>
-      </div>
+      <AppPageHeader
+        title="Today's interview question"
+        subtitle="One question a day, out loud, scored. Weak answers come back after 1, 3 and 7 days until they are strong."
+        meta="About 10 minutes"
+      />
 
-      <section aria-labelledby="streak-h" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-amber-50 p-4 dark:bg-amber-950/40">
-        <h2 id="streak-h" className="flex items-center gap-2 text-lg font-semibold">
-          <Icon name="fire" size={18} /> {streak}-day streak
+      <section aria-labelledby="streak-h" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+        <h2 id="streak-h" className="flex items-center gap-2 text-base font-semibold">
+          <span className="text-amber-600 dark:text-amber-400">
+            <Icon name="fire" size={18} />
+          </span>
+          {streak}-day streak
         </h2>
-        <ol aria-label="The last 7 days" className="flex gap-1.5">
+        <ol aria-label="The last 7 days" className="flex gap-2">
           {week.map((d) => (
-            <li key={d} title={d} className={`grid size-7 place-items-center rounded-full text-xs font-medium ${days.has(d) ? "bg-amber-500 text-white" : "bg-white text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-700"}`}>
+            <li
+              key={d}
+              title={d}
+              className={`grid size-8 place-items-center rounded-full text-xs font-medium ${days.has(d) ? "bg-amber-500 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"} ${d === today ? "ring-2 ring-zinc-900 ring-offset-2 dark:ring-white dark:ring-offset-zinc-900" : ""}`}
+            >
               <span aria-hidden="true">{new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "narrow", timeZone: "UTC" })}</span>
               <span className="sr-only">
+                {d === today ? "Today, " : ""}
                 {d}: {days.has(d) ? "done" : "not done"}
               </span>
             </li>
@@ -69,9 +80,9 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
       </section>
 
       {(!ready || !today) && !q ? (
-        <p className={muted}>Picking today&apos;s question…</p>
+        <Skeleton label="Picking today's question…" rows={3} />
       ) : q ? (
-        <section aria-labelledby="drill-q" className="flex flex-col gap-4 rounded-3xl bg-white p-5 ring-1 ring-zinc-200 md:p-7 dark:bg-zinc-900 dark:ring-zinc-800">
+        <section aria-labelledby="drill-q" className="flex flex-col gap-4 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-7 dark:bg-zinc-900 dark:ring-white/10">
           <p className={`text-sm ${muted}`}>
             {WHY[pick!.why]} · {interviewTopicLabel(q.topic)}
             {role && pick!.why === "new" ? ` · ${role}` : ""}
@@ -92,9 +103,9 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
             // DR-2 (2026-12-02, owner: the two buttons read as the same thing): two clearly different ways, the
             // realistic one first.
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-3 rounded-2xl bg-brand-50 p-4 ring-2 ring-brand-700 dark:bg-brand-950/40 dark:ring-brand-300">
-                <p className="text-xs font-semibold tracking-widest text-brand-800 uppercase dark:text-brand-300">Most like the real thing</p>
-                <h3 className="text-lg font-semibold">A real interview with Zarina</h3>
+              <div className="flex flex-col gap-2 rounded-2xl p-4 ring-2 ring-brand-700 dark:ring-brand-300">
+                <span className="self-start rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-900 dark:bg-brand-950 dark:text-brand-200">Most like the real thing</span>
+                <h3 className="text-base font-semibold">A real interview with Zarina</h3>
                 <p className="text-sm leading-6">
                   Spoken question, follow-ups, a panel-style score and a fix list.
                 </p>
@@ -103,9 +114,9 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
                   Start with Zarina
                 </Link>
               </div>
-              <div className="flex flex-col gap-3 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-900">
-                <p className={`text-xs font-semibold tracking-widest uppercase ${muted}`}>Free, 2 minutes</p>
-                <h3 className="text-lg font-semibold">A quick self-check</h3>
+              <div className="flex flex-col gap-2 rounded-2xl p-4 ring-1 ring-zinc-200 dark:ring-zinc-700">
+                <span className="self-start rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Free, 2 minutes</span>
+                <h3 className="text-base font-semibold">A quick self-check</h3>
                 <p className="text-sm leading-6">
                   Speak or type; see the key points you covered.
                 </p>

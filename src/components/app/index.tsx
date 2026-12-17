@@ -153,7 +153,7 @@ export function EmptyState({ icon, tone = "teal", title, text, action, preview }
       <div className="mx-auto mt-1 max-w-md text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">{text}</div>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
       {preview && (
-        <div aria-hidden="true" className="pointer-events-none mx-auto mt-8 max-w-md opacity-50 select-none">
+        <div aria-hidden="true" inert className="pointer-events-none mx-auto mt-8 max-w-md select-none grayscale">
           {preview}
         </div>
       )}

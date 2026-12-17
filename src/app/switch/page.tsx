@@ -43,13 +43,13 @@ export default function SwitchPage() {
   });
 
   return (
-    <main className="mx-auto max-w-page px-4 pt-8 pb-20 md:px-6 md:pt-16 md:pb-28">
+    <main className="switch-page mx-auto max-w-page px-4 pt-8 pb-20 md:px-6 md:pt-16 md:pb-28">
       <div className="grid gap-8 md:grid-cols-12 md:gap-12">
         <div className="md:col-span-7">
-          <p className="text-sm font-medium text-brand-800 dark:text-brand-300">Your path into AI</p>
-          <h1 className="mt-3 text-4xl leading-[1.05] font-semibold tracking-tight text-balance text-zinc-950 md:text-6xl dark:text-white">Move into AI from the work you do today</h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick your field. See the roles that fit and how long it takes.</p>
-          <ul className="mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-5 dark:text-zinc-200" aria-label="What you get">
+          <p className="switch-eyebrow text-sm font-medium text-brand-800 dark:text-brand-300">Your path into AI</p>
+          <h1 className="switch-title mt-3 text-4xl leading-[1.05] font-semibold tracking-tight text-balance text-zinc-950 md:text-6xl dark:text-white">Move into AI from the work you do today</h1>
+          <p className="switch-lead mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick your field. See the roles that fit and how long it takes.</p>
+          <ul className="switch-chips mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-5 dark:text-zinc-200" aria-label="What you get">
             {["Roles that fit", "Skills you have", "What to learn", "Time alongside your job"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" /> {t}
@@ -57,7 +57,7 @@ export default function SwitchPage() {
             ))}
           </ul>
         </div>
-        <ol className="self-end rounded-3xl bg-zinc-100 p-2 md:col-span-5 dark:bg-zinc-900">
+        <ol className="switch-steps self-end rounded-3xl bg-zinc-100 p-2 md:col-span-5 dark:bg-zinc-900">
           {STEPS.map((s, i) => (
             <li key={s.title} className="flex gap-4 rounded-2xl p-4 [&+li]:mt-1 first:bg-white first:shadow-sm first:ring-1 first:ring-black/5 dark:first:bg-zinc-800 dark:first:ring-white/10">
               <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-800 text-sm font-semibold text-white tabular-nums dark:bg-brand-300 dark:text-brand-950">
@@ -72,7 +72,7 @@ export default function SwitchPage() {
         </ol>
       </div>
 
-      <section aria-labelledby="fields-h" className="mt-16 md:mt-24">
+      <section aria-labelledby="fields-h" className="switch-fields mt-16 md:mt-24">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
           <h2 id="fields-h" className="text-2xl font-semibold tracking-tight text-zinc-950 md:text-3xl dark:text-white">
             Where are you today?
