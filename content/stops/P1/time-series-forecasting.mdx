@@ -1,0 +1,252 @@
+---
+id: time-series-forecasting
+level: P1
+theme: ml
+title: "Time series forecasting"
+outcome: "Forecast a quantity over time and prove the forecast is any good: start from benchmark methods, split by time, score with MAE and MASE, use rolling-origin cross-validation, report prediction intervals, and add lag features when machine learning helps."
+answer: "Plot it, beat four simple benchmarks, split by time not at random, score with MASE on a rolling origin, and give a prediction interval, not just one number."
+why_it_matters: "Demand plans, staffing, budgets and stock all rest on forecasts, and one that looks good on paper can fail in its first real week. Time breaks the usual ML habits: random splits leak the future and percentage errors blow up near zero. Knowing the benchmarks and an honest test separates a forecast from a guess."
+hours: 3
+gap_tags: []
+primary_resource: hyndman-fpp3
+alternates: [rules-of-ml, sklearn-pitfalls]
+videos: []
+format: deep
+key_terms: [baseline, data-leakage, cross-validation, overfitting]
+check:
+  type: mcq
+  question_ids: [time-series-forecasting-1, time-series-forecasting-2, time-series-forecasting-3]
+flashcards:
+  - q: "What are the four simple benchmark forecasts?"
+    a: "Mean (the historical average), naive (the last value), seasonal naive (the last value from the same season) and drift (extend the line from the first to the last point). Any method you build should beat them."
+  - q: "Why must a time series be split by time?"
+    a: "The test set has to come after the training set, as it will in real use. A random split lets the model learn from the future, which makes the test score look better than the real forecasts will be."
+  - q: "How do forecast errors differ from residuals?"
+    a: "Residuals are computed on the training data and come from one-step forecasts. Forecast errors are computed on test data and can come from forecasts several steps ahead."
+  - q: "What is wrong with MAPE?"
+    a: "It is infinite or undefined when an actual value is zero, extreme when one is close to zero, assumes the unit has a meaningful zero, and punishes negative errors more than positive ones."
+  - q: "What does a MASE of 1.3 mean?"
+    a: "The errors are 30% larger than those of the average one-step naive forecast on the training data (or the seasonal naive one, for seasonal data). Below 1 is better than that baseline."
+  - q: "What is rolling-origin cross-validation?"
+    a: "Repeat the forecast from a series of origins that move forward in time. Each training set holds only observations before its test period, and the accuracy is averaged over the test sets."
+  - q: "What does a 95% prediction interval tell you?"
+    a: "A range where the future value is expected to lie with that probability. With normal forecast errors it is the point forecast plus or minus 1.96 times the forecast standard deviation."
+  - q: "How can machine learning use a time series?"
+    a: "Turn it into a table: each row is a day, with features such as the value one and two weeks earlier, a trend or calendar flags. Use only information that was known at forecast time, and keep the time-ordered evaluation."
+exercise:
+  title: "Plan a forecast for a canteen"
+  setup: "A college canteen wants to forecast tomorrow's lunch footfall and next week's total, from two years of daily counts. Counts are low on weekends and holidays, and sometimes zero. You have 30 minutes to outline the work."
+  questions:
+    - q: "Which benchmarks would you start with, and why?"
+      a: "Seasonal naive with a weekly season (the same weekday last week) is the natural one, plus the plain naive and the mean. They are cheap, and a fancier model has to beat them to be worth running."
+    - q: "How would you split the data for testing?"
+      a: "By time: hold out the most recent period, at least as long as the longest horizon, and use rolling-origin evaluation with several origins. Never shuffle days into train and test."
+    - q: "Which error measure would you report, and which would you avoid?"
+      a: "MAE in people, which the canteen understands, and MASE to compare with the seasonal naive forecast. Avoid MAPE because zero-footfall days make it undefined or huge."
+    - q: "What would you give the canteen manager besides a single number?"
+      a: "A prediction interval, for example 80%, so they can plan staff for the likely range, and a note on how the error grows with the horizon."
+code_task:
+  task: "Finish two helpers. seasonal_naive(hist, h, m) returns h forecasts that repeat the last full season of length m from the end of hist, starting at its first day. mase(actual, forecast, train, m) returns the mean absolute error of the forecast divided by the mean absolute difference between train values that are m steps apart (use m=1 for non-seasonal data)."
+  starter: |
+    import numpy as np
+
+    train = [10, 12, 11, 13, 12, 14]
+
+
+    def seasonal_naive(hist, h, m):
+        # The last season is hist[-m:]; repeat it as many times as needed to fill h values
+        return []
+
+
+    def mase(actual, forecast, train, m=1):
+        # Scale: the mean of |train[t] - train[t-m]| over the training data
+        # Then divide the forecast's mean absolute error by that scale
+        return 0.0
+
+
+    print(seasonal_naive([1, 2, 3, 4, 5, 6], 4, 3))
+    print(mase([15, 16], [14, 18], train))
+  check: |
+    assert "seasonal_naive" in globals() and "mase" in globals(), "Keep the functions seasonal_naive and mase."
+    assert list(seasonal_naive([1, 2, 3, 4, 5, 6], 4, 3)) == [4, 5, 6, 4], "The last season is [4, 5, 6]; with h=4 it repeats to [4, 5, 6, 4]."
+    assert list(seasonal_naive([7, 8, 9], 2, 1)) == [9, 9], "With m=1 this is the plain naive forecast: repeat the last value."
+    assert abs(mase([15, 16], [14, 18], train) - 0.9375) < 1e-9, "Errors are 1 and 2, so MAE is 1.5; the mean absolute one-step difference in train is 1.6; 1.5 / 1.6 = 0.9375."
+    assert abs(mase([15, 16], [14, 18], train, m=2) - 1.5) < 1e-9, "With m=2 the training differences are all 1, so the scale is 1 and MASE equals MAE, 1.5."
+    assert abs(mase([5], [5], train)) < 1e-9, "A perfect forecast has MASE 0."
+  solution: |
+    import numpy as np
+
+    train = [10, 12, 11, 13, 12, 14]
+
+
+    def seasonal_naive(hist, h, m):
+        last = list(hist[-m:])
+        return [last[i % m] for i in range(h)]
+
+
+    def mase(actual, forecast, train, m=1):
+        train = np.asarray(train, dtype=float)
+        scale = np.mean(np.abs(train[m:] - train[:-m]))
+        mae = np.mean(np.abs(np.asarray(actual, dtype=float) - np.asarray(forecast, dtype=float)))
+        return float(mae / scale)
+
+
+    print(seasonal_naive([1, 2, 3, 4, 5, 6], 4, 3))
+    print(mase([15, 16], [14, 18], train))
+ask:
+  - "How do I evaluate a time series forecast?"
+  - "Why can't I use random train-test split for forecasting?"
+  - "What is MASE and why use it?"
+  - "How do I use machine learning for forecasting?"
+explain_in_interview:
+  answer: "I would plot the series, then set benchmarks: naive, seasonal naive, mean and drift. I split by time and evaluate on a rolling origin so every forecast uses only earlier data. I report MAE and a scaled error such as MASE, avoid MAPE when values can be zero, and give a prediction interval, not just a point. Only then would I try a model with lag features, and it has to beat the best benchmark on the same evaluation."
+  follow_up: "Why not use k-fold cross-validation?"
+  follow_up_answer: "Shuffled folds put future observations in the training data, so the model learns from information it would not have at forecast time and the score is too good. Rolling-origin evaluation keeps each training set strictly before its test period, as in real use."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-18
+---
+
+## What it is
+
+**Forecasting** means predicting future values of something measured over time: orders per day, electricity load, hospital beds, cash balance. It looks like ordinary prediction, but time order changes the rules. The rows are not independent, the future is never available when you forecast, and you are usually asked for many steps ahead, not one. The standard workflow has six steps: prepare the data, plot it, choose a model, fit it, check it, then forecast.
+
+Before any clever model, there are four **benchmark** methods. They are so simple that any model you build should beat them, and sometimes they are the best method available:
+
+| Benchmark | Forecast rule | Often good for |
+|---|---|---|
+| Mean | Every future value equals the historical average | Series that wander around a fixed level |
+| Naive | Every future value equals the last observation | Many economic and financial series, which behave like a random walk |
+| Seasonal naive | Each future value equals the last value from the same season, for example the same weekday last week | Strongly seasonal series |
+| Drift | The last value plus the average change per step, which is a line from the first to the last point | Series with a steady trend |
+
+```flow
+title: A forecast you can defend
+Plot the series -> Set benchmarks
+Set benchmarks -> Split by time
+Split by time -> Fit a model
+Fit a model -> Test on a rolling origin
+Test on a rolling origin -> Forecast with an interval
+takeaway: A forecast earns trust only by beating simple benchmarks on data it never saw, in time order.
+```
+
+This lesson follows the forecaster's toolbox chapter of the free textbook Forecasting: Principles and Practice, then adds the machine learning side. The example is a small shop's daily orders.
+
+## How it works
+
+### Look first, then pick a pattern
+
+Plot the series before modelling anything. Most series combine a **trend** (a slow rise or fall), **seasonality** (a pattern that repeats at a fixed period, such as a weekly cycle) and **noise** you cannot predict. The plot tells you which benchmark makes sense: seasonal naive for a weekly pattern, drift for a steady climb. Check for missing values and gaps too, since many methods need a complete series in time order.
+
+### Split by time, never at random
+
+The test set must come after the training set, as the real future will. The test set is typically about 20% of the data, and it should be at least as long as the longest horizon you need. A model that fits the training data well does not necessarily forecast well: with enough parameters you can always fit the training data perfectly, so over-fitting is as bad here as it is anywhere else.
+
+Two words are easy to mix up. **Residuals** are computed on the training data, from one-step forecasts. **Forecast errors** are computed on the test data, and can come from forecasts several steps ahead. Also, a method's "fitted values" are often not true forecasts, because any parameter it estimated used all the data, including observations after the time being forecast. So the size of the residuals is not a reliable guide to how large future errors will be.
+
+### Measuring accuracy
+
+A forecast error is the observed value minus the forecast. There are three families of measures:
+
+```compare
+title: Three families of forecast error measures
+columns: | MAE and RMSE | MAPE | MASE
+Unit | same as the data | percent, unit-free | no unit
+Reads as | the average size of the error; RMSE punishes big misses more | the average percentage miss | error relative to a naive forecast
+Breaks down when | comparing series in different units | an actual value is zero or near zero | the scaling series is constant
+Tip | MAE is easy to explain; minimising RMSE targets the mean | needs a meaningful zero, so no temperatures | below 1 beats the naive baseline
+takeaway: MAE is easiest to explain, MAPE fails near zero, and MASE compares fairly across series.
+```
+
+Minimising MAE leads to forecasts of the median, while minimising RMSE leads to forecasts of the mean. **MAPE** has well-known problems: it is infinite or undefined if any actual value is zero, takes extreme values when one is close to zero, assumes the unit has a meaningful zero (a percentage error makes no sense for temperature in Celsius), and penalises negative errors more heavily than positive ones. A "symmetric" version, sMAPE, was proposed to fix that, but it is still unstable near zero and can even be negative, so Hyndman and Koehler, who introduced MASE, recommend against it.
+
+A **scaled error** fixes the unit problem another way. Divide each error by the average one-step error of a naive forecast on the training data, using the seasonal naive forecast for seasonal series. The **mean absolute scaled error (MASE)** is the mean of those. A value below 1 means the forecasts are better than the average naive forecast on the training data, and above 1 means worse.
+
+### Rolling-origin cross-validation
+
+One train and test split gives one noisy score. **Time series cross-validation** repeats the exercise from many forecast origins that roll forward in time: each training set contains only observations before its test period, so no future data is ever used, and the accuracy is averaged over the test sets. You can score multi-step errors too, for example seven days ahead, if that is the horizon the business needs. As you would expect, error grows as the horizon gets longer. The textbook's guidance is that a good way to choose between models is to take the one with the smallest RMSE under time series cross-validation. Scores from the residuals are smaller than cross-validated scores, because the fitted values come from a model that saw all the data.
+
+### Say how uncertain you are
+
+A **prediction interval** gives a range in which the future value should lie with a stated probability. If the forecast errors are roughly normal, a 95% interval is the point forecast plus or minus 1.96 times the standard deviation of the forecast error at that horizon. Intervals widen as the horizon grows. If you transform the data, for example with a logarithm, the interval is computed on the transformed scale and its end points are transformed back; transformations sometimes change the point forecast little but the intervals a lot.
+
+### Where machine learning fits
+
+A model such as linear regression or gradient boosting can forecast too, if you turn the series into a table. Each row is a day; the features are values you would know at forecast time: the value one week and two weeks earlier, a trend counter, calendar flags such as holidays. Two rules keep it honest. Use only information that exists at the forecast origin, because a feature built from the whole series, such as an average over all days, leaks the future. And if the horizon is seven days, use lags of seven days or more, so the features exist without feeding your own forecasts back in. The evaluation is still the rolling origin, and the benchmark is still the bar to beat.
+
+## A worked example
+
+A small shop has 20 weeks of daily orders: a slow upward trend, a weekly pattern with a weekend peak, and some noise. The code compares three of the benchmarks with a small lag model on a rolling origin: starting at day 84 it forecasts seven days ahead from every week boundary, using only earlier data, and pools the errors. It scores MAE and MASE, scaled by the seasonal naive error on the first 84 days. A small lag model uses the order counts of 7 and 14 days earlier, plus a trend, fitted by least squares.
+
+```python
+import numpy as np
+
+# 20 weeks of daily orders for a small shop: a slow upward trend, a weekly pattern and some noise.
+rng = np.random.default_rng(7)
+days = np.arange(140)
+weekday = np.array([0, 4, 6, 8, 12, 25, 18])               # Mon..Sun lift over the base level
+y = 100 + 0.3 * days + weekday[days % 7] + rng.normal(0, 3, 140)
+
+
+def naive(hist, h):                  # repeat the last value
+    return np.full(h, hist[-1])
+
+
+def seasonal_naive(hist, h, m=7):    # repeat the last value from the same weekday
+    return np.array([hist[len(hist) - m + (i % m)] for i in range(h)])
+
+
+def drift(hist, h):                  # extend the line between the first and last point
+    slope = (hist[-1] - hist[0]) / (len(hist) - 1)
+    return hist[-1] + slope * np.arange(1, h + 1)
+
+
+def lag_model(hist, h, m=7):         # regression on the value 7 and 14 days earlier, plus a trend
+    t = np.arange(len(hist))
+    X = np.column_stack([np.ones(len(hist) - 2 * m), hist[m:-m], hist[:-2 * m], t[2 * m:]])
+    beta, *_ = np.linalg.lstsq(X, hist[2 * m:], rcond=None)
+    out = []
+    for i in range(h):               # h <= 7, so both lags are already known: no feeding forecasts back in
+        k = len(hist) + i
+        out.append(beta @ [1, hist[k - m], hist[k - 2 * m], k])
+    return np.array(out)
+
+
+def rolling_origin(y, method, first=84, h=7):
+    """Forecast h days ahead from every week boundary after `first`; train only on what came before."""
+    errors = []
+    for origin in range(first, len(y) - h + 1, 7):
+        errors.append(y[origin:origin + h] - method(y[:origin], h))
+    return np.concatenate(errors)
+
+
+train = y[:84]
+scale = np.mean(np.abs(train[7:] - train[:-7]))      # MAE of in-sample seasonal naive forecasts on the first 84 days
+for name, f in [("naive", naive), ("seasonal naive", seasonal_naive), ("drift", drift), ("lag model", lag_model)]:
+    e = rolling_origin(y, f)
+    print(f"{name:15} MAE {np.mean(np.abs(e)):5.2f}   MASE {np.mean(np.abs(e)) / scale:4.2f}")
+#   naive           MAE 10.43   MASE 3.08
+#   seasonal naive  MAE  3.40   MASE 1.01
+#   drift           MAE 11.04   MASE 3.26
+#   lag model       MAE  2.47   MASE 0.73
+```
+
+Read the table in order. Naive and drift ignore the weekly pattern, so their errors are about 10 orders, around three times the seasonal naive error (MASE above 3). Seasonal naive is much better, with MASE just above 1 because the scale is built from the same kind of forecast. The lag model, which uses the weekly pattern and the trend together, beats every benchmark with an MAE of 2.47 and a MASE of 0.73. That is the shape of a good forecasting result: the benchmark ladder first, then a model that clears the best rung. The data is simulated and fixed by a seed, so your decimals may differ slightly with another NumPy version, but the order should not.
+
+## Common mistakes
+
+- **Random train and test splits or shuffled k-fold.** They put the future in the training data. Split by time and use a rolling origin.
+- **Skipping the benchmarks.** A model that cannot beat seasonal naive is not worth running.
+- **Using MAPE when values can be zero** or near zero. Use MAE or MASE.
+- **Judging by residuals.** They come from a model fitted on all the data, so they flatter it. Score genuine forecasts on later data.
+- **Features from the whole series**, such as a global average or a scaler fitted on all days. They leak the future.
+- **One number with no interval.** Planning needs the range, and the range grows with the horizon.
+- **Evaluating one step ahead when the business needs seven.** Score the horizon you will really use.
+
+## Practice
+
+1. Pick a series you know, such as daily steps, your phone data use or a shop's orders. Which of the four benchmarks would you expect to win, and why?
+2. Run the shop code and change the horizon h to 14. What breaks in the lag model, and what would you change?
+3. Explain in two sentences why a MASE of 1.3 is bad news, and what it is being compared with.
+4. In an interview you are asked to forecast demand for a food-delivery app. Use the canteen exercise above as your outline and say it out loud in under three minutes.
+5. Read the cross-validation and accuracy sections of the textbook chapter, then write down one thing from the lesson that the book says differently.
