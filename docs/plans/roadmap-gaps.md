@@ -1,6 +1,6 @@
 # Roadmap gaps (CQ-6): plan
 
-**Status 17 Dec: Phase 1 built** (see "Phase 1 as built" below). Phase 2 and 3 wait for the owner.
+**Status 18 Dec: Phase 1 built** (see "Phase 1 as built" below). **Phase 2 pilot built:** lesson 1 of 7, ranking-recommendation-systems, in English and all four languages; the other six wait for the owner to review the pilot. Phase 3 waits for the owner.
 
 Written 2026-12-17 at the owner's request ("Plan the roadmap gaps (CQ-6) next"). Nothing here is built yet.
 
@@ -94,3 +94,16 @@ HANDOVER mentions "tool-lessons research", but no research file was ever written
 2. Approve the seven Phase 2 lessons, or change the list.
 3. Translations in the same batch (recommended) or English first.
 4. Phase 3 tool research: yes or later.
+
+## Phase 2 pilot as built (17 to 18 Dec): ranking-recommendation-systems
+
+What a new lesson touches (use this list for the other six): `content/stops/<level>/<id>.mdx`; three check questions in `content/questions/checks/<id>-1..3.yaml`; a resource YAML when no existing resource fits; the roadmap's goal YAML; `npm run code:lessons` (regenerates `src/lib/playground/lesson-code.json`); four translations in `content/translations/{hi,ta,hinglish,tanglish}/<id>.mdx`. An explainer script and a video are not required, so they wait for the owner's video round.
+
+How the pilot was made, so the rest can follow it:
+- **Facts come from pages that were actually read.** The Google recommendation-systems course pages were fetched (the host `developers.google.com` was added to the environment's allowed hosts, owner approved) and the lesson says only what they say, plus what the lesson's own code shows.
+- **Every number comes from a real run.** The bookshop example was run with python3; the lesson says it is a toy.
+- **Check questions:** three scenario stems, the correct option is never the longest (checked by script), correct answers c, a, d.
+- **No false human sign-off.** `reviewed_by` and `verified_by` say "Pending owner review" on the lesson, its three questions and the new resource. Each is a launch gap that the owner clears by reading them.
+- **Translations:** Hindi and Tamil from the English, Hinglish from the Hindi and Tanglish from the Tamil, as the translation plan says. Each passes `content:validate`, the MDX compile test and `translations:status --check` for code and numbers. The `--check` command still reports "code block 1 differs" for the translated `compare` table, as it does for every existing translation that has one; the Python block and numbers match.
+- **Placed on the ML Engineer roadmap** in a new stage "Ranking and recommendations" (the forecasting lesson can join it).
+- **Model:** written on Sonnet 5.5 with an Opus 5.5 advisor reviewing the approach and the checks. No Opus subagents were used. The owner is asked to judge the quality, above all the Tamil and Hindi, before the other six lessons.
