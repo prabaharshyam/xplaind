@@ -90,7 +90,7 @@ export function LibraryVideos({ data }: { data: Data }) {
                 on ? "bg-white text-zinc-950 shadow-sm ring-1 ring-black/5 dark:bg-zinc-800 dark:text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
               }`}
             >
-              {t.label} <span className="text-zinc-500 tabular-nums dark:text-zinc-400">{t.count}</span>
+              {t.label} <span className="text-zinc-600 tabular-nums dark:text-zinc-400">{t.count}</span>
             </button>
           );
         })}

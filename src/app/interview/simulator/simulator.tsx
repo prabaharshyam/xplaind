@@ -440,6 +440,7 @@ export function Simulator({
                         Two follow-ups on every question, pressed harder. For the last days before your interview.
                       </span>
                     </span>
+                    <span className="relative flex shrink-0">
                     <input
                       type="checkbox"
                       role="switch"
@@ -447,13 +448,14 @@ export function Simulator({
                       onChange={(e) => setTough(e.target.checked)}
                       aria-labelledby="tough-label"
                       aria-describedby="tough-hint"
-                      className="peer sr-only"
+                      className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0"
                     />
                     <span
                       aria-hidden="true"
                       className="relative h-7 w-12 shrink-0 rounded-full bg-zinc-300 transition-colors peer-checked:bg-brand-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-700 dark:bg-zinc-700 dark:peer-checked:bg-brand-300 [input:checked+&>span]:translate-x-5"
                     >
                       <span className="absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]" />
+                    </span>
                     </span>
                   </label>
                 </FormSection>
