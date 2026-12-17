@@ -33,6 +33,19 @@ export default function ResumePage() {
       />
       <div className="mx-auto max-w-3xl px-4 py-8 md:px-6">
         <ResumeStudio enabled={aiEnabled()} roles={getPaths().map((p) => p.name)} />
+        {/* UX-33 (batch 5): while AI is off, show what a review looks like instead of an empty page. */}
+        {!aiEnabled() && (
+          <section aria-labelledby="resume-preview-h" className="mt-8">
+            <h2 id="resume-preview-h" className="text-base font-semibold">
+              What a review looks like
+            </h2>
+            <div className="mt-3 max-w-md">
+              <ProductFrame tone={toolTone("/ai/resume")} label="Resume review">
+                <MiniResume />
+              </ProductFrame>
+            </div>
+          </section>
+        )}
       </div>
       <ExploreTools current="/ai/resume" />
     </main>

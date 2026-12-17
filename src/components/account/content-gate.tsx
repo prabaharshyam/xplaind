@@ -40,13 +40,15 @@ export function ContentGate({
 
 export function GateCard({ reason, title, text }: { reason: SignUpReason; title: string; text: string }) {
   return (
-    <section aria-label={title} className="mt-6 rounded-2xl border border-zinc-200 bg-white p-5 md:p-6 dark:border-zinc-800 dark:bg-zinc-900">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <Icon name="lock" size={18} className="text-zinc-500 dark:text-zinc-400" /> {title}
-      </h2>
-      <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">{text} It is free, takes a few seconds and needs no card.</p>
-      <AuthChoice reason={reason} className="mt-4" />
-      <p className="mt-4 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+    // UX-33 (batch 5): the shared empty-state look, centred, with the lock as a tile.
+    <section aria-label={title} className="mt-6 flex flex-col items-center rounded-2xl bg-white px-5 py-10 text-center ring-1 ring-zinc-900/[0.06] md:px-8 dark:bg-zinc-900 dark:ring-white/10">
+      <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+        <Icon name="lock" size={22} />
+      </span>
+      <h2 className="mt-4 text-lg font-semibold">{title}</h2>
+      <p className="mt-1 max-w-md text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">{text} It is free, takes a few seconds and needs no card.</p>
+      <AuthChoice reason={reason} className="mt-5 w-full max-w-sm" />
+      <p className="mt-5 max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-400">
         Accounts are for learners aged 18 and over. Under 18? The quick answer and the first part of every lesson stay open:{" "}
         <Link href="/library/topics" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
           browse lessons by topic

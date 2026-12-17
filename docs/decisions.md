@@ -946,3 +946,7 @@ Practice, the interview questions page, the mock interview setup, AI Studio, the
 ## 2026-12-17: Design batch 4 (UX-32)
 
 The last audit rows (11 to 17) were redesigned on the shared app components: plan, drill, jobs, certifications, the empty states, /switch, /sprint, Xplorables and the playground. Two choices differ from the audit. The drill keeps both of its options visible as two cards instead of a segmented choice plus one button, because both are real links that learners and tests use; the tracked capitals and amber fills are gone. Xplorables keeps every card on the page instead of filtering by topic, because the topic row already jumps to each section and hiding cards would drop links search engines use. /switch is a public landing page, so its app header is CSS under the app frame, the same way as the shared page header (UX-29).
+
+## 2026-12-17: Design batch 5, polish (UX-33)
+
+The leftovers from the four design batches: the course filters, glossary, papers, the sign-up prompt card, the resume page while AI is off, /sprint/me without a sprint, three top-bar names and about 300 lines of components nothing used any more. The signed-in screens were checked for the first time with the signed-in test build, light and dark, at 360 and 1280 px; all 51 signed-in tests pass. One finding was left for the owner: in dark mode the panels are neutral grey (`zinc-900`) on a teal-black page. It reads fine but is not tinted to the brand; changing it is a site-wide colour decision.

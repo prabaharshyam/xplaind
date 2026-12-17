@@ -42,7 +42,7 @@ export function GlossarySearch({ total }: { total: number }) {
         }}
         placeholder={`Search ${total} terms: RAG, embedding, agent…`}
         autoComplete="off"
-        className="h-12 w-full rounded-full border border-black/15 bg-white px-5 text-base placeholder:text-zinc-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-white/15 dark:bg-zinc-900"
+        className="h-12 w-full rounded-2xl bg-white px-4 text-base ring-1 ring-zinc-300 outline-none placeholder:text-zinc-500 focus:ring-2 focus:ring-brand-600 dark:bg-zinc-900 dark:ring-zinc-700 dark:focus:ring-brand-300"
       />
       <p aria-live="polite" className="mt-2 px-2 text-sm text-zinc-600 dark:text-zinc-400">
         {q.trim() ? (shown ? `${shown} ${shown === 1 ? "term" : "terms"} match` : "No term matches. Try a shorter word, or ask the AI tutor.") : ""}

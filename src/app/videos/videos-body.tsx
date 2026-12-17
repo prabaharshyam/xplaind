@@ -3,12 +3,12 @@ import { libraryItems } from "@/lib/content/library";
 import { resourceEmbed } from "@/lib/content/media";
 import { VIDEO_COURSE_TAG } from "@/lib/content/schema";
 import { costLabel } from "@/lib/roadmap/cost";
-import { THEMES } from "@/lib/themes";
+import { type IconName, THEMES } from "@/lib/themes";
 import { type VideoRow, topicCounts } from "@/lib/videos/browse";
 import type { CourseRow } from "@/lib/videos/courses";
-import { CourseBrowser } from "./course-browser";
-import { type TopicChip, VideoBrowser } from "./video-browser";
-import { VideoTabs } from "./video-tabs";
+
+/** A topic with its count and colours, for the video and course filters. */
+export type TopicChip = { id: string; label: string; count: number; from: string; to: string; icon: IconName };
 
 const fmt = (iso: string) =>
   new Date(`${iso}T00:00:00+05:30`).toLocaleDateString("en-IN", {
@@ -92,32 +92,4 @@ export function videoPageData() {
     courseTopics: chipsFor(courses),
     checkedOn: stats ? fmt(stats.checkedOn) : null,
   };
-}
-
-export function VideosBody({
-  data,
-}: {
-  data: ReturnType<typeof videoPageData>;
-}) {
-  const { rows, topics, courses, courseTopics, checkedOn } = data;
-  return (
-    <VideoTabs
-      tabs={[
-        {
-          id: "videos",
-          label: "Videos",
-          count: rows.length,
-          panel: (
-            <VideoBrowser rows={rows} topics={topics} checkedOn={checkedOn} />
-          ),
-        },
-        {
-          id: "courses",
-          label: "Video courses",
-          count: courses.length,
-          panel: <CourseBrowser rows={courses} topics={courseTopics} />,
-        },
-      ]}
-    />
-  );
 }

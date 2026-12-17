@@ -14,12 +14,13 @@ export function GlossaryBody() {
     <>
       <GlossarySearch total={terms.length} />
       <nav aria-label="Letters" data-glossary-letters className="mt-4">
-        <ol className="flex flex-wrap gap-1.5">
+        {/* UX-33 (batch 5): one quiet row of letters that scrolls sideways on a phone, and each letter as one panel. */}
+        <ol className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
           {letters.map((l) => (
             <li key={l}>
               <a
                 href={`#letter-${l}`}
-                className="flex size-11 items-center justify-center rounded-2xl border border-zinc-300 font-semibold hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-brand-700 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-zinc-700 transition-colors hover:bg-white hover:ring-1 hover:ring-zinc-900/[0.08] focus-visible:outline-2 focus-visible:outline-brand-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
               >
                 {l}
               </a>
@@ -29,22 +30,22 @@ export function GlossaryBody() {
       </nav>
 
       {letters.map((l) => (
-        <section key={l} aria-labelledby={`letter-${l}`} data-glossary-letter className="mt-10">
-          <h2 id={`letter-${l}`} className="scroll-mt-20 text-2xl font-semibold">
+        <section key={l} aria-labelledby={`letter-${l}`} data-glossary-letter className="mt-8">
+          <h2 id={`letter-${l}`} className="scroll-mt-36 px-1 text-lg font-semibold">
             {l}
           </h2>
-          <dl className="mt-4 flex flex-col gap-6">
+          <dl className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
             {terms
               .filter((t) => letterOf(t.term) === l)
               .map((t) => {
                 const lessons = lessonsWithTerm(t.id);
                 return (
-                  <div key={t.id} id={t.id} data-glossary-term={[t.term, ...t.also, t.definition].join(" ").toLowerCase()} className="scroll-mt-36">
-                    <dt className="text-lg font-semibold">
+                  <div key={t.id} id={t.id} data-glossary-term={[t.term, ...t.also, t.definition].join(" ").toLowerCase()} className="scroll-mt-36 px-4 py-4 md:px-5">
+                    <dt className="text-base font-semibold">
                       {t.term}
                       {t.also.length > 0 && <span className={`text-sm font-normal ${muted}`}> (also: {t.also.join(", ")})</span>}
                     </dt>
-                    <dd className="mt-1 leading-7">{t.definition}</dd>
+                    <dd className="mt-1 text-[0.9375rem] leading-7">{t.definition}</dd>
                     {t.explanation && <dd className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">{t.explanation}</dd>}
                     {lessons.length > 0 && (
                       <dd className="mt-2 text-sm">
