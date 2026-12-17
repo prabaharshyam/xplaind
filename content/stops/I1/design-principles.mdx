@@ -179,6 +179,13 @@ class ModelClient(Protocol):
 
 def summarise(text: str, client: ModelClient) -> str:
     return client.complete(f"Summarise in 3 bullet points:\n{text}")
+
+# Try it
+class EchoClient:
+    def complete(self, prompt: str) -> str:
+        return "- point one\n- point two\n- point three"
+
+print(summarise("A long report...", EchoClient()))
 ```
 
 `Protocol` describes a shape. Any class with a matching `complete` method fits, without inheriting from anything, and a type checker such as mypy checks it for you. Now `summarise` does not know or care which provider it uses. Production passes a real client, tests pass a fake, and switching providers means writing one new class, not editing `summarise`.
@@ -287,6 +294,18 @@ class FixedWindow:
             return False
         self.counts[user_id] = (window, n + 1)
         return True
+
+# Try it
+class FakeClock:
+    t = 0.0
+    def now(self):
+        return self.t
+
+clock = FakeClock()
+limiter = FixedWindow(limit=2, window_s=60, clock=clock)
+print([limiter.allow("u1") for _ in range(3)])   # [True, True, False]
+clock.t = 61
+print(limiter.allow("u1"))                        # True: a new window
 ```
 
 Then say the trade-offs out loud. The clock is injected, so a test sets the time with a fake clock instead of waiting a minute. A fixed window has a known weakness: a user can make N requests at 0:59 and N more at 1:00, double the limit in two seconds. A **token bucket**, which refills a user's allowance steadily over time, smooths this out, and it is a second class behind the same `RateLimiter` interface, so the API code that calls `allow()` never changes. Across many servers, the counts move to a shared store such as Redis: one more adapter.

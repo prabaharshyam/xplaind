@@ -169,6 +169,15 @@ def settle(db, r, actual_paise):
         for scope in r.scopes:
             db.execute("UPDATE spend SET paise = paise + ? WHERE scope = ? AND day = ?",
                        (actual_paise - r.paise, scope, r.day))
+
+# Try it
+db = connect(":memory:")
+caps = {"user:u1": 5_000, "all": 100_000}   # in paise
+r = reserve(db, caps, 3_000)
+print(r)
+print(reserve(db, caps, 3_000))   # None: user u1 would pass the 5,000 paise cap
+settle(db, r, 1_200)
+print(db.execute("SELECT scope, paise FROM spend ORDER BY scope").fetchall())
 ```
 
 User, feature caps rendaiyum serthu `reserve`-a call pannunga. Adhu `None` return pannaa, mariyaadhaiyaa maruthudunga; illai-nna model-a call panni, appuram usage report-la irukkura cost-oda `settle` pannunga.
@@ -191,6 +200,9 @@ def estimate_paise(input_tokens, max_tokens, in_paise_per_m, out_paise_per_m):
     """Upper bound: every input token, plus the most output max_tokens allows."""
     cost = input_tokens * in_paise_per_m + max_tokens * out_paise_per_m
     return -(-cost // 1_000_000)                     # round up to whole paise
+
+# Try it
+print(estimate_paise(12_000, 1_000, 25_000, 125_000))
 ```
 
 Udhaaranamaa, oru model-kku oru million input tokens-kku ₹25, oru million output tokens-kku ₹125 aagudhu-nnu vachukkunga (idhu karpanai numbers; unga provider-oda price page-a use pannunga, adhai check panna date-a record pannunga). 3,000-token prompt, `max_tokens` 1,000-oda `estimate_paise(3000, 1000, 2500, 12500)`-a reserve pannum, adhu 20 paise. Perumbaalaana calls seekkirame mudinjudum, meedhiya `settle` thiruppi kodukkum.
@@ -269,6 +281,10 @@ def allowed(agent, tool=None):
     if tool and f.get(f"tool_{tool}_off"):
         return False
     return not (tool in WRITE_TOOLS and f.get("write_tools_off"))
+
+# Try it
+# There is no flag store here, so the check fails safe: agents run, write tools are off.
+print(allowed("refund_bot"), allowed("refund_bot", "issue_refund"))
 ```
 
 `config_store`-na ungakitta irukkura endha shared store-aavum irukkalaam: oru database row, Redis, allathu oru feature-flag service. Indha code oru bounded vazhiyila safe-aa fail aagum. Oru chinna outage edhaiyum maathaadhu. Oru nalla read illaama oru nimisham aanaa, allathu start-up-la mudhal read fail aanaa, emails, refunds maadhiri write tools off aagum, read-only tools thodarndhu work aagum. Pazhaya flags-a ennaikkume vachukkittaa, outage nerathula flip panna oru switch vandhu serave seraadhu.

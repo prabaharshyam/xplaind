@@ -159,6 +159,12 @@ def process_file(path):
     out.write("Total with GST: " + str(round(t, 2)) + "\n")
     out.close()
     return t
+
+# Try it
+with open("orders.csv", "w") as f:
+    f.write("order_id,status,amount,coupon\n1,paid,100,FEST10\n1,paid,100,FEST10\n2,refunded,50,\n3,paid,200,\n")
+print(process_file("orders.csv"))
+print(open("summary.txt").read())
 ```
 
 **முதல்ல, characterisation tests.** சின்ன CSV files-ல function-ஐ ஓட்டி, `summary.txt` என்ன சொல்லுதோ அதை அப்படியே எழுதி வைக்கிறாங்க. ஒரு pytest fixture ஒவ்வொரு CSV-ஐயும் ஒரு temporary folder-ல எழுதி, அங்கயே function-ஐ ஓட்டுது:
@@ -215,6 +221,9 @@ def process_file(path) -> float:
             total = total + with_gst(apply_coupon(float(row["amount"]), row["coupon"]))
     write_summary(total)
     return total
+
+# Try it
+print(with_gst(100))
 ```
 
 Tools ரெண்டு தடவை அவற்றோட மதிப்பை நிரூபிச்சுது. அவங்க type hints சேர்த்தப்போ, ஒரு `int` அப்புறம் ஒரு float-ஐ hold பண்றதால mypy `total = 0`-ஐ flag பண்ணுச்சு. அவங்களோட முதல் fix, `total = 0.0`, missing-amount test-ஐ red ஆக்கிடுச்சு: summary `0.0`-னு சொல்லும், அது யாரோட script-ஆவது notice பண்ணக்கூடிய ஒரு change. Annotation பழைய output-ஐயும் வச்சுக்குது, mypy-ஐயும் திருப்திப்படுத்துது. அப்புறம் `sum()`-க்கு பதிலா `for` loop-ஐயே வச்சாங்க, ஏன்னா Python 3.12-ல இருந்து `sum()` ஒரு loop-ஐ விட floats-ஐ அதிக accurate-ஆ கூட்டுது. ₹99, ₹449, ₹4,999 orders-க்கு, loop 6545.459999999999 தருது, `sum()` 6545.46 தருது. அது ஒரு pure refactor-ஆ இருந்திருக்காது.
@@ -233,6 +242,9 @@ def with_gst(amount: Decimal, scheme: str = "") -> Decimal:
     if scheme in GST_FREE_SCHEMES:
         return amount
     return (amount * (1 + GST_RATE)).quantize(PAISA, rounding=ROUND_HALF_UP)
+
+# Try it
+print(with_gst(Decimal("100.00")), with_gst(Decimal("100.00"), "SKILL-GOV"))
 ```
 
 **அப்புறம் புது rule.** CSV-க்கு ஒரு `scheme` column கிடைக்குது, GST-ஐ skip பண்றது ஒரே function-ல ஒரே `if`, அதோட `SKILL-GOV`-ல ₹1,000 ₹1,000-ஆவே இருக்குன்னு ஒரு test. அவங்க pull request-ல மூணு தெளிவான பகுதிகள்: எந்த expected value-உம் நகராத refactor commits, ஒரு bug-fix commit, ஒரு feature commit. அவங்க reviewer அதே நாள் approve பண்றாரு.
@@ -262,6 +274,9 @@ def p(d):
             if i["a"] > 0:
                 t = t + i["a"] * 1.18
     return t
+
+# Try it
+print(p([{"s": "paid", "a": 100}, {"s": "refunded", "a": 50}]))
 ```
 
 1. முதல்ல நாலு characterisation tests எழுதுங்க: 100-ஓட ஒரு paid order `118.0` தரணும் (*pytest-ஓட tests எழுதுறது*-ல இருக்குற மாதிரி `pytest.approx` வச்சு compare பண்ணுங்க), ஒரு empty list `0` தரணும், amount 0 உள்ள ஒரு order skip ஆகணும், ஒரு refunded order skip ஆகணும்.

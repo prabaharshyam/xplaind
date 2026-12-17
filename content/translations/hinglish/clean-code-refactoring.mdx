@@ -159,6 +159,12 @@ def process_file(path):
     out.write("Total with GST: " + str(round(t, 2)) + "\n")
     out.close()
     return t
+
+# Try it
+with open("orders.csv", "w") as f:
+    f.write("order_id,status,amount,coupon\n1,paid,100,FEST10\n1,paid,100,FEST10\n2,refunded,50,\n3,paid,200,\n")
+print(process_file("orders.csv"))
+print(open("summary.txt").read())
 ```
 
 **Pehle, characterisation tests.** Wo function ko chhoti-chhoti CSV files par chalaati hai aur theek-theek likh leti hai ki `summary.txt` kya kehta hai. Ek pytest fixture har CSV ko ek temporary folder mein likhkar function ko wahin chalaata hai:
@@ -215,6 +221,9 @@ def process_file(path) -> float:
             total = total + with_gst(apply_coupon(float(row["amount"]), row["coupon"]))
     write_summary(total)
     return total
+
+# Try it
+print(with_gst(100))
 ```
 
 Tools ne do baar apni jagah saabit ki. Jab usne type hints jode, toh mypy ne `total = 0` ko flag kiya kyunki ek `int` baad mein float rakhta hai. Uska pehla fix, `total = 0.0`, missing-amount test ko red kar gaya: summary `0.0` kehti, ek aisa change jo kisi ki script notice kar sakti hai. Annotation puraana output bhi rakhta hai aur mypy ko bhi santusht karta hai. Aur usne `sum()` ki jagah `for` loop hi rakha, kyunki Python 3.12 se `sum()` floats ko loop ke muqaable zyada accurately jodta hai. ₹99, ₹449 aur ₹4,999 ke orders ke liye loop 6545.459999999999 deta hai aur `sum()` 6545.46. Wo pure refactor nahi hota.
@@ -233,6 +242,9 @@ def with_gst(amount: Decimal, scheme: str = "") -> Decimal:
     if scheme in GST_FREE_SCHEMES:
         return amount
     return (amount * (1 + GST_RATE)).quantize(PAISA, rounding=ROUND_HALF_UP)
+
+# Try it
+print(with_gst(Decimal("100.00")), with_gst(Decimal("100.00"), "SKILL-GOV"))
 ```
 
 **Phir naya rule.** CSV mein ek `scheme` column judta hai, aur GST skip karna ek function mein ek `if` hai, saath mein ek test ki `SKILL-GOV` ke tahat ₹1,000, ₹1,000 hi rehta hai. Uski pull request ke teen saaf hisse hain: refactor commits jinmein koi expected value nahi hili, ek bug-fix commit, aur ek feature commit. Uska reviewer usi din approve kar deta hai.
@@ -262,6 +274,9 @@ def p(d):
             if i["a"] > 0:
                 t = t + i["a"] * 1.18
     return t
+
+# Try it
+print(p([{"s": "paid", "a": 100}, {"s": "refunded", "a": 50}]))
 ```
 
 1. Pehle chaar characterisation tests likho: 100 ka ek paid order `118.0` de (`pytest.approx` se compare karo, jaisa *pytest se tests likhna* mein hai), ek khaali list `0` de, amount 0 waala order skip ho, aur ek refunded order skip ho.

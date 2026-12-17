@@ -91,6 +91,13 @@ class ModelClient(Protocol):
 
 def summarise(text: str, client: ModelClient) -> str:
     return client.complete(f"Summarise in 3 bullet points:\n{text}")
+
+# Try it
+class EchoClient:
+    def complete(self, prompt: str) -> str:
+        return "- point one\n- point two\n- point three"
+
+print(summarise("A long report...", EchoClient()))
 ```
 
 `Protocol` एक shape बताता है। जिस भी class में matching `complete` method है वो fit हो जाती है, किसी से inherit किए बिना, और mypy जैसा type checker आपके लिए ये check करता है। अब `summarise` को न पता है, न फ़र्क पड़ता है कि वो कौन-सा provider use कर रहा है। Production एक real client pass करता है, tests एक fake pass करते हैं, और provider switch करने का मतलब है एक नई class लिखना, `summarise` को edit करना नहीं।
@@ -199,6 +206,18 @@ class FixedWindow:
             return False
         self.counts[user_id] = (window, n + 1)
         return True
+
+# Try it
+class FakeClock:
+    t = 0.0
+    def now(self):
+        return self.t
+
+clock = FakeClock()
+limiter = FixedWindow(limit=2, window_s=60, clock=clock)
+print([limiter.allow("u1") for _ in range(3)])   # [True, True, False]
+clock.t = 61
+print(limiter.allow("u1"))                        # True: a new window
 ```
 
 फिर trade-offs ज़ोर से बोलो। Clock inject किया गया है, तो test एक मिनट इंतज़ार करने की जगह fake clock से समय set कर देता है। Fixed window की एक जानी-पहचानी कमज़ोरी है: एक user 0:59 पर N requests और 1:00 पर N और कर सकता है, यानी दो seconds में limit का दोगुना। **Token bucket**, जो user का allowance समय के साथ धीरे-धीरे refill करता है, इसे smooth कर देता है, और वो उसी `RateLimiter` interface के पीछे एक दूसरी class है, तो `allow()` को call करने वाला API code कभी नहीं बदलता। कई servers पर counts Redis जैसे shared store में चले जाते हैं: बस एक और adapter।

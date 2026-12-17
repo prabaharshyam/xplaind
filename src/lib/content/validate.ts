@@ -189,7 +189,14 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     }
     // DG-1: the newer diagram blocks are drawings, not prose, so they do not count towards a lesson's length,
     // and neither does a flowchart's takeaway line.
-    const words = wordCount(s.body.replace(/^```(compare|layers|stat|beforeafter|cycle|figure)[^\S\n]*\n[\s\S]*?^```/gm, "").replace(/^takeaway:.*$/gm, ""));
+    // PG-8 follow-up (17 Dec): a code block's "# Try it" lines only call what the block defines, so they are not
+    // prose either.
+    const words = wordCount(
+      s.body
+        .replace(/^```(compare|layers|stat|beforeafter|cycle|figure)[^\S\n]*\n[\s\S]*?^```/gm, "")
+        .replace(/^# Try it\n[\s\S]*?(?=^```)/gm, "")
+        .replace(/^takeaway:.*$/gm, ""),
+    );
     if (s.format === "explainer") {
       if (words < EXPLAINER_MIN_WORDS || words > EXPLAINER_MAX_WORDS) {
         error(file, `an explainer is ${EXPLAINER_MIN_WORDS} to ${EXPLAINER_MAX_WORDS} words; this one is ${words}`);

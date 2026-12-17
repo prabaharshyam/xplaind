@@ -31,7 +31,8 @@ export function importedModules(code: string): string[] {
   return [...found].filter(Boolean);
 }
 
-/** True when every import is available in the browser (Pyodide), so the block can run on the page. */
+/** True when every import is available in the browser (Pyodide), so the block can run on the page.
+ *  CQ-7: code that calls input() waits for typing the page cannot give it, so it stays plain, copyable code. */
 export function runsInBrowser(code: string): boolean {
-  return importedModules(code).every((m) => BROWSER_MODULES.has(m));
+  return !/(^|[^\w.])input\s*\(/m.test(code) && importedModules(code).every((m) => BROWSER_MODULES.has(m));
 }

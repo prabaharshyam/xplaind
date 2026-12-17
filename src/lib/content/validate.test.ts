@@ -152,6 +152,13 @@ describe("launch coverage (PL-1, RM-2, IQ-2)", () => {
     expect(run(b, true).some((i) => /deep lesson/.test(i.message))).toBe(false);
   });
 
+  it("does not count a code block's Try it lines towards a deep lesson's length (PG-8)", () => {
+    const b = validBundle();
+    const tryIt = `\`\`\`python\ndef f():\n    return 1\n\n# Try it\n${"print(f())\n".repeat(400)}\`\`\`\n`;
+    Object.assign(b.stops[0].data, { format: "deep", body: `${deepBody(2900)}\n\n${tryIt}`, ...deepExtras });
+    expect(errorsOf(b).map((i) => i.message).filter((m) => /1000 to 3000 words/.test(m))).toEqual([]);
+  });
+
   it("lists a core topic with no stop, but not an optional one (RM-2)", () => {
     const messages = run(validBundle(), true).map((i) => i.message);
     expect(messages).toContain('core topic "b2-a" has no stop at B2 yet');

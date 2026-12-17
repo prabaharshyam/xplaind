@@ -739,3 +739,25 @@ describe("Proof Sprint (SP-1, SP-4, SP-5)", () => {
     expect((await q("select count(*)::int as n from sprint_checkins where user_id = $1", [T])).rows[0].n).toBe(0);
   });
 });
+
+describe("database tidy-ups (DB-TIDY)", () => {
+  it("no public policy calls auth.uid() once per row, and each rule still keeps learners apart", async () => {
+    const { rows } = await q(
+      `select tablename, policyname from pg_policies where schemaname = 'public'
+         and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ 'auth\\.uid\\(\\)'
+         and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) !~ 'SELECT auth\\.uid\\(\\)'`,
+    );
+    expect(rows).toEqual([]);
+    // The rewritten rule still lets a learner see only their own row.
+    const seen = await asUser(db.client, A, () => q("select user_id from stop_progress"));
+    expect(seen.rows.map((r) => r.user_id)).toEqual([A]);
+  });
+
+  it("every foreign key the advisor listed has an index", async () => {
+    const { rows } = await q(`select indexname from pg_indexes where schemaname = 'public'`);
+    const names = rows.map((r) => r.indexname);
+    for (const n of ["email_subscriptions_user_id", "level_cards_user_id", "payments_promo_code", "payments_referrer",
+      "promo_redemptions_code", "promo_redemptions_order_id", "referrals_order_id", "referrals_referrer"])
+      expect(names).toContain(n);
+  });
+});

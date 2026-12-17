@@ -169,6 +169,15 @@ def settle(db, r, actual_paise):
         for scope in r.scopes:
             db.execute("UPDATE spend SET paise = paise + ? WHERE scope = ? AND day = ?",
                        (actual_paise - r.paise, scope, r.day))
+
+# Try it
+db = connect(":memory:")
+caps = {"user:u1": 5_000, "all": 100_000}   # in paise
+r = reserve(db, caps, 3_000)
+print(r)
+print(reserve(db, caps, 3_000))   # None: user u1 would pass the 5,000 paise cap
+settle(db, r, 1_200)
+print(db.execute("SELECT scope, paise FROM spend ORDER BY scope").fetchall())
 ```
 
 User और feature के caps एक साथ देकर `reserve` call करो। अगर ये `None` लौटाए, तो विनम्रता से मना कर दो; वरना model को call करो, फिर usage report की cost के साथ `settle` करो।
@@ -191,6 +200,9 @@ def estimate_paise(input_tokens, max_tokens, in_paise_per_m, out_paise_per_m):
     """Upper bound: every input token, plus the most output max_tokens allows."""
     cost = input_tokens * in_paise_per_m + max_tokens * out_paise_per_m
     return -(-cost // 1_000_000)                     # round up to whole paise
+
+# Try it
+print(estimate_paise(12_000, 1_000, 25_000, 125_000))
 ```
 
 मान लो, एक model की कीमत ₹25 प्रति million input tokens और ₹125 प्रति million output tokens है (ये बनाए हुए numbers हैं; अपने provider का price page use करो और जिस तारीख को check किया वो record करो)। 3,000-token prompt, `max_tokens` 1,000 के साथ, `estimate_paise(3000, 1000, 2500, 12500)` reserve करता है, जो 20 paise है। ज़्यादातर calls जल्दी खत्म हो जाती हैं और `settle` बाकी लौटा देता है।
@@ -269,6 +281,10 @@ def allowed(agent, tool=None):
     if tool and f.get(f"tool_{tool}_off"):
         return False
     return not (tool in WRITE_TOOLS and f.get("write_tools_off"))
+
+# Try it
+# There is no flag store here, so the check fails safe: agents run, write tools are off.
+print(allowed("refund_bot"), allowed("refund_bot", "issue_refund"))
 ```
 
 `config_store` कोई भी shared store हो सकता है जो आपके पास है: database row, Redis या feature-flag service। ये code एक सीमित तरीके से safe fail होता है। छोटा outage कुछ नहीं बदलता। एक मिनट तक कोई अच्छा read न मिले, या start-up पर पहला read fail हो, तो emails और refunds जैसे write tools बंद हो जाते हैं जबकि read-only tools चलते रहते हैं। पुराने flags हमेशा रखने का मतलब होगा कि outage के दौरान flip हुआ switch कभी पहुँचेगा ही नहीं।

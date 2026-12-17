@@ -126,7 +126,8 @@ test("PREP-4: the weekly plan sends an interview date to Interview prep", async 
 });
 
 test("lesson code says what to do when it prints nothing, and excerpts offer no Run button (PG-8)", async ({ page }) => {
-  await page.goto("/stop/arrays-strings-hashing");
+  // check-retrieval's by_tag needs metrics() from the block before it, so it stays silent on its own.
+  await page.goto("/stop/check-retrieval");
   await expect(page.getByText(/This code sets up \w+ and prints nothing by itself/).first()).toBeVisible();
   await page.goto("/stop/big-o-complexity");
   const note = page.getByText("Part of a larger program, so it does not run on its own.").first();

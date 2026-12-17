@@ -169,6 +169,15 @@ def settle(db, r, actual_paise):
         for scope in r.scopes:
             db.execute("UPDATE spend SET paise = paise + ? WHERE scope = ? AND day = ?",
                        (actual_paise - r.paise, scope, r.day))
+
+# Try it
+db = connect(":memory:")
+caps = {"user:u1": 5_000, "all": 100_000}   # in paise
+r = reserve(db, caps, 3_000)
+print(r)
+print(reserve(db, caps, 3_000))   # None: user u1 would pass the 5,000 paise cap
+settle(db, r, 1_200)
+print(db.execute("SELECT scope, paise FROM spend ORDER BY scope").fetchall())
 ```
 
 User aur feature ke caps ek saath dekar `reserve` call karo. Agar ye `None` lautaaye, toh vinamrata se mana kar do; varna model ko call karo, phir usage report ki cost ke saath `settle` karo.
@@ -191,6 +200,9 @@ def estimate_paise(input_tokens, max_tokens, in_paise_per_m, out_paise_per_m):
     """Upper bound: every input token, plus the most output max_tokens allows."""
     cost = input_tokens * in_paise_per_m + max_tokens * out_paise_per_m
     return -(-cost // 1_000_000)                     # round up to whole paise
+
+# Try it
+print(estimate_paise(12_000, 1_000, 25_000, 125_000))
 ```
 
 Maan lo, ek model ki keemat ₹25 prati million input tokens aur ₹125 prati million output tokens hai (ye banaaye hue numbers hain; apne provider ka price page use karo aur jis taareekh ko check kiya wo record karo). 3,000-token prompt, `max_tokens` 1,000 ke saath, `estimate_paise(3000, 1000, 2500, 12500)` reserve karta hai, jo 20 paise hai. Zyaadatar calls jaldi khatam ho jaati hain aur `settle` baaki lauta deta hai.
@@ -269,6 +281,10 @@ def allowed(agent, tool=None):
     if tool and f.get(f"tool_{tool}_off"):
         return False
     return not (tool in WRITE_TOOLS and f.get("write_tools_off"))
+
+# Try it
+# There is no flag store here, so the check fails safe: agents run, write tools are off.
+print(allowed("refund_bot"), allowed("refund_bot", "issue_refund"))
 ```
 
 `config_store` koi bhi shared store ho sakta hai jo aapke paas hai: database row, Redis ya feature-flag service. Ye code ek seemit tareeke se safe fail hota hai. Chhota outage kuch nahi badalta. Ek minute tak koi achha read na mile, ya start-up par pehla read fail ho, toh emails aur refunds jaise write tools band ho jaate hain jabki read-only tools chalte rehte hain. Puraane flags hamesha rakhne ka matlab hoga ki outage ke dauraan flip hua switch kabhi pahunchega hi nahi.
