@@ -28,7 +28,7 @@ flashcards:
     a: "वो Location header के साथ 410 Gone return करता है, जो एक नई full listing शुरू करता है। सब कुछ re-list करो, फिर ids reconcile करो, क्योंकि नई listing ये नहीं बताती कि बीच में क्या delete हुआ।"
 exercise:
   title: "Connector ठीक करो"
-  setup: "Pune के एक manufacturer का maintenance assistant एक network file share से 60,000 manuals और SAP से work orders पढ़ता है। अभी वाला connector हर रात हर file दोबारा पढ़ता है, नौ घंटे लेता है, और कभी-कभी सुबह की shift तक चलता रहता है। Retire हो चुके manuals अब भी answers में आते हैं। पिछले हफ़्ते job file 41,000 पर crash हुआ और शुरू से restart हुआ। तीन दिन तक ये fail होता रहा और किसी ने notice नहीं किया।"
+  setup: "एक manufacturer का maintenance assistant एक network file share से 60,000 manuals और SAP से work orders पढ़ता है। अभी वाला connector हर रात हर file दोबारा पढ़ता है, नौ घंटे लेता है, और कभी-कभी सुबह की shift तक चलता रहता है। Retire हो चुके manuals अब भी answers में आते हैं। पिछले हफ़्ते job file 41,000 पर crash हुआ और शुरू से restart हुआ। तीन दिन तक ये fail होता रहा और किसी ने notice नहीं किया।"
   questions:
     - q: "Nightly run छोटा कैसे करोगे?"
       a: "Incrementally sync करो: हर file का modified time और size पिछले run से compare करो (या file server का change journal पढ़ो) और सिर्फ़ नई और बदली files parse करो। Extract किए text का hash बनाओ ताकि जिन files का text नहीं बदला उन्हें re-embed करना skip हो जाए।"
@@ -43,10 +43,10 @@ ask:
   - "Connectors ख़ुद build करूँ या Airbyte use करूँ?"
   - "SharePoint से permissions कैसे sync करूँ?"
 explain_in_interview:
-  answer: "Connector वो code है जो SharePoint, Salesforce या Jira जैसे business system से data AI system में ले जाता है। वो login करता है, आमतौर पर read-only OAuth से, API को page by page पढ़ता है, और throttle होने पर back off करता है। पहले full load के बाद वो delta queries या modified-since filters से सिर्फ़ changes sync करता है, और deletions और हर item की permissions भी साथ लाता है। वो हर page के बाद अपनी position save करता है, इसलिए crash होने पर restart या skip करने की जगह resume करता है। जैसे, Gurugram का एक sales assistant बिना nightly full copy के SharePoint decks और Salesforce accounts पर current रहता है। मुश्किल हिस्सा permissions हैं: अगर वो sync नहीं हुईं, तो लोग वो documents देख लेते हैं जो उन्हें नहीं देखने चाहिए।"
+  answer: "Connector वो code है जो SharePoint, Salesforce या Jira जैसे business system से data AI system में ले जाता है। वो login करता है, आमतौर पर read-only OAuth से, API को page by page पढ़ता है, और throttle होने पर back off करता है। पहले full load के बाद वो delta queries या modified-since filters से सिर्फ़ changes sync करता है, और deletions और हर item की permissions भी साथ लाता है। वो हर page के बाद अपनी position save करता है, इसलिए crash होने पर restart या skip करने की जगह resume करता है। जैसे, एक sales assistant बिना nightly full copy के SharePoint decks और Salesforce accounts पर current रहता है। मुश्किल हिस्सा permissions हैं: अगर वो sync नहीं हुईं, तो लोग वो documents देख लेते हैं जो उन्हें नहीं देखने चाहिए।"
   follow_up: "आप कैसे पक्का करोगे कि delete या restrict हुआ document answers में आना बंद हो जाए?"
   follow_up_answer: "Deletions को ऐसे feed से sync करूँगा जो उन्हें report करता है, और safety net के तौर पर हर हफ़्ते ids reconcile करूँगा। हर chunk पर group ids store करूँगा और हर search को user के मौजूदा groups से filter करूँगा, ताकि हटाया गया member उसी वक़्त access खो दे जब group lookup को बदलाव दिखे। अगर किसी item की permissions पढ़ी न जा सकें, तो उसे index नहीं करूँगा।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -68,7 +68,7 @@ Connector -> Items, metadata, permissions, deletions -> Parse, chunk, embed -> I
 Parse, chunk, embed -> Run log | read 312, added 12, changed 41, unchanged 253, deleted 6, failed 0
 ```
 
-ये lesson SharePoint और Salesforce पर बने Gurugram के एक sales assistant को follow करता है।
+ये lesson SharePoint और Salesforce पर बने एक sales assistant को follow करता है।
 
 ## ये कैसे काम करता है
 
@@ -333,7 +333,7 @@ steps:
 
 ## एक worked example
 
-Gurugram की एक consumer-goods company SharePoint (product sheets, trade-scheme circulars) और Salesforce (accounts, opportunities) पर एक sales assistant चाहती है। नीचे के figures illustrative हैं, काम की shape दिखाने के लिए।
+एक consumer-goods company SharePoint (product sheets, trade-scheme circulars) और Salesforce (accounts, opportunities) पर एक sales assistant चाहती है। नीचे के figures illustrative हैं, काम की shape दिखाने के लिए।
 
 **SharePoint.** छह sites पर read access वाला एक app registration। मान लो 38,000 files का पहला full sync throttling limits से काफ़ी नीचे रहने के लिए दो रातों में बाँटा गया है; अगर save किया next link अब भी काम करता है तो दूसरी रात वहीं से आगे चलती है, और अगर Graph 410 जवाब दे तो listing फिर से शुरू होती है। उसके बाद हर 15 minute पर एक delta run कुछ सौ changed या deleted items लौटाता है और लगभग एक minute में ख़त्म होता है। हर run changed items की permissions भी दोबारा पढ़ता है, और एक nightly job उन दो sites पर permissions दोबारा पढ़ता है जिनमें pricing और HR files हैं।
 

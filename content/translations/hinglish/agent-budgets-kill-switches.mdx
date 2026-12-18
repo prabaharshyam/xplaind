@@ -23,12 +23,12 @@ flashcards:
   - q: "Actions ke liye idempotency keys kyun use karein?"
     a: "Taaki usi key waala retry ya loop hua action, jaise refund, sirf ek baar ho."
   - q: "Per-user daily budget ko safe tareeke se kaise ginein?"
-    a: "Har model call se pehle, shared store mein user aur Asia/Kolkata din ke hisaab se key banaakar, ek conditional update mein upper-bound estimate reserve karo. Baad mein use real cost par settle karo."
+    a: "Har model call se pehle, shared store mein user aur users ke time zone waale din ke hisaab se key banaakar, ek conditional update mein upper-bound estimate reserve karo. Baad mein use real cost par settle karo."
   - q: "Kill switch ko start-up par nahi, runtime par kyun check karna chahiye?"
     a: "Servers kai din chal sakte hain. Sirf start-up par padha gaya flag agle restart tak kuch nahi karta, jisse uska maksad hi khatam ho jaata hai."
 exercise:
   title: "Limits set karo"
-  setup: "Indore ka ek logistics startup ek agent chalaata hai jo delivery routes phir se plan karta hai aur drivers ko messages bhejta hai. Aam tasks 6 se 10 steps lete hain aur lagbhag ₹2 ka model kharch hota hai. Pichhle mahine ek map tool ne ek naye area ke liye errors diye, agent ghanton retry karta raha, drivers ko 400 duplicate messages bheje, aur ₹60,000 kharch kar diye. Ise rokne ke liye emergency deploy karna pada. Budgets har server ki memory mein gine jaate hain."
+  setup: "Ek logistics startup ek agent chalaata hai jo delivery routes phir se plan karta hai aur drivers ko messages bhejta hai. Aam tasks 6 se 10 steps lete hain aur lagbhag $0.02 ka model kharch hota hai. Pichhle mahine ek map tool ne ek naye area ke liye errors diye, agent ghanton retry karta raha, drivers ko 400 duplicate messages bheje, aur $680 kharch kar diye. Ise rokne ke liye emergency deploy karna pada. Budgets har server ki memory mein gine jaate hain."
   questions:
     - q: "Aap kaun-si per-task limits lagaoge?"
       a: "Lagbhag 20 steps (aam 10 ka dugna), ek token cap aur ek time limit, aur teen ek jaise tool errors ke baad task khatam kar do."
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "Loop limits, budgets aur kill switches us agent ko rokte hain jo rukna chahiye tab bhi chalta rehta hai. Loop limits har task ke, aur sub-agents samet har run ke, steps aur tool calls par cap lagaati hain. Budgets har task, user aur din ke tokens, time aur paise par cap lagaate hain. Har call se pehle main shared store mein ek atomic statement mein upper-bound estimate reserve karta hoon, phir real cost par settle karta hoon, taaki do servers dono check pass na kar sakein. Kill switch ek flag hai jo har step se pehle check hota hai, bina deploy ke kisi tool, agent ya feature ko disable karta hai, aur flag store down ho toh safe tareeke se fail hota hai. Main har cap ko real runs ki zaroorat ka lagbhag dugna rakhta hoon."
   follow_up: "Aap kisi agent ki step limit kaise chunoge?"
   follow_up_answer: "Real runs se. Agar 95 percent tasks 12 steps mein khatam hote hain, toh cap lagbhag 25 rakhoonga. Jab koi task cap par pahunche, toh saaf tareeke se ruko: state save karo, user ko batao ki kya ho gaya aur kya baaki hai, aur ise investigate karne waale failure ki tarah log karo."
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## Ye kya hai
@@ -66,17 +66,17 @@ title: Har limit kahaan check hoti hai
 Har task | 15 steps, 60,000 tokens, 90 s tak -> Shared store | Postgres ya Redis
 Har model call | estimate reserve karo, phir settle -> Shared store
 Har tool call | kill switch, circuit breaker, idempotency key -> Shared store
-Har din | har student ke liye ₹15, feature ke liye ₹8,000 -> Shared store
+Har din | har student ke liye $0.17, feature ke liye $90 -> Shared store
 Shared store -> Provider spend limit | aakhri backstop
 ```
 
-Ye lesson ek illustrative case ke saath chalta hai: Bengaluru ki ek edtech company ka homework-help agent, jisne ek raat mein apne weekly budget ka das guna kharch kar diya.
+Ye lesson ek illustrative case ke saath chalta hai: ek edtech company ka homework-help agent, jisne ek raat mein apne weekly budget ka das guna kharch kar diya.
 
 ## Ye kaam kaise karta hai
 
 ### Per-task limits
 
-Loop mein steps, tool calls, tokens aur beeta samay gino. Har cap ek hafte ke real runs se chuno: 95th percentile ka lagbhag dugna. Agar 95% tasks 12 steps aur ₹2 mein khatam hote hain, toh 25 steps aur ₹5 ka cap aam kaam ko kaate bina runaways ko rok dega. Model ya prompt badlo toh numbers dobaara dekho.
+Loop mein steps, tool calls, tokens aur beeta samay gino. Har cap ek hafte ke real runs se chuno: 95th percentile ka lagbhag dugna. Agar 95% tasks 12 steps aur $0.02 mein khatam hote hain, toh 25 steps aur $0.06 ka cap aam kaam ko kaate bina runaways ko rok dega. Model ya prompt badlo toh numbers dobaara dekho.
 
 Limit par pahunchne par saaf tareeke se ruko: state save karo, user ko aasaan shabdon mein batao ki kya ho gaya aur iski jagah wo kya kar sakte hain, aur ise investigate karne waale failure ki tarah log karo. Ruka hua task kabhi crash jaisa nahi dikhna chahiye.
 
@@ -92,11 +92,11 @@ Jab koi planner sub-agents ko kaam deta hai, toh har ek apne 15-step cap ka paal
 
 ### Har user aur har din ke budgets
 
-Har user ka har din ka kharch gino aur cap paar hone par vinamrata se mana kar do. Poore feature ka bhi har din ka kharch gino, 50% aur 80% par aise alerts ke saath jo top users aur task types ki list dein, taaki cap sabko roke usse pehle koi kadam uthaaye. Asia/Kolkata ke din use karo, taaki limits aapke users ki aadhi raat ko reset hon.
+Har user ka har din ka kharch gino aur cap paar hone par vinamrata se mana kar do. Poore feature ka bhi har din ka kharch gino, 50% aur 80% par aise alerts ke saath jo top users aur task types ki list dein, taaki cap sabko roke usse pehle koi kadam uthaaye. Dinon ke liye apne users ka time zone use karo, taaki limits unki aadhi raat ko reset hon.
 
 Counts kisi shared store mein rehne chahiye, jaise database ya Redis: memory mein ginne waale chhah servers cap ka chhah guna hone dete hain. Par sirf shared store kaafi nahi hai. Swaabhaavik code "check, call, record" hota hai:
 
-1. Aaj ka total padho. Wo ₹14 hai aur cap ₹15 hai, toh ₹1 ki call allowed hai.
+1. Aaj ka total padho. Wo $0.16 hai aur cap $0.17 hai, toh $0.01 ki call allowed hai.
 2. Model ko call karo.
 3. Real cost total mein jodo.
 
@@ -185,7 +185,7 @@ User aur feature ke caps ek saath dekar `reserve` call karo. Agar ye `None` laut
 Details maayne rakhti hain:
 
 - **Sab ya kuch nahi.** User aur feature ke counters ek hi transaction mein badalte hain, toh feature cap se mana hone par user par charge nahi reh jaata.
-- **Paisa poore paise mein.** Integers theek-theek judte hain; floating-point rupees drift hote hain.
+- **Paisa poore micro-dollars mein** (ek dollar ka millionth hissa). Integers theek-theek judte hain; floating-point dollars drift hote hain.
 - **Reservation apna din yaad rakhta hai.** Raat 11:59 par shuru hui call usi din ke against settle hoti hai jis din reserve hui thi, agle din ke against nahi.
 - **Failures safe side par girte hain.** Agar `settle` se pehle server crash ho jaaye, toh estimate gina hua rehta hai; koi zyada kharch nahi karta. Agar call provider tak pahunchi hi nahi, toh 0 se settle karo. Agar pata na chale ki kitna bill hua, toh reservation rehne do.
 - **Yahi shape doosri jagah bhi chalta hai.** Postgres `INSERT ... ON CONFLICT DO UPDATE ... WHERE ... RETURNING` support karta hai; conflict waali row lock ho jaati hai, toh doosri request intezaar karti hai aur phir naya total dekhti hai. Deadlocks se bachne ke liye scopes ko ek fixed order mein lock karo (`sorted` call). Redis mein read, compare aur `INCRBY` ko ek Lua script mein rakho, jise Redis atomic tareeke se chalaata hai.
@@ -205,7 +205,7 @@ def estimate_micros(input_tokens, max_tokens, in_micros_per_m, out_micros_per_m)
 print(estimate_micros(12_000, 1_000, 3_000_000, 15_000_000))
 ```
 
-Maan lo, ek model ki keemat ₹25 prati million input tokens aur ₹125 prati million output tokens hai (ye banaaye hue numbers hain; apne provider ka price page use karo aur jis taareekh ko check kiya wo record karo). 3,000-token prompt, `max_tokens` 1,000 ke saath, `estimate_paise(3000, 1000, 2500, 12500)` reserve karta hai, jo 20 paise hai. Zyaadatar calls jaldi khatam ho jaati hain aur `settle` baaki lauta deta hai.
+Maan lo, ek model ki keemat $0.30 prati million input tokens aur $1.50 prati million output tokens hai (ye banaaye hue numbers hain; apne provider ka price page use karo aur jis taareekh ko check kiya wo record karo). 3,000-token prompt, `max_tokens` 1,000 ke saath, `estimate_micros(3000, 1000, 300_000, 1_500_000)` reserve karta hai, jo 2,400 micro-dollars hai. Zyaadatar calls jaldi khatam ho jaati hain aur `settle` baaki lauta deta hai.
 
 Do gotchas. Check karo ki `max_tokens` us sab par seema lagaata hai jise aapka provider output ke roop mein bill karta hai, reasoning tokens samet agar hon. Aur agar aap stream karte ho, toh output aate-aate gin sakte ho aur run budget ya kill switch ke rukne ko kehne par stream band kar sakte ho; jab tak pata na ho ki aapka provider cancel hui stream ko kaise bill karta hai, poora reservation rakho.
 
@@ -240,7 +240,7 @@ def test_cap_holds_under_concurrency(tmp_path):
     assert 0 < spent == total <= 170_000
 ```
 
-Hamare runs mein ye har baar pass hua, ₹13.50 kharch ke saath. Check-then-spend version ne usi test mein ₹15 ke cap ke against ₹42 tak jaane diya. Ye test CI mein rakho taaki koi reservation ko "simplify" karke hata na de.
+Hamare runs mein ye har baar pass hua, $0.153 kharch ke saath. Check-then-spend version ne usi test mein $0.17 ke cap ke against lagbhag $0.48 tak jaane diya. Ye test CI mein rakho taaki koi reservation ko "simplify" karke hata na de.
 
 ### Rate aur concurrency limits
 
@@ -357,13 +357,13 @@ steps:
 
 ## Ek worked example
 
-Homework-help agent ek mahine theek chala, lagbhag ₹18,000 prati hafte ke model kharch par. Phir ek Ravivaar raat, ek maths tool mein hue badlaav se wo ek tarah ke sawaal par error lautaane laga. Agent chhote-chhote badlaavon ke saath retry karta raha, aur students "try again" dabaate rahe. Somvaar subah tak feature ₹1.8 lakh kharch kar chuka tha, ek aam hafte ka das guna.
+Homework-help agent ek mahine theek chala, lagbhag $200 prati hafte ke model kharch par. Phir ek Ravivaar raat, ek maths tool mein hue badlaav se wo ek tarah ke sawaal par error lautaane laga. Agent chhote-chhote badlaavon ke saath retry karta raha, aur students "try again" dabaate rahe. Somvaar subah tak feature $2,000 kharch kar chuka tha, ek aam hafte ka das guna.
 
 Team ne ek mahine ke runs nikaale aur unse limits tay kin:
 
 - **Per task.** 95% tasks 7 steps, 25,000 tokens aur 40 seconds mein khatam hue, toh caps hain 15 steps, 60,000 tokens aur 90 seconds. Teen ek jaise tool errors par task is message ke saath khatam hota hai: "Main ye sawaal hal nahi kar paaya; aapke teacher madad kar sakte hain."
-- **Per student.** 95% students ne din mein ₹6 se kam kharch kiya, toh cap ₹15 hai, jo ek friendly "kal phir aana" ke roop mein dikhta hai. Har student ek saath 2 tasks chala sakta hai.
-- **Har din feature.** ₹18,000 prati hafta yaani lagbhag ₹2,600 prati din, aur sabse busy aam din lagbhag ₹4,000 ka tha. Cap ₹8,000 hai, ek average din ka lagbhag teen guna aur sabse busy din ka dugna. 50% (₹4,000) aur 80% (₹6,400) par on-call engineer ke phone par alerts jaate hain.
+- **Per student.** 95% students ne din mein $0.07 se kam kharch kiya, toh cap $0.17 hai, jo ek friendly "kal phir aana" ke roop mein dikhta hai. Har student ek saath 2 tasks chala sakta hai.
+- **Har din feature.** $200 prati hafta yaani lagbhag $29 prati din, aur sabse busy aam din lagbhag $45 ka tha. Cap $90 hai, ek average din ka lagbhag teen guna aur sabse busy din ka dugna. 50% ($45) aur 80% ($72) par on-call engineer ke phone par alerts jaate hain.
 - **Circuit breaker** maths tool par: ek minute mein 20 failures hone par wo paanch minute ke liye pause ho jaata hai.
 - **Kill switch.** Har tool ke liye aur agent ke liye ek admin toggle. Agent band karne par "homework help aaraam kar raha hai" banner dikhta hai; baaki app chalta rehta hai.
 - **Provider.** Backstop ke roop mein ek hard monthly spend limit.
@@ -375,10 +375,10 @@ Us Ravivaar raat har control kya karta:
 | Circuit breaker | Fault ke ek minute ke andar, har student ke liye maths tool pause kar deta |
 | Repetition check | Loop kar rahe har task ko teen errors ke baad khatam kar deta |
 | Per-student cap aur 2 running tasks | "Try again" ko nuksaan kai guna karne se rokta |
-| ₹8,000 ka feature cap | Koi bhi din ₹8,000 se zyada ka nahi ho sakta, jabki us raat ₹1.8 lakh lage |
-| ₹4,000 par alert | Maamla sasta rehte hi kisi ko jaga deta |
+| $90 ka feature cap | Koi bhi din $90 se zyada ka nahi ho sakta, jabki us raat $2,000 lage |
+| $45 par alert | Maamla sasta rehte hi kisi ko jaga deta |
 
-Do hafte baad, aise hi ek tool fault ne ek minute ke andar circuit breaker trip kar diya. Bill kuch sau rupees ka raha, aur kisi student ke shikaayat karne se pehle hi alert team tak pahunch gaya.
+Do hafte baad, aise hi ek tool fault ne ek minute ke andar circuit breaker trip kar diya. Bill kuch dollars ka raha, aur kisi student ke shikaayat karne se pehle hi alert team tak pahunch gaya.
 
 ## Aam galtiyan
 
@@ -393,7 +393,7 @@ Do hafte baad, aise hi ek tool fault ne ek minute ke andar circuit breaker trip 
 - **Fail open hona.** Agar flag store der tak down rahe, toh write tools ko band maano.
 - **Chupchaap rukna.** User ko batao ki kya hua aur log karo; ruka hua task ek bug hai jise fix karna hai.
 - **Non-idempotent actions ko retry karna.** Idempotency keys use karo taaki loops payments ya messages dohra na sakein.
-- **Floating-point paisa.** Paise ko integers mein gino.
+- **Floating-point paisa.** Micro-dollars ko integers mein gino.
 
 ## Jab saral limits kaafi hain
 

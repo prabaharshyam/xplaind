@@ -23,12 +23,12 @@ flashcards:
   - q: "Actions के लिए idempotency keys क्यों use करें?"
     a: "ताकि उसी key वाला retry या loop हुआ action, जैसे refund, सिर्फ़ एक बार हो।"
   - q: "Per-user daily budget को safe तरीके से कैसे गिनें?"
-    a: "हर model call से पहले, shared store में user और Asia/Kolkata दिन के हिसाब से key बनाकर, एक conditional update में upper-bound estimate reserve करो। बाद में उसे real cost पर settle करो।"
+    a: "हर model call से पहले, shared store में user और users के time zone वाले दिन के हिसाब से key बनाकर, एक conditional update में upper-bound estimate reserve करो। बाद में उसे real cost पर settle करो।"
   - q: "Kill switch को start-up पर नहीं, runtime पर क्यों check करना चाहिए?"
     a: "Servers कई दिन चल सकते हैं। सिर्फ़ start-up पर पढ़ा गया flag अगले restart तक कुछ नहीं करता, जिससे उसका मकसद ही खत्म हो जाता है।"
 exercise:
   title: "Limits set करो"
-  setup: "Indore का एक logistics startup एक agent चलाता है जो delivery routes फिर से plan करता है और drivers को messages भेजता है। आम tasks 6 से 10 steps लेते हैं और लगभग ₹2 का model खर्च होता है। पिछले महीने एक map tool ने एक नए area के लिए errors दिए, agent घंटों retry करता रहा, drivers को 400 duplicate messages भेजे, और ₹60,000 खर्च कर दिए। इसे रोकने के लिए emergency deploy करना पड़ा। Budgets हर server की memory में गिने जाते हैं।"
+  setup: "एक logistics startup एक agent चलाता है जो delivery routes फिर से plan करता है और drivers को messages भेजता है। आम tasks 6 से 10 steps लेते हैं और लगभग $0.02 का model खर्च होता है। पिछले महीने एक map tool ने एक नए area के लिए errors दिए, agent घंटों retry करता रहा, drivers को 400 duplicate messages भेजे, और $680 खर्च कर दिए। इसे रोकने के लिए emergency deploy करना पड़ा। Budgets हर server की memory में गिने जाते हैं।"
   questions:
     - q: "आप कौन-सी per-task limits लगाओगे?"
       a: "लगभग 20 steps (आम 10 का दोगुना), एक token cap और एक time limit, और तीन एक जैसे tool errors के बाद task खत्म कर दो।"
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "Loop limits, budgets और kill switches उस agent को रोकते हैं जो रुकना चाहिए तब भी चलता रहता है। Loop limits हर task के, और sub-agents समेत हर run के, steps और tool calls पर cap लगाती हैं। Budgets हर task, user और दिन के tokens, time और पैसे पर cap लगाते हैं। हर call से पहले मैं shared store में एक atomic statement में upper-bound estimate reserve करता हूँ, फिर real cost पर settle करता हूँ, ताकि दो servers दोनों check pass न कर सकें। Kill switch एक flag है जो हर step से पहले check होता है, बिना deploy के किसी tool, agent या feature को disable करता है, और flag store down हो तो safe तरीके से fail होता है। मैं हर cap को real runs की ज़रूरत का लगभग दोगुना रखता हूँ।"
   follow_up: "आप किसी agent की step limit कैसे चुनोगे?"
   follow_up_answer: "Real runs से। अगर 95 percent tasks 12 steps में खत्म होते हैं, तो cap लगभग 25 रखूँगा। जब कोई task cap पर पहुँचे, तो साफ़ तरीके से रुको: state save करो, user को बताओ कि क्या हो गया और क्या बाकी है, और इसे investigate करने वाले failure की तरह log करो।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -66,17 +66,17 @@ title: हर limit कहाँ check होती है
 हर task | 15 steps, 60,000 tokens, 90 s तक -> Shared store | Postgres या Redis
 हर model call | estimate reserve करो, फिर settle -> Shared store
 हर tool call | kill switch, circuit breaker, idempotency key -> Shared store
-हर दिन | हर student के लिए ₹15, feature के लिए ₹8,000 -> Shared store
+हर दिन | हर student के लिए $0.17, feature के लिए $90 -> Shared store
 Shared store -> Provider spend limit | आखिरी backstop
 ```
 
-ये lesson एक illustrative case के साथ चलता है: Bengaluru की एक edtech company का homework-help agent, जिसने एक रात में अपने weekly budget का दस गुना खर्च कर दिया।
+ये lesson एक illustrative case के साथ चलता है: एक edtech company का homework-help agent, जिसने एक रात में अपने weekly budget का दस गुना खर्च कर दिया।
 
 ## ये काम कैसे करता है
 
 ### Per-task limits
 
-Loop में steps, tool calls, tokens और बीता समय गिनो। हर cap एक हफ़्ते के real runs से चुनो: 95th percentile का लगभग दोगुना। अगर 95% tasks 12 steps और ₹2 में खत्म होते हैं, तो 25 steps और ₹5 का cap आम काम को काटे बिना runaways को रोक देगा। Model या prompt बदलो तो numbers दोबारा देखो।
+Loop में steps, tool calls, tokens और बीता समय गिनो। हर cap एक हफ़्ते के real runs से चुनो: 95th percentile का लगभग दोगुना। अगर 95% tasks 12 steps और $0.02 में खत्म होते हैं, तो 25 steps और $0.06 का cap आम काम को काटे बिना runaways को रोक देगा। Model या prompt बदलो तो numbers दोबारा देखो।
 
 Limit पर पहुँचने पर साफ़ तरीके से रुको: state save करो, user को आसान शब्दों में बताओ कि क्या हो गया और इसकी जगह वो क्या कर सकते हैं, और इसे investigate करने वाले failure की तरह log करो। रुका हुआ task कभी crash जैसा नहीं दिखना चाहिए।
 
@@ -92,11 +92,11 @@ Limit पर पहुँचने पर साफ़ तरीके से �
 
 ### हर user और हर दिन के budgets
 
-हर user का हर दिन का खर्च गिनो और cap पार होने पर विनम्रता से मना कर दो। पूरे feature का भी हर दिन का खर्च गिनो, 50% और 80% पर ऐसे alerts के साथ जो top users और task types की list दें, ताकि cap सबको रोके उससे पहले कोई कदम उठाए। Asia/Kolkata के दिन use करो, ताकि limits आपके users की आधी रात को reset हों।
+हर user का हर दिन का खर्च गिनो और cap पार होने पर विनम्रता से मना कर दो। पूरे feature का भी हर दिन का खर्च गिनो, 50% और 80% पर ऐसे alerts के साथ जो top users और task types की list दें, ताकि cap सबको रोके उससे पहले कोई कदम उठाए। दिनों के लिए अपने users का time zone use करो, ताकि limits उनकी आधी रात को reset हों।
 
 Counts किसी shared store में रहने चाहिए, जैसे database या Redis: memory में गिनने वाले छह servers cap का छह गुना होने देते हैं। पर सिर्फ़ shared store काफ़ी नहीं है। स्वाभाविक code "check, call, record" होता है:
 
-1. आज का total पढ़ो। वो ₹14 है और cap ₹15 है, तो ₹1 की call allowed है।
+1. आज का total पढ़ो। वो $0.16 है और cap $0.17 है, तो $0.01 की call allowed है।
 2. Model को call करो।
 3. Real cost total में जोड़ो।
 
@@ -185,7 +185,7 @@ User और feature के caps एक साथ देकर `reserve` call क
 Details मायने रखती हैं:
 
 - **सब या कुछ नहीं।** User और feature के counters एक ही transaction में बदलते हैं, तो feature cap से मना होने पर user पर charge नहीं रह जाता।
-- **पैसा पूरे paise में।** Integers ठीक-ठीक जुड़ते हैं; floating-point rupees drift होते हैं।
+- **पैसा पूरे micro-dollars में** (एक dollar का millionth हिस्सा)। Integers ठीक-ठीक जुड़ते हैं; floating-point dollars drift होते हैं।
 - **Reservation अपना दिन याद रखता है।** रात 11:59 पर शुरू हुई call उसी दिन के against settle होती है जिस दिन reserve हुई थी, अगले दिन के against नहीं।
 - **Failures safe side पर गिरते हैं।** अगर `settle` से पहले server crash हो जाए, तो estimate गिना हुआ रहता है; कोई ज़्यादा खर्च नहीं करता। अगर call provider तक पहुँची ही नहीं, तो 0 से settle करो। अगर पता न चले कि कितना bill हुआ, तो reservation रहने दो।
 - **यही shape दूसरी जगह भी चलता है।** Postgres `INSERT ... ON CONFLICT DO UPDATE ... WHERE ... RETURNING` support करता है; conflict वाली row lock हो जाती है, तो दूसरी request इंतज़ार करती है और फिर नया total देखती है। Deadlocks से बचने के लिए scopes को एक fixed order में lock करो (`sorted` call)। Redis में read, compare और `INCRBY` को एक Lua script में रखो, जिसे Redis atomic तरीके से चलाता है।
@@ -205,7 +205,7 @@ def estimate_micros(input_tokens, max_tokens, in_micros_per_m, out_micros_per_m)
 print(estimate_micros(12_000, 1_000, 3_000_000, 15_000_000))
 ```
 
-मान लो, एक model की कीमत ₹25 प्रति million input tokens और ₹125 प्रति million output tokens है (ये बनाए हुए numbers हैं; अपने provider का price page use करो और जिस तारीख को check किया वो record करो)। 3,000-token prompt, `max_tokens` 1,000 के साथ, `estimate_paise(3000, 1000, 2500, 12500)` reserve करता है, जो 20 paise है। ज़्यादातर calls जल्दी खत्म हो जाती हैं और `settle` बाकी लौटा देता है।
+मान लो, एक model की कीमत $0.30 प्रति million input tokens और $1.50 प्रति million output tokens है (ये बनाए हुए numbers हैं; अपने provider का price page use करो और जिस तारीख को check किया वो record करो)। 3,000-token prompt, `max_tokens` 1,000 के साथ, `estimate_micros(3000, 1000, 300_000, 1_500_000)` reserve करता है, जो 2,400 micro-dollars है। ज़्यादातर calls जल्दी खत्म हो जाती हैं और `settle` बाकी लौटा देता है।
 
 दो gotchas। Check करो कि `max_tokens` उस सब पर सीमा लगाता है जिसे आपका provider output के रूप में bill करता है, reasoning tokens समेत अगर हों। और अगर आप stream करते हो, तो output आते-आते गिन सकते हो और run budget या kill switch के रुकने को कहने पर stream बंद कर सकते हो; जब तक पता न हो कि आपका provider cancel हुई stream को कैसे bill करता है, पूरा reservation रखो।
 
@@ -240,7 +240,7 @@ def test_cap_holds_under_concurrency(tmp_path):
     assert 0 < spent == total <= 170_000
 ```
 
-हमारे runs में ये हर बार pass हुआ, ₹13.50 खर्च के साथ। Check-then-spend version ने उसी test में ₹15 के cap के against ₹42 तक जाने दिया। ये test CI में रखो ताकि कोई reservation को "simplify" करके हटा न दे।
+हमारे runs में ये हर बार pass हुआ, $0.153 खर्च के साथ। Check-then-spend version ने उसी test में $0.17 के cap के against लगभग $0.48 तक जाने दिया। ये test CI में रखो ताकि कोई reservation को "simplify" करके हटा न दे।
 
 ### Rate और concurrency limits
 
@@ -357,13 +357,13 @@ steps:
 
 ## एक worked example
 
-Homework-help agent एक महीने ठीक चला, लगभग ₹18,000 प्रति हफ़्ते के model खर्च पर। फिर एक रविवार रात, एक maths tool में हुए बदलाव से वो एक तरह के सवाल पर error लौटाने लगा। Agent छोटे-छोटे बदलावों के साथ retry करता रहा, और students "try again" दबाते रहे। सोमवार सुबह तक feature ₹1.8 lakh खर्च कर चुका था, एक आम हफ़्ते का दस गुना।
+Homework-help agent एक महीने ठीक चला, लगभग $200 प्रति हफ़्ते के model खर्च पर। फिर एक रविवार रात, एक maths tool में हुए बदलाव से वो एक तरह के सवाल पर error लौटाने लगा। Agent छोटे-छोटे बदलावों के साथ retry करता रहा, और students "try again" दबाते रहे। सोमवार सुबह तक feature $2,000 खर्च कर चुका था, एक आम हफ़्ते का दस गुना।
 
 Team ने एक महीने के runs निकाले और उनसे limits तय कीं:
 
 - **Per task.** 95% tasks 7 steps, 25,000 tokens और 40 seconds में खत्म हुए, तो caps हैं 15 steps, 60,000 tokens और 90 seconds। तीन एक जैसे tool errors पर task इस message के साथ खत्म होता है: "मैं ये सवाल हल नहीं कर पाया; आपके teacher मदद कर सकते हैं।"
-- **Per student.** 95% students ने दिन में ₹6 से कम खर्च किया, तो cap ₹15 है, जो एक friendly "कल फिर आना" के रूप में दिखता है। हर student एक साथ 2 tasks चला सकता है।
-- **हर दिन feature.** ₹18,000 प्रति हफ़्ता यानी लगभग ₹2,600 प्रति दिन, और सबसे busy आम दिन लगभग ₹4,000 का था। Cap ₹8,000 है, एक average दिन का लगभग तीन गुना और सबसे busy दिन का दोगुना। 50% (₹4,000) और 80% (₹6,400) पर on-call engineer के phone पर alerts जाते हैं।
+- **Per student.** 95% students ने दिन में $0.07 से कम खर्च किया, तो cap $0.17 है, जो एक friendly "कल फिर आना" के रूप में दिखता है। हर student एक साथ 2 tasks चला सकता है।
+- **हर दिन feature.** $200 प्रति हफ़्ता यानी लगभग $29 प्रति दिन, और सबसे busy आम दिन लगभग $45 का था। Cap $90 है, एक average दिन का लगभग तीन गुना और सबसे busy दिन का दोगुना। 50% ($45) और 80% ($72) पर on-call engineer के phone पर alerts जाते हैं।
 - **Circuit breaker** maths tool पर: एक मिनट में 20 failures होने पर वो पाँच मिनट के लिए pause हो जाता है।
 - **Kill switch.** हर tool के लिए और agent के लिए एक admin toggle। Agent बंद करने पर "homework help आराम कर रहा है" banner दिखता है; बाकी app चलता रहता है।
 - **Provider.** Backstop के रूप में एक hard monthly spend limit।
@@ -375,10 +375,10 @@ Team ने एक महीने के runs निकाले और उन�
 | Circuit breaker | Fault के एक मिनट के अंदर, हर student के लिए maths tool pause कर देता |
 | Repetition check | Loop कर रहे हर task को तीन errors के बाद खत्म कर देता |
 | Per-student cap और 2 running tasks | "Try again" को नुकसान कई गुना करने से रोकता |
-| ₹8,000 का feature cap | कोई भी दिन ₹8,000 से ज़्यादा का नहीं हो सकता, जबकि उस रात ₹1.8 lakh लगे |
-| ₹4,000 पर alert | मामला सस्ता रहते ही किसी को जगा देता |
+| $90 का feature cap | कोई भी दिन $90 से ज़्यादा का नहीं हो सकता, जबकि उस रात $2,000 लगे |
+| $45 पर alert | मामला सस्ता रहते ही किसी को जगा देता |
 
-दो हफ़्ते बाद, ऐसे ही एक tool fault ने एक मिनट के अंदर circuit breaker trip कर दिया। Bill कुछ सौ rupees का रहा, और किसी student के शिकायत करने से पहले ही alert team तक पहुँच गया।
+दो हफ़्ते बाद, ऐसे ही एक tool fault ने एक मिनट के अंदर circuit breaker trip कर दिया। Bill कुछ dollars का रहा, और किसी student के शिकायत करने से पहले ही alert team तक पहुँच गया।
 
 ## आम गलतियाँ
 
@@ -393,7 +393,7 @@ Team ने एक महीने के runs निकाले और उन�
 - **Fail open होना।** अगर flag store देर तक down रहे, तो write tools को बंद मानो।
 - **चुपचाप रुकना।** User को बताओ कि क्या हुआ और log करो; रुका हुआ task एक bug है जिसे fix करना है।
 - **Non-idempotent actions को retry करना।** Idempotency keys use करो ताकि loops payments या messages दोहरा न सकें।
-- **Floating-point पैसा।** Paise को integers में गिनो।
+- **Floating-point पैसा।** Micro-dollars को integers में गिनो।
 
 ## जब सरल limits काफ़ी हैं
 
