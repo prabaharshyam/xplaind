@@ -28,7 +28,7 @@ flashcards:
     a: "Metrics वो कुल आँकड़े हैं जो दिखाते हैं कि कुछ गड़बड़ है। Logs वो events हैं जो दिखाते हैं कि क्या हुआ। Trace एक request के steps को हर एक के समय और cost के साथ जोड़ता है।"
 exercise:
   title: "Launch plan करो"
-  setup: "Mysuru की Sana अपने cooking channel के 20,000 followers के लिए Kannada और English का recipe assistant launch कर रही है। उसका plan: उसे laptop पर ngrok से चलाना, API key app.js में रखना ताकि browser सीधे model को call कर सके, और followers के शिकायत करने पर check करना।"
+  setup: "Sana अपने cooking channel के 20,000 followers के लिए Kannada और English का recipe assistant launch कर रही है। उसका plan: उसे laptop पर ngrok से चलाना, API key app.js में रखना ताकि browser सीधे model को call कर सके, और followers के शिकायत करने पर check करना।"
   questions:
     - q: "Hosting plan में क्या गलत है?"
       a: "Laptop offline हो जाता है और scale नहीं होता। HTTPS और health check के साथ managed container या app platform use करो।"
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "LLM app deploy करने का मतलब है उसे भरोसेमंद तरीके से online रखना, और monitoring का मतलब है live होने के बाद चार signals देखना: errors, latency, cost और answer quality। एक simple setup है managed service पर एक container, API key secret settings में और एक health-check endpoint के साथ। आप हर request को latency, tokens, cost, model और prompt version के साथ log करते हो, एक छोटा dashboard बनाते हो और error rate, daily cost और downtime पर alerts set करते हो। जैसे, college regulations पर एक student का RAG app उसे alert करता है अगर cost daily budget पार करे। Catch ये है कि quality बिना किसी error के गिर सकती है, इसलिए आप हर हफ़्ते असली conversations भी पढ़ते हो।"
   follow_up: "Average की जगह p95 latency क्यों report करते हो?"
   follow_up_answer: "Averages धीमी tail छिपा देते हैं। 100 ms पर नौ replies और 3,000 ms पर एक का average 390 ms है, जो किसी को describe नहीं करता। 95th percentile दिखाता है कि आपके धीमे users सच में क्या महसूस करते हैं, और लोग वही waits याद रखते हैं।"
-translated_on: 2026-12-04
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -62,16 +62,16 @@ LLM app को deploy करने का मतलब है उसे online �
 
 ```flow
 takeaway: हर model call को guard करो, हर request log करो, और बदलाव धीरे-धीरे release करो।
-Users -[HTTPS]-> Mumbai में Cloud Run | key Secret Manager से, एक /health endpoint
-Mumbai में Cloud Run -> Guards | प्रति user limit, timeout, retry, fallback model
+Users -[HTTPS]-> एक region में Cloud Run | key Secret Manager से, एक /health endpoint
+एक region में Cloud Run -> Guards | प्रति user limit, timeout, retry, fallback model
 Guards -> Model API
-Mumbai में Cloud Run -> हर request की एक log line | id, user, latency, tokens, cost, model, version, rating
+एक region में Cloud Run -> हर request की एक log line | id, user, latency, tokens, cost, model, version, rating
 हर request की एक log line -> Daily report | requests, error rate, p95 latency, cost, thumbs-up rate
-Daily report -> Alerts | errors 2% से ऊपर, cost ₹150 प्रति दिन से ऊपर, कोई traffic नहीं
+Daily report -> Alerts | errors 2% से ऊपर, cost $1.70 प्रति दिन से ऊपर, कोई traffic नहीं
 Daily report -[हर हफ़्ते]-> 20 असली conversations पढ़ो -> Fix -> 10% पर Canary -> सभी users
 ```
 
-ये lesson Coimbatore के final-year student Arjun की कहानी है, जो अपने college के regulations पर एक RAG app classmates के लिए deploy करता है।
+ये lesson final-year student Daniel की कहानी है, जो अपने college के regulations पर एक RAG app classmates के लिए deploy करता है।
 
 ## ये काम कैसे करता है
 
@@ -101,7 +101,7 @@ gcloud run deploy regs-bot --source . --region europe-west1 \
   --timeout=120 --max-instances=3 --allow-unauthenticated
 ```
 
-`--source .` आपकी Dockerfile से image बनाता है। `asia-south1` Mumbai है। `--update-secrets` secret को app को environment variable के रूप में देता है, इसलिए key कभी code, image या browser में नहीं दिखती। Service के account को उस secret पर Secret Manager Secret Accessor role चाहिए, वरना deploy fail हो जाता है। `--max-instances=3` तय करता है कि traffic spike, या कोई attack, आपके bill को कितना बढ़ा सकता है।
+`--source .` आपकी Dockerfile से image बनाता है। `europe-west1` Belgium है; वो region चुनो जो आपके users के सबसे पास हो। `--update-secrets` secret को app को environment variable के रूप में देता है, इसलिए key कभी code, image या browser में नहीं दिखती। Service के account को उस secret पर Secret Manager Secret Accessor role चाहिए, वरना deploy fail हो जाता है। `--max-instances=3` तय करता है कि traffic spike, या कोई attack, आपके bill को कितना बढ़ा सकता है।
 
 **3. एक सस्ता `/health` route जोड़ो** जो बस इतना बताए कि process ज़िंदा है। वो model को call न करे, वरना provider के धीमे होने पर platform सेहतमंद instances को भी restart करने लगता है।
 
@@ -224,7 +224,7 @@ print(daily_report())
 | --- | --- | --- |
 | Error rate | 10 मिनट तक 2% से ऊपर | Provider outage, bug, खराब deploy |
 | p95 latency | 8 सेकंड से ऊपर | धीमी retrieval, लंबे outputs, provider की सुस्ती |
-| प्रति दिन cost | ₹150 से ऊपर | एक heavy user, एक script, एक loop |
+| प्रति दिन cost | $1.70 से ऊपर | एक heavy user, एक script, एक loop |
 | Thumbs-down rate | एक हफ़्ते में दोगुना | गायब documents, prompt बदलाव, नए सवाल |
 | Refusal या "not found" rate | एक topic पर अचानक बढ़ा | Documents index नहीं हुए |
 | Requests | दिन में एक घंटे तक शून्य | App down, टूटा deploy, expire हुई key |
@@ -258,7 +258,7 @@ takeaway: धीमा पहला token थोड़ी धीमी stream �
 
 ### Logs में privacy
 
-पूरे prompts और replies debugging में मदद करते हैं, पर उनमें अक्सर भारत के Digital Personal Data Protection Act के तहत आने वाला निजी data होता है। इसके Rules नवंबर 2025 में notify हुए थे और businesses के लिए ज़्यादातर duties, जैसे notices, security safeguards और ज़रूरत ख़त्म होने पर data हटाना, मई 2027 से लागू होती हैं (28 November 2026 को जाँचा गया; security और privacy वाला lesson देखो)। आदतें अभी से बनाओ: अपने privacy notice में बताओ कि आप क्या रखते हो और क्यों, उसे सिर्फ़ उतना रखो जितना ज़रूरी हो, कुछ भी लिखे जाने से पहले phone numbers, email addresses और Aadhaar या दूसरे ID numbers mask करो, और सीमित करो कि logs कौन पढ़ सकता है। कई teams हर request का metadata log करती हैं और पूरा text सिर्फ़ एक छोटे, सहमति वाले, masked sample का।
+पूरे prompts और replies debugging में मदद करते हैं, पर उनमें अक्सर data protection law के तहत आने वाला निजी data होता है, जिसके साथ आम तौर पर notices, security safeguards और ज़रूरत ख़त्म होने पर data हटाने जैसी duties आती हैं (security और privacy वाला lesson देखो)। आदतें अभी से बनाओ: अपने privacy notice में बताओ कि आप क्या रखते हो और क्यों, उसे सिर्फ़ उतना रखो जितना ज़रूरी हो, कुछ भी लिखे जाने से पहले phone numbers, email addresses और national ID numbers mask करो, और सीमित करो कि logs कौन पढ़ सकता है। कई teams हर request का metadata log करती हैं और पूरा text सिर्फ़ एक छोटे, सहमति वाले, masked sample का।
 
 ### सुरक्षित तरीके से release करो: canary, shadow और rollback
 
@@ -281,18 +281,18 @@ Pass होने का नियम देखने से पहले तय
 
 ## एक example से समझो
 
-Arjun अपने क़रीब 300 classmates के लिए अपना regulations assistant deploy करता है। नीचे के numbers इस बात का एक उदाहरण हैं कि पहला हफ़्ता कैसा दिख सकता है, नापे हुए नतीजे नहीं।
+Daniel अपने क़रीब 300 classmates के लिए अपना regulations assistant deploy करता है। नीचे के numbers इस बात का एक उदाहरण हैं कि पहला हफ़्ता कैसा दिख सकता है, नापे हुए नतीजे नहीं।
 
-- **Deploy।** वो ऊपर वाली Dockerfile के साथ FastAPI app बनाता है और उसे Mumbai में Cloud Run पर deploy करता है, key Secret Manager में, `--max-instances=3` और 120 seconds के timeout के साथ। Public URL से test करने पर stream टुकड़ों में आती दिखती है।
+- **Deploy।** वो ऊपर वाली Dockerfile के साथ FastAPI app बनाता है और उसे पास के किसी region में Cloud Run पर deploy करता है, key Secret Manager में, `--max-instances=3` और 120 seconds के timeout के साथ। Public URL से test करने पर stream टुकड़ों में आती दिखती है।
 - **Guards।** हर attempt पर 20 seconds का timeout, एक retry, और छोटे model पर fallback। वो प्रति user limit छोड़ देता है क्योंकि "ये तो बस classmates हैं"।
 - **Monitoring।** ऊपर वाला wrapper, और एक notebook जो रोज़ सुबह daily report चलाता है।
 
-उसका पहला हफ़्ता: 1,240 सवाल, median latency 2.3 s, p95 6.8 s, 1.2% errors, कुल cost ₹410 (करीब ₹0.33 प्रति सवाल), और rate किए गए जवाबों में 81% thumbs up।
+उसका पहला हफ़्ता: 1,240 सवाल, median latency 2.3 s, p95 6.8 s, 1.2% errors, कुल cost $4.66 (करीब $0.004 प्रति सवाल), और rate किए गए जवाबों में 81% thumbs up।
 
 आगे दो चीज़ें होती हैं।
 
 1. **Quality।** Thumbs-down cases पढ़ने से पता चलता है कि ज़्यादातर नए exam timetable के बारे में हैं, जो कभी index नहीं हुआ था। कोई error, latency या cost number नहीं हिला। वो उसे index करता है, दो दिन के लिए 10% पर canary के रूप में भेजता है, देखता है कि timetable वाले सवालों पर thumbs-down गिरे और errors नहीं बढ़े, और सारा traffic उस पर ले जाता है।
-2. **Cost।** नौवें दिन एक classmate की script एक दोपहर में 3,000 सवाल भेज देती है। करीब ₹0.33 प्रति सवाल के हिसाब से ये लगभग ₹1,000 है। ₹150 का cost alert fire होता है, पर अगली सुबह, जब daily report चलती है। पैसा तब तक खर्च हो चुका होता है। वो 50-प्रति-दिन की प्रति user limit और एक घंटे-वाली cost check जोड़ता है।
+2. **Cost।** नौवें दिन एक classmate की script एक दोपहर में 3,000 सवाल भेज देती है। करीब $0.004 प्रति सवाल के हिसाब से ये लगभग $11 है। $1.70 का cost alert fire होता है, पर अगली सुबह, जब daily report चलती है। पैसा तब तक खर्च हो चुका होता है। वो 50-प्रति-दिन की प्रति user limit और एक घंटे-वाली cost check जोड़ता है।
 
 उसका सबक: **alerts पता लगाते हैं, limits रोकते हैं।** Daily alert कल का हाल बताता है; आज का खर्च सिर्फ़ request path में लगी limit रोकती है।
 
@@ -358,7 +358,7 @@ steps:
 
 - **Alert fatigue।** Thresholds इतने कम रखना कि alerts रोज़ fire हों। लोग channel mute कर देते हैं, और असली outage किसी को नहीं दिखता।
 - **ऐसे dashboards जिन्हें कोई नहीं खोलता।** साथ में एक आदत जोड़ो: पहले रोज़ एक नज़र, फिर हफ़्ते की review।
-- **Logs में निजी data।** Phone, Aadhaar या roll numbers वाले कच्चे सवाल, हमेशा के लिए रखे हुए और team में सबके पढ़ने लायक। पहले mask करो, तय समय तक रखो, access सीमित करो।
+- **Logs में निजी data।** Phone, national ID या roll numbers वाले कच्चे सवाल, हमेशा के लिए रखे हुए और team में सबके पढ़ने लायक। पहले mask करो, तय समय तक रखो, access सीमित करो।
 - **Rollback को पहली बार incident के दौरान test करना।** Launch के दिन एक बार अभ्यास कर लो।
 - **Container की disk पर logs।** Serverless platforms पर disk instance के साथ गायब हो जाती है। Standard output पर print करो या किसी log service को भेजो।
 
