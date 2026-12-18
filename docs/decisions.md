@@ -998,3 +998,7 @@ The owner saw the pilot and said "Same way", so the other six lessons were writt
 ## 2026-12-18: The 152-lesson translation re-sync goes to the owner
 
 Owner: "I'll do the 152 translation sync from the Claude Duet." Claude wrote the handover instead of running it: the cause (GL-1, GL-2 on 14 Dec), the commands, the order, the gates and the gotchas found while translating the seven new lessons, in HANDOVER section 12 and docs/plans/translation-sync.md. The OWASP interview question was fixed first (CQ-7).
+
+## 2026-12-18: Home headline breaks after "career" (HD-2)
+
+Owner: "career" dropping to the second line read wrong. The phrase "Move into an AI career" sits in one whitespace-nowrap span, so the browser breaks before "from any job." instead. It is 300 px wide at the phone size (32.8 px type), inside the 328 px line at 360 px, so it does not overflow; no font size changed. A local production build ran out of memory in the cloud container, so the wrap was checked by applying the same span to the live page in Playwright at six widths.
