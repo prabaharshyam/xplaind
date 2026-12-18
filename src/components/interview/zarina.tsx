@@ -92,7 +92,7 @@ export function ZarinaOrb({
       )}
       <span
         className={`relative block size-full overflow-hidden rounded-full ring-1 ring-inset ring-white/15 ${FILL} ${big ? SHADOW : ""} ${
-          state === "idle" ? "motion-safe:animate-[xp-orb-breathe_4s_ease-in-out_infinite]" : ""
+          state === "idle" ? "motion-safe:animate-[xp-orb-breathe_4s_ease-in-out_infinite]" : state === "speaking" ? "motion-safe:animate-[xp-talk-bright_1.7s_ease-in-out_infinite]" : ""
         }`}
       >
         {/* The light inside: teal low on the left, brass on the right, a pale glow at the bottom. It turns slowly. */}
@@ -103,7 +103,10 @@ export function ZarinaOrb({
         </span>
         {/* While she speaks, a lit core swells and settles in an uneven, voice-like rhythm. */}
         {state === "speaking" && (
-          <span className={`absolute top-[30%] left-[24%] hidden h-[46%] w-[52%] rounded-[50%] bg-brand-100 opacity-0 mix-blend-screen motion-safe:block motion-safe:animate-[xp-talk_1.7s_ease-in-out_infinite] ${soft.light}`} />
+          <>
+            <span className="absolute top-[22%] left-[18%] hidden h-[62%] w-[64%] rounded-full bg-[radial-gradient(circle,var(--color-brand-50)_0%,var(--color-brand-200)_35%,transparent_70%)] opacity-0 mix-blend-screen motion-safe:block motion-safe:animate-[xp-talk_1.7s_ease-in-out_infinite]" />
+            <span className="absolute top-[30%] left-[48%] hidden h-[40%] w-[40%] rounded-full bg-[radial-gradient(circle,var(--color-brass-100)_0%,var(--color-brass-300)_40%,transparent_70%)] opacity-0 mix-blend-screen motion-safe:block motion-safe:animate-[xp-talk_1.3s_ease-in-out_-0.4s_infinite]" />
+          </>
         )}
         {/* The window reflection stays put while the light moves. */}
         <span className={`absolute top-[16%] left-[12%] h-[15%] w-[36%] -rotate-[32deg] rounded-[50%] bg-white/40 ${soft.spec}`} />
