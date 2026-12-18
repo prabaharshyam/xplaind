@@ -24,7 +24,7 @@ test("the home story never shows two screens at once while it changes (AQ-2)", a
     const seen = () =>
       [...document.querySelectorAll(".story-screen")].filter((el) => {
         const s = getComputedStyle(el);
-        return s.visibility !== "hidden" && Number(s.opacity) > 0.01;
+        return s.display !== "none" && s.visibility !== "hidden" && Number(s.opacity) > 0.01;
       }).length;
     const list = document.querySelector("[data-story]")!;
     const top = list.getBoundingClientRect().top + window.scrollY - 200;

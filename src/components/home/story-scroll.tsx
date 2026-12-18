@@ -85,7 +85,7 @@ export function StoryScroll({ cards, screens = {} }: { cards: DeckCard[]; screen
         <div aria-hidden="true" className="sticky top-28 flex aspect-[16/11] max-w-[40rem] items-start justify-center overflow-hidden rounded-3xl bg-zinc-100 p-8 pb-0 dark:bg-zinc-900/60">
           <div className="grid w-full justify-items-center [&>*]:[grid-area:1/1]">
             {cards.map((c, i) => (
-              <div key={c.id} data-front={i === active ? "" : undefined} data-leaving={i === leaving ? "" : undefined} className="story-screen grid w-full justify-items-center">
+              <div key={c.id} data-front={i === active ? "" : undefined} data-leaving={i === leaving ? "" : undefined} className="story-screen w-full">
                 {/* A screen of its own is told whether it is in front, so anything moving in it only runs there. */}
                 {isValidElement(screens[c.id]) ? cloneElement(screens[c.id] as ReactElement<{ active?: boolean }>, { active: i === active }) : c.visual}
               </div>

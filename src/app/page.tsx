@@ -112,7 +112,7 @@ export default function Home() {
   // The four things Xplaind does, told once: a deck on phones, a scroll story on wider screens.
   // AQ-2 (owner, 2026-12-18): real screenshots of the product in place of the drawn mock-ups (public/product/,
   // `npm run shots`). The resume card keeps its drawn, labelled example until a real resume shot exists.
-  // Phones show the phone shots, the top of each in view; wide screens get the story panel's own screens below.
+  // Phones show the shots in a box of one height, the top of each in view; wide screens get the story panel's own screens below.
   const phoneShot = (children: ReactNode) => <div className="flex max-h-[18rem] justify-center gap-3 overflow-hidden rounded-b-3xl">{children}</div>;
   const features: DeckCard[] = [
     {
@@ -125,7 +125,7 @@ export default function Home() {
       more: { href: "/roadmap/genai-engineer", label: "See a roadmap" },
       tone: "violet",
       bare: true,
-      visual: <Shot name="roadmap" device="desktop" sizes="(min-width: 768px) 50vw, 100vw" />,
+      visual: phoneShot(<Shot name="roadmap" device="desktop" className="w-full" sizes="(min-width: 768px) 50vw, 100vw" />),
     },
     {
       id: "lessons",
