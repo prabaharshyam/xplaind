@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const wcag = (page: import("@playwright/test").Page) =>
   new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -23,6 +24,7 @@ test("the code playground offers starters and an editor, and lessons get Run but
 
   await page.goto("/stop/python-basics");
   const run = page.getByRole("button", { name: "Run this code" }).first();
+  await unfold(page.locator("button", { hasText: "Run this code" }).first()); // MF-1: one part open at a time on phones
   await expect(run).toBeVisible();
   await run.click();
   await expect(page.getByLabel("Try it: edit and run")).toBeVisible();
@@ -128,9 +130,11 @@ test("PREP-4: the weekly plan sends an interview date to Interview prep", async 
 test("lesson code says what to do when it prints nothing, and excerpts offer no Run button (PG-8)", async ({ page }) => {
   // check-retrieval's by_tag needs metrics() from the block before it, so it stays silent on its own.
   await page.goto("/stop/check-retrieval");
+  await unfold(page.getByText(/This code sets up \w+ and prints nothing by itself/).first()); // MF-1
   await expect(page.getByText(/This code sets up \w+ and prints nothing by itself/).first()).toBeVisible();
   await page.goto("/stop/big-o-complexity");
   const note = page.getByText("Part of a larger program, so it does not run on its own.").first();
+  await unfold(note); // MF-1
   await expect(note).toBeVisible();
   await expect(note.locator("xpath=..").getByRole("button", { name: "Run this code" })).toHaveCount(0);
 });

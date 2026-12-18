@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-// MF-1 (owner, 2026-12-18): on the sample lessons a phone shows one part at a time, and the videos and extras fold.
-test("a phone reads a sample lesson one part at a time, with the videos and extras folded (MF-1)", async ({ page }) => {
+// MF-1 (owner, 2026-12-18): a phone shows one part at a time on every lesson, and the videos and extras fold.
+test("a phone reads a lesson one part at a time, with the videos and extras folded (MF-1)", async ({ page }) => {
   await page.goto("/stop/rag-app", { waitUntil: "networkidle" }); // taps before hydration are lost
   const part = (name: RegExp) => page.getByRole("button", { name });
   await expect(part(/What it is/)).toHaveAttribute("aria-expanded", "true");
@@ -26,7 +26,7 @@ test("a phone reads a sample lesson one part at a time, with the videos and extr
   await expect(page.getByRole("heading", { name: /Ask the AI tutor/ })).toBeVisible();
 });
 
-test("wide screens see every sample lesson part open, with no fold buttons (MF-1)", async ({ page }) => {
+test("wide screens see every lesson part open, with no fold buttons (MF-1)", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/stop/rag-app");
   await expect(page.getByRole("heading", { level: 2, name: /How it works/ })).toBeVisible();

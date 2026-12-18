@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const wcag = (page: import("@playwright/test").Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
 const overflow = (page: import("@playwright/test").Page) =>
@@ -91,6 +92,7 @@ test("the video courses tab lists DeepLearning.AI and Andrew Ng courses and filt
 
 test("a lesson's Watch & learn panel lists its video courses after its videos (VD-2)", async ({ page }) => {
   await page.goto("/stop/agent-loop");
+  await unfold(page.locator("#learn-top")); // MF-1: the videos fold into one row on phones
   const panel = page.locator("section", { has: page.getByRole("heading", { name: "Watch & learn" }) }).first();
   await expect(panel).toContainText(/video lessons? and \d video courses? for this topic/);
   await expect(panel.getByText("Agentic AI", { exact: true })).toBeVisible();

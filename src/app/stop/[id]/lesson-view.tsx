@@ -137,12 +137,6 @@ function lessonMinutes(texts: string[], videoSeconds = 0): number {
   return Math.max(5, Math.ceil((words / 200 + videoSeconds / 60) / 5) * 5);
 }
 
-/**
- * MF-1 (2026-12-18, owner: "build all three for a sample. if the new experience is fine, will roll this out for the
- * entire lessons"): the lessons that show one part at a time on phones, with the videos and extras folded.
- */
-const PHONE_FOLD_SAMPLE = new Set(["rag-app", "agent-loop", "statistics-for-ml"]);
-
 /** LS-7: marks a block the learner can skip; the lesson is its parts and the quick check. */
 const OptionalChip = () => (
   <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Optional</span>
@@ -231,8 +225,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
   }));
   const titles = Object.fromEntries(getStops().filter((s) => roadmaps.some((r) => r.lessons.includes(s.id))).map((s) => [s.id, s.title]));
 
-  // MF-1: phones see one part at a time on the sample lessons.
-  const fold = PHONE_FOLD_SAMPLE.has(stop.id) && sections.length > 1;
+  // MF-1 (owner tried a sample of three, then "Roll out", 2026-12-18): phones see one part at a time on every lesson
+  // with more than one part.
+  const fold = sections.length > 1;
   // MF-1: the folded videos row counts lessons and courses apart, as the panel itself does.
   const watchCourses = learn.filter((c) => c.kindLabel === "Video course").length;
   const watchNote = [
@@ -654,7 +649,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
           {fold ? (
             <>
-              {/* MF-1: on the sample lessons the lesson's own work comes first, then the extras in one group that
+              {/* MF-1: the lesson's own work comes first, then the extras in one group that
                   phones see folded. */}
               {tryItEl}
               {writeCodeEl}
