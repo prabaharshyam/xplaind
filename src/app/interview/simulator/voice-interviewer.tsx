@@ -364,7 +364,7 @@ export function VoiceInterviewer({
       )}
 
       {phase.kind === "starting" && (
-        <CallFrame index={0} total={questions.length} followUp={0} startedAt={null} state="thinking">
+        <CallFrame index={0} total={questions.length} followUp={0} startedAt={null}>
           <Focal state="thinking" line="Getting the interviewer ready…" />
         </CallFrame>
       )}
@@ -373,7 +373,7 @@ export function VoiceInterviewer({
 
       {phase.kind === "call" && (
         <>
-          <CallFrame index={phase.turn.index} total={questions.length} followUp={phase.turn.followUp} startedAt={startedAt} state={orbState(phase.state)}>
+          <CallFrame index={phase.turn.index} total={questions.length} followUp={phase.turn.followUp} startedAt={startedAt}>
             <Focal state={phase.state} line={phase.line} liveLevel={!!mic && !!hear && !typing} />
             <Listener
               key={`${phase.turn.index}-${phase.turn.followUp}-${phase.turn.asked}`}
@@ -400,7 +400,7 @@ export function VoiceInterviewer({
       )}
 
       {phase.kind === "scoring" && (
-        <CallFrame index={questions.length - 1} total={questions.length} followUp={0} startedAt={startedAt} done state="thinking">
+        <CallFrame index={questions.length - 1} total={questions.length} followUp={0} startedAt={startedAt} done>
           <Focal state="thinking" line="Thank you. Writing your report now; it takes up to a minute." />
           <Transcript lines={lines} />
         </CallFrame>
@@ -463,7 +463,6 @@ function CallFrame({
   followUp,
   startedAt,
   done = false,
-  state = "idle",
   children,
 }: {
   index: number;
@@ -471,7 +470,6 @@ function CallFrame({
   followUp: number;
   startedAt: number | null;
   done?: boolean;
-  state?: ZarinaState;
   children: ReactNode;
 }) {
   const clock = useClock(startedAt);
@@ -493,16 +491,14 @@ function CallFrame({
       aria-labelledby="call-heading"
       ref={stage}
       style={{ "--xp-level": 0 } as CSSProperties}
-      className="fixed inset-0 z-[100] overflow-y-auto bg-brand-950 text-white"
+      className="fixed inset-0 z-[100] overflow-y-auto bg-linear-to-b from-brand-950 to-zinc-950 text-white"
     >
       <CallLevel.Provider value={stage}>
       <div className="relative z-0 mx-auto flex min-h-full w-full max-w-xl flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-8 md:pt-10">
-        <header className="xp-glass-dark relative flex items-center gap-3 rounded-full py-2 pr-5 pl-2">
-          <span className="grid size-11 place-items-center">
-            <ZarinaOrb size="sm" state={state} />
-          </span>
+        {/* AQ-1 (Aurora glass): a quiet top line; the large orb below is the only object that moves. */}
+        <header className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h2 id="call-heading" ref={heading} tabIndex={-1} className="font-semibold outline-none">
+            <h2 id="call-heading" ref={heading} tabIndex={-1} className="font-display text-lg font-extrabold outline-none">
               Zarina
             </h2>
             <p className="text-sm text-white/75">AI interviewer</p>
@@ -555,11 +551,12 @@ function Focal({ state, line, liveLevel = false }: { state: CallState; line: str
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
       <ZarinaOrb size="xl" state={orbState(state)} liveLevel={liveLevel && state === "listening"} />
-      <p className="text-sm font-medium text-white/75" role="status" aria-live="polite">
+      <p className="mt-6 flex items-center gap-2 text-sm font-medium text-brand-200" role="status" aria-live="polite">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-300" />
         {STATE_WORDS[state]}
       </p>
       {/* MO-8: the question's words arrive one after another with a small settle (Wispr), replayed for each new line. */}
-      <p key={line} className="xp-words mx-auto max-w-[36rem] font-display text-2xl leading-8 font-bold text-balance text-white md:text-[1.875rem] md:leading-10">
+      <p key={line} className="xp-words mx-auto max-w-[36rem] text-2xl leading-9 font-light text-balance text-white/95 md:text-[2rem] md:leading-[2.75rem]">
         {line.split(" ").map((w, i) => (
           <Fragment key={i}>
             <span style={{ "--i": i } as CSSProperties}>{w}</span>{" "}

@@ -1042,3 +1042,7 @@ The owner pasted the AQ-1 prompt from the "$1M design review" (Zarina interview 
 - **The call screen's paused state** shows the orb at rest with the word "Paused"; the orb has no paused animation of its own.
 - **Share picture fonts.** Satori cannot read woff2, so Cabinet Grotesk 500 and 800 are converted once to ttf with fontTools (`src/fonts/*.ttf`, same font files, new container) and read on first draw, like the wordmark. `next.config.ts` ships them and the dark wordmark with the share route. If either is missing the picture is drawn with the default font.
 - **No new packages, no paid services.** The orb is CSS and one SVG arc; the microphone level reuses the existing analyser and writes one CSS variable, so the call does not re-render on every frame.
+
+### Follow-up, same day: Aurora glass
+The owner said the first orb did not look like a million-dollar product. Three looks were drawn as pictures (Aurora glass, Halo, Daylight horizon) and he picked Aurora glass. It is built in CSS only: layered blurred spans inside the sphere turn with one `xp-aurora` keyframe (faster while she speaks), a fixed white reflection and a soft teal and brass glow behind large orbs. No WebGL or new package, so the page stays light; no new colours (brand, brass and zinc-950). Share pictures draw it with stacked radial gradients, because Satori has no blur. The call screen drops the small header orb so the large one is the only moving thing, and the question is set in light Geist instead of bold Cabinet Grotesk.
+

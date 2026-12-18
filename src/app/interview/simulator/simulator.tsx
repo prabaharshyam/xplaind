@@ -387,7 +387,7 @@ export function Simulator({
           {/* ---- the call preview: who you will talk to and the kind of thing she asks ---- */}
           <section
             aria-labelledby="zarina-name"
-            className="flex min-w-0 flex-col items-center justify-center rounded-3xl bg-brand-950 p-6 text-center text-white lg:min-h-[26rem] lg:p-10"
+            className="flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-3xl bg-linear-to-b from-brand-950 to-zinc-950 p-6 pt-10 text-center text-white lg:min-h-[26rem] lg:p-10 lg:pt-14"
           >
             <span className="lg:hidden">
               <ZarinaOrb size="lg" />
@@ -395,7 +395,7 @@ export function Simulator({
             <span className="max-lg:hidden">
               <ZarinaOrb size="xl" />
             </span>
-            <h2 id="zarina-name" className="mt-6 font-display text-[1.375rem] leading-tight font-extrabold lg:text-[1.75rem]">
+            <h2 id="zarina-name" className="mt-10 font-display text-[1.375rem] leading-tight font-extrabold lg:text-[1.75rem]">
               Zarina
             </h2>
             <p className="text-[0.9375rem] text-white/75">AI interviewer</p>

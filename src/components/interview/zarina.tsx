@@ -1,4 +1,5 @@
-// AQ-1: Zarina, the AI interviewer, drawn as a calm teal orb instead of a letter in a circle.
+// AQ-1: Zarina, the AI interviewer, drawn as a lit glass sphere ("Aurora glass", the owner's pick on
+// 19 Dec): teal and brass light drifts slowly inside a dark teal sphere, with a soft glow behind it.
 // The orb has no letter, face or emoji, and is always aria-hidden: the name and the status line
 // next to it carry the meaning. Every animation sits behind motion-safe:, so with reduced motion
 // the orb is still and each state reads from its status word alone.
@@ -14,10 +15,25 @@ const SIZE: Record<ZarinaSize, string> = {
   xl: "size-32 md:size-40",
 };
 
+// Blur grows with the orb so the light inside looks the same at every size.
+const SOFT: Record<ZarinaSize, { light: string; spec: string }> = {
+  sm: { light: "blur-[3px]", spec: "blur-[1px]" },
+  md: { light: "blur-[5px]", spec: "blur-[2px]" },
+  lg: { light: "blur-[10px]", spec: "blur-[4px]" },
+  xl: { light: "blur-[16px]", spec: "blur-[6px]" },
+};
+
 const FILL =
-  "bg-[radial-gradient(circle_at_35%_30%,var(--color-brand-300)_0%,var(--color-brand-500)_45%,var(--color-brand-800)_100%)]";
-const SHADOW = "shadow-[0_20px_40px_-16px_color-mix(in_oklab,var(--color-brand-950)_45%,transparent)]";
-const RING = "pointer-events-none absolute inset-0 rounded-full border-2 border-brand-300/45";
+  "bg-[radial-gradient(circle_at_42%_36%,var(--color-brand-600)_0%,var(--color-brand-800)_55%,var(--color-brand-950)_100%)]";
+const SHADOW = "shadow-[0_24px_48px_-20px_color-mix(in_oklab,var(--color-brand-950)_60%,transparent)]";
+const RING = "pointer-events-none absolute inset-0 rounded-full border border-brand-200/40";
+// How fast the light turns inside: slow at rest, quicker while she speaks.
+const DRIFT: Record<ZarinaState, string> = {
+  idle: "motion-safe:animate-[xp-aurora_18s_linear_infinite]",
+  listening: "motion-safe:animate-[xp-aurora_14s_linear_infinite]",
+  thinking: "motion-safe:animate-[xp-aurora_9s_linear_infinite]",
+  speaking: "motion-safe:animate-[xp-aurora_5s_linear_infinite]",
+};
 
 export function ZarinaOrb({
   size = "md",
@@ -33,6 +49,7 @@ export function ZarinaOrb({
   liveLevel?: boolean;
 }) {
   const big = size === "lg" || size === "xl";
+  const soft = SOFT[size];
   const listenLevel = typeof level === "number" && Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : null;
   return (
     <span
@@ -41,6 +58,12 @@ export function ZarinaOrb({
       className={`relative inline-grid shrink-0 place-items-center ${SIZE[size]}`}
       style={listenLevel === null ? undefined : ({ "--xp-level": listenLevel } as CSSProperties)}
     >
+      {big && (
+        <>
+          <span className="pointer-events-none absolute -inset-[45%] rounded-full bg-brand-500/30 blur-[48px] motion-safe:animate-[xp-orb-breathe_6s_ease-in-out_infinite]" />
+          <span className="pointer-events-none absolute inset-[5%] translate-x-[30%] translate-y-[25%] rounded-full bg-brass-300/15 blur-[40px]" />
+        </>
+      )}
       {state === "speaking" &&
         ["", "motion-safe:[animation-delay:0.45s]", "motion-safe:[animation-delay:0.9s]"].map((delay, i) => (
           <span key={i} className={`${RING} hidden motion-safe:block motion-safe:animate-[xp-orb-ring_1.4s_ease-out_infinite] ${delay}`} />
@@ -55,16 +78,23 @@ export function ZarinaOrb({
         />
       )}
       {state === "thinking" && (
-        <svg viewBox="0 0 100 100" className="pointer-events-none absolute -inset-[10%] size-[120%] text-brand-200 motion-safe:animate-[spin_1.6s_linear_infinite]">
-          <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="75 25" vectorEffect="non-scaling-stroke" />
+        <svg viewBox="0 0 100 100" className="pointer-events-none absolute -inset-[10%] size-[120%] text-brand-200/80 motion-safe:animate-[spin_1.6s_linear_infinite]">
+          <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" pathLength={100} strokeDasharray="70 30" vectorEffect="non-scaling-stroke" />
         </svg>
       )}
       <span
-        className={`relative block size-full overflow-hidden rounded-full ring-1 ring-inset ring-white/25 ${FILL} ${big ? SHADOW : ""} ${
+        className={`relative block size-full overflow-hidden rounded-full ring-1 ring-inset ring-white/15 ${FILL} ${big ? SHADOW : ""} ${
           state === "idle" ? "motion-safe:animate-[xp-orb-breathe_4s_ease-in-out_infinite]" : ""
         }`}
       >
-        <span className={`absolute left-[14%] top-[12%] h-[25%] w-[40%] rounded-full bg-white/35 ${big ? "blur-[6px]" : "blur-[2px]"}`} />
+        {/* The light inside: teal low on the left, brass on the right, a pale glow at the bottom. It turns slowly. */}
+        <span className={`absolute inset-0 ${DRIFT[state]}`}>
+          <span className={`absolute top-[48%] left-[-12%] h-[48%] w-[104%] -rotate-[18deg] rounded-[50%] bg-brand-300/85 ${soft.light}`} />
+          <span className={`absolute top-[12%] left-[58%] h-[64%] w-[44%] rounded-[50%] bg-brass-300/55 ${soft.light}`} />
+          <span className={`absolute top-[86%] left-[6%] h-[38%] w-[88%] rounded-[50%] bg-brand-200/45 ${soft.light}`} />
+        </span>
+        {/* The window reflection stays put while the light moves. */}
+        <span className={`absolute top-[16%] left-[12%] h-[15%] w-[36%] -rotate-[32deg] rounded-[50%] bg-white/40 ${soft.spec}`} />
       </span>
     </span>
   );
@@ -110,15 +140,21 @@ export function ZarinaPlate({
   );
 }
 
-// Satori (next/og) can't read CSS variables, so share images draw the orb with literal colours:
-// brand-300, brand-500 and brand-800 from globals.css.
+// Satori (next/og) can't read CSS variables or blur, so share images draw the orb with literal colours
+// from globals.css (brand-200, brand-300, brand-600, brand-800, brand-950 and brass-300) as layered gradients.
 export function zarinaOrbStyle(size: number): CSSProperties {
   return {
     width: size,
     height: size,
     borderRadius: size / 2,
     display: "flex",
-    backgroundImage: "radial-gradient(circle at 35% 30%, #7fd1c7 0%, #2a9488 45%, #0c3f44 100%)",
-    boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.25), 0 20px 40px -16px rgba(6,31,34,0.45)",
+    backgroundImage: [
+      "radial-gradient(circle at 32% 24%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 13%)",
+      "radial-gradient(circle at 74% 42%, rgba(217,178,106,0.6) 0%, rgba(217,178,106,0) 30%)",
+      "radial-gradient(circle at 36% 74%, rgba(127,209,199,0.95) 0%, rgba(127,209,199,0) 42%)",
+      "radial-gradient(circle at 50% 100%, rgba(181,216,211,0.5) 0%, rgba(181,216,211,0) 30%)",
+      "radial-gradient(circle at 42% 36%, #1b7a72 0%, #0c3f44 55%, #061f22 100%)",
+    ].join(", "),
+    boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.16), 0 0 80px 10px rgba(42,148,136,0.35)",
   };
 }
