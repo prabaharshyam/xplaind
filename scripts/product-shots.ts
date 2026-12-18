@@ -86,8 +86,9 @@ const SHOTS: Shot[] = [
     url: "/interview/sample-report",
     viewport: { width: 390, height: 844 },
     frame: async (page) => {
+      // The verdict card just under the header bar, with nothing half-hidden behind the bar's glass.
       const verdict = await box(page, "section[aria-labelledby='verdict-heading']");
-      await page.evaluate((y) => window.scrollTo(0, Math.max(0, y - 96)), verdict.y);
+      await page.evaluate((y) => window.scrollTo(0, Math.max(0, y - 72)), verdict.y);
       return null;
     },
   },
