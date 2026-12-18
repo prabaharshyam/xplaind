@@ -1,6 +1,6 @@
 import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
-import { getPaths, getProjects } from "@/lib/content";
+import { getPaths, getProjects, getSampleReport } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import type { Pickable } from "@/lib/interview/setup";
 import { aiEnabled } from "@/lib/ai/settings";
@@ -38,6 +38,7 @@ export default function SimulatorPage() {
         paths={getPaths().map((p) => ({ id: p.id, name: p.name }))}
         aiOn={aiEnabled()}
         projectTitles={Object.fromEntries(getProjects().map((p) => [p.id, p.title]))}
+        demoQuestion={process.env.NEXT_PUBLIC_SHOTS === "1" ? (getSampleReport()?.report.questions[0]?.question ?? null) : null}
       />
     </main>
   );

@@ -9,6 +9,7 @@ import type { Explainer, CareerSwitch,
   Cheatsheet,
   Testimonial,
   VideoViews,
+  SampleReport,
   InterviewPattern,
   SystemDesign,
   GuidedProject,
@@ -53,6 +54,8 @@ export type Bundle = {
   testimonials: Entry<Testimonial>[];
   /** VD-1: view counts for video lessons, or null when the file is missing. */
   videoViews: VideoViews | null;
+  /** AQ-2: the labelled sample interview report, or null when the file is missing. */
+  sampleReport: SampleReport | null;
   patterns: Entry<InterviewPattern>[];
   designs: Entry<SystemDesign>[];
   /** LT-1: translated lessons. */
@@ -78,6 +81,7 @@ export const emptyBundle = (): Bundle => ({
   explainers: [],
   testimonials: [],
   videoViews: null,
+  sampleReport: null,
   patterns: [],
   designs: [],
   translations: [],

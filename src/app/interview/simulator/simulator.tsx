@@ -10,7 +10,7 @@ import { useAiAccess } from "@/components/ai/ai-gate";
 import { AnswerReviewBlock, InterviewReviewPanel, useInterviewReview } from "@/components/ai/ai-interview-review";
 import { card, goButtonLg, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
 import { TRIAL_QUESTIONS, VOICE_QUESTION_COUNTS } from "@/lib/ai/voice-interview";
-import { VoiceInterviewer, primeCall, type CallQuestion } from "./voice-interviewer";
+import { DemoCall, VoiceInterviewer, primeCall, type CallQuestion } from "./voice-interviewer";
 import { ProjectDefence } from "./project-defence";
 import { Stages, room } from "./room";
 import { ZarinaOrb } from "@/components/interview/zarina";
@@ -65,8 +65,11 @@ export function Simulator({
   paths,
   aiOn = false,
   projectTitles = {},
+  demoQuestion = null,
 }: {
   questions: Pickable[];
+  /** AQ-2: the sample report's first question, passed only when NEXT_PUBLIC_SHOTS is "1", for the ?demo=call screenshot. */
+  demoQuestion?: string | null;
   paths: { id: string; name: string }[];
   aiOn?: boolean;
   /** SP-6: guided project titles by id, for the sprint project defence. */
@@ -252,6 +255,11 @@ export function Simulator({
     window.scrollTo({ top: 0 });
   };
 
+  // AQ-2: a still call screen for the product screenshots; never on the live site (demoQuestion is null there).
+  if (demoQuestion && params.get("demo") === "call") {
+    return <DemoCall question={demoQuestion} total={TRIAL_QUESTIONS} onExit={() => window.history.back()} />;
+  }
+
   if (stage.kind === "question") {
     const q = session[stage.index];
     return (
@@ -371,9 +379,10 @@ export function Simulator({
           }
           actions={
             <>
-              <a href="#how" onClick={() => setHowStage(3)} className={quietPill}>
+              {/* AQ-2: the sample is a page of its own, the real report view with a labelled sample. */}
+              <Link href="/interview/sample-report" className={quietPill}>
                 See a sample report
-              </a>
+              </Link>
               {freeTry && (
                 <a href="#setup" className={room.action}>
                   Try a 2-question interview

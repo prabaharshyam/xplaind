@@ -2,6 +2,7 @@
 // (docs/PRD.md, "Data model"); add fields if needed but do not rename them.
 // Every object is strict, so a misspelled field in a YAML file fails the build.
 import { z } from "zod";
+import type { VoiceReport } from "@/lib/ai/voice-interview";
 import { INTERVIEW_TOPIC_IDS } from "@/lib/interview-topics";
 import { LEVEL_IDS } from "@/lib/levels";
 import { THEME_IDS } from "@/lib/themes";
@@ -985,3 +986,65 @@ export const Explainer = z.strictObject({
   ...reviewShape,
 });
 export type Explainer = z.infer<typeof Explainer>;
+
+// ---------------------------------------------------------------- sample report --
+// AQ-2 (owner, 2026-12-18): one full voice interview report, written by hand as a clearly labelled sample, for
+// /interview/sample-report and the home page's product screenshots. The report keeps the exact shape of a real one
+// (VoiceReport), so the page renders it with the same VoiceReportView; the answers in it are fictional.
+const Score5 = z.number().int().min(0).max(5);
+const Pct = z.number().int().min(0).max(100);
+const SampleEvidence = z.strictObject({ text: Text, evidence: z.string() });
+const SampleVoiceReport = z.strictObject({
+  score: Pct,
+  answered: z.number().int().min(0),
+  summary: Text,
+  questions: z
+    .array(
+      z.strictObject({
+        questionId: Slug,
+        question: Text,
+        answered: z.boolean(),
+        followUps: z.number().int().min(0),
+        points: z.array(z.strictObject({ point: Text, covered: z.boolean(), evidence: z.string() })).min(1),
+        coverage: Pct,
+        depth: Score5,
+        depthNote: z.string(),
+        modelAnswer: Text,
+        score: Score5,
+        wentWell: z.array(Text).max(3),
+        gaps: z.array(Text).max(3),
+        followUpHandling: z.string(),
+        delivery: z.strictObject({ words: z.number().int().min(0), wordsPerMinute: z.number().int().min(0).nullable(), fillers: z.number().int().min(0), hedges: z.array(Text) }),
+        offTrack: z.strictObject({ language: z.number().int().min(0), topic: z.number().int().min(0) }),
+      }),
+    )
+    .min(1),
+  communication: z.strictObject({
+    score: Pct,
+    structure: Score5,
+    clarity: Score5,
+    note: z.string(),
+    fillers: z.strictObject({ total: z.number().int().min(0), perMinute: z.number().min(0), top: z.array(z.strictObject({ word: Text, count: z.number().int().min(1) })) }),
+    words: z.number().int().min(0),
+    wordsPerMinute: z.number().int().min(0).nullable(),
+  }),
+  improvements: z.array(Text).max(3),
+  verdict: z.strictObject({ key: z.enum(["strong_hire", "hire", "lean_hire", "lean_no", "no_hire"]), label: Text, reason: Text }),
+  competencies: z.array(z.strictObject({ name: Text, score: Score5, evidence: z.array(Text), note: z.string() })).max(6),
+  strengths: z.array(SampleEvidence).max(3),
+  risks: z.array(SampleEvidence).max(3),
+  plan: z.array(z.strictObject({ week: z.number().int().min(1).max(4), focus: Text, action: Text })).max(4),
+}) satisfies z.ZodType<VoiceReport>;
+
+export const SampleReport = z.strictObject({
+  /** The role the sample interview was for, as the report's heading shows it. */
+  role: Text,
+  /** The roadmap it belongs to (goals/<path>.yaml). */
+  path: Slug,
+  /** The date shown on the report. */
+  date: IsoDate,
+  /** The lesson each question links to under "Fix next", by question id (stops/<id>). */
+  lessons: z.record(Slug, Slug),
+  report: SampleVoiceReport,
+});
+export type SampleReport = z.infer<typeof SampleReport>;
