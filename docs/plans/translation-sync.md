@@ -156,7 +156,7 @@ To resume after a break in a new session, paste the same prompt; the status comm
 
 ## Re-sync after GL-1 (18 Dec 2026)
 
-A second round is needed. The 14 Dec commit GL-1, GL-2 (#240) rewrote the English of **152 lessons** (dollar figures, examples, numbers) and left their translations as they were, so `npm run translations:status` lists 608 stale rows (152 lessons in each of four languages). Nothing is missing: all 238 lessons have four translation files, and the 7 lessons added on 18 Dec are current. The owner runs this re-sync from another Claude session (Claude Duet).
+A second round is needed. The 14 Dec commit GL-1, GL-2 (#240) rewrote the English of **152 lessons** (dollar figures, examples, numbers) and left their translations as they were, so `npm run translations:status` lists 608 stale rows (152 lessons in each of four languages). Nothing is missing: all 238 lessons have four translation files, and the 7 lessons added on 18 Dec are current. The owner runs this re-sync from another Claude session (Claude Duet). **Done 18 Dec (GL-1c):** all 230 lessons GL-1 changed were synced, including 78 that the status list missed because PG-8 later touched their files; see HANDOVER section 11.
 
 Use the same order and gates as above: Hindi, Tamil, then Hinglish from the committed Hindi and Tanglish from the committed Tamil; batches of about 8; `translations:status -- --check`, `content:validate` and the MDX compile test per batch; `npm run check` before each commit; one PR per language. For every stale lesson the `base` column gives the commit to diff against: `git diff <base> HEAD -- <english file>` shows what the English changed. If the diff changes most of the body, translate the whole lesson again from the current English.
 

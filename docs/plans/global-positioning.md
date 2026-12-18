@@ -47,7 +47,7 @@ Started 14 Dec 2026. Owner: "I want to change the positioning of Xplaind to Inte
 
 ## Update, 14 Dec: one global text for everyone (owner)
 
-Owner: "Let's have only one site with global content." Asked whether India should keep seeing today's Indian text, the owner chose **the same global text for everyone**. So lessons, interview and placement questions, and the other content are rewritten once, for all visitors. The Tamil, Hindi, Hinglish and Tanglish translations keep their Indian examples for now (their readers are Indian); they must keep the English structure (the same ## parts, figures, diagrams, flashcards and Try it questions), which the validator checks. Rendered explainer videos already use global examples, so their scripts are left alone.
+Owner: "Let's have only one site with global content." Asked whether India should keep seeing today's Indian text, the owner chose **the same global text for everyone**. So lessons, interview and placement questions, and the other content are rewritten once, for all visitors. (Superseded 18 Dec: the owner chose "Switch to global" for the translations too, GL-1c.) The Tamil, Hindi, Hinglish and Tanglish translations keep their Indian examples for now (their readers are Indian); they must keep the English structure (the same ## parts, figures, diagrams, flashcards and Try it questions), which the validator checks. Rendered explainer videos already use global examples, so their scripts are left alone.
 
 Held for the owner (topic is India itself): the lessons "AI careers in India" (B1/ai-careers-india), "AI rules in India and abroad" (B1/ai-rules-india-abroad) and "AI in Indian languages" (I2/ai-in-indian-languages), and the two India blog guides.
 
