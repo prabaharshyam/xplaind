@@ -28,7 +28,7 @@ flashcards:
     a: "Trace के spans आ जाने के बाद तय करना कि उसे रखना है या नहीं, जैसे किसी OpenTelemetry Collector में, ताकि errors या slow steps वाला हर trace रखा जाए और normal वालों का सिर्फ़ एक हिस्सा।"
 exercise:
   title: "Trace पढ़ो"
-  setup: "Jaipur के एक bank के assistant ने एक customer को बताया कि senior citizens के लिए fixed-deposit rate 7.1% है; current rate 7.6% है। Trace में दिखता है: rewrite_query 0.3 s 'senior citizen FD rate'; hybrid_search top: doc 'FD rates April 2026' (0.74), 'FD rates October 2026' (0.72); rerank April वाले document को पहले रखता है; generate 2.1 s April वाले document से 7.1% quote करता है। Trace पर prompt version का tag नहीं है। (ये rates काल्पनिक हैं, made up.)"
+  setup: "एक regional bank के assistant ने एक customer को बताया कि senior citizens के लिए fixed-deposit rate 7.1% है; current rate 7.6% है। Trace में दिखता है: rewrite_query 0.3 s 'senior citizen FD rate'; hybrid_search top: doc 'FD rates April 2026' (0.74), 'FD rates October 2026' (0.72); rerank April वाले document को पहले रखता है; generate 2.1 s April वाले document से 7.1% quote करता है। Trace पर prompt version का tag नहीं है। (ये rates काल्पनिक हैं, made up.)"
   questions:
     - q: "ये model की failure है या retrieval की?"
       a: "Retrieval की। Model ने top passage को ईमानदारी से quote किया, जो एक पुरानी rate sheet थी।"
@@ -43,10 +43,10 @@ ask:
   - "LLM apps की tracing के लिए कौन-से tools use कर सकता हूँ?"
   - "Traces से personal data बाहर कैसे रखूँ?"
 explain_in_interview:
-  answer: "Trace एक request को शुरू से अंत तक spans के set के रूप में record करता है, हर step का एक span: query rewrite, retrieval, reranking, हर model call और हर tool call। हर span inputs, outputs और timing store करता है, और model spans tokens और cost भी store करते हैं। Langfuse या Arize Phoenix जैसे tools, अक्सर OpenTelemetry पर, steps को nested दिखाते हैं ताकि आप देख सको कि जवाब वैसा क्यों आया। जैसे, Bhubaneswar में एक state helpdesk assistant ने एक किसान को scheme की गलत amount बताई, और trace ने दिखाया कि सही passage retrieve हुआ या नहीं और model ने उसे ignore किया या नहीं। सावधानी ये है कि traces में personal data होता है, इसलिए fields mask करो, retention तय करो और access सीमित रखो।"
+  answer: "Trace एक request को शुरू से अंत तक spans के set के रूप में record करता है, हर step का एक span: query rewrite, retrieval, reranking, हर model call और हर tool call। हर span inputs, outputs और timing store करता है, और model spans tokens और cost भी store करते हैं। Langfuse या Arize Phoenix जैसे tools, अक्सर OpenTelemetry पर, steps को nested दिखाते हैं ताकि आप देख सको कि जवाब वैसा क्यों आया। जैसे, एक state helpdesk assistant ने एक किसान को scheme की गलत amount बताई, और trace ने दिखाया कि सही passage retrieve हुआ या नहीं और model ने उसे ignore किया या नहीं। सावधानी ये है कि traces में personal data होता है, इसलिए fields mask करो, retention तय करो और access सीमित रखो।"
   follow_up: "Traces सिर्फ़ debug करने में नहीं, app को बेहतर बनाने में कैसे मदद करते हैं?"
   follow_up_answer: "इनसे आप हर step की latency, tokens और cost, और हर model के error rates माप सकते हो। और आप दिलचस्प या fail हुए traces को एक dataset में save कर सकते हो, ताकि वो eval cases बन जाएँ जिन पर आगे का हर prompt या model change test हो।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -58,14 +58,14 @@ Logs बताते हैं कि कुछ हुआ। Traces बतात
 Langfuse और Arize Phoenix जैसे self-host हो सकने वाले tools, commercial tools और cloud providers, सब traces store करते और दिखाते हैं। ज़्यादातर **OpenTelemetry** (OTel) accept करते हैं, जो traces का open standard है, इसलिए आप एक बार instrument करके बाद में tools बदल सकते हो।
 
 ```flow
-title: Trace 8f3a, एक नागरिक का सवाल: 3.8 s, ₹0.42
+title: Trace 8f3a, एक नागरिक का सवाल: 3.8 s, 0.42¢
 Trace 8f3a | user anon-5521, session s-901, app 2.4.0, prompt v17 -> rewrite_query, 0.4 s | in: सवाल, out: search text
 rewrite_query, 0.4 s -> hybrid_search, 0.3 s | out: doc ids और scores
 hybrid_search, 0.3 s -> rerank, 0.2 s | out: नए क्रम में ids
 rerank, 0.2 s -> generate, 2.9 s | model, tokens in और out, cost, output text
 ```
 
-ये lesson Bhubaneswar के एक state-government helpdesk assistant को follow करता है, जिसने एक किसान को scheme की गलत amount बताई।
+ये lesson एक state-government helpdesk assistant को follow करता है, जिसने एक किसान को scheme की गलत amount बताई।
 
 ## ये काम कैसे करता है
 
@@ -146,9 +146,9 @@ def answer(question, user_ref, session_id, prompt_version="v17"):
 ध्यान देने वाली बातें:
 
 - **नाम।** `gen_ai.*` नाम OpenTelemetry की GenAI semantic conventions से आते हैं। Model span का नाम `chat` और model का नाम होता है, `{gen_ai.operation.name} {gen_ai.request.model}` pattern के हिसाब से। `app.` से शुरू होने वाले नाम आपके अपने हैं; standard जो fields cover नहीं करता, उन्हें जोड़ने का यही आम तरीका है।
-- **Cost का कोई standard नाम नहीं है।** Conventions token counts define करती हैं पर कोई cost attribute नहीं, इसलिए code एक price table से rupees निकालता है और record करता है कि prices कब check हुईं। कुछ tools इसके बजाय model के नाम और tokens से cost निकाल सकते हैं। Prices बदलती हैं, इसलिए असली app में इन्हें check date के साथ config में रखो। यहाँ के rates काल्पनिक हैं (made up)।
+- **Cost का कोई standard नाम नहीं है।** Conventions token counts define करती हैं पर कोई cost attribute नहीं, इसलिए code एक price table से cost निकालता है और record करता है कि prices कब check हुईं। कुछ tools इसके बजाय model के नाम और tokens से cost निकाल सकते हैं। Prices बदलती हैं, इसलिए असली app में इन्हें check date के साथ config में रखो। यहाँ के rates काल्पनिक हैं (made up)।
 - **Text default में off है।** Prompts और जवाब बड़े होते हैं और अक्सर personal होते हैं। Conventions कहती हैं कि instrumentation इन्हें तब तक capture न करे जब तक आप opt in न करो। यहाँ `CAPTURE_TEXT` इन्हें कंट्रोल करता है, और process से कुछ भी बाहर जाने से पहले `mask()` phone numbers और बाकी personal data हटा देता है।
-- **Export।** `OTLPSpanExporter()` environment variables से `OTEL_EXPORTER_OTLP_ENDPOINT` और headers पढ़ता है। इसे अपने tool की तरफ़ point करो, और client चाहे तो उसे किसी Indian region में self-host करो। फिर tool बदलने का मतलब बस endpoint बदलना है।
+- **Export।** `OTLPSpanExporter()` environment variables से `OTEL_EXPORTER_OTLP_ENDPOINT` और headers पढ़ता है। इसे अपने tool की तरफ़ point करो, और client चाहे तो उसे देश के अंदर किसी region में self-host करो। फिर tool बदलने का मतलब बस endpoint बदलना है।
 
 ये code OpenTelemetry Python SDK 1.45 से test हुआ था, जो November 2026 में current था।
 
@@ -262,9 +262,9 @@ Times हर run पर बदलते हैं; costs नहीं बदल�
 
 ## एक example से समझो
 
-Bhubaneswar का एक state-government helpdesk assistant schemes के बारे में नागरिकों के सवालों के जवाब देता है। एक official report करते हैं: «इसने एक किसान को बताया कि state की crop-support scheme में instalment ₹4,000 है। असल में ₹2,000 है।» (यहाँ की scheme, amounts और prices इस example के लिए काल्पनिक हैं, made up.)
+एक state-government helpdesk assistant schemes के बारे में नागरिकों के सवालों के जवाब देता है। एक official report करते हैं: «इसने एक किसान को बताया कि state की crop-support scheme में instalment $46 है। असल में $23 है।» (यहाँ की scheme, amounts और prices इस example के लिए काल्पनिक हैं, made up.)
 
-App हर trace को एक Indian region में self-hosted Langfuse को भेजता है और उन्हें 14 दिन रखता है (self-hosted retention settings के लिए Langfuse का enterprise licence चाहिए), इसलिए trace अभी भी मौजूद है। आप session और time से filter करके उसे खोलते हो:
+App हर trace को देश के अंदर किसी region में self-hosted Langfuse को भेजता है और उन्हें 14 दिन रखता है (self-hosted retention settings के लिए Langfuse का enterprise licence चाहिए), इसलिए trace अभी भी मौजूद है। आप session और time से filter करके उसे खोलते हो:
 
 ```text
 trace 8f3a  user=anon-5521  app=2.4.0  prompt=v17   3.8 s  0.42¢
@@ -274,7 +274,7 @@ trace 8f3a  user=anon-5521  app=2.4.0  prompt=v17   3.8 s  0.42¢
   generate             2.9 s   in 3,210 tok / out 182 tok                0.39¢
 ```
 
-Cost price table से जुड़ता है: answer call प्रति 1,000 tokens 3,210 × ₹0.10 + 182 × ₹0.40 है, लगभग ₹0.39, और rewrite call ₹0.03 जोड़ता है।
+Cost price table से जुड़ता है: answer call प्रति 1,000 tokens 3,210 × 0.10¢ + 182 × 0.40¢ है, लगभग 0.39¢, और rewrite call 0.03¢ जोड़ता है।
 
 Step by step:
 
@@ -283,7 +283,7 @@ Step by step:
 | rewrite_query | Search text में key words बने रहे | ठीक |
 | hybrid_search | Doc 112 पहले नंबर पर आया, पर पुराना doc 87 अभी भी eligible था | Root cause: कोई date filter नहीं |
 | rerank | Doc 87 को doc 112 से ऊपर कर दिया | पुराने doc को जिता दिया |
-| generate | जवाब ने doc 87 से ₹4,000 quote किया | Model ने अपना काम किया |
+| generate | जवाब ने doc 87 से $46 quote किया | Model ने अपना काम किया |
 
 Doc 87 scheme के पुराने version के बारे में 2019 का एक note है, जिसमें amount अलग है। उस पर कोई effective date नहीं है, इसलिए system को किसी ने नहीं बताया कि वो पुराना हो चुका है। Bug model नहीं है; ये एक पुराना document है जिसे eligible होना ही नहीं चाहिए था।
 

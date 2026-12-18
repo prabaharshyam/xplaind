@@ -23,8 +23,8 @@ flashcards:
   - q: "Full training-க்கு weights-ஐ தாண்டி எவ்வளவு memory வேணும்?"
     a: "Mixed precision, Adam optimiser-ஓட, weights, gradients, optimiser states-க்கு ஒரு parameter-க்கு சுமார் 16 bytes, activations-ஐ சேர்க்காமலே. ZeRO அல்லது FSDP இதை GPUs முழுக்க shard பண்ணும்."
 exercise:
-  title: "Hyderabad-ல ஒரு insurer-க்கு 70B model-ஐ serve பண்றது"
-  setup: "Hyderabad-ல ஒரு insurer, 70-billion-parameter open model ஒண்ணை (80 layers, 64 attention heads, size 128 உள்ள 8 key-value heads) 2,000 staff-க்கு self-host பண்ணணும்னு நினைக்குறாங்க; p95 first-token time 2 seconds-க்கு கீழ இருக்கணும். Busy hour-ல 60 requests in flight இருக்கும், ஒவ்வொண்ணும் சுமார் 4,000 tokens வச்சிருக்கும்னு அவங்க estimate. ஒவ்வொரு server-லயும் NVLink-ஆல இணைச்ச 80 GB-ஓட 8 GPUs இருக்கு."
+  title: "ஒரு insurer-க்கு 70B model-ஐ serve பண்றது"
+  setup: "ஒரு insurer, 70-billion-parameter open model ஒண்ணை (80 layers, 64 attention heads, size 128 உள்ள 8 key-value heads) 2,000 staff-க்கு self-host பண்ணணும்னு நினைக்குறாங்க; p95 first-token time 2 seconds-க்கு கீழ இருக்கணும். Busy hour-ல 60 requests in flight இருக்கும், ஒவ்வொண்ணும் சுமார் 4,000 tokens வச்சிருக்கும்னு அவங்க estimate. ஒவ்வொரு server-லயும் NVLink-ஆல இணைச்ச 80 GB-ஓட 8 GPUs இருக்கு."
   questions:
     - q: "16-bit precision-ல ஒரு copy ஒரு GPU-ல பொருந்துமா?"
       a: "இல்ல. Weights மட்டுமே 70 billion × 2 bytes, சுமார் 140 GB. ஒரு 80 GB GPU-ல, KV cache-க்கு முன்னாடியே, use பண்ணக்கூடியது சுமார் 72 GB தான்."
@@ -43,7 +43,7 @@ explain_in_interview:
   answer: "ஒரு GPU போதலன்னா, model-ஐ copy பண்ணணும், இல்லன்னா பிரிக்கணும். KV cache-ஓட சேர்த்து ஒரு copy பொருந்தினா, load balancer-க்கு பின்னாடி replicas ஓட்டுவேன். பொருந்தலன்னா பிரிப்பேன். Tensor parallelism ஒவ்வொரு layer-ஓட matrices-ஐ GPUs முழுக்க பிரிக்குது; GPUs ஒரு layer-க்கு ரெண்டு தடவை results-ஐ சேர்க்குறதால ஒரு server-க்குள்ள NVLink வேணும், ஆனா ஒரு token-க்கான நேரத்தை குறைக்கலாம். Pipeline parallelism layers-ஓட groups-ஐ வேற வேற servers-ல வைக்குது; கொஞ்சம் bandwidth போதும், ஆனா ஒரு request-ஐ வேகமாக்காது. உதாரணமா, 16-bit-ல ஒரு 70B model-க்கு weights-க்கே சுமார் 140 GB வேணும், அதனால 80 GB-ஓட 4 GPUs முழுக்க tensor parallelism ஓட்டுவேன், அது KV cache-க்கு சுமார் 148 GB விடும், ஒரு 8-GPU server-ல அப்படி ரெண்டு copies."
   follow_up: "Serving-க்கு pipeline parallelism-ஐ எப்போ use பண்ணுவீங்க?"
   follow_up_answer: "Model ஒரு server-க்குள்ள பொருந்தலன்னா, ஒவ்வொரு server-க்குள்ளயும் tensor parallelism, servers முழுக்க pipeline use பண்ணுவேன், ஏன்னா stage outputs மட்டும் தான் மெதுவான network-ஐ கடக்கும். NVLink இல்லாத GPUs-லயும் இதை யோசிப்பேன். மத்தபடி replicas அல்லது tensor parallelism மட்டுமே users-க்கு வேகமா serve பண்ணும்."
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## இது என்ன
@@ -180,14 +180,14 @@ for bpp, label in [(2, "16-bit"), (1, "8-bit")]:
 
 ## ஒரு worked example
 
-Hyderabad-ல ஒரு insurer, 2,000 staff-க்கு ஒரு 70B open model-ஐ (80 layers, 64 attention heads, size 128 உள்ள 8 key-value heads) self-host பண்ணணும்னு நினைக்குறாங்க, p95 first-token time 2 seconds-க்கு கீழ இருக்கணும். ஒவ்வொரு server-லயும் NVLink-ஆல இணைச்ச 80 GB-ஓட 8 GPUs இருக்கு. கீழ இருக்குற traffic figures அவங்களோட planning estimates, measurements இல்ல.
+ஒரு insurer, 2,000 staff-க்கு ஒரு 70B open model-ஐ (80 layers, 64 attention heads, size 128 உள்ள 8 key-value heads) self-host பண்ணணும்னு நினைக்குறாங்க, p95 first-token time 2 seconds-க்கு கீழ இருக்கணும். ஒவ்வொரு server-லயும் NVLink-ஆல இணைச்ச 80 GB-ஓட 8 GPUs இருக்கு. கீழ இருக்குற traffic figures அவங்களோட planning estimates, measurements இல்ல.
 
 1. **Busy hour load.** Busy hour-ல 600 staff active-ஆ இருக்காங்க, ஒவ்வொருத்தரும் 2 minutes-க்கு ஒரு request அனுப்புறாங்கன்னு வச்சுக்குங்க: ஒரு second-க்கு 5 requests. ஒவ்வொண்ணும் streaming முடிய சுமார் 12 seconds ஆகும். Requests in flight = arrivals × ஒவ்வொண்ணோட நேரம் = 5 × 12 = **60**. ஒவ்வொண்ணும் சுமார் 4,000 tokens வச்சிருக்கும் (instructions, policy text, chat history, reply).
 2. **KV cache.** 2 × 80 layers × 8 heads × 128 × 2 bytes = 327,680 bytes, ஒரு token-க்கு சுமார் 0.33 MB. 60 × 4,000 tokens × 0.33 MB ≈ **79 GB**.
 3. **ஒரு GPU-ல பொருந்துமா?** 16-bit-ல weights மட்டுமே சுமார் 140 GB; ஒரு GPU-ல use பண்ணக்கூடியது 72 GB. பொருந்தாது.
 4. **Valid-ஆன மிகச் சின்ன split.** ரெண்டு GPUs-ல use பண்ணக்கூடியது 144 GB: weights-க்கு அரிதா போதும், cache-க்கு இடம் இல்ல. மூணுல 216 GB, தேவையான 219 GB-க்கு கொஞ்சம் குறைவு, எப்படியும் 64 heads-ஐ வகுக்காது. நாலுல 288 GB: 140 GB weights போக சுமார் **148 GB** cache, 4,000 tokens-ஓட சுமார் 112 requests-க்கு இடம். Tensor-parallel size 4.
 5. **Capacity, failover.** ஒரு copy busy hour-ஐ தாங்கும், ஆனா ஒரே ஒரு fault service-ஐ நிறுத்திடும். 4 GPUs-ஓட ரெண்டு copies ஒரு server-ஐ நிரப்பும்; முழு server-உம் fail ஆனா ஒரு ரெண்டாவது server காப்பாத்தும்.
-6. **Cost.** ஒரு GPU-hour-க்கு ₹362-ங்கிற ஒரு example rate-ல (E2E Networks-ஓட H100 page-ல இருக்குற on-demand price, 28 November 2026 அன்னைக்கு check பண்ணது, 18% GST-க்கு முன்னாடி), 730 மணி நேர மாசத்துக்கு ஒரு 8-GPU server-க்கு 8 × 362 × 730 ≈ **₹21.1 lakh** ஆகும், GST-ஓட சுமார் ₹24.9 lakh. Provider, plan-ஐ பொறுத்து prices மாறும், அதனால quotes வாங்குங்க. 22 நாளுக்கு, ஒரு working day-க்கு ஒருத்தருக்கு 40 requests-னா, அது மாசத்துக்கு சுமார் 7 billion tokens, அதாவது ஒரு million tokens-க்கு சுமார் ₹300. இதை விட குறைவான விலையுள்ள hosted API மலிவு, data அவங்க சொந்த servers-லயே இருக்கணும்னா தவிர. ராத்திரில ஒரு copy மட்டும் ஓட்டுனாலும் பணம் மிச்சம்.
+6. **Cost.** ஒரு GPU-hour-க்கு $4.11 (₹362)-ங்கிற ஒரு example rate-ல (இந்திய GPU cloud ஆன E2E Networks-ஓட H100 page-ல இருக்குற on-demand price, 28 November 2026 அன்னைக்கு check பண்ணது, tax-க்கு முன்னாடி), 730 மணி நேர மாசத்துக்கு ஒரு 8-GPU server-க்கு 8 × $4.11 × 730 ≈ **$24,000** ஆகும். Provider, plan-ஐ பொறுத்து prices மாறும், அதனால quotes வாங்குங்க. 22 நாளுக்கு, ஒரு working day-க்கு ஒருத்தருக்கு 40 requests-னா, அது மாசத்துக்கு சுமார் 7 billion tokens, அதாவது ஒரு million tokens-க்கு சுமார் $3.40. இதை விட குறைவான விலையுள்ள hosted API மலிவு, data அவங்க சொந்த servers-லயே இருக்கணும்னா தவிர. ராத்திரில ஒரு copy மட்டும் ஓட்டுனாலும் பணம் மிச்சம்.
 
 | Layout | GPUs | ஒரு copy-க்கு cache இடம் | 4,000 tokens-ல ஒரு copy-க்கு requests | p95 first token (உதாரணத்துக்கு) |
 | --- | --- | --- | --- | --- |

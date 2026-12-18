@@ -23,8 +23,8 @@ flashcards:
   - q: "Full training mein weights ke alaawa kitni memory chahiye?"
     a: "Mixed precision aur Adam optimiser ke saath, weights, gradients aur optimiser states ke liye har parameter par lagbhag 16 bytes, activations se pehle hi. ZeRO ya FSDP inhe GPUs mein shard karte hain."
 exercise:
-  title: "Hyderabad ki ek insurer ke liye 70B model serve karna"
-  setup: "Hyderabad ki ek insurer 70-billion-parameter waala ek open model (80 layers, 64 attention heads, size 128 ke 8 key-value heads) 2,000 staff ke liye self-host karna chahti hai, aur p95 first-token time 2 seconds se kam chahiye. Unka anumaan hai ki busy hour mein 60 requests in flight hongi, har ek mein lagbhag 4,000 tokens. Har server mein 80 GB ke 8 GPUs hain, jo NVLink se jude hain."
+  title: "Ek insurer ke liye 70B model serve karna"
+  setup: "Ek insurer 70-billion-parameter waala ek open model (80 layers, 64 attention heads, size 128 ke 8 key-value heads) 2,000 staff ke liye self-host karna chahti hai, aur p95 first-token time 2 seconds se kam chahiye. Unka anumaan hai ki busy hour mein 60 requests in flight hongi, har ek mein lagbhag 4,000 tokens. Har server mein 80 GB ke 8 GPUs hain, jo NVLink se jude hain."
   questions:
     - q: "Kya 16-bit precision par ek copy ek GPU mein aa jaati hai?"
       a: "Nahi. Sirf weights hi 70 billion × 2 bytes, yaani lagbhag 140 GB hain. Ek 80 GB GPU mein, KV cache se pehle hi, lagbhag 72 GB hi usable hai."
@@ -43,7 +43,7 @@ explain_in_interview:
   answer: "Jab ek GPU kaafi nahi hota, toh ya toh model ko copy karte ho ya baantte ho. Agar KV cache ke saath ek copy aa jaati hai, toh main load balancer ke peeche replicas chalaaunga. Agar nahi aati, toh baantunga. Tensor parallelism har layer ki matrices ko GPUs mein baantta hai; GPUs har layer mein do baar results jodte hain, isliye ise ek server ke andar NVLink chahiye, par ye har token ka samay kam kar sakta hai. Pipeline parallelism layers ke groups ko alag servers par rakhta hai; ise kam bandwidth chahiye, par ye request ko tez nahi karta. Jaise, 16-bit par ek 70B model ko sirf weights ke liye lagbhag 140 GB chahiye, toh main 80 GB ke 4 GPUs mein tensor parallelism chalaaunga, jisse KV cache ke liye lagbhag 148 GB bachta hai, aur ek 8-GPU server par aisi do copies."
   follow_up: "Serving ke liye pipeline parallelism kab use karoge?"
   follow_up_answer: "Jab model ek server mein nahi aata, tab main har server ke andar tensor parallelism aur servers ke beech pipeline use karta hoon, kyunki dheeme network par sirf stage outputs jaate hain. NVLink ke bina waale GPUs par bhi main is par vichaar karta hoon. Baaki haalaat mein replicas ya akela tensor parallelism users ko zyada tezi se serve karte hain."
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## Ye kya hai
@@ -180,14 +180,14 @@ Ye 16-bit par lagbhag 219 GB aur size 4, aur 8-bit par lagbhag 149 GB aur size 4
 
 ## Ek worked example
 
-Hyderabad ki ek insurer 2,000 staff ke liye ek 70B open model (80 layers, 64 attention heads, size 128 ke 8 key-value heads) self-host karna chahti hai, aur p95 first-token time 2 seconds se kam chahiye. Har server mein 80 GB ke 8 GPUs hain, jo NVLink se jude hain. Neeche ke traffic figures unke planning ke anumaan hain, measurements nahi.
+Ek insurer 2,000 staff ke liye ek 70B open model (80 layers, 64 attention heads, size 128 ke 8 key-value heads) self-host karna chahti hai, aur p95 first-token time 2 seconds se kam chahiye. Har server mein 80 GB ke 8 GPUs hain, jo NVLink se jude hain. Neeche ke traffic figures unke planning ke anumaan hain, measurements nahi.
 
 1. **Busy hour load.** Maan lo busy hour mein 600 staff active hain, aur har ek 2 minutes mein ek request bhejta hai: yaani har second 5 requests. Har request ko streaming poori karne mein lagbhag 12 seconds lagte hain. Requests in flight = arrivals × har ek ka samay = 5 × 12 = **60**. Har ek mein lagbhag 4,000 tokens hote hain (instructions, policy text, chat history aur reply).
 2. **KV cache.** 2 × 80 layers × 8 heads × 128 × 2 bytes = 327,680 bytes, yaani har token par lagbhag 0.33 MB. 60 × 4,000 tokens × 0.33 MB ≈ **79 GB**.
 3. **Kya ye ek GPU mein aata hai?** 16-bit par sirf weights hi lagbhag 140 GB hain; ek GPU mein 72 GB usable hai. Nahi.
 4. **Sabse chhota valid split.** Do GPUs mein 144 GB usable hai: mushkil se weights, cache ke liye kuch nahi. Teen mein 216 GB hai, jo zaroori 219 GB se thoda kam hai, aur waise bhi 64 heads ko nahi baantta. Chaar mein 288 GB hai: 140 GB weights ke baad lagbhag **148 GB** cache bachta hai, jo 4,000 tokens ki lagbhag 112 requests ke liye kaafi hai. Tensor-parallel size 4.
 5. **Capacity aur failover.** Ek copy busy hour sambhaal leti hai, par ek hi fault poori service rok dega. 4 GPUs ki do copies ek server bhar deti hain; doosra server poore server ke fail hone se bachaata hai.
-6. **Cost.** ₹362 per GPU-hour ke ek example rate par (E2E Networks ke H100 page par on-demand price, 28 November 2026 ko check kiya, 18% GST se pehle), 730 ghante ke mahine ke liye ek 8-GPU server ki cost 8 × 362 × 730 ≈ **₹21.1 lakh** hai, GST ke saath lagbhag ₹24.9 lakh. Prices provider aur plan ke hisaab se badalte hain, isliye quotes lo. Har vyakti ke 40 requests per working day, 22 dinon tak, yaani mahine mein lagbhag 7 billion tokens, ya lagbhag ₹300 per million tokens. Isse sasta hosted API zyada sasta padega, jab tak data ko unke apne servers par hi na rehna ho. Raat mein ek hi copy chalaane se bhi paise bachte hain.
+6. **Cost.** $4.11 (₹362) per GPU-hour ke ek example rate par (Bhaaratiya GPU cloud E2E Networks ke H100 page par on-demand price, 28 November 2026 ko check kiya, tax se pehle), 730 ghante ke mahine ke liye ek 8-GPU server ki cost 8 × $4.11 × 730 ≈ **$24,000** hai. Prices provider aur plan ke hisaab se badalte hain, isliye quotes lo. Har vyakti ke 40 requests per working day, 22 dinon tak, yaani mahine mein lagbhag 7 billion tokens, ya lagbhag $3.40 per million tokens. Isse sasta hosted API zyada sasta padega, jab tak data ko unke apne servers par hi na rehna ho. Raat mein ek hi copy chalaane se bhi paise bachte hain.
 
 | Layout | GPUs | Har copy mein cache ki jagah | 4,000 tokens par har copy ki requests | p95 first token (udaaharan ke liye) |
 | --- | --- | --- | --- | --- |
