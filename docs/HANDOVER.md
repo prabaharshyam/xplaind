@@ -516,9 +516,9 @@ Re-verified on 4 Dec 2026 against main, the Supabase database, Vercel's variable
 9. **Anthropic Console (PAY-18):** set a monthly spend limit of US$100 (Settings, Limits), so the API can never bill past the credit; check under Billing whether unused credit expires each month. Watch `ai_usage` in the first weeks: Opus answers cost about 40 times Haiku's (roughly 1 US cent a tutor question).
 10. **Promo codes:** `xp50off`, `xp25pro` and `xp10new` expire on 31 Dec 2026, 23:59:59 India time (set 4 Dec). `xp100` and `producthunt` ended on 30 Nov. New codes go in the SQL editor, never in the repository.
 
-**Found on 18 Dec, not done (ask first):**
+**Found on 18 Dec (the OWASP item is done; the translation sync is not, ask first):**
 - **152 lessons are stale in all four languages** (`npm run translations:status` lists 608 rows). Every one traces to a single commit: GL-1, GL-2 on 14 Dec (#240, "global positioning, one global text for everyone, and US dollar prices"), which rewrote the English of those lessons (dollar amounts, examples, numbers) without a matching translation sync. For example the Hindi of ai-pm-interviews still lacks the new dollar figures (0.0058, 75,000, 1,800). Needs a translation sync of those 152 lessons, following docs/plans/translation-sync.md.
-- **The OWASP question** `owasp-llm-top-ten` in the interview bank still says "The 2025 list", while the lessons now use the 2026 edition.
+- **The OWASP question** `owasp-llm-top-ten` was fixed on 18 Dec (CQ-7): it now gives the 2026 list in order and calls the 2025 "system prompt leakage" hidden context exposure, matching the llm-app-threats lesson. Its `reviewed_by` still names the owner from 18 Nov, so it is worth a quick re-read.
 
 **Work Claude can pick up (ask first):**
 - **Animated figures (FG-4 and the rest):** translate figure captions and labels in the four languages (FG-4); add figures to the 25 lessons on no roadmap if the owner wants them; fix calc panels trimming leading spaces (`calc` lines use `text()`, which trims) with the next code change, not on its own (a code change costs a preview build).
