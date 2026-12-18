@@ -102,15 +102,15 @@ class Ticket(TypedDict, total=False):
     ticket_id: str
     category: str              # "billing" or "outage"
     outage_days: int
-    proposed_credit_inr: int
-    approved_credit_inr: int   # 0 means the supervisor said no
+    proposed_credit_usd: int
+    approved_credit_usd: int   # 0 means the supervisor said no
     credit_ref: str
 
 # Stand-ins for real systems, so the graph runs with no API key.
 OUTAGE_DAYS = {"TKT-4471": 3}     # the network status tool
 CREDITS = {}                      # the billing system, keyed by idempotency key
 
-def add_credit(key: str, amount_inr: int) -> str:
+def add_credit(key: str, amount_usd: int) -> str:
     return CREDITS.setdefault(key, f"CR-{len(CREDITS) + 1:04d}")  # same key, one credit
 
 def classify(state: Ticket) -> dict:
@@ -122,7 +122,7 @@ def route_ticket(state: Ticket) -> str:
 
 def billing_agent(state: Ticket) -> dict:
     days = OUTAGE_DAYS.get(state["ticket_id"], 0)
-    return {"outage_days": days, "proposed_credit_inr": min(days * 100, 500)}
+    return {"outage_days": days, "proposed_credit_usd": min(days * 1, 5)}
 
 def outage_agent(state: Ticket) -> dict:
     return {"messages": [("ai", "There is a fibre cut in your area. We will update you by 6 pm.")]}
@@ -130,19 +130,19 @@ def outage_agent(state: Ticket) -> dict:
 def approve_credit(state: Ticket) -> dict:
     decision = interrupt({                          # the run pauses here
         "ticket_id": state["ticket_id"],
-        "proposed_credit_inr": state["proposed_credit_inr"],
+        "proposed_credit_usd": state["proposed_credit_usd"],
         "reason": f"{state['outage_days']} days without service",
     })
     # On resume this node runs again from the top, and interrupt() returns the decision.
-    return {"approved_credit_inr": decision["credit_inr"] if decision["approved"] else 0}
+    return {"approved_credit_usd": decision["credit_usd"] if decision["approved"] else 0}
 
 def apply_credit(state: Ticket) -> dict:
-    ref = add_credit(key=state["ticket_id"], amount_inr=state["approved_credit_inr"])
+    ref = add_credit(key=state["ticket_id"], amount_usd=state["approved_credit_usd"])
     return {"credit_ref": ref}
 
 def reply(state: Ticket) -> dict:
-    amount = state.get("approved_credit_inr", 0)
-    text = (f"We have added a ₹{amount} credit to your next bill (ref {state['credit_ref']})."
+    amount = state.get("approved_credit_usd", 0)
+    text = (f"We have added a ${amount} credit to your next bill (ref {state['credit_ref']})."
             if amount else "We checked your account. No credit applies this time.")
     return {"messages": [("ai", text)]}
 
@@ -152,10 +152,10 @@ for node in (classify, billing_agent, outage_agent, approve_credit, apply_credit
 g.add_edge(START, "classify")
 g.add_conditional_edges("classify", route_ticket, ["billing_agent", "outage_agent"])
 g.add_conditional_edges("billing_agent",
-    lambda s: "approve_credit" if s["proposed_credit_inr"] > 0 else "reply",
+    lambda s: "approve_credit" if s["proposed_credit_usd"] > 0 else "reply",
     ["approve_credit", "reply"])
 g.add_conditional_edges("approve_credit",
-    lambda s: "apply_credit" if s["approved_credit_inr"] > 0 else "reply",
+    lambda s: "apply_credit" if s["approved_credit_usd"] > 0 else "reply",
     ["apply_credit", "reply"])
 g.add_edge("apply_credit", "reply")
 g.add_edge("outage_agent", END)
@@ -176,15 +176,15 @@ Credit policy (service இல்லாத ஒவ்வொரு நாளுக�
 ```python
 config = {"configurable": {"thread_id": "TKT-4471"}, "recursion_limit": 20}
 first = {"ticket_id": "TKT-4471",
-         "messages": [("user", "Net was down 3 days. Why is my bill the full ₹799?")]}
+         "messages": [("user", "Net was down 3 days. Why is my bill the full $9?")]}
 out = app.invoke(first, config)
 print(out["__interrupt__"][0].value)
-# {'ticket_id': 'TKT-4471', 'proposed_credit_inr': 300, 'reason': '3 days without service'}
+# {'ticket_id': 'TKT-4471', 'proposed_credit_usd': 3, 'reason': '3 days without service'}
 
 # Hours later, the supervisor's dashboard resumes the same thread:
-out = app.invoke(Command(resume={"approved": True, "credit_inr": 300}), config)
+out = app.invoke(Command(resume={"approved": True, "credit_usd": 3}), config)
 print(out["messages"][-1].content)
-# We have added a ₹300 credit to your next bill (ref CR-0001).
+# We have added a $3 credit to your next bill (ref CR-0001).
 ```
 
 Approval-ஐ safe ஆக்குற மூணு rules:
@@ -208,8 +208,8 @@ for snap in app.get_state_history(config):
 
 ```python
 past = next(s for s in app.get_state_history(config) if s.next == ("approve_credit",))
-fork = app.update_state(past.config, {"proposed_credit_inr": 200})
-out = app.invoke(None, fork)                       # runs on and pauses again, now at ₹200
+fork = app.update_state(past.config, {"proposed_credit_usd": 2})
+out = app.invoke(None, fork)                       # runs on and pauses again, now at $2
 out = app.invoke(Command(resume={"approved": False}), config)
 print(out["messages"][-1].content)
 # We checked your account. No credit applies this time.
@@ -249,7 +249,7 @@ demo = {"configurable": {"thread_id": "TKT-4471-demo"}, "recursion_limit": 20}
 for update in app.stream(first, demo, stream_mode="updates"):
     print(update)
 # {'classify': {'category': 'billing'}}
-# {'billing_agent': {'outage_days': 3, 'proposed_credit_inr': 300}}
+# {'billing_agent': {'outage_days': 3, 'proposed_credit_usd': 3}}
 # {'__interrupt__': (Interrupt(value={...}, ...),)}
 ```
 
@@ -267,8 +267,8 @@ def test_credit_waits_for_approval_then_applies():
     config = {"configurable": {"thread_id": "test-1"}, "recursion_limit": 20}
     out = app.invoke({"ticket_id": "TKT-4471",
                       "messages": [("user", "Why is my bill the full amount?")]}, config)
-    assert out["__interrupt__"][0].value["proposed_credit_inr"] == 300
-    out = app.invoke(Command(resume={"approved": True, "credit_inr": 300}), config)
+    assert out["__interrupt__"][0].value["proposed_credit_usd"] == 3
+    out = app.invoke(Command(resume={"approved": True, "credit_usd": 3}), config)
     assert out["credit_ref"].startswith("CR-")
 ```
 
@@ -350,31 +350,31 @@ panels:
     rows:
       - { label: category, cells: [billing] }
       - { label: outage_days, cells: [3] }
-      - { label: proposed_credit_inr, cells: [300] }
-      - { label: approved_credit_inr, cells: [300] }
+      - { label: proposed_credit_usd, cells: [3] }
+      - { label: approved_credit_usd, cells: [3] }
       - { label: credit_ref, cells: [CR-0001] }
   - id: credit
     kind: calc
     label: "The lesson's example credit rule"
     lines:
-      - "₹100 per day without service, at most ₹500"
-      - "3 days × ₹100 = ₹300"
-      - "min(300, 500) = ₹300 proposed"
+      - "$1 per day without service, at most $5"
+      - "3 days × $1 = $3"
+      - "min(3, 5) = $3 proposed"
   - id: chat
     kind: chat
     label: The thread's messages
     messages:
       - { from: user, text: "Net was down 3 days. Why is my bill the full amount?" }
-      - { from: model, text: "We have added a ₹300 credit to your next bill (ref CR-0001).", mark: "ref CR-0001" }
+      - { from: model, text: "We have added a $3 credit to your next bill (ref CR-0001).", mark: "ref CR-0001" }
 steps:
   - caption: "The ticket starts a thread named after it. classify reads the message and sets the category to billing."
     do: { chat: { reveal: 1 }, path: { active: 1 }, state: { reveal: 1 } }
   - caption: "billing_agent finds 3 days without service and proposes a credit under the example rule."
     do: { path: { active: 2 }, state: { reveal: 3 }, credit: { reveal: all } }
   - caption: "approve_credit calls interrupt(). The run stops, the state is saved, and the dashboard shows the proposal."
-    do: { path: { active: 3, packet: "paused: ₹300 proposed" }, state: { highlight: proposed_credit_inr } }
+    do: { path: { active: 3, packet: "paused: $3 proposed" }, state: { highlight: proposed_credit_usd } }
   - caption: "Hours later the supervisor approves. The node reruns from its first line, and interrupt() returns the decision."
-    do: { path: { packet: "resumed: approved ₹300" }, state: { reveal: 4, highlight: approved_credit_inr } }
+    do: { path: { packet: "resumed: approved $3" }, state: { reveal: 4, highlight: approved_credit_usd } }
   - caption: "apply_credit uses the ticket id as an idempotency key, so even a rerun gives one credit."
     do: { path: { active: 4, packet: null }, state: { reveal: all, highlight: credit_ref } }
   - caption: "reply appends one message. The add_messages reducer keeps the customer's message too: two in all."

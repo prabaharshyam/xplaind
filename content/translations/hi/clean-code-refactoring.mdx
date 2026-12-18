@@ -156,7 +156,7 @@ def process_file(path):
                         a = a - a * 0.1
                     t = t + a * 1.18
     out = open("summary.txt", "w")
-    out.write("Total with GST: " + str(round(t, 2)) + "\n")
+    out.write("Total with VAT: " + str(round(t, 2)) + "\n")
     out.close()
     return t
 
@@ -187,17 +187,17 @@ def run(tmp_path, monkeypatch):
 
 def test_refunds_and_duplicate_rows_are_skipped(run):
     rows = "A1,paid,1000,\nA2,refunded,500,\nA1,paid,1000,\n"
-    assert run(rows) == "Total with GST: 1180.0\n"
+    assert run(rows) == "Total with VAT: 1180.0\n"
 
 def test_fest10_coupon_takes_ten_percent_off(run):
-    assert run("A1,paid,1000,FEST10\n") == "Total with GST: 1062.0\n"
+    assert run("A1,paid,1000,FEST10\n") == "Total with VAT: 1062.0\n"
 
 def test_missing_amount_is_skipped(run):
-    assert run("A1,paid,,\n") == "Total with GST: 0\n"
+    assert run("A1,paid,,\n") == "Total with VAT: 0\n"
 
-def test_odd_paise_today(run):
-    # 100.25 with 18% GST is 118.295 exactly, but floats give 118.29
-    assert run("A1,paid,100.25,\n") == "Total with GST: 118.29\n"
+def test_odd_cents_today(run):
+    # 100.25 with 18% VAT is 118.295 exactly, but floats give 118.29
+    assert run("A1,paid,100.25,\n") == "Total with VAT: 118.29\n"
 ```
 
 इनमें से दो tests जानबूझकर अजीब behaviour pin करते हैं। जिस file में bill करने को कुछ नहीं है, वो `0.0` नहीं, `0` print करती है। और आख़िरी test float rounding में खोया एक paisa record करता है: एक असली bug, जिसे वो बाद के लिए note कर लेती है।
@@ -205,11 +205,11 @@ def test_odd_paise_today(run):
 **फिर छोटे steps।** वो F2 से `t`, `r` और `a` rename करती है; tests pass, commit। वो `1.18` को `GST_RATE` और एक `with_gst()` function से बदलती है; tests pass, commit। वो `read_purchases()`, `first_row_per_order()`, `is_billable()`, `apply_coupon()` और `write_summary()` extract करती है, हर एक के लिए एक commit। Main function अब business process जैसा पढ़ता है:
 
 ```python
-GST_RATE = 0.18
+VAT_RATE = 0.18
 FEST10_DISCOUNT = 0.10
 
-def with_gst(amount: float) -> float:
-    return amount * (1 + GST_RATE)
+def with_vat(amount: float) -> float:
+    return amount * (1 + VAT_RATE)
 
 # read_purchases(), first_row_per_order(), is_billable(), apply_coupon()
 # and write_summary() sit above, each a few lines long.
@@ -218,12 +218,12 @@ def process_file(path) -> float:
     total: float = 0  # not 0.0: an empty file prints "0" today
     for row in first_row_per_order(read_purchases(path)):
         if is_billable(row):
-            total = total + with_gst(apply_coupon(float(row["amount"]), row["coupon"]))
+            total = total + with_vat(apply_coupon(float(row["amount"]), row["coupon"]))
     write_summary(total)
     return total
 
 # Try it
-print(with_gst(100))
+print(with_vat(100))
 ```
 
 Tools ने दो बार अपनी जगह साबित की। जब उसने type hints जोड़े, तो mypy ने `total = 0` को flag किया क्योंकि एक `int` बाद में float रखता है। उसका पहला fix, `total = 0.0`, missing-amount test को red कर गया: summary `0.0` कहती, एक ऐसा change जो किसी की script notice कर सकती है। Annotation पुराना output भी रखता है और mypy को भी संतुष्ट करता है। और उसने `sum()` की जगह `for` loop ही रखा, क्योंकि Python 3.12 से `sum()` floats को loop के मुक़ाबले ज़्यादा accurately जोड़ता है। ₹99, ₹449 और ₹4,999 के orders के लिए loop 6545.459999999999 देता है और `sum()` 6545.46। वो pure refactor नहीं होता।
@@ -233,18 +233,18 @@ Tools ने दो बार अपनी जगह साबित की। �
 ```python
 from decimal import ROUND_HALF_UP, Decimal
 
-GST_RATE = Decimal("0.18")
-PAISA = Decimal("0.01")
-GST_FREE_SCHEMES = {"SKILL-GOV"}  # illustrative scheme code
+VAT_RATE = Decimal("0.18")
+CENT = Decimal("0.01")
+VAT_FREE_SCHEMES = {"SKILL-GOV"}  # illustrative scheme code
 
-def with_gst(amount: Decimal, scheme: str = "") -> Decimal:
-    """Add GST, rounded to the paisa, half a paisa up (the finance team's rule)."""
-    if scheme in GST_FREE_SCHEMES:
+def with_vat(amount: Decimal, scheme: str = "") -> Decimal:
+    """Add VAT, rounded to the cent, half a cent up (the finance team's rule)."""
+    if scheme in VAT_FREE_SCHEMES:
         return amount
-    return (amount * (1 + GST_RATE)).quantize(PAISA, rounding=ROUND_HALF_UP)
+    return (amount * (1 + VAT_RATE)).quantize(CENT, rounding=ROUND_HALF_UP)
 
 # Try it
-print(with_gst(Decimal("100.00")), with_gst(Decimal("100.00"), "SKILL-GOV"))
+print(with_vat(Decimal("100.00")), with_vat(Decimal("100.00"), "SKILL-GOV"))
 ```
 
 **फिर नया rule।** CSV में एक `scheme` column जुड़ता है, और GST skip करना एक function में एक `if` है, साथ में एक test कि `SKILL-GOV` के तहत ₹1,000, ₹1,000 ही रहता है। उसकी pull request के तीन साफ़ हिस्से हैं: refactor commits जिनमें कोई expected value नहीं हिली, एक bug-fix commit, और एक feature commit। उसका reviewer उसी दिन approve कर देता है।

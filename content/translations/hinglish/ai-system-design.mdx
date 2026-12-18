@@ -130,27 +130,27 @@ HAIKU = {"in": 0.10, "out": 0.50}                          # Claude Haiku 5.5, p
 def estimate(users=300, questions_per_user=25, work_days=22, busy_hours=8, peak_factor=2.5,
              cached_in=1_500, fresh_in=2_700, out=350,   # main model, tokens per question
              rewrite_in=300, rewrite_out=40,             # small model rewrites the query
-             usd_to_inr=94, fixed_inr_month=60_000):     # suppose: search, hosting, tracing
+             fixed_usd_month=700):                       # suppose: search, hosting, tracing
     daily = users * questions_per_user
     peak_per_min = daily / (busy_hours * 60) * peak_factor
     usd = ((fresh_in * SONNET["in"] + cached_in * SONNET["cache_read"] + out * SONNET["out"])
            + (rewrite_in * HAIKU["in"] + rewrite_out * HAIKU["out"])) / 1e6
-    month_inr = daily * work_days * usd * usd_to_inr + fixed_inr_month
+    month_usd = daily * work_days * usd + fixed_usd_month
     return {
         "peak questions a minute": round(peak_per_min),
         "peak uncached input tokens a minute": round(peak_per_min * fresh_in),
         "peak output tokens a minute": round(peak_per_min * out),
-        "model cost per question (rupees)": round(usd * usd_to_inr, 2),
+        "model cost per question (US dollars)": round(usd, 4),
         "model spend a month (US dollars)": round(daily * work_days * usd),
-        "total a month (rupees)": round(month_inr),
-        "per user a month (rupees)": round(month_inr / users),
+        "total a month (US dollars)": round(month_usd),
+        "per user a month (US dollars)": round(month_usd / users, 2),
     }
 
 print(estimate())
 # {'peak questions a minute': 39, 'peak uncached input tokens a minute': 105469,
-#  'peak output tokens a minute': 13672, 'model cost per question (rupees)': 0.86,
-#  'model spend a month (US dollars)': 1502, 'total a month (rupees)': 201141,
-#  'per user a month (rupees)': 670}
+#  'peak output tokens a minute': 13672, 'model cost per question (US dollars)': 0.0091,
+#  'model spend a month (US dollars)': 1502, 'total a month (US dollars)': 2202,
+#  'per user a month (US dollars)': 7.34}
 ```
 
 ₹94 ka ek dollar aur ₹60,000 ke fixed costs sirf udaaharan ke liye hain. Ise published limits se milaao. Claude API par, November 2026 tak, sabse nichla standard tier (Start) Sonnet 5.5 ke liye ek minute mein 2,000,000 input tokens aur 400,000 output tokens deta hai. Cache reads input limit mein nahi gine jaate. Toh peak load uska lagbhag 5% hi use karta hai: rate limit problem nahi hai.
@@ -234,7 +234,7 @@ panels:
       - "fresh in: 2,700 × $2 ÷ 1M = $0.0054"
       - "cached:   1,500 × $0.10 ÷ 1M = $0.00015"
       - "output:     350 × $10 ÷ 1M = $0.0035"
-      - "total ≈ $0.0091 ≈ ₹0.86 at ₹94 to the dollar"
+      - "total ≈ $0.0091 a question"
 steps:
   - caption: Login, the daily cap and input checks come first, with masking before anything is logged. Allowance 50 ms.
     do: { pipe: { active: 1, packet: "question + department" }, lat: { reveal: 1 } }
@@ -246,7 +246,7 @@ steps:
     do: { pipe: { active: 5, packet: "4,200 tokens in" }, lat: { reveal: all, highlight: "Main model, 1st token" }, cost: { reveal: 4 } }
   - caption: The allowances add up to 1.7 s, under the 2 s target with about 300 ms spare. The rewrite is the first to cut.
     do: { lat: { highlight: Query rewrite }, pipe: { packet: null } }
-  - caption: "Fresh input is the biggest cost: $0.0054 of $0.0091, about ₹0.86 a question. Fewer passages would cut it."
+  - caption: "Fresh input is the biggest cost: $0.0054 of the $0.0091 a question. Fewer passages would cut it."
     do: { cost: { reveal: all }, lat: { highlight: [] } }
 ```
 

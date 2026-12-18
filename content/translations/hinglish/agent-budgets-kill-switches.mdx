@@ -116,25 +116,25 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 # Adds the estimate only if the new total stays within the cap; else returns no row.
-RESERVE = """INSERT INTO spend (scope, day, paise) VALUES (?, ?, ?)
-  ON CONFLICT (scope, day) DO UPDATE SET paise = spend.paise + excluded.paise
-  WHERE spend.paise + excluded.paise <= ?
-  RETURNING paise"""
+RESERVE = """INSERT INTO spend (scope, day, micros) VALUES (?, ?, ?)
+  ON CONFLICT (scope, day) DO UPDATE SET micros = spend.micros + excluded.micros
+  WHERE spend.micros + excluded.micros <= ?
+  RETURNING micros"""
 
 @dataclass(frozen=True)
 class Reservation:
     scopes: tuple
     day: str
-    paise: int
+    micros: int
 
 def connect(path):
     db = sqlite3.connect(path, timeout=10, isolation_level=None)  # we run our own transactions
     db.execute("CREATE TABLE IF NOT EXISTS spend (scope TEXT, day TEXT,"
-               " paise INTEGER NOT NULL, PRIMARY KEY (scope, day))")
+               " micros INTEGER NOT NULL, PRIMARY KEY (scope, day))")
     return db
 
 def today():
-    return datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+    return datetime.now(ZoneInfo("America/New_York")).date().isoformat()
 
 @contextmanager
 def write_tx(db):
@@ -149,35 +149,35 @@ def write_tx(db):
 class OverBudget(Exception):
     pass
 
-def reserve(db, caps, paise):
-    """caps is {scope: cap in paise}. Reserve on every scope, or on none."""
-    if paise > min(caps.values()):
+def reserve(db, caps, micros):
+    """caps is {scope: cap in micros}. Reserve on every scope, or on none."""
+    if micros > min(caps.values()):
         return None
     day = today()
     try:
         with write_tx(db):
             for scope, cap in sorted(caps.items()):       # same order everywhere
-                if not db.execute(RESERVE, (scope, day, paise, cap)).fetchall():
+                if not db.execute(RESERVE, (scope, day, micros, cap)).fetchall():
                     raise OverBudget(scope)               # rolls back earlier scopes
     except OverBudget:
         return None
-    return Reservation(tuple(sorted(caps)), day, paise)
+    return Reservation(tuple(sorted(caps)), day, micros)
 
-def settle(db, r, actual_paise):
+def settle(db, r, actual_micros):
     """Swap the estimate for the real cost, on the day it was reserved."""
     with write_tx(db):
         for scope in r.scopes:
-            db.execute("UPDATE spend SET paise = paise + ? WHERE scope = ? AND day = ?",
-                       (actual_paise - r.paise, scope, r.day))
+            db.execute("UPDATE spend SET micros = micros + ? WHERE scope = ? AND day = ?",
+                       (actual_micros - r.micros, scope, r.day))
 
 # Try it
 db = connect(":memory:")
-caps = {"user:u1": 5_000, "all": 100_000}   # in paise
-r = reserve(db, caps, 3_000)
+caps = {"user:u1": 50_000, "all": 1_000_000}
+r = reserve(db, caps, 30_000)
 print(r)
-print(reserve(db, caps, 3_000))   # None: user u1 would pass the 5,000 paise cap
-settle(db, r, 1_200)
-print(db.execute("SELECT scope, paise FROM spend ORDER BY scope").fetchall())
+print(reserve(db, caps, 30_000))   # None: user u1 would pass the 50,000 cap
+settle(db, r, 12_000)
+print(db.execute("SELECT scope, micros FROM spend ORDER BY scope").fetchall())
 ```
 
 User aur feature ke caps ek saath dekar `reserve` call karo. Agar ye `None` lautaaye, toh vinamrata se mana kar do; varna model ko call karo, phir usage report ki cost ke saath `settle` karo.
@@ -196,13 +196,13 @@ Details maayne rakhti hain:
 Cap tabhi tikta hai jab reservation upper bound ho. Input tokens gino (apne provider ke token counter se, ya zyada andaaza lagaakar) aur maan lo ki model poore `max_tokens` likhega:
 
 ```python
-def estimate_paise(input_tokens, max_tokens, in_paise_per_m, out_paise_per_m):
+def estimate_micros(input_tokens, max_tokens, in_micros_per_m, out_micros_per_m):
     """Upper bound: every input token, plus the most output max_tokens allows."""
-    cost = input_tokens * in_paise_per_m + max_tokens * out_paise_per_m
-    return -(-cost // 1_000_000)                     # round up to whole paise
+    cost = input_tokens * in_micros_per_m + max_tokens * out_micros_per_m
+    return -(-cost // 1_000_000)                     # round up to whole micro-dollars
 
 # Try it
-print(estimate_paise(12_000, 1_000, 25_000, 125_000))
+print(estimate_micros(12_000, 1_000, 3_000_000, 15_000_000))
 ```
 
 Maan lo, ek model ki keemat ₹25 prati million input tokens aur ₹125 prati million output tokens hai (ye banaaye hue numbers hain; apne provider ka price page use karo aur jis taareekh ko check kiya wo record karo). 3,000-token prompt, `max_tokens` 1,000 ke saath, `estimate_paise(3000, 1000, 2500, 12500)` reserve karta hai, jo 20 paise hai. Zyaadatar calls jaldi khatam ho jaati hain aur `settle` baaki lauta deta hai.
@@ -217,15 +217,15 @@ Race sirf asli concurrency mein dikhta hai. Yahaan bees workers, har ek apne con
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-CAPS = {"user:u42": 1500, "feature:homework": 800_000}   # ₹15 and ₹8,000
+CAPS = {"user:u42": 170_000, "feature:homework": 90_000_000}   # $0.17 and $90
 
 def one_call(db):
-    r = reserve(db, CAPS, 200)          # estimate: ₹2
+    r = reserve(db, CAPS, 20_000)       # estimate: $0.02
     if r is None:
         return 0
     time.sleep(0.01)                    # stands in for the model call
-    settle(db, r, 150)                  # real cost: ₹1.50
-    return 150
+    settle(db, r, 17_000)               # real cost: $0.017
+    return 17_000
 
 def test_cap_holds_under_concurrency(tmp_path):
     path = tmp_path / "budgets.db"
@@ -236,8 +236,8 @@ def test_cap_holds_under_concurrency(tmp_path):
     with ThreadPoolExecutor(max_workers=20) as pool:
         spent = sum(pool.map(server, range(20)))
     total = connect(path).execute(
-        "SELECT paise FROM spend WHERE scope = 'user:u42' AND day = ?", (today(),)).fetchone()[0]
-    assert 0 < spent == total <= 1500
+        "SELECT micros FROM spend WHERE scope = 'user:u42' AND day = ?", (today(),)).fetchone()[0]
+    assert 0 < spent == total <= 170_000
 ```
 
 Hamare runs mein ye har baar pass hua, ₹13.50 kharch ke saath. Check-then-spend version ne usi test mein ₹15 ke cap ke against ₹42 tak jaane diya. Ye test CI mein rakho taaki koi reservation ko "simplify" karke hata na de.
@@ -306,52 +306,52 @@ panels:
     kind: calc
     label: Check, call, record
     lines:
-      - "1. read today's total: ₹14, cap ₹15"
-      - "2. a ₹1 call fits, so call the model"
+      - "1. read today's total: $0.16, cap $0.17"
+      - "2. a $0.01 call fits, so call the model"
       - "3. add the real cost to the total"
       - "20 requests can all pass step 1 before any reaches step 3"
   - id: spent
     kind: bars
-    label: Spent by one user in the 100-call test, ₹
-    digits: 2
+    label: Spent by one user in the 100-call test, $
+    digits: 3
     items:
-      - { label: Daily cap, value: 15 }
-      - { label: Check then spend, value: 42 }
-      - { label: Reserve then settle, value: 13.5 }
+      - { label: Daily cap, value: 0.17 }
+      - { label: Check then spend, value: 0.48 }
+      - { label: Reserve then settle, value: 0.153 }
   - id: sql
     kind: code
     lang: sql
     code: |
       -- reserve: add the estimate only if it stays within the cap
-      INSERT INTO spend (scope, day, paise) VALUES (?, ?, ?)
+      INSERT INTO spend (scope, day, micros) VALUES (?, ?, ?)
         ON CONFLICT (scope, day) DO UPDATE
-        SET paise = spend.paise + excluded.paise
-        WHERE spend.paise + excluded.paise <= ?
-        RETURNING paise;
+        SET micros = spend.micros + excluded.micros
+        WHERE spend.micros + excluded.micros <= ?
+        RETURNING micros;
       -- no row back: refuse politely
       -- settle: swap the estimate for the real cost
-      UPDATE spend SET paise = paise + (actual - estimate)
+      UPDATE spend SET micros = micros + (actual - estimate)
         WHERE scope = ? AND day = ?;
   - id: paise
     kind: calc
-    label: The test in paise, cap 1,500
+    label: The test in micro-dollars, cap 170,000
     lines:
-      - "reserve the estimate: ₹2 = 200 paise"
-      - "settle at ₹1.50: 150 − 200 = −50"
-      - "9 calls × 150 = 1,350 paise = ₹13.50"
-      - "a 10th: 1,350 + 200 = 1,550 > 1,500, refused"
+      - "reserve the estimate: $0.02 = 20,000"
+      - "settle at $0.017: 17,000 − 20,000 = −3,000"
+      - "9 calls × 17,000 = 153,000 = $0.153"
+      - "a 10th: 153,000 + 20,000 = 173,000 > 170,000, refused"
 steps:
-  - caption: "Check, call, record: today's total is ₹14 and the cap is ₹15, so a ₹1 call looks allowed."
+  - caption: "Check, call, record: today's total is $0.16 and the cap is $0.17, so a $0.01 call looks allowed."
     do: { naive: { reveal: 2 } }
-  - caption: Twenty requests can all read ₹14 before any records its cost, so all twenty pass. This is check-then-act.
+  - caption: Twenty requests can all read $0.16 before any records its cost, so all twenty pass. This is check-then-act.
     do: { naive: { reveal: 4 } }
-  - caption: In the lesson's test of 100 calls for one user, check-then-spend let up to ₹42 through.
+  - caption: In the lesson's test of 100 calls for one user, check-then-spend let up to about $0.48 through.
     do: { spent: { reveal: 2, highlight: Check then spend } }
-  - caption: "Reserve first: one statement adds the ₹2 estimate only if the new total stays within the cap."
+  - caption: "Reserve first: one statement adds the $0.02 estimate only if the new total stays within the cap."
     do: { sql: { highlight: [2, 3, 4, 5, 6] }, paise: { reveal: 1 } }
-  - caption: After the call, settle swaps the estimate for the real cost of ₹1.50.
+  - caption: After the call, settle swaps the estimate for the real cost of $0.017.
     do: { sql: { highlight: [9, 10] }, paise: { reveal: 2 } }
-  - caption: Nine calls settle at ₹13.50. A tenth would reserve past ₹15, so no row comes back and it is refused.
+  - caption: Nine calls settle at $0.153. A tenth would reserve past $0.17, so no row comes back and it is refused.
     do: { sql: { highlight: 7 }, paise: { reveal: all }, spent: { reveal: all, highlight: Reserve then settle } }
 ```
 

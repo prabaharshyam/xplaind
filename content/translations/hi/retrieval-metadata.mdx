@@ -114,7 +114,7 @@ from datetime import date
 from typing import Literal
 from pydantic import BaseModel, field_validator, model_validator
 
-State = Literal["KA", "TN", "MH", "TS", "GJ", "ALL"]   # the client's five states, plus ALL
+State = Literal["CA", "TX", "NY", "WA", "IL", "ALL"]   # the client's five states, plus ALL
 DocType = Literal["policy", "circular", "faq", "contract"]
 
 class ChunkMeta(BaseModel):
@@ -148,12 +148,12 @@ class ChunkMeta(BaseModel):
 
 # Try it
 meta = ChunkMeta(doc_id="hr-12-v3", doc_group="hr-12", title="Leave policy", section_id="3.2",
-                 section_path="Leave > Sick leave", page=4, doc_type="policy", state="KA", language="en",
+                 section_path="Leave > Sick leave", page=4, doc_type="policy", state="CA", language="en",
                  issued_on="2026-01-10", effective_from="2026-02-01", access_groups=["all-staff"])
 print(meta.state, meta.effective_from)
 try:
     ChunkMeta(**{**meta.model_dump(), "access_groups": []})
-except ValueError:
+except ValueError as e:
     print("Rejected: no access group")
 ```
 
@@ -212,11 +212,11 @@ Chunks पर user ids नहीं, **group ids** store करो (`finance`, `
 कुछ filters user के profile से आते हैं (उनका state, उनके groups)। बाकी का अंदाज़ा एक छोटा model सवाल से लगाता है। गलत inferred filter सही जवाब छिपा देता है, इसलिए इन्हें सावधानी से लगाओ:
 
 ```python
-STATE_NAMES = {"KA": "Karnataka", "TN": "Tamil Nadu", "MH": "Maharashtra",
-               "TS": "Telangana", "GJ": "Gujarat"}
+STATE_NAMES = {"CA": "California", "TX": "Texas", "NY": "New York",
+               "WA": "Washington", "IL": "Illinois"}
 
 class Filters(BaseModel):            # structured output from a small model
-    state: Literal["KA", "TN", "MH", "TS", "GJ"] | None = None  # a real state, never ALL
+    state: Literal["CA", "TX", "NY", "WA", "IL"] | None = None  # a real state, never ALL
     state_named: bool = False         # true only if the question names the state itself
     in_force_year: int | None = None  # "what was the rule in 2024?"
     issued_year: int | None = None    # "the 2019 order on transfers"
@@ -278,7 +278,7 @@ Filters approximate vector indexes पर असर डालते हैं।
 जब वो पूछती है "what was the carry-forward limit in 2024?", तो model `in_force_year = 2024` लौटाता है। 2023 से 2025 वाली policy, जो January 2026 से superseded है, date rule से match करती है और "replaced by Leave Policy 2026" note के साथ वापस आती है।
 
 ```figure
-title: Priya's questions, and the filters behind them
+title: Emily's questions, and the filters behind them
 takeaway: Profile filters by default, ask before an inferred one changes them, and match the period the question asks about.
 numbers: illustrative
 panels:
@@ -287,17 +287,17 @@ panels:
     label: The HR assistant
     messages:
       - { from: user, text: "How many holidays in October?" }
-      - { from: user, text: "Holidays in Pune office in October" }
-      - { from: model, text: "Do you mean the Maharashtra documents?", mark: "Maharashtra" }
+      - { from: user, text: "Holidays in Buffalo office in October" }
+      - { from: model, text: "Do you mean the New York documents?", mark: "New York" }
       - { from: user, text: "What was the carry-forward limit in 2024?" }
   - id: filter
     kind: card
     tone: code
     label: Filter built for the search
     lines:
-      - "access_groups in Priya's groups   (never dropped)"
-      - "state in [KA, ALL]                 (from her profile)"
-      - "in force today, Asia/Kolkata       (the default period)"
+      - "access_groups in Emily's groups   (never dropped)"
+      - "state in [CA, ALL]                 (from her profile)"
+      - "in force today, company time zone  (the default period)"
       - "in force during 2024               (replaces today)"
   - id: rule
     kind: calc
@@ -318,9 +318,9 @@ panels:
 steps:
   - caption: "Before: chunks carry only a file name. The assistant mixes states and quotes last year's policy."
     do: { score: { reveal: all } }
-  - caption: Priya asks about October holidays. The filter comes from her profile, and only documents in force today count.
+  - caption: Emily asks about October holidays. The filter comes from her profile, and only documents in force today count.
     do: { chat: { reveal: 1 }, filter: { reveal: 3 } }
-  - caption: "A small model maps Pune to Maharashtra, but she did not name the state, so the assistant asks before changing it."
+  - caption: "A small model maps Buffalo to New York, but she did not name the state, so the assistant asks before changing it."
     do: { chat: { reveal: 3 } }
   - caption: "She asks about 2024. The period becomes that year, so the policy in force from 2023 to 2025 comes back."
     do: { chat: { reveal: all }, filter: { reveal: all }, rule: { reveal: all } }

@@ -140,17 +140,17 @@ Ye FastAPI 0.165, Pydantic 2.14 aur MLflow 3.18 par chalta hai. Asli form mein 4
 # features.py
 import pandas as pd
 
-RAW = ["monthly_income_inr", "loan_amount_inr", "tenure_months", "existing_emi_inr", "bureau_score"]
-FEATURES = RAW + ["emi_to_income", "loan_to_annual_income"]
+RAW = ["monthly_income_usd", "loan_amount_usd", "tenure_months", "existing_instalment_usd", "bureau_score"]
+FEATURES = RAW + ["instalment_to_income", "loan_to_annual_income"]
 
 def make_features(df: pd.DataFrame) -> pd.DataFrame:
     out = df[RAW].astype(float)            # floats, to match the model's logged signature
-    out["emi_to_income"] = out["existing_emi_inr"] / out["monthly_income_inr"]
-    out["loan_to_annual_income"] = out["loan_amount_inr"] / (12 * out["monthly_income_inr"])
+    out["instalment_to_income"] = out["existing_instalment_usd"] / out["monthly_income_usd"]
+    out["loan_to_annual_income"] = out["loan_amount_usd"] / (12 * out["monthly_income_usd"])
     return out
 
 # Try it
-row = {"monthly_income_inr": 90000, "loan_amount_inr": 500000, "tenure_months": 36, "existing_emi_inr": 12000, "bureau_score": 760}
+row = {"monthly_income_usd": 5000, "loan_amount_usd": 30000, "tenure_months": 36, "existing_instalment_usd": 800, "bureau_score": 720}
 print(make_features(pd.DataFrame([row])).round(2).to_dict("records"))
 ```
 
@@ -166,8 +166,8 @@ from features import make_features, FEATURES
 
 NAME = "loan-default"
 CANARY_PERCENT = int(os.environ.get("CANARY_PERCENT", "0"))    # 0 means shadow only
-TRAIN_RANGE = {"monthly_income_inr": (8_000, 200_000),           # seen in training
-               "loan_amount_inr": (25_000, 3_000_000)}
+TRAIN_RANGE = {"monthly_income_usd": (90, 2_300),               # seen in training
+               "loan_amount_usd": (280, 34_000)}
 MODELS = {}
 log = logging.getLogger("uvicorn.error")
 
@@ -182,10 +182,10 @@ app = FastAPI(lifespan=lifespan)
 
 class Application(BaseModel):            # tier 1: impossible values get a 422
     applicant_id: str
-    monthly_income_inr: float = Field(gt=0)
-    loan_amount_inr: float = Field(gt=0)
+    monthly_income_usd: float = Field(gt=0)
+    loan_amount_usd: float = Field(gt=0)
     tenure_months: int = Field(ge=3, le=360)
-    existing_emi_inr: float = Field(ge=0)
+    existing_instalment_usd: float = Field(ge=0)
     bureau_score: int = Field(ge=300, le=900)
 
 def bucket(applicant_id: str) -> int:

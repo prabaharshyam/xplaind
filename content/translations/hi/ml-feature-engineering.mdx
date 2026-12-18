@@ -129,18 +129,18 @@ from sklearn.pipeline import make_pipeline
 from sklearn.metrics import roc_auc_score
 
 rng = np.random.default_rng(0)
-df = pd.DataFrame({"pin_code": rng.integers(0, 2000, 6000).astype(str),
-                   "y": rng.random(6000) < 0.3})          # pin code carries NO real signal
+df = pd.DataFrame({"postcode": rng.integers(0, 2000, 6000).astype(str),
+                   "y": rng.random(6000) < 0.3})          # postcode carries NO real signal
 
 # Wrong: encode with means from ALL rows, then split
-df["pin_mean"] = df.groupby("pin_code").y.transform("mean")
+df["postcode_mean"] = df.groupby("postcode").y.transform("mean")
 tr, te = train_test_split(df, test_size=0.3, random_state=0)
-m = LogisticRegression().fit(tr[["pin_mean"]], tr.y)
-print("encoded before split:", round(roc_auc_score(te.y, m.predict_proba(te[["pin_mean"]])[:, 1]), 2))
+m = LogisticRegression().fit(tr[["postcode_mean"]], tr.y)
+print("encoded before split:", round(roc_auc_score(te.y, m.predict_proba(te[["postcode_mean"]])[:, 1]), 2))
 
 # Right: the encoder lives inside the pipeline and is fitted on training rows only
-pipe = make_pipeline(TargetEncoder(), LogisticRegression()).fit(tr[["pin_code"]], tr.y)
-print("encoded after split :", round(roc_auc_score(te.y, pipe.predict_proba(te[["pin_code"]])[:, 1]), 2))
+pipe = make_pipeline(TargetEncoder(), LogisticRegression()).fit(tr[["postcode"]], tr.y)
+print("encoded after split :", round(roc_auc_score(te.y, pipe.predict_proba(te[["postcode"]])[:, 1]), 2))
 ```
 
 गलत तरीके के लिए ये 0.85 print करता है और सही तरीके के लिए लगभग 0.5 (exact value हर run में थोड़ी बदलती है): शुद्ध noise एक मज़बूत feature जैसा score हो गया। scikit-learn का `TargetEncoder` `fit_transform` के अंदर cross-fit भी करता है, इसलिए training rows भी कभी अपना label नहीं देखतीं। यही नियम scalers, imputers और feature selection पर भी लागू होता है: इन्हें split के बाद, pipeline के अंदर fit करो। ये demo random split सिर्फ़ इसलिए use करता है क्योंकि data में कोई time order नहीं है।
@@ -152,9 +152,9 @@ import pandas as pd
 
 # In production this is a reviewed data file, one row per festival, year and region
 festivals = pd.DataFrame([
-    ("onam", "2026-08-26", "kerala"),          # Thiruvonam day
-    ("dussehra", "2026-10-20", "all"),
-    ("diwali", "2026-11-08", "all"),
+    ("diwali", "2026-11-08", "in"),
+    ("thanksgiving", "2026-11-26", "us"),      # fourth Thursday of November
+    ("christmas", "2026-12-25", "all"),
 ], columns=["festival", "date", "region"]).assign(date=lambda d: pd.to_datetime(d.date))
 
 def calendar_features(dates, region):
@@ -164,7 +164,7 @@ def calendar_features(dates, region):
     return pd.DataFrame({"date": d, "dow": d.dt.day_of_week, "salary_week": (d.dt.day <= 7).astype(int),
                          "days_to_festival": gap.clip(upper=60)})
 
-print(calendar_features(["2026-08-20", "2026-10-15", "2026-11-03"], "kerala"))
+print(calendar_features(["2026-11-03", "2026-11-20", "2026-12-20"], "us"))
 ```
 
 Festival dates हर साल बदलती हैं, और कुछ (जैसे Eid) चाँद दिखने पर निर्भर करती हैं, इसलिए official lists के बीच dates में एक दिन का फ़र्क हो सकता है। एक region column रखो और table को हर साल official holiday lists से update करो।

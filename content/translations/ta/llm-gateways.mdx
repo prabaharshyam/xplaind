@@ -105,27 +105,27 @@ LiteLLM-ஓட proxy ஒரு common open-source choice; மத்த gateways 
 ```yaml
 # gateway.yaml: the whole gateway in one reviewed file
 model_list:
-  # Alias chat-default: the same model deployed in two Indian regions.
+  # Alias chat-default: the same model deployed in two EU regions.
   - model_name: chat-default
     litellm_params:
-      model: bedrock/<model id>             # in-Region ID or India profile, never APAC or global
-      aws_region_name: ap-south-1           # Mumbai
+      model: bedrock/<model id>             # in-Region ID or EU profile, never global
+      aws_region_name: eu-central-1         # Frankfurt
       order: 1                              # used first while healthy
       timeout: 30                           # seconds, normal calls
       stream_timeout: 10                    # seconds, streaming calls
   - model_name: chat-default
     litellm_params:
       model: bedrock/<model id>
-      aws_region_name: ap-south-2           # Hyderabad
-      order: 2                              # used when Mumbai fails or cools down
+      aws_region_name: eu-west-3            # Paris
+      order: 2                              # used when Frankfurt fails or cools down
       timeout: 30
       stream_timeout: 10
-  # Fallback alias: another provider, also in India, approved and tested on the evals.
+  # Fallback alias: another provider, also in the EU, approved and tested on the evals.
   - model_name: chat-backup
     litellm_params:
       model: vertex_ai/<model id>
       vertex_project: os.environ/GCP_PROJECT
-      vertex_location: asia-south1          # Mumbai
+      vertex_location: europe-west3         # Frankfurt
       timeout: 30
 
 router_settings:
@@ -208,18 +208,18 @@ import random
 random.seed(7)
 ALLOWED_FAILS = 2      # cool down after more than this many failures
 COOLDOWN = 5           # requests to skip a cooling deployment
-fails = {"mumbai": 0, "hyderabad": 0, "backup": 0}
-cooling_until = {"mumbai": 0, "hyderabad": 0, "backup": 0}
+fails = {"frankfurt": 0, "paris": 0, "backup": 0}
+cooling_until = {"frankfurt": 0, "paris": 0, "backup": 0}
 
 def call(deployment, t):
-    # Mumbai has an outage from request 3 to request 12.
-    if deployment == "mumbai" and 3 <= t <= 12:
+    # Frankfurt has an outage from request 3 to request 12.
+    if deployment == "frankfurt" and 3 <= t <= 12:
         raise TimeoutError("timed out")
     if random.random() < 0.05:
         raise TimeoutError("timed out")
     return deployment
 
-def gateway(t, chain=("mumbai", "hyderabad", "backup")):
+def gateway(t, chain=("frankfurt", "paris", "backup")):
     tried = []
     for d in chain:
         if t < cooling_until[d]:
@@ -253,7 +253,7 @@ Indian personal data-க்கு, அந்த features use பண்ற aliase
 அது ஓட்ட, secure பண்ண, available-ஆ வச்சுக்க வேண்டிய இன்னொரு service, ஒவ்வொரு AI feature-உம் அதை நம்பியிருக்கு. அதோட சொந்த overhead-ஐ measure பண்ணுங்க: அதே set of requests-ஐ நேரடியாவும் gateway வழியாவும் அனுப்பி, median, slow (p95) latency-ஐ compare பண்ணுங்க, முக்கியமா streams-க்கு time to first token. அதை உங்க apps-க்கு பக்கத்துலயே வைங்க, அதோட error rate-ஐயும் database-ஐயும் monitor பண்ணுங்க, documented emergency path ஒண்ணு வச்சுக்கோங்க, உதாரணமா ஒரு critical feature-ஐ நேரா அதோட provider-க்கு அனுப்புற feature flag.
 
 ```figure
-title: A Mumbai outage, request by request
+title: A Frankfurt outage, request by request
 takeaway: A cool-down stops requests paying for a timeout, and a fallback alias catches what both regions miss.
 numbers: illustrative
 panels:
@@ -261,13 +261,13 @@ panels:
     kind: pipeline
     wide: true
     label: Where the gateway sends chat-default
-    stages: [App calls chat-default, Gateway, Mumbai, Hyderabad, chat-backup]
+    stages: [App calls chat-default, Gateway, Frankfurt, Paris, chat-backup]
   - id: rules
     kind: card
     tone: code
     label: The simulation's settings
     lines:
-      - "Mumbai is down from request 3 to request 12"
+      - "Frankfurt is down from request 3 to request 12"
       - "ALLOWED_FAILS = 2: a third failure in a row starts a cool-down"
       - "COOLDOWN = 5: a cooling deployment is skipped for 5 requests"
   - id: reqs
@@ -275,31 +275,31 @@ panels:
     wide: true
     label: "Who served each request (waited: paid for a timeout first)"
     tokens:
-      - "2: Mumbai"
-      - "3: Hyderabad, waited"
-      - "4: Hyderabad, waited"
-      - "5: Hyderabad, waited"
-      - "6: Hyderabad"
-      - "7: Hyderabad"
+      - "2: Frankfurt"
+      - "3: Paris, waited"
+      - "4: Paris, waited"
+      - "5: Paris, waited"
+      - "6: Paris"
+      - "7: Paris"
       - "8: backup, waited"
-      - "9: Hyderabad"
-      - "10: Hyderabad, waited"
-      - "11: Hyderabad, waited"
-      - "12: Hyderabad, waited"
-      - "13: Hyderabad"
+      - "9: Paris"
+      - "10: Paris, waited"
+      - "11: Paris, waited"
+      - "12: Paris, waited"
+      - "13: Paris"
 steps:
-  - caption: The app only knows the alias chat-default. While Mumbai is healthy, the gateway sends every request there.
-    do: { route: { active: Mumbai, packet: request 2 }, reqs: { reveal: 1 }, rules: { reveal: 1 } }
-  - caption: Mumbai goes down at request 3. Requests 3 to 5 each wait for a Mumbai timeout before Hyderabad answers.
-    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 4, highlight: [2, 3, 4] } }
-  - caption: The third failure starts a cool-down, so requests 6 and 7 skip Mumbai and go straight to Hyderabad.
-    do: { rules: { reveal: all }, reqs: { reveal: 6, highlight: [5, 6] }, route: { packet: skipping Mumbai } }
-  - caption: At request 8 Hyderabad times out by chance, so the fallback alias answers. That is the second layer.
+  - caption: The app only knows the alias chat-default. While Frankfurt is healthy, the gateway sends every request there.
+    do: { route: { active: Frankfurt, packet: request 2 }, reqs: { reveal: 1 }, rules: { reveal: 1 } }
+  - caption: Frankfurt goes down at request 3. Requests 3 to 5 each wait for a Frankfurt timeout before Paris answers.
+    do: { route: { active: Paris, packet: after a Frankfurt timeout }, reqs: { reveal: 4, highlight: [2, 3, 4] } }
+  - caption: The third failure starts a cool-down, so requests 6 and 7 skip Frankfurt and go straight to Paris.
+    do: { rules: { reveal: all }, reqs: { reveal: 6, highlight: [5, 6] }, route: { packet: skipping Frankfurt } }
+  - caption: At request 8 Paris times out by chance, so the fallback alias answers. That is the second layer.
     do: { route: { active: chat-backup, packet: request 8 }, reqs: { reveal: 8, highlight: 7 } }
-  - caption: The cool-down ends at request 10 while Mumbai is still down, so three more requests wait and a second cool-down starts.
-    do: { route: { active: Hyderabad, packet: after a Mumbai timeout }, reqs: { reveal: 11, highlight: [9, 10, 11] } }
-  - caption: Mumbai is back at request 13 but still cooling, so it is not used. A cool-down's length trades waiting against missing a recovery.
-    do: { reqs: { reveal: all, highlight: 12 }, route: { packet: Mumbai still cooling } }
+  - caption: The cool-down ends at request 10 while Frankfurt is still down, so three more requests wait and a second cool-down starts.
+    do: { route: { active: Paris, packet: after a Frankfurt timeout }, reqs: { reveal: 11, highlight: [9, 10, 11] } }
+  - caption: Frankfurt is back at request 13 but still cooling, so it is not used. A cool-down's length trades waiting against missing a recovery.
+    do: { reqs: { reveal: all, highlight: 12 }, route: { packet: Frankfurt still cooling } }
 ```
 
 ## ஒரு worked example

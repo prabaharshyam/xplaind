@@ -125,23 +125,23 @@ def policy(tool, args, context):
     if tool == "refund":
         age = context["order_age_days"]
         # Running total for this customer in 30 days, paid plus pending, from your database.
-        total = args["amount_inr"] + context.get("refunded_30d_inr", 0)
-        if total <= 1000 and age <= 30:
+        total = args["amount_usd"] + context.get("refunded_30d_usd", 0)
+        if total <= 12 and age <= 30:
             return Decision("auto", reason="small refund within 30 days")
-        if total <= 25000:
+        if total <= 300:
             return Decision("approve", "support_lead", "refund above auto limit")
         return Decision("approve", "finance_manager", "large refund")
     return Decision("approve", "support_lead", "unknown tool: default to a person")
 
-assert policy("refund", {"amount_inr": 800}, {"order_age_days": 12}).route == "auto"
-assert policy("refund", {"amount_inr": 40000}, {"order_age_days": 3}).approver == "finance_manager"
-assert policy("refund", {"amount_inr": 800}, {"order_age_days": 12, "mentions_legal_action": True}).route == "handover"
-# Splitting: the third ₹800 refund in a month pushes the total to ₹2,400.
-assert policy("refund", {"amount_inr": 800}, {"order_age_days": 12, "refunded_30d_inr": 1600}).approver == "support_lead"
+assert policy("refund", {"amount_usd": 9}, {"order_age_days": 12}).route == "auto"
+assert policy("refund", {"amount_usd": 500}, {"order_age_days": 3}).approver == "finance_manager"
+assert policy("refund", {"amount_usd": 9}, {"order_age_days": 12, "mentions_legal_action": True}).route == "handover"
+# Splitting: the third $9 refund in a month pushes the total to $27.
+assert policy("refund", {"amount_usd": 9}, {"order_age_days": 12, "refunded_30d_usd": 18}).approver == "support_lead"
 assert policy("close_account", {}, {}).approver == "support_lead"
 
 # Try it
-print(policy("refund", {"amount_inr": 3500}, {"order_age_days": 5}))
+print(policy("refund", {"amount_usd": 40}, {"order_age_days": 5}))
 ```
 
 अनजान tools का default इंसान होता है, "auto" कभी नहीं। Agent loop कोई भी tool चलाने से पहले `policy` को call करता है; "approve" का मतलब है pending action save करो और run को pause करो।
@@ -238,7 +238,7 @@ Approvers शायद ही कभी admin screen पर बैठे हो�
 अगर approvers तेज़ हैं और कभी edit नहीं करते, तो उल्टा करो: पहले card और queue ठीक करो। बिना edits के तेज़ approval rubber-stamping का संकेत है, इस बात का सबूत नहीं कि agent सुरक्षित है।
 
 ```figure
-title: Three ₹900 refunds against a ₹1,000 auto limit
+title: Three $10 refunds against a $12 auto limit
 takeaway: Check the customer's running total from your database, not each request alone, or one big refund hides as three small ones.
 numbers: illustrative
 panels:
@@ -249,43 +249,43 @@ panels:
       if tool == "refund":
           age = context["order_age_days"]
           # 30-day total, paid plus pending, from your database
-          total = args["amount_inr"] + context.get("refunded_30d_inr", 0)
-          if total <= 1000 and age <= 30:
+          total = args["amount_usd"] + context.get("refunded_30d_usd", 0)
+          if total <= 12 and age <= 30:
               return Decision("auto", reason="small refund within 30 days")
-          if total <= 25000:
+          if total <= 300:
               return Decision("approve", "support_lead", "above auto limit")
           return Decision("approve", "finance_manager", "large refund")
   - id: total
     kind: bars
-    label: "Customer's 30-day refund total, ₹ (auto limit ₹1,000)"
-    max: 3000
+    label: "Customer's 30-day refund total, $ (auto limit $12)"
+    max: 30
     items:
-      - { label: After refund 1, value: 900 }
-      - { label: After refund 2, value: 1800 }
-      - { label: After refund 3, value: 2700 }
+      - { label: After refund 1, value: 10 }
+      - { label: After refund 2, value: 20 }
+      - { label: After refund 3, value: 30 }
   - id: sum
     kind: calc
     label: Each request, checked with the running total
     lines:
-      - "refund 1: 0 + 900 = 900 ≤ 1,000      auto"
-      - "refund 2: 900 + 900 = 1,800 > 1,000  support lead"
-      - "refund 3: 1,800 + 900 = 2,700        support lead"
+      - "refund 1: 0 + 10 = 10 ≤ 12      auto"
+      - "refund 2: 10 + 10 = 20 > 12     support lead"
+      - "refund 3: 20 + 10 = 30         support lead"
   - id: queue
     kind: card
     tone: note
     label: The support lead's queue
     lines:
-      - "Refund ₹900, 30-day total ₹1,800: waiting"
-      - "Refund ₹900, 30-day total ₹2,700: waiting"
+      - "Refund $10, 30-day total $20: waiting"
+      - "Refund $10, 30-day total $30: waiting"
       - The lead finds the same photo on all three requests
 steps:
-  - caption: "A per-request limit is easy to get round: three refunds of ₹900 each pass a ₹1,000 limit."
+  - caption: "A per-request limit is easy to get round: three refunds of $10 each pass a $12 limit."
     do: { code: { highlight: [1, 2, 3, 4] } }
-  - caption: "The first ₹900 refund brings the customer's 30-day total to ₹900. It is under the limit, so it runs on its own."
+  - caption: "The first $10 refund brings the customer's 30-day total to $10. It is under the limit, so it runs on its own."
     do: { total: { reveal: 1 }, sum: { reveal: 1 }, code: { highlight: [5, 6] } }
-  - caption: "The second counts the first: ₹1,800 is over the limit, so it pauses for a support lead."
+  - caption: "The second counts the first: $20 is over the limit, so it pauses for a support lead."
     do: { total: { reveal: 2, highlight: After refund 2 }, sum: { reveal: 2 }, code: { highlight: [7, 8] }, queue: { reveal: 1 } }
-  - caption: "The total counts refunds still waiting for approval too, so the third reaches ₹2,700 and also waits."
+  - caption: "The total counts refunds still waiting for approval too, so the third reaches $30 and also waits."
     do: { total: { reveal: all, highlight: After refund 3 }, sum: { reveal: all }, queue: { reveal: 2 } }
   - caption: The lead sees both cards together and spots the same photo on all three. The money rule held.
     do: { queue: { reveal: all }, total: { highlight: [] }, code: { highlight: [] } }

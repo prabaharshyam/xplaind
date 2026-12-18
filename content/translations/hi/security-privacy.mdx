@@ -102,13 +102,12 @@ Leaks अक्सर अच्छी नीयत से शुरू होत
 ```python
 import re
 
-# UPI ids look like emails but have no dot after the @, so EMAIL misses them.
+# TAX_ID is the UK National Insurance format; SSN is the US one.
 PATTERNS = [
-    ("UPI", r"\b[\w.-]+@(?:ok\w+|ybl|paytm|upi|ibl|axl)\b"),
     ("EMAIL", r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),
-    ("PAN", r"\b[A-Z]{5}[0-9]{4}[A-Z]\b"),
-    ("AADHAAR", r"\b[2-9][0-9]{3}[\s-]?[0-9]{4}[\s-]?[0-9]{4}\b"),
-    ("PHONE", r"(?<!\d)(?:(?:\+91|0)[\s-]?)?[6-9][0-9]{4}[\s-]?[0-9]{5}(?!\d)"),
+    ("TAX_ID", r"\b[A-Z]{2}[0-9]{6}[A-D]\b"),
+    ("SSN", r"\b[0-9]{3}-[0-9]{2}-[0-9]{4}\b"),
+    ("PHONE", r"(?<!\d)(?:\+[0-9]{1,3}[\s-]?)?[1-9][0-9]{2}[\s-]?[0-9]{3}[\s-]?[0-9]{4}(?!\d)"),
 ]
 
 def mask(text):
@@ -127,9 +126,9 @@ def unmask(text, mapping):
         text = text.replace(key, value)
     return text
 
-safe, keys = mask("PAN ABCDE1234F, call +91 98765 43210 or 9876543210, UPI ravi@okaxis")
-print(safe)   # PAN [PAN_1], call [PHONE_1] or [PHONE_2], UPI [UPI_1]
-print(unmask("We will call you on [PHONE_1].", keys))   # ... on +91 98765 43210.
+safe, keys = mask("Tax ID QQ123456C, call +1 415 555 0123 or 4155550123, email ravi@example.com")
+print(safe)   # Tax ID [TAX_ID_1], call [PHONE_1] or [PHONE_2], email [EMAIL_1]
+print(unmask("We will call you on [PHONE_1].", keys))   # ... on +1 415 555 0123.
 ```
 
 Logs और traces को भी ऐसे ही mask करो, retention period और restricted access के साथ। Regex masking पहली layer है, guarantee नहीं। Test strings पर चलाने पर ये code "7000000000" वाले amount को phone number समझकर mask कर देता है, lower case में type किया PAN miss कर देता है, और 12-digit order number को Aadhaar समझकर mask कर देगा। Patterns को असली (पहले से masked) samples पर test करो, और जब दाँव बड़ा हो तो Microsoft Presidio जैसा dedicated tool use करो। दो और limits: जो PAN model कभी देखता ही नहीं, उसे वो check नहीं कर सकता, इसलिए वो check तुम्हारे code में होना चाहिए; और अगर model किसी placeholder को बदलकर लिख दे (जैसे `[PHONE 1]`), तो unmask चुपचाप fail हो जाता है, इसलिए replies में बचे हुए placeholders check करो।
@@ -244,29 +243,29 @@ panels:
     kind: tokens
     wide: true
     label: What the customer typed
-    tokens: [PAN, ABCDE1234F, call, "+91 98765 43210", or, "9876543210", UPI, ravi@okaxis]
+    tokens: [Tax ID, QQ123456C, call, "+1 415 555 0123", or, "4155550123", email, ravi@example.com]
   - id: masked
     kind: tokens
     wide: true
     label: What the model receives
-    tokens: [PAN, "[PAN_1]", call, "[PHONE_1]", or, "[PHONE_2]", UPI, "[UPI_1]"]
+    tokens: [Tax ID, "[TAX_ID_1]", call, "[PHONE_1]", or, "[PHONE_2]", email, "[EMAIL_1]"]
   - id: map
     kind: card
     tone: code
     label: The map, kept on your server
     lines:
-      - "[PAN_1]   → ABCDE1234F"
-      - "[PHONE_1] → +91 98765 43210"
-      - "[PHONE_2] → 9876543210"
-      - "[UPI_1]   → ravi@okaxis"
+      - "[TAX_ID_1] → QQ123456C"
+      - "[PHONE_1]  → +1 415 555 0123"
+      - "[PHONE_2]  → 4155550123"
+      - "[EMAIL_1]  → ravi@example.com"
   - id: chat
     kind: chat
     label: The reply, before and after unmask
     messages:
       - { from: model, text: "We will call you on [PHONE_1].", mark: "[PHONE_1]" }
-      - { from: model, text: "We will call you on +91 98765 43210.", mark: "+91 98765 43210" }
+      - { from: model, text: "We will call you on +1 415 555 0123.", mark: "+1 415 555 0123" }
 steps:
-  - caption: A message arrives with a PAN, two phone numbers and a UPI id. None of them helps the model answer.
+  - caption: A message arrives with a tax ID, two phone numbers and an email address. None of them helps the model answer.
     do: { pipe: { active: 1 }, orig: { reveal: all, highlight: [2, 4, 6, 8] } }
   - caption: "mask() swaps each match for a placeholder and writes the pair into a map on your server."
     do: { pipe: { active: 2 }, masked: { reveal: all, highlight: [2, 4, 6, 8] }, map: { reveal: all }, orig: { highlight: [] } }

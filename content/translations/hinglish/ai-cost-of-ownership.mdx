@@ -137,26 +137,27 @@ Har assumption ek jagah rakho, check ki date ke saath. Neeche ka har number illu
 import math
 
 # Every number is illustrative. Replace each with your own dated quote or measurement.
-P = {"rate_date": "2026-11-19", "usd_to_inr": 93.5,        # rupees per US dollar, about mid-November 2026
+P = {"price_date": "2026-11-19",                            # the day these sample prices were written down
      "in_per_m": 3.0, "out_per_m": 15.0,                    # USD per million tokens, a mid-tier API model
+     "fx": 1.0,                                             # exchange-rate factor for a client paying in another currency
      "cache_ratio": 0.1,                                    # cached input billed at 10% of the input price
-     "gpu_month": 250_000,                                  # one rented GPU, on demand, all 730 hours
+     "gpu_month": 2_800,                                    # one rented GPU, on demand, all 730 hours
      "gpu_rps": 1.2,                                        # requests per second per GPU, from YOUR load test
-     "engineer_month": 200_000,                             # loaded monthly cost of one engineer
+     "engineer_month": 10_000,                              # loaded monthly cost of one engineer
      "busy_seconds": 22 * 9 * 3600,                         # 22 working days of 9 busy hours
      "peak_factor": 2.0}                                    # month-end peak against the busy-hour average
 
 def api_month(req, p=P, in_tok=3000, out_tok=300, cached=0.4, small_share=0.4, small_ratio=0.25):
     in_usd = in_tok * (1 - cached + cached * p["cache_ratio"]) * p["in_per_m"] / 1e6
     per_req = (in_usd + out_tok * p["out_per_m"] / 1e6) * (1 - small_share + small_share * small_ratio)
-    return req * per_req * p["usd_to_inr"] + 120_000 + 0.3 * p["engineer_month"]   # + infra + 0.3 engineer
+    return req * per_req * p["fx"] + 1_400 + 0.3 * p["engineer_month"]           # + infra + 0.3 engineer
 
 def gpus(req, p=P):
     peak_rps = req / p["busy_seconds"] * p["peak_factor"]
     return math.ceil(peak_rps / p["gpu_rps"]) + 1                                   # + one spare
 
 def self_month(req, p=P):
-    return gpus(req, p) * p["gpu_month"] + 150_000 + 1.5 * p["engineer_month"]       # + infra + 1.5 engineers
+    return gpus(req, p) * p["gpu_month"] + 1_700 + 1.5 * p["engineer_month"]             # + infra + 1.5 engineers
 
 def utilisation(req, p=P):
     return req / (gpus(req, p) * p["gpu_rps"] * 730 * 3600)
@@ -170,31 +171,31 @@ def crossover(p=P, limit=30_000_000, step=100_000):
     return None if last_api_win == limit else last_api_win + step
 
 base = 1_100_000
-print(f"Illustrative prices, rupee rate of {P['rate_date']}")
-print(f"measured: API ₹{api_month(base)/1e5:.1f} lakh, self-hosted ₹{self_month(base)/1e5:.1f} lakh, "
+print(f"Illustrative prices, written down on {P['price_date']}")
+print(f"measured: API ${api_month(base):,.0f}, self-hosted ${self_month(base):,.0f}, "
       f"{gpus(base)} GPUs at {utilisation(base):.0%} utilisation")
-scenarios = {"as measured": {}, "reserved GPUs at ₹1.6 lakh": {"gpu_month": 160_000},
+scenarios = {"as measured": {}, "reserved GPUs at $1,800": {"gpu_month": 1_800},
              "load test gives 1.0 req/s": {"gpu_rps": 1.0}, "API prices 30% lower": {"in_per_m": 2.1, "out_per_m": 10.5},
-             "rupee at ₹100": {"usd_to_inr": 100},
-             "reserved, API 30% lower": {"gpu_month": 160_000, "in_per_m": 2.1, "out_per_m": 10.5}}
+             "local currency 7% weaker": {"fx": 1.07},
+             "reserved, API 30% lower": {"gpu_month": 1_800, "in_per_m": 2.1, "out_per_m": 10.5}}
 for name, change in scenarios.items():
     p = {**P, **change}
     c = crossover(p)
-    print(f"{name:<27} API ₹{api_month(base, p)/1e5:4.1f} lakh  self ₹{self_month(base, p)/1e5:4.1f} lakh  "
+    print(f"{name:<27} API ${api_month(base, p):>6,.0f}  self ${self_month(base, p):>6,.0f}  "
           f"crossover {'none below 30M' if c is None else f'{c/1e6:.1f}M'}")
 ```
 
 Ye print karta hai:
 
 ```text
-Illustrative prices, rupee rate of 2026-11-19
-measured: API ₹9.2 lakh, self-hosted ₹14.5 lakh, 4 GPUs at 9% utilisation
-as measured                 API ₹ 9.2 lakh  self ₹14.5 lakh  crossover 8.3M
-reserved GPUs at ₹1.6 lakh  API ₹ 9.2 lakh  self ₹10.9 lakh  crossover 1.9M
-load test gives 1.0 req/s   API ₹ 9.2 lakh  self ₹17.0 lakh  crossover none below 30M
-API prices 30% lower        API ₹ 7.0 lakh  self ₹14.5 lakh  crossover none below 30M
-rupee at ₹100               API ₹ 9.7 lakh  self ₹14.5 lakh  crossover 5.3M
-reserved, API 30% lower     API ₹ 7.0 lakh  self ₹10.9 lakh  crossover 6.1M
+Illustrative prices, written down on 2026-11-19
+measured: API $12,300, self-hosted $27,900, 4 GPUs at 9% utilisation
+as measured                 API $12,300  self $27,900  crossover 27.9M
+reserved GPUs at $1,800     API $12,300  self $23,900  crossover 5.3M
+load test gives 1.0 req/s   API $12,300  self $30,700  crossover none below 30M
+API prices 30% lower        API $ 9,930  self $27,900  crossover none below 30M
+local currency 7% weaker    API $12,853  self $27,900  crossover 15.5M
+reserved, API 30% lower     API $ 9,930  self $23,900  crossover 19.0M
 ```
 
 Ye model volume badhne par bhi logon aur infrastructure ko fixed rakhta hai, jisse zyaada volume par self-hosting asal se behtar dikhta hai: pandrah GPUs ke fleet ko dedh engineers se zyada chahiye. Kisi ko koi number dikhaane se pehle client ke traces, load test aur quotes daalo.
@@ -223,54 +224,54 @@ Kolkata ki ek insurance company 2,000 staff ke liye ek claims-document assistant
 **Value ki taraf.** Pilot ne dikhaaya ki mahine ke 40,000 claims par har claim mein 9 minute bachte hain, yaani lagbhag 6,000 staff hours. ₹400 prati ghante ki illustrative loaded staff cost par, ye har claim par ₹60 ka samay hai, jabki har claim par AI cost lagbhag ₹23 (₹9.2 lakh ÷ 40,000). Leadership team ko yahi ratio yaad rahega, token bill nahi.
 
 ```figure
-title: API or self-hosted for the Kolkata claims assistant
+title: API or self-hosted for the claims assistant
 takeaway: Idle GPUs and extra engineers decide it. Self-hosting wins only far above today's volume, and the point moves a lot.
 numbers: illustrative
 panels:
   - id: api
     kind: calc
-    label: "Option A, API (illustrative prices, rupee rate of 19 Nov 2026)"
+    label: "Option A, API (illustrative prices of 19 Nov 2026)"
     lines:
       - "2,000 staff × 25 a day × 22 days = 1.1M requests"
-      - "3,000 × $3/M + 300 × $15/M = $0.0135 ≈ ₹1.26"
-      - "× 1.1M ≈ ₹13.9 lakh; cache 40% of input → ₹10.6 lakh"
-      - "40% to a model at ¼ the price → ₹7.4 lakh"
-      - "+ ₹1.2 lakh infra + 0.3 engineer ≈ ₹9.2 lakh"
+      - "3,000 × $3/M + 300 × $15/M = $0.0135"
+      - "× 1.1M ≈ $14,900; cache 40% of input → $11,300"
+      - "40% to a model at ¼ the price → $7,900"
+      - "+ $1,400 infra + 0.3 engineer ≈ $12,300"
   - id: self
     kind: calc
     label: Option B, self-hosted open model
     lines:
       - "month-end peak 3.1 req/s ÷ 1.2 per GPU → 3, + 1 spare"
-      - "4 GPUs × ₹2.5 lakh = ₹10 lakh"
-      - "+ ₹1.5 lakh infra + 1.5 engineers (₹3 lakh)"
-      - "= ₹14.5 lakh, at 9% utilisation"
+      - "4 GPUs × $2,800 = $11,200"
+      - "+ $1,700 infra + 1.5 engineers ($15,000)"
+      - "= $27,900, at 9% utilisation"
   - id: total
     kind: bars
-    label: Total per month, ₹ lakh
+    label: Total per month, $ thousand
     digits: 1
     items:
-      - { label: "A: API", value: 9.2 }
-      - { label: "B: self-hosted", value: 14.5 }
+      - { label: "A: API", value: 12.3 }
+      - { label: "B: self-hosted", value: 27.9 }
   - id: cross
     kind: bars
     label: Self-hosting keeps winning above (million a month)
     digits: 1
     items:
       - { label: Today's volume, value: 1.1 }
-      - { label: As measured, value: 8.3 }
-      - { label: Reserved GPUs, value: 1.9 }
-      - { label: Rupee at ₹100, value: 5.3 }
-      - { label: "Reserved, API −30%", value: 6.1 }
+      - { label: As measured, value: 27.9 }
+      - { label: Reserved GPUs, value: 5.3 }
+      - { label: Currency 7% weaker, value: 15.5 }
+      - { label: "Reserved, API −30%", value: 19.0 }
 steps:
   - caption: "Measured in the pilot: 2,000 staff, 25 requests a day, 22 working days. That is 1.1 million a month."
     do: { api: { reveal: 1 }, cross: { reveal: 1, highlight: Today's volume } }
-  - caption: "On the API one request costs about ₹1.26. Caching the fixed prompt cuts the month to about ₹10.6 lakh."
+  - caption: "On the API one request costs about $0.0135. Caching the fixed prompt cuts the month to about $11,300."
     do: { api: { reveal: 3 } }
-  - caption: "Sending simple lookups to a cheaper model, then adding infrastructure and part of an engineer: about ₹9.2 lakh."
+  - caption: "Sending simple lookups to a cheaper model, then adding infrastructure and part of an engineer: about $12,300."
     do: { api: { reveal: all }, total: { reveal: 1 } }
   - caption: GPUs are sized for the month-end peak plus a spare, and billed every hour of the month.
     do: { self: { reveal: 2 } }
-  - caption: "With people and infrastructure, self-hosting costs ₹14.5 lakh, and the GPUs sit idle 91% of the time."
+  - caption: "With people and infrastructure, self-hosting costs $27,900, and the GPUs sit idle 91% of the time."
     do: { self: { reveal: all }, total: { reveal: all, highlight: "B: self-hosted" } }
   - caption: "Self-hosting wins only well above today's volume, and the crossover swings with every assumption. Choose A."
     do: { cross: { reveal: all }, total: { highlight: "A: API" } }

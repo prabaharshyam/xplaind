@@ -91,7 +91,7 @@ from pydantic import BaseModel, Field, field_validator
 class Listing(BaseModel):
     product: str
     condition: Literal["new", "used", "refurbished"]
-    price_inr: int | None = Field(default=None, gt=0)
+    price_usd: int | None = Field(default=None, gt=0)
     city: str | None = None
 
     @field_validator("condition", mode="before")
@@ -188,12 +188,12 @@ takeaway: जब वही छोटी गलतियाँ दोहराई
 ये Anthropic के Python SDK और ऊपर वाले `Listing` model के साथ चलता है; दूसरे providers के equivalents हैं।
 
 ```python
-CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
+CITIES = {"Austin", "Dallas", "Houston", "San Antonio"}
 
 def business_errors(item):
     errors = []
-    if not 100 <= item.price_inr <= 500_000:
-        errors.append(f"price_inr {item.price_inr} is outside 100 to 500000")
+    if not 50 <= item.price_usd <= 100_000:
+        errors.append(f"price_usd {item.price_usd} is outside 50 to 100000")
     if item.city and item.city not in CITIES:
         errors.append(f"city {item.city!r} is not a city we serve")
     return errors
@@ -218,7 +218,7 @@ def extract(text, max_attempts=2, max_tokens=500):
         except ValidationError as err:
             problems = [str(err)]
         else:
-            if item.price_inr is None:
+            if item.price_usd is None:
                 return None, "to moderator: no price in the listing"   # a retry cannot invent one
             problems = business_errors(item)
             if not problems:
@@ -272,7 +272,7 @@ item = Listing.model_validate_json(reply_text)   # still validate: small models 
 **Moderators को ये क्यों पसंद आया।** 16 में से हर एक original text, model की कोशिश और ठीक वजह के साथ आई, इसलिए ज़्यादातर में सेकंड लगे। Pipeline से पहले, moderators रोज़ सैकड़ों listings हाथ से ठीक करते थे।
 
 ```figure
-title: "\"S21, 18 final\": perfect JSON, wrong price, fixed by one retry"
+title: "\"Corolla, 9 final\": perfect JSON, wrong price, fixed by one retry"
 takeaway: The schema guarantees the shape, not the values; a business check plus a retry with the exact error catches the rest.
 numbers: illustrative
 panels:
@@ -288,7 +288,7 @@ panels:
               ...                              # moderator, or more room
           reply_text = next(b.text for b in reply.content if b.type == "text")
           item = Listing.model_validate_json(reply_text)   # shape and types
-          if item.price_inr is None:
+          if item.price_usd is None:
               return None, "to moderator: no price in the listing"
           problems = business_errors(item)                 # the values
           if not problems:
@@ -304,10 +304,10 @@ panels:
     kind: chat
     label: The listing, and the model's two replies
     messages:
-      - { from: user, text: "S21, 18 final" }
-      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18, \"city\": null, … }", mark: "18" }
-      - { from: user, text: "Your reply failed these checks: price_inr 18 is outside 100 to 500000. Read the listing again." }
-      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18000, \"city\": null, … }", mark: "18000" }
+      - { from: user, text: "Corolla, 9 final" }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_usd\": 9, \"city\": null, … }", mark: "9" }
+      - { from: user, text: "Your reply failed these checks: price_usd 9 is outside 50 to 100000. Read the listing again." }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_usd\": 9000, \"city\": null, … }", mark: "9000" }
   - id: runs
     kind: bars
     label: 500 listings, one run
@@ -317,15 +317,15 @@ panels:
       - { label: Fixed by one retry, value: 10 }
       - { label: Sent to a moderator, value: 16 }
 steps:
-  - caption: "Most listings pass every check first time: 474 of 500. This seller wrote only \"S21, 18 final\"."
+  - caption: "Most listings pass every check first time: 474 of 500. This seller wrote only \"Corolla, 9 final\"."
     do: { runs: { reveal: 1 }, chat: { reveal: 1 }, flow: { active: 1, packet: listing } }
-  - caption: The grammar guarantees the shape. The reply is valid JSON, and price_inr is a whole number, as the schema asks.
-    do: { chat: { reveal: 2 }, code: { highlight: [2, 3, 6, 7] }, flow: { active: 2, packet: price_inr 18 } }
-  - caption: "But ₹18 is absurd for a phone; the seller meant ₹18,000. The business check finds it outside 100 to 500,000."
+  - caption: The grammar guarantees the shape. The reply is valid JSON, and price_usd is a whole number, as the schema asks.
+    do: { chat: { reveal: 2 }, code: { highlight: [2, 3, 6, 7] }, flow: { active: 2, packet: price_usd 9 } }
+  - caption: "But $9 is absurd for a car; the seller meant $9,000. The business check finds it outside 50 to 100,000."
     do: { code: { highlight: 10 }, flow: { active: 3 } }
   - caption: The retry sends back the model's reply and the exact problem, not a blind second try.
     do: { chat: { reveal: 3 }, code: { highlight: [13, 14] }, flow: { active: 4 } }
-  - caption: "The corrected reply passes: 18000. Ten listings were fixed this way; 16 went to a moderator with the reason attached."
+  - caption: "The corrected reply passes: 9000. Ten listings were fixed this way; 16 went to a moderator with the reason attached."
     do: { chat: { reveal: all }, code: { highlight: [11, 12] }, flow: { active: 5, packet: saved }, runs: { reveal: all, highlight: Fixed by one retry } }
 ```
 

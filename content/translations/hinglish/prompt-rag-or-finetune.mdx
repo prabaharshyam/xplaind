@@ -135,7 +135,7 @@ Har candidate ke liye wahi sawaal, graders, aur cost aur latency measurements us
 
 ```python
 def compare(approaches, test_set, grade):
-    """approaches: dict name -> function(question) returning (answer, cost_inr, latency_ms)."""
+    """approaches: dict name -> function(question) returning (answer, cost_usd, latency_ms)."""
     rows = []
     for name, fn in approaches.items():
         scores, costs, lat = [], [], []
@@ -144,9 +144,9 @@ def compare(approaches, test_set, grade):
             scores.append(grade(case, answer)); costs.append(cost); lat.append(ms)
         lat.sort()
         rows.append((name, sum(scores) / len(scores), sum(costs) / len(costs), lat[int(0.95 * (len(lat) - 1))]))
-    print(f"{'approach':<22}{'quality':>8}{'₹/req':>8}{'p95 ms':>8}")
+    print(f"{'approach':<22}{'quality':>8}{'$/req':>8}{'p95 ms':>8}")
     for name, q, c, p95 in rows:
-        print(f"{name:<22}{q:>8.0%}{c:>8.3f}{p95:>8.0f}")
+        print(f"{name:<22}{q:>8.0%}{c:>8.4f}{p95:>8.0f}")
     return rows
 
 # compare({"prompt v3": prompt_only, "cached context": cached, "prompt + RAG": with_rag}, tests, grade)
@@ -163,16 +163,16 @@ rows = compare({"prompt only": lambda q: ("I think 7 days", 0.001, 400),
 Monthly bachat ki tulna ek chhoti useful life par build cost se karo. Build cost ka matlab hai data ikattha aur check karne aur evals chalaane mein laga logon ka time, sirf GPU hours nahi. Chhoti life realistic hai, kyunki ek behtar base model aksar kuch hi mahinon mein aa jaata hai aur kaam dobara karna padta hai.
 
 ```python
-def finetune_break_even(requests_per_month, cost_now_inr, cost_tuned_inr,
-                        build_cost_inr, upkeep_per_month_inr, life_months=6):
-    saving = (cost_now_inr - cost_tuned_inr) * requests_per_month - upkeep_per_month_inr
-    total = saving * life_months - build_cost_inr
-    months = build_cost_inr / saving if saving > 0 else float("inf")
-    return {"monthly saving ₹": round(saving), f"net over {life_months} months ₹": round(total),
+def finetune_break_even(requests_per_month, cost_now_usd, cost_tuned_usd,
+                        build_cost_usd, upkeep_per_month_usd, life_months=6):
+    saving = (cost_now_usd - cost_tuned_usd) * requests_per_month - upkeep_per_month_usd
+    total = saving * life_months - build_cost_usd
+    months = build_cost_usd / saving if saving > 0 else float("inf")
+    return {"monthly saving $": round(saving), f"net over {life_months} months $": round(total),
             "months to break even": round(months, 1)}
 
-print(finetune_break_even(2_000_000, 0.414, 0.01, build_cost_inr=400_000, upkeep_per_month_inr=40_000))
-print(finetune_break_even(2_000_000, 0.056, 0.01, build_cost_inr=400_000, upkeep_per_month_inr=40_000))
+print(finetune_break_even(2_000_000, 0.0044, 0.0001, build_cost_usd=25_000, upkeep_per_month_usd=2_500))
+print(finetune_break_even(2_000_000, 0.0006, 0.0001, build_cost_usd=25_000, upkeep_per_month_usd=2_500))
 ```
 
 Neeche ka worked example inputs samjhaata hai. Pehli line fine-tuning ko ek uncached bade model ke saamne price karti hai: har mahine ₹7.68 lakh ki bachat aur 0.5 mahine mein break-even. Doosri use usi model ke saamne price karti hai jismein prompt cached hai: har mahine ₹52,000 ki bachat, break-even mein 7.7 mahine aur chhah mahinon mein ₹88,000 ka net loss. Fine-tune wahi, jawaab ulta. Hamesha us sabse saste option ke saamne price karo jo pehle se kaam karta hai.
@@ -201,27 +201,27 @@ Volume faisla karta hai. Chhah mahine ki life par, upar ke inputs cached baselin
 
 ```figure
 title: Price the fine-tune against the cheapest option that works
-takeaway: The same fine-tune pays back in two weeks against an uncached bill and loses money against a cached one.
+takeaway: The same fine-tune pays back in about four months against an uncached bill and loses money against a cached one.
 numbers: illustrative
 panels:
   - id: line
     kind: bars
-    label: Cost per log line, ₹ (prices as of 28 November 2026)
+    label: Cost per log line, US cents (prices as of 28 November 2026)
     digits: 3
     items:
-      - { label: "Sonnet, fresh prompt", value: 0.414 }
+      - { label: "Sonnet, fresh prompt", value: 0.44 }
       - { label: "Fine-tune, to serve", value: 0.01 }
-      - { label: "Sonnet, cached prompt", value: 0.056 }
+      - { label: "Sonnet, cached prompt", value: 0.06 }
       - { label: "Haiku, cached prompt", value: 0.004 }
   - id: calc
     kind: calc
-    label: Monthly saving at 20 lakh lines, less ₹40,000 upkeep
+    label: Monthly saving at 2 million lines, less $2,500 upkeep
     lines:
-      - "vs fresh: (0.414 − 0.01) × 20 lakh − 40,000"
-      - "  = ₹7.68 lakh a month: pays back in 0.5 months"
-      - "vs cached: (0.056 − 0.01) × 20 lakh − 40,000"
-      - "  = ₹52,000 a month: 7.7 months, −₹88,000 over 6"
-      - "at 1 crore lines: ₹4.2 lakh a month, about 1 month"
+      - "vs fresh: (0.0044 − 0.0001) × 2M − 2,500"
+      - "  = $6,100 a month: pays back in 4.1 months"
+      - "vs cached: (0.0006 − 0.0001) × 2M − 2,500"
+      - "  = −$1,500 a month: never, −$34,000 over 6"
+      - "at 20M lines: $7,500 a month, about 3 months"
   - id: acc
     kind: bars
     label: Accuracy on the test set, %
@@ -233,17 +233,17 @@ panels:
       - { label: Haiku, value: 91 }
       - { label: Fine-tune pilot, value: 96 }
 steps:
-  - caption: "Today Sonnet 5.5 gets a 2,000-token prompt, sent fresh for every log line: about ₹0.41 a line, ₹8.3 lakh a month."
+  - caption: "Today Sonnet 5.5 gets a 2,000-token prompt, sent fresh for every log line: about $0.0044 a line, $8,800 a month."
     do: { line: { reveal: 1, highlight: "Sonnet, fresh prompt" } }
-  - caption: "A small fine-tuned model would serve at ₹0.01 a line. Against today's bill, the ₹4 lakh build pays back in two weeks."
+  - caption: "A small fine-tuned model would serve at $0.0001 a line. Against today's bill, the $25,000 build pays back in about four months."
     do: { line: { reveal: 2 }, calc: { reveal: 2 }, acc: { reveal: 1 } }
-  - caption: "But first they cache the prompt. At about 46 lines a minute it never goes cold: ₹0.056 a line, same accuracy."
+  - caption: "But first they cache the prompt. At about 46 lines a minute it never goes cold: $0.0006 a line, same accuracy."
     do: { line: { reveal: 3, highlight: "Sonnet, cached prompt" } }
-  - caption: "Against that baseline, the same fine-tune takes 7.7 months to pay back and loses ₹88,000 over six months."
+  - caption: "Against that baseline, the same fine-tune never pays back and loses $34,000 over six months."
     do: { calc: { reveal: 4 } }
-  - caption: "Haiku with the cached prompt is cheaper still, about ₹0.004 a line, but accuracy falls from 96% to 91%."
+  - caption: "Haiku with the cached prompt is cheaper still, about $0.00004 a line, but accuracy falls from 96% to 91%."
     do: { line: { reveal: all, highlight: "Haiku, cached prompt" }, acc: { reveal: 2, highlight: Haiku } }
-  - caption: "At 1 crore lines a month, a fine-tune that matches Sonnet's 96% saves about ₹4.2 lakh a month. Cache now, tune then."
+  - caption: "At 20 million lines a month, a fine-tune that matches Sonnet's 96% saves about $7,500 a month. Cache now, tune then."
     do: { calc: { reveal: all }, acc: { reveal: all, highlight: Fine-tune pilot }, line: { highlight: [] } }
 ```
 

@@ -60,37 +60,37 @@ Tests आज लिखे code के लिए उतने ज़रूरी 
 ये रहा एक GST helper. ये `Decimal` use करता है, जो Python का exact decimal type है, क्योंकि money में drift नहीं होना चाहिए (क्यों, ये अगला हिस्सा दिखाता है)। इस example के लिए मान लो finance team का rule ये है: paisa तक round करो, और आधा paisa ऊपर जाता है। ये rule एक business decision है, तो अपनी finance team से confirm कर लेना।
 
 ```python
-# gst.py
+# vat.py
 from decimal import Decimal, ROUND_HALF_UP
 
-PAISA = Decimal("0.01")
+CENT = Decimal("0.01")
 
-def gst(amount: Decimal, rate: Decimal = Decimal("0.18")) -> Decimal:
-    """GST on an amount, rounded to the paisa, half a paisa rounded up."""
+def vat(amount: Decimal, rate: Decimal = Decimal("0.18")) -> Decimal:
+    """VAT on an amount, rounded to the cent, half a cent rounded up."""
     if amount < 0:
         raise ValueError("amount must not be negative")
-    return (amount * rate).quantize(PAISA, rounding=ROUND_HALF_UP)
+    return (amount * rate).quantize(CENT, rounding=ROUND_HALF_UP)
 
 # Try it
-print(gst(Decimal("199.99")))
+print(vat(Decimal("19.99")))
 ```
 
 ```python
-# test_gst.py
+# test_vat.py
 from decimal import Decimal as D
 import pytest
-from gst import gst
+from vat import vat
 
 def test_default_rate_is_18_percent():
-    assert gst(D("100")) == D("18.00")
+    assert vat(D("100")) == D("18.00")
 
-def test_half_paisa_rounds_up():
+def test_half_cent_rounds_up():
     # 100.25 x 0.18 = 18.045 exactly, so it must round up to 18.05
-    assert gst(D("100.25")) == D("18.05")
+    assert vat(D("100.25")) == D("18.05")
 
 def test_negative_amount_is_refused():
     with pytest.raises(ValueError, match="negative"):
-        gst(D("-1"))
+        vat(D("-1"))
 ```
 
 Folder में `pytest` चलाओ और ये `3 passed` print करता है। हर नाम बताता है कि वो किस behaviour की उम्मीद करता है, तो failure report एक वाक्य जैसी पढ़ी जाती है। `match=` error message भी check करता है, ताकि test किसी और `ValueError` की वजह से गलती से pass न हो जाए।
@@ -110,9 +110,9 @@ pytest चलाओ -[सब pass]-> Commit
 सीधे floats क्यों नहीं? यही function `round(amount * rate, 2)` से लिखो और rounding test fail हो जाता है:
 
 ```
->       assert gst(100.25) == 18.05
+>       assert vat(100.25) == 18.05
 E       assert 18.04 == 18.05
-E        +  where 18.04 = gst(100.25)
+E        +  where 18.04 = vat(100.25)
 ```
 
 Float numbers को binary में store करता है, और ज़्यादातर decimal fractions का कोई exact binary रूप नहीं होता। `100.25 * 0.18` 18.044999999999998... के रूप में store होता है, बीच वाले point से ज़रा नीचे, इसलिए ये नीचे round हो जाता है। ये error 15वें digit में छुपी नहीं है: customer को एक paisa गलत bill दिखता है। इससे तीन rules निकलते हैं:
@@ -140,7 +140,7 @@ def test_mean_score_needs_approx():
     (D("0"), D("0.18"), D("0.00")),
 ], ids=["5-percent", "18-percent", "40-percent", "zero-rate", "zero-amount"])
 def test_rates(amount, rate, expected):
-    assert gst(amount, rate) == expected
+    assert vat(amount, rate) == expected
 ```
 
 हर row अपने अलग test की तरह report होती है, जैसे `test_rates[40-percent]`, तो failure case का नाम बताता है। `ids` के बिना pytest इन rows को `amount0-rate0-expected0` जैसे नाम देता है, जो पढ़ने में मुश्किल हैं।
@@ -152,11 +152,11 @@ def test_rates(amount, rate, expected):
 ```python
 # invoice.py
 from decimal import Decimal
-from gst import gst
+from vat import vat
 
 def invoice_total(invoice: dict) -> Decimal:
     subtotal = sum((price for _, price in invoice["items"]), Decimal("0"))
-    return subtotal + gst(subtotal, invoice["rate"])
+    return subtotal + vat(subtotal, invoice["rate"])
 ```
 
 ```python
@@ -175,7 +175,7 @@ def invoice():
 from decimal import Decimal as D
 from invoice import invoice_total
 
-def test_total_adds_gst_to_subtotal(invoice):
+def test_total_adds_vat_to_subtotal(invoice):
     assert invoice_total(invoice) == D("1531.64")   # 1298.00 + 233.64
 
 def test_empty_invoice_totals_zero(invoice):
@@ -352,7 +352,7 @@ Sneha Chennai की एक logistics company में एक invoice-extractio
 # validate.py
 from decimal import Decimal
 
-TOLERANCE = Decimal("1.00")          # business rule: up to Rs 1 of rounding
+TOLERANCE = Decimal("1.00")          # business rule: up to $1 of rounding
 
 def total_is_valid(line_amounts: list[str], printed_total: str) -> bool:
     lines_total = sum((Decimal(a) for a in line_amounts), Decimal("0"))
@@ -370,12 +370,12 @@ from validate import total_is_valid
 LINES = ["1040.37", "128.98", "10.65"]      # add up to exactly 1180.00
 
 @pytest.mark.parametrize("printed, expected", [
-    ("1180.50", True),    # the customer's bug: 50 paise of rounding
-    ("1181.00", True),    # exactly Rs 1 over: allowed
-    ("1179.00", True),    # exactly Rs 1 under: allowed
+    ("1180.50", True),    # the customer's bug: 50 cents of rounding
+    ("1181.00", True),    # exactly $1 over: allowed
+    ("1179.00", True),    # exactly $1 under: allowed
     ("1181.01", False),   # just over the limit
     ("1178.99", False),   # just under the limit
-], ids=["50-paise", "plus-1", "minus-1", "plus-1.01", "minus-1.01"])
+], ids=["50-cents", "plus-1", "minus-1", "plus-1.01", "minus-1.01"])
 def test_rounding_tolerance(printed, expected):
     assert total_is_valid(LINES, printed) is expected
 ```

@@ -169,11 +169,11 @@ Values अक्सर गलत type में आती हैं, और स�
 **Paise में रकम।** Computers ज़्यादातर decimals ठीक-ठीक store नहीं करते, इसलिए rupee amounts का जोड़ बाल बराबर इधर-उधर आ सकता है, और इससे "क्या total, चुकाई गई amount के बराबर है?" जैसा check टूट जाता है। इसकी जगह रकम को **paise** के whole numbers में रखो (₹1 यानी 100 paise)। Razorpay जैसे payment gateways पहले से amounts paise में भेजते हैं: `420000` का मतलब ₹4,200। Rupee text को एक ही बार, rounding के साथ convert करो, क्योंकि `8.29 * 100` JavaScript में `828.9999999999999` है:
 
 ```javascript
-const toPaise = (text) => Math.round(Number(String(text).replace(/,/g, "")) * 100);
+const toCents = (text) => Math.round(Number(String(text).replace(/,/g, "")) * 100);
 
 console.log(349.10 + 1199.20);                       // 1548.3000000000002
-console.log(toPaise("349.10") + toPaise("1,199.20")); // 154830
-console.log(toPaise("8.29"), Math.trunc(8.29 * 100)); // 829 828
+console.log(toCents("349.10") + toCents("1,199.20")); // 154830
+console.log(toCents("8.29"), Math.trunc(8.29 * 100)); // 829 828
 console.log((154830 / 100).toFixed(2));              // 1548.30
 ```
 
@@ -216,9 +216,9 @@ Default सिर्फ़ एक जवाब है। हर field के ल
   "properties": {
     "sku": { "type": "string" },
     "qty": { "type": "integer", "minimum": 1 },
-    "price_paise": { "type": "integer", "minimum": 0 }
+    "price_cents": { "type": "integer", "minimum": 0 }
   },
-  "required": ["sku", "qty", "price_paise"],
+  "required": ["sku", "qty", "price_cents"],
   "additionalProperties": false
 }
 ```
@@ -237,14 +237,14 @@ Order आने पर Meera के store को n8n के Webhook node से 
   "body": {
     "order": {
       "id": "ORD-88213",
-      "created_at": "2026-11-03T10:42:00+05:30",
-      "amount_paise": 189700,
-      "customer": { "name": "Nisha Rao", "phone": "9845012345", "email": null },
+      "created_at": "2026-11-03T10:42:00-05:00",
+      "amount_cents": 189700,
+      "customer": { "name": "Nisha Rao", "phone": "6175550123", "email": null },
       "lines": [
-        { "sku": "TEA-ASSAM-250", "qty": 2, "price": "349.00" },
-        { "sku": "MUG-STEEL", "qty": 1, "price": "1,199.00" }
+        { "sku": "TEA-CHEST-20KG", "qty": 2, "price": "349.00" },
+        { "sku": "BREWER-PRO", "qty": 1, "price": "1,199.00" }
       ],
-      "shipping": { "city": "Mysuru", "pin": "570001" }
+      "shipping": { "city": "Boston", "zip": "02134" }
     }
   }
 }
@@ -271,15 +271,15 @@ Has email? -[yes]-> Email receipt
 4. **Line totals** (Code, run once for all items) prices को paise में convert करता है और हर line का total निकालता है:
 
 ```javascript
-const toPaise = (text) => Math.round(Number(String(text).replace(/,/g, "")) * 100);
+const toCents = (text) => Math.round(Number(String(text).replace(/,/g, "")) * 100);
 
 return $input.all().map((item) => {
   const { line, ...order } = item.json;
-  const pricePaise = toPaise(line.price);
-  if (Number.isNaN(pricePaise)) throw new Error(`Bad price ${line.price} on ${order.order_id}`);
-  const totalPaise = pricePaise * line.qty;
-  return { json: { ...order, sku: line.sku, qty: line.qty, line_total_paise: totalPaise,
-    price: (pricePaise / 100).toFixed(2), line_total: (totalPaise / 100).toFixed(2) } };
+  const priceCents = toCents(line.price);
+  if (Number.isNaN(priceCents)) throw new Error(`Bad price ${line.price} on ${order.order_id}`);
+  const totalCents = priceCents * line.qty;
+  return { json: { ...order, sku: line.sku, qty: line.qty, line_total_cents: totalCents,
+    price: (priceCents / 100).toFixed(2), line_total: (totalCents / 100).toFixed(2) } };
 });
 ```
 
@@ -305,7 +305,7 @@ Meera के पहले test runs, pinned sample orders के साथ, च�
 
 ```figure
 title: Meera's order, from webhook to dispatch sheet
-takeaway: Read paths from a real sample, flatten early, split lines with their context, and count money in whole paise.
+takeaway: Read paths from a real sample, flatten early, split lines with their context, and count money in whole cents.
 numbers: illustrative
 panels:
   - id: flow
@@ -318,38 +318,38 @@ panels:
     tone: code
     label: "What the Webhook node outputs, under body (shortened)"
     lines:
-      - '"order": { "id": "ORD-88213", "amount_paise": 189700,'
-      - '  "customer": { "name": "Nisha Rao", "phone": "9845012345" },'
-      - '  "lines": [ { "sku": "TEA-ASSAM-250", "qty": 2, "price": "349.00" },'
-      - '             { "sku": "MUG-STEEL", "qty": 1, "price": "1,199.00" } ],'
-      - '  "shipping": { "city": "Mysuru", "pin": "570001" } }'
+      - '"order": { "id": "ORD-88213", "amount_cents": 189700,'
+      - '  "customer": { "name": "Nisha Rao", "phone": "6175550123" },'
+      - '  "lines": [ { "sku": "TEA-CHEST-20KG", "qty": 2, "price": "349.00" },'
+      - '             { "sku": "BREWER-PRO", "qty": 1, "price": "1,199.00" } ],'
+      - '  "shipping": { "city": "Boston", "zip": "02134" } }'
   - id: money
     kind: calc
-    label: Line totals in whole paise
+    label: Line totals in whole cents
     lines:
-      - "TEA-ASSAM-250: 34900 × 2 = 69800"
-      - "MUG-STEEL:    119900 × 1 = 119900"
-      - "69800 + 119900 = 189700 = amount_paise"
-      - "parseFloat(\"1,199.00\") gives 1: a ₹1.00 mug line"
+      - "TEA-CHEST-20KG: 34900 × 2 = 69800"
+      - "BREWER-PRO:    119900 × 1 = 119900"
+      - "69800 + 119900 = 189700 = amount_cents"
+      - "parseFloat(\"1,199.00\") gives 1: a $1.00 brewer line"
   - id: sheet
     kind: vector
-    label: Dispatch sheet rows (qty, price, line total, PIN)
+    label: Dispatch sheet rows (qty, price, line total, ZIP)
     hidden: true
     rows:
-      - { label: ORD-88213 TEA-ASSAM-250, cells: [2, "349.00", "698.00", "570001"] }
-      - { label: ORD-88213 MUG-STEEL, cells: [1, "1199.00", "1199.00", "570001"] }
+      - { label: ORD-88213 TEA-CHEST-20KG, cells: [2, "349.00", "698.00", "02134"] }
+      - { label: ORD-88213 BREWER-PRO, cells: [1, "1199.00", "1199.00", "02134"] }
 steps:
   - caption: "The Webhook node puts the sender's JSON under body, so every path starts with $json.body.order."
     do: { flow: { active: 1, packet: "$json.body.order" }, payload: { reveal: all } }
-  - caption: "Flatten order keeps only the fields needed, with short flat names. The phone and PIN stay as text."
-    do: { flow: { active: 2, packet: "order_id, phone, pin, lines" } }
-  - caption: "Split Out turns the two lines into two items, each carrying the order id, city and PIN."
+  - caption: "Flatten order keeps only the fields needed, with short flat names. The phone and ZIP stay as text."
+    do: { flow: { active: 2, packet: "order_id, phone, zip, lines" } }
+  - caption: "Split Out turns the two lines into two items, each carrying the order id, city and ZIP."
     do: { flow: { active: 3, packet: 2 items } }
-  - caption: "Line totals removes commas, turns each price into whole paise and multiplies by the quantity."
-    do: { flow: { active: 4, packet: paise }, money: { reveal: 2 } }
-  - caption: "The sheet gets one row per line. The totals add to 189700 paise, matching amount_paise: no line was lost."
+  - caption: "Line totals removes commas, turns each price into whole cents and multiplies by the quantity."
+    do: { flow: { active: 4, packet: cents }, money: { reveal: 2 } }
+  - caption: "The sheet gets one row per line. The totals add to 189700 cents, matching amount_cents: no line was lost."
     do: { flow: { active: 5, packet: 2 rows }, money: { reveal: 3 }, sheet: { show: true, reveal: all } }
-  - caption: "Skip the comma step and parseFloat reads 1,199.00 as 1, so the mug line would show ₹1.00."
+  - caption: "Skip the comma step and parseFloat reads 1,199.00 as 1, so the brewer line would show $1.00."
     do: { money: { reveal: 4 }, sheet: { highlight: 2 } }
 ```
 

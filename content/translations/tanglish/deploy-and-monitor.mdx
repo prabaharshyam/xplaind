@@ -96,7 +96,7 @@ Oru `.dockerignore`-a serthu adhula `.env`-a list pannunga, illainnaa `COPY . .`
 
 ```bash
 printf "%s" "$ANTHROPIC_API_KEY" | gcloud secrets create anthropic-key --data-file=-
-gcloud run deploy regs-bot --source . --region asia-south1 \
+gcloud run deploy regs-bot --source . --region europe-west1 \
   --update-secrets=ANTHROPIC_API_KEY=anthropic-key:latest \
   --timeout=120 --max-instances=3 --allow-unauthenticated
 ```
@@ -125,12 +125,12 @@ import collections, datetime, zoneinfo
 import anthropic
 
 client = anthropic.Anthropic(timeout=20, max_retries=1)   # per attempt; the SDK backs off with jitter
-IST = zoneinfo.ZoneInfo("Asia/Kolkata")
+TZ = zoneinfo.ZoneInfo("Europe/Brussels")                 # your users' time zone, so limits reset at their midnight
 DAILY_LIMIT = 50                                           # questions per user per day
 used = collections.Counter()                               # in memory: one instance only
 
 def guarded_answer(user_id, system, messages):
-    key = (user_id, datetime.datetime.now(IST).date())
+    key = (user_id, datetime.datetime.now(TZ).date())
     if used[key] >= DAILY_LIMIT:
         return "You have used today's 50 questions. Please come back tomorrow.", None
     used[key] += 1
@@ -153,7 +153,6 @@ import anthropic
 client = anthropic.Anthropic(timeout=20, max_retries=1)
 # USD per million tokens, Anthropic pricing page, as of 4 December 2026 (Haiku: prompts up to 100,000 tokens)
 PRICES = {"claude-sonnet-5-5": (2.00, 10.00), "claude-haiku-5-5": (0.10, 0.50)}
-USD_TO_INR = 94
 VERSION = "rag-v14"                                        # prompt and code version
 
 def answer(user_id, system, messages, model="claude-sonnet-5-5"):
@@ -170,10 +169,10 @@ def answer(user_id, system, messages, model="claude-sonnet-5-5"):
         u, (p_in, p_out) = final.usage, PRICES[model]
         record |= {"ok": True, "stop": final.stop_reason,
                    "in": u.input_tokens, "out": u.output_tokens,
-                   "cost_inr": round((u.input_tokens * p_in + u.output_tokens * p_out) / 1e6 * USD_TO_INR, 3)}
+                   "cost_usd": round((u.input_tokens * p_in + u.output_tokens * p_out) / 1e6, 5)}
         return "".join(parts), rid
     except anthropic.APIError as err:
-        record |= {"ok": False, "stop": None, "cost_inr": 0.0, "error": type(err).__name__}
+        record |= {"ok": False, "stop": None, "cost_usd": 0.0, "error": type(err).__name__}
         raise
     finally:
         now = time.monotonic()
@@ -190,7 +189,7 @@ Oru naalodu varigalai `requests.jsonl`-kku export panni, adhukku mela oru job ot
 ```python
 import json, statistics
 
-def daily_report(path="requests.jsonl", cost_limit_inr=150, error_limit=0.02):
+def daily_report(path="requests.jsonl", cost_limit_usd=1.70, error_limit=0.02):
     try:
         rows = [json.loads(line) for line in open(path) if line.strip()]
     except FileNotFoundError:
@@ -199,21 +198,21 @@ def daily_report(path="requests.jsonl", cost_limit_inr=150, error_limit=0.02):
         return {"requests": 0, "alerts": ["no traffic: is the app up?"]}
     ok = [r for r in rows if r["ok"]]
     errors = 1 - len(ok) / len(rows)
-    cost = sum(r["cost_inr"] for r in ok)
+    cost = sum(r["cost_usd"] for r in ok)
     times = [r["total_ms"] for r in ok]
     p95 = statistics.quantiles(times, n=20, method="inclusive")[-1] if len(times) >= 2 else None
     alerts = [msg for bad, msg in [
         (errors > error_limit, f"error rate {errors:.1%}"),
-        (cost > cost_limit_inr, f"cost ₹{cost:.0f}"),
+        (cost > cost_limit_usd, f"cost ${cost:.2f}"),
         (any(r["stop"] == "max_tokens" for r in ok), "some replies were cut off"),
     ] if bad]
     return {"requests": len(rows), "p95_ms": p95 and round(p95), "errors": round(errors, 3),
-            "cost_inr": round(cost), "alerts": alerts}
+            "cost_usd": round(cost, 2), "alerts": alerts}
 
 # Try it
 with open("requests.jsonl", "w") as f:
     for i in range(20):
-        f.write(json.dumps({"ok": i != 0, "cost_inr": 0.35, "total_ms": 800 + i * 50, "stop": "end_turn"}) + "\n")
+        f.write(json.dumps({"ok": i != 0, "cost_usd": 0.004, "total_ms": 800 + i * 50, "stop": "end_turn"}) + "\n")
 print(daily_report())
 ```
 
@@ -268,8 +267,8 @@ Oru prompt, model, chunk size allathu document set-la ovvoru maatramum oru relea
 **Canary.** Unmaiyaana users-la oru sinna pangai pudhu version-kku anuppi oppidunga. Cloud Run-la, traffic illaama deploy panni, appuram adhukku 10% kudunga:
 
 ```bash
-gcloud run deploy regs-bot --source . --region asia-south1 --no-traffic --tag canary
-gcloud run services update-traffic regs-bot --region asia-south1 --to-tags canary=10
+gcloud run deploy regs-bot --source . --region europe-west1 --no-traffic --tag canary
+gcloud run services update-traffic regs-bot --region europe-west1 --to-tags canary=10
 ```
 
 Paakkuradhukku munnaadiyae pass rule-a mudivu pannunga, udhaaranamaa: rendu naal, kuraindhadhu 200 requests-kku appuram, canary-oda error rate-um thumbs-down rate-um tharpodhaiya version-odadhai vida mosamaa illa, adhoda p95 10%-kkulla irukku. Adhu pass aanaa, ellaa traffic-aiyum adhukku nagarththunga; illainnaa, ellaa traffic-aiyum mundhaiya revision-kku thiruppi anuppunga. Ovvoru log variyum version-a kondirukku, adhanaala numbers-a pirichchu paakkalaam.
@@ -308,7 +307,7 @@ takeaway: Innaikku selavai niruththa, request path-la irukkura oru limit-aala ma
 Avaru live link-aiyum, Practice-oda ainthu pulligalaiyum cover panra oru pakka report-aiyum submit panraaru.
 
 ```figure
-title: Arjun's first nine days in production
+title: Daniel's first nine days in production
 takeaway: Quality problems hide behind healthy numbers, and a daily alert only reports yesterday. Limits stop spend today.
 numbers: illustrative
 panels:
@@ -323,25 +322,25 @@ panels:
     label: Week one, from the daily reports
     lines:
       - "1,240 questions · median 2.3 s · p95 6.8 s"
-      - "1.2% errors · ₹410 in all · 81% thumbs up"
+      - "1.2% errors · $4.66 in all · 81% thumbs up"
       - "Thumbs-down: the new exam timetable was never indexed"
       - "Fix: indexed, canary to 10% for two days, then everyone"
   - id: cost
     kind: line
-    label: Cost per day, ₹
+    label: Cost per day, $
     x: day 1 to day 9
-    y: ₹ per day
-    points: [55, 60, 58, 62, 57, 60, 58, 59, 1060]
+    y: $ per day
+    points: [0.63, 0.68, 0.66, 0.70, 0.65, 0.68, 0.66, 0.67, 12.07]
   - id: sums
     kind: calc
     label: "The cost arithmetic (prices as of 4 December 2026)"
     lines:
-      - "₹410 ÷ 1,240 questions ≈ ₹0.33 a question"
-      - "script: 3,000 × ₹0.33 ≈ ₹1,000 in one afternoon"
-      - "₹150 alert fires next morning: money already spent"
+      - "$4.66 ÷ 1,240 questions ≈ $0.004 a question"
+      - "script: 3,000 × $0.004 ≈ $11 in one afternoon"
+      - "$1.70 alert fires next morning: money already spent"
       - "50-a-day limit: the script stops at question 50"
 steps:
-  - caption: "Week one: 1,240 questions, ₹410 in all, 1.2% errors and 81% thumbs up on rated answers."
+  - caption: "Week one: 1,240 questions, $4.66 in all, 1.2% errors and 81% thumbs up on rated answers."
     do: { path: { active: 3, packet: a classmate's question }, week: { reveal: 2 }, cost: { reveal: 7 } }
   - caption: Every request writes one log line, and each morning the daily report adds them up.
     do: { path: { active: 5, packet: one JSON line }, sums: { reveal: 1 } }

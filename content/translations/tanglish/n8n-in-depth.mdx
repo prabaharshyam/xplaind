@@ -123,7 +123,7 @@ Oru **Code** node JavaScript allathu Python-a ottum. Default-aana "Run Once for 
 return $input.all().map((item) => ({
   json: {
     ...item.json,
-    amount_text: (item.json.amount / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' }),
+    amount_text: (item.json.amount / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' }),
   },
 }));
 ```
@@ -199,20 +199,20 @@ const out = [];
 for (const item of $input.all()) {
   const r = item.json;
   if (done.has(r.payment_id)) continue; // never downgrade an ok row
-  const orderPaise = Math.round(Number(r.order_total) * 100);
+  const orderCents = Math.round(Number(r.order_total) * 100);
   let flag = 'ok';
   if (!r.order_name) {
     flag = 'settled, no order found';
   } else if (!r.settlement_id) {
     const days = $now.diff(DateTime.fromISO(r.paid_at), 'days').days;
     flag = days > 5 ? 'settlement overdue' : 'waiting';
-  } else if (r.gateway_amount !== orderPaise) {
+  } else if (r.gateway_amount !== orderCents) {
     flag = 'amount differs';
   } else if (r.gateway_fee > Math.ceil(r.gateway_amount * 0.0236)) {
-    flag = 'fee above contract'; // 2% plus 18% GST; use your rate
+    flag = 'fee above contract'; // 2% plus 18% tax; use your rate
   }
-  const paise = r.gateway_amount ?? orderPaise;
-  const amount_text = (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
+  const cents = r.gateway_amount ?? orderCents;
+  const amount_text = (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   out.push({ json: { ...r, flag, amount_text } });
 }
 return out;
@@ -242,15 +242,15 @@ panels:
   - id: flow
     kind: pipeline
     wide: true
-    stages: ["Schedule, 6 am IST", Orders and settlements, Merge on payment id, "Code: flag each row", "Upsert, then Slack"]
+    stages: ["Schedule, 6 am local", Orders and settlements, Merge on payment id, "Code: flag each row", "Upsert, then Slack"]
   - id: rows
     kind: vector
-    label: "Merged rows, Keep Everything (₹: Shopify, gateway)"
+    label: "Merged rows, Keep Everything ($: Shopify, gateway)"
     rows:
-      - { label: "pay_A1, order #4101", cells: ["1,499.50", "1,499.50"] }
-      - { label: "pay_B2, order #4102, paid 2 days ago", cells: ["899.00", "—"] }
-      - { label: "pay_C3, order #4097", cells: ["2,450.00", "2,200.00"] }
-      - { label: "pay_D4, no order found", cells: ["—", "650.00"] }
+      - { label: "pay_A1, order #4101", cells: ["17.05", "17.05"] }
+      - { label: "pay_B2, order #4102, paid 2 days ago", cells: ["10.20", "—"] }
+      - { label: "pay_C3, order #4097", cells: ["27.80", "25.00"] }
+      - { label: "pay_D4, no order found", cells: ["—", "7.40"] }
   - id: code
     kind: code
     lang: js
@@ -262,7 +262,7 @@ panels:
         flag = 'settled, no order found';
       } else if (!r.settlement_id) {
         flag = days > 5 ? 'settlement overdue' : 'waiting';
-      } else if (r.gateway_amount !== orderPaise) {
+      } else if (r.gateway_amount !== orderCents) {
         flag = 'amount differs';
       } else if (r.gateway_fee > Math.ceil(r.gateway_amount * 0.0236)) {
         flag = 'fee above contract';
@@ -276,11 +276,11 @@ panels:
       - "amount differs: finance checks the order history"
       - "settled, no order found: the store team fixes the order record"
 steps:
-  - caption: "At 6 am IST it fetches 10 days of prepaid orders and 3 days of settlements, because payouts come about T+2."
+  - caption: "At 6 am local time it fetches 10 days of prepaid orders and 3 days of settlements, because payouts come about T+2."
     do: { flow: { active: Orders and settlements, packet: "10 days + 3 days" } }
   - caption: Merge on payment id with Keep Everything. Unmatched rows from both sides survive, because they are the findings.
     do: { flow: { active: Merge on payment id, packet: null }, rows: { reveal: all } }
-  - caption: pay_A1 is settled and the amounts agree in whole paise, so it stays ok.
+  - caption: pay_A1 is settled and the amounts agree in whole cents, so it stays ok.
     do: { flow: { active: "Code: flag each row" }, code: { highlight: [3, 8] }, rows: { highlight: 1 }, acts: { reveal: 1 } }
   - caption: "pay_B2 has no settlement yet and was paid 2 days ago: waiting, not overdue."
     do: { code: { highlight: [6, 7] }, rows: { highlight: 2 }, acts: { reveal: 2 } }

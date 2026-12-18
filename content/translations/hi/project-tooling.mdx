@@ -274,7 +274,7 @@ def fake_client() -> FakeModelClient:
     return FakeModelClient(
         {
             "id": "INV-0001",
-            "gstin": "33ABCDE1234F1Z5",
+            "tax_id": "TX12345678901AB",
             "total": "1500.00",
             "items": [
                 {"description": "Cotton yarn", "amount": "1000.00"},
@@ -342,9 +342,9 @@ def test_total_matches_line_items(sample_invoice, fake_client):
     assert "Cotton yarn" in fake_client.prompts[0]
 
 
-def test_rejects_gstin_with_wrong_length():
+def test_rejects_tax_id_with_wrong_length():
     with pytest.raises(ValidationError):
-        Invoice(gstin="33ABCDE1234", total=100, items=[])
+        Invoice(tax_id="TX123456789", total=100, items=[])
 ```
 
 पहला test `parse_invoice` को `conftest.py` वाला fake client देता है, तो ये बिना network call के parsing logic check करता है और ये भी कि invoice का text prompt तक पहुँचा। GSTIN हमेशा 15 characters का होता है, और `Invoice` model 11 characters वाले को reject कर देता है।
@@ -352,7 +352,7 @@ def test_rejects_gstin_with_wrong_length():
 **एक महीने बाद।** Production में एक invoice fail होता है। Log line ये है:
 
 ```text
-2026-12-18 10:14:03,512 WARNING invoice_extractor.extract invoice=INV-8812 field=total model_value='12,40,000.00' error=not a number
+2026-12-18 10:14:03,512 WARNING invoice_extractor.extract invoice=INV-8812 field=total model_value='1,240,000.00' error=not a number
 ```
 
 Karthik तुरंत समझ जाता है कि क्या हुआ। Model ने total को Indian digit grouping (12 lakh 40 thousand) के साथ copy किया, और `parse_amount` ने सीधे `Decimal(value)` call किया, जो commas reject करता है। हर test pass हुआ क्योंकि fake reply में `"1500.00"` था, ऐसा format जो असली invoices में कभी था ही नहीं। वो तीन steps में काम करता है:
@@ -360,8 +360,8 @@ Karthik तुरंत समझ जाता है कि क्या हु
 1. **Reproduce.** वो एक test जोड़ता है जो किसी भी fix से पहले fail होता है:
 
 ```python
-def test_reads_indian_digit_grouping():
-    assert str(parse_amount("12,40,000.00")) == "1240000.00"
+def test_reads_thousands_separators():
+    assert str(parse_amount("1,240,000.00")) == "1240000.00"
 ```
 
 2. **Fix.** वो एक line बदलता है: `return Decimal(value.replace(",", ""))`। `float` की जगह `Decimal` use करने से paise exact रहते हैं।
@@ -388,7 +388,7 @@ panels:
     lines:
       - "2026-12-18 10:14:03,512 WARNING invoice_extractor.extract"
       - "invoice=INV-8812 field=total"
-      - "model_value='12,40,000.00' error=not a number"
+      - "model_value='1,240,000.00' error=not a number"
   - id: code
     kind: code
     lang: python
@@ -397,8 +397,8 @@ panels:
       return Decimal(value)
 
       # tests/test_extract.py: reproduce it first
-      def test_reads_indian_digit_grouping():
-          assert str(parse_amount("12,40,000.00")) == "1240000.00"
+      def test_reads_thousands_separators():
+          assert str(parse_amount("1,240,000.00")) == "1240000.00"
 
       # extract.py, after
       return Decimal(value.replace(",", ""))
@@ -417,11 +417,11 @@ steps:
     do: { tests: { reveal: all } }
   - caption: A month later one invoice fails. The log line names the invoice, the field and the value the model returned.
     do: { log: { reveal: all }, path: { active: Read the log } }
-  - caption: The model copied the total with Indian digit grouping, and Decimal(value) rejects commas. The fake reply had used 1500.00.
+  - caption: The model copied the total with thousands separators, and Decimal(value) rejects commas. The fake reply had used 1500.00.
     do: { code: { highlight: [1, 2] } }
   - caption: "He reproduces it first: a new test that fails before any fix. 12 passed, 1 failed."
     do: { code: { highlight: [4, 5, 6] }, tests: { set: { failed: 1 }, highlight: failed }, path: { active: Reproduce in a test } }
-  - caption: The fix is one line. Decimal, not float, keeps paise exact.
+  - caption: The fix is one line. Decimal, not float, keeps cents exact.
     do: { code: { highlight: [8, 9] }, path: { active: Fix one line } }
   - caption: All 13 tests pass and ruff is clean. CI repeats the checks on a clean runner before the change merges.
     do: { tests: { set: { passed: 13, failed: 0 }, highlight: passed }, path: { active: CI on a clean runner } }
