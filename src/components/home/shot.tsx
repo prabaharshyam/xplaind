@@ -28,8 +28,8 @@ export function Shot({
   const slot = sizes ?? (device === "phone" ? "(min-width: 768px) 300px, 260px" : "(min-width: 1280px) 34rem, (min-width: 768px) 50vw, 100vw");
   const pictures = (
     <>
-      <Image src={s.light} alt={s.alt} width={s.width} height={s.height} sizes={slot} unoptimized priority={priority} className="block h-auto w-full dark:hidden" />
-      <Image src={s.dark} alt={s.alt} width={s.width} height={s.height} sizes={slot} unoptimized priority={priority} className="hidden h-auto w-full dark:block" />
+      <Image src={s.light} alt={s.alt} width={s.width} height={s.height} sizes={slot} unoptimized priority={priority} decoding="async" className="block h-auto w-full dark:hidden" />
+      <Image src={s.dark} alt={s.alt} width={s.width} height={s.height} sizes={slot} unoptimized priority={priority} decoding="async" className="hidden h-auto w-full dark:block" />
     </>
   );
   if (device === "phone") {

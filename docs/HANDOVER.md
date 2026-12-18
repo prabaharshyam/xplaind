@@ -506,7 +506,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 ## 12. What is pending
 
-**Real product screenshots on the home page (AQ-2, 19 Dec):** pull request stacked on AQ-1's branch (`claude/project-thread-7iokx9`); merge waits for the owner's yes after the preview, and AQ-1 should merge first. Open choice for the owner: the sample report says 72 and Hire (the real formula), not 72 and Lean hire as the prompt had it. After AQ-1's final look lands, run the "Product screenshots" workflow on the branch again so the call and report pictures match. The resume card keeps its drawn example and rupee line until a real resume shot exists and AQ-6 decides the market.
+**Real product screenshots on the home page (AQ-2, 19 Dec):** pull request 270, stacked on AQ-1's branch (`claude/project-thread-7iokx9`); merge waits for the owner's yes after the preview, and AQ-1 should merge first. Open choice for the owner: the sample report says 72 and Hire (the real formula), not 72 and Lean hire as the prompt had it. After AQ-1's final look lands, run the "Product screenshots" workflow on the branch again so the call and report pictures match. The resume card keeps its drawn example and rupee line until a real resume shot exists and AQ-6 decides the market.
 
 **Zarina's new look and one-tap start (AQ-1, 19 Dec):** pull request on `claude/project-thread-7iokx9`; merge waits for the owner's yes after the preview. The browser tests were updated but could not be run in the sandbox (no Chromium), so CI is the first run; the signed-in call screen and report were not seen on the preview. Next prompts from the same "$1M design review" doc: AQ-2 to AQ-11.
 
