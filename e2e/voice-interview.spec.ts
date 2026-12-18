@@ -14,6 +14,12 @@ const wcag = async (page: Page) => {
   return new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
 };
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+// AQ-1: the start button sits in #setup. On a phone a sticky copy can show at the bottom too, so tests use the setup's own.
+const setup = (page: Page) => page.locator("#setup");
+const startButton = (page: Page) => setup(page).getByRole("button", { name: "Start my interview" });
+const planButton = (page: Page) => setup(page).getByRole("button", { name: "Plan and start my interview" });
+// AQ-1: the source, level, round and company sit under "Interview options", closed until opened.
+const openOptions = (page: Page) => setup(page).locator("summary").click();
 
 test.use({ viewport: { width: 360, height: 740 } });
 
@@ -179,7 +185,7 @@ test("a call that runs itself (browser speech-to-text): the interviewer speaks, 
   await expect(agree).toContainText(/Xplaind does not keep the recordings/);
   await expect(agree).toContainText("Starting means you agree to this.");
   expect(starts).toEqual([]);
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
 
   // The call: the interviewer's line is the focal text and is spoken (here by the browser's voice: no audio URL).
   const call = page.getByRole("dialog", { name: "Zarina" });
@@ -192,10 +198,10 @@ test("a call that runs itself (browser speech-to-text): the interviewer speaks, 
   await expect(call.getByText("Basically we retrieve relevant chunks", { exact: false })).toBeVisible();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
-  await expect(page.getByRole("status").filter({ hasText: "Zarina is thinking" })).toBeVisible({ timeout: 10_000 });
-  // VI-8: an instant "Okay" while the follow-up is written. Reduced motion: the thinking dots stay still.
+  await expect(page.getByRole("status").filter({ hasText: "Thinking" })).toBeVisible({ timeout: 10_000 });
+  // VI-8: an instant "Okay" while the follow-up is written. AQ-1, reduced motion: Zarina's thinking arc stays still.
   await expect.poll(() => spoken(page)).toContain("Okay.");
-  expect(await page.locator('[class*="xp-think"]').first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  expect(await call.locator('[data-zarina-state="thinking"] svg').first().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
 
   // A follow-up about what was said.
   await expect(call.getByText(FOLLOW_UP).first()).toBeVisible();
@@ -203,14 +209,15 @@ test("a call that runs itself (browser speech-to-text): the interviewer speaks, 
   await expect.poll(() => spoken(page)).toContain(FOLLOW_UP);
 
   // The second answer is also sent on a pause, then the report.
-  await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeFocused({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1, name: /Interview report/ })).toBeFocused({ timeout: 20_000 });
   await expect(page.getByRole("meter", { name: "Interview score" })).toHaveAttribute("aria-valuenow", "72");
   await expect(page.getByText("You said: “we retrieve relevant chunks”").first()).toBeVisible();
   // VI-10: a verdict, skills with scores and quotes, strengths and risks, a plan, and per-question detail.
-  await expect(page.getByText("Verdict: Hire.")).toBeVisible();
+  await expect(page.getByText("Verdict: Hire", { exact: true })).toBeVisible();
   await expect(page.getByRole("meter", { name: "Retrieval design score" })).toHaveAttribute("aria-valuenow", "3");
   await expect(page.getByRole("heading", { name: "What an interviewer may worry about" })).toBeVisible();
-  await expect(page.getByText("Week 1: Chunking trade-offs")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your 4-week plan" })).toBeVisible();
+  await expect(page.getByText("Chunking trade-offs", { exact: true })).toBeVisible();
   await expect(page.getByText(/No trade-off: a strong answer/)).toBeVisible();
   await expect(page.getByText(/hedging: “I think”/)).toBeVisible();
   await expect.poll(() => spoken(page)).toContain("That's the end of the interview.");
@@ -240,7 +247,7 @@ test("trailing off waits longer, warns before sending, and Hold on waits for Don
   });
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: report }));
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   const hold = page.getByRole("button", { name: "Hold on, I'm not done" });
   await expect(page.getByText("Sending in a moment…")).toBeVisible({ timeout: 10_000 });
   await hold.click();
@@ -262,13 +269,13 @@ test("a learner without Pro is told before answering anything (VI-3)", async ({ 
     return route.fulfill({ json: { follow_up: null } });
   });
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   const alert = page.getByRole("alert").filter({ hasText: "part of Pro" });
   await expect(alert).toBeVisible();
   await expect(alert.getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/pricing");
   expect(turns).toBe(0);
   await page.getByRole("button", { name: "Back to the mock interview" }).click();
-  await expect(page.getByRole("button", { name: "Start the AI interviewer" })).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
 });
 
 test("when the microphone is blocked, the learner is told plainly and can type instead (VI-5)", async ({ page }) => {
@@ -302,13 +309,13 @@ test("when the microphone is blocked, the learner is told plainly and can type i
   });
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: report }));
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "The microphone is blocked" })).toBeVisible();
   await page.getByLabel("Your answer").fill("I can still answer by typing.");
   expect((await wcag(page)).violations).toEqual([]);
   await page.getByRole("button", { name: "Send answer" }).click();
   await expect.poll(() => turns.length).toBe(1);
-  await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Interview report/ })).toBeVisible();
 });
 
 /**
@@ -399,7 +406,7 @@ test("with Sarvam, answers are recorded in pieces, transcribed as you talk, and 
 
   await page.goto("/interview/simulator?question=what-is-rag");
   await expect(page.getByRole("note", { name: "Before you start" })).toContainText(/Your spoken answers go to Sarvam AI/);
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   const call = page.getByRole("dialog", { name: "Zarina" });
 
   // The piece is cut at the pause and transcribed while the learner is still "thinking"; the caption hides the "um".
@@ -415,7 +422,7 @@ test("with Sarvam, answers are recorded in pieces, transcribed as you talk, and 
   expect(turns[0].exchanges[0].answer).toBe("Um, we retrieve relevant chunks and add them to the prompt.");
   // The microphone is muted while it is not the learner's turn, so the interviewer's voice is never recorded.
   expect(await page.evaluate(() => (window as unknown as { __mic: { enabled: boolean } }).__mic.enabled)).toBe(false);
-  await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { level: 1, name: /Interview report/ })).toBeVisible({ timeout: 10_000 });
 });
 
 test("a transcription request that never answers cannot freeze the call: it says so and listens again (VI-9)", async ({ page }) => {
@@ -438,7 +445,7 @@ test("a transcription request that never answers cannot freeze the call: it says
     return route.fulfill({ json: { follow_up: null } });
   });
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   // 2.5 s of speech, 5 s of silence, then at most 8 s waiting for the text: then a clear message, not a frozen screen.
   await expect(page.getByRole("alert").filter({ hasText: "We couldn't catch that answer" })).toBeVisible({ timeout: 25_000 });
   expect(turns).toEqual([]); // not sent as an empty, skipped answer
@@ -471,7 +478,7 @@ test("a finished answer is sent after a short pause: the fast AI checks it sound
   });
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: report }));
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   await expect(page.getByText("then the model answers.")).toBeVisible({ timeout: 8000 });
   const heardAt = Date.now();
   // Sent well before the patient 5 seconds, because the check said the answer was finished.
@@ -513,7 +520,7 @@ test("Answer now stops the interviewer mid-sentence and starts listening (VI-10)
   await page.route("**/api/ai/voice/turn", (route) => route.fulfill({ json: { follow_up: null } }));
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: report }));
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   const call = page.getByRole("dialog", { name: "Zarina" });
   const now = call.getByRole("button", { name: "Answer now" });
   await expect(now).toBeVisible();
@@ -545,12 +552,13 @@ test("one mock interview: a Pro learner picks role, experience and company, and 
   await page.goto("/interview/simulator?path=genai-engineer");
   // A choice made before hydration is reset when React takes over the form (seen as a flaky "experience" missing in CI):
   // the start button is enabled only once React is ready, so wait for it before choosing.
-  await expect(page.getByRole("button", { name: "Start the AI interviewer" })).toBeEnabled();
-  await expect(page.getByRole("heading", { name: "What are you preparing for?" })).toBeVisible();
+  await expect(startButton(page)).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Start your interview" })).toBeVisible();
   // VI-12: the page sells the AI interviewer; the free warm-up sits lower, marked as the lesser option.
   await expect(page.getByRole("heading", { level: 1, name: "Rehearse your AI interview before the real one" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Free warm-up" })).toBeVisible();
   // NV-14: no opening-line preview any more; the setup choices still go to the call.
+  await openOptions(page);
   await page.getByLabel("Experience needed").selectOption("mid");
   await page.getByLabel("Kind of questions").selectOption("scenarios");
   await page.getByLabel("Company (optional)").fill("Acme");
@@ -558,7 +566,7 @@ test("one mock interview: a Pro learner picks role, experience and company, and 
   await expect(page.getByText(/^“Hi, I'm your AI interviewer/)).toHaveCount(0);
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   await expect.poll(() => starts.length).toBe(1);
   expect(starts[0].setup).toEqual({ pathId: "genai-engineer", experience: "mid", company: "Acme" });
   expect(starts[0].questionIds).toHaveLength(3);
@@ -593,9 +601,10 @@ test("a pasted job description plans the interview: bank questions plus one writ
     return route.fulfill({ json: { follow_up: null } });
   });
   await page.goto("/interview/simulator");
-  await expect(page.getByRole("button", { name: "Start the AI interviewer" })).toBeEnabled(); // hydrated, so choices count
+  await expect(startButton(page)).toBeEnabled(); // hydrated, so choices count
+  await openOptions(page);
   await page.getByRole("radio", { name: "Paste a job description" }).check({ force: true });
-  const plan = page.getByRole("button", { name: "Plan and start the AI interview" });
+  const plan = planButton(page);
   const box = page.getByRole("textbox", { name: /^Job description/ });
   await box.fill("GenAI Engineer, Bengaluru.");
   await expect(plan).toBeDisabled(); // too short to plan from
@@ -619,7 +628,7 @@ test("with the free AI interview used, the AI interviewer offers Pro and the fre
   await page.goto("/interview/simulator");
   await expect(page.getByRole("link", { name: "Get Pro to start" })).toHaveAttribute("href", "/pricing");
   await expect(page.getByText("You have had your free AI interview.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start the AI interviewer" })).toHaveCount(0);
+  await expect(startButton(page)).toHaveCount(0);
   await page.getByRole("link", { name: "Or warm up free" }).click();
   await expect(page.getByRole("button", { name: /Type my answers instead|Start, typing my answers/ })).toBeVisible();
   await page.getByRole("radio", { name: "Paste a job description" }).dispatchEvent("click"); // after the scroll to #warm-up, a forced click can land mid-scroll
@@ -635,16 +644,19 @@ test("a free account gets one free AI interview of 2 questions, for a role; a jo
   await startRoute(page, starts);
   await page.goto("/interview/simulator?path=genai-engineer");
   await expect(page.getByRole("link", { name: "Try a 2-question interview" })).toBeVisible();
-  await expect(page.getByText("AI interviewer · your first interview is free")).toBeVisible();
+  await expect(setup(page).getByText(/Your first interview is free: 2 questions/)).toBeVisible();
   // There is no 3-or-5 choice in the free interview.
   await expect(page.getByLabel("Questions with the AI interviewer")).toHaveCount(0);
   // Planning from a job post is Pro, with the way back to the free interview.
+  await expect(startButton(page)).toBeEnabled();
+  await openOptions(page);
   await page.getByRole("radio", { name: "Paste a job description" }).check({ force: true });
   await expect(page.getByRole("link", { name: "Get Pro to plan from a job post" })).toHaveAttribute("href", "/pricing");
   await page.getByRole("button", { name: "Choose a role instead", exact: true }).click();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
-  await page.getByRole("button", { name: "Start my free AI interview" }).click();
+  await expect(startButton(page)).toContainText("about 10 minutes");
+  await startButton(page).click();
   await expect.poll(() => starts.length).toBe(1);
   expect(starts[0].questionIds).toHaveLength(2);
 });
@@ -658,18 +670,24 @@ test("after the free AI interview, the report offers Pro (VI-13)", async ({ page
   await page.route("**/api/ai/voice/turn", (route) => route.fulfill({ json: { follow_up: null } }));
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: { ...report, trial: true } }));
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: "Start my free AI interview" }).click();
-  await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeFocused({ timeout: 20_000 });
+  await startButton(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Interview report/ })).toBeFocused({ timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "This report covers 2 questions" })).toBeVisible();
   await expect(page.getByRole("link", { name: "See passes" })).toHaveAttribute("href", "/pricing");
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("signed out, the page offers the free AI interview, which starts with an account (VI-13)", async ({ page }) => {
+test("signed out, the page offers the free AI interview, which starts with an account (VI-13, AQ-1)", async ({ page }) => {
   await usage(page, "signin");
   await page.goto("/interview/simulator");
   await expect(page.getByRole("link", { name: "Try a 2-question interview" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start my free AI interview" })).toBeVisible();
+  // AQ-1: one tap opens the sign-up prompt; the choices are kept for after it.
+  const signUp = setup(page).getByRole("button", { name: "Sign up free to start" });
+  await expect(signUp).toBeVisible();
+  await expect(startButton(page)).toHaveCount(0);
+  await signUp.click();
+  await expect(page.getByRole("dialog", { name: "Sign in or sign up" })).toBeVisible();
+  await expect(page.getByText("Sign in or sign up to take the mock interview.")).toBeVisible();
 });
 
 test("asked to explain her question, she explains it and asks again, without using up a follow-up (VI-14)", async ({ page }) => {
@@ -688,7 +706,7 @@ test("asked to explain her question, she explains it and asks again, without usi
   });
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: report }));
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: /Start the AI interviewer|Start my free AI interview/ }).click();
+  await startButton(page).click();
   const call = page.getByRole("dialog", { name: "Zarina" });
   await expect(call.getByText(EXPLAINED).first()).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => spoken(page)).toContain(EXPLAINED);
@@ -710,7 +728,7 @@ test("an answer in Tamil is brought back to English, without using up a follow-u
   });
   await page.route("**/api/ai/voice/report", (route) => route.fulfill({ json: report }));
   await page.goto("/interview/simulator?question=what-is-rag");
-  await page.getByRole("button", { name: /Start the AI interviewer|Start my free AI interview/ }).click();
+  await startButton(page).click();
   await expect.poll(() => spoken(page), { timeout: 15_000 }).toContain(BACK);
   await expect.poll(() => turns.length, { timeout: 20_000 }).toBe(2);
   expect(turns[1].exchanges[1]).toMatchObject({ asked: BACK, redirect: "language", answer: expect.stringMatching(/retrieves relevant chunks/) });
@@ -719,9 +737,11 @@ test("an answer in Tamil is brought back to English, without using up a follow-u
 test("when the plan is refused, the reason and the way to Pro are shown (VI-11)", async ({ page }) => {
   await page.route("**/api/ai/voice/plan", (route) => route.fulfill({ status: 403, json: { error: "The AI voice interviewer is part of Pro.", upgrade: "/pricing" } }));
   await page.goto("/interview/simulator");
+  await expect(startButton(page)).toBeEnabled();
+  await openOptions(page);
   await page.getByRole("radio", { name: "Paste a job description" }).check({ force: true });
   await page.getByRole("textbox", { name: /^Job description/ }).fill("x".repeat(200));
-  await page.getByRole("button", { name: "Plan and start the AI interview" }).click();
+  await planButton(page).click();
   const alert = page.getByRole("alert").filter({ hasText: "The AI voice interviewer is part of Pro." });
   await expect(alert).toBeVisible();
   await expect(alert.getByRole("link", { name: "See Pro" })).toHaveAttribute("href", "/pricing");
@@ -767,7 +787,7 @@ test("My interviews lists saved reports with the change in score, opens one and 
   await expect(page.getByText("Up 22 on the one before")).toBeVisible();
   expect((await wcag(page)).violations).toEqual([]);
   await page.getByRole("button", { name: /Open the report from 30 Nov 2026/ }).click();
-  await expect(page.getByRole("heading", { name: "Your AI interview report" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /Interview report/ })).toBeVisible();
   await expect(page.getByText("Saved in your account until you delete it.")).toBeVisible();
   expect(await overflow(page)).toBe(false);
   await page.getByRole("button", { name: "Delete this report" }).click();
@@ -791,13 +811,14 @@ test("the setup offers a round, a kind of company, a tough interviewer and an in
   await startRoute(page, starts);
   await page.route("**/api/ai/voice/turn", (route) => route.fulfill({ json: { follow_up: null } }));
   await page.goto("/interview/simulator");
-  await expect(page.getByRole("button", { name: "Start the AI interviewer" })).toBeEnabled(); // hydrated, so choices count
+  await expect(startButton(page)).toBeEnabled(); // hydrated, so choices count
+  await openOptions(page);
   await page.getByLabel("Round").selectOption("behavioural");
   await page.getByLabel("Kind of company").selectOption("service");
   await page.getByLabel(/Tough interviewer/).check();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
-  await page.getByRole("button", { name: "Start the AI interviewer" }).click();
+  await startButton(page).click();
   await expect.poll(() => starts.length).toBe(1);
   expect(starts[0].setup).toMatchObject({ round: "behavioural", companyType: "service", tough: true });
   const behavioural = new Set(bank.filter((q) => q.topic === "behavioral").map((q) => q.id));
@@ -816,9 +837,11 @@ test("an interview planned from the resume sends the resume, not a job descripti
   await startRoute(page);
   await page.route("**/api/ai/voice/turn", (route) => route.fulfill({ json: { follow_up: null } }));
   await page.goto("/interview/simulator");
+  await expect(startButton(page)).toBeEnabled();
+  await openOptions(page);
   await page.getByRole("radio", { name: "Use my resume" }).check({ force: true });
   await page.getByRole("textbox", { name: /^Your resume/ }).fill("Priya, AI engineer. Projects: a resume parser with spaCy and FastAPI that cut review time by half; a RAG bot on company policies with 80 test questions.");
-  await page.getByRole("button", { name: "Plan and start the AI interview" }).click();
+  await planButton(page).click();
   await expect.poll(() => plans.length).toBe(1);
   expect(plans[0]).toMatchObject({ resume: expect.stringMatching(/resume parser/) });
   expect(plans[0].jd).toBeUndefined();
@@ -834,16 +857,44 @@ test("a saved report's score can be shared by link and the link turned off again
   });
   await page.goto("/interview/reports");
   await page.getByRole("button", { name: /Open the report/ }).click();
-  await page.getByRole("button", { name: "Make a share link" }).click();
+  await page.getByRole("button", { name: "Share my score card" }).click();
   await expect(page.getByLabel("Share link")).toHaveValue(new RegExp(`/interview/share/${SAVED_ID}$`));
   await expect(page.getByRole("link", { name: /Share on LinkedIn/ })).toHaveAttribute("href", /linkedin\.com\/sharing/);
   await page.getByRole("button", { name: "Stop sharing" }).click();
-  await expect(page.getByRole("button", { name: "Make a share link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share my score card" })).toBeVisible();
   expect(shares).toEqual([{ shared: true }, { shared: false }]);
 });
 
 test("a share link that is not shared shows nothing (VI-32)", async ({ page }) => {
   await page.goto(`/interview/share/${SAVED_ID}`);
   await expect(page.getByRole("heading", { level: 1 })).not.toContainText("/ 100");
-  await expect(page.getByText(/AI mock interview · Xplaind/)).toHaveCount(0);
+  await expect(page.getByText(/AI mock interview (·|on) Xplaind/)).toHaveCount(0);
 });
+
+test("the score card picture is a 1200 by 630 PNG, even for a link that is not shared (VI-32, AQ-1)", async ({ request }) => {
+  const res = await request.get(`/interview/share/${SAVED_ID}/opengraph-image`);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("image/png");
+  const png = await res.body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+});
+
+for (const width of [390, 1280]) {
+  test(`at ${width} px the setup shows one role choice and folds the rest under Interview options (AQ-1)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await usage(page, "pro");
+    await page.goto("/interview/simulator");
+    await expect(startButton(page)).toBeEnabled();
+    await expect(setup(page).locator("select:visible")).toHaveCount(1);
+    await expect(setup(page).getByLabel("Role", { exact: true })).toBeVisible();
+    await expect(setup(page).locator("summary")).toContainText("Interview options");
+    for (const name of ["Experience needed", "Round", "Kind of questions"]) await expect(page.getByLabel(name)).toBeHidden();
+    await openOptions(page);
+    for (const name of ["Experience needed", "Round", "Kind of questions"]) await expect(page.getByLabel(name)).toBeVisible();
+    // Zarina is an orb, never a letter.
+    await expect(page.locator("#zarina-name")).toHaveText("Zarina");
+    await expect(page.locator("[data-zarina-state]").first()).toHaveAttribute("aria-hidden", "true");
+    expect(await overflow(page)).toBe(false);
+    expect((await wcag(page)).violations).toEqual([]);
+  });
+}

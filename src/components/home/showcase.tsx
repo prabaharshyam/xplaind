@@ -1,6 +1,7 @@
 // Small, honest mock-ups of the real features, drawn with HTML and SVG. Decorative:
 // every tile also says in words what the feature does.
 import { Cover } from "@/components/art/cover";
+import { ZarinaOrb } from "@/components/interview/zarina";
 import { Icon } from "@/components/art/icons";
 import { TILE, type Tone } from "@/lib/tones";
 import type { IconName } from "@/lib/themes";
@@ -77,7 +78,10 @@ export function MiniLesson() {
 export function MiniInterview() {
   return (
     <div aria-hidden="true" className="rounded-2xl bg-white p-4 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">Question 2 of 5 · RAG</p>
+      <div className="flex items-center gap-2">
+        <ZarinaOrb size="sm" />
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">Zarina · Question 2 of 5 · RAG</p>
+      </div>
       <p className="mt-1 font-semibold">How do you evaluate a RAG system?</p>
       <div className="mt-3 flex items-center justify-between">
         <span className="font-mono text-2xl tabular-nums">1:12</span>

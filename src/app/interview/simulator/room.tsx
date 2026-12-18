@@ -5,6 +5,7 @@
 // caption, the report), built in HTML from the product's own words, never a screenshot or a fake chart.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ZarinaOrb, type ZarinaState } from "@/components/interview/zarina";
 
 /** The room's tokens: ground, ink, softer ink, panels, the one accent (the action) and brass (scores). */
 export const room = {
@@ -77,9 +78,10 @@ export function Bars({ live = true }: { live?: boolean }) {
   );
 }
 
-const Z = ({ small = false }: { small?: boolean }) => (
-  <span aria-hidden="true" className={`${small ? "size-8 text-sm" : "size-10"} grid shrink-0 place-items-center rounded-full bg-brand-300 font-semibold text-brand-950`}>
-    Z
+// AQ-1: Zarina's orb in place of the old letter avatar.
+const Z = ({ small = false, state = "idle" }: { small?: boolean; state?: ZarinaState }) => (
+  <span className={`${small ? "size-8" : "size-10"} grid shrink-0 place-items-center`}>
+    <ZarinaOrb size="sm" state={state} />
   </span>
 );
 
@@ -134,7 +136,7 @@ function AskFragment() {
   return (
     <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-3xl bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
       <span className="flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
-        <Z small /> Speaking <Bars />
+        <Z small state="speaking" /> Speaking <Bars />
       </span>
       <p className="text-2xl leading-9 font-medium">
         Okay, next question. When would you fine-tune a model instead of improving the prompt?

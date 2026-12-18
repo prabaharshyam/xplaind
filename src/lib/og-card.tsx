@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ImageResponse } from "next/og";
+import { zarinaOrbStyle } from "@/components/interview/zarina";
 
 // The official wordmark, read the first time a share image is drawn, never when the module loads.
 // The root share image is part of every page's metadata, so a read at load time ran on every
@@ -22,7 +23,8 @@ function wordmark(): string | null {
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
-export function ogCard({ eyebrow, title, footer, from, to }: { eyebrow: string; title: string; footer: string; from: string; to: string }) {
+// AQ-1: `orb` draws Zarina's orb in the top-right corner, for the interview pages.
+export function ogCard({ eyebrow, title, footer, from, to, orb = false }: { eyebrow: string; title: string; footer: string; from: string; to: string; orb?: boolean }) {
   const LOGO = wordmark();
   return new ImageResponse(
     (
@@ -34,11 +36,13 @@ export function ogCard({ eyebrow, title, footer, from, to }: { eyebrow: string; 
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "64px 72px",
+          position: "relative",
           background: `linear-gradient(135deg, #f4f7f6 0%, #eef6f5 55%, #ffffff 100%)`,
           color: "#0a2e33",
           fontFamily: "sans-serif",
         }}
       >
+        {orb && <div style={{ ...zarinaOrbStyle(120), position: "absolute", top: 56, right: 72 }} />}
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- next/og draws plain img tags */}
           {LOGO ? <img src={LOGO} alt="" width={254} height={40} /> : <div style={{ fontSize: 34, fontWeight: 800 }}>XPLAIND</div>}

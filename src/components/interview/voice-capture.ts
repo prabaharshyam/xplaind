@@ -46,7 +46,22 @@ export const closeMic = (mic: Mic | null) => {
  * Captures one answer. `start` unmutes the microphone and begins; `finish` sends the last piece and
  * resolves with the whole text once every piece is back; `abort` stops without sending.
  */
-export function useVoiceCapture({ mic, hearUrl, onFailed }: { mic: Mic | null; hearUrl: string | null; onFailed: (message: string) => void }) {
+export function useVoiceCapture({
+  mic,
+  hearUrl,
+  onFailed,
+  onLevel,
+}: {
+  mic: Mic | null;
+  hearUrl: string | null;
+  onFailed: (message: string) => void;
+  /** AQ-1: the microphone's loudness, 0 to 1, about every frame while listening, for Zarina's listening ring. */
+  onLevel?: (level: number) => void;
+}) {
+  const levelOut = useRef(onLevel);
+  useEffect(() => {
+    levelOut.current = onLevel;
+  }, [onLevel]);
   const [text, setText] = useState("");
   const [voiced, setVoiced] = useState(false);
   const [listening, setListening] = useState(false);
@@ -129,6 +144,7 @@ export function useVoiceCapture({ mic, hearUrl, onFailed }: { mic: Mic | null; h
     mic?.stream.getAudioTracks().forEach((t) => (t.enabled = false));
     setListening(false);
     setVoiced(false);
+    levelOut.current?.(0);
   };
 
   const start = useCallback(() => {
@@ -143,6 +159,7 @@ export function useVoiceCapture({ mic, hearUrl, onFailed }: { mic: Mic | null; h
     timer.current = window.setInterval(() => {
       mic.analyser.getFloatTimeDomainData(buf);
       const level = loudness(buf);
+      levelOut.current?.(Math.min(1, level / 0.12));
       const now = Date.now();
       if (now - began < CALIBRATE_MS) return void room.push(level);
       if (!vad.current) vad.current = newVad(now, room.length ? room.reduce((a, b) => a + b, 0) / room.length : undefined);
