@@ -2,7 +2,7 @@
 // HEAD first; some sites refuse HEAD, so a refusal is tried again with GET. YouTube videos go through oEmbed.
 import { youtubeId } from "./check";
 
-const UA = "Mozilla/5.0 (compatible; XplaindLinkCheck/1.0; +https://xplaind.in/how-we-rank)";
+const UA = "Mozilla/5.0 (compatible; XplaindLinkCheck/1.0; +https://xplaind.app/how-we-rank)";
 
 async function open(url: string, method: "HEAD" | "GET", timeoutMs: number): Promise<number | null> {
   try {

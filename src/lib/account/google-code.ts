@@ -1,8 +1,8 @@
 // AC-1c (owner report, 2026-11-18: Google's screen said "continue to ...supabase.co" again): Google
 // sign-in without Supabase's own redirect, for when Google's button cannot be used (it has not loaded
 // yet, it is blocked, or JavaScript is off). The visitor goes straight to Google and back to
-// xplaind.in/auth/google with a code; our server swaps the code for an ID token with the client secret
-// and hands that to Supabase, as the button does. So Google shows "continue to xplaind.in" on every
+// xplaind.app/auth/google with a code; our server swaps the code for an ID token with the client secret
+// and hands that to Supabase, as the button does. So Google shows "continue to xplaind.app" on every
 // path. Pure, for tests: the network call lives in the route.
 
 /** Short-lived cookie with the state, the raw nonce and the page to return to. */

@@ -27,6 +27,7 @@ test("focus mode leaves only the lesson, survives a reload, ends with Esc and ne
   await expect(page.getByRole("heading", { level: 1, name: "Build a RAG app" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Done/ }).first()).toBeVisible(); // the lesson bar stays
   await expect(toggle).toBeInViewport();
+  await expect(page.locator("html")).not.toHaveAttribute("data-focus-fade"); // FM-2: the fade back has finished
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 
   await page.reload();
@@ -64,4 +65,24 @@ test("focus mode still works for the page when the browser blocks storage (FM-1)
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await turnOn(toggle);
   await expect(page.locator(".site-header")).toBeHidden();
+});
+
+// FM-2: switching fades rather than snaps, and the paragraph the reader is on stays where it was on screen.
+test("switching focus mode fades and keeps the reader's place (FM-2)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/stop/rag-app", { waitUntil: "networkidle" }); // measure after the page has settled
+  const toggle = page.getByRole("switch", { name: "Focus mode" });
+  const para = page.locator(".lesson-main p").nth(8);
+  await para.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, -window.innerHeight / 4));
+  await page.waitForTimeout(300);
+  const before = (await para.boundingBox())!.y;
+  await turnOn(toggle);
+  await expect(page.locator("html")).not.toHaveAttribute("data-focus-fade");
+  await expect(page.locator(".site-header")).toBeHidden();
+  expect(Math.abs((await para.boundingBox())!.y - before)).toBeLessThan(80);
+  await toggle.click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-focus-fade");
+  await expect(page.locator(".site-header")).toBeVisible();
+  expect(Math.abs((await para.boundingBox())!.y - before)).toBeLessThan(80);
 });

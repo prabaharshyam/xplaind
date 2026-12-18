@@ -12,7 +12,9 @@ import {
   secondaryButton,
   textLink,
 } from "@/components/ui";
-import { useAttempt, useProgress, useToday } from "@/lib/browser/hooks";
+import { useAttempt, useParts, useProgress, useToday } from "@/lib/browser/hooks";
+import { PartDots } from "@/components/lesson-parts";
+import { partsOf } from "@/lib/roadmap/parts";
 import { type ProjectProgress, setProject } from "@/lib/browser/progress-store";
 import { read, serverSnapshot, subscribe, write } from "@/lib/browser/storage";
 import { todayInIST } from "@/lib/dates";
@@ -818,12 +820,29 @@ function TopicCard({
           )}
         </button>
       </div>
+      {state !== "done" && <RowParts stopId={topic.stopId} />}
       {marking && (
         <div className="border-t border-zinc-900/5 px-2 py-2 dark:border-white/10">
           <TopicStatus stopId={topic.stopId} title={topic.title} size="sm" />
         </div>
       )}
     </div>
+  );
+}
+
+/** LS-6: a started lesson's parts under its row, as dots and "2 of 5 parts". Nothing until a part is marked. */
+function RowParts({ stopId }: { stopId: string }) {
+  const saved = useParts();
+  const record = saved.lessons[stopId];
+  if (!record) return null;
+  const { done, current } = partsOf(saved, stopId, record.of);
+  return (
+    <p className={`-mt-1 flex items-center gap-2 pb-2 pl-3 text-xs ${muted}`}>
+      <PartDots of={record.of} done={done} current={current} />
+      <span aria-hidden="true">
+        {done.length} of {record.of} parts
+      </span>
+    </p>
   );
 }
 

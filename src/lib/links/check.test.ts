@@ -17,7 +17,7 @@ describe("the weekly link check (ED-5)", () => {
   });
 
   it("finds outside links in content text and leaves out our own", () => {
-    const text = 'url: https://www.coursera.org/learn/x\nsee [this](https://arxiv.org/abs/1706.03762). and https://xplaind.in/stop/a, "https://cs50.harvard.edu/python/".';
+    const text = 'url: https://www.coursera.org/learn/x\nsee [this](https://arxiv.org/abs/1706.03762). and https://xplaind.app/stop/a, "https://cs50.harvard.edu/python/".';
     expect(linksIn(text)).toEqual(["https://www.coursera.org/learn/x", "https://arxiv.org/abs/1706.03762", "https://cs50.harvard.edu/python/"]);
     expect(youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");

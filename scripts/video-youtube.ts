@@ -31,7 +31,7 @@ for (const id of process.argv.slice(2)) {
   }
   const text = [
     `TITLE\n${e.title}`,
-    `DESCRIPTION\n${e.summary}\n\nRead the full lesson free, with diagrams and a quick check: https://xplaind.in/stop/${id}\n\nChapters\n${chapters.join("\n")}\n\nXplaind: learn AI step by step, from any job, free. https://xplaind.in\nNarration is an AI voice.`,
+    `DESCRIPTION\n${e.summary}\n\nRead the full lesson free, with diagrams and a quick check: https://xplaind.app/stop/${id}\n\nChapters\n${chapters.join("\n")}\n\nXplaind: learn AI step by step, from any job, free. https://xplaind.app\nNarration is an AI voice.`,
     `TAGS\n${["AI", "artificial intelligence", "learn AI", "AI for beginners", "Xplaind", ...e.title.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !STOP.has(w))].slice(0, 15).join(", ")}`,
   ].join("\n\n");
   fs.mkdirSync(path.join(ROOT, "video/out"), { recursive: true });

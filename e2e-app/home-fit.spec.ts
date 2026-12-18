@@ -7,7 +7,7 @@ test("the signed-in Home fits a phone with a long next-lesson title (UX-30)", as
     localStorage.setItem("xplaind.progress.v1", JSON.stringify({ version: 1, freeOnly: false, path: "genai-engineer", stops: { "gpus-and-quantization": { status: "in_progress", updatedOn: t } }, last: { stopId: "gpus-and-quantization", at: new Date().toISOString() } }));
   });
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: /Continue where you left off|Up next|Start here/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Pick up where you left off|Up next|Start here/ })).toBeVisible();
   const wide = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
     return [...document.querySelectorAll("main *")].filter((el) => el.getBoundingClientRect().right > vw + 1).map((el) => el.tagName).slice(0, 5);

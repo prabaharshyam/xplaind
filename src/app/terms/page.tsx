@@ -23,7 +23,7 @@ const TERMS: { title: string; body: ReactNode }[] = [
     title: "Who we are",
     body: (
       <>
-        Xplaind (xplaind.in) is a brand of {BUSINESS.legalName}, GSTIN {BUSINESS.gstin}. In these terms, &ldquo;we&rdquo; means {BUSINESS.legalName}. You can reach us at{" "}
+        Xplaind (xplaind.app) is a brand of {BUSINESS.legalName}, GSTIN {BUSINESS.gstin}. In these terms, &ldquo;we&rdquo; means {BUSINESS.legalName}. You can reach us at{" "}
         <a href={`mailto:${BUSINESS.email}`} className={A}>
           {BUSINESS.email}
         </a>{" "}

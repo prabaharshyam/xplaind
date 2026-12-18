@@ -1,6 +1,6 @@
 # xplaind
 
-Xplaind (https://xplaind.in) is a free-first, plain-English AI learning platform for India: nine role roadmaps over one shared library of lessons, a placement test, videos, projects, interview practice and a few AI tools. No ads and no paid placement. The product focus is AI education (FOCUS-1 in the PRD).
+Xplaind (https://xplaind.app) is a free-first, plain-English AI learning platform for India: nine role roadmaps over one shared library of lessons, a placement test, videos, projects, interview practice and a few AI tools. No ads and no paid placement. The product focus is AI education (FOCUS-1 in the PRD).
 
 **Taking over this project? Start with [docs/HANDOVER.md](docs/HANDOVER.md).** The spec is [docs/PRD.md](docs/PRD.md); requirement IDs such as PL-1 and RM-2 are used in commit messages and tests.
 

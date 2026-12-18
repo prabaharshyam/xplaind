@@ -6,7 +6,7 @@ describe("stale-deploy errors (UX-1)", () => {
     const e = new Error("Loading chunk 123 failed.");
     e.name = "ChunkLoadError";
     expect(isStaleDeployError(e)).toBe(true);
-    expect(isStaleDeployError(new TypeError("Failed to fetch dynamically imported module: https://xplaind.in/_next/x.js"))).toBe(true);
+    expect(isStaleDeployError(new TypeError("Failed to fetch dynamically imported module: https://xplaind.app/_next/x.js"))).toBe(true);
     expect(isStaleDeployError("Loading CSS chunk 7 failed")).toBe(true);
   });
 

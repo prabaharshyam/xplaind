@@ -46,12 +46,12 @@ describe("weekly reminder (WP-3)", () => {
   });
 
   it("is a weekly 9 am India-time event in the calendar file and the Google link", () => {
-    const ics = reminderIcs("2026-11-09", "https://xplaind.in/plan", new Date("2026-11-02T00:00:00Z"));
+    const ics = reminderIcs("2026-11-09", "https://xplaind.app/plan", new Date("2026-11-02T00:00:00Z"));
     expect(ics).toContain("DTSTART;TZID=Asia/Kolkata:20261109T090000");
     expect(ics).toContain("RRULE:FREQ=WEEKLY;BYDAY=MO");
-    expect(ics).toContain("URL:https://xplaind.in/plan");
+    expect(ics).toContain("URL:https://xplaind.app/plan");
     expect(ics.split("\r\n")[0]).toBe("BEGIN:VCALENDAR");
-    const g = new URL(googleCalendarLink("2026-11-09", "https://xplaind.in/plan"));
+    const g = new URL(googleCalendarLink("2026-11-09", "https://xplaind.app/plan"));
     expect(g.searchParams.get("dates")).toBe("20261109T090000/20261109T093000");
     expect(g.searchParams.get("ctz")).toBe("Asia/Kolkata");
     expect(g.searchParams.get("recur")).toBe("RRULE:FREQ=WEEKLY;BYDAY=MO");

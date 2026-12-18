@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { isPageChangeLink } from "./nav-feedback";
 
-const here = { href: "https://xplaind.in/stop/what-is-ai", origin: "https://xplaind.in", pathname: "/stop/what-is-ai", search: "" };
+const here = { href: "https://xplaind.app/stop/what-is-ai", origin: "https://xplaind.app", pathname: "/stop/what-is-ai", search: "" };
 
 describe("UX-7: which links start a page change", () => {
   it("counts a link to another page of this site, including a language switch", () => {
-    expect(isPageChangeLink({ href: "https://xplaind.in/stop/what-is-ai/ta" }, here)).toBe(true);
+    expect(isPageChangeLink({ href: "https://xplaind.app/stop/what-is-ai/ta" }, here)).toBe(true);
     expect(isPageChangeLink({ href: "/roadmap/ai-engineer" }, here)).toBe(true);
     expect(isPageChangeLink({ href: "/stop/what-is-ai?tab=practice" }, here)).toBe(true);
   });
 
   it("ignores the same page, a #anchor on it, and missing links", () => {
-    expect(isPageChangeLink({ href: "https://xplaind.in/stop/what-is-ai" }, here)).toBe(false);
-    expect(isPageChangeLink({ href: "https://xplaind.in/stop/what-is-ai#practice" }, here)).toBe(false);
+    expect(isPageChangeLink({ href: "https://xplaind.app/stop/what-is-ai" }, here)).toBe(false);
+    expect(isPageChangeLink({ href: "https://xplaind.app/stop/what-is-ai#practice" }, here)).toBe(false);
     expect(isPageChangeLink(null, here)).toBe(false);
     expect(isPageChangeLink({ href: "" }, here)).toBe(false);
   });
