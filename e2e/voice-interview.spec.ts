@@ -631,6 +631,7 @@ test("with the free AI interview used, the AI interviewer offers Pro and the fre
   await expect(startButton(page)).toHaveCount(0);
   await page.getByRole("link", { name: "Or warm up free" }).click();
   await expect(page.getByRole("button", { name: /Type my answers instead|Start, typing my answers/ })).toBeVisible();
+  await openOptions(page); // AQ-1: the source tabs sit under "Interview options"
   await page.getByRole("radio", { name: "Paste a job description" }).dispatchEvent("click"); // after the scroll to #warm-up, a forced click can land mid-scroll
   await expect(page.getByText(/Practising from a job description or resume needs the AI interviewer/)).toBeVisible();
   await page.getByRole("button", { name: "choose a role instead" }).click();
