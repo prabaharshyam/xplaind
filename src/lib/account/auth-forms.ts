@@ -23,7 +23,7 @@ export function parseOAuthForm(form: FormLike): { ok: true; provider: OAuthProvi
 }
 
 /**
- * AC-1a: Google's own button on xplaind.in hands back a signed ID token (a JWT) and we send it,
+ * AC-1a: Google's own button on xplaind.app hands back a signed ID token (a JWT) and we send it,
  * with the raw nonce it was issued for, to Supabase. The 18+ tick is required as for any
  * Google sign-in.
  */

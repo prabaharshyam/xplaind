@@ -76,7 +76,7 @@ export function StoryScroll({ cards, screens = {}, urls = {} }: { cards: DeckCar
               <span className="size-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700" />
               <span className="size-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700" />
               <span className="ml-3 flex-1 truncate rounded-full bg-zinc-100 px-3 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-                xplaind.in{urls[cards[active].id] ?? cards[active].cta.href}
+                xplaind.app{urls[cards[active].id] ?? cards[active].cta.href}
               </span>
             </div>
             {/* HD-3 (2026-12-05): the screens were drawn for a phone-width card, so in this wide window their text was 11 to 13 px.

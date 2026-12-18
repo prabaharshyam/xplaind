@@ -7,7 +7,7 @@ const ids = Array.from({ length: 100 }, (_, i) => `q${i + 1}`);
 const on = (today: string, ratings = {}) => {
   const plan = prepPlan(setup, ids, ratings, today);
   if (plan.status !== "ok") throw new Error(plan.status);
-  return prepEmail({ plan, role: "AI Engineer", siteUrl: "https://xplaind.in", unsubscribeUrl: "https://xplaind.in/api/prep/remind/unsubscribe?token=t" });
+  return prepEmail({ plan, role: "AI Engineer", siteUrl: "https://xplaind.app", unsubscribeUrl: "https://xplaind.app/api/prep/remind/unsubscribe?token=t" });
 };
 
 describe("PREP-7 the daily reminder email", () => {
@@ -16,9 +16,9 @@ describe("PREP-7 the daily reminder email", () => {
     expect(e.subject).toBe("8 days to your AI Engineer interview: 1 to revise, 9 new questions, a short mock interview");
     expect(e.text).toContain("Today: 1 to revise, 9 new questions, a short mock interview.");
     expect(e.text).toContain("2 of 100 questions covered so far.");
-    expect(e.text).toContain("Open my plan: https://xplaind.in/interview/prep");
-    expect(e.text).toContain("Stop these emails: https://xplaind.in/api/prep/remind/unsubscribe?token=t");
-    expect(e.html).toContain('href="https://xplaind.in/interview/prep"');
+    expect(e.text).toContain("Open my plan: https://xplaind.app/interview/prep");
+    expect(e.text).toContain("Stop these emails: https://xplaind.app/api/prep/remind/unsubscribe?token=t");
+    expect(e.html).toContain('href="https://xplaind.app/interview/prep"');
     expect(e.html).not.toMatch(/<img/i); // no tracking pixel
   });
 

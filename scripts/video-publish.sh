@@ -10,7 +10,7 @@ TAG=explainer-videos
 rel=$(gh api "repos/$REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
 if [ -z "$rel" ]; then
   rel=$(gh api -X POST "repos/$REPO/releases" -f tag_name=$TAG -f target_commitish=main -f name="Explainer videos (platform cut)" \
-    -f body="Lesson explainer videos for xplaind.in, platform cut. Download them all into a folder with scripts/sync-videos.sh." --jq .id)
+    -f body="Lesson explainer videos for xplaind.app, platform cut. Download them all into a folder with scripts/sync-videos.sh." --jq .id)
 fi
 upload() { # file, asset name, content type
   local old

@@ -236,7 +236,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
         <div className="focus-hide min-w-0">
           <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons />} />
         </div>
-        <div className="min-w-0 pt-6 lg:pt-10 xl:order-2">
+        <div className="lesson-main min-w-0 pt-6 lg:pt-10 xl:order-2">
           {/* UX-28 (audit row 4): a light lesson header in the reading column, in place of the dark band and the
               particle sculpture: crumbs, the title, one line of facts and how much has been read. */}
           <header className="mb-6">

@@ -26,7 +26,9 @@ Started 14 Dec 2026. Owner: "I want to change the positioning of Xplaind to Inte
 2. With your CA: file a GST Letter of Undertaking (LUT) so export sales are zero-rated, and decide how to handle EU and UK VAT on digital sales to consumers (both apply from the first sale; a merchant of record such as Paddle would handle it for you).
 3. Vercel: set `NEXT_PUBLIC_USD_PRICES=1` for Production and redeploy (it is read at build).
 
-## Batch 2: domain (GL-3), after the owner buys xplaind.app
+## Batch 2: domain (GL-5, was planned as GL-3), after the owner buys xplaind.app
+
+Started 18 Dec: domain bought on Vercel, attached to the project, code moved. Remaining steps for the owner: docs/HANDOVER.md section 12, 0g.
 
 1. Buy xplaind.app (about $15 to $20 a year; .app needs HTTPS, which Vercel provides).
 2. Vercel: add xplaind.app and www.xplaind.app to the project; make xplaind.app the primary domain; set xplaind.in and www.xplaind.in to redirect there with 308.

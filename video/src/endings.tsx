@@ -67,7 +67,7 @@ export function YoutubeEnd({ data, frame }: { data: ExplainerData; frame: number
           })}
         </div>
         <div style={{ marginTop: 60, display: "inline-flex", alignItems: "center", gap: 18, padding: "22px 40px", borderRadius: 999, background: C.teal, color: "#fff", fontFamily: MONO, fontSize: 44, opacity: u, transform: `scale(${0.92 + 0.08 * u})`, transformOrigin: "left center" }}>
-          Start free · xplaind.in
+          Start free · xplaind.app
         </div>
       </div>
     </AbsoluteFill>

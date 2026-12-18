@@ -1,4 +1,4 @@
-// AC-1a: Sign in with Google from Google's own button on xplaind.in. The browser posts the ID
+// AC-1a: Sign in with Google from Google's own button on xplaind.app. The browser posts the ID
 // token Google issued, and the raw nonce it was bound to; Supabase checks both and starts the
 // session, so the visitor never sees the Supabase address. A plain form post, like the others.
 // AC-1b: on phones Google's same-tab mode posts here directly from accounts.google.com, with the
