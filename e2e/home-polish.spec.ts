@@ -115,8 +115,9 @@ test("the hero note is two plain lines on a phone, with 'Find mine' on its own (
 test("the front deck card's picture moves for a few seconds; cards behind it and reduced motion stay still (UX-26)", async ({ page }) => {
   const running = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
   await page.goto("/");
-  await page.getByRole("tablist", { name: "Features" }).getByRole("tab", { name: "Roadmaps" }).click();
-  expect(await running(".deck-card[data-front] .lx-travel")).toBe(1);
+  // AQ-2: the other cards show real screenshots now; the resume card keeps its drawn example and its filling ring.
+  await page.getByRole("tablist", { name: "Features" }).getByRole("tab", { name: "Resume" }).click();
+  expect(await running(".deck-card[data-front] .lx-ring")).toBe(1);
   expect(await running(".deck-card:not([data-front]) .lx-fill, .deck-card:not([data-front]) .lx-ring")).toBe(0);
   // Each loop stops on its own: a finite number of runs, never infinite (WCAG 2.2.2).
   const counts = await page.locator(".deck-card[data-front] [class*='lx-']").evaluateAll((els) => els.map((e) => getComputedStyle(e).animationIterationCount));
