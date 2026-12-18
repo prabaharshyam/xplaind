@@ -75,6 +75,13 @@ test("every stop page fits a 360px phone and passes the accessibility scan", asy
 
 /** Test your understanding, Try it and Key terms respond to clicks on a lesson page. */
 async function exerciseWidgets(page: import("@playwright/test").Page, id: string) {
+  // MF-1: sample lessons fold the extras on phones; open them first.
+  const more = page.getByRole("button", { name: /More for this lesson/ });
+  if (await more.isVisible())
+    await expect(async () => {
+      if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+      await expect(more).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
+    }).toPass();
   const cards = page.locator("#flashcards");
   await cards.getByRole("button", { name: "Reveal the answer" }).click();
   await expect(cards.getByRole("button", { name: "Reveal the answer" }), id).toHaveCount(0);

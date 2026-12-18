@@ -55,7 +55,8 @@ test("phones have no focus switch and keep their menu even with focus mode store
     await page.goto("/stop/rag-app");
     await expect(page.getByRole("button", { name: /^Done/ }).first()).toBeVisible();
     await expect(page.getByRole("switch", { name: "Focus mode" })).toBeHidden();
-    await expect(page.locator(".site-header")).toBeVisible();
+    // Focus mode removes the menu with display: none; on phones it must stay (it may still slide away while reading).
+    await expect(page.locator(".site-header")).not.toHaveCSS("display", "none");
     // The bar fits: previous, Learning, Done, Skip and next.
     expect(await page.locator(".lx-trackbar > div").evaluate((row) => row.scrollWidth <= row.clientWidth), `${width} px`).toBe(true);
   }
