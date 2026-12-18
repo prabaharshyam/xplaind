@@ -523,7 +523,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
               </div>
             ))}
             {d.label && (
-              <div style={{ position: "absolute", left: (pos(b0) + pos(b1)) / 2, top: -26, transform: "translateX(-50%)", fontFamily: MONO, fontSize: 26, color: C.teal, whiteSpace: "nowrap", opacity: Math.min(1, sweep) }}>{d.label}</div>
+              <div style={{ position: "absolute", left: Math.min(Math.max((pos(b0) + pos(b1)) / 2, w * 0.3), w * 0.7), top: -26, transform: "translateX(-50%)", fontFamily: MONO, fontSize: 26, color: C.teal, whiteSpace: "nowrap", opacity: Math.min(1, sweep) }}>{d.label}</div>
             )}
           </div>
         </Placed>
