@@ -6,7 +6,7 @@ Written 15 Dec 2026, at the owner's request ("plan the Proof Sprint build"). Why
 
 1. **Join** a sprint that starts on a fixed Monday (first one: Monday 4 January 2027).
 2. **Pick one project** from their field: three suggestions per /switch field, taken from the 26 project guides.
-3. **Learn only what it needs**: the project's own lesson list (each guide already lists its lessons), not 231 lessons.
+3. **Learn only what it needs**: the project's own lesson list (each guide already lists its lessons), not 238 lessons.
 4. **Check in weekly**: one line, "What did you ship this week?", on the sprint page. A Monday email reminds them.
 5. **Ship**: a demo or repo link, a short write-up (the problem and how they built it), and 2 or 3 measured numbers (for example "accuracy on 20 test cases: 85%" or "cost per run: $0.004").
 6. **Defend it**: an AI mock interview in which Zarina asks about their own project.
