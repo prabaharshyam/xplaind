@@ -35,6 +35,14 @@ const DRIFT: Record<ZarinaState, string> = {
   speaking: "motion-safe:animate-[xp-aurora_5s_linear_infinite]",
 };
 
+// The light's edges flow like liquid; quicker and wider while she speaks.
+const LIQUID: Record<ZarinaState, string> = {
+  idle: "motion-safe:animate-[xp-liquid_9s_ease-in-out_infinite]",
+  listening: "motion-safe:animate-[xp-liquid_7s_ease-in-out_infinite]",
+  thinking: "motion-safe:animate-[xp-liquid_5s_ease-in-out_infinite]",
+  speaking: "motion-safe:animate-[xp-liquid_2.4s_ease-in-out_infinite]",
+};
+
 export function ZarinaOrb({
   size = "md",
   state = "idle",
@@ -60,7 +68,7 @@ export function ZarinaOrb({
     >
       {big && (
         <>
-          <span className="pointer-events-none absolute -inset-[45%] rounded-full bg-brand-500/30 blur-[48px] motion-safe:animate-[xp-orb-breathe_6s_ease-in-out_infinite]" />
+          <span className={`pointer-events-none absolute -inset-[45%] rounded-full bg-brand-500/30 blur-[48px] ${state === "speaking" ? "motion-safe:animate-[xp-talk-glow_1.7s_ease-in-out_infinite]" : "motion-safe:animate-[xp-orb-breathe_6s_ease-in-out_infinite]"}`} />
           <span className="pointer-events-none absolute inset-[5%] translate-x-[30%] translate-y-[25%] rounded-full bg-brass-300/15 blur-[40px]" />
         </>
       )}
@@ -89,10 +97,14 @@ export function ZarinaOrb({
       >
         {/* The light inside: teal low on the left, brass on the right, a pale glow at the bottom. It turns slowly. */}
         <span className={`absolute inset-0 ${DRIFT[state]}`}>
-          <span className={`absolute top-[48%] left-[-12%] h-[48%] w-[104%] -rotate-[18deg] rounded-[50%] bg-brand-300/85 ${soft.light}`} />
-          <span className={`absolute top-[12%] left-[58%] h-[64%] w-[44%] rounded-[50%] bg-brass-300/55 ${soft.light}`} />
+          <span className={`absolute top-[48%] left-[-12%] h-[48%] w-[104%] -rotate-[18deg] rounded-[50%] bg-brand-300/85 ${LIQUID[state]} ${soft.light}`} />
+          <span className={`absolute top-[12%] left-[58%] h-[64%] w-[44%] rounded-[50%] bg-brass-300/55 ${LIQUID[state]} motion-safe:[animation-delay:-1.3s] ${soft.light}`} />
           <span className={`absolute top-[86%] left-[6%] h-[38%] w-[88%] rounded-[50%] bg-brand-200/45 ${soft.light}`} />
         </span>
+        {/* While she speaks, a lit core swells and settles in an uneven, voice-like rhythm. */}
+        {state === "speaking" && (
+          <span className={`absolute top-[30%] left-[24%] hidden h-[46%] w-[52%] rounded-[50%] bg-brand-100 opacity-0 mix-blend-screen motion-safe:block motion-safe:animate-[xp-talk_1.7s_ease-in-out_infinite] ${soft.light}`} />
+        )}
         {/* The window reflection stays put while the light moves. */}
         <span className={`absolute top-[16%] left-[12%] h-[15%] w-[36%] -rotate-[32deg] rounded-[50%] bg-white/40 ${soft.spec}`} />
       </span>
