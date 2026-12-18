@@ -113,7 +113,7 @@ export default function Home() {
   // AQ-2 (owner, 2026-12-18): real screenshots of the product in place of the drawn mock-ups (public/product/,
   // `npm run shots`). The resume card keeps its drawn, labelled example until a real resume shot exists.
   // Phones show the phone shots, the top of each in view; wide screens get the story panel's own screens below.
-  const phoneShot = (children: ReactNode) => <div className="flex max-h-[22rem] justify-center gap-3 overflow-hidden rounded-b-3xl">{children}</div>;
+  const phoneShot = (children: ReactNode) => <div className="flex max-h-[18rem] justify-center gap-3 overflow-hidden rounded-b-3xl">{children}</div>;
   const features: DeckCard[] = [
     {
       id: "roadmaps",
