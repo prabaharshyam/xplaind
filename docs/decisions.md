@@ -995,6 +995,10 @@ Owner: "Start Phase 2 with translations in the same batch". Because lesson quali
 
 The owner saw the pilot and said "Same way", so the other six lessons were written exactly like the pilot, one at a time: sources read, every number run, English first, then Hindi and Tamil, then Hinglish and Tanglish from those, each lesson committed on its own. The five interview lessons are built from the repo's own fact-checked interview answers for each role, not from outside claims about how companies hire, so they stay accurate without new research. A second host (otexts.com) was approved for the forecasting book. No independent fact-check or checker agents were used, because the owner chose the pilot's way and the project rule is to spawn agents only when asked; the docs say so, and the lessons carry "Pending owner review" until the owner has read them. Interview-question design-recommendation-system now points at the new recommender lesson.
 
+## 2026-12-18: The 152-lesson translation re-sync goes to the owner
+
+Owner: "I'll do the 152 translation sync from the Claude Duet." Claude wrote the handover instead of running it: the cause (GL-1, GL-2 on 14 Dec), the commands, the order, the gates and the gotchas found while translating the seven new lessons, in HANDOVER section 12 and docs/plans/translation-sync.md. The OWASP interview question was fixed first (CQ-7).
+
 ## 2026-12-18: Home headline breaks after "career" (HD-2)
 
 Owner: "career" dropping to the second line read wrong. The phrase "Move into an AI career" sits in one whitespace-nowrap span, so the browser breaks before "from any job." instead. It is 300 px wide at the phone size (32.8 px type), inside the 328 px line at 360 px, so it does not overflow; no font size changed. A local production build ran out of memory in the cloud container, so the wrap was checked by applying the same span to the live page in Playwright at six widths.

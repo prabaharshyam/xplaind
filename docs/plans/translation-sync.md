@@ -153,3 +153,20 @@ After all four languages, the owner checks a sample on the preview and decides a
 > Do not change English lessons, check questions or anything outside content/translations/ and the docs named above. Stop and ask me only if a translation would change what the English means and you cannot tell which meaning is right.
 
 To resume after a break in a new session, paste the same prompt; the status command tells the new session where to start.
+
+## Re-sync after GL-1 (18 Dec 2026)
+
+A second round is needed. The 14 Dec commit GL-1, GL-2 (#240) rewrote the English of **152 lessons** (dollar figures, examples, numbers) and left their translations as they were, so `npm run translations:status` lists 608 stale rows (152 lessons in each of four languages). Nothing is missing: all 238 lessons have four translation files, and the 7 lessons added on 18 Dec are current. The owner runs this re-sync from another Claude session (Claude Duet).
+
+Use the same order and gates as above: Hindi, Tamil, then Hinglish from the committed Hindi and Tanglish from the committed Tamil; batches of about 8; `translations:status -- --check`, `content:validate` and the MDX compile test per batch; `npm run check` before each commit; one PR per language. For every stale lesson the `base` column gives the commit to diff against: `git diff <base> HEAD -- <english file>` shows what the English changed. If the diff changes most of the body, translate the whole lesson again from the current English.
+
+Rules learned in the CQ-6 batch that the earlier briefs do not state:
+- A translation file has no `code_task` key (the schema rejects it).
+- `outcome` is at most 300 characters, `answer` at most 200, `explain_in_interview.follow_up_answer` at most 60 words, in every language.
+- A YAML plain string containing a colon and a space breaks the file; quote it or reword.
+- Copy code blocks from the English with a script; never retype them.
+- ```compare tables are translated. `--check` reports "code block N differs" for them, as it does for all existing translations; judge by the Python blocks and numbers.
+- Keep flow node text, stage names and arrows as in the English; only titles and takeaways are translated.
+- Set `translated_on` to the Asia/Kolkata date.
+
+Style references written in this round: ai-governance-interviews, time-series-forecasting and ranking-recommendation-systems, in all four languages.
