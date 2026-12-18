@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const wcag = (page: import("@playwright/test").Page) =>
   new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -12,6 +13,7 @@ test("a lesson shows its video lessons near the top and plays YouTube on the pag
   const youtube: string[] = [];
   page.on("request", (r) => /youtube/.test(r.url()) && youtube.push(r.url()));
   await page.goto("/stop/neural-networks");
+  await unfold(page.locator("#learn-top")); // MF-1: the videos fold into one row on phones
   const panel = page.getByRole("region", { name: "Watch & learn" }).first();
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Video lesson", { exact: true }).first()).toBeVisible();
@@ -35,6 +37,7 @@ test("a lesson shows its video lessons near the top and plays YouTube on the pag
 
 test("a course whose site is for adults shows a clear notice right under its link", async ({ page }) => {
   await page.goto("/stop/deepfakes-misinformation");
+  await unfold(page.locator("#courses")); // MF-1
   await expect(page.getByRole("note").filter({ hasText: "18 or older" }).first()).toBeVisible();
 });
 

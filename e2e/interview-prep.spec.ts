@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const wcag = (page: import("@playwright/test").Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
 const overflow = (page: import("@playwright/test").Page) =>
@@ -49,7 +50,9 @@ test("the three book-informed lessons render with their sections, a diagram and 
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Common mistakes" })).toBeVisible();
+    await unfold(page.locator("figure:has(svg)").first()); // MF-1: one part open at a time on phones
     await expect(page.locator("figure:has(svg)").first()).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -67,7 +70,9 @@ test("the second batch of book-informed lessons render with their sections, a di
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Common mistakes" })).toBeVisible();
+    await unfold(page.locator("figure:has(svg)").first()); // MF-1: one part open at a time on phones
     await expect(page.locator("figure:has(svg)").first()).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -85,7 +90,9 @@ test("the third batch of book-informed lessons render with their sections, a dia
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Common mistakes" })).toBeVisible();
+    await unfold(page.locator("figure:has(svg)").first()); // MF-1: one part open at a time on phones
     await expect(page.locator("figure:has(svg)").first()).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -103,7 +110,9 @@ test("the fourth batch of book-informed lessons render with their sections, a di
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Common mistakes" })).toBeVisible();
+    await unfold(page.locator("figure:has(svg)").first()); // MF-1: one part open at a time on phones
     await expect(page.locator("figure:has(svg)").first()).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -121,7 +130,9 @@ test("the fifth batch of book-informed lessons render with their sections, a dia
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Common mistakes" })).toBeVisible();
+    await unfold(page.locator("figure:has(svg)").first()); // MF-1: one part open at a time on phones
     await expect(page.locator("figure:has(svg)").first()).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -139,7 +150,9 @@ test("the sixth batch of book-informed lessons render with their sections, a dia
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Common mistakes" })).toBeVisible();
+    await unfold(page.locator("figure:has(svg)").first()); // MF-1: one part open at a time on phones
     await expect(page.locator("figure:has(svg)").first()).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -156,6 +169,7 @@ test("deepened lessons have code and the new sections (LQ-7)", async ({ page }) 
     await page.goto(`/stop/${id}`);
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "From demo to production" })).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -172,6 +186,7 @@ test("the second batch of deepened lessons have code and the new sections (LQ-7)
     await page.goto(`/stop/${id}`);
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "From demo to production" })).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -188,6 +203,7 @@ test("the third batch of deepened lessons have code and the new sections (LQ-7)"
     await page.goto(`/stop/${id}`);
     await expect(page.getByRole("heading", { level: 2, name: extra })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "From demo to production" })).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first()).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);
@@ -275,6 +291,7 @@ test("every lesson from the full deepening pass has code and a production sectio
   for (const id of lessons) {
     await page.goto(`/stop/${id}`);
     await expect(page.getByRole("heading", { level: 2, name: "From demo to production" }), id).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first(), id).toBeVisible();
     expect(await overflow(page), id).toBe(false);
   }
@@ -285,6 +302,7 @@ test("the classic ML lessons have code and a production section (LQ-7)", async (
   for (const id of ["choosing-a-metric", "classification-models", "cross-validation-leakage", "ml-feature-engineering", "regression-models", "trees-boosting", "unsupervised-learning", "cnns-images", "neural-networks", "pytorch-basics", "transformers-explained"]) {
     await page.goto(`/stop/${id}`);
     await expect(page.getByRole("heading", { level: 2, name: "From demo to production" }), id).toBeVisible();
+    await unfold(page.locator("pre").first());
     await expect(page.locator("pre").first(), id).toBeVisible();
     expect(await overflow(page), id).toBe(false);
   }

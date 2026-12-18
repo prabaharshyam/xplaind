@@ -2,6 +2,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { loadContent } from "../src/lib/content/load";
+import { unfold } from "./lesson-fold";
 
 const wcag = (page: import("@playwright/test").Page) =>
   new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -57,8 +58,9 @@ test("topic pages list lessons as cards", async ({ page }) => {
 
 test("a lesson shows its parts and a reading guide, and no XP", async ({ page }) => {
   await page.goto("/stop/what-is-ai");
-  await expect(page.getByText("Part 1 of 5")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Part 1 of 5/ })).toBeVisible();
   // LS-4: every lesson ends with how to explain it in an interview, and the follow-up to expect.
+  await unfold(page.locator("#explain")); // MF-1: the extras fold on phones
   const explain = page.getByRole("region", { name: "How to explain this in an interview" });
   await expect(explain).toBeVisible();
   await expect(explain.getByText(/^Likely follow-up:/)).toBeVisible();
@@ -136,6 +138,7 @@ test("on every roadmap, a lesson opened from the map responds to clicks and foll
     await expect(page, p.id).toHaveURL(/\/stop\//);
     await expect(page.getByRole("navigation", { name: `Lessons on the ${p.name} roadmap` }), p.id).toBeVisible();
     // a plain HTML control and a React button on the lesson both respond
+    await unfold(page.locator("#more-body")); // MF-1: key terms and flashcards fold on phones
     const terms = page.locator('section[aria-labelledby="terms-heading"] details').first();
     if (await terms.count()) {
       await terms.locator("summary").click();

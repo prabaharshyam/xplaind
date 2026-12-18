@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -79,6 +80,7 @@ test.describe("roadmap (RM-1)", () => {
 test.describe("stop page (RM-2, RM-4, RM-7)", () => {
   test("shows full resource cards and passes the accessibility scan", async ({ page }) => {
     await page.goto("/stop/what-is-ai");
+    await unfold(page.locator("#courses")); // MF-1: the course cards sit in the extras, folded on phones
     const card = page.getByRole("article").first();
     await expect(card.getByText("Start here")).toBeVisible();
     for (const label of ["Cost", "Time", "Language", "Certificate", "Level", "Last verified", "Link checked"]) {

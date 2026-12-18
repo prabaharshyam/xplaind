@@ -2,6 +2,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { loadContent } from "../src/lib/content/load";
+import { unfold } from "./lesson-fold";
 
 const noHorizontalScroll = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -11,13 +12,18 @@ test("a stop page renders its lesson from MDX at 360px", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/stop/what-is-ai");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("What AI, machine learning");
+  await unfold(page.locator("#courses")); // MF-1: the extras fold on phones
   await expect(page.getByRole("heading", { name: "Go deeper: the best course" })).toBeVisible();
   await expect(page.locator("#courses").getByText("Start here")).toBeVisible();
   // from the MDX body: section headings, sub-headings, a list, a table and a diagram (RM-14)
   await expect(page.getByRole("heading", { level: 2, name: "How it works" })).toBeVisible();
+  await unfold(page.locator("#how-it-works-body")); // MF-1: one part open at a time on phones
   await expect(page.getByRole("heading", { level: 3, name: "Rules versus learning" })).toBeVisible();
+  await unfold(page.locator("li", { hasText: "is the broad goal" }));
   await expect(page.getByRole("listitem").filter({ hasText: "is the broad goal" })).toBeVisible();
+  await unfold(page.locator("th", { hasText: "Rule-based software" }));
   await expect(page.getByRole("columnheader", { name: "Rule-based software" })).toBeVisible();
+  await unfold(page.locator("figure:has(svg)").first());
   await expect(page.locator("figure:has(svg)").first()).toContainText("Machine learning (ML)");
   expect(await noHorizontalScroll(page)).toBe(false);
   expect(errors).toEqual([]);
@@ -30,6 +36,7 @@ test("a deep lesson has an exercise with answers, flashcards that remember, and 
   await tryIt.getByRole("button", { name: "Check your answers" }).click();
   await expect(tryIt.getByRole("region", { name: "Answers" })).toContainText("spreadsheet formula");
 
+  await unfold(page.locator("#flashcards")); // MF-1: the extras fold on phones
   const cards = page.getByRole("region", { name: /Test your understanding/ });
   await expect(cards.getByText("0 of 8")).toBeVisible();
   await cards.getByRole("button", { name: "Reveal the answer" }).click();
@@ -38,6 +45,7 @@ test("a deep lesson has an exercise with answers, flashcards that remember, and 
   await cards.getByRole("button", { name: "Didn't know that" }).click();
   await expect(cards.getByText("2 of 8")).toBeVisible();
   await page.reload();
+  await unfold(page.locator("#flashcards"));
   await expect(page.getByRole("region", { name: /Test your understanding/ }).getByText("2 of 8")).toBeVisible();
   await page.getByRole("region", { name: /Test your understanding/ }).getByRole("button", { name: "Reset" }).click();
   await expect(page.getByRole("region", { name: /Test your understanding/ }).getByText("0 of 8")).toBeVisible();
@@ -75,6 +83,13 @@ test("every stop page fits a 360px phone and passes the accessibility scan", asy
 
 /** Test your understanding, Try it and Key terms respond to clicks on a lesson page. */
 async function exerciseWidgets(page: import("@playwright/test").Page, id: string) {
+  // MF-1: sample lessons fold the extras on phones; open them first.
+  const more = page.getByRole("button", { name: /More for this lesson/ });
+  if (await more.isVisible())
+    await expect(async () => {
+      if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+      await expect(more).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
+    }).toPass();
   const cards = page.locator("#flashcards");
   await cards.getByRole("button", { name: "Reveal the answer" }).click();
   await expect(cards.getByRole("button", { name: "Reveal the answer" }), id).toHaveCount(0);
