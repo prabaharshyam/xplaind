@@ -10,24 +10,26 @@ import type { DeckCard } from "./feature-deck";
  * reading, and a line on the left fills as you go. Phones keep the swipeable deck (FeatureDeck), which is shorter.
  */
 export function StoryScroll({ cards, screens = {} }: { cards: DeckCard[]; screens?: Record<string, ReactNode> }) {
-  const [active, setActive] = useState(0);
-  // AQ-2: the screen that is leaving lifts away; every other screen waits just below its place.
-  const [leaving, setLeaving] = useState<number | null>(null);
-  const shown = useRef(0);
+  // AQ-2: the screen in front and the one leaving change in the same update, so their fades start on the same frame
+  // and the new screen only appears once the old one has gone.
+  const [view, setView] = useState<{ active: number; leaving: number | null }>({ active: 0, leaving: null });
+  const { active, leaving } = view;
   const steps = useRef<(HTMLLIElement | null)[]>([]);
   useEffect(() => {
-    if (shown.current === active) return;
-    setLeaving(shown.current);
-    shown.current = active;
-    const t = window.setTimeout(() => setLeaving(null), 400);
+    if (leaving === null) return;
+    const t = window.setTimeout(() => setView((v) => ({ ...v, leaving: null })), 400);
     return () => window.clearTimeout(t);
-  }, [active]);
+  }, [active, leaving]);
 
   useEffect(() => {
     // The step crossing the middle of the screen is the one being read.
     const io = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.step));
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const i = Number((e.target as HTMLElement).dataset.step);
+          setView((v) => (v.active === i ? v : { active: i, leaving: v.active }));
+        }
       },
       { rootMargin: "-45% 0px -45% 0px" },
     );
