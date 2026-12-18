@@ -626,7 +626,7 @@ test("a pasted job description plans the interview: bank questions plus one writ
 test("with the free AI interview used, the AI interviewer offers Pro and the free warm-up stays one tap away (VI-11, VI-12, VI-13)", async ({ page }) => {
   await usage(page, "free");
   await page.goto("/interview/simulator");
-  await expect(page.getByRole("link", { name: "Get Pro to start" })).toHaveAttribute("href", "/pricing");
+  await expect(setup(page).getByRole("link", { name: "Get Pro to start" })).toHaveAttribute("href", "/pricing");
   await expect(page.getByText("You have had your free AI interview.", { exact: false })).toBeVisible();
   await expect(startButton(page)).toHaveCount(0);
   await page.getByRole("link", { name: "Or warm up free" }).click();
