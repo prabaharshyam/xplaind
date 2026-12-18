@@ -23,8 +23,8 @@ flashcards:
   - q: "Full training में weights के अलावा कितनी memory चाहिए?"
     a: "Mixed precision और Adam optimiser के साथ, weights, gradients और optimiser states के लिए हर parameter पर लगभग 16 bytes, activations से पहले ही। ZeRO या FSDP इन्हें GPUs में shard करते हैं।"
 exercise:
-  title: "Hyderabad की एक insurer के लिए 70B model serve करना"
-  setup: "Hyderabad की एक insurer 70-billion-parameter वाला एक open model (80 layers, 64 attention heads, size 128 के 8 key-value heads) 2,000 staff के लिए self-host करना चाहती है, और p95 first-token time 2 seconds से कम चाहिए। उनका अनुमान है कि busy hour में 60 requests in flight होंगी, हर एक में लगभग 4,000 tokens। हर server में 80 GB के 8 GPUs हैं, जो NVLink से जुड़े हैं।"
+  title: "एक insurer के लिए 70B model serve करना"
+  setup: "एक insurer 70-billion-parameter वाला एक open model (80 layers, 64 attention heads, size 128 के 8 key-value heads) 2,000 staff के लिए self-host करना चाहती है, और p95 first-token time 2 seconds से कम चाहिए। उनका अनुमान है कि busy hour में 60 requests in flight होंगी, हर एक में लगभग 4,000 tokens। हर server में 80 GB के 8 GPUs हैं, जो NVLink से जुड़े हैं।"
   questions:
     - q: "क्या 16-bit precision पर एक copy एक GPU में आ जाती है?"
       a: "नहीं। सिर्फ़ weights ही 70 billion × 2 bytes, यानी लगभग 140 GB हैं। एक 80 GB GPU में, KV cache से पहले ही, लगभग 72 GB ही usable है।"
@@ -43,7 +43,7 @@ explain_in_interview:
   answer: "जब एक GPU काफ़ी नहीं होता, तो या तो model को copy करते हो या बाँटते हो। अगर KV cache के साथ एक copy आ जाती है, तो मैं load balancer के पीछे replicas चलाऊँगा। अगर नहीं आती, तो बाँटूँगा। Tensor parallelism हर layer की matrices को GPUs में बाँटता है; GPUs हर layer में दो बार results जोड़ते हैं, इसलिए इसे एक server के अंदर NVLink चाहिए, पर ये हर token का समय कम कर सकता है। Pipeline parallelism layers के groups को अलग servers पर रखता है; इसे कम bandwidth चाहिए, पर ये request को तेज़ नहीं करता। जैसे, 16-bit पर एक 70B model को सिर्फ़ weights के लिए लगभग 140 GB चाहिए, तो मैं 80 GB के 4 GPUs में tensor parallelism चलाऊँगा, जिससे KV cache के लिए लगभग 148 GB बचता है, और एक 8-GPU server पर ऐसी दो copies।"
   follow_up: "Serving के लिए pipeline parallelism कब use करोगे?"
   follow_up_answer: "जब model एक server में नहीं आता, तब मैं हर server के अंदर tensor parallelism और servers के बीच pipeline use करता हूँ, क्योंकि धीमे network पर सिर्फ़ stage outputs जाते हैं। NVLink के बिना वाले GPUs पर भी मैं इस पर विचार करता हूँ। बाकी हालात में replicas या अकेला tensor parallelism users को ज़्यादा तेज़ी से serve करते हैं।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -180,14 +180,14 @@ for bpp, label in [(2, "16-bit"), (1, "8-bit")]:
 
 ## एक worked example
 
-Hyderabad की एक insurer 2,000 staff के लिए एक 70B open model (80 layers, 64 attention heads, size 128 के 8 key-value heads) self-host करना चाहती है, और p95 first-token time 2 seconds से कम चाहिए। हर server में 80 GB के 8 GPUs हैं, जो NVLink से जुड़े हैं। नीचे के traffic figures उनके planning के अनुमान हैं, measurements नहीं।
+एक insurer 2,000 staff के लिए एक 70B open model (80 layers, 64 attention heads, size 128 के 8 key-value heads) self-host करना चाहती है, और p95 first-token time 2 seconds से कम चाहिए। हर server में 80 GB के 8 GPUs हैं, जो NVLink से जुड़े हैं। नीचे के traffic figures उनके planning के अनुमान हैं, measurements नहीं।
 
 1. **Busy hour load.** मान लो busy hour में 600 staff active हैं, और हर एक 2 minutes में एक request भेजता है: यानी हर second 5 requests। हर request को streaming पूरी करने में लगभग 12 seconds लगते हैं। Requests in flight = arrivals × हर एक का समय = 5 × 12 = **60**। हर एक में लगभग 4,000 tokens होते हैं (instructions, policy text, chat history और reply)।
 2. **KV cache.** 2 × 80 layers × 8 heads × 128 × 2 bytes = 327,680 bytes, यानी हर token पर लगभग 0.33 MB। 60 × 4,000 tokens × 0.33 MB ≈ **79 GB**।
 3. **क्या ये एक GPU में आता है?** 16-bit पर सिर्फ़ weights ही लगभग 140 GB हैं; एक GPU में 72 GB usable है। नहीं।
 4. **सबसे छोटा valid split.** दो GPUs में 144 GB usable है: मुश्किल से weights, cache के लिए कुछ नहीं। तीन में 216 GB है, जो ज़रूरी 219 GB से थोड़ा कम है, और वैसे भी 64 heads को नहीं बाँटता। चार में 288 GB है: 140 GB weights के बाद लगभग **148 GB** cache बचता है, जो 4,000 tokens की लगभग 112 requests के लिए काफ़ी है। Tensor-parallel size 4।
 5. **Capacity और failover.** एक copy busy hour संभाल लेती है, पर एक ही fault पूरी service रोक देगा। 4 GPUs की दो copies एक server भर देती हैं; दूसरा server पूरे server के fail होने से बचाता है।
-6. **Cost.** ₹362 per GPU-hour के एक example rate पर (E2E Networks के H100 page पर on-demand price, 28 November 2026 को check किया, 18% GST से पहले), 730 घंटे के महीने के लिए एक 8-GPU server की cost 8 × 362 × 730 ≈ **₹21.1 lakh** है, GST के साथ लगभग ₹24.9 lakh। Prices provider और plan के हिसाब से बदलते हैं, इसलिए quotes लो। हर व्यक्ति के 40 requests per working day, 22 दिनों तक, यानी महीने में लगभग 7 billion tokens, या लगभग ₹300 per million tokens। इससे सस्ता hosted API ज़्यादा सस्ता पड़ेगा, जब तक data को उनके अपने servers पर ही न रहना हो। रात में एक ही copy चलाने से भी पैसे बचते हैं।
+6. **Cost.** $4.11 (₹362) per GPU-hour के एक example rate पर (भारतीय GPU cloud E2E Networks के H100 page पर on-demand price, 28 November 2026 को check किया, tax से पहले), 730 घंटे के महीने के लिए एक 8-GPU server की cost 8 × $4.11 × 730 ≈ **$24,000** है। Prices provider और plan के हिसाब से बदलते हैं, इसलिए quotes लो। हर व्यक्ति के 40 requests per working day, 22 दिनों तक, यानी महीने में लगभग 7 billion tokens, या लगभग $3.40 per million tokens। इससे सस्ता hosted API ज़्यादा सस्ता पड़ेगा, जब तक data को उनके अपने servers पर ही न रहना हो। रात में एक ही copy चलाने से भी पैसे बचते हैं।
 
 | Layout | GPUs | हर copy में cache की जगह | 4,000 tokens पर हर copy की requests | p95 first token (उदाहरण के लिए) |
 | --- | --- | --- | --- | --- |
@@ -199,7 +199,7 @@ Hyderabad की एक insurer 2,000 staff के लिए एक 70B open mod
 Memory वाले columns हिसाब से निकाले गए हैं; latency वाला column बस ये दिखाता है कि एक load test क्या दिखा सकता है। 8-bit option को पहले असली claim notes पर quality tests पास करने होंगे।
 
 ```figure
-title: Sizing the Hyderabad insurer's 70B model
+title: Sizing the insurer's 70B model
 takeaway: Size for weights plus the busy hour's KV cache, pick the smallest valid tensor split, then add a copy for failover.
 numbers: illustrative
 panels:
@@ -211,8 +211,8 @@ panels:
       - "KV: 2 × 80 × 8 × 128 × 2 bytes ≈ 0.33 MB a token"
       - "60 × 4,000 × 0.33 MB ≈ 79 GB + 140 GB weights = 219 GB"
       - "4 GPUs: 288 GB usable − 140 GB = 148 GB of cache"
-      - "8 GPUs × ₹362 × 730 h ≈ ₹21.1 lakh a month, before GST"
-      - "≈ 7 billion tokens a month → about ₹300 per million"
+      - "8 GPUs × $4.11 × 730 h ≈ $24,000 a month, before tax"
+      - "≈ 7 billion tokens a month → about $3.40 per million"
   - id: mem
     kind: bars
     label: Usable memory against what is needed, GB
@@ -242,7 +242,7 @@ steps:
     do: { work: { reveal: 4 }, mem: { reveal: all, highlight: 4 GPUs } }
   - caption: "One 4-GPU copy holds about 112 requests, enough for the busy hour. An 8-bit copy on 2 GPUs holds about 56."
     do: { reqs: { reveal: all, highlight: "Tensor 4, 16-bit" } }
-  - caption: "Two copies fill one 8-GPU server and survive a GPU fault. A month costs about ₹21.1 lakh before GST."
+  - caption: "Two copies fill one 8-GPU server and survive a GPU fault. A month costs about $24,000 before tax."
     do: { work: { reveal: all } }
 ```
 

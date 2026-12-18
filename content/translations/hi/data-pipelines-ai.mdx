@@ -43,10 +43,10 @@ ask:
   - "RAG index को source systems के साथ sync में कैसे रखूँ?"
   - "बिना downtime के embedding models कैसे बदलूँ?"
 explain_in_interview:
-  answer: "AI के लिए data pipeline data को वहाँ से जहाँ वो बनता है वहाँ तक ले जाता है जहाँ model उसे use करता है: sources से extract, parse, clean, chunk, embed, index में write और log करना। आप एक raw copy रखते हो ताकि दोबारा process कर सको, हर document को stable ID देते हो, और incrementally index करते हो, सिर्फ़ बदले हुए documents replace करते हुए। Freshness हर source के लिए अलग चुनी जाती है, लगातार बदलने वाले records के लिए change data capture से लेकर archives के लिए रात के runs तक। जैसे, Chennai के एक port operator का assistant berth schedules तुरंत update करता है पर notices हर 15 मिनट में। Embedding model upgrade करने का मतलब है हर vector दोबारा बनाना, इसलिए नया index पुराने के साथ-साथ बनाओ।"
+  answer: "AI के लिए data pipeline data को वहाँ से जहाँ वो बनता है वहाँ तक ले जाता है जहाँ model उसे use करता है: sources से extract, parse, clean, chunk, embed, index में write और log करना। आप एक raw copy रखते हो ताकि दोबारा process कर सको, हर document को stable ID देते हो, और incrementally index करते हो, सिर्फ़ बदले हुए documents replace करते हुए। Freshness हर source के लिए अलग चुनी जाती है, लगातार बदलने वाले records के लिए change data capture से लेकर archives के लिए रात के runs तक। जैसे, एक port operator का assistant berth schedules तुरंत update करता है पर notices हर 15 मिनट में। Embedding model upgrade करने का मतलब है हर vector दोबारा बनाना, इसलिए नया index पुराने के साथ-साथ बनाओ।"
   follow_up: "हर chunk के साथ parser, chunking और embedding versions क्यों record करें?"
   follow_up_answer: "ताकि आपको ठीक-ठीक पता हो कि हर chunk कैसे बना। जब आप कोई setting बदलो या embedding model upgrade करो, तो जो affected है उसे ढूँढकर दोबारा बना सकते हो, और पुराने और नए vectors कभी एक index में mix नहीं होते।"
-translated_on: 2026-12-04
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -62,10 +62,10 @@ RAG pipelines दोनों को मिलाती हैं: पहले 
 
 **Change data capture (CDC)** database के change log को पढ़ता है और हर insert, update और delete को एक event बना देता है। फिर आगे के systems, जैसे search index, रात के batch का इंतज़ार किए बिना सेकंडों में sync रहते हैं।
 
-इस lesson में हम Chennai के एक port operator के assistant के साथ चलेंगे। वो shipping agents के tariffs, notices और berth schedules के सवालों के जवाब देता है।
+इस lesson में हम एक port operator के assistant के साथ चलेंगे। वो shipping agents के tariffs, notices और berth schedules के सवालों के जवाब देता है।
 
 ```flow
-title: Chennai port assistant की pipeline
+title: Port assistant की pipeline
 dir: LR
 Notices portal -[हर 15 मिनट]-> Raw store | files, ids, versions
 Raw store -> Parse and check
@@ -118,7 +118,7 @@ Enterprise sources में किसे file खोलने की इजा�
 
 ### Personal data और erasure
 
-जो personal data आपको नहीं चाहिए, जैसे phone या Aadhaar numbers, उसे parse step पर ही mask करो, इससे पहले कि वो chunks, vectors, logs और caches में फैले। जब किसी को अपना data erase करवाने का अधिकार हो (भारत में Digital Personal Data Protection Act, 2023 ऐसा अधिकार देता है, कुछ अपवादों के साथ, जैसे जहाँ कानून retention माँगता हो, और DPDP Rules के ज़्यादातर कर्तव्य मई 2027 से लागू होते हैं), तो deletion हर copy तक पहुँचना चाहिए: raw store, chunks, कोई भी cache, और backups जैसे-जैसे वो expire हों। Erase किए गए ids की एक list रखो, ताकि पुरानी raw copy से backfill उन्हें वापस न ले आए। सटीक ज़िम्मेदारियाँ client की legal team से जाँच लो।
+जो personal data आपको नहीं चाहिए, जैसे phone या national ID numbers, उसे parse step पर ही mask करो, इससे पहले कि वो chunks, vectors, logs और caches में फैले। जब किसी को अपना data erase करवाने का अधिकार हो (कई data protection कानून, जैसे EU का GDPR, ऐसा अधिकार देते हैं, कुछ अपवादों के साथ, जैसे जहाँ कानून retention माँगता हो), तो deletion हर copy तक पहुँचना चाहिए: raw store, chunks, कोई भी cache, और backups जैसे-जैसे वो expire हों। Erase किए गए ids की एक list रखो, ताकि पुरानी raw copy से backfill उन्हें वापस न ले आए। सटीक ज़िम्मेदारियाँ client की legal team से जाँच लो।
 
 ### हर source के लिए freshness
 
@@ -227,7 +227,7 @@ HAVING now() - r.last_success_at > r.freshness_target
 
 ## एक example से समझो
 
-Chennai port assistant के तीन मुख्य sources हैं। नीचे के numbers उदाहरण के लिए हैं।
+Port assistant के तीन मुख्य sources हैं। नीचे के numbers उदाहरण के लिए हैं।
 
 **Notices** (portal पर PDF circulars) की listing हर 15 मिनट पर ली जाती है। नई या बदली हुई files raw store में उतरती हैं, parse gates पार करती हैं, और एक ही transaction में अपने पुराने chunks को replace करती हैं। रात का sweep उन notices को हटा देता है जो portal से वापस ले लिए गए।
 

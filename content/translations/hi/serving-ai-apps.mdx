@@ -28,7 +28,7 @@ flashcards:
     a: "Backoff और jitter के साथ कुछ बार retry करो, retry-after को मानो, और request deadline के अंदर रहो। फिर साफ़ तरीके से fail करो या fallback करो। हर user को भी limit करो, ताकि एक इंसान पूरा shared quota खत्म न कर सके।"
 exercise:
   title: "शाम की slowdown ठीक करो"
-  setup: "पटना के एक exam-prep app की AI answer service एक ही Uvicorn process पर चलती है। रात 9 बजे students को कोई भी text दिखने से पहले 15 seconds इंतज़ार करना पड़ता है, कुछ requests मिनटों तक लटकी रहती हैं, summarise करने के लिए PDF uploads सबको freeze कर देते हैं, और platform का health check model को call करता है, इसलिए जब भी provider धीमा होता है instances restart हो जाते हैं।"
+  setup: "एक exam-prep app की AI answer service एक ही Uvicorn process पर चलती है। रात 9 बजे students को कोई भी text दिखने से पहले 15 seconds इंतज़ार करना पड़ता है, कुछ requests मिनटों तक लटकी रहती हैं, summarise करने के लिए PDF uploads सबको freeze कर देते हैं, और platform का health check model को call करता है, इसलिए जब भी provider धीमा होता है instances restart हो जाते हैं।"
   questions:
     - q: "पहले text के लिए 15-second wait को क्या ठीक करेगा?"
       a: "Answer को server-sent events के रूप में stream करो, ताकि पहले शब्द एक-दो second में दिखें, और check करो कि रास्ते में कोई proxy stream को buffer न कर रहा हो।"
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "Serving का मतलब है app को ऐसे चलाना कि users उस पर भरोसा कर सकें। एक Python AI service के लिए ये आमतौर पर कई workers के साथ Uvicorn पर FastAPI होता है। Model calls धीमी होती हैं, इसलिए मैं हर model call के चारों ओर एक deadline रखता हूँ जिसके अंदर retries हों, tokens को server-sent events के रूप में stream करता हूँ ताकि text एक-दो second में दिखे, और concurrent model calls पर cap लगाता हूँ ताकि extra requests queue में खड़ी रहने की जगह तुरंत 429 पाएँ। किसी बड़े PDF को index करने जैसे लंबे jobs background queue में जाते हैं। Health checks सस्ते रहते हैं, और graceful shutdown deploy के दौरान streams को पूरा होने देता है। Production में आमतौर पर जो surprise मिलता है वो है stream को buffer करने वाला कोई proxy, इसलिए मैं real path से test करता हूँ।"
   follow_up: "Health check को language model को call क्यों नहीं करना चाहिए?"
   follow_up_answer: "Health check हर कुछ seconds में चलता है, तो model को call करना पैसे बर्बाद करता है और load बढ़ाता है। इससे भी बुरा, जब provider धीमा हो तो हर instance एक साथ unhealthy दिखता है और restart हो जाता है, और एक धीमा provider पूरे outage में बदल जाता है। Health checks को अपने process तक सीमित रखो और provider errors पर अलग से alert करो।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -65,7 +65,7 @@ Container 1 -[deadline 25 s, retries inside]-> Model API | tokens user तक st
 Container 1 -> Background queue | OCR और indexing; एक job id return करती है
 ```
 
-इस lesson में हम लखनऊ की एक edtech company के doubt-solving assistant के साथ चलेंगे, जो हर शाम रेंगने लगता था।
+इस lesson में हम एक edtech company के doubt-solving assistant के साथ चलेंगे, जो हर शाम रेंगने लगता था।
 
 ## ये काम कैसे करता है
 
@@ -307,7 +307,7 @@ steps:
 
 ## एक example से समझो
 
-ये एक illustrative case है: numbers दिखाते हैं कि किस तरह के बदलाव की उम्मीद करें, ये कोई measured study नहीं है। लखनऊ की एक edtech का doubt-solving assistant एक ही Uvicorn process पर चलता था। शाम को students को कोई भी text दिखने के लिए लगभग 12 seconds इंतज़ार करना पड़ता था। लगभग एक तिहाई requests load balancer की 30-second limit से टकराती थीं, क्योंकि बिना stream वाला answer पूरा होने तक कुछ नहीं भेजता। Upload किए गए हाथ से लिखे notes पर OCR एक `async def` endpoint के अंदर चलता था और सबके लिए server को freeze कर देता था।
+ये एक illustrative case है: numbers दिखाते हैं कि किस तरह के बदलाव की उम्मीद करें, ये कोई measured study नहीं है। एक edtech company का doubt-solving assistant एक ही Uvicorn process पर चलता था। शाम को students को कोई भी text दिखने के लिए लगभग 12 seconds इंतज़ार करना पड़ता था। लगभग एक तिहाई requests load balancer की 30-second limit से टकराती थीं, क्योंकि बिना stream वाला answer पूरा होने तक कुछ नहीं भेजता। Upload किए गए हाथ से लिखे notes पर OCR एक `async def` endpoint के अंदर चलता था और सबके लिए server को freeze कर देता था।
 
 बदलाव:
 

@@ -28,7 +28,7 @@ flashcards:
     a: "Problem type के हिसाब से बँटा एक ही test set, वही graders, और हर option के लिए मापी गई quality, cost और p95 latency।"
 exercise:
   title: "Diagnose करो और चुनो"
-  setup: "Chennai के एक bank की AI team के सामने चार problems हैं: (1) assistant पिछले महीने के fixed-deposit rates बताता है, जो हर कुछ हफ़्तों में बदलते हैं और treasury database में रहते हैं; (2) complaints पर उसके replies कभी-कभी रूखे होते हैं और ज़रूरी apology और complaint reference number छोड़ देते हैं; (3) branch staff एक 30,000-token KYC policy के बारे में रोज़ लगभग 1,500 सवाल पूछता है, और अभी का RAG pipeline उन answers को miss कर देता है जो दो sections को जोड़ते हैं; (4) एक बड़ा model uncached 2,500-token prompt के साथ हर महीने 50 लाख transactions को 40 categories में tag करता है, और team के पास 80,000 labelled transactions हैं।"
+  setup: "एक bank की AI team के सामने चार problems हैं: (1) assistant पिछले महीने के fixed-deposit rates बताता है, जो हर कुछ हफ़्तों में बदलते हैं और treasury database में रहते हैं; (2) complaints पर उसके replies कभी-कभी रूखे होते हैं और ज़रूरी apology और complaint reference number छोड़ देते हैं; (3) branch staff एक 30,000-token KYC policy के बारे में रोज़ लगभग 1,500 सवाल पूछता है, और अभी का RAG pipeline उन answers को miss कर देता है जो दो sections को जोड़ते हैं; (4) एक बड़ा model uncached 2,500-token prompt के साथ हर महीने 5 million transactions को 40 categories में tag करता है, और team के पास 80,000 labelled transactions हैं।"
   questions:
     - q: "(1) को क्या ठीक करता है, और rate circulars पर RAG क्यों नहीं?"
       a: "एक tool जो treasury database से current rate पढ़े। Rates live, structured data हैं: tool exact current number देता है, जबकि circulars का index पुराना number दे सकता है।"
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "मैं पहले diagnose करता हूँ। अगर model के पास knowledge नहीं है, जैसे एक policy या किसी customer का account, तो मैं उसे query के time लाता हूँ: छोटे, stable corpus के लिए cached long context, बड़े के लिए RAG, और balances जैसे live data के लिए एक tool। अगर उसे काफ़ी पता है पर वो ग़लत behave करता है, तो मैं prompt ठीक करता हूँ और structured output use करता हूँ, क्योंकि वो fast, cheap और reversible है। Fine-tuning सबसे आख़िर में आती है, एक narrow, high-volume task पर consistent form के लिए। जैसे, हर हफ़्ते बदलने वाली handbook को retrieval चाहिए, training नहीं। और मैं fine-tuning को आज के bill के सामने नहीं, बल्कि cached, छोटे-model वाले baseline के सामने price करता हूँ।"
   follow_up: "Model को नए facts सिखाने के लिए fine-tuning एक ख़राब तरीका क्यों है?"
   follow_up_answer: "EMNLP 2024 की studies ने पाया कि RAG knowledge बेहतर जोड़ता है, और fine-tuning में सीखे गए नए facts hallucination बढ़ाते हैं। Facts बदलते भी हैं: एक document को re-index करके cite किया जा सकता है, model को retrain करना पड़ता है।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -76,7 +76,7 @@ Knowledge को query के time लाओ -[live records या कई lookup
 Prompting और structured output -[high volume पर अब भी महँगा या inconsistent]-> Fine-tune, अक्सर एक छोटा model
 ```
 
-Mature systems इन्हें मिलाकर use करते हैं, और हर option एक ही test set पर मापा जाता है। ये lesson Pune की एक software company की तीन problems को follow करता है, जिनमें से हर एक को अलग fix चाहिए था।
+Mature systems इन्हें मिलाकर use करते हैं, और हर option एक ही test set पर मापा जाता है। ये lesson एक software company की तीन problems को follow करता है, जिनमें से हर एक को अलग fix चाहिए था।
 
 ## ये कैसे काम करता है
 
@@ -135,7 +135,7 @@ Fine-tuning उस narrow task में fit होती है जिसमे
 
 ```python
 def compare(approaches, test_set, grade):
-    """approaches: dict name -> function(question) returning (answer, cost_inr, latency_ms)."""
+    """approaches: dict name -> function(question) returning (answer, cost_usd, latency_ms)."""
     rows = []
     for name, fn in approaches.items():
         scores, costs, lat = [], [], []
@@ -144,9 +144,9 @@ def compare(approaches, test_set, grade):
             scores.append(grade(case, answer)); costs.append(cost); lat.append(ms)
         lat.sort()
         rows.append((name, sum(scores) / len(scores), sum(costs) / len(costs), lat[int(0.95 * (len(lat) - 1))]))
-    print(f"{'approach':<22}{'quality':>8}{'₹/req':>8}{'p95 ms':>8}")
+    print(f"{'approach':<22}{'quality':>8}{'$/req':>8}{'p95 ms':>8}")
     for name, q, c, p95 in rows:
-        print(f"{name:<22}{q:>8.0%}{c:>8.3f}{p95:>8.0f}")
+        print(f"{name:<22}{q:>8.0%}{c:>8.4f}{p95:>8.0f}")
     return rows
 
 # compare({"prompt v3": prompt_only, "cached context": cached, "prompt + RAG": with_rag}, tests, grade)
@@ -163,65 +163,65 @@ rows = compare({"prompt only": lambda q: ("I think 7 days", 0.001, 400),
 Monthly बचत की तुलना एक छोटी useful life पर build cost से करो। Build cost का मतलब है data इकट्ठा और check करने और evals चलाने में लगा लोगों का time, सिर्फ़ GPU hours नहीं। छोटी life realistic है, क्योंकि एक बेहतर base model अक्सर कुछ ही महीनों में आ जाता है और काम दोबारा करना पड़ता है।
 
 ```python
-def finetune_break_even(requests_per_month, cost_now_inr, cost_tuned_inr,
-                        build_cost_inr, upkeep_per_month_inr, life_months=6):
-    saving = (cost_now_inr - cost_tuned_inr) * requests_per_month - upkeep_per_month_inr
-    total = saving * life_months - build_cost_inr
-    months = build_cost_inr / saving if saving > 0 else float("inf")
-    return {"monthly saving ₹": round(saving), f"net over {life_months} months ₹": round(total),
+def finetune_break_even(requests_per_month, cost_now_usd, cost_tuned_usd,
+                        build_cost_usd, upkeep_per_month_usd, life_months=6):
+    saving = (cost_now_usd - cost_tuned_usd) * requests_per_month - upkeep_per_month_usd
+    total = saving * life_months - build_cost_usd
+    months = build_cost_usd / saving if saving > 0 else float("inf")
+    return {"monthly saving $": round(saving), f"net over {life_months} months $": round(total),
             "months to break even": round(months, 1)}
 
-print(finetune_break_even(2_000_000, 0.414, 0.01, build_cost_inr=400_000, upkeep_per_month_inr=40_000))
-print(finetune_break_even(2_000_000, 0.056, 0.01, build_cost_inr=400_000, upkeep_per_month_inr=40_000))
+print(finetune_break_even(2_000_000, 0.0044, 0.0001, build_cost_usd=25_000, upkeep_per_month_usd=2_500))
+print(finetune_break_even(2_000_000, 0.0006, 0.0001, build_cost_usd=25_000, upkeep_per_month_usd=2_500))
 ```
 
-नीचे का worked example inputs समझाता है। पहली line fine-tuning को एक uncached बड़े model के सामने price करती है: हर महीने ₹7.68 लाख की बचत और 0.5 महीने में break-even। दूसरी उसे उसी model के सामने price करती है जिसमें prompt cached है: हर महीने ₹52,000 की बचत, break-even में 7.7 महीने और छह महीनों में ₹88,000 का net loss। Fine-tune वही, जवाब उल्टा। हमेशा उस सबसे सस्ते option के सामने price करो जो पहले से काम करता है।
+नीचे का worked example inputs समझाता है। पहली line fine-tuning को एक uncached बड़े model के सामने price करती है: हर महीने $6,100 की बचत और 4.1 महीने में break-even। दूसरी उसे उसी model के सामने price करती है जिसमें prompt cached है: upkeep बचत से ज़्यादा है, इसलिए हर महीने $1,500 का नुकसान होता है, break-even कभी नहीं होता और छह महीनों में $34,000 का नुकसान होता है। Fine-tune वही, जवाब उल्टा। हमेशा उस सबसे सस्ते option के सामने price करो जो पहले से काम करता है।
 
 ## एक worked example
 
-Pune की एक software company की तीन problems। सारी costs उदाहरण के लिए हैं: ये 28 November 2026 को check किए गए Claude Sonnet 5.5 और Haiku 5.5 के list prices, उदाहरण के लिए ₹94 प्रति dollar का rate, और low effort पर माने गए token counts use करती हैं, इसलिए thinking tokens लगभग नहीं हैं। Real responses में `usage` check करो, क्योंकि thinking का bill output के रूप में बनता है। Accuracy figures उस तरह के हैं जो एक team record करेगी, मापे गए results नहीं।
+एक software company की तीन problems। सारी costs उदाहरण के लिए हैं: ये 28 November 2026 को check किए गए Claude Sonnet 5.5 और Haiku 5.5 के list prices और low effort पर माने गए token counts use करती हैं, इसलिए thinking tokens लगभग नहीं हैं। Real responses में `usage` check करो, क्योंकि thinking का bill output के रूप में बनता है। Accuracy figures उस तरह के हैं जो एक team record करेगी, मापे गए results नहीं।
 
-**1. Support bot और हर हफ़्ते बदलने वाली छह handbooks।** Company छह products बेचती है, हर customer सिर्फ़ अपने product की handbook देख सकता है, और हर handbook लगभग 400,000 tokens की है। Cached long context, एक ही product की handbook के लिए भी, हर सवाल पर लगभग ₹4.10 पड़ेगा (cache-read price पर 400,000 tokens, साथ में एक 300-token सवाल और एक 300-token जवाब)। लगभग 4,000 tokens के passages वाला RAG लगभग ₹1.09 पड़ता है। RAG एक metadata filter से हर customer की permissions भी लागू करता है और use किए गए section को cite करता है। तो वो **RAG** चुनते हैं, हर update पर re-index करके।
+**1. Support bot और हर हफ़्ते बदलने वाली छह handbooks।** Company छह products बेचती है, हर customer सिर्फ़ अपने product की handbook देख सकता है, और हर handbook लगभग 400,000 tokens की है। Cached long context, एक ही product की handbook के लिए भी, हर सवाल पर लगभग $0.044 पड़ेगा (cache-read price पर 400,000 tokens, साथ में एक 300-token सवाल और एक 300-token जवाब)। लगभग 4,000 tokens के passages वाला RAG लगभग $0.012 पड़ता है। RAG एक metadata filter से हर customer की permissions भी लागू करता है और use किए गए section को cite करता है। तो वो **RAG** चुनते हैं, हर update पर re-index करके।
 
-Crossover मायने रखता है। अगर एक ही 60,000-token handbook होती जिसके बारे में दिन भर पूछा जाता, तो cached long context हर सवाल पर ₹1.09 के मुक़ाबले लगभग ₹0.90 पड़ता, उसे index नहीं चाहिए होता, और वो हर section एक साथ देखता। इसे cross-section सवालों पर test करो, हो सकता है ये बेहतर choice हो।
+Crossover मायने रखता है। अगर एक ही 60,000-token handbook होती जिसके बारे में दिन भर पूछा जाता, तो cached long context हर सवाल पर $0.012 के मुक़ाबले लगभग $0.0096 पड़ता, उसे index नहीं चाहिए होता, और वो हर section एक साथ देखता। इसे cross-section सवालों पर test करो, हो सकता है ये बेहतर choice हो।
 
 **2. Ticket summaries अलग-अलग होती हैं और customer की priority छोड़ देती हैं।** Model के पास ticket है; instruction साफ़ नहीं है। **Prompting और structured output**: एक schema जिसमें ज़रूरी `priority` field चार values तक सीमित हो, priority कैसे judge करें इस पर एक rule, और दो examples। मान लो कि 50 test tickets पर सही priority 31 से 46 हो जाती है और format फिर कभी नहीं टूटता। इसमें एक दोपहर लगी।
 
-**3. हर महीने 20 लाख log lines को 30 categories में classify करना।** आज वो Sonnet 5.5 को एक 2,000-token prompt (category definitions और examples) के साथ call करते हैं जो हर बार fresh भेजा जाता है, साथ में लगभग 100 tokens की log line और 20 tokens का output। ये हर line पर लगभग ₹0.41, या हर महीने ₹8.3 लाख है। उनके पास 50,000 labelled lines हैं, और एक vendor एक छोटे open-weight model को fine-tune करने का offer देता है: मान लो build करने में ₹4 लाख, maintain करने में हर महीने ₹40,000, और serve करने में हर line पर ₹0.01।
+**3. हर महीने 2 million log lines को 30 categories में classify करना।** आज वो Sonnet 5.5 को एक 2,000-token prompt (category definitions और examples) के साथ call करते हैं जो हर बार fresh भेजा जाता है, साथ में लगभग 100 tokens की log line और 20 tokens का output। ये हर line पर लगभग $0.0044, या हर महीने $8,800 है। उनके पास 50,000 labelled lines हैं, और एक vendor एक छोटे open-weight model को fine-tune करने का offer देता है: मान लो build करने में $25,000, maintain करने में हर महीने $2,500, और serve करने में हर line पर $0.0001।
 
-आज के bill के सामने fine-tuning दो हफ़्तों में पैसा वसूल कर देती है। पर पहले वो prompt को cache करते हैं। लगभग 46 lines per minute पर cache कभी cold नहीं होता, और 2,000-token prompt 512-token minimum से ऊपर है। Accuracy में बिना किसी बदलाव के cost गिरकर हर line पर लगभग ₹0.056 (हर महीने ₹1.13 लाख) हो जाती है। उस baseline के सामने वही fine-tune पैसा वसूल करने में 7.7 महीने लेता है। वो उसी cached prompt के साथ Haiku 5.5 भी try करते हैं: हर line पर लगभग ₹0.004, हर महीने ₹7,500, पर मान लो accuracy 96% से गिरकर 91% हो जाती है। Lines urgent नहीं हैं, इसलिए batch API, जो November 2026 तक Anthropic पर आधी क़ीमत पर है, दोनों में से किसी भी bill को और कम कर देगा।
+आज के bill के सामने fine-tuning लगभग चार महीनों में पैसा वसूल कर देती है। पर पहले वो prompt को cache करते हैं। लगभग 46 lines per minute पर cache कभी cold नहीं होता, और 2,000-token prompt 512-token minimum से ऊपर है। Accuracy में बिना किसी बदलाव के cost गिरकर हर line पर लगभग $0.0006 (हर महीने $1,200) हो जाती है। उस baseline के सामने वही fine-tune कभी पैसा वसूल नहीं करता: बचत upkeep से कम है। वो उसी cached prompt के साथ Haiku 5.5 भी try करते हैं: हर line पर लगभग $0.00004, हर महीने $80, पर मान लो accuracy 96% से गिरकर 91% हो जाती है। Lines urgent नहीं हैं, इसलिए batch API, जो November 2026 के हिसाब से Anthropic पर आधी क़ीमत पर है, दोनों में से किसी भी bill को और कम कर देगा।
 
-Volume फ़ैसला करता है। छह महीने की life पर, ऊपर के inputs cached baseline के सामने लगभग 23 लाख lines per month का break-even volume देते हैं। दो नए clients अगले quarter में volume को 1 करोड़ lines per month तक ले जाएँगे। मान लो 10,000 labels पर एक pilot fine-tune test set पर 96% score करता है, Sonnet जितना। 1 करोड़ lines पर fine-tune हर महीने लगभग ₹4.2 लाख बचाता है और लगभग एक महीने में पैसा वसूल कर देता है। Haiku और भी सस्ता होगा, पर उसके 5-point gap का मतलब है हर महीने लगभग 5 लाख ज़्यादा ग़लत tags। तो वो **आज prompt cache करते हैं और बड़े volume के लिए fine-tune करते हैं**, cached prompt को fallback और baseline के रूप में रखते हुए।
+Volume फ़ैसला करता है। छह महीने की life पर, ऊपर के inputs cached baseline के सामने लगभग 13 million lines per month का break-even volume देते हैं। दो नए clients अगले quarter में volume को 20 million lines per month तक ले जाएँगे। मान लो 10,000 labels पर एक pilot fine-tune test set पर 96% score करता है, Sonnet जितना। 20 million lines पर fine-tune हर महीने लगभग $7,500 बचाता है और लगभग तीन महीनों में पैसा वसूल कर देता है। Haiku और भी सस्ता होगा, पर उसके 5-point gap का मतलब है हर महीने लगभग 1 million ज़्यादा ग़लत tags। तो वो **आज prompt cache करते हैं और बड़े volume के लिए fine-tune करते हैं**, cached prompt को fallback और baseline के रूप में रखते हुए।
 
 | Problem | Diagnosis | Approach | उदाहरण के लिए result |
 | --- | --- | --- | --- |
-| छह handbooks, हर एक 400,000 tokens की, हर customer का अलग access | Knowledge, बड़ी और permission वाली | Filters के साथ RAG, हर हफ़्ते re-index | Cached long context के ₹4.10 के मुक़ाबले हर सवाल पर ₹1.09 |
+| छह handbooks, हर एक 400,000 tokens की, हर customer का अलग access | Knowledge, बड़ी और permission वाली | Filters के साथ RAG, हर हफ़्ते re-index | Cached long context के $0.044 के मुक़ाबले हर सवाल पर $0.012 |
 | Summaries priority छोड़ देती हैं | Behaviour | Schema, एक priority rule, दो examples | 50 में से 46 पर priority सही, 31 से ऊपर |
-| हर महीने 20 लाख log lines, 1 करोड़ तक बढ़ती हुई | Volume पर form | अभी cache, बड़े volume के लिए एक छोटे model को fine-tune | अभी हर महीने ₹8.3 लाख से ₹1.13 लाख; 1 करोड़ पर fine-tune एक महीने में पैसा वसूल |
+| हर महीने 2 million log lines, 20 million तक बढ़ती हुई | Volume पर form | अभी cache, बड़े volume के लिए एक छोटे model को fine-tune | अभी हर महीने $8,800 से $1,200; 20 million पर fine-tune लगभग तीन महीनों में पैसा वसूल |
 
 ```figure
 title: Price the fine-tune against the cheapest option that works
-takeaway: The same fine-tune pays back in two weeks against an uncached bill and loses money against a cached one.
+takeaway: The same fine-tune pays back in about four months against an uncached bill and loses money against a cached one.
 numbers: illustrative
 panels:
   - id: line
     kind: bars
-    label: Cost per log line, ₹ (prices as of 28 November 2026)
+    label: Cost per log line, US cents (prices as of 28 November 2026)
     digits: 3
     items:
-      - { label: "Sonnet, fresh prompt", value: 0.414 }
+      - { label: "Sonnet, fresh prompt", value: 0.44 }
       - { label: "Fine-tune, to serve", value: 0.01 }
-      - { label: "Sonnet, cached prompt", value: 0.056 }
+      - { label: "Sonnet, cached prompt", value: 0.06 }
       - { label: "Haiku, cached prompt", value: 0.004 }
   - id: calc
     kind: calc
-    label: Monthly saving at 20 lakh lines, less ₹40,000 upkeep
+    label: Monthly saving at 2 million lines, less $2,500 upkeep
     lines:
-      - "vs fresh: (0.414 − 0.01) × 20 lakh − 40,000"
-      - "  = ₹7.68 lakh a month: pays back in 0.5 months"
-      - "vs cached: (0.056 − 0.01) × 20 lakh − 40,000"
-      - "  = ₹52,000 a month: 7.7 months, −₹88,000 over 6"
-      - "at 1 crore lines: ₹4.2 lakh a month, about 1 month"
+      - "vs fresh: (0.0044 − 0.0001) × 2M − 2,500"
+      - "  = $6,100 a month: pays back in 4.1 months"
+      - "vs cached: (0.0006 − 0.0001) × 2M − 2,500"
+      - "  = −$1,500 a month: never, −$34,000 over 6"
+      - "at 20M lines: $7,500 a month, about 3 months"
   - id: acc
     kind: bars
     label: Accuracy on the test set, %
@@ -233,17 +233,17 @@ panels:
       - { label: Haiku, value: 91 }
       - { label: Fine-tune pilot, value: 96 }
 steps:
-  - caption: "Today Sonnet 5.5 gets a 2,000-token prompt, sent fresh for every log line: about ₹0.41 a line, ₹8.3 lakh a month."
+  - caption: "Today Sonnet 5.5 gets a 2,000-token prompt, sent fresh for every log line: about $0.0044 a line, $8,800 a month."
     do: { line: { reveal: 1, highlight: "Sonnet, fresh prompt" } }
-  - caption: "A small fine-tuned model would serve at ₹0.01 a line. Against today's bill, the ₹4 lakh build pays back in two weeks."
+  - caption: "A small fine-tuned model would serve at $0.0001 a line. Against today's bill, the $25,000 build pays back in about four months."
     do: { line: { reveal: 2 }, calc: { reveal: 2 }, acc: { reveal: 1 } }
-  - caption: "But first they cache the prompt. At about 46 lines a minute it never goes cold: ₹0.056 a line, same accuracy."
+  - caption: "But first they cache the prompt. At about 46 lines a minute it never goes cold: $0.0006 a line, same accuracy."
     do: { line: { reveal: 3, highlight: "Sonnet, cached prompt" } }
-  - caption: "Against that baseline, the same fine-tune takes 7.7 months to pay back and loses ₹88,000 over six months."
+  - caption: "Against that baseline, the same fine-tune never pays back and loses $34,000 over six months."
     do: { calc: { reveal: 4 } }
-  - caption: "Haiku with the cached prompt is cheaper still, about ₹0.004 a line, but accuracy falls from 96% to 91%."
+  - caption: "Haiku with the cached prompt is cheaper still, about $0.00004 a line, but accuracy falls from 96% to 91%."
     do: { line: { reveal: all, highlight: "Haiku, cached prompt" }, acc: { reveal: 2, highlight: Haiku } }
-  - caption: "At 1 crore lines a month, a fine-tune that matches Sonnet's 96% saves about ₹4.2 lakh a month. Cache now, tune then."
+  - caption: "At 20 million lines a month, a fine-tune that matches Sonnet's 96% saves about $7,500 a month. Cache now, tune then."
     do: { calc: { reveal: all }, acc: { reveal: all, highlight: Fine-tune pilot }, line: { highlight: [] } }
 ```
 

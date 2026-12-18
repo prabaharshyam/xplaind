@@ -28,10 +28,10 @@ flashcards:
     a: "अगर reply max_tokens पर पहुँच जाए तो वो बीच में कट जाता है, और refusal में schema की जगह एक message आ जाता है। Parse करने से पहले stop reason check करो।"
 exercise:
   title: "Schema design करो"
-  setup: "नोएडा का एक recruitment startup WhatsApp messages से job postings निकालता है, जैसे: 'Hiring 3 delivery executives in Gurgaon, 18k-22k pm + incentives, bike must, call 98xxxxxx10'। कुछ posts में salary नहीं होती, कुछ में range होती है, कुछ में दो roles होते हैं। Site city, role type (full-time, part-time, contract) और minimum salary से filter करती है।"
+  setup: "एक recruitment startup WhatsApp messages से job postings निकालता है, जैसे: 'Hiring 3 delivery executives in Riverside, 18k-22k pm + incentives, bike must, call xxxxxxxx10'। कुछ posts में salary नहीं होती, कुछ में range होती है, कुछ में दो roles होते हैं। Site city, role type (full-time, part-time, contract) और minimum salary से filter करती है।"
   questions:
     - q: "Salary को कैसे represent करना चाहिए?"
-      a: "दो optional integer fields, salary_min_inr और salary_max_inr, महीने के हिसाब से, और जब न दी हो तो null। '18k-22k' बन जाता है 18000 और 22000।"
+      a: "दो optional integer fields, salary_min और salary_max, महीने के हिसाब से local currency में, और जब न दी हो तो null। '18k-22k' बन जाता है 18000 और 22000।"
     - q: "Role type को कैसे represent करें, और क्यों?"
       a: "full-time, part-time और contract का एक enum, और साफ़ न हो तो null, ताकि site का filter एक जैसा काम करे।"
     - q: "दो roles वाले posts को कैसे handle करें?"
@@ -43,40 +43,40 @@ ask:
   - "Pydantic से AI output को validate कैसे करूँ?"
   - "मेरा model missing fields के लिए values क्यों गढ़ देता है?"
 explain_in_interview:
-  answer: "Structured output का मतलब है model से ऐसा JSON पाना जो एक defined schema से match करे, क्योंकि applications को prose नहीं, data चाहिए। आप fields और types define करते हो, जैसे Pydantic model से, फिर उसे provider के structured output feature या strict tool use से माँगते हो। फिर आपका code use करे उससे पहले reply validate करते हो। जैसे, Jaipur का एक marketplace एक free-text listing को product, rupees में price, condition और city में बदलता है। Limit ये है कि valid JSON में भी गलत values हो सकती हैं, इसलिए validation types और ranges check करता है, और failures को error के साथ एक retry मिलता है, फिर वो किसी इंसान के पास जाते हैं।"
+  answer: "Structured output का मतलब है model से ऐसा JSON पाना जो एक defined schema से match करे, क्योंकि applications को prose नहीं, data चाहिए। आप fields और types define करते हो, जैसे Pydantic model से, फिर उसे provider के structured output feature या strict tool use से माँगते हो। फिर आपका code use करे उससे पहले reply validate करते हो। जैसे, एक marketplace एक free-text listing को product, dollars में price, condition और city में बदलता है। Limit ये है कि valid JSON में भी गलत values हो सकती हैं, इसलिए validation types और ranges check करता है, और failures को error के साथ एक retry मिलता है, फिर वो किसी इंसान के पास जाते हैं।"
   follow_up: "जब model का JSON validation fail करे, तो क्या करते हो?"
   follow_up_answer: "एक बार retry करो, validation error वापस भेजकर ताकि model उसे fix कर सके। अगर फिर fail हो, तो guess मत करो: item को किसी इंसान, जैसे moderator, को route करो और failure log करो ताकि prompt या schema बेहतर कर सको।"
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
 
 Applications को data चाहिए, गद्य नहीं। अगर आपके code को model के reply से कोई price, category या items की list पढ़नी है, तो **structured output** माँगो: ऐसा JSON जो तय shape (एक **schema**) से match करे। फिर code में use करने से पहले उसे validate करो।
 
-ज़्यादातर providers अब model को इस तरह बाँध सकते हैं कि उसका reply हमेशा आपके schema में फ़िट हो। इससे shape की समस्या हल हो जाती है। Values की नहीं: एक reply बिल्कुल सही JSON होकर भी कह सकता है कि phone ₹18 का है। इसलिए हमेशा दो काम होते हैं: shape पाना और content check करना।
+ज़्यादातर providers अब model को इस तरह बाँध सकते हैं कि उसका reply हमेशा आपके schema में फ़िट हो। इससे shape की समस्या हल हो जाती है। Values की नहीं: एक reply बिल्कुल सही JSON होकर भी कह सकता है कि car $9 की है। इसलिए हमेशा दो काम होते हैं: shape पाना और content check करना।
 
 ```compare
 title: Shape बनाम values
 columns: | Shape | Values
 किसका काम | structured-output feature | आपके code में validation और business checks
-Example problem | price text में, जैसे "18k" | एक phone के लिए price_inr 18
+Example problem | price text में, जैसे "9k" | एक car के लिए price_usd 9
 गारंटी है? | हाँ, reply schema में fit होता है | नहीं, perfect JSON भी गलत हो सकता है
 takeaway: Structured output shape ठीक करता है; values आपको फिर भी check करनी होंगी।
 ```
 
 ```flow
 takeaway: Schema shape तय करता है, और आपके checks कुछ भी save होने से पहले गलत values पकड़ लेते हैं।
-बिखरा हुआ text | "Selling my Samsung Galaxy S21, 2 yrs old, minor scratches, 18k negotiable, pickup Malviya Nagar" -> Model
-Schema | product, condition (enum), price_inr (int या null), city (str या null) -> Model
+बिखरा हुआ text | "Selling my 2017 Toyota Corolla, 2 owners, minor scratches, 9k negotiable, pickup Riverside" -> Model
+Schema | product, condition (enum), price_usd (int या null), city (str या null) -> Model
 Model -> सही shape का JSON -> Validate करो और business checks चलाओ
-Validate करो और business checks चलाओ -[ok]-> Save | product "Samsung Galaxy S21", condition "used", price_inr 18000, city null
+Validate करो और business checks चलाओ -[ok]-> Save | product "Toyota Corolla", condition "used", price_usd 9000, city null
 Validate करो और business checks चलाओ -[fail]-> Error के साथ एक बार retry
 Error के साथ एक बार retry -[फिर fail]-> Moderator
 ```
 
-ध्यान दो कि `city` null है। "Malviya Nagar" जयपुर और दिल्ली, दोनों में एक locality है, और seller ने कोई city नहीं बताई, इसलिए model को अंदाज़ा नहीं लगाना चाहिए। Site बाद में city को seller के account से भरती है, जो एक तथ्य है, अंदाज़ा नहीं।
+ध्यान दो कि `city` null है। "Riverside" कई cities में एक neighbourhood का नाम है, और seller ने कोई city नहीं बताई, इसलिए model को अंदाज़ा नहीं लगाना चाहिए। Site बाद में city को seller के account से भरती है, जो एक तथ्य है, अंदाज़ा नहीं।
 
-इस lesson में हम जयपुर के एक online marketplace को देखेंगे, जो sellers की free-text listings को searchable records में बदल रहा है।
+इस lesson में हम एक online marketplace को देखेंगे, जो sellers की free-text listings को searchable records में बदल रहा है।
 
 ## ये काम कैसे करता है
 
@@ -91,7 +91,7 @@ from pydantic import BaseModel, Field, field_validator
 class Listing(BaseModel):
     product: str
     condition: Literal["new", "used", "refurbished"]
-    price_inr: int | None = Field(default=None, gt=0)
+    price_usd: int | None = Field(default=None, gt=0)
     city: str | None = None
 
     @field_validator("condition", mode="before")
@@ -106,13 +106,13 @@ print(Listing(product="iPhone 13", condition="Used", price_usd=420))
 
 इन चंद lines में तीन design फ़ैसले छिपे हैं:
 
-- **जो गायब हो सकता है उसके लिए null।** कुछ sellers "price on call" लिखते हैं। अगर `price_inr` एक required integer होता, तो model को *कोई* number लिखना ही पड़ता, और गढ़ी हुई कीमत, कोई कीमत न होने से बदतर है। Null allow करो, फिर code में तय करो कि गायब price का क्या मतलब है।
+- **जो गायब हो सकता है उसके लिए null।** कुछ sellers "price on call" लिखते हैं। अगर `price_usd` एक required integer होता, तो model को *कोई* number लिखना ही पड़ता, और गढ़ी हुई कीमत, कोई कीमत न होने से बदतर है। Null allow करो, फिर code में तय करो कि गायब price का क्या मतलब है।
 - **Categories के लिए enums।** Fixed list ("new", "used", "refurbished") filters और reports को एक जैसा रखती है। "Second hand", "old" और "used" buyer के लिए एक ही चीज़ हैं, पर database के लिए तीन अलग values।
-- **पैसे के लिए integers।** Rupees integer में, "18k" जैसे text में कभी नहीं।
+- **पैसे के लिए integers।** Dollars integer में, "9k" जैसे text में कभी नहीं।
 
 | Field का प्रकार | अच्छा design | क्या न करें |
 | --- | --- | --- |
-| Money | Integer rupees, न बताई हो तो null, और code में range check | "18k" जैसा text, या ऐसा required number जो अंदाज़ा लगाने पर मजबूर करे |
+| Money | Integer dollars, न बताई हो तो null, और code में range check | "9k" जैसा text, या ऐसा required number जो अंदाज़ा लगाने पर मजबूर करे |
 | Category | Allowed values का enum, जिसकी तुलना case-insensitive हो | बदलता रहने वाला free text |
 | जो जानकारी गायब हो सकती है | Nullable, और instructions में बता दो | Required fields जो गढ़ने पर मजबूर करें |
 | बार-बार आने वाले items | Objects की list | item1, item2 जैसे numbered fields |
@@ -166,9 +166,9 @@ except ValidationError as err:
     ...  # err names each failing field: send it back in a retry
 ```
 
-**Valid JSON का मतलब सही JSON नहीं।** पुराने "JSON mode" features सिर्फ़ ये वादा करते हैं कि reply parse होगा, ये नहीं कि उसमें आपके fields होंगे। Schema-constrained output में भी गलत value हो सकती है। Pydantic confirm कर सकता है कि `price_inr` एक positive integer है, पर ये नहीं कि phone के लिए ₹18 बेतुका है। इसलिए validation के बाद business checks जोड़ो: category के हिसाब से prices समझदार range में (₹1,800 एक valid integer है पर नए iPhone के लिए बेतुका), cities किसी जानी-पहचानी list से, dates future में नहीं। जो values business check में fail हों, उनके साथ भी वही बर्ताव होता है जो invalid वालों के साथ। नीचे का code छोटा रखने के लिए एक चौड़ी price range use करता है; असली marketplace हर category की अपनी range रखता है।
+**Valid JSON का मतलब सही JSON नहीं।** पुराने "JSON mode" features सिर्फ़ ये वादा करते हैं कि reply parse होगा, ये नहीं कि उसमें आपके fields होंगे। Schema-constrained output में भी गलत value हो सकती है। Pydantic confirm कर सकता है कि `price_usd` एक positive integer है, पर ये नहीं कि car के लिए $9 बेतुका है। इसलिए validation के बाद business checks जोड़ो: category के हिसाब से prices समझदार range में ($60 एक valid integer है पर नए iPhone के लिए बेतुका), cities किसी जानी-पहचानी list से, dates future में नहीं। जो values business check में fail हों, उनके साथ भी वही बर्ताव होता है जो invalid वालों के साथ। नीचे का code छोटा रखने के लिए एक चौड़ी price range use करता है; असली marketplace हर category की अपनी range रखता है।
 
-**आँख बंद करके नहीं, error के साथ retry करो।** Model को उसका पिछला reply और ठीक समस्या भेजो, जैसे "price_inr 18 is outside 100 to 500000"। Error बताए बिना retry करने पर आमतौर पर वही गलती दोहराई जाती है। एक बार retry करो; फिर भी fail हो तो कोई इंसान तय करता है।
+**आँख बंद करके नहीं, error के साथ retry करो।** Model को उसका पिछला reply और ठीक समस्या भेजो, जैसे "price_usd 9 is outside 50 to 100000"। Error बताए बिना retry करने पर आमतौर पर वही गलती दोहराई जाती है। एक बार retry करो; फिर भी fail हो तो कोई इंसान तय करता है।
 
 **जब गलतियाँ छोटी हों और दोहराई जाएँ, तब repair करो।** सिर्फ़-prompt वाले रास्ते पर, models वही कुछ चूकें बार-बार करते हैं: JSON के चारों तरफ़ code fence, बंद होने वाला bracket छूट जाना। LinkedIn की engineering team ने 2024 में बताया कि उसके model के लगभग 10% YAML replies में format की गलतियाँ थीं, और आम गलतियों को ठीक करने वाले code, और उनके बारे में prompt hints ने, दूसरी model call के बिना, इसे लगभग 0.01% तक घटा दिया।
 
@@ -188,12 +188,12 @@ takeaway: जब वही छोटी गलतियाँ दोहराई
 ये Anthropic के Python SDK और ऊपर वाले `Listing` model के साथ चलता है; दूसरे providers के equivalents हैं।
 
 ```python
-CITIES = {"Jaipur", "Ajmer", "Udaipur", "Jodhpur"}
+CITIES = {"Austin", "Dallas", "Houston", "San Antonio"}
 
 def business_errors(item):
     errors = []
-    if not 100 <= item.price_inr <= 500_000:
-        errors.append(f"price_inr {item.price_inr} is outside 100 to 500000")
+    if not 50 <= item.price_usd <= 100_000:
+        errors.append(f"price_usd {item.price_usd} is outside 50 to 100000")
     if item.city and item.city not in CITIES:
         errors.append(f"city {item.city!r} is not a city we serve")
     return errors
@@ -218,7 +218,7 @@ def extract(text, max_attempts=2, max_tokens=500):
         except ValidationError as err:
             problems = [str(err)]
         else:
-            if item.price_inr is None:
+            if item.price_usd is None:
                 return None, "to moderator: no price in the listing"   # a retry cannot invent one
             problems = business_errors(item)
             if not problems:
@@ -234,7 +234,7 @@ def extract(text, max_attempts=2, max_tokens=500):
 
 ### दो और tools: streaming और open models
 
-**Streaming।** आप structured output को stream कर सकते हो ताकि model के लिखते-लिखते form भरता जाए। Stream के बीच में JSON अधूरा होता है। `pydantic_core.from_json(text, allow_partial=True)` जैसा partial parser जो मौजूद है उसे पढ़ लेता है, पर आधा लिखा number एक जाल है: `{"price_inr": 180` एक पल बाद 18000 बन सकता है। चाहो तो interface में अधूरा text दिखाओ, पर validate और save सिर्फ़ पूरा हुआ reply करो।
+**Streaming।** आप structured output को stream कर सकते हो ताकि model के लिखते-लिखते form भरता जाए। Stream के बीच में JSON अधूरा होता है। `pydantic_core.from_json(text, allow_partial=True)` जैसा partial parser जो मौजूद है उसे पढ़ लेता है, पर आधा लिखा number एक जाल है: `{"price_usd": 90` एक पल बाद 9000 बन सकता है। चाहो तो interface में अधूरा text दिखाओ, पर validate और save सिर्फ़ पूरा हुआ reply करो।
 
 **Open models।** Outlines (version 1.x) के साथ आपको वही grammar वाली trick उस model पर मिलती है जो आप खुद host करते हो:
 
@@ -250,12 +250,12 @@ item = Listing.model_validate_json(reply_text)   # still validate: small models 
 
 ## एक example से समझो
 
-जयपुर का marketplace 500 seller listings पर `extract` चलाता है। नीचे के numbers एक आम run का उदाहरण हैं, मापा हुआ नतीजा नहीं।
+Marketplace 500 seller listings पर `extract` चलाता है। नीचे के numbers एक आम run का उदाहरण हैं, मापा हुआ नतीजा नहीं।
 
-पहले का, सिर्फ़-prompt वाला version, ऐसे replies देता था जिनमें prices text में थीं ("18k", "around 20,000") और JSON code fences में लिपटा था। Structured output चालू करने पर इनमें से कोई shape error नहीं दिखती। जो बचता है वो values की समस्याएँ हैं, जिन्हें grammar देख नहीं सकती:
+पहले का, सिर्फ़-prompt वाला version, ऐसे replies देता था जिनमें prices text में थीं ("9k", "around 300") और JSON code fences में लिपटा था। Structured output चालू करने पर इनमें से कोई shape error नहीं दिखती। जो बचता है वो values की समस्याएँ हैं, जिन्हें grammar देख नहीं सकती:
 
 - **474 पहली बार में हर check पास करती हैं।**
-- **14 price range check में fail होती हैं।** जैसे, "S21, 18 final" `price_inr: 18` बनकर आया, क्योंकि seller का मतलब ₹18,000 था। Retry "price_inr 18 is outside 100 to 500000" भेजता है, और 10 ठीक होकर लौटती हैं (18000)। चार फिर भी fail होती हैं और moderator के पास जाती हैं।
+- **14 price range check में fail होती हैं।** जैसे, "Corolla, 9 final" `price_usd: 9` बनकर आया, क्योंकि seller का मतलब $9,000 था। Retry "price_usd 9 is outside 50 to 100000" भेजता है, और 10 ठीक होकर लौटती हैं (9000)। चार फिर भी fail होती हैं और moderator के पास जाती हैं।
 - **12 में कोई price है ही नहीं** ("price on call", "best offer")। Model सही तरह null लौटाता है। Retry वो price नहीं बना सकता जो है ही नहीं, इसलिए ये सीधे moderator के पास जाती हैं, जो seller से पूछता है।
 - **0 कटी हैं**, क्योंकि 500 tokens एक listing की ज़रूरत से कहीं ज़्यादा हैं।
 - कुछ replies में "used" की जगह "Used" था; lower-casing validator ने उन्हें चुपचाप ठीक कर दिया, इसलिए वो pass गिनी जाती हैं।
@@ -272,7 +272,7 @@ item = Listing.model_validate_json(reply_text)   # still validate: small models 
 **Moderators को ये क्यों पसंद आया।** 16 में से हर एक original text, model की कोशिश और ठीक वजह के साथ आई, इसलिए ज़्यादातर में सेकंड लगे। Pipeline से पहले, moderators रोज़ सैकड़ों listings हाथ से ठीक करते थे।
 
 ```figure
-title: "\"S21, 18 final\": perfect JSON, wrong price, fixed by one retry"
+title: "\"Corolla, 9 final\": perfect JSON, wrong price, fixed by one retry"
 takeaway: The schema guarantees the shape, not the values; a business check plus a retry with the exact error catches the rest.
 numbers: illustrative
 panels:
@@ -288,7 +288,7 @@ panels:
               ...                              # moderator, or more room
           reply_text = next(b.text for b in reply.content if b.type == "text")
           item = Listing.model_validate_json(reply_text)   # shape and types
-          if item.price_inr is None:
+          if item.price_usd is None:
               return None, "to moderator: no price in the listing"
           problems = business_errors(item)                 # the values
           if not problems:
@@ -304,10 +304,10 @@ panels:
     kind: chat
     label: The listing, and the model's two replies
     messages:
-      - { from: user, text: "S21, 18 final" }
-      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18, \"city\": null, … }", mark: "18" }
-      - { from: user, text: "Your reply failed these checks: price_inr 18 is outside 100 to 500000. Read the listing again." }
-      - { from: model, text: "{ \"condition\": \"used\", \"price_inr\": 18000, \"city\": null, … }", mark: "18000" }
+      - { from: user, text: "Corolla, 9 final" }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_usd\": 9, \"city\": null, … }", mark: "9" }
+      - { from: user, text: "Your reply failed these checks: price_usd 9 is outside 50 to 100000. Read the listing again." }
+      - { from: model, text: "{ \"condition\": \"used\", \"price_usd\": 9000, \"city\": null, … }", mark: "9000" }
   - id: runs
     kind: bars
     label: 500 listings, one run
@@ -317,15 +317,15 @@ panels:
       - { label: Fixed by one retry, value: 10 }
       - { label: Sent to a moderator, value: 16 }
 steps:
-  - caption: "Most listings pass every check first time: 474 of 500. This seller wrote only \"S21, 18 final\"."
+  - caption: "Most listings pass every check first time: 474 of 500. This seller wrote only \"Corolla, 9 final\"."
     do: { runs: { reveal: 1 }, chat: { reveal: 1 }, flow: { active: 1, packet: listing } }
-  - caption: The grammar guarantees the shape. The reply is valid JSON, and price_inr is a whole number, as the schema asks.
-    do: { chat: { reveal: 2 }, code: { highlight: [2, 3, 6, 7] }, flow: { active: 2, packet: price_inr 18 } }
-  - caption: "But ₹18 is absurd for a phone; the seller meant ₹18,000. The business check finds it outside 100 to 500,000."
+  - caption: The grammar guarantees the shape. The reply is valid JSON, and price_usd is a whole number, as the schema asks.
+    do: { chat: { reveal: 2 }, code: { highlight: [2, 3, 6, 7] }, flow: { active: 2, packet: price_usd 9 } }
+  - caption: "But $9 is absurd for a car; the seller meant $9,000. The business check finds it outside 50 to 100,000."
     do: { code: { highlight: 10 }, flow: { active: 3 } }
   - caption: The retry sends back the model's reply and the exact problem, not a blind second try.
     do: { chat: { reveal: 3 }, code: { highlight: [13, 14] }, flow: { active: 4 } }
-  - caption: "The corrected reply passes: 18000. Ten listings were fixed this way; 16 went to a moderator with the reason attached."
+  - caption: "The corrected reply passes: 9000. Ten listings were fixed this way; 16 went to a moderator with the reason attached."
     do: { chat: { reveal: all }, code: { highlight: [11, 12] }, flow: { active: 5, packet: saved }, runs: { reveal: all, highlight: Fixed by one retry } }
 ```
 

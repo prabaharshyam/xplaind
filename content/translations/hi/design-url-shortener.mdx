@@ -11,7 +11,7 @@ flashcards:
   - q: "URL shortener read-heavy क्यों है?"
     a: "हर link एक बार बनता है पर कई बार click होता है, अक्सर हर write पर 100 या ज़्यादा reads।"
   - q: "7 base62 characters कितने codes की इजाज़त देते हैं?"
-    a: "62⁷, करीब 3.5 लाख करोड़, सालों तक की ज़रूरत से कहीं ज़्यादा।"
+    a: "62⁷, करीब 3.5 trillion, सालों तक की ज़रूरत से कहीं ज़्यादा।"
   - q: "Short codes बनाने के दो तरीके क्या हैं?"
     a: "एक unique counter ID को base62 में encode करना, या URL का hash बनाकर कुछ characters लेना, collisions को संभालते हुए।"
   - q: "Redirects 301 हों या 302?"
@@ -22,16 +22,16 @@ flashcards:
     a: "Short code, क्योंकि हर redirect ठीक एक code को ढूँढता है।"
 exercise:
   title: "Size निकालो"
-  setup: "आपका shortener रोज़ 1 करोड़ नए links बनाएगा और अपनी ज़िंदगी में हर link पर औसतन 100 redirects serve करेगा, और हर link की row करीब 500 bytes की है। Links 5 साल रखे जाते हैं।"
+  setup: "आपका shortener रोज़ 10 million नए links बनाएगा और अपनी ज़िंदगी में हर link पर औसतन 100 redirects serve करेगा, और हर link की row करीब 500 bytes की है। Links 5 साल रखे जाते हैं।"
   questions:
     - q: "औसतन हर second करीब कितने नए links?"
-      a: "1 करोड़ ÷ 86,400 seconds ≈ 115 प्रति second।"
+      a: "10 million ÷ 86,400 seconds ≈ 115 प्रति second।"
     - q: "औसतन हर second करीब कितने redirects, और ये क्या इशारा करता है?"
       a: "Writes का 100 गुना: करीब 11,500 प्रति second। Reads हावी हैं, इसलिए database के आगे cache ज़रूरी है।"
     - q: "5 साल के links के लिए कितना storage?"
-      a: "1 करोड़ × 365 × 5 ≈ 1,825 करोड़ links × 500 bytes ≈ 9 TB, indexes और replicas से पहले।"
+      a: "10 million × 365 × 5 ≈ 18.25 billion links × 500 bytes ≈ 9 TB, indexes और replicas से पहले।"
     - q: "क्या 5 साल के लिए 6 base62 characters काफ़ी हैं?"
-      a: "62⁶ करीब 5,700 करोड़ है, 1,825 करोड़ links के लिए काफ़ी, पर गुंजाइश कम; 7 characters बढ़त के लिए कहीं ज़्यादा जगह देते हैं।"
+      a: "62⁶ करीब 57 billion है, 18.25 billion links के लिए काफ़ी, पर गुंजाइश कम; 7 characters बढ़त के लिए कहीं ज़्यादा जगह देते हैं।"
 ask:
   - "Short codes बनाने के लिए URL को hash करूँ या counter use करूँ?"
   - "URL shortener का spam के लिए गलत use होने से कैसे रोकूँ?"
@@ -40,7 +40,7 @@ explain_in_interview:
   answer: "URL shortener लंबे link को एक छोटे code में बदलता है और code visit करने वाले हर व्यक्ति को original page पर redirect करता है, आमतौर पर clicks गिनते हुए। मैं requirements और estimates से शुरू करता हूँ: ये read-heavy है, इसलिए redirects तेज़ और highly available होने चाहिए। एक counter service servers को ID ranges देती है, और हर number shuffle करके base62 में लिखा जाता है, ताकि codes unique हों और साफ़ तौर पर sequential न लगें। Codes code को key बनाकर store होते हैं, और hot links के लिए आगे Redis जैसा cache होता है। जैसे, bank का campaign SMS link कभी नहीं टूटना चाहिए। Clicks एक queue से गिने जाते हैं, क्योंकि redirect के दौरान गिनने से वो धीमा हो जाएगा।"
   follow_up: "आप 301 redirect लौटाओगे या 302, और क्यों?"
   follow_up_answer: "302, अगर मुझे हर click गिनना है। Browsers 301 को cache कर सकते हैं और फिर बाद की visits में मेरा server skip कर देते हैं, इसलिए वो clicks कभी गिने नहीं जाएँगे।"
-translated_on: 2026-12-04
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -73,13 +73,13 @@ API -[click event]-> Queue -> Analytics workers
 
 Functional: लंबे URL के लिए short code बनाना; code को उसके URL पर redirect करना; वैकल्पिक रूप से custom codes, expiry dates और click stats। Non-functional: redirects बहुत तेज़ होने चाहिए (100 ms से काफ़ी कम) और highly available, क्योंकि campaign SMS में टूटा हुआ short link बहुत दिखता है। Codes unique होने चाहिए और क्रम से अंदाज़ा लगाने में मुश्किल। Service को spam और phishing का सामना करना होगा, और report किया गया link घंटों में नहीं, मिनटों में काम करना बंद कर देना चाहिए।
 
-पूछो कि users कौन हैं। भारत में SMS के लिए ये मायने रखता है। अगस्त 2024 के एक TRAI direction के तहत, 1 अक्टूबर 2024 से telecom operators को ऐसे commercial SMS block करने होते हैं जिनमें वो links हों जिन्हें sender ने whitelist नहीं किया है। तो जो bank अपने SMS में आपके short links डालता है, उसे पहले अपने operator के पास आपका short domain या links register करने होंगे। Senders ऐसा short domain पसंद करते हैं जो उनके control में हो, और जिस public shortener का domain spam links से भरा हो वो उनके लिए ठीक नहीं बैठता। भारत पर केंद्रित interview में ये बात कहो: इससे दिखता है कि आप product जानते हो, सिर्फ़ boxes नहीं।
+पूछो कि users कौन हैं। अगर links SMS से जाते हैं, तो ये मायने रखता है। कुछ देशों में telecom operators को ऐसे commercial SMS block करने होते हैं जिनमें वो links हों जिन्हें sender ने whitelist नहीं किया है। तो जो bank अपने SMS में आपके short links डालता है, उसे पहले अपने operator के पास आपका short domain या links register करने होंगे। Senders ऐसा short domain पसंद करते हैं जो उनके control में हो, और जिस public shortener का domain spam links से भरा हो वो उनके लिए ठीक नहीं बैठता। Interview में ये बात कहो: इससे दिखता है कि आप product जानते हो, सिर्फ़ boxes नहीं।
 
 ### 2. Estimates
 
-मान लो रोज़ 1 करोड़ नए links। एक दिन में 86,400 seconds होते हैं, तो ये करीब **115 writes प्रति second** है। अगर हर link अपनी ज़िंदगी में 100 बार खोला जाता है, तो reads writes का करीब 100 गुना हैं: **औसतन करीब 11,500 redirects प्रति second**। Traffic एक-सा नहीं रहता। शामें, festival sales और cricket matches peaks लाते हैं; इस design के लिए मान लो peak **औसत का 3 गुना है, करीब 34,500 redirects प्रति second**।
+मान लो रोज़ 10 million नए links। एक दिन में 86,400 seconds होते हैं, तो ये करीब **115 writes प्रति second** है। अगर हर link अपनी ज़िंदगी में 100 बार खोला जाता है, तो reads writes का करीब 100 गुना हैं: **औसतन करीब 11,500 redirects प्रति second**। Traffic एक-सा नहीं रहता। शामें, holiday sales और बड़े sports finals peaks लाते हैं; इस design के लिए मान लो peak **औसत का 3 गुना है, करीब 34,500 redirects प्रति second**।
 
-5 साल में ये 1 करोड़ × 365 × 5 ≈ 1,825 करोड़ links हैं। हर एक करीब 500 bytes का हो तो indexes और replicas से पहले करीब **9 TB**; हर चीज़ की तीन copies के साथ करीब 30 TB की योजना बनाओ। ये **read-heavy** system है, इसलिए redirect path सबसे ज़्यादा मायने रखता है।
+5 साल में ये 10 million × 365 × 5 ≈ 18.25 billion links हैं। हर एक करीब 500 bytes का हो तो indexes और replicas से पहले करीब **9 TB**; हर चीज़ की तीन copies के साथ करीब 30 TB की योजना बनाओ। ये **read-heavy** system है, इसलिए redirect path सबसे ज़्यादा मायने रखता है।
 
 ### 3. Short codes
 
@@ -91,7 +91,7 @@ Functional: लंबे URL के लिए short code बनाना; code �
 | URL का hash | जैसे URL के hash के पहले 7 characters | एक ही URL को एक ही code | Collisions पकड़कर retry करने होंगे; दो users एक code और एक ही stats share करते हैं |
 | Random code | 7 random base62 characters | अंदाज़ा नहीं लगता | हर insert पर collision check करना पड़ता है |
 
-आम चुनाव है एक counter service जो हर app server को **IDs के blocks** देती है (मान लो एक बार में 10,000), ताकि servers को हर request पर आपस में coordinate न करना पड़े। हर number को base62 encoding से पहले shuffle किया जाता है और सात characters तक pad किया जाता है, ताकि codes क्रमिक न दिखें। सात base62 characters 62⁷, यानी करीब 3.5 लाख करोड़ codes की इजाज़त देते हैं; छह करीब 5,700 करोड़ की, जो रोज़ 1 करोड़ पर करीब 15 साल में ख़त्म हो जाएँगे।
+आम चुनाव है एक counter service जो हर app server को **IDs के blocks** देती है (मान लो एक बार में 10,000), ताकि servers को हर request पर आपस में coordinate न करना पड़े। हर number को base62 encoding से पहले shuffle किया जाता है और सात characters तक pad किया जाता है, ताकि codes क्रमिक न दिखें। सात base62 characters 62⁷, यानी करीब 3.5 trillion codes की इजाज़त देते हैं; छह करीब 57 billion की, जो रोज़ 10 million पर करीब 15 साल में ख़त्म हो जाएँगे।
 
 एक gotcha: नीचे के code जैसा सादा reversible shuffle, क्रम को सरसरी नज़र से छिपा देता है पर कोई secret नहीं है। जो कई codes का अध्ययन करे, वो उसे समझ सकता है। अगर links private documents की ओर इशारा कर सकते हैं, तो random codes (या ID पर keyed cipher) use करो, क्योंकि attacker उन्हें list न कर पाए।
 
@@ -112,7 +112,7 @@ Functional: लंबे URL के लिए short code बनाना; code �
 
 फ़ैसला करने वाले numbers: peak पर करीब 3,500 database reads प्रति second (worked example देखो) दोनों विकल्पों के लिए मामूली है। असली दबाव size का है: 9 TB, जो हर साल करीब 1.8 TB बढ़ता है, backups और restores के लिए एक machine पर रखने से ज़्यादा है। तो फ़ैसला असल में "sharding कौन संभालेगा" का है। जो team Postgres जानती है वो code से shard करके ठीक रह सकती है; छोटी team managed key-value store पसंद कर सकती है। ये वजह देने पर दोनों जवाब अच्छे हैं।
 
-**Replication और regions।** हर shard के replicas होते हैं, ताकि एक machine के fail होने से redirects न रुकें। क्योंकि redirects, link बनाने से ज़्यादा मायने रखते हैं, एक मज़बूत design redirects दो regions से serve करता है (जैसे Mumbai और Hyderabad), हर एक के अपने cache और read replicas के साथ। Writes एक primary region जा सकते हैं; अगर वो region fail हो, तो redirects चलते रहते हैं और सिर्फ़ link बनाना रुकता है। अगर दोनों regions को links बनाने हों, तो हर region को अपने ID blocks दो ताकि codes कभी न टकराएँ।
+**Replication और regions।** हर shard के replicas होते हैं, ताकि एक machine के fail होने से redirects न रुकें। क्योंकि redirects, link बनाने से ज़्यादा मायने रखते हैं, एक मज़बूत design redirects दो regions से serve करता है (जैसे Frankfurt और Dublin), हर एक के अपने cache और read replicas के साथ। Writes एक primary region जा सकते हैं; अगर वो region fail हो, तो redirects चलते रहते हैं और सिर्फ़ link बनाना रुकता है। अगर दोनों regions को links बनाने हों, तो हर region को अपने ID blocks दो ताकि codes कभी न टकराएँ।
 
 **Caching।** Links बनने के बाद लगभग कभी नहीं बदलते, इसलिए caching सुरक्षित और बहुत असरदार है। Database के आगे Redis लगाओ और ज़्यादातर redirects को उस तक पहुँचने ही मत दो। तीन बारीकियाँ जो interviewers जाँचते हैं:
 
@@ -120,7 +120,7 @@ Functional: लंबे URL के लिए short code बनाना; code �
 - **Takedown।** किसी code को disable करने पर database *और* Redis key दोनों बदलने चाहिए (key हटाओ, या उसे "blocked" marker से overwrite करो), और किसी भी CDN copy को purge करो, एक ही operation में। वरना report किया गया phishing link cache से एक दिन तक redirect करता रहता है।
 - **Unknown codes।** Bots random codes आज़माते हैं। "Not found" को एक मिनट के लिए cache करो ताकि वो database पर हथौड़ा न चलाएँ।
 
-**Hot keys।** Cricket match के ad में दिखाया गया link अचानक लाखों clicks पा सकता है। सामान्य Redis cluster के साथ उस code की हर request उसी एक node पर जाती है जो उसका मालिक है, जो overload हो सकता है जबकि बाकी बेकार बैठे रहते हैं। Fixes, सबसे सस्ते से शुरू: हर API server पर कुछ seconds के TTL वाला एक छोटा in-process cache (अब hot code हर server पर memory से serve होता है); Redis read replicas; और ज़रूरत हो तो CDN को redirect थोड़ी देर cache करने देना। CDN में cache हुआ redirect आपके servers तक कभी नहीं पहुँचता, इसलिए उन clicks को आपको CDN logs से गिनना होगा।
+**Hot keys।** किसी बड़े sports final के दौरान ad में दिखाया गया link अचानक सैकड़ों हज़ार clicks पा सकता है। सामान्य Redis cluster के साथ उस code की हर request उसी एक node पर जाती है जो उसका मालिक है, जो overload हो सकता है जबकि बाकी बेकार बैठे रहते हैं। Fixes, सबसे सस्ते से शुरू: हर API server पर कुछ seconds के TTL वाला एक छोटा in-process cache (अब hot code हर server पर memory से serve होता है); Redis read replicas; और ज़रूरत हो तो CDN को redirect थोड़ी देर cache करने देना। CDN में cache हुआ redirect आपके servers तक कभी नहीं पहुँचता, इसलिए उन clicks को आपको CDN logs से गिनना होगा।
 
 **301 या 302।** अगर हर click गिनना चाहते हो तो **302** (temporary) लौटाओ। 301 permanent है, इसलिए browsers उसे cache कर सकते हैं और बाद की visits में आपके server को छोड़ सकते हैं।
 
@@ -169,11 +169,11 @@ IDs 1, 2 और 3 का output देखो। Codes अलग दिखते 
 
 ## एक example से समझो
 
-Karthik से Bengaluru की एक product company के interview में ये सवाल पूछा जाता है। वो पहले चार मिनट requirements पर लगाता है। वो interviewer से confirm करता है: रोज़ 1 करोड़ links, redirects p95 पर 50 ms से कम, रोज़ के click counts काफ़ी हैं, links को private होने की ज़रूरत नहीं, और custom codes एक stretch goal हैं।
+Karthik से एक product company के interview में ये सवाल पूछा जाता है। वो पहले चार मिनट requirements पर लगाता है। वो interviewer से confirm करता है: रोज़ 10 million links, redirects p95 पर 50 ms से कम, रोज़ के click counts काफ़ी हैं, links को private होने की ज़रूरत नहीं, और custom codes एक stretch goal हैं।
 
 वो estimates board पर लिखता है, फिर मुख्य बात कहता है: "ये हर write पर करीब सौ reads हैं, इसलिए design redirect path के चारों ओर बना है।"
 
-Codes के लिए, वो एक counter सुझाता है। एक छोटी ID service हर app server को एक बार में 10,000 IDs का block देती है। ID को shuffle करके base62 में सात characters तक encode किया जाता है। Interviewer पूछता है कि अगर ID service बंद हो जाए तो क्या होगा। वो बताता है कि servers के पास पहले से IDs के blocks हैं और वो कुछ समय तक links बनाते रह सकते हैं, और ID service खुद standby के साथ चलती है। Crash हुआ server अपने block का बचा हिस्सा बेकार कर देता है, जो 3.5 लाख करोड़ codes उपलब्ध होने पर हानिरहित है। Custom codes, वो जोड़ता है, 8 या ज़्यादा characters के होने चाहिए, ताकि वो generated codes से कभी न टकराएँ।
+Codes के लिए, वो एक counter सुझाता है। एक छोटी ID service हर app server को एक बार में 10,000 IDs का block देती है। ID को shuffle करके base62 में सात characters तक encode किया जाता है। Interviewer पूछता है कि अगर ID service बंद हो जाए तो क्या होगा। वो बताता है कि servers के पास पहले से IDs के blocks हैं और वो कुछ समय तक links बनाते रह सकते हैं, और ID service खुद standby के साथ चलती है। Crash हुआ server अपने block का बचा हिस्सा बेकार कर देता है, जो 3.5 trillion codes उपलब्ध होने पर हानिरहित है। Custom codes, वो जोड़ता है, 8 या ज़्यादा characters के होने चाहिए, ताकि वो generated codes से कभी न टकराएँ।
 
 Redirect path के लिए: load balancer, stateless API servers, code से key किया Redis, और code से sharded links database replicas के साथ। फिर वो हिसाब ज़ोर से करता है, 90% cache hit rate मानकर:
 
@@ -185,7 +185,7 @@ Redirect path के लिए: load balancer, stateless API servers, code स�
 
 Interviewer पूछता है: "एक user phishing link report करता है। क्या होता है?" Karthik जवाब देता है कि admin action row को blocked mark करता है, Redis key हटाता है और एक "blocked" marker लिखता है, ताकि अगला click redirect करने की जगह warning page दिखाए।
 
-अगला: "ये link एक cricket match के ad में है।" वो समस्या का नाम लेता है, hot key: एक code की सारी requests एक Redis node पर आती हैं। उसका fix हर API server पर 5 seconds का in-process cache है, ताकि हर server उस code के लिए Redis से ज़्यादा से ज़्यादा हर 5 seconds में एक बार पूछे। Click events पहले की तरह queue से बहते रहते हैं।
+अगला: "ये link एक sports final के ad में है।" वो समस्या का नाम लेता है, hot key: एक code की सारी requests एक Redis node पर आती हैं। उसका fix हर API server पर 5 seconds का in-process cache है, ताकि हर server उस code के लिए Redis से ज़्यादा से ज़्यादा हर 5 seconds में एक बार पूछे। Click events पहले की तरह queue से बहते रहते हैं।
 
 Analytics के लिए, हर redirect `{code, time, country}` को एक queue में भेजता है। Workers इन्हें घंटे के counts में roll up करते हैं। Counts एक मिनट पीछे हो सकते हैं, जो "रोज़ के काफ़ी हैं" वाली requirement से मेल खाता है।
 
@@ -209,11 +209,11 @@ Analytics के लिए, हर redirect `{code, time, country}` को ए�
 
 **Counts चाहिए तब 301 use करना।** Browsers permanent redirects को cache करते हैं और आपके server से पूछना बंद कर देते हैं।
 
-**Abuse को भूल जाना।** Shorteners spammers और phishers में popular हैं। Rate limits, URL scanning और जल्दी takedown, design का हिस्सा हैं, और भारत में commercial SMS भेजने वालों को अपने links whitelist करने होते हैं।
+**Abuse को भूल जाना।** Shorteners spammers और phishers में popular हैं। Rate limits, URL scanning और जल्दी takedown, design का हिस्सा हैं, और कुछ देशों में commercial SMS भेजने वालों को अपने links whitelist करने होते हैं।
 
 ## Practice करो
 
-1. Sizing को रोज़ 10 करोड़ नए links के लिए दोबारा करो, हर link पर वही 100 reads रखकर। 90% hit rate पर peak database reads, पाँच साल का storage, और क्या 7 characters अब भी काफ़ी हैं, ये निकालो। बताओ कि सबसे पहले क्या टूटता है।
+1. Sizing को रोज़ 100 million नए links के लिए दोबारा करो, हर link पर वही 100 reads रखकर। 90% hit rate पर peak database reads, पाँच साल का storage, और क्या 7 characters अब भी काफ़ी हैं, ये निकालो। बताओ कि सबसे पहले क्या टूटता है।
 2. ऊपर वाला sizing exercise करो।
 3. Project check करो: cache और background click counting के साथ एक mini shortener बनाओ, और scaling note लिखो। Note में ये शामिल करो कि takedown cache को कैसे साफ़ करता है।
 4. किसी दोस्त के साथ इसी सवाल पर पाँच steps use करके 35 मिनट का mock interview करो, फिर roles बदल लो। Interviewer को कम से कम दो follow-ups पूछने होंगे: एक phishing takedown और एक viral link।

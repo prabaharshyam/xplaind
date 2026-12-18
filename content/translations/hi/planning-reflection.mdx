@@ -28,7 +28,7 @@ flashcards:
     a: "नई जानकारी के बिना, model अक्सर ये नहीं बता पाता कि उसका अपना जवाब सही है या नहीं, और सही जवाबों को गलत में बदल सकता है। Reflection को बाहर का signal चाहिए: tests, code checks, sources।"
 exercise:
   title: "Pattern चुनो"
-  setup: "चंडीगढ़ की एक consultancy को तीन agents चाहिए: (A) rate table से 'X पर GST rate क्या है?' का जवाब देना; (B) किसी शहर पर 10 sections की market-entry report तैयार करना, web search, सरकारी data और internal notes से; (C) analysts के सवालों के लिए SQL लिखना और results लौटाना। Tests में report drafts अक्सर sections छोड़ देते हैं, और SQL कभी-कभी चलती ही नहीं या ऐसे totals देती है जो किसी जाने-पहचाने dashboard से नहीं मिलते।"
+  setup: "एक consultancy को तीन agents चाहिए: (A) rate table से 'X पर sales tax rate क्या है?' का जवाब देना; (B) किसी शहर पर 10 sections की market-entry report तैयार करना, web search, सरकारी data और internal notes से; (C) analysts के सवालों के लिए SQL लिखना और results लौटाना। Tests में report drafts अक्सर sections छोड़ देते हैं, और SQL कभी-कभी चलती ही नहीं या ऐसे totals देती है जो किसी जाने-पहचाने dashboard से नहीं मिलते।"
   questions:
     - q: "(A) के लिए कौन-सा pattern ठीक है?"
       a: "सादा ReAct, या एक lookup tool के साथ बस एक call। Plan या reflection की ज़रूरत नहीं।"
@@ -43,10 +43,10 @@ ask:
   - "Agent को पहले plan कब बनाना चाहिए?"
   - "Self-reflection से agent के results बेहतर कैसे होते हैं?"
 explain_in_interview:
-  answer: "Planning और reflection दो patterns हैं जो multi-step tasks पर agents की मदद करते हैं। Planning में agent पहले steps का पूरा plan लिखता है, फिर उन्हें पूरा करता है, और सिर्फ़ तब बदलाव करता है जब कुछ अनपेक्षित हो। Reflection में agent अपने result को एक checklist से मिलाकर जाँचता है और जो कम पड़े उसे ठीक करता है। जैसे, बेंगलुरु का एक venture fund एक strong model से startup brief का plan बनवाता है, एक छोटा model हर step चलाता है, और code check करता है कि totals जुड़ते हैं। Reflection सबसे अच्छा तब चलता है जब उसके पास बाहर का signal हो, जैसे कोई test। Trade-off है ज़्यादा model calls, cost और देरी, और reflection loop को cap चाहिए वरना वो हमेशा घूमता रह सकता है।"
+  answer: "Planning और reflection दो patterns हैं जो multi-step tasks पर agents की मदद करते हैं। Planning में agent पहले steps का पूरा plan लिखता है, फिर उन्हें पूरा करता है, और सिर्फ़ तब बदलाव करता है जब कुछ अनपेक्षित हो। Reflection में agent अपने result को एक checklist से मिलाकर जाँचता है और जो कम पड़े उसे ठीक करता है। जैसे, एक venture fund एक strong model से startup brief का plan बनवाता है, एक छोटा model हर step चलाता है, और code check करता है कि totals जुड़ते हैं। Reflection सबसे अच्छा तब चलता है जब उसके पास बाहर का signal हो, जैसे कोई test। Trade-off है ज़्यादा model calls, cost और देरी, और reflection loop को cap चाहिए वरना वो हमेशा घूमता रह सकता है।"
   follow_up: "Plan-then-execute ReAct से कैसे अलग है, और हर एक कब चुनोगे?"
   follow_up_answer: "ReAct एक बार में एक step सोचता, act करता और observe करता है, इसलिए जल्दी ढल जाता है पर लंबे tasks पर भटक सकता है। Plan-then-execute steps एक बार लिखता है, इसलिए ज़्यादा predictable और सस्ता है, पर कड़ा। मैं छोटे tasks के लिए ReAct और लंबे tasks के लिए plan चुनता हूँ।"
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -74,7 +74,7 @@ Checks -[fail]-> एक revision -> Final
 Checks -[pass]-> Final
 ```
 
-इस lesson में हम बेंगलुरु के एक venture fund के साथ चलेंगे जो एक ऐसा agent बना रहा है जो startups के एक-page briefs लिखता है। यही system code examples में, worked example में और दूसरे check सवाल में आता है; "Write the code" task यही plan check एक EV comparison agent पर लगाता है।
+इस lesson में हम एक venture fund के साथ चलेंगे जो एक ऐसा agent बना रहा है जो startups के एक-page briefs लिखता है। यही system code examples में, worked example में और दूसरे check सवाल में आता है; "Write the code" task यही plan check एक EV comparison agent पर लगाता है।
 
 ## ये काम कैसे करता है
 
@@ -142,13 +142,13 @@ Reflection pass पूछता है: क्या ये नतीजा requ
 
 ```python
 def check_funding(brief: dict) -> list[str]:
-    rounds = sum(r["amount_cr"] for r in brief["rounds"])
-    if abs(rounds - brief["total_cr"]) > 0.5:  # allow for rounding
-        return [f"total says ₹{brief['total_cr']} crore; rounds add up to ₹{rounds} crore"]
+    rounds = sum(r["amount_musd"] for r in brief["rounds"])   # $ millions
+    if abs(rounds - brief["total_musd"]) > 0.1:  # allow for rounding
+        return [f"total says ${brief['total_musd']} million; rounds add up to ${rounds} million"]
     return []
 
 # Try it
-print(check_funding({"rounds": [{"amount_cr": 20}, {"amount_cr": 80}], "total_cr": 120}))
+print(check_funding({"rounds": [{"amount_musd": 2.5}, {"amount_musd": 10}], "total_musd": 15}))
 ```
 
 **Model critic सिर्फ़ उसके लिए use करो जो rules से judge नहीं हो सकता,** और उसे checklist दो, "इसे बेहतर करो" नहीं। हर item का verdict माँगो, rewrite नहीं:
@@ -210,7 +210,7 @@ Thoughts, plans और critiques सब tokens और seconds हैं। ए�
 
 ## एक example से समझो
 
-बेंगलुरु का एक venture fund ऐसा agent चाहता है जो public sources से किसी startup का एक-page brief तैयार करे: product, funding history, founders, competitors और red flags। Team हर version को उन्हीं 40 startups पर test करती है। एक analyst हर brief पढ़ता है, हर section को मौजूद या गायब mark करता है, और हर उस factual sentence को जिसके पास supporting link नहीं है "बिना source" mark करता है। नीचे के figures illustrative हैं, ये दिखाने के लिए कि नतीजों की शक्ल कैसी होगी; आपके अपने runs अलग होंगे।
+एक venture fund ऐसा agent चाहता है जो public sources से किसी startup का एक-page brief तैयार करे: product, funding history, founders, competitors और red flags। Team हर version को उन्हीं 40 startups पर test करती है। एक analyst हर brief पढ़ता है, हर section को मौजूद या गायब mark करता है, और हर उस factual sentence को जिसके पास supporting link नहीं है "बिना source" mark करता है। नीचे के figures illustrative हैं, ये दिखाने के लिए कि नतीजों की शक्ल कैसी होगी; आपके अपने runs अलग होंगे।
 
 *Version 1, सिर्फ़ ReAct।* वो search करता है, पढ़ता है, फिर search करता है। कई companies पर वो funding news में बीस से ज़्यादा steps लगा देता है और competitors तक पहुँचता ही नहीं। Briefs असमान आते हैं।
 
@@ -256,9 +256,9 @@ panels:
     kind: calc
     label: check_funding, in code (made-up rounds)
     lines:
-      - "rounds: ₹12 + ₹45 + ₹110 crore = ₹167 crore"
-      - "brief says total: ₹180 crore"
-      - "difference ₹13 crore > 0.5: send back to revise"
+      - "rounds: $1.4M + $5.1M + $12.5M = $19.0M"
+      - "brief says total: $20.5M"
+      - "difference $1.5M > 0.1: send back to revise"
   - id: unsourced
     kind: bars
     label: Unsourced sentences, % (illustrative)
@@ -321,7 +321,7 @@ steps:
 
 Lilian Weng की post के planning और reflection वाले sections और ReAct पर Hugging Face की unit पढ़ो। मूल विचारों के लिए ReAct और Reflexion के papers पर नज़र डाल लो।
 
-1. एक छोटा research agent बनाओ जो सादे ReAct से "तीन भारतीय EV two-wheeler makers की price, range और service network पर तुलना करो" का जवाब दे। Steps log करो।
+1. एक छोटा research agent बनाओ जो सादे ReAct से "तीन electric scooter makers की price, range और service network पर तुलना करो" का जवाब दे। Steps log करो।
 2. एक planning call (या to-do tool) और हर step की limits जोड़ो। हर एक के कम से कम पाँच runs में coverage, steps और cost की तुलना करो।
 3. आखिरी जवाब से पहले एक deterministic check (जैसे, हर maker के तीन numbers हों, और हर number पर link) और एक model critique जोड़ो, ज़्यादा से ज़्यादा एक revision के साथ।
 4. इस EV agent के लिए `check_plan` लिखो ("Write the code" task), log करो कि पहला plan उसमें कितनी बार fail होता है, और सबसे आम समस्या लिखो।

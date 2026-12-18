@@ -23,12 +23,12 @@ flashcards:
   - q: "Filter को search के अंदर क्यों लगाएँ, बाद में नहीं?"
     a: "Top 5 लेने के बाद filter करने पर कुछ न बचे ऐसा हो सकता है; query के अंदर filter करने से सिर्फ़ दायरे वाले documents आपस में मुक़ाबला करते हैं। HNSW index के साथ जाँचो कि बहुत selective filter भी काफ़ी rows लौटाता है।"
   - q: "कुछ queries के लिए weight keyword search की तरफ़ क्यों खिसकाएँ?"
-    a: "जिन queries में codes, part numbers, PAN जैसी strings या दुर्लभ नाम हों, वो exact शब्दों पर टिकी होती हैं, जिन्हें keyword search embeddings से बेहतर match करती है।"
+    a: "जिन queries में codes, part numbers, tax-ID जैसी strings या दुर्लभ नाम हों, वो exact शब्दों पर टिकी होती हैं, जिन्हें keyword search embeddings से बेहतर match करती है।"
   - q: "Superseded documents को results से बाहर कैसे रखें?"
     a: "हर chunk पर effective_from और effective_to रखो, और keyword और vector, दोनों तरफ़ सिर्फ़ वही rows रखो जो पूछी गई date पर लागू हों, ताकि पुराने versions कभी मुक़ाबले में न आएँ।"
 exercise:
   title: "Retrieval का diagnosis करो"
-  setup: "Mumbai के एक bank का assistant, जो 9,000 पन्नों के circulars और product terms पर चलता है, अपने golden set पर इन failures से जूझ रहा है: (1) 'circular RBI/2025-26/41 के तहत penalty क्या है?' असंबंधित circulars लौटाता है; (2) 'card खो जाए तो उसे कैसे रोकूँ?' 'Hotlisting a card' नाम वाला passage miss कर देता है; (3) savings rates के मौजूदा सवालों पर अक्सर 2024 की rate sheet आती है; (4) सही passage अक्सर rank 9 या 12 पर मिलता है, पर prompt में सिर्फ़ top 5 जाते हैं।"
+  setup: "एक retail bank का assistant, जो 9,000 पन्नों के circulars और product terms पर चलता है, अपने golden set पर इन failures से जूझ रहा है: (1) 'circular REG/2025-26/41 के तहत penalty क्या है?' असंबंधित circulars लौटाता है; (2) 'card खो जाए तो उसे कैसे रोकूँ?' 'Hotlisting a card' नाम वाला passage miss कर देता है; (3) savings rates के मौजूदा सवालों पर अक्सर 2024 की rate sheet आती है; (4) सही passage अक्सर rank 9 या 12 पर मिलता है, पर prompt में सिर्फ़ top 5 जाते हैं।"
   questions:
     - q: "कौन-सी failure को keyword search चाहिए, और क्यों?"
       a: "(1): circular number एक exact code है जिसे embeddings ठीक से नहीं संभालते; BM25 उसे सीधे match करता है।"
@@ -43,10 +43,10 @@ ask:
   - "Reciprocal rank fusion कैसे काम करता है?"
   - "कौन-सा reranker use करूँ?"
 explain_in_interview:
-  answer: "Hybrid search keyword search और vector search को साथ चलाता है और results merge करता है। Keyword search, आमतौर पर BM25, exact terms पकड़ता है जैसे clause numbers या error codes, और vector search meaning पकड़ता है। क्योंकि उनके scores अलग scales पर होते हैं, आप उन्हें fuse करते हो, अक्सर reciprocal rank fusion से। फिर एक cross-encoder reranker query और हर top result को साथ में पढ़कर उन्हें reorder करता है, और metadata filters search को सही product या date तक रखते हैं। जैसे, Chennai की एक insurer 'clause 7.3(b)' और 'cracked phone screen' वाला सवाल, दोनों ढूँढ लेती है। Trade-off extra latency और complexity है, इसलिए measure करो कि हर हिस्सा सच में retrieval बेहतर करता है।"
+  answer: "Hybrid search keyword search और vector search को साथ चलाता है और results merge करता है। Keyword search, आमतौर पर BM25, exact terms पकड़ता है जैसे clause numbers या error codes, और vector search meaning पकड़ता है। क्योंकि उनके scores अलग scales पर होते हैं, आप उन्हें fuse करते हो, अक्सर reciprocal rank fusion से। फिर एक cross-encoder reranker query और हर top result को साथ में पढ़कर उन्हें reorder करता है, और metadata filters search को सही product या date तक रखते हैं। जैसे, एक insurer 'clause 7.3(b)' और 'cracked phone screen' वाला सवाल, दोनों ढूँढ लेती है। Trade-off extra latency और complexity है, इसलिए measure करो कि हर हिस्सा सच में retrieval बेहतर करता है।"
   follow_up: "Cross-encoder reranker हर document पर क्यों नहीं चलाते?"
   follow_up_answer: "Cross-encoder query और passage को साथ पढ़ता है, जो accurate है पर slow, इसलिए millions of passages पर चलाना बहुत महँगा है। पहले hybrid search से wide retrieve करो, सिर्फ़ top 20 से 50 को rerank करो, और best कुछ रखो।"
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -67,7 +67,7 @@ Fusion: reciprocal rank -> Cross-encoder reranker | query और passage को 
 Cross-encoder reranker -[top 5]-> Prompt
 ```
 
-इस lesson में हम Chennai की एक insurance company को देखेंगे, जिसके agents policy wordings के बारे में बारीक सवाल पूछते हैं।
+इस lesson में हम एक insurance company को देखेंगे, जिसके agents policy wordings के बारे में बारीक सवाल पूछते हैं।
 
 ## ये काम कैसे करता है
 
@@ -89,7 +89,7 @@ Keyword वाले हिस्से के लिए एक नया option
 
 ### Reranking
 
-Embedding model query और passage को अलग-अलग encode करता है, फिर दो vectors की तुलना करता है। ये तेज़ है पर बारीकी खो देता है, जैसे ये कि "not covered" उसी चीज़ पर लागू होता है या नहीं जो user ने पूछी। **Cross-encoder** query और passage को साथ में, एक ही input की तरह पढ़ता है और relevance का score देता है। ये कहीं ज़्यादा सटीक है, पर इसे हर passage के लिए एक बार चलाना पड़ता है, इसलिए 10 लाख passages के लिए बहुत धीमा है और 40 के लिए ठीक। Hybrid search से चौड़ा retrieve करो, rerank करो, और prompt के लिए top 3 से 8 रखो।
+Embedding model query और passage को अलग-अलग encode करता है, फिर दो vectors की तुलना करता है। ये तेज़ है पर बारीकी खो देता है, जैसे ये कि "not covered" उसी चीज़ पर लागू होता है या नहीं जो user ने पूछी। **Cross-encoder** query और passage को साथ में, एक ही input की तरह पढ़ता है और relevance का score देता है। ये कहीं ज़्यादा सटीक है, पर इसे हर passage के लिए एक बार चलाना पड़ता है, इसलिए एक million passages के लिए बहुत धीमा है और 40 के लिए ठीक। Hybrid search से चौड़ा retrieve करो, rerank करो, और prompt के लिए top 3 से 8 रखो।
 
 **Reranker चुनना:**
 
@@ -129,7 +129,7 @@ Golden set के एक हिस्से पर tune करो और report 
 
 ### Postgres के अंदर hybrid search
 
-एक ही table में full-text search और pgvector हों, तो एक अकेली query दोनों searches चला सकती है और उन्हें RRF से मिला सकती है। `$1` query का text है, `$2` उसका embedding, `$3` user के access groups, और `$4` पूछी गई date, जिसे आपका application Asia/Kolkata में निकालता है (`current_date` पर भरोसा मत करो, वो database session के time zone पर चलता है)।
+एक ही table में full-text search और pgvector हों, तो एक अकेली query दोनों searches चला सकती है और उन्हें RRF से मिला सकती है। `$1` query का text है, `$2` उसका embedding, `$3` user के access groups, और `$4` पूछी गई date, जिसे आपका application business के time zone में निकालता है (`current_date` पर भरोसा मत करो, वो database session के time zone पर चलता है)।
 
 ```sql
 WITH kw AS (
@@ -166,7 +166,7 @@ import re
 
 EXACT = re.compile(
     r"\b[A-Z]+-?\d{2,}\b"            # codes: E-4012, END-17
-    r"|\b[A-Z]{2,}/\d{4}-\d{2}/\d+"  # circulars: RBI/2025-26/41
+    r"|\b[A-Z]{2,}/\d{4}-\d{2}/\d+"  # circulars: REG/2025-26/41
     r"|\b\d+\.\d+\([a-z]\)"          # clauses: 7.3(b)
     r"|\b\d{6,}\b"                   # long numbers: policy or account numbers
 )
@@ -184,7 +184,7 @@ def weighted(query, kw_scores, vec_scores):
     ids = set(kw) | set(vec)
     return sorted(ids, key=lambda i: alpha * kw.get(i, 0) + (1 - alpha) * vec.get(i, 0), reverse=True)
 
-assert looks_exact("error E-4012") and looks_exact("penalty under RBI/2025-26/41")
+assert looks_exact("error E-4012") and looks_exact("penalty under REG/2025-26/41")
 assert looks_exact("What does clause 7.3(b) say?")
 assert not looks_exact("Is flood covered under HOME-PLUS after the 2026 revision?")
 
@@ -194,7 +194,7 @@ print(weighted("error E-4012", {"d1": 9.0, "d2": 2.0}, {"d1": 0.2, "d2": 0.9}))
 
 Regex case-sensitive है, इसलिए lower case में type किया हुआ "e-4012" छूट जाता है; तय करने से पहले देखो कि आपके users codes सच में कैसे type करते हैं। Alpha अपने golden set से चुनो: हर query type पर 0.3, 0.5 और 0.7 आज़माओ और जो जीते उसे रखो।
 
-### भारतीय भाषाओं का text
+### दूसरी भाषाओं का text
 
 Keyword search text को शब्दों में तोड़ती है और English के नियमों से उन्हें stem भी कर सकती है (शब्द को उसके मूल रूप तक काटना)। Hindi या Tamil के लिए बिना stemming वाली 'simple' configuration use करो। Key fields की transliterated copies रखने पर सोचो ताकि "biryani" और "बिरयानी" दोनों match हों, और multilingual embedding model और reranker पर ज़्यादा भरोसा करो।
 
@@ -212,7 +212,7 @@ Recall at k (उन सवालों का हिस्सा जिनका
 
 ## एक example से समझो
 
-Chennai की एक insurance company के पास policy wordings, endorsements और circulars के 4,000 पन्ने हैं। Agents ऐसे सवाल पूछते हैं: "क्या 2026 की revision के बाद Chennai के लिए HOME-PLUS में flood covered है?"
+एक insurance company के पास policy wordings, endorsements और circulars के 4,000 पन्ने हैं। Agents ऐसे सवाल पूछते हैं: "क्या 2026 की revision के बाद तटीय घरों के लिए HOME-PLUS में flood covered है?"
 
 आप 100 सवालों का golden set बनाते हो, जिनके source passages पता हैं, और हर set-up को नापते हो। नीचे के numbers उदाहरण हैं, ऐसे जैसे इस तरह का project देता है, नापे हुए नतीजे नहीं:
 
@@ -287,7 +287,7 @@ steps:
 - **Retrieval के बाद filter करना।** Top 5 लेकर फिर दायरे से बाहर वाले हटाने से आपके पास कुछ न बचे, ऐसा हो सकता है। Filter को search के अंदर लगाओ।
 - **Filtered HNSW search पर आँख मूँदकर भरोसा करना।** कोई selective filter माँगी गई rows से कहीं कम लौटा सकता है। उसे test करो और iterative scans, partial indexes या partitions use करो।
 - **सिर्फ़ start date पर filter करना।** अकेला `effective_from` superseded versions रख लेता है; `effective_to` भी जाँचो।
-- **भारतीय भाषाओं के text पर English stemming।** Matches चुपचाप फेल होते हैं। 'simple' configuration और multilingual embeddings और rerankers use करो।
+- **दूसरी भाषाओं के text पर English stemming।** Matches चुपचाप फेल होते हैं। 'simple' configuration और multilingual embeddings और rerankers use करो।
 - **Keyword और vector तरफ़ अलग filters**, तो एक तरफ़ ऐसे documents लौटाती है जिन्हें दूसरी बाहर रखती।
 - **CPU पर reranker के latency को नज़रअंदाज़ करना।** 50 लंबे passages पर बड़ा multilingual reranker latency budget तोड़ सकता है। Ship करने से पहले p95 नापो।
 

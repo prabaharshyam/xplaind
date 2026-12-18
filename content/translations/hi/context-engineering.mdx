@@ -28,7 +28,7 @@ flashcards:
     a: "पुराना content edit करने से उस जगह से आगे का prompt cache टूट जाता है। एक threshold पर एक साथ बहुत सारा clear करने से clearings के बीच prefix स्थिर रहता है।"
 exercise:
   title: "Context को छाँटो"
-  setup: "Mumbai का एक legal-tech agent किसी company के 400 vendor contracts को renewal dates और penalty clauses के लिए review करता है। अभी हर step पर ये भेजा जाता है: if-then rules वाला 6,000-token का system prompt, 18 tool definitions, अब तक पढ़ा हर contract पूरा, और हर search result। करीब 25 contracts के बाद वो बहुत धीमा हो जाता है, vendors को आपस में मिलाने लगता है, और फिर context limit पर पहुँच जाता है।"
+  setup: "एक legal-tech agent किसी company के 400 vendor contracts को renewal dates और penalty clauses के लिए review करता है। अभी हर step पर ये भेजा जाता है: if-then rules वाला 6,000-token का system prompt, 18 tool definitions, अब तक पढ़ा हर contract पूरा, और हर search result। करीब 25 contracts के बाद वो बहुत धीमा हो जाता है, vendors को आपस में मिलाने लगता है, और फिर context limit पर पहुँच जाता है।"
   questions:
     - q: "System prompt में क्या बदलोगे?"
       a: "उसे साफ़ principles, review के steps और एक worked example में दोबारा लिखो। Run के दौरान उसे बिना बदले रखो ताकि वो cached रहे।"
@@ -43,10 +43,10 @@ ask:
   - "अपने agent के context को बहुत बड़ा होने से कैसे रोकूँ?"
   - "पुराने tool results clear करने से मेरा prompt caching खराब क्यों हो सकता है?"
 explain_in_interview:
-  answer: "Context engineering हर call पर model जो कुछ देखता है वो सब तय करना है: system prompt, tool definitions, retrieved documents, memory, conversation और tool results। Context एक budget है, क्योंकि window irrelevant चीज़ों से भरने पर models का काम बिगड़ता है। इसलिए आप साफ़ principles का system prompt लिखते हो, सिर्फ़ वही tools देते हो जो task को चाहिए, just in time retrieve करते हो, पुराने tool results हटाते हो, और limit के पास history को छोटी summary में compact करते हो। जैसे, Chennai का एक GST reconciliation agent पूरे purchase register की जगह resolved invoices के notes रखता है। Trade-offs: summaries में कोई detail छूट सकती है, इसलिए ज़रूरी state notes में रखो, और पुराना context edit करने से prompt cache टूटता है, इसलिए batches में clear करो।"
+  answer: "Context engineering हर call पर model जो कुछ देखता है वो सब तय करना है: system prompt, tool definitions, retrieved documents, memory, conversation और tool results। Context एक budget है, क्योंकि window irrelevant चीज़ों से भरने पर models का काम बिगड़ता है। इसलिए आप साफ़ principles का system prompt लिखते हो, सिर्फ़ वही tools देते हो जो task को चाहिए, just in time retrieve करते हो, पुराने tool results हटाते हो, और limit के पास history को छोटी summary में compact करते हो। जैसे, एक VAT reconciliation agent पूरे purchase register की जगह resolved invoices के notes रखता है। Trade-offs: summaries में कोई detail छूट सकती है, इसलिए ज़रूरी state notes में रखो, और पुराना context edit करने से prompt cache टूटता है, इसलिए batches में clear करो।"
   follow_up: "Compaction क्या है, और आप इसे कब use करोगे?"
   follow_up_answer: "जब context अपनी limit के पास पहुँचे, तो आप history को एक छोटी state में summarise करते हो: goal, लिए गए decisions, खुले सवाल और key facts, फिर उस summary के साथ fresh शुरू करते हो। इससे लंबा चलने वाला agent अपनी window भरे बिना काम करता रह सकता है।"
-translated_on: 2026-12-04
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -71,7 +71,7 @@ Notes file -[ज़रूरत पड़ने पर दोबारा पढ
 अगला model call -[threshold पर: clear या compact]-> पुराने results हटाए गए
 ```
 
-ये lesson Chennai की एक consultancy के GST reconciliation agent के साथ चलता है, और उस expert trade-off पर खत्म होता है जो ज़्यादातर tutorials छोड़ देते हैं: context clear करना prompt caching से टकराता है।
+ये lesson एक tax consultancy के VAT reconciliation agent के साथ चलता है, और उस expert trade-off पर खत्म होता है जो ज़्यादातर tutorials छोड़ देते हैं: context clear करना prompt caching से टकराता है।
 
 ## ये कैसे काम करता है
 
@@ -276,14 +276,14 @@ steps:
 
 ## एक worked example
 
-Chennai की एक GST consultancy का agent एक client के purchase register को suppliers की filings से reconcile करता है: हज़ारों invoices, समझाने वाले mismatches और एक final report। नीचे के numbers illustrative हैं, बदलाव की शक्ल दिखाने के लिए, किसी असली deployment की माप नहीं।
+एक VAT consultancy का agent एक client के purchase register को suppliers की filings से reconcile करता है: हज़ारों invoices, समझाने वाले mismatches और एक final report। नीचे के numbers illustrative हैं, बदलाव की शक्ल दिखाने के लिए, किसी असली deployment की माप नहीं।
 
 पहले version ने पूरा register, पूरा filing data और बारह tools context में load किए। करीब चालीस invoices के बाद वो window limit पर पहुँच गया, और उससे पहले ही वो मिलते-जुलते नामों वाले suppliers को आपस में मिला रहा था।
 
 Redesign:
 
 - **System prompt:** reconciliation के rules principles के तौर पर, report का format और एक worked mismatch। पूरे run में बिना बदले, ताकि वो cached रहे।
-- **चार tools:** `list_mismatches(page)`, `get_invoice(id)`, `get_supplier_filing(gstin, period)` और `write_note(text)`।
+- **चार tools:** `list_mismatches(page)`, `get_invoice(id)`, `get_supplier_filing(tax_id, period)` और `write_note(text)`।
 - **एक बार में एक page:** agent हर page पर 20 mismatches निपटाता है। हर page के बाद वो एक note लिखता है, जैसे "Page 3: 14 timing differences, 4 supplier not filed, 2 need client input: INV-7781, INV-7790"।
 - **Batches में clearing:** पुराने invoice और filing results तभी clear होते हैं जब context किसी threshold को पार करे, एक बड़े कदम में, हर page के बाद नहीं।
 - **Compaction:** हर 100 mismatches पर history को totals और open items में, तय headings के साथ, compact किया जाता है।

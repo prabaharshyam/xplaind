@@ -23,8 +23,8 @@ flashcards:
   - q: "Server-side request forgery (SSRF) क्या है, और AI tools के लिए ये क्यों मायने रखता है?"
     a: "SSRF तब होता है जब attacker तुम्हारे server से अपनी पसंद का URL fetch करवा लेता है, अक्सर कोई internal address जैसे cloud metadata endpoint। Fetch-URL tool वाले AI agents इसका एक आम रास्ता हैं। बचाव: host allow-list और DNS lookup के बाद private और link-local IPs को block करना।"
 exercise:
-  title: "जयपुर के clinic portal का review करो"
-  setup: "जयपुर में एक clinic chain का patient portal है। एक patient lab report देखने के लिए /reports?id=5120 खोलता है। Search box ये query बनाता है: \"SELECT * FROM doctors WHERE name LIKE '%\" + term + \"%'\"। Patients doctor का review छोड़ सकते हैं, और reviews doctor के page पर बिल्कुल वैसे ही दिखते हैं जैसे type किए गए थे। Admin page का link patients से छिपा है, पर /admin route खुद सिर्फ़ ये check करता है कि user signed in है।"
+  title: "Clinic portal का review करो"
+  setup: "एक clinic chain का patient portal है। एक patient lab report देखने के लिए /reports?id=5120 खोलता है। Search box ये query बनाता है: \"SELECT * FROM doctors WHERE name LIKE '%\" + term + \"%'\"। Patients doctor का review छोड़ सकते हैं, और reviews doctor के page पर बिल्कुल वैसे ही दिखते हैं जैसे type किए गए थे। Admin page का link patients से छिपा है, पर /admin route खुद सिर्फ़ ये check करता है कि user signed in है।"
   questions:
     - q: "Report URL किस OWASP category का risk है, और तुम इसे safely कैसे test करोगे?"
       a: "Broken access control। अपने दो test accounts से, patient A के रूप में sign in करो और patient B की report id माँगो। अगर वो खुल जाती है, तो server ownership check नहीं कर रहा।"
@@ -42,7 +42,7 @@ explain_in_interview:
   answer: "Web application security का मतलब है किसी website या API, उसके data और उसके functions को misuse से सुरक्षित रखना। OWASP Top 10 सबसे बड़े risk categories की सबसे ज़्यादा इस्तेमाल होने वाली list है, जो असली vulnerability data से हर कुछ साल में update होती है। Classic तीन हैं: broken access control, जहाँ users वो चीज़ें पढ़ या बदल सकते हैं जो उन्हें नहीं करनी चाहिए; SQL injection, जहाँ input database query को बदल देता है; और cross-site scripting, जहाँ input किसी के browser में script की तरह चल जाता है। मिसाल के तौर पर, एक banking app को server पर check करना चाहिए कि हर request का account logged-in user का ही है। ये list एक शुरुआती map है, पूरी checklist नहीं।"
   follow_up: "SQL injection को कैसे रोकते हो?"
   follow_up_answer: "Parameterised queries या कोई अच्छी तरह इस्तेमाल होने वाला ORM इस्तेमाल करो, ताकि user input हमेशा data की तरह भेजा जाए और SQL text में कभी न चिपके। Input validation जोड़ो और database account को सिर्फ़ ज़रूरी permissions दो, ताकि कोई गलती हो भी जाए तो नुकसान कम हो।"
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -223,9 +223,9 @@ LLM apps वो web apps हैं जिनके अंदर एक model ह
 
 ## एक example से समझो
 
-पुणे की एक hypothetical fintech, "PaisaPath", एक छोटे-loan का app चलाती है। Launch से पहले एक internal security review में team अपनी ही staging site को दो test accounts से test करती है, एक "Asha" का और एक "Ravi" का।
+एक hypothetical fintech, "PennyPath", एक छोटे-loan का app चलाती है। Launch से पहले एक internal security review में team अपनी ही staging site को दो test accounts से test करती है, एक "Asha" का और एक "Leo" का।
 
-1. **Access control।** Asha के रूप में sign in करके, tester उसका loan statement /api/statements/88217 पर खोलता है। वो id बदलकर 88218 कर देता है, जो Ravi के statements में से एक है। वो खुल जाता है। Handler ने सिर्फ़ id से fetch किया था। Fix: अब हर statement query signed-in user की id से filter करती है, और team एक test जोड़ती है जो तब fail होगा जब कोई आगे चलकर check हटा दे:
+1. **Access control।** Asha के रूप में sign in करके, tester उसका loan statement /api/statements/88217 पर खोलता है। वो id बदलकर 88218 कर देता है, जो Leo के statements में से एक है। वो खुल जाता है। Handler ने सिर्फ़ id से fetch किया था। Fix: अब हर statement query signed-in user की id से filter करती है, और team एक test जोड़ती है जो तब fail होगा जब कोई आगे चलकर check हटा दे:
 
 ```python
 from fastapi.testclient import TestClient
@@ -234,10 +234,10 @@ from app.main import app
 client = TestClient(app)
 # In the real suite, a fixture signs each test user in; here a header stands in.
 ASHA = {"x-user": "asha"}
-RAVI = {"x-user": "ravi"}
+LEO = {"x-user": "leo"}
 
 def test_owner_can_read_own_statement():
-    assert client.get("/api/statements/88218", headers=RAVI).status_code == 200
+    assert client.get("/api/statements/88218", headers=LEO).status_code == 200
 
 def test_other_user_gets_404():
     assert client.get("/api/statements/88218", headers=ASHA).status_code == 404
@@ -251,15 +251,15 @@ def test_other_user_gets_404():
 
 | Test | पहले | बाद में |
 | --- | --- | --- |
-| Asha, Ravi का statement माँगती है | Statement दिखा | 404, attempt logged, CI में test |
+| Asha, Leo का statement माँगती है | Statement दिखा | 404, attempt logged, CI में test |
 | Branch search में single quote | Query text वाला database error | Normal "कोई result नहीं" page |
 | Chat message में script | Agent dashboard में चली | Plain text की तरह दिखा; CSP दूसरी layer है |
 | Link की जगह metadata address | Metadata लौटा | Feature की जगह upload |
 
-भारत के DPDP Act के तहत company की ज़िम्मेदारी है कि वो borrowers का personal data सुरक्षित रखे, इसलिए ये fixes कोई optional extras नहीं हैं।
+Data protection law के तहत company की ज़िम्मेदारी है कि वो borrowers का personal data सुरक्षित रखे, इसलिए ये fixes कोई optional extras नहीं हैं।
 
 ```figure
-title: Asha asks for Ravi's statement
+title: Asha asks for Leo's statement
 takeaway: Authentication says who the user is; only a server-side check on every object says what they may read.
 numbers: illustrative
 panels:
@@ -285,18 +285,18 @@ panels:
           return order
   - id: review
     kind: card
-    label: The review at PaisaPath, before and after
+    label: The review at PennyPath, before and after
     lines:
-      - "Asha requests Ravi's statement: shown → 404, logged, test in CI"
+      - "Asha requests Leo's statement: shown → 404, logged, test in CI"
       - "Single quote in branch search: query text shown → 'no results' page"
       - "Script in a chat message: ran → shown as plain text, CSP as a 2nd layer"
       - "Metadata address as a link: metadata returned → upload instead"
 steps:
   - caption: Signed in as Asha, the tester opens her own loan statement, 88217.
     do: { path: { active: Request with a session, packet: "Asha: statement 88217" } }
-  - caption: She changes the id to 88218, one of Ravi's statements. Her session is valid, so authentication passes.
+  - caption: She changes the id to 88218, one of Leo's statements. Her session is valid, so authentication passes.
     do: { path: { active: Who is this user?, packet: "Asha: statement 88218" } }
-  - caption: The handler fetched by id alone and never asked whose statement it was, so Ravi's statement loads.
+  - caption: The handler fetched by id alone and never asked whose statement it was, so Leo's statement loads.
     do: { path: { active: May they touch it?, packet: "no check: shown" }, code: { highlight: [1, 2, 3, 4] } }
   - caption: The fix scopes the query to the signed-in user. Anyone else's id gets 404, which does not reveal it exists.
     do: { path: { packet: "not Asha's: 404" }, code: { highlight: [9, 10, 11] }, review: { reveal: 1 } }
@@ -315,7 +315,7 @@ steps:
 - **Placeholder के आसपास query string खुद बनाना**, जैसे f-string से, और मान लेना कि वो parameterised है।
 - **`script-src` में `'unsafe-inline'` वाली CSP**, जो attacker को चाहिए ऐसी लगभग किसी चीज़ को block नहीं करती।
 - **Fetch tool में URL का hostname check करना पर उसका resolved IP नहीं**, या redirects follow करना।
-- **ऐसे systems पर test करना जो तुम्हारे नहीं हैं।** सिर्फ़ अपने apps और इसी काम के लिए बनी labs पर practice करो। किसी और की site को लिखित permission के बिना test करना भारत के IT Act के तहत अपराध हो सकता है।
+- **ऐसे systems पर test करना जो तुम्हारे नहीं हैं।** सिर्फ़ अपने apps और इसी काम के लिए बनी labs पर practice करो। किसी और की site को लिखित permission के बिना test करना ज़्यादातर देशों में अपराध हो सकता है।
 
 ## Practice करो
 

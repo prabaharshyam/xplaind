@@ -23,8 +23,8 @@ flashcards:
   - q: "Full training-kku weights-a thaandi evvalavu memory venum?"
     a: "Mixed precision, Adam optimiser-oda, weights, gradients, optimiser states-kku oru parameter-kku sumaar 16 bytes, activations-a saerkkaamalae. ZeRO allathu FSDP idha GPUs muzhukka shard pannum."
 exercise:
-  title: "Hyderabad-la oru insurer-kku 70B model-a serve panradhu"
-  setup: "Hyderabad-la oru insurer, 70-billion-parameter open model onna (80 layers, 64 attention heads, size 128 ulla 8 key-value heads) 2,000 staff-kku self-host pannanum-nu ninaikkuraanga; p95 first-token time 2 seconds-kku keezha irukkanum. Busy hour-la 60 requests in flight irukkum, ovvonnum sumaar 4,000 tokens vachirukkum-nu avanga estimate. Ovvoru server-layum NVLink-aala inaicha 80 GB-oda 8 GPUs irukku."
+  title: "Oru insurer-kku 70B model-a serve panradhu"
+  setup: "Oru insurer, 70-billion-parameter open model onna (80 layers, 64 attention heads, size 128 ulla 8 key-value heads) 2,000 staff-kku self-host pannanum-nu ninaikkuraanga; p95 first-token time 2 seconds-kku keezha irukkanum. Busy hour-la 60 requests in flight irukkum, ovvonnum sumaar 4,000 tokens vachirukkum-nu avanga estimate. Ovvoru server-layum NVLink-aala inaicha 80 GB-oda 8 GPUs irukku."
   questions:
     - q: "16-bit precision-la oru copy oru GPU-la porundhumaa?"
       a: "Illa. Weights mattumae 70 billion × 2 bytes, sumaar 140 GB. Oru 80 GB GPU-la, KV cache-kku munnaadiye, use pannakkoodiyadhu sumaar 72 GB thaan."
@@ -43,7 +43,7 @@ explain_in_interview:
   answer: "Oru GPU podhala-nnaa, model-a copy pannanum, illa-nnaa pirikkanum. KV cache-oda saerthu oru copy porundhinaa, load balancer-kku pinnaadi replicas ottuvaen. Porundhala-nnaa pirippaen. Tensor parallelism ovvoru layer-oda matrices-a GPUs muzhukka pirikkudhu; GPUs oru layer-kku rendu thadavai results-a saerkkuradhaala oru server-kkulla NVLink venum, aanaa oru token-kkaana nerathai kuraikkalaam. Pipeline parallelism layers-oda groups-a vera vera servers-la vaikkudhu; konjam bandwidth podhum, aanaa oru request-a vegamaakkaadhu. Udhaaranamaa, 16-bit-la oru 70B model-kku weights-kke sumaar 140 GB venum, adhanaala 80 GB-oda 4 GPUs muzhukka tensor parallelism ottuvaen, adhu KV cache-kku sumaar 148 GB vidum, oru 8-GPU server-la appadi rendu copies."
   follow_up: "Serving-kku pipeline parallelism-a eppo use pannuveenga?"
   follow_up_answer: "Model oru server-kkulla porundhala-nnaa, ovvoru server-kkullayum tensor parallelism, servers muzhukka pipeline use pannuvaen, yenna stage outputs mattum thaan medhuvaana network-a kadakkum. NVLink illaadha GPUs-layum idha yosippaen. Mathapadi replicas allathu tensor parallelism mattumae users-kku vegamaa serve pannum."
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## Idhu enna
@@ -180,14 +180,14 @@ Idhu 16-bit-la sumaar 219 GB, size 4-nnum, 8-bit-la sumaar 149 GB, size 4-nnum p
 
 ## Oru worked example
 
-Hyderabad-la oru insurer, 2,000 staff-kku oru 70B open model-a (80 layers, 64 attention heads, size 128 ulla 8 key-value heads) self-host pannanum-nu ninaikkuraanga, p95 first-token time 2 seconds-kku keezha irukkanum. Ovvoru server-layum NVLink-aala inaicha 80 GB-oda 8 GPUs irukku. Keezha irukkura traffic figures avangaloda planning estimates, measurements illa.
+Oru insurer, 2,000 staff-kku oru 70B open model-a (80 layers, 64 attention heads, size 128 ulla 8 key-value heads) self-host pannanum-nu ninaikkuraanga, p95 first-token time 2 seconds-kku keezha irukkanum. Ovvoru server-layum NVLink-aala inaicha 80 GB-oda 8 GPUs irukku. Keezha irukkura traffic figures avangaloda planning estimates, measurements illa.
 
 1. **Busy hour load.** Busy hour-la 600 staff active-aa irukkaanga, ovvoruthharum 2 minutes-kku oru request anuppuraanga-nnu vachukkunga: oru second-kku 5 requests. Ovvonnum streaming mudiya sumaar 12 seconds aagum. Requests in flight = arrivals × ovvonnoda neram = 5 × 12 = **60**. Ovvonnum sumaar 4,000 tokens vachirukkum (instructions, policy text, chat history, reply).
 2. **KV cache.** 2 × 80 layers × 8 heads × 128 × 2 bytes = 327,680 bytes, oru token-kku sumaar 0.33 MB. 60 × 4,000 tokens × 0.33 MB ≈ **79 GB**.
 3. **Oru GPU-la porundhumaa?** 16-bit-la weights mattumae sumaar 140 GB; oru GPU-la use pannakkoodiyadhu 72 GB. Porundhaadhu.
 4. **Valid-aana migach chinna split.** Rendu GPUs-la use pannakkoodiyadhu 144 GB: weights-kku aridhaa podhum, cache-kku idam illa. Moonula 216 GB, thevaiyaana 219 GB-kku konjam kuraivu, eppadiyum 64 heads-a vagukkaadhu. Naalula 288 GB: 140 GB weights poga sumaar **148 GB** cache, 4,000 tokens-oda sumaar 112 requests-kku idam. Tensor-parallel size 4.
 5. **Capacity, failover.** Oru copy busy hour-a thaangum, aanaa ore oru fault service-a niruthidum. 4 GPUs-oda rendu copies oru server-a nirappum; muzhu server-um fail aanaa oru rendaavadhu server kaappaathum.
-6. **Cost.** Oru GPU-hour-kku ₹362-ngra oru example rate-la (E2E Networks-oda H100 page-la irukkura on-demand price, 28 November 2026 annaikku check pannadhu, 18% GST-kku munnaadi), 730 mani nera maasathukku oru 8-GPU server-kku 8 × 362 × 730 ≈ **₹21.1 lakh** aagum, GST-oda sumaar ₹24.9 lakh. Provider, plan-a poruthu prices maarum, adhanaala quotes vaangunga. 22 naalukku, oru working day-kku oruthharukku 40 requests-naa, adhu maasathukku sumaar 7 billion tokens, adhaavadhu oru million tokens-kku sumaar ₹300. Idha vida kuraivaana vilaiyulla hosted API malivu, data avanga sondha servers-laye irukkanum-naa thavira. Raathirila oru copy mattum ottunaalum panam micham.
+6. **Cost.** Oru GPU-hour-kku $4.11 (₹362)-ngra oru example rate-la (Indhiya GPU cloud aana E2E Networks-oda H100 page-la irukkura on-demand price, 28 November 2026 annaikku check pannadhu, tax-kku munnaadi), 730 mani nera maasathukku oru 8-GPU server-kku 8 × $4.11 × 730 ≈ **$24,000** aagum. Provider, plan-a poruthu prices maarum, adhanaala quotes vaangunga. 22 naalukku, oru working day-kku oruthharukku 40 requests-naa, adhu maasathukku sumaar 7 billion tokens, adhaavadhu oru million tokens-kku sumaar $3.40. Idha vida kuraivaana vilaiyulla hosted API malivu, data avanga sondha servers-laye irukkanum-naa thavira. Raathirila oru copy mattum ottunaalum panam micham.
 
 | Layout | GPUs | Oru copy-kku cache idam | 4,000 tokens-la oru copy-kku requests | p95 first token (udhaaranathukku) |
 | --- | --- | --- | --- | --- |
@@ -199,7 +199,7 @@ Hyderabad-la oru insurer, 2,000 staff-kku oru 70B open model-a (80 layers, 64 at
 Memory columns kanakkup pottadhu; latency column oru load test enna kaattalaam-nu oru udhaaranam mattum. 8-bit option mudhalla unmaiyaana claim notes-la quality tests-a pass pannanum.
 
 ```figure
-title: Sizing the Hyderabad insurer's 70B model
+title: Sizing the insurer's 70B model
 takeaway: Size for weights plus the busy hour's KV cache, pick the smallest valid tensor split, then add a copy for failover.
 numbers: illustrative
 panels:
@@ -211,8 +211,8 @@ panels:
       - "KV: 2 × 80 × 8 × 128 × 2 bytes ≈ 0.33 MB a token"
       - "60 × 4,000 × 0.33 MB ≈ 79 GB + 140 GB weights = 219 GB"
       - "4 GPUs: 288 GB usable − 140 GB = 148 GB of cache"
-      - "8 GPUs × ₹362 × 730 h ≈ ₹21.1 lakh a month, before GST"
-      - "≈ 7 billion tokens a month → about ₹300 per million"
+      - "8 GPUs × $4.11 × 730 h ≈ $24,000 a month, before tax"
+      - "≈ 7 billion tokens a month → about $3.40 per million"
   - id: mem
     kind: bars
     label: Usable memory against what is needed, GB
@@ -242,7 +242,7 @@ steps:
     do: { work: { reveal: 4 }, mem: { reveal: all, highlight: 4 GPUs } }
   - caption: "One 4-GPU copy holds about 112 requests, enough for the busy hour. An 8-bit copy on 2 GPUs holds about 56."
     do: { reqs: { reveal: all, highlight: "Tensor 4, 16-bit" } }
-  - caption: "Two copies fill one 8-GPU server and survive a GPU fault. A month costs about ₹21.1 lakh before GST."
+  - caption: "Two copies fill one 8-GPU server and survive a GPU fault. A month costs about $24,000 before tax."
     do: { work: { reveal: all } }
 ```
 

@@ -28,7 +28,7 @@ flashcards:
     a: "Load होने में seconds और memory लगते हैं। App के start-up में एक बार करने से हर prediction तेज़ रहती है और load के समय memory ख़त्म होने से बचते हो।"
 exercise:
   title: "Serving चुनो और plan करो"
-  setup: "Surat के एक diamond exporter के पास दो models हैं: (A) हर product के लिए अगले महीने का demand forecast, जिसे planners हर Monday इस्तेमाल करते हैं; (B) एक price check जो salesperson के order system में type करते समय असामान्य quotes को flag करता है, और जिसे 200 milliseconds के अंदर जवाब देना होता है। (B) का एक नया version तैयार है, और एक partner system weights carats में भेजता है जबकि internal system cents इस्तेमाल करता है।"
+  setup: "एक diamond exporter के पास दो models हैं: (A) हर product के लिए अगले महीने का demand forecast, जिसे planners हर Monday इस्तेमाल करते हैं; (B) एक price check जो salesperson के order system में type करते समय असामान्य quotes को flag करता है, और जिसे 200 milliseconds के अंदर जवाब देना होता है। (B) का एक नया version तैयार है, और एक partner system weights carats में भेजता है जबकि internal system cents इस्तेमाल करता है।"
   questions:
     - q: "हर model के लिए कौन सा serving pattern सही है?"
       a: "(A) batch, हर हफ़्ते score करके एक table में लिखा जाए; (B) real-time, एक latency budget के साथ API के रूप में।"
@@ -43,10 +43,10 @@ ask:
   - "नया model version safe तरीके से कैसे deploy करूँ?"
   - "Feature store क्या होता है?"
 explain_in_interview:
-  answer: "Serving model की predictions को वहाँ उपलब्ध कराता है जहाँ उनका इस्तेमाल होता है। Batch inference schedule पर कई records को score करके एक table में लिखता है; real-time inference एक API है जो एक request को milliseconds में score करता है। दोनों में, training और serving एक ही feature function share करते हैं, inputs दो tiers में validate होते हैं (नामुमकिन values reject करो, असामान्य वालों को review के लिए flag करो) और हर score के साथ model version number record होता है। मिसाल के तौर पर, Kolkata की एक finance company सारे active loans को हर रात score करती है और नई applications को live check करती है। जब भी business इंतज़ार कर सके, batch चुनो, क्योंकि real time को latency budgets, timeouts और एक fallback चाहिए।"
+  answer: "Serving model की predictions को वहाँ उपलब्ध कराता है जहाँ उनका इस्तेमाल होता है। Batch inference schedule पर कई records को score करके एक table में लिखता है; real-time inference एक API है जो एक request को milliseconds में score करता है। दोनों में, training और serving एक ही feature function share करते हैं, inputs दो tiers में validate होते हैं (नामुमकिन values reject करो, असामान्य वालों को review के लिए flag करो) और हर score के साथ model version number record होता है। मिसाल के तौर पर, एक finance company सारे active loans को हर रात score करती है और नई applications को live check करती है। जब भी business इंतज़ार कर सके, batch चुनो, क्योंकि real time को latency budgets, timeouts और एक fallback चाहिए।"
   follow_up: "नए model version को safe तरीके से कैसे roll out करोगे?"
   follow_up_answer: "पहले उसे shadow करो, हर reply के बाद score करके, ताकि वो फ़ैसलों पर असर न डाल सके। फिर एक hash-based canary हिस्से को असली फ़ैसले दो, sample size पहले से निकालकर, क्योंकि defaults धीरे-धीरे आते हैं। अगर approval और error rates ठीक रहें तो पूरा roll out करो, और पुराना version एक alias move की दूरी पर रखो।"
-translated_on: 2026-11-29
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -80,7 +80,7 @@ Live model score करता है -[reply के बाद]-> दूसरा
 Score, version, route के साथ reply -> Auto फ़ैसला या manual review
 ```
 
-इस lesson में Kolkata की एक non-banking finance company (NBFC) है जो एक ही loan default model को दोनों तरीकों से serve करती है। Company और उसके figures illustrative हैं।
+इस lesson में एक consumer finance company (lender) है जो एक ही loan default model को दोनों तरीकों से serve करती है। Company और उसके figures illustrative हैं।
 
 ## ये काम कैसे करता है
 
@@ -102,21 +102,21 @@ Prediction का मतलब है model और वो code जो raw inputs
 | Failure का असर | एक late list | एक अटका हुआ customer, इसलिए fallback चाहिए |
 | आम examples | Collections lists, forecasts | Fraud checks, pricing, credit decisions |
 
-Real-time service को एक **fallback** चाहिए: वो फ़ैसला जो caller तब लेता है जब service time out हो या error दे। NBFC में, application system ज़्यादा से ज़्यादा 300 milliseconds इंतज़ार करता है, वरना application को manual review पर भेज देता है।
+Real-time service को एक **fallback** चाहिए: वो फ़ैसला जो caller तब लेता है जब service time out हो या error दे। Lender के यहाँ, application system ज़्यादा से ज़्यादा 300 milliseconds इंतज़ार करता है, वरना application को manual review पर भेज देता है।
 
 ### दो tiers में validate करो
 
-1. **नामुमकिन values**: negative income, 960 का bureau score (CIBIL scores 300 से 900 तक होते हैं), missing field। इन्हें साफ़ error के साथ reject करो। FastAPI में, Pydantic schema request के model तक पहुँचने से पहले ही 422 लौटा देता है।
-2. **असामान्य values**: मुमकिन हैं, पर model ने training में जो देखा उससे बाहर, जैसे ₹45 lakh की monthly income जबकि training ₹2 lakh पर रुक गई थी। इन्हें reject करने का मतलब है एक असली business owner को लौटा देना। Score करो, flag करो और manual review पर भेजो: ऐसे cases में score बस एक अंदाज़ा है।
+1. **नामुमकिन values**: negative income, 960 का bureau score (इस bureau के scores 300 से 900 तक होते हैं), missing field। इन्हें साफ़ error के साथ reject करो। FastAPI में, Pydantic schema request के model तक पहुँचने से पहले ही 422 लौटा देता है।
+2. **असामान्य values**: मुमकिन हैं, पर model ने training में जो देखा उससे बाहर, जैसे $51,000 की monthly income जबकि training $2,300 पर रुक गई थी। इन्हें reject करने का मतलब है एक असली business owner को लौटा देना। Score करो, flag करो और manual review पर भेजो: ऐसे cases में score बस एक अंदाज़ा है।
 
-Unit errors आम तौर पर tier 2 में आते हैं। अगर कोई partner channel income lakhs में भेजे, तो ₹85,000 0.85 बनकर आता है: number के तौर पर मुमकिन, पर ₹8,000 के training minimum से बहुत नीचे, इसलिए flag हो जाता है। हर channel के flagged requests का हिस्सा देखते रहो; अचानक उछाल एक partner की तरफ़ इशारा करता है।
+Unit errors आम तौर पर tier 2 में आते हैं। अगर कोई partner channel income thousands में भेजे, तो $970 0.97 बनकर आता है: number के तौर पर मुमकिन, पर $90 के training minimum से बहुत नीचे, इसलिए flag हो जाता है। हर channel के flagged requests का हिस्सा देखते रहो; अचानक उछाल एक partner की तरफ़ इशारा करता है।
 
 एक gotcha: पहली बार loan लेने वाले का कोई bureau score नहीं होता (report में NH, no history लिखा होता है)। 0 या average मत भेजो; उस case को अपना अलग route दो।
 
 ```compare
 title: Validation के दो tiers
 columns: | नामुमकिन values | असामान्य values
-Example | negative income, 960 का bureau score | ₹45 lakh की monthly income जबकि training ₹2 lakh पर रुक गई थी
+Example | negative income, 960 का bureau score | $51,000 की monthly income जबकि training $2,300 पर रुक गई थी
 क्या करें | साफ़ error के साथ reject करो | score करो, flag करो और manual review को भेजो
 Code में | Pydantic schema 422 लौटाता है | training range से check होता है
 takeaway: सिर्फ़ नामुमकिन values reject करो; असामान्य values को score और flag करो ताकि असली applicant लौटाया न जाए।
@@ -140,17 +140,17 @@ Model load करने में seconds और memory लगते हैं, 
 # features.py
 import pandas as pd
 
-RAW = ["monthly_income_inr", "loan_amount_inr", "tenure_months", "existing_emi_inr", "bureau_score"]
-FEATURES = RAW + ["emi_to_income", "loan_to_annual_income"]
+RAW = ["monthly_income_usd", "loan_amount_usd", "tenure_months", "existing_instalment_usd", "bureau_score"]
+FEATURES = RAW + ["instalment_to_income", "loan_to_annual_income"]
 
 def make_features(df: pd.DataFrame) -> pd.DataFrame:
     out = df[RAW].astype(float)            # floats, to match the model's logged signature
-    out["emi_to_income"] = out["existing_emi_inr"] / out["monthly_income_inr"]
-    out["loan_to_annual_income"] = out["loan_amount_inr"] / (12 * out["monthly_income_inr"])
+    out["instalment_to_income"] = out["existing_instalment_usd"] / out["monthly_income_usd"]
+    out["loan_to_annual_income"] = out["loan_amount_usd"] / (12 * out["monthly_income_usd"])
     return out
 
 # Try it
-row = {"monthly_income_inr": 90000, "loan_amount_inr": 500000, "tenure_months": 36, "existing_emi_inr": 12000, "bureau_score": 760}
+row = {"monthly_income_usd": 5000, "loan_amount_usd": 30000, "tenure_months": 36, "existing_instalment_usd": 800, "bureau_score": 720}
 print(make_features(pd.DataFrame([row])).round(2).to_dict("records"))
 ```
 
@@ -166,8 +166,8 @@ from features import make_features, FEATURES
 
 NAME = "loan-default"
 CANARY_PERCENT = int(os.environ.get("CANARY_PERCENT", "0"))    # 0 means shadow only
-TRAIN_RANGE = {"monthly_income_inr": (8_000, 200_000),           # seen in training
-               "loan_amount_inr": (25_000, 3_000_000)}
+TRAIN_RANGE = {"monthly_income_usd": (90, 2_300),               # seen in training
+               "loan_amount_usd": (280, 34_000)}
 MODELS = {}
 log = logging.getLogger("uvicorn.error")
 
@@ -182,10 +182,10 @@ app = FastAPI(lifespan=lifespan)
 
 class Application(BaseModel):            # tier 1: impossible values get a 422
     applicant_id: str
-    monthly_income_inr: float = Field(gt=0)
-    loan_amount_inr: float = Field(gt=0)
+    monthly_income_usd: float = Field(gt=0)
+    loan_amount_usd: float = Field(gt=0)
     tenure_months: int = Field(ge=3, le=360)
-    existing_emi_inr: float = Field(ge=0)
+    existing_instalment_usd: float = Field(ge=0)
     bureau_score: int = Field(ge=300, le=900)
 
 def bucket(applicant_id: str) -> int:
@@ -290,13 +290,13 @@ Mismatch का मतलब है कि दोनों paths features अल
 
 Tree models आम तौर पर CPU पर कुछ milliseconds में score कर लेते हैं और उन्हें GPU की ज़रूरत कम ही पड़ती है। GPUs बड़े neural networks के लिए फ़ायदेमंद हैं, ख़ासकर batching के साथ।
 
-Load test से size तय करो। मिसाल के तौर पर, अगर एक 2-vCPU container 150 requests per second तक p95 को 80 ms से नीचे रखता है और peak 400 है, तो आपको तीन चाहिए; चार चलाओ, ताकि एक fail हो सके। NBFC के volume पर, यानी दिन में लगभग 3,000 applications, जो average में एक request per second से काफ़ी कम है, count availability तय करती है: अलग-अलग zones में दो छोटे instances।
+Load test से size तय करो। मिसाल के तौर पर, अगर एक 2-vCPU container 150 requests per second तक p95 को 80 ms से नीचे रखता है और peak 400 है, तो आपको तीन चाहिए; चार चलाओ, ताकि एक fail हो सके। Lender के volume पर, यानी दिन में लगभग 3,000 applications, जो average में एक request per second से काफ़ी कम है, count availability तय करती है: अलग-अलग zones में दो छोटे instances।
 
 CPU या in-flight requests पर autoscale करो, कम से कम एक warm instance रखो, और नए instance को ready तभी mark करो जब उसके models load हो जाएँ।
 
 ### जब outcomes देर से आएँ तो canary को कैसे judge करें
 
-Defaults loan देने के महीनों बाद दिखते हैं। Canary के दौरान, वो compare करो जो अभी दिख सकता है: approval rate, manual review rate, score distribution, errors और latency; बाद में, early signs जैसे पहली EMI miss होना।
+Defaults loan देने के महीनों बाद दिखते हैं। Canary के दौरान, वो compare करो जो अभी दिख सकता है: approval rate, manual review rate, score distribution, errors और latency; बाद में, early signs जैसे पहली instalment miss होना।
 
 शुरू करने से पहले हिसाब लगा लो। आम 5% significance और 80% power के साथ, 60% approval rate को 57% से अलग पहचानने के लिए हर group में लगभग 4,200 applications चाहिए। 4.0% early delinquency rate को 3.5% से अलग पहचानने के लिए हर group में लगभग 22,700 approved loans चाहिए, जो ज़्यादातर lenders के लिए महीनों की lending है। इसीलिए promote करने का फ़ैसला काफ़ी हद तक back-test पर टिका होता है।
 
@@ -318,15 +318,15 @@ Full rollout से monitoring शुरू होती है। Training क�
 
 ## एक worked example
 
-NBFC का champion version 6 है। Version 7 bank-statement features जोड़ता है, और known outcomes वाले 2024 के loans पर back-test में उसने defaults को बेहतर rank किया। नीचे के numbers illustrative हैं।
+Lender का champion version 6 है। Version 7 bank-statement features जोड़ता है, और known outcomes वाले 2024 के loans पर back-test में उसने defaults को बेहतर rank किया। नीचे के numbers illustrative हैं।
 
-- **Batch**: हर रात 1 am IST पर, version 6 सारे active loans score करता है, और collections team 9 am पर ranked list खोलती है। अगर count या किसी risk band का हिस्सा तेज़ी से बदले तो alert fire होता है।
+- **Batch**: हर रात 1 am local time पर, version 6 सारे active loans score करता है, और collections team 9 am पर ranked list खोलती है। अगर count या किसी risk band का हिस्सा तेज़ी से बदले तो alert fire होता है।
 - **Real-time**: service p95 पर 80 ms से कम में जवाब देती है; caller ज़्यादा से ज़्यादा 300 ms इंतज़ार करता है, फिर manual review पर भेज देता है।
 - **Shadow, दो हफ़्ते**: version 7 हर application को reply के बाद score करता है। दो हफ़्तों में defaults नहीं दिख सकते, इसलिए team वो check करती है जो कर सकती है: कोई errors नहीं, latency वैसी ही, scores stable, और उन 2% cases में sensible cases जहाँ दोनों versions सबसे ज़्यादा असहमत हैं, जिन्हें एक underwriter पढ़ता है।
 - **Canary**: दिन में लगभग 3,000 applications पर, 20% से रोज़ 600 version 7 को मिलती हैं, जो लगभग एक हफ़्ते में approval rates compare करने के लिए काफ़ी है। Approval और review rates तय limits के अंदर रहते हैं।
 - **Full rollout**: `champion` version 7 पर move होता है, `challenger` alias हटा दिया जाता है, version 6 को alias `previous` मिलता है, और service restart होती है।
 
-Shadow के पहले दिन, एक partner channel का flagged हिस्सा 30% तक उछल गया जबकि बाकी 1% से नीचे रहे। वो partner income lakhs में भेज रहा था। Tier 2 ने उन applications को manual review पर भेजा; अब partner का adapter units convert करता है, एक test के साथ।
+Shadow के पहले दिन, एक partner channel का flagged हिस्सा 30% तक उछल गया जबकि बाकी 1% से नीचे रहे। वो partner income thousands में भेज रहा था। Tier 2 ने उन applications को manual review पर भेजा; अब partner का adapter units convert करता है, एक test के साथ।
 
 | Version 7 का stage | किसके लिए फ़ैसला करता है | Shadow में score | आगे क्यों बढ़े |
 | --- | --- | --- | --- |
@@ -422,7 +422,7 @@ steps:
 BentoML का introduction और Google के Rules of ML का serving section पढ़ो।
 
 1. Loan dataset पर एक छोटी pipeline train करो, MLflow में दो versions register करो, और `champion` और `challenger` aliases set करो।
-2. ऊपर वाला batch job और API लिखो। Negative income भेजो (422 की उम्मीद करो) और 0.85 की income भेजो (`manual_review` के साथ score की उम्मीद करो)।
+2. ऊपर वाला batch job और API लिखो। Negative income भेजो (422 की उम्मीद करो) और 0.97 की income भेजो (`manual_review` के साथ score की उम्मीद करो)।
 3. Challenger को ऐसे model से बदलो जो sleep करे और error raise करे। Confirm करो कि replies तेज़ और successful रहते हैं और failure log होता है।
 4. `CANARY_PERCENT=10` set करो, 1,000 fake applicant ids भेजो, और confirm करो कि लगभग 100 challenger तक पहुँचते हैं और हर id हमेशा उसी group में आती है।
 

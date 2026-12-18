@@ -24,7 +24,7 @@ flashcards:
     a: "ये query को चलाता है और असली plan दिखाता है: index या full scan, हर step में कितनी rows रखी और कितनी हटाई गईं, और कितना समय लगा। ये सच में execute करता है, इसलिए writes को transaction में रखो और rollback कर दो।"
 exercise:
   title: "हर query का bug पकड़ो"
-  setup: "Chennai के एक grocery app में tables हैं customers(id, city), orders(id, customer_id, total, created_at) और order_items(id, order_id, sku, qty)। एक नए analyst की चार queries: (A) orders को order_items से join करके SUM(o.total), city के हिसाब से group किया। (B) हर customer के order count की report, customers से orders तक inner join से, जिसमें zero orders वाले customers भी चाहिए थे। (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city। (D) created_at से एक दिन के orders निकालने वाली query, जो 40 million rows पर 50 seconds लेती है।"
+  setup: "एक grocery app में tables हैं customers(id, city), orders(id, customer_id, total, created_at) और order_items(id, order_id, sku, qty)। एक नए analyst की चार queries: (A) orders को order_items से join करके SUM(o.total), city के हिसाब से group किया। (B) हर customer के order count की report, customers से orders तक inner join से, जिसमें zero orders वाले customers भी चाहिए थे। (C) SELECT city, COUNT(*) FROM ... WHERE COUNT(*) > 100 GROUP BY city। (D) created_at से एक दिन के orders निकालने वाली query, जो 40 million rows पर 50 seconds लेती है।"
   questions:
     - q: "(A) में total sales ज़रूरत से ज़्यादा क्यों आ रही है?"
       a: "Join के बाद हर order अपने items की गिनती के बराबर बार दोहराया जाता है, इसलिए उसका total कई बार जुड़ता है। Totals सिर्फ़ orders से sum करो, या join से पहले हर order के items को aggregate करो।"
@@ -42,7 +42,7 @@ explain_in_interview:
   answer: "SQL PostgreSQL या MySQL जैसे relational databases से सवाल पूछने की language है। Engineers के लिए, चार ideas ज़्यादातर काम cover करते हैं। Joins एक matching column पर tables combine करते हैं। GROUP BY हर group के लिए totals या averages के साथ एक row देता है। Window functions हर row रखते हुए related rows पर calculate करते हैं, जैसे हर customer का पहला ticket। और indexes lookups तेज़ करते हैं। जैसे, एक food delivery company में आप refunds को orders और customers से join करके per city refunds निकालोगे, कोई भी AI बनाने से पहले baseline के रूप में। Indexes का trade-off ये है कि वो reads तेज़ करते हैं पर writes slow करते हैं और space लेते हैं।"
   follow_up: "Query slow क्यों है, ये कैसे पता करोगे?"
   follow_up_answer: "Query plan देखने के लिए EXPLAIN, या EXPLAIN ANALYZE, चलाओ। अगर ये कुछ rows ढूँढने के लिए पूरी table scan करता है, तो filtered या joined column पर index जोड़ो, फिर plan दोबारा check करो ये confirm करने के लिए कि database उसे use करता है।"
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -70,7 +70,7 @@ refunds | id, order_id, created_at, resolved_at -[order_id = orders.id]-> orders
 orders -[customer_id = customers.id]-> customers | id, city
 ```
 
-इस lesson में हम Hyderabad की एक food delivery company के साथ चलेंगे, जब आप AI assistant बनाने से पहले उसका refund baseline नापते हो। SQL PostgreSQL वाला है; ज़्यादातर MySQL और SQL Server में छोटे बदलावों के साथ चलता है।
+इस lesson में हम Japan की एक food delivery company के साथ चलेंगे, जब आप AI assistant बनाने से पहले उसका refund baseline नापते हो। SQL PostgreSQL वाला है; ज़्यादातर MySQL और SQL Server में छोटे बदलावों के साथ चलता है।
 
 ## ये काम कैसे करता है
 
@@ -91,7 +91,7 @@ LEFT JOIN orders o ON o.customer_id = c.id
 WHERE o.id IS NULL;
 ```
 
-**LEFT JOIN का नियम।** Right-hand table पर शर्तें `ON` clause में रखो, `WHERE` में नहीं। मान लो आपको Pune के हर customer के साथ उसके *delivered* orders की गिनती चाहिए:
+**LEFT JOIN का नियम।** Right-hand table पर शर्तें `ON` clause में रखो, `WHERE` में नहीं। मान लो आपको Osaka के हर customer के साथ उसके *delivered* orders की गिनती चाहिए:
 
 ```sql
 -- Wrong: customers with no delivered order vanish,
@@ -132,12 +132,12 @@ SELECT c.city, COUNT(*) AS refunds
 FROM refunds r
 JOIN orders o    ON o.id = r.order_id
 JOIN customers c ON c.id = o.customer_id
-WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Tokyo'
 GROUP BY c.city
 HAVING COUNT(*) > 100;
 ```
 
-**Time zones।** Timestamps आमतौर पर `timestamptz` में store होते हैं, जिसे PostgreSQL UTC में रखता है। एक सीधा `DATE '2026-07-01'` session के time zone में पढ़ा जाता है, जो अक्सर UTC होता है, इसलिए "1 July" भारत में सुबह 5:30 बजे से शुरू होता है और IST में 1 July के पहले साढ़े पाँच घंटे June में चले जाते हैं। Boundary में zone लिख दो, जैसा ऊपर है। भारतीय calendar day के हिसाब से गिनने के लिए `(r.created_at AT TIME ZONE 'Asia/Kolkata')::date` पर group करो।
+**Time zones।** Timestamps आमतौर पर `timestamptz` में store होते हैं, जिसे PostgreSQL UTC में रखता है। एक सीधा `DATE '2026-07-01'` session के time zone में पढ़ा जाता है, जो अक्सर UTC होता है, इसलिए "1 July" जापान में सुबह 9 बजे से शुरू होता है और जापान के time से 1 July के पहले नौ घंटे June में चले जाते हैं। Boundary में zone लिख दो, जैसा ऊपर है। जापानी calendar day के हिसाब से गिनने के लिए `(r.created_at AT TIME ZONE 'Asia/Tokyo')::date` पर group करो।
 
 ### CTEs: हर step को नाम दो
 
@@ -147,7 +147,7 @@ HAVING COUNT(*) > 100;
 WITH july_refunds AS (
   SELECT r.*
   FROM refunds r
-  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Tokyo'
 )
 SELECT COUNT(*) FROM july_refunds;
 ```
@@ -223,7 +223,7 @@ Transactions छोटे रखो। जिस खुले transaction ने
 
 ## एक example से समझो
 
-Hyderabad की एक food delivery company refund requests के लिए AI assistant चाहती है। कुछ भी बनाने से पहले आपको baseline चाहिए: आज refund में कितना समय लगता है, city के हिसाब से, July से September 2026 के लिए?
+Japan की एक food delivery company refund requests के लिए AI assistant चाहती है। कुछ भी बनाने से पहले आपको baseline चाहिए: आज refund में कितना समय लगता है, city के हिसाब से, July से September 2026 के लिए?
 
 **Step 1: baseline, NULLs संभालकर।** पहले draft में सिर्फ़ `AVG` था। चूँकि खुले refunds का `resolved_at` NULL होता है, उस draft ने सिर्फ़ निपटे हुए cases का average लिया और backlog छिपा दिया। सुधरी हुई query खुले refunds गिनती है और median भी जोड़ती है, क्योंकि resolution times skewed होते हैं: एक हफ़्ता लेने वाले कुछ refunds average को ऊपर खींच देते हैं।
 
@@ -235,8 +235,8 @@ WITH base AS (
   FROM refunds r
   JOIN orders o    ON o.id = r.order_id
   JOIN customers c ON c.id = o.customer_id
-  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Kolkata'
-    AND r.created_at <  TIMESTAMPTZ '2026-10-01 00:00 Asia/Kolkata'
+  WHERE r.created_at >= TIMESTAMPTZ '2026-07-01 00:00 Asia/Tokyo'
+    AND r.created_at <  TIMESTAMPTZ '2026-10-01 00:00 Asia/Tokyo'
 )
 SELECT city,
        COUNT(*)                                    AS refunds,
@@ -255,11 +255,11 @@ ORDER BY median_hours DESC;
 
 ```text
 Seq Scan on refunds  (actual rows=600400 loops=1)
-  Filter: ((created_at >= '2026-06-30 18:30:00+00') AND (created_at < '2026-09-30 18:30:00+00'))
+  Filter: ((created_at >= '2026-06-30 15:00:00+00') AND (created_at < '2026-09-30 15:00:00+00'))
   Rows Removed by Filter: 29399600
 ```
 
-इसे ऐसे पढ़ो: database ने सारी 30 million rows पढ़ीं और उनमें से 98% फेंक दीं। (बड़ी table पर आपको `Parallel Seq Scan` दिख सकता है, जिसमें counts हर worker के हिसाब से दिए होते हैं; मतलब वही है।) ध्यान दो कि boundaries UTC में दिखाई गई हैं: पिछले दिन का 18:30 भारत में आधी रात है। Filter table का लगभग 2% रखता है, जो index के लिए अच्छा case है। आप client की data team से कहते हो, जो किसी शांत समय पर primary database पर `CREATE INDEX CONCURRENTLY ON refunds (created_at)` चलाती है; `CONCURRENTLY` index बनते समय writes को block नहीं करता, और फिर index replica तक पहुँचता है। अब plan में index या bitmap scan दिखता है, और इस example में query लगभग 2 seconds में चलती है।
+इसे ऐसे पढ़ो: database ने सारी 30 million rows पढ़ीं और उनमें से 98% फेंक दीं। (बड़ी table पर आपको `Parallel Seq Scan` दिख सकता है, जिसमें counts हर worker के हिसाब से दिए होते हैं; मतलब वही है।) ध्यान दो कि boundaries UTC में दिखाई गई हैं: पिछले दिन का 15:00 जापान में आधी रात है। Filter table का लगभग 2% रखता है, जो index के लिए अच्छा case है। आप client की data team से कहते हो, जो किसी शांत समय पर primary database पर `CREATE INDEX CONCURRENTLY ON refunds (created_at)` चलाती है; `CONCURRENTLY` index बनते समय writes को block नहीं करता, और फिर index replica तक पहुँचता है। अब plan में index या bitmap scan दिखता है, और इस example में query लगभग 2 seconds में चलती है।
 
 **Step 3: training examples।** Assistant के examples के लिए आपको हर customer का सिर्फ़ **पहला** refund चाहिए, ताकि बार-बार शिकायत करने वाले हावी न हो जाएँ। CTE इसे पढ़ने लायक रखता है:
 
@@ -279,11 +279,11 @@ WHERE n = 1;
 
 | City | Refunds | Resolved | अभी खुले | औसत घंटे | Median घंटे |
 | --- | --- | --- | --- | --- | --- |
-| Hyderabad | 372,400 | 336,900 | 35,500 | 31.4 | 19.8 |
-| Vijayawada | 141,700 | 129,600 | 12,100 | 27.9 | 18.5 |
-| Warangal | 86,300 | 80,200 | 6,100 | 22.6 | 15.2 |
+| Tokyo | 372,400 | 336,900 | 35,500 | 31.4 | 19.8 |
+| Osaka | 141,700 | 129,600 | 12,100 | 27.9 | 18.5 |
+| Nagoya | 86,300 | 80,200 | 6,100 | 22.6 | 15.2 |
 
-दो चीज़ें जो पहले draft ने छिपा दी थीं। Hyderabad में लगभग हर दसवाँ refund अभी खुला है, और वही धीमे, मुश्किल cases हैं जिन्हें assistant को संभालना है। और median average से काफ़ी नीचे है, इसलिए ईमानदार सार ये है कि "एक आम refund में लगभग 20 घंटे लगते हैं, पर एक लंबी tail में दिन लगते हैं"। आप numbers, ठीक वही query और जिस date को चलाई वो लिख लेते हो। यही वो baseline है जिसे आपके assistant को हराना है।
+दो चीज़ें जो पहले draft ने छिपा दी थीं। Tokyo में लगभग हर दसवाँ refund अभी खुला है, और वही धीमे, मुश्किल cases हैं जिन्हें assistant को संभालना है। और median average से काफ़ी नीचे है, इसलिए ईमानदार सार ये है कि "एक आम refund में लगभग 20 घंटे लगते हैं, पर एक लंबी tail में दिन लगते हैं"। आप numbers, ठीक वही query और जिस date को चलाई वो लिख लेते हो। यही वो baseline है जिसे आपके assistant को हराना है।
 
 ```figure
 title: The refund baseline, with the open cases left in
@@ -310,19 +310,19 @@ panels:
       FROM base GROUP BY city;
   - id: hours
     kind: tokens
-    label: Hours for ten Hyderabad refunds (illustrative)
+    label: Hours for ten Tokyo refunds (illustrative)
     wide: true
     tokens: [4 h, 9 h, 12 h, 17 h, 20 h, 24 h, 31 h, 70 h, 140 h, "NULL"]
   - id: counts
     kind: bars
-    label: Hyderabad refunds, July to September 2026
+    label: Tokyo refunds, July to September 2026
     items:
       - { label: Refunds, value: 372400 }
       - { label: Resolved, value: 336900 }
       - { label: Still open, value: 35500 }
   - id: typical
     kind: bars
-    label: Hyderabad, hours to resolve
+    label: Tokyo, hours to resolve
     digits: 1
     items:
       - { label: Average, value: 31.4 }
@@ -334,7 +334,7 @@ steps:
     do: { code: { highlight: 11 }, typical: { reveal: 1 } }
   - caption: The fixed query counts every refund, the resolved ones and the open ones, side by side.
     do: { code: { highlight: [8, 9, 10] }, counts: { reveal: all } }
-  - caption: "In Hyderabad 35,500 of 372,400 refunds are still open: about one in ten, and they are the hard cases."
+  - caption: "In Tokyo 35,500 of 372,400 refunds are still open: about one in ten, and they are the hard cases."
     do: { counts: { highlight: Still open }, hours: { highlight: [] } }
   - caption: Resolution times are skewed. A few refunds that take days pull the average up.
     do: { hours: { highlight: [8, 9] }, typical: { highlight: Average } }
@@ -350,7 +350,7 @@ steps:
 - **Aggregates में NULLs भूल जाना।** `AVG` खुले cases को छोड़ देता है, इसलिए baseline असलियत से बेहतर दिखता है। `COUNT(*)`, non-NULL count और खुले cases की गिनती साथ-साथ report करो।
 - **`= NULL` या NULLs के साथ `NOT IN`।** `IS NULL` use करो, और जो column NULL हो सकता है उस पर `NOT IN` की जगह `NOT EXISTS`।
 - **WHERE में aggregates filter करना।** `WHERE COUNT(*) > 5` fail होता है; `HAVING` use करो।
-- **गलत time zone में date boundaries।** `timestamptz` के सामने सीधा `DATE '2026-07-01'` आमतौर पर UTC की आधी रात होता है, यानी भारत में सुबह 5:30। Literal में zone लिखो।
+- **गलत time zone में date boundaries।** `timestamptz` के सामने सीधा `DATE '2026-07-01'` आमतौर पर UTC की आधी रात होता है, यानी जापान में सुबह 9 बजे। Literal में zone लिखो।
 - **Rows पर "सात दिन" का average।** `ROWS 6 PRECEDING` सात rows है, सात दिन नहीं। पहले हर दिन के हिसाब से aggregate करो और छूटे दिन भरो।
 - **उम्मीद करना कि हर index काम आएगा।** अगर filter table का ज़्यादातर हिस्सा रखता है, तो database फिर भी scan करता है। Selectivity और plan check करो।
 - **हर चीज़ पर index लगाना।** हर index storage और write speed का खर्च लेता है। असली slow queries के लिए लगाओ, और `EXPLAIN ANALYZE` से confirm करो।
@@ -372,13 +372,13 @@ CREATE TABLE refunds (id bigint PRIMARY KEY, order_id bigint NOT NULL REFERENCES
 
 -- 100,500 customers; the last 500 never order
 INSERT INTO customers
-SELECT g, (ARRAY['Hyderabad', 'Vijayawada', 'Warangal'])[1 + g % 3]
+SELECT g, (ARRAY['Tokyo', 'Osaka', 'Nagoya'])[1 + g % 3]
 FROM generate_series(1, 100500) AS g;
 
--- 2 million orders, one every 10 seconds from 1 January 2026 (IST)
+-- 2 million orders, one every 10 seconds from 1 January 2026 (Japan time)
 INSERT INTO orders
 SELECT g, 1 + (g::bigint * 7919) % 100000, 100 + random() * 900,
-       TIMESTAMPTZ '2026-01-01 00:00 Asia/Kolkata' + g * INTERVAL '10 seconds'
+       TIMESTAMPTZ '2026-01-01 00:00 Asia/Tokyo' + g * INTERVAL '10 seconds'
 FROM generate_series(1, 2000000) AS g;
 
 -- a refund on every second order; about 1 in 10 is still open (NULL)

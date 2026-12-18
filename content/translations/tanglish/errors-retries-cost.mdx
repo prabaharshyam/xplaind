@@ -28,7 +28,7 @@ flashcards:
     a: "Eliya velaigalai chinna, vilai kuraivaana model-kku anuppunga; thirumba thirumba varra neelamaana prompt prefix-a cache pannunga; kaaththirukkakkoodiya velaiyai batch API vazhiyaa anuppunga, adhukku Anthropic normal rate-la paadhi vilai vaikkudhu (4 December 2026 nilavarappadi)."
 exercise:
   title: "Retry loop-a fix pannunga"
-  setup: "Indore-la oru app ovvoru iravum 2,000 product descriptions-a oru model API vachchu ezhudhudhu. Adhoda code: while True: call-a try pannu; endha error vandhaalum udane retry. Ore nerathula 50 calls run aagudhu, timeout illai, max_tokens=4096 vachchirukku, stop_reason-a orupodhum check panradhilla. 30 nimishaththukku mela oduradha endha job-aiyum oru watchdog kill pannum, appuram scheduler adhai mudhal product-la irundhu marubadi aarambikkum. Oru iravu bill normal-a vida sumaar anju madangu varudhu. Logs-la niraiya 429 errors theriyudhu, koodave list-oda kadaikku pakkathula irundha oru kaali product-kku oru 400 error, watchdog job-a kill panra varai aayirakkanakkaana thadavai retry aagiyirukku. Idhu anju thadavai nadandhirukku."
+  setup: "Oru app ovvoru iravum 2,000 product descriptions-a oru model API vachchu ezhudhudhu. Adhoda code: while True: call-a try pannu; endha error vandhaalum udane retry. Ore nerathula 50 calls run aagudhu, timeout illai, max_tokens=4096 vachchirukku, stop_reason-a orupodhum check panradhilla. 30 nimishaththukku mela oduradha endha job-aiyum oru watchdog kill pannum, appuram scheduler adhai mudhal product-la irundhu marubadi aarambikkum. Oru iravu bill normal-a vida sumaar anju madangu varudhu. Logs-la niraiya 429 errors theriyudhu, koodave list-oda kadaikku pakkathula irundha oru kaali product-kku oru 400 error, watchdog job-a kill panra varai aayirakkanakkaana thadavai retry aagiyirukku. Idhu anju thadavai nadandhirukku."
   questions:
     - q: "400 error-a retry panradhu yen payanillaama pochchu, unmaiyila enna selavu vachchudhu?"
       a: "400-nnaa request-laye thappu, adhanaala adhu eppavum success aagaadhu. Andha loop job-a kill aagura varai niruththi vachchudhu, ovvoru restart-layum erkanave ezhudhina descriptions-kku marubadi panam kattinaanga."
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "Language model APIs sila neram fail aagum, ovvoru call-kkum panam aagum, adhanaala oru production app rendaiyum handle pannum. Mudhalla errors-a sort pannunga: rate limits, server errors, overloaded responses, timeouts-a retry panradhu worth; bad requests, invalid keys, unknown models-a retry panna vendaam. Temporary ones-a exponential backoff-um jitter-um vachchu retry pannunga, retry-after-a mathichchu, orey oru retry layer-oda, attempts-kku oru limit-oda. Call-kku side effects illaadhappo mattum thaaraalamaa retry pannunga. Cost-kku, max_tokens-a cap panni stop reason-a check pannunga, alerts-oda oru spend limit vainga, feature vaariyaa cost-a log pannunga, chinna models, prompt caching, batch jobs vachchu kuraivaa selavu pannunga. Trade-off ennannaa retries delay serkkum."
   follow_up: "Exponential backoff-la jitter yen serkkanum?"
   follow_up_answer: "Pala clients ore nerathula fail aagi, ellaam sariyaa adhe wait-kku appuram retry pannaa, marubadiyum ellaam onna API-a hit pannum. Oru chinna random jitter retries-a parappum, adhanaala service recover aagum, adhiga requests succeed aagum."
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## Idhu enna
@@ -168,19 +168,19 @@ async def limited(coro_factory):
 
 - **Provider console-la oru spend limit-um alerts-um**: unga code thappaa irukkumbodhum velai seiyura guard.
 - **Ovvoru call-layum `max_tokens`**, adhoda **`stop_reason`-a check pannunga**. Adhu `"max_tokens"`-nnaa, reply vaakkiyaththin naduvulaye vettappattirukku. Oru summary muzhumaiyilla, oru JSON reply parse aagaadhu, adhanaala adhai mudinjadhunnu save pannavo parse pannavo koodaadhu; adhigamaana cap-oda retry pannunga, illannaa chinna answer kelunga.
-- **Characters illa, tokens-a ennunga.** Ore characters ennikkai romba vera vera tokens ennikkaiyaa irukkalaam: adhe arthaththukku Hindi allathu Tamil text-kku English-a vida niraiya tokens vendiyirukkalaam. Anthropic-in token-counting endpoint ilavasam (adhukku thani rate limit irukku): `client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens`.
+- **Characters illa, tokens-a ennunga.** Ore characters ennikkai romba vera vera tokens ennikkaiyaa irukkalaam: adhe arthaththukku niraiya non-English mozhigaloda text-kku, udhaaranamaa Hindi allathu Tamil, English-a vida niraiya tokens vendiyirukkalaam. Anthropic-in token-counting endpoint ilavasam (adhukku thani rate limit irukku): `client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens`.
 - **Oru user-kku thinasari budget**, appo oru user allathu oru script ellaarodaya pangaiyum payanpaduththa mudiyaadhu:
 
 ```python
-DAILY_LIMIT_RS = 20.0
-spent = {}   # in production: a database row per user per day (Asia/Kolkata date)
+DAILY_LIMIT_USD = 0.25
+spent = {}   # in production: a database row per user per day (in the users' time zone)
 
 def allow(user_id, today):
-    return spent.get((user_id, today), 0.0) < DAILY_LIMIT_RS
+    return spent.get((user_id, today), 0.0) < DAILY_LIMIT_USD
 
-def record(user_id, today, usage, in_price, out_price, rs_per_usd=94):
+def record(user_id, today, usage, in_price, out_price):
     usd = (usage.input_tokens * in_price + usage.output_tokens * out_price) / 1_000_000
-    spent[(user_id, today)] = spent.get((user_id, today), 0.0) + usd * rs_per_usd
+    spent[(user_id, today)] = spent.get((user_id, today), 0.0) + usd
 
 # Try it
 from types import SimpleNamespace
@@ -192,7 +192,7 @@ print(spent, allow("u1", "2026-12-17"))
 
 ### Cap panradhu mattumillaama, kuraivaa selavu pannunga
 
-Caps peridarkalai niruththum; indha moonu choices normal bill-a kuraikkum. Keezha irukkira vilaigal Anthropic-udayadhu, 4 December 2026 nilavarappadi, oru dollar-ukku ₹94 kanakkula.
+Caps peridarkalai niruththum; indha moonu choices normal bill-a kuraikkum. Keezha irukkira vilaigal Anthropic-udayadhu, 4 December 2026 nilavarappadi.
 
 | Lever | Eppo porundhum | Effect |
 | --- | --- | --- |
@@ -200,7 +200,7 @@ Caps peridarkalai niruththum; indha moonu choices normal bill-a kuraikkum. Keezh
 | Prompt caching | Calls muzhukka thirumba varra neelamaana prefix: instructions, policies, oru document | Sonnet 5.5 cache reads oru million tokens-kku $2-kku badhilaa $0.10; cached reads input-token rate limit-la ennappadaadhu |
 | Batch API | Kaaththirukkakkoodiya velai: iravu summaries, evals | Normal vilaila paadhi; perumbaalaana batches oru mani neraththukkulla mudiyum, 24 mani neram varai aagalaam |
 
-Caching rules: prefix byte-kku byte appadiye irukkanum, indha models-la kuraindhadhu 512 tokens irukkanum, default cache 5 nimishaam irukkum (use pannumbodhellaam refresh aagum). Cache-la ezhudhuradhukku normal input vilaiyai vida 1.25 madangu aagum, adhanaala mudhal reuse-laye caching palan tharum. Udhaaranamaa, oru support bot oru naalaikku 10,000 chats-la 4,000-token policy prompt-a anuppudhunnu vachchukkonga. Cache illaama, andha prefix Sonnet 5.5-la oru naalaikku sumaar $80 (₹7,520) aagum; cache-la irundhu padichchaa, sumaar $4 (₹376) + sila cache writes.
+Caching rules: prefix byte-kku byte appadiye irukkanum, indha models-la kuraindhadhu 512 tokens irukkanum, default cache 5 nimishaam irukkum (use pannumbodhellaam refresh aagum). Cache-la ezhudhuradhukku normal input vilaiyai vida 1.25 madangu aagum, adhanaala mudhal reuse-laye caching palan tharum. Udhaaranamaa, oru support bot oru naalaikku 10,000 chats-la 4,000-token policy prompt-a anuppudhunnu vachchukkonga. Cache illaama, andha prefix Sonnet 5.5-la oru naalaikku sumaar $80 aagum; cache-la irundhu padichchaa, sumaar $4 + sila cache writes.
 
 ### Circuit breaker, fallback
 
@@ -239,7 +239,7 @@ Fallback oru chinna model, oru cached answer, therivaana "oru nimishaam kazhichc
 
 ## Oru worked example
 
-Pune-la Fatima-voda app ovvoru iravum 300 chinna sellers-kku customer reviews-a Sonnet 5.5-la summarise pannudhu. Oru kaalaila job mudiyave illainnum, bill normal-a vida kittathatta moonu madangunnum paarkkuraanga. Keezha irukkira enngal mela sonna vilaigalai vachcha illustrative enngal.
+Fatima-voda app ovvoru iravum 300 chinna sellers-kku customer reviews-a Sonnet 5.5-la summarise pannudhu. Oru kaalaila job mudiyave illainnum, bill normal-a vida kittathatta moonu madangunnum paarkkuraanga. Keezha irukkira enngal mela sonna vilaigalai vachcha illustrative enngal.
 
 Logs kaattunadhu:
 
@@ -252,8 +252,8 @@ Oru review-kku sumaar 2,500 input tokens vachchu, selavu:
 
 | Iravu | Requests | Ovvonnukkum output tokens | Selavu |
 | --- | --- | --- | --- |
-| Normal | 300 | 250 | 300 × (2,500 × $2 + 250 × $10) ÷ 1,000,000 = $2.25, sumaar ₹212 |
-| Mosamaana iravu | 450 | 900 | 450 × (2,500 × $2 + 900 × $10) ÷ 1,000,000 = $6.30, sumaar ₹592 |
+| Normal | 300 | 250 | 300 × (2,500 × $2 + 250 × $10) ÷ 1,000,000 = $2.25 |
+| Mosamaana iravu | 450 | 900 | 450 × (2,500 × $2 + 900 × $10) ÷ 1,000,000 = $6.30 |
 
 Avanga fixes, seidha varisaiyila:
 
@@ -282,7 +282,7 @@ for review in reviews:
 
 Nija job-la, loop-in body-a `try`-la suththuvaanga, appo oru review-la error vandhaa adhai log pannittu job-a crash pannaama adutthadhukku pogum. Avanga job-a ore nerathula anju calls-kku limit panni, paadhiyila alert-oda oru maadhaandhira spend limit-um vaikkiraanga.
 
-Aduththa iravu marubadi $2.25 thaan aagi, job mudiyudhu. Oru vaaram kazhichchu, sellers kaalaila thaan summaries padikkiradhaal, job-a batch API-kku maaththuraanga: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125, oru iravukku sumaar ₹106, rate-limit sandaiye illaama.
+Aduththa iravu marubadi $2.25 thaan aagi, job mudiyudhu. Oru vaaram kazhichchu, sellers kaalaila thaan summaries padikkiradhaal, job-a batch API-kku maaththuraanga: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125 oru iravukku, rate-limit sandaiye illaama.
 
 ```figure
 title: Fatima's bad night, and the line that fixes each problem
@@ -350,7 +350,7 @@ steps:
 - **Retry layers-a adukkuradhu.** SDK retries, unga loop, oru scheduler-in restarts ellaam perugum. Oru layer mattum vainga, jobs-a resumable aakkunga.
 - **Actions-a kanmoodiththanamaa retry panradhu.** Timeout aana oru "send" anuppappattirukkalaam. Mudhalla check pannunga allathu idempotency key use pannunga.
 - **Vettappatta replies-a save panradhu.** Save allathu parse panradhukku munnaadi eppavum `stop_reason`-a check pannunga.
-- **Input-a characters-la alakkiradhu.** Tokens-a ennunga; Indhiya mozhi text oru vaakkiyaththukku adhigamaa selavaagalaam.
+- **Input-a characters-la alakkiradhu.** Tokens-a ennunga; non-English text oru vaakkiyaththukku adhigamaa selavaagalaam.
 - **Spend limit allathu alert illaama irukkiradhu.** Code thappaa irukkumbodhum velai seiyura orey guard idhu thaan.
 - **Avasara velaiyaiyum batch velaiyaiyum ore limits-la oddurathu**, appo iravu jobs pagal users-a pattini podum.
 
@@ -378,7 +378,7 @@ Keezha link panniyirukkira API errors, rate limits pages-a padinga.
 1. "Write the code" task-a pannunga, appuram jitter, `retry-after` handling serungal, `429`-oda rendu thadavai fail aagi appuram success aagura oru fake function-oda test pannunga.
 2. Adhai `400`-la udane fail aaga vainga, adhu `x-should-retry: false`-a mathikkudhaannu check pannunga.
 3. Unga API account-la oru spending limit allathu alert vainga. Unga apps-la onnula, ovvoru call-layum `max_tokens`-um oru `stop_reason` check-um serungal.
-4. Adhe paragraph-a English-layum Hindi-layum ezhudhi tokens-a ennni, oppitti paarunga.
+4. Adhe paragraph-a English-layum Hindi allathu ungalukku therinja vera oru mozhiyilayum ezhudhi tokens-a ennni, oppitti paarunga.
 5. Circuit breaker-a serungal, primary-a oru thappaana URL-kku kaattunga, breaker open aanadhukku appuram users oru vinaadikkulla fallback-a perurangannu urudhi pannunga.
 
 **Neenga mudichchirukkeenganu sollalaam, idhellaam seiya mudinjaa:** endha errors-a retry pannanum, retry eppo paadhukaappillainnu sollavum, spending-a cap panra moonu guards-aiyum adhai kuraikkira moonu choices-aiyum peyar sollavum mudiyum.

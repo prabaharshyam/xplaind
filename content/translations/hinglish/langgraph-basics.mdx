@@ -28,7 +28,7 @@ flashcards:
     a: "Ye ek run ke steps par cap lagaata hai. LangGraph 1.0.5 tak default 25 tha, lekin 1.0.6 se ye 10,000 ya usse zyada hai, isliye loop mein phansa graph rukne se pehle bahut saari model calls kha sakta hai."
 exercise:
   title: "Graph banao"
-  setup: "Lucknow ki ek university ko student requests ke liye ek assistant chahiye. Requests teen tarah ki hain: fee ke sawaal (fee-records tool chahiye), exam schedule ke sawaal (timetable tool chahiye), aur fee extension ki requests, jinhein record hone se pehle ek finance officer ko approve karna hota hai. Students aksar wahi conversation dinon baad aage badhaate hain."
+  setup: "Ek university ko student requests ke liye ek assistant chahiye. Requests teen tarah ki hain: fee ke sawaal (fee-records tool chahiye), exam schedule ke sawaal (timetable tool chahiye), aur fee extension ki requests, jinhein record hone se pehle ek finance officer ko approve karna hota hai. Students aksar wahi conversation dinon baad aage badhaate hain."
   questions:
     - q: "Graph mein kaun-se nodes honge?"
       a: "classify, fee_agent, timetable_agent, propose_extension, approve_extension (interrupt call karta hai), record_extension aur reply."
@@ -43,10 +43,10 @@ ask:
   - "LangGraph checkpointer kaise kaam karta hai?"
   - "LangGraph agent mein human approval kaise jodein?"
 explain_in_interview:
-  answer: "LangGraph agents aur multi-step AI workflows ko graphs ke roop mein banaane ka ek open-source framework hai. Aap ek typed state define karte ho, nodes jo state padhkar updates lautaate hain, aur edges jo tay karte hain ki agla kaun-sa node chalega, jinmein state ke hisaab se chalne waale conditional edges bhi shaamil hain. Ek checkpointer har step ke baad state save karta hai, taaki run kisi insaan ke liye pause hokar phir resume ho sake. Jaise, Chennai mein ek broadband support assistant ticket ko classify karta hai, billing tickets ko billing agent ke paas bhejta hai, aur credit lagaane se pehle supervisor ke liye ruk jaata hai. Trade-off hai extra structure: simple tool loop ya fixed teen-step pipeline ke liye plain code kaafi ho sakta hai."
+  answer: "LangGraph agents aur multi-step AI workflows ko graphs ke roop mein banaane ka ek open-source framework hai. Aap ek typed state define karte ho, nodes jo state padhkar updates lautaate hain, aur edges jo tay karte hain ki agla kaun-sa node chalega, jinmein state ke hisaab se chalne waale conditional edges bhi shaamil hain. Ek checkpointer har step ke baad state save karta hai, taaki run kisi insaan ke liye pause hokar phir resume ho sake. Jaise, ek broadband support assistant ticket ko classify karta hai, billing tickets ko billing agent ke paas bhejta hai, aur credit lagaane se pehle supervisor ke liye ruk jaata hai. Trade-off hai extra structure: simple tool loop ya fixed teen-step pipeline ke liye plain code kaafi ho sakta hai."
   follow_up: "LangGraph agent human approval ke liye kaise pause hota hai aur phir aage kaise badhta hai?"
   follow_up_answer: "Ek node proposal ke saath interrupt() call karta hai. Checkpointer state ko thread ID ke neeche save karta hai aur run ruk jaata hai. Jab insaan faisla kar le, to aap usi thread ko Command(resume=decision) ke saath invoke karte ho. Wo node shuru se dobara chalta hai, isliye asli action agle node mein jaata hai aur idempotent hota hai."
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## Ye kya hai
@@ -60,7 +60,7 @@ LangGraph ek open-source Python aur JavaScript framework hai, jisse agents aur m
 
 Agent loop ek chhota graph hai: ek model node, ek tool node, aur ek conditional edge jo dono ke beech tab tak loop karta hai jab tak model tools maangna band na kar de. Workflow fixed edges waala graph hai. LangGraph aapko dono ko ek hi system mein milaane deta hai.
 
-Ye lesson ek hi graph shuru se aakhir tak banata hai. Chennai ke ek broadband provider ke paas support tickets aate hain. Billing tickets mein bina service waale dinon ke liye credit mil sakta hai, aur har credit billing system tak pahunchne se pehle ek supervisor ko approve karna hota hai.
+Ye lesson ek hi graph shuru se aakhir tak banata hai. Ek broadband provider ke paas support tickets aate hain. Billing tickets mein bina service waale dinon ke liye credit mil sakta hai, aur har credit billing system tak pahunchne se pehle ek supervisor ko approve karna hota hai.
 
 ```flow
 title: Support-ticket graph (har step ke baad state save hoti hai, har thread_id ke liye alag)
@@ -102,15 +102,15 @@ class Ticket(TypedDict, total=False):
     ticket_id: str
     category: str              # "billing" or "outage"
     outage_days: int
-    proposed_credit_inr: int
-    approved_credit_inr: int   # 0 means the supervisor said no
+    proposed_credit_usd: int
+    approved_credit_usd: int   # 0 means the supervisor said no
     credit_ref: str
 
 # Stand-ins for real systems, so the graph runs with no API key.
 OUTAGE_DAYS = {"TKT-4471": 3}     # the network status tool
 CREDITS = {}                      # the billing system, keyed by idempotency key
 
-def add_credit(key: str, amount_inr: int) -> str:
+def add_credit(key: str, amount_usd: int) -> str:
     return CREDITS.setdefault(key, f"CR-{len(CREDITS) + 1:04d}")  # same key, one credit
 
 def classify(state: Ticket) -> dict:
@@ -122,7 +122,7 @@ def route_ticket(state: Ticket) -> str:
 
 def billing_agent(state: Ticket) -> dict:
     days = OUTAGE_DAYS.get(state["ticket_id"], 0)
-    return {"outage_days": days, "proposed_credit_inr": min(days * 100, 500)}
+    return {"outage_days": days, "proposed_credit_usd": min(days * 1, 5)}
 
 def outage_agent(state: Ticket) -> dict:
     return {"messages": [("ai", "There is a fibre cut in your area. We will update you by 6 pm.")]}
@@ -130,19 +130,19 @@ def outage_agent(state: Ticket) -> dict:
 def approve_credit(state: Ticket) -> dict:
     decision = interrupt({                          # the run pauses here
         "ticket_id": state["ticket_id"],
-        "proposed_credit_inr": state["proposed_credit_inr"],
+        "proposed_credit_usd": state["proposed_credit_usd"],
         "reason": f"{state['outage_days']} days without service",
     })
     # On resume this node runs again from the top, and interrupt() returns the decision.
-    return {"approved_credit_inr": decision["credit_inr"] if decision["approved"] else 0}
+    return {"approved_credit_usd": decision["credit_usd"] if decision["approved"] else 0}
 
 def apply_credit(state: Ticket) -> dict:
-    ref = add_credit(key=state["ticket_id"], amount_inr=state["approved_credit_inr"])
+    ref = add_credit(key=state["ticket_id"], amount_usd=state["approved_credit_usd"])
     return {"credit_ref": ref}
 
 def reply(state: Ticket) -> dict:
-    amount = state.get("approved_credit_inr", 0)
-    text = (f"We have added a ₹{amount} credit to your next bill (ref {state['credit_ref']})."
+    amount = state.get("approved_credit_usd", 0)
+    text = (f"We have added a ${amount} credit to your next bill (ref {state['credit_ref']})."
             if amount else "We checked your account. No credit applies this time.")
     return {"messages": [("ai", text)]}
 
@@ -152,10 +152,10 @@ for node in (classify, billing_agent, outage_agent, approve_credit, apply_credit
 g.add_edge(START, "classify")
 g.add_conditional_edges("classify", route_ticket, ["billing_agent", "outage_agent"])
 g.add_conditional_edges("billing_agent",
-    lambda s: "approve_credit" if s["proposed_credit_inr"] > 0 else "reply",
+    lambda s: "approve_credit" if s["proposed_credit_usd"] > 0 else "reply",
     ["approve_credit", "reply"])
 g.add_conditional_edges("approve_credit",
-    lambda s: "apply_credit" if s["approved_credit_inr"] > 0 else "reply",
+    lambda s: "apply_credit" if s["approved_credit_usd"] > 0 else "reply",
     ["apply_credit", "reply"])
 g.add_edge("apply_credit", "reply")
 g.add_edge("outage_agent", END)
@@ -163,7 +163,7 @@ g.add_edge("reply", END)
 app = g.compile(checkpointer=InMemorySaver())
 ```
 
-Credit policy (bina service waale har din ke ₹100, zyada se zyada ₹500) is lesson ke liye ek example hai, kisi asli provider ka rule nahi. Asli system mein `classify` ek model call hoga jo ek label lautaata hai, aur `billing_agent` ek chhota model-and-tool loop hoga (neeche prebuilt agent dekho). Har `add_conditional_edges` call ke aakhir waali list un nodes ke naam batati hai jo route lauta sakta hai. `app.get_graph().draw_mermaid()` graph ko Mermaid diagram ke roop mein print karta hai; ye jaldi se check karne ka tareeka hai ki edges waise hi hain jaisa aapne socha tha.
+Credit policy (bina service waale har din ke $1, zyada se zyada $5) is lesson ke liye ek example hai, kisi asli provider ka rule nahi. Asli system mein `classify` ek model call hoga jo ek label lautaata hai, aur `billing_agent` ek chhota model-and-tool loop hoga (neeche prebuilt agent dekho). Har `add_conditional_edges` call ke aakhir waali list un nodes ke naam batati hai jo route lauta sakta hai. `app.get_graph().draw_mermaid()` graph ko Mermaid diagram ke roop mein print karta hai; ye jaldi se check karne ka tareeka hai ki edges waise hi hain jaisa aapne socha tha.
 
 ### State updates kaise merge hote hain
 
@@ -176,22 +176,22 @@ Har run ek thread ka naam leta hai. Yahaan thread hi ticket hai, isliye TKT-4471
 ```python
 config = {"configurable": {"thread_id": "TKT-4471"}, "recursion_limit": 20}
 first = {"ticket_id": "TKT-4471",
-         "messages": [("user", "Net was down 3 days. Why is my bill the full ₹799?")]}
+         "messages": [("user", "Net was down 3 days. Why is my bill the full $9?")]}
 out = app.invoke(first, config)
 print(out["__interrupt__"][0].value)
-# {'ticket_id': 'TKT-4471', 'proposed_credit_inr': 300, 'reason': '3 days without service'}
+# {'ticket_id': 'TKT-4471', 'proposed_credit_usd': 3, 'reason': '3 days without service'}
 
 # Hours later, the supervisor's dashboard resumes the same thread:
-out = app.invoke(Command(resume={"approved": True, "credit_inr": 300}), config)
+out = app.invoke(Command(resume={"approved": True, "credit_usd": 3}), config)
 print(out["messages"][-1].content)
-# We have added a ₹300 credit to your next bill (ref CR-0001).
+# We have added a $3 credit to your next bill (ref CR-0001).
 ```
 
 Approval ko safe banaane waale teen rules:
 
 - **Resume par node dobara chalta hai.** LangGraph `interrupt()` ke baad waali line se aage nahi badhta; wo `approve_credit` ko uski pehli line se dobara chalata hai, aur is baar `interrupt()` faisla lautaata hai. Ek test mein `interrupt()` se pehle rakha counter do baar badha. Isliye `interrupt()` se pehle ki kisi cheez ka side effect nahi hona chahiye.
 - **Action agle node mein rakho.** Credit `approve_credit` mein nahi, `apply_credit` mein lagta hai. Wo node ticket id ko idempotency key ki tarah use karta hai, isliye wo do baar bhi chal jaaye to customer ko ek hi credit milta hai.
-- **Supervisor edit kar sakta hai.** Resume value wahi hai jo aapka dashboard bheje. `{"approved": True, "credit_inr": 250}` bhejoge to ₹250 lagega.
+- **Supervisor edit kar sakta hai.** Resume value wahi hai jo aapka dashboard bheje. `{"approved": True, "credit_usd": 2}` bhejoge to $2 lagega.
 
 Checkpointer ke bina bhi `interrupt()` run rok deta hai, lekin `Command(resume=...)` "Cannot use Command(resume=...) without checkpointer" ke saath fail ho jaata hai. `compile(interrupt_before=["apply_credit"])` bhi pause karta hai, lekin node ke andar `interrupt()` se aap supervisor ko theek wahi data bhej sakte ho jo use chahiye.
 
@@ -204,12 +204,12 @@ for snap in app.get_state_history(config):
     print(snap.metadata["step"], snap.next, snap.values.get("credit_ref"))
 ```
 
-"Agar agent ne ₹200 propose kiya hota aur supervisor ne mana kar diya hota to?" Ye poochhne ke liye approval se theek pehle waale checkpoint se fork karo:
+"Agar agent ne $2 propose kiya hota aur supervisor ne mana kar diya hota to?" Ye poochhne ke liye approval se theek pehle waale checkpoint se fork karo:
 
 ```python
 past = next(s for s in app.get_state_history(config) if s.next == ("approve_credit",))
-fork = app.update_state(past.config, {"proposed_credit_inr": 200})
-out = app.invoke(None, fork)                       # runs on and pauses again, now at ₹200
+fork = app.update_state(past.config, {"proposed_credit_usd": 2})
+out = app.invoke(None, fork)                       # runs on and pauses again, now at $2
 out = app.invoke(Command(resume={"approved": False}), config)
 print(out["messages"][-1].content)
 # We checked your account. No credit applies this time.
@@ -249,7 +249,7 @@ demo = {"configurable": {"thread_id": "TKT-4471-demo"}, "recursion_limit": 20}
 for update in app.stream(first, demo, stream_mode="updates"):
     print(update)
 # {'classify': {'category': 'billing'}}
-# {'billing_agent': {'outage_days': 3, 'proposed_credit_inr': 300}}
+# {'billing_agent': {'outage_days': 3, 'proposed_credit_usd': 3}}
 # {'__interrupt__': (Interrupt(value={...}, ...),)}
 ```
 
@@ -267,8 +267,8 @@ def test_credit_waits_for_approval_then_applies():
     config = {"configurable": {"thread_id": "test-1"}, "recursion_limit": 20}
     out = app.invoke({"ticket_id": "TKT-4471",
                       "messages": [("user", "Why is my bill the full amount?")]}, config)
-    assert out["__interrupt__"][0].value["proposed_credit_inr"] == 300
-    out = app.invoke(Command(resume={"approved": True, "credit_inr": 300}), config)
+    assert out["__interrupt__"][0].value["proposed_credit_usd"] == 3
+    out = app.invoke(Command(resume={"approved": True, "credit_usd": 3}), config)
     assert out["credit_ref"].startswith("CR-")
 ```
 
@@ -317,18 +317,18 @@ out = billing_helper.invoke({"messages": [("user", "Ticket TKT-4471: why is my b
 
 ## Ek example se samjho
 
-Chennai mein ticket TKT-4471 aata hai: "Net was down 3 days. Why is my bill the full ₹799?" Table dikhaati hai ki checkpointer ne kya save kiya, upar waale code ke ek asli run se `get_state_history` se padhkar.
+Ticket TKT-4471 aata hai: "Net was down 3 days. Why is my bill the full $9?" Table dikhaati hai ki checkpointer ne kya save kiya, upar waale code ke ek asli run se `get_state_history` se padhkar.
 
 | Step | Agla node | State mein kya badla |
 | --- | --- | --- |
 | 0 | classify | Customer ka message aur `ticket_id` aa gaye |
 | 1 | billing_agent | `category` = billing |
-| 2 | approve_credit | `outage_days` = 3, `proposed_credit_inr` = 300. Run yahaan pause hota hai aur dashboard proposal dikhaata hai |
-| 3 | apply_credit | Supervisor ke approve karne ke baad: `approved_credit_inr` = 300 |
+| 2 | approve_credit | `outage_days` = 3, `proposed_credit_usd` = 3. Run yahaan pause hota hai aur dashboard proposal dikhaata hai |
+| 3 | apply_credit | Supervisor ke approve karne ke baad: `approved_credit_usd` = 3 |
 | 4 | reply | `credit_ref` = CR-0001 |
 | 5 | (poora) | Reply message jud gaya; ab do messages hain |
 
-Teen baatein dekho. Pause ne apna koi alag checkpoint nahi joda: step 2 bas itna kehta hai ki agla node `approve_credit` hai. Approval aur side effect alag steps hain, isliye `approve_credit` dobara chale to bhi credit nahi laga sakta. Aur har value jo koi auditor poochh sakta hai (₹300 kyun, kaun-sa credit reference), wo kisi prompt ke andar chhipi nahi, ek saved state mein hai.
+Teen baatein dekho. Pause ne apna koi alag checkpoint nahi joda: step 2 bas itna kehta hai ki agla node `approve_credit` hai. Approval aur side effect alag steps hain, isliye `approve_credit` dobara chale to bhi credit nahi laga sakta. Aur har value jo koi auditor poochh sakta hai ($3 kyun, kaun-sa credit reference), wo kisi prompt ke andar chhipi nahi, ek saved state mein hai.
 
 Usi ticket ke do variations:
 
@@ -350,31 +350,31 @@ panels:
     rows:
       - { label: category, cells: [billing] }
       - { label: outage_days, cells: [3] }
-      - { label: proposed_credit_inr, cells: [300] }
-      - { label: approved_credit_inr, cells: [300] }
+      - { label: proposed_credit_usd, cells: [3] }
+      - { label: approved_credit_usd, cells: [3] }
       - { label: credit_ref, cells: [CR-0001] }
   - id: credit
     kind: calc
     label: "The lesson's example credit rule"
     lines:
-      - "₹100 per day without service, at most ₹500"
-      - "3 days × ₹100 = ₹300"
-      - "min(300, 500) = ₹300 proposed"
+      - "$1 per day without service, at most $5"
+      - "3 days × $1 = $3"
+      - "min(3, 5) = $3 proposed"
   - id: chat
     kind: chat
     label: The thread's messages
     messages:
       - { from: user, text: "Net was down 3 days. Why is my bill the full amount?" }
-      - { from: model, text: "We have added a ₹300 credit to your next bill (ref CR-0001).", mark: "ref CR-0001" }
+      - { from: model, text: "We have added a $3 credit to your next bill (ref CR-0001).", mark: "ref CR-0001" }
 steps:
   - caption: "The ticket starts a thread named after it. classify reads the message and sets the category to billing."
     do: { chat: { reveal: 1 }, path: { active: 1 }, state: { reveal: 1 } }
   - caption: "billing_agent finds 3 days without service and proposes a credit under the example rule."
     do: { path: { active: 2 }, state: { reveal: 3 }, credit: { reveal: all } }
   - caption: "approve_credit calls interrupt(). The run stops, the state is saved, and the dashboard shows the proposal."
-    do: { path: { active: 3, packet: "paused: ₹300 proposed" }, state: { highlight: proposed_credit_inr } }
+    do: { path: { active: 3, packet: "paused: $3 proposed" }, state: { highlight: proposed_credit_usd } }
   - caption: "Hours later the supervisor approves. The node reruns from its first line, and interrupt() returns the decision."
-    do: { path: { packet: "resumed: approved ₹300" }, state: { reveal: 4, highlight: approved_credit_inr } }
+    do: { path: { packet: "resumed: approved $3" }, state: { reveal: 4, highlight: approved_credit_usd } }
   - caption: "apply_credit uses the ticket id as an idempotency key, so even a rerun gives one credit."
     do: { path: { active: 4, packet: null }, state: { reveal: all, highlight: credit_ref } }
   - caption: "reply appends one message. The add_messages reducer keeps the customer's message too: two in all."

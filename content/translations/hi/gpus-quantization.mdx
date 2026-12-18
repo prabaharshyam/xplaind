@@ -4,7 +4,7 @@ lang: hi
 title: "GPUs और quantization"
 outcome: "समझो कि GPU पर model को क्या limit करता है (weights और cache के लिए memory, compute और bandwidth), GPU types और उनकी गिनती चुनो, और models को fit करने और तेज़ चलाने के लिए quantization use करो।"
 answer: "GPU पर एक model को उसके weights और KV cache के लिए memory limit करती है। Quantization weights को, और अक्सर cache को भी, 8 या 4 bits में store करता है, तो ज़्यादा fit होता है और कम खर्च में चलता है, आमतौर पर थोड़े नुकसान के साथ।"
-why_it_matters: "Self-hosting के फैसले असल में GPU के फैसले होते हैं, और GPUs महँगे हैं और Indian cloud regions में अक्सर कम मिलते हैं। जो platform engineers किसी deployment को back of an envelope पर size कर लेते हैं, वो clients के हर महीने लाखों बचाते हैं और गलत hardware rent करने से बचते हैं।"
+why_it_matters: "Self-hosting के फैसले असल में GPU के फैसले होते हैं, और GPUs महँगे हैं और cloud regions में अक्सर कम मिलते हैं। जो platform engineers किसी deployment को back of an envelope पर size कर लेते हैं, वो clients के हर महीने हज़ारों dollars बचाते हैं और गलत hardware rent करने से बचते हैं।"
 flashcards:
   - q: "अपने GPU पर language model चलाने को क्या limit करता है?"
     a: "Weights और KV cache के लिए memory तय करती है कि क्या fit होगा और एक साथ कितनी requests चलेंगी। Tokens कितनी तेज़ी से निकलेंगे, ये आमतौर पर memory bandwidth तय करती है।"
@@ -17,7 +17,7 @@ flashcards:
   - q: "Quantization क्या है?"
     a: "Numbers को कम bits में store करना, जैसे 16 की जगह 8 या 4। इससे memory कम होती है और अक्सर generation speed बढ़ती है, पर कुछ quality की कीमत पर, जिसे आपको measure करना होगा।"
   - q: "Quantize करने के बाद अपने evals फिर से क्यों चलाने चाहिए?"
-    a: "Averages नुकसान छुपा देते हैं। Maths, code, लंबी reasoning और Indian-language text अक्सर उससे ज़्यादा खोते हैं जितना एक overall English benchmark बताता है, इसलिए अपने golden set के हर slice को compare करो।"
+    a: "Averages नुकसान छुपा देते हैं। Maths, code, लंबी reasoning और non-English text अक्सर उससे ज़्यादा खोते हैं जितना एक overall English benchmark बताता है, इसलिए अपने golden set के हर slice को compare करो।"
   - q: "Tensor parallelism से model copies कब बेहतर हैं?"
     a: "जब एक copy, अपने cache के साथ, एक GPU पर fit हो जाए। Copies को fast links नहीं चाहिए, ये throughput को आसानी से scale करती हैं और एक GPU fail होने पर भी serve करती रहती हैं।"
   - q: "Prefill और decode में क्या फर्क है?"
@@ -28,7 +28,7 @@ flashcards:
     a: "FP8, L4, L40S, H100 और उनसे नए GPUs पर natively चलता है। AWQ या GPTQ 4-bit ज़्यादातर NVIDIA GPUs पर चलता है। GGUF laptops और CPUs पर llama.cpp के लिए ठीक है। bitsandbytes NF4 experiments और QLoRA के लिए ठीक है।"
 exercise:
   title: "Deployment को size करो"
-  setup: "Pune की एक insurer claims summarisation के लिए एक 8B model (32 layers, 8 key-value heads, head size 128) self-host करना चाहती है। एक load test में peak पर 30 active requests दिखती हैं, हर एक में 4,000 tokens तक का context। उसके cloud region में NVIDIA L4 (24 GB) और A100 (80 GB) GPUs मिलते हैं। Team के eval पर, एक 4-bit AWQ version 16-bit से 1 point कम score करता है, और एक FP8 version उतना ही score करता है।"
+  setup: "एक insurer claims summarisation के लिए एक 8B model (32 layers, 8 key-value heads, head size 128) self-host करना चाहती है। एक load test में peak पर 30 active requests दिखती हैं, हर एक में 4,000 tokens तक का context। उसके cloud region में NVIDIA L4 (24 GB) और A100 (80 GB) GPUs मिलते हैं। Team के eval पर, एक 4-bit AWQ version 16-bit से 1 point कम score करता है, और एक FP8 version उतना ही score करता है।"
   questions:
     - q: "16-bit weights को कितनी memory चाहिए?"
       a: "लगभग 16 GB: 8 billion parameters × 2 bytes।"
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "GPU पर model चलाना ज़्यादातर memory का सवाल है। Weights fit होने चाहिए, 16-bit में हर parameter के लगभग दो bytes, और KV cache context length और active requests की गिनती के साथ बढ़ता है। Tokens generate करना आमतौर पर memory bandwidth से limited होता है, prompt पढ़ना compute से। Quantization weights को, और अक्सर cache को भी, 8 या 4 bits में store करता है, तो वो कम memory लेते हैं और आमतौर पर पहले से तेज़ generate करते हैं। मिसाल के तौर पर, 48 GB GPU पर एक 14B model 4-bit में 30 GB की जगह लगभग 10 GB लेता है, जिससे 4,000 tokens की 20 की जगह लगभग 50 requests के लिए जगह बचती है। Trade-off है कुछ quality का नुकसान, इसलिए मैं इसे task पर test करता हूँ।"
   follow_up: "आप कैसे check करोगे कि एक 4-bit model आपके task के लिए काफ़ी अच्छा है?"
   follow_up_answer: "वही golden set 16-bit और 4-bit versions पर चलाओ और task metric को हर slice के हिसाब से compare करो, जैसे language और document type, सिर्फ़ एक general benchmark नहीं। अगर हर slice उस दायरे में रहे जो business accept करता है, तो छोटा वाला ship करो; अगर नहीं, तो FP8 या 8-bit try करो।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -81,7 +81,7 @@ Eval टिकता है? -[हाँ]-> Ship करो और load test क�
 Eval टिकता है? -[नहीं]-> 4-bit AWQ या GPTQ try करो, या बड़ा GPU
 ```
 
-इस lesson में हम Hyderabad की एक analytics firm के साथ चलेंगे, जो एक self-hosted extraction model के लिए GPUs size कर रही है।
+इस lesson में हम एक analytics firm के साथ चलेंगे, जो एक self-hosted extraction model के लिए GPUs size कर रही है।
 
 ## ये काम कैसे करता है
 
@@ -137,7 +137,7 @@ Start-up पर, vLLM cache size को tokens में log करता है
 
 तीन gotchas। A100 में FP8 units नहीं हैं: vLLM उस पर FP8 checkpoints को weight-only load कर सकता है, जिससे memory बचती है पर compute नहीं। Blackwell GPUs, जैसे B200, hardware 4-bit floating point (NVFP4 और MXFP4) जोड़ते हैं; OpenAI के gpt-oss models MXFP4 में ship होते हैं, इसीलिए gpt-oss-120b एक 80 GB GPU पर fit हो जाता है। और H100 PCIe cards में SXM version से कम bandwidth (लगभग 2,000 GB/s) है।
 
-India में आप इन्हें local GPU clouds जैसे E2E Networks (जो Delhi NCR और Chennai में H100 capacity list करता है) और Yotta से, या global clouds के Indian regions से rent कर सकते हो। Eligible startups, researchers और institutions IndiaAI Compute Portal पर subsidised hours के लिए apply कर सकते हैं। ये example rates हैं: E2E के pages पर L40S ₹102 per GPU-hour और H100 ₹362 per GPU-hour on demand list थे, 18% GST से पहले (28 November 2026 को check किया)। Prices और stock अक्सर बदलते हैं, तो जिस दिन plan करो, उस दिन providers के pages, और अपना quota, check करो।
+आप इन्हें specialist GPU clouds से या बड़े clouds से rent कर सकते हो, और कुछ सरकारें eligible startups, researchers और institutions को subsidised hours देती हैं। ये example rates हैं: India के एक GPU cloud, E2E Networks, ने L40S $1.16 (₹102) per GPU-hour और H100 $4.11 (₹362) per GPU-hour on demand list किया था, 18% sales tax से पहले (28 November 2026 को check किया; dollar लगभग ₹88 का)। Prices और stock अक्सर बदलते हैं, तो जिस दिन plan करो, उस दिन providers के pages, और अपना quota, check करो।
 
 ### Quantization formats
 
@@ -202,13 +202,13 @@ vllm serve your-org/your-14b-instruct-awq --max-model-len 8192 --kv-cache-dtype 
 
 ## एक example से समझो
 
-Hyderabad की एक analytics firm 200 staff के लिए invoices से fields निकालने वाला model self-host करना चाहती है। Prompts और replies मिलाकर 6,000 tokens तक जाते हैं। p95 time to first token 3 seconds से कम रहना चाहिए। नीचे दिए quality scores और latencies illustrative हैं, method दिखाने के लिए; memory figures calculate किए गए हैं।
+एक analytics firm 200 staff के लिए invoices से fields निकालने वाला model self-host करना चाहती है। Prompts और replies मिलाकर 6,000 tokens तक जाते हैं। p95 time to first token 3 seconds से कम रहना चाहिए। नीचे दिए quality scores और latencies illustrative हैं, method दिखाने के लिए; memory figures calculate किए गए हैं।
 
 **1. Peak measure करो.** एक busy दिन के logs replay करने पर peak **80 active requests** पर आता है (average लगभग 35)। 80 के लिए size करो।
 
 **2. Model.** 14.8 billion parameters, 40 layers, 8 key-value heads और head size 128 वाला एक 14B instruct model। हर token का cache: 2 × 40 × 8 × 128 × 2 bytes = 163,840 bytes, लगभग 0.16 MB। एक 6,000-token request लगभग 0.98 GB रखती है; peak को लगभग 79 GB cache चाहिए।
 
-**3. Original proposal.** 16-bit पर tensor parallelism के साथ दो H100 80 GB GPUs। Usable memory 2 × 72 = 144 GB है; weights लगभग 30 GB लेते हैं, लगभग 114 GB बचता है, यानी लगभग 116 requests। Fit हो जाता है, पर 2 × ₹362 = ₹724 प्रति घंटा लगता है, और एक GPU fail हुआ तो service रुक जाती है।
+**3. Original proposal.** 16-bit पर tensor parallelism के साथ दो H100 80 GB GPUs। Usable memory 2 × 72 = 144 GB है; weights लगभग 30 GB लेते हैं, लगभग 114 GB बचता है, यानी लगभग 116 requests। Fit हो जाता है, पर 2 × $4.11 = $8.22 प्रति घंटा लगता है, और एक GPU fail हुआ तो service रुक जाती है।
 
 **4. Quantize करो.** Maker का 4-bit AWQ checkpoint लगभग 10 GB है। 500 असली invoices पर field accuracy: 16-bit पर 95.1%, 4-bit पर 94.6%, और साथ में FP8 cache भी हो तो 94.5%। Client की limit 94.0% है, तो दोनों pass।
 
@@ -216,14 +216,14 @@ Hyderabad की एक analytics firm 200 staff के लिए invoices स�
 
 **6. Speed check करो.** तीन L40S cards पर 80 concurrent requests के load test में p95 time to first token 1.8 seconds आता है, budget के अंदर। हर user के tokens H100s से धीमे आते हैं, जिनमें लगभग चार गुना bandwidth है, पर target पूरा होता है।
 
-| Option | GPUs | 6,000 tokens पर requests | एक GPU failure झेल लेता है? | प्रति घंटा cost (GST से पहले) |
+| Option | GPUs | 6,000 tokens पर requests | एक GPU failure झेल लेता है? | प्रति घंटा cost (tax से पहले) |
 | --- | --- | --- | --- | --- |
-| 16-bit, tensor parallelism | दो H100 | लगभग 116 | नहीं | ₹724 |
-| 16-bit, दो copies | दो H100 | लगभग 86 (हर एक में 43) | नहीं, 43 तो 80 से कम है | ₹724 |
-| 4-bit weights, 16-bit cache, copies | चार L40S | लगभग 132 (हर एक में 33) | हाँ | ₹408 |
-| 4-bit weights, FP8 cache, copies (चुना गया) | तीन L40S | लगभग 201 (हर एक में 67) | हाँ | ₹306 |
+| 16-bit, tensor parallelism | दो H100 | लगभग 116 | नहीं | $8.22 |
+| 16-bit, दो copies | दो H100 | लगभग 86 (हर एक में 43) | नहीं, 43 तो 80 से कम है | $8.22 |
+| 4-bit weights, 16-bit cache, copies | चार L40S | लगभग 132 (हर एक में 33) | हाँ | $4.64 |
+| 4-bit weights, FP8 cache, copies (चुना गया) | तीन L40S | लगभग 201 (हर एक में 67) | हाँ | $3.48 |
 
-हर L40S एक load balancer के पीछे अपनी copy चलाता है। 28 November 2026 को check किए गए example rates पर, चुना गया plan 730-hour महीने के लिए लगभग ₹2.23 lakh का पड़ता है, जबकि proposal ₹5.29 lakh का, दोनों 18% GST से पहले। Reserved prices अलग होते हैं, इसलिए firm फिर भी quotes लेती है।
+हर L40S एक load balancer के पीछे अपनी copy चलाता है। 28 November 2026 को check किए गए example rates पर, चुना गया plan 730-hour महीने के लिए लगभग $2,540 का पड़ता है, जबकि proposal $6,000 का, दोनों 18% sales tax से पहले। Reserved prices अलग होते हैं, इसलिए firm फिर भी quotes लेती है।
 
 ```figure
 title: Sizing GPUs for 80 invoice requests at once
@@ -255,23 +255,23 @@ panels:
       - "FP8 cache:    33 ÷ 0.49 GB ≈ 67 requests"
   - id: cost
     kind: bars
-    label: "₹ an hour, before GST (prices as of 28 November 2026)"
+    label: "$ an hour, before tax (prices as of 28 November 2026)"
     items:
-      - { label: "Two H100, 16-bit", value: 724 }
-      - { label: Four L40S, value: 408 }
-      - { label: Three L40S, value: 306 }
+      - { label: "Two H100, 16-bit", value: 8.22 }
+      - { label: Four L40S, value: 4.64 }
+      - { label: Three L40S, value: 3.48 }
 steps:
   - caption: Every token of every request keeps a key and a value in each layer. Here that is 0.98 GB for one 6,000-token request.
     do: { cache: { reveal: 3 } }
-  - caption: "The peak is 80 requests, so about 79 GB of cache. The first proposal, two H100s at 16-bit, costs ₹724 an hour."
+  - caption: "The peak is 80 requests, so about 79 GB of cache. The first proposal, two H100s at 16-bit, costs $8.22 an hour."
     do: { cache: { reveal: all }, cost: { reveal: 1 } }
   - caption: Quantizing the weights to 4-bit shrinks them to about 10 GB, and accuracy stays above the client's limit.
     do: { quality: { reveal: all } }
   - caption: An L40S has about 43 GB usable. After the weights, 33 GB holds 33 requests with a 16-bit cache.
     do: { fit: { reveal: 2 } }
-  - caption: That needs three cards for the peak and a fourth as a spare, ₹408 an hour.
+  - caption: That needs three cards for the peak and a fourth as a spare, $4.64 an hour.
     do: { cost: { reveal: 2, highlight: Four L40S } }
-  - caption: An FP8 cache halves each request, so 67 fit per card. Two carry the peak and a third is the spare, at ₹306 an hour.
+  - caption: An FP8 cache halves each request, so 67 fit per card. Two carry the peak and a third is the spare, at $3.48 an hour.
     do: { fit: { reveal: all }, cost: { reveal: all, highlight: Three L40S } }
 ```
 
@@ -281,7 +281,7 @@ steps:
 - **Average traffic से size करना.** Measured peak use करो, वरना सबसे busy सुबह service fail हो जाएगी।
 - **Cache formula में key-value heads की जगह attention heads use करना,** या 2 का factor छोड़ देना।
 - **4-bit को हर parameter के लिए ठीक आधा byte मान लेना.** Scales और 16-bit embeddings लगभग 10 से 50% जोड़ते हैं।
-- **Slice के हिसाब से evals के बिना quantize करना.** एक English-only average, Indian languages, maths और code में नुकसान छुपा देता है।
+- **Slice के हिसाब से evals के बिना quantize करना.** एक English-only average, English के अलावा languages, maths और code में नुकसान छुपा देता है।
 - **एक GPU पर fit होने वाले model को split करना.** Copies ज़्यादा आसान हैं, बेहतर scale होती हैं और failures झेल लेती हैं।
 - **ये मान लेना कि FP8 हर जगह तेज़ है.** A100 में FP8 units नहीं हैं; GPU generation check करो।
 - **Maximum context ज़रूरत से बहुत ज़्यादा set करना.** एक बहुत बड़ी request कई छोटी requests को बाहर धकेल सकती है।
