@@ -93,7 +93,7 @@ export function ProfileAndCertificates() {
           <label htmlFor={ids.handle} className="flex flex-col gap-1">
             <span className="text-sm font-medium">Link name</span>
             <span className="flex items-center gap-1 text-sm text-zinc-600 dark:text-zinc-400">
-              xplaind.in/u/
+              xplaind.app/u/
               <input id={ids.handle} required minLength={3} maxLength={30} pattern="[a-z0-9][a-z0-9-]{1,28}[a-z0-9]" value={profile.handle} onChange={(e) => setProfile({ ...profile, handle: e.target.value.toLowerCase() })} className={`${field} flex-1`} />
             </span>
           </label>

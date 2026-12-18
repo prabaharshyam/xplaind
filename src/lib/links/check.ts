@@ -29,7 +29,7 @@ export function linksIn(text: string): string[] {
         .filter((u) => {
           try {
             const host = new URL(u).hostname;
-            return !/(^|\.)xplaind\.in$/.test(host) && host !== "localhost" && host.includes(".");
+            return !/(^|\.)xplaind\.(app|in)$/.test(host) && host !== "localhost" && host.includes(".");
           } catch {
             return false;
           }

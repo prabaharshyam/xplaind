@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   const parsed = parseOAuthForm(form);
   if (!parsed.ok) return back(parsed.error);
 
-  // AC-1c: Google goes straight to Google and back to xplaind.in/auth/google, so its screen never shows
+  // AC-1c: Google goes straight to Google and back to xplaind.app/auth/google, so its screen never shows
   // the Supabase address. Off on previews and until GOOGLE_CLIENT_SECRET is set; then Supabase's way.
   const google = parsed.provider === "google" ? googleCodeConfig(process.env, request.nextUrl.origin, siteUrl()) : null;
   if (google) {

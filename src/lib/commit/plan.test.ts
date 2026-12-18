@@ -27,19 +27,19 @@ describe("90-day commitment (CM-90)", () => {
       total: 50,
       doneThisWeek: 2,
       next: [{ id: "embeddings", title: "Embeddings <and> vectors" }],
-      siteUrl: "https://xplaind.in",
-      unsubscribeUrl: "https://xplaind.in/api/commit/unsubscribe?token=t",
+      siteUrl: "https://xplaind.app",
+      unsubscribeUrl: "https://xplaind.app/api/commit/unsubscribe?token=t",
     });
     expect(e.subject).toBe("Week 3 of 13 on AI Engineer: your next lessons");
     expect(e.text).toContain("You finished 2 lessons this week. 5 of 50 done on AI Engineer.");
-    expect(e.text).toContain("https://xplaind.in/stop/embeddings");
-    expect(e.text).toContain("Stop these emails: https://xplaind.in/api/commit/unsubscribe?token=t");
+    expect(e.text).toContain("https://xplaind.app/stop/embeddings");
+    expect(e.text).toContain("Stop these emails: https://xplaind.app/api/commit/unsubscribe?token=t");
     expect(e.html).toContain("Embeddings &lt;and&gt; vectors");
     expect(e.html).not.toMatch(/<img/);
   });
 
   it("closes the 13 weeks warmly", () => {
-    const e = weeklyEmail({ week: 13, pathName: "AI Engineer", done: 30, total: 50, doneThisWeek: 0, next: [], siteUrl: "https://xplaind.in", unsubscribeUrl: "u" });
+    const e = weeklyEmail({ week: 13, pathName: "AI Engineer", done: 30, total: 50, doneThisWeek: 0, next: [], siteUrl: "https://xplaind.app", unsubscribeUrl: "u" });
     expect(e.subject).toContain("Week 13 of 13");
     expect(e.text).toContain("Thank you for sticking with it");
   });

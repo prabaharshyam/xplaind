@@ -18,8 +18,8 @@ declare global {
 }
 
 /**
- * AC-1a: "Continue with Google" with Google's own button, served on xplaind.in, so Google's
- * window says "Sign in to xplaind.in" (or the app name) instead of the Supabase address.
+ * AC-1a: "Continue with Google" with Google's own button, served on xplaind.app, so Google's
+ * window says "Sign in to xplaind.app" (or the app name) instead of the Supabase address.
  * Until Google's script has loaded, or when no client id is set, the plain redirect button
  * (children) stays, so sign-in always works, with JavaScript off too.
  *

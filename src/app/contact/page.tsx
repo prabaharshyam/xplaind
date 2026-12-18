@@ -95,7 +95,7 @@ export default function ContactPage() {
           </h2>
           <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm leading-6 sm:grid-cols-[auto_1fr]">
             <dt className="font-medium">Brand</dt>
-            <dd>{BUSINESS.brand} (xplaind.in)</dd>
+            <dd>{BUSINESS.brand} (xplaind.app)</dd>
             <dt className="font-medium">Business</dt>
             <dd>{BUSINESS.legalName}</dd>
             <dt className="font-medium">GSTIN</dt>

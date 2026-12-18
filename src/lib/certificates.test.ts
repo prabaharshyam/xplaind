@@ -49,10 +49,10 @@ describe("certificate helpers", () => {
     expect(normaliseHandle(42)).toBeNull();
   });
   it("fills in LinkedIn's add-certification link", () => {
-    const url = new URL(linkedInAddUrl({ title: "AI Engineer", issuedAt: new Date("2026-11-14T00:00:00Z"), url: "https://xplaind.in/certificate/abc", id: "abc" }));
+    const url = new URL(linkedInAddUrl({ title: "AI Engineer", issuedAt: new Date("2026-11-14T00:00:00Z"), url: "https://xplaind.app/certificate/abc", id: "abc" }));
     expect(url.hostname).toBe("www.linkedin.com");
     expect(url.searchParams.get("name")).toBe("AI Engineer");
     expect(url.searchParams.get("issueMonth")).toBe("11");
-    expect(url.searchParams.get("certUrl")).toBe("https://xplaind.in/certificate/abc");
+    expect(url.searchParams.get("certUrl")).toBe("https://xplaind.app/certificate/abc");
   });
 });
