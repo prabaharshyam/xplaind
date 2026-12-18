@@ -65,9 +65,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <div style={{ display: "flex", flexDirection: "column", maxWidth: skills.length ? 500 : 1000 }}>
             <div style={{ fontSize: 52, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1 }}>{shared?.role ?? "AI mock interview"}</div>
             {shared && (
-              <div style={{ display: "flex", alignItems: "baseline", marginTop: 8 }}>
+              <div style={{ display: "flex", alignItems: "flex-end", marginTop: 8 }}>
                 <div style={{ fontSize: 160, fontWeight: 800, lineHeight: 1, color: "#d9b26a", letterSpacing: -4 }}>{String(shared.card.score)}</div>
-                <div style={{ fontSize: 48, color: "rgba(255,255,255,0.6)", marginLeft: 8 }}>/100</div>
+                <div style={{ fontSize: 48, lineHeight: 1, color: "rgba(255,255,255,0.6)", marginLeft: 8, marginBottom: 18 }}>/100</div>
               </div>
             )}
             {shared?.card.verdict && <div style={{ fontSize: 32, fontWeight: 800, color: "#7fd1c7", marginTop: 4 }}>{shared.card.verdict}</div>}
