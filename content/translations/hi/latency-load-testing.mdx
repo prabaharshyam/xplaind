@@ -28,7 +28,7 @@ flashcards:
     a: "Requests in flight = arrival rate गुणा system में बिताया time। 17 requests per second और हर एक 4.5 seconds पर, एक साथ करीब 75 streams खुले रहते हैं, और इसी से connection pools और concurrency caps का size तय होता है।"
 exercise:
   title: "Bottleneck ढूंढो"
-  setup: "Lucknow के एक exam board के results assistant को results वाले दिन एक साथ chat कर रहे 2,000 students संभालने हैं, हर कोई मिनट में करीब एक message भेजता है। Prompts औसतन 1,000 tokens के हैं और answers 450 tokens के। Fake model पर पहला load test दिखाता है कि 300 users के बाद p95 first token तेज़ी से बढ़ता है, CPU 30% पर है और बहुत सी requests database connections का इंतज़ार कर रही हैं। Real model पर एक छोटा test करीब 900 users से 429 errors दिखाता है, जो account की 1.3 million tokens per minute की limit से मेल खाता है। अब तक के सारे tests में simulated users की गिनती fixed थी।"
+  setup: "एक exam board के results assistant को results वाले दिन एक साथ chat कर रहे 2,000 students संभालने हैं, हर कोई मिनट में करीब एक message भेजता है। Prompts औसतन 1,000 tokens के हैं और answers 450 tokens के। Fake model पर पहला load test दिखाता है कि 300 users के बाद p95 first token तेज़ी से बढ़ता है, CPU 30% पर है और बहुत सी requests database connections का इंतज़ार कर रही हैं। Real model पर एक छोटा test करीब 900 users से 429 errors दिखाता है, जो account की 1.3 million tokens per minute की limit से मेल खाता है। अब तक के सारे tests में simulated users की गिनती fixed थी।"
   questions:
     - q: "पहला bottleneck क्या है, और ये कैसे पता चला?"
       a: "Database connection pool। Requests connections का इंतज़ार कर रही हैं और CPU ज़्यादातर खाली है, यानी system काम नहीं कर रहा, इंतज़ार कर रहा है।"
@@ -43,10 +43,10 @@ ask:
   - "p95 latency क्या होती है?"
   - "धीमे AI app में bottleneck कैसे ढूंढें?"
 explain_in_interview:
-  answer: "Latency budget किसी percentile पर सबसे धीमा acceptable response है, जैसे p95 first token दो seconds के अंदर, जिसे हर step के target में बांटा जाता है: auth, retrieval, model। Step percentiles जुड़ते नहीं, इसलिए मैं end-to-end p95 traces से check करता हूं। Load testing देखता है कि real traffic में budget टिकता है या नहीं। मैं fake model server पर simulated users को expected peak से आगे तक ramp करता हूं, हर मिला bottleneck ठीक करता हूं, फिर एक arrival-rate burst test चलाता हूं, क्योंकि system slow होने पर भी real users आते रहते हैं। Real model पर एक छोटा run provider limits check करता है। जैसे, Jaipur का एक bus operator festival traffic से पहले अपने booking assistant को test करता है।"
+  answer: "Latency budget किसी percentile पर सबसे धीमा acceptable response है, जैसे p95 first token दो seconds के अंदर, जिसे हर step के target में बांटा जाता है: auth, retrieval, model। Step percentiles जुड़ते नहीं, इसलिए मैं end-to-end p95 traces से check करता हूं। Load testing देखता है कि real traffic में budget टिकता है या नहीं। मैं fake model server पर simulated users को expected peak से आगे तक ramp करता हूं, हर मिला bottleneck ठीक करता हूं, फिर एक arrival-rate burst test चलाता हूं, क्योंकि system slow होने पर भी real users आते रहते हैं। Real model पर एक छोटा run provider limits check करता है। जैसे, एक bus operator छुट्टियों के traffic से पहले अपने booking assistant को test करता है।"
   follow_up: "Load में latency बढ़ रही है पर CPU low है। आपको किस पर शक होगा?"
   follow_up_answer: "कुछ काम करने की जगह इंतज़ार कर रहा है: database connections, locks, कोई concurrency cap या provider। मैं उस मिनट के सबसे धीमे traces खोलूंगा, देखूंगा कि कौन सा step बढ़ा, उसे ठीक करूंगा, जैसे बड़े pool या एक index से, और confirm करने के लिए वही test दोबारा चलाऊंगा।"
-translated_on: 2026-11-28
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -63,7 +63,7 @@ Auth, 50 ms -> Rewrite, 300 ms -> Retrieve + rerank, 400 ms -> Model first token
 
 तीन शब्द जो आपको चाहिए होंगे। **p95** वो time है जिससे 95% requests जल्दी पूरी होती हैं। **Time to first token** वो इंतज़ार है जब तक answer का पहला शब्द नहीं दिखता। **Concurrent users** का मतलब है एक ही पल में chat session में मौजूद लोग; उनमें से ज़्यादातर पढ़ रहे होते हैं या type कर रहे होते हैं, इसलिए एक साथ in flight requests बहुत कम होती हैं।
 
-ये lesson Jaipur के एक intercity bus operator को follow करता है, जो festival-season traffic के लिए अपना booking assistant तैयार कर रहा है।
+ये lesson एक intercity bus operator को follow करता है, जो छुट्टियों के season के traffic के लिए अपना booking assistant तैयार कर रहा है।
 
 ## ये कैसे काम करता है
 
@@ -221,7 +221,7 @@ class Ramp(LoadTestShape):
 
 ## एक worked example
 
-Jaipur का bus operator festival travel के दौरान एक साथ chat कर रहे करीब 500 travellers की उम्मीद करता है, और सुबह 10 बजे एक seat sale खुलती है। Budget: p95 first token 2 seconds से कम, p95 full answer 10 seconds से कम, errors 1% से कम। नीचे के सारे numbers illustrative हैं।
+Bus operator छुट्टियों की travel के दौरान एक साथ chat कर रहे करीब 500 travellers की उम्मीद करता है, और सुबह 10 बजे एक seat sale खुलती है। Budget: p95 first token 2 seconds से कम, p95 full answer 10 seconds से कम, errors 1% से कम। नीचे के सारे numbers illustrative हैं।
 
 **Round 1: closed ramp, fake model।** p95 first token 50 users पर 1.1 seconds से 200 पर 6 seconds तक चढ़ता है। CPU 25% पर रहता है। सबसे धीमे traces सब database connection का इंतज़ार कर रहे हैं: pool में 10 ही हैं। 40 का pool और route table पर एक index इसे ठीक कर देते हैं।
 
@@ -312,7 +312,7 @@ steps:
 - **Step के हिसाब से latency budget रखो** और हर release में traces को उससे compare करो।
 - **Launch से पहले और बड़े बदलावों से पहले load-test करो**, ज़्यादातर fake model server के साथ।
 - **हर ramp step के लिए p50, p95, p99 और errors report करो**, मिले bottleneck के साथ।
-- **Traffic patterns बदलें तो दोबारा test करो**, जैसे exam season, festival sale या लंबे answers वाला नया feature।
+- **Traffic patterns बदलें तो दोबारा test करो**, जैसे exam season, छुट्टियों की sale या लंबे answers वाला नया feature।
 - **Production में p95 first-token time और 429 rate पर alert लगाओ**, और tokens-per-minute headroom पर नज़र रखो।
 
 ## Practice

@@ -28,7 +28,7 @@ flashcards:
     a: "प्रभावित versions को उस व्यक्ति के records के बिना नए ids के साथ दोबारा बनाओ, पुरानी files को storage से physically delete करो, और पुराने से नए की mapping record करो।"
 exercise:
   title: "Regression का पीछा करो"
-  setup: "मुंबई के एक OTT platform के churn model का पिछले महीने recall 0.68 था। नए data पर retrain करने के बाद recall 0.54 है। Version manifests दिखाते हैं: पिछले महीने के dataset में 1.2 million rows और 9% churners थे; इस महीने के में 1.1 million rows और 4% churners हैं। तीन हफ़्ते पहले एक merge में pipeline code बदला था, जिसमें subscription status join को 'साफ़' किया गया था।"
+  setup: "एक video-streaming platform के churn model का पिछले महीने recall 0.68 था। नए data पर retrain करने के बाद recall 0.54 है। Version manifests दिखाते हैं: पिछले महीने के dataset में 1.2 million rows और 9% churners थे; इस महीने के में 1.1 million rows और 4% churners हैं। तीन हफ़्ते पहले एक merge में pipeline code बदला था, जिसमें subscription status join को 'साफ़' किया गया था।"
   questions:
     - q: "Manifests में सबसे बड़ी चेतावनी वाला number कौन-सा है?"
       a: "Churn share का 9% से 4% पर गिरना, यानी आधे से ज़्यादा की relative गिरावट। एक महीने में इतना बड़ा असली बदलाव कम संभव है; label या join की दिक्कत ज़्यादा संभव है।"
@@ -43,10 +43,10 @@ ask:
   - "पुराना machine learning model दोबारा कैसे बनाऊँ?"
   - "Versioned datasets में data deletion requests कैसे संभालूँ?"
 explain_in_interview:
-  answer: "Data versioning datasets और उन्हें बनाने वाले steps को वैसे track करता है जैसे Git code को। हर dataset एक id वाला immutable snapshot है, pipeline code Git में versioned है, और हर training run log करता है कि उसने कौन सा data version use किया। DVC जैसे tools बड़ा data cloud storage में और छोटी pointer files Git में रखते हैं। जैसे, Chennai का एक health insurer जिसका fraud model retraining के बाद खराब हो गया, दोनों data versions compare करके rollback कर सकता है। Trade-off discipline है: आपको कभी किसी dataset को उसी जगह overwrite नहीं करना चाहिए, और कई snapshots रखने में storage खर्च होती है।"
+  answer: "Data versioning datasets और उन्हें बनाने वाले steps को वैसे track करता है जैसे Git code को। हर dataset एक id वाला immutable snapshot है, pipeline code Git में versioned है, और हर training run log करता है कि उसने कौन सा data version use किया। DVC जैसे tools बड़ा data cloud storage में और छोटी pointer files Git में रखते हैं। जैसे, एक health insurer जिसका fraud model retraining के बाद खराब हो गया, दोनों data versions compare करके rollback कर सकता है। Trade-off discipline है: आपको कभी किसी dataset को उसी जगह overwrite नहीं करना चाहिए, और कई snapshots रखने में storage खर्च होती है।"
   follow_up: "Lineage क्या है और ये क्यों मायने रखता है?"
   follow_up_answer: "Lineage एक production prediction से वापस model version, training run, data version और pipeline commit तक की chain है। इससे आप model को ठीक-ठीक reproduce कर सकते हो, quality गिरे तो पता कर सकते हो क्या बदला, और auditors को किसी decision के पीछे का data दिखा सकते हो।"
-translated_on: 2026-12-04
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -72,7 +72,7 @@ Lineage उल्टी दिशा में चलती है: कोई �
 
 समझने की बात ये है: model तीन चीज़ों का function है, code, data और वो environment जिसमें वो चला। Teams code को आदत से version करती हैं और बाकी दो को भूल जाती हैं। जब quality गिरती है, तब सबसे आम चीज़ जो बदली होती है वो data ही है, और versioning के बिना यही वो एक चीज़ है जो किसी को दिखती नहीं।
 
-इस lesson में हम चेन्नई की एक health-insurance company को देखेंगे जिसका fraud model retraining के बाद खराब हो गया।
+इस lesson में हम एक health-insurance company को देखेंगे जिसका fraud model retraining के बाद खराब हो गया।
 
 ## ये काम कैसे करता है
 
@@ -218,7 +218,7 @@ Time travel archive नहीं है। Delta का `VACUUM` वो data fil
 
 ### Versions भर में erasure
 
-Immutability का एक planned अपवाद है: वो personal data जिसे erase करना ही है। भारत का Digital Personal Data Protection Act, 2023 लोगों को अपना data erase करवाने की माँग करने देता है, और DPDP Rules के ज़्यादातर duties May 2027 से लागू होने तय हैं। पुराने dataset versions भी personal data की copies हैं।
+Immutability का एक planned अपवाद है: वो personal data जिसे erase करना ही है। EU का GDPR और भारत का Digital Personal Data Protection Act, 2023 जैसे data protection कानून लोगों को अपना data erase करवाने की माँग करने देते हैं (भारत में, DPDP Rules के ज़्यादातर duties May 2027 से लागू होने तय हैं)। पुराने dataset versions भी personal data की copies हैं।
 
 1. **ढूँढो** हर वो version जिसमें उस व्यक्ति के records हैं। हर version के record ids का index रखो, ताकि ये lookup हो, search नहीं।
 2. **दोबारा बनाओ** हर प्रभावित version को उन records के बिना, और उसे नया id दो। पुराने से नए की mapping manifest और model registry में record करो, क्योंकि जिन runs ने पुराना id use किया था वो अब ठीक-ठीक reproduce नहीं हो सकते।
@@ -229,7 +229,7 @@ Immutability का एक planned अपवाद है: वो personal data 
 
 ## एक example से समझो
 
-चेन्नई की एक health-insurance company अपना claim-fraud model retrain करती है और पाती है कि recall 0.72 से गिरकर 0.61 हो गया। (यहाँ के numbers उदाहरण हैं।)
+एक health-insurance company अपना claim-fraud model retrain करती है और पाती है कि recall 0.72 से गिरकर 0.61 हो गया। (यहाँ के numbers उदाहरण हैं।)
 
 क्योंकि data DVC से versioned है, team दोनों manifests compare करती है:
 

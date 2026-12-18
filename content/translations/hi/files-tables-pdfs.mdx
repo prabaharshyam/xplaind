@@ -12,7 +12,7 @@ flashcards:
     a: "UTF-8 text को one-byte encoding से decode किया गया। Latin-1 चुपचाप garble कर देता है; cp1252 आमतौर पर UnicodeDecodeError के साथ crash करता है। उसे utf-8 से पढ़ो, या अगर Excel ने byte-order mark जोड़ दिया है तो utf-8-sig से।"
   - q: "Branch codes और item codes के leading zeros कैसे बचाएँ?"
     a: "उन columns को text की तरह पढ़ो, जैसे pandas में dtype=str, ताकि pandas उन्हें numbers न बना दे।"
-  - q: "05/11/2026 जैसी भारतीय dates सही कैसे पढ़ें?"
+  - q: "05/11/2026 जैसी day-first dates सही कैसे पढ़ें?"
     a: "Format बताओ: pd.to_datetime(col, format='%d/%m/%Y', errors='coerce'), फिर गिनो कि कितनी rows NaT बन गईं। तब 05/11/2026 का मतलब 5 November होता है। dayfirst=True सिर्फ़ एक hint है।"
   - q: "pd.json_normalize क्या करता है?"
     a: "Nested JSON records की list को एक table में फैला देता है, और nested fields के column names में dot लग जाता है।"
@@ -24,7 +24,7 @@ flashcards:
     a: "ताकि जवाब अपना source cite कर सकें, और बाद में गलत जवाब को ढूँढकर debug कर सको।"
 exercise:
   title: "Client का folder diagnose करो"
-  setup: "Thrissur का एक cooperative bank assistant project के लिए एक folder भेजता है: (1) members.csv, जिसमें Malayalam नाम 'à´°à´¾à´®àµ' जैसे दिखते हैं, (2) वही file, जिसमें '0042' जैसे branch codes 42 बनकर आते हैं, (3) loans.xlsx, जिसमें header के ऊपर दो banner rows हैं और amounts '2,50,000' जैसे हैं, (4) 60 circular PDFs: 9 से लगभग कोई text नहीं मिलता, और 5 digital PDFs के आख़िर में कुछ scanned annexure pages हैं, (5) एक rates PDF, जिसमें interest table एक लंबी उलझी हुई line बनकर निकलती है।"
+  setup: "एक cooperative bank assistant project के लिए एक folder भेजता है: (1) members.csv, जिसमें Malayalam नाम 'à´°à´¾à´®àµ' जैसे दिखते हैं, (2) वही file, जिसमें '0042' जैसे branch codes 42 बनकर आते हैं, (3) loans.xlsx, जिसमें header के ऊपर दो banner rows हैं और amounts '250,000' जैसे हैं, (4) 60 circular PDFs: 9 से लगभग कोई text नहीं मिलता, और 5 digital PDFs के आख़िर में कुछ scanned annexure pages हैं, (5) एक rates PDF, जिसमें interest table एक लंबी उलझी हुई line बनकर निकलती है।"
   questions:
     - q: "(1) में क्या गड़बड़ है, और पहला fix क्या आज़माओगे?"
       a: "Encoding। ये UTF-8 bytes हैं जिन्हें Latin-1 की तरह decode किया गया (या Excel में खोला गया, जिसने गलत अंदाज़ा लगाया)। File को encoding='utf-8' से पढ़ो, या अगर वो byte-order mark से शुरू होती है तो 'utf-8-sig' से।"
@@ -42,7 +42,7 @@ explain_in_interview:
   answer: "Document parsing उन उलझी files से भरोसेमंद text और numbers निकालना है जो clients असल में भेजते हैं: Excel, CSV, JSON और PDFs। Pandas के साथ मैं defaults पर भरोसा करने की जगह options set करता हूँ: Tamil या Hindi names के लिए सही encoding, text types ताकि codes के leading zeros बचे रहें, और साफ़ बताया हुआ day-first date format। Nested JSON को मैं json_normalize से flatten करता हूँ। PDFs के लिए मैं pypdf या pdfplumber use करता हूँ और characters हर page पर check करता हूँ: लगभग खाली pages scans होते हैं और OCR में जाते हैं। जैसे, किसी hospital chain की pharmacy price list को assistant में डालने से पहले सही load होना चाहिए। Limit PDF tables हैं, जिन्हें अक्सर table-aware tool या vision-capable model चाहिए।"
   follow_up: "Extract किए हर text के टुकड़े के साथ page number क्यों record करते हो?"
   follow_up_answer: "क्योंकि citations और debugging उस पर निर्भर हैं। जब assistant किसी document से जवाब देता है, तो वो user को exact page बता सकता है, और जब जवाब गलत हो, तो आप सीधे source page पर जाकर check कर सकते हो कि क्या extract हुआ।"
-translated_on: 2026-12-04
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -55,9 +55,9 @@ Client शायद ही कभी आपको साफ़ database दे�
 
 | File type | आमतौर पर क्या गलत होता है | मुख्य tool |
 | --- | --- | --- |
-| **CSV और Excel** | Encodings, गायब leading zeros, भारतीय number और date formats, banner rows | pandas |
+| **CSV और Excel** | Encodings, गायब leading zeros, local number और date formats, banner rows | pandas |
 | **JSON** | गहरी nesting, records के अंदर lists | `json`, `pd.json_normalize` |
-| **Digital PDF** | Columns आपस में मिल जाते हैं, headers और footers बार-बार आते हैं, पुराने भारतीय fonts | pypdf, pdfplumber |
+| **Digital PDF** | Columns आपस में मिल जाते हैं, headers और footers बार-बार आते हैं, पुराने non-Unicode fonts | pypdf, pdfplumber |
 | **Scanned PDF या page** | बिल्कुल text नहीं, सिर्फ़ images | OCR, जैसे Tesseract या कोई cloud service |
 | **PDF tables** | Table एक उलझी हुई line बनकर निकलती है | pdfplumber, Camelot, layout-aware parser या vision-capable model |
 
@@ -72,7 +72,7 @@ Client का folder -[.pdf]-> हर page का text निकालो
 हर page का text निकालो -[tables हैं]-> Table वाला tool -> Rows check करो
 ```
 
-इस lesson में हम Madurai की एक hospital chain के साथ चलेंगे, जिसकी policies और pharmacy price list से एक assistant बनाना है। Lesson के अंत तक आप गंदी tables सही load कर पाओगे, हर PDF page को सही रास्ते पर भेज पाओगे, और सरल checks से साबित कर पाओगे कि कुछ खोया नहीं।
+इस lesson में हम एक hospital chain के साथ चलेंगे, जिसकी policies और pharmacy price list से एक assistant बनाना है। Lesson के अंत तक आप गंदी tables सही load कर पाओगे, हर PDF page को सही रास्ते पर भेज पाओगे, और सरल checks से साबित कर पाओगे कि कुछ खोया नहीं।
 
 ## ये काम कैसे करता है
 
@@ -90,7 +90,7 @@ Client का folder -[.pdf]-> हर page का text निकालो
 | टूटी rows से load crash हो जाता है | उन्हें देखने के लिए `on_bad_lines="warn"` |
 | File memory के लिए बहुत बड़ी है | `chunksize=100_000`, फिर एक-एक टुकड़ा process करो |
 
-**Encodings, ठीक से।** UTF-8 में भारतीय scripts का हर letter तीन bytes का होता है। अगर उन bytes को one-byte encoding से decode करो, तो हर letter तीन Latin-1 characters बन जाता है (कुछ उनमें से दिखते भी नहीं), इसलिए "രാമു" (Ramu) बनकर निकलता है "à´°à´¾à´®àµ"। "à´", "à®" या "à¤" की लगातार runs देखो: ग़लत तरीके से पढ़े गए UTF-8 की यही पहचान है। Python में दो बातें मायने रखती हैं। `encoding="latin-1"` कभी fail नहीं होता, इसलिए वो चुपचाप garble करता है। `encoding="cp1252"` आमतौर पर `UnicodeDecodeError` के साथ crash करता है, क्योंकि कुछ UTF-8 bytes का cp1252 में कोई मतलब नहीं है। इसलिए जब किसी ने crash को Latin-1 पर जाकर "ठीक" किया हो, तो अगला शक garbled नामों पर करो।
+**Encodings, ठीक से।** UTF-8 में कई non-Latin scripts, जैसे Tamil, Hindi और Malayalam, का हर letter तीन bytes का होता है। अगर उन bytes को one-byte encoding से decode करो, तो हर letter तीन Latin-1 characters बन जाता है (कुछ उनमें से दिखते भी नहीं), इसलिए "രാമു" (Ramu) बनकर निकलता है "à´°à´¾à´®àµ"। "à´", "à®" या "à¤" की लगातार runs देखो: ग़लत तरीके से पढ़े गए UTF-8 की यही पहचान है। Python में दो बातें मायने रखती हैं। `encoding="latin-1"` कभी fail नहीं होता, इसलिए वो चुपचाप garble करता है। `encoding="cp1252"` आमतौर पर `UnicodeDecodeError` के साथ crash करता है, क्योंकि कुछ UTF-8 bytes का cp1252 में कोई मतलब नहीं है। इसलिए जब किसी ने crash को Latin-1 पर जाकर "ठीक" किया हो, तो अगला शक garbled नामों पर करो।
 
 **अक्सर कसूर Excel का होता है, file का नहीं।** अगर Excel कचरा दिखाता है पर Python उसी file को UTF-8 से ठीक पढ़ लेता है, तो file ठीक है: Excel ने encoding का अंदाज़ा लगाया था। ख़तरा तब है जब कोई उसे Excel से वापस save कर दे, क्योंकि इससे encoding हमेशा के लिए बदल सकती है। Excel users को CSV भेजते समय उसे `df.to_csv("out.csv", index=False, encoding="utf-8-sig")` से लिखो। Byte-order mark Excel को बताता है कि file UTF-8 है।
 
@@ -115,7 +115,7 @@ PDF drawing instructions का एक set है ("ये glyph इस position
 | जहाँ Hindi होनी चाहिए वहाँ Latin बकवास | Kruti Dev जैसा पुराना non-Unicode font | Expected Unicode block में शून्य characters | Font-conversion tool, या page का OCR |
 | Table एक लंबी line में | Layout खो गया | Numbers आपस में चिपके हैं | Table-aware tool, फिर rows check करो |
 
-पुराने font वाला मामला कई teams को फँसाता है। Unicode आम होने से पहले, कई भारतीय सरकारी और bank documents ऐसे fonts में टाइप हुए थे जो आम Latin letter codes के ऊपर Devanagari के आकार बनाते हैं। Screen पर PDF बिल्कुल ठीक दिखती है। Extract करो तो Latin letters और symbols की एक string मिलती है, और characters-per-page check उसे ठीक मानकर पास कर देता है। इसकी अकेली भरोसेमंद जाँच खुद script है: Devanagari letters Unicode block U+0900 से U+097F में होते हैं, Tamil U+0B80 से U+0BFF में और Malayalam U+0D00 से U+0D7F में। जो page Hindi होना चाहिए और उसमें शून्य Devanagari characters हैं, वो गलत है, चाहे उसमें कितना भी text हो। Converters मौजूद हैं, पर mapping एक-से-एक नहीं होती (मात्राएँ अलग क्रम में store होती हैं), इसलिए उनके output को spot-check करो या उसकी जगह page का OCR करो।
+पुराने font वाला मामला कई teams को फँसाता है। Unicode आम होने से पहले, कई Hindi सरकारी और bank documents ऐसे fonts में टाइप हुए थे जो आम Latin letter codes के ऊपर Devanagari के आकार बनाते हैं। Screen पर PDF बिल्कुल ठीक दिखती है। Extract करो तो Latin letters और symbols की एक string मिलती है, और characters-per-page check उसे ठीक मानकर पास कर देता है। इसकी अकेली भरोसेमंद जाँच खुद script है: Devanagari letters Unicode block U+0900 से U+097F में होते हैं, Tamil U+0B80 से U+0BFF में और Malayalam U+0D00 से U+0D7F में। जो page Hindi होना चाहिए और उसमें शून्य Devanagari characters हैं, वो गलत है, चाहे उसमें कितना भी text हो। Converters मौजूद हैं, पर mapping एक-से-एक नहीं होती (मात्राएँ अलग क्रम में store होती हैं), इसलिए उनके output को spot-check करो या उसकी जगह page का OCR करो।
 
 हमेशा **हर page पर check करो, पूरी file पर नहीं**। असली circulars अक्सर एक digital letter होते हैं जिसके आख़िर में scanned annexure जुड़ा होता है। Per-file average उन pages को छिपा देता है, और उनका content चुपचाप गायब हो जाता है।
 
@@ -146,7 +146,7 @@ PDFs के लिए इनके बराबर हैं: अंदर आ�
 
 ## एक example से समझो
 
-Madurai की एक hospital chain अपनी policies और pharmacy price list पर एक assistant चाहती है। वो एक ZIP file भेजते हैं। नीचे के counts सिर्फ़ समझाने के लिए हैं, पर problems वही हैं जो असली folders में होती हैं।
+एक hospital chain अपनी policies और pharmacy price list पर एक assistant चाहती है। वो एक ZIP file भेजते हैं। नीचे के counts सिर्फ़ समझाने के लिए हैं, पर problems वही हैं जो असली folders में होती हैं।
 
 **Price list की CSV।** पुरानी loading script `encoding="latin-1"` use करती थी (किसी ने crash रोकने के लिए cp1252 से इस पर बदला था), इसलिए Tamil दवाओं के नाम कचरा थे। File UTF-8 है और Excel ने उसमें byte-order mark जोड़ दिया है, इसलिए `encoding="utf-8-sig"` से ठीक हो जाती है। "000412" जैसे item codes के zeros गायब हो गए थे; `dtype={"item_code": str}` उन्हें बचा लेता है। "1,250.00" जैसी prices `thousands=","` से numbers बन जाती हैं। Client के हिसाब से list में 4,812 rows हैं, और ऊपर वाला assert इसकी पुष्टि करता है।
 
@@ -247,7 +247,7 @@ steps:
 ## आम गलतियाँ
 
 - **Defaults पर भरोसा करना।** pandas types का अंदाज़ा लगाता है और 000412 को 412 बना देता है। हर id जैसे column के लिए `dtype=str` set करो।
-- **Encoding crash को Latin-1 से "ठीक" करना।** Error रुक जाता है और हर भारतीय नाम चुपचाप garble हो जाता है। असली encoding ढूँढो, आमतौर पर UTF-8।
+- **Encoding crash को Latin-1 से "ठीक" करना।** Error रुक जाता है और हर non-Latin script में लिखा नाम चुपचाप garble हो जाता है। असली encoding ढूँढो, आमतौर पर UTF-8।
 - **Excel जो दिखाता है उसके लिए file को दोष देना।** अगर Python उसे UTF-8 से पढ़ लेता है, तो file ठीक है। Excel users के लिए CSVs `utf-8-sig` से लिखो।
 - **Pandas को dates का अंदाज़ा लगाने देना।** Format बताओ, `errors="coerce"` use करो, और `NaT` rows गिनो।
 - **Scans को पूरी file पर check करना।** Scanned annexure वाला digital letter per-file check पास कर जाता है और अपने आख़िरी pages खो देता है। हर page check करो।
@@ -259,9 +259,9 @@ steps:
 
 नीचे link किए pandas IO page के CSV और Excel वाले हिस्से पढ़ो, और pypdf का text extraction page भी।
 
-1. **एक गंदी CSV।** खुद बनाओ: एक banner row, भारतीय format के amounts, 05/11/2026 जैसी dates जिनमें दो rows 2026-11-12 format में हों, leading zeros वाला item-code column, और byte-order mark के साथ save किया हुआ Tamil या Hindi नाम का column। उसे सही load करो, `NaT` dates गिनो, और उसे `utf-8-sig` से वापस लिखो ताकि वो Excel में साफ़ खुले।
+1. **एक गंदी CSV।** खुद बनाओ: एक banner row, thousands separators वाले amounts, 05/11/2026 जैसी dates जिनमें दो rows 2026-11-12 format में हों, leading zeros वाला item-code column, और byte-order mark के साथ save किया हुआ Tamil या Hindi नाम का column। उसे सही load करो, `NaT` dates गिनो, और उसे `utf-8-sig` से वापस लिखो ताकि वो Excel में साफ़ खुले।
 2. **तीन PDFs।** एक digital सरकारी circular, एक scanned और एक table वाला download करो। Page numbers के साथ हर page का text निकालो, और लगभग खाली pages को automatically एक OCR list में भेजो।
-3. **एक script check।** किसी पुराने राज्य सरकार के Hindi PDF को ढूँढो और हर page पर Devanagari characters गिनो। अगर जो page Hindi जैसा दिखता है उस पर गिनती शून्य है, तो आपको पुराना font मिल गया।
+3. **एक script check।** किसी पुराने सरकारी Hindi PDF को ढूँढो और हर page पर Devanagari characters गिनो। अगर जो page Hindi जैसा दिखता है उस पर गिनती शून्य है, तो आपको पुराना font मिल गया।
 4. **एक report।** छोटी report लिखो: files, pages, रखे गए pages, OCR को भेजे गए pages, शक वाले pages, और हर एक के बारे में आप क्या करोगे। Page counts का जोड़ बैठाओ।
 
-**आपका काम तब पूरा है जब आप** ये समझा सको कि एक page से खाली text या Latin बकवास क्यों आ सकती है, हर page को सही fix पर भेज सको, और ऐसी CSV load कर सको जो leading zeros बचाए, भारतीय dates सही क्रम में पढ़े और अपनी row count साबित करे।
+**आपका काम तब पूरा है जब आप** ये समझा सको कि एक page से खाली text या Latin बकवास क्यों आ सकती है, हर page को सही fix पर भेज सको, और ऐसी CSV load कर सको जो leading zeros बचाए, day-first dates सही क्रम में पढ़े और अपनी row count साबित करे।

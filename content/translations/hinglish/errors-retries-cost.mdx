@@ -28,7 +28,7 @@ flashcards:
     a: "Aasaan kaamon ko chhote, sasste model par bhejo; baar-baar dohraaye jaane waale lambe prompt prefix ko cache karo; aur jo kaam intezaar kar sakta hai use batch API se bhejo, jiski keemat Anthropic saamaanya dar ki aadhi rakhta hai (4 December 2026 ke hisaab se)."
 exercise:
   title: "Retry loop theek karo"
-  setup: "Indore ka ek app har raat ek model API se 2,000 product descriptions likhta hai. Uska code: while True: call try karo; kisi bhi error par turant retry. Wo ek saath 50 calls chalata hai, koi timeout nahi hai, max_tokens=4096 hai aur stop_reason kabhi check nahi hota. Ek watchdog 30 minute se zyada chalne waale har job ko kill kar deta hai, aur scheduler phir use pehle product se dobara shuru karta hai. Ek raat bill saamaanya se kareeb paanch guna aata hai. Logs mein bahut saare 429 errors hain, aur list ke aakhir ke paas ek khaali product par ek 400 error hai, jo hazaaron baar retry hua jab tak watchdog ne job kill nahi kar diya. Ye paanch baar hua."
+  setup: "Ek app har raat ek model API se 2,000 product descriptions likhta hai. Uska code: while True: call try karo; kisi bhi error par turant retry. Wo ek saath 50 calls chalata hai, koi timeout nahi hai, max_tokens=4096 hai aur stop_reason kabhi check nahi hota. Ek watchdog 30 minute se zyada chalne waale har job ko kill kar deta hai, aur scheduler phir use pehle product se dobara shuru karta hai. Ek raat bill saamaanya se kareeb paanch guna aata hai. Logs mein bahut saare 429 errors hain, aur list ke aakhir ke paas ek khaali product par ek 400 error hai, jo hazaaron baar retry hua jab tak watchdog ne job kill nahi kar diya. Ye paanch baar hua."
   questions:
     - q: "400 error ko retry karna bekaar kyun tha, aur asal mein iski kya keemat chukaani padi?"
       a: "400 ka matlab hai ki request hi galat hai, isliye wo kabhi safal nahi hoti. Loop ne job ko kill hone tak atkaaye rakha, aur har restart mein pehle se likhe descriptions ke paise dobara lage."
@@ -46,7 +46,7 @@ explain_in_interview:
   answer: "Language model APIs kabhi-kabhi fail hote hain aur har call par paise lagte hain, isliye production app dono ko sambhaalta hai. Pehle errors ko chhaanto: rate limits, server errors, overloaded responses aur timeouts retry karne laayak hain; bad requests, invalid keys aur unknown models nahi. Temporary waalon ko exponential backoff aur jitter ke saath retry karo, retry-after maante hue, ek hi retry layer aur attempts ki limit ke saath. Khulkar retry tabhi karo jab call ka koi side effect na ho. Cost ke liye max_tokens par cap lagao aur stop reason check karo, alerts ke saath spend limit rakho, har feature ka cost log karo, aur chhote models, prompt caching aur batch jobs se kharch ghatao. Trade-off ye hai ki retries delay jodte hain."
   follow_up: "Exponential backoff mein jitter kyun jodein?"
   follow_up_answer: "Agar kai clients ek hi pal mein fail hon aur sab bilkul same wait ke baad retry karein, toh wo phir se ek saath API par pahunchte hain. Thoda random jitter retries ko phaila deta hai, taaki service sambhal sake aur zyada requests safal hon."
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## Ye kya hai
@@ -168,7 +168,7 @@ async def limited(coro_factory):
 
 - **Provider ke console mein spend limit aur alerts**: wo guard jo tab bhi kaam karta hai jab tumhara code galat ho.
 - **Har call par `max_tokens`**, aur **`stop_reason` check karo**. Agar wo `"max_tokens"` hai, toh reply beech vaakya mein kat gaya. Summary adhoora hai aur JSON reply parse nahi hoga, isliye use kabhi poora samajhkar save ya parse mat karo; oonche cap ke saath retry karo ya chhota answer maango.
-- **Characters nahi, tokens gino.** Utne hi characters ke tokens bahut alag ho sakte hain: usi matlab ke liye Hindi ya Tamil text mein English se kahin zyada tokens lag sakte hain. Anthropic ka token-counting endpoint free hai (uski apni rate limit hai): `client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens`.
+- **Characters nahi, tokens gino.** Utne hi characters ke tokens bahut alag ho sakte hain: usi matlab ke liye kai non-English bhaashaon ke text mein, jaise Hindi ya Tamil, English se kahin zyada tokens lag sakte hain. Anthropic ka token-counting endpoint free hai (uski apni rate limit hai): `client.messages.count_tokens(model=MODEL, messages=msgs).input_tokens`.
 - **Har user ka roz ka budget**, taaki ek user ya ek script sabka hissa na kha jaaye:
 
 ```python
@@ -192,7 +192,7 @@ print(spent, allow("u1", "2026-12-17"))
 
 ### Sirf cap nahi, kharch kam bhi karo
 
-Caps badi musibat rokte hain; ye teen choices saamaanya bill ghatati hain. Neeche ki keematein Anthropic ki hain, 4 December 2026 ke hisaab se, ₹94 prati dollar par.
+Caps badi musibat rokte hain; ye teen choices saamaanya bill ghatati hain. Neeche ki keematein Anthropic ki hain, 4 December 2026 ke hisaab se.
 
 | Lever | Kab fit baithta hai | Asar |
 | --- | --- | --- |
@@ -200,7 +200,7 @@ Caps badi musibat rokte hain; ye teen choices saamaanya bill ghatati hain. Neech
 | Prompt caching | Kai calls mein dohraaya jaane waala lamba prefix: instructions, policies, koi document | Sonnet 5.5 par cache reads prati million tokens $0.10 padte hain, $2 ki jagah; cached reads input-token rate limit mein nahi ginte jaate |
 | Batch API | Aisa kaam jo intezaar kar sakta hai: raat ke summaries, evals | Saamaanya keemat ki aadhi; zyaadatar batches ek ghante ke andar poore ho jaate hain, aur unhein 24 ghante tak lag sakte hain |
 
-Caching ke niyam: prefix bilkul ek jaisa hona chahiye, byte-for-byte, in models par kam se kam 512 tokens ka hona chahiye, aur default cache 5 minute chalta hai (har baar use hone par refresh hota hai). Cache mein likhne ki keemat saamaanya input keemat ki 1.25 guna hai, isliye caching pehli reuse se hi faayde mein aa jaati hai. Jaise, maan lo ek support bot roz 10,000 chats mein 4,000-token ka policy prompt bhejta hai. Bina cache ke, us prefix par Sonnet 5.5 mein roz kareeb $80 (₹7,520) lagte hain; cache se padhne par kareeb $4 (₹376), aur kuch cache writes alag.
+Caching ke niyam: prefix bilkul ek jaisa hona chahiye, byte-for-byte, in models par kam se kam 512 tokens ka hona chahiye, aur default cache 5 minute chalta hai (har baar use hone par refresh hota hai). Cache mein likhne ki keemat saamaanya input keemat ki 1.25 guna hai, isliye caching pehli reuse se hi faayde mein aa jaati hai. Jaise, maan lo ek support bot roz 10,000 chats mein 4,000-token ka policy prompt bhejta hai. Bina cache ke, us prefix par Sonnet 5.5 mein roz kareeb $80 lagte hain; cache se padhne par kareeb $4, aur kuch cache writes alag.
 
 ### Circuit breaker aur fallback
 
@@ -239,7 +239,7 @@ Fallback koi chhota model, cached answer, saaf "kripya ek minute mein dobara kos
 
 ## Ek example se samjho
 
-Pune mein Fatima ka app har raat 300 chhote sellers ke customer reviews ka summary Sonnet 5.5 par banata hai. Ek subah wo dekhti hai ki job kabhi poora nahi hua aur bill saamaanya se lagbhag teen guna hai. Neeche ke numbers samjhaane ke liye banaye gaye hain, upar ki keematon se.
+Fatima ka app har raat 300 chhote sellers ke customer reviews ka summary Sonnet 5.5 par banata hai. Ek subah wo dekhti hai ki job kabhi poora nahi hua aur bill saamaanya se lagbhag teen guna hai. Neeche ke numbers samjhaane ke liye banaye gaye hain, upar ki keematon se.
 
 Logs mein ye dikha:
 
@@ -252,8 +252,8 @@ Cost, har review ke kareeb 2,500 input tokens ke saath:
 
 | Raat | Requests | Har ek ke output tokens | Cost |
 | --- | --- | --- | --- |
-| Saamaanya | 300 | 250 | 300 × (2,500 × $2 + 250 × $10) ÷ 1,000,000 = $2.25, kareeb ₹212 |
-| Kharaab raat | 450 | 900 | 450 × (2,500 × $2 + 900 × $10) ÷ 1,000,000 = $6.30, kareeb ₹592 |
+| Saamaanya | 300 | 250 | 300 × (2,500 × $2 + 250 × $10) ÷ 1,000,000 = $2.25 |
+| Kharaab raat | 450 | 900 | 450 × (2,500 × $2 + 900 × $10) ÷ 1,000,000 = $6.30 |
 
 Uske fixes, usi kram mein jisme usne kiye:
 
@@ -282,7 +282,7 @@ for review in reviews:
 
 Asli job mein wo loop ke body ko `try` mein lapetti, taaki kisi ek review par error aaye toh wo log hokar aage badh jaaye aur poora job crash na ho. Wo job ko ek saath paanch calls tak seemit bhi karti hai aur aadhe par alert ke saath monthly spend limit lagati hai.
 
-Agli raat phir $2.25 lagte hain aur job poora hota hai. Ek hafte baad wo job ko batch API par le jaati hai, kyunki sellers summaries subah hi padhte hain: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125, kareeb ₹106 har raat, aur rate-limit ki koi ladaai nahi.
+Agli raat phir $2.25 lagte hain aur job poora hota hai. Ek hafte baad wo job ko batch API par le jaati hai, kyunki sellers summaries subah hi padhte hain: 300 × (2,500 × $1 + 250 × $5) ÷ 1,000,000 = $1.125 har raat, aur rate-limit ki koi ladaai nahi.
 
 ```figure
 title: Fatima's bad night, and the line that fixes each problem
@@ -350,7 +350,7 @@ steps:
 - **Retry layers ek ke upar ek rakhna.** SDK ki retries, tumhara loop aur scheduler ke restarts guna ho jaate hain. Ek hi layer rakho, aur jobs ko resumable banao.
 - **Actions ko aankh band karke retry karna.** Timeout hua "send" shayad chala gaya ho. Pehle check karo ya idempotency key use karo.
 - **Kate hue replies save karna.** Save ya parse karne se pehle hamesha `stop_reason` check karo.
-- **Input ko characters mein naapna.** Tokens gino; bhaaratiya bhaashaon ka text har vaakya par zyada mehenga pad sakta hai.
+- **Input ko characters mein naapna.** Tokens gino; non-English text har vaakya par zyada mehenga pad sakta hai.
 - **Spend limit ya alert na hona.** Yahi wo ek guard hai jo code galat hone par bhi kaam karta hai.
 - **Urgent aur batch kaam ko ek hi limits se chalana**, jisse raat ke jobs din ke users ke hisse ki limit kha jaate hain.
 
@@ -378,7 +378,7 @@ Neeche link kiye API errors aur rate limits ke pages padho.
 1. "Write the code" task karo, phir jitter aur `retry-after` handling jodo, aur use ek fake function se test karo jo do baar `429` se fail ho aur phir safal ho.
 2. Use `400` par turant fail karao, aur check karo ki wo `x-should-retry: false` maanta hai.
 3. Apne API account par spending limit ya alert lagao. Apne kisi app mein har call mein `max_tokens` aur `stop_reason` check jodo.
-4. Ek hi paragraph ke tokens English mein aur Hindi mein gino, aur compare karo.
+4. Ek hi paragraph ke tokens English mein aur Hindi ya kisi aur aisi bhaasha mein gino jo tum jaante ho, aur compare karo.
 5. Circuit breaker jodo, primary ko galat URL par lagao, aur confirm karo ki breaker khulne ke baad users ko ek second ke andar fallback milta hai.
 
 **Aapka kaam tab poora hua jab aap** bata sako ki kaun-se errors retry karne hain aur retry kab unsafe hai, aur kharch par cap lagane waale teen guards aur kharch ghatane waali teen choices bata sako.

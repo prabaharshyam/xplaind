@@ -14,8 +14,8 @@ flashcards:
     a: "@dataclass से mark की हुई class जो मुख्य रूप से data रखती है; Python उसका constructor, equality और printing आपके लिए लिख देता है। ये आपके दिए values को check नहीं करती।"
   - q: "Pydantic model, dataclass से कैसे अलग है?"
     a: "ये validate करता है। जो सुरक्षित रूप से convert हो सकता है, जैसे \"3\" से 3, उसे convert करता है, जो नहीं हो सकता उसे reject करता है, और ठीक-ठीक बताता है कि कौन-सा field fail हुआ।"
-  - q: "Pydantic model में \"Rs. 5,00,000\" जैसा amount कैसे accept करें?"
-    a: "mode=\"before\" वाला field_validator जोड़ो जो rupee sign, \"Rs.\" और commas हटा दे, फिर बाकी को integer में बदलना Pydantic पर छोड़ दो।"
+  - q: "Pydantic model में \"$5,700\" जैसा amount कैसे accept करें?"
+    a: "mode=\"before\" वाला field_validator जोड़ो जो dollar sign और commas हटा दे, फिर बाकी को integer में बदलना Pydantic पर छोड़ दो।"
   - q: "async और await किसमें मदद करते हैं, और किसमें नहीं?"
     a: "एक ही process में कई network calls का एक साथ इंतज़ार करने में। ये भारी computation को तेज़ नहीं करते; उसके लिए processes use करो, जैसे ProcessPoolExecutor।"
   - q: "Async code के अंदर requests.get या time.sleep call करने पर क्या होता है?"
@@ -24,14 +24,14 @@ flashcards:
     a: "रुककर कुछ बार retry करो: retry-after header हो तो वही use करो, नहीं तो jitter के साथ exponential backoff। 400 या 401 को कभी retry मत करो, और semaphore से concurrency पर cap लगाओ।"
 exercise:
   title: "Model के reply को validate करो"
-  setup: "एक Pydantic model Order के fields हैं: order_id (str), qty (int, 0 से बड़ा), price_inr (float, 0 से बड़ा) और pin (str, ठीक 6 characters)। WhatsApp messages से orders निकालने वाला एक LLM चार replies लौटाता है: (1) order_id 'A12', qty '3', price_inr 499, pin '411001'; (2) order_id 'A13', qty 'two', price_inr 250, pin '560001'; (3) order_id 'A14', qty 1, price_inr 120, pin 41100; (4) order_id 'A15', qty 2, price_inr 80, pin field ही नहीं।"
+  setup: "एक Pydantic model Order के fields हैं: order_id (str), qty (int, 0 से बड़ा), price_usd (float, 0 से बड़ा) और postcode (str, ठीक 6 characters)। WhatsApp messages से orders निकालने वाला एक LLM चार replies लौटाता है: (1) order_id 'A12', qty '3', price_usd 6, postcode '238801'; (2) order_id 'A13', qty 'two', price_usd 3, postcode '018956'; (3) order_id 'A14', qty 1, price_usd 1.5, postcode 23880; (4) order_id 'A15', qty 2, price_usd 1, postcode field ही नहीं।"
   questions:
     - q: "कौन-सा reply pass होता है, और Pydantic उसके साथ क्या करता है?"
-      a: "Reply 1 pass होता है। Pydantic text '3' को integer 3 में और integer 499 को float 499.0 में convert कर देता है।"
+      a: "Reply 1 pass होता है। Pydantic text '3' को integer 3 में और integer 6 को float 6.0 में convert कर देता है।"
     - q: "Reply 2 और 3 क्यों fail होते हैं, और हर error किस field का नाम बताता है?"
-      a: "Reply 2: 'two' integer नहीं बन सकता, इसलिए error qty का नाम बताता है। Reply 3: Pydantic v2 number को text में नहीं बदलता, इसलिए error बताता है कि pin string नहीं है। Text '41100' के रूप में भी ये fail होता, क्योंकि उसमें सिर्फ़ 5 characters हैं।"
-    - q: "Reply 4 क्यों fail होता है, और अगर PIN का न होना ठीक हो तो इसे कैसे pass कराओगे?"
-      a: "pin एक required field है और मौजूद नहीं है, इसलिए error pin के लिए 'Field required' कहता है। अगर PIN का न होना ठीक है, तो उसे pin: str | None = None की तरह declare करो। तब reply 4 pass होता है और pin की value None होती है।"
+      a: "Reply 2: 'two' integer नहीं बन सकता, इसलिए error qty का नाम बताता है। Reply 3: Pydantic v2 number को text में नहीं बदलता, इसलिए error बताता है कि postcode string नहीं है। Text '23880' के रूप में भी ये fail होता, क्योंकि उसमें सिर्फ़ 5 characters हैं।"
+    - q: "Reply 4 क्यों fail होता है, और अगर postcode का न होना ठीक हो तो इसे कैसे pass कराओगे?"
+      a: "postcode एक required field है और मौजूद नहीं है, इसलिए error postcode के लिए 'Field required' कहता है। अगर postcode का न होना ठीक है, तो उसे postcode: str | None = None की तरह declare करो। तब reply 4 pass होता है और postcode की value None होती है।"
     - q: "Fail हुए replies के साथ code को क्या करना चाहिए?"
       a: "Validation errors log करे, फिर एक या दो बार उन्हीं errors को prompt में डालकर retry करे ताकि model उन्हें ठीक कर सके। फिर भी fail हो तो message किसी इंसान को भेज दे। खराब data कभी store मत करो।"
 ask:
@@ -42,7 +42,7 @@ explain_in_interview:
   answer: "Production Python वो code है जो रोज़ हज़ारों बार ऐसे data पर चलता है जो आपने कभी नहीं देखा, और जिसे आपके जाने के बाद दूसरे लोग बदलते हैं। चार आदतें ज़्यादातर gap भर देती हैं। Type hints बताते हैं कि हर function क्या लेता और return करता है, ताकि checkers गलतियाँ जल्दी पकड़ें। Dataclasses internal records को साफ़ shape देती हैं। Pydantic models बाहर के data को validate करते हैं, जैसे API requests या किसी LLM का JSON reply, और साफ़ error के साथ reject करते हैं। और async एक process को एक साथ कई network calls पर wait करने देता है। जैसे, एक lending startup हर loan application को दरवाज़े पर ही validate करता है। Cost है quick script से ज़्यादा upfront code।"
   follow_up: "Async कब use करोगे, और कब इससे मदद नहीं मिलेगी?"
   follow_up_answer: "Async तब use करो जब code ज़्यादातर time network calls पर wait करता हो, जैसे कई model API requests, ताकि वो एक-दूसरे पर चढ़कर चलें। ये number crunching जैसे CPU-heavy काम को तेज़ नहीं करता; उसके लिए अलग processes use करो। रास्ते की हर library को async support करना ही होगा, या उसे thread में चलाना होगा।"
-translated_on: 2026-12-05
+translated_on: 2026-12-18
 ---
 
 ## ये क्या है
@@ -69,7 +69,7 @@ LLM JSON reply -[Pydantic से validate करो]-> Typed और checked obje
 Typed और checked objects -> आपका system | अंदर dataclasses, हर function पर type hints
 ```
 
-इस lesson में हम बेंगलुरु के एक lending startup के साथ चलेंगे। वो एक LLM से loan enquiry emails के fields निकालता है, और फिर उनमें से 200 को बिना कोई खोए जल्दी process करना चाहता है। Lesson के अंत तक आप बाहर के data को validate और साफ़ करना सीख जाओगे, model API को उसकी limits के अंदर concurrently call करना सीख जाओगे, और ये भी जान जाओगे कि async कब मदद नहीं करता।
+इस lesson में हम एक lending startup के साथ चलेंगे। वो एक LLM से loan enquiry emails के fields निकालता है, और फिर उनमें से 200 को बिना कोई खोए जल्दी process करना चाहता है। Lesson के अंत तक आप बाहर के data को validate और साफ़ करना सीख जाओगे, model API को उसकी limits के अंदर concurrently call करना सीख जाओगे, और ये भी जान जाओगे कि async कब मदद नहीं करता।
 
 ## ये काम कैसे करता है
 
@@ -117,22 +117,22 @@ print(LineItem("SKU-1", 2, 9.5))
 **Pydantic** model dataclass जैसा दिखता है, पर **validate** करता है। उसे dictionary या JSON दो, तो वो:
 
 - जो सुरक्षित रूप से convert हो सकता है उसे convert करता है, जैसे `"42"` से 42;
-- जो नहीं हो सकता उसे reject करता है, जैसे number की जगह "five lakh";
+- जो नहीं हो सकता उसे reject करता है, जैसे number की जगह "five thousand";
 - ठीक-ठीक बताता है कि कौन-सा field fail हुआ और क्यों।
 
-एक सादा `amount_inr: int` field आम inputs के साथ ये करता है:
+एक सादा `amount_usd: int` field आम inputs के साथ ये करता है:
 
-| `amount_inr: int` के लिए input | Result |
+| `amount_usd: int` के लिए input | Result |
 | --- | --- |
-| `500000` | Accept |
-| `"500000"` | 500000 में convert |
-| `"5,00,000"` या `"Rs. 5,00,000"` | Reject, जब तक आप साफ़ करने का कोई step न जोड़ो |
-| `"five lakh"` | Reject, और error में `amount_inr` का नाम |
+| `5700` | Accept |
+| `"5700"` | 5700 में convert |
+| `"5,700"` या `"$5,700"` | Reject, जब तक आप साफ़ करने का कोई step न जोड़ो |
+| `"five thousand"` | Reject, और error में `amount_usd` का नाम |
 | missing | Reject ("Field required"), जब तक field में default न हो |
 
-दो defaults लोगों को चौंकाते हैं। Pydantic v2 text `"3"` को number बना देगा, पर number को text **नहीं** बनाएगा: `411001` के रूप में भेजा गया PIN code `str` field में fail होता है। और model जो extra keys खुद बना ले, उन्हें चुपचाप ignore कर दिया जाता है; उन्हें reject कराना हो तो `model_config = ConfigDict(extra="forbid")` जोड़ो।
+दो defaults लोगों को चौंकाते हैं। Pydantic v2 text `"3"` को number बना देगा, पर number को text **नहीं** बनाएगा: `238801` के रूप में भेजा गया postcode `str` field में fail होता है। और model जो extra keys खुद बना ले, उन्हें चुपचाप ignore कर दिया जाता है; उन्हें reject कराना हो तो `model_config = ConfigDict(extra="forbid")` जोड़ो।
 
-**भारतीय number formats साफ़ करना।** भारत में model replies और CSV files अक्सर amounts को lakh-style commas और rupee sign के साथ लिखती हैं। **Before validator** raw value पर तब चलता है जब Pydantic ने उसे convert नहीं किया होता, इसलिए वो ये गंदगी हटा सकता है:
+**Number formats साफ़ करना।** Model replies और CSV files अक्सर amounts को thousands separators और currency sign के साथ लिखती हैं। **Before validator** raw value पर तब चलता है जब Pydantic ने उसे convert नहीं किया होता, इसलिए वो ये गंदगी हटा सकता है:
 
 ```python
 from pydantic import BaseModel, Field, field_validator
@@ -159,7 +159,7 @@ test_currency_format()
 print(Enquiry.model_validate({"name": "Divya", "city": "Lyon", "amount_usd": "$5,700"}))
 ```
 
-Validator सिर्फ़ formatting हटाता है। वो अंदाज़ा नहीं लगाता: "five lakh" अब भी fail होता है, और यही आप चाहते हो। शब्दों को numbers में बदलना एक judgement है, और loan amount पर गलत अंदाज़ा एक साफ़ error से बदतर है।
+Validator सिर्फ़ formatting हटाता है। वो अंदाज़ा नहीं लगाता: "five thousand" अब भी fail होता है, और यही आप चाहते हो। शब्दों को numbers में बदलना एक judgement है, और loan amount पर गलत अंदाज़ा एक साफ़ error से बदतर है।
 
 Pydantic उस हर boundary पर use करो जहाँ data अंदर आता है: request bodies, config, CSV rows, और **ख़ासकर LLM output**, जो अक्सर लगभग सही होता है। Edge पर validate करने से खराब data आपके बाकी code तक पहुँचता ही नहीं, जहाँ वो तीन functions बाद एक उलझा देने वाला error बनता।
 
@@ -204,7 +204,7 @@ Async से साथ-साथ -> Calls 1, 2 और 3 साथ में wait
 
 ## एक example से समझो
 
-बेंगलुरु का lending startup एक LLM से loan enquiry emails के fields निकालना चाहता है। Model JSON लौटाता है। वो आमतौर पर सही होता है, पर कभी-कभी कोई field गायब होता है, या amount में "five lakh" लिखा होता है। कभी-कभी API खुद 429 देती है, यानी "too many requests"।
+वो lending startup एक LLM से loan enquiry emails के fields निकालना चाहता है। Model JSON लौटाता है। वो आमतौर पर सही होता है, पर कभी-कभी कोई field गायब होता है, या amount में "five thousand" लिखा होता है। कभी-कभी API खुद 429 देती है, यानी "too many requests"।
 
 **Step 1: हर reply को validate करो।** ऊपर वाला `Enquiry` model use करो, और reply fail हो तो ठीक-ठीक errors log करो:
 
@@ -222,9 +222,9 @@ def parse(reply: str) -> Enquiry | None:
         return None
 ```
 
-`'{"name": "Divya", "city": "Pune", "amount_inr": "Rs. 5,00,000"}'` एक valid `Enquiry` बन जाता है जिसमें `amount_inr=500000` है। `"amount_inr": "five lakh"` वाला reply None लौटाता है, और log में field का नाम आता है (`amount_inr` पर `int_parsing`)।
+`'{"name": "Divya", "city": "Lyon", "amount_usd": "$5,700"}'` एक valid `Enquiry` बन जाता है जिसमें `amount_usd=5700` है। `"amount_usd": "five thousand"` वाला reply None लौटाता है, और log में field का नाम आता है (`amount_usd` पर `int_parsing`)।
 
-**Step 2: शुरू से ही सही shape माँगो।** कई model APIs अब structured-output mode देती हैं, जिसमें model आपके भेजे schema से मेल खाता JSON लौटाता है; जैसे Anthropic की API JSON schema लेती है। उस schema को उसी model से `Enquiry.model_json_schema()` से बनाओ, ताकि सच का एक ही source रहे, पर उसे हमेशा जैसा है वैसा मत भेजो। Anthropic का documentation `minimum` और `maximum` जैसी numeric limits को unsupported बताता है, और ऐसा schema भेजने पर 400 error देता है। इसका Python SDK ये आपके लिए संभाल लेता है: `client.messages.parse()` Pydantic model लेता है, unsupported limits को भेजे जाने वाले हिस्से से हटा देता है, और reply को local में check करता है। दोनों तरह से Pydantic से validate करते रहो। Schema mode shape की गारंटी देता है, जबकि आपका range rule (ज़्यादा से ज़्यादा 1 crore) सिर्फ़ आपके अपने code में check होता है। Reply fail हो तो prompt में `e.errors()` डालकर एक बार retry करो ("amount_inr: Input should be a valid integer")। Model को ठीक-ठीक बताना कि कौन-सा field fail हुआ, आमतौर पर ज़्यादा सख़्त लहजे से ज़्यादा मदद करता है।
+**Step 2: शुरू से ही सही shape माँगो।** कई model APIs अब structured-output mode देती हैं, जिसमें model आपके भेजे schema से मेल खाता JSON लौटाता है; जैसे Anthropic की API JSON schema लेती है। उस schema को उसी model से `Enquiry.model_json_schema()` से बनाओ, ताकि सच का एक ही source रहे, पर उसे हमेशा जैसा है वैसा मत भेजो। Anthropic का documentation `minimum` और `maximum` जैसी numeric limits को unsupported बताता है, और ऐसा schema भेजने पर 400 error देता है। इसका Python SDK ये आपके लिए संभाल लेता है: `client.messages.parse()` Pydantic model लेता है, unsupported limits को भेजे जाने वाले हिस्से से हटा देता है, और reply को local में check करता है। दोनों तरह से Pydantic से validate करते रहो। Schema mode shape की गारंटी देता है, जबकि आपका range rule (ज़्यादा से ज़्यादा $110,000) सिर्फ़ आपके अपने code में check होता है। Reply fail हो तो prompt में `e.errors()` डालकर एक बार retry करो ("amount_usd: Input should be a valid integer")। Model को ठीक-ठीक बताना कि कौन-सा field fail हुआ, आमतौर पर ज़्यादा सख़्त लहजे से ज़्यादा मदद करता है।
 
 **Step 3: ऐसी model call जो 429 और timeouts झेल ले।** यहाँ team अपनी एक छोटी gateway service को call करती है जो model का JSON reply response body में लौटाती है। URL सिर्फ़ उदाहरण के लिए है।
 
@@ -359,7 +359,7 @@ steps:
 
 - **Hints को checks समझ लेना।** `amount: int` run time पर string को नहीं रोकता, और mypy live API replies के अंदर नहीं देख सकता। बाहर के data को Pydantic से validate करो; अपने code के लिए hints और checker use करो।
 - **बहुत देर से validate करना।** जो खराब data boundary से निकल जाता है, वो तीन functions बाद एक उलझा देने वाले error के रूप में दिखता है। अंदर आते ही validate करो।
-- **Validator में अंदाज़ा लगाना।** Commas और "Rs." हटाओ, पर "five lakh" को चालाक rules से number मत बनाओ। उसे reject करो और retry करो या किसी इंसान को भेजो।
+- **Validator में अंदाज़ा लगाना।** Commas और "$" हटाओ, पर "five thousand" को चालाक rules से number मत बनाओ। उसे reject करो और retry करो या किसी इंसान को भेजो।
 - **Async code के अंदर block करना।** `async def` में `requests.get`, `time.sleep` या बड़ा `open().read()` पूरे event loop को जमा देता है। Async libraries या `asyncio.to_thread` use करो।
 - **Concurrency की कोई सीमा न रखना।** 5,000 requests एक साथ भेजने से rate limits टूटती हैं और आप block हो सकते हो। अपनी limit से निकाले size का semaphore लगाकर cap लगाओ।
 - **गलत तरीके से retry करना।** हमेशा retry करते रहना, 400 को retry करना, या backoff के बिना तुरंत retry करना। हर एक outage को और बिगाड़ता है। Attempts पर cap लगाओ, jitter के साथ backoff करो, और `retry-after` मानो।
@@ -371,7 +371,7 @@ steps:
 
 नीचे link किया Python types का FastAPI introduction पढ़ो, फिर Pydantic models वाला page।
 
-1. **एक model।** एक invoice के लिए Pydantic model लिखो: number, date, vendor, ठीक 15 characters का GSTIN, line items और rupees में total। एक before validator जोड़ो ताकि "₹1,18,000" का total accept हो।
+1. **एक model।** एक invoice के लिए Pydantic model लिखो: number, date, vendor, ठीक 15 characters का tax ID, line items और dollars में total। एक before validator जोड़ो ताकि "$1,340" का total accept हो।
 2. **इसे तोड़ो।** इसे पाँच JSON strings दो, जिनमें से दो अलग-अलग तरीकों से टूटी हों (एक में field missing, एक में गलत type)। `e.errors()` print करो और check करो कि हर error सही field का नाम बताता है।
 3. **Type-check करो।** अपने किसी function को जानबूझकर गलत type के साथ call करो और file पर `mypy` चलाओ। Error पढ़ो, फिर call ठीक करो।
 4. **Async।** ऐसा async function लिखो जो 50 invoices "process" करे, जिसमें `await asyncio.sleep(1)` model call की जगह खड़ा हो: पहले एक-एक करके, फिर `asyncio.gather` और 10 के semaphore के साथ। आपको करीब 50 seconds दिखने चाहिए, फिर करीब 5। हर 10 में से 1 call को random से error उठाने दो और पक्का करो कि `return_exceptions=True` बाकी results बचाए रखता है।
