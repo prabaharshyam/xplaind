@@ -233,6 +233,14 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
   // MF-1: phones see one part at a time on the sample lessons.
   const fold = PHONE_FOLD_SAMPLE.has(stop.id) && sections.length > 1;
+  // MF-1: the folded videos row counts lessons and courses apart, as the panel itself does.
+  const watchCourses = learn.filter((c) => c.kindLabel === "Video course").length;
+  const watchNote = [
+    learn.length - watchCourses > 0 && `${learn.length - watchCourses} ${learn.length - watchCourses === 1 ? "video" : "videos"}`,
+    watchCourses > 0 && `${watchCourses} ${watchCourses === 1 ? "course" : "courses"}`,
+  ]
+    .filter(Boolean)
+    .join(" and ");
   const moreNames = [
     english.explain_in_interview && "Interview answer",
     xplorablesFor(english.id).length > 0 && "Xplorable",
@@ -589,7 +597,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                         <PartDoneBar stopId={stop.id} index={i} of={sections.length} nextId={i + 1 < sections.length ? slug(sectionKey(i + 1, sections[i + 1].title)) : "check"} />
                       </FoldPart>
                       {i === 0 && learn.length > 0 && (
-                        <PhoneFold id="watch" label="Watch & learn" note={`${learn.length} ${learn.length === 1 ? "video" : "videos"} for this topic, optional`} className="mt-6 xl:hidden">
+                        <PhoneFold id="watch" label="Watch & learn" note={`${watchNote}, optional`} className="mt-6 xl:hidden">
                           <LearnPanel stopId={stop.id} items={learn} headingId="learn-top" />
                         </PhoneFold>
                       )}
