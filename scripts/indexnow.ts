@@ -4,7 +4,7 @@
 import { INDEXNOW_ENDPOINT, INDEXNOW_KEY, INDEXNOW_KEY_LOCATION, batches, indexNowBody, sitemapUrls } from "../src/lib/indexnow";
 
 const dry = process.argv.includes("--dry-run");
-const site = (process.env.INDEXNOW_SITE || "https://xplaind.in").replace(/\/$/, "");
+const site = (process.env.INDEXNOW_SITE || "https://xplaind.app").replace(/\/$/, "");
 
 async function main() {
   // The key file must be live first, or IndexNow rejects every request.

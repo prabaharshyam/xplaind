@@ -11,6 +11,8 @@ import { parseAttempt, rawAttempt } from "./attempt-store";
 import { parsePractice, rawPractice } from "./practice-store";
 import { parseProgress, rawProgress } from "./progress-store";
 import { parsePlan, rawPlan } from "./plan-store";
+import { parseParts } from "@/lib/roadmap/parts";
+import { rawParts } from "./parts-store";
 import { parsePrepJob, parseStories, rawPrepJob, rawStories } from "./prep-job-store";
 import { parsePrep, rawPrep } from "./prep-store";
 import { serverSnapshot, subscribe } from "./storage";
@@ -28,6 +30,12 @@ export function useAttempt() {
 export function useProgress() {
   const raw = useSyncExternalStore(subscribe, rawProgress, serverSnapshot);
   return useMemo(() => parseProgress(raw), [raw]);
+}
+
+/** LS-6: lesson parts marked done on this device, and the days they were marked. */
+export function useParts() {
+  const raw = useSyncExternalStore(subscribe, rawParts, serverSnapshot);
+  return useMemo(() => parseParts(raw), [raw]);
 }
 
 export function usePractice() {

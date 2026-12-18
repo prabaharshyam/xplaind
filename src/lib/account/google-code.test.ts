@@ -3,22 +3,22 @@ import { encodeCodeCookie, googleAuthUrl, googleCodeConfig, readCodeCookie } fro
 
 const env = { NEXT_PUBLIC_GOOGLE_CLIENT_ID: "id.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "secret" };
 
-describe("Google sign-in through xplaind.in, never the Supabase address (AC-1c)", () => {
+describe("Google sign-in through xplaind.app, never the Supabase address (AC-1c)", () => {
   it("is on only with a client id and secret, on the site's own address", () => {
-    expect(googleCodeConfig(env, "https://xplaind.in", "https://xplaind.in")).toEqual({
+    expect(googleCodeConfig(env, "https://xplaind.app", "https://xplaind.app")).toEqual({
       clientId: "id.apps.googleusercontent.com",
       clientSecret: "secret",
-      redirectUri: "https://xplaind.in/auth/google",
+      redirectUri: "https://xplaind.app/auth/google",
     });
-    expect(googleCodeConfig({ ...env, GOOGLE_CLIENT_SECRET: "" }, "https://xplaind.in", "https://xplaind.in")).toBeNull();
+    expect(googleCodeConfig({ ...env, GOOGLE_CLIENT_SECRET: "" }, "https://xplaind.app", "https://xplaind.app")).toBeNull();
     // A preview is not listed with Google, so it keeps the old way.
-    expect(googleCodeConfig(env, "https://xplaind-git-x.vercel.app", "https://xplaind.in")).toBeNull();
+    expect(googleCodeConfig(env, "https://xplaind-git-x.vercel.app", "https://xplaind.app")).toBeNull();
   });
 
   it("sends the visitor to Google with our return address, the state and the hashed nonce", () => {
-    const url = new URL(googleAuthUrl(googleCodeConfig(env, "https://xplaind.in", "https://xplaind.in")!, "st", "hashed"));
+    const url = new URL(googleAuthUrl(googleCodeConfig(env, "https://xplaind.app", "https://xplaind.app")!, "st", "hashed"));
     expect(url.origin + url.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
-    expect(url.searchParams.get("redirect_uri")).toBe("https://xplaind.in/auth/google");
+    expect(url.searchParams.get("redirect_uri")).toBe("https://xplaind.app/auth/google");
     expect(url.searchParams.get("redirect_uri")).not.toMatch(/supabase/);
     expect(Object.fromEntries(url.searchParams)).toMatchObject({ response_type: "code", state: "st", nonce: "hashed", scope: "openid email profile" });
   });

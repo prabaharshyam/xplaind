@@ -6,7 +6,9 @@ import { useAccountState } from "@/components/account-link";
 import { AppPageHeader, IconTile, List, ListRow, ProgressRing } from "@/components/app";
 import { Icon } from "@/components/art/icons";
 import { primaryButton } from "@/components/ui";
-import { useAttempt, useCurrentPathId, usePractice, useProgress, useSavedPlan, useToday } from "@/lib/browser/hooks";
+import { useAttempt, useCurrentPathId, useParts, usePractice, useProgress, useSavedPlan, useToday } from "@/lib/browser/hooks";
+import { PartDots } from "@/components/lesson-parts";
+import { partsOf, weekRhythm } from "@/lib/roadmap/parts";
 import { useDrills } from "@/lib/browser/use-drills";
 import { drillStreak } from "@/lib/interview/drill";
 import { levelIndex } from "@/lib/levels";
@@ -74,7 +76,10 @@ export function AppHome({ paths, lessons, titles }: { paths: PathRef[]; lessons:
       />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
         <ContinueHero path={path} lessons={lessons} titles={titles} />
-        <Today />
+        <div className="flex flex-col gap-4 lg:gap-6">
+          <ThisWeek />
+          <Today />
+        </div>
       </div>
       <Stats pathTotal={(lessons[path.id] ?? []).length} />
       <Tools />
@@ -86,6 +91,7 @@ export function AppHome({ paths, lessons, titles }: { paths: PathRef[]; lessons:
 /** AC-6 and the role's progress: the lesson to carry on with, how far through the role, and the two after it. */
 function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Record<string, HomeLesson[]>; titles: Record<string, string> }) {
   const progress = useProgress();
+  const savedParts = useParts();
   const { result } = useAttempt();
   const account = useAccountState();
   const pathLessons = lessons[path.id] ?? [];
@@ -97,7 +103,10 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
   const lesson = nextId ? (Object.values(lessons).flat().find((l) => l.id === nextId) ?? null) : null;
   const then = open.filter((l) => l.id !== nextId).slice(0, 2);
   const started = cov.done > 0 || Object.keys(progress.stops).length > 0;
-  const label = last ? "Continue where you left off" : started ? "Up next" : "Start here";
+  const label = last ? "Pick up where you left off" : started ? "Up next" : "Start here";
+  // LS-6: how far into the lesson's parts the learner got on this device.
+  const partRecord = nextId ? savedParts.lessons[nextId] : undefined;
+  const parts = partRecord && nextId ? partsOf(savedParts, nextId, partRecord.of) : null;
 
   return (
     <section aria-labelledby="continue-h" className="flex flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
@@ -116,11 +125,18 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                   <span aria-hidden="true">·</span>
                   <span>Level {lesson.level}</span>
                   <span aria-hidden="true">·</span>
-                  <span>About {lesson.hours} h</span>
+                  {parts ? (
+                    <span className="inline-flex items-center gap-2">
+                      {parts.current === null ? `All ${partRecord!.of} parts done` : `Part ${parts.current + 1} of ${partRecord!.of}`}
+                      <PartDots of={partRecord!.of} done={parts.done} current={parts.current} />
+                    </span>
+                  ) : (
+                    <span>About {lesson.hours} h</span>
+                  )}
                 </p>
               )}
               <Link href={`/stop/${nextId}`} className={`${primaryButton} mt-6 transition-transform active:scale-[0.97]`}>
-                <Icon name="play" size={16} /> {last ? "Resume lesson" : "Start lesson"}
+                <Icon name="play" size={16} /> {last || parts ? "Continue" : "Start lesson"}
               </Link>
             </>
           ) : (
@@ -166,6 +182,49 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
           </ol>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * APP-9 (from the grasp.study review, owner yes 2026-12-18): the week as seven dots, Monday to Sunday in India time.
+ * A day fills when a lesson part was marked done on it. Calm words only: no streak to lose, no badge.
+ */
+function ThisWeek() {
+  const today = useToday();
+  const { days } = useParts();
+  const week = today ? weekRhythm(days, today) : null;
+  const studied = week?.filter((d) => d.studied).length ?? 0;
+  const doneToday = week?.some((d) => d.today && d.studied) ?? false;
+  const line = doneToday ? "Today counts. The next part can wait for tomorrow." : studied > 0 ? `${studied} ${studied === 1 ? "day" : "days"} so far. One part today is enough.` : "Today counts. One part is enough.";
+  return (
+    <section aria-labelledby="week-h" className="rounded-3xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+      <h2 id="week-h" className="text-base font-semibold">
+        This week
+      </h2>
+      <ol className="mt-4 grid grid-cols-7 gap-1 text-center" aria-label="Days this week with a lesson part done">
+        {(week ?? Array.from({ length: 7 }, () => null)).map((d, i) => (
+          <li key={i} className="flex flex-col items-center gap-2">
+            <span aria-hidden="true" className={`text-xs ${d?.today ? "font-semibold text-zinc-900 dark:text-zinc-100" : "text-zinc-600 dark:text-zinc-400"}`}>
+              {"MTWTFSS"[i]}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`size-3 rounded-full ${
+                d?.studied
+                  ? "bg-brand-700 dark:bg-brand-300"
+                  : d?.today
+                    ? "ring-2 ring-brand-700 ring-inset dark:ring-brand-300"
+                    : d?.future
+                      ? "ring-1 ring-zinc-200 ring-inset dark:ring-zinc-700"
+                      : "ring-1 ring-zinc-300 ring-inset dark:ring-zinc-600"
+              }`}
+            />
+            {d && <span className="sr-only">{`${d.name}${d.today ? ", today" : ""}: ${d.studied ? "studied" : d.future ? "still to come" : "no part done"}`}</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">{line}</p>
     </section>
   );
 }

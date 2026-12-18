@@ -118,7 +118,7 @@ export default function PrivacyPage() {
       <div className="mx-auto max-w-3xl px-4 pt-4 pb-16 md:px-6">
         <h2 className={H2}>Who we are</h2>
         <p className={P}>
-          Xplaind (xplaind.in) is a brand of {BUSINESS.legalName} (GSTIN {BUSINESS.gstin}), which is responsible for your data. Contact us at{" "}
+          Xplaind (xplaind.app) is a brand of {BUSINESS.legalName} (GSTIN {BUSINESS.gstin}), which is responsible for your data. Contact us at{" "}
           <a href={`mailto:${BUSINESS.email}`} className={A}>
             {BUSINESS.email}
           </a>{" "}

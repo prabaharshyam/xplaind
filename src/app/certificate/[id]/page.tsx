@@ -8,11 +8,12 @@ import { primaryButton } from "@/components/ui";
 import { linkedInAddUrl } from "@/lib/certificates";
 import { getPath } from "@/lib/content";
 import { serviceClient } from "@/lib/supabase/server";
+import { siteUrl } from "@/lib/site";
 
 // CT-1: a certificate anyone can verify by its link. Not indexed by search engines.
 export const metadata: Metadata = { title: "Certificate", robots: { index: false, follow: false } };
 
-const SITE = "https://xplaind.in";
+const SITE = siteUrl();
 
 async function Certificate({ params }: { params: PageProps<"/certificate/[id]">["params"] }) {
   const { id } = await params;

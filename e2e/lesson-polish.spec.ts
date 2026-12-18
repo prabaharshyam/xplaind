@@ -4,12 +4,22 @@ test("'On this page' ticks every section the learner has scrolled past, not just
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/stop/terminal-and-git");
   const nav = page.getByRole("navigation", { name: "On this page" });
-  await expect(nav).toContainText(" of 12 sections read");
-  // Jump straight down the page, as a fast scroll or a link would.
+  // LS-6: the outline counts the lesson's parts; the extras sit under "Optional" (LS-7).
+  await expect(nav).toContainText("0 of 5 parts done");
+  await expect(nav).toContainText("Optional");
+  // Jump straight down the page, as a fast scroll or a link would: the blocks above the reading line are ticked.
   await nav.getByRole("link", { name: "Practice", exact: true }).click();
-  await expect.poll(async () => Number((await nav.innerText()).match(/(\d+) of \d+ sections read/)?.[1])).toBeGreaterThan(4);
-  const reads = await nav.getByText("(read)").count();
-  expect(reads).toBeGreaterThan(4);
+  await expect(nav.getByText("(read)").first()).toBeAttached();
+});
+
+test("a lesson part is marked done from the bar at its end (LS-6)", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/stop/terminal-and-git");
+  const nav = page.getByRole("navigation", { name: "On this page" });
+  await page.getByRole("button", { name: "Mark this part done" }).first().click();
+  await expect(nav).toContainText("1 of 5 parts done");
+  await expect(page.getByRole("button", { name: /Part 1 of 5 done/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("header").getByText("Part 2 of 5")).toBeVisible();
 });
 
 // Hover styles only apply on a device that can hover, so this one runs as a desktop mouse, not the touch phone.

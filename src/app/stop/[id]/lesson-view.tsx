@@ -13,7 +13,8 @@ import { LESSON_LANGS, type LessonLang } from "@/lib/content/schema";
 import { LessonLanguages } from "./lesson-languages";
 import { Icon } from "@/components/art/icons";
 import { type IconName, themeOf } from "@/lib/themes";
-import { LessonNav, LessonReadRing, type SectionLink } from "./lesson-nav";
+import { LessonNav, type SectionLink } from "./lesson-nav";
+import { LessonPartsLine, PartDoneBar } from "@/components/lesson-parts";
 import { LearnPanel } from "./learn-panel";
 import { BookCard } from "@/components/book-card";
 import { booksForTheme } from "@/lib/roadmap/books-order";
@@ -125,6 +126,21 @@ function splitSections(body: string): { title: string; body: string }[] {
     });
 }
 
+/**
+ * LS-7: one honest time for the lesson itself: the quick answer, why it matters and its parts at about 200 words a
+ * minute, plus the explainer video, rounded up to 5 minutes. Courses, books and the other extras are optional and
+ * not counted (the old line said "about 2 hours", the content's estimate with the course included).
+ */
+function lessonMinutes(texts: string[], videoSeconds = 0): number {
+  const words = texts.join(" ").split(/\s+/).filter(Boolean).length;
+  return Math.max(5, Math.ceil((words / 200 + videoSeconds / 60) / 5) * 5);
+}
+
+/** LS-7: marks a block the learner can skip; the lesson is its parts and the quick check. */
+const OptionalChip = () => (
+  <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Optional</span>
+);
+
 /** LT-1: words around the lesson that change with its language. */
 const LABELS = {
   en: { answer: "Quick answer", why: "Why it matters", cards: "Test your understanding", part: (i: number, n: number) => `Part ${i} of ${n}` },
@@ -180,16 +196,18 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
   const sections = explainer ? splitSections(stop.body) : [];
   const navSections: SectionLink[] = [
     { id: "why", title: L.why, icon: "star" },
-    ...sections.map((sec, i) => ({ id: slug(sectionKey(i, sec.title)), title: sec.title, icon: SECTION_ICON[sectionKey(i, sec.title)] ?? ("book" as const) })),
-    ...(english.explain_in_interview ? [{ id: "explain", title: "Explain it in an interview", icon: "mic" as const }] : []),
+    ...sections.map((sec, i) => ({ id: slug(sectionKey(i, sec.title)), title: sec.title, icon: SECTION_ICON[sectionKey(i, sec.title)] ?? ("book" as const), part: i })),
+    ...(english.explain_in_interview ? [{ id: "explain", title: "Explain it in an interview", icon: "mic" as const, optional: true }] : []),
     ...(stop.exercise ? [{ id: "try-it", title: stop.exercise.title, icon: "bolt" as const }] : []),
     ...(english.code_task ? [{ id: "write-code", title: "Write the code", icon: "play" as const }] : []),
-    ...(stop.flashcards.length ? [{ id: "flashcards", title: L.cards, icon: "check" as const }] : []),
-    ...(courses.length ? [{ id: "courses", title: "Best course", icon: "book" as const }] : []),
-    ...(books.length ? [{ id: "books", title: "Books", icon: "book" as const }] : []),
     { id: "check", title: "Quick check", icon: "check" },
-    { id: "tutor", title: "Ask the AI tutor", icon: "sparkles" },
+    // LS-7: the extras are grouped under "Optional", so the lesson reads as its parts and a check.
+    ...(stop.flashcards.length ? [{ id: "flashcards", title: L.cards, icon: "check" as const, optional: true }] : []),
+    ...(courses.length ? [{ id: "courses", title: "Best course", icon: "book" as const, optional: true }] : []),
+    ...(books.length ? [{ id: "books", title: "Books", icon: "book" as const, optional: true }] : []),
+    { id: "tutor", title: "Ask the AI tutor", icon: "sparkles", optional: true },
   ];
+  const minutes = lessonMinutes([stop.answer, stop.why_it_matters, ...(explainer ? sections.map((x) => x.body) : [stop.body])], explainerVideo?.seconds ?? (explainerVideo ? 240 : 0));
   // RM-16: every roadmap this lesson is on; the page follows the one the learner came from.
   const roadmaps: LessonRoadmap[] = paths.map((p) => ({
     id: p.id,
@@ -216,9 +234,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
       <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px]">
         <div className="focus-hide min-w-0">
-          <LessonNav sections={navSections} course={<RoadmapLessons />} />
+          <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons />} />
         </div>
-        <div className="min-w-0 pt-6 lg:pt-10 xl:order-2">
+        <div className="lesson-main min-w-0 pt-6 lg:pt-10 xl:order-2">
           {/* UX-28 (audit row 4): a light lesson header in the reading column, in place of the dark band and the
               particle sculpture: crumbs, the title, one line of facts and how much has been read. */}
           <header className="mb-6">
@@ -230,16 +248,20 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                   {theme.label}
                 </Link>
               </nav>
-              <div className="ml-auto shrink-0 max-sm:hidden">
-                <LessonReadRing sections={navSections} />
-              </div>
             </div>
             <h1 className="mt-2 text-[1.75rem] leading-9 font-semibold tracking-tight text-balance md:text-[2.125rem] md:leading-[2.625rem]">{stop.title}</h1>
             <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-700 md:text-[1.0625rem] dark:text-zinc-300">{stop.outcome}</p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                {levelWords(stop.level)} · {level?.name ?? ""} · about {stop.hours} {stop.hours === 1 ? "hour" : "hours"} · {sections.length || 1} sections
+              <p className="flex flex-wrap items-center gap-x-1 text-sm text-zinc-600 dark:text-zinc-400">
+                {levelWords(stop.level)} · About {minutes} minutes
+                {sections.length > 0 && (
+                  <>
+                    {" · "}
+                    <LessonPartsLine stopId={stop.id} of={sections.length} />
+                    {" · extras optional"}
+                  </>
+                )}
               </p>
             </div>
           </header>
@@ -306,6 +328,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                 <div className={PROSE}>
                   <MDXRemote source={sec.body} components={MDX_COMPONENTS} options={MDX_OPTIONS} />
                 </div>
+                <PartDoneBar stopId={stop.id} index={i} of={sections.length} nextId={i + 1 < sections.length ? slug(sectionKey(i + 1, sections[i + 1].title)) : "check"} />
               </section>
               {/* On phones the videos come once the learner has the idea, after the first part. */}
               {i === 0 && (
@@ -343,6 +366,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                     <Icon name="mic" size={18} />
                   </span>
                   How to explain this in an interview
+                  <OptionalChip />
                 </h2>
                 <p className={`mt-2 text-sm ${muted}`}>
                   Asked to &ldquo;explain {english.title.replace(/[.?]$/, "")}&rdquo;, say it in about 30 to 45 seconds:
@@ -450,8 +474,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
 {courses.length > 0 && (
             <section id="courses" aria-labelledby="courses-h" className="mt-8 scroll-mt-24">
-              <h2 id="courses-h" className="text-xl font-semibold">
+              <h2 id="courses-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
                 {explainer ? "Go deeper: the best course" : "Learn it"}
+                {explainer && <OptionalChip />}
               </h2>
               <StopResources stopId={stop.id} cards={courses} />
             </section>
@@ -459,8 +484,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
           {books.length > 0 && (
             <section id="books" aria-labelledby="books-h" className="mt-8 scroll-mt-24">
-              <h2 id="books-h" className="text-xl font-semibold">
+              <h2 id="books-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
                 Books on this topic
+                <OptionalChip />
               </h2>
               <ul className="mt-3 flex flex-col gap-3">
                 {books.map((b) => (
@@ -487,6 +513,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
           <section id="tutor" aria-labelledby="tutor-h" className={`mt-8 scroll-mt-24 ${CARD}`}>
             <h2 id="tutor-h" className="flex items-center gap-2 text-xl font-semibold">
               <Icon name="chat" size={20} className="text-zinc-500 dark:text-zinc-400" /> Stuck? Ask the AI tutor
+              <OptionalChip />
             </h2>
             <p className={`mt-1 text-sm ${muted}`}>It has read this lesson and answers questions about it, with new examples.</p>
             <div className="mt-4">

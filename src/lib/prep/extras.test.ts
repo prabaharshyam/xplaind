@@ -7,7 +7,7 @@ const setup: PrepSetup = { interviewOn: "2026-12-06", pathId: "ai-engineer", exp
 
 describe("PREP-8 the calendar file", () => {
   it("has a practice block every evening until the day before, and the interview day", () => {
-    const ics = prepIcs(setup, "AI Engineer", "2026-11-28", "https://xplaind.in/interview/prep", new Date("2026-11-28T03:00:00Z"));
+    const ics = prepIcs(setup, "AI Engineer", "2026-11-28", "https://xplaind.app/interview/prep", new Date("2026-11-28T03:00:00Z"));
     expect(ics).toContain("DTSTART;TZID=Asia/Kolkata:20261128T190000");
     expect(ics).toContain("DURATION:PT60M");
     expect(ics).toContain("RRULE:FREQ=DAILY;COUNT=8"); // 28 Nov to 5 Dec
@@ -19,7 +19,7 @@ describe("PREP-8 the calendar file", () => {
   });
 
   it("on the interview day has only the interview, and escapes a role name with a comma", () => {
-    const ics = prepIcs(setup, "AI, ML Engineer", "2026-12-06", "https://xplaind.in/interview/prep");
+    const ics = prepIcs(setup, "AI, ML Engineer", "2026-12-06", "https://xplaind.app/interview/prep");
     expect(ics).not.toContain("RRULE");
     expect(ics).toContain("SUMMARY:AI\\, ML Engineer interview");
   });

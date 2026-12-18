@@ -4,7 +4,7 @@ import { expect, test } from "./signed-in";
 test("the app Home: today's date and role, Continue, Today, and Ask anything into the tutor (APP-3, UX-28)", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1, name: /^(Today|\w+day \d{1,2} \w+)$/ })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: /^(Start here|Up next|Continue where you left off|Role complete)$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^(Start here|Up next|Pick up where you left off|Role complete)$/ })).toBeVisible();
   const today = page.getByRole("region", { name: "Today" }).getByRole("link");
   await expect(today.filter({ hasText: /drill/i })).toHaveAttribute("href", "/interview/drill");
   await expect(today.filter({ hasText: /This week's plan/ })).toHaveAttribute("href", "/plan");
