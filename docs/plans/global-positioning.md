@@ -28,7 +28,7 @@ Started 14 Dec 2026. Owner: "I want to change the positioning of Xplaind to Inte
 
 ## Batch 2: domain (GL-5, was planned as GL-3), after the owner buys xplaind.app
 
-Started 18 Dec: domain bought on Vercel, attached to the project, code moved. Remaining steps for the owner: docs/HANDOVER.md section 12, 0g.
+Done 18 Dec (PR 266 and the owner's dashboard steps; see docs/HANDOVER.md section 12, 0g).
 
 1. Buy xplaind.app (about $15 to $20 a year; .app needs HTTPS, which Vercel provides).
 2. Vercel: add xplaind.app and www.xplaind.app to the project; make xplaind.app the primary domain; set xplaind.in and www.xplaind.in to redirect there with 308.
