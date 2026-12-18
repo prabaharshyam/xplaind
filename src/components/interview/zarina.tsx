@@ -86,8 +86,8 @@ export function ZarinaOrb({
         />
       )}
       {state === "thinking" && (
-        <svg viewBox="0 0 100 100" className="pointer-events-none absolute -inset-[10%] size-[120%] text-brand-200/80 motion-safe:animate-[spin_1.6s_linear_infinite]">
-          <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" pathLength={100} strokeDasharray="70 30" vectorEffect="non-scaling-stroke" />
+        <svg viewBox="0 0 100 100" className="pointer-events-none absolute -inset-[10%] size-[120%] text-brand-200 motion-safe:animate-[spin_1.6s_linear_infinite]">
+          <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="75 25" vectorEffect="non-scaling-stroke" />
         </svg>
       )}
       <span
