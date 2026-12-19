@@ -160,7 +160,8 @@ test("the hero's language chips swap the first lesson's quick answer, by tap or 
   // At 360 px the row scrolls sideways with no visible scrollbar, and the page itself never does.
   expect(await group.evaluate((el) => ({ scrolls: el.scrollWidth > el.clientWidth, bar: getComputedStyle(el).scrollbarWidth }))).toEqual({ scrolls: true, bar: "none" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  expect((await new AxeBuilder({ page }).include(".home-hero").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
+  // Scoped to the switcher: the rest of the hero still fades in for a second after load (site-motion.tsx).
+  expect((await new AxeBuilder({ page }).include("[data-hero-languages]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
 test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {

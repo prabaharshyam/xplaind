@@ -37,7 +37,7 @@ export function HeroLanguages({ samples }: { samples: HeroSample[] }) {
 
   return (
     // No data-hero-fade: the entrance fade animates opacity, and this block is reading text (docs/brand.md, Motion).
-    <div className="mt-8">
+    <div data-hero-languages className="mt-8">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         Read the first lesson in
       </p>
