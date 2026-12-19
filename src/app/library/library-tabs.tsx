@@ -22,7 +22,7 @@ export function LibraryTabs({ tabs }: { tabs: LibraryTab[] }) {
   }, [path]);
   return (
     <nav aria-label="Library" className="mx-auto max-w-page px-4 pt-4 md:px-6 md:pt-6">
-      <ul ref={row} className="-mx-4 flex gap-1 overflow-x-auto border-b border-zinc-200 px-4 [scrollbar-width:none] md:mx-0 md:px-0 dark:border-zinc-800">
+      <ul ref={row} className="-mx-4 flex gap-1 overflow-x-auto border-b border-zinc-200 px-4 no-scrollbar max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:mx-0 md:px-0 dark:border-zinc-800">
         {tabs.map((t) => {
           const on = path === t.href;
           return (

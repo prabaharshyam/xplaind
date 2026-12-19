@@ -38,7 +38,7 @@ export function RegionSwitch({ regions }: { regions: { id: JobRegion; name: stri
     // UX-32 (audit row 13): a segmented control, one track with the chosen country raised.
     <div role="group" aria-label="Salaries and jobs in" className="flex flex-wrap items-center gap-3">
       <span className="text-sm font-medium">Show salaries and jobs in</span>
-      <span className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
+      <span className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
       {regions.map((r) => (
         <button
           key={r.id}

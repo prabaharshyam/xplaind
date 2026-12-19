@@ -58,7 +58,7 @@ export async function downloadChecklistPdf(model: RoadmapModel, opts: { name: st
     y += 4;
     for (const t of s.topics) {
       const done = t.stopId ? ["done", "skipped"].includes(opts.stateOf(t.stopId)) : false;
-      const meta = [t.hours ? `${t.hours} h` : null, t.optional ? "optional" : null, t.stopId ? null : "lesson coming soon"].filter(Boolean).join(", ");
+      const meta = [t.hours ? `${t.hours} h` : null, t.optional ? "optional" : null].filter(Boolean).join(", ");
       ensure(16);
       box(M + 4, done);
       const start = y;

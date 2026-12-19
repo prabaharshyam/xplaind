@@ -122,7 +122,7 @@ export default function SwitchPage() {
           <h2 id="else-h" className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">
             Not listed?
           </h2>
-          <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">More fields are coming. Meanwhile, start from the role or from your level.</p>
+          <p className="mt-1 leading-7 text-zinc-700 dark:text-zinc-300">Start from the role you want, or let a short level check place you.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 md:col-span-8">
           {[

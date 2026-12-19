@@ -30,14 +30,14 @@ test("every lesson ends with the AI tutor section", async ({ page }) => {
   const tutor = page.getByRole("region", { name: /Ask the AI tutor/ });
   await unfold(page.locator("#tutor")); // MF-1: folded into "More for this lesson" on phones
   await expect(tutor).toBeVisible();
-  await expect(tutor.getByText("AI features are not switched on yet")).toBeVisible();
+  await expect(tutor.getByText("AI features are paused right now")).toBeVisible();
 });
 
 test("the AI tutor page works without AI, and the old coach link lands on it", async ({ page }) => {
   await page.goto("/ai/coach");
   await expect(page).toHaveURL(/\/ai\/tutor$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("AI features are not switched on yet")).toBeVisible();
+  await expect(page.getByText("AI features are paused right now")).toBeVisible();
   // AT-1: "What your tutor sees" moved under the chat's composer, so it shows only once the chat is open.
   expect(await overflow(page)).toBe(false);
 });

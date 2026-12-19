@@ -38,6 +38,17 @@ export type RoadmapModel = {
   sections: RoadmapSection[];
 };
 
+/**
+ * AQ-7: what the roadmap shows. Topics with no lesson yet are left out, a section left with no topics is
+ * hidden, and numbered stages are renumbered so the visible ones run 1, 2, 3. Level codes (B1, B2) stay.
+ */
+export function liveSections(sections: readonly RoadmapSection[]): RoadmapSection[] {
+  return sections
+    .map((s) => ({ ...s, topics: s.topics.filter((t) => t.stopId !== null) }))
+    .filter((s) => s.topics.length > 0)
+    .map((s, i) => (/^\d+$/.test(s.code) ? { ...s, code: String(i + 1) } : s));
+}
+
 /** Written lessons in roadmap order, without repeats. */
 export const roadmapStopIds = (m: RoadmapModel): string[] => [
   ...new Set(m.sections.flatMap((s) => s.topics.flatMap((t) => (t.stopId ? [t.stopId] : [])))),

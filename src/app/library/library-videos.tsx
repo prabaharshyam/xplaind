@@ -73,7 +73,7 @@ export function LibraryVideos({ data }: { data: Data }) {
 
   return (
     <>
-      <div role="tablist" aria-label="What to watch" onKeyDown={onKey} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
+      <div role="tablist" aria-label="What to watch" onKeyDown={onKey} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
         {tabs.map((t) => {
           const on = t.id === active;
           return (

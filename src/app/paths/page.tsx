@@ -9,7 +9,7 @@ import { toolTone } from "@/lib/nav";
 import { muted } from "@/components/ui";
 import { getPaths, pathLessons } from "@/lib/content";
 import { pathView } from "@/lib/content/paths";
-import { CODING_LABEL, roadmapHref } from "@/lib/paths";
+import { CODING_LABEL, liveStages, liveTopicCount, roadmapHref } from "@/lib/paths";
 import { RoleProgress, YourPathTag } from "./your-path";
 
 export const metadata: Metadata = {
@@ -58,10 +58,10 @@ export default function PathsPage() {
                     <p className="mt-1 text-[0.9375rem] leading-6 text-zinc-700 dark:text-zinc-300">{p.tagline}</p>
                     {/* HD-4 follow-up (17 Dec): where the road starts and ends, as on the home cards. */}
                     <p className="mt-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-                      From {p.stages[0].title} to {p.stages.at(-1)!.title}.
+                      From {liveStages(p.stages)[0].title} to {liveStages(p.stages).at(-1)!.title}.
                     </p>
                     <p className={`mt-auto pt-3 text-sm ${muted}`}>
-                      {CODING_LABEL[p.coding]} · {p.stages.length} stages · {p.counts.lessons} lessons
+                      {CODING_LABEL[p.coding]} · {liveStages(p.stages).length} stages · {liveTopicCount(p)} lessons
                     </p>
                     <RoleProgress name={p.name} lessons={lessons} />
                   </div>

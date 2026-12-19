@@ -43,12 +43,8 @@ export function StopList({
   const progress = useProgress();
   // RG-1: signed out, up to three steps (always fewer than the level has) are a preview; the rest needs a free account.
   const locked = useRoadmapLocked();
-  if (stops.length === 0)
-    return (
-      <p className={`text-sm ${muted}`}>
-        The steps for this level are being written.
-      </p>
-    );
+  // AQ-7: a level with no written lesson is hidden from the roadmap, so it has nothing to list.
+  if (stops.length === 0) return null;
   const shown = locked
     ? stops.slice(0, Math.max(1, Math.min(3, stops.length - 1)))
     : stops;

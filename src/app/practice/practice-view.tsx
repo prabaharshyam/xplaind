@@ -96,7 +96,7 @@ function TopicScroller({ topic, counts }: { topic: string | null; counts: Record
   const step = "hidden size-11 shrink-0 place-items-center rounded-full text-zinc-600 ring-1 ring-zinc-900/[0.08] transition-[color,transform] duration-150 hover:text-zinc-950 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:grid dark:text-zinc-400 dark:ring-white/10 dark:hover:text-white";
   return (
     <nav aria-label="Practice topics" className="flex min-w-0 items-center gap-2">
-      <ul ref={row} className="-mx-4 flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto scroll-px-4 px-4 py-1 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0.5 [&::-webkit-scrollbar]:hidden">
+      <ul ref={row} className="-mx-4 flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto scroll-px-4 px-4 py-1 no-scrollbar max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:mx-0 md:scroll-px-0 md:px-0.5">
         {[{ id: null, label: "All topics" }, ...INTERVIEW_TOPICS].map((t) => {
           const active = t.id === topic;
           return (

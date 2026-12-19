@@ -17,7 +17,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
     requestAnimationFrame(() => (e.currentTarget.querySelector(`[data-id="${next.id}"]`) as HTMLButtonElement | null)?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={label} onKeyDown={onKey} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
+    <div role="radiogroup" aria-label={label} onKeyDown={onKey} className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 dark:bg-zinc-900">
       {options.map((o) => {
         const on = o.id === value;
         return (

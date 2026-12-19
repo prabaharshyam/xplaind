@@ -19,7 +19,7 @@ export function AppTabs({ id, label, tabs }: { id: string; label: string; tabs: 
   };
   return (
     <div>
-      <div role="tablist" aria-label={label} onKeyDown={onKey} className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+      <div role="tablist" aria-label={label} onKeyDown={onKey} className="no-scrollbar max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
         {tabs.map((t) => (
           <button
             key={t.id}

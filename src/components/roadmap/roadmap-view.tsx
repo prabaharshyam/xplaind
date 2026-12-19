@@ -356,8 +356,8 @@ function NextFive({
       {steps.length === 0 ? (
         <p className="rounded-2xl bg-white px-5 py-4 leading-7 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
           {lessons.every((l) => progress[l.id]?.status === "done")
-            ? "You have done every written step on this path."
-            : "The next steps are still being written."}
+            ? "You have done every step on this path."
+            : "Nothing is left to start on this path. Pick up a lesson you skipped on the map below."}
         </p>
       ) : (
         <List label="Next steps">
@@ -399,11 +399,6 @@ function NextFive({
             );
           })}
         </List>
-      )}
-      {steps.length > 0 && steps.length < 5 && (
-        <p className={`text-sm ${muted}`}>
-          More steps are being written for this path.
-        </p>
       )}
     </section>
   );
@@ -511,7 +506,7 @@ function ProgressBar({
         <div
           role="group"
           aria-label="Show topics"
-          className="col-span-2 flex min-w-0 gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 [scrollbar-width:none] lg:flex-1 dark:bg-zinc-800"
+          className="col-span-2 flex min-w-0 gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1 no-scrollbar lg:flex-1 dark:bg-zinc-800"
         >
           {FILTERS.map((f) => {
             const n = f.id === "all" ? counts.total : counts[f.id];
@@ -584,13 +579,6 @@ function Legend() {
             {STATE_STYLE[s].label}
           </li>
         ))}
-        <li className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-4 rounded-full border-2 border-dashed border-zinc-400"
-          />
-          Coming soon
-        </li>
       </ul>
       <p>
         Tap a topic&apos;s circle to mark it Learning, Done or Skip. Syncs when
@@ -768,21 +756,8 @@ function TopicCard({
   below: boolean;
 }) {
   const [marking, setMarking] = useState(false);
-  if (!topic.stopId || !state) {
-    return (
-      <div
-        className="flex h-full min-h-12 flex-col justify-center rounded-2xl border border-dashed border-zinc-300 px-3 py-2 dark:border-zinc-700"
-        title={topic.summary}
-      >
-        <span className="text-sm leading-5 font-medium text-zinc-700 dark:text-zinc-300">
-          {topic.title}
-        </span>
-        <span className={`text-xs font-medium ${muted}`}>
-          Coming soon{topic.optional ? " · optional" : ""}
-        </span>
-      </div>
-    );
-  }
+  // AQ-7: the model holds only written topics (liveSections); a topic without a lesson is never drawn.
+  if (!topic.stopId || !state) return null;
   const style = STATE_STYLE[state];
   return (
     <div
