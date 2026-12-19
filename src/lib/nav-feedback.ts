@@ -1,5 +1,5 @@
 /**
- * UX-7: which clicks start a page change, so the top bar (UX-2) and the loading screen know when to show.
+ * UX-7, AQ-5: which clicks start a page change, so the top bar (UX-2) knows when to show.
  * Pure, so it is unit-tested without a browser.
  */
 
@@ -13,7 +13,7 @@ export type LinkLike = {
 /** The parts of `location` the check reads. */
 export type HereLike = { href: string; origin: string; pathname: string; search: string };
 
-/** Fired by code that moves to another page itself (router.push), so the loading screen can show too. */
+/** Fired by code that moves to another page itself (router.push), so the thin top bar shows too (AQ-5). */
 export const NAVIGATE_EVENT = "xp:navigate";
 
 /** True when following this link loads a different page of this site in the same tab. */
@@ -32,7 +32,7 @@ export function isPageChangeLink(a: LinkLike | null | undefined, here: HereLike)
   return true;
 }
 
-/** Tell the loading screen that code is about to move to another page. Safe to call anywhere in the browser. */
+/** Tell the top bar that code is about to move to another page. Safe to call anywhere in the browser. */
 export function announceNavigation(): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(NAVIGATE_EVENT));
 }

@@ -94,7 +94,7 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
       {results.length > 0 && (
         <ul aria-label="Results" className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {results.slice(0, shown).map((i) => (
-            <li key={i.key} className="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50 md:px-5 dark:hover:bg-white/5">
+            <li key={i.key} className="relative flex items-center gap-3 px-4 py-3 transition-colors duration-100 hover:bg-zinc-50 has-[a:active]:bg-zinc-100 md:px-5 dark:hover:bg-white/5 dark:has-[a:active]:bg-white/10">
               {/* The link is the title only, stretched over the row, so a screen reader hears the title, not the whole row. */}
               <div className="min-w-0 flex-1">
                 <Link href={i.href} className="block text-[0.9375rem] leading-6 font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-700">

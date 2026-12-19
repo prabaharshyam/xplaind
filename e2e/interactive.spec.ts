@@ -19,9 +19,9 @@ test("a roadmap topic opens its lesson straight away, and the way back lands whe
   expect(y).toBeGreaterThan(200);
   await topic.click();
   await expect(page).toHaveURL(/\/stop\/rag-app$/);
-  // No side panel, and only the thin top bar: the full loading screen never shows for a topic.
+  // No side panel, and only the thin top bar: the full loading screen never shows on a page change (AQ-5).
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await expect(page.locator("#xp-splash")).not.toHaveAttribute("data-state", "nav");
+  await expect(page.locator("#xp-splash")).toHaveAttribute("data-state", "idle");
   // The lesson follows the roadmap it was opened from.
   const crumb = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: /^← Forward Deployed Engineer.* roadmap$/ });
   await expect(crumb).toBeVisible();

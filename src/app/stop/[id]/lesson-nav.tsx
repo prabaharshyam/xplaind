@@ -5,6 +5,7 @@ import { Icon } from "@/components/art/icons";
 import type { IconName } from "@/lib/themes";
 import { useParts } from "@/lib/browser/hooks";
 import { partsOf } from "@/lib/roadmap/parts";
+import { pressCard } from "@/components/ui";
 
 /** `part` is the lesson part's index (LS-6); `optional` puts the link in the outline's Optional group (LS-7). */
 export type SectionLink = { id: string; title: string; icon: IconName; part?: number; optional?: boolean };
@@ -74,7 +75,7 @@ export function LessonNav({ stopId, sections, course }: { stopId: string; sectio
         <a
           href={`#${s.id}`}
           aria-current={current === s.id ? "location" : undefined}
-          className={`flex items-center gap-2 rounded-2xl px-2 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${current === s.id ? "bg-zinc-100 font-medium dark:bg-zinc-900" : ""} ${s.optional ? "text-zinc-600 dark:text-zinc-400" : ""}`}
+          className={`flex items-center gap-2 rounded-2xl px-2 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${pressCard} ${current === s.id ? "bg-zinc-100 font-medium dark:bg-zinc-900" : ""} ${s.optional ? "text-zinc-600 dark:text-zinc-400" : ""}`}
         >
           <span
             className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-brand-700 text-white dark:bg-brand-300 dark:text-brand-950" : next ? "ring-[1.5px] ring-brand-700 ring-inset text-brand-800 dark:ring-brand-300 dark:text-brand-300" : "border border-zinc-300 text-zinc-600 dark:text-zinc-400 dark:border-zinc-600"}`}

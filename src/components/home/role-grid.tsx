@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
 import { THEMES, type ThemeId } from "@/lib/themes";
+import { pressCard } from "@/components/ui";
 
 export type RoleCard = {
   id: string;
@@ -26,7 +27,7 @@ export function RoleGrid({ roles }: { roles: RoleCard[] }) {
         <li key={r.id}>
           <Link
             href={`/roadmap/${r.id}`}
-            className="group flex h-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 transition-colors hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:flex-col sm:items-start sm:p-5 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600"
+            className={`group flex h-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 ${pressCard} hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:flex-col sm:items-start sm:p-5 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600`}
           >
             {/* MO-8: the icon tile takes on the roadmap's own colour on hover (Reducto). HD-4 (2026-12-05, owner): the stage dots that
                 replaced it read as unstarted progress on every role a learner did not pick, so the icon is back. */}

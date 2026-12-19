@@ -72,8 +72,8 @@ export function TopicStatus({ stopId, title, size = "md", label }: { stopId: str
             type="button"
             aria-pressed={active}
             onClick={() => set(active ? "todo" : c.state)}
-            className={`flex items-center gap-1.5 rounded-full border font-medium transition ${pad} ${
-              active ? STATE_STYLE[c.state].on : "border-zinc-300 bg-white hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+            className={`flex items-center gap-1.5 rounded-full border font-medium transition-[background-color,border-color,color,transform] duration-100 active:scale-[0.97] ${pad} ${
+              active ? STATE_STYLE[c.state].on : "border-zinc-300 bg-white hover:bg-zinc-100 active:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:active:bg-zinc-700"
             }`}
           >
             <Icon name={c.icon} size={size === "sm" ? 13 : 15} /> {c.label}

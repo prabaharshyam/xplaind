@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/art/icons";
+import { pressItem } from "@/components/ui";
 import { NAV_GROUPS, PRO_LINK, type NavTone, activeGroup, under } from "@/lib/nav";
 import { TILE } from "@/lib/tones";
 import type { IconName } from "@/lib/themes";
@@ -89,7 +90,7 @@ function DesktopMenus({ path }: { path: string }) {
 
   // GL-1: the section you are in sits on a small pane of glass, as in Apple's segmented controls.
   const tab = (on: boolean) =>
-    `relative flex h-10 items-center gap-1 rounded-full px-3.5 text-sm transition hover:bg-black/[0.05] hover:text-brand-950 group-open:bg-black/[0.05] dark:hover:bg-white/10 dark:hover:text-white dark:group-open:bg-white/10 ${
+    `relative flex h-10 items-center gap-1 rounded-full px-3.5 text-sm transition ${pressItem} hover:bg-black/[0.05] hover:text-brand-950 group-open:bg-black/[0.05] dark:hover:bg-white/10 dark:hover:text-white dark:group-open:bg-white/10 ${
       on ? "xp-glass-btn font-semibold text-brand-900 dark:text-white" : "text-zinc-700 dark:text-zinc-300"
     }`;
 
@@ -119,7 +120,7 @@ function DesktopMenus({ path }: { path: string }) {
                   <Link
                     href={i.href}
                     aria-current={current(path, i.href)}
-                    className="group/item flex h-full items-start gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/60 aria-[current=page]:bg-white/70 dark:hover:bg-white/[0.07] dark:aria-[current=page]:bg-white/10"
+                    className={`group/item flex h-full items-start gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/60 aria-[current=page]:bg-white/70 dark:hover:bg-white/[0.07] dark:aria-[current=page]:bg-white/10 ${pressItem}`}
                   >
                     <Tile icon={i.icon} tone={i.tone} />
                     <span className="flex min-w-0 flex-col pt-0.5">
@@ -172,7 +173,7 @@ function PhoneMenu({ path }: { path: string }) {
               aria-expanded={isOpen}
               aria-controls={panelId}
               onClick={() => setOpen(isOpen ? null : g.id)}
-              className="group/row flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+              className={`group/row flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left ${pressItem} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}
             >
               <span aria-hidden="true" className={`w-6 shrink-0 font-mono text-xs tabular-nums transition-colors duration-300 ${isOpen || active === g.id ? "text-brand-700 dark:text-brand-300" : "text-zinc-400 dark:text-zinc-500"}`}>
                 {String(gi + 1).padStart(2, "0")}
@@ -207,7 +208,7 @@ function PhoneMenu({ path }: { path: string }) {
                       href={i.href}
                       aria-current={current(path, i.href)}
                       style={{ transitionDelay: isOpen ? `${80 + ii * 40}ms` : "0ms" }}
-                      className={`group/item flex min-h-[4.5rem] flex-col justify-between gap-2 rounded-2xl bg-zinc-100 p-3 text-sm font-medium text-zinc-900 transition-[opacity,transform,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-200 aria-[current=page]:bg-brand-700 aria-[current=page]:text-white motion-reduce:transition-none dark:bg-white/[0.06] dark:text-zinc-100 dark:hover:bg-white/10 dark:aria-[current=page]:bg-brand-500 ${
+                      className={`group/item flex min-h-[4.5rem] flex-col justify-between gap-2 rounded-2xl bg-zinc-100 p-3 text-sm font-medium text-zinc-900 transition-[opacity,transform,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-200 active:scale-[0.98] active:bg-zinc-200 dark:active:bg-white/15 aria-[current=page]:bg-brand-700 aria-[current=page]:text-white motion-reduce:transition-none dark:bg-white/[0.06] dark:text-zinc-100 dark:hover:bg-white/10 dark:aria-[current=page]:bg-brand-500 ${
                         isOpen ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
                       }`}
                     >
@@ -226,7 +227,7 @@ function PhoneMenu({ path }: { path: string }) {
         <Link
           href={PRO_LINK.href}
           aria-current={current(path, PRO_LINK.href)}
-          className="group/pro flex items-center gap-4 rounded-3xl bg-brand-50 p-4 ring-1 ring-brand-200 transition-colors hover:bg-brand-100 dark:bg-brand-500/10 dark:ring-brand-500/30 dark:hover:bg-brand-500/15"
+          className="group/pro flex items-center gap-4 rounded-3xl bg-brand-50 p-4 ring-1 ring-brand-200 transition-[background-color,transform] duration-100 hover:bg-brand-100 active:scale-[0.99] active:bg-brand-100 dark:bg-brand-500/10 dark:active:bg-brand-500/20 dark:ring-brand-500/30 dark:hover:bg-brand-500/15"
         >
           <span className="min-w-0 flex-1">
             <span className="block font-display text-xl font-semibold tracking-tight text-brand-950 dark:text-white">{PRO_LINK.title}</span>

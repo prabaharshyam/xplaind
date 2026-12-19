@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pressCard } from "@/components/ui";
 import { Cover } from "@/components/art/cover";
 import type { ThemeId } from "@/lib/themes";
 import { themeOf } from "@/lib/themes";
@@ -12,7 +13,7 @@ export function LessonCard({ l }: { l: LessonCardData }) {
     <Link
      
       href={`/stop/${l.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-800 dark:bg-zinc-900"
+      className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white ${pressCard} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-800 dark:bg-zinc-900`}
     >
       {/* UX-10: the picture is left out on phones, where a list of cards showed the same scene again and again. */}
       <Cover theme={l.theme} seed={l.id} className="h-24 max-sm:hidden" iconSize={30} />

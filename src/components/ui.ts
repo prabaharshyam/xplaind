@@ -35,3 +35,12 @@ export const textLink = "text-brand-800 underline underline-offset-2 hover:text-
 export const arrowLink = "inline-flex min-h-11 items-center gap-1 font-semibold text-brand-800 hover:underline underline-offset-4 dark:text-brand-300";
 export const muted = "text-zinc-600 dark:text-zinc-400";
 export const card = "rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
+
+/**
+ * AQ-5: every tap answers within a frame. A card or row that is a link presses in slightly and
+ * lightens (these replace the element's own transition-colors, so hover colours still glide).
+ */
+export const pressCard =
+  "transition-[transform,background-color,border-color,color,box-shadow] duration-100 active:scale-[0.99] active:bg-zinc-50 dark:active:bg-white/5";
+/** AQ-5: a menu item, footer link or tab darkens while pressed. */
+export const pressItem = "active:bg-black/5 dark:active:bg-white/10";

@@ -7,10 +7,19 @@ import type { StopProgress } from "@/lib/roadmap/types";
 
 let signedIn = false;
 let known = false;
+/** AQ-5: a tap that needed an account before the sign-in check finished; answered once it does. */
+let pending: SignUpReason | null = null;
+
+const askToSignUp = (reason: SignUpReason): void => {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SIGNUP_EVENT, { detail: { reason } }));
+};
 
 export const setSignedIn = (value: boolean): void => {
   signedIn = value;
   known = true;
+  const waiting = pending;
+  pending = null;
+  if (waiting && !canSave()) askToSignUp(waiting);
 };
 export const isSignedIn = (): boolean => signedIn;
 
@@ -30,7 +39,11 @@ export const canSave = (): boolean => !accountsOn() || signedIn;
  */
 export function needAccount(reason: SignUpReason, quiet = false): boolean {
   if (canSave()) return true;
-  if (!quiet && known && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SIGNUP_EVENT, { detail: { reason } }));
+  if (quiet) return false;
+  // AQ-5: a tap never does nothing. Before the sign-in check has finished, the prompt opens as soon as it
+  // finds the learner signed out (a signed-in learner just taps again; nothing is lost but that one tap).
+  if (known) askToSignUp(reason);
+  else pending = reason;
   return false;
 }
 

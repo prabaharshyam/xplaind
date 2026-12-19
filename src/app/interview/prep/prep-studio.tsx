@@ -417,7 +417,7 @@ function Plan({ setup, path, questions, today, onEdit }: { setup: PrepSetup; pat
             aria-controls={`prep-panel-${t.id}`}
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
-            className={`min-h-11 flex-1 shrink-0 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${
+            className={`min-h-11 flex-1 shrink-0 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-[color,background-color,transform] duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${
               tab === t.id ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             }`}
           >
