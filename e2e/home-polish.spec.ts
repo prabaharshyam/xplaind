@@ -47,7 +47,7 @@ test("roadmap, topic and project cards carry a line graphic, not just a small ic
 test("on a phone the level-check link starts its own line under 'Choose your AI role' (HM-3)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  const lead = page.getByText(/^A step-by-step roadmap for each of the \d+ AI roles\. Not sure\?/);
+  const lead = page.getByText(/^A step-by-step roadmap for each of the \d+ hottest AI roles of 2027\. Not sure\?/);
   await lead.scrollIntoViewIfNeeded();
   const link = lead.getByRole("link", { name: "Take the 2-minute level check" });
   const box = (await link.boundingBox())!;

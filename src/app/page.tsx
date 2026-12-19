@@ -304,7 +304,7 @@ export default function Home() {
             </Link>
           </div>
           <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">
-            {`A step-by-step roadmap for each of the ${paths.length} AI roles. Not sure?`}{" "}
+            {`A step-by-step roadmap for each of the ${paths.length} hottest AI roles of 2027. Not sure?`}{" "}
             {/* On a phone the link starts its own line, so it never breaks mid-phrase. */}
             <span className="block sm:inline">
               <Link href="/start" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">

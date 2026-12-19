@@ -523,7 +523,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 ## 12. What is pending
 
-**Three menus and "walk in ready" copy (AQ-3, 19 Dec):** pull request 278, open; merge waits for the owner. Signed-in screens (rail, tab bar) were not seen on the preview. Open for the owner: whether to add "hottest AI roles of 2027" with a source, and whether to rename "Proof Sprint". Left from the AQ list: AQ-4 (testimonial photos and permission).
+**Three menus and "walk in ready" copy (AQ-3, 19 Dec):** pull request 278, open; merge waits for the owner. Signed-in screens (rail, tab bar) were not seen on the preview. "Hottest AI roles of 2027" is the owner's own verified claim (19 Dec), with no source on the site. Open for the owner: whether to rename "Proof Sprint". Left from the AQ list: AQ-4 (testimonial photos and permission).
 
 **Lesson page polish and the sign-up page (AQ-10, AQ-11, 19 Dec):** merged on 19 Dec as pull request 275. AQ-9 (every roadmap stage and a full lesson part for signed-out visitors) is not built: the owner chose on 19 Dec to keep the wall, so RG-1 and CG-1 stand. Gaps: explainer videos have no captions file yet (the content has no field for one; `LessonVideo` takes a `captions` path once there is); the sign-up dialog headings by reason were part of AQ-9 and stay "Sign in or sign up"; no testimonial with a photo exists yet, so the product panel ends with the sample report.
 

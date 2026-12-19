@@ -34,7 +34,7 @@ export default function PathsPage() {
         icon="map"
         title="Choose your AI role"
         // UX-28: one quiet line on what every topic gives you, instead of a row of check chips.
-        lead={<p>Ten roadmaps, step by step. Every topic has a short lesson, the best course and a quick check.</p>}
+        lead={<p>Ten roadmaps for the hottest AI roles of 2027, step by step. Every topic has a short lesson, the best course and a quick check.</p>}
       />
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         {/* UX-28: role cards in the app's one card style: art kept but lower, the facts as one line, and progress

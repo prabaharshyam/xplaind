@@ -25,7 +25,7 @@ export const NAV_GROUPS: Group[] = [
     items: [
       // SW-2 (2026-12-01): working professionals start from their current field.
       { href: "/switch", label: "Switch to AI", note: "From the job you have now", icon: "compass", tone: "teal" },
-      { href: "/paths", label: "All roadmaps", note: "A step-by-step path for each AI role", icon: "map", tone: "teal" },
+      { href: "/paths", label: "All roadmaps", note: "The 10 hottest AI roles of 2027", icon: "map", tone: "teal" },
       // LY-2: Library and Topics are one page; "By topic" is a view inside it. AQ-3: Xplorables is a card on it.
       { href: "/library", label: "Library", note: "Videos, glossary, papers and Xplorables", icon: "table", tone: "sky" },
       { href: "/projects", label: "Projects", note: "Guided builds for your portfolio", icon: "rocket", tone: "amber" },
