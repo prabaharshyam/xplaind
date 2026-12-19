@@ -130,16 +130,17 @@ export function SiteFooter() {
 
         <div className="mt-6 flex flex-col gap-1 border-t border-zinc-300/70 pt-4 text-zinc-700 lg:flex-row lg:items-center lg:justify-between lg:gap-6 md:mt-10 dark:border-white/10 dark:text-zinc-300">
           <p className="inline-flex min-h-11 items-center">© Xplaind, a brand of {BUSINESS.legalName}</p>
-          <ul className="flex flex-wrap items-center gap-x-4">
+          {/* The list's -mx-1 gives each link's pressed wash room without the links' own negative margins pushing past the edge. */}
+          <ul className="-mx-1 flex flex-wrap items-center gap-x-2">
             {FOOTER_SMALL.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className={`-mx-1 inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem}`}>
+                <Link href={l.href} className={`inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem}`}>
                   {l.label}
                 </Link>
               </li>
             ))}
             <li>
-              <a href={`mailto:${BUSINESS.email}`} className={`-mx-1 inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
+              <a href={`mailto:${BUSINESS.email}`} className={`inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
                 {BUSINESS.email}
               </a>
             </li>

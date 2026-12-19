@@ -28,7 +28,8 @@ test("on a 360 px phone the top bar holds the logo, Sign up and the menu, with n
   const header = page.locator(".site-header");
   await expect(header.getByRole("link", { name: "Xplaind home" })).toBeVisible();
   await expect(header.locator("details.site-menu > summary")).toBeVisible();
-  await expect(header.locator(".site-cta").filter({ visible: true })).toHaveText(/Sign up/);
+  // With accounts on, Sign up sits in the bar too; this suite builds with accounts off, where it stays in the menu.
+  for (const cta of await header.locator(".site-cta").filter({ visible: true }).all()) await expect(cta).toHaveText(/Sign up/);
   const bar = header.locator(".xp-glass").first();
   expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);

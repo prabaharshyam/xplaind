@@ -82,8 +82,8 @@ export function AccountLink({ className }: { className?: string }) {
  */
 export function AccountButton({ className, outOnly = false }: { className: string; outOnly?: boolean }) {
   const state = useAccountState();
-  // AQ-3: the compact phone copy in the top bar is for visitors who still need to sign up.
-  if (outOnly && state === "in") return null;
+  // AQ-3: the compact phone copy in the top bar is only "Sign up", for visitors who still need an account.
+  if (outOnly && (state === "in" || state === "off")) return null;
   if (state === "in") {
     return (
       // APP-1 (owner: a signed-in learner still lands on the website at /, with a way into the app).
