@@ -2,7 +2,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { loadContent } from "../src/lib/content/load";
-import { unfold } from "./lesson-fold";
+import { lessonReady, unfold } from "./lesson-fold";
 
 const noHorizontalScroll = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -83,6 +83,7 @@ test("every stop page fits a 360px phone and passes the accessibility scan", asy
 
 /** Test your understanding, Try it and Key terms respond to clicks on a lesson page. */
 async function exerciseWidgets(page: import("@playwright/test").Page, id: string) {
+  await lessonReady(page); // AQ-5
   // MF-1: sample lessons fold the extras on phones; open them first.
   const more = page.getByRole("button", { name: /More for this lesson/ });
   if (await more.isVisible())

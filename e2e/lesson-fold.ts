@@ -1,4 +1,12 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/**
+ * AQ-5: a direct visit to a lesson paints its placeholder (loading.tsx) first and swaps the lesson in a moment later,
+ * so wait for the swap before asking whether something on the lesson is visible.
+ */
+export async function lessonReady(page: Page) {
+  await expect(page.locator('[role="status"]', { hasText: "Loading the lesson" })).toHaveCount(0, { timeout: 15_000 });
+}
 
 /**
  * MF-1: on a phone a lesson shows one part at a time and folds its videos and extras. A test that checks something
@@ -6,6 +14,7 @@ import { expect, type Locator } from "@playwright/test";
  * Pass a CSS locator: role locators skip hidden elements, so they find nothing inside a fold.
  */
 export async function unfold(target: Locator) {
+  await lessonReady(target.page());
   if ((await target.count()) === 0) return;
   const bodyId = await target.first().evaluate((el) => el.closest('[id$="-body"]')?.id ?? null);
   if (!bodyId) return;
