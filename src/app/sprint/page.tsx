@@ -10,8 +10,8 @@ import { sprintCatalog } from "@/lib/sprint/catalog";
 import { SprintJoin } from "./sprint-join";
 
 export const metadata: Metadata = {
-  title: "The 30-day Proof Sprint: ship one AI project and defend it",
-  description: "Start today: build one AI project from your own field in 30 days, measure it, defend it in an AI mock interview and get a proof page for your resume and LinkedIn.",
+  title: "The 30-day Proof Sprint: ship one AI project and talk it through",
+  description: "Start today: build one AI project from your own field in 30 days, measure it, talk it through in an AI mock interview and get a proof page for your resume and LinkedIn.",
   alternates: { canonical: "/sprint" },
 };
 
@@ -49,7 +49,7 @@ export default function SprintPage() {
         }
       >
         <ul className="flex flex-col gap-2 text-sm font-medium sm:flex-row sm:flex-wrap sm:gap-x-6">
-          {["Built from your own field", "A proof page for LinkedIn", "Defended in a mock interview"].map((t) => (
+          {["Built from your own field", "A proof page for LinkedIn", "Talked through in a mock interview"].map((t) => (
             <li key={t} className="flex items-center gap-2">
               <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" />
               {t}

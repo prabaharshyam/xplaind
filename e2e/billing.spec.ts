@@ -6,7 +6,7 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 test("the pricing page leads with value, shows honest savings, a free-vs-Pro table and folded questions (PAY-5, PAY-7, PAY-8)", async ({ page }) => {
   await page.goto("/pricing");
-  await expect(page.getByRole("heading", { level: 1, name: "Get interview-ready, with proof" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Walk into your interview ready" })).toBeVisible();
   // OP-1: outcomes first, then real learners, then batches for colleges.
   await expect(page.getByRole("heading", { name: "What you walk away with" })).toBeVisible();
   // UX-21: one benefit at a time, as a deck with tabs.
