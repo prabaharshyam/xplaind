@@ -185,7 +185,7 @@ test("LT-2: the hero offers lessons in five languages, and the page says so once
 test("AQ-6: the resume card shows no rupee salary, on the home page or the global pages", async ({ page }) => {
   for (const path of ["/", "/ai/resume"]) {
     await page.goto(path);
-    await expect(page.getByText("₹")).toHaveCount(0);
+    await expect(page.getByText(/₹[\d–-]+ lakh/)).toHaveCount(0); // the old salary line; Why now's "23 lakh" is no price
     await expect(page.getByText(/Target role:/).first()).toBeAttached();
   }
 });
