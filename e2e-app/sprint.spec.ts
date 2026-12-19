@@ -37,7 +37,7 @@ test("a learner sees their project's lessons, ships it and turns on the proof pa
   await page.getByLabel("Number 2: what you measured").fill("Cost per answer");
   await page.getByLabel("Number 2: result").fill("$0.003");
   await page.getByRole("button", { name: "Ship it" }).click();
-  await expect(page.getByRole("link", { name: "Defend it in a mock interview" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Talk it through in a mock interview" })).toBeVisible();
   expect(posts.find((p) => p.url.endsWith("/ship"))?.body).toMatchObject({ demoUrl: "https://demo.example.com", numbers: [{ label: "Correct on 20 test questions", value: "17 of 20" }, { label: "Cost per answer", value: "$0.003" }] });
 
   await page.getByRole("button", { name: "Turn on my proof page" }).click();
