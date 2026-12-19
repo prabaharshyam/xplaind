@@ -73,7 +73,7 @@ function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The text colour that reads on a swatch at AA (4.5:1), white or ink, whichever is higher. */
+/** The better text colour on a swatch, white or ink. Under 4.5:1 it passes AA for large text (3:1) only. */
 function textOn(hex: string) {
   const white = contrast(hex, WHITE);
   const ink = contrast(hex, INK);
@@ -95,7 +95,7 @@ function Swatches({ title, items }: { title: string; items: Swatch[] }) {
               <p className="mt-2 font-medium">{s.name}</p>
               <p className="font-mono text-xs text-zinc-600 dark:text-zinc-400">{s.hex}</p>
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                AA with {t.label}, {t.ratio.toFixed(1)}:1
+                {t.ratio >= 4.5 ? "AA" : "Large text only"} with {t.label}, {t.ratio.toFixed(1)}:1
               </p>
             </li>
           );
