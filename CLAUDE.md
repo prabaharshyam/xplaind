@@ -16,6 +16,7 @@ The owner is bootstrapping this project from their own salary. Act as the projec
 - Before anything that costs money (Vercel builds, Blob storage and bandwidth, paid APIs, new services), weigh the cost, pick the cheapest route and tell the owner what it costs.
 - Batch work so it triggers fewer paid runs: one PR and one production build per batch, not one per item.
 - Raise cost risks as soon as you see them, and get the work done as fast as possible.
+- Before changing Vercel settings, adding a paid service, or explaining a charge, use the `vercel-cost-guard` skill (`.claude/skills/vercel-cost-guard`, CO-5).
 
 ## Rules
 - Editorial content is files under content/, validated by Zod with `npm run content:validate`. Never store editorial content in the database.
