@@ -72,10 +72,10 @@ export default function EvalThreshold() {
       <svg viewBox="0 0 400 112" className="mt-2 w-full" aria-hidden>
         <rect x={0} y={4} width={x(t)} height={84} className="fill-rose-100 dark:fill-rose-950/60" />
         {[0, 0.5, 1].map((s) => (
-          <text key={s} x={x(s)} y={106} textAnchor="middle" className="fill-zinc-500 text-[11px]">{s}</text>
+          <text key={s} x={x(s)} y={106} textAnchor="middle" className="fill-zinc-500 text-xs">{s}</text>
         ))}
-        <text x={4} y={30} className="fill-zinc-600 text-[11px] dark:fill-zinc-400">good</text>
-        <text x={4} y={78} className="fill-zinc-600 text-[11px] dark:fill-zinc-400">bad</text>
+        <text x={4} y={30} className="fill-zinc-600 text-xs dark:fill-zinc-400">good</text>
+        <text x={4} y={78} className="fill-zinc-600 text-xs dark:fill-zinc-400">bad</text>
         {ANSWERS.map((a, i) => {
           const flagged = a.score < t;
           const right = flagged !== a.good;

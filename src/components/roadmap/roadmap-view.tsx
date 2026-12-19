@@ -468,7 +468,7 @@ function ProgressBar({
   return (
     <section
       aria-labelledby="progress-h"
-      className="sticky top-16 z-20 -mx-4 bg-[var(--background)] px-4 py-2 md:top-[4.25rem] md:-mx-2 md:px-2 md:[html[data-frame=app]_&]:top-14"
+      className="sticky top-16 z-20 -mx-4 bg-background px-4 py-2 md:top-[4.25rem] md:-mx-2 md:px-2 md:[html[data-frame=app]_&]:top-14"
     >
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-3 py-2 ring-1 ring-zinc-900/[0.06] lg:flex lg:gap-5 lg:px-4 dark:bg-zinc-900 dark:ring-white/10">
         <div className="flex min-w-0 items-center gap-3 pl-1 lg:w-72 lg:shrink-0 lg:pl-0">

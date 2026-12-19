@@ -11,7 +11,7 @@ import { ZarinaOrb, type ZarinaState } from "@/components/interview/zarina";
 export const room = {
   // VI-22 (2026-11-27, owner: "move to the light design"): the room follows the rest of the site, a light page with white
   // cards and the teal buttons, instead of its own dark teal (VI-12).
-  ground: "bg-[var(--background)] text-zinc-900 dark:text-zinc-100",
+  ground: "bg-background text-zinc-900 dark:text-zinc-100",
   soft: "text-zinc-600 dark:text-zinc-400",
   panel: "bg-white dark:bg-zinc-900",
   panel2: "bg-zinc-100 dark:bg-zinc-800",
@@ -113,7 +113,7 @@ export function Exchange({ compact = false }: { compact?: boolean }) {
           <span className={`flex items-center gap-2 text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>
             Zarina follows up <Bars />
           </span>
-          <span className={`font-medium text-zinc-900 dark:text-zinc-100 ${compact ? "text-[0.9375rem] leading-6" : "text-xl leading-8"}`}>
+          <span className={`font-medium text-zinc-900 dark:text-zinc-100 ${compact ? "text-card leading-6" : "text-xl leading-8"}`}>
             You said 300 tokens. Why that size, and what breaks first if your chunks are too small?
           </span>
         </li>
@@ -230,7 +230,7 @@ export function Stages({ stage, onStage }: { stage: number; onStage: (n: number)
                   {i + 1}
                 </span>
                 <span className="flex flex-col gap-1">
-                  <span className="text-[0.9375rem] leading-6 font-semibold">{s.name}</span>
+                  <span className="text-card leading-6 font-semibold">{s.name}</span>
                   <span className="text-sm leading-6 font-normal">{s.detail}</span>
                 </span>
               </button>

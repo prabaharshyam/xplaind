@@ -12,7 +12,7 @@ export function ShareCard({ role, on, card }: Shared) {
     <article className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">AI mock interview on Xplaind</p>
-        <h1 className="font-display text-[2rem] leading-tight font-extrabold tracking-tight text-balance md:text-[2.75rem]">{role}</h1>
+        <h1 className="font-display text-[2rem] leading-tight font-extrabold tracking-tight text-balance md:text-h1">{role}</h1>
         <p className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
           <ZarinaOrb size="sm" />
           {on} · {card.answered} {card.answered === 1 ? "question" : "questions"} answered · with Zarina

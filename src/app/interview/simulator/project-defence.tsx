@@ -79,12 +79,12 @@ export function ProjectDefence({
         <div className="min-w-0">
           <h1
             id="defence-title"
-            className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-[1.75rem] md:leading-9"
+            className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-h2 md:leading-9"
           >
             Defend your sprint project
           </h1>
           {sprint.kind === "ready" && (
-            <p className={`mt-1 text-[0.9375rem] leading-6 ${room.soft}`}>
+            <p className={`mt-1 text-card leading-6 ${room.soft}`}>
               {sprint.title}
             </p>
           )}
@@ -112,7 +112,7 @@ export function ProjectDefence({
           ) : (
             <Panel>
               <div className="flex flex-col gap-5">
-                <p className="text-[0.9375rem] leading-7">
+                <p className="text-card leading-7">
                   Zarina asks {count} questions about your own project, out
                   loud: why you built it that way, how you measured your numbers
                   {free

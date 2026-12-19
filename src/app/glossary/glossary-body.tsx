@@ -45,7 +45,7 @@ export function GlossaryBody() {
                       {t.term}
                       {t.also.length > 0 && <span className={`text-sm font-normal ${muted}`}> (also: {t.also.join(", ")})</span>}
                     </dt>
-                    <dd className="mt-1 text-[0.9375rem] leading-7">{t.definition}</dd>
+                    <dd className="mt-1 text-card leading-7">{t.definition}</dd>
                     {t.explanation && <dd className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">{t.explanation}</dd>}
                     {lessons.length > 0 && (
                       <dd className="mt-2 text-sm">

@@ -59,7 +59,7 @@ export function HeroLanguages({ samples }: { samples: HeroSample[] }) {
             tabIndex={i === at ? 0 : -1}
             lang={labelLang(x.htmlLang)}
             onClick={() => setAt(i)}
-            className={`inline-flex h-11 shrink-0 items-center rounded-full px-4 text-[15px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:focus-visible:outline-brand-300 ${
+            className={`inline-flex h-11 shrink-0 items-center rounded-full px-4 text-card font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:focus-visible:outline-brand-300 ${
               i === at
                 ? "bg-brand-700 text-white dark:bg-brand-300 dark:text-brand-950"
                 : `bg-white text-zinc-800 ring-1 ring-zinc-200 hover:ring-zinc-300 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-700 dark:hover:ring-zinc-600 ${pressItem}`
@@ -72,7 +72,7 @@ export function HeroLanguages({ samples }: { samples: HeroSample[] }) {
       {/* Re-keyed on each choice, so the 4 px nudge plays again; the words themselves never fade. */}
       <div key={s.id} className="mt-3 max-w-2xl rounded-2xl bg-white p-5 ring-1 ring-zinc-200 motion-safe:animate-[xp-card-nudge_150ms_ease-out] dark:bg-zinc-900 dark:ring-zinc-800">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">What is AI? · the quick answer</p>
-        <p lang={s.htmlLang} className={`mt-2 text-[18px] text-zinc-900 dark:text-zinc-100 ${tallScript(s.htmlLang) ? "leading-[32px]" : "leading-[30px]"}`}>
+        <p lang={s.htmlLang} className={`mt-2 text-lg text-zinc-900 dark:text-zinc-100 ${tallScript(s.htmlLang) ? "leading-[32px]" : "leading-[30px]"}`}>
           {s.text}
         </p>
         <Link href={s.href} hrefLang={s.htmlLang} className={`mt-3 inline-flex min-h-11 items-center font-medium ${textLink}`}>

@@ -9,7 +9,7 @@ import { FPS, type Key, type Live, type Tone, U } from "./data";
 import { Lottie, type LottieAnimationData } from "@remotion/lottie";
 import { createContext, useContext } from "react";
 import { Icon } from "./icons";
-import { C, FONT, MONO, SANS } from "./theme";
+import { C, FONT, FONT_WEIGHT, MONO, SANS } from "./theme";
 
 export const TONE: Record<Tone, string> = { sea: C.teal, brass: C.amber, mist: C.ink, red: C.red, dim: "rgba(15,26,28,0.32)" };
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -210,7 +210,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
       const letters = [...(d.text ?? "")];
       return (
         <Placed t={t} k={k} frame={frame} rise={false}>
-          <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: d.size ?? 84, color: d.tone ? color : C.ink, whiteSpace: "pre", letterSpacing: "-0.02em" }}>
+          <div style={{ fontFamily: FONT, fontWeight: FONT_WEIGHT, fontSize: d.size ?? 84, color: d.tone ? color : C.ink, whiteSpace: "pre", letterSpacing: "-0.02em" }}>
             {letters.map((ch, i) => {
               const p = pop(age, i * 1.2);
               return (
@@ -396,7 +396,7 @@ export function ThingView({ t, frame, all }: { t: Live; frame: number; all: Map<
         <>
           <div style={{ position: "absolute", left: t.ox * U - 200, top: t.oy * U - 200, width: 16 * U + 400, height: 9 * U + 400, background: "#fff", opacity: sheet * 0.95 }} />
           <div style={{ position: "absolute", left: t.ox * U + 8 * U, top: t.oy * U + 4.3 * U, transform: "translate(-50%, -50%)", width: 13 * U, textAlign: "center", opacity: out }}>
-            <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 112, lineHeight: 1.12, letterSpacing: "-0.03em", color: C.ink }}>
+            <div style={{ fontFamily: FONT, fontWeight: FONT_WEIGHT, fontSize: 112, lineHeight: 1.12, letterSpacing: "-0.03em", color: C.ink }}>
               {words.map((w, i) => {
                 const accent = /^\*.*\*[.,!?]?$/.test(w);
                 const p = spring({ frame: age - 6 - i * 4, fps: FPS, config: { damping: 15, stiffness: 120 } });

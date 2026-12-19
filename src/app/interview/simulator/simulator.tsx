@@ -332,7 +332,7 @@ export function Simulator({
   const startText = (
     <>
       {planning ? "Planning your interview…" : jdMode ? "Plan and start my interview" : "Start my interview"}
-      {suffix && !planning && <span className="text-[0.9375rem] font-normal text-white/80">{suffix}</span>}
+      {suffix && !planning && <span className="text-card font-normal text-white/80">{suffix}</span>}
     </>
   );
   const startClass = `${goButtonLg} w-full flex-wrap gap-x-3 gap-y-0`;
@@ -404,14 +404,14 @@ export function Simulator({
             <span className="max-lg:hidden">
               <ZarinaOrb size="xl" />
             </span>
-            <h2 id="zarina-name" className="mt-10 font-display text-[1.375rem] leading-tight font-extrabold lg:text-[1.75rem]">
+            <h2 id="zarina-name" className="mt-10 font-display text-2xl leading-tight font-extrabold lg:text-h2">
               Zarina
             </h2>
-            <p className="text-[0.9375rem] text-white/75">AI interviewer</p>
-            <p className="mt-8 max-w-[28rem] font-display text-lg leading-[1.625rem] font-bold text-balance lg:text-[1.375rem] lg:leading-[1.875rem]">
+            <p className="text-card text-white/75">AI interviewer</p>
+            <p className="mt-8 max-w-[28rem] font-display text-lg leading-[1.625rem] font-bold text-balance lg:text-xl lg:leading-[1.875rem]">
               <span className="sr-only">A question she might ask: </span>“{sample}”
             </p>
-            <ul className="mt-6 flex flex-col items-start gap-2 text-left text-[0.9375rem] lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6">
+            <ul className="mt-6 flex flex-col items-start gap-2 text-left text-card lg:flex-row lg:flex-wrap lg:justify-center lg:gap-x-6">
               {["Asks out loud", "Follows up on your answer", "Scores every skill"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <Icon name="tick" size={16} className="shrink-0 text-brand-300" /> {t}
@@ -448,7 +448,7 @@ export function Simulator({
               )
             )}
             {!fixedQuestion && freeTry && !jdMode && (
-              <p className="text-[0.9375rem] leading-6">
+              <p className="text-card leading-6">
                 <span className="font-medium">Your first interview is free: {TRIAL_QUESTIONS} questions, about 10 minutes,</span>{" "}
                 <span className={room.soft}>with follow-ups and the full report. One free interview per account, no card needed.</span>
               </p>
@@ -513,7 +513,7 @@ export function Simulator({
               <details open={optionsOpen} onToggle={(e) => setOptionsOpen(e.currentTarget.open)} className="group -mx-2">
                 <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-2 transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:hover:bg-white/5 [&::-webkit-details-marker]:hidden">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[0.9375rem] font-medium">Interview options</span>
+                    <span className="block text-card font-medium">Interview options</span>
                     <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">{optionsSummary}</span>
                   </span>
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 transition-transform duration-200 group-open:rotate-180">
@@ -624,7 +624,7 @@ export function Simulator({
                     {/* VI-30: a tougher interviewer, for the last days before the real one. A switch row (UX-28). */}
                     <label className="-mx-2 flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl px-2 py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-white/5">
                       <span className="min-w-0">
-                        <span id="tough-label" className="block text-[0.9375rem] font-medium">
+                        <span id="tough-label" className="block text-card font-medium">
                           Tough interviewer
                         </span>
                         <span id="tough-hint" className={`block text-sm leading-5 ${room.soft}`}>
@@ -674,7 +674,7 @@ export function Simulator({
                   <h2 id="menu-heading" className="text-lg font-semibold">
                     Free warm-up
                   </h2>
-                  <p className={`mt-1 text-[0.9375rem] leading-6 ${room.soft}`}>No account and no AI. Timed questions, checked in this browser.</p>
+                  <p className={`mt-1 text-card leading-6 ${room.soft}`}>No account and no AI. Timed questions, checked in this browser.</p>
                   <ul className="mt-4 flex flex-col gap-3">
                     {[
                       ["Written questions, timed", "Read each one and answer by voice or typing."],
@@ -684,7 +684,7 @@ export function Simulator({
                       <li key={name} className="flex gap-3">
                         <Icon name="tick" size={16} className="mt-1 shrink-0 text-brand-700 dark:text-brand-300" />
                         <span className="min-w-0">
-                          <span className="block text-[0.9375rem] font-medium">{name}</span>
+                          <span className="block text-card font-medium">{name}</span>
                           <span className={`block text-sm leading-6 ${room.soft}`}>{note}</span>
                         </span>
                       </li>
@@ -692,7 +692,7 @@ export function Simulator({
                   </ul>
                 </div>
                 {jdMode ? (
-                  <p className="text-[0.9375rem] leading-6 md:pt-8">
+                  <p className="text-card leading-6 md:pt-8">
                     Practising from a job description or resume needs the AI interviewer. To warm up free,{" "}
                     <button type="button" onClick={() => setSource("role")} className={`${room.link} min-h-11`}>
                       choose a role instead
@@ -750,7 +750,7 @@ export function Simulator({
             <h2 id="how-heading" className="text-lg font-semibold">
               Like a real interview, not a quiz
             </h2>
-            <p className={`mt-1 max-w-2xl text-[0.9375rem] leading-6 ${room.soft}`}>
+            <p className={`mt-1 max-w-2xl text-card leading-6 ${room.soft}`}>
               Every follow-up is written from what you just said, and the report quotes your own words back to you, so you know exactly what to fix.
             </p>
           </div>

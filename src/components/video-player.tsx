@@ -10,7 +10,20 @@ import { type Embed, PLAYER_SANDBOX, embedSrc } from "@/lib/content/media";
  * Xplaind. Nothing loads from YouTube until they press play, and closing the window removes
  * the player, which stops the video.
  */
-export function WatchButton({ embed, title, className = "", onWatch }: { embed: Embed; title: string; className?: string; onWatch?: () => void }) {
+export function WatchButton({
+  embed,
+  title,
+  className = "",
+  onWatch,
+  iconOnly = false,
+}: {
+  embed: Embed;
+  title: string;
+  className?: string;
+  onWatch?: () => void;
+  /** AQ-8: a play icon alone; the words stay for screen readers (replaces a 0 px font size). */
+  iconOnly?: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -37,7 +50,14 @@ export function WatchButton({ embed, title, className = "", onWatch }: { embed: 
           secondaryButton
         }
       >
-        <Icon name="play" size={16} /> Watch here<span className="sr-only">: {title}</span>
+        <Icon name="play" size={16} />
+        {iconOnly ? (
+          <span className="sr-only">Watch here: {title}</span>
+        ) : (
+          <>
+            Watch here<span className="sr-only">: {title}</span>
+          </>
+        )}
       </button>
       <dialog
         ref={dialog}

@@ -617,7 +617,7 @@ function SetForm({ book, access, mode, onReady, onDeck, onNotes }: { book: Book;
         )}
       </AiGate>
     </div>
-    <div aria-hidden="true" className="hidden self-start rounded-3xl bg-[var(--hero)] p-4 md:sticky md:top-20 md:flex md:flex-col md:items-center md:gap-3 dark:bg-zinc-900">
+    <div aria-hidden="true" className="hidden self-start rounded-3xl bg-banner p-4 md:sticky md:top-20 md:flex md:flex-col md:items-center md:gap-3 dark:bg-zinc-900">
       <div className="w-full rounded-2xl bg-white p-3 ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800">
         <p className="truncate text-sm font-semibold">{book.title}</p>
         <p className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -1116,7 +1116,7 @@ function TakeTest({ test, onDone }: { test: BookTest; onDone: () => void }) {
         {q.options.map((o, k) => (
           <label
             key={k}
-            className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${answers[i] === k ? "border-brand-700 bg-brand-50 dark:border-brand-300 dark:bg-brand-950/50" : "border-zinc-200 bg-white hover:border-zinc-400 hover:bg-[var(--hero)] dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-white/5"}`}
+            className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-700 ${answers[i] === k ? "border-brand-700 bg-brand-50 dark:border-brand-300 dark:bg-brand-950/50" : "border-zinc-200 bg-white hover:border-zinc-400 hover:bg-banner dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-white/5"}`}
           >
             <span className="relative grid size-8 shrink-0">
               <input type="radio" name={`q-${q.id}`} checked={answers[i] === k} onChange={() => setAnswers((a) => a.map((x, j) => (j === i ? k : x)))} aria-keyshortcuts={"ABCD"[k]} className="peer absolute inset-0 size-8 cursor-pointer appearance-none rounded-full" />

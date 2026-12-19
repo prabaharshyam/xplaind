@@ -14,8 +14,8 @@ function Spine({ book }: { book: Book }) {
       className="flex h-28 w-20 shrink-0 flex-col justify-between rounded-r-md rounded-l-sm p-2 text-white ring-1 ring-black/10"
       style={{ background: `linear-gradient(160deg, hsl(${hue} 55% 38%), hsl(${(hue + 40) % 360} 60% 24%))` }}
     >
-      <span className="line-clamp-4 text-[10px] leading-tight font-semibold">{book.title}</span>
-      <span className="truncate text-[9px] opacity-80">{book.author.split(/,| and /)[0]}</span>
+      <span className="line-clamp-4 text-xs leading-tight font-semibold">{book.title}</span>
+      <span className="truncate text-xs opacity-80">{book.author.split(/,| and /)[0]}</span>
     </div>
   );
 }

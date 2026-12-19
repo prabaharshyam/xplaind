@@ -85,7 +85,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
                   {isDone ? <Icon name="tick" size={16} strokeWidth={2.5} label="Done" /> : i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/stop/${l.id}`} className={`text-[0.9375rem] font-medium hover:underline ${isDone ? "text-zinc-600 line-through dark:text-zinc-400" : ""}`}>
+                  <Link href={`/stop/${l.id}`} className={`text-card font-medium hover:underline ${isDone ? "text-zinc-600 line-through dark:text-zinc-400" : ""}`}>
                     {l.title}
                   </Link>
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -99,7 +99,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
           <li className="flex min-h-14 items-center gap-3 px-4 py-3 md:px-5">
             <IconTile icon="check" tone="sky" />
             <div className="min-w-0 flex-1">
-              <Link href="/practice" className="text-[0.9375rem] font-medium hover:underline">
+              <Link href="/practice" className="text-card font-medium hover:underline">
                 Practice interview flashcards
               </Link>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">30 minutes, any day this week</p>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { goButtonLg, pressCard } from "@/components/ui";
+import { choiceOff, choiceOn, goButtonLg, pressCard } from "@/components/ui";
 
 export type FieldOption = {
   id: string;
@@ -73,8 +73,8 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
               onClick={() => setActive(i)}
               className={`group relative flex min-h-11 shrink-0 snap-start items-center rounded-full px-4 text-left text-sm font-medium whitespace-nowrap ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:min-h-0 md:w-full md:flex-1 md:basis-0 md:items-center md:gap-5 md:rounded-none md:border-b md:border-zinc-200 md:px-0 md:py-3 md:whitespace-normal md:ring-0 dark:md:border-zinc-800 ${
                 on
-                  ? "transition-[transform,background-color,color] duration-100 active:scale-[0.99] bg-zinc-900 text-white ring-zinc-900 md:bg-transparent md:text-zinc-950 dark:bg-white dark:text-zinc-950 dark:ring-white dark:md:bg-transparent dark:md:text-white"
-                  : `${pressCard} bg-white text-zinc-700 ring-zinc-200 hover:text-zinc-950 md:bg-transparent md:text-zinc-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800 dark:hover:text-white dark:md:bg-transparent dark:md:text-zinc-400`
+                  ? `transition-[transform,background-color,color] duration-100 active:scale-[0.99] ${choiceOn} md:bg-transparent md:text-brand-900 dark:md:bg-transparent dark:md:text-white`
+                  : `${pressCard} ${choiceOff} hover:text-zinc-950 md:bg-transparent md:text-zinc-500 dark:hover:text-white dark:md:bg-transparent dark:md:text-zinc-400`
               }`}
             >
               <span className="flex min-w-0 flex-1 flex-col md:gap-1">
@@ -100,7 +100,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
           <span
             aria-hidden="true"
             style={{ translate: `0 ${line}px` }}
-            className="pointer-events-none absolute top-0 left-0 hidden h-0.5 w-full bg-zinc-950 transition-[translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block dark:bg-white"
+            className="pointer-events-none absolute top-0 left-0 hidden h-0.5 w-full bg-brand-700 transition-[translate] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block dark:bg-brand-300"
           />
         )}
       </div>
@@ -141,7 +141,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
               <span aria-hidden="true" className="absolute top-[5px] right-0 left-0 h-px bg-zinc-200 dark:bg-zinc-800" />
               {f.weeks.map((w, i) => (
                 <li key={i} className="relative">
-                  <span aria-hidden="true" className="block size-[11px] rounded-full border-2 border-white bg-zinc-900 ring-1 ring-zinc-300 dark:border-zinc-900 dark:bg-white dark:ring-zinc-700" />
+                  <span aria-hidden="true" className="block size-[11px] rounded-full border-2 border-white bg-brand-700 ring-1 ring-zinc-300 dark:border-zinc-900 dark:bg-brand-300 dark:ring-zinc-700" />
                   <span className="mt-3 block text-sm font-semibold text-zinc-900 dark:text-white">Week {i + 1}</span>
                   <span className="mt-1 block text-sm leading-6 text-zinc-800 dark:text-zinc-200">{w}</span>
                 </li>

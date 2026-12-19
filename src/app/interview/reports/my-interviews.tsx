@@ -121,7 +121,7 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
                 <div className="flex min-w-0 items-center gap-3">
                   <ProgressRing value={r.score} max={100} label="Score" />
                   <div className="min-w-0">
-                    <p className="text-[0.9375rem] font-medium">{roles[r.pathId] ?? "Any AI role"}</p>
+                    <p className="text-card font-medium">{roles[r.pathId] ?? "Any AI role"}</p>
                     <p className={`text-sm ${muted}`}>
                       {when(r.at)} · {r.questions.length} answered{r.verdict ? ` · ${r.verdict}` : ""}
                       {r.trial ? " · free interview" : ""}

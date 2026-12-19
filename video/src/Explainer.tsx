@@ -8,10 +8,10 @@ import { type Cam, type ExplainerData, FPS, INTRO, U, buildTimeline, partFrames,
 import { PLATFORM_END, PlatformEnd, type Variant, Wordmark, YoutubeEnd, youtubeEnd } from "./endings";
 import { Effects, Music } from "./sound";
 import { Flight, LottieData, Ripple, ThingView } from "./stage";
-import { C, FONT, MONO, SANS } from "./theme";
+import { C, FONT, FONT_WEIGHT, MONO, SANS } from "./theme";
 
 const fontFaces = `
-@font-face { font-family: "Unbounded"; src: url("${staticFile("fonts/unbounded.woff2")}") format("woff2"); font-weight: 200 900; }
+@font-face { font-family: "Cabinet Grotesk"; src: url("${staticFile("fonts/cabinet-grotesk-800.woff2")}") format("woff2"); font-weight: 800; }
 @font-face { font-family: "Onest"; src: url("${staticFile("fonts/onest.woff2")}") format("woff2"); font-weight: 100 900; }
 @font-face { font-family: "Geist Mono"; src: url("${staticFile("fonts/geist-mono.woff2")}") format("woff2"); }
 `;
@@ -117,7 +117,7 @@ function Intro({ data, frame }: { data: ExplainerData; frame: number }) {
         <div style={{ fontFamily: MONO, fontSize: 28, color: C.teal, letterSpacing: "0.14em", textTransform: "uppercase", opacity: dash }}>{data.level ? `explainer · level ${data.level}` : "explainer"}</div>
         <div style={{ width: 300 * dash, borderTop: `3px dashed ${C.line}` }} />
       </div>
-      <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 92, lineHeight: 1.1, color: C.ink, marginTop: 34, maxWidth: 1500, transform: `translateY(${(1 - q) * 50}px)`, opacity: q, letterSpacing: "-0.02em" }}>{data.lesson}</div>
+      <div style={{ fontFamily: FONT, fontWeight: FONT_WEIGHT, fontSize: 92, lineHeight: 1.1, color: C.ink, marginTop: 34, maxWidth: 1500, transform: `translateY(${(1 - q) * 50}px)`, opacity: q, letterSpacing: "-0.02em" }}>{data.lesson}</div>
     </AbsoluteFill>
   );
 }

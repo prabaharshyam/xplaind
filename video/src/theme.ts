@@ -11,6 +11,9 @@ export const C = {
   line: "rgba(15,26,28,0.14)",
   dot: "rgba(15,26,28,0.10)",
 };
-export const FONT = '"Unbounded", sans-serif';
+// AQ-8 (2026-12-19): the display face matches the site's headings, Cabinet Grotesk 800 (BR-14). Videos rendered before
+// AQ-8 keep Unbounded in their title cards and posters until they are rendered again.
+export const FONT = '"Cabinet Grotesk", sans-serif';
+export const FONT_WEIGHT = 800;
 export const SANS = '"Onest", sans-serif';
 export const MONO = '"Geist Mono", monospace';

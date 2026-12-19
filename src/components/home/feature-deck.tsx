@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
-import { primaryButton, primaryButtonSm, secondaryButton } from "@/components/ui";
+import { choiceOff, choiceOn, primaryButton, primaryButtonSm, secondaryButton } from "@/components/ui";
 
 /** How long each card stays in front while the deck turns by itself. */
 const DWELL = 6500;
@@ -151,13 +151,13 @@ export function FeatureDeck({ cards, label = "Features" }: { cards: DeckCard[]; 
               onKeyDown={(e) => onKey(e, i)}
               className={`relative z-10 min-h-11 shrink-0 overflow-hidden rounded-full px-4 text-sm font-medium whitespace-nowrap transition active:scale-[0.97] md:flex-1 ${
                 on
-                  ? "bg-zinc-900 text-white shadow-sm md:bg-transparent md:shadow-none dark:bg-white dark:text-zinc-900 md:dark:bg-transparent"
-                  : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 md:border-transparent md:bg-transparent dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-white/10 md:dark:bg-transparent"
+                  ? `${choiceOn} shadow-sm md:bg-transparent md:shadow-none md:ring-0 md:dark:bg-transparent`
+                  : `${choiceOff} hover:bg-zinc-100 md:bg-transparent md:ring-0 dark:hover:bg-white/10 md:dark:bg-transparent`
               }`}
             >
               {c.tab}
               {on && playing && (
-                <span aria-hidden="true" key={active} style={{ animationDuration: `${DWELL}ms` }} className="xp-tab-progress absolute right-5 bottom-1.5 left-5 h-px rounded-full bg-white/60 dark:bg-zinc-900/50" />
+                <span aria-hidden="true" key={active} style={{ animationDuration: `${DWELL}ms` }} className="xp-tab-progress absolute right-5 bottom-1.5 left-5 h-px rounded-full bg-white/60 dark:bg-brand-950/50" />
               )}
             </button>
           );
@@ -166,7 +166,7 @@ export function FeatureDeck({ cards, label = "Features" }: { cards: DeckCard[]; 
           <span
             aria-hidden="true"
             style={{ translate: `${pill.x}px 0`, width: pill.w }}
-            className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 hidden rounded-full bg-zinc-900 shadow-sm transition-[translate,width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block dark:bg-white"
+            className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 hidden rounded-full bg-brand-700 shadow-sm transition-[translate,width] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block dark:bg-brand-300"
           />
         )}
       </div>

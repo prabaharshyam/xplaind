@@ -66,8 +66,8 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
               <li key={st.title} id={`step-${i + 1}`} className={`flex scroll-mt-24 gap-2 py-3 pr-4 pl-1.5 transition-colors md:gap-3 md:py-4 md:pr-5 md:pl-2.5 ${done ? "bg-brand-50/50 dark:bg-brand-950/30" : ""}`}>
                 <Check checked={done} label="I have done this step" onChange={() => save({ steps: toggle(record?.steps, i) })} />
                 <div className="min-w-0 flex-1 pt-2.5">
-                  <h3 className={`text-[0.9375rem] leading-6 font-semibold ${done ? "text-zinc-600 dark:text-zinc-400" : ""}`}>{st.title}</h3>
-                  <p className="mt-1 text-[0.9375rem] leading-6 text-zinc-800 dark:text-zinc-200">{st.body}</p>
+                  <h3 className={`text-card leading-6 font-semibold ${done ? "text-zinc-600 dark:text-zinc-400" : ""}`}>{st.title}</h3>
+                  <p className="mt-1 text-card leading-6 text-zinc-800 dark:text-zinc-200">{st.body}</p>
                   <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
                     <span className="font-medium text-zinc-900 dark:text-zinc-100">Done when:</span> {st.done_when}
                   </p>
@@ -93,7 +93,7 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
         <h2 id="rubric-h" className="text-lg font-semibold tracking-tight">
           Check your work
         </h2>
-        <p className="text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">This is what a reviewer or interviewer looks for. Be honest: tick a line only when your project does what the strong column says.</p>
+        <p className="text-card leading-6 text-zinc-600 dark:text-zinc-400">This is what a reviewer or interviewer looks for. Be honest: tick a line only when your project does what the strong column says.</p>
         {/* UX-28 backlog row 10: one compact table, a criterion per row with its strong and weak versions side by side
             (stacked on a phone), and the self-check at the end of the row. */}
         <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
@@ -106,7 +106,7 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
           <ul className="divide-y divide-zinc-100 dark:divide-white/10">
             {rubric.map((r, i) => (
               <li key={r.criterion} className="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-x-3 gap-y-2 py-3 pr-1.5 pl-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem] md:gap-4 md:py-4 md:pr-2.5 md:pl-5">
-                <h3 className="self-center text-[0.9375rem] leading-6 font-semibold md:[grid-area:1/1] md:self-start md:pt-0.5">{r.criterion}</h3>
+                <h3 className="self-center text-card leading-6 font-semibold md:[grid-area:1/1] md:self-start md:pt-0.5">{r.criterion}</h3>
                 <div className="[grid-area:1/2/4/3] md:[grid-area:1/4/2/5]">
                   <Check checked={met.has(i)} label="My project meets this" onChange={() => save({ rubric: toggle(record?.rubric, i) })} />
                 </div>
@@ -167,7 +167,7 @@ function Submit({ record, onSubmit, onReopen }: { record: ProjectProgress | unde
           <h2 id="submit-h" className="scroll-mt-24 text-lg font-semibold tracking-tight">
             Submit your project
           </h2>
-          <p className="text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">Share where it lives. It counts on every roadmap that has this project.</p>
+          <p className="text-card leading-6 text-zinc-600 dark:text-zinc-400">Share where it lives. It counts on every roadmap that has this project.</p>
         </div>
       </div>
       {done ? (

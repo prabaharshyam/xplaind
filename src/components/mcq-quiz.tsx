@@ -73,7 +73,7 @@ export function McqQuiz({
                 ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/40"
                 : shownWrong
                   ? "border-rose-600 bg-rose-50 dark:border-rose-500 dark:bg-rose-950/40"
-                  : "border-zinc-200 bg-white hover:border-zinc-400 hover:bg-[var(--hero)] has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-white/5 dark:has-[:checked]:border-brand-300 dark:has-[:checked]:bg-brand-950/50";
+                  : "border-zinc-200 bg-white hover:border-zinc-400 hover:bg-banner has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-white/5 dark:has-[:checked]:border-brand-300 dark:has-[:checked]:bg-brand-950/50";
               return (
                 <label
                   key={o.id}
