@@ -38,16 +38,16 @@ These stop the largest and most common leaks. Do all of them.
 
 ### 4. Build machine: stay on standard
 
-- **What:** builds can run on standard, enhanced, turbo or elastic machines. Larger machines bill more per minute.
-- **Why it costs:** someone picks a faster machine once to speed up a slow build and it stays on for every build.
-- **Do:** keep standard unless builds are truly too slow; make the build faster first (cache, fewer pages at build time). For a one-off fast build use `vercel deploy --turbo` or the commit marker `#VERCEL_BUILD_MACHINE=TURBO` instead of changing the project.
+- **What:** builds can run on basic (2 vCPUs), standard (4), enhanced (8), turbo (30) or elastic machines. Elastic auto-scales (4 to 30 vCPUs) from recent builds and may be preselected as "Recommended"; the page says what size the next build will get.
+- **Why it costs:** build usage is billed as build CPU minutes, which grow with the vCPUs used, and builds rarely get proportionally faster. Elastic can settle on 8 vCPUs or more for an ordinary site; someone may also pick a faster machine once and leave it on.
+- **Do:** choose standard (or basic for small sites if builds stay well under 10 minutes) instead of elastic unless builds are truly too slow; make the build faster first (cache, fewer pages at build time). For a one-off fast build use `vercel deploy --turbo` or the commit marker `#VERCEL_BUILD_MACHINE=TURBO` instead of changing the project.
 - **Where:** Project Settings → Build and Deployment → Build Machine.
 
 ### 5. On-demand concurrent builds: off unless needed
 
 - **What:** lets several builds run at once instead of queueing.
 - **Why it costs:** each concurrent build bills; it encourages building everything immediately.
-- **Do:** leave off for a solo builder or small team. If on, prefer one active build per branch (`WAIT_FOR_NAMESPACE_QUEUE`).
+- **Do:** choose "Disable on-demand concurrent builds" for a solo builder or small team (builds queue, one at a time). The page may default to "Run all builds immediately", which Vercel labels "Usage costs apply per build minute". If concurrency is needed, prefer "Run up to one build per branch" (`WAIT_FOR_NAMESPACE_QUEUE`).
 - **Where:** Project Settings → Build and Deployment → On-Demand Concurrent Builds.
 
 ### 6. Batch merges: one production deploy per batch
