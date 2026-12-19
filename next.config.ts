@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     // Share images draw the logo from this file; the root share image belongs to every page.
     "/**": ["./content/**/*", "./data/**/*", "./public/brand/xplaind-wordmark.png"],
+    // AQ-1: the score card image draws the dark wordmark in Cabinet Grotesk.
+    "/interview/share/**": ["./public/brand/xplaind-wordmark-dark.png", "./src/fonts/*.ttf"],
   },
   // The roles were reorganised on 2026-10-26: old links land on the closest new roadmap.
   async redirects() {

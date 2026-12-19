@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { sendFunnel } from "@/components/funnel-ping";
 import { previousScores, type SavedSummary } from "@/lib/interview/reports";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { card, muted, primaryButton, secondaryButton, textLink } from "@/components/ui";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { ZARINA_STATUS, ZarinaOrb, type ZarinaState } from "@/components/interview/zarina";
+import { ScoreRing } from "@/components/interview/score-ring";
+import { card, muted, primaryButton, quietButton, secondaryButton, textLink } from "@/components/ui";
 import { MIC_BLOCKED, joinText, speak, stopSpeaking, useDictation, useSpeechSupported } from "@/components/interview/speech";
 import { recordInterview } from "@/lib/browser/activity-store";
 import { todayInIST } from "@/lib/dates";
@@ -90,11 +92,14 @@ export function VoiceInterviewer({
   plan,
   trial = false,
   lessons = {},
+  role = null,
   onReport,
   onExit,
 }: {
   questions: CallQuestion[];
   pathId: string | null;
+  /** AQ-1: the role's name, for the report's heading. */
+  role?: string | null;
   /** VI-11: the role, experience and company chosen before the interview, sent with every call. */
   setup?: InterviewSetup;
   /** VI-11: the sealed plan made from a job description, sent back with every call. */
@@ -369,7 +374,7 @@ export function VoiceInterviewer({
       {phase.kind === "call" && (
         <>
           <CallFrame index={phase.turn.index} total={questions.length} followUp={phase.turn.followUp} startedAt={startedAt}>
-            <Focal state={phase.state} line={phase.line} />
+            <Focal state={phase.state} line={phase.line} liveLevel={!!mic && !!hear && !typing} />
             <Listener
               key={`${phase.turn.index}-${phase.turn.followUp}-${phase.turn.asked}`}
               state={phase.state}
@@ -424,18 +429,16 @@ export function VoiceInterviewer({
         </div>
       )}
 
-      {phase.kind === "report" && <VoiceReportView report={phase.report} readiness={phase.readiness} trial={trial} reportId={phase.reportId} lessons={lessons} onExit={onExit} />}
+      {phase.kind === "report" && <VoiceReportView report={phase.report} readiness={phase.readiness} trial={trial} reportId={phase.reportId} lessons={lessons} role={role} onExit={onExit} />}
     </div>
   );
 }
 
-function Avatar({ size = "size-12" }: { size?: string }) {
-  return (
-    <span aria-hidden="true" className={`${size} grid shrink-0 place-items-center rounded-full bg-brand-700 text-lg font-semibold text-white`}>
-      Z
-    </span>
-  );
-}
+/** AQ-1: the call's state as Zarina's orb shows it. A paused call keeps the orb still. */
+const orbState = (state: CallState): ZarinaState => (state === "paused" ? "idle" : state);
+
+/** AQ-1: the call screen's stage, where the listener writes the microphone level as --xp-level for the orb's ring. */
+const CallLevel = createContext<RefObject<HTMLElement | null> | null>(null);
 
 function useClock(startedAt: number | null) {
   const [now, setNow] = useState(() => Date.now());
@@ -471,6 +474,7 @@ function CallFrame({
 }) {
   const clock = useClock(startedAt);
   const heading = useRef<HTMLHeadingElement>(null);
+  const stage = useRef<HTMLElement>(null);
   // While the call is open the page behind it does not scroll, and focus starts inside the call.
   useEffect(() => {
     const before = document.body.style.overflow;
@@ -485,18 +489,16 @@ function CallFrame({
       role="dialog"
       aria-modal="true"
       aria-labelledby="call-heading"
-      className="fixed inset-0 z-[100] overflow-y-auto bg-brand-950 text-white"
+      ref={stage}
+      style={{ "--xp-level": 0 } as CSSProperties}
+      className="fixed inset-0 z-[100] overflow-y-auto bg-linear-to-b from-brand-950 to-zinc-950 text-white"
     >
-      {/* GL-2: soft ambient light behind the glass, still under reduced motion and gone with reduced transparency. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <span className="xp-call-glow top-[-10%] left-[-20%] size-[70vmax] bg-brand-500/50" />
-        <span className="xp-call-glow right-[-25%] bottom-[-20%] size-[60vmax] bg-brand-300/30" />
-      </div>
+      <CallLevel.Provider value={stage}>
       <div className="relative z-0 mx-auto flex min-h-full w-full max-w-xl flex-col gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-8 md:pt-10">
-        <header className="xp-glass-dark relative flex items-center gap-3 rounded-full py-2 pr-5 pl-2">
-          <Avatar size="size-11" />
+        {/* AQ-1 (Aurora glass): a quiet top line; the large orb below is the only object that moves. */}
+        <header className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h2 id="call-heading" ref={heading} tabIndex={-1} className="font-semibold outline-none">
+            <h2 id="call-heading" ref={heading} tabIndex={-1} className="font-display text-lg font-extrabold outline-none">
               Zarina
             </h2>
             <p className="text-sm text-white/75">AI interviewer</p>
@@ -518,11 +520,12 @@ function CallFrame({
         </div>
         {children}
       </div>
+      </CallLevel.Provider>
     </section>
   );
 }
 
-const STATE_WORDS: Record<CallState, string> = { speaking: "Zarina is speaking", listening: "Your turn", thinking: "Zarina is thinking", paused: "Paused" };
+const STATE_WORDS: Record<CallState, string> = { ...ZARINA_STATUS, paused: "Paused" };
 
 /** Five bars that move with the voice of whoever is talking; still when motion is reduced (VI-5). */
 function VoiceBars({ active, tone }: { active: boolean; tone: "white" | "teal" }) {
@@ -540,24 +543,20 @@ function VoiceBars({ active, tone }: { active: boolean; tone: "white" | "teal" }
   );
 }
 
-/** What the interviewer is saying, large: the one thing to read on the screen. */
-function Focal({ state, line }: { state: CallState; line: string }) {
+/**
+ * AQ-1: the centre of the call. Zarina's orb, large, shows who is talking; the status word under it is
+ * announced politely; then the question, the one thing to read on the screen.
+ */
+function Focal({ state, line, liveLevel = false }: { state: CallState; line: string; liveLevel?: boolean }) {
   return (
-    <div className="flex flex-1 flex-col justify-center gap-4">
-      <p className="flex items-center gap-3 text-sm font-medium text-white/80" role="status">
-        {state === "thinking" ? (
-          <span className="flex gap-1" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className="size-1.5 rounded-full bg-white motion-safe:animate-[xp-think_1.2s_ease-in-out_infinite]" style={{ animationDelay: `${i * 0.2}s` }} />
-            ))}
-          </span>
-        ) : (
-          <VoiceBars active={state === "speaking"} tone="white" />
-        )}
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+      <ZarinaOrb size="xl" state={orbState(state)} liveLevel={liveLevel && state === "listening"} />
+      <p className="mt-6 flex items-center gap-2 text-sm font-medium text-brand-200" role="status" aria-live="polite">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-300" />
         {STATE_WORDS[state]}
       </p>
       {/* MO-8: the question's words arrive one after another with a small settle (Wispr), replayed for each new line. */}
-      <p key={line} className="xp-words text-2xl leading-snug font-semibold tracking-tight text-balance md:text-3xl">
+      <p key={line} className="xp-words mx-auto max-w-[36rem] text-2xl leading-9 font-light text-balance text-white/95 md:text-[2rem] md:leading-[2.75rem]">
         {line.split(" ").map((w, i) => (
           <Fragment key={i}>
             <span style={{ "--i": i } as CSSProperties}>{w}</span>{" "}
@@ -580,12 +579,19 @@ function RoundButton({
   label: string;
   onClick: () => void;
   children: ReactNode;
-  tone?: "plain" | "primary" | "end";
+  tone?: "plain" | "primary" | "recording" | "end";
   pressed?: boolean;
   disabled?: boolean;
   title?: string;
 }) {
-  const fill = tone === "primary" ? "bg-white text-brand-950 hover:bg-brand-50" : tone === "end" ? "bg-rose-600 text-white hover:bg-rose-700" : "xp-glass-btn-dark text-white";
+  // AQ-1: the main button (Answer now, Done, Resume) is larger, and red with one pulsing ring while recording.
+  const main = tone === "primary" || tone === "recording";
+  const fill =
+    tone === "primary"
+      ? "bg-white text-brand-950 hover:bg-brand-50"
+      : tone === "recording" || tone === "end"
+        ? "bg-rose-600 text-white hover:bg-rose-700"
+        : "xp-glass-btn-dark text-white";
   return (
     <button
       type="button"
@@ -593,11 +599,14 @@ function RoundButton({
       disabled={disabled}
       aria-pressed={pressed}
       title={title}
-      className="group flex w-16 flex-col items-center gap-1.5 text-xs text-white/85 disabled:opacity-40"
+      className={`group flex flex-col items-center gap-1.5 text-xs text-white/85 disabled:opacity-50 ${main ? "w-20" : "w-16"}`}
     >
       <span
-        className={`grid size-14 place-items-center rounded-full transition-transform duration-100 group-active:scale-95 group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-white ${fill}`}
+        className={`relative grid place-items-center rounded-full transition-transform duration-100 group-active:scale-95 group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-white ${main ? "size-18 [&_svg]:size-8" : "size-14"} ${fill}`}
       >
+        {tone === "recording" && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 hidden rounded-full border-2 border-rose-400 motion-safe:block motion-safe:animate-[xp-mic-ring_1.2s_ease-out_infinite]" />
+        )}
         {children}
       </span>
       {label}
@@ -699,7 +708,9 @@ function Listener({
     startedAt.current ??= Date.now();
   }, []);
   const dictation = useDictation({ onStart, onBlocked: onMicBlocked });
-  const capture = useVoiceCapture({ mic, hearUrl, onFailed: setProblem });
+  const levelHost = useContext(CallLevel);
+  const onLevel = (level: number) => levelHost?.current?.style.setProperty("--xp-level", level.toFixed(2));
+  const capture = useVoiceCapture({ mic, hearUrl, onFailed: setProblem, onLevel });
   const said = sarvam ? capture.text : joinText(dictation.text, dictation.interim).trim();
   const hearing = sarvam ? capture.voiced : !!dictation.interim;
   const listening = sarvam ? capture.listening : dictation.listening;
@@ -905,7 +916,7 @@ function Listener({
           </RoundButton>
         ) : (
           voice && (
-            <RoundButton label="Done" onClick={() => void send()} tone="primary" disabled={!myTurn || !spoke || finishing}>
+            <RoundButton label="Done" onClick={() => void send()} tone={myTurn && listening && !finishing ? "recording" : "primary"} disabled={!myTurn || !spoke || finishing}>
               <CheckIcon />
             </RoundButton>
           )
@@ -989,9 +1000,15 @@ export function VoiceReportView({
   lessons = {},
   saved = false,
   shared = false,
+  role = null,
+  date = null,
   onExit,
 }: {
   report: VoiceReport;
+  /** AQ-1: the role's name for the report's heading, when the interview was for one. */
+  role?: string | null;
+  /** AQ-1: when it was held, as an ISO time; now when left out. Shown in the learner's own local date. */
+  date?: string | null;
   readiness: Readiness | null;
   trial: boolean;
   /** VI-24: the report's id in the learner's account, or null when it was not saved (signed out). */
@@ -1022,51 +1039,194 @@ export function VoiceReportView({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const c = report.communication;
+  // AQ-1: up to two of the learner's own answers that landed, each under its question.
+  const goodAnswers = [...report.questions]
+    .filter((q) => q.answered)
+    .sort((a, b) => b.score - a.score)
+    .flatMap((q) => {
+      const hit = q.points.find((p) => p.covered && p.evidence);
+      return hit?.evidence ? [{ id: q.questionId, question: q.question, quote: hit.evidence }] : [];
+    })
+    .slice(0, 2);
+  // AQ-1: the lessons for what was missed, weakest answer first, for "Fix next".
+  const missedLessons = [...report.questions]
+    .filter((q) => lessons[q.questionId] && (q.gaps.length > 0 || q.points.some((p) => !p.covered)))
+    .sort((a, b) => a.score - b.score)
+    .map((q) => lessons[q.questionId])
+    .filter((l, i, all) => all.findIndex((m) => m.id === l.id) === i);
+  const [shownAt] = useState(() => date ?? new Date().toISOString());
+  const day = new Date(shownAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const h2 = "font-display text-2xl leading-tight font-extrabold";
   return (
-    <div className="flex flex-col gap-8">
-      <section aria-labelledby="voice-report-heading" className="flex flex-col gap-4">
-        <h2 id="voice-report-heading" ref={heading} tabIndex={-1} className="text-2xl font-semibold">
-          Your AI interview report
+    <article className="mx-auto flex w-full max-w-3xl flex-col gap-10 py-10 print:gap-6 print:py-0">
+      <header className="flex flex-col gap-3">
+        <h1 id="voice-report-heading" ref={heading} tabIndex={-1} className="outline-none">
+          <span className="block text-sm font-normal text-zinc-600 dark:text-zinc-400">Interview report</span>
+          <span className="mt-1 block font-display text-[2rem] leading-tight font-extrabold text-balance md:text-[2.75rem]">{role ?? "AI interview"}</span>
+        </h1>
+        <p className="flex items-center gap-2 text-[0.9375rem] text-zinc-600 dark:text-zinc-400">
+          <ZarinaOrb size="sm" />
+          {day} · {report.questions.length} question{report.questions.length === 1 ? "" : "s"} · with Zarina
+        </p>
+      </header>
+
+      <section
+        aria-labelledby="verdict-heading"
+        className="grid grid-cols-[minmax(0,1fr)] items-center justify-items-center gap-8 rounded-3xl bg-white p-6 ring-1 ring-zinc-200 break-inside-avoid md:grid-cols-[auto_minmax(0,1fr)] md:justify-items-start md:p-8 dark:bg-zinc-900 dark:ring-zinc-800"
+      >
+        <h2 id="verdict-heading" className="sr-only">
+          Score and verdict
         </h2>
-        <div className="rounded-2xl bg-zinc-100 p-4 md:p-5 dark:bg-zinc-900">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="font-semibold">Interview score</p>
-            <p className="text-3xl font-semibold">{report.score} / 100</p>
-          </div>
-          <div
-            className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-            role="meter"
-            aria-label="Interview score"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={report.score}
-          >
-            <div className="h-full bg-brand-700" style={{ width: `${report.score}%` }} />
-          </div>
-          <p className="mt-3 leading-7">
-            <span className="font-semibold">Verdict: {report.verdict.label}.</span> {report.verdict.reason}
+        <ScoreRing score={report.score} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="self-start rounded-full bg-brand-50 px-4 py-1.5 text-[1.0625rem] font-medium text-brand-900 dark:bg-brand-950 dark:text-brand-100">
+            <span className="sr-only">Verdict: </span>
+            {report.verdict.label}
           </p>
-          {report.summary && <p className="mt-2 leading-7">{report.summary}</p>}
-          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ["Answered", `${report.answered} of ${report.questions.length}`],
-              ["Communication", `${c.score} / 100`],
-              ["Structure", outOf5(c.structure)],
-              ["Clarity", outOf5(c.clarity)],
-            ].map(([k, v]) => (
-              <div key={k} className="rounded-2xl bg-white p-3 dark:bg-zinc-950">
-                <dt className={`text-sm ${muted}`}>{k}</dt>
-                <dd className="mt-1 text-xl font-semibold">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-sm leading-6">
-            <span className="font-medium">Filler words:</span> {c.fillers.total} ({c.fillers.perMinute} a minute)
-            {c.fillers.top.length > 0 && `: ${c.fillers.top.map((f) => `“${f.word}” ${f.count}`).join(", ")}`}
-            {c.wordsPerMinute !== null && ` · ${c.words} words, ${c.wordsPerMinute} a minute`}
+          <p className="text-[1.0625rem] leading-7">
+            {report.verdict.reason} {report.summary}
           </p>
-          {c.note && <p className="mt-1 text-sm leading-6">{c.note}</p>}
         </div>
+      </section>
+
+      {report.competencies.length > 0 && (
+        <section aria-labelledby="skills-heading" className="flex flex-col gap-5">
+          <h2 id="skills-heading" className={h2}>
+            Skills, scored
+          </h2>
+          <ul className="flex flex-col gap-5">
+            {report.competencies.map((k) => (
+              <li key={k.name} className="break-inside-avoid">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-medium">{k.name}</p>
+                  <p className="shrink-0 tabular-nums">{outOf5(k.score)}</p>
+                </div>
+                <div
+                  className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+                  role="meter"
+                  aria-label={`${k.name} score`}
+                  aria-valuemin={0}
+                  aria-valuemax={5}
+                  aria-valuenow={k.score}
+                >
+                  <div className="h-full rounded-full bg-brand-700 dark:bg-brand-300" style={{ width: `${k.score * 20}%` }} />
+                </div>
+                {k.note && <p className={`mt-2 text-sm leading-6 ${muted}`}>{k.note}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(goodAnswers.length > 0 || report.strengths.length > 0) && (
+        <section aria-labelledby="strengths-heading" className="flex flex-col gap-5">
+          <h2 id="strengths-heading" className={h2}>
+            What you did well
+          </h2>
+          {goodAnswers.length > 0 ? (
+            goodAnswers.map((g) => (
+              <figure key={g.id} className="break-inside-avoid">
+                <figcaption className={`text-sm ${muted}`}>{g.question}</figcaption>
+                <blockquote className="mt-2 border-l-[3px] border-brand-700 pl-4 text-[1.0625rem] leading-7 dark:border-brand-300">“{g.quote}”</blockquote>
+              </figure>
+            ))
+          ) : (
+            <ul className="flex flex-col gap-3 text-[1.0625rem] leading-7">
+              {report.strengths.map((x) => (
+                <li key={x.text}>{x.text}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {report.risks.length > 0 && (
+        <section aria-labelledby="risks-heading" className="flex flex-col gap-4">
+          <h2 id="risks-heading" className={h2}>
+            What an interviewer may worry about
+          </h2>
+          <ul className="flex flex-col gap-3 text-[1.0625rem] leading-7">
+            {report.risks.map((x) => (
+              <li key={x.text}>
+                {x.text}
+                {x.evidence && <span className={`block text-sm leading-6 ${muted}`}>You said: “{x.evidence}”</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {report.improvements.length > 0 && (
+        <section aria-labelledby="improve-heading" className="flex flex-col gap-4">
+          <h2 id="improve-heading" className={h2}>
+            Fix next
+          </h2>
+          <ol className="flex list-decimal flex-col gap-3 pl-6 text-[1.0625rem] leading-7 marker:font-semibold marker:text-brand-800 dark:marker:text-brand-300">
+            {report.improvements.map((x, i) => (
+              <li key={x}>
+                {x}
+                {/* VI-27: the lesson for the weakest missed answer goes with the first fix, the next with the second. */}
+                {missedLessons[i] && (
+                  <span className="mt-1 block text-[0.9375rem]">
+                    Lesson:{" "}
+                    <Link href={`/stop/${missedLessons[i].id}`} className={textLink}>
+                      {missedLessons[i].title}
+                    </Link>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {report.plan.length > 0 && (
+        <section aria-labelledby="plan-heading" className="flex flex-col gap-4">
+          <h2 id="plan-heading" className={h2}>
+            Your 4-week plan
+          </h2>
+          <ol className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+            {report.plan.map((w) => (
+              <li key={w.week} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200 break-inside-avoid dark:bg-zinc-900 dark:ring-zinc-800">
+                <p className="text-sm font-semibold text-brand-800 dark:text-brand-300">Week {w.week}</p>
+                <p className="mt-1 font-medium">{w.focus}</p>
+                <p className="mt-1 text-[0.9375rem] leading-6">{w.action}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="text-sm print:hidden">
+            <Link href="/plan" className={textLink}>
+              Open your weekly plan
+            </Link>{" "}
+            to fit these into your study time.
+          </p>
+        </section>
+      )}
+
+      {/* The numbers behind the score, kept from VI-14 for those who want them. */}
+      <section aria-labelledby="delivery-heading" className="flex flex-col gap-4">
+        <h2 id="delivery-heading" className={h2}>
+          How you said it
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Answered", `${report.answered} of ${report.questions.length}`],
+            ["Communication", `${c.score} / 100`],
+            ["Structure", outOf5(c.structure)],
+            ["Clarity", outOf5(c.clarity)],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-2xl bg-white p-3 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
+              <dt className={`text-sm ${muted}`}>{k}</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-sm leading-6">
+          <span className="font-medium">Filler words:</span> {c.fillers.total} ({c.fillers.perMinute} a minute)
+          {c.fillers.top.length > 0 && `: ${c.fillers.top.map((f) => `“${f.word}” ${f.count}`).join(", ")}`}
+          {c.wordsPerMinute !== null && ` · ${c.words} words, ${c.wordsPerMinute} a minute`}
+        </p>
+        {c.note && <p className="text-sm leading-6">{c.note}</p>}
         {readiness && (
           <p className={`${card} leading-7`}>
             <span className="font-semibold">Readiness for this role: {readiness.score} / 100</span> ({readinessLabel(readiness.score)}), from your last{" "}
@@ -1080,112 +1240,16 @@ export function VoiceReportView({
         </p>
       </section>
 
-      {report.competencies.length > 0 && (
-        <section aria-labelledby="skills-heading" className="flex flex-col gap-3">
-          <h3 id="skills-heading" className="text-xl font-semibold">
-            Skills for this role
-          </h3>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {report.competencies.map((k) => (
-              <li key={k.name} className={`${card} break-inside-avoid`}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-semibold leading-6">{k.name}</p>
-                  <p className="shrink-0 font-semibold tabular-nums">{outOf5(k.score)}</p>
-                </div>
-                <div
-                  className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-                  role="meter"
-                  aria-label={`${k.name} score`}
-                  aria-valuemin={0}
-                  aria-valuemax={5}
-                  aria-valuenow={k.score}
-                >
-                  <div className="h-full bg-brand-700" style={{ width: `${k.score * 20}%` }} />
-                </div>
-                {k.note && <p className="mt-2 text-sm leading-6">{k.note}</p>}
-                {k.evidence.map((e) => (
-                  <p key={e} className={`mt-1 text-sm leading-6 ${muted}`}>
-                    You said: “{e}”
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {(report.strengths.length > 0 || report.risks.length > 0) && (
-        <div className="grid gap-6 sm:grid-cols-2">
-          {([
-            ["strengths-heading", "Strengths", report.strengths],
-            ["risks-heading", "What an interviewer may worry about", report.risks],
-          ] as const).map(([id, title, items]) =>
-            items.length > 0 ? (
-              <section key={id} aria-labelledby={id}>
-                <h3 id={id} className="text-xl font-semibold">
-                  {title}
-                </h3>
-                <ul className="mt-3 flex flex-col gap-3 leading-7">
-                  {items.map((x) => (
-                    <li key={x.text}>
-                      {x.text}
-                      {x.evidence && <span className={`block text-sm leading-6 ${muted}`}>You said: “{x.evidence}”</span>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null,
-          )}
-        </div>
-      )}
-
-      {report.improvements.length > 0 && (
-        <section aria-labelledby="improve-heading">
-          <h3 id="improve-heading" className="text-xl font-semibold">
-            Three things to improve
-          </h3>
-          <ol className="mt-3 list-decimal pl-6 leading-7 [&_li]:mt-2">
-            {report.improvements.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {report.plan.length > 0 && (
-        <section aria-labelledby="plan-heading">
-          <h3 id="plan-heading" className="text-xl font-semibold">
-            Your next four weeks
-          </h3>
-          <ol className="mt-3 flex flex-col gap-3">
-            {report.plan.map((w) => (
-              <li key={w.week} className={`${card} break-inside-avoid`}>
-                <p className="font-semibold">
-                  Week {w.week}: {w.focus}
-                </p>
-                <p className="mt-1 leading-7">{w.action}</p>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-3 text-sm">
-            <Link href="/plan" className={textLink}>
-              Open your weekly plan
-            </Link>{" "}
-            to fit these into your study time.
-          </p>
-        </section>
-      )}
-
       <section aria-labelledby="voice-each-heading" className="flex flex-col gap-4">
-        <h3 id="voice-each-heading" className="text-xl font-semibold">
+        <h2 id="voice-each-heading" className={h2}>
           Question by question
-        </h3>
+        </h2>
         {report.questions.map((q, i) => (
           <article key={q.questionId} className={`${card} break-inside-avoid`}>
             <div className="flex items-baseline justify-between gap-3">
-              <h4 className="font-semibold leading-7">
+              <h3 className="font-semibold leading-7">
                 {i + 1}. {q.question}
-              </h4>
+              </h3>
               {q.answered && (
                 <p className="shrink-0 text-right font-semibold tabular-nums">
                   {outOf5(q.score)}
@@ -1199,7 +1263,7 @@ export function VoiceReportView({
             {q.depthNote && <p className="mt-2 text-sm leading-6">{q.depthNote}</p>}
             {q.wentWell.length > 0 && (
               <>
-                <h5 className="mt-3 text-sm font-semibold">What went well</h5>
+                <h4 className="mt-3 text-sm font-semibold">What went well</h4>
                 <ul className="mt-1 list-disc pl-5 text-sm leading-6">
                   {q.wentWell.map((x) => (
                     <li key={x}>{x}</li>
@@ -1209,7 +1273,7 @@ export function VoiceReportView({
             )}
             {q.gaps.length > 0 && (
               <>
-                <h5 className="mt-3 text-sm font-semibold">What was missing</h5>
+                <h4 className="mt-3 text-sm font-semibold">What was missing</h4>
                 <ul className="mt-1 list-disc pl-5 text-sm leading-6">
                   {q.gaps.map((x) => (
                     <li key={x}>{x}</li>
@@ -1242,7 +1306,7 @@ export function VoiceReportView({
                 . In a real interview, answer in English and stay with the question.
               </p>
             )}
-            <h5 className="mt-3 text-sm font-semibold">Key points</h5>
+            <h4 className="mt-3 text-sm font-semibold">Key points</h4>
             <ul className="mt-1 flex flex-col gap-2 text-sm leading-6">
               {q.points.map((p) => (
                 <li key={p.point}>
@@ -1289,9 +1353,9 @@ export function VoiceReportView({
       {trial && !saved && (
         <section aria-labelledby="voice-trial-heading" className={`${card} flex flex-col gap-3 print:hidden`}>
           {/* PS-4: the report is the moment the learner sees the value, so the sale sits here. */}
-          <h3 id="voice-trial-heading" className="text-xl font-semibold">
+          <h2 id="voice-trial-heading" className={h2}>
             This report covers 2 questions
-          </h3>
+          </h2>
           <p className="leading-7">
             With a pass you get full interviews of 3 or 5 questions for your role or a specific job post, up to 4 a day, each with a report like this one, so you can
             practise until your score moves. One payment, no auto-renewal.
@@ -1304,17 +1368,7 @@ export function VoiceReportView({
         </section>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row print:hidden">
-        {onExit && (
-          <button type="button" onClick={onExit} className={trial ? secondaryButton : primaryButton}>
-            {trial ? "Back to the mock interview" : "New interview"}
-          </button>
-        )}
-        <button type="button" onClick={() => window.print()} className={secondaryButton}>
-          Print or save as PDF
-        </button>
-      </div>
-      {reportId && <ShareScore id={reportId} initial={shared} />}
+      <ReportActions reportId={reportId} initialShared={shared} onExit={onExit} trial={trial} />
 
       {/* VI-24: say where the report is kept. */}
       {reportId ? (
@@ -1327,21 +1381,31 @@ export function VoiceReportView({
           )}
         </p>
       ) : (
-        <p className={`text-sm ${muted}`}>This report was not saved. Print it or save it as a PDF to keep it.</p>
+        <p className={`text-sm ${muted} print:hidden`}>This report was not saved. Print it or save it as a PDF to keep it.</p>
       )}
-    </div>
+    </article>
   );
 }
 
-/** VI-32: an opt-in link to a card with the role, score, verdict and skill scores, for LinkedIn. */
-function ShareScore({ id, initial }: { id: string; initial: boolean }) {
-  const [on, setOn] = useState(initial);
+/**
+ * AQ-1: the report's actions, sticky at the bottom on phones. VI-32: "Share my score card" turns on the opt-in
+ * share link (a card with the role, date, score, verdict and skill scores; nothing the learner said). Once it is on,
+ * the card's image can be downloaded and the link copied, shared on LinkedIn or turned off again.
+ */
+function ReportActions({ reportId, initialShared, onExit, trial }: { reportId: string | null; initialShared: boolean; onExit?: () => void; trial: boolean }) {
+  const [on, setOn] = useState(initialShared);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const url = typeof window === "undefined" ? `/interview/share/${id}` : `${window.location.origin}/interview/share/${id}`;
+  const path = reportId ? `/interview/share/${reportId}` : "";
+  const url = typeof window === "undefined" ? path : `${window.location.origin}${path}`;
   const toggle = async (next: boolean) => {
+    if (!reportId) return;
     setBusy(true);
-    const r = await fetch(`/api/interview/reports/${id}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: next }) }).catch(() => null);
+    const r = await fetch(`/api/interview/reports/${reportId}/share`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shared: next }),
+    }).catch(() => null);
     setBusy(false);
     if (!r?.ok) return setNote("We could not change sharing. Please try again.");
     setOn(next);
@@ -1353,16 +1417,44 @@ function ShareScore({ id, initial }: { id: string; initial: boolean }) {
       () => setNote("Copy the link from the box."),
     );
   };
+  const again = onExit ? (
+    <button type="button" onClick={onExit} className={quietButton}>
+      {trial ? "Back to the mock interview" : "Practise again"}
+    </button>
+  ) : (
+    <Link href="/interview/simulator" className={quietButton}>
+      Practise again
+    </Link>
+  );
   return (
-    <section aria-labelledby="share-score-h" className={`${card} flex flex-col gap-3 print:hidden`}>
-      <h3 id="share-score-h" className="text-lg font-semibold">
-        Share your score
-      </h3>
-      <p className="text-sm leading-6">
-        A card with the role, date, score, verdict and skill scores. Nothing you said is on it. Off until you turn it on, and you can turn it off at any time.
-      </p>
-      {on ? (
-        <>
+    <section aria-labelledby="share-score-h" className="flex flex-col gap-4 print:hidden">
+      <h2 id="share-score-h" className="sr-only">
+        Share or practise again
+      </h2>
+      {reportId && (
+        <p className="text-sm leading-6">
+          Your score card shows the role, date, score, verdict and skill scores. Nothing you said is on it. It stays private until you share it, and you can
+          turn the link off at any time.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-0 max-md:z-30 max-md:-mx-4 max-md:border-t max-md:border-zinc-200 max-md:bg-[var(--background)]/95 max-md:px-4 max-md:py-3 max-md:backdrop-blur dark:max-md:border-zinc-800">
+        {reportId && !on && (
+          <button type="button" onClick={() => void toggle(true)} disabled={busy} className={primaryButton}>
+            Share my score card
+          </button>
+        )}
+        {reportId && on && (
+          <a href={`${path}/opengraph-image`} download={`xplaind-interview-score-${reportId}.png`} className={secondaryButton}>
+            Download image
+          </a>
+        )}
+        {again}
+        <button type="button" onClick={() => window.print()} className={quietButton}>
+          Print or save as PDF
+        </button>
+      </div>
+      {reportId && on && (
+        <div className={`${card} flex flex-col gap-3`}>
           <input readOnly value={url} aria-label="Share link" onFocus={(e) => e.target.select()} className="min-h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={copy} className={primaryButton}>
@@ -1375,11 +1467,7 @@ function ShareScore({ id, initial }: { id: string; initial: boolean }) {
               Stop sharing
             </button>
           </div>
-        </>
-      ) : (
-        <button type="button" onClick={() => void toggle(true)} disabled={busy} className={`${secondaryButton} self-start`}>
-          Make a share link
-        </button>
+        </div>
       )}
       <p className="sr-only" aria-live="polite">
         {note}
