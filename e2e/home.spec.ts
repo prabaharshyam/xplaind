@@ -157,34 +157,37 @@ test("the road keeps the screen's size after navigating back home (MO-6)", async
     .toBe(true);
 });
 
-test("LT-2: the home page offers lessons in Tamil, Hindi, Tanglish and Hinglish", async ({ page }) => {
+test("LT-2: the hero offers lessons in five languages, and the page says so once", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".home-hero").getByRole("radiogroup", { name: "Lesson language" }).getByRole("radio")).toHaveCount(5); // AQ-6
-  const section = page.locator("#languages");
+  // AQ-6 (owner, 2026-12-19): the languages are pitched once, in the hero. The section after the fields chooser is about
+  // plain explanations, in English, with no language switch.
+  const section = page.locator("#explained");
   await expect(section.getByRole("heading", { level: 2 })).toContainText("Every lesson, the way you would explain it to a friend");
-  // AQ-6: the languages come right after "Start from where you are today", before the roles.
   expect(await page.evaluate(() => {
     const fields = document.getElementById("fields-heading")!.closest("section")!;
     return fields.nextElementSibling?.id;
-  })).toBe("languages");
-  // LT-5: one card; the language buttons switch the same real question and answer in place. It opens in Tamil.
-  const pick = section.getByRole("group", { name: "Show the answer in" });
-  await expect(pick.getByRole("button")).toHaveCount(5);
-  await expect(section.getByText("Hallucination-னா என்ன?")).toBeVisible();
-  for (const [label, q] of [["English", "What is a hallucination?"], ["हिन्दी", "Hallucination क्या है?"], ["Tanglish", "Hallucination-nnaa enna?"], ["Hinglish", "Hallucination kya hai?"]]) {
-    await pick.getByRole("button", { name: label }).click();
-    await expect(pick.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
-    await expect(section.getByText(q)).toBeVisible();
-  }
-  await expect(page.locator(".home-hero, #languages").getByText(/\bfree\b/i)).toHaveCount(0);
-  await pick.getByRole("button", { name: "தமிழ்" }).click();
-  await section.getByRole("link", { name: /Read all \d+ lessons in/ }).click();
+  })).toBe("explained");
+  await expect(section.getByText("What is a hallucination?")).toBeVisible();
+  await expect(section.getByRole("button")).toHaveCount(0);
+  await expect(page.getByText(/Read all \d+ lessons in/)).toHaveCount(0);
+  await expect(page.locator(".home-hero, #explained").getByText(/\bfree\b/i)).toHaveCount(0);
+  // The hero still opens a lesson in Tamil.
+  await page.locator(".home-hero").getByRole("radio", { name: "தமிழ்" }).click();
+  await page.locator(".home-hero").getByRole("link", { name: /Read this lesson/ }).click();
   await expect(page).toHaveURL(/\/stop\/what-is-ai\/ta$/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("என்னன்னு தெரிஞ்சுக்கலாம்", { timeout: 30_000 });
   await expect(page.getByRole("main")).toHaveAttribute("lang", "ta");
   await page.goto("/");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflow).toBe(false);
+});
+
+test("AQ-6: the resume card shows no rupee salary, on the home page or the global pages", async ({ page }) => {
+  for (const path of ["/", "/ai/resume"]) {
+    await page.goto(path);
+    await expect(page.getByText(/₹[\d–-]+ lakh/)).toHaveCount(0); // the old salary line; Why now's "23 lakh" is no price
+    await expect(page.getByText(/Target role:/).first()).toBeAttached();
+  }
 });
 
 test("phones never download the 3D road (PF-1)", async ({ page }) => {
