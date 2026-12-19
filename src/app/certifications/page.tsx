@@ -120,7 +120,7 @@ export default function CertificationsPage() {
                   <li key={r.id}>
                     <a href={`/go/${r.id}`} target="_blank" rel="noopener" className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50 md:px-5 dark:hover:bg-white/5">
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[0.9375rem] font-medium">{r.title}</span>
+                        <span className="block text-card font-medium">{r.title}</span>
                         <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">
                           {r.provider} · about {r.hours} h
                         </span>

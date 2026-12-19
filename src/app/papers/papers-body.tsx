@@ -40,7 +40,7 @@ export function PapersBody() {
                   <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
                     {i.authors} · {i.year} · {i.level} {getLevel(i.level)?.name}
                   </p>
-                  <p className="mt-1.5 text-[0.9375rem] leading-6 text-zinc-700 dark:text-zinc-300">{i.why}</p>
+                  <p className="mt-1.5 text-card leading-6 text-zinc-700 dark:text-zinc-300">{i.why}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <DownloadLink url={i.url} title={i.title} kind={i.kind} />
                     <span className="text-xs text-zinc-600 dark:text-zinc-400">Hosted by {i.hosted_by}</span>

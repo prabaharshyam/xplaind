@@ -88,10 +88,13 @@ function DesktopMenus({ path }: { path: string }) {
     root.current?.querySelectorAll("details").forEach((d) => (d.open = false));
   }, [path]);
 
-  // GL-1: the section you are in sits on a small pane of glass, as in Apple's segmented controls.
+  // AQ-8 (docs/brand.md, "One selected style"): the section you are in is underlined, not a pill, so "where you are"
+  // never looks like a choice you picked. Hover keeps its light wash; screen readers hear "(current section)".
   const tab = (on: boolean) =>
     `relative flex h-10 items-center gap-1 rounded-full px-3.5 text-sm transition ${pressItem} hover:bg-black/[0.05] hover:text-brand-950 group-open:bg-black/[0.05] dark:hover:bg-white/10 dark:hover:text-white dark:group-open:bg-white/10 ${
-      on ? "xp-glass-btn font-semibold text-brand-900 dark:text-white" : "text-zinc-700 dark:text-zinc-300"
+      on
+        ? "font-semibold text-brand-900 after:absolute after:inset-x-3.5 after:bottom-1 after:h-0.5 after:rounded-full after:bg-brand-700 dark:text-white dark:after:bg-brand-300"
+        : "text-zinc-700 dark:text-zinc-300"
     }`;
 
   return (
@@ -107,7 +110,7 @@ function DesktopMenus({ path }: { path: string }) {
           </summary>
           <div
             // NV-9: the menus of the right-hand groups open towards the left, so they stay on screen.
-            className={`nav-panel xp-glass-strong absolute top-full z-50 mt-4 rounded-[1.75rem] p-3 ${gi >= NAV_GROUPS.length / 2 ? "right-0" : "left-0"} ${
+            className={`nav-panel xp-glass-strong absolute top-full z-50 mt-4 rounded-3xl p-3 ${gi >= NAV_GROUPS.length / 2 ? "right-0" : "left-0"} ${
               g.items.length > 4 ? "w-[38rem]" : "w-[22rem]"
             }`}
           >
@@ -179,7 +182,7 @@ function PhoneMenu({ path }: { path: string }) {
                 {String(gi + 1).padStart(2, "0")}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`block font-display text-[1.75rem] leading-9 font-semibold tracking-tight transition-colors duration-300 ${active === g.id ? "text-brand-800 dark:text-brand-300" : "text-zinc-950 dark:text-white"}`}>
+                <span className={`block font-display text-h2 leading-9 font-semibold tracking-tight transition-colors duration-300 ${active === g.id ? "text-brand-800 dark:text-brand-300" : "text-zinc-950 dark:text-white"}`}>
                   {g.label}
                 </span>
                 <span className="block truncate text-sm text-zinc-500 dark:text-zinc-400">{g.items.map((i) => i.label).join(" · ")}</span>

@@ -12,8 +12,8 @@ export function AppPageHeader({ title, subtitle, actions, meta, as: Heading = "h
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <Heading className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-[1.75rem] md:leading-9">{title}</Heading>
-        {subtitle && <div className="mt-1 max-w-2xl text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">{subtitle}</div>}
+        <Heading className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-h2 md:leading-9">{title}</Heading>
+        {subtitle && <div className="mt-1 max-w-2xl text-card leading-6 text-zinc-600 dark:text-zinc-400">{subtitle}</div>}
         {meta && <div className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{meta}</div>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -93,7 +93,7 @@ export function ProgressRing({ value, max, label, size = "sm" }: { value: number
         <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-zinc-200 dark:stroke-zinc-800" />
         <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - s)} className={`transition-[stroke-dashoffset] duration-700 ${s >= 1 ? "stroke-brass-400" : "stroke-brand-600 dark:stroke-brand-300"}`} />
       </svg>
-      <span aria-hidden="true" className={`font-semibold tabular-nums ${size === "lg" ? "text-lg" : "text-[0.6875rem]"}`}>{pct}%</span>
+      <span aria-hidden="true" className={`font-semibold tabular-nums ${size === "lg" ? "text-lg" : "text-xs tracking-tight"}`}>{pct}%</span>
     </span>
   );
 }
@@ -113,7 +113,7 @@ export function ListRow({ href, leading, title, meta, trailing }: { href?: strin
     <>
       {leading}
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.9375rem] font-medium">{title}</span>
+        <span className="block text-card font-medium">{title}</span>
         {meta && <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">{meta}</span>}
       </span>
       {trailing ?? (href && <span aria-hidden="true" className="text-zinc-400">›</span>)}
@@ -150,7 +150,7 @@ export function EmptyState({ icon, tone = "teal", title, text, action, preview }
         <IconTile icon={icon} tone={tone} size="lg" />
       </div>
       <h2 className="mt-4 text-lg font-semibold">{title}</h2>
-      <div className="mx-auto mt-1 max-w-md text-[0.9375rem] leading-6 text-zinc-600 dark:text-zinc-400">{text}</div>
+      <div className="mx-auto mt-1 max-w-md text-card leading-6 text-zinc-600 dark:text-zinc-400">{text}</div>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
       {preview && (
         <div aria-hidden="true" inert className="pointer-events-none mx-auto mt-8 max-w-md select-none grayscale">

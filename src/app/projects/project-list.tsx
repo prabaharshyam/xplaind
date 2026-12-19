@@ -92,14 +92,14 @@ export function ProjectList({ projects, paths }: { projects: ProjectCardView[]; 
                   )}
                   <Cover theme={p.theme} seed={p.id} className="h-14 w-24 shrink-0 rounded-2xl max-sm:hidden" iconSize={20} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[0.9375rem] leading-6 font-medium">{p.title}</span>
+                    <span className="block text-card leading-6 font-medium">{p.title}</span>
                     <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">{p.summary}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-600 sm:hidden dark:text-zinc-400">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${DIFFICULTY_TAG[p.difficulty]}`}>{DIFFICULTY_LABEL[p.difficulty]}</span>
                       <span>about {p.hours} hours</span>
                       {record && <span className="font-medium text-zinc-900 dark:text-zinc-100">· {done ? "Done" : `${ticked} of ${p.steps} steps`}</span>}
                     </span>
-                    {p.where.length > 0 && <span className="mt-0.5 block truncate text-[0.8125rem] text-zinc-600 max-sm:hidden dark:text-zinc-400">{p.where.join(" · ")}</span>}
+                    {p.where.length > 0 && <span className="mt-0.5 block truncate text-sm text-zinc-600 max-sm:hidden dark:text-zinc-400">{p.where.join(" · ")}</span>}
                   </span>
                   <span className="hidden shrink-0 flex-col items-end gap-1 text-right sm:flex">
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${DIFFICULTY_TAG[p.difficulty]}`}>{DIFFICULTY_LABEL[p.difficulty]}</span>

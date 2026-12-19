@@ -28,7 +28,7 @@ export function GlossarySearch({ total }: { total: number }) {
 
 
   return (
-    <div className="sticky top-16 z-20 -mx-4 bg-[var(--background)]/90 px-4 py-3 backdrop-blur md:top-[4.25rem]">
+    <div className="sticky top-16 z-20 -mx-4 bg-background/90 px-4 py-3 backdrop-blur md:top-[4.25rem]">
       <label htmlFor={id} className="sr-only">
         Search the glossary
       </label>

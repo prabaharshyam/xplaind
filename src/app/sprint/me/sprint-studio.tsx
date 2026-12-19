@@ -48,7 +48,7 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
   if (account === "out")
     return (
       <section aria-labelledby="sm-h">
-        <h1 id="sm-h" className="text-2xl font-semibold tracking-tight md:text-[1.75rem]">
+        <h1 id="sm-h" className="text-2xl font-semibold tracking-tight md:text-h2">
           My Proof Sprint
         </h1>
         <p className="mt-1 text-zinc-600 dark:text-zinc-400">Sign in to see your sprint.</p>

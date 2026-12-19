@@ -1,5 +1,5 @@
 // Shared class names, so buttons and links look, size and focus the same everywhere.
-// The brand system is written down in docs/brand.md: violet is the one action colour, every
+// The brand system is written down in docs/brand.md: deep teal is the one action colour, every
 // button is a pill in one of three sizes, and nothing a finger taps is under 44 px tall.
 const core =
   "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
@@ -16,7 +16,7 @@ const primary = "bg-brand-700 text-white hover:bg-brand-800";
 const secondary = "xp-glass-btn text-zinc-900 dark:text-zinc-100";
 const quiet = "text-brand-800 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-950/60";
 
-// MO-5: deep violet for the main action; the rest are quiet neutral (UX-6), so violet means "do this".
+// MO-5, BR-10: deep teal for the main action; the rest are quiet neutral (UX-6), so teal means "do this".
 export const primaryButton = `${core} ${md} ${primary}`;
 export const primaryButtonSm = `${core} ${sm} ${primary}`;
 export const primaryButtonLg = `${core} ${lg} ${primary}`;
@@ -44,3 +44,12 @@ export const pressCard =
   "transition-[transform,background-color,border-color,color,box-shadow] duration-100 active:scale-[0.99] active:bg-zinc-50 dark:active:bg-white/5";
 /** AQ-5: a menu item, footer link or tab darkens while pressed. */
 export const pressItem = "active:bg-black/5 dark:active:bg-white/10";
+
+/**
+ * AQ-8: the one selected style for choices you pick (segmented controls, tabs, chips, radio cards). Selected is
+ * filled deep teal (sea glass on dark); unselected is white with a neutral ring. "Where you are" in the top menu is
+ * an underline instead (site-nav.tsx), and primary buttons keep their own style above.
+ */
+export const choiceOn = "bg-brand-700 text-white ring-1 ring-brand-700 dark:bg-brand-300 dark:text-brand-950 dark:ring-brand-300";
+export const choiceOff = "bg-white text-zinc-800 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-700";
+export const choice = (on: boolean) => (on ? choiceOn : choiceOff);

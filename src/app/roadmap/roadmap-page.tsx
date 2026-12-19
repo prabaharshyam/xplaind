@@ -48,7 +48,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
                 Roadmaps
               </Link>
             </nav>
-            <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-balance md:text-4xl md:leading-[1.15]">{view.name}</h1>
+            <h1 className="text-h2 leading-9 font-semibold tracking-tight text-balance md:text-4xl md:leading-[1.15]">{view.name}</h1>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
               {[CODING_LABEL[view.coding], `${liveTopicCount(view)} lessons`, `${sections} ${path.layout === "levels" ? "levels" : "stages"}`].join(" · ")}
             </p>
@@ -56,7 +56,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
         }
         body={
           <>
-            <p className="max-w-2xl text-[0.9375rem] leading-6 text-zinc-700 dark:text-zinc-300">{view.description}</p>
+            <p className="max-w-2xl text-card leading-6 text-zinc-700 dark:text-zinc-300">{view.description}</p>
             {/* PS-2: the roadmap's last step is the paid one, said from the top. */}
             <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
               <Icon name="mic" size={16} className="mt-1 shrink-0 text-brand-800 dark:text-brand-300" /> Ends with a mock interview for this role, scored like a hiring panel.

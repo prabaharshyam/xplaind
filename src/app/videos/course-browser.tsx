@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { CourseThumb } from "@/components/course-thumb";
 import { WatchButton } from "@/components/video-player";
-import { secondaryButton, secondaryButtonSm } from "@/components/ui";
+import { choice, secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { levelWords } from "@/lib/levels";
 import type { IconName } from "@/lib/themes";
 import { ALL } from "@/lib/videos/browse";
@@ -39,9 +39,7 @@ const PREVIEW = 6;
 const field =
   "min-h-11 w-full rounded-2xl bg-white px-3 py-2 ring-1 ring-zinc-300 outline-none focus:ring-2 focus:ring-brand-600 dark:bg-zinc-950 dark:ring-zinc-700 dark:focus:ring-brand-300";
 const chip = (on: boolean) =>
-  `flex min-h-11 items-center gap-2 rounded-full border py-1.5 pr-3 pl-1.5 text-sm ${
-    on ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-black" : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-  }`;
+  `flex min-h-11 items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 text-sm ${choice(on)} ${on ? "" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`;
 
 /** VD-2: whole courses taught on video. YouTube lecture series play here; the rest open on the provider's site. */
 export function CourseBrowser({ rows, topics }: { rows: CourseRow[]; topics: TopicChip[] }) {

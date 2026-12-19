@@ -505,8 +505,8 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                 </Link>
               </nav>
             </div>
-            <h1 className="mt-2 text-[1.75rem] leading-9 font-semibold tracking-tight text-balance md:text-[2.125rem] md:leading-[2.625rem]">{stop.title}</h1>
-            <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-700 md:text-[1.0625rem] dark:text-zinc-300">{stop.outcome}</p>
+            <h1 className="mt-2 text-h2 leading-9 font-semibold tracking-tight text-balance md:text-[2.125rem] md:leading-[2.625rem]">{stop.title}</h1>
+            <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-700 md:text-lg dark:text-zinc-300">{stop.outcome}</p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
               <p className="flex flex-wrap items-center gap-x-1 text-sm text-zinc-600 dark:text-zinc-400">

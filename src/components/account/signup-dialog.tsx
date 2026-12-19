@@ -34,7 +34,7 @@ export function SignUpDialog() {
       aria-labelledby="signup-title"
       onClose={(e) => e.target === e.currentTarget && setReason(null)}
       onClick={(e) => e.target === ref.current && ref.current?.close()}
-      className="xp-glass-direct rounded-[1.75rem] m-auto w-[min(28rem,calc(100vw-2rem))] p-0 text-zinc-900 backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm dark:text-zinc-100"
+      className="xp-glass-direct rounded-3xl m-auto w-[min(28rem,calc(100vw-2rem))] p-0 text-zinc-900 backdrop:bg-zinc-950/50 backdrop:backdrop-blur-sm dark:text-zinc-100"
     >
       {reason && (
         <div className="max-h-[90vh] overflow-y-auto p-5 sm:p-6">

@@ -1,6 +1,7 @@
 "use client";
 
 import { GateCard, useContentLocked } from "@/components/account/content-gate";
+import { choice } from "@/components/ui";
 
 import { ResourceNotice } from "@/components/resource-card";
 import { useMemo, useState } from "react";
@@ -85,9 +86,7 @@ export function CourseDirectory({ rows, paths }: { rows: DirectoryRow[]; paths: 
                   type="button"
                   aria-pressed={on}
                   onClick={() => set({ theme: t.id })}
-                  className={`flex min-h-11 items-center gap-2 rounded-full border py-1.5 pr-3 pl-1.5 text-sm ${
-                    on ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-black" : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                  }`}
+                  className={`flex min-h-11 items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 text-sm ${choice(on)} ${on ? "" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
                 >
                   <span aria-hidden="true" className="mx-1 size-2 shrink-0 rounded-full" style={{ background: t.from }} />
                   {t.label}

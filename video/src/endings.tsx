@@ -4,7 +4,7 @@
 // the YouTube card is kept calm for YouTube's own end-screen elements.
 import { AbsoluteFill, Easing, Img, interpolate, spring, staticFile } from "remotion";
 import { type ExplainerData, FPS } from "./data";
-import { C, FONT, MONO, SANS } from "./theme";
+import { C, FONT, FONT_WEIGHT, MONO, SANS } from "./theme";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ground = { background: C.bg, backgroundImage: `radial-gradient(circle, ${C.dot} 1.6px, transparent 2.2px)`, backgroundSize: "60px 60px" };
@@ -50,7 +50,7 @@ export function YoutubeEnd({ data, frame }: { data: ExplainerData; frame: number
         <div style={{ opacity: p, transform: `translateY(${(1 - p) * 20}px)` }}>
           <Wordmark height={46} />
         </div>
-        <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 66, lineHeight: 1.12, color: C.ink, marginTop: 44, letterSpacing: "-0.02em", opacity: p }}>Learn AI, step by step. Free to start.</div>
+        <div style={{ fontFamily: FONT, fontWeight: FONT_WEIGHT, fontSize: 66, lineHeight: 1.12, color: C.ink, marginTop: 44, letterSpacing: "-0.02em", opacity: p }}>Learn AI, step by step. Free to start.</div>
         <div style={{ marginTop: 48, display: "flex", flexDirection: "column", gap: 26 }}>
           {ROWS.map((r) => {
             const q = spring({ frame: frame - when(r.at), fps: FPS, config: { damping: 12 } });

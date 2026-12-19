@@ -34,6 +34,8 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 - Cards are solid white (`bg-white`, dark `bg-zinc-900`) with a `zinc-200` border. No see-through cards over content.
 - Every tool has one soft colour of its own (UX-13, 2026-11-27): teal, sky, emerald, amber or rose, set on its menu item in `src/lib/nav.ts` and drawn from `src/lib/tones.ts`. It colours the icon tile, the product frame and the Explore more tools tile, never the background behind reading text. Topic art (`src/lib/themes.ts`) keeps a hue per topic, but every hue is muted to low saturation so the family sits quietly beside the teal.
 - Contrast: teal on white 9.9:1, link teal on white 11.6:1, sea glass on the dark page 10.1:1, brass-700 on white 7.0:1.
+- **Tokens only (AQ-8, 2026-12-19).** Components never write a literal colour in a class: no `#hex` in a className and no arbitrary colour class such as `bg-[#071a1d]`. Use the `brand`, `brass` and `zinc` steps, or a semantic token from `src/app/globals.css`: `background` and `foreground` (the page and ink, which swap in dark mode), `banner` (page heroes, the footer and the app rail, #EFEFEC) and `page-deep` (the dark page, #071A1D). A value that equals a step uses the step (ink is `brand-900`). Literals stay only in SVG art and figures, Open Graph images, the three.js scenes and the splash script; `src/lib/design-tokens.test.ts` lists the exceptions and fails on any other.
+- The live system, every token with its hex and the text colour it passes AA with, is at `/design` (hidden: noindex, linked from nowhere).
 
 ## Blog covers
 
@@ -45,10 +47,19 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 - Headings (h1 to h3) use **Cabinet Grotesk**, a bold grotesque from the owner's CV Tweak site (Indian Type Foundry, Fontshare, free ITF Free Font License), and body text and interface use **Geist Sans**, the site's original text font (SIL Open Font License) (BR-14, 13 Dec 2026; before it Newsreader and Hanken Grotesk, BR-13). Page and section titles (h1, h2) are always weight 800 with tight tracking; h3 renders at 700. Tamil and Hindi use **Anek Tamil** and **Anek Devanagari**. Cabinet Grotesk is self-hosted from `src/fonts/`, Geist from the `geist` package, Anek from `@fontsource-variable/*`. Code uses Geist Mono, and only for code.
 - One scale: display 42 to 68 px (home hero), h1 30 to 44 px, h2 24 to 30 px, h3 18 to 20 px, body 16 px (lessons 18 px), card text 15 px (`text-card`), small 14 px, caption 12 px for dates and sources only.
 - Headings are semibold with slightly tight tracking and balanced line breaks. Small labels are sentence case, never capitals.
+- **Nothing under 12 px (AQ-8).** 12 px (`text-xs`) is the smallest size anywhere, labels inside figures included; if a label no longer fits, shorten its words. Other small labels use 14 px (`text-sm`) where they fit. The two heading steps used across the app are tokens: `text-h1` (44 px) and `text-h2` (28 px), beside `text-card` (15 px). Other sizes come from the Tailwind scale; a one-off arbitrary size must sit inside a step's range above.
 
 ## Shape
 
-- Three corner sizes: `rounded-full` for buttons, chips and avatars; `rounded-2xl` (16 px) for cards, inputs and tiles; `rounded-3xl` (24 px) for large panels and hero blocks.
+- Three corner sizes: `rounded-full` for buttons, chips and avatars; `rounded-2xl` (16 px) for cards, inputs and tiles; `rounded-3xl` (24 px) for large panels and hero blocks. No arbitrary radius such as `rounded-[1.75rem]` (AQ-8); the header pill, menus, dialogs and sheets are `rounded-3xl`. Zarina's orb keeps its ellipses (art).
+
+## One selected style
+
+Two kinds of "on", and they never look alike (AQ-8, 2026-12-19):
+
+- **Choices you pick** (segmented controls, tabs, chips, radio cards): selected is `bg-brand-700 text-white` (dark: `bg-brand-300 text-brand-950`); unselected is `bg-white ring-1 ring-zinc-200 text-zinc-800` (dark: `bg-zinc-900 ring-zinc-700 text-zinc-100`). Use `choice(on)`, `choiceOn` and `choiceOff` from `ui.ts`. Never black (`bg-zinc-900 text-white`) for a selected state. A moving indicator under a selected tab is `brand-700` (dark `brand-300`).
+- **Where you are** (the top menu): the section's label turns semibold `brand-900` (white on dark) with a 2 px underline in `brand-700` (sea glass on dark), never a pill, and keeps `aria-current` or its "(current section)" label.
+- Primary buttons keep their own style; a selected choice is not a button.
 
 ## Buttons
 
@@ -56,6 +67,10 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 - `primaryButton` (filled deep teal) is the one main action on a screen. `secondaryButton` (white with a neutral edge) is the alternative. `quietButton` and `textLink` are for everything else.
 - Nothing a finger taps is under 44 px tall on a phone. Header controls on large screens may be 40 px, and small tag chips inside cards may be smaller as long as they keep space between them.
 - Video buttons are secondary with a play icon. Red is never used for a normal action.
+
+## Videos
+
+- Explainer videos use the site's display face for their title cards, posters and big statements: Cabinet Grotesk 800 (AQ-8, from `src/fonts/`), with Onest for captions and Geist Mono for code. Videos rendered before AQ-8 keep Unbounded until they are rendered again.
 
 ## Motion
 
@@ -66,7 +81,7 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 
 ## Navigation
 
-- The top menu has four entries: Learn, Practice and Career open short menus with a one-line note under each link, and AI tools is a direct link. The section you are in is underlined and announced to screen readers. On phones the same groups fill the screen below the top bar, with the main action first.
+- The top menu has four entries: Learn, Practice and Career open short menus with a one-line note under each link, and AI tools is a direct link. The section you are in is underlined and announced to screen readers. (Since AQ-8 the underline is drawn under the label; before, the current section sat on a glass pill.) On phones the same groups fill the screen below the top bar, with the main action first.
 
 ## Mascot
 

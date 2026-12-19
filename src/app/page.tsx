@@ -224,7 +224,7 @@ export default function Home() {
               </span>
             </span>
           </Link>
-          <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.05rem] leading-[1.04] font-semibold tracking-[-0.035em] text-zinc-950 sm:text-5xl lg:text-6xl xl:text-[4.5rem] dark:text-white">
+          <h1 id="hero-heading" className="mt-6 max-w-5xl text-[2.05rem] leading-[1.04] font-semibold tracking-[-0.035em] text-zinc-950 sm:text-5xl lg:text-6xl xl:text-7xl dark:text-white">
             {/* SW-3 (2026-12-02, owner): from any job, students second. "Learn AI online" is in the title and
                 metadata for search, not the headline (owner). */}
             {/* HD-2 (2026-12-18, owner): "Move into an AI career" stays on one line; a break before "career" read wrong. */}

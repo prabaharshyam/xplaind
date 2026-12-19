@@ -213,11 +213,12 @@ function VideoGrid({ data: { rows, topics, checkedOn } }: { data: Data }) {
                 <WatchButton
                   embed={{ kind: "video", id: v.id }}
                   title={v.title}
-                  className="absolute inset-0 flex cursor-pointer items-center justify-center text-[0px] text-brand-800 before:absolute before:inset-0 before:m-auto before:size-10 before:rounded-full before:bg-white/90 before:ring-1 before:ring-black/5 before:transition-transform before:duration-150 before:ease-out hover:before:scale-105 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white active:before:scale-95 sm:before:size-12 [&>svg]:relative [&>svg]:size-4 [&>svg]:translate-x-px sm:[&>svg]:size-5"
+                  iconOnly
+                  className="absolute inset-0 flex cursor-pointer items-center justify-center text-brand-800 before:absolute before:inset-0 before:m-auto before:size-10 before:rounded-full before:bg-white/90 before:ring-1 before:ring-black/5 before:transition-transform before:duration-150 before:ease-out hover:before:scale-105 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white active:before:scale-95 sm:before:size-12 [&>svg]:relative [&>svg]:size-4 [&>svg]:translate-x-px sm:[&>svg]:size-5"
                 />
               </div>
               <div className="flex min-w-0 flex-1 flex-col py-0.5 pr-1 sm:p-4">
-                <h2 id={`v-${v.id}`} className="line-clamp-3 text-[0.9375rem] leading-6 font-semibold sm:line-clamp-2 sm:min-h-12">
+                <h2 id={`v-${v.id}`} className="line-clamp-3 text-card leading-6 font-semibold sm:line-clamp-2 sm:min-h-12">
                   {v.title}
                 </h2>
                 <p className="mt-1 truncate text-sm text-zinc-600 dark:text-zinc-400">

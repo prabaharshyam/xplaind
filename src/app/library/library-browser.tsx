@@ -97,7 +97,7 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
             <li key={i.key} className="relative flex items-center gap-3 px-4 py-3 transition-colors duration-100 hover:bg-zinc-50 has-[a:active]:bg-zinc-100 md:px-5 dark:hover:bg-white/5 dark:has-[a:active]:bg-white/10">
               {/* The link is the title only, stretched over the row, so a screen reader hears the title, not the whole row. */}
               <div className="min-w-0 flex-1">
-                <Link href={i.href} className="block text-[0.9375rem] leading-6 font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-700">
+                <Link href={i.href} className="block text-card leading-6 font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-700">
                   {i.title}
                 </Link>
                 <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">

@@ -444,7 +444,7 @@ export function DemoCall({ question, total, onExit }: { question: string; total:
   return (
     <CallFrame index={0} total={total} followUp={0} startedAt={null}>
       <Focal state="speaking" line={question} />
-      <div className="xp-glass-dark relative mt-auto flex items-start justify-center gap-3 self-center rounded-[2rem] px-4 pt-3 pb-2 sm:gap-4 sm:px-6">
+      <div className="xp-glass-dark relative mt-auto flex items-start justify-center gap-3 self-center rounded-3xl px-4 pt-3 pb-2 sm:gap-4 sm:px-6">
         <RoundButton label="Pause" onClick={none}>
           <PauseIcon />
         </RoundButton>
@@ -919,7 +919,7 @@ function Listener({
       )}
 
       {/* GL-2: the controls sit in a glass dock, as on a phone call. */}
-      <div className="xp-glass-dark relative mt-auto flex items-start justify-center gap-3 self-center rounded-[2rem] px-4 pt-3 pb-2 sm:gap-4 sm:px-6">
+      <div className="xp-glass-dark relative mt-auto flex items-start justify-center gap-3 self-center rounded-3xl px-4 pt-3 pb-2 sm:gap-4 sm:px-6">
         {state === "paused" ? (
           <RoundButton label="Resume" onClick={onResume} tone="primary">
             <PlayIcon />
@@ -1093,9 +1093,9 @@ export function VoiceReportView({
       <header className="flex flex-col gap-3">
         <h1 id="voice-report-heading" ref={heading} tabIndex={-1} className="outline-none">
           <span className="block text-sm font-normal text-zinc-600 dark:text-zinc-400">Interview report</span>
-          <span className="mt-1 block font-display text-[2rem] leading-tight font-extrabold text-balance md:text-[2.75rem]">{role ?? "AI interview"}</span>
+          <span className="mt-1 block font-display text-[2rem] leading-tight font-extrabold text-balance md:text-h1">{role ?? "AI interview"}</span>
         </h1>
-        <p className="flex items-center gap-2 text-[0.9375rem] text-zinc-600 dark:text-zinc-400">
+        <p className="flex items-center gap-2 text-card text-zinc-600 dark:text-zinc-400">
           <ZarinaOrb size="sm" />
           {day} · {report.questions.length} question{report.questions.length === 1 ? "" : "s"} · with Zarina
         </p>
@@ -1110,11 +1110,11 @@ export function VoiceReportView({
         </h2>
         <ScoreRing score={report.score} />
         <div className="flex min-w-0 flex-col gap-4">
-          <p className="self-start rounded-full bg-brand-50 px-4 py-1.5 text-[1.0625rem] font-medium text-brand-900 dark:bg-brand-950 dark:text-brand-100">
+          <p className="self-start rounded-full bg-brand-50 px-4 py-1.5 text-lg font-medium text-brand-900 dark:bg-brand-950 dark:text-brand-100">
             <span className="sr-only">Verdict: </span>
             {report.verdict.label}
           </p>
-          <p className="text-[1.0625rem] leading-7">
+          <p className="text-lg leading-7">
             {report.verdict.reason} {report.summary}
           </p>
         </div>
@@ -1158,11 +1158,11 @@ export function VoiceReportView({
             goodAnswers.map((g) => (
               <figure key={g.id} className="break-inside-avoid">
                 <figcaption className={`text-sm ${muted}`}>{g.question}</figcaption>
-                <blockquote className="mt-2 border-l-[3px] border-brand-700 pl-4 text-[1.0625rem] leading-7 dark:border-brand-300">“{g.quote}”</blockquote>
+                <blockquote className="mt-2 border-l-[3px] border-brand-700 pl-4 text-lg leading-7 dark:border-brand-300">“{g.quote}”</blockquote>
               </figure>
             ))
           ) : (
-            <ul className="flex flex-col gap-3 text-[1.0625rem] leading-7">
+            <ul className="flex flex-col gap-3 text-lg leading-7">
               {report.strengths.map((x) => (
                 <li key={x.text}>{x.text}</li>
               ))}
@@ -1176,7 +1176,7 @@ export function VoiceReportView({
           <h2 id="risks-heading" className={h2}>
             What an interviewer may worry about
           </h2>
-          <ul className="flex flex-col gap-3 text-[1.0625rem] leading-7">
+          <ul className="flex flex-col gap-3 text-lg leading-7">
             {report.risks.map((x) => (
               <li key={x.text}>
                 {x.text}
@@ -1192,13 +1192,13 @@ export function VoiceReportView({
           <h2 id="improve-heading" className={h2}>
             Fix next
           </h2>
-          <ol className="flex list-decimal flex-col gap-3 pl-6 text-[1.0625rem] leading-7 marker:font-semibold marker:text-brand-800 dark:marker:text-brand-300">
+          <ol className="flex list-decimal flex-col gap-3 pl-6 text-lg leading-7 marker:font-semibold marker:text-brand-800 dark:marker:text-brand-300">
             {report.improvements.map((x, i) => (
               <li key={x}>
                 {x}
                 {/* VI-27: the lesson for the weakest missed answer goes with the first fix, the next with the second. */}
                 {missedLessons[i] && (
-                  <span className="mt-1 block text-[0.9375rem]">
+                  <span className="mt-1 block text-card">
                     Lesson:{" "}
                     <Link href={`/stop/${missedLessons[i].id}`} className={textLink}>
                       {missedLessons[i].title}
@@ -1221,7 +1221,7 @@ export function VoiceReportView({
               <li key={w.week} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-200 break-inside-avoid dark:bg-zinc-900 dark:ring-zinc-800">
                 <p className="text-sm font-semibold text-brand-800 dark:text-brand-300">Week {w.week}</p>
                 <p className="mt-1 font-medium">{w.focus}</p>
-                <p className="mt-1 text-[0.9375rem] leading-6">{w.action}</p>
+                <p className="mt-1 text-card leading-6">{w.action}</p>
               </li>
             ))}
           </ol>
@@ -1468,7 +1468,7 @@ function ReportActions({ reportId, initialShared, onExit, trial }: { reportId: s
           turn the link off at any time.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-0 max-md:z-30 max-md:-mx-4 max-md:border-t max-md:border-zinc-200 max-md:bg-[var(--background)]/95 max-md:px-4 max-md:py-3 max-md:backdrop-blur dark:max-md:border-zinc-800">
+      <div className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-0 max-md:z-30 max-md:-mx-4 max-md:border-t max-md:border-zinc-200 max-md:bg-background/95 max-md:px-4 max-md:py-3 max-md:backdrop-blur dark:max-md:border-zinc-800">
         {reportId && !on && (
           <button type="button" onClick={() => void toggle(true)} disabled={busy} className={primaryButton}>
             Share my score card

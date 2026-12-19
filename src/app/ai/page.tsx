@@ -115,7 +115,7 @@ export default function AiToolsPage() {
                       <IconTile icon={t.icon} tone={toolTone(t.href)} size="lg" />
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="text-[0.9375rem] leading-6 font-semibold">{t.title}</span>
+                          <span className="text-card leading-6 font-semibold">{t.title}</span>
                           {paused ? (
                             <span className={`${tag} bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200`}>Paused</span>
                           ) : t.ai ? (

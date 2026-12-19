@@ -120,7 +120,7 @@ export function ChatPage({
       )}
 
       {/* The composer stays at the foot of the screen. */}
-      <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-[var(--background)] from-70% to-transparent px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-background from-70% to-transparent px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {error && (
           <p role="alert" className="mb-2 rounded-2xl bg-rose-50 p-3 text-sm text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
             {error}

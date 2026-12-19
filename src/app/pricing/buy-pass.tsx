@@ -224,7 +224,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
         onClick={(e) => {
           if (e.target === dialog.current && !busy) dialog.current?.close();
         }}
-        className="xp-glass-direct mx-0 mt-auto mb-0 w-full max-w-none rounded-t-[2rem] rounded-b-none p-0 text-zinc-900 backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:m-auto sm:w-[min(26rem,calc(100vw-2rem))] sm:rounded-[2rem] dark:text-white"
+        className="xp-glass-direct mx-0 mt-auto mb-0 w-full max-w-none rounded-t-3xl rounded-b-none p-0 text-zinc-900 backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:m-auto sm:w-[min(26rem,calc(100vw-2rem))] sm:rounded-3xl dark:text-white"
       >
         {/* PAY-12 (owner request, 2026-11-18): a calm checkout. One summary, one total, one action; the
             promo code folded away; the reasons it is safe to pay right under the button. A bottom sheet on

@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import sitemap, { PAGES_UPDATED_ON } from "./sitemap";
 import { getContent, lessonAlternates } from "@/lib/content";
 
-// SE-2 and IQ-3: the sitemap lists every public page once, with a real date.
-const PRIVATE = ["/card/[id]", "/certificate/[id]", "/proof/[id]", "/u/[handle]", "/commit/stopped", "/dashboard", "/interview/reports", "/interview/share/[id]", "/owner/metrics", "/pricing/return", "/result", "/settings", "/settings/billing", "/settings/billing/receipt/[order]", "/signin", "/sprint/me"];
+// SE-2 and IQ-3: the sitemap lists every public page once, with a real date. /design (AQ-8) is the hidden design
+// system page: noindex, nofollow and linked from nowhere.
+const PRIVATE = ["/card/[id]", "/certificate/[id]", "/proof/[id]", "/u/[handle]", "/commit/stopped", "/dashboard", "/interview/reports", "/interview/share/[id]", "/owner/metrics", "/pricing/return", "/result", "/settings", "/settings/billing", "/settings/billing/receipt/[order]", "/signin", "/sprint/me", "/design"];
 // Pages that only redirect elsewhere (a sitemap lists the page they land on, not the redirect). /topics became the Library's By topic view (LY-2).
 const REDIRECTS = ["/topics"];
 // LY-5: Library parts that show the same list as another page and name it as canonical; the sitemap lists that page.
@@ -34,7 +35,7 @@ describe("sitemap", () => {
 
   it("lists each page once and never a private one", () => {
     expect(new Set(urls).size).toBe(urls.length);
-    for (const p of ["/dashboard", "/result", "/settings", "/signin"]) expect(urls).not.toContain(p);
+    for (const p of ["/dashboard", "/result", "/settings", "/signin", "/design"]) expect(urls).not.toContain(p);
   });
 
   it("dates every page, none later than the newest page change", () => {

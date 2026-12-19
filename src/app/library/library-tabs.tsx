@@ -31,7 +31,7 @@ export function LibraryTabs({ tabs }: { tabs: LibraryTab[] }) {
                 href={t.href}
                 scroll={false}
                 aria-current={on ? "page" : undefined}
-                className={`relative -mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 md:text-[0.9375rem] ${
+                className={`relative -mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 md:text-card ${
                   on ? "border-brand-700 text-zinc-950 dark:border-brand-300 dark:text-white" : "border-transparent text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-100"
                 }`}
               >

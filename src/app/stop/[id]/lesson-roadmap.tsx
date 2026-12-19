@@ -112,7 +112,7 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
   const next = roadmap && at >= 0 && at < roadmap.lessons.length - 1 ? roadmap.lessons[at + 1] : null;
   const step = "grid size-11 shrink-0 place-items-center rounded-full transition-[background-color,transform] duration-100 hover:bg-zinc-900/5 active:scale-95 active:bg-zinc-900/10 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10 dark:active:bg-white/15";
   return (
-    <div className="lx-trackbar xp-glass-strong fixed inset-x-1 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[1.75rem] px-1 py-1.5 sm:inset-x-auto sm:px-2 sm:left-1/2 sm:-translate-x-1/2 print:hidden">
+    <div className="lx-trackbar xp-glass-strong fixed inset-x-1 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-3xl px-1 py-1.5 sm:inset-x-auto sm:px-2 sm:left-1/2 sm:-translate-x-1/2 print:hidden">
       <div className="flex items-center justify-between sm:justify-start sm:gap-2 [&_[role=group]]:flex-nowrap [&_[role=group]]:gap-1 max-sm:[&_[role=group]_button]:gap-1 max-sm:[&_[role=group]_button]:px-1.5 max-[359px]:[&_[role=group]_svg]:hidden">
         {prev ? (
           <Link href={`/stop/${prev}`} aria-label={`Previous topic: ${titles[prev] ?? prev}`} className={step}>

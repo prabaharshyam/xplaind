@@ -119,7 +119,7 @@ export function Vector({ p, s }: P<"vector">) {
 
 export function Calc({ p, s }: P<"calc">) {
   return (
-    <ol className="space-y-1 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap">
+    <ol className="space-y-1 font-mono text-sm leading-6 break-words whitespace-pre-wrap">
       {p.lines.map((l, i) => (
         <li key={i} className={`${EASE} ${shown(i < s.reveal)} ${i === s.reveal - 1 && i > 0 ? "font-semibold text-brand-800 dark:text-brand-200" : "text-zinc-800 dark:text-zinc-200"}`}>
           {l}
@@ -175,12 +175,12 @@ export function Network({ p, s }: P<"network">) {
           )),
         )}
         {p.inputs?.map((t, k) => (
-          <text key={`i${k}`} x={cols[0][k].x - 15} y={cols[0][k].y + 4} textAnchor="end" className="fill-zinc-700 text-[11px] dark:fill-zinc-300">
+          <text key={`i${k}`} x={cols[0][k].x - 15} y={cols[0][k].y + 4} textAnchor="end" className="fill-zinc-700 text-xs dark:fill-zinc-300">
             {t}
           </text>
         ))}
         {p.outputs?.map((t, k) => (
-          <text key={`o${k}`} x={cols.at(-1)![k].x + 15} y={cols.at(-1)![k].y + 4} className="fill-zinc-700 text-[11px] dark:fill-zinc-300">
+          <text key={`o${k}`} x={cols.at(-1)![k].x + 15} y={cols.at(-1)![k].y + 4} className="fill-zinc-700 text-xs dark:fill-zinc-300">
             {t}
           </text>
         ))}
@@ -231,13 +231,13 @@ export function Line({ p, s }: P<"line">) {
   return (
     <svg role="presentation" viewBox={`0 0 ${W} ${H}`} className="w-full">
       <path d={`M${L} 6 V${H - B} H${W - 4}`} fill="none" className="stroke-zinc-400 dark:stroke-zinc-600" strokeWidth="1.5" />
-      <text x={L - 6} y={28} textAnchor="end" className="fill-zinc-600 font-mono text-[10px] dark:fill-zinc-400">{fmt(hi)}</text>
-      <text x={L - 6} y={H - B} textAnchor="end" className="fill-zinc-600 font-mono text-[10px] dark:fill-zinc-400">{fmt(lo)}</text>
-      {p.y && <text x={L + 6} y={14} className="fill-zinc-600 text-[11px] dark:fill-zinc-400">{p.y}</text>}
-      {p.x && <text x={W - 4} y={H - 6} textAnchor="end" className="fill-zinc-600 text-[11px] dark:fill-zinc-400">{p.x}</text>}
+      <text x={L - 6} y={28} textAnchor="end" className="fill-zinc-600 font-mono text-xs dark:fill-zinc-400">{fmt(hi)}</text>
+      <text x={L - 6} y={H - B} textAnchor="end" className="fill-zinc-600 font-mono text-xs dark:fill-zinc-400">{fmt(lo)}</text>
+      {p.y && <text x={L + 6} y={14} className="fill-zinc-600 text-xs dark:fill-zinc-400">{p.y}</text>}
+      {p.x && <text x={W - 4} y={H - 6} textAnchor="end" className="fill-zinc-600 text-xs dark:fill-zinc-400">{p.x}</text>}
       <path d={d} pathLength={1} fill="none" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" className="stroke-brand-600 transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none dark:stroke-brand-300" style={{ strokeDasharray: 1, strokeDashoffset: 1 - k }} />
       {tip && <circle cx={tip[0]} cy={tip[1]} r="4" className="fill-brass-400 transition-[cx,cy] duration-1000 ease-out motion-reduce:transition-none" />}
-      {tip && <text x={Math.min(tip[0] + 7, W - 40)} y={tip[1] - 7} className="fill-zinc-800 font-mono text-[11px] font-semibold dark:fill-zinc-200">{fmt(p.points[s.reveal - 1])}</text>}
+      {tip && <text x={Math.min(tip[0] + 7, W - 40)} y={tip[1] - 7} className="fill-zinc-800 font-mono text-xs font-semibold dark:fill-zinc-200">{fmt(p.points[s.reveal - 1])}</text>}
     </svg>
   );
 }
@@ -261,7 +261,7 @@ export function Scatter({ p, s }: P<"scatter">) {
         return (
           <g key={i} className={`${EASE} ${i < s.reveal ? "opacity-100" : "opacity-0"}`}>
             <circle cx={x} cy={y} r={hot ? 7 : 5.5} strokeWidth="2" className={hot ? "fill-brass-300 stroke-brass-700" : "fill-brand-100 stroke-brand-700 dark:fill-brand-900 dark:stroke-brand-300"} />
-            <text x={right ? x + 10 : x - 10} y={y + 4} textAnchor={right ? "start" : "end"} className={`text-[11px] ${hot ? "fill-zinc-950 font-semibold dark:fill-white" : "fill-zinc-700 dark:fill-zinc-300"}`}>
+            <text x={right ? x + 10 : x - 10} y={y + 4} textAnchor={right ? "start" : "end"} className={`text-xs ${hot ? "fill-zinc-950 font-semibold dark:fill-white" : "fill-zinc-700 dark:fill-zinc-300"}`}>
               {pt.label}
             </text>
           </g>
@@ -270,7 +270,7 @@ export function Scatter({ p, s }: P<"scatter">) {
       {q && p.query && (
         <g className={`${EASE} ${s.query ? "opacity-100" : "opacity-0"}`}>
           <rect x={q[0] - 7} y={q[1] - 7} width="14" height="14" transform={`rotate(45 ${q[0]} ${q[1]})`} strokeWidth="2" className="fill-brass-400 stroke-brass-800" />
-          <text x={q[0] < W * 0.6 ? q[0] + 12 : q[0] - 12} y={q[1] - 10} textAnchor={q[0] < W * 0.6 ? "start" : "end"} className="fill-zinc-950 text-[11px] font-semibold dark:fill-white">
+          <text x={q[0] < W * 0.6 ? q[0] + 12 : q[0] - 12} y={q[1] - 10} textAnchor={q[0] < W * 0.6 ? "start" : "end"} className="fill-zinc-950 text-xs font-semibold dark:fill-white">
             {p.query.label}
           </text>
         </g>
@@ -282,7 +282,7 @@ export function Scatter({ p, s }: P<"scatter">) {
 export function Code({ p, s }: P<"code">) {
   // A div, not a pre: the lesson text styles every pre inside it, which would turn this panel light.
   return (
-    <div className="rounded-2xl bg-zinc-950 p-3 font-mono text-[12px] leading-5 text-zinc-100 sm:text-[13px] sm:leading-6">
+    <div className="rounded-2xl bg-zinc-950 p-3 font-mono text-xs leading-5 text-zinc-100 sm:text-sm sm:leading-6">
       {codeLines(p.code).map((l, i) => (
         <span key={i} className={`-mx-3 block border-l-4 px-3 break-words whitespace-pre-wrap ${EASE} ${s.highlight.includes(i) ? "border-brass-400 bg-brand-800" : "border-transparent"}`}>
           {l || " "}
@@ -348,7 +348,7 @@ export function Card({ p, s }: P<"card">) {
   return (
     <div className={`rounded-2xl border-2 p-3 ${p.tone === "code" ? "border-brand-500 bg-brand-50 dark:border-brand-600 dark:bg-brand-950" : BOX}`}>
       {p.lines.map((l, i) => (
-        <p key={i} className={`${EASE} ${shown(i < s.reveal)} ${p.tone === "code" ? "font-mono text-[13px] leading-6" : "text-sm leading-6"} ${i === 0 ? "font-semibold" : "text-zinc-700 dark:text-zinc-300"}`}>
+        <p key={i} className={`${EASE} ${shown(i < s.reveal)} ${p.tone === "code" ? "font-mono text-sm leading-6" : "text-sm leading-6"} ${i === 0 ? "font-semibold" : "text-zinc-700 dark:text-zinc-300"}`}>
           {l}
         </p>
       ))}

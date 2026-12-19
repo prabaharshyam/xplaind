@@ -178,7 +178,7 @@ export function QuestionsApp({ questions, roles }: { questions: InterviewView[];
                       isActive ? "lg:bg-brand-50/70 lg:dark:bg-brand-950/40" : "hover:bg-zinc-50 dark:hover:bg-white/5"
                     }`}
                   >
-                    <span className={`block text-[0.9375rem] leading-6 font-medium ${isActive ? "lg:text-brand-950 lg:dark:text-brand-50" : ""}`}>{q.question}</span>
+                    <span className={`block text-card leading-6 font-medium ${isActive ? "lg:text-brand-950 lg:dark:text-brand-50" : ""}`}>{q.question}</span>
                     <span className={`mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm ${muted}`}>
                       <span className={levelTag(q.level)}>{levelText(q.level)}</span>
                       <span className="min-w-0">

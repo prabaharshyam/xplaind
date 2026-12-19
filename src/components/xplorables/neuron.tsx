@@ -100,10 +100,10 @@ export default function Neuron() {
           {line && <line x1={px(line[0][0])} y1={py(line[0][1])} x2={px(line[1][0])} y2={py(line[1][1])} className="stroke-zinc-900 dark:stroke-white" strokeWidth={2.5} strokeDasharray="6 4" />}
           {[0, 1].flatMap((a) => [0, 1].map((c) => <circle key={`${a}${c}`} cx={px(a)} cy={py(c)} r={4} className="fill-zinc-500" />))}
           <circle cx={px(x1)} cy={py(x2)} r={8} className="fill-white stroke-zinc-900 dark:fill-zinc-900 dark:stroke-white" strokeWidth={2.5} />
-          <text x={SIZE / 2} y={SIZE + 20} textAnchor="middle" className="fill-zinc-600 text-[12px] dark:fill-zinc-400">x1 →</text>
-          <text x={-10} y={SIZE / 2} textAnchor="middle" className="fill-zinc-600 text-[12px] dark:fill-zinc-400" transform={`rotate(-90 -10 ${SIZE / 2})`}>x2 →</text>
-          <text x={-6} y={SIZE + 4} textAnchor="end" className="fill-zinc-500 text-[10px]">0</text>
-          <text x={SIZE} y={SIZE + 20} textAnchor="end" className="fill-zinc-500 text-[10px]">1</text>
+          <text x={SIZE / 2} y={SIZE + 20} textAnchor="middle" className="fill-zinc-600 text-xs dark:fill-zinc-400">x1 →</text>
+          <text x={-10} y={SIZE / 2} textAnchor="middle" className="fill-zinc-600 text-xs dark:fill-zinc-400" transform={`rotate(-90 -10 ${SIZE / 2})`}>x2 →</text>
+          <text x={-6} y={SIZE + 4} textAnchor="end" className="fill-zinc-500 text-xs">0</text>
+          <text x={SIZE} y={SIZE + 20} textAnchor="end" className="fill-zinc-500 text-xs">1</text>
         </svg>
         <div className="text-sm leading-6">
           <p>Darker squares are inputs where the neuron gives a bigger output. The dashed line is where z = 0: {line ? "one side says yes, the other says no." : "right now it misses the square, so every input lands on the same side."}</p>

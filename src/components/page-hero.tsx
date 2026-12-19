@@ -38,7 +38,7 @@ export function PageHero({
 }) {
   const full = size === "full";
   return (
-    <header className="page-hero relative overflow-clip border-b border-zinc-200 bg-[var(--hero)] dark:border-zinc-800 dark:bg-zinc-950">
+    <header className="page-hero relative overflow-clip border-b border-zinc-200 bg-banner dark:border-zinc-800 dark:bg-zinc-950">
       <div className={`mx-auto flex max-w-page flex-col px-4 md:flex-row md:items-center md:gap-10 md:px-6 ${full ? "gap-4 py-8 md:py-12" : "gap-4 py-6 md:py-8"}`}>
         <div className="min-w-0 flex-1">
           {crumbs.length > 0 && (
@@ -54,7 +54,7 @@ export function PageHero({
             </nav>
           )}
           {eyebrow && <p className="page-hero-eyebrow text-sm font-semibold text-brand-800 dark:text-brand-300">{eyebrow}</p>}
-          <h1 data-hero-title className="mt-1 text-3xl leading-tight font-semibold tracking-tight text-balance md:text-[2.75rem] md:leading-[1.1]">{title}</h1>
+          <h1 data-hero-title className="mt-1 text-3xl leading-tight font-semibold tracking-tight text-balance md:text-h1 md:leading-[1.1]">{title}</h1>
           {lead && <div className={`page-hero-lead mt-3 max-w-2xl text-zinc-700 dark:text-zinc-300 ${full ? "text-lg leading-8" : "text-base leading-7 md:text-lg md:leading-8"}`}>{lead}</div>}
           {children && <div className={`page-hero-extra ${full ? "mt-5" : "mt-4"}`}>{children}</div>}
         </div>

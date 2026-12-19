@@ -128,7 +128,7 @@ export default function Overfitting() {
         <line x1={ex(degree)} x2={ex(degree)} y1={4} y2={ch - 14} className="stroke-zinc-400" strokeDasharray="3 3" />
         <polyline points={pl("train")} fill="none" strokeWidth={2} className="stroke-zinc-900 dark:stroke-white" />
         <polyline points={pl("test")} fill="none" strokeWidth={2} className="stroke-rose-700 dark:stroke-rose-300" />
-        {DEGREES.map((d) => <text key={d} x={ex(d)} y={ch - 2} textAnchor="middle" className={`text-[10px] ${d === degree ? "fill-zinc-900 font-semibold dark:fill-white" : "fill-zinc-500"}`}>{d}</text>)}
+        {DEGREES.map((d) => <text key={d} x={ex(d)} y={ch - 2} textAnchor="middle" className={`text-xs ${d === degree ? "fill-zinc-900 font-semibold dark:fill-white" : "fill-zinc-500"}`}>{d}</text>)}
       </svg>
       <p className="text-xs text-zinc-600 dark:text-zinc-400">Black line: training error. Red line: test error. Log scale; lower is better.</p>
       <p className="mt-4 text-xs text-zinc-600 dark:text-zinc-400">The points are made up: a gentle curve plus fixed random noise, the same on every visit.</p>

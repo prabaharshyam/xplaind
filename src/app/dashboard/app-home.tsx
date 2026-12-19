@@ -117,7 +117,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
           </h2>
           {nextId ? (
             <>
-              <p className="mt-2 text-2xl leading-tight font-semibold tracking-tight text-balance break-words md:text-[1.75rem] md:leading-9">{titles[nextId] ?? lesson?.title}</p>
+              <p className="mt-2 text-2xl leading-tight font-semibold tracking-tight text-balance break-words md:text-h2 md:leading-9">{titles[nextId] ?? lesson?.title}</p>
               {lesson && (
                 <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-zinc-600 dark:text-zinc-400">
                   <Icon name={themeOf(lesson.theme ?? "ai-basics").icon} size={14} />
@@ -141,7 +141,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
             </>
           ) : (
             <>
-              <p className="mt-2 text-2xl leading-tight font-semibold tracking-tight md:text-[1.75rem] md:leading-9">You finished every lesson for {path.name}</p>
+              <p className="mt-2 text-2xl leading-tight font-semibold tracking-tight md:text-h2 md:leading-9">You finished every lesson for {path.name}</p>
               <Link href="/paths" className={`${primaryButton} mt-6 transition-transform active:scale-[0.97]`}>
                 Choose your next role
               </Link>
@@ -332,7 +332,7 @@ function Tools() {
             >
               <IconTile icon={t.icon} tone={t.tone} />
               <span className="min-w-0">
-                <span className="block text-[0.9375rem] leading-5 font-medium">{t.label}</span>
+                <span className="block text-card leading-5 font-medium">{t.label}</span>
                 <span className="mt-0.5 hidden text-sm leading-5 text-zinc-600 sm:block dark:text-zinc-400">{t.note}</span>
               </span>
             </Link>

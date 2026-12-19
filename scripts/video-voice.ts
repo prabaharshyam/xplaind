@@ -69,7 +69,8 @@ function copyFonts() {
   const dir = path.join(ROOT, "video/public/fonts");
   fs.mkdirSync(dir, { recursive: true });
   const nm = path.join(ROOT, "node_modules");
-  fs.copyFileSync(path.join(nm, "@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2"), path.join(dir, "unbounded.woff2"));
+  // AQ-8: the display face is the site's heading font (BR-14), self-hosted in src/fonts.
+  fs.copyFileSync(path.join(ROOT, "src/fonts/cabinet-grotesk-800.woff2"), path.join(dir, "cabinet-grotesk-800.woff2"));
   fs.copyFileSync(path.join(nm, "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2"), path.join(dir, "onest.woff2"));
   fs.copyFileSync(path.join(nm, "geist/dist/fonts/geist-mono/GeistMono-Regular.woff2"), path.join(dir, "geist-mono.woff2"));
   fs.copyFileSync(path.join(ROOT, "public/brand/xplaind-wordmark.png"), path.join(dir, "..", "wordmark.png"));

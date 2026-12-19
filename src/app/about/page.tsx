@@ -155,7 +155,7 @@ export default function AboutPage() {
           <ol className="relative mt-8 space-y-5 border-l-2 border-brand-200 pl-6 dark:border-brand-800">
             {MILESTONES.map((m) => (
               <li key={m.place} className="relative">
-                <span aria-hidden="true" className="absolute top-1.5 -left-[1.95rem] size-3 rounded-full bg-brand-700 ring-4 ring-[var(--background)] dark:bg-brand-300" />
+                <span aria-hidden="true" className="absolute top-1.5 -left-[1.95rem] size-3 rounded-full bg-brand-700 ring-4 ring-background dark:bg-brand-300" />
                 <p className="text-sm font-semibold text-brand-800 dark:text-brand-300">{m.place}</p>
                 <p className="mt-0.5 text-lg leading-7">{m.text}</p>
               </li>
