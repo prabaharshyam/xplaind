@@ -1,34 +1,45 @@
 import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
-import { NAV_GROUPS, PRO_LINK } from "@/lib/nav";
+import { PRO_LINK } from "@/lib/nav";
 import { pressItem } from "@/components/ui";
 
-// FT-2 (2026-11-27, owner: "I want it to be like earlier, with all the information about the site, with all the
-// Menu options, but with a great design"). The four menu groups come from the menu itself (NAV_GROUPS), so the
-// footer and the menu can never drift apart; Resources and Company hold the rest of the site. On phones each column
-// folds into a row that opens, so the footer stays short there (FT-1's reason).
-type Col = { title: string; dot: string; links: { href: string; label: string }[] };
-/** UX-13: each column carries a dot in its menu colour. */
-const DOT: Record<string, string> = { learn: "bg-brand-600", interview: "bg-rose-500", career: "bg-amber-500", ai: "bg-sky-500" };
-const COLUMNS: Col[] = [
-  ...NAV_GROUPS.map((g) => ({
-    title: g.label,
-    dot: DOT[g.id] ?? "bg-brand-600",
-    links: [
-      ...g.items.map((i) => ({ href: i.href, label: i.label })),
-      ...(g.id === "interview" ? [{ href: "/practice", label: "Practice cards" }, { href: "/interview/drill", label: "Daily drill" }, { href: "/interview/reports", label: "My interviews" }] : []),
-      ...(g.id === "learn" ? [{ href: "/videos", label: "Videos" }, { href: "/glossary", label: "Glossary" }, { href: "/papers", label: "Papers and free books" }] : []),
-    ],
-  })),
+// FT-2 (2026-11-27, owner: the footer holds the site's information with a great design). AQ-3 (2026-12-19, owner:
+// "Yes, build AQ-3"): four written-out columns of about 19 links, not one per menu group plus extras (about 35). The pages
+// that left (practice cards, the daily drill, videos, glossary, courses, books, colleges, the AI Studio tools and more)
+// stay live and are listed on /explore, in search and in the sitemap. On phones each column folds into a row (FT-1).
+type FooterLink = { href: string; label: string };
+type Col = { title: string; dot: string; links: FooterLink[] };
+export const FOOTER_COLUMNS: Col[] = [
   {
-    title: "Resources",
-    dot: "bg-emerald-500",
+    title: "Learn",
+    dot: "bg-brand-600",
     links: [
-      { href: "/resources", label: "Courses" },
-      { href: "/books", label: "Books" },
+      { href: "/switch", label: "Switch to AI" },
+      { href: "/paths", label: "All roadmaps" },
+      { href: "/library", label: "Library" },
+      { href: "/xplorables", label: "Xplorables" },
+      { href: "/projects", label: "Projects" },
+    ],
+  },
+  {
+    title: "Interview",
+    dot: "bg-brand-600",
+    links: [
+      { href: "/interview/simulator", label: "Mock interview" },
+      { href: "/interview/sample-report", label: "Sample report" },
+      { href: "/ai/resume", label: "Resume review" },
+      { href: "/interview", label: "Question bank" },
+      { href: "/interview/prep", label: "Prep plan" },
+    ],
+  },
+  {
+    title: "Career",
+    dot: "bg-amber-500",
+    links: [
+      { href: "/jobs", label: "Jobs and salaries" },
+      { href: "/certifications", label: "Certifications" },
+      { href: "/sprint", label: "Proof Sprint" },
       { href: "/blog", label: "Blog" },
-      { href: "/how-we-rank", label: "How we rank" },
-      { href: "/disclosure", label: "Affiliate disclosure" },
     ],
   },
   {
@@ -38,12 +49,19 @@ const COLUMNS: Col[] = [
       { href: "/about", label: "About" },
       { href: "/about#founder", label: "Meet the founder" },
       { href: "/stories", label: "Learner stories" },
-      { href: "/colleges", label: "For colleges" },
       { href: PRO_LINK.href, label: PRO_LINK.label },
       { href: "/contact", label: "Contact" },
-      { href: "/explore", label: "All pages" },
     ],
   },
+];
+/** AQ-3: the small links on the bottom row, beside the copyright. */
+export const FOOTER_SMALL: FooterLink[] = [
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
+  { href: "/refunds", label: "Refunds" },
+  { href: "/how-we-rank", label: "How we rank" },
+  { href: "/disclosure", label: "Affiliate disclosure" },
+  { href: "/explore", label: "All pages" },
 ];
 
 // AQ-5: a link darkens while pressed (the -mx-1 px-1 gives the wash room without moving the text).
@@ -66,8 +84,8 @@ function Links({ col }: { col: Col }) {
 }
 
 /**
- * The site footer. FT-4 (2026-11-29, owner): the six menu sections stay, folding into rows on a phone; the policies and
- * company pages are on Contact and Terms (PolicyLinks). Below them, the copyright and the contact email, nothing else.
+ * The site footer. FT-4 (2026-11-29, owner): the sections fold into rows on a phone. AQ-3: four columns, then the
+ * copyright on the left and the policies, "All pages" and the contact email as small links on the right.
  */
 export function SiteFooter() {
   return (
@@ -75,8 +93,8 @@ export function SiteFooter() {
       <div className="mx-auto max-w-page px-4 pt-8 pb-5 md:px-6 md:pt-12">
         <nav aria-label="Footer" className="dark:border-white/10">
           {/* Larger screens: every column open. */}
-          <div className="hidden gap-x-6 gap-y-10 sm:grid sm:grid-cols-3 lg:grid-cols-6">
-            {COLUMNS.map((col) => (
+          <div className="hidden gap-x-6 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-4">
+            {FOOTER_COLUMNS.map((col) => (
               <div key={col.title}>
                 <h2 className={heading}>
                   <span aria-hidden="true" className={`size-1.5 rounded-full ${col.dot}`} />
@@ -90,7 +108,7 @@ export function SiteFooter() {
           </div>
           {/* Phones: one row per column, opened on tap. Works without JavaScript. */}
           <div className="-mt-2 divide-y divide-zinc-300/70 sm:hidden dark:divide-white/10">
-            {COLUMNS.map((col) => (
+            {FOOTER_COLUMNS.map((col) => (
               <details key={col.title} className="group">
                 <summary className={`-mx-2 flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl px-2 [&::-webkit-details-marker]:hidden ${pressItem}`}>
                   <h2 className={heading}>
@@ -110,11 +128,22 @@ export function SiteFooter() {
         </nav>
 
 
-        <div className="mt-6 flex flex-col gap-1 border-t border-zinc-300/70 pt-4 text-zinc-700 sm:flex-row sm:items-center sm:justify-between md:mt-10 dark:border-white/10 dark:text-zinc-300">
+        <div className="mt-6 flex flex-col gap-1 border-t border-zinc-300/70 pt-4 text-zinc-700 lg:flex-row lg:items-center lg:justify-between lg:gap-6 md:mt-10 dark:border-white/10 dark:text-zinc-300">
           <p className="inline-flex min-h-11 items-center">© Xplaind, a brand of {BUSINESS.legalName}</p>
-          <a href={`mailto:${BUSINESS.email}`} className={`-mx-1 inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
-            {BUSINESS.email}
-          </a>
+          <ul className="flex flex-wrap items-center gap-x-4">
+            {FOOTER_SMALL.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className={`-mx-1 inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem}`}>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+            <li>
+              <a href={`mailto:${BUSINESS.email}`} className={`-mx-1 inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
+                {BUSINESS.email}
+              </a>
+            </li>
+          </ul>
         </div>
       </div>
     </footer>

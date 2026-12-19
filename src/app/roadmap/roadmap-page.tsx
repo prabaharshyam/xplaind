@@ -97,9 +97,9 @@ function ProveIt({ pathId }: { pathId: string }) {
         <IconTile icon="mic" tone="teal" size="lg" />
         <div>
           <h2 id="prove-it-h" className="text-xl font-semibold text-balance">
-            Last step: prove you are ready
+            Last step: walk into your interview ready
           </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">A mock interview for this role, scored like a hiring panel.</p>
+          <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">A mock interview with Zarina for this role, scored like a hiring panel, with a detailed report.</p>
         </div>
       </div>
       <div className="flex shrink-0 flex-col gap-3 sm:flex-row">

@@ -26,11 +26,12 @@ export function HeaderSearch() {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="xp-glass-btn flex size-10 items-center justify-center gap-2 rounded-full text-sm lg:w-auto lg:px-3 text-zinc-700 dark:text-zinc-200 dark:hover:bg-white/10"
+        aria-keyshortcuts="Control+K Meta+K"
+        className="header-search xp-glass-btn flex size-10 items-center justify-center rounded-full text-zinc-700 dark:text-zinc-200 dark:hover:bg-white/10"
       >
+        {/* AQ-3: the icon alone at every width; the name stays for screen readers. */}
         <Icon name="search" size={16} />
-        <span className="hidden lg:inline">Search</span>
-        <span className="sr-only lg:hidden">Search</span>
+        <span className="sr-only">Search</span>
       </button>
       <dialog
         ref={dialog}

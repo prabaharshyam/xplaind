@@ -1,7 +1,8 @@
 "use client";
 
 // FC-1 (2026-11-27, owner: "a minimalistic Pomodoro timer like StudyFetch has, so that the user can read with focus
-// and track"): a focus timer in the top bar, on every page. The button shows the time left while it runs; the panel
+// and track"): a focus timer. AQ-3 (2026-12-19): it left the top bar and sits in the lesson bar beside focus mode,
+// on wide screens like the focus switch (FM-3), where reading happens; it still runs on across lessons because its state is kept on this device. The button shows the time left while it runs; the panel
 // is a native popover, so the page stays readable and usable around it. Kept on this device only.
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/art/icons";
@@ -99,11 +100,9 @@ export function FocusTimer() {
         type="button"
         popoverTarget="focus-timer"
         data-focus-on={on || undefined}
-        className={`xp-glass-btn flex h-10 items-center justify-center gap-1.5 rounded-full text-sm text-zinc-700 dark:text-zinc-200 ${on ? "px-3 font-medium tabular-nums max-sm:px-2.5" : "w-10"}`}
+        className={`hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-full text-sm text-zinc-800 transition-[background-color,transform] duration-100 hover:bg-zinc-900/5 active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-700 lg:flex dark:text-zinc-100 dark:hover:bg-white/10 ${on ? "px-3 font-medium tabular-nums" : "w-11"}`}
       >
-        <span className={on ? "max-sm:hidden" : ""}>
-          <Icon name="timer" size={16} />
-        </span>
+        <Icon name="timer" size={16} />
         <span className="sr-only">Focus timer{on ? `, ${rest ? "break" : "focus"} running` : ""}</span>
         {on && <span aria-hidden="true">{clock(left)}</span>}
       </button>
@@ -112,7 +111,7 @@ export function FocusTimer() {
         id="focus-timer"
         popover="auto"
         aria-label="Focus timer"
-        className={`m-0 w-[min(20rem,calc(100vw-1rem))] rounded-3xl p-5 text-zinc-900 shadow-xl shadow-black/10 ring-1 ring-zinc-200 transition-colors duration-[400ms] [inset:4.5rem_0.5rem_auto_auto] md:[inset:4.75rem_1rem_auto_auto] dark:text-zinc-100 dark:ring-zinc-800 ${PANEL[focus.color]}`}
+        className={`m-0 w-[min(20rem,calc(100vw-1rem))] rounded-3xl p-5 text-zinc-900 shadow-xl shadow-black/10 ring-1 ring-zinc-200 transition-colors duration-[400ms] [inset:auto_1rem_5.5rem_auto] dark:text-zinc-100 dark:ring-zinc-800 ${PANEL[focus.color]}`}
       >
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">{rest ? "Break" : "Focus"}</h2>

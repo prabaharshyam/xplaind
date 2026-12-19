@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AccountButton, AccountMenu, ClaimOnSignIn, SignInLink, SignedInLinks } from "./account-link";
 import { BrandLogo } from "./brand-logo";
-import { FocusTimer } from "./focus-timer";
 import { HeaderSearch, XpChip } from "./header-extras";
 import { MenuCloser } from "./menu-closer";
 import { HeaderDock } from "./header-dock";
@@ -33,12 +32,14 @@ export function SiteHeader() {
         <nav aria-label="Main" className="site-desktop-nav hidden min-[1120px]:block">
           <DesktopNav />
         </nav>
-        {/* FC-1: a smaller logo and tighter gaps on phones, so the running timer and the streak fit at 360 px. */}
+        {/* FC-1: a smaller logo and tighter gaps on phones, so the bar fits at 360 px. AQ-3: the focus timer moved
+            from here into the lesson bar, next to focus mode (src/app/stop/[id]/lesson-roadmap.tsx). */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           <HeaderSearch />
-          <FocusTimer />
           <XpChip />
           <SignInLink className="xp-glass-btn hidden h-10 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap text-zinc-900 sm:inline-flex dark:text-zinc-100" />
+          {/* AQ-3: on phones the sign-up button sits in the bar too, so a visitor does not have to open the menu to find it. */}
+          <AccountButton outOnly className="site-cta inline-flex h-10 items-center rounded-full whitespace-nowrap bg-brand-700 px-3.5 text-sm font-medium text-white shadow-sm shadow-brand-700/30 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:hidden" />
           <AccountButton className="site-cta xp-go hidden sm:inline-flex h-10 items-center gap-1.5 rounded-full whitespace-nowrap bg-brand-700 px-4 text-sm font-medium text-white shadow-sm shadow-brand-700/30 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700" />
           <AccountMenu />
           <ClaimOnSignIn />

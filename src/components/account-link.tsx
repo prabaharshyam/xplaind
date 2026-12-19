@@ -80,8 +80,10 @@ export function AccountLink({ className }: { className?: string }) {
  * plain next step ("Sign up", or start learning when accounts are off). "Continue learning" was taken out of the
  * header on 2026-11-06: it confused first-time visitors.
  */
-export function AccountButton({ className }: { className: string }) {
+export function AccountButton({ className, outOnly = false }: { className: string; outOnly?: boolean }) {
   const state = useAccountState();
+  // AQ-3: the compact phone copy in the top bar is for visitors who still need to sign up.
+  if (outOnly && state === "in") return null;
   if (state === "in") {
     return (
       // APP-1 (owner: a signed-in learner still lands on the website at /, with a way into the app).

@@ -93,8 +93,8 @@ test("key pages pass the accessibility check in dark mode too (A11Y-3)", async (
   await ctx.close();
 });
 
-test("the menu is grouped and marks the section you are in (NV-1 to NV-3)", async ({ page }) => {
-  await page.goto("/jobs");
+test("the menu is grouped and marks the section you are in (NV-1 to NV-3, AQ-3)", async ({ page }) => {
+  await page.goto("/interview/prep");
   const menu = page.locator(".site-header details.site-menu");
   await menu.locator(":scope > summary").click();
   const panel = menu.getByRole("navigation", { name: "Main" });
@@ -102,21 +102,21 @@ test("the menu is grouped and marks the section you are in (NV-1 to NV-3)", asyn
   // Full height: the panel reaches the bottom of the screen.
   const box = (await panel.boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(730);
-  await expect(panel.getByRole("link", { name: "Jobs and salaries" })).toHaveAttribute("aria-current", "page");
-  await expect(panel.getByText("Learn", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Prep plan" })).toHaveAttribute("aria-current", "page");
+  // AQ-3: two groups, Roadmaps and Interview, then Pricing; Career and AI Studio left the menu.
+  await expect(panel.getByRole("button", { name: /Career|AI Studio/ })).toHaveCount(0);
   // NV-5, NV-6: groups are folded; the one you are in starts open, and tapping another opens it and closes the first.
-  await expect(panel.getByRole("button", { name: /^Interview/ })).toHaveAttribute("aria-expanded", "false"); // NV-10: four groups, no Practice
-  await expect(panel.getByRole("button", { name: /^Practice/ })).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: /Career/ })).toHaveAttribute("aria-expanded", "true");
-  await panel.getByRole("button", { name: /^Learn/ }).click();
-  await expect(panel.getByRole("button", { name: /Career/ })).toHaveAttribute("aria-expanded", "false");
-  await expect(panel.getByRole("link", { name: "Roadmaps", exact: true })).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Jobs and salaries" })).toBeHidden();
+  await expect(panel.getByRole("button", { name: /^Roadmaps/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(panel.getByRole("button", { name: /^Interview/ })).toHaveAttribute("aria-expanded", "true");
+  await panel.getByRole("button", { name: /^Roadmaps/ }).click();
+  await expect(panel.getByRole("button", { name: /^Interview/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(panel.getByRole("link", { name: "All roadmaps", exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Prep plan" })).toBeHidden();
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/roadmap/ai-engineer");
   const desktop = page.locator(".site-header nav[aria-label='Main']").first();
-  await expect(desktop.locator("summary", { hasText: "Learn" })).toContainText("current section");
+  await expect(desktop.locator("summary", { hasText: "Roadmaps" })).toContainText("current section");
   await desktop.locator("summary", { hasText: "Interview" }).click();
   await desktop.getByRole("link", { name: /Mock interview/ }).click();
   await expect(page).toHaveURL(/\/interview\/simulator$/);

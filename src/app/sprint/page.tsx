@@ -20,7 +20,7 @@ const STEPS = [
   { title: "Learn only what it needs", text: "About 10 lessons, not hundreds." },
   { title: "Check in each week", text: "One line: what did you ship?" },
   { title: "Ship and measure", text: "A link, a short write-up and 2 or 3 numbers." },
-  { title: "Defend it", text: "Zarina interviews you about your own project." },
+  { title: "Talk it through", text: "Zarina interviews you about your own project." },
 ];
 
 /** SP-2 (2026-12-15, owner: "plan the Proof Sprint build"): the sprint, started the day the learner joins (SP-1, 16 Dec). */
@@ -35,7 +35,7 @@ export default function SprintPage() {
         seed="sprint"
         icon="trophy"
         eyebrow="Proof Sprint"
-        title="Ship one AI project in 30 days, and prove it"
+        title="Ship one AI project in 30 days, ready to show any interviewer"
         lead={
           <>
             Start today, finish by{" "}

@@ -3,24 +3,24 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 360, height: 740 } });
 
-test("the footer keeps the six menu sections, then the copyright and the email, and nothing else (FT-4)", async ({ page }) => {
+test("the footer has four short sections, then the copyright, the small links and the email (FT-4, AQ-3)", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByRole("contentinfo");
   await footer.scrollIntoViewIfNeeded();
   // Phones: each section is a closed row, so the footer stays short.
-  for (const name of ["Learn", "Interview prep", "Career", "AI Studio", "Resources", "Company"]) {
+  for (const name of ["Learn", "Interview", "Career", "Company"]) {
     await expect(footer.getByRole("heading", { name, exact: true })).toBeVisible();
   }
+  for (const gone of ["Interview prep", "AI Studio", "Resources"]) await expect(footer.getByRole("heading", { name: gone, exact: true })).toHaveCount(0);
   const company = footer.locator("summary", { hasText: "Company" });
   await company.click();
-  for (const [name, href] of [["All pages", "/explore"], ["Contact", "/contact"], ["About", "/about"]] as const) {
+  for (const [name, href] of [["All pages", "/explore"], ["Contact", "/contact"], ["About", "/about"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Refunds", "/refunds"]] as const) {
     await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   }
   await expect(footer.getByText("© Xplaind, a brand of ZEREH Ventures")).toBeVisible();
   await expect(footer.getByRole("link", { name: "hello@xplaind.in" })).toHaveAttribute("href", "mailto:hello@xplaind.in");
-  // Not in the footer any more: the policy links, the logo and promises, the community button, the phone, the GST number.
+  // Not in the footer: the logo and promises, the community button, the phone, the GST number.
   for (const gone of [/8608761359/, /33GDZPS4274J1ZK/, /Monday to Saturday/, /affiliate links/i, /No ads and no sponsored/]) await expect(footer.getByText(gone)).toHaveCount(0);
-  for (const name of ["Privacy", "Terms", "Refunds and cancellations"]) await expect(footer.getByRole("link", { name, exact: true })).toHaveCount(0);
   await expect(footer.getByRole("link", { name: /Join the community/ })).toHaveCount(0);
   expect((await footer.boundingBox())!.height).toBeLessThan(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
@@ -28,15 +28,18 @@ test("the footer keeps the six menu sections, then the copyright and the email, 
   expect(axe.violations).toEqual([]);
 });
 
-test("on a laptop the footer shows every menu item in open columns (FT-2, FT-4)", async ({ page }) => {
+test("on a laptop the footer shows four open columns of about 19 links (FT-2, AQ-3)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/glossary");
   const footer = page.getByRole("contentinfo");
-  for (const name of ["Learn", "Interview prep", "Career", "AI Studio", "Resources", "Company"]) {
+  for (const name of ["Learn", "Interview", "Career", "Company"]) {
     await expect(footer.getByRole("heading", { name, exact: true })).toBeVisible();
   }
-  for (const name of ["Roadmaps", "Stay on track", "Mock interview", "Prep plan", "Questions", "Jobs and salaries", "Certifications", "Resume review", "Study from my notes & books", "AI tutor", "Code playground", "Pricing", "Courses", "Affiliate disclosure", "Meet the founder", "Contact"]) {
+  for (const name of ["All roadmaps", "Xplorables", "Mock interview", "Sample report", "Question bank", "Prep plan", "Resume review", "Jobs and salaries", "Proof Sprint", "Pricing", "Meet the founder", "Contact", "Affiliate disclosure", "All pages"]) {
     await expect(footer.getByRole("link", { name, exact: true }), name).toBeVisible();
+  }
+  for (const gone of ["Stay on track", "AI tutor", "Code playground", "Courses", "For colleges", "Daily drill"]) {
+    await expect(footer.getByRole("link", { name: gone, exact: true }), gone).toHaveCount(0);
   }
   const axe = await new AxeBuilder({ page }).include("footer").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations).toEqual([]);
