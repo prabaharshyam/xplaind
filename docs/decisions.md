@@ -1147,3 +1147,15 @@ The owner asked for AQ-9, AQ-10 and AQ-11 from the build prompts doc, then answe
 - **No testimonial in the panel:** none has a photo yet (AQ-4 is not built). **No captions track:** explainer videos have no captions file; `LessonVideo` takes one when the content gains a field.
 - Browser tests could not run here (no Chromium, its download host is blocked); CI runs them on the pull request. The sign-up page tests live in `e2e-app/`, because the main browser tests build with accounts off, where /signin only says sign-ups are paused.
 
+## 2026-12-19: owner decision, three menus (AQ-3)
+
+The owner said "Yes, build AQ-3" to three menus instead of five, and added two things: visitors "dont have to prove anything", so the "prove it" copy goes, and the app's focus is the roadmaps for the AI roles, the 20-minute lessons (explained simply, how to answer in an interview, code practice, the tutor) and the mock interview with Zarina and its report.
+
+- **Two lists of sections in nav.ts.** `NAV_GROUPS` is the top menu (Roadmaps, Interview). The signed-in app keeps its own sections (Learn, Interview, Career, AI Studio) for the rail, the phone tab bar and the page names, so signed-in learners lose nothing; `activeSection()` serves those, and `activeGroup()` maps them to the menu (Career and AI Studio pages mark no menu group).
+- **The focus timer moved, not deleted.** The prompt said focus mode already had its own timer; it did not. The timer now sits in the lesson bar beside the focus switch, from 1024 px (FM-3's rule for focus tools).
+- **"Sign up", not "Start free".** The prompt named the button "Start free"; AC-12 (11 Nov) and the "don't position as free" decision keep "Sign up".
+- **No "hottest AI roles of 2027".** Nothing on the site ranks the ten roles as the hottest, so the copy says "a step-by-step roadmap for each of the 10 AI roles", counted from the content. The owner can add the wording with a source.
+- **Resume help is not claimed per lesson.** Every lesson has an interview answer, an exercise and the tutor; code to run is in 171 of 238, and resume help is the separate Resume review. The Lessons card says what every lesson has.
+- **The phone menu keeps its numbered rows (NV-6, an owner design)** rather than the two flat lists the prompt drew; with two groups it is already short.
+- **Kept:** the "Proof Sprint" name and "proof page", and technical uses of "prove" in lessons and labels ("prove it works").
+- Browser tests could not run here (no Chromium); CI runs them on the pull request.
