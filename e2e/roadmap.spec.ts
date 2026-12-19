@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { unfold } from "./lesson-fold";
+import { lessonReady, unfold } from "./lesson-fold";
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -100,6 +100,7 @@ test.describe("stop page (RM-2, RM-4, RM-7)", () => {
 
   test("passing the check marks the stop done; failing keeps it in progress", async ({ page }) => {
     await page.goto("/stop/what-is-ai");
+    await lessonReady(page); // AQ-5: the lesson swaps in after its placeholder
     // only the check's questions: the status buttons are a group too
     const groups = page.locator("#check").getByRole("group").filter({ has: page.getByRole("radio") });
     const count = await groups.count();
