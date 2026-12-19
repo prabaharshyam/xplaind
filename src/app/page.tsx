@@ -4,7 +4,6 @@ import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
-import { Icon } from "@/components/art/icons";
 import { RoleGrid } from "@/components/home/role-grid";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { Testimonials } from "@/components/home/testimonials";
@@ -14,17 +13,21 @@ import { FeatureDeck, type DeckCard } from "@/components/home/feature-deck";
 import { StoryScroll } from "@/components/home/story-scroll";
 import { Roll } from "@/components/motion/roll";
 import { LanguagesSection } from "@/components/home/languages";
-import { JargonChips } from "@/components/home/jargon-chips";
+import { HeroLanguages } from "@/components/home/hero-languages";
+import { heroSamples } from "@/lib/home/hero-samples";
 import { InsideToday, WhyNow } from "@/components/home/proof";
 import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
 import { JsonLd } from "@/components/json-ld";
-import { getContent, getPaths, getProjects, getStops, getTestimonials, getSwitches } from "@/lib/content";
+import { getContent, getPaths, getProjects, getStop, getStops, getTestimonials, getSwitches, getTranslation } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
 import { pathView } from "@/lib/content/paths";
 import { CODING_LABEL } from "@/lib/paths";
 import { goButtonLg, secondaryButtonLg } from "@/components/ui";
+
+/** AQ-6: the hero shows this lesson's quick answer in each language: the first lesson a new learner opens. */
+const SAMPLE_LESSON = "what-is-ai";
 
 export const metadata: Metadata = {
   // SE-8: the brand first, then what people search for ("learn AI free", "AI course", "AI engineer roadmap").
@@ -230,12 +233,14 @@ export default function Home() {
               <Words text="Move into an AI career" />
             </span>{" "}
             <Words text="from any job." />{" "}
+            {/* AQ-6 (2026-12-19, owner, MARKET = india-first): the second line says who it is for. */}
             <span data-hero-fade className="block pb-1 text-brand-700 dark:text-brand-300">
-              We show you <span className="xp-highlight">the way</span>.
+              Explained in <span className="xp-highlight">your language</span>.
             </span>
           </h1>
           <p data-hero-fade className="mt-5 max-w-2xl text-base leading-7 text-zinc-900 sm:mt-7 sm:text-lg sm:leading-8 md:text-xl md:leading-9 dark:text-zinc-100">
-            See the AI roles that fit you and what to learn next.
+            {/* AQ-6: the mock interview is in English only (owner, 2026-12-19), so the line says so. */}
+            Roadmaps and short lessons in English, Tamil, Hindi, Tanglish and Hinglish, and an AI mock interview in English, as at work.
           </p>
           <div data-hero-fade className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row">
             <Link href="/switch" className={goButtonLg}>
@@ -249,15 +254,8 @@ export default function Home() {
           <p aria-hidden="true" className="mt-3 hidden -rotate-1 font-[family-name:var(--font-hand)] text-2xl text-brand-800 md:block dark:text-brand-300">
             ↑ no code needed, honestly.
           </p>
-          {/* HM-8 (2026-11-29, owner screenshot; three ticks since PS-1): on a phone the four ticks wrapped into uneven rows ("AI mock interviewer" hung off the end of a row). One neat column on phones, a wrapping row from 640 px. */}
-          <ul data-hero-fade className="mt-6 grid grid-cols-1 gap-y-2.5 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2 md:text-base dark:text-zinc-200" aria-label="Why it is easy to start">
-            {["For working professionals and students", "Starts from zero coding", "Lessons in Tamil and Hindi"].map((t) => (
-              <li key={t} className="flex items-center gap-2">
-                <Icon name="tick" size={16} className="text-brand-700 dark:text-brand-300" /> {t}
-              </li>
-            ))}
-          </ul>
-          <JargonChips />
+          {/* AQ-6: the ticks and the jargon chips gave way to the lessons themselves, in each language. */}
+          <HeroLanguages samples={heroSamples(SAMPLE_LESSON, getStop(SAMPLE_LESSON)?.answer ?? "", (lang) => getTranslation(SAMPLE_LESSON, lang)?.answer)} />
           </div>
           <div data-hero-shot className="relative hidden w-full max-w-[34rem] justify-self-end xl:block">
             {/* Not priority: the column is hidden below 1280 px, and a preloaded picture would still be downloaded on
@@ -289,6 +287,9 @@ export default function Home() {
           />
         </div>
       </section>
+
+      {/* AQ-6: the languages come straight after "Start from where you are today", right under the hero's promise. */}
+      <LanguagesSection />
 
       {/* AC-6: "Continue where you left off" lives on My progress (/dashboard), not here (HM-5, 2026-11-19). */}
 
@@ -349,7 +350,6 @@ export default function Home() {
       </section>
 
       {/* LT-2: lessons in the learner's own language, shown with real samples. */}
-      <LanguagesSection />
 
       {/* HM-7: the proof: learners in their own words (SO-1), what is inside, counted, and the market behind the promise,
           each figure sourced and dated (JB-4). HD-1 (2026-12-05): the page's one deep band, dark in both themes
