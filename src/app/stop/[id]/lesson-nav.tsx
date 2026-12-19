@@ -6,6 +6,7 @@ import type { IconName } from "@/lib/themes";
 import { useParts } from "@/lib/browser/hooks";
 import { partsOf } from "@/lib/roadmap/parts";
 import { pressCard } from "@/components/ui";
+import { StickyFit } from "@/components/sticky-fit";
 
 /** `part` is the lesson part's index (LS-6); `optional` puts the link in the outline's Optional group (LS-7). */
 export type SectionLink = { id: string; title: string; icon: IconName; part?: number; optional?: boolean };
@@ -95,7 +96,8 @@ export function LessonNav({ stopId, sections, course }: { stopId: string; sectio
         <div className="h-full bg-brand-700 transition-[width] duration-500 dark:bg-brand-300" style={{ width: `${percent}%` }} />
       </div>
       <div className="hidden lg:block lg:h-full lg:pt-10">
-        <div className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 overflow-y-auto pb-4">
+        {/* AQ-10: no scrollbar of its own; if the outline is taller than the window it scrolls with the page. */}
+        <StickyFit top={80} className="top-20 flex flex-col gap-4 pb-4">
           {/* RS-3: the roadmap's lessons first, like a course sidebar, then this lesson's sections. */}
           {course}
           <nav aria-label="On this page" className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -114,7 +116,7 @@ export function LessonNav({ stopId, sections, course }: { stopId: string; sectio
               </>
             )}
           </nav>
-        </div>
+        </StickyFit>
       </div>
     </>
   );

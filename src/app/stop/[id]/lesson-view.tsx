@@ -8,7 +8,7 @@ import { CodeNote, RunnableCode } from "@/components/playground/runnable-code";
 import { CodeTask } from "@/components/playground/code-task";
 import remarkGfm from "remark-gfm";
 import { muted, textLink } from "@/components/ui";
-import { GENAI_PATH_ID, getContent, getExplainerVideo, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathsWithLesson, translationLangs } from "@/lib/content";
+import { GENAI_PATH_ID, getContent, getExplainerVideo, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathStages, pathsWithLesson, translationLangs } from "@/lib/content";
 import { LESSON_LANGS, type LessonLang } from "@/lib/content/schema";
 import { LessonLanguages } from "./lesson-languages";
 import { Icon } from "@/components/art/icons";
@@ -28,6 +28,9 @@ import { getInterviewViews } from "@/lib/content/interview";
 import type { CheckQuestionView } from "./stop-progress";
 import { StopProgressPanel } from "./stop-progress";
 import { LessonTutor } from "./lesson-tutor";
+import { LessonAsk } from "./lesson-ask";
+import { LessonVideo } from "@/components/lesson-video";
+import { StickyFit } from "@/components/sticky-fit";
 import { LessonExercise } from "./lesson-exercise";
 import { FoldPart, PartsFold, PhoneFold } from "./phone-fold";
 import { type LessonRoadmap, LessonBar, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
@@ -54,7 +57,7 @@ function silentHint(code: string): string {
 
 /** Lesson text: headings, lists, code and tables styled without a typography plugin. Code scrolls inside its box at 360px. */
 const PROSE =
-  "mt-2 leading-7 break-words [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-6 [&_h3]:font-semibold [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-3 [&_ul]:list-disc [&_ul]:pl-6 [&_strong]:font-semibold [&_blockquote]:mt-3 [&_blockquote]:border-l-4 [&_blockquote]:border-zinc-300 [&_blockquote]:pl-4 [&_blockquote]:text-zinc-700 dark:[&_blockquote]:border-zinc-700 dark:[&_blockquote]:text-zinc-300 [&_pre]:mt-3 [&_pre]:overflow-x-auto [&_pre]:rounded-2xl [&_pre]:bg-zinc-100 [&_pre]:p-3 [&_pre]:text-sm dark:[&_pre]:bg-zinc-900 [&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-zinc-100 [&_:not(pre)>code]:px-1 dark:[&_:not(pre)>code]:bg-zinc-900 [&_table]:mt-3 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-zinc-300 [&_td]:p-2 [&_th]:border [&_th]:border-zinc-300 [&_th]:p-2 [&_th]:text-left dark:[&_td]:border-zinc-700 dark:[&_th]:border-zinc-700 [&_table]:w-full [&_table]:border-collapse [&_th]:bg-zinc-100 dark:[&_th]:bg-zinc-900 [&_pre:has(>code.language-text)]:border [&_pre:has(>code.language-text)]:border-zinc-200 [&_pre:has(>code.language-text)]:bg-zinc-50 [&_pre:has(>code.language-text)]:p-4 [&_pre:has(>code.language-text)]:leading-6 [&_pre:has(>code.language-text)]:text-zinc-800 dark:[&_pre:has(>code.language-text)]:border-zinc-800 dark:[&_pre:has(>code.language-text)]:bg-zinc-950 dark:[&_pre:has(>code.language-text)]:text-zinc-200";
+  "mt-2 text-lg leading-8 break-words [&_p]:max-w-[68ch] [&_ul]:max-w-[68ch] [&_ol]:max-w-[68ch] [&_blockquote]:max-w-[68ch] [&_h2]:max-w-[68ch] [&_h3]:max-w-[68ch] [&_table]:text-base [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-6 [&_h3]:font-semibold [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-3 [&_ul]:list-disc [&_ul]:pl-6 [&_strong]:font-semibold [&_blockquote]:mt-3 [&_blockquote]:border-l-4 [&_blockquote]:border-zinc-300 [&_blockquote]:pl-4 [&_blockquote]:text-zinc-700 dark:[&_blockquote]:border-zinc-700 dark:[&_blockquote]:text-zinc-300 [&_pre]:mt-3 [&_pre]:overflow-x-auto [&_pre]:rounded-2xl [&_pre]:bg-zinc-100 [&_pre]:p-3 [&_pre]:text-sm dark:[&_pre]:bg-zinc-900 [&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-zinc-100 [&_:not(pre)>code]:px-1 dark:[&_:not(pre)>code]:bg-zinc-900 [&_table]:mt-3 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-zinc-300 [&_td]:p-2 [&_th]:border [&_th]:border-zinc-300 [&_th]:p-2 [&_th]:text-left dark:[&_td]:border-zinc-700 dark:[&_th]:border-zinc-700 [&_table]:w-full [&_table]:border-collapse [&_th]:bg-zinc-100 dark:[&_th]:bg-zinc-900 [&_pre:has(>code.language-text)]:border [&_pre:has(>code.language-text)]:border-zinc-200 [&_pre:has(>code.language-text)]:bg-zinc-50 [&_pre:has(>code.language-text)]:p-4 [&_pre:has(>code.language-text)]:leading-6 [&_pre:has(>code.language-text)]:text-zinc-800 dark:[&_pre:has(>code.language-text)]:border-zinc-800 dark:[&_pre:has(>code.language-text)]:bg-zinc-950 dark:[&_pre:has(>code.language-text)]:text-zinc-200";
 
 /** Code blocks and tables scroll sideways on phones, so keyboard users must be able to focus them (WCAG 2.1.1). */
 /** PG-4: Python examples in lessons get a "Run this code" button; other code stays as it is. */
@@ -113,6 +116,9 @@ const SECTION_ICON: Record<string, IconName> = {
 /** 2026-11-06, owner request: every lesson section is the same plain white card with a soft shadow. */
 // RS-3: one reading column, sections divided by a thin line, not boxed cards inside a boxed page.
 const CARD = "border-t border-zinc-200 pt-8 dark:border-zinc-800";
+
+/** AQ-10: the right rail's cards. */
+const RAIL_CARD = "rounded-2xl bg-white p-4 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800";
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -215,6 +221,8 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
     name: p.name,
     href: roadmapHref(p.id),
     lessons: pathLessons(p.id).map((l) => l.id),
+    // AQ-10: the outline shows the path stage by stage.
+    stages: pathStages(p).map((st) => ({ title: st.title, lessons: st.lessons })),
     crumbs:
       p.id === GENAI_PATH_ID
         ? [
@@ -488,9 +496,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       <LessonVisit stopId={stop.id} />
       {lang === "en" && <JsonLd data={lessonGraph(stop, paths, explainerVideo)} />}
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
-      <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px]">
+      <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px] min-[1440px]:max-w-[88rem] min-[1440px]:grid-cols-[16rem_minmax(0,1fr)_288px]">
         <div className="focus-hide min-w-0">
-          <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons />} />
+          <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons open />} />
         </div>
         <div className="lesson-main min-w-0 pt-6 lg:pt-10 xl:order-2">
           {/* UX-28 (audit row 4): a light lesson header in the reading column, in place of the dark band and the
@@ -531,17 +539,8 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
               <h2 id="explainer-h" className="mt-1 mb-3 text-lg font-semibold">
                 {explainerVideo.title}
               </h2>
-              <video
-                src={explainerVideo.url}
-                poster={explainerVideo.poster}
-                controls
-                preload="none"
-                playsInline
-                className="block aspect-video w-full rounded-2xl bg-black"
-                aria-label={`Explainer video: ${explainerVideo.title}`}
-              >
-                <a href={explainerVideo.url}>Download the video</a>
-              </video>
+              {/* AQ-10: a branded start screen; the player loads on the first tap. */}
+              <LessonVideo url={explainerVideo.url} poster={explainerVideo.poster} title={explainerVideo.title} minutes={explainerVideo.seconds ? Math.max(1, Math.round(explainerVideo.seconds / 60)) : 4} />
             </section>
           )}
 
@@ -557,7 +556,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             <h2 id="why-h" className="flex items-center gap-2 text-lg font-semibold">
               {L.why}
             </h2>
-            <p className="mt-2 leading-7">{stop.why_it_matters}</p>
+            <p className="mt-2 max-w-[68ch] text-lg leading-8">{stop.why_it_matters}</p>
           </section>
 
           {/* CG-1: the quick answer and why it matters are open to everyone; the rest needs a free account. */}
@@ -727,12 +726,32 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             </p>
           </section>
         </div>
-        <aside className="focus-hide hidden min-w-0 xl:order-3 xl:block xl:pt-10">
-          <div className="sticky top-20 flex max-h-[calc(100dvh-6rem)] flex-col gap-4 overflow-y-auto pb-4">
+        {/* AQ-10: the rail is never empty: key terms and sample questions for everyone, the videos once signed in
+            (CG-1). No scrollbar of its own; if it is taller than the window it scrolls with the page. */}
+        <aside aria-label="About this lesson" className="focus-hide hidden min-w-0 xl:order-3 xl:block xl:pt-10">
+          <StickyFit top={80} className="top-20 flex flex-col gap-4 pb-4">
+            {terms.length > 0 && (
+              <section aria-labelledby="terms-rail-h" className={RAIL_CARD}>
+                <h2 id="terms-rail-h" className="text-card font-semibold">
+                  Key terms
+                </h2>
+                <ul className="mt-3 flex flex-col gap-3">
+                  {terms.slice(0, 6).map((t) => (
+                    <li key={t.id}>
+                      <Link href={`/glossary#${t.id}`} className="text-card font-medium text-brand-800 underline-offset-2 hover:underline dark:text-brand-300">
+                        {t.term}
+                      </Link>
+                      <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-zinc-600 dark:text-zinc-400">{t.definition}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {stop.flashcards.length > 0 && <LessonAsk questions={stop.flashcards.slice(0, 2).map((c) => c.q)} className={RAIL_CARD} />}
             <ContentGate reason="lesson" title="" text="" fallback={null}>
               <LearnPanel stopId={stop.id} items={learn} headingId="learn-side" />
             </ContentGate>
-          </div>
+          </StickyFit>
         </aside>
       </div>
 
