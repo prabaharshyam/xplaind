@@ -13,7 +13,7 @@ import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
 import { roadmapModel } from "@/lib/content/roadmap";
 import type { Goal } from "@/lib/content/schema";
-import { CODING_LABEL } from "@/lib/paths";
+import { CODING_LABEL, liveTopicCount } from "@/lib/paths";
 
 /** Coding roles whose interviews include DSA and system design rounds. */
 const INTERVIEW_TRACKS = new Set(["ai-engineer", "genai-engineer", "forward-deployed-engineer", "agentic-ai-expert", "ml-engineer", "mlops-engineer"]);
@@ -50,7 +50,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
             </nav>
             <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-balance md:text-4xl md:leading-[1.15]">{view.name}</h1>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              {[CODING_LABEL[view.coding], `${view.counts.lessons} lessons`, `${sections} ${path.layout === "levels" ? "levels" : "stages"}`].join(" · ")}
+              {[CODING_LABEL[view.coding], `${liveTopicCount(view)} lessons`, `${sections} ${path.layout === "levels" ? "levels" : "stages"}`].join(" · ")}
             </p>
           </>
         }

@@ -110,7 +110,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
           {/* UX-32: a disabled button says why. */}
           <p id={ids.hint} className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             {account === "off"
-              ? "Sign-ups are paused for a short while, so sprints open again soon."
+              ? "Sign-ups are paused for a short while."
               : !fieldId
                 ? "Pick the work you do today, then a project."
                 : !projectId

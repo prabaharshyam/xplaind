@@ -24,7 +24,7 @@ export default function HowWeRankPage() {
   ];
   const PROMISES = [
     { icon: "shield" as const, t: "No one can pay for a place", d: "No ads, no sponsored places, no paying to be listed or moved up." },
-    { icon: "scale" as const, t: "How we earn", d: `Pro passes${pro ? "" : " (coming soon)"} for more AI help, and labelled book links. Neither changes a ranking.` },
+    { icon: "scale" as const, t: "How we earn", d: pro ? "Pro passes for more AI help, and labelled book links. Neither changes a ranking." : "Labelled book links. They never change a ranking." },
     { icon: "check" as const, t: "Links checked every Monday", d: "A broken link is fixed or replaced; each card shows its check date." },
   ];
   return (

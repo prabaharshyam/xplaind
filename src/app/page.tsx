@@ -3,7 +3,7 @@ import { accountsEnabled } from "@/lib/supabase/config";
 import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { RoleGrid } from "@/components/home/role-grid";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { Testimonials } from "@/components/home/testimonials";
@@ -16,14 +16,13 @@ import { LanguagesSection } from "@/components/home/languages";
 import { HeroLanguages } from "@/components/home/hero-languages";
 import { heroSamples } from "@/lib/home/hero-samples";
 import { InsideToday, WhyNow } from "@/components/home/proof";
-import { Words } from "@/components/motion/words";
 import { RoadScene } from "@/components/three/road-scene";
 import { JsonLd } from "@/components/json-ld";
 import { getContent, getPaths, getProjects, getStop, getStops, getTestimonials, getSwitches, getTranslation } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
 import { pathView } from "@/lib/content/paths";
-import { CODING_LABEL } from "@/lib/paths";
+import { CODING_LABEL, liveStages, liveTopicCount } from "@/lib/paths";
 import { goButtonLg, secondaryButtonLg } from "@/components/ui";
 
 /** AQ-6: the hero shows this lesson's quick answer in each language: the first lesson a new learner opens. */
@@ -229,12 +228,10 @@ export default function Home() {
             {/* SW-3 (2026-12-02, owner): from any job, students second. "Learn AI online" is in the title and
                 metadata for search, not the headline (owner). */}
             {/* HD-2 (2026-12-18, owner): "Move into an AI career" stays on one line; a break before "career" read wrong. */}
-            <span className="whitespace-nowrap">
-              <Words text="Move into an AI career" />
-            </span>{" "}
-            <Words text="from any job." />{" "}
+            {/* AQ-7: plain text, so the whole headline is there at first paint, with or without JavaScript. */}
+            <span className="whitespace-nowrap">Move into an AI career</span> from any job.{" "}
             {/* AQ-6 (2026-12-19, owner, MARKET = india-first): the second line says who it is for. */}
-            <span data-hero-fade className="block pb-1 text-brand-700 dark:text-brand-300">
+            <span className="block pb-1 text-brand-700 dark:text-brand-300">
               Explained in <span className="xp-highlight">your language</span>.
             </span>
           </h1>
@@ -298,8 +295,8 @@ export default function Home() {
         <div className="mx-auto max-w-page px-4 md:px-6">
           <Gate n={1} label="Start here" />
           <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-            <h2 id="roles-heading" data-words className="max-w-2xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-              <Words text="Choose your AI role" />
+            <h2 id="roles-heading" className="max-w-2xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+              Choose your AI role
             </h2>
             <Link href="/paths" className="shrink-0 text-sm font-medium whitespace-nowrap text-brand-800 hover:underline dark:text-brand-300">
               Compare all roles →
@@ -324,8 +321,8 @@ export default function Home() {
                 theme: p.theme ?? "llm",
                 coding: CODING_LABEL[p.coding],
                 months: p.months,
-                lessons: p.counts.lessons,
-                stages: p.stages.map((s) => s.title),
+                lessons: liveTopicCount(p),
+                stages: liveStages(p.stages).map((s) => s.title),
               }))}
             />
           </div>
@@ -336,8 +333,8 @@ export default function Home() {
       <section aria-labelledby="do-heading" className="pt-6 pb-10 md:pt-10 md:pb-28">
         <div className="mx-auto max-w-page px-4 md:px-6">
           <Gate n={2} label="Learn it in order. Prove it in the interview." />
-          <h2 id="do-heading" data-words className="mt-4 max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-            <Words text="Learn the topics, then prove you are ready" />
+          <h2 id="do-heading" className="mt-4 max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+            Learn the topics, then prove you are ready
           </h2>
           {/* MO-9: phones keep the swipeable deck; wider screens tell the same four steps as a scroll story. */}
           <div className="mt-10 md:hidden">
@@ -358,8 +355,8 @@ export default function Home() {
       {testimonials.length > 0 && (
         <section aria-labelledby="voices-heading" data-theme="dark" className="bg-brand-950 py-12 text-white md:py-32">
           <div className="mx-auto max-w-page px-4 md:px-6">
-            <h2 id="voices-heading" data-words className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-              <Words text="What early learners say" />
+            <h2 id="voices-heading" className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+              What early learners say
             </h2>
             <p className="mt-3 max-w-2xl text-lg leading-8 text-brand-100">Freshers, founders and working professionals who tried Xplaind first.</p>
             <Testimonials items={testimonials} />
@@ -373,15 +370,11 @@ export default function Home() {
         </div>
       </section>
 
-      {/* MO-9 (Scale): the promise, filling in word by word as it scrolls past. Wide screens only: phones keep their length budget. */}
+      {/* MO-9 (Scale): the promise. Wide screens only: phones keep their length budget. AQ-7: solid from the start; the
+          scroll fill started at a colour below 3:1, so it is gone. */}
       <section aria-label="Our promise" className="hidden pt-24 pb-4 md:block">
-        <p data-fill className="xp-fill mx-auto max-w-5xl px-6 text-5xl leading-[1.12] font-semibold tracking-tight text-zinc-950 lg:text-6xl dark:text-white">
-          {"No ads. No paid rankings. One clear path from your job to the AI job you want.".split(" ").map((w, i, all) => (
-            <Fragment key={i}>
-              <span data-fill-word>{w}</span>
-              {i < all.length - 1 ? " " : null}
-            </Fragment>
-          ))}
+        <p className="mx-auto max-w-5xl px-6 text-5xl leading-[1.12] font-semibold tracking-tight text-zinc-950 lg:text-6xl dark:text-white">
+          No ads. No paid rankings. One clear path from your job to the AI job you want.
         </p>
       </section>
 
@@ -392,8 +385,8 @@ export default function Home() {
           <div className="flex justify-start md:justify-center">
             <Gate n={3} label="Your AI career" />
           </div>
-          <h2 id="final-heading" data-words className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-balance md:text-4xl">
-            <Words text="Start with one 20-minute lesson. Finish with an interview you are ready for." />
+          <h2 id="final-heading" className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-balance md:text-4xl">
+            Start with one 20-minute lesson. Finish with an interview you are ready for.
           </h2>
           <p className="mt-5 max-w-xl text-lg leading-8 text-zinc-800 md:mx-auto dark:text-zinc-200">
             Pick a role and open the first topic, with nothing to install.
@@ -419,8 +412,8 @@ export default function Home() {
       {/* FAQ: the doubts that stop people starting, answered honestly. */}
       <section aria-labelledby="faq-heading" className="pt-8 pb-6 md:pb-10">
         <div className="mx-auto max-w-3xl px-4 md:px-6">
-          <h2 id="faq-heading" data-words className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-            <Words text="Questions you might have" />
+          <h2 id="faq-heading" className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+            Questions you might have
           </h2>
           {/* HM-10 (2026-12-15, owner): five questions show; the rest open with "More questions", so the page ends sooner. */}
           <div className="mt-8 divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">

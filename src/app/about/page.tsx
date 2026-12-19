@@ -113,15 +113,18 @@ export default function AboutPage() {
             ))}
           </ul>
           <p className="mt-4 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-            Nothing is locked. AI tools have a daily allowance;{" "}
+            Nothing is locked. AI tools have a daily allowance
             {pro ? (
-              <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
-                a Pro pass
-              </Link>
+              <>
+                ;{" "}
+                <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                  a Pro pass
+                </Link>{" "}
+                gives more AI help each day.
+              </>
             ) : (
-              "a Pro pass, coming soon,"
-            )}{" "}
-            gives more AI help each day.
+              "."
+            )}
           </p>
         </section>
 

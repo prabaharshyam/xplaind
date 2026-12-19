@@ -61,6 +61,7 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 
 - GSAP for choreography, Lenis as the only smooth-scroll engine, CSS for hover and focus.
 - Motion moves position and angle, never the opacity of text. Everything has a still version under `prefers-reduced-motion`.
+- Headings are never animated (AQ-7, 2026-12-19): they are whole at first paint, with JavaScript off and in a full-page screenshot.
 - The 3D road (home) and particle sculptures (page headers) are the signature; they never sit behind body text and are hidden on phones when they would push content down.
 
 ## Navigation

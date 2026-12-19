@@ -19,7 +19,8 @@ export function roadmapData(): { goal: { id: string; name: string }; levels: Lev
       can_do: l.can_do,
       exit_check: l.exit_check,
       draft_hours: l.draft_hours,
-      topics: topicsWithStops(l.id, l.topics, stops),
+      // AQ-7: only topics a lesson teaches; the rest stay in content/ until their lesson exists.
+      topics: topicsWithStops(l.id, l.topics, stops).filter((t) => t.stopId !== null),
     })),
     stops: stops.map((s) => ({
       id: s.id,

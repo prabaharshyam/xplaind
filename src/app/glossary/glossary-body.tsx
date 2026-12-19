@@ -15,7 +15,7 @@ export function GlossaryBody() {
       <GlossarySearch total={terms.length} />
       <nav aria-label="Letters" data-glossary-letters className="mt-4">
         {/* UX-33 (batch 5): one quiet row of letters that scrolls sideways on a phone, and each letter as one panel. */}
-        <ol className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+        <ol className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 no-scrollbar max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:mx-0 md:flex-wrap md:px-0">
           {letters.map((l) => (
             <li key={l}>
               <a

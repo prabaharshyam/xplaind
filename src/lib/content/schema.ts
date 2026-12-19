@@ -433,7 +433,7 @@ export type GlossaryTerm = z.infer<typeof GlossaryTerm>;
 /**
  * One topic on a level's map. The id is the shared topic tag: placement questions
  * tag it, and the stop that teaches it lists it in gap_tags. A topic with no stop
- * yet still shows on the roadmap as "coming soon".
+ * yet stays here and is hidden from visitors (AQ-7) until its lesson exists.
  */
 export const Topic = z.strictObject({
   id: Slug,

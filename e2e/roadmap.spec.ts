@@ -29,8 +29,8 @@ test.describe("roadmap (RM-1)", () => {
       await expect(page.getByRole("heading", { level: 2, name: new RegExp(`^${id} `) })).toBeVisible();
     }
     await expect(page.getByRole("main").getByRole("link", { name: "Find my level" })).toBeVisible();
-    // the complete outline shows, including topics with no lesson yet, and each level's project
-    await expect(page.getByText("Coming soon").nth(1)).toBeVisible();
+    // AQ-7: topics with no lesson yet are not shown; each level's project still is
+    await expect(page.getByText(/coming soon/i)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Level project.*Three checked prompts for a real work task/ })).toBeVisible();
     await expect(page.getByRole("tab", { name: /Projects \(9\)/ })).toBeVisible();
     expect(await overflow(page)).toBe(false);

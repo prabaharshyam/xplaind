@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentPathId, startFor, testHref } from "./paths";
+import { currentPathId, liveStages, liveTopicCount, startFor, testHref } from "./paths";
 
 const known = ["genai-engineer", "forward-deployed-engineer", "ai-for-beginners"];
 
@@ -27,5 +27,24 @@ describe("testHref", () => {
   it("keeps /start for the default path", () => {
     expect(testHref("genai-engineer")).toBe("/start");
     expect(testHref("forward-deployed-engineer")).toBe("/start/forward-deployed-engineer");
+  });
+});
+
+describe("liveTopicCount and liveStages (AQ-7)", () => {
+  const lesson = (id: string) => ({ id });
+  const path = {
+    stages: [
+      { lessons: [lesson("a"), lesson("b")], planned: [{ title: "Coming later", summary: "" }] },
+      { lessons: [], planned: [{ title: "Only planned", summary: "" }] },
+      { lessons: [lesson("b"), lesson("c")], planned: [] },
+    ],
+  };
+
+  it("counts written lessons once and ignores coming-soon topics", () => {
+    expect(liveTopicCount(path)).toBe(3);
+  });
+
+  it("hides a stage with no written lesson", () => {
+    expect(liveStages(path.stages).map((s) => s.lessons.length)).toEqual([2, 2]);
   });
 });

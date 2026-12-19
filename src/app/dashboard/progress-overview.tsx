@@ -23,7 +23,7 @@ export function Stamps({ titles }: { titles: Record<string, string> }) {
       <h2 id="stamps-heading" className="text-base font-semibold">
         Your stamps
       </h2>
-      <ul className="no-scrollbar -mx-4 -mt-1 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-1 md:mx-0 md:mt-0 md:pt-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-6">
+      <ul className="no-scrollbar max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] -mx-4 -mt-1 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-1 md:mx-0 md:mt-0 md:pt-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-6">
         {done.slice(0, 6).map(([id, s]) => (
           <li key={id} className="w-40 shrink-0 snap-start md:w-auto">
             <Link

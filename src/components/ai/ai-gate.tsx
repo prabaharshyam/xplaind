@@ -64,9 +64,9 @@ export function AiGate({
     <div className="flex items-start gap-3 rounded-2xl bg-zinc-100 px-5 py-4 dark:bg-zinc-800">
       <Icon name="timer" size={18} className="mt-0.5 shrink-0 text-zinc-600 dark:text-zinc-300" />
       <div className="min-w-0">
-        <p className="font-semibold">AI features are not switched on yet</p>
+        <p className="font-semibold">AI features are paused right now</p>
         <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-          They are coming soon. Everything else on Xplaind works today: the{" "}
+          Everything else on Xplaind works: the{" "}
           <Link href="/paths" className="underline underline-offset-2">
             roadmaps
           </Link>

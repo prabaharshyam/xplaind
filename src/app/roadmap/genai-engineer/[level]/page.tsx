@@ -56,7 +56,8 @@ export default async function LevelPage({ params }: PageProps<"/roadmap/genai-en
         <span className="font-medium">At the end you can:</span> {level.can_do}.
       </p>
       <p className={`mt-2 text-sm ${muted}`}>
-        About {level.draft_hours} hours in all{levelStops.length > 0 ? `; the steps written so far take about ${written}` : ""}.
+        {/* AQ-7: the hours of the lessons a visitor can open, not a total that counts unwritten steps. */}
+        About {levelStops.length > 0 ? written : level.draft_hours} hours in all.
       </p>
 
       <h2 className="mt-8 mb-3 text-xl font-semibold">Steps</h2>

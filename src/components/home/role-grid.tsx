@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
-import { THEMES, type ThemeId } from "@/lib/themes";
-import { pressCard } from "@/components/ui";
+import { THEMES, type ThemeId, themeOf, tint } from "@/lib/themes";
+import { arrowLink } from "@/components/ui";
 
 export type RoleCard = {
   id: string;
@@ -16,41 +16,73 @@ export type RoleCard = {
   stages: string[];
 };
 
-/** The role roadmaps as simple cards: the first thing a visitor can act on. */
+/**
+ * AQ-7: a mixed grid with no lone card at any width. From 1024 px four columns: the first two roles (content order) are
+ * featured, two columns wide with their first four stages, then two rows of four compact cards. From 640 px two columns
+ * give five full rows. Phones keep the compact list of the first four roles and a link to all of them.
+ */
 export function RoleGrid({ roles }: { roles: RoleCard[] }) {
   return (
-    // SE-13 (2026-11-18, site review: nine tall cards took 2,400 px of a phone): a compact list on phones
-    // (icon, name, lessons, arrow), the full cards with the tagline from small tablets up.
-    // SW-2 (2026-12-01): fields lead the home page now, so phones show the first 4 roles; "Compare all roles" lists the rest.
-    <ul className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 max-sm:[&>li:nth-child(n+5)]:hidden">
-      {roles.map((r) => (
-        <li key={r.id}>
-          <Link
-            href={`/roadmap/${r.id}`}
-            className={`group flex h-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 ${pressCard} hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:flex-col sm:items-start sm:p-5 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-600`}
-          >
-            {/* MO-8: the icon tile takes on the roadmap's own colour on hover (Reducto). HD-4 (2026-12-05, owner): the stage dots that
-                replaced it read as unstarted progress on every role a learner did not pick, so the icon is back. */}
-            <span aria-hidden="true" style={{ "--tone": THEMES.find((t) => t.id === r.theme)?.from } as CSSProperties} className="lx-pop grid size-10 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 transition-colors duration-300 group-hover:bg-[var(--tone)] group-hover:text-white dark:bg-zinc-800 dark:text-zinc-300">
-              <Icon name={THEMES.find((t) => t.id === r.theme)?.icon ?? "book"} size={18} />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-3">
-              <span className="font-semibold text-zinc-900 sm:text-xl sm:tracking-[-0.01em] dark:text-white">{r.name}</span>
-              <span className="text-card hidden text-zinc-700 sm:block dark:text-zinc-300">{r.tagline}</span>
-              <span className="hidden text-sm text-zinc-700 sm:block dark:text-zinc-300">
-                From {r.stages[0]} to {r.stages.at(-1)}, in {r.stages.length} stages.
-              </span>
-              <span className="text-sm text-zinc-600 sm:mt-auto sm:pt-1 dark:text-zinc-400">
-                {r.coding} · {r.lessons} lessons
-              </span>
-            </span>
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 sm:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      {/* SE-13 (2026-11-18): a compact list on phones (mark, name, lessons, arrow). SW-2 (2026-12-01): phones show the first
+          4 roles; the link under the list goes to the rest. */}
+      <ul aria-label="AI roles" className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 max-sm:[&>li:nth-child(n+5)]:hidden">
+        {roles.map((r, i) => (
+          <li key={r.id} className={i < 2 ? "lg:col-span-2" : undefined}>
+            <RoleLink role={r} featured={i < 2} />
+          </li>
+        ))}
+      </ul>
+      <Link href="/paths" className={`${arrowLink} mt-3 sm:hidden`}>
+        See all {roles.length} roles <span aria-hidden="true">→</span>
+      </Link>
+    </>
+  );
+}
+
+function RoleLink({ role: r, featured }: { role: RoleCard; featured: boolean }) {
+  const theme = themeOf(r.theme);
+  // The role's own colour mark: its topic icon in the theme's hue on a soft tile of the same hue.
+  const mark = { "--tile": tint(theme.from, 0.86), "--ink": theme.from, "--tile-dark": theme.from, "--ink-dark": theme.to } as CSSProperties;
+  return (
+    <Link
+      href={`/roadmap/${r.id}`}
+      className={`group flex h-full items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-zinc-200 transition-[translate,scale,background-color,box-shadow] duration-150 hover:ring-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] active:bg-zinc-50 sm:flex-col sm:items-start sm:hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:sm:hover:translate-y-0 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-600 dark:active:bg-white/5 ${
+        featured ? "sm:min-h-[15rem] sm:rounded-3xl sm:p-6" : "sm:min-h-[12rem] sm:p-5"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        style={mark}
+        className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[var(--tile)] text-[var(--ink)] sm:size-12 dark:bg-[var(--tile-dark)] dark:text-[var(--ink-dark)]"
+      >
+        <Icon name={theme.icon} size={26} strokeWidth={1.9} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-3">
+        <span className="font-semibold text-zinc-900 sm:text-xl sm:tracking-[-0.01em] dark:text-white">{r.name}</span>
+        <span className="text-card hidden text-zinc-700 sm:block dark:text-zinc-300">{r.tagline}</span>
+        {featured ? (
+          <ul className="hidden flex-col gap-1.5 sm:flex">
+            {r.stages.slice(0, 4).map((st) => (
+              <li key={st} className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand-600 dark:bg-brand-300" />
+                {st}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="hidden text-sm text-zinc-700 sm:block dark:text-zinc-300">
+            From {r.stages[0]} to {r.stages.at(-1)}, in {r.stages.length} stages.
+          </span>
+        )}
+        <span className="text-sm text-zinc-600 sm:mt-auto sm:pt-1 dark:text-zinc-400">
+          {r.coding} · {r.lessons} lessons
+        </span>
+      </div>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 sm:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 6l6 6-6 6" />
+      </svg>
+    </Link>
   );
 }
 

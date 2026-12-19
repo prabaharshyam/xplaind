@@ -1086,3 +1086,18 @@ The owner ran the AQ-6 prompt with MARKET = india-first. It changes the home pag
 - **JargonChips was deleted**, not kept: the home hero was its only use.
 - **The pricing tutor line stays**: `src/lib/ai/languages.ts` really offers English, Hinglish and 8 Indian languages.
 
+
+## 2026-12-19: Remove the "unfinished" signals (AQ-7)
+
+The owner's AQ-7 prompt from the "$1M design review": nothing on the public site should look half-built.
+
+- **Coming-soon topics are filtered in one place.** `roadmapModel` still builds every topic, then `liveSections` (src/lib/roadmap/view.ts) keeps only topics with a lesson, hides a stage left with none and renumbers numbered stages (level codes such as B1 stay, since they are names). The content files are unchanged, so a topic appears on its own once its lesson exists. Today this affects nine topics on the Generative AI roadmap; no stage is empty, so nothing is renumbered yet.
+- **One count.** `liveTopicCount(path)` and `liveStages(stages)` in src/lib/paths.ts feed the roadmap header, /paths cards, home role cards and the roadmap meta description. The sign-up gate already counted only written lessons (`roadmapStopIds`), so it reads the same live set. Numbers shown do not change today (genai-engineer stays 65 lessons); the nine unwritten topics only ever showed as dashed tiles.
+- **Copy found beyond the prompt's grep** and rewritten: "More steps are being written for this path" and "The next steps are still being written" (roadmap and result page), "The steps for this level are being written" and "the steps written so far" (genai level pages), "sprints open again soon" (sprint sign-up when accounts are off).
+- **Hits left alone, on purpose:** "beta" in lesson text and translations (real product betas such as Claude Motion, `rng.beta` in code), the GOV.UK "How the beta phase works" resource, DeepLearning.AI's "free during the platform beta", the pricing-features explainer video script, code comments, `Anthropic.Beta` types. None is a promise about Xplaind.
+- **Role grid marks** use the theme icon at 26 px on the 48 px tile, not 40 px: at 40 px the line icon touches the tile's edge. Phones keep their compact rows with a 40 px tile.
+- **Headings:** `Words` is deleted and the h2 wipe is gone too, since it started each heading clipped and moved, the same half-drawn look. The hero's copy, note and buttons still settle 24 px into place, by position only, and the "Explained in your language" line no longer moves with them, so the headline is whole at first paint. The milestone labels (`data-gate`) still slide in but no longer fade, for the same reason (brand sheet: motion never changes the opacity of text).
+- **The promise fill is dropped**, not recoloured: zinc-400 on the page is 2.4:1, below the 3:1 the prompt set for large text.
+- **Sideways rows:** chip and tab rows that run off a 360 px screen (fields chooser, testimonials below 768 px, Xplorables, glossary letters, papers, practice, library, dashboard, interview and app tabs) hide the scrollbar and fade the right 24 px. Pill switchers inside a grey track (segmented, region, library videos, roadmap filter) only hide the scrollbar, since a fade would cut the track. Code blocks, diagrams and tables keep their scrollbar as the cue. The prompt's jargon chips and "pricing tabs" no longer exist (AQ-6 replaced the chips; pricing has a table that fits at 360 px).
+- **Not changed:** /paths still lists the ten roles three to a row from 1024 px, so its tenth card sits alone. The prompt names only the home grid.
+- Browser tests could not run here (no Chromium, its download host is blocked); CI runs them on the pull request.

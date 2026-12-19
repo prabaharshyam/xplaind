@@ -40,8 +40,8 @@ export function NextStepsCard({
       </h2>
       {steps.length === 0 ? (
         <p className="leading-7">
-          {allDone ? "You have done every written step on this path." : "The next steps are still being written."}{" "}
-          Meanwhile, browse{" "}
+          {allDone ? "You have done every step on this path." : "Nothing is left to start on this path."}{" "}
+          See{" "}
           <Link href={roadmapHref(pathId)} className={textLink}>
             the whole roadmap
           </Link>
@@ -72,9 +72,6 @@ export function NextStepsCard({
             );
           })}
         </ol>
-      )}
-      {steps.length > 0 && steps.length < 5 && (
-        <p className={`text-sm ${muted}`}>More steps are being written for this path.</p>
       )}
       <Link href={roadmapHref(pathId)} className={textLink}>
         See the whole roadmap

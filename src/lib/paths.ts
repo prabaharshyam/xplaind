@@ -60,3 +60,15 @@ export type PathView = PathRef & {
 };
 
 export const CODING_LABEL = { none: "No coding", some: "Light code", yes: "Python" } as const;
+
+/**
+ * AQ-7: the stages a visitor sees: only those with at least one written lesson. Planned topics stay in
+ * content/ and appear on their own once their lesson exists.
+ */
+export const liveStages = <S extends { lessons: readonly unknown[] }>(stages: readonly S[]): S[] =>
+  stages.filter((s) => s.lessons.length > 0);
+
+/** AQ-7: the one count of a path's topics shown anywhere: written lessons, each once. Planned topics never count. */
+export function liveTopicCount(path: { stages: readonly { lessons: readonly { id: string }[] }[] }): number {
+  return new Set(path.stages.flatMap((s) => s.lessons.map((l) => l.id))).size;
+}

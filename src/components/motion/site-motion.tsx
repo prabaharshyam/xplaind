@@ -13,7 +13,8 @@ type Engine = {
  * MO-7: the site's motion system, on every page.
  *
  * - Lenis is the only smooth-scroll engine and drives GSAP's ScrollTrigger.
- * - Headings arrive as you reach them: [data-words] word by word, every other h2 with a wipe.
+ * - AQ-7 (2026-12-19): headings are never animated. They are whole at first paint, with JavaScript off and in a
+ *   full-page screenshot; the word-by-word reveal and the h2 wipe left them half drawn while scrolling.
  * - [data-count] numbers count up, [data-magnetic] buttons lean toward the pointer, the home hero
  *   ([data-hero]) and page titles ([data-hero-title]) run a short intro.
  *
@@ -156,8 +157,6 @@ export function SiteMotion() {
   return null;
 }
 
-const below = (el: Element) => el.getBoundingClientRect().top > window.innerHeight * 0.95;
-const inside = (el: Element, sel: string) => el.parentElement?.closest(sel) != null;
 
 function choreograph({ gsap }: Engine): () => void {
   // UX-28: inside the app (signed in) work screens get no entrance choreography: headings and cards are simply there.
@@ -165,11 +164,10 @@ function choreograph({ gsap }: Engine): () => void {
   const root = document.getElementById("page") ?? document.body;
   const cleanups: (() => void)[] = [];
 
-  // Home hero: the headline's words rise in, then the copy and actions.
+  // Home hero: the copy and actions under the headline settle into place. AQ-7: position only, never hidden, so
+  // nothing on the first screen starts invisible (docs/brand.md, Motion).
   if (root.querySelector("[data-hero]")) {
-    gsap.from("[data-hero] [data-word]", { yPercent: 110, opacity: 0, rotateX: -40, duration: 1, ease: "expo.out", stagger: 0.045, delay: 0.1 });
-    // HD-1 (2026-12-05): no blur on arrival (MO-8 had one), so the first screen is never seen out of focus.
-    gsap.from("[data-hero] [data-hero-fade]", { y: 24, opacity: 0, duration: 0.9, ease: "power3.out", stagger: 0.1, delay: 0.45 });
+    gsap.from("[data-hero] [data-hero-fade]", { y: 24, duration: 0.9, ease: "power3.out", stagger: 0.1, delay: 0.15, clearProps: "transform" });
   }
 
   // A page title settles into place.
@@ -177,51 +175,17 @@ function choreograph({ gsap }: Engine): () => void {
     gsap.from(title, { y: 26, rotateX: -18, transformPerspective: 800, transformOrigin: "50% 100%", duration: 0.9, ease: "expo.out", clearProps: "transform" });
   }
 
-  // Headings split into words.
-  for (const heading of root.querySelectorAll<HTMLElement>("[data-words]")) {
-    if (inside(heading, "[data-hero]")) continue;
-    gsap.from(heading.querySelectorAll("[data-word]"), {
-      yPercent: 110,
-      opacity: 0,
-      duration: 0.9,
-      ease: "expo.out",
-      stagger: 0.04,
-      scrollTrigger: { trigger: heading, start: "top 88%", once: true },
-    });
-  }
-
-  // Every other section heading below the fold wipes up into view.
-  for (const h of root.querySelectorAll<HTMLElement>("h2:not([data-words])")) {
-    if (!below(h) || inside(h, "[data-rise],[data-rise-group],dialog,[data-no-motion]")) continue;
-    gsap.fromTo(
-      h,
-      { clipPath: "inset(-10% -5% 100% -5%)", y: 28 },
-      {
-        clipPath: "inset(-10% -5% -20% -5%)",
-        y: 0,
-        duration: 0.9,
-        ease: "expo.out",
-        clearProps: "clipPath,transform",
-        scrollTrigger: { trigger: h, start: "top 90%", once: true },
-      },
-    );
-  }
+  // AQ-7: no heading animation (the word-by-word reveal and the h2 wipe are gone).
 
   // BR-3 (2026-11-07): cards no longer rise or tilt in as they scroll into view; they are simply there.
 
   // Milestone markers slide in.
   for (const gate of root.querySelectorAll<HTMLElement>("[data-gate]")) {
-    gsap.from(gate, { x: -30, opacity: 0, duration: 0.8, ease: "power3.out", scrollTrigger: { trigger: gate, start: "top 90%", once: true } });
+    gsap.from(gate, { x: -30, duration: 0.8, ease: "power3.out", scrollTrigger: { trigger: gate, start: "top 90%", once: true } });
   }
 
-  // MO-9 (Scale): the promise line fills in word by word, tied to the scroll, from faint to solid.
-  for (const line of root.querySelectorAll<HTMLElement>("[data-fill]")) {
-    gsap.fromTo(
-      line.querySelectorAll("[data-fill-word]"),
-      { opacity: 0.18 },
-      { opacity: 1, ease: "none", stagger: 0.1, scrollTrigger: { trigger: line, start: "top 80%", end: "bottom 45%", scrub: 0.4 } },
-    );
-  }
+  // AQ-7: the promise line no longer fills in as it scrolls. Its faintest frame (zinc-400 on the page) was below 3:1,
+  // so the sentence is simply there, solid.
 
   // Numbers count up to their value, then show the exact original text again.
   for (const el of root.querySelectorAll<HTMLElement>("[data-count]")) {

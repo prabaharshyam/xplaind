@@ -23,7 +23,8 @@ describe("roadmapModel (RM-1): one shape for every path", () => {
     expect(genai.sections.map((s) => s.code)).toEqual(["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3"]);
     expect(genai.sections[0].href).toBe("/roadmap/genai-engineer/b1");
     expect(genai.sections.every((s) => s.project !== null)).toBe(true);
-    expect(genai.sections.some((s) => s.topics.some((t) => t.stopId === null))).toBe(true); // coming soon
+    // AQ-7: topics with no lesson yet are not shown at all.
+    expect(genai.sections.every((s) => s.topics.every((t) => t.stopId !== null))).toBe(true);
   });
 
   it("numbers stage sections and keeps their projects", () => {

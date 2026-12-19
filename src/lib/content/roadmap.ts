@@ -2,7 +2,7 @@
 import { type LevelId, isLevelId } from "@/lib/levels";
 import { roadmapHref } from "@/lib/paths";
 import { topicsWithStops } from "@/lib/roadmap/map";
-import type { RoadmapModel, RoadmapSection, RoadmapTopic } from "@/lib/roadmap/view";
+import { type RoadmapModel, type RoadmapSection, type RoadmapTopic, liveSections } from "@/lib/roadmap/view";
 import { getLevel, getProject, getStopsInOrder, pathStages } from "./index";
 import { pathView } from "./paths";
 import type { Goal } from "./schema";
@@ -29,7 +29,8 @@ export function roadmapModel(path: Goal): RoadmapModel {
       theme: l.theme ?? null,
     }));
     const level = byLevel && isLevelId(st.id) ? getLevel(st.id as LevelId) : undefined;
-    // Level topics with no lesson yet show as "coming soon"; topics a lesson covers are already listed.
+    // Level topics with no lesson yet; topics a lesson covers are already listed. AQ-7: liveSections leaves them out
+    // below, so they appear on their own once their lesson exists.
     const unwritten: RoadmapTopic[] = level
       ? topicsWithStops(level.id, level.topics, ladder)
           .filter((t) => t.stopId === null)
@@ -53,5 +54,5 @@ export function roadmapModel(path: Goal): RoadmapModel {
       project,
     };
   });
-  return { pathId: path.id, name: view.name, placement: view.placement, sections };
+  return { pathId: path.id, name: view.name, placement: view.placement, sections: liveSections(sections) };
 }
