@@ -184,7 +184,8 @@ export function MiniNotes() {
   );
 }
 
-/** UX-4: the "Get hired" card: a resume score with its top fixes, and a salary band. Example data, labelled as such. */
+/** UX-4: the "Get hired" card: a resume score with its top fixes and the target role. Example data, labelled as such.
+ * AQ-6 (2026-12-19): no rupee salary line, so the card reads the same on the global pages (/pricing, /ai/resume). */
 export function MiniResume() {
   const fixes = [
     { text: "Lead with your RAG project, not your degree", done: true },
@@ -216,7 +217,7 @@ export function MiniResume() {
         ))}
       </ul>
       <div className="mt-3 rounded-2xl bg-teal-50 px-3 py-2 text-xs text-teal-900 dark:bg-teal-950 dark:text-teal-100">
-        AI Engineer, 0–2 years: <span className="text-sm font-semibold">₹6–12 lakh</span> a year
+        Target role: <span className="text-sm font-semibold">AI Engineer, 0–2 years</span>
       </div>
     </div>
   );

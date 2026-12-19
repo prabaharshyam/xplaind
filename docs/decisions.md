@@ -1057,7 +1057,7 @@ The owner pasted the AQ-2 prompt from the "$1M design review" and asked, as for 
 - **The story panel crops its screens at the bottom.** The panel is aspect 16/11 (about 640 by 440 px) as asked, and phone shots are 300 px wide as asked, so a whole phone (about 650 px tall) cannot fit. The screens start at the panel's top and its lower edge crops them, like a device rising from the bottom of a picture; nothing is faded. The same holds for the phone shots on the phone deck (18rem tall).
 - **The hero report picture is not "priority".** Its column is hidden below 1280 px, and a preloaded picture would still be downloaded on every phone (about 70 KB for each theme). As a lazy picture in a hidden column it is never fetched; on wide screens it is in view, so it loads at once.
 - **The call phone in the hero sits at the report's lower left inside the 48 px gap**, so it never covers the headline or the ticks.
-- **The resume card keeps its rupee line**, because AQ-6 (India first or global) is not decided yet.
+- **The resume card keeps its rupee line**, because AQ-6 (India first or global) is not decided yet. (Removed in the AQ-6 follow-up the same day.)
 - **Screenshots come from GitHub Actions.** This sandbox has no Chromium and cannot download artifacts, so the "Product screenshots" workflow builds the site with `NEXT_PUBLIC_SHOTS=1`, runs `npm run shots` and commits the pictures to the branch it runs on (free: the repository is public). Run it again from the Actions tab after a design change, for example when AQ-1's final look lands.
 - **The drawn mock-ups that moved out:** `MiniLesson` and the self-running `ReportCycle` were only used on the home page and are deleted; `MiniRoadmap` (/paths) and `MiniInterview` (pricing) stay.
 
@@ -1086,6 +1086,17 @@ The owner ran the AQ-6 prompt with MARKET = india-first. It changes the home pag
 - **JargonChips was deleted**, not kept: the home hero was its only use.
 - **The pricing tutor line stays**: `src/lib/ai/languages.ts` really offers English, Hinglish and 8 Indian languages.
 
+
+## 2026-12-19: India first, global too: languages once on the home page (AQ-6 follow-up)
+
+The owner noticed the home page pitched the five languages twice (the hero, then the section after the fields chooser with a Tamil example and "Read all 238 lessons in தமிழ"), and set the market: India first but global too, with an India touch only on the home page, "very minimal", and the rest of the site global. Then "Yes, build AQ-6". Choices:
+
+- **The hero keeps the language pitch; the second section changes subject.** It keeps its heading, "Every lesson, the way you would explain it to a friend", and shows one English question and answer from the first lesson, so every visitor sees how plainly a lesson reads. Its old subline ("Technical words, code and numbers stay in English") was about translations, so it now says "Plain words and a real example first, the technical name after." The FAQ still answers "Can I learn in Tamil or Hindi?".
+- **Two India touches stay on the home page:** the hero languages and Why now's India figures, each sourced and dated (checked 3 Nov 2026). The coordinator's note named both; nothing else on the page is India-only now.
+- **The resume card's rupee salary went**, though the india-first prompt said to keep it. It made a third India touch on the home page, and the same card shows on /pricing and /ai/resume, which are meant to read global. It now says "Target role: AI Engineer, 0–2 years". Rupee salaries stay on /jobs, where each region has its own.
+- **The hero subline stays as the owner worded it** ("Roadmaps and short lessons in English, Tamil, Hindi, Tanglish and Hinglish, and an AI mock interview in English"), though roadmap pages themselves are in English. It was his explicit choice earlier the same day; flagged in HANDOVER section 12 rather than changed.
+- **Language claims checked:** "Tamil and Hindi" and "Tamil or Hindi" in src and content. The content hits are lesson topics (tokenizers, OCR, CSV encodings), not claims about Xplaind. The FAQ line "in English, Tamil or Hindi" now names all five. The tutor lines on /pricing and /colleges stay: `src/lib/ai/languages.ts` offers English, Hinglish and 8 Indian languages.
+- **Not changed:** page metadata, `llms.txt` (its salary line is out of date but is not a language claim; noted in HANDOVER).
 
 ## 2026-12-19: Remove the "unfinished" signals (AQ-7)
 
