@@ -79,6 +79,8 @@ function switchCalmly(next: boolean) {
  * (globals.css, html[data-focus]). The switch lives in the lesson bar, which stays in both modes, so it never moves
  * (owner, 2026-12-14: "should be at the same place before and after toggling"); Learning, Done and Next stay too.
  * It is remembered on this device and applies to lesson pages only.
+ * FM-3 (2026-12-18, owner: "We don't need Focus mode in mobile view, as this doesn't make any difference"): below the
+ * lg breakpoint, where the side panels are already gone, the switch is hidden and the focus styles do not apply.
  */
 export function FocusMode() {
   const [on, setOn] = useState(false);
@@ -127,12 +129,12 @@ export function FocusMode() {
       aria-label="Focus mode"
       onClick={() => toggle(!on)}
       title={on ? "Leave focus mode (Esc)" : "Focus mode: hide everything but the lesson"}
-      className="focus-toggle flex min-h-11 shrink-0 items-center gap-2 rounded-full px-1 text-sm font-medium text-zinc-800 hover:bg-zinc-900/5 focus-visible:outline-2 focus-visible:outline-brand-700 sm:px-2.5 dark:text-zinc-100 dark:hover:bg-white/10"
+      className="focus-toggle hidden min-h-11 shrink-0 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-900/5 focus-visible:outline-2 focus-visible:outline-brand-700 lg:flex dark:text-zinc-100 dark:hover:bg-white/10"
     >
       <span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors duration-300 ease-out ${on ? "bg-brand-800 dark:bg-brand-300" : "bg-zinc-300 dark:bg-zinc-600"}`}>
         <span className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${on ? "translate-x-4" : ""}`} />
       </span>
-      <span className="hidden sm:inline">Focus</span>
+      <span>Focus</span>
     </button>
   );
 }

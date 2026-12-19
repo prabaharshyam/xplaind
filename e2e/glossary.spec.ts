@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -19,6 +20,7 @@ test("the glossary lists terms A to Z and links each to its lessons", async ({ p
 test("an explainer lesson shows its sections, key terms and the course after the text", async ({ page }) => {
   await page.goto("/stop/embeddings");
   const main = page.getByRole("main");
+  await unfold(main.locator('section[aria-labelledby="terms-heading"]')); // MF-1: the extras fold on phones
   for (const h of ["What it is", "How it works", "A worked example", "Common mistakes", "Practice", "Key terms"]) {
     await expect(main.getByRole("heading", { level: 2, name: h })).toBeVisible();
   }
@@ -26,6 +28,7 @@ test("an explainer lesson shows its sections, key terms and the course after the
   await expect(main.getByRole("link", { name: "More in the glossary" }).first()).toHaveAttribute("href", "/glossary#cosine-similarity");
   await expect(main.getByRole("heading", { level: 2, name: "Go deeper: the best course" })).toBeVisible();
   // the video lessons sit in the Watch & learn panel, not repeated after the text
+  await unfold(main.locator("#learn-top")); // MF-1: the videos fold into one row on phones
   await expect(main.locator("#learn-top")).toBeVisible();
   await expect(main.locator("#courses").getByText("Video lesson")).toHaveCount(0);
   // and courses and articles sit after the text, not in the panel

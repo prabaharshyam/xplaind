@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { XPLORABLES } from "../src/lib/xplorables/catalog";
+import { unfold } from "./lesson-fold";
 
 test.use({ viewport: { width: 360, height: 800 } });
 const overflow = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -24,6 +25,7 @@ test("the Xplorables hub lists every lab, and each lab page loads, fits a phone 
 
 test("a lesson links to its Xplorables, and a lab responds to its controls (XP-1)", async ({ page }) => {
   await page.goto("/stop/how-models-pick-words");
+  await unfold(page.locator('section[aria-labelledby="xplore-h"]')); // MF-1: the extras fold on phones
   const card = page.getByRole("region", { name: "Play with the idea" });
   await card.getByRole("link", { name: /temperature/i }).click();
   await expect(page).toHaveURL(/\/xplorables\/temperature$/);

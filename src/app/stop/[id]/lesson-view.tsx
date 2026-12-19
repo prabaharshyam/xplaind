@@ -29,6 +29,7 @@ import type { CheckQuestionView } from "./stop-progress";
 import { StopProgressPanel } from "./stop-progress";
 import { LessonTutor } from "./lesson-tutor";
 import { LessonExercise } from "./lesson-exercise";
+import { FoldPart, PartsFold, PhoneFold } from "./phone-fold";
 import { type LessonRoadmap, LessonBar, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
 import { Flashcards } from "@/components/flashcards";
 import { aiEnabled } from "@/lib/ai/settings";
@@ -224,6 +225,261 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
   }));
   const titles = Object.fromEntries(getStops().filter((s) => roadmaps.some((r) => r.lessons.includes(s.id))).map((s) => [s.id, s.title]));
 
+  // MF-1 (owner tried a sample of three, then "Roll out", 2026-12-18): phones see one part at a time on every lesson
+  // with more than one part.
+  const fold = sections.length > 1;
+  // MF-1: the folded videos row counts lessons and courses apart, as the panel itself does.
+  const watchCourses = learn.filter((c) => c.kindLabel === "Video course").length;
+  const watchNote = [
+    learn.length - watchCourses > 0 && `${learn.length - watchCourses} ${learn.length - watchCourses === 1 ? "video" : "videos"}`,
+    watchCourses > 0 && `${watchCourses} ${watchCourses === 1 ? "course" : "courses"}`,
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  const moreNames = [
+    english.explain_in_interview && "Interview answer",
+    xplorablesFor(english.id).length > 0 && "Xplorable",
+    stop.flashcards.length > 0 && "Flashcards",
+    terms.length > 0 && "Key terms",
+    courses.length > 0 && "Course",
+    books.length > 0 && "Books",
+    "AI tutor",
+    interview.length > 0 && "Interview questions",
+  ].filter(Boolean);
+
+  const explainEl = (
+    <>
+          {/* LS-4: interviewers say "explain X", so every lesson ends with how to say it out loud. Interviews are
+              in English, so this stays in English on translated pages too. */}
+          {english.explain_in_interview && (() => {
+            const en = english.explain_in_interview;
+            // LT-1: a translated page explains it in its language, and keeps the English to say in the interview.
+            const here = tr?.explain_in_interview ?? en;
+            const translated = here !== en;
+            return (
+              <section id="explain" aria-labelledby="explain-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
+                <h2 id="explain-h" className="flex items-center gap-3 text-xl font-semibold">
+                  <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                    <Icon name="mic" size={18} />
+                  </span>
+                  How to explain this in an interview
+                  <OptionalChip />
+                </h2>
+                <p className={`mt-2 text-sm ${muted}`}>
+                  Asked to &ldquo;explain {english.title.replace(/[.?]$/, "")}&rdquo;, say it in about 30 to 45 seconds:
+                </p>
+                <blockquote className="mt-3 border-l-4 border-brand-600 pl-4 text-lg leading-8 text-zinc-900 dark:text-zinc-100" lang={translated ? undefined : "en"}>
+                  {here.answer}
+                </blockquote>
+                <div className="mt-5 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-950" lang={translated ? undefined : "en"}>
+                  <p className="text-sm font-semibold">Likely follow-up: {here.follow_up}</p>
+                  <p className="mt-1 leading-7">{here.follow_up_answer}</p>
+                </div>
+                {translated && (
+                  <details className="mt-4 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800" lang="en">
+                    <summary className="cursor-pointer font-semibold">In English, as you would say it in the interview</summary>
+                    <p className="mt-2 leading-7">{en.answer}</p>
+                    <p className="mt-3 text-sm font-semibold">Likely follow-up: {en.follow_up}</p>
+                    <p className="mt-1 leading-7">{en.follow_up_answer}</p>
+                  </details>
+                )}
+                <p className="mt-4 text-sm">
+                  <Link href="/interview/simulator" className={textLink}>
+                    Say this answer out loud and get it scored
+                  </Link>
+                </p>
+              </section>
+            );
+          })()}
+    </>
+  );
+
+  const xploreEl = (
+    <>
+          {/* XP-1: the Xplorables that show this lesson's idea moving. */}
+          {xplorablesFor(english.id).length > 0 && (
+            <section aria-labelledby="xplore-h" className={`mt-6 ${CARD}`}>
+              <h2 id="xplore-h" className="flex items-center gap-3 text-xl font-semibold">
+                <span className="grid size-9 place-items-center rounded-2xl bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
+                  <Icon name="bolt" size={18} />
+                </span>
+                Play with the idea
+              </h2>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {xplorablesFor(english.id).map((x) => (
+                  <li key={x.id}>
+                    <Link href={`/xplorables/${x.id}`} className="block h-full rounded-2xl border border-zinc-200 p-4 hover:border-brand-700 dark:border-zinc-800 dark:hover:border-brand-300">
+                      <span className="text-xs font-medium text-brand-800 dark:text-brand-300">Xplorable · {x.minutes} min</span>
+                      <span className="mt-1 block font-semibold">{x.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+    </>
+  );
+
+  const tryItEl = (
+    <>
+          {stop.exercise && (
+            <section id="try-it" aria-labelledby="try-it-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
+              <h2 id="try-it-h" className="flex items-center gap-3 text-xl font-semibold">
+                <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                  <Icon name="bolt" size={18} />
+                </span>
+                {stop.exercise.title}
+              </h2>
+              <LessonExercise setup={stop.exercise.setup} questions={stop.exercise.questions} />
+            </section>
+          )}
+    </>
+  );
+
+  const writeCodeEl = (
+    <>
+          {english.code_task && (
+            <section id="write-code" aria-labelledby="write-code-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
+              <h2 id="write-code-h" className="flex items-center gap-3 text-xl font-semibold">
+                <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                  <Icon name="play" size={18} />
+                </span>
+                Write the code
+              </h2>
+              <CodeTask id={english.id} aiOn={aiEnabled()} {...english.code_task} />
+            </section>
+          )}
+    </>
+  );
+
+  const flashEl = (
+    <>
+          {stop.flashcards.length > 0 && (
+            <div id="flashcards" className="mt-6 scroll-mt-24">
+              <Flashcards cards={stop.flashcards} storageKey={`xplaind.cards.${stop.id}${lang === "en" ? "" : `.${lang}`}`} />
+            </div>
+          )}
+    </>
+  );
+
+  const termsEl = (
+    <>
+          {terms.length > 0 && (
+            <section aria-labelledby="terms-heading" className={`mt-6 ${CARD}`}>
+              <h2 id="terms-heading" className="text-xl font-semibold">
+                Key terms
+              </h2>
+              <p className={`mt-1 text-sm ${muted}`}>Tap a term to see what it means.</p>
+              <div className="mt-3 flex flex-col gap-2">
+                {terms.map((t) => (
+                  <details key={t.id} className="group rounded-2xl border border-zinc-200 px-4 py-3 dark:border-zinc-800">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium [&::-webkit-details-marker]:hidden">
+                      {t.term}
+                      <span aria-hidden="true" className="transition group-open:rotate-45">
+                        +
+                      </span>
+                    </summary>
+                    <p className="mt-2 leading-7">{t.definition}</p>
+                    <Link href={`/glossary#${t.id}`} className={`mt-1 inline-block text-sm ${textLink}`}>
+                      More in the glossary
+                    </Link>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+    </>
+  );
+
+  const coursesEl = (
+    <>
+{courses.length > 0 && (
+            <section id="courses" aria-labelledby="courses-h" className="mt-8 scroll-mt-24">
+              <h2 id="courses-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
+                {explainer ? "Go deeper: the best course" : "Learn it"}
+                {explainer && <OptionalChip />}
+              </h2>
+              <StopResources stopId={stop.id} cards={courses} />
+            </section>
+          )}
+    </>
+  );
+
+  const booksEl = (
+    <>
+          {books.length > 0 && (
+            <section id="books" aria-labelledby="books-h" className="mt-8 scroll-mt-24">
+              <h2 id="books-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
+                Books on this topic
+                <OptionalChip />
+              </h2>
+              <ul className="mt-3 flex flex-col gap-3">
+                {books.map((b) => (
+                  <li key={b.id}>
+                    <BookCard book={b} compact />
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm">
+                <Link href="/books" className={textLink}>
+                  All recommended books
+                </Link>
+              </p>
+            </section>
+          )}
+    </>
+  );
+
+  const checkEl = (
+    <>
+          <section id="check" aria-labelledby="check-h" className={`mt-8 scroll-mt-24 ${CARD}`}>
+            <h2 id="check-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
+              <Icon name="check" size={22} className="text-emerald-700 dark:text-emerald-400" /> Check
+            </h2>
+            <StopProgressPanel stopId={stop.id} title={stop.title} check={check} interviewQuestion={interview[0]?.id} />
+          </section>
+    </>
+  );
+
+  const tutorEl = (
+    <>
+          <section id="tutor" aria-labelledby="tutor-h" className={`mt-8 scroll-mt-24 ${CARD}`}>
+            <h2 id="tutor-h" className="flex items-center gap-2 text-xl font-semibold">
+              <Icon name="chat" size={20} className="text-zinc-500 dark:text-zinc-400" /> Stuck? Ask the AI tutor
+              <OptionalChip />
+            </h2>
+            <p className={`mt-1 text-sm ${muted}`}>It has read this lesson and answers questions about it, with new examples.</p>
+            <div className="mt-4">
+              <LessonTutor enabled={aiEnabled()} lessonId={stop.id} title={stop.title} starters={stop.ask} />
+            </div>
+          </section>
+    </>
+  );
+
+  const interviewEl = (
+    <>
+          {interview.length > 0 && (
+            <section id="interview" aria-labelledby="interview-h" className="mt-10 scroll-mt-24">
+              <h2 id="interview-h" className="text-xl font-semibold">
+                Interview questions on this
+              </h2>
+              <ul className="mt-3 flex flex-col gap-2">
+                {interview.map((q) => (
+                  <li key={q.id} className="flex flex-wrap items-baseline gap-x-3">
+                    <Link href={`/interview/${q.id}`} className={textLink}>
+                      {q.question}
+                    </Link>
+                    <Link href={`/interview/simulator?question=${q.id}`} className="text-sm text-zinc-600 underline underline-offset-2 dark:text-zinc-400">
+                      Answer it out loud
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+    </>
+  );
+
   return (
     <LessonRoadmapProvider roadmaps={roadmaps} titles={titles} current={stop.id}>
     <main lang={lang === "en" ? undefined : LESSON_LANGS.find((l) => l.id === lang)?.htmlLang}>
@@ -307,37 +563,76 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
           {/* CG-1: the quick answer and why it matters are open to everyone; the rest needs a free account. */}
           <ContentGate reason="lesson" title="Read the rest with a free account" text={`The rest of this lesson: ${sections.length || 1} ${sections.length === 1 ? "part" : "parts"}, video lessons, the best course, practice and a quick check. Your account also opens every roadmap and one 2-question mock interview with a full report.`}>
           {explainer ? (
-            sections.map((sec, i) => (
-              <Fragment key={sectionKey(i, sec.title)}>
-              <section
-                id={slug(sectionKey(i, sec.title))}
-                aria-labelledby={`${slug(sectionKey(i, sec.title))}-h`}
-                className={`mt-6 scroll-mt-24 ${CARD}`}
-              >
-                <h2 id={`${slug(sectionKey(i, sec.title))}-h`} className="flex items-center gap-3 text-xl font-semibold">
-                  <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    <Icon name={SECTION_ICON[sectionKey(i, sec.title)] ?? "book"} size={18} />
-                  </span>
-                  <span>
-                    <span className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                      {L.part(i + 1, sections.length)}
+            fold ? (
+              <PartsFold stopId={stop.id} ids={sections.map((sec, i) => slug(sectionKey(i, sec.title)))}>
+                {sections.map((sec, i) => {
+                  const id = slug(sectionKey(i, sec.title));
+                  return (
+                    <Fragment key={id}>
+                      <FoldPart
+                        index={i}
+                        id={id}
+                        minutes={Math.max(1, Math.ceil(sec.body.split(/\s+/).length / 200))}
+                        className={`mt-6 scroll-mt-24 ${CARD}`}
+                        heading={
+                          <>
+                            <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                              <Icon name={SECTION_ICON[sectionKey(i, sec.title)] ?? "book"} size={18} />
+                            </span>
+                            <span>
+                              <span className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">{L.part(i + 1, sections.length)}</span>
+                              {sec.title}
+                            </span>
+                          </>
+                        }
+                      >
+                        <div className={PROSE}>
+                          <MDXRemote source={sec.body} components={MDX_COMPONENTS} options={MDX_OPTIONS} />
+                        </div>
+                        <PartDoneBar stopId={stop.id} index={i} of={sections.length} nextId={i + 1 < sections.length ? slug(sectionKey(i + 1, sections[i + 1].title)) : "check"} />
+                      </FoldPart>
+                      {i === 0 && learn.length > 0 && (
+                        <PhoneFold id="watch" label="Watch & learn" note={`${watchNote}, optional`} className="mt-6 xl:hidden">
+                          <LearnPanel stopId={stop.id} items={learn} headingId="learn-top" />
+                        </PhoneFold>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </PartsFold>
+            ) : (
+              sections.map((sec, i) => (
+                <Fragment key={sectionKey(i, sec.title)}>
+                <section
+                  id={slug(sectionKey(i, sec.title))}
+                  aria-labelledby={`${slug(sectionKey(i, sec.title))}-h`}
+                  className={`mt-6 scroll-mt-24 ${CARD}`}
+                >
+                  <h2 id={`${slug(sectionKey(i, sec.title))}-h`} className="flex items-center gap-3 text-xl font-semibold">
+                    <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                      <Icon name={SECTION_ICON[sectionKey(i, sec.title)] ?? "book"} size={18} />
                     </span>
-                    {sec.title}
-                  </span>
-                </h2>
-                <div className={PROSE}>
-                  <MDXRemote source={sec.body} components={MDX_COMPONENTS} options={MDX_OPTIONS} />
-                </div>
-                <PartDoneBar stopId={stop.id} index={i} of={sections.length} nextId={i + 1 < sections.length ? slug(sectionKey(i + 1, sections[i + 1].title)) : "check"} />
-              </section>
-              {/* On phones the videos come once the learner has the idea, after the first part. */}
-              {i === 0 && (
-                <div className="mt-6 xl:hidden">
-                  <LearnPanel stopId={stop.id} items={learn} headingId="learn-top" />
-                </div>
-              )}
-              </Fragment>
-            ))
+                    <span>
+                      <span className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        {L.part(i + 1, sections.length)}
+                      </span>
+                      {sec.title}
+                    </span>
+                  </h2>
+                  <div className={PROSE}>
+                    <MDXRemote source={sec.body} components={MDX_COMPONENTS} options={MDX_OPTIONS} />
+                  </div>
+                  <PartDoneBar stopId={stop.id} index={i} of={sections.length} nextId={i + 1 < sections.length ? slug(sectionKey(i + 1, sections[i + 1].title)) : "check"} />
+                </section>
+                {/* On phones the videos come once the learner has the idea, after the first part. */}
+                {i === 0 && (
+                  <div className="mt-6 xl:hidden">
+                    <LearnPanel stopId={stop.id} items={learn} headingId="learn-top" />
+                  </div>
+                )}
+                </Fragment>
+              ))
+            )
           ) : (
             <section className="mt-6">
               <h2 className="text-xl font-semibold">Do it</h2>
@@ -352,193 +647,38 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             </div>
           )}
 
-          {/* LS-4: interviewers say "explain X", so every lesson ends with how to say it out loud. Interviews are
-              in English, so this stays in English on translated pages too. */}
-          {english.explain_in_interview && (() => {
-            const en = english.explain_in_interview;
-            // LT-1: a translated page explains it in its language, and keeps the English to say in the interview.
-            const here = tr?.explain_in_interview ?? en;
-            const translated = here !== en;
-            return (
-              <section id="explain" aria-labelledby="explain-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
-                <h2 id="explain-h" className="flex items-center gap-3 text-xl font-semibold">
-                  <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    <Icon name="mic" size={18} />
-                  </span>
-                  How to explain this in an interview
-                  <OptionalChip />
-                </h2>
-                <p className={`mt-2 text-sm ${muted}`}>
-                  Asked to &ldquo;explain {english.title.replace(/[.?]$/, "")}&rdquo;, say it in about 30 to 45 seconds:
-                </p>
-                <blockquote className="mt-3 border-l-4 border-brand-600 pl-4 text-lg leading-8 text-zinc-900 dark:text-zinc-100" lang={translated ? undefined : "en"}>
-                  {here.answer}
-                </blockquote>
-                <div className="mt-5 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-950" lang={translated ? undefined : "en"}>
-                  <p className="text-sm font-semibold">Likely follow-up: {here.follow_up}</p>
-                  <p className="mt-1 leading-7">{here.follow_up_answer}</p>
-                </div>
-                {translated && (
-                  <details className="mt-4 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800" lang="en">
-                    <summary className="cursor-pointer font-semibold">In English, as you would say it in the interview</summary>
-                    <p className="mt-2 leading-7">{en.answer}</p>
-                    <p className="mt-3 text-sm font-semibold">Likely follow-up: {en.follow_up}</p>
-                    <p className="mt-1 leading-7">{en.follow_up_answer}</p>
-                  </details>
-                )}
-                <p className="mt-4 text-sm">
-                  <Link href="/interview/simulator" className={textLink}>
-                    Say this answer out loud and get it scored
-                  </Link>
-                </p>
-              </section>
-            );
-          })()}
-
-          {/* XP-1: the Xplorables that show this lesson's idea moving. */}
-          {xplorablesFor(english.id).length > 0 && (
-            <section aria-labelledby="xplore-h" className={`mt-6 ${CARD}`}>
-              <h2 id="xplore-h" className="flex items-center gap-3 text-xl font-semibold">
-                <span className="grid size-9 place-items-center rounded-2xl bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-300">
-                  <Icon name="bolt" size={18} />
-                </span>
-                Play with the idea
-              </h2>
-              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                {xplorablesFor(english.id).map((x) => (
-                  <li key={x.id}>
-                    <Link href={`/xplorables/${x.id}`} className="block h-full rounded-2xl border border-zinc-200 p-4 hover:border-brand-700 dark:border-zinc-800 dark:hover:border-brand-300">
-                      <span className="text-xs font-medium text-brand-800 dark:text-brand-300">Xplorable · {x.minutes} min</span>
-                      <span className="mt-1 block font-semibold">{x.title}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {stop.exercise && (
-            <section id="try-it" aria-labelledby="try-it-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
-              <h2 id="try-it-h" className="flex items-center gap-3 text-xl font-semibold">
-                <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                  <Icon name="bolt" size={18} />
-                </span>
-                {stop.exercise.title}
-              </h2>
-              <LessonExercise setup={stop.exercise.setup} questions={stop.exercise.questions} />
-            </section>
-          )}
-
-          {english.code_task && (
-            <section id="write-code" aria-labelledby="write-code-h" className={`mt-6 scroll-mt-24 ${CARD}`}>
-              <h2 id="write-code-h" className="flex items-center gap-3 text-xl font-semibold">
-                <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                  <Icon name="play" size={18} />
-                </span>
-                Write the code
-              </h2>
-              <CodeTask id={english.id} aiOn={aiEnabled()} {...english.code_task} />
-            </section>
-          )}
-
-          {stop.flashcards.length > 0 && (
-            <div id="flashcards" className="mt-6 scroll-mt-24">
-              <Flashcards cards={stop.flashcards} storageKey={`xplaind.cards.${stop.id}${lang === "en" ? "" : `.${lang}`}`} />
-            </div>
-          )}
-
-          {terms.length > 0 && (
-            <section aria-labelledby="terms-heading" className={`mt-6 ${CARD}`}>
-              <h2 id="terms-heading" className="text-xl font-semibold">
-                Key terms
-              </h2>
-              <p className={`mt-1 text-sm ${muted}`}>Tap a term to see what it means.</p>
-              <div className="mt-3 flex flex-col gap-2">
-                {terms.map((t) => (
-                  <details key={t.id} className="group rounded-2xl border border-zinc-200 px-4 py-3 dark:border-zinc-800">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium [&::-webkit-details-marker]:hidden">
-                      {t.term}
-                      <span aria-hidden="true" className="transition group-open:rotate-45">
-                        +
-                      </span>
-                    </summary>
-                    <p className="mt-2 leading-7">{t.definition}</p>
-                    <Link href={`/glossary#${t.id}`} className={`mt-1 inline-block text-sm ${textLink}`}>
-                      More in the glossary
-                    </Link>
-                  </details>
-                ))}
-              </div>
-            </section>
-          )}
-
-{courses.length > 0 && (
-            <section id="courses" aria-labelledby="courses-h" className="mt-8 scroll-mt-24">
-              <h2 id="courses-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
-                {explainer ? "Go deeper: the best course" : "Learn it"}
-                {explainer && <OptionalChip />}
-              </h2>
-              <StopResources stopId={stop.id} cards={courses} />
-            </section>
-          )}
-
-          {books.length > 0 && (
-            <section id="books" aria-labelledby="books-h" className="mt-8 scroll-mt-24">
-              <h2 id="books-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
-                Books on this topic
-                <OptionalChip />
-              </h2>
-              <ul className="mt-3 flex flex-col gap-3">
-                {books.map((b) => (
-                  <li key={b.id}>
-                    <BookCard book={b} compact />
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-sm">
-                <Link href="/books" className={textLink}>
-                  All recommended books
-                </Link>
-              </p>
-            </section>
-          )}
-
-          <section id="check" aria-labelledby="check-h" className={`mt-8 scroll-mt-24 ${CARD}`}>
-            <h2 id="check-h" className="flex flex-wrap items-center gap-3 text-xl font-semibold">
-              <Icon name="check" size={22} className="text-emerald-700 dark:text-emerald-400" /> Check
-            </h2>
-            <StopProgressPanel stopId={stop.id} title={stop.title} check={check} interviewQuestion={interview[0]?.id} />
-          </section>
-
-          <section id="tutor" aria-labelledby="tutor-h" className={`mt-8 scroll-mt-24 ${CARD}`}>
-            <h2 id="tutor-h" className="flex items-center gap-2 text-xl font-semibold">
-              <Icon name="chat" size={20} className="text-zinc-500 dark:text-zinc-400" /> Stuck? Ask the AI tutor
-              <OptionalChip />
-            </h2>
-            <p className={`mt-1 text-sm ${muted}`}>It has read this lesson and answers questions about it, with new examples.</p>
-            <div className="mt-4">
-              <LessonTutor enabled={aiEnabled()} lessonId={stop.id} title={stop.title} starters={stop.ask} />
-            </div>
-          </section>
-
-          {interview.length > 0 && (
-            <section id="interview" aria-labelledby="interview-h" className="mt-10 scroll-mt-24">
-              <h2 id="interview-h" className="text-xl font-semibold">
-                Interview questions on this
-              </h2>
-              <ul className="mt-3 flex flex-col gap-2">
-                {interview.map((q) => (
-                  <li key={q.id} className="flex flex-wrap items-baseline gap-x-3">
-                    <Link href={`/interview/${q.id}`} className={textLink}>
-                      {q.question}
-                    </Link>
-                    <Link href={`/interview/simulator?question=${q.id}`} className="text-sm text-zinc-600 underline underline-offset-2 dark:text-zinc-400">
-                      Answer it out loud
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {fold ? (
+            <>
+              {/* MF-1: the lesson's own work comes first, then the extras in one group that
+                  phones see folded. */}
+              {tryItEl}
+              {writeCodeEl}
+              {checkEl}
+              <PhoneFold id="more" label="More for this lesson" note={`Optional: ${moreNames.join(" · ")}`} className="mt-8">
+                {explainEl}
+                {xploreEl}
+                {flashEl}
+                {termsEl}
+                {coursesEl}
+                {booksEl}
+                {tutorEl}
+                {interviewEl}
+              </PhoneFold>
+            </>
+          ) : (
+            <>
+              {explainEl}
+              {xploreEl}
+              {tryItEl}
+              {writeCodeEl}
+              {flashEl}
+              {termsEl}
+              {coursesEl}
+              {booksEl}
+              {checkEl}
+              {tutorEl}
+              {interviewEl}
+            </>
           )}
 
           </ContentGate>

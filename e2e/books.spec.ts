@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const wcag = (page: import("@playwright/test").Page) =>
   new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -34,6 +35,7 @@ test("a book link goes to the reader's own Amazon store, and an unknown book is 
 test("lesson and topic pages show labelled books for their topic (BK-4)", async ({ page }) => {
   await page.goto("/stop/big-o-complexity");
   const books = page.locator("#books");
+  await unfold(books); // MF-1
   await expect(books.getByRole("heading", { name: "Books on this topic" })).toBeVisible();
   await expect(books.getByRole("link", { name: /^See it on Amazon/ }).first()).toBeVisible();
   await expect(books.getByText(/Affiliate link: we may earn a commission/).first()).toBeVisible();

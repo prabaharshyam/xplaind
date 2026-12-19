@@ -41,13 +41,23 @@ test("focus mode leaves only the lesson, survives a reload, ends with Esc and ne
   await page.goto("/stop/rag-app");
   await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "true"); // hydrated
   await page.keyboard.press("Escape");
-  // A phone fits the whole bar: previous, Learning, Done, Skip, the switch and next.
   await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "false");
   await expect(page.locator(".site-header")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("switch", { name: "Focus mode" })).toHaveAttribute("aria-checked", "false");
+});
+
+// FM-3 (owner, 2026-12-18): phones get no switch, and a choice stored on a wide screen changes nothing there.
+test("phones have no focus switch and keep their menu even with focus mode stored (FM-3)", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("xp-focus", "1"));
   for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 740 });
+    await page.goto("/stop/rag-app");
+    await expect(page.getByRole("button", { name: /^Done/ }).first()).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Focus mode" })).toBeHidden();
+    // Focus mode removes the menu with display: none; on phones it must stay (it may still slide away while reading).
+    await expect(page.locator(".site-header")).not.toHaveCSS("display", "none");
+    // The bar fits: previous, Learning, Done, Skip and next.
     expect(await page.locator(".lx-trackbar > div").evaluate((row) => row.scrollWidth <= row.clientWidth), `${width} px`).toBe(true);
   }
 });
@@ -60,6 +70,7 @@ test("focus mode still works for the page when the browser blocks storage (FM-1)
       },
     });
   });
+  await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/stop/rag-app");
   const toggle = page.getByRole("switch", { name: "Focus mode" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");

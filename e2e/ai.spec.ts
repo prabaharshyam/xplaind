@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { unfold } from "./lesson-fold";
 
 const overflow = (page: import("@playwright/test").Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -27,6 +28,7 @@ test("the removed AI roadmap generator sends old links to the roadmaps (FOCUS-2)
 test("every lesson ends with the AI tutor section", async ({ page }) => {
   await page.goto("/stop/what-is-ai");
   const tutor = page.getByRole("region", { name: /Ask the AI tutor/ });
+  await unfold(page.locator("#tutor")); // MF-1: folded into "More for this lesson" on phones
   await expect(tutor).toBeVisible();
   await expect(tutor.getByText("AI features are not switched on yet")).toBeVisible();
 });

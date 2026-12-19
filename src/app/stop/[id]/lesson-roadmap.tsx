@@ -127,8 +127,8 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
           </span>
         )}
         <TopicStatus stopId={stopId} title={title} size="sm" label={`Track ${title}`} />
-        {/* FM-1: focus mode sits in this bar, which stays put whether it is on or off. */}
-        <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-zinc-900/10 sm:block dark:bg-white/15" />
+        {/* FM-1: focus mode sits in this bar, which stays put whether it is on or off. FM-3: wide screens only. */}
+        <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-zinc-900/10 lg:block dark:bg-white/15" />
         <FocusMode />
         {next ? (
           <Link href={`/stop/${next}`} data-no-splash="" aria-label={`Next topic: ${titles[next] ?? next}`} className={`${step} sm:flex sm:w-auto sm:items-center sm:gap-2 sm:bg-brand-800 sm:px-4 sm:text-sm sm:font-medium sm:text-white sm:hover:bg-brand-700 dark:sm:bg-brand-300 dark:sm:text-brand-950`}>

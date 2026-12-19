@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { loadContent } from "../src/lib/content/load";
 import { isHumanName } from "../src/lib/content/review";
+import { unfold } from "./lesson-fold";
 
 const { bundle } = loadContent(path.resolve(__dirname, "../content"));
 // IQ-6: only questions a person has signed off are on the site.
@@ -148,6 +149,7 @@ test.describe("practice (IQ-4, IQ-5)", () => {
     page,
   }) => {
     await page.goto("/stop/rag-app");
+    await unfold(page.locator("#interview")); // MF-1: the extras fold on phones
     await expect(
       page.getByRole("heading", { name: "Interview questions on this" }),
     ).toBeVisible();
