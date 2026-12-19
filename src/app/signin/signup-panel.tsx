@@ -51,7 +51,7 @@ export function SignupPanel() {
         ))}
       </ul>
       {/* The top of the sample report: the score and the verdict, which is what the trial interview ends with. */}
-      <div className="mt-auto max-h-80 overflow-hidden rounded-2xl">
+      <div className="mt-auto max-h-72 overflow-hidden rounded-2xl">
         <Shot name="report" device="desktop" sizes="34rem" />
       </div>
     </aside>

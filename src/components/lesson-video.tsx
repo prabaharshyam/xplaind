@@ -21,22 +21,24 @@ export function LessonVideo({ url, poster, title, minutes, captions }: { url: st
   return (
     <button type="button" onClick={() => setPlaying(true)} aria-label={`Play the video: ${title}, ${minutes} minutes`} className={`${frame} group text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
       {poster && (
-        // A plain img: the poster is a small local file and next/image would only add a wrapper here.
+        // A plain img: posters are pre-sized files on Blob, and next/image would send them through paid optimisation.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={poster} alt="" className="absolute inset-0 size-full object-cover" />
       )}
-      {/* The scrim sits on the picture only, so the white title always reads (WCAG 1.4.3). */}
-      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-b from-transparent to-brand-950/85" />
-      <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-        <span className="grid size-18 place-items-center rounded-full bg-white text-brand-950 shadow-lg transition-transform duration-150 group-hover:scale-105 group-active:scale-[0.97] motion-reduce:transition-none">
-          <svg viewBox="0 0 28 28" className="ml-1 size-7" fill="currentColor">
-            <path d="M8 4.5v19a1 1 0 0 0 1.5.86l16-9.5a1 1 0 0 0 0-1.72l-16-9.5A1 1 0 0 0 8 4.5Z" />
-          </svg>
+      {/* The scrim sits on the picture only, so the white chip always reads (WCAG 1.4.3). */}
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2/5 bg-linear-to-b from-transparent to-brand-950/85" />
+      {/* The posters already carry the lesson title in the display face, so the title is drawn here only when there is
+          no poster; the play button sits in the corner, clear of the poster's own title. */}
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-3 p-4 md:p-6">
+        {!poster && <span className="line-clamp-2 font-display text-xl leading-tight font-bold text-white md:text-[1.625rem]">{title}</span>}
+        <span className="flex items-center gap-3">
+          <span className="grid size-14 place-items-center rounded-full bg-white text-brand-950 shadow-lg transition-transform duration-150 group-hover:scale-105 group-active:scale-[0.97] motion-reduce:transition-none md:size-18">
+            <svg viewBox="0 0 28 28" className="ml-0.5 size-6 md:size-7" fill="currentColor">
+              <path d="M8 4.5v19a1 1 0 0 0 1.5.86l16-9.5a1 1 0 0 0 0-1.72l-16-9.5A1 1 0 0 0 8 4.5Z" />
+            </svg>
+          </span>
+          <span className="rounded-full bg-white/15 px-3 py-1 text-sm text-white">{minutes} min</span>
         </span>
-      </span>
-      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-2 p-4 md:p-6">
-        <span className="line-clamp-2 font-display text-xl leading-tight font-bold text-white md:text-[1.625rem]">{title}</span>
-        <span className="rounded-full bg-white/15 px-3 py-1 text-sm text-white">{minutes} min</span>
       </span>
     </button>
   );
