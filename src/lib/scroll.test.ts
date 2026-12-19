@@ -12,6 +12,7 @@ const ALLOWED: Record<string, string> = {
   "src/app/jobs/role-switch.tsx": "a link to /jobs#role lands on that role, once, on arrival (JB-5)",
   "src/components/lesson-parts.tsx": "the learner marks a lesson part done and the next part's heading comes into view (LS-6)",
   "src/app/stop/[id]/phone-fold.tsx": "the learner taps a folded lesson part or row on a phone and its heading comes back into view (MF-1)",
+  "src/app/stop/[id]/lesson-ask.tsx": "the learner taps a sample question in the lesson's right rail and the tutor comes into view (AQ-10)",
   "src/components/ai/chat-page.tsx": "the full-page tutor follows the conversation after the learner sends a message; never on arrival (AT-1)",
 };
 

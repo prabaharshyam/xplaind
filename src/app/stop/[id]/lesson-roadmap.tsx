@@ -5,11 +5,11 @@ import Link from "next/link";
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from "react";
 import { muted, pressCard } from "@/components/ui";
 import { lastRoadmap, markReturn } from "@/lib/browser/roadmap-return";
-import { PathLessons } from "./path-lessons";
+import { type OutlineStage, PathLessons } from "./path-lessons";
 import { TopicStatus } from "@/components/roadmap/topic-status";
 
 /** A roadmap this lesson is on: its name, page and lesson order. */
-export type LessonRoadmap = { id: string; name: string; href: string; lessons: string[]; crumbs?: { href: string; label: string }[] };
+export type LessonRoadmap = { id: string; name: string; href: string; lessons: string[]; stages: OutlineStage[]; crumbs?: { href: string; label: string }[] };
 
 const noop = () => () => {};
 
@@ -58,11 +58,11 @@ export function RoadmapCrumbs() {
   );
 }
 
-/** Every lesson on the roadmap, with ticks for the ones done. */
-export function RoadmapLessons() {
+/** Every lesson on the roadmap, by stage, with ticks for the ones done. AQ-10: the desktop outline opens by default. */
+export function RoadmapLessons({ open }: { open?: boolean }) {
   const { roadmap, titles, current } = useContext(RoadmapContext);
   if (!roadmap) return null;
-  return <PathLessons pathName={roadmap.name} lessons={roadmap.lessons.map((id) => ({ id, title: titles[id] ?? id }))} current={current} />;
+  return <PathLessons key={roadmap.id} pathName={roadmap.name} stages={roadmap.stages} titles={titles} current={current} defaultOpen={open ?? roadmap.lessons.length <= 30} />;
 }
 
 /** Previous and next topic on the roadmap, and the way back to it. */

@@ -39,7 +39,7 @@ test("under reduced motion a figure shows its last step and does not move (FG-1)
   await expect(fig.locator("p[aria-live]")).toContainText("5/5");
   await page.waitForTimeout(4000);
   await expect(fig.locator("p[aria-live]")).toContainText("5/5");
-  await expect(fig.getByRole("button", { name: "Play again" })).toBeVisible();
+  await expect(fig.getByRole("button", { name: "Replay" })).toBeVisible();
 });
 
 test("a lesson figure has no WCAG 2.1 AA problems at 360 px (FG-1)", async ({ page }) => {

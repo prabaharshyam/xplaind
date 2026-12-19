@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { SignUpReason } from "@/lib/browser/account-sync";
-import { GoogleButton } from "./google-button";
+import { primaryButton, textLink } from "@/components/ui";
 
 const ERRORS: Record<string, string> = {
   adult: "Accounts are for people aged 18 or over.",
@@ -54,9 +54,12 @@ function GitHubMark() {
   );
 }
 
+// AQ-11: both provider buttons are ours and the same size: the logo at the left, the label centred.
 const provider =
-  "flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-zinc-300 bg-white px-4 font-medium text-zinc-900 shadow-sm hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
-const field = "min-h-12 rounded-2xl border border-zinc-400 bg-white px-3 py-2 dark:border-zinc-600 dark:bg-zinc-950";
+  "relative flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-zinc-300 bg-white px-4 font-medium text-zinc-900 shadow-sm hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
+const providerLogo = "absolute left-4 top-1/2 -translate-y-1/2";
+const field =
+  "min-h-12 rounded-2xl border border-zinc-300 bg-white px-3 py-2 focus:border-brand-600 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand-600 dark:border-zinc-600 dark:bg-zinc-950 dark:focus:border-brand-300 dark:focus-visible:outline-brand-300";
 
 /**
  * AC-1 (amended 2026-11-01): one form, four ways in. Google and GitHub, email and password, or an
@@ -68,12 +71,16 @@ export function SignInForm({
   error,
   sent,
   initialMode = "signup",
+  modeHref,
 }: {
   next: string;
   reason?: SignUpReason;
   error?: string | null;
   sent?: string | null;
   initialMode?: "signup" | "signin";
+  /** AQ-11: on the sign-in page, which has its own heading and product panel, the form drops its reason line and
+   * perks, and the switch between signing up and signing in is a link that changes ?mode. */
+  modeHref?: (mode: "signup" | "signin") => string;
 }) {
   const [mode, setMode] = useState<"signup" | "signin">(initialMode);
   const ids = { email: useId(), password: useId(), err: useId() };
@@ -91,8 +98,8 @@ export function SignInForm({
 
   return (
     <form action="/auth/password" method="post" className="flex flex-col gap-4">
-      {reason && <p className="text-lg leading-7 font-semibold">{REASONS[reason]}</p>}
-      {mode === "signup" && (
+      {reason && !modeHref && <p className="text-lg leading-7 font-semibold">{REASONS[reason]}</p>}
+      {mode === "signup" && !modeHref && (
         <ul className="grid gap-1 text-sm text-zinc-700 dark:text-zinc-300">
           {PERKS.map((p) => (
             <li key={p} className="flex items-center gap-2">
@@ -117,18 +124,24 @@ export function SignInForm({
       <p className="text-sm text-zinc-600 dark:text-zinc-400">By continuing, you confirm you are 18 or older.</p>
 
       <div className="grid gap-2">
-        <GoogleButton next={next}>
-          <button type="submit" formAction="/auth/oauth" formNoValidate name="provider" value="google" className={provider}>
-            <GoogleMark /> Continue with Google
-          </button>
-        </GoogleButton>
+        {/* AQ-11: Google is a plain post to /auth/oauth like GitHub (Google's code flow through xplaind.in, AC-1c), so the
+            two buttons match; Google's own script no longer loads. */}
+        <button type="submit" formAction="/auth/oauth" formNoValidate name="provider" value="google" className={provider}>
+          <span className={providerLogo}>
+            <GoogleMark />
+          </span>
+          Continue with Google
+        </button>
         <button type="submit" formAction="/auth/oauth" formNoValidate name="provider" value="github" className={provider}>
-          <GitHubMark /> Continue with GitHub
+          <span className={providerLogo}>
+            <GitHubMark />
+          </span>
+          Continue with GitHub
         </button>
       </div>
 
-      <div className="flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
-        <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" /> or use your email <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+      <div className="my-2 flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+        <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" /> or <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
       </div>
 
       <div className="flex flex-col gap-1">
@@ -153,22 +166,28 @@ export function SignInForm({
         {mode === "signup" && <p className="text-sm text-zinc-600 dark:text-zinc-400">At least 8 characters.</p>}
       </div>
 
-      <button
-        type="submit"
-        className="min-h-12 rounded-full bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
-      >
+      <button type="submit" className={`${primaryButton} w-full`}>
         {mode === "signup" ? "Sign up" : "Sign in"}
       </button>
       <button type="submit" formAction="/auth/email-link" formNoValidate className="text-sm text-brand-800 underline underline-offset-2 dark:text-brand-300">
         {mode === "signup" ? "No password? Email me a sign-in link" : "Forgot your password? Email me a sign-in link"}
       </button>
 
-      <p className="text-center text-sm">
-        {mode === "signup" ? "Already have an account? " : "New to Xplaind? "}
-        <button type="button" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300" onClick={() => setMode(mode === "signup" ? "signin" : "signup")}>
-          {mode === "signup" ? "Sign in" : "Sign up"}
-        </button>
-      </p>
+      {modeHref ? (
+        <p className="text-center text-card">
+          {mode === "signup" ? "Already have an account? " : "New here? "}
+          <Link href={modeHref(mode === "signup" ? "signin" : "signup")} replace scroll={false} className={`font-medium ${textLink}`}>
+            {mode === "signup" ? "Sign in" : "Create an account"}
+          </Link>
+        </p>
+      ) : (
+        <p className="text-center text-sm">
+          {mode === "signup" ? "Already have an account? " : "New to Xplaind? "}
+          <button type="button" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300" onClick={() => setMode(mode === "signup" ? "signin" : "signup")}>
+            {mode === "signup" ? "Sign in" : "Sign up"}
+          </button>
+        </p>
+      )}
       <p className="text-xs leading-5 text-zinc-600 dark:text-zinc-400">
         Accounts are for people aged 18 or over. Without an account you can read the start of every lesson and preview every roadmap. You can
         export or delete your data any time in{" "}

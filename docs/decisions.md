@@ -1117,3 +1117,22 @@ The owner's AQ-8 prompt from the "$1M design review": a buyer's designer should 
 - **Videos.** `FONT` in `video/src/theme.ts` is Cabinet Grotesk, weight 800 (`FONT_WEIGHT`), copied from `src/fonts` by `copyFonts()` in `scripts/video-voice.ts`. No video was re-rendered: that is about 20 minutes of render each.
 - **/design** is a server page with one small client part (the toast button). Swatches compute their AA text colour (white or ink) from the hex at render time. Hover, focus and pressed button states are forced with classes.
 - **Guard rails.** `src/lib/design-tokens.test.ts` reads className strings and arbitrary classes only, so colours in data and style objects pass; it lists its exceptions at the top and checks its own patterns.
+
+
+## 2026-12-19: Lesson page polish and a sign-up page that sells (AQ-10, AQ-11)
+
+The owner asked for AQ-9, AQ-10 and AQ-11 from the build prompts doc, then answered "No, keep the wall" to AQ-9. So signed-out visitors still see one roadmap stage and the quick answer and why it matters of a lesson (RG-1, CG-1 unchanged), and the sign-up dialog keeps its "Sign in or sign up" heading (that change was AQ-9's Part 3). Built on AQ-8's branch (pull request 274), because both touch the lesson page and the brand rules.
+
+- **Reading width is left-aligned.** The prompt says `max-w-[68ch] mx-auto`; centring the paragraphs while section headings, figures and code stay at the column's left edge would make two edges. Text blocks are capped at 68ch and start at the same edge as the headings.
+- **The grid's container widens from 1440 px** (88rem instead of 80rem). With the prompt's wider side columns inside the old 80rem, the text column at 1440 px would have been narrower than at 1280 px.
+- **Sample-question chips are rounded-2xl, not rounded-full.** Flashcard questions run to two or three lines in a 260 px rail, and a full pill on a three-line box reads as a stadium.
+- **The video start screen keeps the poster's own title.** The posters already show the lesson title in the display face, so the overlay title from the prompt appears only when a video has no poster, and the play button sits in the bottom corner beside the length, clear of the poster's title, instead of in the centre over it. Its name is "Play the video: <title>, 4 min" and comes from its own text, not an aria-label, because a name that leaves out the visible "4 min" fails WCAG 2.5.3 (axe failed 21 browser tests on the first try).
+- **The figure player's replay button is named "Replay"**, as it reads, not "Play again". The new desktop accessibility check on /stop/what-is-ai found the old name (only phones hide the word, so earlier checks at 360 px never saw it).
+- **A sample question replaces the tutor's chat** (a fresh chat with the question typed in), because the chat only takes a starting draft. Nothing is sent: the learner presses Send.
+- **Signed in without AI access** has no separate upgrade card in this tutor (AiGate only knows signed out and paused); the server's own allowance message answers when they send.
+- **The outline opens on the desktop.** It used to start closed on roadmaps with more than 30 lessons; folded by stage it fits, so the desktop copy always opens. The phone copy at the end of the lesson keeps the old rule.
+- **Duration chip 14 px and panel rows 18 px**, not the prompt's 13 and 17 px, to follow AQ-8, which moved 13 to 14 and 17 to 18.
+- **Google's script is gone from the sign-in form.** It was only used for the rendered button (no One Tap). The plain button posts to /auth/oauth, which in production runs Google's code flow through xplaind.app (AC-1c; GOOGLE_CLIENT_SECRET is set), so Google's screen still shows our address. Previews fall back to Supabase's redirect, as AC-1c already did. `google-button.tsx` is deleted; /auth/google keeps its POST handler for now.
+- **No testimonial in the panel:** none has a photo yet (AQ-4 is not built). **No captions track:** explainer videos have no captions file; `LessonVideo` takes one when the content gains a field.
+- Browser tests could not run here (no Chromium, its download host is blocked); CI runs them on the pull request. The sign-up page tests live in `e2e-app/`, because the main browser tests build with accounts off, where /signin only says sign-ups are paused.
+
