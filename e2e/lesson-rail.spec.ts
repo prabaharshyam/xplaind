@@ -42,7 +42,7 @@ test.describe("lesson page polish (AQ-10)", () => {
 
   test("the video's start screen turns into the player on the first tap", async ({ page }) => {
     await page.goto("/stop/what-is-ai");
-    const start = page.getByRole("button", { name: /^Play the video: .+, \d+ minutes$/ });
+    const start = page.getByRole("button", { name: /^Play the video: .+,\s?\d+ min$/ });
     await expect(start).toBeVisible();
     await expect(page.locator("main video")).toHaveCount(0);
     await start.click();
