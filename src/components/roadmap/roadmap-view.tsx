@@ -255,7 +255,7 @@ export function RoadmapView({
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             onClick={() => setTab(id)}
-            className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-4 font-medium transition-colors ${
+            className={`-mb-px flex min-h-11 items-center gap-2 border-b-2 px-4 font-medium transition-colors active:bg-black/5 dark:active:bg-white/10 ${
               tab === id
                 ? "border-brand-700 text-zinc-900 dark:border-brand-300 dark:text-white"
                 : "border-transparent text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
@@ -786,7 +786,7 @@ function TopicCard({
   const style = STATE_STYLE[state];
   return (
     <div
-      className={`h-full rounded-2xl transition-colors ${TOPIC_CARD[state]} ${below && state === "todo" ? "opacity-80" : ""}`}
+      className={`h-full rounded-2xl transition-[transform,background-color,border-color] duration-100 has-[a:active]:scale-[0.99] has-[a:active]:bg-zinc-50 dark:has-[a:active]:bg-white/5 ${TOPIC_CARD[state]} ${below && state === "todo" ? "opacity-80" : ""}`}
     >
       <div className="flex min-h-12 items-center gap-2 py-0.5 pr-0.5 pl-3">
         <TopicLink
@@ -807,7 +807,7 @@ function TopicCard({
           aria-label={`${marking ? "Close" : "Mark"} ${topic.title}`}
           title={`${style.label}${topic.hours !== null ? ` · about ${topic.hours} h` : ""}${below ? " · below your level" : ""}`}
           onClick={() => setMarking((m) => !m)}
-          className="grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10"
+          className="grid size-11 shrink-0 place-items-center rounded-full transition-[background-color,transform] duration-100 hover:bg-black/5 active:scale-95 active:bg-black/10 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10 dark:active:bg-white/15"
         >
           {marking ? (
             <Icon name="close" size={14} />
@@ -848,8 +848,8 @@ function RowParts({ stopId }: { stopId: string }) {
 
 /**
  * RM-16 (2026-11-18, owner): a topic opens its lesson straight away, with no side panel in between. The map's
- * scroll position is kept so "Back to the roadmap" lands in the same place, and the move uses the quick top
- * bar, not the full loading screen.
+ * scroll position is kept so "Back to the roadmap" lands in the same place, and the move shows the thin top
+ * bar (since AQ-5 every page change does).
  */
 function TopicLink({
   id,
@@ -865,7 +865,6 @@ function TopicLink({
   return (
     <Link
       href={`/stop/${id}`}
-      data-no-splash=""
       onClick={() =>
         saveSpot(location.pathname.split("/")[2] ?? "", window.scrollY)
       }

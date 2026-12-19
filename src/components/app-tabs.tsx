@@ -30,7 +30,7 @@ export function AppTabs({ id, label, tabs }: { id: string; label: string; tabs: 
             aria-controls={`${id}-panel-${t.id}`}
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
-            className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${
+            className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium active:bg-black/5 dark:active:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 ${
               tab === t.id ? "border-brand-700 text-brand-800 dark:border-brand-300 dark:text-brand-200" : "border-transparent text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             }`}
           >

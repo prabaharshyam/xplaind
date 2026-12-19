@@ -51,7 +51,7 @@ export function SearchBox({
     onNavigate?.();
     if (item.h.startsWith("/go/")) window.open(item.h, "_blank", "noopener");
     else {
-      announceNavigation(); // UX-7: show the loading screen while the page opens
+      announceNavigation(); // UX-2, AQ-5: start the thin top bar while the page opens
       router.push(item.h);
     }
   };

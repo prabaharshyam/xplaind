@@ -103,10 +103,10 @@ function ProveIt({ pathId }: { pathId: string }) {
         </div>
       </div>
       <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
-        <Link href={`/interview/simulator?path=${pathId}`} prefetch={false} className={primaryButton}>
+        <Link href={`/interview/simulator?path=${pathId}`} className={primaryButton}>
           Start the mock interview
         </Link>
-        <Link href="/ai/resume" prefetch={false} className={secondaryButton}>
+        <Link href="/ai/resume" className={secondaryButton}>
           Match my resume to a job
         </Link>
       </div>

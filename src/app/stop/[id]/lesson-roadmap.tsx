@@ -3,7 +3,7 @@
 import { FocusMode } from "./focus-mode";
 import Link from "next/link";
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from "react";
-import { muted } from "@/components/ui";
+import { muted, pressCard } from "@/components/ui";
 import { lastRoadmap, markReturn } from "@/lib/browser/roadmap-return";
 import { PathLessons } from "./path-lessons";
 import { TopicStatus } from "@/components/roadmap/topic-status";
@@ -72,12 +72,12 @@ export function RoadmapPrevNext() {
   const at = roadmap.lessons.indexOf(current);
   const prev = at > 0 ? roadmap.lessons[at - 1] : null;
   const next = at >= 0 && at < roadmap.lessons.length - 1 ? roadmap.lessons[at + 1] : null;
-  const card = "rounded-2xl border border-zinc-200 p-4 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900";
+  const card = `rounded-2xl border border-zinc-200 p-4 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900 ${pressCard}`;
   return (
     <nav aria-label={`Lessons on the ${roadmap.name} roadmap`} className="mt-12">
       <div className="grid gap-3 sm:grid-cols-2">
         {prev ? (
-          <Link href={`/stop/${prev}`} data-no-splash="" className={card}>
+          <Link href={`/stop/${prev}`} className={card}>
             <span className={`block text-sm ${muted}`}>← Previous topic</span>
             <span className="font-medium">{titles[prev]}</span>
           </Link>
@@ -85,7 +85,7 @@ export function RoadmapPrevNext() {
           <span />
         )}
         {next && (
-          <Link href={`/stop/${next}`} data-no-splash="" className={`${card} text-right`}>
+          <Link href={`/stop/${next}`} className={`${card} text-right`}>
             <span className={`block text-sm ${muted}`}>Next topic on this roadmap →</span>
             <span className="font-medium">{titles[next]}</span>
           </Link>
@@ -110,12 +110,12 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
   const at = roadmap ? roadmap.lessons.indexOf(current) : -1;
   const prev = roadmap && at > 0 ? roadmap.lessons[at - 1] : null;
   const next = roadmap && at >= 0 && at < roadmap.lessons.length - 1 ? roadmap.lessons[at + 1] : null;
-  const step = "grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-900/5 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10";
+  const step = "grid size-11 shrink-0 place-items-center rounded-full transition-[background-color,transform] duration-100 hover:bg-zinc-900/5 active:scale-95 active:bg-zinc-900/10 focus-visible:outline-2 focus-visible:outline-brand-700 dark:hover:bg-white/10 dark:active:bg-white/15";
   return (
     <div className="lx-trackbar xp-glass-strong fixed inset-x-1 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-30 rounded-[1.75rem] px-1 py-1.5 sm:inset-x-auto sm:px-2 sm:left-1/2 sm:-translate-x-1/2 print:hidden">
       <div className="flex items-center justify-between sm:justify-start sm:gap-2 [&_[role=group]]:flex-nowrap [&_[role=group]]:gap-1 max-sm:[&_[role=group]_button]:gap-1 max-sm:[&_[role=group]_button]:px-1.5 max-[359px]:[&_[role=group]_svg]:hidden">
         {prev ? (
-          <Link href={`/stop/${prev}`} data-no-splash="" aria-label={`Previous topic: ${titles[prev] ?? prev}`} className={step}>
+          <Link href={`/stop/${prev}`} aria-label={`Previous topic: ${titles[prev] ?? prev}`} className={step}>
             <Chevron back />
           </Link>
         ) : (
@@ -131,7 +131,7 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
         <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-zinc-900/10 lg:block dark:bg-white/15" />
         <FocusMode />
         {next ? (
-          <Link href={`/stop/${next}`} data-no-splash="" aria-label={`Next topic: ${titles[next] ?? next}`} className={`${step} sm:flex sm:w-auto sm:items-center sm:gap-2 sm:bg-brand-800 sm:px-4 sm:text-sm sm:font-medium sm:text-white sm:hover:bg-brand-700 dark:sm:bg-brand-300 dark:sm:text-brand-950`}>
+          <Link href={`/stop/${next}`} aria-label={`Next topic: ${titles[next] ?? next}`} className={`${step} sm:flex sm:w-auto sm:items-center sm:gap-2 sm:bg-brand-800 sm:px-4 sm:text-sm sm:font-medium sm:text-white sm:hover:bg-brand-700 dark:sm:bg-brand-300 dark:sm:text-brand-950`}>
             <span className="hidden sm:inline">Next</span>
             <Chevron />
           </Link>

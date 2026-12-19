@@ -44,4 +44,26 @@ describe("sign-up gate (SU-1, SU-2)", () => {
     expect(events).toEqual(["pdf"]);
     vi.unstubAllGlobals();
   });
+
+  it("opens the prompt once the sign-in check finds the learner signed out, for a tap made before it finished (AQ-5)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon");
+    vi.stubEnv("NEXT_PUBLIC_SIGNUPS_OPEN", "true");
+    const events: string[] = [];
+    vi.stubGlobal("window", { dispatchEvent: (e: CustomEvent) => events.push(e.detail.reason) });
+    vi.resetModules();
+    const fresh = await import("./account-sync");
+    expect(fresh.needAccount("progress")).toBe(false);
+    expect(events).toEqual([]); // not known yet
+    fresh.setSignedIn(false);
+    expect(events).toEqual(["progress"]);
+    fresh.setSignedIn(false);
+    expect(events).toEqual(["progress"]); // only once
+    vi.resetModules();
+    const again = await import("./account-sync");
+    again.needAccount("progress");
+    again.setSignedIn(true);
+    expect(events).toEqual(["progress"]); // signed in: no prompt
+    vi.unstubAllGlobals();
+  });
 });

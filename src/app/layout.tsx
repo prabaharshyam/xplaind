@@ -109,7 +109,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <SkipLink />
-        {/* UX-7: on screen from the first paint; PageLoaderControl hides and brings it back. */}
+        {/* UX-7, AQ-5: on screen from the first paint of a session; PageLoaderControl hides it. */}
         <PageLoader />
         <SiteHeader />
         <div id="page" className="flex-1">

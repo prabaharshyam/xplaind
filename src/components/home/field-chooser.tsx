@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { goButtonLg } from "@/components/ui";
+import { goButtonLg, pressCard } from "@/components/ui";
 
 export type FieldOption = {
   id: string;
@@ -71,10 +71,10 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
               aria-controls="field-panel"
               tabIndex={on ? 0 : -1}
               onClick={() => setActive(i)}
-              className={`group relative flex min-h-11 shrink-0 snap-start items-center rounded-full px-4 text-left text-sm font-medium whitespace-nowrap ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:min-h-0 md:w-full md:flex-1 md:basis-0 md:items-center md:gap-5 md:rounded-none md:border-b md:border-zinc-200 md:px-0 md:py-3 md:whitespace-normal md:ring-0 dark:md:border-zinc-800 ${
+              className={`group relative flex min-h-11 shrink-0 snap-start items-center rounded-full px-4 text-left text-sm font-medium whitespace-nowrap ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 md:min-h-0 md:w-full md:flex-1 md:basis-0 md:items-center md:gap-5 md:rounded-none md:border-b md:border-zinc-200 md:px-0 md:py-3 md:whitespace-normal md:ring-0 dark:md:border-zinc-800 ${
                 on
-                  ? "bg-zinc-900 text-white ring-zinc-900 md:bg-transparent md:text-zinc-950 dark:bg-white dark:text-zinc-950 dark:ring-white dark:md:bg-transparent dark:md:text-white"
-                  : "bg-white text-zinc-700 ring-zinc-200 hover:text-zinc-950 md:bg-transparent md:text-zinc-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800 dark:hover:text-white dark:md:bg-transparent dark:md:text-zinc-400"
+                  ? "transition-[transform,background-color,color] duration-100 active:scale-[0.99] bg-zinc-900 text-white ring-zinc-900 md:bg-transparent md:text-zinc-950 dark:bg-white dark:text-zinc-950 dark:ring-white dark:md:bg-transparent dark:md:text-white"
+                  : `${pressCard} bg-white text-zinc-700 ring-zinc-200 hover:text-zinc-950 md:bg-transparent md:text-zinc-500 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800 dark:hover:text-white dark:md:bg-transparent dark:md:text-zinc-400`
               }`}
             >
               <span className="flex min-w-0 flex-1 flex-col md:gap-1">
@@ -116,7 +116,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
           <ol className="mt-1 md:mt-3 divide-y divide-zinc-200 dark:divide-zinc-800">
             {f.roles.map((r, i) => (
               <li key={r.id}>
-                <Link href={`/roadmap/${r.id}`} className="group flex min-h-11 items-center gap-4 py-2.5 md:py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+                <Link href={`/roadmap/${r.id}`} className={`group flex min-h-11 items-center gap-4 rounded-2xl py-2.5 md:py-2.5 ${pressCard} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
                   <span aria-hidden="true" className="w-5 shrink-0 text-base font-semibold text-brand-700 tabular-nums dark:text-brand-300">
                     {i + 1}
                   </span>

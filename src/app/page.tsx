@@ -192,7 +192,7 @@ export default function Home() {
           {/* HM-6 (2026-11-19, owner: the pill looked like a typical AI badge and "Try" sat alone on one line): a plain
               editorial note in the page's own mono-and-hairline style, with the call to action on its own line. */}
           {/* SW-2 (2026-12-01, owner: "position for working professionals"): the note leads to the path from their field. */}
-          <Link data-hero-fade href="/switch" prefetch={false} className="group block max-w-md rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">
+          <Link data-hero-fade href="/switch" className="group block max-w-md rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">
             {/* HD-1: the monospace "New" label and its hairline are gone; the sentence carries the note. */}
             <span className="block text-base leading-6 font-medium text-zinc-900 dark:text-zinc-100">Your path into AI, from any job.</span>
             <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
@@ -218,10 +218,10 @@ export default function Home() {
             See the AI roles that fit you and what to learn next.
           </p>
           <div data-hero-fade className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row">
-            <Link href="/switch" prefetch={false} className={goButtonLg}>
+            <Link href="/switch" className={goButtonLg}>
               <Roll text="Find my path into AI" />
             </Link>
-            <Link href="/interview/simulator" prefetch={false} className={secondaryButtonLg}>
+            <Link href="/interview/simulator" className={secondaryButtonLg}>
               <Roll text="Try a 2-question interview" />
             </Link>
           </div>

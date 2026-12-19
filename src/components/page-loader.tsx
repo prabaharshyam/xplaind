@@ -1,15 +1,19 @@
+import { BOOT_SCRIPT } from "@/lib/boot-once";
+
 /**
  * UX-7: the loading screen. The Xplaind X, drawn as three blades that fly in, lock together and
  * catch a sweep of light while a teal bar fills beneath, the way the favicon is built. It is
  * server-rendered markup, so it is on screen from the first paint, before any script runs;
- * PageLoaderControl then hides it once the page is ready and brings it back when the visitor
- * moves to another page or language. It never takes taps (pointer-events: none), and under
- * reduced motion the X stays still and only fades.
+ * PageLoaderControl then hides it once the page is ready. AQ-5: it shows once per browser session
+ * (the inline script below hides it before paint on every later page), and page changes show only
+ * the thin top bar (UX-2) and the page's own placeholder. It never takes taps (pointer-events: none),
+ * and under reduced motion the X stays still and only fades.
  */
 export function PageLoader() {
   return (
     <>
-      <div id="xp-splash" className="xp-splash" data-state="boot" aria-hidden="true">
+      {/* The inline script may set data-state before React hydrates, so the attribute can differ. */}
+      <div id="xp-splash" className="xp-splash" data-state="boot" aria-hidden="true" suppressHydrationWarning>
         <svg className="xp-mark" viewBox="84 104 346 300" width="140" height="121" focusable="false">
           <defs>
             <clipPath id="xp-mark-clip">
@@ -38,11 +42,12 @@ export function PageLoader() {
             text, not page text, because the splash fades in over the old page and half-faded text fails contrast checks. */}
         <span className="xp-lines text-sm text-zinc-600 dark:text-zinc-400" />
       </div>
+      {/* AQ-5: already seen in this session, so hide it before the first paint. */}
+      <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
       {/* Without scripts nothing would ever hide it. */}
       <noscript>
         <style>{".xp-splash{display:none}"}</style>
       </noscript>
-      <span id="xp-splash-status" role="status" aria-live="polite" className="sr-only" />
     </>
   );
 }

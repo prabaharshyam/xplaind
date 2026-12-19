@@ -66,7 +66,7 @@ export function PlacementTest({ goal, bank }: { goal: { id: string; name: string
       clearTest();
       track("quiz_completed", { goal: test.goal, questions: state.answers.length, quick: lengthOf(state) < TEST_LENGTH }); // AN-2
       setPath(test.goal);
-      announceNavigation(); // UX-7
+      announceNavigation(); // UX-2, AQ-5: the thin top bar
       router.push("/result");
     } else {
       saveTest({ ...test, state });

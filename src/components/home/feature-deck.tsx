@@ -147,7 +147,7 @@ export function FeatureDeck({ cards, label = "Features" }: { cards: DeckCard[]; 
               tabIndex={on ? 0 : -1}
               onClick={() => go(i)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`relative z-10 min-h-11 shrink-0 overflow-hidden rounded-full px-4 text-sm font-medium whitespace-nowrap transition md:flex-1 ${
+              className={`relative z-10 min-h-11 shrink-0 overflow-hidden rounded-full px-4 text-sm font-medium whitespace-nowrap transition active:scale-[0.97] md:flex-1 ${
                 on
                   ? "bg-zinc-900 text-white shadow-sm md:bg-transparent md:shadow-none dark:bg-white dark:text-zinc-900 md:dark:bg-transparent"
                   : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 md:border-transparent md:bg-transparent dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-white/10 md:dark:bg-transparent"

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
 import { NAV_GROUPS, PRO_LINK } from "@/lib/nav";
+import { pressItem } from "@/components/ui";
 
 // FT-2 (2026-11-27, owner: "I want it to be like earlier, with all the information about the site, with all the
 // Menu options, but with a great design"). The four menu groups come from the menu itself (NAV_GROUPS), so the
@@ -45,7 +46,8 @@ const COLUMNS: Col[] = [
   },
 ];
 
-const link = "xp-arrow-link inline-flex min-h-11 items-center rounded text-zinc-600 underline-offset-4 hover:text-zinc-950 hover:underline dark:text-zinc-400 dark:hover:text-white sm:min-h-0 sm:py-1.5";
+// AQ-5: a link darkens while pressed (the -mx-1 px-1 gives the wash room without moving the text).
+const link = `xp-arrow-link -mx-1 inline-flex min-h-11 items-center rounded px-1 text-zinc-600 underline-offset-4 hover:text-zinc-950 hover:underline dark:text-zinc-400 dark:hover:text-white sm:min-h-0 sm:py-1.5 ${pressItem}`;
 // HD-4 follow-up (17 Dec): sentence-case group names, not small tracked capitals.
 const heading = "flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100";
 
@@ -90,7 +92,7 @@ export function SiteFooter() {
           <div className="-mt-2 divide-y divide-zinc-300/70 sm:hidden dark:divide-white/10">
             {COLUMNS.map((col) => (
               <details key={col.title} className="group">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+                <summary className={`-mx-2 flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl px-2 [&::-webkit-details-marker]:hidden ${pressItem}`}>
                   <h2 className={heading}>
                     <span aria-hidden="true" className={`size-1.5 rounded-full ${col.dot}`} />
                     {col.title}
@@ -110,7 +112,7 @@ export function SiteFooter() {
 
         <div className="mt-6 flex flex-col gap-1 border-t border-zinc-300/70 pt-4 text-zinc-700 sm:flex-row sm:items-center sm:justify-between md:mt-10 dark:border-white/10 dark:text-zinc-300">
           <p className="inline-flex min-h-11 items-center">© Xplaind, a brand of {BUSINESS.legalName}</p>
-          <a href={`mailto:${BUSINESS.email}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
+          <a href={`mailto:${BUSINESS.email}`} className={`-mx-1 inline-flex min-h-11 items-center rounded px-1 underline-offset-4 hover:underline ${pressItem} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700`}>
             {BUSINESS.email}
           </a>
         </div>
