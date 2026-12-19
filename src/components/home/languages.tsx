@@ -13,6 +13,7 @@ const SAMPLE_QUESTION = /hallucination/i;
  * the first lesson ("What is a hallucination?") and shows its answer in each language, one at a time
  * (LT-5), with a link to that language's lessons. Counts come from the translation files, so they never
  * drift from what is on the site. Hidden if the sample has no translations at all.
+ * AQ-6 (2026-12-19): it sits right after "Start from where you are today", and its intro no longer repeats the hero.
  */
 export function LanguagesSection() {
   const translations = getContent().translations;
@@ -33,10 +34,10 @@ export function LanguagesSection() {
       <div className="mx-auto grid max-w-page gap-8 px-4 md:grid-cols-[1fr_1.3fr] md:items-start md:gap-14 md:px-6">
         <div>
           <h2 id="languages-heading" data-words className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-            <Words text="Learn AI in the language you think in" />
+            <Words text="Every lesson, the way you would explain it to a friend" />
           </h2>
           <p className="mt-4 max-w-md text-lg leading-8 text-zinc-700 dark:text-zinc-300">
-            Every lesson in Tamil, Hindi, Tanglish and Hinglish. Tech terms stay in English.
+            Technical words, code and numbers stay in English, as they do at work.
           </p>
         </div>
         <LanguageSample cards={[inEnglish, ...cards]} />

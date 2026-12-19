@@ -1074,3 +1074,15 @@ Pressed states: `pressCard` (scale 0.99 and a lighter background, 100 ms) for ca
 A production build showed one side effect: on a direct visit or a reload of these six pages (not the first page of a session, which the splash covers), the placeholder shows briefly before the page, because React streams a large finished section after the page frame in the prerendered HTML. It is the same static file and the placeholder is page-shaped, so nothing jumps, but the title paints a little later on slow connections. Kept, because the prompt asks for these placeholders and a reload used to show the 450 ms splash; recorded in HANDOVER section 11.
 
 Browser tests could not run in this session (no Chromium, its download host is blocked); CI runs them on the pull request.
+
+## 2026-12-19: The home page leads with India (AQ-6)
+
+The owner ran the AQ-6 prompt with MARKET = india-first. It changes the home page only: lessons, roadmaps, prices and the rest of the site stay as GL-1 (global positioning, 14 Dec) set them. The hero now says "Explained in your language." and shows the first lesson's quick answer in English, Tamil, Hindi, Tanglish and Hinglish behind five chips, read from the translation files, so it can never claim a language that is not there. Choices made inside the prompt:
+
+- **The subline says the interview is in English.** The prompt's line ("Roadmaps, short lessons and an AI mock interview, in English, Tamil, Hindi, Tanglish and Hinglish") read as if the interview came in five languages; the interviewer scores an answer in another language as zero. Asked, the owner chose "Roadmaps and short lessons in English, Tamil, Hindi, Tanglish and Hinglish, and an AI mock interview in English, as at work."
+- **The selected chip is sea glass on dark** (`brand-300`), not the prompt's teal fill everywhere: deep teal on the dark page barely stood out, and the brand sheet uses sea glass for active states on dark.
+- **The switcher does not fade in with the rest of the hero.** The entrance fade animates opacity, and the brand sheet keeps text opacity still; it also left the hero failing the contrast check while the fade ran.
+- **English is chosen first.** The chips themselves, in Tamil and Devanagari script, already show the market; the e2e test picks தமிழ் to check the swap.
+- **JargonChips was deleted**, not kept: the home hero was its only use.
+- **The pricing tutor line stays**: `src/lib/ai/languages.ts` really offers English, Hinglish and 8 Indian languages.
+

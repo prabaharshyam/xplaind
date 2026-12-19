@@ -26,7 +26,7 @@ const wcag = (page: import("@playwright/test").Page) =>
 test("the home page says what to do and leads to roadmaps, topics, courses and interviews", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Move into an AI career from any job. We show you the way.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Move into an AI career from any job. Explained in your language."); // AQ-6
   // JB-4: the market figures are sourced on the page.
   await expect(main.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(page.locator("#market-sources a").first()).toHaveAttribute("href", /^https:\/\//);
@@ -159,9 +159,14 @@ test("the road keeps the screen's size after navigating back home (MO-6)", async
 
 test("LT-2: the home page offers lessons in Tamil, Hindi, Tanglish and Hinglish", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Lessons in Tamil and Hindi")).toBeVisible();
+  await expect(page.locator(".home-hero").getByRole("radiogroup", { name: "Lesson language" }).getByRole("radio")).toHaveCount(5); // AQ-6
   const section = page.locator("#languages");
-  await expect(section.getByRole("heading", { level: 2 })).toContainText("Learn AI in the language you think in");
+  await expect(section.getByRole("heading", { level: 2 })).toContainText("Every lesson, the way you would explain it to a friend");
+  // AQ-6: the languages come right after "Start from where you are today", before the roles.
+  expect(await page.evaluate(() => {
+    const fields = document.getElementById("fields-heading")!.closest("section")!;
+    return fields.nextElementSibling?.id;
+  })).toBe("languages");
   // LT-5: one card; the language buttons switch the same real question and answer in place. It opens in Tamil.
   const pick = section.getByRole("group", { name: "Show the answer in" });
   await expect(pick.getByRole("button")).toHaveCount(5);

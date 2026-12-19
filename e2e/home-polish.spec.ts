@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test("the home page shows what early users said (SO-1)", async ({ page }) => {
@@ -126,19 +127,41 @@ test("the front deck card's picture moves for a few seconds; cards behind it and
   expect(await running(".deck-card [class*='lx-travel'], .deck-card .lx-fill, .deck-card .lx-wave > *, .deck-card .lx-ring")).toBe(0);
 });
 
-test("the hero ticks are one tidy column on a phone, all starting at the same left edge (HM-8)", async ({ page }) => {
+// AQ-6 (owner, 2026-12-19, MARKET = india-first): the hero shows the first lesson in five languages.
+test("the hero's language chips swap the first lesson's quick answer, by tap or arrow keys, and scroll on a phone (AQ-6)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/");
-  const items = page.getByRole("list", { name: "Why it is easy to start" }).getByRole("listitem");
-  await expect(items).toHaveCount(3); // PS-1: three ticks; PAY-19 removed "Interview this week?"
-  const boxes = await items.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; }));
-  expect(new Set(boxes.map((b) => b.x)).size).toBe(1); // every row starts at the same left edge
-  expect(new Set(boxes.map((b) => b.y)).size).toBe(3); // and each sits on its own row
+  await page.goto("/", { waitUntil: "networkidle" }); // taps before hydration are lost
+  const hero = page.locator(".home-hero");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Explained in your language.");
+  const group = hero.getByRole("radiogroup", { name: "Lesson language" });
+  const chips = group.getByRole("radio");
+  await expect(chips).toHaveCount(5);
+  await expect(group.getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
+  const sample = hero.locator("p[lang]").filter({ hasText: /\S/ }).last();
+  const english = await sample.innerText();
+
+  await group.getByRole("radio", { name: "தமிழ்" }).click();
+  await expect(group.getByRole("radio", { name: "தமிழ்" })).toHaveAttribute("aria-checked", "true");
+  await expect(sample).toHaveAttribute("lang", "ta");
+  expect(await sample.innerText()).not.toBe(english);
+  await expect(hero.getByRole("link", { name: /Read this lesson/ })).toHaveAttribute("href", "/stop/what-is-ai/ta");
+
+  // Arrow keys move the choice and the focus; only the chosen chip is a tab stop.
+  await page.keyboard.press("ArrowRight");
+  await expect(group.getByRole("radio", { name: "हिन्दी" })).toHaveAttribute("aria-checked", "true");
+  await expect(group.getByRole("radio", { name: "हिन्दी" })).toBeFocused();
+  await expect(sample).toHaveAttribute("lang", "hi");
+  await page.keyboard.press("ArrowLeft");
+  await expect(group.getByRole("radio", { name: "தமிழ்" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(group.getByRole("radio", { name: "Hinglish" })).toHaveAttribute("aria-checked", "true");
+  await expect(group.locator('[tabindex="0"]')).toHaveCount(1);
+
+  // At 360 px the row scrolls sideways with no visible scrollbar, and the page itself never does.
+  expect(await group.evaluate((el) => ({ scrolls: el.scrollWidth > el.clientWidth, bar: getComputedStyle(el).scrollbarWidth }))).toEqual({ scrolls: true, bar: "none" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  await page.setViewportSize({ width: 1024, height: 800 });
-  await page.reload();
-  const wide = await items.evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
-  expect(wide).toBeLessThan(4); // from 640 px they wrap in rows again
+  // Scoped to the switcher: the rest of the hero still fades in for a second after load (site-motion.tsx).
+  expect((await new AxeBuilder({ page }).include("[data-hero-languages]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
 test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {
@@ -155,7 +178,6 @@ test("the proof band shows what is inside as four cards and the market as one pa
   await expect(market.locator("[style*='width:16%']")).toBeVisible();
   for (const empty of await market.locator("[style*='width:0%']").all()) await expect(empty).toBeHidden(); // no bar for the others on a phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  const { default: AxeBuilder } = await import("@axe-core/playwright");
   const axe = await new AxeBuilder({ page }).include("#trust-heading").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);
   const lists = (await new AxeBuilder({ page }).withRules(["definition-list", "dlitem"]).analyze()).violations;
