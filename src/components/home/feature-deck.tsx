@@ -22,6 +22,8 @@ export type DeckCard = {
   more?: { href: string; label: string };
   tone: DeckTone;
   visual: ReactNode;
+  /** AQ-2: the visual brings its own frame (a framed screenshot), so it sits on the card without the white tile. */
+  bare?: boolean;
 };
 
 const TONE: Record<DeckTone, string> = {
@@ -228,7 +230,11 @@ export function FeatureDeck({ cards, label = "Features" }: { cards: DeckCard[]; 
                     )}
                   </div>
                 </div>
-                <div className="deck-visual min-w-0 overflow-hidden rounded-2xl bg-white p-3 shadow-sm ring-1 ring-zinc-200 md:overflow-visible md:p-6 dark:bg-zinc-950 dark:ring-zinc-800">{c.visual}</div>
+                {c.bare ? (
+                  <div className="deck-visual min-w-0">{c.visual}</div>
+                ) : (
+                  <div className="deck-visual min-w-0 overflow-hidden rounded-2xl bg-white p-3 shadow-sm ring-1 ring-zinc-200 md:overflow-visible md:p-6 dark:bg-zinc-950 dark:ring-zinc-800">{c.visual}</div>
+                )}
               </article>
             );
           })}

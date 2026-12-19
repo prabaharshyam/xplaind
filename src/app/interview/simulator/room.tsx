@@ -5,6 +5,7 @@
 // caption, the report), built in HTML from the product's own words, never a screenshot or a fake chart.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ZarinaOrb, type ZarinaState } from "@/components/interview/zarina";
 
 /** The room's tokens: ground, ink, softer ink, panels, the one accent (the action) and brass (scores). */
 export const room = {
@@ -77,9 +78,10 @@ export function Bars({ live = true }: { live?: boolean }) {
   );
 }
 
-const Z = ({ small = false }: { small?: boolean }) => (
-  <span aria-hidden="true" className={`${small ? "size-8 text-sm" : "size-10"} grid shrink-0 place-items-center rounded-full bg-brand-300 font-semibold text-brand-950`}>
-    Z
+// AQ-1: Zarina's orb in place of the old letter avatar.
+const Z = ({ small = false, state = "idle" }: { small?: boolean; state?: ZarinaState }) => (
+  <span className={`${small ? "size-8" : "size-10"} grid shrink-0 place-items-center`}>
+    <ZarinaOrb size="sm" state={state} />
   </span>
 );
 
@@ -132,14 +134,16 @@ const STAGES = [
 
 function AskFragment() {
   return (
-    <div data-ui className="flex w-full max-w-[28rem] flex-col gap-5 rounded-3xl bg-white p-6 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
-      <span className="flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
-        <Z small /> Speaking <Bars />
+    // AQ-1: a small call screen, so visitors see Zarina's orb light up as she speaks without starting an interview.
+    <div data-ui className="flex w-full max-w-[28rem] flex-col items-center gap-5 overflow-hidden rounded-3xl bg-linear-to-b from-brand-950 to-zinc-950 p-6 pt-10 text-center text-white">
+      <ZarinaOrb size="lg" state="speaking" />
+      <span className="mt-4 flex items-center gap-2 text-sm font-medium text-brand-200">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-300" /> Speaking
       </span>
-      <p className="text-2xl leading-9 font-medium">
+      <p className="text-2xl leading-9 font-light text-balance text-white/95">
         Okay, next question. When would you fine-tune a model instead of improving the prompt?
       </p>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">In a natural Indian English voice. Questions 1 of 5 · 3 to 5 years</p>
+      <p className="text-sm text-white/75">In a natural Indian English voice. Questions 1 of 5 · 3 to 5 years</p>
     </div>
   );
 }

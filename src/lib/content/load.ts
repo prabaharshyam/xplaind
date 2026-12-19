@@ -15,6 +15,7 @@ import { Explainer,
   Cheatsheet,
   TestimonialsFile,
   VideoViewsFile,
+  SampleReport,
   InterviewPattern,
   SystemDesign,
   GuidedProject,
@@ -244,6 +245,20 @@ function loadVideoViews(root: string, issues: Issue[]): Bundle["videoViews"] {
   return parsed.data;
 }
 
+function loadSampleReport(root: string, issues: Issue[]): Bundle["sampleReport"] {
+  const file = "interview/sample-report.yaml";
+  const abs = path.join(root, file);
+  if (!fs.existsSync(abs)) return null;
+  const raw = readYaml(abs, file, issues);
+  if (raw === undefined) return null;
+  const parsed = SampleReport.safeParse(raw);
+  if (!parsed.success) {
+    issues.push(...zodToIssues(file, parsed.error));
+    return null;
+  }
+  return parsed.data;
+}
+
 export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
   const issues: Issue[] = [];
   const bundle = emptyBundle();
@@ -269,6 +284,7 @@ export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
   bundle.explainers = loadYamlDir(root, "explainers", Explainer, issues);
   bundle.testimonials = loadTestimonials(root, issues);
   bundle.videoViews = loadVideoViews(root, issues);
+  bundle.sampleReport = loadSampleReport(root, issues);
   bundle.patterns = loadYamlDir(root, "interview/patterns", InterviewPattern, issues);
   bundle.designs = loadYamlDir(root, "interview/designs", SystemDesign, issues);
   bundle.translations = loadTranslations(root, issues);

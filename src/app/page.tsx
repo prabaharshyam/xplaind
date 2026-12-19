@@ -3,15 +3,15 @@ import { accountsEnabled } from "@/lib/supabase/config";
 import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Icon } from "@/components/art/icons";
 import { RoleGrid } from "@/components/home/role-grid";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { Testimonials } from "@/components/home/testimonials";
-import { MiniInterview, MiniLesson, MiniResume, MiniRoadmap } from "@/components/home/showcase";
+import { MiniResume } from "@/components/home/showcase";
+import { Shot } from "@/components/home/shot";
 import { FeatureDeck, type DeckCard } from "@/components/home/feature-deck";
 import { StoryScroll } from "@/components/home/story-scroll";
-import { ReportCycle } from "@/components/home/report-cycle";
 import { Roll } from "@/components/motion/roll";
 import { LanguagesSection } from "@/components/home/languages";
 import { JargonChips } from "@/components/home/jargon-chips";
@@ -110,6 +110,10 @@ export default function Home() {
   ];
 
   // The four things Xplaind does, told once: a deck on phones, a scroll story on wider screens.
+  // AQ-2 (owner, 2026-12-18): real screenshots of the product in place of the drawn mock-ups (public/product/,
+  // `npm run shots`). The resume card keeps its drawn, labelled example until a real resume shot exists.
+  // Phones show the shots in a box of one height, the top of each in view; wide screens get the story panel's own screens below.
+  const phoneShot = (children: ReactNode) => <div className="flex max-h-[18rem] justify-center gap-3 overflow-hidden rounded-b-3xl">{children}</div>;
   const features: DeckCard[] = [
     {
       id: "roadmaps",
@@ -120,11 +124,8 @@ export default function Home() {
       cta: { href: "/paths", label: "Choose your role" },
       more: { href: "/roadmap/genai-engineer", label: "See a roadmap" },
       tone: "violet",
-      visual: (
-        <div className="mx-auto max-w-[300px] text-zinc-600 dark:text-zinc-400">
-          <MiniRoadmap />
-        </div>
-      ),
+      bare: true,
+      visual: phoneShot(<Shot name="roadmap" device="desktop" className="w-full" sizes="(min-width: 768px) 50vw, 100vw" />),
     },
     {
       id: "lessons",
@@ -135,11 +136,8 @@ export default function Home() {
       cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
       more: { href: "/library/topics", label: "Browse topics" },
       tone: "sky",
-      visual: (
-        <div className="mx-auto max-w-[320px]">
-          <MiniLesson />
-        </div>
-      ),
+      bare: true,
+      visual: phoneShot(<Shot name="lesson-phone" device="phone" />),
     },
     {
       id: "interviews",
@@ -151,10 +149,12 @@ export default function Home() {
       cta: { href: "/interview/simulator", label: "Try 2 questions with your account" },
       more: { href: "/interview", label: "Question bank" },
       tone: "rose",
-      visual: (
-        <div className="mx-auto max-w-[320px]">
-          <MiniInterview />
-        </div>
+      bare: true,
+      visual: phoneShot(
+        <>
+          <Shot name="call" device="phone" width="w-[48%] max-w-[15rem]" sizes="(min-width: 768px) 240px, 48vw" />
+          <Shot name="report-phone" device="phone" width="w-[48%] max-w-[15rem]" sizes="(min-width: 768px) 240px, 48vw" />
+        </>,
       ),
     },
     {
@@ -169,6 +169,22 @@ export default function Home() {
       visual: <MiniResume />,
     },
   ];
+  // The story panel (768 px and up): the same four, each screen in its own frame.
+  const screens = {
+    roadmaps: <Shot name="roadmap" device="desktop" className="w-full" sizes="(min-width: 1280px) 36rem, 45vw" />,
+    lessons: <Shot name="lesson-phone" device="phone" />,
+    interviews: (
+      <div className="relative w-full">
+        <Shot name="report" device="desktop" className="w-[78%]" sizes="(min-width: 1280px) 28rem, 36vw" />
+        <Shot name="call" device="phone" width="w-[38%] max-w-[13rem]" className="absolute top-16 right-0" sizes="(min-width: 1280px) 13rem, 17vw" />
+      </div>
+    ),
+    hired: (
+      <div className="w-full max-w-[24rem] pt-6">
+        <MiniResume />
+      </div>
+    ),
+  };
 
   return (
     <main className="relative isolate">
@@ -184,7 +200,11 @@ export default function Home() {
 
       {/* Hero: the promise first (one place, the right order), then the market as proof. Works before any animation runs. */}
       <section data-hero className="home-hero relative flex items-start md:min-h-[calc(100svh-3.5rem)] md:items-center" aria-labelledby="hero-heading">
-        <div className="mx-auto w-full max-w-page px-4 pt-8 pb-6 md:px-6 md:py-14">
+        {/* AQ-2 (owner, 2026-12-18): from 1280 px the hero has two columns, the promise on the left and the product itself on
+            the right: a real interview report, with the call on a phone over its lower-left corner. Below 1280 px it stays
+            text only. */}
+        <div className="mx-auto w-full max-w-page px-4 pt-8 pb-6 md:px-6 md:py-14 xl:grid xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:items-center xl:gap-12">
+          <div>
           {/* HM-7 (2026-11-27, owner: "fix/do the 4-12", item 4): the hero is the promise and the two ways in; the
               market figures moved to the proof section, and "How Xplaind works" and the guides left the page. */}
           {/* VI-17 (2026-11-18, site review: the home page never mentioned the AI interviewer): the feature
@@ -238,6 +258,13 @@ export default function Home() {
             ))}
           </ul>
           <JargonChips />
+          </div>
+          <div data-hero-shot className="relative hidden w-full max-w-[34rem] justify-self-end xl:block">
+            {/* Not priority: the column is hidden below 1280 px, and a preloaded picture would still be downloaded on
+                every phone. Lazy pictures in a hidden column are never fetched; here it is in view, so it loads at once. */}
+            <Shot name="report" device="desktop" sizes="34rem" />
+            <Shot name="call" device="phone" width="w-[10rem]" className="absolute -bottom-16 -left-10" sizes="10rem" />
+          </div>
         </div>
       </section>
 
@@ -316,7 +343,7 @@ export default function Home() {
             <FeatureDeck cards={features} />
           </div>
           <div className="mt-16 hidden md:block">
-            <StoryScroll cards={features} screens={{ interviews: <ReportCycle /> }} urls={{ roadmaps: "/roadmap/genai-engineer", lessons: "/stop/what-is-ai", interviews: "/interview/reports", hired: "/ai/resume" }} />
+            <StoryScroll cards={features} screens={screens} />
           </div>
         </div>
       </section>

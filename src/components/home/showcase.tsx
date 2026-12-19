@@ -1,6 +1,7 @@
 // Small, honest mock-ups of the real features, drawn with HTML and SVG. Decorative:
 // every tile also says in words what the feature does.
 import { Cover } from "@/components/art/cover";
+import { ZarinaOrb } from "@/components/interview/zarina";
 import { Icon } from "@/components/art/icons";
 import { TILE, type Tone } from "@/lib/tones";
 import type { IconName } from "@/lib/themes";
@@ -49,35 +50,13 @@ export function MiniRoadmap() {
   );
 }
 
-export function MiniLesson() {
-  return (
-    <div aria-hidden="true" className="rounded-2xl bg-white p-4 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
-      <div className="flex items-center justify-between text-xs">
-        <span className="rounded-full bg-teal-100 px-2 py-0.5 font-medium text-teal-900">Retrieval · 20 min</span>
-      </div>
-      <p className="mt-3 font-semibold">Build a RAG app</p>
-      <div className="mt-2 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-700">
-        <div className="lx-fill h-full w-3/5 rounded-full bg-emerald-500" />
-      </div>
-      <ul className="mt-3 space-y-1.5 text-sm">
-        {["What it is", "How it works", "A worked example"].map((s, i) => (
-          <li key={s} className="flex items-center gap-2">
-            <span className={`relative grid size-4 place-items-center rounded-full text-xs ${i < 2 ? "bg-emerald-500 text-white" : "border border-zinc-300"}`}>
-              {i < 2 ? "✓" : <span className="lx-ping absolute inset-0 rounded-full border-2 border-emerald-500" />}
-            </span>
-            {s}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 rounded-2xl bg-zinc-100 p-2 text-xs dark:bg-zinc-800">Quick check: which step comes first? ◉ Retrieve ○ Generate</p>
-    </div>
-  );
-}
-
 export function MiniInterview() {
   return (
     <div aria-hidden="true" className="rounded-2xl bg-white p-4 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">Question 2 of 5 · RAG</p>
+      <div className="flex items-center gap-2">
+        <ZarinaOrb size="sm" />
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">Zarina · Question 2 of 5 · RAG</p>
+      </div>
       <p className="mt-1 font-semibold">How do you evaluate a RAG system?</p>
       <div className="mt-3 flex items-center justify-between">
         <span className="font-mono text-2xl tabular-nums">1:12</span>
