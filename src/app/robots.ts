@@ -3,6 +3,14 @@ import { AI_CRAWLERS, allowIndexing } from "@/lib/indexing";
 import { siteUrl } from "@/lib/site";
 
 // Personal pages, sign-in and redirects add nothing to search results.
+
+/**
+ * CO-4 (2026-12-19, owner: "cant we prevent these kinda things happening?"): crawlers that cost hosting money and send
+ * no learners. On 18 Dec GoogleOther (Google's research crawler, not Search) made 21,501 of 69,000 requests and most of
+ * that day's US$2.20 of Fast Origin Transfer; AhrefsBot (an SEO tool's crawler) made 2,688. Googlebot, Bingbot and the
+ * AI answer crawlers stay allowed, so the site still shows up in search and AI answers.
+ */
+const BLOCKED_CRAWLERS = ["GoogleOther", "AhrefsBot"] as const;
 const PRIVATE = ["/go/", "/result", "/api/", "/dashboard", "/settings", "/signin", "/auth/", "/card/"];
 
 export default function robots(): MetadataRoute.Robots {
@@ -11,6 +19,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       { userAgent: "*", allow: "/", disallow: PRIVATE },
       { userAgent: [...AI_CRAWLERS], allow: "/", disallow: PRIVATE },
+      { userAgent: [...BLOCKED_CRAWLERS], disallow: "/" },
     ],
     sitemap: `${siteUrl()}/sitemap.xml`,
     host: siteUrl(),
