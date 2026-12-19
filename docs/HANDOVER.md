@@ -512,7 +512,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 ## 12. What is pending
 
-**Home page leads with India (AQ-6, 19 Dec):** on branch `claude/awesome-cannon-vubur2`; pull request and preview wait for the owner. If the owner later sets MARKET = global, the prompt's global half (no rupee line in MiniResume, sourced global Why now figures or none, USD on /pricing checked in e2e, founder quote without "lakhs of rupees") is still to do.
+**Home page leads with India (AQ-6, 19 Dec):** merged on 19 Dec as pull request 272 and live. If the owner later sets MARKET = global, the prompt's global half (no rupee line in MiniResume, sourced global Why now figures or none, USD on /pricing checked in e2e, founder quote without "lakhs of rupees") is still to do.
 
 **Splash once per session, placeholders and pressed states (AQ-5, 19 Dec):** merged on 19 Dec as pull request 271, after PRs 269 and 270. Signed-in screens (the lesson bar's Learning, Done and Skip while signed in) were not checked on the preview. The hero links to the mock interview now prefetch it, which brings back about 100 KB on phones that PF-1 had saved (owner's AQ-5 asked for it).
 
