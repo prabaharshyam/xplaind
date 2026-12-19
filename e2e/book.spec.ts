@@ -82,7 +82,7 @@ test("a PDF is read in the browser and its chapters can be chosen before any AI 
   await page.getByRole("radio", { name: "Hard: apply and compare" }).check();
   await page.getByLabel("Number of questions").selectOption("5");
   await page.getByLabel("Time allowed").selectOption("10");
-  await expect(page.getByRole("tabpanel", { name: "Tests" }).getByText("AI features are not switched on yet")).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Tests" }).getByText("AI features are paused right now")).toBeVisible();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 });
