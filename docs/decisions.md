@@ -1147,6 +1147,14 @@ The owner asked for AQ-9, AQ-10 and AQ-11 from the build prompts doc, then answe
 - **No testimonial in the panel:** none has a photo yet (AQ-4 is not built). **No captions track:** explainer videos have no captions file; `LessonVideo` takes one when the content gains a field.
 - Browser tests could not run here (no Chromium, its download host is blocked); CI runs them on the pull request. The sign-up page tests live in `e2e-app/`, because the main browser tests build with accounts off, where /signin only says sign-ups are paused.
 
+## 2026-12-19: robots.txt turns away GoogleOther and AhrefsBot (CO-4)
+
+The owner asked why a "Fast Origin Transfer" charge of US$2.20 appeared on 18 Dec. Vercel's data for that billing day: functions moved about 150 MB and middleware about 1 MB; the rest was pages read from the ISR cache out to the CDN, about 5.4 GB on 18 Dec (UTC), led by translated lessons (2.49 GB), interview questions (0.88 GB) and English lessons (0.75 GB). Bots made about half of the 69,000 requests, GoogleOther alone 21,501; four production deploys that day emptied the CDN each time, so every crawl read the cache again. The owner chose the free fix: robots.txt disallows the whole site to GoogleOther (not used for Google Search) and AhrefsBot (only useful to Ahrefs users). Googlebot, Bingbot and the AI answer crawlers stay allowed. Not done, waiting for the owner: a Vercel Firewall rule for crawlers that ignore robots.txt, and a Spend Management budget with alerts only (pausing would take the site offline for learners).
+
+## 2026-12-19: A cost-guard skill for builders (CO-5)
+
+The owner wants first-time builders spared the Vercel charges this project paid while learning (a US$118 month from building every push, daily storage of hundreds of old previews before retention was set, crawler traffic after deploy bursts). The skill `.claude/skills/vercel-cost-guard` turns those lessons into a checklist and an audit, and is written to be shared outside this repository (no project names or private details; real figures are quoted as anonymised examples). Choices: prices are never hard-coded as current (they change; the skill reads the owner's usage or the live docs); account settings change only after the owner's yes; budgets default to alerts, because a pause takes the site offline for real users; dashboard paths are dated December 2026 with an instruction to trust the live dashboard when they move. A packaged zip was given to the owner.
+
 ## 2026-12-19: owner decision, three menus (AQ-3)
 
 The owner said "Yes, build AQ-3" to three menus instead of five, and added two things: visitors "dont have to prove anything", so the "prove it" copy goes, and the app's focus is the roadmaps for the AI roles, the 20-minute lessons (explained simply, how to answer in an interview, code practice, the tutor) and the mock interview with Zarina and its report.
