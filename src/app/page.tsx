@@ -12,7 +12,7 @@ import { Shot } from "@/components/home/shot";
 import { FeatureDeck, type DeckCard } from "@/components/home/feature-deck";
 import { StoryScroll } from "@/components/home/story-scroll";
 import { Roll } from "@/components/motion/roll";
-import { LanguagesSection } from "@/components/home/languages";
+import { ExplainedSection } from "@/components/home/explained";
 import { HeroLanguages } from "@/components/home/hero-languages";
 import { heroSamples } from "@/lib/home/hero-samples";
 import { InsideToday, WhyNow } from "@/components/home/proof";
@@ -51,7 +51,7 @@ const FAQ = [
   },
   {
     q: "How do I learn AI online, step by step?",
-    a: "Start from where you are. On Xplaind you choose your current job or say you are a student, and you see the AI roles that fit you and a roadmap in the right order: a short lesson in simple English for each topic, the best course or video for it, a quick check, projects and interview practice. You can learn AI online at your own pace, on your phone, in English, Tamil or Hindi.",
+    a: "Start from where you are. On Xplaind you choose your current job or say you are a student, and you see the AI roles that fit you and a roadmap in the right order: a short lesson in simple English for each topic, the best course or video for it, a quick check, projects and interview practice. You can learn AI online at your own pace, on your phone, with lessons in English, Tamil, Hindi, Tanglish or Hinglish.",
   },
   {
     q: "Can I learn this while working full time?",
@@ -285,8 +285,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* AQ-6: the languages come straight after "Start from where you are today", right under the hero's promise. */}
-      <LanguagesSection />
+      {/* AQ-6: how lessons explain things, straight after "Start from where you are today". The languages are pitched
+          once, in the hero (owner, 2026-12-19). */}
+      <ExplainedSection />
 
       {/* AC-6: "Continue where you left off" lives on My progress (/dashboard), not here (HM-5, 2026-11-19). */}
 
@@ -345,8 +346,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      {/* LT-2: lessons in the learner's own language, shown with real samples. */}
 
       {/* HM-7: the proof: learners in their own words (SO-1), what is inside, counted, and the market behind the promise,
           each figure sourced and dated (JB-4). HD-1 (2026-12-05): the page's one deep band, dark in both themes
