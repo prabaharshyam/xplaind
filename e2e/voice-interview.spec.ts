@@ -750,10 +750,11 @@ test("when the plan is refused, the reason and the way to Pro are shown (VI-11)"
 
 test("how it works: the slider walks through the four stages to a sample report (VI-12)", async ({ page }) => {
   await page.goto("/interview/simulator");
-  await page.getByRole("link", { name: "See a sample report" }).click();
-  await expect(page.getByText("Verdict: Lean hire")).toBeVisible();
+  // AQ-2: "See a sample report" now opens its own page (e2e/product-shots.spec.ts), so the slider is reached directly.
   const slider = page.getByRole("slider", { name: "Step of the interview" });
   await slider.focus();
+  await page.keyboard.press("End");
+  await expect(page.getByText("Verdict: Lean hire")).toBeVisible();
   await page.keyboard.press("Home");
   await expect(page.getByText("Zarina asks the question aloud")).toBeVisible();
   await page.keyboard.press("ArrowRight");

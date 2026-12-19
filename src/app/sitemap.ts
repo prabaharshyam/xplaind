@@ -41,6 +41,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...getContent().translations.map((t) => `/stop/${t.data.id}/${t.data.lang}`),
     "/interview",
     "/interview/simulator",
+    "/interview/sample-report",
     "/interview/prep",
     "/interview/drill",
     "/interview/top",

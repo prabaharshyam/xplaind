@@ -434,6 +434,34 @@ export function VoiceInterviewer({
   );
 }
 
+/**
+ * AQ-2: the call screen in a still demo state, for the product screenshots (npm run shots). Zarina is "speaking"
+ * the first question; the controls are drawn but do nothing, and nothing is fetched, recorded or spoken. Shown
+ * only from /interview/simulator?demo=call when NEXT_PUBLIC_SHOTS is "1".
+ */
+export function DemoCall({ question, total, onExit }: { question: string; total: number; onExit: () => void }) {
+  const none = () => undefined;
+  return (
+    <CallFrame index={0} total={total} followUp={0} startedAt={null}>
+      <Focal state="speaking" line={question} />
+      <div className="xp-glass-dark relative mt-auto flex items-start justify-center gap-3 self-center rounded-[2rem] px-4 pt-3 pb-2 sm:gap-4 sm:px-6">
+        <RoundButton label="Pause" onClick={none}>
+          <PauseIcon />
+        </RoundButton>
+        <RoundButton label="Type" onClick={none}>
+          <KeyboardIcon />
+        </RoundButton>
+        <RoundButton label="Answer now" onClick={none} tone="primary">
+          <MicIcon />
+        </RoundButton>
+        <RoundButton label="End" title="End the demo" onClick={onExit} tone="end">
+          <EndIcon />
+        </RoundButton>
+      </div>
+    </CallFrame>
+  );
+}
+
 /** AQ-1: the call's state as Zarina's orb shows it. A paused call keeps the orb still. */
 const orbState = (state: CallState): ZarinaState => (state === "paused" ? "idle" : state);
 
@@ -1000,11 +1028,14 @@ export function VoiceReportView({
   lessons = {},
   saved = false,
   shared = false,
+  sample = false,
   role = null,
   date = null,
   onExit,
 }: {
   report: VoiceReport;
+  /** AQ-2: the labelled sample at /interview/sample-report: nothing is recorded and nothing was saved. */
+  sample?: boolean;
   /** AQ-1: the role's name for the report's heading, when the interview was for one. */
   role?: string | null;
   /** AQ-1: when it was held, as an ISO time; now when left out. Shown in the learner's own local date. */
@@ -1032,10 +1063,10 @@ export function VoiceReportView({
   // PREP-1: an AI interview counts as a finished mock interview too (dates and scores only), so the prep plan can show today's as done.
   const recorded = useRef(false);
   useEffect(() => {
-    if (saved || recorded.current) return;
+    if (saved || sample || recorded.current) return;
     recorded.current = true;
     recordInterview({ on: todayInIST(), answered: report.answered, total: report.questions.length, averageScore: report.score / 20 });
-  }, [report, saved]);
+  }, [report, saved, sample]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const c = report.communication;
@@ -1350,7 +1381,7 @@ export function VoiceReportView({
         ))}
       </section>
 
-      {trial && !saved && (
+      {trial && !saved && !sample && (
         <section aria-labelledby="voice-trial-heading" className={`${card} flex flex-col gap-3 print:hidden`}>
           {/* PS-4: the report is the moment the learner sees the value, so the sale sits here. */}
           <h2 id="voice-trial-heading" className={h2}>
@@ -1371,7 +1402,7 @@ export function VoiceReportView({
       <ReportActions reportId={reportId} initialShared={shared} onExit={onExit} trial={trial} />
 
       {/* VI-24: say where the report is kept. */}
-      {reportId ? (
+      {sample ? null : reportId ? (
         <p className={`text-sm ${muted} print:hidden`}>
           {saved ? "Saved in your account until you delete it." : "Saved in your account, so you can reopen it and see your progress."}{" "}
           {!saved && (

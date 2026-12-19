@@ -208,6 +208,7 @@ export default function PricingPage() {
                 text: "Spoken interviews for your role or a job post. She follows up on what you actually say.",
                 points: ["A hiring verdict and skill scores", "A 4-week plan for your gaps", "Adds to your readiness score out of 100"],
                 cta: { href: "/interview/simulator", label: "Set up my interview" },
+                more: { href: "/interview/sample-report", label: "See a sample report" },
                 tone: "rose",
                 visual: (
                   <div className="mx-auto max-w-[320px]">

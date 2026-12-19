@@ -8,7 +8,7 @@ import { loadContent } from "./load";
 import { isHumanName } from "./review";
 import type { Bundle } from "./types";
 import { validateBundle } from "./validate";
-import type { BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
+import type { SampleReport, BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
 import { LESSON_LANGS } from "./schema";
 
 let cached: Bundle | undefined;
@@ -147,6 +147,9 @@ export const getVideoViews = (): { checkedOn: string; views: Record<string, numb
   const v = getContent().videoViews;
   return v ? { checkedOn: v.checked_on, views: v.views } : null;
 };
+
+/** AQ-2: the labelled sample interview report (content/interview/sample-report.yaml). */
+export const getSampleReport = (): SampleReport | null => getContent().sampleReport;
 
 /** IP-1: interview patterns, in file order within each category. */
 export const getPatterns = (): InterviewPattern[] => getContent().patterns.map((p) => p.data);

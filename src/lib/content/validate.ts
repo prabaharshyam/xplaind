@@ -11,6 +11,7 @@ import { isHumanName } from "./review";
 import { cueIndexes } from "@/lib/video/align";
 import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
 import type { Bundle, Entry, Issue } from "./types";
+import { VERDICT_LABEL, verdictFor } from "@/lib/ai/voice-interview";
 
 /** Launch minimums from the PRD. They fail the build only in launch mode. */
 export const LAUNCH_MINIMUMS = {
@@ -342,6 +343,22 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     for (const piece of t.excerpt.split("…").map(squash).filter(Boolean)) {
       if (!squash(t.quote).includes(piece)) error(file, `testimonial "${t.name}": the excerpt "${piece.slice(0, 40)}…" is not word for word in the quote`, "SO-1");
     }
+  }
+  // AQ-2: the sample report links only to real lessons, roadmaps and bank questions, and its verdict follows its score
+  // the way a real report's does (verdictFor), so the sample never shows what a real report could not.
+  if (bundle.sampleReport) {
+    const file = "interview/sample-report.yaml";
+    const s = bundle.sampleReport;
+    const stopIds = new Set(bundle.stops.map((x) => x.data.id));
+    const questionIds = new Set(bundle.interview.map((x) => x.data.id));
+    if (!bundle.goals.some((g) => g.data.id === s.path)) error(file, `path "${s.path}" is not a roadmap in goals/`, "AQ-2");
+    for (const q of s.report.questions) if (!questionIds.has(q.questionId)) error(file, `question "${q.questionId}" is not in questions/interview`, "AQ-2");
+    for (const [q, stop] of Object.entries(s.lessons)) {
+      if (!s.report.questions.some((x) => x.questionId === q)) error(file, `lessons: "${q}" is not one of the report's questions`, "AQ-2");
+      if (!stopIds.has(stop)) error(file, `lessons: "${stop}" is not a lesson in stops/`, "AQ-2");
+    }
+    if (s.report.verdict.key !== verdictFor(s.report.score)) error(file, `a score of ${s.report.score} gives the verdict "${verdictFor(s.report.score)}", not "${s.report.verdict.key}"`, "AQ-2");
+    if (s.report.verdict.label !== VERDICT_LABEL[s.report.verdict.key]) error(file, `the verdict label must be "${VERDICT_LABEL[s.report.verdict.key]}"`, "AQ-2");
   }
   for (const { file, data: g } of bundle.glossary) {
     for (const r of g.related) {
