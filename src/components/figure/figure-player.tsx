@@ -152,7 +152,7 @@ export function FigurePlayer({ figure }: { figure: Figure }) {
           <button type="button" className={BTN} onClick={() => go(step - 1)} disabled={step === 0} aria-label="Previous step">
             <Glyph d={BACK} />
           </button>
-          <button type="button" className={BTN} onClick={toggle} aria-label={playing ? "Pause" : ended ? "Play again" : "Play"}>
+          <button type="button" className={BTN} onClick={toggle} aria-label={playing ? "Pause" : ended ? "Replay" : "Play"}>
             <Glyph d={playing ? PAUSE : ended ? REPLAY : PLAY} />
             <span className="max-sm:hidden">{playing ? "Pause" : ended ? "Replay" : "Play"}</span>
           </button>
