@@ -232,7 +232,7 @@ export function MiniTutor() {
       <p className="max-w-[88%] rounded-2xl bg-zinc-100 px-3 py-2 dark:bg-zinc-800">
         A store that finds text by meaning, not by exact words. You save each passage as a list of numbers, and it returns the closest ones to your question.
       </p>
-      <p className="max-w-[88%] rounded-2xl bg-zinc-100 px-3 py-2 text-xs dark:bg-zinc-800">Next on your roadmap: Vector search · 20 min</p>
+      <p className="max-w-[88%] rounded-2xl bg-zinc-100 px-3 py-2 text-xs dark:bg-zinc-800">Next on your roadmap: Vector search, a short lesson</p>
     </div>
   );
 }

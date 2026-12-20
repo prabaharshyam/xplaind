@@ -719,7 +719,8 @@ function Section({
             </span>
             <span className="text-sm">
               <span className="block text-xs font-semibold text-brass-800 dark:text-brass-200">
-                {/^\d+$/.test(section.code) ? "Stage project" : "Level project"}
+                {/* Item 5: one word for a roadmap's steps everywhere: stage. */}
+                Stage project
               </span>
               <span className="font-medium">{section.project.title}</span>
             </span>

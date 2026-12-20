@@ -24,6 +24,15 @@ export const metadata: Metadata = pageMeta({
   ownImage: true,
 });
 
+/**
+ * Item 5 (re-audit, 2026-12-20): one free-interview line. The table names the two interview helpers apart, so the
+ * spoken mock interview with Zarina (one free interview of 2 questions) is never read beside a "2 tries" row.
+ */
+const PRICING_LABEL: Partial<Record<AiKind, string>> = {
+  interview: "Reviews of a typed practice round (up to 10 answers)",
+  voice: "Mock interviews with Zarina, with a detailed report",
+};
+
 const ORDER: AiKind[] = [
   "tutor",
   "grade",
@@ -43,7 +52,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when my free tries run out?",
-    a: "Your account can try each AI helper once or twice for free: three resume reviews, one 2-question AI interview, 5 AI tutor questions a day, and two tries of the others. After that, the helper asks you to get Pro. Lessons, roadmaps, videos, practice and projects never need Pro.",
+    a: "Your account can try each AI helper once or twice for free: three resume reviews, one free mock interview with Zarina (2 questions), 5 AI tutor questions a day, and two tries of the others. After that, the helper asks you to get Pro. Lessons, roadmaps, videos, practice and projects never need Pro.",
   },
   {
     q: "Do I need Pro for the roadmaps and lessons?",
@@ -361,7 +370,7 @@ export default function PricingPage() {
               {rows.map((k) => (
                 <tr key={k} className="border-t border-zinc-200 dark:border-zinc-800">
                   <th scope="row" className="p-3 md:py-4 font-medium md:px-6">
-                    {KIND_LABEL[k]}
+                    {PRICING_LABEL[k] ?? KIND_LABEL[k]}
                   </th>
                   <td className="p-3 md:py-4 md:px-6">
                     {k === "voice"
@@ -372,7 +381,10 @@ export default function PricingPage() {
                           ? `${TIER_LIMITS.free[k]} a day`
                         : `${TIER_LIMITS.free[k]} ${TIER_LIMITS.free[k] === 1 ? "try" : "tries"} in total`}
                   </td>
-                  <td className="p-3 md:py-4 font-semibold md:px-6">Up to {TIER_LIMITS.pro[k]} a day</td>
+                  <td className="p-3 md:py-4 font-semibold md:px-6">
+                    {/* VI-3: 40 voice turns a day is about four 5-question interviews. */}
+                    {k === "voice" ? "About 4 interviews of 5 questions a day" : `Up to ${TIER_LIMITS.pro[k]} a day`}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -94,7 +94,7 @@ export function Exchange({ compact = false }: { compact?: boolean }) {
           <Z small={compact} />
           <span className="min-w-0">
             <span className={`block font-semibold ${compact ? "text-sm" : ""}`}>Zarina</span>
-            <span className={`block text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>GenAI Engineer · question 2 of 5</span>
+            <span className={`block text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>{"Generative AI & LLM Engineer · question 2 of 5"}</span>
           </span>
         </span>
         <span className={`tabular-nums text-zinc-600 dark:text-zinc-400 ${compact ? "text-xs" : "text-sm"}`}>06:42</span>

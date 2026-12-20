@@ -1361,7 +1361,7 @@ export function VoiceReportView({
                 <Link href={`/stop/${lessons[q.questionId].id}`} className={textLink}>
                   {lessons[q.questionId].title}
                 </Link>
-                , about 20 minutes. Then practise this answer again.
+                , a short lesson. Then practise this answer again.
               </p>
             )}
             {isCustomId(q.questionId) ? (

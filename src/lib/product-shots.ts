@@ -21,7 +21,7 @@ export const PRODUCT_SHOTS: Record<ShotName, ProductShot> = {
     ...files("roadmap"),
     width: 1400,
     height: 778,
-    alt: "The GenAI Engineer roadmap, with its first two stages and topics in order",
+    alt: "The Generative AI & LLM Engineer roadmap, with its first two stages and topics in order",
     path: "xplaind.app/roadmap/genai-engineer",
   },
   "lesson-phone": {

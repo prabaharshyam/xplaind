@@ -50,13 +50,21 @@ export function RoadmapPage({ path }: { path: Goal }) {
             </nav>
             <h1 className="text-h2 leading-9 font-semibold tracking-tight text-balance md:text-4xl md:leading-[1.15]">{view.name}</h1>
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-              {[CODING_LABEL[view.coding], `${liveTopicCount(view)} lessons`, `${sections} ${path.layout === "levels" ? "levels" : "stages"}`].join(" · ")}
+              {/* Item 5 (owner, 2026-12-20): a roadmap's steps are "stages" and its count is "lessons", everywhere. */}
+              {[CODING_LABEL[view.coding], `${liveTopicCount(view)} lessons`, `${sections} ${sections === 1 ? "stage" : "stages"}`].join(" · ")}
             </p>
           </>
         }
         body={
           <>
             <p className="max-w-2xl text-card leading-6 text-zinc-700 dark:text-zinc-300">{view.description}</p>
+            {/* Quick fix (re-audit, 2026-12-20): a no-code roadmap is shorter on purpose; say why, so it never reads as thin. */}
+            {view.coding === "none" && (
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                Fewer lessons than the engineering roadmaps, on purpose: this role has no coding track, so every lesson goes to the
+                decisions you make on the job.
+              </p>
+            )}
             {/* PS-2: the roadmap's last step is the paid one, said from the top. */}
             <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
               <Icon name="mic" size={16} className="mt-1 shrink-0 text-brand-800 dark:text-brand-300" /> Ends with a mock interview for this role, scored like a hiring panel.

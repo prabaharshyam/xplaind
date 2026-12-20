@@ -1167,3 +1167,14 @@ The owner said "Yes, build AQ-3" to three menus instead of five, and added two t
 - **The phone menu keeps its numbered rows (NV-6, an owner design)** rather than the two flat lists the prompt drew; with two groups it is already short.
 - **Kept:** the "Proof Sprint" name and "proof page", and technical uses of "prove" in lessons and labels ("prove it works").
 - Browser tests could not run here (no Chromium); CI runs them on the pull request.
+
+## 2026-12-20: every promise consistent, plus the re-audit's quick fixes (RA-5, RA-QF)
+
+The owner asked to "Implement 5 and the quick fixes" from the 20 Dec re-audit. On lesson time the owner chose "Call them short lessons": lesson pages keep the honest time LS-7 computes (the first lesson says about 25 minutes), and every "20 minutes" promise became "short lesson".
+
+- **"Stages" and "lessons".** The GenAI roadmap is built on the nine-level placement ladder, so it said "9 levels" where the wall said "9 stages" and the count said "65 lessons" beside "65 topics". The roadmap now says stages and lessons everywhere. Difficulty labels ("Beginner 1") and the placement test ("Find my level") keep the word level, because they are about the learner, not the roadmap.
+- **One role name.** "Generative AI & LLM Engineer", the roadmap's own name, replaces "GenAI Engineer" wherever it names this roadmap. "GenAI engineer" as a plain job word in prose, translations and sample job posts stays.
+- **2027 in titles.** The year was the content date's; it is now a constant, `ROLES_YEAR`. The salary, jobs and certification pages keep 2026, because their figures are 2026 figures.
+- **One free-interview line.** The free plan really has two interview helpers: one free spoken interview with Zarina (2 questions, with a report) and two reviews of a typed practice round. The pricing table now names them apart instead of showing "Full mock interview reports: 2 tries in total" beside "1 free interview of 2 questions". The usage counter keeps its own labels.
+- **Role cards in one format.** The two featured cards lose their stage bullets (the Generative AI card's were level names) and say "From … to …, in N stages" like the rest; they stay bigger.
+- **Consent in one line.** The four-line "Before you start" box is now a `details` whose summary is the agreement and whose body keeps every point; the note keeps the accessible name "Before you start" and the sticky phone bar links to it.

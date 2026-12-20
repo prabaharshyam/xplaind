@@ -12,13 +12,13 @@ export type RoleCard = {
   coding: string;
   months: number;
   lessons: number;
-  /** HD-3: the roadmap's stage titles, in order; the card names the first and the last. */
+  /** HD-3: the roadmap's stage titles, in order; every card names the first and the last. */
   stages: string[];
 };
 
 /**
  * AQ-7: a mixed grid with no lone card at any width. From 1024 px four columns: the first two roles (content order) are
- * featured, two columns wide with their first four stages, then two rows of four compact cards. From 640 px two columns
+ * featured, two columns wide, then two rows of four compact cards; all cards say their path the same way. From 640 px two columns
  * give five full rows. Phones keep the compact list of the first four roles and a link to all of them.
  */
 export function RoleGrid({ roles }: { roles: RoleCard[] }) {
@@ -61,20 +61,10 @@ function RoleLink({ role: r, featured }: { role: RoleCard; featured: boolean }) 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-3">
         <span className="font-semibold text-zinc-900 sm:text-xl sm:tracking-[-0.01em] dark:text-white">{r.name}</span>
         <span className="text-card hidden text-zinc-700 sm:block dark:text-zinc-300">{r.tagline}</span>
-        {featured ? (
-          <ul className="hidden flex-col gap-1.5 sm:flex">
-            {r.stages.slice(0, 4).map((st) => (
-              <li key={st} className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand-600 dark:bg-brand-300" />
-                {st}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="hidden text-sm text-zinc-700 sm:block dark:text-zinc-300">
-            From {r.stages[0]} to {r.stages.at(-1)}, in {r.stages.length} stages.
-          </span>
-        )}
+        {/* Quick fix (re-audit, 2026-12-20): every card says its path the same way; the featured cards are only bigger. */}
+        <span className="hidden text-sm text-zinc-700 sm:block dark:text-zinc-300">
+          From {r.stages[0]} to {r.stages.at(-1)}, in {r.stages.length} {r.stages.length === 1 ? "stage" : "stages"}.
+        </span>
         <span className="text-sm text-zinc-600 sm:mt-auto sm:pt-1 dark:text-zinc-400">
           {r.coding} · {r.lessons} lessons
         </span>

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { pageMeta, roadmapTitles } from "@/lib/seo";
 import { notFound } from "next/navigation";
-import { contentUpdatedOn, getPath, getPaths } from "@/lib/content";
+import { getPath, getPaths } from "@/lib/content";
 import { pathView } from "@/lib/content/paths";
-import { liveStages, liveTopicCount } from "@/lib/paths";
+import { ROLES_YEAR, liveStages, liveTopicCount } from "@/lib/paths";
 import { RoadmapPage } from "../roadmap-page";
 
 // Paths laid out in stages. Generative AI & LLM Engineer, laid out by level, has its own route for its level pages.
@@ -17,9 +17,9 @@ export async function generateMetadata({ params }: PageProps<"/roadmap/[path]">)
   const path = getPath((await params).path);
   return path
     ? pageMeta({
-        // SE-8: matches "<role> roadmap 2026", "... for beginners" and "... free" searches.
-        title: roadmapTitles(path.name, contentUpdatedOn().slice(0, 4)),
-        description: `${path.name} roadmap ${contentUpdatedOn().slice(0, 4)}, from beginner to job-ready: ${liveTopicCount(pathView(path))} topics in ${liveStages(pathView(path).stages).length} stages, each with a lesson, the best course and a project. ${path.tagline}`,
+        // SE-8: matches "<role> roadmap 2027", "... for beginners" and "... free" searches. Item 5: the year is the pitch's, 2027.
+        title: roadmapTitles(path.name, ROLES_YEAR),
+        description: `${path.name} roadmap ${ROLES_YEAR}, from beginner to job-ready: ${liveTopicCount(pathView(path))} lessons in ${liveStages(pathView(path).stages).length} stages, each with the best course and a project. ${path.tagline}`,
         path: `/roadmap/${path.id}`,
     ownImage: true,
       })

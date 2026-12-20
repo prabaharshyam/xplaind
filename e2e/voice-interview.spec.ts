@@ -183,7 +183,7 @@ test("a call that runs itself (browser speech-to-text): the interviewer speaks, 
   await expect(agree).toContainText("Sit somewhere quiet");
   await expect(agree).toContainText(/Only the text goes to Anthropic/);
   await expect(agree).toContainText(/Xplaind does not keep the recordings/);
-  await expect(agree).toContainText("Starting means you agree to this.");
+  await expect(agree).toContainText("Starting means you agree to how your voice is handled.");
   expect(starts).toEqual([]);
   await startButton(page).click();
 
