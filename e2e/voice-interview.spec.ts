@@ -19,7 +19,9 @@ const setup = (page: Page) => page.locator("#setup");
 const startButton = (page: Page) => setup(page).getByRole("button", { name: "Start my interview" });
 const planButton = (page: Page) => setup(page).getByRole("button", { name: "Plan and start my interview" });
 // AQ-1: the source, level, round and company sit under "Interview options", closed until opened.
-const openOptions = (page: Page) => setup(page).locator("summary").click();
+// RA-QF: the consent note is a summary too, so the options are found by their own words.
+const optionsSummary = (page: Page) => setup(page).locator("summary", { hasText: "Interview options" });
+const openOptions = (page: Page) => optionsSummary(page).click();
 
 test.use({ viewport: { width: 360, height: 740 } });
 
@@ -183,7 +185,7 @@ test("a call that runs itself (browser speech-to-text): the interviewer speaks, 
   await expect(agree).toContainText("Sit somewhere quiet");
   await expect(agree).toContainText(/Only the text goes to Anthropic/);
   await expect(agree).toContainText(/Xplaind does not keep the recordings/);
-  await expect(agree).toContainText("Starting means you agree to this.");
+  await expect(agree).toContainText("Starting means you agree to how your voice is handled.");
   expect(starts).toEqual([]);
   await startButton(page).click();
 
@@ -889,7 +891,8 @@ for (const width of [390, 1280]) {
     await expect(startButton(page)).toBeEnabled();
     await expect(setup(page).locator("select:visible")).toHaveCount(1);
     await expect(setup(page).getByLabel("Role", { exact: true })).toBeVisible();
-    await expect(setup(page).locator("summary")).toContainText("Interview options");
+    await expect(optionsSummary(page)).toBeVisible();
+    await expect(setup(page).locator("summary")).toHaveCount(2); // Interview options and the consent note
     for (const name of ["Experience needed", "Round", "Kind of questions"]) await expect(page.getByLabel(name)).toBeHidden();
     await openOptions(page);
     for (const name of ["Experience needed", "Round", "Kind of questions"]) await expect(page.getByLabel(name)).toBeVisible();

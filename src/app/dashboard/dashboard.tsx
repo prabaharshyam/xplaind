@@ -147,7 +147,7 @@ export function Dashboard({
               {levelSection}
               <section aria-labelledby="levels-heading" className="flex flex-col gap-3">
                 <h2 id="levels-heading" className="text-lg font-semibold">
-                  Progress across the nine levels
+                  Progress across the nine stages
                 </h2>
                 <ul className="flex flex-col gap-2">
                   {levels.map((l) => {

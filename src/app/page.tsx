@@ -55,7 +55,7 @@ const FAQ = [
   },
   {
     q: "Can I learn this while working full time?",
-    a: "Yes, that is who Xplaind is built for. Lessons take about 20 minutes, the weekly plan fits lessons around the hours you have, and your path shows an estimate of how long a role takes at, say, 5 hours a week. Everything works on a phone.",
+    a: "Yes, that is who Xplaind is built for. Lessons are short and each one shows its real time, the weekly plan fits lessons around the hours you have, and your path shows an estimate of how long a role takes at, say, 5 hours a week. Everything works on a phone.",
   },
   {
     q: "Will my years in IT count when I move into AI?",
@@ -133,7 +133,7 @@ export default function Home() {
       id: "lessons",
       tab: "Lessons",
       eyebrow: "Lessons and courses",
-      title: "Understand any topic in 20 minutes",
+      title: "Understand any topic in one short lesson",
       text: "Explained simply, with how to answer it in an interview, an exercise to try and an AI tutor to ask.",
       cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
       more: { href: "/library/topics", label: "Browse topics" },
@@ -232,7 +232,8 @@ export default function Home() {
             <span className="whitespace-nowrap">Move into an AI career</span> from any job.{" "}
             {/* AQ-6 (2026-12-19, owner, MARKET = india-first): the second line says who it is for. */}
             <span className="block pb-1 text-brand-700 dark:text-brand-300">
-              Explained in <span className="xp-highlight">your language</span>.
+              {/* Quick fix (re-audit, 2026-12-20): the highlight's padding is pulled back, so "your" lines up and no gap is left before the full stop. */}
+              Explained in <span className="xp-highlight -mx-[0.12em]">your language</span>.
             </span>
           </h1>
           <p data-hero-fade className="mt-5 max-w-2xl text-base leading-7 text-zinc-900 sm:mt-7 sm:text-lg sm:leading-8 md:text-xl md:leading-9 dark:text-zinc-100">
@@ -385,7 +386,7 @@ export default function Home() {
             <Gate n={3} label="Your AI career" />
           </div>
           <h2 id="final-heading" className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-balance md:text-4xl">
-            Start with one 20-minute lesson. Finish with an interview you are ready for.
+            Start with one short lesson. Finish with an interview you are ready for.
           </h2>
           <p className="mt-5 max-w-xl text-lg leading-8 text-zinc-800 md:mx-auto dark:text-zinc-200">
             Pick a role and open the first topic, with nothing to install.
