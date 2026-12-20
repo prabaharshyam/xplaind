@@ -14,7 +14,7 @@ test("the interview hub leads to patterns, and a pattern explains itself with a 
   await page.getByRole("link", { name: /^Hybrid search \+ rerank/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Hybrid search + rerank" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Say it in the interview" })).toBeVisible();
-  await expect(page.locator("figure:has(svg)")).toHaveCount(1);
+  await expect(page.locator("figure:not(.page-hero-art):has(svg)")).toHaveCount(1);
   await expect(page.getByRole("link", { name: /hybrid search/i }).first()).toBeVisible();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
