@@ -186,7 +186,7 @@ export default function Home() {
       <ExplainedSection />
 
       <LineSection id="roles" labelledBy="roles-heading">
-        <Stop n={3} label={`${paths.length} lines, one for each role`} />
+        <Stop n={3} label="AI roles" />
         <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
           <h2 id="roles-heading" className="max-w-2xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
             Choose your AI role
