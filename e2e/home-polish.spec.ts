@@ -124,6 +124,20 @@ test("the hero's career line starts from every job and runs through the roadmap,
   expect((await new AxeBuilder({ page }).include("[data-career-line]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
+test("the career line moves softly, stops on its own and stays still under reduced motion (HD-5)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const moving = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
+  expect(await moving("[data-career-line] .cl-run")).toBe(6);
+  // Every light runs a few times and stops: nothing on the line loops for ever (WCAG 2.2.2).
+  const counts = await page.locator("[data-career-line] .cl-run, [data-career-line] .cl-train, [data-career-line] .cl-arrive").evaluateAll((els) => els.map((e) => getComputedStyle(e).animationIterationCount));
+  expect(counts).not.toContain("infinite");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await moving("[data-career-line] [class*='cl-'], [data-rail] [class*='cl-']")).toBe(0);
+  // Still drawn in full: the lines are not left hidden by the draw-in.
+  expect(await page.locator("[data-career-line] .cl-draw").first().evaluate((e) => getComputedStyle(e).strokeDasharray)).toBe("none");
+});
+
 test("the front deck card's picture moves for a few seconds; cards behind it and reduced motion stay still (UX-26)", async ({ page }) => {
   const running = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
   // HD-5: the deck left the home page; pricing keeps it, with the resume card's drawn example and its filling ring.

@@ -77,7 +77,7 @@ Two kinds of "on", and they never look alike (AQ-8, 2026-12-19):
 - GSAP for choreography, Lenis as the only smooth-scroll engine, CSS for hover and focus.
 - Motion moves position and angle, never the opacity of text. Everything has a still version under `prefers-reduced-motion`.
 - Headings are never animated (AQ-7, 2026-12-19): they are whole at first paint, with JavaScript off and in a full-page screenshot.
-- The career line (home, HD-5, 20 Dec) and the particle sculptures (page headers) are the signature. The line is thick deep teal (sea glass on dark), stations are rings with a white fill, and the one brass station is "Your AI job", the thing a learner earns. Its labels are always real text, never text inside a scaled drawing. The particle sculptures never sit behind body text and are hidden on phones when they would push content down.
+- The career line (home, HD-5, 20 Dec) and the particle sculptures (page headers) are the signature. The line is thick deep teal (sea glass on dark), stations are rings with a white fill, and the one brass station is "Your AI job", the thing a learner earns. Its labels are always real text, never text inside a scaled drawing. It moves softly and briefly: lines draw in once, a light runs along them a few times and stops, the map settles from a slight 3D angle; never a loop that runs for ever, and still under reduced motion. The particle sculptures never sit behind body text and are hidden on phones when they would push content down.
 
 ## Navigation
 

@@ -37,11 +37,14 @@ export function LineSection({
       id={id}
       aria-labelledby={labelledBy}
       data-theme={dark ? "dark" : undefined}
-      className={`relative scroll-mt-20 py-12 md:py-20 ${dark ? "bg-page-deep text-white" : ""} ${className}`}
+      className={`cl-stop relative scroll-mt-20 py-12 md:py-20 ${dark ? "bg-page-deep text-white" : ""} ${className}`}
     >
       <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 ${RAIL[rail]}`}>
         <div className="mx-auto h-full max-w-page px-4 md:px-6">
-          <span data-rail className={`block h-full w-1 md:w-[5px] ${dark ? "bg-brand-300" : "bg-brand-700 dark:bg-brand-300"}`} />
+          <span data-rail className={`relative block h-full w-1 overflow-hidden md:w-[5px] ${dark ? "bg-brand-300" : "bg-brand-700 dark:bg-brand-300"}`}>
+            {/* HD-5: a soft light travels down the rail as the section scrolls past (scroll-driven, where browsers support it). */}
+            <span className={`cl-rail-light absolute inset-x-0 h-32 bg-linear-to-b from-transparent to-transparent ${dark ? "via-white" : "via-brand-200 dark:via-white"}`} />
+          </span>
         </div>
       </div>
       <div className="relative mx-auto max-w-page px-4 md:px-6">
