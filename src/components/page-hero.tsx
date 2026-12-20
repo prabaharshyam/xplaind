@@ -73,7 +73,7 @@ export function PageHero({
               </nav>
             )}
             {/* Signed in, the banner folds into an app header: the margin's teal rule moves above the title (globals.css). */}
-            <span aria-hidden="true" className="page-hero-apprule nb-rule mb-3 hidden" />
+            <span aria-hidden="true" className="page-hero-apprule nb-rule mb-3" />
             {eyebrow && <p className="page-hero-eyebrow font-mono text-sm text-brand-800 lowercase dark:text-brand-300">{eyebrow}</p>}
             <h1
               data-hero-title
