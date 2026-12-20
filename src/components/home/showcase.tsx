@@ -269,7 +269,7 @@ export function MiniCert() {
         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Verified</span>
       </div>
       <p className="mt-4 text-xs text-zinc-600 dark:text-zinc-400">Certificate of completion</p>
-      <p className="mt-1 text-lg font-semibold">GenAI &amp; LLM Engineer</p>
+      <p className="mt-1 text-lg font-semibold">Generative AI &amp; LLM Engineer</p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">Priya S · 42 lessons · 1 project built</p>
       <div className="mt-4 flex items-center gap-2 text-xs">
         <span className="min-w-0 flex-1 truncate rounded-full bg-zinc-100 px-3 py-1.5 font-mono dark:bg-zinc-800">xplaind.app/certificate/…</span>

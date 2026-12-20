@@ -33,15 +33,16 @@ const PRICING_LABEL: Partial<Record<AiKind, string>> = {
   voice: "Mock interviews with Zarina, with a detailed report",
 };
 
+// Item 5: Zarina's interview leads the table, the product the pass is for, beside the typed practice review.
 const ORDER: AiKind[] = [
+  "voice",
+  "interview",
   "tutor",
   "grade",
-  "interview",
   "resume",
   "book",
   "notes",
   "scan",
-  "voice",
 ];
 
 

@@ -232,8 +232,8 @@ export default function Home() {
             <span className="whitespace-nowrap">Move into an AI career</span> from any job.{" "}
             {/* AQ-6 (2026-12-19, owner, MARKET = india-first): the second line says who it is for. */}
             <span className="block pb-1 text-brand-700 dark:text-brand-300">
-              {/* Quick fix (re-audit, 2026-12-20): the highlight's right padding is pulled back, so no gap before the full stop. */}
-              Explained in <span className="xp-highlight -mr-[0.12em]">your language</span>.
+              {/* Quick fix (re-audit, 2026-12-20): the highlight's padding is pulled back, so "your" lines up and no gap is left before the full stop. */}
+              Explained in <span className="xp-highlight -mx-[0.12em]">your language</span>.
             </span>
           </h1>
           <p data-hero-fade className="mt-5 max-w-2xl text-base leading-7 text-zinc-900 sm:mt-7 sm:text-lg sm:leading-8 md:text-xl md:leading-9 dark:text-zinc-100">
