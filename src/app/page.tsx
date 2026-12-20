@@ -122,7 +122,7 @@ export default function Home() {
           <div aria-hidden="true" className="relative hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25">
             <MarginNote text={["start", "here"]} top="28.5rem" />
           </div>
-          <div className="min-w-0 px-4 pt-8 pb-14 md:px-12 md:pt-16 md:pb-20 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-14">
+          <div className="min-w-0 px-4 pt-8 pb-10 md:px-12 md:pt-16 md:pb-20 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-14">
             <div>
               <p data-hero-fade className="font-mono text-sm text-brand-800 dark:text-brand-300">
                 your route into ai
@@ -161,7 +161,7 @@ export default function Home() {
                 ))}
               </dl>
             </div>
-            <div className="mt-12 lg:mt-2">
+            <div className="mt-10 lg:mt-2">
               <HeroFigure />
             </div>
           </div>
@@ -292,7 +292,7 @@ export default function Home() {
       <section aria-labelledby="faq-heading" className="border-t border-zinc-200 dark:border-zinc-800">
         <div className="mx-auto max-w-page md:grid md:grid-cols-[6.5rem_minmax(0,1fr)] md:border-x md:border-zinc-200 dark:md:border-zinc-800">
           <div aria-hidden="true" className="hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25" />
-          <div className="min-w-0 px-4 pt-14 pb-10 md:px-12 md:pt-24 md:pb-16">
+          <div className="min-w-0 px-4 pt-10 pb-8 md:px-12 md:pt-24 md:pb-16">
             <p className="font-mono text-sm text-brand-800 dark:text-brand-300">questions</p>
             <h2 id="faq-heading" className="mt-3 text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
               Questions you might have

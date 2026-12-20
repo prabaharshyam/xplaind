@@ -18,8 +18,9 @@ test("the hero's figure shows the product's three parts as real screens; the int
   const band = page.locator("#interview");
   await band.scrollIntoViewIfNeeded();
   await expect(band.locator("img:visible").and(page.getByAltText(REPORT_ALT))).toHaveCount(1);
+  // Phones keep the words and buttons; the report figure starts at 768 px, so the page stays short.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(band.locator("img:visible")).toHaveCount(1);
+  await expect(band.locator("img:visible")).toHaveCount(0);
 });
 
 test("the sample report is labelled as a sample (AQ-2)", async ({ page }) => {

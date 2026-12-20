@@ -12,7 +12,8 @@ const WAVE = [8, 14, 22, 12, 28, 18, 34, 20, 26, 12, 30, 16, 22, 10, 18, 8];
 /**
  * HD-6: section 04, the notebook's one dark page (grid on page-deep). The mock interview is the product people pay for
  * (owner's focus point 3). Owner, 2026-12-20: "Don't mention 'Talk to Zarina' - nobody knows what/who is Zarina", so the
- * heading says what it is, a real-like mock interview, and the copy introduces Zarina as the AI interviewer.
+ * heading says what it is, a real-like mock interview, and the copy introduces Zarina as the AI interviewer. The report
+ * figure starts at 768 px, so the phone page stays short (home.spec: under 10.5 screens at 360 px).
  */
 export function ZarinaBand() {
   const report = PRODUCT_SHOTS.report;
@@ -49,7 +50,7 @@ export function ZarinaBand() {
           </div>
           <p className="mt-4 text-sm text-brand-200">Mock interviews are in English, as at work.</p>
         </div>
-        <Figure caption="fig. 4  a sample interview report: 72 out of 100, hire" dark>
+        <Figure caption="fig. 4  a sample interview report: 72 out of 100, hire" dark className="hidden md:block">
           <div className="aspect-[4/3] overflow-hidden md:aspect-[7/6]">
             <Image src={report.dark} alt={report.alt} width={report.width} height={report.height} sizes="(min-width: 1024px) 36rem, 100vw" unoptimized className="block h-full w-full object-cover object-top" />
           </div>
