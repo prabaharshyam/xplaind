@@ -549,7 +549,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
           {/* SE-4: the answer first, in plain words, for readers in a hurry and for search and AI results. */}
           <section aria-labelledby="answer-h" className={CARD}>
-            <h2 id="answer-h" className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">
+            <h2 id="answer-h" className="font-mono text-sm text-brand-800 lowercase dark:text-brand-300">
               {L.answer}
             </h2>
             <p className="mt-1 text-lg leading-8 text-zinc-900 dark:text-zinc-100">{stop.answer}</p>
