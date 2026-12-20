@@ -100,42 +100,39 @@ test("the visit endpoint needs a signed-in learner (ST-1)", async ({ request }) 
   expect([401, 503]).toContain(res.status());
 });
 
-test("the hero's career line starts from every job and runs through the roadmap, lessons and Zarina to the AI job (HD-5)", async ({ page }) => {
-  for (const [width, map] of [[1440, "wide"], [390, "tall"]] as const) {
+test("the home page is a notebook: numbered sections, framed figures and real text at 12 px or more (HD-6)", async ({ page }) => {
+  for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    const line = page.locator("[data-career-line]");
-    const jobs = line.getByRole("list", { name: "Start from your job" });
-    await expect(jobs.getByRole("link")).toHaveCount(6);
-    await expect(jobs.getByRole("link", { name: "Student" })).toHaveAttribute("href", "/switch/student");
-    const stations = line.getByRole("list", { name: "The line" });
-    await expect(stations.getByRole("link", { name: /Roadmap/ })).toHaveAttribute("href", "/paths");
-    await expect(stations.getByRole("link", { name: /Short lessons/ })).toHaveAttribute("href", "/stop/what-is-ai");
-    await expect(stations.getByRole("link", { name: /Mock interview/ })).toHaveAttribute("href", "/interview/simulator");
-    await expect(stations.getByText("Your AI job")).toBeVisible();
-    // Every label is real text at its own size, never a shrunk drawing (AQ-8: nothing under 12 px).
-    const sizes = await line.locator("a, p, li > span").evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => parseFloat(getComputedStyle(e).fontSize)));
-    expect(Math.min(...sizes), map).toBeGreaterThanOrEqual(12);
+    // Sections 01 to 06 carry their number: in the margin on wide screens, in the label on phones.
+    for (const n of ["01", "02", "03", "04", "05", "06"]) await expect(page.getByText(n, { exact: true }).or(page.getByText(new RegExp(`^${n} · `))).first()).toBeAttached();
+    for (const n of [1, 2, 3, 4, 5]) await expect(page.locator("figcaption").filter({ hasText: new RegExp(`^fig\\. ${n} `) })).toHaveCount(1);
+    const sizes = await page.locator("main p, main figcaption, main li, main a, main dt, main dd, main button").evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => parseFloat(getComputedStyle(e).fontSize)));
+    expect(Math.min(...sizes), String(width)).toBeGreaterThanOrEqual(12);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   }
-  // The sections after the hero are stops on one line, and the line ends at the brass station before the questions.
-  for (const n of [1, 2, 3, 4, 5, 6]) await expect(page.getByText(new RegExp(`^Stop ${n} · `))).toBeAttached();
-  expect(await page.locator("[data-rail]").count()).toBe(7);
-  expect((await new AxeBuilder({ page }).include("[data-career-line]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
+  // The hero's tabs work from the keyboard, and the hero passes axe.
+  const tabs = page.getByRole("tablist", { name: "See the product" });
+  await tabs.getByRole("tab", { name: "Roadmap" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Lesson" })).toHaveAttribute("aria-selected", "true");
+  expect((await new AxeBuilder({ page }).include(".home-hero").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
-test("the career line moves softly, stops on its own and stays still under reduced motion (HD-5)", async ({ page }) => {
+test("the notebook moves softly, never for ever, and stays still under reduced motion (HD-6)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const moving = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
-  expect(await moving("[data-career-line] .cl-run")).toBe(6);
-  // Every light runs a few times and stops: nothing on the line loops for ever (WCAG 2.2.2).
-  const counts = await page.locator("[data-career-line] .cl-run, [data-career-line] .cl-train, [data-career-line] .cl-arrive").evaluateAll((els) => els.map((e) => getComputedStyle(e).animationIterationCount));
+  const running = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
+  // The hero figure lands on the page and the line under "any job." draws in.
+  expect(await running(".nb-land")).toBe(1);
+  expect(await running(".nb-mark-hero path")).toBe(1);
+  // Nothing in the notebook loops for ever (WCAG 2.2.2).
+  const counts = await page.locator("[class*='nb-']").evaluateAll((els) => els.map((e) => getComputedStyle(e).animationIterationCount));
   expect(counts).not.toContain("infinite");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await moving("[data-career-line] [class*='cl-'], [data-rail] [class*='cl-']")).toBe(0);
-  // Still drawn in full: the lines are not left hidden by the draw-in.
-  expect(await page.locator("[data-career-line] .cl-draw").first().evaluate((e) => getComputedStyle(e).strokeDasharray)).toBe("none");
+  expect(await running("[class*='nb-'], [class*='nb-'] path")).toBe(0);
+  // The marks are drawn in full, not left hidden by the draw-in.
+  expect(await page.locator(".nb-mark path").first().evaluate((e) => getComputedStyle(e).strokeDasharray)).toBe("none");
 });
 
 test("the front deck card's picture moves for a few seconds; cards behind it and reduced motion stay still (UX-26)", async ({ page }) => {
@@ -152,19 +149,16 @@ test("the front deck card's picture moves for a few seconds; cards behind it and
   expect(await running(".deck-card [class*='lx-travel'], .deck-card .lx-fill, .deck-card .lx-wave > *, .deck-card .lx-ring")).toBe(0);
 });
 
-test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {
+test("the proof section counts what is inside and shows the market as one sourced figure, without overflow or a11y faults (HM-9, HD-6)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  const inside = page.locator("#trust-heading").locator("xpath=ancestor::div[1]");
-  await expect(inside.locator("dt")).toHaveCount(4);
-  const market = page.getByRole("heading", { name: "India's AI job market" }).locator("xpath=ancestor::div[contains(@class,'bg-brand-800')][1]");
+  const section = page.locator("#trust-heading").locator("xpath=ancestor::section[1]");
+  await expect(section.locator("dl").first().locator("dt")).toHaveCount(4);
+  const market = section.locator("figure");
+  await expect(market.getByRole("heading", { name: /india's ai job market/ })).toBeVisible();
   await expect(market.locator("dt")).toHaveCount(3);
   await expect(market.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(market.getByText(/checked \d/)).toBeVisible();
-  // Only a real share (16%) gets a bar; the count and the growth figure do not.
-  await expect(market.locator("[style*='width:16%']")).toHaveCount(1);
-  await expect(market.locator("[style*='width:16%']")).toBeVisible();
-  for (const empty of await market.locator("[style*='width:0%']").all()) await expect(empty).toBeHidden(); // no bar for the others on a phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   const axe = await new AxeBuilder({ page }).include("#trust-heading").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);
@@ -172,7 +166,7 @@ test("the proof band shows what is inside as four cards and the market as one pa
   expect(lists).toEqual([]);
 });
 
-test("every review card in the row is the same height, and Zarina's band is the one dark section (HD-2, HD-5)", async ({ page }) => {
+test("every review note in the row is the same height, and the mock interview page is the one dark section (HD-2, HD-6)", async ({ page }) => {
   await page.goto("/");
   const cards = page.getByRole("list", { name: "Testimonials, scroll sideways" }).locator("figure");
   await expect(cards.first()).toBeVisible();

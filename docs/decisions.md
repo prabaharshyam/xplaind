@@ -1192,3 +1192,14 @@ The owner asked for a home page that looks "more spectacular and expensive". He 
 - **Lighter and faster.** The 3D road (three.js) and the hero pictures are gone, so the first screen downloads neither; the hero pictures were also the cause of the bug where the phone picture painted over the sticky menu bar.
 - **What stayed.** Live counts, the fields chooser, real testimonials, the dated market figures with sources, the FAQ, the real report picture (now in Zarina's band) and the drawn resume card. Pricing keeps the feature deck.
 
+
+## 2026-12-20: The engineer's notebook replaces the career line on the home page (HD-6)
+
+The owner did not like the career line on phones and turned down three phone layouts for it. He asked for a full mockup of direction F, the engineer's notebook (first drawn in the second round), then said to build it exactly, with two changes: no "Talk to Zarina", and subtle 3D motion with smooth scrolling.
+
+- **Made our own, not copied.** The notebook idea came from the competitor round, so it was redrawn around what Xplaind does: it explains. Section numbers and notes sit in a teal margin, product pictures are captioned figures, and a hand-drawn line marks the phrase that matters, the way a good teacher's notes look.
+- **Mono labels on the home page.** docs/brand.md kept Geist Mono for code only. The owner approved the notebook with its lowercase mono labels ("this exact design"), so the brand rule now allows them on the home page's labels, numbers and captions; body text and headings are unchanged.
+- **"Move into an AI career" may wrap.** HD-2 kept those words on one line; the notebook's large headline wraps them by design, as in the approved mockup.
+- **Zarina is introduced, not assumed.** Visitors don't know the name yet, so the hero button says "Try a mock interview" and the interview page's heading says what it is; the copy then names Zarina as the AI interviewer.
+- **Motion stays quiet.** Figures move by position and angle only (never text opacity), each motion plays once or a few times, view-timeline effects fall back to a still page where unsupported, and reduced motion shows everything still. No three.js on the home page.
+- **What left the home page.** The career line map and rail, and the drawn resume card (the resume tool keeps it). Everything else kept its words and numbers.

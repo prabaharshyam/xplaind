@@ -178,7 +178,7 @@ test("after reading a file, the learner can choose flashcards instead of a test 
   expect((await wcag(page)).violations).toEqual([]);
 });
 
-test("Zarina's band on the home page is the path to the paid step; Study from my notes stays in the menu (MB-6, PS-1, HD-5)", async ({ page }) => {
+test("Zarina's band on the home page is the path to the paid step; Study from my notes stays in the menu (MB-6, PS-1, HD-6)", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#interview").getByRole("link", { name: "Try 2 questions" })).toHaveAttribute("href", "/interview/simulator");
   await expect(page.locator('header a[href="/ai/book"], nav a[href="/ai/book"]').first()).toBeAttached();

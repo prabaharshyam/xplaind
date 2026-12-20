@@ -1,41 +1,40 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ZarinaOrb } from "@/components/interview/zarina";
-import { LineSection, Stop } from "@/components/home/line";
-import { MiniResume } from "@/components/home/showcase";
-import { Shot } from "@/components/home/shot";
+import { Figure, NbSection } from "@/components/home/notebook";
 import { Roll } from "@/components/motion/roll";
 import { goButtonLgOnDark, secondaryButtonLgOnDark } from "@/components/ui";
+import { PRODUCT_SHOTS } from "@/lib/product-shots";
 
-/** Bar heights of the still voice line under Zarina's question (decoration). */
+/** Bar heights of the still voice line under the interviewer's question (decoration). */
 const WAVE = [8, 14, 22, 12, 28, 18, 34, 20, 26, 12, 30, 16, 22, 10, 18, 8];
 
 /**
- * HD-5 (owner, 2026-12-20, the career line): stop 4, the page's one dark band. Zarina, the AI interviewer, is the
- * product people pay for (owner's focus point 3), so she gets the deepest section: her question, a real interview
- * report and the resume review beside it. The rail turns sea glass here. Phones keep the words, the question and the
- * buttons; the pictures start at 768 px, so the phone page stays short.
+ * HD-6: section 04, the notebook's one dark page (grid on page-deep). The mock interview is the product people pay for
+ * (owner's focus point 3). Owner, 2026-12-20: "Don't mention 'Talk to Zarina' - nobody knows what/who is Zarina", so the
+ * heading says what it is, a real-like mock interview, and the copy introduces Zarina as the AI interviewer.
  */
 export function ZarinaBand() {
+  const report = PRODUCT_SHOTS.report;
   return (
-    <LineSection id="interview" labelledBy="interview-heading" dark>
-      <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] md:items-center md:gap-14">
+    <NbSection id="interview" labelledBy="interview-heading" n={4} eyebrow="mock interview" dark>
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-16">
         <div>
-          <Stop n={4} label="Mock interview" deep />
-          <h2 id="interview-heading" className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-white md:text-4xl">
-            Rehearse the real interview with Zarina
+          <h2 id="interview-heading" className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-balance text-white md:text-5xl">
+            Practise a real interview before the real one
           </h2>
-          <p className="mt-4 max-w-xl text-lg leading-8 text-brand-100">
-            She asks, follows up and scores you like a real interview. Then you get a detailed report: a hiring verdict, a score for each skill and a
-            4-week plan.
+          <p className="mt-4 max-w-xl text-base leading-7 text-brand-100 md:text-lg md:leading-8">
+            Zarina, our AI interviewer, asks, follows up and scores you like a real interview. Then you get a detailed report: a hiring verdict, a score
+            for each skill and a 4-week plan.
           </p>
           <div aria-hidden="true" className="mt-7 flex items-center gap-4 rounded-3xl bg-white/5 p-4 ring-1 ring-white/10 md:p-5">
             <ZarinaOrb size="md" state="speaking" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm text-brand-200">Zarina asks</p>
-              <p className="mt-0.5 font-semibold text-white md:text-lg">How do you evaluate a RAG system?</p>
+              <p className="font-mono text-xs text-brand-200 md:text-sm">zarina asks</p>
+              <p className="mt-1 font-semibold text-white md:text-lg">How do you evaluate a RAG system?</p>
               <span className="mt-3 flex h-9 items-center gap-1">
                 {WAVE.map((h, i) => (
-                  <span key={i} className="w-1 rounded-full bg-brand-300/70" style={{ height: h }} />
+                  <span key={i} className="nb-wave w-1 rounded-full bg-brand-300/70" style={{ height: h, animationDelay: `${(i % 8) * 90}ms` }} />
                 ))}
               </span>
             </div>
@@ -50,13 +49,12 @@ export function ZarinaBand() {
           </div>
           <p className="mt-4 text-sm text-brand-200">Mock interviews are in English, as at work.</p>
         </div>
-        <div className="relative hidden pb-24 md:block">
-          <Shot name="report" device="desktop" className="w-[88%]" sizes="(min-width: 1280px) 32rem, 42vw" />
-          <div className="absolute right-0 bottom-0 w-[58%] max-w-[20rem] rounded-2xl shadow-2xl ring-1 ring-white/10">
-            <MiniResume />
+        <Figure caption="fig. 4  a sample interview report: 72 out of 100, hire" dark>
+          <div className="aspect-[4/3] overflow-hidden md:aspect-[7/6]">
+            <Image src={report.dark} alt={report.alt} width={report.width} height={report.height} sizes="(min-width: 1024px) 36rem, 100vw" unoptimized className="block h-full w-full object-cover object-top" />
           </div>
-        </div>
+        </Figure>
       </div>
-    </LineSection>
+    </NbSection>
   );
 }

@@ -3,25 +3,21 @@ import { accountsEnabled } from "@/lib/supabase/config";
 import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RoleGrid } from "@/components/home/role-grid";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { Testimonials } from "@/components/home/testimonials";
 import { Roll } from "@/components/motion/roll";
 import { ExplainedSection } from "@/components/home/explained";
-import { InsideToday, WhyNow } from "@/components/home/proof";
-import { CareerLine } from "@/components/home/career-line";
-import { LineSection, Stop } from "@/components/home/line";
+import { HeroFigure } from "@/components/home/hero-figure";
+import { Figure, Mark, MarginNote, NbSection } from "@/components/home/notebook";
+import { RoleIndex } from "@/components/home/role-index";
 import { ZarinaBand } from "@/components/home/zarina-band";
 import { JsonLd } from "@/components/json-ld";
 import { getContent, getPaths, getProjects, getStops, getTestimonials, getSwitches } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
 import { pathView } from "@/lib/content/paths";
-import { CODING_LABEL, ROLES_YEAR, liveStages, liveTopicCount } from "@/lib/paths";
-import { goButtonLg, secondaryButtonLg } from "@/components/ui";
-
-/** The first lesson a new learner opens: the hero's "Short lessons" station links to it. */
-const FIRST_LESSON = "what-is-ai";
+import { CODING_LABEL, ROLES_YEAR, liveTopicCount } from "@/lib/paths";
+import { arrowLink, goButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
   // SE-8: the brand first, then what people search for ("learn AI free", "AI course", "AI engineer roadmap").
@@ -117,57 +113,67 @@ export default function Home() {
         }}
       />
 
-      {/* HD-5 (owner, 2026-12-20: "Build the career line"): the hero is the promise and the route map. Every job someone
-          has today is a line; the lines meet in one trunk through a roadmap, short lessons and Zarina's mock interview,
-          to the brass station "Your AI job". It replaced the 3D road and the product pictures (AQ-2), so the first
-          screen loads no three.js and no picture, and nothing in the hero can paint over the sticky menu bar. */}
-      <section data-hero className="home-hero relative" aria-labelledby="hero-heading">
-        <div className="mx-auto w-full max-w-page px-4 pt-8 pb-10 md:px-6 md:pt-16 md:pb-8">
-          <div className="xl:flex xl:items-end xl:justify-between xl:gap-12">
+      {/* HD-6 (owner, 2026-12-20: "go ahead and build the home page... this exact design"): the engineer's notebook.
+          The hero is a grid-paper page: the promise with a hand-drawn line under "any job.", the three counts and a framed
+          figure with the product's three parts as real screens. HD-5's career line is gone; the hero still loads no
+          three.js, and nothing in it can paint over the sticky menu bar (no z-index, no fixed layers). */}
+      <section data-hero className="home-hero nb-grid relative" aria-labelledby="hero-heading">
+        <div className="mx-auto max-w-page md:grid md:grid-cols-[6.5rem_minmax(0,1fr)] md:border-x md:border-zinc-200 dark:md:border-zinc-800">
+          <div aria-hidden="true" className="relative hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25">
+            <MarginNote text={["start", "here"]} top="25rem" />
+          </div>
+          <div className="min-w-0 px-4 pt-8 pb-14 md:px-12 md:pt-16 md:pb-20 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-14">
             <div>
-              <p data-hero-fade className="text-base font-medium text-brand-800 dark:text-brand-300">
-                Your route into AI
+              <p data-hero-fade className="font-mono text-sm text-brand-800 dark:text-brand-300">
+                your route into ai
               </p>
-              <h1 id="hero-heading" className="mt-4 max-w-5xl text-[2.05rem] leading-[1.04] font-semibold tracking-[-0.035em] text-zinc-950 sm:text-5xl lg:text-6xl dark:text-white">
-                {/* HD-2 (2026-12-18, owner): "Move into an AI career" stays on one line. AQ-7: plain text, whole at first paint. */}
-                <span className="whitespace-nowrap">Move into an AI career</span> from any job.
+              <h1 id="hero-heading" className="mt-4 max-w-3xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.04em] text-zinc-950 sm:text-6xl lg:text-[4.6rem] xl:text-[5.4rem] dark:text-white">
+                {/* AQ-7: plain text, whole at first paint; only the line under "any job." draws in. */}
+                Move into an AI career from <Mark hero>any job.</Mark>
               </h1>
-            </div>
-            <div className="mt-5 max-w-xl sm:mt-7 xl:mt-0 xl:w-[31rem] xl:max-w-none xl:shrink-0">
-              <p data-hero-fade className="text-base leading-7 text-zinc-900 sm:text-lg sm:leading-8 dark:text-zinc-100">
-                Pick where you are today. Follow one line: a roadmap for your role, short lessons explained simply, then a mock interview with Zarina that
-                scores you.
+              <p data-hero-fade className="mt-6 max-w-xl text-base leading-7 text-zinc-800 sm:text-lg sm:leading-8 dark:text-zinc-200">
+                Pick where you are today. Follow one path: a roadmap for your role, short lessons explained simply, then a real-like mock interview that
+                scores you and gets you ready.
               </p>
-              <div data-hero-fade className="mt-6 flex flex-col gap-3 sm:flex-row sm:whitespace-nowrap">
+              <div data-hero-fade className="mt-7 flex flex-col gap-3 sm:flex-row sm:whitespace-nowrap">
                 <Link href="/switch" className={goButtonLg}>
-                  <Roll text="Find my line into AI" />
+                  <Roll text="Find my path into AI" />
                 </Link>
+                {/* Owner, 2026-12-20: not "Talk to Zarina"; nobody knows who Zarina is yet, so the button says what it is. */}
                 <Link href="/interview/simulator" className={secondaryButtonLg}>
-                  <Roll text="Talk to Zarina" />
+                  <Roll text="Try a mock interview" />
                 </Link>
               </div>
+              {/* AQ-6: the one place the page names the five lesson languages. */}
+              <p data-hero-fade className="mt-4 text-sm leading-6 text-zinc-700 dark:text-zinc-300">Lessons in English, Tamil, Hindi, Tanglish and Hinglish. Mock interviews in English.</p>
+              <dl data-hero-fade className="mt-8 grid max-w-xl grid-cols-3 border-t border-zinc-950 pt-4 dark:border-white">
+                {[
+                  { value: String(stops.length), label: "short lessons" },
+                  { value: String(paths.length), label: `ai roles of ${ROLES_YEAR}` },
+                  { value: String(interview.length), label: "interview questions" },
+                ].map((m, i) => (
+                  <div key={m.label} className={`flex flex-col-reverse ${i ? "border-l border-zinc-200 pl-4 dark:border-zinc-800" : ""}`}>
+                    <dt className="mt-1 font-mono text-xs text-zinc-600 dark:text-zinc-400">{m.label}</dt>
+                    <dd data-count className="font-mono text-2xl font-medium text-zinc-950 tabular-nums md:text-3xl dark:text-white">
+                      {m.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-          </div>
-          <div data-hero-fade className="mt-8 md:mt-12">
-            <CareerLine
-              origins={switches.map((w) => ({ id: w.id, field: w.field }))}
-              stations={[
-                { href: "/paths", title: "Roadmap", note: `${paths.length} AI roles of ${ROLES_YEAR}` },
-                { href: `/stop/${FIRST_LESSON}`, title: "Short lessons", note: `${stops.length} lessons, about 25 min` },
-                { href: "/interview/simulator", title: "Mock interview", note: "Zarina asks and scores you", zarina: true },
-              ]}
-            />
+            <div className="mt-12 lg:mt-2">
+              <HeroFigure />
+            </div>
           </div>
         </div>
       </section>
 
       {/* SW-2 (2026-12-01): start from the work you do today. SW-4 (2026-12-03): one chooser, roles and first month together. */}
-      <LineSection labelledBy="fields-heading" rail="start">
-        <Stop n={1} label="Where you are" />
-        <h2 id="fields-heading" className="mt-4 max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+      <NbSection labelledBy="fields-heading" n={1} eyebrow="where you are today" note={{ text: ["best fit", "first"], top: "27rem" }}>
+        <h2 id="fields-heading" className="mt-3 max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
           Start from where you are today
         </h2>
-        <p className="mt-2 max-w-3xl text-base leading-7 text-zinc-800 md:text-lg md:leading-7 dark:text-zinc-200">Pick the work you do now, or student. See the AI roles that fit you and your first month.</p>
+        <p className="mt-4 max-w-3xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">Pick the work you do now, or student. See the AI roles that fit you and your first month.</p>
         <FieldChooser
           fields={switches.map((w) => ({
             id: w.id,
@@ -180,23 +186,22 @@ export default function Home() {
             weeks: w.first_month.map((m) => m.replace(/^Week \d+:\s*/, "")),
           }))}
         />
-      </LineSection>
+      </NbSection>
 
       {/* AQ-6: how lessons explain things, straight after "Start from where you are today". */}
       <ExplainedSection />
 
-      <LineSection id="roles" labelledBy="roles-heading">
-        <Stop n={3} label="AI roles" />
-        <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-          <h2 id="roles-heading" className="max-w-2xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+      <NbSection id="roles" labelledBy="roles-heading" n={3} eyebrow={`roadmaps · the ${paths.length} hottest ai roles of ${ROLES_YEAR}`} note={{ text: ["new for", String(ROLES_YEAR)], top: "18rem" }}>
+        <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+          <h2 id="roles-heading" className="max-w-2xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
             Choose your AI role
           </h2>
-          <Link href="/paths" className="shrink-0 text-sm font-medium whitespace-nowrap text-brand-800 hover:underline dark:text-brand-300">
+          <Link href="/paths" className="shrink-0 text-sm font-semibold whitespace-nowrap text-brand-800 hover:underline md:text-base dark:text-brand-300">
             Compare all roles →
           </Link>
         </div>
-        <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">
-          {`A step-by-step roadmap for each of the ${paths.length} hottest AI roles of 2027. Not sure?`}{" "}
+        <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">
+          {`A step-by-step roadmap for each of the ${paths.length} hottest AI roles of ${ROLES_YEAR}. Not sure?`}{" "}
           {/* On a phone the link starts its own line, so it never breaks mid-phrase. */}
           <span className="block sm:inline">
             <Link href="/start" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
@@ -205,116 +210,118 @@ export default function Home() {
             .
           </span>
         </p>
-        <div className="mt-8">
-          <RoleGrid
-            roles={paths.map((p) => ({
-              id: p.id,
-              name: p.name,
-              tagline: p.tagline,
-              theme: p.theme ?? "llm",
-              coding: CODING_LABEL[p.coding],
-              months: p.months,
-              lessons: liveTopicCount(p),
-              stages: liveStages(p.stages).map((s) => s.title),
-            }))}
-          />
-        </div>
-      </LineSection>
+        <RoleIndex roles={paths.map((p) => ({ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], lessons: liveTopicCount(p) }))} />
+      </NbSection>
 
       <ZarinaBand />
 
-      {/* SO-1: learners in their own words. HD-5: on the light page now; Zarina's band is the one dark section. */}
+      {/* SO-1: learners in their own words, each one a ruled note. */}
       {testimonials.length > 0 && (
-        <LineSection labelledBy="voices-heading">
-          <Stop n={5} label="Learners" />
-          <h2 id="voices-heading" className="mt-4 max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
+        <NbSection labelledBy="voices-heading" n={5} eyebrow="learners">
+          <h2 id="voices-heading" className="mt-3 max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
             What early learners say
           </h2>
-          <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Freshers, founders and working professionals who tried Xplaind first.</p>
-          <Testimonials items={testimonials} />
-        </LineSection>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">Freshers, founders and working professionals who tried Xplaind first.</p>
+          <Testimonials items={testimonials} notes />
+        </NbSection>
       )}
 
       {/* HM-7: what is inside, counted, and the market behind the promise, each figure sourced and dated (JB-4). */}
-      <LineSection labelledBy="trust-heading">
-        <Stop n={testimonials.length > 0 ? 6 : 5} label="Proof" />
-        <div className="mt-4 grid gap-10 md:gap-16">
-          <InsideToday stats={stats} heading="h2" />
-          <WhyNow stats={market.stats} checked={checked} heading="h2" />
-        </div>
-      </LineSection>
-
-      {/* The finish line: the rail ends at the brass station. A small first step, and nothing to lose by taking it. */}
-      <LineSection labelledBy="final-heading" rail="end" className="pb-10 md:pb-24">
-        <Stop label="Your AI career" end />
-        <div className="mt-5 rounded-3xl bg-white p-5 ring-1 ring-zinc-200 md:p-12 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-12 dark:bg-zinc-900 dark:ring-zinc-800">
-          <div>
-            <h2 id="final-heading" className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] text-balance md:text-4xl">
-              Start with one short lesson. Finish with an interview you are ready for.
-            </h2>
-            <p className="mt-4 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick a role and open the first topic, with nothing to install.</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/paths" className={goButtonLg}>
-                <Roll text="Start my roadmap" />
-              </Link>
-              <Link href="/start" className={secondaryButtonLg}>
-                <Roll text="Find my level first" />
-              </Link>
+      <NbSection labelledBy="trust-heading" n={testimonials.length > 0 ? 6 : 5} eyebrow="proof">
+        <h2 id="trust-heading" className="mt-3 text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+          What is inside, today
+        </h2>
+        <p className="mt-4 max-w-xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">No paid rankings, no ads. Every course is picked on merit.</p>
+        <dl className="mt-8 grid grid-cols-2 border-t border-zinc-950 md:grid-cols-4 dark:border-white">
+          {stats.map((m, i) => (
+            <div key={m.label} className={`flex flex-col-reverse justify-end py-5 md:py-7 ${i % 2 ? "border-l border-zinc-200 pl-4 dark:border-zinc-800" : ""} ${i > 1 ? "border-t border-zinc-200 md:border-t-0 dark:border-zinc-800" : ""} ${i === 2 ? "md:border-l md:pl-6" : ""} ${i % 2 ? "md:pl-6" : ""}`}>
+              <dt className="mt-3 font-mono text-xs leading-5 text-zinc-600 md:text-sm dark:text-zinc-400">{m.label}</dt>
+              <dd data-count className="font-mono text-4xl leading-none font-medium text-zinc-950 tabular-nums md:text-6xl dark:text-white">
+                {m.value}
+              </dd>
             </div>
-            {/* PS-1: the paid step, said plainly before the FAQ. PAY-19: no price pitch here; /pricing has the numbers. */}
-            <p className="mt-8 max-w-xl text-base leading-7 text-zinc-700 dark:text-zinc-300">
-              Mock interviews and resume reviews are in an optional pass. One payment, no auto-renewal.{" "}
-              <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
-                See passes
+          ))}
+        </dl>
+        <Figure caption="fig. 5  forecasts are estimates; the sources are at the foot of the page" className="mt-10 md:mt-14">
+          <div className="p-5 md:p-8">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+              <h3 className="font-mono text-xs font-normal text-zinc-600 md:text-sm dark:text-zinc-400">why now · india&apos;s ai job market</h3>
+              <p className="text-sm text-zinc-700 dark:text-zinc-300">
+                <a href="#market-sources" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+                  Sources
+                </a>
+                , checked {checked}
+              </p>
+            </div>
+            <dl className="mt-5 grid gap-6 md:mt-8 md:grid-cols-3 md:gap-10">
+              {market.stats.map((m) => (
+                <div key={m.label} className="flex flex-col-reverse justify-end">
+                  <dt className="mt-2 text-sm leading-6 text-zinc-700 md:text-base dark:text-zinc-300">{m.label}</dt>
+                  <dd className="font-display text-4xl leading-none font-bold tracking-tight tabular-nums md:text-5xl">{m.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Figure>
+      </NbSection>
+
+      {/* The last page, on grid paper: a small first step, and nothing to lose by taking it. */}
+      <NbSection labelledBy="final-heading" eyebrow="your ai career" grid>
+        <h2 id="final-heading" className="mt-3 max-w-4xl text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">
+          Start with one short lesson. Finish with an interview you are <Mark>ready for.</Mark>
+        </h2>
+        <p className="mt-4 max-w-xl text-base leading-7 text-zinc-700 md:text-lg md:leading-8 dark:text-zinc-300">Pick a role and open the first topic, with nothing to install.</p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <Link href="/paths" className={goButtonLg}>
+            <Roll text="Start my roadmap" />
+          </Link>
+          <Link href="/start" className={secondaryButtonLg}>
+            <Roll text="Find my level first" />
+          </Link>
+        </div>
+        {/* PS-1: the paid step, said plainly before the FAQ. PAY-19: no price pitch here; /pricing has the numbers. */}
+        <p className="mt-8 max-w-xl text-base leading-7 text-zinc-700 dark:text-zinc-300">
+          Mock interviews and resume reviews are in an optional pass. One payment, no auto-renewal.{" "}
+          <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+            See passes
+          </Link>
+        </p>
+      </NbSection>
+
+      {/* FAQ: the doubts that stop people starting, answered honestly. HD-6: a ruled list, Q1 to Q5. */}
+      <section aria-labelledby="faq-heading" className="border-t border-zinc-200 dark:border-zinc-800">
+        <div className="mx-auto max-w-page md:grid md:grid-cols-[6.5rem_minmax(0,1fr)] md:border-x md:border-zinc-200 dark:md:border-zinc-800">
+          <div aria-hidden="true" className="hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25" />
+          <div className="min-w-0 px-4 pt-14 pb-10 md:px-12 md:pt-24 md:pb-16">
+            <p className="font-mono text-sm text-brand-800 dark:text-brand-300">questions</p>
+            <h2 id="faq-heading" className="mt-3 text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+              Questions you might have
+            </h2>
+            {/* HM-10 (2026-12-15, owner): five questions show; the rest open with "More questions", so the page ends sooner. */}
+            <div className="mt-8 max-w-4xl border-t border-zinc-950 dark:border-white">
+              {FAQ.slice(0, 5).map((f, i) => (
+                <FaqItem key={f.q} q={f.q} a={f.a} n={i + 1} />
+              ))}
+            </div>
+            {FAQ.length > 5 && (
+              <details className="group/more mt-3 max-w-4xl [&[open]>summary]:hidden">
+                <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-zinc-300 px-5 font-medium text-brand-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-700 dark:text-brand-300 dark:hover:bg-zinc-900 [&::-webkit-details-marker]:hidden">
+                  More questions ({FAQ.length - 5})
+                </summary>
+                <div>
+                  {FAQ.slice(5).map((f, i) => (
+                    <FaqItem key={f.q} q={f.q} a={f.a} n={i + 6} />
+                  ))}
+                </div>
+              </details>
+            )}
+            {/* HM-7: the guides left the page; one link keeps the blog a tap away from home. */}
+            <p className="mt-6">
+              <Link href="/blog" className={arrowLink}>
+                Read the guides <span aria-hidden="true">→</span>
               </Link>
             </p>
           </div>
-          {/* The hero's trunk once more, ending where the reader is going (decoration, from 1024 px). */}
-          <div aria-hidden="true" className="hidden items-center lg:flex">
-            {[0, 1, 2].map((i) => (
-              <span key={i} className="flex items-center">
-                <span className="h-2.5 w-12 bg-brand-700 dark:bg-brand-300" />
-                <span className="size-7 rounded-full border-[6px] border-brand-700 bg-white dark:border-brand-300 dark:bg-zinc-900" />
-              </span>
-            ))}
-            <span className="h-2.5 w-12 bg-brand-700 dark:bg-brand-300" />
-            <span className="flex flex-col items-center">
-              <span className="size-14 rounded-full border-8 border-brass-300 bg-white dark:bg-zinc-900" />
-            </span>
-          </div>
-        </div>
-      </LineSection>
-
-      {/* FAQ: the doubts that stop people starting, answered honestly. */}
-      <section aria-labelledby="faq-heading" className="pt-8 pb-6 md:pb-10">
-        <div className="mx-auto max-w-3xl px-4 md:px-6">
-          <h2 id="faq-heading" className="text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-            Questions you might have
-          </h2>
-          {/* HM-10 (2026-12-15, owner): five questions show; the rest open with "More questions", so the page ends sooner. */}
-          <div className="mt-8 divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-            {FAQ.slice(0, 5).map((f) => (
-              <FaqItem key={f.q} q={f.q} a={f.a} />
-            ))}
-          </div>
-          {FAQ.length > 5 && (
-            <details className="group/more mt-3 [&[open]>summary]:hidden">
-              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-zinc-300 px-5 font-medium text-brand-800 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:border-zinc-700 dark:text-brand-300 dark:hover:bg-zinc-900 [&::-webkit-details-marker]:hidden">
-                More questions ({FAQ.length - 5})
-              </summary>
-              <div className="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-                {FAQ.slice(5).map((f) => (
-                  <FaqItem key={f.q} q={f.q} a={f.a} />
-                ))}
-              </div>
-            </details>
-          )}
-          {/* HM-7: the guides left the page; one link keeps the blog a tap away from home. */}
-          <p className="mt-6 leading-7 text-zinc-700 dark:text-zinc-300">
-            <Link href="/blog" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
-              Read the guides
-            </Link>
-          </p>
         </div>
       </section>
 
@@ -339,17 +346,20 @@ export default function Home() {
   );
 }
 
-/** One folded question. */
-function FaqItem({ q, a }: { q: string; a: string }) {
+/** One folded question, numbered like a notebook (Q1). */
+function FaqItem({ q, a, n }: { q: string; a: string; n: number }) {
   return (
-    <details className="group px-5 py-2 md:py-4">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
-        {q}
+    <details className="group border-b border-zinc-200 py-2 md:py-3 dark:border-zinc-800">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-4 font-semibold transition-colors hover:text-brand-800 md:text-lg dark:hover:text-brand-300 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="w-7 shrink-0 font-mono text-sm font-normal text-brand-800 dark:text-brand-300">
+          Q{n}
+        </span>
+        <span className="flex-1">{q}</span>
         <span aria-hidden="true" className="text-xl text-zinc-500 transition-transform duration-200 group-open:rotate-45 dark:text-zinc-400">
           +
         </span>
       </summary>
-      <p className="mt-3 leading-7 text-zinc-700 dark:text-zinc-300">{a}</p>
+      <p className="mt-2 mb-3 pl-11 leading-7 text-zinc-700 dark:text-zinc-300">{a}</p>
     </details>
   );
 }

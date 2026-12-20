@@ -26,7 +26,7 @@ const wcag = (page: import("@playwright/test").Page) =>
 test("the home page says what to do and leads to roadmaps, topics, courses and interviews", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Move into an AI career from any job."); // HD-5
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Move into an AI career from any job."); // HD-6
   // JB-4: the market figures are sourced on the page.
   await expect(main.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(page.locator("#market-sources a").first()).toHaveAttribute("href", /^https:\/\//);
@@ -135,7 +135,7 @@ test("the logo and favicon are in place, and the community invite is on Contact"
   expect(old.headers().location).toMatch(/^https:\/\/chat\.whatsapp\.com\//);
 });
 
-test("LT-2: the hero names the five lesson languages once, and the lessons section shows plain English (AQ-6, HD-5)", async ({ page }) => {
+test("LT-2: the hero names the five lesson languages once, and the lessons section shows plain English (AQ-6, HD-6)", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".home-hero").getByText("Lessons in English, Tamil, Hindi, Tanglish and Hinglish.")).toBeVisible();
   // AQ-6 (owner, 2026-12-19): the languages are pitched once, in the hero. The section after the fields chooser is about
@@ -154,14 +154,15 @@ test("LT-2: the hero names the five lesson languages once, and the lessons secti
 });
 
 test("AQ-6: the resume card shows no rupee salary, on the home page or the global pages", async ({ page }) => {
-  for (const path of ["/", "/ai/resume"]) {
+  // HD-6: the home page no longer shows the resume card; the resume tool keeps it.
+  for (const path of ["/ai/resume"]) {
     await page.goto(path);
     await expect(page.getByText(/₹[\d–-]+ lakh/)).toHaveCount(0); // the old salary line; Why now's "23 lakh" is no price
     await expect(page.getByText(/Target role:/).first()).toBeAttached();
   }
 });
 
-test("the home page never downloads three.js (PF-1, HD-5: the 3D road became the career line)", async ({ page }) => {
+test("the home page never downloads three.js (PF-1, HD-6: the hero is a notebook page)", async ({ page }) => {
   const three: string[] = [];
   page.on("request", (r) => {
     if (/three/i.test(r.url())) three.push(r.url());
@@ -171,18 +172,20 @@ test("the home page never downloads three.js (PF-1, HD-5: the 3D road became the
   expect(three).toEqual([]);
 });
 
-test("the home page shows the path into AI and the interviewer above the fold (VI-17, SW-2, HD-5)", async ({ page }) => {
+test("the home page shows the path into AI and the mock interview above the fold (VI-17, SW-2, HD-6)", async ({ page }) => {
   await page.goto("/");
   const hero = page.locator(".home-hero");
-  const find = hero.getByRole("link", { name: "Find my line into AI" });
+  const find = hero.getByRole("link", { name: "Find my path into AI" });
   await expect(find).toHaveAttribute("href", "/switch");
   expect((await find.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
-  await expect(hero.getByRole("link", { name: "Talk to Zarina" })).toHaveAttribute("href", "/interview/simulator");
+  // Owner, 2026-12-20: the button says what it is; nobody knows who Zarina is yet.
+  await expect(hero.getByRole("link", { name: "Try a mock interview" })).toHaveAttribute("href", "/interview/simulator");
+  await expect(page.getByRole("main").getByText("Talk to Zarina")).toHaveCount(0);
 });
 
 test("a working professional finds their field, the roles that fit and an estimate for their hours (SW-1)", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".home-hero").getByRole("link", { name: "Find my line into AI" }).click();
+  await page.locator(".home-hero").getByRole("link", { name: "Find my path into AI" }).click();
   await expect(page).toHaveURL(/\/switch$/);
   await page.getByRole("link", { name: /Infrastructure and cloud operations/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("don't know Python", { timeout: 20_000 });

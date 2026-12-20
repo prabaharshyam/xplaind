@@ -4,15 +4,22 @@ import { expect, test } from "@playwright/test";
 
 const REPORT_ALT = /A sample interview report: score 72 out of 100/;
 
-test("the hero has no picture; Zarina's band shows the real report from 768 px, not on a phone (AQ-2, HD-5)", async ({ page }) => {
+test("the hero's figure shows the product's three parts as real screens; the interview page shows the real report (AQ-2, HD-6)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await expect(page.locator("[data-hero] img")).toHaveCount(0);
+  const tabs = page.getByRole("tablist", { name: "See the product" });
+  const panel = page.locator("#hero-panel");
+  await expect(panel.locator("img:visible")).toHaveAttribute("alt", /roadmap/);
+  await tabs.getByRole("tab", { name: "Lesson" }).click();
+  await expect(panel.locator("img:visible")).toHaveAttribute("alt", /A lesson on a phone/);
+  await tabs.getByRole("tab", { name: "Interview" }).click();
+  await expect(panel.locator("img:visible").and(page.getByAltText(REPORT_ALT))).toHaveCount(1);
+  await expect(page.getByText("fig. 1  a sample mock interview report")).toBeVisible();
   const band = page.locator("#interview");
   await band.scrollIntoViewIfNeeded();
   await expect(band.locator("img:visible").and(page.getByAltText(REPORT_ALT))).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(band.locator("img:visible")).toHaveCount(0);
+  await expect(band.locator("img:visible")).toHaveCount(1);
 });
 
 test("the sample report is labelled as a sample (AQ-2)", async ({ page }) => {
