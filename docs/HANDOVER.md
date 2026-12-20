@@ -531,7 +531,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 ## 12. What is pending
 
-**The notebook across the app (HD-7, 21 Dec):** a second pull request built on pull request 281's branch; it holds the home page too, so merging it alone ships both (then close 281). Merge waits for the owner's word. Pictures of 28 screens signed out and in are in the project's files (design-shots). To take new pictures, run `scripts/design-shots.ts` against the accounts-on test build (see its header). Not checked signed in on the real site, only on the accounts-on test build.
+**The notebook across the app (HD-7, 21 Dec):** pull request 282, built on pull request 281's branch; it holds the home page too, so merging it alone ships both (then close 281). Merge waits for the owner's word. Pictures of 28 screens signed out and in are in the project's files (design-shots). To take new pictures, run `scripts/design-shots.ts` against the accounts-on test build (see its header). Not checked signed in on the real site, only on the accounts-on test build.
 
 **The home page redesign (HD-5, then HD-6 the engineer's notebook, 20 Dec):** pull request 281 from main; merge waits for the owner's word. The product screenshots in the hero figure still show the pages as they were in AQ-2. Not checked on real devices: Safari's view-timeline fallback (figures stay still there, which is fine) and the margin notes' positions at 768 to 1024 px.
 
