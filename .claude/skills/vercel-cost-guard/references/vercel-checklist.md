@@ -102,6 +102,8 @@ These stop the largest and most common leaks. Do all of them.
 - **What:** the default function timeout is 300 seconds on all plans.
 - **Why it costs:** a hung request to a slow API can run (and bill) for minutes; loops that call themselves multiply it.
 - **Do:** set `maxDuration` per route to what it really needs (for example 10 to 30 seconds for normal APIs); add timeouts to outbound `fetch` calls; never let a function call its own URL in a loop.
+- **But first read the data:** `maxDuration` is a ceiling; Vercel bills the time a request really runs, and on Fluid compute time spent waiting on another service bills only memory, usually cents. Check the longest real run per route (`vercel.function_invocation.function_duration_ms`, aggregation `max`, by `route`) before lowering anything.
+- **AI routes:** never lower the limit below the longest answer the model can write (output tokens divided by tokens per second, plus retries). A call cut off by Vercel still bills the tokens already generated and shows the user a failure. Instead make the SDK's timeout and retries fit inside the route's limit: compute a deadline at the start of the handler (`start + maxDuration`), give the model call the time left minus a few seconds to record and reply, pass an abort signal so a retry cannot run past it, and answer "took too long, try again" when it runs out.
 
 ### 13. Images: optimize only what you own
 

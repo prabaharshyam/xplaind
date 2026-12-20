@@ -7,6 +7,7 @@ import { z } from "zod";
 import { json } from "@/lib/account/http";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
+import { routeDeadline } from "@/lib/ai/budget";
 import { buildPlan, buildProjectPlan, PROJECT_QUESTIONS, ProjectPlanRequest, projectPlanPrompt, VoicePlanRequest, voicePlanPrompt, type InterviewPlan } from "@/lib/ai/interview-plan";
 import { projectFor, rolePaths, sealPlan } from "@/lib/ai/voice-plan-server";
 import { voiceAccess, type VoiceAccess } from "@/lib/ai/voice-access";
@@ -20,16 +21,18 @@ export const maxDuration = 60;
 const PlanRequest = z.union([ProjectPlanRequest, VoicePlanRequest]);
 
 export async function POST(request: Request) {
+  const deadline = routeDeadline(maxDuration); // CO-6: the AI call gets only the time left
   const access = await voiceAccess();
   if (access instanceof Response) return access;
   const req = await body(request, PlanRequest, 20_000);
   if (req instanceof Response) return req;
-  if ("mode" in req) return projectPlan(access);
+  if ("mode" in req) return projectPlan(access, deadline);
   // VI-13: planning from a job description stays Pro, also during the free interview.
   if (access.trial) return json({ error: JD_PRO_ONLY, upgrade: "/pricing" }, 403);
   const bank = getInterviewViews();
   const paths = rolePaths();
   const out = await runAi({
+    deadline,
     kind: "voice_plan",
     model: "main",
     caller: access.who,
@@ -47,13 +50,14 @@ export async function POST(request: Request) {
  * SP-6: the defence of the learner's latest shipped sprint project. Pro gets 5 questions planned by the
  * main model; a free account's trial gets the first 2 of our own defence questions, with no model call.
  */
-async function projectPlan(access: VoiceAccess): Promise<Response> {
+async function projectPlan(access: VoiceAccess, deadline: number): Promise<Response> {
   const client = await userClient();
   const sprint = client ? await latestSprint(client) : null;
   const found = sprint ? projectFor(sprint.entry) : null;
   if (!found) return json({ error: "Ship your sprint project first, then come back to defend it.", sprint: "/sprint/me" }, 409);
   if (access.trial) return planReply(buildProjectPlan(null, found.brief, TRIAL_QUESTIONS, found.path), {});
   const out = await runAi({
+    deadline,
     kind: "voice_plan",
     model: "main",
     caller: access.who,

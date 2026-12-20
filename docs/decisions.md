@@ -1167,3 +1167,8 @@ The owner said "Yes, build AQ-3" to three menus instead of five, and added two t
 - **The phone menu keeps its numbered rows (NV-6, an owner design)** rather than the two flat lists the prompt drew; with two groups it is already short.
 - **Kept:** the "Proof Sprint" name and "proof page", and technical uses of "prove" in lessons and labels ("prove it works").
 - Browser tests could not run here (no Chromium); CI runs them on the pull request.
+
+## 2026-12-20: Fit AI calls inside their route's limit instead of lowering limits (CO-6)
+
+The owner asked to tighten the 15 routes the cost-guard audit flagged for allowing 60 s or more. The data argued against lowering them: the longest real runs over 30 days were far below the limits, a limit is only a ceiling (Vercel bills the time used, and waiting on the model bills only memory, a few cents a week across the site), and an AI answer cut off by Vercel still bills its tokens and fails for the learner. Eight of the routes had not run in 30 days, so there was no data to cut them safely, and the two crons loop over learners and will grow. The real fault was a mismatch: the shared runner let every model call wait 110 s and retry, whatever the route allowed, so on the 15 s and 60 s routes the platform killed calls mid-answer. Owner chose the time-budget fix: each route passes its deadline, the call gets the time left less a 4 s margin (capped at 110 s), an abort signal keeps the retry inside it, and a timeout gets a clear "took too long" answer. The cost-guard skill's checklist now teaches this.
+
