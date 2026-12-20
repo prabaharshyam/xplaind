@@ -24,6 +24,7 @@ import { aiSettings } from "./settings";
 import { proAllowanceUsed } from "./allowance";
 import { type Caller, aiCaller, allowanceToday, limitFor, onTrial } from "./who";
 import { bump } from "@/lib/funnel";
+import { modelTimeout } from "./budget";
 import type { Tier } from "@/lib/billing/plans";
 
 /** Effectively no site-wide cap for Pro calls; the kill switch still stops everything. */
@@ -44,7 +45,13 @@ export type AiRequest<S extends z.ZodType> = {
   caller?: Caller;
   /** VI-10: a separate per-minute limit for frequent tiny calls, so they never use up the main one. */
   rateKey?: string;
+  /** CO-6: when the route must have answered (routeDeadline(maxDuration) at the top of its handler). The model call
+   * gets only the time left, so Vercel never cuts it off mid-answer. Without it the call may take 110 s. */
+  deadline?: number;
 };
+
+/** CO-6: the answer when the route's time ran out before or during the model call. */
+const TOO_SLOW = "That took too long to answer. Please try again, or ask for something shorter.";
 
 /** Runs one guarded call. Returns the checked output, or a Response to send back as is. */
 export async function runAi<S extends z.ZodType>(
@@ -59,6 +66,9 @@ export async function runAi<S extends z.ZodType>(
 
   const burst = await rateLimit(admin, req.rateKey ? `ai:${who.id}:${req.rateKey}` : `ai:${who.id}`, 60, req.burst ?? 6);
   if (burst) return burst;
+
+  // CO-6: with too little time left the call could not finish; stop before a use is reserved or anything is spent.
+  if (modelTimeout(req.deadline, Date.now()) === null) return problem(504, TOO_SLOW);
 
   const day = todayInIST();
   const monthCap =
@@ -106,10 +116,13 @@ export async function runAi<S extends z.ZodType>(
   if (req.kind === "resume") await bump(admin, "resume_check");
   const model = modelFor(req.kind, settings.model, settings.fastModel, req.model);
 
+  // CO-6: the call, and its one retry, end when the route's time is up (less a margin to record and reply).
+  const timeout = modelTimeout(req.deadline, Date.now());
+  if (timeout === null) return problem(504, TOO_SLOW);
   const client = new Anthropic({
     apiKey: settings.apiKey,
     maxRetries: 1,
-    timeout: 110_000,
+    timeout,
   });
   // create, not parse: the usage must be recorded even when the output fails the schema.
   let response: Anthropic.Beta.BetaMessage;
@@ -130,8 +143,11 @@ export async function runAi<S extends z.ZodType>(
             fallbacks: "default" as const,
           }
         : {}),
-    });
+    }, { signal: AbortSignal.timeout(timeout) });
   } catch (e) {
+    // CO-6: out of time (the attempt timed out, or the retry would have run past the route's limit).
+    if (e instanceof Anthropic.APIConnectionTimeoutError || e instanceof Anthropic.APIUserAbortError)
+      return problem(504, TOO_SLOW);
     if (
       e instanceof Anthropic.RateLimitError ||
       e instanceof Anthropic.InternalServerError ||

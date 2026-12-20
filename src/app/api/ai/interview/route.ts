@@ -7,6 +7,7 @@ import { json, problem } from "@/lib/account/http";
 import { cleanInterviewReview, freeView, InterviewReviewRequest, interviewReviewPrompt } from "@/lib/ai/features";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
+import { routeDeadline } from "@/lib/ai/budget";
 import { proOpen } from "@/lib/billing/config";
 import { getContent, getPaths } from "@/lib/content";
 import { readiness, sessionScore } from "@/lib/interview/readiness";
@@ -15,13 +16,14 @@ import { currentUser, serviceClient, userClient } from "@/lib/supabase/server";
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
+  const deadline = routeDeadline(maxDuration); // CO-6: the AI call gets only the time left
   const req = await body(request, InterviewReviewRequest);
   if (req instanceof Response) return req;
   const bank = new Map(getContent().interview.map((x) => [x.data.id, x.data]));
   const items = req.answers.map((a) => ({ q: bank.get(a.questionId), answer: a.answer }));
   if (items.some((x) => !x.q)) return problem(400, "Unknown question.");
   const known = items as { q: NonNullable<(typeof items)[number]["q"]>; answer: string }[];
-  const out = await runAi({ kind: "interview", ...interviewReviewPrompt(known), maxTokens: 16_000, effort: "low" });
+  const out = await runAi({ deadline, kind: "interview", ...interviewReviewPrompt(known), maxTokens: 16_000, effort: "low" });
   if (out instanceof Response) return out;
   const review = cleanInterviewReview(out.data, known.map((x) => x.q));
 

@@ -5,6 +5,7 @@
 import { json, problem } from "@/lib/account/http";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
+import { routeDeadline } from "@/lib/ai/budget";
 import { lineUrl } from "@/lib/ai/tts";
 import { trialLeft, trialUsed, voiceAccess } from "@/lib/ai/voice-access";
 import { VOICE_BURST, VoiceTurnRequest, asksForHelp, bankFollowUp, cleanTurn, followUpsAsked, languageRedirect, turnDecision, voiceTurnPrompt } from "@/lib/ai/voice-interview";
@@ -20,6 +21,7 @@ const reply = (followUp: string | null, clarify = false, redirect?: "language" |
   json(followUp ? { follow_up: followUp, audio: lineUrl(followUp), ...(clarify ? { clarify: true } : {}), ...(redirect ? { redirect } : {}) } : { follow_up: null });
 
 export async function POST(request: Request) {
+  const deadline = routeDeadline(maxDuration); // CO-6: the AI call gets only the time left
   const access = await voiceAccess();
   if (access instanceof Response) return access;
   const req = await body(request, VoiceTurnRequest, 40_000);
@@ -37,6 +39,7 @@ export async function POST(request: Request) {
   if (turnDecision(req.exchanges) === "done") return json({ follow_up: null });
 
   const out = await runAi({
+    deadline,
     kind: "voice",
     model: "fast",
     caller: access.who,

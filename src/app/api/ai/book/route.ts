@@ -4,13 +4,15 @@ import { json, problem } from "@/lib/account/http";
 import { BookRequest, bookPrompt, cleanBookQuestions } from "@/lib/ai/features";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
+import { routeDeadline } from "@/lib/ai/budget";
 
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
+  const deadline = routeDeadline(maxDuration); // CO-6: the AI call gets only the time left
   const req = await body(request, BookRequest, 100_000); // up to 30 excerpts of about 1,200 characters
   if (req instanceof Response) return req;
-  const out = await runAi({ kind: "book", ...bookPrompt(req), maxTokens: 12_000, effort: "medium" });
+  const out = await runAi({ deadline, kind: "book", ...bookPrompt(req), maxTokens: 12_000, effort: "medium" });
   if (out instanceof Response) return out;
   const questions = cleanBookQuestions(out.data, req.excerpts, req.count);
   if (questions.length === 0) return problem(422, "We could not write questions we could check against your book. Try other chapters, or a PDF with selectable text.");

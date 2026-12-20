@@ -4,6 +4,7 @@
 import { json, problem } from "@/lib/account/http";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
+import { routeDeadline } from "@/lib/ai/budget";
 import { voiceAccess } from "@/lib/ai/voice-access";
 import { VoiceEndRequest, finishedEnough, voiceEndPrompt } from "@/lib/ai/voice-interview";
 import { interviewFrom } from "@/lib/ai/voice-plan-server";
@@ -11,6 +12,7 @@ import { interviewFrom } from "@/lib/ai/voice-plan-server";
 export const maxDuration = 15;
 
 export async function POST(request: Request) {
+  const deadline = routeDeadline(maxDuration); // CO-6: the AI call gets only the time left
   const access = await voiceAccess();
   if (access instanceof Response) return access;
   const req = await body(request, VoiceEndRequest, 12_000);
@@ -18,6 +20,7 @@ export async function POST(request: Request) {
   const q = interviewFrom(req).find(req.questionId);
   if (!q) return problem(400, "Unknown question.");
   const out = await runAi({
+    deadline,
     kind: "voice_end",
     model: "fast",
     caller: access.who,

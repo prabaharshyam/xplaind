@@ -6,6 +6,7 @@
 import { json, problem } from "@/lib/account/http";
 import { body } from "@/lib/ai/route";
 import { runAi } from "@/lib/ai/run";
+import { routeDeadline } from "@/lib/ai/budget";
 import { voiceAccess } from "@/lib/ai/voice-access";
 import { TRIAL_QUESTIONS, VOICE_BURST, VoiceReportRequest, buildVoiceReport, voiceReportPrompt, type AskedItem } from "@/lib/ai/voice-interview";
 import { getPaths } from "@/lib/content";
@@ -17,6 +18,7 @@ import { currentUser, userClient } from "@/lib/supabase/server";
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
+  const deadline = routeDeadline(maxDuration); // CO-6: the AI call gets only the time left
   const access = await voiceAccess();
   if (access instanceof Response) return access;
   const req = await body(request, VoiceReportRequest, 120_000);
@@ -33,7 +35,7 @@ export async function POST(request: Request) {
     // SP-6: the sprint project defence is the one plan a free account may use, still with 2 questions.
     if (req.items.length > TRIAL_QUESTIONS || (plan && !plan.project)) return problem(400, `The free AI interview has ${TRIAL_QUESTIONS} questions.`);
   }
-  const out = await runAi({ kind: access.trial ? "voice_trial" : "voice", model: "main", caller: access.who, ...voiceReportPrompt(asked, ctx), maxTokens: 12_000, effort: "low", burst: VOICE_BURST });
+  const out = await runAi({ deadline, kind: access.trial ? "voice_trial" : "voice", model: "main", caller: access.who, ...voiceReportPrompt(asked, ctx), maxTokens: 12_000, effort: "low", burst: VOICE_BURST });
   if (out instanceof Response) return out;
   const report = buildVoiceReport(out.data, asked);
 

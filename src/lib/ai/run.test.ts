@@ -37,19 +37,28 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 let allowanceUsed = false;
 vi.mock("./allowance", () => ({ proAllowanceUsed: async () => allowanceUsed }));
 
+/** CO-6: the options each SDK client was made with. */
+const clientOptions: { timeout?: number; maxRetries?: number }[] = [];
 vi.mock("@anthropic-ai/sdk", () => {
   class APIError extends Error {}
+  const APIConnectionError = class extends APIError {};
   class Anthropic {
     static APIError = APIError;
     static RateLimitError = class extends APIError {};
     static InternalServerError = class extends APIError {};
-    static APIConnectionError = class extends APIError {};
+    static APIConnectionError = APIConnectionError;
+    static APIConnectionTimeoutError = class extends APIConnectionError {};
+    static APIUserAbortError = class extends APIError {};
     beta = { messages: { create } };
+    constructor(options: { timeout?: number; maxRetries?: number }) {
+      clientOptions.push(options);
+    }
   }
   return { default: Anthropic };
 });
 
 const { runAi } = await import("./run");
+const { default: AnthropicFake } = await import("@anthropic-ai/sdk");
 
 const schema = z.object({ answer: z.string() });
 const req = { kind: "tutor" as const, system: "s", messages: [{ role: "user" as const, content: "hi" }], schema, maxTokens: 100, effort: "low" as const };
@@ -73,11 +82,44 @@ beforeEach(() => {
   user = { id: "u1", email: null };
   rpc.mockReset();
   create.mockReset();
+  clientOptions.length = 0;
   rateLimitMock.mockClear();
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("runAi (CO-1, SC-5, PV-2)", () => {
+  it("gives the model call only the time left before the route's limit, retry included (CO-6)", async () => {
+    rpc.mockResolvedValue({ data: "ok", error: null });
+    create.mockResolvedValue(reply('{"answer":"42"}'));
+    await runAi({ ...req, deadline: Date.now() + 15_000 });
+    // 15 s less the 4 s kept to record and reply, less a moment for the checks before the call.
+    expect(clientOptions[0].timeout).toBeGreaterThan(10_000);
+    expect(clientOptions[0].timeout).toBeLessThanOrEqual(11_000);
+    expect(clientOptions[0].maxRetries).toBe(1);
+    expect(create.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal); // the retry cannot run past it either
+    // Without a deadline the old 110 s stays.
+    await runAi(req);
+    expect(clientOptions[1].timeout).toBe(110_000);
+  });
+
+  it("answers at once, before reserving a use, when too little time is left (CO-6)", async () => {
+    const res = (await runAi({ ...req, deadline: Date.now() + 5_000 })) as Response;
+    expect(res.status).toBe(504);
+    expect((await res.json()).error).toMatch(/took too long/);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("says the answer took too long when the call runs out of time (CO-6)", async () => {
+    rpc.mockResolvedValue({ data: "ok", error: null });
+    for (const err of [new AnthropicFake.APIConnectionTimeoutError(), new AnthropicFake.APIUserAbortError()]) {
+      create.mockRejectedValueOnce(err);
+      const res = (await runAi({ ...req, deadline: Date.now() + 60_000 })) as Response;
+      expect(res.status).toBe(504);
+      expect((await res.json()).error).toMatch(/took too long/);
+    }
+  });
+
   it("stops a Pro learner whose 30-day AI allowance is used up, before any money is spent (PAY-13)", async () => {
     allowanceUsed = true;
     const res = (await runAi({ ...req, caller: { guest: false, id: "u1", tier: "pro" } })) as Response;
