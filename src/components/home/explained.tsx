@@ -58,11 +58,12 @@ export function ExplainedSection() {
             </Link>
           </div>
         </Figure>
-        <div>
+        {/* From 768 px; phones keep the sample and the page stays short. */}
+        <div className="hidden md:block">
           <p className="font-mono text-xs text-zinc-600 md:text-sm dark:text-zinc-400">inside every lesson</p>
           <ol aria-label="Inside every lesson" className="mt-3 border-t border-zinc-200 dark:border-zinc-800">
             {PARTS.map(([t, d], i) => (
-              <li key={t} className="group flex gap-4 border-b border-zinc-200 py-3 md:py-4 dark:border-zinc-800">
+              <li key={t} className="group flex gap-4 border-b border-zinc-200 py-2.5 md:py-4 dark:border-zinc-800">
                 <span aria-hidden="true" className="w-6 shrink-0 pt-0.5 font-mono text-sm text-brand-800 tabular-nums transition-transform duration-300 group-hover:translate-x-1 dark:text-brand-300">
                   {String(i + 1).padStart(2, "0")}
                 </span>

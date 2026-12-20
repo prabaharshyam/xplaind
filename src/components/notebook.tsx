@@ -50,7 +50,7 @@ export function NbSection({ id, labelledBy, n, eyebrow, note, dark, grid, classN
           )}
           {note && <MarginNote text={note.text} top={note.top} dark={dark} />}
         </div>
-        <div className="min-w-0 px-4 py-14 md:px-12 md:py-24">
+        <div className="min-w-0 px-4 py-10 md:px-12 md:py-24">
           {eyebrow && (
             <p className={`font-mono text-sm ${dark ? "text-brand-300" : "text-brand-800 dark:text-brand-300"}`}>
               {n !== undefined && <span className="md:hidden">{pad(n)} · </span>}
