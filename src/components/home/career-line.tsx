@@ -88,10 +88,13 @@ export function CareerLine({ origins, stations }: { origins: Origin[]; stations:
               </Link>
             </li>
           ))}
-          <li className="absolute flex -translate-x-full -translate-y-[1.375rem] flex-col items-end text-right whitespace-nowrap" style={{ left: pct(END_X + 22, W), top: pct(TRUNK, H) }}>
-            <span aria-hidden="true" className="size-11 rounded-full border-[7px] border-brass-300 bg-white dark:bg-zinc-900" />
-            <span className="mt-2 font-semibold text-zinc-950 dark:text-white">Your AI job</span>
-            <span className="text-sm text-zinc-600 dark:text-zinc-400">Interview ready</span>
+          {/* The brass end: its words sit above the trunk, so they never meet the last station's note below it. */}
+          <li className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(END_X, W), top: pct(TRUNK, H) }}>
+            <span aria-hidden="true" className="block size-11 rounded-full border-[7px] border-brass-300 bg-white dark:bg-zinc-900" />
+            <span className="absolute right-0 bottom-full mb-3 flex flex-col items-end text-right whitespace-nowrap">
+              <span className="font-semibold text-zinc-950 dark:text-white">Your AI job</span>
+              <span className="text-sm text-zinc-600 dark:text-zinc-400">Interview ready</span>
+            </span>
           </li>
         </ol>
       </div>
