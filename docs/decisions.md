@@ -1203,3 +1203,16 @@ The owner did not like the career line on phones and turned down three phone lay
 - **Zarina is introduced, not assumed.** Visitors don't know the name yet, so the hero button says "Try a mock interview" and the interview page's heading says what it is; the copy then names Zarina as the AI interviewer.
 - **Motion stays quiet.** Figures move by position and angle only (never text opacity), each motion plays once or a few times, view-timeline effects fall back to a still page where unsupported, and reduced motion shows everything still. No three.js on the home page.
 - **What left the home page.** The career line map and rail, and the drawn resume card (the resume tool keeps it). Everything else kept its words and numbers.
+
+## 2026-12-21: The engineer's notebook across the whole app (HD-7)
+
+After seeing the notebook home page (HD-6) on the preview, the owner asked: "Lets implement this design for the entire app, end to end." Built on top of the home page's pull request, as one new pull request.
+
+- **Change the shared pieces, not 81 pages.** Most pages draw their top from four components: the page banner (`PageHero`, 34 pages), the app header (`AppPageHeader`, signed-in screens), the footer and the app rail. Those became notebook pages; the remaining pages with their own tops (roadmap, lesson, pricing, sign-in, /switch, level test and result, and the smaller ones) were edited one by one, mostly with `NbLabel`.
+- **The sculptures stay, framed.** The particle sculptures were the page headers' signature; they now sit inside a figure plate with a "fig. 1" caption, so they read as the notebook's figures rather than floating art. Still hidden on phones.
+- **Mono labels everywhere, lowercase.** The rule that allowed Geist Mono labels on the home page only now covers the whole app (owner's "this design for the entire app"). Headings and body text stay Cabinet Grotesk and Geist Sans.
+- **One frame for every page.** On wide screens two hairlines run down each page at the page width, so pages without margin sections still sit on the home page's sheet; bands with their own ground paint over them. The app frame uses its rail as the margin and sits on faint grid paper instead.
+- **Hover is a lift, not a glow.** Link cards lift off a teal block on hover, like the home page's figures. Done in one global rule (`#page` link cards with a white ground, border or ring), so every card in the app answers the same way; position only, nothing moves under reduced motion.
+- **Dark bands are the dark grid page.** The pricing promise (was flat teal), the roadmap's last stage (was a pale panel), the sign-up panel and the mock interview preview (were gradients) now use the home page's dark grid page.
+- **Words.** Only the roadmap's last-stage card changed wording: "Walk into your interview ready", and "a real-like mock interview" instead of naming Zarina, following the owner's HD-6 rule. Zarina keeps her name inside the interview product, where she is introduced.
+- **Pictures without a local browser.** A temporary Actions workflow (`.github/workflows/design-shots.yml`, removed before review) built the accounts-on test build with the Supabase stand-in and took signed-out and signed-in pictures with `scripts/design-shots.ts`, which stays for later reviews.
