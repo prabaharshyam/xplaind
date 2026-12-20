@@ -122,7 +122,7 @@ export default function Home() {
           to the brass station "Your AI job". It replaced the 3D road and the product pictures (AQ-2), so the first
           screen loads no three.js and no picture, and nothing in the hero can paint over the sticky menu bar. */}
       <section data-hero className="home-hero relative" aria-labelledby="hero-heading">
-        <div className="mx-auto w-full max-w-page px-4 pt-8 pb-10 md:px-6 md:pt-16 md:pb-16">
+        <div className="mx-auto w-full max-w-page px-4 pt-8 pb-10 md:px-6 md:pt-16 md:pb-8">
           <div className="xl:flex xl:items-end xl:justify-between xl:gap-12">
             <div>
               <p data-hero-fade className="text-base font-medium text-brand-800 dark:text-brand-300">
@@ -133,12 +133,12 @@ export default function Home() {
                 <span className="whitespace-nowrap">Move into an AI career</span> from any job.
               </h1>
             </div>
-            <div className="mt-5 max-w-xl sm:mt-7 xl:mt-0 xl:w-[26rem] xl:shrink-0">
+            <div className="mt-5 max-w-xl sm:mt-7 xl:mt-0 xl:w-[31rem] xl:max-w-none xl:shrink-0">
               <p data-hero-fade className="text-base leading-7 text-zinc-900 sm:text-lg sm:leading-8 dark:text-zinc-100">
                 Pick where you are today. Follow one line: a roadmap for your role, short lessons explained simply, then a mock interview with Zarina that
                 scores you.
               </p>
-              <div data-hero-fade className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <div data-hero-fade className="mt-6 flex flex-col gap-3 sm:flex-row sm:whitespace-nowrap">
                 <Link href="/switch" className={goButtonLg}>
                   <Roll text="Find my line into AI" />
                 </Link>
@@ -153,7 +153,7 @@ export default function Home() {
               origins={switches.map((w) => ({ id: w.id, field: w.field }))}
               stations={[
                 { href: "/paths", title: "Roadmap", note: `${paths.length} AI roles of ${ROLES_YEAR}` },
-                { href: `/stop/${FIRST_LESSON}`, title: "Short lessons", note: `${stops.length} lessons, about 25 min each` },
+                { href: `/stop/${FIRST_LESSON}`, title: "Short lessons", note: `${stops.length} lessons, about 25 min` },
                 { href: "/interview/simulator", title: "Mock interview", note: "Zarina asks and scores you", zarina: true },
               ]}
             />
@@ -247,26 +247,41 @@ export default function Home() {
       {/* The finish line: the rail ends at the brass station. A small first step, and nothing to lose by taking it. */}
       <LineSection labelledBy="final-heading" rail="end" className="pb-10 md:pb-24">
         <Stop label="Your AI career" end />
-        <div className="mt-5 rounded-3xl bg-white p-5 ring-1 ring-zinc-200 md:p-12 dark:bg-zinc-900 dark:ring-zinc-800">
-          <h2 id="final-heading" className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] text-balance md:text-4xl">
-            Start with one short lesson. Finish with an interview you are ready for.
-          </h2>
-          <p className="mt-4 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick a role and open the first topic, with nothing to install.</p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/paths" className={goButtonLg}>
-              <Roll text="Start my roadmap" />
-            </Link>
-            <Link href="/start" className={secondaryButtonLg}>
-              <Roll text="Find my level first" />
-            </Link>
+        <div className="mt-5 rounded-3xl bg-white p-5 ring-1 ring-zinc-200 md:p-12 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-12 dark:bg-zinc-900 dark:ring-zinc-800">
+          <div>
+            <h2 id="final-heading" className="max-w-3xl text-2xl font-semibold tracking-[-0.02em] text-balance md:text-4xl">
+              Start with one short lesson. Finish with an interview you are ready for.
+            </h2>
+            <p className="mt-4 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick a role and open the first topic, with nothing to install.</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link href="/paths" className={goButtonLg}>
+                <Roll text="Start my roadmap" />
+              </Link>
+              <Link href="/start" className={secondaryButtonLg}>
+                <Roll text="Find my level first" />
+              </Link>
+            </div>
+            {/* PS-1: the paid step, said plainly before the FAQ. PAY-19: no price pitch here; /pricing has the numbers. */}
+            <p className="mt-8 max-w-xl text-base leading-7 text-zinc-700 dark:text-zinc-300">
+              Mock interviews and resume reviews are in an optional pass. One payment, no auto-renewal.{" "}
+              <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
+                See passes
+              </Link>
+            </p>
           </div>
-          {/* PS-1: the paid step, said plainly before the FAQ. PAY-19: no price pitch here; /pricing has the numbers. */}
-          <p className="mt-8 max-w-xl text-base leading-7 text-zinc-700 dark:text-zinc-300">
-            Mock interviews and resume reviews are in an optional pass. One payment, no auto-renewal.{" "}
-            <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
-              See passes
-            </Link>
-          </p>
+          {/* The hero's trunk once more, ending where the reader is going (decoration, from 1024 px). */}
+          <div aria-hidden="true" className="hidden items-center lg:flex">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="flex items-center">
+                <span className="h-2.5 w-12 bg-brand-700 dark:bg-brand-300" />
+                <span className="size-7 rounded-full border-[6px] border-brand-700 bg-white dark:border-brand-300 dark:bg-zinc-900" />
+              </span>
+            ))}
+            <span className="h-2.5 w-12 bg-brand-700 dark:bg-brand-300" />
+            <span className="flex flex-col items-center">
+              <span className="size-14 rounded-full border-8 border-brass-300 bg-white dark:bg-zinc-900" />
+            </span>
+          </div>
         </div>
       </LineSection>
 

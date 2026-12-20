@@ -74,7 +74,7 @@ export function CareerLine({ origins, stations }: { origins: Origin[]; stations:
         </ul>
         <ol aria-label="The line">
           {stations.map((s, i) => (
-            <li key={s.href} className="absolute w-48 -translate-x-1/2 -translate-y-[1.125rem]" style={{ left: pct(STATION_X[i] ?? 0, W), top: pct(TRUNK, H) }}>
+            <li key={s.href} className="absolute w-52 -translate-x-1/2 -translate-y-[1.125rem]" style={{ left: pct(STATION_X[i] ?? 0, W), top: pct(TRUNK, H) }}>
               <Link href={s.href} className={station}>
                 {s.zarina ? (
                   <span className="grid size-9 place-items-center">
@@ -88,7 +88,7 @@ export function CareerLine({ origins, stations }: { origins: Origin[]; stations:
               </Link>
             </li>
           ))}
-          <li className="absolute flex -translate-x-full -translate-y-[1.375rem] flex-col items-end text-right" style={{ left: pct(END_X + 22, W), top: pct(TRUNK, H) }}>
+          <li className="absolute flex -translate-x-full -translate-y-[1.375rem] flex-col items-end text-right whitespace-nowrap" style={{ left: pct(END_X + 22, W), top: pct(TRUNK, H) }}>
             <span aria-hidden="true" className="size-11 rounded-full border-[7px] border-brass-300 bg-white dark:bg-zinc-900" />
             <span className="mt-2 font-semibold text-zinc-950 dark:text-white">Your AI job</span>
             <span className="text-sm text-zinc-600 dark:text-zinc-400">Interview ready</span>

@@ -1,6 +1,5 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
-import { THEMES, type ThemeId, themeOf } from "@/lib/themes";
+import { THEMES, type ThemeId } from "@/lib/themes";
 import { arrowLink } from "@/components/ui";
 
 export type RoleCard = {
@@ -18,7 +17,7 @@ export type RoleCard = {
 /**
  * HD-5 (owner, 2026-12-20, the career line): ten lines, one per role. From 1024 px five columns, two even rows; from 640 px
  * two columns, five rows; phones keep the compact list of the first four roles and a link to all of them. Each card
- * opens with its numbered line in the role's own colour.
+ * opens with its numbered station on the line, in the same deep teal as the hero map.
  */
 export function RoleGrid({ roles }: { roles: RoleCard[] }) {
   return (
@@ -40,20 +39,16 @@ export function RoleGrid({ roles }: { roles: RoleCard[] }) {
 }
 
 function RoleLink({ role: r, n }: { role: RoleCard; n: number }) {
-  const theme = themeOf(r.theme);
-  // The role's own line colour (theme hues are data, so they go through a CSS variable, not a class).
-  const line = { "--line": theme.from, "--line-dark": theme.to } as CSSProperties;
   return (
     <Link
       href={`/roadmap/${r.id}`}
-      style={line}
       className="group flex h-full items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-zinc-200 transition-[translate,scale,background-color,box-shadow] duration-150 hover:ring-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] active:bg-zinc-50 sm:min-h-[13rem] sm:flex-col sm:items-start sm:p-5 sm:hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:sm:hover:translate-y-0 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-600 dark:active:bg-white/5"
     >
       <span aria-hidden="true" className="flex shrink-0 items-center sm:w-full">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full border-4 border-[var(--line)] text-sm font-semibold text-zinc-900 tabular-nums dark:border-[var(--line-dark)] dark:text-white">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full border-4 border-brand-700 text-sm font-semibold text-zinc-900 tabular-nums dark:border-brand-300 dark:text-white">
           {n}
         </span>
-        <span className="hidden h-1 flex-1 rounded-full bg-[var(--line)] sm:block dark:bg-[var(--line-dark)]" />
+        <span className="hidden h-1 flex-1 rounded-full bg-brand-700 sm:block dark:bg-brand-300" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-2">
         <span className="font-semibold text-zinc-900 sm:text-lg sm:leading-6 sm:tracking-[-0.01em] dark:text-white">{r.name}</span>

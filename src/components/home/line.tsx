@@ -12,8 +12,8 @@ type Rail = "full" | "start" | "end";
 const RAIL: Record<Rail, string> = {
   full: "inset-y-0",
   // The first section's rail starts at its first station; the last one's stops at the brass station.
-  start: "top-[3.75rem] bottom-0 md:top-[7.75rem]",
-  end: "top-0 h-[3.75rem] md:h-[7.75rem]",
+  start: "top-[3.75rem] bottom-0 md:top-[5.75rem]",
+  end: "top-0 h-[3.75rem] md:h-[5.75rem]",
 };
 
 export function LineSection({
@@ -37,7 +37,7 @@ export function LineSection({
       id={id}
       aria-labelledby={labelledBy}
       data-theme={dark ? "dark" : undefined}
-      className={`relative scroll-mt-20 py-12 md:py-28 ${dark ? "bg-page-deep text-white" : ""} ${className}`}
+      className={`relative scroll-mt-20 py-12 md:py-20 ${dark ? "bg-page-deep text-white" : ""} ${className}`}
     >
       <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 ${RAIL[rail]}`}>
         <div className="mx-auto h-full max-w-page px-4 md:px-6">
