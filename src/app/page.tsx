@@ -117,10 +117,10 @@ export default function Home() {
           The hero is a grid-paper page: the promise with a hand-drawn line under "any job.", the three counts and a framed
           figure with the product's three parts as real screens. HD-5's career line is gone; the hero still loads no
           three.js, and nothing in it can paint over the sticky menu bar (no z-index, no fixed layers). */}
-      <section data-hero className="home-hero nb-grid relative" aria-labelledby="hero-heading">
+      <section data-hero className="home-hero nb-grid relative overflow-x-clip" aria-labelledby="hero-heading">
         <div className="mx-auto max-w-page md:grid md:grid-cols-[6.5rem_minmax(0,1fr)] md:border-x md:border-zinc-200 dark:md:border-zinc-800">
           <div aria-hidden="true" className="relative hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25">
-            <MarginNote text={["start", "here"]} top="25rem" />
+            <MarginNote text={["start", "here"]} top="28.5rem" />
           </div>
           <div className="min-w-0 px-4 pt-8 pb-14 md:px-12 md:pt-16 md:pb-20 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-14">
             <div>

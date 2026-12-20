@@ -125,14 +125,14 @@ test("the notebook moves softly, never for ever, and stays still under reduced m
   const running = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
   // The hero figure lands on the page and the line under "any job." draws in.
   expect(await running(".nb-land")).toBe(1);
-  expect(await running(".nb-mark-hero path")).toBe(1);
+  expect(await running(".nb-mark-hero")).toBe(1);
   // Nothing in the notebook loops for ever (WCAG 2.2.2).
   const counts = await page.locator("[class*='nb-']").evaluateAll((els) => els.map((e) => getComputedStyle(e).animationIterationCount));
   expect(counts).not.toContain("infinite");
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await running("[class*='nb-'], [class*='nb-'] path")).toBe(0);
-  // The marks are drawn in full, not left hidden by the draw-in.
-  expect(await page.locator(".nb-mark path").first().evaluate((e) => getComputedStyle(e).strokeDasharray)).toBe("none");
+  // The marks are drawn in full, not left clipped by the reveal.
+  expect(await page.locator(".nb-mark").first().evaluate((e) => getComputedStyle(e).clipPath)).toBe("none");
 });
 
 test("the front deck card's picture moves for a few seconds; cards behind it and reduced motion stay still (UX-26)", async ({ page }) => {

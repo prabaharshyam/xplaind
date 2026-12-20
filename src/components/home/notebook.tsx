@@ -34,7 +34,7 @@ export function NbSection({ id, labelledBy, n, eyebrow, note, dark, grid, classN
       aria-labelledby={labelledBy}
       data-nb-section
       data-theme={dark ? "dark" : undefined}
-      className={`relative scroll-mt-20 ${dark ? "nb-grid-dark bg-page-deep text-white" : grid ? "nb-grid" : ""} ${className}`}
+      className={`relative scroll-mt-20 overflow-x-clip ${dark ? "nb-grid-dark bg-page-deep text-white" : grid ? "nb-grid" : ""} ${className}`}
     >
       <div
         className={`mx-auto max-w-page border-t md:grid md:grid-cols-[6.5rem_minmax(0,1fr)] md:border-x ${
@@ -75,7 +75,7 @@ export function MarginNote({ text, top, dark }: { text: string[]; top: string; d
           </span>
         ))}
       </span>
-      <svg viewBox="0 0 120 70" className={`nb-note absolute top-1 left-14 h-[4.4rem] w-[7.5rem] overflow-visible ${dark ? "text-brand-300" : "text-brand-700 dark:text-brand-300"}`} fill="none">
+      <svg viewBox="0 0 120 70" className={`nb-note absolute top-1 left-12 h-[4.4rem] w-[4.5rem] overflow-visible ${dark ? "text-brand-300" : "text-brand-700 dark:text-brand-300"}`} fill="none">
         <path d="M2 8 C 52 8, 60 62, 112 62" stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 4" pathLength={1} />
         <path d="M104 56 L113 62 L104 68" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -123,8 +123,8 @@ export function Mark({ children, hero }: { children: ReactNode; hero?: boolean }
   return (
     <span className="relative inline-block whitespace-nowrap">
       {children}
-      <svg aria-hidden="true" viewBox="0 0 100 10" preserveAspectRatio="none" className={`nb-mark ${hero ? "nb-mark-hero" : ""} absolute inset-x-0 -bottom-[0.14em] h-[0.2em] w-full overflow-visible text-brand-400`} fill="none">
-        <path d="M1 6 C 30 1, 60 9.5, 99 3" stroke="currentColor" strokeLinecap="round" vectorEffect="non-scaling-stroke" pathLength={1} />
+      <svg aria-hidden="true" viewBox="0 0 100 10" preserveAspectRatio="none" className={`nb-mark ${hero ? "nb-mark-hero" : ""} absolute inset-x-0 -bottom-[0.24em] h-[0.2em] w-full overflow-visible text-brand-400`} fill="none">
+        <path d="M1 6 C 30 1, 60 9.5, 99 3" stroke="currentColor" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
     </span>
   );

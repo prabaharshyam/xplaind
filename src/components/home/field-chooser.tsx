@@ -106,7 +106,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
             {/* The first month, four weeks like ruled columns (from 768 px; phones keep the page short). */}
             <div className="hidden md:block lg:border-l lg:border-dashed lg:border-zinc-300 lg:pl-10 dark:lg:border-zinc-700">
               <p className="font-mono text-sm text-zinc-600 dark:text-zinc-400">your first month</p>
-              <ol className="mt-4 grid grid-cols-2 gap-x-6 gap-y-6 xl:grid-cols-4 xl:gap-x-5">
+              <ol className="mt-4 grid grid-cols-2 gap-x-6 gap-y-6">
                 {f.weeks.map((w, i) => (
                   <li key={i}>
                     <span className="block border-b border-zinc-950 pb-2 font-mono text-sm text-brand-800 dark:border-white dark:text-brand-300">week {i + 1}</span>
