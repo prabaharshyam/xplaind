@@ -128,7 +128,7 @@ function TopicScroller({ topic, counts }: { topic: string | null; counts: Record
 /** A way to practise: a large panel with its icon, name, count and time, or, once started, the full width for the round. */
 function Mode({ id, icon, tone, title, meta, text, started, onEnd, endLabel, children }: { id: string; icon: IconName; tone: Tone; title: string; meta: ReactNode; text: ReactNode; started: boolean; onEnd: () => void; endLabel: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`${id}-heading`} className={`flex min-w-0 flex-col gap-5 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-7 dark:bg-zinc-900 dark:ring-white/10 ${started ? "md:col-span-2" : ""}`}>
+    <section aria-labelledby={`${id}-heading`} className={`flex min-w-0 flex-col gap-5 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 md:p-7 dark:bg-zinc-900 dark:ring-white/10 ${started ? "md:col-span-2" : ""}`}>
       <div className="flex items-start gap-4">
         <IconTile icon={icon} tone={tone} size="lg" />
         <div className="min-w-0 flex-1">

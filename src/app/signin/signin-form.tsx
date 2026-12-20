@@ -31,7 +31,11 @@ export function SignInForm() {
   };
   return (
     <>
-      <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-4xl">{mode === "signup" ? "Create your free account" : "Welcome back"}</h1>
+      <p aria-hidden="true" className="mb-4 flex items-center gap-3 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">
+        <span className="nb-rule" />
+        {mode === "signup" ? "sign up" : "sign in"}
+      </p>
+      <h1 className="font-display text-3xl font-extrabold tracking-[-0.03em] md:text-4xl">{mode === "signup" ? "Create your free account" : "Welcome back"}</h1>
       <p className="mt-2 text-base leading-7 text-zinc-600 dark:text-zinc-400">{reason ? SUBLINES[reason] : "It takes a few seconds."}</p>
       <div className="mt-6">
         <Form

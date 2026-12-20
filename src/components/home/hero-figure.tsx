@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Figure } from "@/components/home/notebook";
+import { Figure } from "@/components/notebook";
 import { PRODUCT_SHOTS, type ShotName } from "@/lib/product-shots";
 
 type Tab = { id: string; label: string; shot: ShotName; caption: string; note: string; phone?: boolean };

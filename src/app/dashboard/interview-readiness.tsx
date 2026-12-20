@@ -31,7 +31,7 @@ export function InterviewReadiness() {
           <ListRow href="/interview/simulator" leading={<IconTile icon="mic" tone="rose" />} title="Start a mock interview" meta="Get it reviewed by AI to see how ready you are for your role" />
         </List>
       ) : (
-        <ul className="divide-y divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+        <ul className="divide-y divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {roles.map((r) => (
             <li key={r.pathId} className="px-5 py-4">
               <div className="flex items-baseline justify-between gap-3">

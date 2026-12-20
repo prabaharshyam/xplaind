@@ -129,3 +129,13 @@ export function Mark({ children, hero }: { children: ReactNode; hero?: boolean }
     </span>
   );
 }
+
+/** HD-7: a page's lowercase mono note with the margin's short teal rule, set above a title on pages without a banner. */
+export function NbLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <p className={`flex items-center gap-3 font-mono text-xs text-brand-800 lowercase dark:text-brand-300 ${className}`}>
+      <span aria-hidden="true" className="nb-rule shrink-0" />
+      {children}
+    </p>
+  );
+}

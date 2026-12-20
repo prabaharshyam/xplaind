@@ -41,7 +41,7 @@ export function ContentGate({
 export function GateCard({ reason, title, text }: { reason: SignUpReason; title: string; text: string }) {
   return (
     // UX-33 (batch 5): the shared empty-state look, centred, with the lock as a tile.
-    <section aria-label={title} className="mt-6 flex flex-col items-center rounded-2xl bg-white px-5 py-10 text-center ring-1 ring-zinc-900/[0.06] md:px-8 dark:bg-zinc-900 dark:ring-white/10">
+    <section aria-label={title} className="mt-6 flex flex-col items-center rounded-2xl bg-white px-5 py-10 text-center ring-1 ring-zinc-900/10 md:px-8 dark:bg-zinc-900 dark:ring-white/10">
       <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
         <Icon name="lock" size={22} />
       </span>

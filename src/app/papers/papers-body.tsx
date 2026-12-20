@@ -33,7 +33,7 @@ export function PapersBody() {
             <h2 id={`${s.id}-h`} className="text-xl font-semibold tracking-tight">
               {s.label}
             </h2>
-            <ul className="mt-4 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+            <ul className="mt-4 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
               {s.items.map((i) => (
                 <li key={i.id} className="px-4 py-4 md:px-5">
                   <h3 className="leading-snug font-semibold">{i.title}</h3>

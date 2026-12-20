@@ -28,7 +28,7 @@ export function Stamps({ titles }: { titles: Record<string, string> }) {
           <li key={id} className="w-40 shrink-0 snap-start md:w-auto">
             <Link
               href={`/stop/${id}`}
-              className="flex h-full flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-zinc-900/[0.06] transition-colors hover:bg-zinc-50 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-zinc-800"
+              className="flex h-full flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-zinc-900/10 transition-colors hover:bg-zinc-50 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-zinc-800"
             >
               <span aria-hidden className="grid size-7 place-items-center rounded-full bg-brass-400 text-zinc-950">
                 <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">

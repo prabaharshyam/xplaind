@@ -56,7 +56,7 @@ export default function XplorablesPage() {
                   <li key={x.id}>
                     <Link
                       href={`/xplorables/${x.id}`}
-                      className="group flex h-full gap-4 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-white/5"
+                      className="group flex h-full gap-4 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-white/5"
                     >
                       {/* UX-32 (audit row 17): one card style with a topic tile, instead of identical text boxes. */}
                       <IconTile icon={TOPIC[t].icon} tone={TOPIC[t].tone} />

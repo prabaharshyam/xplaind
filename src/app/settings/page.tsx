@@ -34,7 +34,7 @@ async function SignedIn() {
 export default function SettingsPage() {
   return (
     <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
-      <AppPageHeader title="Settings" subtitle="Your account, plan, weekly hours, emails and data." />
+      <AppPageHeader label="account · settings" title="Settings" subtitle="Your account, plan, weekly hours, emails and data." />
       {accountsEnabled() ? (
         <Suspense fallback={<Skeleton label="Loading your settings…" className="mt-6" />}>
           <SignedIn />
@@ -50,7 +50,7 @@ export default function SettingsPage() {
               ["Learning", ["Weekly hours", "Weekly email"]],
               ["Your data", ["Download my data", "Delete my account"]],
             ].map(([title, rows]) => (
-              <div key={title as string} className="rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+              <div key={title as string} className="rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
                 <p className="px-5 pt-4 pb-2 text-sm font-semibold text-zinc-600 dark:text-zinc-400">{title}</p>
                 <ul className="divide-y divide-zinc-100 dark:divide-white/10">
                   {(rows as string[]).map((r) => (

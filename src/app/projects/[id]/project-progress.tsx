@@ -25,7 +25,7 @@ export function ProjectProgress({ id, steps, criteria, children }: { id: string;
         ? "Every step ticked: submit your link"
         : `Building: ${ticked.size} of ${steps} steps`;
   return (
-    <section aria-label="Your progress" className="flex flex-col gap-4 rounded-2xl bg-white p-4 ring-1 ring-zinc-900/[0.06] sm:flex-row sm:items-center sm:gap-5 md:p-5 dark:bg-zinc-900 dark:ring-white/10">
+    <section aria-label="Your progress" className="flex flex-col gap-4 rounded-2xl bg-white p-4 ring-1 ring-zinc-900/10 sm:flex-row sm:items-center sm:gap-5 md:p-5 dark:bg-zinc-900 dark:ring-white/10">
       <div className="flex min-w-0 flex-1 items-center gap-4">
         <ProgressRing value={done ? steps : ticked.size} max={steps} label="Steps ticked" size="lg" />
         <div className="min-w-0">

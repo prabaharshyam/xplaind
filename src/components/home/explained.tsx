@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getStop } from "@/lib/content";
-import { Figure, Mark, NbSection } from "@/components/home/notebook";
+import { Figure, Mark, NbSection } from "@/components/notebook";
 import { arrowLink } from "@/components/ui";
 
 /** The lesson the sample comes from: the first one a new learner opens. */

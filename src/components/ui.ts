@@ -28,6 +28,9 @@ export const secondaryButtonLg = `${core} ${lg} ${secondary}`;
 /** HD-5: the main action and its alternative on the home page's one dark band, where deep teal would sink into the ground. */
 export const goButtonLgOnDark = `${core} ${lg} xp-go bg-white text-brand-900 hover:bg-brand-100`;
 export const secondaryButtonLgOnDark = `${core} ${lg} xp-glass-btn-dark text-white`;
+/** HD-7: the same pair at the normal size, for the notebook's dark grid pages (the roadmap's last stage). */
+export const goButtonOnDark = `${core} ${md} xp-go bg-white text-brand-900 hover:bg-brand-100`;
+export const secondaryButtonOnDark = `${core} ${md} xp-glass-btn-dark text-white`;
 /** A secondary button on a surface that is always dark (the code runner), where the light glass would hide its text. */
 export const secondaryButtonSmDark = `${core} ${sm} xp-glass-btn-dark text-white`;
 /** A third-level action: text with a hover wash, still 44 px tall. */

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { arrowLink, pressCard } from "@/components/ui";
-import { Figure } from "@/components/home/notebook";
+import { Figure } from "@/components/notebook";
 
 export type FieldOption = {
   id: string;

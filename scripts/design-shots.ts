@@ -73,8 +73,8 @@ async function shoot(browser: Browser, pages: readonly (readonly [string, string
     const page = await context.newPage();
     for (const [name, url] of pages) {
       try {
-        await page.goto(BASE + url, { waitUntil: "networkidle", timeout: 60_000 });
-        await page.waitForTimeout(800);
+        await page.goto(BASE + url, { waitUntil: "load", timeout: 60_000 });
+        await page.waitForTimeout(2000);
         const file = path.join(OUT, `${name}-${size.tag}.jpg`);
         const full = await page.evaluate(() => document.documentElement.scrollHeight);
         await page.screenshot({ path: file, type: "jpeg", quality: 70, clip: { x: 0, y: 0, width: size.width, height: Math.min(full, size.height * 2.5) }, fullPage: true });

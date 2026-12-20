@@ -8,7 +8,7 @@ import { Testimonials } from "@/components/home/testimonials";
 import { Roll } from "@/components/motion/roll";
 import { ExplainedSection } from "@/components/home/explained";
 import { HeroFigure } from "@/components/home/hero-figure";
-import { Figure, Mark, MarginNote, NbSection } from "@/components/home/notebook";
+import { Figure, Mark, MarginNote, NbSection } from "@/components/notebook";
 import { RoleIndex } from "@/components/home/role-index";
 import { ZarinaBand } from "@/components/home/zarina-band";
 import { JsonLd } from "@/components/json-ld";

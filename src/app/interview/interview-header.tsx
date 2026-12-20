@@ -16,7 +16,7 @@ const TABS = [
 export function InterviewHeader({ current, title, lead, actions }: { current: (typeof TABS)[number]["id"]; title: string; lead: string; actions?: ReactNode }) {
   return (
     <header className="mx-auto max-w-page px-4 pt-6 md:px-6 md:pt-8">
-      <AppPageHeader title={title} subtitle={lead} actions={actions} />
+      <AppPageHeader label={`interview · ${TABS.find((t) => t.id === current)?.label ?? ""}`} title={title} subtitle={lead} actions={actions} />
       <nav aria-label="Interview questions and guides" className="no-scrollbar max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] mt-6 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
         {TABS.map((t) => (
           <Link

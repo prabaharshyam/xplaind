@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ZarinaOrb } from "@/components/interview/zarina";
-import { Figure, NbSection } from "@/components/home/notebook";
+import { Figure, NbSection } from "@/components/notebook";
 import { Roll } from "@/components/motion/roll";
 import { goButtonLgOnDark, secondaryButtonLgOnDark } from "@/components/ui";
 import { PRODUCT_SHOTS } from "@/lib/product-shots";

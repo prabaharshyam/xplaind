@@ -26,10 +26,10 @@ export default async function XplorablePage({ params }: { params: Promise<{ id: 
       <Link href="/xplorables" className="text-sm text-zinc-700 underline underline-offset-2 dark:text-zinc-300">
         ← All Xplorables
       </Link>
-      <p className="mt-4 text-sm font-medium text-brand-800 dark:text-brand-300">
+      <p className="mt-4 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">
         {x.topic} · about {x.minutes} min · runs on your device
       </p>
-      <h1 className="mt-1 max-w-3xl text-3xl font-semibold tracking-tight text-balance md:text-5xl">{x.title}</h1>
+      <h1 className="mt-1 max-w-3xl text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">{x.title}</h1>
       <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-700 dark:text-zinc-300">{x.summary}</p>
       <div className="mt-6">
         <LabHost id={x.id} />

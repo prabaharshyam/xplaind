@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { primaryButton } from "@/components/ui";
+import { NbLabel } from "@/components/notebook";
 
 export const metadata: Metadata = { title: "Emails stopped", robots: { index: false } };
 
@@ -37,7 +38,8 @@ function Message({ kind }: { kind: keyof typeof TEXT }) {
   const [title, body] = TEXT[kind];
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <NbLabel className="mb-3">Your plan</NbLabel>
+      <h1 className="text-3xl font-semibold tracking-[-0.03em]">{title}</h1>
       <p className="mt-3 text-lg leading-8 text-zinc-700 dark:text-zinc-300">{body}</p>
     </>
   );

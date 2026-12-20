@@ -50,7 +50,7 @@ export default async function LevelPage({ params }: PageProps<"/roadmap/genai-en
         {/* Item 5: the roadmap calls its steps stages. */}
         Stage {at + 1} of {LEVEL_IDS.length}
       </p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight text-balance">
+      <h1 className="mt-1 text-3xl font-semibold tracking-[-0.03em] text-balance">
         {levelWords(level.id)}: {level.name}
       </h1>
       <p className="mt-4 leading-7">

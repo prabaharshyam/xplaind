@@ -49,13 +49,13 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
   // UX-32 (audit row 12): an app header instead of tracked capitals; the streak as week dots with today marked.
   return (
     <div className="flex flex-col gap-6">
-      <AppPageHeader
+      <AppPageHeader label="interview · daily drill"
         title="Today's interview question"
         subtitle="One question a day, out loud, scored. Weak answers come back after 1, 3 and 7 days until they are strong."
         meta="About 10 minutes"
       />
 
-      <section aria-labelledby="streak-h" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+      <section aria-labelledby="streak-h" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white px-5 py-4 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
         <h2 id="streak-h" className="flex items-center gap-2 text-base font-semibold">
           <span className="text-amber-600 dark:text-amber-400">
             <Icon name="fire" size={18} />
@@ -82,7 +82,7 @@ export function DrillToday({ bank, paths }: { bank: Q[]; paths: { id: string; na
       {(!ready || !today) && !q ? (
         <Skeleton label="Picking today's question…" rows={3} />
       ) : q ? (
-        <section aria-labelledby="drill-q" className="flex flex-col gap-4 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-7 dark:bg-zinc-900 dark:ring-white/10">
+        <section aria-labelledby="drill-q" className="flex flex-col gap-4 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 md:p-7 dark:bg-zinc-900 dark:ring-white/10">
           <p className={`text-sm ${muted}`}>
             {WHY[pick!.why]} · {interviewTopicLabel(q.topic)}
             {role && pick!.why === "new" ? ` · ${role}` : ""}

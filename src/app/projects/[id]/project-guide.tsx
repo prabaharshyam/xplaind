@@ -59,7 +59,7 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
           </p>
         </div>
         {/* UX-28 backlog row 10: the steps as one checklist. Each row is the step, what "done" means and its hint. */}
-        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {steps.map((st, i) => {
             const done = ticked.has(i);
             return (
@@ -96,7 +96,7 @@ export function ProjectGuide({ id, steps, rubric }: { id: string; steps: Step[];
         <p className="text-card leading-6 text-zinc-600 dark:text-zinc-400">This is what a reviewer or interviewer looks for. Be honest: tick a line only when your project does what the strong column says.</p>
         {/* UX-28 backlog row 10: one compact table, a criterion per row with its strong and weak versions side by side
             (stacked on a phone), and the self-check at the end of the row. */}
-        <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+        <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
           <div aria-hidden="true" className="hidden grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem] gap-4 bg-zinc-50 px-5 py-2.5 text-sm font-medium text-zinc-600 md:grid dark:bg-white/5 dark:text-zinc-400">
             <span>Criterion</span>
             <span>Strong</span>
@@ -158,7 +158,7 @@ function Submit({ record, onSubmit, onReopen }: { record: ProjectProgress | unde
   const [error, setError] = useState<string | null>(null);
   const done = record?.status === "done" && record.url;
   return (
-    <section aria-labelledby="submit-h" className="scroll-mt-24 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-6 dark:bg-zinc-900 dark:ring-white/10">
+    <section aria-labelledby="submit-h" className="scroll-mt-24 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 md:p-6 dark:bg-zinc-900 dark:ring-white/10">
       <div className="flex items-start gap-3">
         <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-2xl ${done ? "bg-brass-100 text-brass-800 dark:bg-brass-900/60 dark:text-brass-200" : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>
           <Icon name="trophy" size={18} />

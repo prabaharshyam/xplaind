@@ -34,7 +34,7 @@ export default function InterviewPrepPage() {
     <main>
       {/* PREP-9: an app screen, so a plain title in place of the big hero. UX-28: an app header, title and one action. */}
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pt-8 md:px-6 md:pt-10">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Interview prep</h1>
+        <h1 className="text-2xl font-semibold tracking-[-0.03em] md:text-3xl">Interview prep</h1>
         <Link href="/interview/reports" className={secondaryButtonSm}>
           <Icon name="book" size={15} />
           My interviews
