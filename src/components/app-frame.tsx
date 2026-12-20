@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { Icon } from "@/components/art/icons";
 import { useAccountState } from "@/components/account-link";
 import { APP_HINT, frameFor } from "@/lib/app-frame";
-import { NAV_GROUPS, RAIL, activeRail } from "@/lib/nav";
+import { MENU_ITEMS, RAIL, activeRail } from "@/lib/nav";
 import { TILE } from "@/lib/tones";
 import { MenuCloser } from "@/components/menu-closer";
 import { XMark } from "@/components/x-mark";
@@ -55,7 +55,7 @@ export function AppTitle() {
   const own = Object.entries(PAGE_NAMES).find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
   const item =
     (own && { label: own }) ||
-    NAV_GROUPS.flatMap((g) => g.items)
+    MENU_ITEMS
       .filter((i) => path === i.href || path.startsWith(`${i.href}/`))
       .sort((a, b) => b.href.length - a.href.length)[0];
   if (!place) return null;

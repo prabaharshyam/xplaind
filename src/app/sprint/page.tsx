@@ -10,8 +10,8 @@ import { sprintCatalog } from "@/lib/sprint/catalog";
 import { SprintJoin } from "./sprint-join";
 
 export const metadata: Metadata = {
-  title: "The 30-day Proof Sprint: ship one AI project and defend it",
-  description: "Start today: build one AI project from your own field in 30 days, measure it, defend it in an AI mock interview and get a proof page for your resume and LinkedIn.",
+  title: "The 30-day Proof Sprint: ship one AI project and talk it through",
+  description: "Start today: build one AI project from your own field in 30 days, measure it, talk it through in an AI mock interview and get a proof page for your resume and LinkedIn.",
   alternates: { canonical: "/sprint" },
 };
 
@@ -20,7 +20,7 @@ const STEPS = [
   { title: "Learn only what it needs", text: "About 10 lessons, not hundreds." },
   { title: "Check in each week", text: "One line: what did you ship?" },
   { title: "Ship and measure", text: "A link, a short write-up and 2 or 3 numbers." },
-  { title: "Defend it", text: "Zarina interviews you about your own project." },
+  { title: "Talk it through", text: "Zarina interviews you about your own project." },
 ];
 
 /** SP-2 (2026-12-15, owner: "plan the Proof Sprint build"): the sprint, started the day the learner joins (SP-1, 16 Dec). */
@@ -35,7 +35,7 @@ export default function SprintPage() {
         seed="sprint"
         icon="trophy"
         eyebrow="Proof Sprint"
-        title="Ship one AI project in 30 days, and prove it"
+        title="Ship one AI project in 30 days, ready to show any interviewer"
         lead={
           <>
             Start today, finish by{" "}
@@ -49,7 +49,7 @@ export default function SprintPage() {
         }
       >
         <ul className="flex flex-col gap-2 text-sm font-medium sm:flex-row sm:flex-wrap sm:gap-x-6">
-          {["Built from your own field", "A proof page for LinkedIn", "Defended in a mock interview"].map((t) => (
+          {["Built from your own field", "A proof page for LinkedIn", "Talked through in a mock interview"].map((t) => (
             <li key={t} className="flex items-center gap-2">
               <Icon name="tick" size={16} className="shrink-0 text-brand-700 dark:text-brand-300" />
               {t}

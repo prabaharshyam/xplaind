@@ -134,7 +134,7 @@ export default function Home() {
       tab: "Lessons",
       eyebrow: "Lessons and courses",
       title: "Understand any topic in 20 minutes",
-      text: "A simple explainer, a real example and the one course worth your time.",
+      text: "Explained simply, with how to answer it in an interview, an exercise to try and an AI tutor to ask.",
       cta: { href: "/stop/what-is-ai", label: "Read the first lesson" },
       more: { href: "/library/topics", label: "Browse topics" },
       tone: "sky",
@@ -144,9 +144,9 @@ export default function Home() {
     {
       id: "interviews",
       tab: "Interviews",
-      eyebrow: "AI mock interview",
-      title: "Then prove it, out loud",
-      text: "An AI interviewer asks, follows up and scores you.",
+      eyebrow: "Mock interview with Zarina",
+      title: "Then rehearse the real thing, out loud",
+      text: "Zarina asks, follows up and scores you like a real interview, then gives you a detailed report.",
       points: ["Hiring verdict", "Score per skill", "4-week plan"],
       cta: { href: "/interview/simulator", label: "Try 2 questions with your account" },
       more: { href: "/interview", label: "Question bank" },
@@ -304,7 +304,7 @@ export default function Home() {
             </Link>
           </div>
           <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">
-            One roadmap per job. Not sure?{" "}
+            {`A step-by-step roadmap for each of the ${paths.length} hottest AI roles of 2027. Not sure?`}{" "}
             {/* On a phone the link starts its own line, so it never breaks mid-phrase. */}
             <span className="block sm:inline">
               <Link href="/start" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
@@ -333,9 +333,9 @@ export default function Home() {
       {/* Milestone 2, UX-4 (owner request 2026-11-11): every feature in one deck of cards with tabs, instead of three long sections. */}
       <section aria-labelledby="do-heading" className="pt-6 pb-10 md:pt-10 md:pb-28">
         <div className="mx-auto max-w-page px-4 md:px-6">
-          <Gate n={2} label="Learn it in order. Prove it in the interview." />
+          <Gate n={2} label="Learn it in order. Walk in ready." />
           <h2 id="do-heading" className="mt-4 max-w-3xl text-2xl font-semibold tracking-[-0.02em] md:text-4xl">
-            Learn the topics, then prove you are ready
+            Learn each topic, then walk into the interview ready
           </h2>
           {/* MO-9: phones keep the swipeable deck; wider screens tell the same four steps as a scroll story. */}
           <div className="mt-10 md:hidden">

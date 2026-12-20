@@ -296,7 +296,7 @@ function SprintRow() {
     : phase?.kind === "build"
       ? `Week ${phase.week} of 4, build ends ${sprintLabel(sprintEnd(entry.sprint_start))}`
       : entry.shipped_at
-        ? "Shipped. Defend it and share your proof page"
+        ? "Shipped. Talk it through and share your proof page"
         : "Time to ship and defend your project";
   return <ListRow href={entry ? "/sprint/me" : "/sprint"} leading={<IconTile icon="trophy" tone="rose" />} title={entry ? "Proof Sprint" : "Start a Proof Sprint"} meta={meta} />;
 }

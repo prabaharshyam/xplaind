@@ -91,7 +91,7 @@ export default function PricingPage() {
       {/* Hero: the promise, the lowest daily price, and the four reasons it is safe to try. */}
       <section aria-labelledby="pricing-h" className="mx-auto max-w-page px-4 pt-12 pb-10 md:px-6 md:pt-20 md:pb-14">
         <h1 id="pricing-h" className="max-w-4xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl lg:text-7xl dark:text-white">
-          Get interview-ready, with proof
+          Walk into your interview ready
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
           {/* UX-27 (2026-12-14, owner: "users will just skim"): one line with the offer and the price; the deck below has the details. */}

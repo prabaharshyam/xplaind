@@ -65,13 +65,22 @@ function DesktopMenus({ path }: { path: string }) {
     const onDocClick = (e: MouseEvent) => {
       if (!el.contains(e.target as Node) || (e.target as HTMLElement).closest("a")) closeAll();
     };
+    // AQ-3: Escape closes and returns focus to the trigger; the arrow keys move between the open menu's items.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
       const open = menus().find((d) => d.open);
-      if (open) {
+      if (!open) return;
+      if (e.key === "Escape") {
         open.open = false;
         open.querySelector("summary")?.focus();
+        return;
       }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const links = [...open.querySelectorAll<HTMLAnchorElement>(".nav-panel a")];
+      if (!links.length) return;
+      e.preventDefault();
+      const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      links[at < 0 ? (step > 0 ? 0 : links.length - 1) : (at + step + links.length) % links.length].focus();
     };
     el.addEventListener("toggle", onToggle, true);
     document.addEventListener("click", onDocClick);
@@ -91,7 +100,7 @@ function DesktopMenus({ path }: { path: string }) {
   // AQ-8 (docs/brand.md, "One selected style"): the section you are in is underlined, not a pill, so "where you are"
   // never looks like a choice you picked. Hover keeps its light wash; screen readers hear "(current section)".
   const tab = (on: boolean) =>
-    `relative flex h-10 items-center gap-1 rounded-full px-3.5 text-sm transition ${pressItem} hover:bg-black/[0.05] hover:text-brand-950 group-open:bg-black/[0.05] dark:hover:bg-white/10 dark:hover:text-white dark:group-open:bg-white/10 ${
+    `relative flex h-10 items-center gap-1 rounded-full px-3.5 text-card font-medium transition ${pressItem} hover:bg-black/[0.05] hover:text-brand-950 group-open:bg-black/[0.05] dark:hover:bg-white/10 dark:hover:text-white dark:group-open:bg-white/10 ${
       on
         ? "font-semibold text-brand-900 after:absolute after:inset-x-3.5 after:bottom-1 after:h-0.5 after:rounded-full after:bg-brand-700 dark:text-white dark:after:bg-brand-300"
         : "text-zinc-700 dark:text-zinc-300"
@@ -99,7 +108,7 @@ function DesktopMenus({ path }: { path: string }) {
 
   return (
     <div ref={root} className="nav-groups flex items-center gap-1">
-      {NAV_GROUPS.map((g, gi) => (
+      {NAV_GROUPS.map((g) => (
         <details key={g.id} className="group relative">
           <summary className={`${tab(active === g.id)} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
             <Roll text={g.label} />
@@ -109,25 +118,23 @@ function DesktopMenus({ path }: { path: string }) {
             {active === g.id && <span className="sr-only"> (current section)</span>}
           </summary>
           <div
-            // NV-9: the menus of the right-hand groups open towards the left, so they stay on screen.
-            className={`nav-panel xp-glass-strong absolute top-full z-50 mt-4 rounded-3xl p-3 ${gi >= NAV_GROUPS.length / 2 ? "right-0" : "left-0"} ${
-              g.items.length > 4 ? "w-[38rem]" : "w-[22rem]"
-            }`}
+            // AQ-3: two short menus at the left of the bar, so both open to the right and stay on screen.
+            className="nav-panel xp-glass-strong absolute top-full left-0 z-50 mt-4 w-[22rem] rounded-3xl p-2"
           >
             <p className="px-3 pt-1 pb-2 text-sm font-medium text-zinc-500 dark:text-zinc-400">{g.label}</p>
             {/* NV-12 (2026-11-27, owner: "uneven gaps between the menus ... the spaces need to be perfectly aligned"): every
                 item is a title and a one-line note (nav.ts keeps notes short), so every row and gap is equal in every menu. */}
-            <ul className={g.items.length > 4 ? "grid auto-rows-fr grid-cols-2 gap-1" : "grid auto-rows-fr gap-1"}>
+            <ul className="grid auto-rows-fr gap-1">
               {g.items.map((i) => (
                 <li key={i.href}>
                   <Link
                     href={i.href}
                     aria-current={current(path, i.href)}
-                    className={`group/item flex h-full items-start gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/60 aria-[current=page]:bg-white/70 dark:hover:bg-white/[0.07] dark:aria-[current=page]:bg-white/10 ${pressItem}`}
+                    className={`group/item flex h-full min-h-14 items-center gap-3 rounded-2xl px-3 py-2 transition hover:bg-white/60 aria-[current=page]:bg-white/70 dark:hover:bg-white/[0.07] dark:aria-[current=page]:bg-white/10 ${pressItem}`}
                   >
-                    <Tile icon={i.icon} tone={i.tone} />
-                    <span className="flex min-w-0 flex-col pt-0.5">
-                      <span className="text-sm font-semibold text-zinc-900 dark:text-white">{i.label}</span>
+                    <Tile icon={i.icon} tone={i.tone} size="size-9" />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-card font-semibold text-zinc-900 dark:text-white">{i.label}</span>
                       <span className="truncate text-sm leading-5 text-zinc-600 dark:text-zinc-400">{i.note}</span>
                     </span>
                   </Link>

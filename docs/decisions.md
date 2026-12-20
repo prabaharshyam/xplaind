@@ -1155,3 +1155,15 @@ The owner asked why a "Fast Origin Transfer" charge of US$2.20 appeared on 18 De
 
 The owner wants first-time builders spared the Vercel charges this project paid while learning (a US$118 month from building every push, daily storage of hundreds of old previews before retention was set, crawler traffic after deploy bursts). The skill `.claude/skills/vercel-cost-guard` turns those lessons into a checklist and an audit, and is written to be shared outside this repository (no project names or private details; real figures are quoted as anonymised examples). Choices: prices are never hard-coded as current (they change; the skill reads the owner's usage or the live docs); account settings change only after the owner's yes; budgets default to alerts, because a pause takes the site offline for real users; dashboard paths are dated December 2026 with an instruction to trust the live dashboard when they move. A packaged zip was given to the owner.
 
+## 2026-12-19: owner decision, three menus (AQ-3)
+
+The owner said "Yes, build AQ-3" to three menus instead of five, and added two things: visitors "dont have to prove anything", so the "prove it" copy goes, and the app's focus is the roadmaps for the AI roles, the 20-minute lessons (explained simply, how to answer in an interview, code practice, the tutor) and the mock interview with Zarina and its report.
+
+- **Two lists of sections in nav.ts.** `NAV_GROUPS` is the top menu (Roadmaps, Interview). The signed-in app keeps its own sections (Learn, Interview, Career, AI Studio) for the rail, the phone tab bar and the page names, so signed-in learners lose nothing; `activeSection()` serves those, and `activeGroup()` maps them to the menu (Career and AI Studio pages mark no menu group).
+- **The focus timer moved, not deleted.** The prompt said focus mode already had its own timer; it did not. The timer now sits in the lesson bar beside the focus switch, from 1024 px (FM-3's rule for focus tools).
+- **"Sign up", not "Start free".** The prompt named the button "Start free"; AC-12 (11 Nov) and the "don't position as free" decision keep "Sign up".
+- **"The hottest AI roles of 2027" is the owner's claim.** Nothing in the site's sources ranks the ten roles; the owner said "I have verified and it is hottest roles of 2027. Mention it." (19 Dec). It is used on the home roles lead, the /paths lead and the All roadmaps menu note.
+- **Resume help is not claimed per lesson.** Every lesson has an interview answer, an exercise and the tutor; code to run is in 171 of 238, and resume help is the separate Resume review. The Lessons card says what every lesson has.
+- **The phone menu keeps its numbered rows (NV-6, an owner design)** rather than the two flat lists the prompt drew; with two groups it is already short.
+- **Kept:** the "Proof Sprint" name and "proof page", and technical uses of "prove" in lessons and labels ("prove it works").
+- Browser tests could not run here (no Chromium); CI runs them on the pull request.

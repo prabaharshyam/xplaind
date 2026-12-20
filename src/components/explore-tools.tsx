@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/art/icons";
-import { NAV_GROUPS } from "@/lib/nav";
+import { MENU_ITEMS } from "@/lib/nav";
 import { TILE } from "@/lib/tones";
 
 /** The tools a learner moves between, taken from the menu so the two never disagree. */
@@ -13,7 +13,7 @@ const TOOLS = ["/ai/book", "/ai/tutor", "/interview/simulator", "/interview/prep
  * band is soft butter, like the tool frames; dark mode keeps the deep teal.
  */
 export function ExploreTools({ current }: { current: string }) {
-  const items = NAV_GROUPS.flatMap((g) => g.items).filter((i) => TOOLS.includes(i.href) && i.href !== current);
+  const items = MENU_ITEMS.filter((i) => TOOLS.includes(i.href) && i.href !== current);
   items.sort((a, b) => TOOLS.indexOf(a.href) - TOOLS.indexOf(b.href));
   return (
     <section aria-labelledby="explore-tools-h" className="explore-tools bg-amber-50 py-14 text-zinc-900 md:py-20 dark:bg-brand-800 dark:text-white">

@@ -163,8 +163,8 @@ export function MiniNotes() {
       <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
         <span className="grid size-10 place-items-center rounded-2xl bg-rose-100 text-xs font-bold text-rose-900">PDF</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">Class 12 Biology notes.pdf</span>
-          <span className="block text-xs text-zinc-600 dark:text-zinc-400">212 pages · read on your device</span>
+          <span className="block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">Transformer architecture notes.pdf</span>
+          <span className="block text-xs text-zinc-600 dark:text-zinc-400">48 pages · read on your device</span>
           {/* UX-26: the file being read, as a thin bar that fills (front deck card only). */}
           <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
             <span className="lx-fill block h-full rounded-full bg-rose-400" />
@@ -175,9 +175,9 @@ export function MiniNotes() {
         <span className="absolute inset-x-4 bottom-0 h-full rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" />
         <div className="lx-float relative rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
           <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Flashcard 3 of 15</p>
-          <p className="mt-2 font-semibold text-zinc-900 dark:text-zinc-100">Where do plants turn light into chemical energy?</p>
-          <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">In the chloroplast, during photosynthesis.</p>
-          <p className="mt-3 border-l-2 border-zinc-300 pl-2 text-xs text-zinc-600 italic dark:border-zinc-700 dark:text-zinc-400">From your notes: Chapter 6, page 41</p>
+          <p className="mt-2 font-semibold text-zinc-900 dark:text-zinc-100">What does self-attention let each token do?</p>
+          <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">Weigh every other token in the sentence when it builds its own meaning.</p>
+          <p className="mt-3 border-l-2 border-zinc-300 pl-2 text-xs text-zinc-600 italic dark:border-zinc-700 dark:text-zinc-400">From your notes: Chapter 3, page 12</p>
         </div>
       </div>
     </div>

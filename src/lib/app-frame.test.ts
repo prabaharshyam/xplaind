@@ -35,7 +35,7 @@ describe("FOCUS_SCRIPT (FM-1)", () => {
 
 describe("every Learn menu page opens in the app (owner, 2026-12-14)", () => {
   it("frames each Learn entry as an app page for a signed-in learner", async () => {
-    const { NAV_GROUPS } = await import("./nav");
-    for (const i of NAV_GROUPS.find((g) => g.id === "learn")!.items) expect(frameFor(i.href, true), i.href).toBe("app");
+    const { RAIL } = await import("./nav");
+    for (const i of RAIL.find((r) => r.id === "learn")!.items) expect(frameFor(i.href, true), i.href).toBe("app");
   });
 });

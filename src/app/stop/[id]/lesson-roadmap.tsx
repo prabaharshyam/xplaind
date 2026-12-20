@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusTimer } from "@/components/focus-timer";
 import { FocusMode } from "./focus-mode";
 import Link from "next/link";
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from "react";
@@ -130,6 +131,7 @@ export function LessonBar({ stopId, title }: { stopId: string; title: string }) 
         {/* FM-1: focus mode sits in this bar, which stays put whether it is on or off. FM-3: wide screens only. */}
         <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-zinc-900/10 lg:block dark:bg-white/15" />
         <FocusMode />
+        <FocusTimer />
         {next ? (
           <Link href={`/stop/${next}`} aria-label={`Next topic: ${titles[next] ?? next}`} className={`${step} sm:flex sm:w-auto sm:items-center sm:gap-2 sm:bg-brand-800 sm:px-4 sm:text-sm sm:font-medium sm:text-white sm:hover:bg-brand-700 dark:sm:bg-brand-300 dark:sm:text-brand-950`}>
             <span className="hidden sm:inline">Next</span>

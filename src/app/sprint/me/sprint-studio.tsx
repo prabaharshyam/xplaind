@@ -264,11 +264,11 @@ function AfterShip({ entry, onSaved }: { entry: SprintEntry; onSaved: () => void
   return (
     <section aria-labelledby="pf-h" className={card}>
       <h2 id="pf-h" className="font-semibold">
-        Prove it
+        Show it off
       </h2>
       <div className="mt-3 flex flex-wrap gap-3">
         <Link href="/interview/simulator?mode=project" className={primaryButton}>
-          Defend it in a mock interview
+          Talk it through in a mock interview
         </Link>
         <button
           type="button"

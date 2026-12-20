@@ -81,7 +81,9 @@ Two kinds of "on", and they never look alike (AQ-8, 2026-12-19):
 
 ## Navigation
 
-- The top menu has four entries: Learn, Practice and Career open short menus with a one-line note under each link, and AI tools is a direct link. The section you are in is underlined and announced to screen readers. (Since AQ-8 the underline is drawn under the label; before, the current section sat on a glass pill.) On phones the same groups fill the screen below the top bar, with the main action first.
+- The top menu has three entries (AQ-3, 19 Dec): Roadmaps and Interview open short menus of four links, each with a one-line note, and Pricing is a direct link. Search is an icon button. The section you are in is underlined and announced to screen readers (AQ-8). On phones the same two groups and a Pricing card fill the screen below the top bar, with the main action first, and Sign up also sits in the bar.
+- Pages that are not in the menu (Career, AI Studio, Xplorables, the plan) stay reachable from the footer, /explore, search and the signed-in app rail. Don't add a menu entry without the owner's word.
+- Copy never asks a visitor to "prove" anything: say what gets them ready and confident ("walk into the interview ready").
 
 ## Mascot
 
