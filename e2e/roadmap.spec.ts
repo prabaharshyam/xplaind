@@ -20,7 +20,7 @@ async function seedB1Result(page: Page) {
 }
 
 test.describe("roadmap (RM-1)", () => {
-  test("shows all nine levels as a path, signed out, at 360px", async ({ page }) => {
+  test("shows all nine stages as a path, signed out, at 360px", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/roadmap/genai-engineer");
@@ -29,9 +29,9 @@ test.describe("roadmap (RM-1)", () => {
       await expect(page.getByRole("heading", { level: 2, name: new RegExp(`^${id} `) })).toBeVisible();
     }
     await expect(page.getByRole("main").getByRole("link", { name: "Find my level" })).toBeVisible();
-    // AQ-7: topics with no lesson yet are not shown; each level's project still is
+    // AQ-7: topics with no lesson yet are not shown; each stage's project still is
     await expect(page.getByText(/coming soon/i)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Level project.*Three checked prompts for a real work task/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Stage project.*Three checked prompts for a real work task/ })).toBeVisible();
     await expect(page.getByRole("tab", { name: /Projects \(9\)/ })).toBeVisible();
     expect(await overflow(page)).toBe(false);
     expect((await wcag(page)).violations).toEqual([]);

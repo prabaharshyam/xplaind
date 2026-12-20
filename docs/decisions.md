@@ -1168,7 +1168,17 @@ The owner said "Yes, build AQ-3" to three menus instead of five, and added two t
 - **Kept:** the "Proof Sprint" name and "proof page", and technical uses of "prove" in lessons and labels ("prove it works").
 - Browser tests could not run here (no Chromium); CI runs them on the pull request.
 
+## 2026-12-20: every promise consistent, plus the re-audit's quick fixes (RA-5, RA-QF)
+
+The owner asked to "Implement 5 and the quick fixes" from the 20 Dec re-audit. On lesson time the owner chose "Call them short lessons": lesson pages keep the honest time LS-7 computes (the first lesson says about 25 minutes), and every "20 minutes" promise became "short lesson".
+
+- **"Stages" and "lessons".** The GenAI roadmap is built on the nine-level placement ladder, so it said "9 levels" where the wall said "9 stages" and the count said "65 lessons" beside "65 topics". The roadmap now says stages and lessons everywhere. Difficulty labels ("Beginner 1") and the placement test ("Find my level") keep the word level, because they are about the learner, not the roadmap.
+- **One role name.** "Generative AI & LLM Engineer", the roadmap's own name, replaces "GenAI Engineer" wherever it names this roadmap. "GenAI engineer" as a plain job word in prose, translations and sample job posts stays.
+- **2027 in titles.** The year was the content date's; it is now a constant, `ROLES_YEAR`. The salary, jobs and certification pages keep 2026, because their figures are 2026 figures.
+- **One free-interview line.** The free plan really has two interview helpers: one free spoken interview with Zarina (2 questions, with a report) and two reviews of a typed practice round. The pricing table now names them apart instead of showing "Full mock interview reports: 2 tries in total" beside "1 free interview of 2 questions". The usage counter keeps its own labels.
+- **Role cards in one format.** The two featured cards lose their stage bullets (the Generative AI card's were level names) and say "From … to …, in N stages" like the rest; they stay bigger.
+- **Consent in one line.** The four-line "Before you start" box is now a `details` whose summary is the agreement and whose body keeps every point; the note keeps the accessible name "Before you start" and the sticky phone bar links to it.
+
 ## 2026-12-20: Fit AI calls inside their route's limit instead of lowering limits (CO-6)
 
 The owner asked to tighten the 15 routes the cost-guard audit flagged for allowing 60 s or more. The data argued against lowering them: the longest real runs over 30 days were far below the limits, a limit is only a ceiling (Vercel bills the time used, and waiting on the model bills only memory, a few cents a week across the site), and an AI answer cut off by Vercel still bills its tokens and fails for the learner. Eight of the routes had not run in 30 days, so there was no data to cut them safely, and the two crons loop over learners and will grow. The real fault was a mismatch: the shared runner let every model call wait 110 s and retry, whatever the route allowed, so on the 15 s and 60 s routes the platform killed calls mid-answer. Owner chose the time-budget fix: each route passes its deadline, the call gets the time left less a 4 s margin (capped at 110 s), an abort signal keeps the retry inside it, and a timeout gets a clear "took too long" answer. The cost-guard skill's checklist now teaches this.
-

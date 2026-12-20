@@ -14,7 +14,7 @@ import { DemoCall, VoiceInterviewer, primeCall, type CallQuestion } from "./voic
 import { ProjectDefence } from "./project-defence";
 import { Stages, room } from "./room";
 import { ZarinaOrb } from "@/components/interview/zarina";
-import { AppPageHeader, Callout, Field, Panel, fieldControl } from "@/components/app";
+import { AppPageHeader, Field, Panel, fieldControl } from "@/components/app";
 import { MAX_JD_CHARS, MIN_JD_CHARS, type InterviewSetup } from "@/lib/ai/interview-plan";
 import { EXPERIENCE, ROUNDS, STYLES, experienceOf, pickForSetup, type ExperienceId, type Pickable, type RoundId, type StyleId } from "@/lib/interview/setup";
 import { COMPANY_TYPES, type CompanyId } from "@/lib/prep/job";
@@ -456,11 +456,15 @@ export function Simulator({
             {/* VI-31 (2026-11-30, owner chose item 3): what the learner agrees to sits by the start button, so the
                 start goes straight into the call instead of a separate "Before you start" screen (VI-2 consent kept). */}
             {!proNo && !(freeTry && jdMode) && (
-              <div role="note" aria-labelledby="agree-note">
-                <Callout>
-                  <p id="agree-note" className="font-semibold">
-                    Before you start
-                  </p>
+              // Quick fix (re-audit, 2026-12-20): the consent is one line by the start button; the details open from its link.
+              <div role="note" aria-label="Before you start" id="agree-note">
+                <details className="group text-sm leading-6">
+                  <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 [&::-webkit-details-marker]:hidden">
+                    <span>
+                      Starting means you agree to{" "}
+                      <span className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">how your voice is handled</span>.
+                    </span>
+                  </summary>
                   <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 marker:text-brand-700">
                     <li>Sit somewhere quiet, ideally with earphones: other voices and noise lower your score.</li>
                     <li>
@@ -469,8 +473,7 @@ export function Simulator({
                     </li>
                     <li>Prefer not to send your voice? Tap Type on the call screen and write your answers.</li>
                   </ul>
-                  <p className="mt-2 font-medium">Starting means you agree to this.</p>
-                </Callout>
+                </details>
               </div>
             )}
             <div ref={startRef} className="flex flex-col gap-3">
@@ -764,9 +767,9 @@ export function Simulator({
           {/* AQ-1: the sticky start keeps the consent in sight: it points to the note by the main start button. */}
           {!signedOut && !proNo && !(freeTry && jdMode) && (
             <p className="mb-2 text-xs leading-5 text-zinc-600 dark:text-zinc-400">
-              Starting means you agree to the{" "}
+              Starting means you agree to{" "}
               <a href="#agree-note" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
-                note before you start
+                how your voice is handled
               </a>
               .
             </p>

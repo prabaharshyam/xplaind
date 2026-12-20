@@ -36,7 +36,8 @@ export function RoadmapGate({
       </h2>
       <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">
         {sections ? `All ${sections} ${sections === 1 ? "stage" : "stages"}, ` : "All "}
-        {topics} {topics === 1 ? "topic" : "topics"}, synced on every device.
+        {/* Item 5: the same counts the roadmap shows: stages and lessons. */}
+        {topics} {topics === 1 ? "lesson" : "lessons"}, synced on every device.
       </p>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">No card needed.</p>
       <AuthChoice reason="roadmap" className="mt-4" />

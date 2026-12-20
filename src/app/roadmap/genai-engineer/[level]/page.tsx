@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/roadmap/genai-eng
   return level
     ? pageMeta({
         title: [`Generative AI Roadmap, ${level.id}: ${titleCase(level.name)}`, `${titleCase(level.name)} (${level.id})`],
-        description: `Level ${level.id} of the generative AI roadmap. At the end you can: ${level.can_do}. About ${level.draft_hours} hours, with the best course for each step.`,
+        description: `Stage ${level.id} of the generative AI roadmap. At the end you can: ${level.can_do}. About ${level.draft_hours} hours, with the best course for each step.`,
         path: `/roadmap/genai-engineer/${level.id.toLowerCase()}`,
       })
     : {};
@@ -47,7 +47,8 @@ export default async function LevelPage({ params }: PageProps<"/roadmap/genai-en
         </Link>
       </nav>
       <p className={`mt-4 text-sm ${muted}`}>
-        Level {at + 1} of {LEVEL_IDS.length}
+        {/* Item 5: the roadmap calls its steps stages. */}
+        Stage {at + 1} of {LEVEL_IDS.length}
       </p>
       <h1 className="mt-1 text-3xl font-semibold tracking-tight text-balance">
         {levelWords(level.id)}: {level.name}
@@ -63,10 +64,10 @@ export default async function LevelPage({ params }: PageProps<"/roadmap/genai-en
       <h2 className="mt-8 mb-3 text-xl font-semibold">Steps</h2>
       <StopList stops={levelStops} showOutcome />
 
-      <h2 className="mt-8 text-xl font-semibold">Level project</h2>
+      <h2 className="mt-8 text-xl font-semibold">Stage project</h2>
       <p className="mt-2 leading-7">{level.exit_check}.</p>
 
-      <nav aria-label="Other levels" className="mt-10 flex justify-between gap-4 text-sm">
+      <nav aria-label="Other stages" className="mt-10 flex justify-between gap-4 text-sm">
         {prev ? (
           <Link href={`/roadmap/genai-engineer/${levelSlug(prev)}`} className={textLink}>
             ← {prev}

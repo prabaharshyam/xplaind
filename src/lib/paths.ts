@@ -61,6 +61,9 @@ export type PathView = PathRef & {
 
 export const CODING_LABEL = { none: "No coding", some: "Light code", yes: "Python" } as const;
 
+/** Item 5 (owner, 2026-12-20): the roadmaps are pitched as the hottest AI roles of 2027, so every roadmap title says 2027. */
+export const ROLES_YEAR = "2027";
+
 /**
  * AQ-7: the stages a visitor sees: only those with at least one written lesson. Planned topics stay in
  * content/ and appear on their own once their lesson exists.

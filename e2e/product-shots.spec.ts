@@ -46,7 +46,7 @@ test("the home story never shows two screens at once while it changes (AQ-2)", a
 test("the sample report is labelled as a sample (AQ-2)", async ({ page }) => {
   await page.goto("/interview/sample-report");
   await expect(page.getByText("Sample report. This is what you get after a practice interview.")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("GenAI Engineer");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Generative AI & LLM Engineer");
   await expect(page.getByText("72", { exact: true }).first()).toBeVisible();
 });
 
