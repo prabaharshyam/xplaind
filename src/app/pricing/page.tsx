@@ -101,7 +101,7 @@ export default function PricingPage() {
       {usdPricesOn() && <CurrencySync />}
       {/* Hero: the promise, the lowest daily price, and the four reasons it is safe to try. */}
       {/* HD-7: the pricing hero is a page of the notebook: grid paper, the ruled frame, a margin note and the hand-drawn line. */}
-      <NbSection labelledBy="pricing-h" eyebrow="passes · pricing" grid note={{ text: ["lessons", "stay free"], top: "17rem" }} className="mb-10 md:mb-14">
+      <NbSection labelledBy="pricing-h" eyebrow="passes · pricing" grid note={{ text: ["lessons", "free"], top: "17rem" }} className="mb-10 md:mb-14">
         <h1 id="pricing-h" className="mt-3 max-w-4xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl lg:text-7xl dark:text-white">
           Walk into your interview <Mark hero>ready</Mark>
         </h1>
@@ -201,7 +201,7 @@ export default function PricingPage() {
 
       {/* OP-1: what the money buys, as outcomes first and numbers second. */}
       <section aria-labelledby="value-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
-        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">01 · what you get</p>
+        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">what you get</p>
         <h2 id="value-h" className="max-w-2xl text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">
           What you walk away with
         </h2>
@@ -307,7 +307,7 @@ export default function PricingPage() {
       {/* OS-1: real learners only, and only their outcomes (PAY-15). */}
       {outcomes.length > 0 && (
         <section aria-labelledby="stories-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
-          <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">02 · learners</p>
+          <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">learners</p>
           <h2 id="stories-h" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
             What learners achieved
           </h2>
@@ -332,7 +332,7 @@ export default function PricingPage() {
 
       {/* Free against Pro, plainly. */}
       <section aria-labelledby="compare-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
-        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">03 · free and pro</p>
+        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">free and pro</p>
         <h2 id="compare-h" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
           Free account or Pro
         </h2>
@@ -438,7 +438,7 @@ export default function PricingPage() {
 
       {/* Questions, folded so the page stays short. */}
       <section aria-labelledby="faq" className="mx-auto mt-20 max-w-3xl px-4 md:mt-28 md:px-6">
-        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">04 · questions</p>
+        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">questions</p>
         <h2 id="faq" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
           Questions
         </h2>
