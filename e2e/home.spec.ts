@@ -26,7 +26,7 @@ const wcag = (page: import("@playwright/test").Page) =>
 test("the home page says what to do and leads to roadmaps, topics, courses and interviews", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Move into an AI career from any job. Explained in your language."); // AQ-6
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Move into an AI career from any job."); // HD-5
   // JB-4: the market figures are sourced on the page.
   await expect(main.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(page.locator("#market-sources a").first()).toHaveAttribute("href", /^https:\/\//);
@@ -135,31 +135,9 @@ test("the logo and favicon are in place, and the community invite is on Contact"
   expect(old.headers().location).toMatch(/^https:\/\/chat\.whatsapp\.com\//);
 });
 
-test("the road keeps the screen's size after navigating back home (MO-6)", async ({ page }) => {
-  // PF-1: the road is drawn only on screens 1024 px or wider.
-  await page.setViewportSize({ width: 1366, height: 820 });
-  await page.goto("/paths", { waitUntil: "networkidle" });
-  // A marker on window survives only an in-site navigation, which is where the bug was.
-  await page.evaluate(() => Object.assign(window, { stayedOnPage: true }));
-  await page.getByRole("link", { name: "Xplaind home" }).first().click();
-  await expect(page).toHaveURL(/\/$/);
-  expect(await page.evaluate(() => (window as unknown as { stayedOnPage?: boolean }).stayedOnPage)).toBe(true);
-  const canvas = page.locator(".journey-sky canvas");
-  const webgl = await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl")));
-  test.skip(!webgl, "no WebGL in this browser: the road is not drawn, so there is nothing to size");
-  await expect(canvas).toHaveCount(1, { timeout: 10_000 });
-  // The layer fills the screen, and its drawing buffer has the screen's shape, not the shape of
-  // the whole page it was briefly stretched to (which drew the road zoomed in until a refresh).
-  await expect
-    .poll(() =>
-      canvas.evaluate((c: HTMLCanvasElement) => c.clientHeight === window.innerHeight && Math.abs(c.width / c.height - c.clientWidth / c.clientHeight) < 0.02),
-    )
-    .toBe(true);
-});
-
-test("LT-2: the hero offers lessons in five languages, and the page says so once", async ({ page }) => {
+test("LT-2: the hero names the five lesson languages once, and the lessons section shows plain English (AQ-6, HD-5)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".home-hero").getByRole("radiogroup", { name: "Lesson language" }).getByRole("radio")).toHaveCount(5); // AQ-6
+  await expect(page.locator(".home-hero").getByText("Lessons in English, Tamil, Hindi, Tanglish and Hinglish.")).toBeVisible();
   // AQ-6 (owner, 2026-12-19): the languages are pitched once, in the hero. The section after the fields chooser is about
   // plain explanations, in English, with no language switch.
   const section = page.locator("#explained");
@@ -170,14 +148,7 @@ test("LT-2: the hero offers lessons in five languages, and the page says so once
   })).toBe("explained");
   await expect(section.getByText("What is a hallucination?")).toBeVisible();
   await expect(section.getByRole("button")).toHaveCount(0);
-  await expect(page.getByText(/Read all \d+ lessons in/)).toHaveCount(0);
   await expect(page.locator(".home-hero, #explained").getByText(/\bfree\b/i)).toHaveCount(0);
-  // The hero still opens a lesson in Tamil.
-  await page.locator(".home-hero").getByRole("radio", { name: "தமிழ்" }).click();
-  await page.locator(".home-hero").getByRole("link", { name: /Read this lesson/ }).click();
-  await expect(page).toHaveURL(/\/stop\/what-is-ai\/ta$/, { timeout: 30_000 });
-  await expect(page.getByRole("main")).toHaveAttribute("lang", "ta");
-  await page.goto("/");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflow).toBe(false);
 });
@@ -190,28 +161,28 @@ test("AQ-6: the resume card shows no rupee salary, on the home page or the globa
   }
 });
 
-test("phones never download the 3D road (PF-1)", async ({ page }) => {
+test("the home page never downloads three.js (PF-1, HD-5: the 3D road became the career line)", async ({ page }) => {
   const three: string[] = [];
   page.on("request", (r) => {
     if (/three/i.test(r.url())) three.push(r.url());
   });
   await page.goto("/", { waitUntil: "networkidle" });
   await page.waitForTimeout(3000);
-  await expect(page.locator(".journey-sky canvas")).toHaveCount(0);
   expect(three).toEqual([]);
 });
 
-test("the home page shows the path into AI and the interviewer above the fold (VI-17, SW-2)", async ({ page }) => {
+test("the home page shows the path into AI and the interviewer above the fold (VI-17, SW-2, HD-5)", async ({ page }) => {
   await page.goto("/");
-  const note = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from any job/ });
-  await expect(note).toHaveAttribute("href", "/switch");
-  expect((await note.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
-  await expect(page.locator(".home-hero").getByRole("link", { name: "Try a 2-question interview" })).toHaveAttribute("href", "/interview/simulator");
+  const hero = page.locator(".home-hero");
+  const find = hero.getByRole("link", { name: "Find my line into AI" });
+  await expect(find).toHaveAttribute("href", "/switch");
+  expect((await find.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
+  await expect(hero.getByRole("link", { name: "Talk to Zarina" })).toHaveAttribute("href", "/interview/simulator");
 });
 
 test("a working professional finds their field, the roles that fit and an estimate for their hours (SW-1)", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".home-hero").getByRole("link", { name: "Find my path into AI" }).click();
+  await page.locator(".home-hero").getByRole("link", { name: "Find my line into AI" }).click();
   await expect(page).toHaveURL(/\/switch$/);
   await page.getByRole("link", { name: /Infrastructure and cloud operations/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("don't know Python", { timeout: 20_000 });

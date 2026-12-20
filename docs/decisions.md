@@ -1182,3 +1182,13 @@ The owner asked to "Implement 5 and the quick fixes" from the 20 Dec re-audit. O
 ## 2026-12-20: Fit AI calls inside their route's limit instead of lowering limits (CO-6)
 
 The owner asked to tighten the 15 routes the cost-guard audit flagged for allowing 60 s or more. The data argued against lowering them: the longest real runs over 30 days were far below the limits, a limit is only a ceiling (Vercel bills the time used, and waiting on the model bills only memory, a few cents a week across the site), and an AI answer cut off by Vercel still bills its tokens and fails for the learner. Eight of the routes had not run in 30 days, so there was no data to cut them safely, and the two crons loop over learners and will grow. The real fault was a mismatch: the shared runner let every model call wait 110 s and retry, whatever the route allowed, so on the 15 s and 60 s routes the platform killed calls mid-answer. Owner chose the time-budget fix: each route passes its deadline, the call gets the time left less a 4 s margin (capped at 110 s), an abort signal keeps the retry inside it, and a timeout gets a clear "took too long" answer. The cost-guard skill's checklist now teaches this.
+
+## 2026-12-20: The career line replaces the 3D road on the home page (HD-5)
+
+The owner asked for a home page that looks "more spectacular and expensive". He turned down two rounds of drawn directions (three generic premium looks, then three built from the nine competitor sites he admires) and set the rule "It shouldn't look like we copied from the inspirations. We should be the trend setters." From the third round he liked G (a career route map) and I (an annotated headline), saw both as full home pages, and picked G.
+
+- **One idea carries the page.** Xplaind's promise is a route from the job you have to an AI job, so the hero draws exactly that (every field in content/switch is a line, all meeting in one trunk through roadmap, lessons and Zarina), and every later section is a stop on one rail. No competitor uses a transit map, and it reuses the product's own words and data.
+- **Real text over the drawing.** Text inside a scaled SVG shrinks with it and broke the 12 px floor at tablet widths, so the wide map is SVG lines with HTML labels placed by percentage; below 1024 px the map is an HTML list.
+- **Lighter and faster.** The 3D road (three.js) and the hero pictures are gone, so the first screen downloads neither; the hero pictures were also the cause of the bug where the phone picture painted over the sticky menu bar.
+- **What stayed.** Live counts, the fields chooser, real testimonials, the dated market figures with sources, the FAQ, the real report picture (now in Zarina's band) and the drawn resume card. Pricing keeps the feature deck.
+

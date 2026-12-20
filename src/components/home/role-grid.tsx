@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { Icon } from "@/components/art/icons";
-import { THEMES, type ThemeId, themeOf, tint } from "@/lib/themes";
+import { THEMES, type ThemeId, themeOf } from "@/lib/themes";
 import { arrowLink } from "@/components/ui";
 
 export type RoleCard = {
@@ -17,19 +16,19 @@ export type RoleCard = {
 };
 
 /**
- * AQ-7: a mixed grid with no lone card at any width. From 1024 px four columns: the first two roles (content order) are
- * featured, two columns wide, then two rows of four compact cards; all cards say their path the same way. From 640 px two columns
- * give five full rows. Phones keep the compact list of the first four roles and a link to all of them.
+ * HD-5 (owner, 2026-12-20, the career line): ten lines, one per role. From 1024 px five columns, two even rows; from 640 px
+ * two columns, five rows; phones keep the compact list of the first four roles and a link to all of them. Each card
+ * opens with its numbered line in the role's own colour.
  */
 export function RoleGrid({ roles }: { roles: RoleCard[] }) {
   return (
     <>
-      {/* SE-13 (2026-11-18): a compact list on phones (mark, name, lessons, arrow). SW-2 (2026-12-01): phones show the first
+      {/* SE-13 (2026-11-18): a compact list on phones (line, name, lessons, arrow). SW-2 (2026-12-01): phones show the first
           4 roles; the link under the list goes to the rest. */}
-      <ul aria-label="AI roles" className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 max-sm:[&>li:nth-child(n+5)]:hidden">
+      <ul aria-label="AI roles" className="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-5 max-sm:[&>li:nth-child(n+5)]:hidden">
         {roles.map((r, i) => (
-          <li key={r.id} className={i < 2 ? "lg:col-span-2" : undefined}>
-            <RoleLink role={r} featured={i < 2} />
+          <li key={r.id}>
+            <RoleLink role={r} n={i + 1} />
           </li>
         ))}
       </ul>
@@ -40,28 +39,26 @@ export function RoleGrid({ roles }: { roles: RoleCard[] }) {
   );
 }
 
-function RoleLink({ role: r, featured }: { role: RoleCard; featured: boolean }) {
+function RoleLink({ role: r, n }: { role: RoleCard; n: number }) {
   const theme = themeOf(r.theme);
-  // The role's own colour mark: its topic icon in the theme's hue on a soft tile of the same hue.
-  const mark = { "--tile": tint(theme.from, 0.86), "--ink": theme.from, "--tile-dark": theme.from, "--ink-dark": theme.to } as CSSProperties;
+  // The role's own line colour (theme hues are data, so they go through a CSS variable, not a class).
+  const line = { "--line": theme.from, "--line-dark": theme.to } as CSSProperties;
   return (
     <Link
       href={`/roadmap/${r.id}`}
-      className={`group flex h-full items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-zinc-200 transition-[translate,scale,background-color,box-shadow] duration-150 hover:ring-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] active:bg-zinc-50 sm:flex-col sm:items-start sm:hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:sm:hover:translate-y-0 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-600 dark:active:bg-white/5 ${
-        featured ? "sm:min-h-[15rem] sm:rounded-3xl sm:p-6" : "sm:min-h-[12rem] sm:p-5"
-      }`}
+      style={line}
+      className="group flex h-full items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-zinc-200 transition-[translate,scale,background-color,box-shadow] duration-150 hover:ring-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] active:bg-zinc-50 sm:min-h-[13rem] sm:flex-col sm:items-start sm:p-5 sm:hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:sm:hover:translate-y-0 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-600 dark:active:bg-white/5"
     >
-      <span
-        aria-hidden="true"
-        style={mark}
-        className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[var(--tile)] text-[var(--ink)] sm:size-12 dark:bg-[var(--tile-dark)] dark:text-[var(--ink-dark)]"
-      >
-        <Icon name={theme.icon} size={26} strokeWidth={1.9} />
+      <span aria-hidden="true" className="flex shrink-0 items-center sm:w-full">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full border-4 border-[var(--line)] text-sm font-semibold text-zinc-900 tabular-nums dark:border-[var(--line-dark)] dark:text-white">
+          {n}
+        </span>
+        <span className="hidden h-1 flex-1 rounded-full bg-[var(--line)] sm:block dark:bg-[var(--line-dark)]" />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-3">
-        <span className="font-semibold text-zinc-900 sm:text-xl sm:tracking-[-0.01em] dark:text-white">{r.name}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:w-full sm:gap-2">
+        <span className="font-semibold text-zinc-900 sm:text-lg sm:leading-6 sm:tracking-[-0.01em] dark:text-white">{r.name}</span>
         <span className="text-card hidden text-zinc-700 sm:block dark:text-zinc-300">{r.tagline}</span>
-        {/* Quick fix (re-audit, 2026-12-20): every card says its path the same way; the featured cards are only bigger. */}
+        {/* Quick fix (re-audit, 2026-12-20): every card says its path the same way. */}
         <span className="hidden text-sm text-zinc-700 sm:block dark:text-zinc-300">
           From {r.stages[0]} to {r.stages.at(-1)}, in {r.stages.length} {r.stages.length === 1 ? "stage" : "stages"}.
         </span>

@@ -100,24 +100,35 @@ test("the visit endpoint needs a signed-in learner (ST-1)", async ({ request }) 
   expect([401, 503]).toContain(res.status());
 });
 
-test("the hero note is two plain lines on a phone, with 'Find mine' on its own (HM-6, SW-2)", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/");
-  const link = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from any job/ });
-  await expect(link).toBeVisible();
-  const lines = await link.evaluate((a) => [...a.children].map((c) => Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight))));
-  expect(lines).toEqual([1, 1]); // the sentence and the call to action: one line each, nothing wrapped (HD-1 dropped the "New" label)
-  // Both boxes in one measurement: the hero's entrance moves the whole link, so two separate reads can straddle the motion.
-  const [sentence, tryIt] = await link.evaluate((a) => [...a.children].map((c) => c.getBoundingClientRect().toJSON() as DOMRect));
-  expect(tryIt.y).toBeGreaterThan(sentence.y + sentence.height - 2);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+test("the hero's career line starts from every job and runs through the roadmap, lessons and Zarina to the AI job (HD-5)", async ({ page }) => {
+  for (const [width, map] of [[1440, "wide"], [390, "tall"]] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const line = page.locator("[data-career-line]");
+    const jobs = line.getByRole("list", { name: "Start from your job" });
+    await expect(jobs.getByRole("link")).toHaveCount(6);
+    await expect(jobs.getByRole("link", { name: "Student" })).toHaveAttribute("href", "/switch/student");
+    const stations = line.getByRole("list", { name: "The line" });
+    await expect(stations.getByRole("link", { name: /Roadmap/ })).toHaveAttribute("href", "/paths");
+    await expect(stations.getByRole("link", { name: /Short lessons/ })).toHaveAttribute("href", "/stop/what-is-ai");
+    await expect(stations.getByRole("link", { name: /Mock interview/ })).toHaveAttribute("href", "/interview/simulator");
+    await expect(stations.getByText("Your AI job")).toBeVisible();
+    // Every label is real text at its own size, never a shrunk drawing (AQ-8: nothing under 12 px).
+    const sizes = await line.locator("a, p, li > span").evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => parseFloat(getComputedStyle(e).fontSize)));
+    expect(Math.min(...sizes), map).toBeGreaterThanOrEqual(12);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  }
+  // The sections after the hero are stops on one line, and the line ends at the brass station before the questions.
+  for (const n of [1, 2, 3, 4, 5, 6]) await expect(page.getByText(new RegExp(`^Stop ${n} · `))).toBeAttached();
+  expect(await page.locator("[data-rail]").count()).toBe(7);
+  expect((await new AxeBuilder({ page }).include("[data-career-line]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
 test("the front deck card's picture moves for a few seconds; cards behind it and reduced motion stay still (UX-26)", async ({ page }) => {
   const running = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
-  await page.goto("/");
-  // AQ-2: the other cards show real screenshots now; the resume card keeps its drawn example and its filling ring.
-  await page.getByRole("tablist", { name: "Features" }).getByRole("tab", { name: "Resume" }).click();
+  // HD-5: the deck left the home page; pricing keeps it, with the resume card's drawn example and its filling ring.
+  await page.goto("/pricing");
+  await page.getByRole("tablist", { name: "What Pro gives you" }).getByRole("tab", { name: "Resume" }).click();
   expect(await running(".deck-card[data-front] .lx-ring")).toBe(1);
   expect(await running(".deck-card:not([data-front]) .lx-fill, .deck-card:not([data-front]) .lx-ring")).toBe(0);
   // Each loop stops on its own: a finite number of runs, never infinite (WCAG 2.2.2).
@@ -125,43 +136,6 @@ test("the front deck card's picture moves for a few seconds; cards behind it and
   expect(counts).not.toContain("infinite");
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await running(".deck-card [class*='lx-travel'], .deck-card .lx-fill, .deck-card .lx-wave > *, .deck-card .lx-ring")).toBe(0);
-});
-
-// AQ-6 (owner, 2026-12-19, MARKET = india-first): the hero shows the first lesson in five languages.
-test("the hero's language chips swap the first lesson's quick answer, by tap or arrow keys, and scroll on a phone (AQ-6)", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/", { waitUntil: "networkidle" }); // taps before hydration are lost
-  const hero = page.locator(".home-hero");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Explained in your language.");
-  const group = hero.getByRole("radiogroup", { name: "Lesson language" });
-  const chips = group.getByRole("radio");
-  await expect(chips).toHaveCount(5);
-  await expect(group.getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
-  const sample = hero.locator("p[lang]").filter({ hasText: /\S/ }).last();
-  const english = await sample.innerText();
-
-  await group.getByRole("radio", { name: "தமிழ்" }).click();
-  await expect(group.getByRole("radio", { name: "தமிழ்" })).toHaveAttribute("aria-checked", "true");
-  await expect(sample).toHaveAttribute("lang", "ta");
-  expect(await sample.innerText()).not.toBe(english);
-  await expect(hero.getByRole("link", { name: /Read this lesson/ })).toHaveAttribute("href", "/stop/what-is-ai/ta");
-
-  // Arrow keys move the choice and the focus; only the chosen chip is a tab stop.
-  await page.keyboard.press("ArrowRight");
-  await expect(group.getByRole("radio", { name: "हिन्दी" })).toHaveAttribute("aria-checked", "true");
-  await expect(group.getByRole("radio", { name: "हिन्दी" })).toBeFocused();
-  await expect(sample).toHaveAttribute("lang", "hi");
-  await page.keyboard.press("ArrowLeft");
-  await expect(group.getByRole("radio", { name: "தமிழ்" })).toBeFocused();
-  await page.keyboard.press("End");
-  await expect(group.getByRole("radio", { name: "Hinglish" })).toHaveAttribute("aria-checked", "true");
-  await expect(group.locator('[tabindex="0"]')).toHaveCount(1);
-
-  // At 360 px the row scrolls sideways with no visible scrollbar, and the page itself never does.
-  expect(await group.evaluate((el) => ({ scrolls: el.scrollWidth > el.clientWidth, bar: getComputedStyle(el).scrollbarWidth }))).toEqual({ scrolls: true, bar: "none" });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  // Scoped to the switcher: the rest of the hero still fades in for a second after load (site-motion.tsx).
-  expect((await new AxeBuilder({ page }).include("[data-hero-languages]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
 test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {
@@ -184,13 +158,15 @@ test("the proof band shows what is inside as four cards and the market as one pa
   expect(lists).toEqual([]);
 });
 
-test("every review card in the row is the same height, and the counts sit outside the dark band (HD-2)", async ({ page }) => {
+test("every review card in the row is the same height, and Zarina's band is the one dark section (HD-2, HD-5)", async ({ page }) => {
   await page.goto("/");
   const cards = page.getByRole("list", { name: "Testimonials, scroll sideways" }).locator("figure");
   await expect(cards.first()).toBeVisible();
   const heights = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(new Set(heights).size).toBe(1);
-  // The reviews are the dark band; "What is inside, today" is its own section on the light page.
-  await expect(page.locator('section[data-theme="dark"]').locator("#voices-heading")).toHaveCount(1);
-  await expect(page.locator('section[data-theme="dark"]').locator("#trust-heading")).toHaveCount(0);
+  const dark = page.locator('main section[data-theme="dark"]');
+  await expect(dark).toHaveCount(1);
+  await expect(dark.locator("#interview-heading")).toHaveCount(1);
+  await expect(dark.getByRole("link", { name: "Try 2 questions" })).toHaveAttribute("href", "/interview/simulator");
+  await expect(dark.getByRole("link", { name: "See a sample report" })).toHaveAttribute("href", "/interview/sample-report");
 });

@@ -23,7 +23,7 @@ const rowSizes = (page: Page) =>
   });
 
 for (const [width, expected] of [
-  [1280, [2, 4, 4]],
+  [1280, [5, 5]], // HD-5: ten lines, two even rows
   [768, [2, 2, 2, 2, 2]],
 ] as const) {
   test(`the role grid has no lone card at ${width} px (AQ-7)`, async ({ page }) => {
