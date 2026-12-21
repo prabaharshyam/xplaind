@@ -1,0 +1,163 @@
+---
+id: long-context-in-depth
+level: P3
+tier: expert
+theme: llm
+title: "Long context in depth: positions, KV cache and what a million tokens really costs"
+outcome: "Explain how rotary positions are stretched to longer contexts, compute KV cache memory and attention compute for a given context length, explain why quality drops in the middle of long prompts, and decide between long context, retrieval and caching."
+answer: "Long context costs memory that grows with every token and attention compute that grows with the square of the length, and models use the middle of long prompts less well."
+why_it_matters: "Context windows of a million tokens tempt teams to put everything in the prompt. Experts can compute what that does to memory, speed and cost, know where quality drops, and choose when retrieval or caching is the better design."
+hours: 4
+gap_tags: []
+primary_resource: chroma-context-rot
+alternates: [claude-context-windows, yt-langchain-rag-for-long-context-llms]
+format: deep
+key_terms: [context-window, kv-cache, attention]
+check:
+  type: mcq
+  question_ids: [long-context-in-depth-1, long-context-in-depth-2, long-context-in-depth-3]
+flashcards:
+  - q: "How big is the KV cache per token?"
+    a: "2 (keys and values) × layers × KV heads × head size × bytes per number. For 32 layers, 8 KV heads, head size 128 in 16-bit: 128 KiB per token."
+  - q: "How does attention compute grow with context?"
+    a: "Each new token attends to every earlier one, so per-token attention cost grows linearly with context and processing a whole prompt grows with its square."
+  - q: "What is rotary position embedding (RoPE)?"
+    a: "A way to encode position by rotating each query and key pair of dimensions by an angle proportional to the position, so attention scores depend on the distance between tokens."
+  - q: "How are models extended beyond their training length?"
+    a: "By rescaling RoPE: position interpolation squeezes positions into the trained range, and methods such as NTK-aware scaling and YaRN stretch low frequencies more than high ones, followed by a short fine-tune on long text."
+  - q: "What is \"lost in the middle\"?"
+    a: "The finding that models use information at the start and end of a long prompt better than information in the middle."
+  - q: "What does FlashAttention change?"
+    a: "It computes exact attention in tiles that stay in fast on-chip memory, never storing the full score matrix. Memory traffic drops and speed rises, but the number of operations stays quadratic."
+  - q: "What is sliding-window attention?"
+    a: "Each token attends only to the last w tokens in some or all layers. Cost and cache stop growing past w, at the risk of losing direct access to distant text."
+  - q: "When does prompt caching help long context?"
+    a: "When many requests share the same long prefix, such as a document or a big system prompt. The prefix's keys and values are reused, cutting time to first token and input cost."
+exercise:
+  title: "Size the cache for a long-context service"
+  setup: "An 8-billion-parameter model has 32 layers, 32 query heads, 8 KV heads, head size 128 and hidden size 4,096, and keeps its KV cache in 16-bit. It runs on an 80 GB GPU; the weights take 16 GB, leaving about 60 GiB for the cache."
+  questions:
+    - q: "How much KV cache does one token need?"
+      a: "2 × 32 × 8 × 128 × 2 bytes = 131,072 bytes, which is 128 KiB per token."
+    - q: "How much for one request at 32,768 tokens, and at 131,072?"
+      a: "32,768 × 128 KiB = 4 GiB; 131,072 × 128 KiB = 16 GiB."
+    - q: "How many full-length requests fit at once at each length?"
+      a: "About 60 ÷ 4 = 15 at 32,768 tokens, but only 3 at 131,072 (60 ÷ 16 = 3.75)."
+    - q: "With full multi-head attention (32 KV heads) instead, what changes?"
+      a: "The cache is four times larger: 512 KiB per token, 16 GiB at 32,768 tokens, so only 3 such requests fit."
+ask:
+  - "Why is long context so expensive?"
+  - "How do models handle contexts longer than they were trained on?"
+  - "Should I use long context or retrieval?"
+explain_in_interview:
+  answer: "Long context has three costs. Memory: the KV cache grows with every token, 2 times layers times KV heads times head size times bytes, so long requests crowd out concurrent users; grouped-query attention cuts it. Compute: attention per token grows with context, so past tens of thousands of tokens attention outweighs the rest of the model. Quality: models use the middle of long prompts less well. So I use long context for one-off whole-document tasks, prompt caching for shared prefixes, and retrieval when the corpus is large or changes."
+  follow_up: "How do models get context windows longer than their pretraining length?"
+  follow_up_answer: "By rescaling rotary positions, with position interpolation, NTK-aware scaling or YaRN, then fine-tuning briefly on long documents. Claimed length and usable length differ, so test retrieval and reasoning at the lengths you need."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+The **context window** is how many tokens a model can read and write in one request. Windows have grown from about 2,000 tokens to a million and more. A long window removes a hard limit, but it does not make long prompts free or equally useful: memory, compute and quality all change as the prompt grows. This lesson shows how positions are encoded and stretched, computes the costs, and explains where quality drops.
+
+```flow
+title: Where long context costs you
+Long prompt -> Prefill | attention grows with the square of length
+Prefill -> KV cache | memory grows with every token
+KV cache -> Decode | each new token reads the whole cache
+Decode -> Answer quality | middle of the prompt used less
+```
+
+## How it works
+
+### Rotary positions
+
+Attention by itself does not know token order. Most current models use **rotary position embedding (RoPE)**: each pair of dimensions in a query or key is rotated by an angle equal to the position times a frequency, with a different frequency for each pair. When a query and a key are compared, the rotations combine so the score depends on the **distance** between them. High-frequency pairs track nearby order; low-frequency pairs track far distances.
+
+### Stretching beyond the training length
+
+A model trained on 8,000-token sequences has never seen larger rotation angles, and behaves badly on them. Ways to extend it:
+
+- **Position interpolation:** divide positions by the extension factor, so 32,000 positions map into the trained range of 8,000.
+- **NTK-aware scaling and YaRN:** stretch the low frequencies (far distances) more than the high ones, so nearby order stays sharp.
+- **A short fine-tune** on long documents after rescaling, which all of these need for good results.
+
+### Making attention cheaper
+
+- **Grouped-query attention** shares each key and value head among several query heads, shrinking the KV cache.
+- **FlashAttention** computes exact attention in tiles held in fast on-chip memory. It cuts memory traffic and the score matrix's memory, but not the quadratic number of operations.
+- **Sliding-window attention** limits some layers to the last few thousand tokens, capping their cost and cache.
+- **Prompt caching** keeps the keys and values of a shared prefix so later requests skip its prefill.
+
+## Under the hood
+
+### KV cache memory
+
+Each token stores a key and a value in every layer, for every KV head:
+
+**bytes per token = 2 × layers × KV heads × head size × bytes per number**
+
+| Model shape (32 layers, head size 128, 16-bit) | Per token | 8,192 tokens | 32,768 tokens | 131,072 tokens |
+| --- | --- | --- | --- | --- |
+| 32 KV heads (full multi-head) | 512 KiB | 4 GiB | 16 GiB | 64 GiB |
+| 8 KV heads (grouped-query) | 128 KiB | 1 GiB | 4 GiB | 16 GiB |
+
+### Attention compute
+
+For one new token at context length n, attention does about **4 × n × hidden size** operations per layer (scores, then the weighted sum of values). The rest of the model costs about **2 × parameters** per token whatever the context. For an 8-billion-parameter model with hidden size 4,096 and 32 layers:
+
+- at 4,096 tokens, attention is about 2.1 GFLOPs per new token against 16 for the rest;
+- they are equal at about 30,500 tokens;
+- at 131,072 tokens attention is about 68.7 GFLOPs, over four times the rest.
+
+Processing a whole prompt of n tokens (prefill) costs about **2 × n² × hidden size × layers** in attention. For 100,000 tokens that is about 2.6 PFLOPs against 1.6 for the rest of the model: attention is 62% of the work.
+
+### Quality over length
+
+Measured studies find models use information at the **start and end** of long prompts better than in the middle ("lost in the middle"), and that accuracy on many tasks falls as irrelevant text is added, even well inside the window ("context rot"). Simple needle-in-a-haystack tests, finding one planted sentence, overstate usable length: tasks that need several facts combined, or reasoning across the document, degrade sooner.
+
+## A worked example
+
+A team wants to answer questions over contracts by putting whole contracts in the prompt. The model: 8 billion parameters, 32 layers, 8 KV heads, head size 128, hidden size 4,096, 16-bit cache, on an 80 GB GPU with 16 GB of weights and about 60 GiB free for the cache.
+
+1. **Per token.** 2 × 32 × 8 × 128 × 2 bytes = 128 KiB.
+2. **Per request.** A 32,768-token contract needs 4 GiB of cache; a 131,072-token bundle needs 16 GiB.
+3. **Concurrency.** About 15 requests at 32,768 tokens fit at once, but only 3 at 131,072. At the longer length, the same GPU serves a fifth of the users.
+4. **Speed.** Prefill of a 100,000-token bundle is about 4.2 PFLOPs, 62% of it attention, so time to first token is long; each answer token then adds about 52 GFLOPs of attention, over 3 times the model's own 16.
+5. **Design.** Users ask many questions about the same contract, so the team adds **prompt caching** for the contract prefix and pays for prefill once per contract instead of once per question. For questions across thousands of contracts, they use **retrieval** to send only the relevant clauses, and put the most important clause at the start or end of the prompt.
+
+## How it fails in production
+
+- **Out-of-memory and queueing** when a few very long requests take the whole KV cache and short requests wait behind them.
+- **Slow first tokens** on long prompts, because prefill grows with the square of length.
+- **Silent quality loss** when the answer sits in the middle of a long prompt, or when irrelevant text is added "just in case".
+- **Extended models that only pass needle tests:** a model rescaled to a long window finds planted sentences but fails real multi-fact questions at that length.
+- **Cache misses** from changing the prefix: putting a timestamp or user name before the shared document defeats prompt caching.
+
+## Common mistakes
+
+- **Treating the advertised window as the usable window.** Test your own tasks at the lengths you need.
+- **Assuming FlashAttention makes attention linear.** It saves memory and time, not the quadratic operation count.
+- **Ignoring KV heads** when estimating memory; grouped-query attention changes the cache by a factor of four or more.
+- **Choosing long context over retrieval for large or changing corpora,** paying for the same text on every request.
+
+## Original sources
+
+- Su and others, *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021): RoPE.
+- Chen and others, *Extending Context Window of Large Language Models via Positional Interpolation* (2023).
+- Peng and others, *YaRN: Efficient Context Window Extension of Large Language Models* (ICLR 2024).
+- Dao and others, *FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness* (NeurIPS 2022).
+- Ainslie and others, *GQA: Training Generalized Multi-Query Transformer Models* (EMNLP 2023).
+- Liu and others, *Lost in the Middle: How Language Models Use Long Contexts* (TACL 2024).
+- Hong and others, *Context Rot* (Chroma research, 2025): accuracy falls as input length grows.
+
+## Practice
+
+1. Do this module's drill, "Whole contracts in the prompt", and compute the KV cache and concurrency for its prompt sizes.
+2. For an open model you use, compute KV cache per token from its configuration and the number of concurrent requests at 8,000 and 128,000 tokens on your GPU.
+3. Build a small test: put one fact at the start, middle and end of a long prompt and measure how often the model finds it, then repeat with a question that needs two facts.
+4. Compare cost per question for one contract with and without prompt caching for a shared prefix.
+
+**You are done when you can** explain RoPE and how it is stretched, compute KV cache and attention cost for any length, explain where long prompts lose quality, and choose between long context, caching and retrieval with numbers.
