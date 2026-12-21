@@ -1228,3 +1228,7 @@ The owner likes V1.0's 3D scrolling road and asked to bring it into the notebook
 
 The owner asked to remove "Questions" from the app rail's Practice menu, because the same page (/interview) is already in the Interview menu as "Question bank". Practice now lists only practice (flashcards and quizzes, the code playground). The /interview page itself is unchanged, and it still counts as the Interview section for the rail's highlight.
 
+## 2026-12-21: Nine owner fixes on the notebook design (HD-8)
+
+The owner listed nine fixes after looking at the preview. Two needed a design call. The field chips could not fit six full names on one line, so they show short names that are each part of the full name (Production support, Cloud operations, Software testing), keeping the full name as the accessible name for WCAG 2.5.3. Role names on one line did not fit two columns below 1280 px, so the list is one column until then. The "start here" arrow had been drawn on scroll, which left its head floating; it is now one drawing tied to the buttons, so it points at the first button at any heading size.
+
