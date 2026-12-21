@@ -19,12 +19,17 @@ describe("activeGroup (NV-2, AQ-3)", () => {
     expect(activeGroup("/playground")).toBeNull();
   });
 
-  it("keeps the app's sections for the rail and tab bar (APP-1)", () => {
-    expect(activeSection("/jobs")).toBe("career");
-    expect(activeSection("/ai/tutor")).toBe("ai");
+  it("keeps the app's places for the rail and tab bar (APP-1, APP-11)", () => {
+    expect(activeSection("/jobs")).toBe("more");
+    expect(activeSection("/sprint/me")).toBe("more");
+    expect(activeSection("/ai")).toBe("more");
+    expect(activeSection("/explore")).toBe("more");
+    expect(activeSection("/ai/tutor")).toBe("practice");
+    expect(activeSection("/ai/book")).toBe("practice");
+    expect(activeSection("/playground")).toBe("practice");
     expect(activeSection("/plan")).toBe("learn"); // NV-10
     expect(activeSection("/xplorables/neuron")).toBe("learn"); // LY-4
-    expect(activeSection("/playground")).toBe("ai");
+    expect(activeSection("/ai/resume")).toBe("interview"); // PS-1
   });
 
   it("marks nothing on pages outside the menu, and does not match on a shared prefix", () => {
@@ -50,7 +55,8 @@ describe("menu structure (LY-2, IP-4, NV-8, AQ-3)", () => {
   it("has the Roadmaps and Interview entries in order", () => {
     expect(items("roadmaps")).toEqual(["/switch", "/paths", "/library", "/projects"]);
     expect(items("interview")).toEqual(["/interview/simulator", "/ai/resume", "/interview", "/interview/prep"]);
-    expect(MENU_ITEMS.some((i) => i.href === "/practice")).toBe(false); // flashcards live inside Questions
+    // Flashcards live inside the question bank on the website (IP-6); the app lists them under Practice (APP-11).
+    expect(NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === "/practice")).toBe(false);
   });
 
   it("does not call the pricing link Pro, which read as being subscribed", async () => {
@@ -82,8 +88,10 @@ describe("the phone tab bar (NV-11, APP-1)", () => {
     expect(activeTab("/plan")).toBe("learn");
     expect(activeTab("/interview/prep")).toBe("interview");
     expect(activeTab("/practice/rag")).toBe("practice");
-    expect(activeTab("/playground")).toBe("ai");
-    expect(activeTab("/jobs")).toBeNull();
+    expect(activeTab("/playground")).toBe("practice");
+    expect(activeTab("/ai/tutor")).toBe("practice");
+    expect(activeTab("/jobs")).toBe("more"); // APP-11
+    expect(activeTab("/explore")).toBe("more");
     expect(activeTab("/")).toBeNull();
   });
 
@@ -96,23 +104,29 @@ describe("the phone tab bar (NV-11, APP-1)", () => {
   });
 });
 
-describe("the app rail (APP-1)", () => {
-  it("has every place once, and each place's pages come from the menu", () => {
-    expect(RAIL.map((r) => r.label)).toEqual(["Home", "Learn", "Practice", "Interview", "AI Studio", "Career"]);
-    expect(RAIL.find((r) => r.id === "learn")!.items.map((i) => i.href)).toEqual(["/switch", "/paths", "/library", "/xplorables", "/projects", "/plan"]);
-    expect(RAIL.find((r) => r.id === "interview")!.items.map((i) => i.href)).toContain("/ai/resume"); // PS-1
-    // NV-17: Practice holds practice only; the question bank is in the Interview menu, once.
-    expect(RAIL.find((r) => r.id === "practice")!.items.map((i) => i.href)).toEqual(["/practice", "/playground"]);
-    expect(RAIL.find((r) => r.id === "interview")!.items.map((i) => i.href)).toContain("/interview");
+describe("the app rail (APP-1, APP-11)", () => {
+  const pages = (id: string) => RAIL.find((r) => r.id === id)!.items.map((i) => i.href);
+  it("has four places and More, and Learn and Interview list the website menu's pages", () => {
+    expect(RAIL.map((r) => r.label)).toEqual(["Home", "Learn", "Practice", "Interview", "More"]);
+    expect(pages("learn")).toEqual(NAV_GROUPS[0].items.map((i) => i.href));
+    expect(pages("interview")).toEqual(NAV_GROUPS[1].items.map((i) => i.href));
+    // NV-17: Practice holds practice only; the question bank is in Interview, once.
+    expect(pages("practice")).toEqual(["/practice", "/playground", "/ai/tutor", "/ai/book"]);
+    expect(pages("more")).toEqual(["/sprint", "/jobs", "/certifications", "/ai"]);
+  });
+  it("lists every page once across the rail", () => {
+    const all = RAIL.flatMap((r) => r.items.map((i) => i.href));
+    expect(new Set(all).size).toBe(all.length);
   });
   it("marks the place a page belongs to", () => {
     expect(activeRail("/dashboard")).toBe("home");
     expect(activeRail("/stop/rag-app")).toBe("learn");
     expect(activeRail("/practice")).toBe("practice");
     expect(activeRail("/playground")).toBe("practice");
+    expect(activeRail("/ai/book")).toBe("practice");
     expect(activeRail("/interview/simulator")).toBe("interview");
-    expect(activeRail("/ai/book")).toBe("ai");
     expect(activeRail("/ai/resume")).toBe("interview"); // PS-1
-    expect(activeRail("/jobs")).toBe("career");
+    expect(activeRail("/jobs")).toBe("more");
+    expect(activeRail("/certifications")).toBe("more");
   });
 });

@@ -44,37 +44,40 @@ export const NAV_GROUPS: Group[] = [
   },
 ];
 
-/* AQ-3: the pages that left the top menu. The signed-in app rail and tab bar still group them as before (APP-1), the
-   footer and /explore list them, and toolTone() keeps their colours, so nothing falls back to teal by accident. */
-const LEARN_ITEMS: Item[] = [
-  ...NAV_GROUPS[0].items.slice(0, 3),
-  // XP-1 (2026-12-09): interactive explainers.
-  { href: "/xplorables", label: "Xplorables", note: "AI ideas you can move and try", icon: "bolt", tone: "sky" },
-  NAV_GROUPS[0].items[3],
-  { href: "/plan", label: "Stay on track", note: "Your weekly plan and reminders", icon: "target", tone: "amber" },
+/* APP-11 (2026-12-21, owner: "go ahead, build it"): the app has four places, and where a name matches the website's
+   menu its pages match too. Learn is the website's Roadmaps, Interview is the website's Interview, Practice holds the
+   tools a learner uses every day, and More the rest. Earlier: AQ-3 kept the app's old six places (Learn, Practice,
+   Interview, AI Studio, Career). */
+const PRACTICE_ITEMS: Item[] = [
+  { href: "/practice", label: "Flashcards and quizzes", note: "Answer, check yourself, rate it", icon: "check", tone: "emerald" },
+  { href: "/playground", label: "Code playground", note: "Run Python in your browser", icon: "code", tone: "sky" },
+  { href: "/ai/tutor", label: "AI tutor", note: "Ask anything about AI", icon: "robot", tone: "teal" },
+  // NV-7: the AI tools are part of Pro.
+  { href: "/ai/book", label: "Study from my notes & books", note: "Tests and flashcards from a PDF", icon: "book", tone: "amber" },
 ];
-const CAREER_ITEMS: Item[] = [
+const MORE_ITEMS: Item[] = [
   // SP-2 (2026-12-15): the monthly Proof Sprint.
   { href: "/sprint", label: "Proof Sprint", note: "Ship one AI project in 30 days", icon: "trophy", tone: "rose" },
   { href: "/jobs", label: "Jobs and salaries", note: "Pay, skills and live openings", icon: "star", tone: "amber" },
   { href: "/certifications", label: "Certifications", note: "Exam fees and prep courses", icon: "cert", tone: "sky" },
-];
-// NV-7 (owner request, 2026-11-13): the AI tools are part of Pro, so the group reads as a studio.
-const AI_ITEMS: Item[] = [
-  { href: "/ai/book", label: "Study from my notes & books", note: "Tests and flashcards from a PDF", icon: "book", tone: "amber" },
-  { href: "/ai/tutor", label: "AI tutor", note: "Ask anything about AI", icon: "robot", tone: "teal" },
-  { href: "/playground", label: "Code playground", note: "Run Python in your browser", icon: "code", tone: "sky" },
   { href: "/ai", label: "All AI tools and guides", note: "Every tool and guide", icon: "sparkles", tone: "teal" },
 ];
-/** The app's sections (rail, tab bar, page names): the menu's two groups plus the pages that left it. */
+/* Pages in no menu that still need a name and a colour (UX-13): Xplorables is a card on Library (AQ-3) and the weekly
+   plan is on Home twice (APP-3). Both belong to Learn. */
+const UNLISTED: Item[] = [
+  // XP-1 (2026-12-09): interactive explainers.
+  { href: "/xplorables", label: "Xplorables", note: "AI ideas you can move and try", icon: "bolt", tone: "sky" },
+  { href: "/plan", label: "Stay on track", note: "Your weekly plan and reminders", icon: "target", tone: "amber" },
+];
+/** The app's places (rail, tab bar, page names). */
 const SECTIONS: Group[] = [
-  { id: "learn", label: "Learn", items: LEARN_ITEMS },
+  { id: "learn", label: "Learn", items: NAV_GROUPS[0].items },
+  { id: "practice", label: "Practice", items: PRACTICE_ITEMS },
   NAV_GROUPS[1],
-  { id: "career", label: "Career", items: CAREER_ITEMS },
-  { id: "ai", label: "AI Studio", items: AI_ITEMS },
+  { id: "more", label: "More", items: MORE_ITEMS },
 ];
 /** Every named page, the menu's and the ones that left it, once each. */
-export const MENU_ITEMS: Item[] = SECTIONS.flatMap((g) => g.items);
+export const MENU_ITEMS: Item[] = [...SECTIONS.flatMap((g) => g.items), ...UNLISTED];
 
 /**
  * NV-7: Pro has its own place, not inside a group: a link in the desktop bar and a card at the foot
@@ -95,22 +98,18 @@ export const toolTone = (href: string): Tone =>
 export const under = (path: string, href: string) =>
   path === href || path.startsWith(`${href}/`);
 
-/** Which app section the current page belongs to (rail, tab bar). Pure, for tests. */
+/** Which app place the current page belongs to (rail, tab bar). Pure, for tests. */
 export function activeSection(path: string): string | null {
-  if (under(path, "/ai/resume")) return "interview";
-  if (under(path, "/ai")) return "ai";
+  if (under(path, "/ai/resume")) return "interview"; // PS-1
+  if (["/practice", "/playground", "/ai/tutor", "/ai/book"].some((h) => under(path, h))) return "practice";
+  if (under(path, "/ai") || under(path, "/explore")) return "more";
   if (
-    under(path, "/roadmap") ||
-    under(path, "/stop") ||
-    under(path, "/start") ||
-    under(path, "/resources") ||
-    ["/videos", "/glossary", "/papers", "/topics"].some((h) =>
+    ["/roadmap", "/stop", "/start", "/resources", "/videos", "/glossary", "/papers", "/topics", "/xplorables", "/plan"].some((h) =>
       under(path, h),
     )
   )
     return "learn";
-  // IP-6: the flashcards and quick quiz are part of Interview → Questions now.
-  if (under(path, "/interview") || under(path, "/practice")) return "interview";
+  if (under(path, "/interview")) return "interview";
   for (const g of SECTIONS)
     if (g.items.some((i) => under(path, i.href))) return g.id;
   return null;
@@ -118,6 +117,8 @@ export function activeSection(path: string): string | null {
 
 /** Which top-menu group the current page belongs to, so the menu can say "you are here". Pure, for tests. */
 export function activeGroup(path: string): string | null {
+  // IP-6: the flashcards belong to the website's Interview menu (Question bank).
+  if (under(path, "/practice")) return "interview";
   const s = activeSection(path);
   return s === "learn" ? "roadmaps" : s === "interview" ? "interview" : null;
 }
@@ -136,7 +137,8 @@ export const TABS = [
     label: "Interview",
     icon: "mic",
   },
-  { id: "ai", href: "/ai", label: "AI", icon: "sparkles" },
+  // APP-11: More opens All pages; the rail's More shows its four pages on hover.
+  { id: "more", href: "/explore", label: "More", icon: "table" },
 ] as const satisfies readonly {
   id: string;
   href: string;
@@ -147,9 +149,8 @@ export const TABS = [
 /** Which tab the page belongs to, or null; and whether the bar stays out of the way on this page. Pure, for tests. */
 export function activeTab(path: string): (typeof TABS)[number]["id"] | null {
   if (under(path, "/dashboard") || under(path, "/settings")) return "home";
-  if (under(path, "/practice")) return "practice";
   const g = activeSection(path);
-  return g === "learn" || g === "interview" || g === "ai" ? g : null;
+  return g === "learn" || g === "practice" || g === "interview" || g === "more" ? g : null;
 }
 
 /**
@@ -176,76 +177,17 @@ const groupItems = (id: string): RailPage[] =>
     ({ href, label, note, icon, tone }) => ({ href, label, note, icon, tone }),
   );
 export const RAIL: RailItem[] = [
-  {
-    id: "home",
-    href: "/dashboard",
-    label: "Home",
-    icon: "compass",
-    tone: "teal",
-    items: [],
-  },
-  {
-    id: "learn",
-    href: "/paths",
-    label: "Learn",
-    icon: "map",
-    tone: "teal",
-    items: groupItems("learn"),
-  },
-  {
-    id: "practice",
-    href: "/practice",
-    label: "Practice",
-    icon: "check",
-    tone: "emerald",
-    // NV-17 (2026-12-21, owner): no "Questions" here; the interview questions live in the Interview menu.
-    items: [
-      {
-        href: "/practice",
-        label: "Flashcards and quizzes",
-        note: "Answer, check yourself, rate it",
-        icon: "check",
-        tone: "emerald",
-      },
-      {
-        href: "/playground",
-        label: "Code playground",
-        note: "Run Python in your browser",
-        icon: "code",
-        tone: "sky",
-      },
-    ],
-  },
-  {
-    id: "interview",
-    href: "/interview/simulator",
-    label: "Interview",
-    icon: "mic",
-    tone: "rose",
-    items: groupItems("interview"),
-  },
-  {
-    id: "ai",
-    href: "/ai",
-    label: "AI Studio",
-    icon: "sparkles",
-    tone: "sky",
-    items: groupItems("ai"),
-  },
-  {
-    id: "career",
-    href: "/jobs",
-    label: "Career",
-    icon: "star",
-    tone: "amber",
-    items: groupItems("career"),
-  },
+  { id: "home", href: "/dashboard", label: "Home", icon: "compass", tone: "teal", items: [] },
+  { id: "learn", href: "/paths", label: "Learn", icon: "map", tone: "teal", items: groupItems("learn") },
+  // NV-17: no question bank here; it is in Interview, once.
+  { id: "practice", href: "/practice", label: "Practice", icon: "check", tone: "emerald", items: groupItems("practice") },
+  { id: "interview", href: "/interview/simulator", label: "Interview", icon: "mic", tone: "rose", items: groupItems("interview") },
+  { id: "more", href: "/explore", label: "More", icon: "table", tone: "amber", items: groupItems("more") },
 ];
 
 /** Which rail place the page belongs to. Pure, for tests. */
 export function activeRail(path: string): string | null {
   if (under(path, "/dashboard") || under(path, "/settings")) return "home";
-  if (under(path, "/practice") || under(path, "/playground")) return "practice";
   return activeSection(path);
 }
 

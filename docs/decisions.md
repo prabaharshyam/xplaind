@@ -1306,3 +1306,11 @@ On phones "short lessons" fit one line while "ai roles of 2027" and "interview q
 - **Worked numbers corrected before commit.** Distillation's blended accuracy was first given as an unsupported 93.6%; it is now a measured figure in the scenario with the reason it beats a simple average. Every other figure (quantisation steps, Little's law, queue waits, break-even, soft targets, GRPO advantages, self-consistency odds) was computed.
 - **Terms of use.** The distillation lesson tells learners to check an API provider's terms before training on its outputs, and offers open-weight teachers as the alternative.
 
+## 2026-12-21: Four places in the app, matching the website's menu (APP-11)
+
+The owner noticed the website menu and the app's rail had different sub-menus and asked whether to limit the app's. The app had six places and 19 pages (Learn, Practice, Interview, AI Studio, Career), Learn listed six pages where the website's Roadmaps lists four, and Code playground sat in two places. The owner approved the recommendation, a page-by-page table of where each page goes, and asked to build and merge.
+
+- **Same names, same pages.** Learn is `NAV_GROUPS[0]` and Interview `NAV_GROUPS[1]`, so the two menus cannot drift apart again; a test checks it.
+- **AI Studio is split by use.** The tutor and Study from my notes are daily practice tools, so they joined Practice with Flashcards and the playground. "All AI tools and guides" (/ai) went to More.
+- **More opens All pages.** A tap on More (the phone tab, or the rail) opens /explore, which now opens in the app frame; the rail's More shows its four pages on hover, like the other places. It sits last in the rail's list rather than beside Help at the very foot, so it hovers and focuses like the others.
+- **Unlisted but named.** Xplorables and the weekly plan keep their colour and top-bar name (`UNLISTED` in nav.ts) and still light up Learn.
