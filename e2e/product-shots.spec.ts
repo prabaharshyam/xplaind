@@ -11,7 +11,7 @@ test("the hero's figure shows the product's three parts as real screens; the int
   const panel = page.locator("#hero-panel");
   await expect(panel.locator("img:visible")).toHaveAttribute("alt", /roadmap/);
   await tabs.getByRole("tab", { name: "Lesson" }).click();
-  await expect(panel.locator("img:visible")).toHaveAttribute("alt", /A lesson on a phone/);
+  await expect(panel.locator("img:visible")).toHaveAttribute("alt", /A lesson on a laptop/);
   await tabs.getByRole("tab", { name: "Interview" }).click();
   await expect(panel.locator("img:visible").and(page.getByAltText(REPORT_ALT))).toHaveCount(1);
   await expect(page.getByText("fig. 1  a sample mock interview report")).toBeVisible();
