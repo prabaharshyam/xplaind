@@ -179,12 +179,12 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
             {then.map((l, i) => (
               <li key={l.id}>
                 <Link href={`/stop/${l.id}`} className="group flex min-h-12 items-center gap-3 py-2 text-sm text-zinc-800 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white">
-                  <span aria-hidden="true" className="w-5 shrink-0 font-mono text-xs text-zinc-400 tabular-nums">{String(i + 2).padStart(2, "0")}</span>
+                  <span aria-hidden="true" className="w-5 shrink-0 font-mono text-xs text-zinc-500 tabular-nums dark:text-zinc-400">{String(i + 2).padStart(2, "0")}</span>
                   <span className="min-w-0 flex-1 truncate font-medium">{l.title}</span>
                   <span className="hidden shrink-0 text-xs text-zinc-500 sm:inline dark:text-zinc-400">
                     Level {l.level} · {l.hours} h
                   </span>
-                  <span aria-hidden="true" className="text-zinc-400 transition-transform group-hover:translate-x-0.5">›</span>
+                  <span aria-hidden="true" className="text-zinc-500 transition-transform group-hover:translate-x-0.5 dark:text-zinc-400">›</span>
                 </Link>
               </li>
             ))}
