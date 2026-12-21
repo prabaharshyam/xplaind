@@ -286,7 +286,7 @@ export function OfferPopup() {
                         }`}
                       >
                         <input type="radio" name="offer-plan" value={id} checked={on} onChange={() => setPick(id)} className="sr-only" />
-                        <span className="text-sm font-semibold">{id === "pass_year" ? "12 months" : "6 months"}</span>
+                        <span className="text-sm font-semibold">{id === "pass_year" ? "Mastery · 12 months" : "Level Up · 6 months"}</span>
                         <span className="flex flex-wrap items-baseline gap-x-2">
                           <span className="text-2xl font-semibold tracking-tight tabular-nums">{money(price, "INR")}</span>
                           <s className="text-sm text-zinc-600 dark:text-zinc-400">{money(p.paise, "INR")}</s>

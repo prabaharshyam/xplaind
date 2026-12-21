@@ -51,7 +51,7 @@ const ORDER: AiKind[] = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: "Which pass should I pick?",
-    a: "If you are preparing for a job switch or your first job, the 6-month pass covers a full season of interviews. The 12-month pass costs the least per day. The 30-day pass is a low-cost way to try Pro.",
+    a: "Level Up (6 months) gives you time to finish a roadmap and prepare for interviews, whether you are switching jobs, moving up or learning AI for the first time. Mastery (12 months) carries you through a whole year of learning. Kickstart (30 days) is a low-cost way to try Pro.",
   },
   {
     q: "What happens when my free tries run out?",
