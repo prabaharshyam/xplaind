@@ -1,0 +1,153 @@
+---
+id: ai-unit-economics
+level: P3
+tier: expert
+theme: ops
+title: "AI cost engineering: unit economics per feature"
+outcome: "Compute cost per request, per user and per feature as a share of revenue, and cut it with prompt caching, shorter outputs, routing, batching and budgets, without losing quality."
+answer: "AI cost is tokens times price, per request, times usage. Measure it per feature against revenue, then cut it with caching, shorter outputs, routing and batching, checking quality each time."
+why_it_matters: "AI features have a real cost per use, unlike most software. A feature that costs 30% of what a user pays can sink a product. AI engineers who can measure and cut cost per user without hurting quality decide whether features ship."
+hours: 4
+gap_tags: []
+primary_resource: huyenchip-genai-platform
+alternates: [litellm-gateway, dlai-llmops]
+format: deep
+key_terms: [cost-per-request, batch-api, budget-limit, semantic-cache, model-router]
+check:
+  type: mcq
+  question_ids: [ai-unit-economics-1, ai-unit-economics-2, ai-unit-economics-3]
+flashcards:
+  - q: "How do you compute the cost of one model request?"
+    a: "Input tokens × input price + output tokens × output price, plus cached input tokens at their own lower price where prompt caching applies."
+  - q: "Why are output tokens often the bigger cost lever?"
+    a: "Output usually costs several times more per token than input, and long answers also take longer to generate. Asking for shorter, structured answers cuts both."
+  - q: "What is prompt caching?"
+    a: "Providers can store the processed form of a repeated prompt prefix (system prompt, documents, examples) and bill later uses of it at a much lower input price. Put stable content first so it can be cached."
+  - q: "What is a batch API for?"
+    a: "Work that does not need an answer now (nightly digests, bulk tagging, evaluations). Providers process it within hours at a discount, often around half price."
+  - q: "What is AI cost as a share of revenue, and why track it?"
+    a: "Monthly AI cost per user divided by what the user pays. It tells you whether a feature can be offered at a price, and to whom; track it per feature and per plan."
+  - q: "Why cost per feature, not just the monthly bill?"
+    a: "One feature can dominate the bill or lose money while others are cheap. Tagging every request with its feature shows where to optimise and what to price."
+  - q: "How do budgets and limits protect margins?"
+    a: "Per-user and per-feature limits stop heavy users or runaway jobs from costing more than they pay; budget alerts catch surprises before the invoice does."
+  - q: "What must you check after every cost cut?"
+    a: "Quality on the feature's evaluation set, with a paired comparison. A cut that lowers quality may lose users worth more than the saving."
+exercise:
+  title: "Fix the margin"
+  setup: "A B2B app charges $20 per user per month. Its AI ticket-summary feature runs about 300 times per user per month, each with a 2,000-token system prompt and examples that never change, 1,000 tokens of ticket text and a 400-token answer, all on a large model priced (illustratively) at $4 per million input tokens and $20 per million output tokens, with cached input at $0.40 per million."
+  questions:
+    - q: "What does the feature cost per user per month, and what share of revenue is that?"
+      a: "Each request is 3,000 × $4/M + 400 × $20/M = $0.012 + $0.008 = $0.020. Times 300 is $6.00 per user, 30% of the $20 price."
+    - q: "What does prompt caching the 2,000-token prefix save?"
+      a: "Input becomes 2,000 × $0.40/M + 1,000 × $4/M = $0.0048, so each request costs $0.0128 and a user costs $3.84 a month."
+    - q: "What if answers are cut to 250 tokens and still pass the evaluation?"
+      a: "Output falls to $0.005, so each request costs $0.0098 and a user $2.94 a month."
+    - q: "What else would you try, and what must you check?"
+      a: "Route the simpler tickets (say 60%) to a small model that passes the evaluation, and batch non-urgent summaries; check quality with a paired evaluation after each change."
+ask:
+  - "How do I measure AI cost per feature?"
+  - "When is prompt caching worth it?"
+  - "How do I set usage limits without annoying users?"
+explain_in_interview:
+  answer: "I start from unit economics: cost per request is input tokens times input price plus output tokens times output price, times usage per user, compared with what the user pays, per feature. Then I cut in order of effort: put stable content first and use prompt caching, ask for shorter structured outputs, route simpler requests to a cheaper model that passes the feature's evaluation, send non-urgent work to a batch API, and set per-user and per-feature limits with alerts. After every change I re-run the evaluation with a paired comparison, so cost cuts never quietly cost quality."
+  follow_up: "Your AI feature costs 30% of revenue per user. What do you do first?"
+  follow_up_answer: "Break the cost down per request into cached and uncached input and output, and per user into heavy and light users. Usually prompt caching and shorter outputs come first because they are quick and low-risk, then routing and limits; and if heavy users still cost more than they pay, change the plan's limits or pricing."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+Most software costs almost nothing per extra use. AI features do not: every request is billed by the token. **AI unit economics** is the practice of knowing what each request, user and feature costs, comparing it with what the feature earns, and bringing cost down without bringing quality down with it.
+
+```flow
+title: From tokens to margin
+Tokens per request -> Cost per request | input, cached input, output
+Cost per request -> Cost per user | times requests per user
+Cost per user -> Share of revenue | per feature and per plan
+Share of revenue -> Cut cost? | caching, shorter output, routing, batch
+Cut cost? -> Re-check quality | paired evaluation
+```
+
+## How it works
+
+### Measure per feature
+
+Tag every request with its feature, user and plan, and log input tokens, cached input tokens, output tokens, model and price. From this you get cost per request, per user per month and per feature, and the share of each plan's revenue that AI consumes.
+
+### The levers, roughly in order of effort
+
+1. **Prompt caching.** Put stable content (system prompt, instructions, examples, shared documents) at the start of the prompt so the provider can cache it and bill repeats at a reduced rate.
+2. **Shorter outputs.** Ask for structured, concise answers and set a maximum length. Output tokens usually cost several times more than input.
+3. **Shorter inputs.** Retrieve fewer, better chunks; drop history that does not matter.
+4. **Routing.** Send requests a small model handles well to the small model (see the gateway lesson).
+5. **Batch processing.** Move work that can wait to a provider's batch API at a discount.
+6. **Limits and budgets.** Per-user and per-feature quotas and budget alerts.
+
+### Price the feature, not just the bill
+
+If a heavy user costs more than they pay, no optimisation may be enough. Usage limits per plan, or a higher tier for heavy use, are product decisions that cost engineering informs.
+
+## Under the hood
+
+### The cost formula
+
+`cost per request = uncached input × input price + cached input × cached price + output × output price`
+
+`cost per user per month = cost per request × requests per user per month`
+
+Averages hide the tail. Usage per user is usually skewed: a few heavy users can account for a large share of cost, so look at the distribution (median, 90th and 99th percentile users), not only the mean.
+
+### Why caching rewards prompt order
+
+Prompt caches match on an exact prefix. A prompt that starts with the user's message and ends with the system prompt cannot be cached; the same content with the system prompt, examples and shared documents first, and the varying parts last, can. Caches also expire after a period of inactivity, so caching pays most for prefixes reused many times in a short window.
+
+### Batch processing
+
+Batch APIs accept many requests at once and return results within a window (often up to 24 hours) at a discount (often around 50%). They suit digests, bulk classification, back-fills and evaluation runs, never a user waiting for an answer.
+
+## A worked example
+
+A B2B app charges $20 per user per month. Its ticket-summary feature runs about 300 times per user per month: a 2,000-token fixed prefix, 1,000 tokens of ticket text, and a 400-token answer. Illustrative prices: $4 per million input tokens, $20 per million output tokens, $0.40 per million cached input tokens on the large model; $0.10 and $0.50 on a small model.
+
+| Step | Cost per request | Per user per month | Share of $20 |
+| --- | --- | --- | --- |
+| Start: all on the large model | $0.0200 | $6.00 | 30% |
+| Cache the 2,000-token prefix | $0.0128 | $3.84 | 19% |
+| Answers cut to 250 tokens (passes evaluation) | $0.0098 | $2.94 | 15% |
+| 60% of tickets routed to the small model | about $0.0042 | about $1.25 | about 6% |
+
+Each step was kept only after a paired evaluation showed no significant quality loss on the feature's test set. Most of the saving came from the two cheapest changes to make, caching and shorter answers, and routing, which needed the most evaluation work, finished the job.
+
+## How it fails in production
+
+- **No per-feature attribution.** The bill doubles and nobody knows which feature, team or customer caused it.
+- **Cache misses by design.** A timestamp or user name at the start of the prompt breaks the cached prefix for every request.
+- **Silent quality loss.** A cheaper model or shorter answer saves money and loses users; nobody re-ran the evaluation.
+- **Heavy users without limits.** One customer's automation runs a feature 50,000 times a month on a flat plan.
+- **Runaway agents.** An agent loop with no step or spend cap burns a day's budget in an hour.
+
+## Common mistakes
+
+- **Optimising the average user** instead of looking at heavy users and the cost distribution.
+- **Choosing the model first and pricing later.** Know the cost per user before setting the plan.
+- **Cutting cost without a quality gate.**
+- **Ignoring output length,** usually the cheapest lever to pull.
+
+## Original sources
+
+- Huyen, *Building A Generative AI Platform* (2024): caching, routing and gateways as parts of a cost-aware AI platform.
+- Chen, Zaharia and Zou, *FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance* (2023): model cascades and their measured cost savings.
+- Anthropic and OpenAI documentation on prompt caching and batch processing: how prefixes are cached, for how long, and how batch discounts apply (check current prices before you plan).
+- The FinOps Foundation's FinOps Framework: unit economics, cost allocation and accountability, applied here to AI.
+
+## Practice
+
+1. Do this module's drill, "The feature that cost more than it earned", and find where the money goes.
+2. For one AI feature you know, compute cost per request, per user per month and share of revenue, with today's prices and their date.
+3. Reorder its prompt so stable content comes first, enable prompt caching, and measure the cached-token share and the saving.
+4. Set a per-user monthly limit and a budget alert, and write down what happens to a user who reaches the limit.
+
+**You are done when you can** compute a feature's cost per user and share of revenue, rank the levers by effort and saving, and show that each cut kept quality.

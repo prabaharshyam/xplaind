@@ -1,0 +1,167 @@
+---
+id: ai-system-architecture
+level: P3
+tier: expert
+theme: ops
+title: "Production AI architecture: making model calls safe to build on"
+outcome: "Design an AI feature as a system: synchronous and background paths, structured outputs with validation, idempotent side effects, durable state for multi-step work, and guardrails at the edges."
+answer: "A model call is an unreliable, slow, costly step. Production designs validate its output, run long work in the background, make every side effect idempotent, and keep state outside the model."
+why_it_matters: "Most AI incidents are not bad answers but bad systems: a retried agent that refunds twice, a malformed reply that crashes a job, a 60-second call that blocks a page. AI engineers are hired to make model calls safe to build on."
+hours: 5
+gap_tags: []
+primary_resource: huyenchip-genai-platform
+alternates: [huyen-llm-production, anthropic-building-effective-agents]
+format: deep
+key_terms: [structured-output, idempotency, message-queue, guardrails, retry-with-backoff]
+check:
+  type: mcq
+  question_ids: [ai-system-architecture-1, ai-system-architecture-2, ai-system-architecture-3]
+flashcards:
+  - q: "Why treat a model call like a call to an unreliable external service?"
+    a: "It can be slow, time out, be rate-limited, return malformed or wrong output, and cost money every time. Everything around it must expect each of those."
+  - q: "What is an idempotent operation?"
+    a: "One that has the same effect whether it runs once or several times. Refund order 123 with key r-123 refunds once, however many times the request is retried."
+  - q: "How do you make a side effect idempotent?"
+    a: "Give each intended action a unique key and record it before or with the action; on a repeat with the same key, return the stored result instead of acting again."
+  - q: "When should AI work move to a background job?"
+    a: "When it can take longer than the user should wait (many seconds), has many steps, or must survive a crash: accept the request, queue the job, and notify or let the client poll."
+  - q: "What does structured output buy, and what does it not?"
+    a: "It makes replies parse reliably into a schema. It does not make the values right: you still validate ranges, enums and business rules after parsing."
+  - q: "Where should an agent's state live?"
+    a: "In your database or a durable workflow, not only in the model's context. Then a crash, retry or redeploy can resume from the last completed step."
+  - q: "What are input and output guardrails?"
+    a: "Checks before the model (block unsafe or out-of-scope requests, strip secrets) and after it (validate schema and policy, check claims against sources) so the system, not the model, enforces the rules."
+  - q: "What is the transactional outbox pattern for?"
+    a: "Writing a state change and the message announcing it in one database transaction, so a crash cannot leave one without the other; a relay then publishes the message."
+exercise:
+  title: "Design the refund assistant"
+  setup: "A support assistant can issue refunds up to $50 through a payments API. It reads the conversation, decides, and calls refund(order_id, amount). The call to the model takes 4 to 20 seconds; the payments API sometimes times out after taking the money; the support page times out at 30 seconds; and when that happens the client retries the whole request."
+  questions:
+    - q: "What happens today when the payments API times out after succeeding?"
+      a: "The assistant or the client retries, and the customer is refunded twice, because nothing records that the first refund went through."
+    - q: "How do you stop double refunds?"
+      a: "Create a refund intent with a unique idempotency key (conversation plus order) in your database first, pass the key to the payments API, and on any retry look up the key and return the stored result."
+    - q: "How do you stop the page timing out?"
+      a: "Accept the request, store it, run the model and the refund as a background job, and stream progress or let the page poll the job's status."
+    - q: "Where do the rules belong (the $50 limit, one refund per order)?"
+      a: "In code after the model's structured decision is parsed: validate amount, order ownership and prior refunds before calling the payments API. The model proposes; the system decides."
+ask:
+  - "How do I make an agent's tool calls safe to retry?"
+  - "When should an AI feature use a background job?"
+  - "What should I validate after a structured output?"
+explain_in_interview:
+  answer: "I design AI features assuming the model call is slow, flaky, costly and sometimes wrong. The model returns a structured decision that I validate against a schema and business rules; side effects go through idempotency keys so retries cannot repeat them; anything slower than a few seconds runs as a background job with durable state, so it survives crashes and redeploys; and guardrails check inputs and outputs at the edges. The model proposes, and deterministic code decides and acts."
+  follow_up: "An agent sometimes sends the same email twice. How do you fix it?"
+  follow_up_answer: "Make sending idempotent: generate a key per intended email (for example conversation and template), record it with the send in one transaction or check it before sending, and pass it to the email provider if it supports keys. Then a retried step or a replayed workflow cannot send twice."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A demo calls a model and prints the answer. A production AI feature has to keep working when the model is slow, the provider times out, the reply is malformed, the user retries, the server restarts mid-task, and the model is confidently wrong. **Production AI architecture** is the set of patterns that make an unreliable model call safe to build a product on.
+
+```flow
+title: A safe AI action
+Request -> Input guardrails | scope, safety, secrets
+Input guardrails -> Job queue | long work runs in the background
+Job queue -> Model call | structured output
+Model call -> Validate | schema, business rules
+Validate -[valid]-> Idempotent action | key recorded with the result
+Validate -[invalid]-> Retry or hand to a person
+Idempotent action -> Durable state | resume after any crash
+```
+
+## How it works
+
+### The model proposes, the system decides
+
+Ask the model for a **structured decision** (JSON that matches a schema), not for an action. Then validate it in code: types and enums, ranges, ownership, limits, policy. Only validated decisions reach anything with side effects. A model that proposes a $500 refund is harmless if code enforces the $50 limit.
+
+### Synchronous and background paths
+
+Model calls take seconds; agents take minutes. Anything that can exceed what a user should wait for runs as a **background job**: the request is accepted, stored and queued, a worker runs it, and the client polls or receives progress by streaming or a webhook. Interactive answers stream tokens so the user sees progress immediately.
+
+### Idempotent side effects
+
+Retries are everywhere: clients retry timeouts, queues redeliver messages, workflows replay steps after a crash. Any action that changes the world (send an email, issue a refund, create a ticket) must be **idempotent**: tagged with a unique key, recorded, and skipped or answered from the record if it comes again.
+
+### Durable state
+
+An agent's progress kept only in its context window disappears when the process dies. Store each step's input, output and status in your database or a durable workflow engine, so work resumes from the last completed step instead of starting again or repeating actions.
+
+### Guardrails at the edges
+
+**Input guardrails** check scope and safety and strip secrets before the model sees a request. **Output guardrails** check schema, policy and, where possible, that claims are supported by sources, before anything reaches a user or a system.
+
+## Under the hood
+
+### Why "exactly once" is really "at least once, plus idempotency"
+
+Networks cannot guarantee a message is delivered exactly once: if a reply is lost, the sender cannot tell whether the action happened. Queues therefore deliver **at least once**, and correctness comes from receivers that ignore duplicates. The pattern:
+
+1. Derive a key from the intent (for example `refund:order-123:conversation-88`).
+2. In one transaction, insert the key with status "pending" (a unique constraint rejects a second insert).
+3. Call the external API, passing the same key if it supports idempotency keys (many payment APIs do).
+4. Store the result under the key. On any repeat, return the stored result.
+
+### The transactional outbox
+
+If a worker updates the database ("refund approved") and then publishes a message ("send confirmation email"), a crash between the two leaves them inconsistent. Writing the message into an outbox table in the **same transaction** as the update, and having a relay publish from the outbox, keeps them together.
+
+### Validation after structured output
+
+Constrained decoding or a provider's structured-output mode makes JSON parse. It does not stop `"amount": 5000`, a hallucinated order ID, or `"decision": "approve"` for a case policy forbids. Parse with a schema library, then apply business rules, and treat a failed validation as a normal outcome with a defined path (retry with the error, fall back, or hand to a person).
+
+| Concern | Pattern | Fails without it |
+| --- | --- | --- |
+| Slow calls | Background jobs, streaming | Page timeouts, retries that double work |
+| Retries | Idempotency keys | Duplicate refunds, emails, tickets |
+| Crashes mid-task | Durable state, workflows | Agents restart from scratch or repeat steps |
+| Malformed or wrong output | Schema plus business-rule validation | Crashed jobs, unsafe actions |
+| Unsafe requests | Input and output guardrails | Data leaks, policy breaches |
+
+## A worked example
+
+A refund assistant reads a support conversation and may refund up to $50.
+
+1. **Request.** The support page posts the conversation; the server stores a job with ID `job-771` and returns at once. The page shows "Checking your order…" and polls.
+2. **Model call.** A worker asks the model for `{ "decision": "refund" | "no_refund" | "escalate", "order_id": string, "amount": number, "reason": string }`.
+3. **Validation.** The order belongs to this customer, the amount is at most $50 and at most the order total, and no refund exists for the order. The model proposed $65; validation caps the case at "escalate" because it exceeds the limit.
+4. **Action.** For a valid $30 refund, the worker inserts `refund:order-123` with status pending, calls the payments API with the same idempotency key, and stores the result.
+5. **The retry.** The payments API times out after taking the money. The job retries: the key exists, the payments API recognises it and returns the original refund, and the worker records it. The customer is refunded once.
+6. **Confirmation.** The status update and the "refund done" message are written in one transaction with an outbox row; the email goes out exactly when the refund is recorded.
+
+## How it fails in production
+
+- **Duplicate side effects.** Retries, redelivered messages or replayed workflows repeat refunds, emails or tickets.
+- **Timeouts cascading into retries.** A slow model call times out at the client, the client retries, and the server now runs two copies of the same expensive work.
+- **Trusting parsed output.** Valid JSON with an invalid value triggers an action no rule allows.
+- **Lost progress.** A deploy kills a 10-minute agent at step 7; it restarts from step 1 and repeats actions.
+- **Guardrails only in the prompt.** "Never refund more than $50" in the system prompt is a request, not a control.
+
+## Common mistakes
+
+- **Letting the model call tools that act directly**, with no validation layer in between.
+- **Treating structured output as validation.**
+- **Generating idempotency keys randomly per attempt.** The key must come from the intent, so a retry produces the same key.
+- **Running long AI work inside the web request.**
+- **Keeping agent state only in memory or context.**
+
+## Original sources
+
+- Huyen, *Building A Generative AI Platform* (2024): the layers of a production generative AI system, from context and guardrails to routing, caching and observability.
+- Kleppmann, *Designing Data-Intensive Applications* (O'Reilly, 2017), chapters 8 and 11: why exactly-once delivery is impossible over unreliable networks and how idempotence restores correctness.
+- Stripe API documentation, "Idempotent requests": a production idempotency-key design for payments.
+- Richardson, *Microservices Patterns* (Manning, 2018), the transactional outbox pattern.
+- Anthropic, *Building effective agents* (2024): when to use workflows instead of agents, and keeping agent tools and steps simple and checkable.
+
+## Practice
+
+1. Do this module's drill, "The agent that refunded twice", and design the fix.
+2. Take one AI feature you have built and list every side effect it can cause; give each an idempotency key derived from its intent.
+3. Move one slow AI call in your own app to a background job with a status endpoint, and stream or poll progress.
+4. Write the validation layer for one structured output: schema, then business rules, then the path for each failure.
+
+**You are done when you can** draw an AI feature's architecture with its background path, validation layer, idempotent actions, durable state and guardrails, and explain what each one prevents.
