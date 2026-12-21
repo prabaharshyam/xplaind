@@ -193,10 +193,10 @@ export default function Home() {
       {/* HD-8 (owner, 2026-12-21): V1.0's 3D road, redrawn as a notebook page. Scrolling through the band walks the road
           past four gates; phones and reduced motion get the drawn poster and no three.js (PF-1). */}
       <NbSection labelledBy="route-heading" eyebrow="the route · one road, four stops" note={{ text: ["scroll", "to walk it"], top: "14rem" }}>
-        <h2 id="route-heading" className="mt-3 max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+        <h2 id="route-heading" className="mt-3 max-w-3xl text-2xl font-semibold sm:text-3xl tracking-[-0.03em] md:text-5xl">
           From where you are to your AI job
         </h2>
-        <div className="mt-8 md:mt-12">
+        <div className="mt-6 md:mt-12">
           <RouteScene />
         </div>
       </NbSection>
