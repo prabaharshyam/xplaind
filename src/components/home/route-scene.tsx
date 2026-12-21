@@ -27,6 +27,19 @@ export const ROUTE_STOPS = [
 const GATES = [0.16, 0.38, 0.6, 0.8] as const;
 const GOAL = 0.97;
 
+/**
+ * Scroll to road: the walk pauses in front of each gate, so each picture has a moment, then moves on to the next.
+ * Each fifth of the scroll holds for its first 30% and travels for the rest.
+ */
+const HOLDS = [0.02, ...GATES.map((t) => t - 0.03), GOAL - 0.045];
+function walk(p: number): number {
+  const n = HOLDS.length - 1;
+  const x = Math.min(0.9999, Math.max(0, p)) * n;
+  const i = Math.floor(x);
+  const f = Math.min(1, Math.max(0, (x - i - 0.3) / 0.7));
+  return HOLDS[i] + (HOLDS[i + 1] - HOLDS[i]) * f * f * (3 - 2 * f);
+}
+
 type Mode = "poster" | "pinned";
 
 export function RouteScene() {
@@ -262,9 +275,9 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
   await document.fonts.ready;
   const fonts = cardFonts();
   const KINDS: CardKind[] = ["role", "lesson", "practise", "interview", "certificate"];
-  const gateGeometry = new THREE.TorusGeometry(2.3, 0.045, 12, 160);
+  const gateGeometry = new THREE.TorusGeometry(2.5, 0.045, 12, 160);
   const goalGeometry = new THREE.TorusGeometry(3.3, 0.07, 12, 180);
-  const cardGeometry = new THREE.PlaneGeometry(3.2, 3.2 * (CARD_H / CARD_W));
+  const cardGeometry = new THREE.PlaneGeometry(3.5, 3.5 * (CARD_H / CARD_W));
   const certGeometry = new THREE.PlaneGeometry(4.6, 4.6 * (CARD_H / CARD_W));
   const blockGeometry = new THREE.PlaneGeometry(1, 1);
   const badgeGeometry = new THREE.PlaneGeometry(1, 1);
@@ -292,7 +305,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     group.add(ring);
     // The card on its teal block, like the figures on the page.
     const card = new THREE.Group();
-    const size = goal ? 4.6 : 3.2;
+    const size = goal ? 4.6 : 3.5;
     const blockMaterial = new THREE.MeshBasicMaterial({ transparent: true });
     const block = new THREE.Mesh(blockGeometry, blockMaterial);
     block.scale.set(size, size * (CARD_H / CARD_W), 1);
@@ -306,7 +319,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     if (kind === "role" || kind === "certificate") {
       badgeArt = canvasTexture(256, 256);
       badge = new THREE.Mesh(badgeGeometry, new THREE.MeshBasicMaterial({ map: badgeArt.texture, transparent: true }));
-      if (kind === "role") badge.position.set(1.18, 0.33, 0.04);
+      if (kind === "role") badge.position.set(1.29, 0.36, 0.04);
       else badge.position.set(1.62, -0.78, 0.06);
       card.add(badge);
     }
@@ -374,7 +387,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
   const look = new THREE.Vector3();
   const lift = new THREE.Vector3();
   const update = (time: number, dt: number) => {
-    const target = 0.02 + progress() * (GOAL - 0.05);
+    const target = walk(progress());
     at += (target - at) * Math.min(1, dt * 3);
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2);
@@ -408,7 +421,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
         const pop = Math.min(1, Math.max(0, (e - 0.55) / 0.35));
         const s = (g.kind === "role" ? 0.5 : 1.15) * (pop < 1 ? pop * (1.25 - 0.25 * pop) : 1);
         g.badge.scale.setScalar(Math.max(0.001, s));
-        if (g.kind === "certificate") g.badge.rotation.z = time * 0.25;
+        if (g.kind === "certificate") g.badge.rotation.z = Math.sin(time * 0.9) * 0.1;
         (g.badge.material as InstanceType<typeof THREE.MeshBasicMaterial>).opacity = pop * fade;
       }
     }
