@@ -1,0 +1,164 @@
+---
+id: judge-calibration
+level: P3
+tier: expert
+theme: evals
+title: "Calibrating LLM judges: making automated grading trustworthy"
+outcome: "Design an LLM judge with a rubric that people agree with, measure its agreement, recall and precision against human labels, and control position, length and self-preference bias."
+answer: "An LLM judge is a measuring instrument. Write a narrow rubric, compare its verdicts with human labels, fix where they disagree, control its biases, and re-check it after every change."
+why_it_matters: "Most teams now grade AI output with another model, and many quietly trust a judge that misses the failures that matter. Experts can show how often their judge agrees with people and on which kinds of answer it fails."
+hours: 4
+gap_tags: []
+primary_resource: hamel-evals
+alternates: [eugeneyan-task-specific-evals, langfuse-evaluation]
+format: deep
+key_terms: [llm-as-judge, evals, precision-recall]
+check:
+  type: mcq
+  question_ids: [judge-calibration-1, judge-calibration-2, judge-calibration-3]
+flashcards:
+  - q: "Why is raw agreement a weak measure of a judge?"
+    a: "When most answers pass, a judge that says pass to nearly everything agrees with people most of the time while missing most failures. Kappa and recall on failures expose it."
+  - q: "Which judge metric matters most for catching bad answers?"
+    a: "Recall on failures: of the answers people marked as failing, how many the judge also failed. A judge that misses failures lets regressions ship."
+  - q: "What is position bias in pairwise judging?"
+    a: "Preferring whichever answer is shown first (or second). Check by judging each pair in both orders and counting a win only if it holds both ways."
+  - q: "What is verbosity bias?"
+    a: "Preferring longer answers whether or not they are better. Control it with rubrics that reward correctness and brevity, and by checking whether length predicts the verdict."
+  - q: "What is self-preference bias?"
+    a: "A model rating its own family's answers higher. Avoid using the same model as generator and judge when comparing systems."
+  - q: "Why are narrow, binary criteria better than a 1-to-10 score?"
+    a: "People agree far more on specific yes-or-no questions (does it cite the policy? does it give a number not in the source?) than on overall scores, so the judge can be checked and trusted."
+  - q: "When must a judge be re-checked?"
+    a: "After any change to its model, prompt, rubric or the kind of answers it grades: each can shift its verdicts and every historical number with them."
+  - q: "What does reference-guided judging add?"
+    a: "Giving the judge the correct answer or source text lets it check facts against something, instead of guessing from its own knowledge."
+exercise:
+  title: "Calibrate the judge"
+  setup: "A team's judge grades support answers pass or fail. On 200 answers labelled by two senior agents (who agreed with each other on 188), people failed 40 and the judge failed 34. Of the 40 people failed, the judge also failed 24; it failed 10 that people passed. The rubric is: 'Rate whether this answer is helpful and accurate.'"
+  questions:
+    - q: "What are the judge's agreement, recall on failures and precision?"
+      a: "Agreement: (24 + 150) / 200 = 87%. Recall on failures: 24 / 40 = 60%. Precision: 24 / 34, about 71%. Kappa is about 0.57."
+    - q: "Why is 87% agreement not good enough here?"
+      a: "The judge misses 40% of the answers people consider failures. If those are the dangerous ones (wrong figures, missed escalations), most regressions would pass."
+    - q: "What would you change in the rubric?"
+      a: "Split it into specific yes-or-no checks taken from the disagreements, such as: does it state a figure not in the source? does it skip a required escalation? does it answer the question asked? Give the judge the source text."
+    - q: "After the change, the judge catches 34 of the 40 failures with 8 false alarms. Is it ready?"
+      a: "Much better: recall 85%, precision about 81%, kappa about 0.79, close to the two agents' own agreement (188 of 200). Use it, and re-check on a fresh sample monthly and after any change."
+ask:
+  - "How do I check whether my LLM judge can be trusted?"
+  - "How do I reduce position and length bias in judging?"
+  - "Should my judge give scores or pass/fail?"
+explain_in_interview:
+  answer: "I treat an LLM judge as an instrument that needs calibrating. I write narrow, mostly binary criteria from real failure cases, give the judge reference material, and compare its verdicts with human labels on a stratified sample. I report kappa and, above all, recall on failures, because missing bad answers is the expensive error. I control position bias by judging pairs both ways, length bias with the rubric and checks, and self-preference by not using the same model family to judge itself. And I re-check the judge whenever its model, prompt or the answers it grades change."
+  follow_up: "Your judge and your users disagree. Who is right?"
+  follow_up_answer: "Neither by default. I read a sample of disagreements with domain experts: if the judge misses what users care about, I fix the rubric; if users react to tone or speed, I measure that separately. The judge must track what matters to the product."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+An **LLM judge** is a model that grades another model's output, such as "is this answer correct and grounded?" or "which of these two answers is better?". It makes evaluation fast and cheap enough to run on every change. It is also a measuring instrument with its own errors and biases, and an uncalibrated judge can report improvements that never happened.
+
+```flow
+title: Calibrating a judge
+Real failures -> Rubric | narrow, mostly yes or no
+Rubric -> Judge prompt | with reference material
+Judge prompt -> Judge verdicts
+Human labels -> Compare | kappa, recall and precision on failures
+Judge verdicts -> Compare
+Compare -> Good enough?
+Good enough? -[no]-> Rubric
+Good enough? -[yes]-> Use, re-check on a schedule
+```
+
+## How it works
+
+### Start from failures, not from a score
+
+Vague rubrics ("rate helpfulness from 1 to 10") produce vague, unstable scores that people disagree on too. Collect real failure cases first, group them (wrong figure, unsupported claim, missed escalation, ignored the question), and turn each group into a specific yes-or-no check. People agree on these, so the judge can be checked against them.
+
+### Measure against people
+
+Label a stratified sample of 100 to 300 outputs yourself or with domain experts, ideally two labellers to know how much people agree with each other. Then compare the judge:
+
+- **Kappa** for overall agreement beyond chance.
+- **Recall on failures:** the share of human-failed outputs the judge also fails. Usually the number that matters most.
+- **Precision on failures:** the share of judge failures people agree with. Low precision wastes reviewers' time.
+
+### Control the known biases
+
+| Bias | What happens | Control |
+| --- | --- | --- |
+| Position | In pairwise judging, the first (or second) answer wins more | Judge both orders; count consistent wins only |
+| Verbosity | Longer answers win | Rubrics that reward correctness and brevity; check length against verdicts |
+| Self-preference | A model favours its own family's style | Use a different model family to judge |
+| Leniency | Near-misses pass | Binary checks with examples of fails; reference answers |
+
+### Reference-guided judging
+
+When a correct answer or source passage exists, give it to the judge. Checking a claim against a reference is far more reliable than the judge's own knowledge, especially for domain facts and numbers.
+
+## Under the hood
+
+### Why recall on failures, not agreement
+
+Suppose people fail 20% of answers. A judge that passes everything agrees with them 80% of the time, has kappa 0 and catches no failures. Agreement rewards saying "pass"; recall on failures rewards what an evaluation is for.
+
+### The ceiling is human agreement
+
+If two expert labellers agree on 94% of cases, a judge cannot meaningfully exceed that; trying to fit one labeller's quirks overfits. Aim for judge-human agreement close to human-human agreement, and spend effort on the cases where people agree but the judge does not.
+
+### Judges drift
+
+A judge's verdicts change when its model is upgraded, its prompt edited, or the answers it grades change style (a new generator writing longer answers, say). Pin the judge's model version, store its prompt with a version number, and re-run the human comparison after any change and on a schedule.
+
+## A worked example
+
+A support team grades answers with the rubric "Rate whether this answer is helpful and accurate." Two senior agents label 200 answers and agree with each other on 188 (94%). They fail 40.
+
+| | Judge fails | Judge passes |
+| --- | --- | --- |
+| People fail (40) | 24 | 16 |
+| People pass (160) | 10 | 150 |
+
+- Agreement: 174 / 200 = 87%. Kappa ≈ 0.57.
+- Recall on failures: 24 / 40 = 60%. Precision: 24 / 34 ≈ 71%.
+
+The 16 missed failures are mostly answers that sound confident but give a fee not in the policy, and answers that should have escalated a fraud report. The team replaces the rubric with four checks: states a figure not in the source; skips a required escalation; does not answer the question asked; contradicts the source. The judge now receives the retrieved policy text.
+
+After the change: the judge fails 42, catching 34 of the 40 human failures with 8 false alarms. Recall 85%, precision ≈ 81%, agreement 93%, kappa ≈ 0.79: close to the agents' own agreement. The team uses it for every release, with a monthly re-check on 100 fresh answers.
+
+## How it fails in production
+
+- **Lenient judges** pass confident, wrong answers, so regressions ship with green dashboards.
+- **Silent judge upgrades** shift every score overnight, and a "regression" is the judge's.
+- **Pairwise order effects** make whichever system is listed first look better.
+- **Length gaming:** a generator change that writes longer answers wins on the judge but not with users.
+- **No human sample:** nobody knows the judge's error rate, so no number it produces can be trusted.
+
+## Common mistakes
+
+- **One overall 1-to-10 score** instead of specific checks.
+- **Reporting agreement without recall on failures.**
+- **Using the generator's own model as its judge** when comparing systems.
+- **Never re-checking** after changes.
+
+## Original sources
+
+- Zheng and others, *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena* (NeurIPS 2023 Datasets and Benchmarks): agreement of strong judges with people, and position, verbosity and self-enhancement biases.
+- Wang and others, *Large Language Models are not Fair Evaluators* (ACL 2024): position bias in pairwise judging and calibration by swapping.
+- Liu and others, *G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment* (EMNLP 2023): rubric- and step-guided judging.
+- Shankar and others, *Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences* (UIST 2024): building judge criteria from human grading and how criteria drift as people see outputs.
+- Cohen, *A Coefficient of Agreement for Nominal Scales* (1960): kappa.
+
+## Practice
+
+1. Do this module's drill, "The upgrade that was 3 points better", and note how an unchecked judge added to the problem.
+2. Label 100 outputs of your own system and compute your judge's kappa, recall and precision on failures.
+3. Rewrite one vague rubric into 3 to 5 yes-or-no checks built from real failures, and re-measure.
+4. Judge 30 pairs of answers in both orders and count how many verdicts flip.
+
+**You are done when you can** show your judge's agreement, recall and precision on failures against human labels, name the biases you control for, and say when it will next be re-checked.
