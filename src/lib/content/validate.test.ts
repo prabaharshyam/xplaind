@@ -284,7 +284,7 @@ describe("the expert tier (EX-1 to EX-3)", () => {
   const withExpert = (lessons: string[], drills = [drill()], stops = validBundle().stops) => {
     const b = validBundle();
     b.stops = stops;
-    b.goals[0] = { ...b.goals[0], data: { ...b.goals[0].data, expert: [{ id: "m1", title: "Module", summary: "S.", lessons, drills: drills.map((d) => d.id), labs: [] }] } };
+    b.goals[0] = { ...b.goals[0], data: { ...b.goals[0].data, expert: [{ id: "m1", title: "Module", summary: "S.", lessons, drills: drills.map((d) => d.id), labs: [], papers: [], missions: [] }] } };
     b.drills = drills.map((data) => ({ file: `drills/${data.id}.yaml`, data: data as never }));
     return b;
   };
@@ -307,5 +307,45 @@ describe("the expert tier (EX-1 to EX-3)", () => {
     const b = withExpert(["x"]);
     b.goals[0] = { ...b.goals[0], data: { ...b.goals[0].data, expert: [] } };
     expect(errorsOf(b).map((e) => e.message)).toContain('"drill-one" is in no roadmap\'s expert track');
+  });
+});
+
+describe("papers and builder missions (EX-7, EX-8)", () => {
+  const option = (id: string, quality: number, o: Record<string, unknown> = {}) => ({ id, label: id, note: "n", quality, latency_ms: 100, cost: 1, needs: [], boosts: [], ...o });
+  const mission = (o: Record<string, unknown> = {}) => ({
+    id: "m-one",
+    title: "Build it",
+    summary: "S.",
+    paths: ["genai-engineer"],
+    minutes: 10,
+    lessons: ["stop-one"],
+    hints: ["H."],
+    debrief: "D.",
+    brief: "B.",
+    base: { quality: 50, latency_ms: 0, cost: 0 },
+    limits: { quality: 60, latency_ms: 1000, cost: 5 },
+    better: { quality: 70, cost: 4 },
+    slots: ["a", "b", "c"].map((s) => ({ id: s, title: s, help: "h", options: [option(`${s}-0`, 0), option(`${s}-1`, 8)] })),
+    drafted_with_ai: true,
+    reviewed_by: "Asha Rao",
+    reviewed_on: TODAY,
+    ...o,
+  });
+  const withMission = (m: ReturnType<typeof mission>) => {
+    const b = validBundle();
+    b.goals[0] = { ...b.goals[0], data: { ...b.goals[0].data, expert: [{ id: "m1", title: "Module", summary: "S.", lessons: ["x"], drills: [], labs: [], papers: [], missions: [m.id] }] } };
+    b.missions = [{ file: `builder/${m.id}.yaml`, data: m as never }];
+    return b;
+  };
+
+  it("accepts a mission that starts unsolved and can win three stars", () => {
+    expect(errorsOf(withMission(mission()))).toEqual([]);
+  });
+
+  it("refuses a mission nobody can win, one already won, and unknown option references", () => {
+    expect(errorsOf(withMission(mission({ better: { quality: 99, cost: 4 } }))).map((e) => e.message)).toContain("no combination of blocks wins three stars");
+    expect(errorsOf(withMission(mission({ base: { quality: 90, latency_ms: 0, cost: 0 } }))).map((e) => e.message)).toContain("the default blocks already win a star");
+    const slots = mission().slots.map((s, i) => (i === 0 ? { ...s, options: [s.options[0], option("a-1", 8, { needs: ["ghost"] })] } : s));
+    expect(errorsOf(withMission(mission({ slots }))).map((e) => e.message)).toContain('option "a-1" refers to "ghost", which is no option here');
   });
 });

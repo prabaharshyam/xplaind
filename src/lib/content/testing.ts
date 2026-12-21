@@ -241,6 +241,8 @@ export function validBundle(): Bundle {
     projects: [],
     drills: [],
     labs: [],
+    papers: [],
+    missions: [],
     cheatsheets: [],
     explainers: [],
     testimonials: [],

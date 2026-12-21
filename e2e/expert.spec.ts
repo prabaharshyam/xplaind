@@ -15,7 +15,9 @@ test("the GenAI roadmap shows its expert track with the drill, the lab and their
   await expect(track.getByRole("link", { name: /How retrieval scores work, from the inside/ })).toHaveAttribute("href", "/stop/retrieval-scoring-internals");
   await expect(track.getByRole("link", { name: /quotes last year's leave policy/ })).toHaveAttribute("href", "/drills/stale-policy-answers");
   await expect(track.getByRole("link", { name: /from 0.42 to 0.97/ })).toHaveAttribute("href", "/labs/lexical-retrieval-lab");
-  await expect(track.getByText("0 of 6 stars")).toBeVisible();
+  await expect(track.getByRole("link", { name: /Read the paper behind reciprocal rank fusion/ })).toHaveAttribute("href", "/papers/reciprocal-rank-fusion");
+  await expect(track.getByRole("link", { name: /Build a card-support assistant/ })).toHaveAttribute("href", "/build/card-support-assistant");
+  await expect(track.getByText("0 of 12 stars")).toBeVisible();
 });
 
 test("a drill: read the evidence, name the cause, apply the needed fixes, win three stars, and see them on the roadmap (EX-2, EX-4)", async ({ page }) => {
@@ -31,7 +33,7 @@ test("a drill: read the evidence, name the cause, apply the needed fixes, win th
   await expect(page.getByRole("img", { name: "3 of 3 stars" }).first()).toBeVisible();
   await expect(page.getByText("114/120")).toBeVisible();
   await page.goto("/roadmap/genai-engineer");
-  await expect(page.getByRole("region", { name: "Expert track" }).getByText("3 of 6 stars")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Expert track" }).getByText("3 of 12 stars")).toBeVisible();
 });
 
 test("a harmful fix makes it worse and costs the stars for fixing (EX-2)", async ({ page }) => {
@@ -57,6 +59,61 @@ for (const path of ["/drills/stale-policy-answers", "/labs/lexical-retrieval-lab
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.locator("main details").first().locator("summary").click();
+    expect((await wcag(page)).violations).toEqual([]);
+    expect(await overflow(page)).toBe(false);
+  });
+}
+
+test("a guided paper: answer every part, explain it, and win three stars (EX-7)", async ({ page }) => {
+  await page.goto("/papers/reciprocal-rank-fusion");
+  await expect(page.getByRole("link", { name: "Open the paper (PDF)" })).toHaveAttribute("href", "https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf");
+  const right = [
+    "As a baseline while searching for an unsupervised fusion method",
+    "It reduces the impact of a very high rank given by one outlier system",
+    "CombMNZ",
+    "MAP changes little across a wide range of k, so 60 is a safe default rather than a magic number",
+    "TREC 9, where the best run used a human in the loop",
+    "CombMNZ is slightly higher, but the difference is not significant (p about 0.2)",
+    "One or two systems that rank a document highly can lift it, while Condorcet lets a majority of weak preferences win",
+  ];
+  for (const text of right) await page.getByText(text, { exact: true }).click();
+  await expect(page.getByText("Right.")).toHaveCount(right.length);
+  await page.getByLabel("Your explanation").fill(
+    "RRF adds 1/(k + rank) from each list, so it uses ranks only and needs no calibration. k = 60 came from a pilot and is not critical. It beat Condorcet and the best single system on TREC, though CombMNZ edged it on LETOR.",
+  );
+  await page.getByRole("button", { name: "Check my reading" }).click();
+  await expect(page.getByRole("img", { name: "3 of 3 stars" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What an expert takes away" })).toBeVisible();
+});
+
+test("the builder: the default system fails, the expert design wins three stars, and the plan downloads (EX-8)", async ({ page }) => {
+  await page.goto("/build/card-support-assistant");
+  const result = page.getByRole("complementary", { name: "How your system performs" });
+  await expect(result.getByRole("img", { name: "0 of 3 stars" })).toBeVisible();
+  for (const [stage, block] of [
+    ["1. Documents", "Cleaned, with metadata"],
+    ["2. Chunking", "By section heading"],
+    ["3. Retrieval", "Hybrid with rank fusion"],
+    ["4. Filter", "In force today, by product"],
+    ["5. Reranker", "Cross-encoder on the top 30"],
+    ["6. Model", "Mid-sized model"],
+    ["7. Answer check", "Citation check, refuse if unsure"],
+  ])
+    await page.getByRole("group", { name: stage }).getByText(block).click();
+  await expect(result.getByText("90%")).toBeVisible();
+  await expect(result.getByRole("img", { name: "3 of 3 stars" }).first()).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download my build plan" }).click();
+  expect((await download).suggestedFilename()).toBe("card-support-assistant-build-plan.md");
+  await page.getByRole("group", { name: "6. Model" }).getByText("Largest model").click();
+  await expect(result.getByRole("img", { name: "0 of 3 stars" }).first()).toBeVisible();
+});
+
+for (const path of ["/papers/reciprocal-rank-fusion", "/build/card-support-assistant"]) {
+  test(`${path} meets WCAG 2.1 AA and fits a 360 px phone (EX-7, EX-8)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect((await wcag(page)).violations).toEqual([]);
     expect(await overflow(page)).toBe(false);
   });

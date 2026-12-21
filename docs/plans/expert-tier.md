@@ -19,8 +19,8 @@ Written 2026-12-21 at the owner's request. The owner's analysis: "To get started
 | --- | --- | --- | --- |
 | Lab (`content/labs/`) | Hits a measured target in Python (for example recall@5 from 0.62 to 0.85) | The browser (Pyodide, as the playground) | Nothing |
 | Drill (`content/drills/`) | Investigates a broken system from logs, traces, configs and metrics, names the root cause, picks the fixes, sees the system run again | The browser (a pure engine over a content file) | Nothing |
-| Paper (`content/papers-guided/`) | Reads a primary source with a guide, answers section questions, explains the idea in their own words | The browser; free marking by key points | Nothing; Pro AI feedback |
-| Builder mission (`content/builder/`) | Wires blocks on a canvas into a system that meets a target for quality, latency and cost; exports a starter repo | The browser (simulation from recorded real runs) | Nothing; the learner's own free Codespaces or Colab hours for the real build |
+| Paper (`content/papers/`) | Reads a primary source with a guide, answers section questions, explains the idea in their own words | The browser; free marking by key points | Nothing; Pro AI feedback |
+| Builder mission (`content/builder/`) | Picks one block for each stage of a pipeline so the system meets targets for quality, latency and cost; downloads a build plan | The browser (simulation from typical values, labelled as such) | Nothing; the learner's own free Codespaces or Colab hours for the real build |
 | AI review | Feedback on an explanation, a drill write-up or a lab | Server, fast model | Pro only, daily limit (kind `practice`) |
 
 **Gamification.** Each lab, drill, paper and mission gives 1 to 3 stars against its targets; a module is complete with every piece at one star or more; the role's expert track shows stars won out of stars possible. Stars are kept on the device (`xplaind.practice.v1`) like lesson parts; syncing them to the account is a later step with its own table and row-level security test.
@@ -44,8 +44,8 @@ Non-coding roles (8 to 10) get drills on documents (a flawed spec, a non-complia
 
 ## Batches (one pull request and one production build each)
 
-1. **Engines and the first GenAI module.** Schemas, validator rules, the drill and lab engines and pages, device stars, the expert track on the roadmap, the `practice` AI kind with limits, module 1 "Advanced retrieval" with its drill and lab. (EX-1 to EX-6)
-2. **Paper club and the builder.** The guided paper reader with Pro feedback; the builder canvas with RAG blocks, simulated runs and repo export. (EX-7, EX-8)
+1. **Engines and the first GenAI module (built 21 Dec, pull request 285).** Schemas, validator rules, the drill and lab engines and pages, device stars, the expert track on the roadmap, the `practice` AI kind with limits, module 1 "Advanced retrieval" with its drill and lab. (EX-1 to EX-6)
+2. **Paper club and the builder (built 21 Dec).** The guided paper reader with Pro feedback; the builder as a stage-by-stage pipeline with simulated numbers and a downloadable build plan. (EX-7, EX-8)
 3. **GenAI modules 2 to 6.** Lessons, one lab, one drill and one paper per module.
 4. **Roles 2 to 10**, one batch per role, in the order above.
 5. **After the pilot:** translations and explainer videos for expert lessons; stars in the account.

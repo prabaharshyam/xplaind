@@ -585,6 +585,79 @@ export const Lab = z.strictObject({
 });
 export type Lab = z.infer<typeof Lab>;
 
+/** EX-7: a multiple-choice question about one section of a paper. */
+const PaperQuestion = z.strictObject({
+  stem: Text.max(300),
+  options: z.array(z.strictObject({ id: z.enum(["a", "b", "c", "d"]), text: Text.max(200) })).min(3).max(4),
+  correct: z.enum(["a", "b", "c", "d"]),
+  explanation: Text.max(400),
+});
+
+/**
+ * EX-7: a guided reading of one original paper: what to read in each section and the claim it makes, a
+ * question or two per section, then the idea explained in the learner's own words, marked by key points.
+ */
+export const GuidedPaper = z.strictObject({
+  ...practiceShape,
+  paper: z.strictObject({
+    title: Text,
+    authors: Text.max(160),
+    /** Where and when it appeared: "SIGIR 2009". */
+    venue: Text.max(60),
+    /** A copy the authors or publishers host (BK-3). */
+    url: z.string().url().startsWith("https://"),
+    hosted_by: Text.max(80),
+  }),
+  /** Why an expert in this role reads it. Markdown. */
+  why: Text,
+  sections: z
+    .array(z.strictObject({ id: Slug, title: Text.max(80), read: Text, claim: Text.max(300), questions: z.array(PaperQuestion).min(1).max(3) }))
+    .min(2)
+    .max(6),
+  explain: z.strictObject({
+    prompt: Text.max(300),
+    points: z.array(z.strictObject({ point: Text.max(140), keywords: z.array(Text).min(1) })).min(3).max(6),
+  }),
+});
+export type GuidedPaper = z.infer<typeof GuidedPaper>;
+
+/** EX-8: one choice for a builder slot, and what it does to quality, speed and cost. */
+const BuilderOption = z.strictObject({
+  id: Slug,
+  label: Text.max(60),
+  note: Text.max(200),
+  /** Points of quality (share of test questions answered right) it adds or takes away. */
+  quality: z.number().min(-50).max(50),
+  latency_ms: z.number().min(-5000).max(10000),
+  /** US dollars per 1,000 requests it adds or saves. */
+  cost: z.number().min(-50).max(100),
+  /** Option ids this one only works with; without them its quality effect is lost. */
+  needs: z.array(Slug).default([]),
+  /** Extra quality when another option is also chosen. */
+  boosts: z.array(z.strictObject({ with: Slug, quality: z.number().min(0).max(30) })).default([]),
+});
+
+const Metrics = z.strictObject({ quality: z.number().min(0).max(100), latency_ms: z.number().min(0), cost: z.number().min(0) });
+
+/**
+ * EX-8: a builder mission: the learner picks one block per slot (the first option is the default) and the
+ * system's quality, latency and cost are simulated from the options' effects. One star for meeting every
+ * limit, two for also reaching better.quality, three for also staying under better.cost. The numbers are
+ * typical, not measured, and the page says so.
+ */
+export const BuilderMission = z.strictObject({
+  ...practiceShape,
+  brief: Text,
+  base: Metrics,
+  limits: z.strictObject({ quality: z.number().min(0).max(100), latency_ms: z.number().positive(), cost: z.number().positive() }),
+  better: z.strictObject({ quality: z.number().min(0).max(100), cost: z.number().positive() }),
+  slots: z
+    .array(z.strictObject({ id: Slug, title: Text.max(40), help: Text.max(200), options: z.array(BuilderOption).min(2).max(5) }))
+    .min(3)
+    .max(8),
+});
+export type BuilderMission = z.infer<typeof BuilderMission>;
+
 /**
  * EX-1: a module of a role's expert track: 4 to 8 lessons on one subject, then practice. Lessons may be
  * listed before they are written (they appear when they exist, as on the roadmap).
@@ -596,6 +669,9 @@ export const ExpertModule = z.strictObject({
   lessons: z.array(Slug).min(1).max(8),
   drills: z.array(Slug).default([]),
   labs: z.array(Slug).default([]),
+  /** EX-7, EX-8: guided papers and builder missions. */
+  papers: z.array(Slug).default([]),
+  missions: z.array(Slug).default([]),
 });
 export type ExpertModule = z.infer<typeof ExpertModule>;
 

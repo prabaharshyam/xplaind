@@ -1,12 +1,12 @@
 // EX-4: the best stars a learner won on each practice piece, kept on the device (`xplaind.practice.v1`),
 // like lesson parts. Pure: no storage, no React.
 
-export type PracticeKind = "drill" | "lab";
+export type PracticeKind = "drill" | "lab" | "paper" | "mission";
 export type SavedStars = { version: 1; best: Record<string, number> };
 
 export const EMPTY_STARS: SavedStars = { version: 1, best: {} };
 export const PRACTICE_STORE = "xplaind.practice.v1";
-const KEY = /^(drill|lab):[a-z0-9-]{1,80}$/;
+const KEY = /^(drill|lab|paper|mission):[a-z0-9-]{1,80}$/;
 
 export const starKey = (kind: PracticeKind, id: string) => `${kind}:${id}`;
 

@@ -15,6 +15,8 @@ import type { Explainer, CareerSwitch,
   GuidedProject,
   Drill,
   Lab,
+  GuidedPaper,
+  BuilderMission,
   InterviewQuestion,
   LevelDefinition,
   PlacementQuestion,
@@ -54,6 +56,9 @@ export type Bundle = {
   /** EX-2, EX-3: practice for the expert tier. */
   drills: Entry<Drill>[];
   labs: Entry<Lab>[];
+  /** EX-7, EX-8 */
+  papers: Entry<GuidedPaper>[];
+  missions: Entry<BuilderMission>[];
   cheatsheets: Entry<Cheatsheet>[];
   explainers: Entry<Explainer>[];
   testimonials: Entry<Testimonial>[];
@@ -84,6 +89,8 @@ export const emptyBundle = (): Bundle => ({
   projects: [],
   drills: [],
   labs: [],
+  papers: [],
+  missions: [],
   cheatsheets: [],
   explainers: [],
   testimonials: [],

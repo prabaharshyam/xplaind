@@ -8,7 +8,7 @@ import { loadContent } from "./load";
 import { isHumanName } from "./review";
 import type { Bundle } from "./types";
 import { validateBundle } from "./validate";
-import type { SampleReport, BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, Drill, Lab, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
+import type { SampleReport, BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, Drill, Lab, GuidedPaper, BuilderMission, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
 import { LESSON_LANGS } from "./schema";
 
 let cached: Bundle | undefined;
@@ -63,6 +63,11 @@ export const getDrills = (): Drill[] => getContent().drills.map((d) => d.data);
 export const getDrill = (id: string): Drill | undefined => getDrills().find((d) => d.id === id);
 export const getLabs = (): Lab[] => getContent().labs.map((l) => l.data);
 export const getLab = (id: string): Lab | undefined => getLabs().find((l) => l.id === id);
+/** EX-7, EX-8: guided papers and builder missions. */
+export const getGuidedPapers = (): GuidedPaper[] => getContent().papers.map((p) => p.data);
+export const getGuidedPaper = (id: string): GuidedPaper | undefined => getGuidedPapers().find((p) => p.id === id);
+export const getMissions = (): BuilderMission[] => getContent().missions.map((m) => m.data);
+export const getMission = (id: string): BuilderMission | undefined => getMissions().find((m) => m.id === id);
 
 /** The path stages that link a guided project (GP-4). */
 export const stagesWithGuide = (projectId: string): { path: Goal; stageId: string; stageTitle: string }[] =>

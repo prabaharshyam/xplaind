@@ -21,6 +21,8 @@ import { Explainer,
   GuidedProject,
   Drill,
   Lab,
+  GuidedPaper,
+  BuilderMission,
   CheckQuestion,
   Goal,
   InterviewQuestion,
@@ -284,6 +286,8 @@ export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
   bundle.projects = loadYamlDir(root, "projects", GuidedProject, issues);
   bundle.drills = loadYamlDir(root, "drills", Drill, issues);
   bundle.labs = loadYamlDir(root, "labs", Lab, issues);
+  bundle.papers = loadYamlDir(root, "papers", GuidedPaper, issues);
+  bundle.missions = loadYamlDir(root, "builder", BuilderMission, issues);
   bundle.cheatsheets = loadYamlDir(root, "cheatsheets", Cheatsheet, issues);
   bundle.explainers = loadYamlDir(root, "explainers", Explainer, issues);
   bundle.testimonials = loadTestimonials(root, issues);
