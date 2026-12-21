@@ -59,7 +59,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
 
   // UX-32 (audit row 11): the week as one list with a progress ring, settings and the reminder as one panel.
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <section aria-labelledby="week-heading" className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center gap-4">
           <ProgressRing value={done} max={items.length} label="This week's lessons done" size="lg" />

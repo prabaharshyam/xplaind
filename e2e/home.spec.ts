@@ -163,7 +163,7 @@ test("AQ-6: the resume card shows no rupee salary, on the home page or the globa
   }
 });
 
-test("phones get the route as a drawing and never download three.js (PF-1, HD-8)", async ({ page }) => {
+test("phones skip the 3D route and never download three.js (PF-1, HD-8)", async ({ page }) => {
   const three: string[] = [];
   page.on("request", (r) => {
     if (/three/i.test(r.url())) three.push(r.url());
@@ -171,9 +171,8 @@ test("phones get the route as a drawing and never download three.js (PF-1, HD-8)
   await page.goto("/", { waitUntil: "networkidle" });
   await page.waitForTimeout(3000);
   expect(three).toEqual([]);
-  // HD-8: the 3D road is a still drawing here, with the four stops as text.
-  await expect(page.locator('[data-route="poster"]')).toBeVisible();
-  await expect(page.getByRole("list", { name: "The route, stop by stop" }).getByRole("listitem")).toHaveCount(5);
+  // HD-8, owner 2026-12-21: the 3D road section is left out on phones.
+  await expect(page.getByRole("region", { name: "From where you are to your AI job" })).toBeHidden();
 });
 
 test("the home page shows the path into AI and the mock interview above the fold (VI-17, SW-2, HD-6)", async ({ page }) => {

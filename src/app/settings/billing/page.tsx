@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { InviteFriends } from "@/components/billing/invite-friends";
+import { AppPageHeader } from "@/components/app";
 import { Skeleton } from "@/components/skeleton";
 import { primaryButton } from "@/components/ui";
 import { proOpen } from "@/lib/billing/config";
@@ -89,7 +90,7 @@ async function Billing() {
 export default function BillingPage() {
   return (
     <main className="mx-auto max-w-xl px-4 py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Billing</h1>
+      <AppPageHeader label="account · billing" title="Billing" subtitle="Your pass, when it ends, and every payment with its receipt." />
       {accountsEnabled() ? (
         <Suspense fallback={<Skeleton label="Loading your billing…" className="mt-6" />}>
           <Billing />

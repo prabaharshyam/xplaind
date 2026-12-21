@@ -24,7 +24,7 @@ const rowSizes = (page: Page) =>
 
 for (const [width, expected] of [
   [1280, [2, 2, 2, 2, 2]], // HD-6: a contents page, two ruled columns of five
-  [768, [2, 2, 2, 2, 2]],
+  [768, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]], // owner, 2026-12-21: names on one line, so one column below 1280 px
 ] as const) {
   test(`the role grid has no lone card at ${width} px (AQ-7)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

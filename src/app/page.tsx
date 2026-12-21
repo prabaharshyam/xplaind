@@ -12,7 +12,7 @@ import { ExplainedSection } from "@/components/home/explained";
 import { HeroFigure } from "@/components/home/hero-figure";
 import { RouteScene } from "@/components/home/route-scene";
 import { MiniResume } from "@/components/home/showcase";
-import { Figure, Mark, MarginNote, NbSection } from "@/components/notebook";
+import { Figure, Mark, NbSection } from "@/components/notebook";
 import { RoleIndex } from "@/components/home/role-index";
 import { ZarinaBand } from "@/components/home/zarina-band";
 import { JsonLd } from "@/components/json-ld";
@@ -129,9 +129,7 @@ export default function Home() {
           three.js, and nothing in it can paint over the sticky menu bar (no z-index, no fixed layers). */}
       <section data-hero className="home-hero nb-grid relative overflow-x-clip" aria-labelledby="hero-heading">
         <div className="mx-auto max-w-page md:grid md:grid-cols-[6.5rem_minmax(0,1fr)] md:border-x md:border-zinc-200 dark:md:border-zinc-800">
-          <div aria-hidden="true" className="relative hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25">
-            <MarginNote text={["start", "here"]} top="28.5rem" />
-          </div>
+          <div aria-hidden="true" className="relative hidden md:block md:border-r-[1.5px] md:border-brand-400/40 dark:md:border-brand-300/25" />
           <div className="min-w-0 px-4 pt-8 pb-10 md:px-12 md:pt-16 md:pb-20 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-14">
             <div>
               <p data-hero-fade className="font-mono text-sm text-brand-800 dark:text-brand-300">
@@ -145,7 +143,20 @@ export default function Home() {
                 Pick where you are today. Follow one path: a roadmap for your role, short lessons explained simply, then a real-like mock interview that
                 scores you and gets you ready.
               </p>
-              <div data-hero-fade className="mt-7 flex flex-col gap-3 sm:flex-row sm:whitespace-nowrap">
+              <div data-hero-fade className="relative mt-7 flex flex-col gap-3 sm:flex-row sm:whitespace-nowrap">
+                {/* Owner, 2026-12-21: the "start here" note is one drawing, tied to the buttons, so it always points at the first
+                    one; as the page scrolls it slides in until its tip touches the button. From 768 px, in the margin. */}
+                <span aria-hidden="true" className="nb-point pointer-events-none absolute top-1/2 right-full -mt-[62px] hidden h-[70px] w-[120px] md:block">
+                  <span className="absolute -top-7 left-0 font-mono text-xs leading-4 text-brand-800 dark:text-brand-300">
+                    start
+                    <br />
+                    here
+                  </span>
+                  <svg viewBox="0 0 120 70" className="absolute inset-0 size-full overflow-visible text-brand-700 dark:text-brand-300" fill="none">
+                    <path d="M2 8 C 52 8, 60 62, 112 62" stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 4" />
+                    <path d="M104 56 L113 62 L104 68" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
                 <Link href="/switch" className={goButtonLg}>
                   <Roll text="Find my path into AI" />
                 </Link>
@@ -191,8 +202,9 @@ export default function Home() {
       </section>
 
       {/* HD-8 (owner, 2026-12-21): V1.0's 3D road, redrawn as a notebook page. Scrolling through the band walks the road
-          past four gates; phones and reduced motion get the drawn poster and no three.js (PF-1). */}
-      <NbSection labelledBy="route-heading" eyebrow="the route · one road, four stops" note={{ text: ["scroll", "to walk it"], top: "14rem" }}>
+          past four gates. Owner, 2026-12-21: not shown below 1024 px, where the 3D walk can't run; a laptop without WebGL or
+          with reduced motion gets the drawn poster, and nothing below 1024 px loads three.js (PF-1). */}
+      <NbSection labelledBy="route-heading" eyebrow="the route · one road, four stops" note={{ text: ["scroll", "to walk it"], top: "14rem" }} className="max-lg:hidden">
         <h2 id="route-heading" className="mt-3 max-w-3xl text-2xl font-semibold sm:text-3xl tracking-[-0.03em] md:text-5xl">
           From where you are to your AI job
         </h2>
@@ -224,7 +236,12 @@ export default function Home() {
       {/* AQ-6: how lessons explain things, straight after "Start from where you are today". */}
       <ExplainedSection />
 
-      <NbSection id="roles" labelledBy="roles-heading" n={3} eyebrow={`roadmaps · the ${paths.length} hottest ai roles of ${ROLES_YEAR}`} note={{ text: ["new for", String(ROLES_YEAR)], top: "18rem" }}>
+      <NbSection id="roles" labelledBy="roles-heading" n={3} eyebrow={
+          <>
+            {/* Owner, 2026-12-21: one line on phones, so "roadmaps ·" waits for 640 px. */}
+            <span className="max-sm:hidden">roadmaps · </span>the {paths.length} hottest ai roles of {ROLES_YEAR}
+          </>
+        } note={{ text: ["new for", String(ROLES_YEAR)], top: "18rem" }}>
         <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
           <h2 id="roles-heading" className="max-w-2xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
             Choose your AI role

@@ -19,6 +19,16 @@ export type FieldOption = {
  * It is a tab list, so arrow keys move between fields and screen readers hear the panel change.
  * HD-6: the panel is a notebook figure, roles numbered 01 to 03 and the first month as four ruled columns.
  */
+/**
+ * Owner, 2026-12-21: all six choices on one line (from 1280 px; a sideways row below that). The chips show a shorter name; each short name is part
+ * of the full one, which stays the accessible name (WCAG 2.5.3, label in name).
+ */
+const SHORT: Record<string, string> = {
+  "application-support": "Production support",
+  infrastructure: "Cloud operations",
+  testing: "Software testing",
+};
+
 export function FieldChooser({ fields }: { fields: FieldOption[] }) {
   const [active, setActive] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -35,13 +45,13 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
 
   return (
     <div className="mt-6 md:mt-10">
-      {/* HD-6: the fields are one row of choices above the figure (a sideways row on phones, wrapped from 768 px). */}
+      {/* HD-6: the fields are one row of choices above the figure: a sideways row below 1280 px, one line from there. */}
       <div
         role="tablist"
         aria-label="Where you are today"
         aria-orientation="horizontal"
         onKeyDown={onKey}
-        className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pt-1 pb-1 no-scrollbar max-md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+        className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pt-1 pb-1 no-scrollbar max-xl:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] md:-mx-12 md:scroll-px-12 md:px-12 xl:mx-0 xl:overflow-visible xl:px-0"
       >
         {fields.map((w, i) => {
           const on = i === active;
@@ -53,6 +63,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
               }}
               id={`field-tab-${w.id}`}
               role="tab"
+              aria-label={SHORT[w.id] ? w.field : undefined}
               type="button"
               aria-selected={on}
               aria-controls="field-panel"
@@ -64,7 +75,7 @@ export function FieldChooser({ fields }: { fields: FieldOption[] }) {
                   : "bg-white text-zinc-900 ring-zinc-300 hover:ring-zinc-950 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-600 dark:hover:ring-white"
               }`}
             >
-              {w.field}
+              {SHORT[w.id] ?? w.field}
             </button>
           );
         })}

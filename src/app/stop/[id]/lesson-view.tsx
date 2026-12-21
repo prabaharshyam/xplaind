@@ -499,7 +499,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
       <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px] min-[1440px]:max-w-[88rem] min-[1440px]:grid-cols-[16rem_minmax(0,1fr)_288px]">
         <div className="focus-hide min-w-0">
-          <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons open />} />
+          <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons />} />
         </div>
         <div className="lesson-main min-w-0 pt-6 lg:pt-10 xl:order-2">
           {/* UX-28 (audit row 4): a light lesson header in the reading column, in place of the dark band and the

@@ -10,7 +10,7 @@ type Tab = { id: string; label: string; shot?: ShotName; caption: string; note: 
 /** HD-6: the hero's figure, "xplaind, explained": the parts of the product as real screens, one tab each. HD-7 adds the resume review. */
 const TABS: Tab[] = [
   { id: "roadmap", label: "Roadmap", shot: "roadmap", caption: "fig. 1  the GenAI Engineer roadmap, stage 1 to 2", note: "Every topic in order, up to interview day." },
-  { id: "lesson", label: "Lesson", shot: "lesson-phone", caption: "fig. 1  a short lesson on a phone: what is AI", note: "Plain words first, then how to answer it in an interview.", phone: true },
+  { id: "lesson", label: "Lesson", shot: "lesson", caption: "fig. 1  a short lesson: what is AI", note: "Plain words first, then how to answer it in an interview." },
   { id: "interview", label: "Interview", shot: "report", caption: "fig. 1  a sample mock interview report", note: "Scored like a real interview, with a 4-week plan." },
   // HD-7 brings back the $1M review's resume showcase, which the HD-5 home page dropped.
   { id: "resume", label: "Resume", caption: "fig. 1  a resume review for an AI Engineer role", note: "Your resume matched to the role, with the fixes in order." },

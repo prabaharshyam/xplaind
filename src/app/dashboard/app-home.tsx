@@ -175,7 +175,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                 <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center gap-2 text-sm text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white">
                   <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-600" />
                   <span className="truncate">
-                    <span className="text-zinc-500 dark:text-zinc-400">Then </span>
+                    <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">then · </span>
                     {l.title}
                   </span>
                 </Link>

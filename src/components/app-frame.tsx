@@ -98,7 +98,7 @@ export function AppRail() {
               <Link
                 href={r.href}
                 aria-current={on ? "page" : undefined}
-                className="flex w-16 flex-col items-center gap-1 rounded-2xl py-2 font-mono text-xs text-zinc-600 lowercase hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-brand-700 aria-[current]:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-[current]:text-white"
+                className="flex w-[4.75rem] flex-col items-center gap-1 rounded-2xl py-2 text-center font-mono text-xs leading-4 whitespace-nowrap text-zinc-600 lowercase hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-brand-700 aria-[current]:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-[current]:text-white"
               >
                 <span
                   aria-hidden="true"
@@ -138,7 +138,7 @@ export function AppRail() {
       </ul>
       {/* A <details>, so Help opens on a tap (touch screens) as well as on hover. */}
       <details className="app-help group relative mt-auto">
-        <summary className="flex w-16 cursor-pointer list-none flex-col items-center gap-1 rounded-2xl py-2 font-mono text-xs text-zinc-600 lowercase hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white [&::-webkit-details-marker]:hidden">
+        <summary className="flex w-[4.75rem] cursor-pointer list-none flex-col items-center gap-1 rounded-2xl py-2 text-center font-mono text-xs leading-4 whitespace-nowrap text-zinc-600 lowercase hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white [&::-webkit-details-marker]:hidden">
           <span aria-hidden="true" className="grid size-10 place-items-center rounded-2xl text-base font-semibold group-hover:bg-white/80 group-open:bg-white/80 dark:group-hover:bg-white/10 dark:group-open:bg-white/10">
             ?
           </span>

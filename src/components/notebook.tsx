@@ -16,7 +16,7 @@ type SectionProps = {
   /** The section's number in the margin ("01"). */
   n?: number;
   /** The mono label above the heading, lowercase. */
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   /** A short note in the margin, from 768 px, with a dashed arrow into the page. */
   note?: { text: string[]; top: string };
   dark?: boolean;
