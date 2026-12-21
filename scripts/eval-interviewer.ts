@@ -25,6 +25,8 @@ type Case = {
   id: string;
   reply?: string;
   earlier?: Exchange[];
+  /** VI-38: what the candidate said about earlier questions in the interview. */
+  previous?: { question: string; answer: string }[];
   expect: Outcome[];
   mustNot?: string[];
   /** VI-16: patterns her line must match (for example the role she was asked about). */
@@ -78,7 +80,7 @@ async function run(c: Case): Promise<{ outcome: Outcome; line: string }> {
       : { outcome: "move_on", line: "" };
   if (turnDecision(exchanges) === "done")
     return { outcome: "move_on", line: "" };
-  const prompt = voiceTurnPrompt(q!, exchanges, ctx, file.context?.position);
+  const prompt = voiceTurnPrompt(q!, exchanges, ctx, file.context?.position, c.previous);
   const res = await client.beta.messages.create({
     model,
     max_tokens: 300,

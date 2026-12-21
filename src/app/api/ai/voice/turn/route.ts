@@ -8,7 +8,7 @@ import { runAi } from "@/lib/ai/run";
 import { routeDeadline } from "@/lib/ai/budget";
 import { lineUrl } from "@/lib/ai/tts";
 import { trialLeft, trialUsed, voiceAccess } from "@/lib/ai/voice-access";
-import { VOICE_BURST, VoiceTurnRequest, asksForHelp, bankFollowUp, cleanTurn, followUpsAsked, languageRedirect, turnDecision, voiceTurnPrompt } from "@/lib/ai/voice-interview";
+import { VOICE_BURST, VoiceTurnRequest, asksForHelp, bankFollowUp, cleanTurn, followUpLimit, followUpsAsked, languageRedirect, turnDecision, voiceTurnPrompt } from "@/lib/ai/voice-interview";
 import { interviewFrom } from "@/lib/ai/voice-plan-server";
 
 export const maxDuration = 60;
@@ -35,15 +35,17 @@ export async function POST(request: Request) {
   // call; once the redirects are used up, the interview moves on.
   const english = languageRedirect(q, req.exchanges);
   if (english !== undefined) return reply(english, false, english ? "language" : undefined);
-  // A skipped answer, or two follow-ups already: move on without a model call.
-  if (turnDecision(req.exchanges) === "done") return json({ follow_up: null });
+  // A skipped answer, or every follow-up already asked (VI-36: three for a senior role or a tough interview):
+  // move on without a model call.
+  const limit = followUpLimit(ctx);
+  if (turnDecision(req.exchanges, limit) === "done") return json({ follow_up: null });
 
   const out = await runAi({
     deadline,
     kind: "voice",
     model: "fast",
     caller: access.who,
-    ...voiceTurnPrompt(q, req.exchanges, ctx, req.position),
+    ...voiceTurnPrompt(q, req.exchanges, ctx, req.position, req.earlier),
     maxTokens: 300,
     effort: "low",
     burst: VOICE_BURST,
@@ -58,6 +60,6 @@ export async function POST(request: Request) {
     if (asksForHelp(last) && !req.exchanges.some((e) => e.clarify)) return reply(`Sure, let me ask it again. ${q.question}`, true);
     return reply(followUpsAsked(req.exchanges) === 0 ? bankFollowUp(q, req.exchanges) : null);
   }
-  const next = cleanTurn(out.data, q, req.exchanges);
+  const next = cleanTurn(out.data, q, req.exchanges, limit);
   return reply(next?.line ?? null, next?.clarify, next?.redirect);
 }
