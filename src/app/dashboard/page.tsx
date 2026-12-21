@@ -29,7 +29,7 @@ export default function DashboardPage() {
   const titles = Object.fromEntries(getStops().map((s) => [s.id, s.title]));
   // Only what Home shows of each lesson goes to the browser.
   const lessons: Record<string, HomeLesson[]> = Object.fromEntries(
-    Object.entries(lessonsByPath()).map(([id, list]) => [id, list.map(({ id, title, level, hours, gap_tags, theme }) => ({ id, title, level, hours, gap_tags, theme }))]),
+    Object.entries(lessonsByPath()).map(([id, list]) => [id, list.map(({ id, title, outcome, level, hours, gap_tags, theme }) => ({ id, title, outcome, level, hours, gap_tags, theme }))]),
   );
   return (
     <main className="mx-auto w-full max-w-[72rem] px-4 pt-6 pb-24 md:px-8 md:pt-8">
