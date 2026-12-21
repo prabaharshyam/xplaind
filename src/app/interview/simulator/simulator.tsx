@@ -16,7 +16,11 @@ import { Stages, room } from "./room";
 import { ZarinaOrb } from "@/components/interview/zarina";
 import { AppPageHeader, Field, Panel, fieldControl } from "@/components/app";
 import { MAX_JD_CHARS, MIN_JD_CHARS, type InterviewSetup } from "@/lib/ai/interview-plan";
-import { EXPERIENCE, ROUNDS, STYLES, experienceOf, pickForSetup, type ExperienceId, type Pickable, type RoundId, type StyleId } from "@/lib/interview/setup";
+import { EXPERIENCE, ROUNDS, STYLES, experienceOf, interviewArc, pickForSetup, type ExperienceId, type Pickable, type RoundId, type StyleId } from "@/lib/interview/setup";
+import { SEEN_KEY, markSeen, mergeSeen, parseSeen, randomSeed } from "@/lib/interview/seen";
+import { read, serverSnapshot, subscribe } from "@/lib/browser/storage";
+import { deviceSeen, saveSeen } from "@/lib/browser/interview-seen";
+import type { SavedSummary } from "@/lib/interview/reports";
 import { COMPANY_TYPES, type CompanyId } from "@/lib/prep/job";
 import { recordInterview } from "@/lib/browser/activity-store";
 import { recordDrill } from "@/lib/browser/drill-store";
@@ -121,13 +125,35 @@ export function Simulator({
   const callCount = freeTry ? TRIAL_QUESTIONS : voiceCount;
   const [howStage, setHowStage] = useState(0);
   // VI-12: the questions the AI interviewer will ask, picked as the setup changes and shown in the preview.
-  // Fixed on the first render (the page is prerendered); a new draw after each start, or on "Other questions".
-  const [seed, setSeed] = useState(1);
-  const reshuffle = () => setSeed((s) => (s * 1103515245 + 12345) % 2 ** 31);
+  // VI-34: the prerendered page starts from seed 1; the browser draws a random seed on arrival and after
+  // each start, and questions asked before (this device, and the account's saved reports) come last.
+  const [arrival] = useState(randomSeed);
+  const [drawSeed, setSeed] = useState<number | null>(null);
+  const seed = drawSeed ?? (hydrated ? arrival : 1);
+  const reshuffle = () => setSeed(randomSeed());
+  const seenRaw = useSyncExternalStore(subscribe, () => read(SEEN_KEY), serverSnapshot);
+  const [accountReports, setAccountReports] = useState<SavedSummary[]>([]);
+  const seen = useMemo(() => mergeSeen(parseSeen(seenRaw), accountReports), [seenRaw, accountReports]);
+  const signedIn = pro === "yes" || pro === "trial" || pro === "no";
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    fetch("/api/interview/reports")
+      .then((r) => (r.ok ? r.json() : { reports: [] }))
+      .then((d: { reports?: SavedSummary[] }) => live && setAccountReports(d.reports ?? []))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
+  /** VI-34: records questions as asked, on this device. */
+  const remember = (ids: readonly string[], customTexts: readonly string[] = []) => saveSeen(markSeen(deviceSeen(), ids, Date.now(), customTexts));
   const preview = useMemo(
-    () => pickForSetup(questions, { pathId: pathId || null, experience: experience || null, style, count: Math.max(...COUNTS), seed, round }) as SimQuestion[],
-    [questions, pathId, experience, style, seed, round],
+    () => pickForSetup(questions, { pathId: pathId || null, experience: experience || null, style, count: Math.max(...COUNTS), seed, round, seen: seen.ids }) as SimQuestion[],
+    [questions, pathId, experience, style, seed, round, seen],
   );
+  /** VI-35: the first n questions of the draw, in the shape of a real interview. */
+  const drawn = (n: number) => interviewArc(preview, n, { experience: experience || null, style, round, seen: seen.ids }) as SimQuestion[];
 
   // AQ-1: the options fold, and the phone start bar shown while the start column is out of view.
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -200,7 +226,9 @@ export function Simulator({
     setPlanError(null);
     primeCall(); // VI-31: this tap is the agreement and the start, so unlock sound and the microphone now
     if ((source === "role" || fixedQuestion) && !projectMode) {
-      setCall({ questions: fixedQuestion ? [fixedQuestion] : preview.slice(0, callCount), setup: setupFields(), pathId: pathId || null, trial: pro === "trial" });
+      const asked = fixedQuestion ? [fixedQuestion] : drawn(callCount);
+      setCall({ questions: asked, setup: setupFields(), pathId: pathId || null, trial: pro === "trial" });
+      remember(asked.map((q) => q.id));
       reshuffle();
       setStage({ kind: "voice" });
       window.scrollTo({ top: 0 });
@@ -215,13 +243,24 @@ export function Simulator({
         body: JSON.stringify(
           projectMode
             ? { mode: "project" }
-            : { [source === "resume" ? "resume" : "jd"]: jd, count: voiceCount, ...(experience ? { experience } : {}), ...(company.trim() ? { company: company.trim() } : {}) },
+            : {
+                [source === "resume" ? "resume" : "jd"]: jd,
+                count: voiceCount,
+                ...(experience ? { experience } : {}),
+                ...(company.trim() ? { company: company.trim() } : {}),
+                // VI-34, VI-39: what was asked before, so the plan draws fresh bank questions and new custom ones.
+                ...(Object.keys(seen.ids).length
+                  ? { seen: Object.entries(seen.ids).sort((a, b) => b[1] - a[1]).slice(0, 300).map(([id]) => id) }
+                  : {}),
+                ...(seen.custom.length ? { avoid: seen.custom } : {}),
+              },
         ),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; upgrade?: string; sprint?: string; plan?: string | null; pathId?: string | null; questions?: CallQuestion[] };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; upgrade?: string; sprint?: string; plan?: string | null; pathId?: string | null; questions?: (CallQuestion & { custom?: boolean })[] };
       if (!res.ok || !data.questions?.length) return setPlanError({ message: data.error ?? "We could not plan your interview. Try again in a minute.", upgrade: data.upgrade, sprint: data.sprint });
       // VI-29, VI-30: the company type and tough mode go with every call, plan or not.
       const extraSetup = { ...(companyType ? { companyType } : {}), ...(tough ? { tough: true } : {}) };
+      if (!projectMode) remember(data.questions.map((q) => q.id), data.questions.filter((q) => q.custom).map((q) => q.question));
       setCall({
         questions: data.questions,
         plan: data.plan ?? null,
@@ -241,7 +280,9 @@ export function Simulator({
   const start = (useVoice: boolean) => {
     if (!needAccount("interview")) return; // SU-1: the mock interview needs a free account
     setVoice(useVoice && speechSupported);
-    setSession(fixedQuestion ? [fixedQuestion] : preview.slice(0, count));
+    const asked = fixedQuestion ? [fixedQuestion] : drawn(count);
+    setSession(asked);
+    remember(asked.map((q) => q.id));
     reshuffle();
     setAnswers([]);
     setStage({ kind: "question", index: 0 });
@@ -349,7 +390,7 @@ export function Simulator({
       {startText}
     </button>
   );
-  const sample = fixedQuestion?.question ?? preview[0]?.question ?? SAMPLE_FALLBACK;
+  const sample = fixedQuestion?.question ?? drawn(callCount)[0]?.question ?? SAMPLE_FALLBACK;
   const optionsSummary = [
     source === "jd" ? "From a job description" : source === "resume" ? "From your resume" : (ROUNDS.find((r) => r.id === round)?.label ?? ""),
     source === "role" && round === "technical" ? STYLE_WORDS[style] : null,

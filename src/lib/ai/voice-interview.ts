@@ -16,6 +16,12 @@ export const VOICE_QUESTION_COUNTS = [3, 5] as const;
 export const MAX_VOICE_QUESTIONS = 5;
 export const MAX_FOLLOW_UPS = 2;
 /**
+ * VI-36 (2026-12-21, owner request: "follow-up questions, interesting and deep questions"): a senior role or
+ * a tough interview gets a third follow-up, so the interviewer can climb one rung higher on the depth ladder.
+ */
+export const DEEP_FOLLOW_UPS = 3;
+export const followUpLimit = (ctx?: Pick<InterviewContext, "experience" | "tough">) => (ctx?.tough || ctx?.experience === "senior" ? DEEP_FOLLOW_UPS : MAX_FOLLOW_UPS);
+/**
  * VI-14 (2026-11-17, owner report: the candidate asked Zarina to explain her question and she moved on):
  * times per question the interviewer may explain or rephrase her question when the candidate asks. They
  * do not count as follow-ups, so a candidate who is lost is never moved on mid-question.
@@ -58,13 +64,20 @@ const Exchange = z.strictObject({
 export type Exchange = z.infer<typeof Exchange>;
 
 const QuestionId = z.string().min(1).max(80);
-const Exchanges = z.array(Exchange).min(1).max(MAX_FOLLOW_UPS + MAX_CLARIFICATIONS + MAX_REDIRECTS + 1);
+const Exchanges = z.array(Exchange).min(1).max(DEEP_FOLLOW_UPS + MAX_CLARIFICATIONS + MAX_REDIRECTS + 1);
+/**
+ * VI-38: what the candidate said about earlier questions in this interview, so the interviewer can link
+ * back ("Earlier you said..."). The browser sends the main question and the first answer of each.
+ */
+export const MAX_EARLIER = MAX_VOICE_QUESTIONS - 1;
+const Earlier = z.array(z.strictObject({ question: z.string().trim().max(300), answer: z.string().max(600) })).max(MAX_EARLIER);
 
 /** One follow-up turn: the question and everything said about it so far. */
 /** VI-16: which question this is, so the interviewer can say how many are left. */
 const Position = z.strictObject({ n: z.number().int().min(1).max(MAX_VOICE_QUESTIONS), of: z.number().int().min(1).max(MAX_VOICE_QUESTIONS) });
 export type Position = z.infer<typeof Position>;
-export const VoiceTurnRequest = z.strictObject({ questionId: QuestionId, exchanges: Exchanges, position: Position.optional(), ...SetupFields });
+export const VoiceTurnRequest = z.strictObject({ questionId: QuestionId, exchanges: Exchanges, position: Position.optional(), earlier: Earlier.optional(), ...SetupFields });
+export type EarlierAnswers = z.infer<typeof Earlier>;
 export type VoiceTurnRequest = z.infer<typeof VoiceTurnRequest>;
 
 /** The whole interview, for the scored report. */
@@ -153,10 +166,10 @@ export function asksAboutInterview(answer: string): boolean {
  * the follow-ups are used up, but the candidate seems to be asking for help with the question, so she may
  * still explain it (VI-14). "done": move on. Pure, for tests.
  */
-export function turnDecision(exchanges: readonly Exchange[]): "ask" | "clarify" | "done" {
+export function turnDecision(exchanges: readonly Exchange[], limit: number = MAX_FOLLOW_UPS): "ask" | "clarify" | "done" {
   if (exchanges.length === 0 || !said(exchanges[exchanges.length - 1])) return "done";
   const helpLeft = clarificationsGiven(exchanges) < MAX_CLARIFICATIONS;
-  if (followUpsAsked(exchanges) < MAX_FOLLOW_UPS) return "ask";
+  if (followUpsAsked(exchanges) < limit) return "ask";
   return helpLeft && asksForHelp(exchanges[exchanges.length - 1].answer) ? "clarify" : "done";
 }
 
@@ -188,17 +201,40 @@ export function interviewFacts(ctx: InterviewContext | undefined, position: Posi
     exp ? `- The experience level: ${exp.label.toLowerCase()}.` : "",
     position ? `- This is question ${position.n} of ${position.of}; about ${Math.max(1, (position.of - position.n + 1) * 5)} minutes are left.` : "",
     ctx?.round && ctx.round !== "technical" ? `- This is the ${roundOf(ctx.round).label.toLowerCase()}.` : "",
-    ctx?.tough ? "- Each question gets two follow-ups: the candidate chose a tough interview. A full report with scores and a plan comes at the end." : "- Each question may get one or two follow-ups. A full report with scores and a plan comes at the end.",
+    ctx?.tough
+      ? "- Each question gets up to three follow-ups: the candidate chose a tough interview. A full report with scores and a plan comes at the end."
+      : followUpLimit(ctx) === DEEP_FOLLOW_UPS
+        ? "- Each question may get up to three follow-ups. A full report with scores and a plan comes at the end."
+        : "- Each question may get one or two follow-ups. A full report with scores and a plan comes at the end.",
     "- The candidate may take a moment to think, and may use an example from their own projects.",
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[], ctx?: InterviewContext, position?: Position) {
-  // VI-30: a tough interviewer asks both follow-ups on every question.
-  const first = exchanges.length === 1 || (ctx?.tough === true && followUpsAsked(exchanges) < MAX_FOLLOW_UPS);
-  const mode = turnDecision(exchanges);
+/** VI-38: the candidate's words about earlier questions, as data. Empty when there are none. */
+function earlierBlock(earlier: EarlierAnswers | undefined): string {
+  const said = (earlier ?? []).filter((e) => e.answer.trim());
+  if (!said.length) return "";
+  return `Earlier in this interview (the candidate's own words, as sent back by the browser):\n${said
+    .map((e, i) => `${asData(`earlier_question_${i + 1}`, e.question, 300)}\n${asData(`earlier_answer_${i + 1}`, e.answer, 600)}`)
+    .join("\n")}`;
+}
+
+/**
+ * VI-36: the depth ladder a follow-up climbs, the way a senior interviewer finds where a candidate's
+ * knowledge ends. VI-37: one twist per design or problem question, as real panels change a constraint.
+ */
+export const DEPTH_LADDER =
+  "Depth ladder: rung 1, specifics (a concrete example, a number, the exact tool or step); rung 2, mechanism (why it works, what happens underneath); rung 3, failure (an edge case, what breaks, how they would notice); rung 4, scale and trade-offs (ten times the load, cost, latency, what they would give up); rung 5, expert judgement (when they would not do this at all, or what a better design changes). If the candidate's latest answer was clear and correct, climb one rung above the last follow-up. If it was vague, textbook or wrong, stay on the same rung: ask for a concrete example, or probe the basic idea underneath. Never ask what they already answered.";
+export const TWIST_RULE =
+  "Twist: when the main question asks them to design, build, choose, fix or decide something and they have given an approach, one follow-up (at most one per question) may change one constraint the way a real interviewer does, and ask what they would change: ten times the traffic, a tighter latency or cost budget, data that cannot leave the country, a new regulation, a key system or vendor failing, or a stakeholder who disagrees. Pick the twist that tests the weakest part of their approach, and name it concretely.";
+
+export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[], ctx?: InterviewContext, position?: Position, earlier?: EarlierAnswers) {
+  const limit = followUpLimit(ctx);
+  // VI-30: a tough interviewer asks every follow-up on every question.
+  const first = exchanges.length === 1 || (ctx?.tough === true && followUpsAsked(exchanges) < limit);
+  const mode = turnDecision(exchanges, limit);
   const helpLeft = clarificationsGiven(exchanges) < MAX_CLARIFICATIONS;
   const redirectsLeft = redirectsGiven(exchanges) < MAX_REDIRECTS;
   const system = [
@@ -218,6 +254,11 @@ export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[]
       ? "You have no follow-ups left for this question: only help or redirect as above; otherwise set clarify to false, done to true and follow_up to an empty string."
       : "If the candidate answered in English and on the topic (they did not ask for help), set clarify to false and follow these rules:",
     "Ask exactly one follow-up question, the way a demanding senior interviewer would, about what the candidate actually said. Pick the move that would reveal the most: challenge a claim (\"Why that and not X?\"), ask for specifics or numbers (\"How big, how many, how fast?\"), test a trade-off or failure (\"What breaks if...?\", \"What would you do when...?\"), ask for real experience (\"Tell me about a time you actually did this\"), or press on a rubric point they skipped or got wrong. Refer to their own words.",
+    DEPTH_LADDER,
+    TWIST_RULE,
+    earlier?.some((e) => e.answer.trim())
+      ? "You may link back to something the candidate said earlier in this interview when that makes the follow-up sharper (\"Earlier you said you would use X. How does that fit here?\"), and you may test whether this answer contradicts an earlier one. Never repeat a question already asked."
+      : "",
     ctx?.tough
       ? "Tough mode (the candidate chose it to prepare for a demanding panel): press harder. Pick the follow-up that tests the weakest part of what they said, ask for numbers and evidence, and challenge vague or textbook answers directly but politely. Stay respectful; never sarcastic."
       : "",
@@ -236,7 +277,7 @@ export function voiceTurnPrompt(q: VoiceQuestion, exchanges: readonly Exchange[]
   const about = ctx ? contextBlock(ctx) : "";
   return {
     system,
-    messages: [{ role: "user" as const, content: `${about ? `${about}\n\n` : ""}The interview so far:\n\n${transcript(q, exchanges)}\n\nReply to the candidate's latest words: help if they asked for it, otherwise ask the next follow-up.` }],
+    messages: [{ role: "user" as const, content: `${about ? `${about}\n\n` : ""}${earlier?.length ? `${earlierBlock(earlier)}\n\n` : ""}The interview so far:\n\n${transcript(q, exchanges)}\n\nReply to the candidate's latest words: help if they asked for it, otherwise ask the next follow-up.` }],
     schema: VoiceTurnOutput,
   };
 }
@@ -311,8 +352,9 @@ export function cleanTurn(
   out: VoiceTurnOutput,
   q: VoiceQuestion,
   exchanges: readonly Exchange[],
+  limit: number = MAX_FOLLOW_UPS,
 ): { line: string; clarify: boolean; redirect?: "language" | "topic" } | null {
-  const mode = turnDecision(exchanges);
+  const mode = turnDecision(exchanges, limit);
   if (mode === "done") return null;
   const asked = oneLine(out.follow_up, MAX_ASKED_CHARS);
   // VI-15: bring them back to English or to the interview; after the last redirect, move on.
