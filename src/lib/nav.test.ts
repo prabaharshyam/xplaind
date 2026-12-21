@@ -101,6 +101,9 @@ describe("the app rail (APP-1)", () => {
     expect(RAIL.map((r) => r.label)).toEqual(["Home", "Learn", "Practice", "Interview", "AI Studio", "Career"]);
     expect(RAIL.find((r) => r.id === "learn")!.items.map((i) => i.href)).toEqual(["/switch", "/paths", "/library", "/xplorables", "/projects", "/plan"]);
     expect(RAIL.find((r) => r.id === "interview")!.items.map((i) => i.href)).toContain("/ai/resume"); // PS-1
+    // NV-17: Practice holds practice only; the question bank is in the Interview menu, once.
+    expect(RAIL.find((r) => r.id === "practice")!.items.map((i) => i.href)).toEqual(["/practice", "/playground"]);
+    expect(RAIL.find((r) => r.id === "interview")!.items.map((i) => i.href)).toContain("/interview");
   });
   it("marks the place a page belongs to", () => {
     expect(activeRail("/dashboard")).toBe("home");

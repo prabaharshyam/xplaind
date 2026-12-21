@@ -1224,4 +1224,7 @@ The owner asked whether the upgrades from the $1M review, the re-audit and the A
 ## 2026-12-21: The 3D road comes back, drawn as a notebook page (HD-8)
 
 The owner likes V1.0's 3D scrolling road and asked to bring it into the notebook design without it looking odd. The glowing neon road would clash with grid paper and ink, so it is redrawn: paper surface, ink edges, a dashed teal line, ink gates, grid paper as the ground. It no longer sits behind the whole page, where it would run under text in both columns; it is its own band after the hero, pinned while you scroll through it, with the stop list beside it saying in words what the road shows. PF-1 still keeps three.js off phones and low-end devices, which see a drawn poster. Desktop visitors download three.js again on the home page (it already loads on the page banners), only when the band comes near.
+## 2026-12-21: One place for interview questions in the app menu (NV-17)
+
+The owner asked to remove "Questions" from the app rail's Practice menu, because the same page (/interview) is already in the Interview menu as "Question bank". Practice now lists only practice (flashcards and quizzes, the code playground). The /interview page itself is unchanged, and it still counts as the Interview section for the rail's highlight.
 
