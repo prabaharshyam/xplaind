@@ -1299,3 +1299,12 @@ The owner chose to finish the remaining GenAI and AI Engineer lessons before sta
 ## 2026-12-21: Hero stats labels on two lines (HD-8)
 
 On phones "short lessons" fit one line while "ai roles of 2027" and "interview questions" wrapped to two, so the first number sat lower than the others. The owner asked for "short lessons" on two lines so all three look the same. Each label is capped at 11 characters wide (they are monospace), so every label wraps the same way on phones and on desktop and the three numbers always line up. Breaking only "short lessons", or only on phones, would leave the row uneven at the widths where the other two fit on one line.
+
+## 2026-12-21: Four places in the app, matching the website's menu (APP-11)
+
+The owner noticed the website menu and the app's rail had different sub-menus and asked whether to limit the app's. The app had six places and 19 pages (Learn, Practice, Interview, AI Studio, Career), Learn listed six pages where the website's Roadmaps lists four, and Code playground sat in two places. The owner approved the recommendation, a page-by-page table of where each page goes, and asked to build and merge.
+
+- **Same names, same pages.** Learn is `NAV_GROUPS[0]` and Interview `NAV_GROUPS[1]`, so the two menus cannot drift apart again; a test checks it.
+- **AI Studio is split by use.** The tutor and Study from my notes are daily practice tools, so they joined Practice with Flashcards and the playground. "All AI tools and guides" (/ai) went to More.
+- **More opens All pages.** A tap on More (the phone tab, or the rail) opens /explore, which now opens in the app frame; the rail's More shows its four pages on hover, like the other places. It sits last in the rail's list rather than beside Help at the very foot, so it hovers and focuses like the others.
+- **Unlisted but named.** Xplorables and the weekly plan keep their colour and top-bar name (`UNLISTED` in nav.ts) and still light up Learn.
