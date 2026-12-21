@@ -36,7 +36,7 @@ export default async function TopicPracticePage({ params }: PageProps<"/practice
   return (
     // UX-28 row 5 (2026-12-16): the same app canvas and header as /practice, with this topic as the title.
     <main className="mx-auto flex w-full max-w-[72rem] flex-col gap-6 px-4 pt-6 pb-16 md:px-8 md:pt-8 md:pb-24">
-      <AppPageHeader
+      <AppPageHeader label="practice · flashcards"
         title={interviewTopicLabel(topic)}
         subtitle="Answer out loud, check yourself, and be honest with the rating. Questions you miss come back first."
         actions={

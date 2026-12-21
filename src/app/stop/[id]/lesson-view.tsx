@@ -8,6 +8,7 @@ import { CodeNote, RunnableCode } from "@/components/playground/runnable-code";
 import { CodeTask } from "@/components/playground/code-task";
 import remarkGfm from "remark-gfm";
 import { muted, textLink } from "@/components/ui";
+import { pad } from "@/components/notebook";
 import { GENAI_PATH_ID, getContent, getExplainerVideo, getGlossary, getLevel, getStop, getStops, getTranslation, pathLessons, pathStages, pathsWithLesson, translationLangs } from "@/lib/content";
 import { LESSON_LANGS, type LessonLang } from "@/lib/content/schema";
 import { LessonLanguages } from "./lesson-languages";
@@ -498,14 +499,16 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       {/* RM-15: "On this page" on the left, the lesson in the middle, videos and the path's lessons on the right. */}
       <div className="lesson-grid mx-auto grid max-w-7xl gap-8 px-4 pb-16 md:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_260px] min-[1440px]:max-w-[88rem] min-[1440px]:grid-cols-[16rem_minmax(0,1fr)_288px]">
         <div className="focus-hide min-w-0">
-          <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons open />} />
+          <LessonNav stopId={stop.id} sections={navSections} course={<RoadmapLessons />} />
         </div>
         <div className="lesson-main min-w-0 pt-6 lg:pt-10 xl:order-2">
           {/* UX-28 (audit row 4): a light lesson header in the reading column, in place of the dark band and the
               particle sculpture: crumbs, the title, one line of facts and how much has been read. */}
           <header className="mb-6">
             <div className="flex items-center justify-between gap-4">
-              <nav aria-label="Breadcrumb" className="focus-hide text-sm text-zinc-600 dark:text-zinc-400 [&_a]:hover:text-zinc-900 dark:[&_a]:hover:text-white">
+              {/* HD-7: the notebook's page head: the margin's teal rule and lowercase mono crumbs. */}
+              <nav aria-label="Breadcrumb" className="focus-hide flex flex-wrap items-center gap-x-1 font-mono text-xs text-brand-800 lowercase dark:text-brand-300 [&_a]:decoration-brand-300 [&_a]:underline-offset-4 [&_a]:hover:text-brand-950 dark:[&_a]:hover:text-white">
+                <span aria-hidden="true" className="nb-rule mr-2" />
                 <RoadmapCrumbs />
                 <span> / </span>
                 <Link href={`/topics/${theme.id}`} className="underline underline-offset-2">
@@ -513,11 +516,11 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                 </Link>
               </nav>
             </div>
-            <h1 className="mt-2 text-h2 leading-9 font-semibold tracking-tight text-balance md:text-[2.125rem] md:leading-[2.625rem]">{stop.title}</h1>
+            <h1 className="mt-3 text-h2 leading-9 font-semibold tracking-[-0.03em] text-balance md:text-[2.375rem] md:leading-[2.75rem]">{stop.title}</h1>
             <p className="mt-2 max-w-2xl text-base leading-7 text-zinc-700 md:text-lg dark:text-zinc-300">{stop.outcome}</p>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
-              <p className="flex flex-wrap items-center gap-x-1 text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="flex flex-wrap items-center gap-x-1 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
                 {levelWords(stop.level)} · About {minutes} minutes
                 {sections.length > 0 && (
                   <>
@@ -546,7 +549,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
 
           {/* SE-4: the answer first, in plain words, for readers in a hurry and for search and AI results. */}
           <section aria-labelledby="answer-h" className={CARD}>
-            <h2 id="answer-h" className="text-sm font-semibold text-zinc-600 dark:text-zinc-400">
+            <h2 id="answer-h" className="font-mono text-sm text-brand-800 lowercase dark:text-brand-300">
               {L.answer}
             </h2>
             <p className="mt-1 text-lg leading-8 text-zinc-900 dark:text-zinc-100">{stop.answer}</p>
@@ -575,11 +578,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                         className={`mt-6 scroll-mt-24 ${CARD}`}
                         heading={
                           <>
-                            <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                              <Icon name={SECTION_ICON[sectionKey(i, sec.title)] ?? "book"} size={18} />
-                            </span>
+                            <PartNumber n={i + 1} />
                             <span>
-                              <span className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">{L.part(i + 1, sections.length)}</span>
+                              <span className="block font-mono text-xs font-normal text-zinc-600 lowercase dark:text-zinc-400">{L.part(i + 1, sections.length)}</span>
                               {sec.title}
                             </span>
                           </>
@@ -608,11 +609,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
                   className={`mt-6 scroll-mt-24 ${CARD}`}
                 >
                   <h2 id={`${slug(sectionKey(i, sec.title))}-h`} className="flex items-center gap-3 text-xl font-semibold">
-                    <span className="grid size-9 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                      <Icon name={SECTION_ICON[sectionKey(i, sec.title)] ?? "book"} size={18} />
-                    </span>
+                    <PartNumber n={i + 1} />
                     <span>
-                      <span className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      <span className="block font-mono text-xs font-normal text-zinc-600 lowercase dark:text-zinc-400">
                         {L.part(i + 1, sections.length)}
                       </span>
                       {sec.title}
@@ -759,5 +758,15 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
       <LessonBar stopId={stop.id} title={stop.title} />
     </main>
     </LessonRoadmapProvider>
+  );
+}
+
+/** HD-7: a lesson part's number, set like the home page's margin numbers: mono teal over a short teal rule. */
+function PartNumber({ n }: { n: number }) {
+  return (
+    <span aria-hidden="true" className="flex w-9 shrink-0 flex-col self-start pt-1 font-mono text-base font-medium text-brand-800 tabular-nums dark:text-brand-300">
+      {pad(n)}
+      <span className="mt-1 block h-0.5 w-6 bg-brand-700 dark:bg-brand-300" />
+    </span>
   );
 }

@@ -26,7 +26,7 @@ export function RoadmapGate({
   return (
     <section
       aria-labelledby="roadmap-gate-h"
-      className="rounded-2xl border border-brand-200 bg-brand-50 p-5 md:p-6 dark:border-brand-900 dark:bg-brand-950"
+      className="nb-grid rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 md:p-6 dark:bg-zinc-900 dark:ring-white/10"
     >
       <h2
         id="roadmap-gate-h"

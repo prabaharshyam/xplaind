@@ -60,6 +60,7 @@ export function AppHome({ paths, lessons, titles }: { paths: PathRef[]; lessons:
   return (
     <div className="flex flex-col gap-10">
       <AppPageHeader
+        label="home · today"
         title={date}
         meta={
           <>
@@ -109,15 +110,16 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
   const parts = partRecord && nextId ? partsOf(savedParts, nextId, partRecord.of) : null;
 
   return (
-    <section aria-labelledby="continue-h" className="flex flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+    // HD-7: the next lesson is the page's figure: the notebook's ink frame on a teal block.
+    <section aria-labelledby="continue-h" className="nb-card mr-2 mb-2 flex flex-col overflow-hidden rounded-3xl bg-white dark:bg-zinc-900">
       <div className="flex flex-1 items-start gap-5 p-5 md:p-7">
         <div className="min-w-0 flex-1">
-          <h2 id="continue-h" className="text-sm font-medium text-brand-800 dark:text-brand-300">
+          <h2 id="continue-h" className="font-mono text-sm font-normal text-brand-800 lowercase dark:text-brand-300">
             {nextId ? label : "Role complete"}
           </h2>
           {nextId ? (
             <>
-              <p className="mt-2 text-2xl leading-tight font-semibold tracking-tight text-balance break-words md:text-h2 md:leading-9">{titles[nextId] ?? lesson?.title}</p>
+              <p className="mt-2 text-2xl leading-tight font-semibold tracking-[-0.03em] text-balance break-words md:text-h2 md:leading-9">{titles[nextId] ?? lesson?.title}</p>
               {lesson && (
                 <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-zinc-600 dark:text-zinc-400">
                   <Icon name={themeOf(lesson.theme ?? "ai-basics").icon} size={14} />
@@ -173,7 +175,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                 <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center gap-2 text-sm text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white">
                   <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-600" />
                   <span className="truncate">
-                    <span className="text-zinc-500 dark:text-zinc-400">Then </span>
+                    <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">then · </span>
                     {l.title}
                   </span>
                 </Link>
@@ -198,8 +200,8 @@ function ThisWeek() {
   const doneToday = week?.some((d) => d.today && d.studied) ?? false;
   const line = doneToday ? "Today counts. The next part can wait for tomorrow." : studied > 0 ? `${studied} ${studied === 1 ? "day" : "days"} so far. One part today is enough.` : "Today counts. One part is enough.";
   return (
-    <section aria-labelledby="week-h" className="rounded-3xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
-      <h2 id="week-h" className="text-base font-semibold">
+    <section aria-labelledby="week-h" className="rounded-3xl bg-white p-5 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
+      <h2 id="week-h" className="font-mono text-sm font-normal text-brand-800 lowercase dark:text-brand-300">
         This week
       </h2>
       <ol className="mt-4 grid grid-cols-7 gap-1 text-center" aria-label="Days this week with a lesson part done">
@@ -245,7 +247,7 @@ function Today() {
   const review = rated.filter((r) => r.rating < 2).length;
   return (
     <section aria-labelledby="today-h" className="flex flex-col gap-3">
-      <h2 id="today-h" className="text-base font-semibold">
+      <h2 id="today-h" className="font-mono text-sm font-normal text-brand-800 lowercase dark:text-brand-300">
         Today
       </h2>
       <List>
@@ -307,10 +309,10 @@ function Tools() {
   const suggestion = useSuggestion(typed.length > 0);
   return (
     <section aria-labelledby="tools-h" className="flex flex-col gap-3">
-      <h2 id="tools-h" className="text-base font-semibold">
+      <h2 id="tools-h" className="font-mono text-sm font-normal text-brand-800 lowercase dark:text-brand-300">
         Tools
       </h2>
-      <form action="/ai/tutor" method="get" role="search" aria-label="Ask the AI tutor" className="flex items-center gap-2 rounded-2xl bg-white p-2 ring-1 ring-zinc-900/[0.06] transition-shadow focus-within:ring-2 focus-within:ring-brand-600 dark:bg-zinc-900 dark:ring-white/10 dark:focus-within:ring-brand-300">
+      <form action="/ai/tutor" method="get" role="search" aria-label="Ask the AI tutor" className="flex items-center gap-2 rounded-2xl bg-white p-2 ring-1 ring-zinc-900/10 transition-shadow focus-within:ring-2 focus-within:ring-brand-600 dark:bg-zinc-900 dark:ring-white/10 dark:focus-within:ring-brand-300">
         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center text-brand-800 dark:text-brand-300">
           <Icon name="sparkles" size={18} />
         </span>
@@ -328,7 +330,7 @@ function Tools() {
           <li key={t.href}>
             <Link
               href={t.href}
-              className="flex h-full min-h-16 items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-zinc-900/[0.06] transition-[background-color,transform] duration-150 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.98] md:flex-col md:items-start md:gap-4 md:p-4 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-zinc-800"
+              className="flex h-full min-h-16 items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-zinc-900/10 transition-[background-color,transform] duration-150 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.98] md:flex-col md:items-start md:gap-4 md:p-4 dark:bg-zinc-900 dark:ring-white/10 dark:hover:bg-zinc-800"
             >
               <IconTile icon={t.icon} tone={t.tone} />
               <span className="min-w-0">

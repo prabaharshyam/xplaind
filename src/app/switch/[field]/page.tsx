@@ -10,6 +10,7 @@ import { CODING_LABEL } from "@/lib/paths";
 import { roughly, switchPlan } from "@/lib/switch";
 import { THEMES } from "@/lib/themes";
 import { SwitchPlanner } from "./switch-planner";
+import { NbLabel } from "@/components/notebook";
 
 export function generateStaticParams() {
   return getSwitches().map((w) => ({ field: w.id }));
@@ -72,7 +73,8 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
         </p>
         <div className="mt-4 grid gap-8 md:grid-cols-12 md:gap-12">
           <div className="md:col-span-7">
-            <h1 className="text-3xl leading-[1.1] font-semibold tracking-tight text-balance text-zinc-950 md:text-5xl dark:text-white">{w.question}</h1>
+            <NbLabel className="mb-3">Switch to AI</NbLabel>
+            <h1 className="text-3xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance text-zinc-950 md:text-5xl dark:text-white">{w.question}</h1>
             <p className="mt-6 text-lg leading-8 text-zinc-800 dark:text-zinc-200">{w.answer}</p>
             <p className="mt-6 text-sm font-medium text-zinc-600 dark:text-zinc-400">For people working as</p>
             <ul className="mt-2 flex flex-wrap gap-2">

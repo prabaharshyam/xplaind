@@ -2,6 +2,7 @@ import Link from "next/link";
 import { textLink } from "@/components/ui";
 import { proOpen } from "@/lib/billing/config";
 import { pageMeta } from "@/lib/seo";
+import { NbLabel } from "@/components/notebook";
 
 export const metadata = pageMeta({
   title: "Affiliate disclosure",
@@ -14,7 +15,8 @@ export default function DisclosurePage() {
   const pro = proOpen();
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 leading-7 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:mt-1 [&_p]:mt-3 [&_ul]:list-disc [&_ul]:pl-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Affiliate disclosure</h1>
+      <NbLabel className="mb-3">Policies</NbLabel>
+      <h1 className="text-3xl font-semibold tracking-[-0.03em]">Affiliate disclosure</h1>
       <p>
         Xplaind is a participant in the Amazon Associates Programme. As an Amazon Associate, we earn from qualifying purchases.
       </p>

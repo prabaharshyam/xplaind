@@ -91,7 +91,7 @@ export function ZarinaOrb({
         </svg>
       )}
       <span
-        className={`relative block size-full overflow-hidden rounded-full ring-1 ring-inset ring-white/15 ${FILL} ${big ? SHADOW : ""} ${
+        className={`xp-orb-clip relative block size-full overflow-hidden rounded-full ring-1 ring-inset ring-white/15 ${FILL} ${big ? SHADOW : ""} ${
           state === "idle" ? "motion-safe:animate-[xp-orb-breathe_4s_ease-in-out_infinite]" : state === "speaking" ? "motion-safe:animate-[xp-talk-bright_1.7s_ease-in-out_infinite]" : ""
         }`}
       >

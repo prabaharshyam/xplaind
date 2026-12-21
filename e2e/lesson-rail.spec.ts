@@ -29,6 +29,9 @@ test.describe("lesson page polish (AQ-10)", () => {
   test("the outline opens this lesson's stage and folds the others", async ({ page }) => {
     await page.goto("/stop/what-is-ai");
     const outline = page.locator("details").filter({ hasText: /^Lessons on / }).filter({ visible: true }).first();
+    // HD-8 (owner, 2026-12-21): the outline starts closed; the learner opens it.
+    await expect(outline).not.toHaveAttribute("open", /.*/);
+    await outline.locator("summary").click();
     await expect(outline.getByRole("link", { name: "What AI, machine learning and a language model are" })).toHaveAttribute("aria-current", "page");
     const stages = outline.locator("button[aria-expanded]");
     expect(await stages.count()).toBeGreaterThan(1);

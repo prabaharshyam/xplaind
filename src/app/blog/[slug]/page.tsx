@@ -13,6 +13,7 @@ import { getBlogPost, getBlogPosts, getPath, getStop } from "@/lib/content";
 import { roadmapHref } from "@/lib/paths";
 import { formatDay } from "@/lib/roadmap/cost";
 import { siteUrl } from "@/lib/site";
+import { NbLabel } from "@/components/notebook";
 
 /** Article text: the same plain styles as lessons, without a typography plugin. */
 const PROSE =
@@ -82,7 +83,8 @@ export default async function BlogPostPage({ params }: PageProps<"/blog/[slug]">
         </Link>
       </nav>
       <article>
-        <h1 className="mt-4 text-3xl leading-tight font-semibold tracking-tight text-balance">{post.title}</h1>
+        <NbLabel className="mt-4">Guide</NbLabel>
+        <h1 className="mt-4 text-3xl leading-tight font-semibold tracking-[-0.03em] text-balance">{post.title}</h1>
         <p className={`mt-3 text-sm ${muted}`}>
           By {post.author} · <time dateTime={post.updated_on}>updated {formatDay(post.updated_on)}</time>
         </p>

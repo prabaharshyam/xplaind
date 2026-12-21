@@ -406,7 +406,7 @@ export function Simulator({
       {/* AQ-1 (2026-12-19, owner): one-tap start. Zarina and a real question on the left, the role and the start on the
           right, every other choice folded under "Interview options". Phones: the same, stacked, with a start bar. */}
       <div data-no-motion className="mx-auto flex w-full max-w-[72rem] flex-col gap-8 px-4 pt-6 pb-28 md:px-8 md:pt-8 lg:pb-24">
-        <AppPageHeader
+        <AppPageHeader label="interview · mock interview"
           title="Rehearse your AI interview before the real one"
           subtitle="Pick your role and answer out loud to Zarina."
           meta={
@@ -437,7 +437,7 @@ export function Simulator({
           {/* ---- the call preview: who you will talk to and the kind of thing she asks ---- */}
           <section
             aria-labelledby="zarina-name"
-            className="flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-3xl bg-linear-to-b from-brand-950 to-zinc-950 p-6 pt-10 text-center text-white lg:min-h-[26rem] lg:p-10 lg:pt-14"
+            className="nb-grid-dark flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-3xl bg-page-deep p-6 pt-10 text-center text-white lg:min-h-[26rem] lg:p-10 lg:pt-14"
           >
             <span className="lg:hidden">
               <ZarinaOrb size="lg" />

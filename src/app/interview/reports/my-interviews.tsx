@@ -65,7 +65,7 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
   // UX-32 (audit row 15): an app header, list rows, and empty states that show what the page will hold.
   return (
     <div className="flex flex-col gap-6">
-      <AppPageHeader
+      <AppPageHeader label="interview · my interviews"
         title="My interviews"
         subtitle="Every AI interview report, kept in your account until you delete it. Open one to practise a weak answer again."
         actions={
@@ -112,7 +112,7 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
         />
       )}
       {load.kind === "list" && load.reports.length > 0 && (
-        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {load.reports.map((r, i) => {
             const older = load.reports[i + 1];
             const change = older && older.pathId === r.pathId ? r.score - older.score : null;
@@ -154,7 +154,7 @@ export function MyInterviews({ roles, lessons }: { roles: Record<string, string>
 /** A muted picture of a filled list, for the empty and signed-out states. */
 function SampleRows() {
   return (
-    <ul className="divide-y divide-zinc-100 rounded-2xl text-left ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:ring-white/10">
+    <ul className="divide-y divide-zinc-100 rounded-2xl text-left ring-1 ring-zinc-900/10 dark:divide-white/10 dark:ring-white/10">
       {[
         ["Generative AI & LLM Engineer", "Hire · 5 answered", 72],
         ["Generative AI & LLM Engineer", "Lean no · 3 answered", 50],

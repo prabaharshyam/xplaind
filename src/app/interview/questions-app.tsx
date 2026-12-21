@@ -162,7 +162,7 @@ export function QuestionsApp({ questions, roles }: { questions: InterviewView[];
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-6">
         <div
-          className={`min-w-0 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] lg:max-h-[72vh] lg:overflow-y-auto dark:bg-zinc-900 dark:ring-white/10 ${picked ? "hidden lg:flex" : "flex"}`}
+          className={`min-w-0 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 lg:max-h-[72vh] lg:overflow-y-auto dark:bg-zinc-900 dark:ring-white/10 ${picked ? "hidden lg:flex" : "flex"}`}
         >
           <ul ref={list} aria-label="Questions" className="flex flex-col divide-y divide-zinc-100 dark:divide-white/10">
             {visible.map((q) => {
@@ -206,7 +206,7 @@ export function QuestionsApp({ questions, roles }: { questions: InterviewView[];
             <button type="button" className={`${secondaryButtonSm} mb-4 lg:hidden`} onClick={() => setSelected(null)}>
               ← All questions
             </button>
-            <div className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-7 dark:bg-zinc-900 dark:ring-white/10">
+            <div className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 md:p-7 dark:bg-zinc-900 dark:ring-white/10">
               <p className={`flex flex-wrap items-center gap-2 text-sm ${muted}`}>
                 <span className={levelTag(active.level)}>{levelText(active.level)}</span>
                 {interviewTopicLabel(active.topic)}

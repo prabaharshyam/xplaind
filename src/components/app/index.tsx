@@ -7,12 +7,19 @@ import { Icon } from "@/components/art/icons";
 import type { IconName } from "@/lib/themes";
 import { TILE, type Tone } from "@/lib/tones";
 
-/** The app page header: a title, one quiet line, actions on the right (below on phones). No band, no eyebrow. */
-export function AppPageHeader({ title, subtitle, actions, meta, as: Heading = "h1" }: { title: string; subtitle?: ReactNode; actions?: ReactNode; meta?: ReactNode; as?: "h1" | "h2" }) {
+/**
+ * The app page header: a title, one quiet line, actions on the right (below on phones). No band.
+ * HD-7: the notebook's margin mark (a short teal rule) above the title, and an optional lowercase mono note beside it.
+ */
+export function AppPageHeader({ title, subtitle, actions, meta, label, as: Heading = "h1" }: { title: string; subtitle?: ReactNode; actions?: ReactNode; meta?: ReactNode; label?: string; as?: "h1" | "h2" }) {
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <Heading className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-h2 md:leading-9">{title}</Heading>
+        <p aria-hidden={label ? undefined : true} className="mb-3 flex items-center gap-3 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">
+          <span className="nb-rule" />
+          {label}
+        </p>
+        <Heading className="text-2xl leading-tight font-semibold tracking-[-0.03em] text-balance md:text-h2 md:leading-9">{title}</Heading>
         {subtitle && <div className="mt-1 max-w-2xl text-card leading-6 text-zinc-600 dark:text-zinc-400">{subtitle}</div>}
         {meta && <div className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{meta}</div>}
       </div>
@@ -24,10 +31,11 @@ export function AppPageHeader({ title, subtitle, actions, meta, as: Heading = "h
 /** The one card: a white surface with a hairline ring and no shadow at rest. */
 export function Panel({ title, action, children, className = "", padded = true }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; padded?: boolean }) {
   return (
-    <section className={`rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10 ${padded ? "p-5 md:p-6" : ""} ${className}`}>
+    <section className={`rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10 ${padded ? "p-5 md:p-6" : ""} ${className}`}>
+      {/* HD-7: a panel's title sits on a ruled line, like a heading in a notebook. */}
       {(title || action) && (
-        <div className={`flex items-center justify-between gap-3 ${padded ? "mb-4" : "px-5 pt-5 pb-3 md:px-6"}`}>
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
+        <div className={`flex items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 ${padded ? "mb-4 pb-3" : "mx-5 pt-5 pb-3 md:mx-6"}`}>
+          {title && <h2 className="text-base font-semibold tracking-tight">{title}</h2>}
           {action}
         </div>
       )}
@@ -56,11 +64,12 @@ export function Callout({ kind = "info", children }: { kind?: keyof typeof CALLO
 /** Figures that matter, in one panel split into cells; on phones a compact row without the hints. */
 export function StatRow({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
   return (
-    <dl className="grid grid-flow-col auto-cols-fr divide-x divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+    <dl className="grid grid-flow-col auto-cols-fr divide-x divide-zinc-100 rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
       {items.map((s) => (
         <div key={s.label} className="min-w-0 px-3 py-3 sm:px-5 sm:py-4">
-          <dt className="text-xs text-zinc-600 sm:text-sm dark:text-zinc-400">{s.label}</dt>
-          <dd className="mt-1 text-2xl leading-tight font-semibold tabular-nums sm:text-3xl">{s.value}</dd>
+          {/* HD-7: figures in mono, labelled like notes in a margin, as on the home page. */}
+          <dt className="font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">{s.label}</dt>
+          <dd className="mt-1 font-mono text-2xl leading-tight font-medium tabular-nums sm:text-3xl">{s.value}</dd>
           {s.hint && <dd className="mt-1 hidden text-sm text-zinc-600 sm:block dark:text-zinc-400">{s.hint}</dd>}
         </div>
       ))}
@@ -101,7 +110,7 @@ export function ProgressRing({ value, max, label, size = "sm" }: { value: number
 /** A list in one panel: rows divided by hairlines instead of a stack of separate cards. */
 export function List({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <ul aria-label={label} className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+    <ul aria-label={label} className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
       {children}
     </ul>
   );
@@ -145,7 +154,7 @@ export function IconTile({ icon, tone = "teal", size = "md" }: { icon: IconName;
 /** An empty or blocked screen: an icon, a title, one sentence, one action, and optionally a muted preview of the filled state. */
 export function EmptyState({ icon, tone = "teal", title, text, action, preview }: { icon: IconName; tone?: Tone; title: string; text: ReactNode; action?: ReactNode; preview?: ReactNode }) {
   return (
-    <div className="rounded-2xl bg-white px-5 py-12 text-center ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+    <div className="nb-grid rounded-2xl bg-white px-5 py-12 text-center ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
       <div className="flex justify-center">
         <IconTile icon={icon} tone={tone} size="lg" />
       </div>

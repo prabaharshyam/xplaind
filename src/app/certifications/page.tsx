@@ -115,7 +115,7 @@ export default function CertificationsPage() {
           free={
             <>
               <p className={`mb-2 text-sm ${muted}`}>Free, with a LinkedIn badge. Shows completion, not a proctored exam.</p>
-              <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+              <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
                 {freeCerts.map((r) => (
                   <li key={r.id}>
                     <a href={`/go/${r.id}`} target="_blank" rel="noopener" className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50 md:px-5 dark:hover:bg-white/5">

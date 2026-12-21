@@ -23,8 +23,8 @@ const rowSizes = (page: Page) =>
   });
 
 for (const [width, expected] of [
-  [1280, [2, 4, 4]],
-  [768, [2, 2, 2, 2, 2]],
+  [1280, [2, 2, 2, 2, 2]], // HD-6: a contents page, two ruled columns of five
+  [768, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]], // owner, 2026-12-21: names on one line, so one column below 1280 px
 ] as const) {
   test(`the role grid has no lone card at ${width} px (AQ-7)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -33,9 +33,9 @@ for (const [width, expected] of [
   });
 }
 
-test("phones show four roles and a link to all of them (AQ-7)", async ({ page }) => {
+test("phones show five roles and a link to all of them (AQ-7, HD-6)", async ({ page }) => {
   await page.goto("/");
-  expect(await rowSizes(page)).toEqual([1, 1, 1, 1]);
+  expect(await rowSizes(page)).toEqual([1, 1, 1, 1, 1]);
   const all = page.getByRole("link", { name: /See all 10 roles/ });
   await expect(all).toHaveAttribute("href", "/paths");
   expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);

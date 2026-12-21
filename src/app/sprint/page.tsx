@@ -63,7 +63,7 @@ export default function SprintPage() {
           How it works
         </h2>
         {/* UX-32 (audit row 16): the five steps as one track of stages, not five separate cards. */}
-        <ol className="mt-6 grid gap-0 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] lg:grid-cols-5 lg:gap-4 dark:bg-zinc-900 dark:ring-white/10">
+        <ol className="mt-6 grid gap-0 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 lg:grid-cols-5 lg:gap-4 dark:bg-zinc-900 dark:ring-white/10">
           {STEPS.map((s, i) => (
             <li key={s.title} className="relative flex gap-4 pb-6 last:pb-0 lg:flex-col lg:gap-3 lg:pb-0">
               {i < STEPS.length - 1 && (

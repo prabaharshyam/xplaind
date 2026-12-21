@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { PLANS, isCurrency, isPlanId, money } from "@/lib/billing/plans";
 import { currentUser, userClient } from "@/lib/supabase/server";
 import { PrintButton } from "./print-button";
+import { NbLabel } from "@/components/notebook";
 
 export const metadata: Metadata = { title: "Payment receipt", robots: { index: false } };
 
@@ -30,7 +31,8 @@ async function Receipt({ params }: { params: PageProps<"/settings/billing/receip
   ];
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Payment receipt{p.environment === "sandbox" ? " (test payment)" : ""}</h1>
+      <NbLabel className="mb-3">Billing · receipt</NbLabel>
+      <h1 className="text-3xl font-semibold tracking-[-0.03em]">Payment receipt{p.environment === "sandbox" ? " (test payment)" : ""}</h1>
       <p className="mt-2 text-zinc-700 dark:text-zinc-300">
         Xplaind (xplaind.app), a brand of {BUSINESS.legalName}, GSTIN {BUSINESS.gstin}. Paid through {providerName()}. {p.currency === "USD" ? "Price in US dollars." : "Price includes GST."}
       </p>

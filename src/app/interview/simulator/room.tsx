@@ -88,7 +88,7 @@ const Z = ({ small = false, state = "idle" }: { small?: boolean; state?: ZarinaS
 /** A real exchange, where the follow-up is built from the learner's own words; `compact` for the setup's side column. */
 export function Exchange({ compact = false }: { compact?: boolean }) {
   return (
-    <figure data-ui className={`w-full rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10 ${compact ? "p-5" : "max-w-[34rem] p-5 md:p-7"}`}>
+    <figure data-ui className={`w-full rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10 ${compact ? "p-5" : "max-w-[34rem] p-5 md:p-7"}`}>
       <div className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-3">
           <Z small={compact} />
@@ -212,7 +212,7 @@ export function ReportFragment() {
 export function Stages({ stage, onStage }: { stage: number; onStage: (n: number) => void }) {
   const fragments = [<AskFragment key="a" />, <AnswerFragment key="b" />, <FollowFragment key="c" />, <ReportFragment key="d" />];
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl ring-1 ring-zinc-900/[0.06] md:grid-cols-2 dark:ring-white/10">
+    <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl ring-1 ring-zinc-900/10 md:grid-cols-2 dark:ring-white/10">
       <div className="order-2 flex flex-col justify-center gap-6 bg-white p-5 md:order-1 md:p-6 dark:bg-zinc-900">
         <p aria-live="polite" className="sr-only">
           {STAGES[stage].clause}

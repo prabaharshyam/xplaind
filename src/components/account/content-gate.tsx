@@ -41,11 +41,13 @@ export function ContentGate({
 export function GateCard({ reason, title, text }: { reason: SignUpReason; title: string; text: string }) {
   return (
     // UX-33 (batch 5): the shared empty-state look, centred, with the lock as a tile.
-    <section aria-label={title} className="mt-6 flex flex-col items-center rounded-2xl bg-white px-5 py-10 text-center ring-1 ring-zinc-900/[0.06] md:px-8 dark:bg-zinc-900 dark:ring-white/10">
+    <section aria-label={title} className="nb-grid mt-6 flex flex-col items-center rounded-2xl bg-white px-5 py-10 text-center ring-1 ring-zinc-900/10 md:px-8 dark:bg-zinc-900 dark:ring-white/10">
       <span aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
         <Icon name="lock" size={22} />
       </span>
-      <h2 className="mt-4 text-lg font-semibold">{title}</h2>
+      {/* HD-7: the gate is a page of the notebook: grid paper and a mono note above its title. */}
+      <p aria-hidden="true" className="mt-4 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">free account · no card</p>
+      <h2 className="mt-1 text-lg font-semibold">{title}</h2>
       <p className="mt-1 max-w-md text-card leading-6 text-zinc-600 dark:text-zinc-400">{text} It is free, takes a few seconds and needs no card.</p>
       <AuthChoice reason={reason} className="mt-5 w-full max-w-sm" />
       <p className="mt-5 max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-400">
