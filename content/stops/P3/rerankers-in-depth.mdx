@@ -1,0 +1,156 @@
+---
+id: rerankers-in-depth
+level: P3
+tier: expert
+theme: retrieval
+title: "Rerankers in depth: cross-encoders, LLM rankers and their trade-offs"
+outcome: "Explain how cross-encoder and LLM rerankers are trained and used, choose how many candidates to rerank, set score thresholds safely, and measure whether a reranker earns its latency."
+answer: "A reranker re-scores a short list of retrieved candidates by reading the query and each passage together. It lifts precision at the top, at a latency and cost that grow with the number of candidates."
+why_it_matters: "A reranker is often the single biggest quality gain in a RAG system and also a common source of hidden latency and odd failures. Experts know how many candidates to rerank, when a threshold is safe, and when a reranker cannot help."
+hours: 4
+gap_tags: []
+primary_resource: pinecone-rerankers
+alternates: [weaviate-advanced-rag, dlai-advanced-retrieval-for-ai]
+format: deep
+key_terms: [reranking, cross-encoder, recall-at-k, precision-recall]
+check:
+  type: mcq
+  question_ids: [rerankers-in-depth-1, rerankers-in-depth-2, rerankers-in-depth-3]
+flashcards:
+  - q: "What does a reranker do that first-stage retrieval cannot?"
+    a: "It reads the query and each candidate passage together, so it can judge detail (negation, which product, which year) that separate vectors blur."
+  - q: "Why can a reranker never fix a missing passage?"
+    a: "It only reorders what the first stage retrieved. If the right passage is not among the candidates, recall at the rerank depth is the ceiling."
+  - q: "How do you choose how many candidates to rerank?"
+    a: "Measure first-stage recall at 20, 50, 100 and the reranker's latency per candidate; pick the smallest depth where recall stops rising, within the latency budget."
+  - q: "What are pointwise, pairwise and listwise ranking?"
+    a: "Pointwise scores each passage alone; pairwise learns which of two passages is better; listwise orders a whole list at once. Cross-encoders are usually pointwise; LLM rankers can be listwise."
+  - q: "Why is a fixed score threshold on reranker scores risky?"
+    a: "Scores are not calibrated probabilities: their scale shifts with the model, the query and the domain. Thresholds must be set and re-checked on your own labelled data."
+  - q: "What is an LLM reranker's main risk besides cost?"
+    a: "Position bias: the order candidates are shown in affects the result. Shuffle, use a sliding window, or check consistency across orders."
+  - q: "How does distillation help rerankers?"
+    a: "A large, slow ranker (for example an LLM) labels many query-passage pairs, and a small cross-encoder is trained on those labels to get much of its quality at a fraction of the latency."
+  - q: "When does a reranker add little?"
+    a: "When the first stage already ranks the right passage at the top, when queries are simple lookups, or when the reranker was trained on a very different domain."
+exercise:
+  title: "Tune the reranker"
+  setup: "A support search retrieves candidates with hybrid search and reranks them with a cross-encoder before sending the top 5 to the model. On 200 labelled queries: first-stage recall at 20 is 0.81, at 50 is 0.90, at 100 is 0.92. The cross-encoder takes about 1.5 ms per candidate on the team's GPU when batched. With rerank depth 20, the right passage is in the final top 5 for 74% of queries; at depth 50, 82%. The latency budget for retrieval is 200 ms, and retrieval itself takes 60 ms. The team also drops any passage with a reranker score below 0.5, which removes all results for 6% of queries."
+  questions:
+    - q: "Which rerank depth would you choose, and why?"
+      a: "50. It lifts recall from 0.81 to 0.90 and top-5 accuracy from 74% to 82%, for about 75 ms of reranking (60 + 75 = 135 ms, within 200). Going to 100 adds only 0.02 recall for another 75 ms."
+    - q: "Why does depth 100 help so little?"
+      a: "First-stage recall barely rises from 50 to 100 (0.90 to 0.92), and the reranker can only reorder what is there."
+    - q: "What is wrong with the 0.5 threshold?"
+      a: "Reranker scores are not calibrated; 0.5 was not set on labelled data, and it empties results for 6% of queries. Set any cut-off from your own labels, per query type, and prefer keeping the top few over returning nothing."
+    - q: "How could you cut reranking latency without losing much quality?"
+      a: "Distil a smaller cross-encoder from the current one or from an LLM's labels, rerank fewer but better candidates, or truncate passages to the length the reranker actually uses."
+ask:
+  - "How many candidates should I rerank?"
+  - "Can I use an LLM as a reranker?"
+  - "How do I set a threshold on reranker scores?"
+explain_in_interview:
+  answer: "A reranker re-scores the first stage's top candidates by reading query and passage together, usually a cross-encoder, which catches detail that separate embeddings blur. It can only reorder what was retrieved, so I first measure first-stage recall at several depths, then pick the smallest rerank depth where recall plateaus within the latency budget. I don't trust raw reranker scores as probabilities; any threshold is set from labelled data. LLM rerankers can be stronger but are slower, costly and position-biased, so I often distil them into a small cross-encoder."
+  follow_up: "Adding a reranker didn't improve answers. Why might that be?"
+  follow_up_answer: "Either the right passage wasn't in the candidates, so recall at the rerank depth is the limit, or the first stage already ranked it first, or the reranker is out of domain. I'd check recall at depth and top-k accuracy with and without it on labelled queries."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A **reranker** is a second stage in retrieval. The first stage (keyword, vector or hybrid search) quickly finds a few dozen candidates from millions; the reranker reads each candidate together with the query and puts them in a better order. Only the top few go to the language model.
+
+```flow
+title: Two-stage retrieval
+Query -> First stage | hybrid search, top 50
+First stage -> Reranker | reads query and passage together
+Reranker -> Top 5 | best first
+Top 5 -> Prompt
+```
+
+## How it works
+
+### Why reading together helps
+
+A bi-encoder compresses each passage into one vector before it knows the question. A **cross-encoder** reranker feeds the query and passage through the model together, so every query word can attend to every passage word. It notices that "not covered" applies to the device asked about, that a clause is from 2024 not 2026, or that a passage mentions the right product only in passing.
+
+### Training
+
+Cross-encoder rerankers are usually trained **pointwise**: given a query and a passage, predict relevant or not, learned from labelled pairs such as MS MARCO plus hard negatives. **Pairwise** and **listwise** training (learning which of two passages is better, or the order of a whole list) target ranking quality more directly; learning-to-rank methods such as LambdaMART optimise ranking metrics this way.
+
+### LLM rerankers
+
+A large language model can rerank by scoring each passage's relevance (pointwise) or by reading the query and a numbered list of passages and returning them in order (listwise). They can beat cross-encoders on hard, reasoning-heavy queries, at much higher cost and latency, and listwise prompts are sensitive to the order passages are shown in.
+
+### Depth: how many to rerank
+
+Rerank latency grows roughly linearly with the number of candidates. The reranker cannot recover a passage the first stage missed, so the right depth is where first-stage recall stops rising, as long as it fits the latency budget.
+
+| Rerank depth | First-stage recall at depth | Rerank time at 1.5 ms per candidate |
+| --- | --- | --- |
+| 20 | 0.81 | 30 ms |
+| 50 | 0.90 | 75 ms |
+| 100 | 0.92 | 150 ms |
+
+## Under the hood
+
+### Scores are not probabilities
+
+A cross-encoder outputs a score (or a sigmoid of it) that orders passages well for one query but is not calibrated across queries, models or domains: 0.5 may mean "strong match" for one query and "weak" for another. If you need a cut-off ("answer only if something relevant was found"), fit it on labelled data, check its precision and recall per query type, and prefer "keep the top k and let the model say it doesn't know" over returning nothing.
+
+### Position bias in listwise LLM ranking
+
+LLMs given a list tend to favour items near the start (and sometimes the end). Mitigations: rank in overlapping sliding windows from the bottom up, shuffle and aggregate several orders, or use pointwise scoring for consistency.
+
+### Distillation
+
+An LLM reranker is often too slow for production, but it can label tens of thousands of query-passage pairs offline. A small cross-encoder trained on those labels (and on hard negatives) keeps much of the LLM's quality at a small fraction of its latency. This is one of the cheapest large wins in applied retrieval.
+
+### What limits a reranker
+
+- **Recall at depth:** the hard ceiling.
+- **Passage length:** cross-encoders have input limits (often 512 tokens); a long passage is truncated, and the relevant sentence may be cut.
+- **Domain:** a reranker trained on web questions may misjudge legal or medical text; evaluate it on your data before trusting it.
+
+## A worked example
+
+A support search uses hybrid retrieval (60 ms) and a 200 ms retrieval budget. The team measures on 200 labelled queries:
+
+1. **Recall at depth.** 0.81 at 20, 0.90 at 50, 0.92 at 100.
+2. **End quality.** The right passage reaches the final top 5 for 74% of queries at depth 20 and 82% at depth 50.
+3. **Latency.** At 1.5 ms per candidate, depth 50 adds 75 ms: 135 ms total, within budget. Depth 100 would add 150 ms for 0.02 more recall: 210 ms, over budget for little gain.
+4. **Threshold.** A score cut-off of 0.5, chosen by guesswork, returns nothing for 6% of queries. Labelled data shows most of those had a relevant passage scored 0.3 to 0.5. The team removes the hard cut-off and lets the model decline when the passages do not answer.
+5. **Cheaper next step.** An LLM labels 30,000 pairs from real queries; a distilled smaller cross-encoder matches 80% top-5 accuracy at a third of the latency, freeing budget to rerank deeper.
+
+## How it fails in production
+
+- **Reranking too few candidates,** so the right passage is never seen.
+- **Reranking too many,** so latency climbs while quality barely moves.
+- **Uncalibrated thresholds** that silently empty results for some queries.
+- **Truncated passages,** where the relevant sentence was beyond the reranker's input limit.
+- **Out-of-domain rerankers** that reorder confidently and wrongly.
+
+## Common mistakes
+
+- **Adding a reranker without measuring first-stage recall.**
+- **Treating reranker scores as probabilities.**
+- **Using an LLM reranker in the hot path** when a distilled cross-encoder would do.
+- **Forgetting reranker latency in the budget** when retrieving more candidates.
+
+## Original sources
+
+- Nogueira and Cho, *Passage Re-ranking with BERT* (2019): the cross-encoder reranker on MS MARCO.
+- Nogueira and others, *Document Ranking with a Pretrained Sequence-to-Sequence Model* (Findings of EMNLP 2020): monoT5 reranking.
+- Burges, *From RankNet to LambdaRank to LambdaMART: An Overview* (Microsoft Research technical report, 2010): pairwise and listwise learning to rank.
+- Sun and others, *Is ChatGPT Good at Search? Investigating Large Language Models as Re-Ranking Agents* (EMNLP 2023): listwise LLM reranking, sliding windows and distillation into smaller rankers.
+
+## Practice
+
+1. On your own labelled queries, measure first-stage recall at 10, 20, 50 and 100, and plot it.
+2. Add a free cross-encoder reranker and measure top-5 accuracy and latency at two depths; choose one and justify it.
+3. Take 30 queries where the reranker's top result is wrong and read them: are they recall misses, truncation or domain errors?
+4. Try an LLM as a listwise reranker on 20 queries with the candidates in two different orders, and count how often the top result changes.
+
+**You are done when you can** choose a rerank depth from measured recall and latency, explain why reranker scores need calibration before thresholds, and show whether your reranker earns its latency.

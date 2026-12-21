@@ -1,0 +1,160 @@
+---
+id: index-freshness-and-versioning
+level: P3
+tier: expert
+theme: retrieval
+title: "Index freshness and versioning: keeping RAG current and correct"
+outcome: "Design an ingestion pipeline that adds, updates and deletes chunks incrementally, carries versions and validity dates, re-embeds safely with a blue-green index, and alerts when the index drifts from its sources."
+answer: "A RAG index is a copy of your documents and goes stale. Keep it current with incremental syncs that delete, stable chunk IDs, validity dates, and blue-green rebuilds for new models."
+why_it_matters: "Most wrong RAG answers in mature systems come from what is in the index, not from the model: deleted documents still served, old versions beside new ones, half-migrated embeddings. Keeping the index correct is core retrieval engineering."
+hours: 4
+gap_tags: []
+primary_resource: pinecone-rag-series
+alternates: [weaviate-advanced-rag, pinecone-rag-access-control]
+format: deep
+key_terms: [chunking, metadata-filter, vector-database, embedding]
+check:
+  type: mcq
+  question_ids: [index-freshness-and-versioning-1, index-freshness-and-versioning-2, index-freshness-and-versioning-3]
+flashcards:
+  - q: "Why does a RAG index go stale?"
+    a: "It is a copy of source documents taken at sync time. Every edit, new version, deletion or permission change in the source must be carried over, or the index serves the past."
+  - q: "Why must a sync handle deletes explicitly?"
+    a: "An append-only sync adds new and changed files but never removes chunks of files that left the source, so old and withdrawn content keeps being retrieved."
+  - q: "What is a stable chunk ID?"
+    a: "An ID derived from the source document and the chunk's position or content hash, so re-syncing an unchanged chunk updates the same record instead of creating a duplicate."
+  - q: "Why store validity dates on chunks?"
+    a: "So retrieval can filter to documents in force on the date asked about, even when old and new versions both exist, such as last year's and this year's policy."
+  - q: "What is a blue-green index rebuild?"
+    a: "Build a complete new index (for example with a new embedding model) beside the live one, test it, then switch an alias to it in one step, keeping the old one for rollback."
+  - q: "Why can't you mix embedding model versions in one index?"
+    a: "Vectors from different models live in different spaces; distances between them mean nothing. A model change needs every chunk re-embedded before queries use the new model."
+  - q: "What does a freshness lag metric measure?"
+    a: "How long after a change in the source it becomes searchable. Track its percentiles against a target, such as 95% of changes searchable within 15 minutes."
+  - q: "Which checks catch index drift?"
+    a: "Chunk counts against source document counts, the share of chunks whose source no longer exists, duplicates per source, and spot checks that a recent edit is retrievable."
+exercise:
+  title: "Design the sync"
+  setup: "A bank's policy assistant indexes 40,000 documents (12 million chunks of about 300 tokens) from a document system where about 3% of chunks change on a typical day, documents are replaced by new versions each quarter, and access is restricted by department. The current nightly job re-embeds everything, takes 2 hours, never deletes, and stores no dates. The team now wants to move to a better embedding model."
+  questions:
+    - q: "What should the daily sync do instead of re-embedding everything?"
+      a: "Read changes since the last run (new, edited, deleted, permission-changed documents), upsert only changed chunks by stable ID, delete chunks of removed documents, and update permissions metadata."
+    - q: "How do you stop old policy versions being retrieved?"
+      a: "Store version, effective and expiry dates on every chunk and filter retrieval to documents in force on the query's date; delete or mark superseded versions."
+    - q: "How would you switch to the new embedding model safely?"
+      a: "Build a full new index with the new model beside the live one, run the evaluation set against both, switch the alias in one step when it wins, and keep the old index for rollback."
+    - q: "What would you monitor?"
+      a: "Freshness lag, chunk count against source counts, orphaned chunks, duplicate chunks per document, and a canary edit that must become searchable within the target time."
+ask:
+  - "How do I handle deleted documents in my RAG index?"
+  - "How do I change embedding models without downtime?"
+  - "How do I stop RAG from answering with old versions?"
+explain_in_interview:
+  answer: "I treat the index as a replica of the sources that must be kept in sync. Ingestion is incremental: it reads changes, upserts chunks by stable IDs derived from document and position or content hash, deletes chunks of removed documents, and carries version, validity dates and permissions as metadata so retrieval can filter to what is current and allowed. Embedding-model changes are blue-green: build a complete new index, evaluate it, switch an alias, keep the old one for rollback. And I monitor freshness lag, orphans and duplicates."
+  follow_up: "Users see last year's policy in answers. Where do you look first?"
+  follow_up_answer: "At the index, not the prompt: whether the sync deletes superseded documents, whether chunks carry effective and expiry dates, and whether retrieval filters on them. Then add an evaluation question for every policy that changes."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A RAG index is a **copy** of your documents, cut into chunks and embedded. The moment it is built, the sources start to change: documents are edited, replaced by new versions, deleted, or moved behind different permissions. **Index freshness** is how closely the copy tracks the sources; **versioning** is how the index tells current content from old, and one embedding model's vectors from another's.
+
+```flow
+title: Incremental ingestion
+Source system -> Change feed | new, edited, deleted, permission changes
+Change feed -> Chunk and embed changed docs | stable chunk IDs
+Chunk and embed changed docs -> Upsert
+Change feed -> Delete chunks of removed docs
+Upsert -> Live index | version, dates, permissions as metadata
+Delete chunks of removed docs -> Live index
+Live index -> Monitor | lag, orphans, duplicates
+```
+
+## How it works
+
+### Incremental sync, including deletes
+
+Re-embedding everything every night is slow, costly and still wrong if nothing is ever deleted. An incremental sync reads what changed since the last run, ideally from a change feed (change data capture, webhooks or modification timestamps), and applies three operations: **upsert** new and edited documents, **delete** chunks of documents that left the source, and **update** metadata such as permissions without re-embedding.
+
+### Stable chunk IDs
+
+If every sync creates fresh random IDs, an unchanged chunk becomes a duplicate. Derive the ID from the document ID and chunk position (or a hash of the chunk's content) so upserts overwrite the same record, and an unchanged content hash can skip re-embedding entirely.
+
+### Versions and validity
+
+Documents with versions (policies, price lists, terms) need **version, effective-from and effective-to** on every chunk. Retrieval filters to versions in force on the date the question is about, normally today. Superseded versions can stay for historical questions, but must never compete with current ones by default.
+
+### Permissions
+
+Access rules change too. Store who may see each chunk (department, role, document ACL) as metadata, update it when the source changes, and filter on it at query time, so a moved or restricted document disappears from the wrong users' results within the freshness target.
+
+### Changing the embedding model
+
+Vectors from two models cannot share an index. Use a **blue-green** rebuild: build the complete new index beside the live one, evaluate both on the same labelled queries, switch the alias the application queries in one step, and keep the old index until the new one has run cleanly for a while.
+
+## Under the hood
+
+### Cost of a full rebuild versus a delta
+
+With 12 million chunks of about 300 tokens and an illustrative embedding price of $0.02 per million tokens:
+
+| Job | Tokens | Embedding cost | Time at 2,000 chunks a second |
+| --- | --- | --- | --- |
+| Full re-embed | 3.6 billion | $72 | about 1.7 hours |
+| Daily delta, 3% changed | 108 million | about $2.16 | about 3 minutes |
+
+The money is modest either way; what matters is that the delta runs often enough to meet the freshness target and that a full rebuild never runs against the live index.
+
+### Why exactly-once is not required
+
+Syncs fail and retry. With stable IDs, an upsert is idempotent (writing the same chunk twice leaves one copy), and deletes of missing chunks are harmless, so the sync can safely re-run a window of changes after a failure. Guard deletes against mass removal: if a source listing comes back empty or short because of an outage, stop rather than delete most of the index.
+
+### Freshness as a service level
+
+Define a target ("95% of edits searchable within 15 minutes"), measure lag from source change time to index time for every change, and alert on its percentiles. A **canary**, a document edited on a schedule and then searched for, tests the whole path end to end.
+
+## A worked example
+
+A bank's policy assistant indexes 40,000 documents (12 million chunks). The old nightly job re-embeds everything in 2 hours, never deletes, and stores no dates; after each quarterly policy change, answers mix old and new figures.
+
+1. **Change feed.** The document system's API lists created, updated, deleted and permission-changed documents since a timestamp. The sync runs every 10 minutes.
+2. **Stable IDs.** Chunk ID = document ID + section + chunk number; a content hash skips re-embedding unchanged chunks.
+3. **Deletes with a guard.** Chunks of deleted documents are removed; if more than 2% of documents would be deleted in one run, the sync stops and pages someone.
+4. **Validity.** Every chunk carries version, effective-from and effective-to; retrieval filters to today's versions unless the question names a date.
+5. **Model change.** A new embedding model is built as a green index in about 1.7 hours, wins on the 300-query evaluation set, and the alias switches. The blue index is kept for a week.
+6. **Monitoring.** Freshness lag p95, orphaned chunks (no source document), duplicate chunks per document, and an hourly canary edit.
+
+## How it fails in production
+
+- **Append-only syncs** that never delete, so withdrawn and superseded documents stay retrievable.
+- **No dates,** so old and new versions of near-identical text compete and ranking cannot tell them apart.
+- **Duplicate chunks** from random IDs, which crowd out other results.
+- **Half-migrated embeddings** after a model change done in place.
+- **Permission lag,** so a document restricted this morning is still shown to everyone this afternoon.
+- **A failed source listing** read as "everything was deleted".
+
+## Common mistakes
+
+- **Rebuilding everything nightly instead of syncing changes,** and calling that freshness.
+- **Treating deletes as optional.**
+- **Re-embedding in place** when changing models.
+- **No freshness target or monitor,** so staleness is found by users.
+
+## Original sources
+
+- Lewis and others, *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks* (NeurIPS 2020): updating a RAG system's knowledge by replacing its index rather than retraining.
+- Kleppmann, *Designing Data-Intensive Applications* (O'Reilly, 2017), chapter 11: change data capture and keeping derived data (such as search indexes) in sync with a source of truth.
+- Fowler, *BlueGreenDeployment* (martinfowler.com, 2010): switching between two complete environments in one step, with rollback.
+- Your vector database's documentation on upserts, deletes by filter, metadata filtering and index aliases.
+
+## Practice
+
+1. Do this module's drill, "The HR assistant quotes last year's leave policy", if you have not yet, and map each fix to a part of this lesson.
+2. For your own RAG index, count chunks per source document and find orphans and duplicates.
+3. Add effective-from and effective-to metadata to one document type and a retrieval filter on them; write one evaluation question per version.
+4. Write the runbook for changing your embedding model with a blue-green index, including the rollback step.
+
+**You are done when you can** design a sync that handles adds, edits, deletes and permissions incrementally, keep versions from competing, change embedding models without a half-migrated index, and prove freshness with a metric.
