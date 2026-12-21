@@ -5,7 +5,7 @@ export type PracticeKind = "drill" | "lab";
 export type SavedStars = { version: 1; best: Record<string, number> };
 
 export const EMPTY_STARS: SavedStars = { version: 1, best: {} };
-export const STARS_KEY = "xplaind.practice.v1";
+export const PRACTICE_STORE = "xplaind.practice.v1";
 const KEY = /^(drill|lab):[a-z0-9-]{1,80}$/;
 
 export const starKey = (kind: PracticeKind, id: string) => `${kind}:${id}`;
