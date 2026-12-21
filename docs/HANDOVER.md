@@ -527,7 +527,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 ## 12. What is pending
 
-**Small batch on branch `claude/awesome-cannon-vubur2` (21 Dec):** NV-17 (Practice menu without "Questions") and the CO-4 bot-traffic note; no pull request yet.
+**Small batch (21 Dec):** NV-17 (Practice menu without "Questions") and the CO-4 bot-traffic note merged on 21 Dec as pull request 283 and live.
 
 **AI time budget (CO-6, 20 Dec):** pull request 280. A new AI route must compute `routeDeadline(maxDuration)` at the start of its handler and pass it to `runAi` as `deadline`.
 
