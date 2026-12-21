@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 /**
  * HD-6 (owner, 2026-12-20: "Have this exact design for the home page", the engineer's notebook, F): the home page reads
@@ -64,6 +64,32 @@ export function NbSection({ id, labelledBy, n, eyebrow, note, dark, grid, classN
   );
 }
 
+/** The curve every notebook arrow follows; .nb-arrow-head in globals.css rides the same path, so keep the two in step. */
+const ARROW = "M2 8 C 52 8, 60 62, 112 62";
+
+/**
+ * A dashed arrow drawn in a 120 × 70 px box (decoration). Owner, 2026-12-21: it grows along its curve as it scrolls in,
+ * and its head rides the tip of the line the whole way, so the head is never loose. The hero's arrow draws with the
+ * page's first scroll; the others draw as they come into view. Without scroll timelines, or with reduced motion, it
+ * shows whole.
+ */
+export function DrawnArrow({ hero, className = "" }: { hero?: boolean; className?: string }) {
+  const mask = `nb-arrow-${useId().replace(/[^\w-]/g, "")}`;
+  return (
+    <span aria-hidden="true" className={`nb-arrow pointer-events-none absolute block h-[70px] w-[120px] ${hero ? "nb-arrow-hero" : ""} ${className}`}>
+      <svg viewBox="0 0 120 70" className="absolute inset-0 size-full overflow-visible" fill="none">
+        <mask id={mask} maskUnits="userSpaceOnUse" x="-10" y="-10" width="140" height="90">
+          <path className="nb-arrow-line" d={ARROW} stroke="white" strokeWidth="6" pathLength={1} strokeDasharray="1 1" />
+        </mask>
+        <path d={ARROW} stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 4" mask={`url(#${mask})`} />
+      </svg>
+      <svg viewBox="0 0 12 14" className="nb-arrow-head absolute top-0 left-0 h-3.5 w-3" fill="none">
+        <path d="M2 1 L11 7 L2 13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
 /** A note in the margin with a dashed arrow that reaches into the page (decoration). */
 export function MarginNote({ text, top, dark }: { text: string[]; top: string; dark?: boolean }) {
   return (
@@ -75,10 +101,10 @@ export function MarginNote({ text, top, dark }: { text: string[]; top: string; d
           </span>
         ))}
       </span>
-      <svg viewBox="0 0 120 70" className={`nb-note absolute top-1 left-12 h-[4.4rem] w-[4.5rem] overflow-visible ${dark ? "text-brand-300" : "text-brand-700 dark:text-brand-300"}`} fill="none">
-        <path d="M2 8 C 52 8, 60 62, 112 62" stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 4" pathLength={1} />
-        <path d="M104 56 L113 62 L104 68" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      {/* The 120 × 70 drawing shown at 60%, where the old 72 px wide arrow sat. */}
+      <span className={`absolute top-[18px] left-12 block h-[42px] w-[72px] ${dark ? "text-brand-300" : "text-brand-700 dark:text-brand-300"}`}>
+        <DrawnArrow className="top-0 left-0 origin-top-left scale-[0.6]" />
+      </span>
     </span>
   );
 }

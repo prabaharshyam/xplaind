@@ -12,7 +12,7 @@ import { ExplainedSection } from "@/components/home/explained";
 import { HeroFigure } from "@/components/home/hero-figure";
 import { RouteScene } from "@/components/home/route-scene";
 import { MiniResume } from "@/components/home/showcase";
-import { Figure, Mark, NbSection } from "@/components/notebook";
+import { DrawnArrow, Figure, Mark, NbSection } from "@/components/notebook";
 import { RoleIndex } from "@/components/home/role-index";
 import { ZarinaBand } from "@/components/home/zarina-band";
 import { JsonLd } from "@/components/json-ld";
@@ -144,18 +144,16 @@ export default function Home() {
                 scores you and gets you ready.
               </p>
               <div data-hero-fade className="relative mt-7 flex flex-col gap-3 sm:flex-row sm:whitespace-nowrap">
-                {/* Owner, 2026-12-21: the "start here" note is one drawing, tied to the buttons, so it always points at the first
-                    one; as the page scrolls it slides in until its tip touches the button. From 768 px, in the margin. */}
-                <span aria-hidden="true" className="nb-point pointer-events-none absolute top-1/2 right-full -mt-[62px] hidden h-[70px] w-[120px] md:block">
+                {/* Owner, 2026-12-21: the "start here" arrow draws itself toward the first button as the page scrolls, and its head
+                    rides the tip of the line the whole way, so it is never loose. The drawing stays tied to the buttons, so the
+                    finished arrow always points at "Find my path into AI". From 768 px, in the margin. */}
+                <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-full -mt-[62px] hidden h-[70px] w-[120px] text-brand-700 md:block dark:text-brand-300">
                   <span className="absolute -top-7 left-0 font-mono text-xs leading-4 text-brand-800 dark:text-brand-300">
                     start
                     <br />
                     here
                   </span>
-                  <svg viewBox="0 0 120 70" className="absolute inset-0 size-full overflow-visible text-brand-700 dark:text-brand-300" fill="none">
-                    <path d="M2 8 C 52 8, 60 62, 112 62" stroke="currentColor" strokeWidth="1.4" strokeDasharray="4 4" />
-                    <path d="M104 56 L113 62 L104 68" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <DrawnArrow hero className="inset-0" />
                 </span>
                 <Link href="/switch" className={goButtonLg}>
                   <Roll text="Find my path into AI" />
