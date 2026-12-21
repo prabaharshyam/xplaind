@@ -1,0 +1,163 @@
+---
+id: retrieval-evaluation-in-depth
+level: P3
+tier: expert
+theme: evals
+title: "Retrieval evaluation in depth: labels, metrics and what they hide"
+outcome: "Build a labelled retrieval test set, compute recall at k, MRR and nDCG by hand, use LLM relevance labels safely, and tell a retrieval failure from a generation failure."
+answer: "Retrieval is measured against labelled relevant passages per query. Recall at k says whether they were found; MRR and nDCG say how high they ranked. The labels decide whether any of it means anything."
+why_it_matters: "Teams judge RAG by final answers and cannot tell whether retrieval or generation failed. Experts measure retrieval on its own with labels they trust, so every change to chunking, models or ranking is a measured decision."
+hours: 4
+gap_tags: []
+primary_resource: ragas-metrics
+alternates: [eugeneyan-task-specific-evals, dlai-building-evaluating-advanced-rag]
+format: deep
+key_terms: [recall-at-k, precision-recall, evals, llm-as-judge]
+check:
+  type: mcq
+  question_ids: [retrieval-evaluation-in-depth-1, retrieval-evaluation-in-depth-2, retrieval-evaluation-in-depth-3]
+flashcards:
+  - q: "What is a qrel?"
+    a: "A query relevance judgement: for a query, which passages are relevant and, for graded labels, how relevant (for example 0 to 3). A retrieval test set is queries plus qrels."
+  - q: "What does recall at k measure?"
+    a: "The share of a query's relevant passages that appear in the top k results, averaged over queries. It says whether retrieval found the evidence, not how high it ranked."
+  - q: "What does MRR measure?"
+    a: "The mean over queries of 1 divided by the rank of the first relevant result. It rewards putting one good passage at the very top."
+  - q: "What does nDCG add?"
+    a: "Graded relevance with a discount for lower positions: very relevant passages near the top count most. It is normalised by the best possible ordering, so 1 is perfect."
+  - q: "Why separate retrieval and generation evaluation?"
+    a: "A wrong answer can come from missing evidence or from the model misusing good evidence. Only measuring retrieval on its own tells you which part to fix."
+  - q: "How can LLM relevance labels be used safely?"
+    a: "As a first pass checked against people: label a sample by hand, measure agreement (kappa) per query type, fix the labelling prompt, and audit disagreements regularly."
+  - q: "What is pooling, and its weakness?"
+    a: "Labelling only the passages that some system retrieved. It is cheap but biased: a new system that finds unlabelled relevant passages is scored as if they were irrelevant."
+  - q: "Why report metrics by query type?"
+    a: "Averages hide failures: exact-code queries, paraphrases, multi-hop questions and each language behave differently, and a change can help one while hurting another."
+exercise:
+  title: "Score the ranking"
+  setup: "For one query, three passages are relevant with graded labels: P1 = 3 (answers it), P2 = 2 (partly), P3 = 1 (related). System A returns P1, X, P2, Y, P3. System B returns X, P1, P2, P3, Y. X and Y are not relevant. Use gains 2^label − 1 and discount log2(rank + 1)."
+  questions:
+    - q: "What is recall at 5 for each system?"
+      a: "Both find all three relevant passages in the top 5, so both have recall at 5 of 1.0."
+    - q: "What is the reciprocal rank for each?"
+      a: "A ranks a relevant passage first: 1. B's first relevant passage is at rank 2: 0.5."
+    - q: "What is A's nDCG at 5?"
+      a: "DCG: 7/1 + 0 + 3/2 + 0 + 1/log2(6) ≈ 7 + 1.5 + 0.387 = 8.887. Ideal (3, 2, 1): 7 + 3/log2(3) + 1/2 ≈ 9.393. nDCG ≈ 0.946."
+    - q: "What does this example teach?"
+      a: "Recall at 5 cannot tell these systems apart; MRR and nDCG can. Use recall to check evidence is found, and a rank-aware metric to check it is found first."
+ask:
+  - "How do I build a retrieval test set?"
+  - "When should I use nDCG instead of recall?"
+  - "Can I trust an LLM to label relevance?"
+explain_in_interview:
+  answer: "I evaluate retrieval separately from generation, on a labelled set of real queries with relevant passages marked, graded where it matters. Recall at k tells me whether the evidence was found within what the model sees; MRR and nDCG tell me whether it was ranked first. I report them by query type, because exact codes, paraphrases and multi-hop questions fail differently. For labels I may use an LLM as a first pass, but I check it against human labels with kappa and audit disagreements, and I watch for pooling bias when a new system finds passages nobody labelled."
+  follow_up: "Your RAG answers got worse after a chunking change. How do you find out why?"
+  follow_up_answer: "Re-run the retrieval test set for both chunkings: if recall at k fell, the new chunks split or diluted the evidence; if retrieval held, look at generation, for example longer chunks crowding the context. Then fix the part that moved."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+**Retrieval evaluation** measures the search part of a RAG system on its own: for each test query, were the passages that answer it retrieved, and how high? It needs two things: **labels** (which passages are relevant to which queries) and **metrics** that turn a ranking into a number.
+
+```flow
+title: A retrieval test set and what it tells you
+Real queries -> Relevance labels | passages per query, graded
+Relevance labels -> Run the retriever | top k per query
+Run the retriever -> Metrics | recall at k, MRR, nDCG
+Metrics -> Slices | by query type and language
+Slices -> Decision | change chunking, model or ranking?
+```
+
+## How it works
+
+### Labels
+
+For each query, list the passages that answer it (**qrels**). Binary labels (relevant or not) are enough for recall; **graded** labels (for example 0 to 3) let you reward the best passage over a partly relevant one. Start with 100 to 300 real queries from logs, stratified by type, and label with people who know the domain.
+
+### Metrics
+
+- **Recall at k:** the share of relevant passages in the top k. Set k to what the generator actually receives (or the rerank depth).
+- **Precision at k:** the share of the top k that are relevant. Matters when the prompt is small or irrelevant text confuses the model.
+- **MRR:** the mean of 1 / rank of the first relevant passage. Good when one passage is enough.
+- **nDCG at k:** sums graded gains discounted by position, divided by the best possible ordering.
+
+| Metric | Answers | Blind to |
+| --- | --- | --- |
+| Recall at k | Was the evidence found? | Its order within k |
+| Precision at k | How much of the context is noise? | Missing evidence beyond k |
+| MRR | Is a good passage first? | Everything after the first hit |
+| nDCG at k | Are the best passages ranked highest? | Nothing within k, if labels are graded and complete |
+
+### Separate retrieval from generation
+
+End-to-end answer quality mixes two failures. If the evidence was not retrieved, no prompt or model change will fix the answer; if it was retrieved and the answer is still wrong, retrieval changes will not help. Log, for each answer, whether its evidence was in the retrieved set.
+
+### LLM-assisted labelling
+
+Labelling thousands of query-passage pairs by hand is slow. An LLM can propose relevance labels, but treat it like any judge: hand-label a sample, compute agreement with Cohen's kappa per query type, refine its instructions where it disagrees, and re-audit periodically.
+
+## Under the hood
+
+### nDCG, step by step
+
+`DCG@k = Σ (2^rel_i − 1) / log2(i + 1)` for positions i = 1 to k, and `nDCG@k = DCG@k / IDCG@k`, where IDCG is the DCG of the ideal ordering. The exponential gain makes a highly relevant passage worth far more than a partly relevant one; the logarithmic discount makes rank 1 count fully, rank 2 about 0.63 and rank 3 about 0.5.
+
+### Pooling bias
+
+Real collections are too big to label every passage. Benchmarks label a **pool**: the union of passages that several systems retrieved. A new system that retrieves relevant but unlabelled passages is scored as if they were wrong. When a candidate system surfaces many unlabelled passages in its top k, label those too before trusting the comparison.
+
+### Statistics still apply
+
+Retrieval metrics are averages over queries, so they have confidence intervals; compare systems on the same queries with a paired test or a bootstrap over queries, as in the evaluation statistics lesson.
+
+## A worked example
+
+One query has three relevant passages: P1 (label 3), P2 (label 2) and P3 (label 1). X and Y are irrelevant.
+
+- **System A** returns P1, X, P2, Y, P3.
+- **System B** returns X, P1, P2, P3, Y.
+
+**Recall at 5:** both find all three: 1.0 each. Recall cannot separate them.
+
+**Reciprocal rank:** A's first relevant passage is at rank 1 (1.0); B's at rank 2 (0.5).
+
+**nDCG at 5 for A:** gains 7, 0, 3, 0, 1 at ranks 1 to 5, discounted: 7/1 + 0 + 3/2 + 0 + 1/log2(6) ≈ 7 + 1.5 + 0.387 = 8.887. The ideal ordering (P1, P2, P3) gives 7 + 3/log2(3) + 1/2 ≈ 7 + 1.893 + 0.5 = 9.393. nDCG ≈ 0.946.
+
+**nDCG at 5 for B:** gains 0, 7, 3, 1, 0 → 0 + 7/log2(3) + 3/2 + 1/log2(5) ≈ 4.42 + 1.5 + 0.43 = 6.35, so nDCG ≈ 0.676.
+
+For a generator that reads only the top 2, A gives it the best passage first; B gives it an irrelevant passage first. The rank-aware metrics capture this; recall at 5 does not.
+
+## How it fails in production
+
+- **Only end-to-end evaluation,** so every regression starts a guessing game between retrieval and generation.
+- **k mismatched with reality:** recall at 20 looks fine while the generator only sees 5 chunks.
+- **Stale labels:** documents are re-chunked or replaced, and old passage IDs no longer match.
+- **Unchecked LLM labels** that are lenient on near-misses, inflating every score.
+- **Averages hiding slices:** a new embedding model improves paraphrases and quietly breaks exact codes.
+
+## Common mistakes
+
+- **Labelling passages by chunk ID** without a plan for re-chunking; label by document span or re-map after changes.
+- **Using one metric for everything.**
+- **Building the test set from documents instead of real queries.**
+- **Comparing systems on different query sets.**
+
+## Original sources
+
+- Järvelin and Kekäläinen, *Cumulated Gain-Based Evaluation of IR Techniques* (ACM Transactions on Information Systems, 2002): DCG and nDCG.
+- Voorhees, *The Philosophy of Information Retrieval Evaluation* (CLEF 2001): test collections, pooling and their limits.
+- Buckley and Voorhees, *Retrieval Evaluation with Incomplete Information* (SIGIR 2004): how unjudged documents bias comparisons.
+- Thomas and others, *Large Language Models Can Accurately Predict Searcher Preferences* (SIGIR 2024): LLM relevance labelling at scale and how it was validated against people.
+- Es and others, *RAGAS: Automated Evaluation of Retrieval Augmented Generation* (EACL 2024 demos): reference-free metrics for context and answers, and why they need checking.
+
+## Practice
+
+1. Build a retrieval test set of 100 real queries for your own RAG system, with graded labels for the passages that answer them.
+2. Compute recall at k (with k equal to what the generator sees), MRR and nDCG for your current retriever, by query type.
+3. Ask an LLM to label the same pairs and compute kappa against your labels; read the disagreements.
+4. For 20 wrong answers, record whether the evidence was retrieved, and count retrieval against generation failures.
+
+**You are done when you can** compute recall at k, MRR and nDCG by hand, build a labelled test set from real queries, validate LLM labels, and tell whether a bad answer is a retrieval or a generation failure.

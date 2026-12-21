@@ -1287,3 +1287,11 @@ The owner asked for "the next batch: AI Engineer modules". The plan says the AI 
 - **Same first-pass shape as EX-9.** One expert lesson, three checks and a drill per module, every figure computed; the other lessons each module names come later.
 - **Prices stay illustrative.** The cost lesson's per-token prices are examples and say so; its exercise and drill compute from them, and the lesson tells learners to check current prices with their date.
 
+## 2026-12-21: Finishing the expert lessons, module by module (EX-11)
+
+The owner chose to finish the remaining GenAI and AI Engineer lessons before starting new roles, "one by one". Each module's lessons go out as one pull request (one preview and one production build per module, CO rules), written and validated a lesson at a time.
+
+- **Advanced retrieval first,** because the module already had its drill, lab, paper and builder mission; its four new lessons (embedding models, rerankers, index freshness, retrieval evaluation) complete it.
+- **One rename.** The planned `retrieval-evaluation-statistics` would have repeated `eval-statistics`; it became `retrieval-evaluation-in-depth`, about labels, recall at k, MRR, nDCG and LLM relevance labels.
+- **Numbers computed,** as before: InfoNCE losses at two temperatures, index sizes, rerank latency budgets, re-embedding cost and time, and nDCG for both worked rankings.
+

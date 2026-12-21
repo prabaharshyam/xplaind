@@ -1,0 +1,162 @@
+---
+id: embedding-models-in-depth
+level: P3
+tier: expert
+theme: retrieval
+title: "Embedding models in depth: how they learn and how to choose one"
+outcome: "Explain how embedding models are trained with contrastive loss and hard negatives, compare bi-encoders, cross-encoders and late interaction, and choose, size and adapt an embedding model for your own data."
+answer: "Embedding models learn to place matching texts close together by contrastive training against negatives. Their dimension, training data and domain fit decide retrieval quality, memory and cost."
+why_it_matters: "The embedding model is the part of RAG most teams pick from a leaderboard and never question. Experts know what it was trained to do, where it will fail on their data, and how to cut its storage ten times without losing recall."
+hours: 5
+gap_tags: []
+primary_resource: dlai-embedding-models-from-architecture-to-implementation
+alternates: [dlai-vector-databases-embeddings-applications, pinecone-rag-series]
+format: deep
+key_terms: [embedding, cosine-similarity, cross-encoder, vector-database]
+check:
+  type: mcq
+  question_ids: [embedding-models-in-depth-1, embedding-models-in-depth-2, embedding-models-in-depth-3]
+flashcards:
+  - q: "How is a modern embedding model trained?"
+    a: "Contrastively: for each query, pull its matching passage closer and push other passages away, usually with an InfoNCE-style loss over a batch of candidates."
+  - q: "What are in-batch negatives?"
+    a: "The other examples' positives in the same training batch, reused as negatives for each query. They are free and plentiful but mostly easy."
+  - q: "Why do hard negatives matter?"
+    a: "Easy negatives teach little: the model already separates them. Passages that look relevant but are not (same topic, wrong answer) force the model to learn fine distinctions."
+  - q: "What does the temperature in InfoNCE do?"
+    a: "It sharpens or softens the softmax over similarities. A low temperature makes small similarity gaps matter a lot, so the model focuses on the hardest negatives."
+  - q: "Bi-encoder, cross-encoder, late interaction: what is the difference?"
+    a: "A bi-encoder embeds query and passage separately (fast, indexable); a cross-encoder reads them together (accurate, slow); late interaction keeps a vector per token and matches token by token (in between)."
+  - q: "What is a Matryoshka embedding?"
+    a: "One trained so that its first 64, 128, 256 dimensions are each useful embeddings on their own, so you can truncate vectors to save memory at a small, measurable cost in recall."
+  - q: "How much memory do 10 million 1,024-dimension float32 vectors take?"
+    a: "About 41 GB (10M × 1,024 × 4 bytes). In int8 about 10 GB; as binary about 1.3 GB, usually with a rescoring step to recover accuracy."
+  - q: "Why can a model high on a public leaderboard do badly on your data?"
+    a: "Benchmarks average many tasks and domains unlike yours, and some training data overlaps test sets. Only an evaluation on your own queries tells you how it ranks."
+exercise:
+  title: "Pick and size the model"
+  setup: "An insurer wants semantic search over 12 million policy and claims passages in English and Hindi. A shortlist from a public leaderboard has three models: A (1,024 dimensions, English only, top overall), B (768 dimensions, multilingual, slightly lower overall), C (1,024 dimensions, multilingual, Matryoshka-trained). On the insurer's own 300 labelled queries (a third in Hindi), recall at 10 is A 0.71, B 0.79, C 0.83 at full size and 0.81 truncated to 256 dimensions."
+  questions:
+    - q: "Why does A lose despite topping the leaderboard?"
+      a: "It is English-only and a third of the queries are Hindi; the leaderboard average does not reflect this domain or language mix."
+    - q: "How much memory does C need at full size in float32, and truncated to 256 dimensions?"
+      a: "12M × 1,024 × 4 bytes is about 49 GB; at 256 dimensions about 12 GB, a quarter, for 0.02 less recall at 10."
+    - q: "What else could cut memory further?"
+      a: "int8 or binary quantisation of the vectors, with the top few hundred candidates rescored at full precision."
+    - q: "If recall is still short on claims jargon, what is the next step?"
+      a: "Fine-tune C on the insurer's own query-passage pairs with hard negatives mined from its current search results, and re-measure on held-out queries."
+ask:
+  - "How do I choose an embedding model for my own data?"
+  - "What are hard negatives and how do I mine them?"
+  - "How can I reduce the memory of my vector index?"
+explain_in_interview:
+  answer: "Embedding models are bi-encoders trained contrastively: for each query, the matching passage is pulled closer and other passages pushed away with an InfoNCE-style loss, using in-batch negatives plus mined hard negatives, which teach the fine distinctions. I never choose one from the leaderboard alone: I build a labelled set of our own queries and compare recall at k for a few candidates, checking languages and domain. Then I size it: dimensions times bytes times vectors. Matryoshka truncation and int8 or binary quantisation with rescoring can cut memory several times, and if recall is still short, I fine-tune on our pairs with hard negatives."
+  follow_up: "Your embedding search misses product codes. Fine-tune the model?"
+  follow_up_answer: "Not first. Embeddings blur exact strings, so add keyword search for codes and fuse the rankings; fine-tune only if paraphrase misses remain after hybrid search."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+An **embedding model** turns a piece of text into a vector so that texts with similar meaning land close together. In RAG it decides which passages the rest of the system ever sees. This lesson opens the model: how it is trained, what it is good and bad at, how big its index will be, and when to adapt it.
+
+```flow
+title: How an embedding model learns
+Query -> Encoder | shared or twin network
+Positive passage -> Encoder
+Negative passages | in-batch and mined hard -> Encoder
+Encoder -> Similarities | query vs each passage
+Similarities -> Contrastive loss | positive should win
+Contrastive loss -> Update encoder
+```
+
+## How it works
+
+### Contrastive training
+
+Training data is pairs: a query and a passage that answers it. For each query, the model compares its vector with the positive passage and with many negatives, and is trained to make the positive the most similar. The usual loss is a softmax over those similarities (**InfoNCE**): the probability the model assigns to the right passage among the candidates, which training pushes towards 1.
+
+### Negatives: easy and hard
+
+**In-batch negatives** reuse the other pairs' passages in the same batch: free, plentiful and mostly unrelated. **Hard negatives** are passages that look right but are not, mined from a keyword search or an earlier model's top results. They carry most of the learning signal, because the model already separates unrelated text.
+
+### Three architectures
+
+| Architecture | How it scores | Speed | Index | Typical use |
+| --- | --- | --- | --- | --- |
+| Bi-encoder | Separate vectors, dot product | Very fast | One vector per passage | First-stage retrieval |
+| Late interaction (ColBERT-style) | A vector per token, best match per query token | Medium | Many vectors per passage | High-recall retrieval |
+| Cross-encoder | Reads query and passage together | Slow | None | Reranking the top results |
+
+### Dimensions and memory
+
+Index memory is vectors × dimensions × bytes per number. Models trained with **Matryoshka representation learning** keep useful information in their first dimensions, so you can truncate vectors to 256 or 128 dimensions and lose a little recall for a large memory saving. Vectors can also be stored as int8 or single bits, with a full-precision rescoring of the top candidates.
+
+## Under the hood
+
+### InfoNCE and temperature
+
+With similarities s₊ for the positive and s₁…sₙ for negatives, and temperature τ:
+
+`loss = −log( e^(s₊/τ) / (e^(s₊/τ) + Σ e^(sᵢ/τ)) )`
+
+The temperature decides how much small gaps matter. Take a positive at similarity 0.80:
+
+- Negatives at 0.30, 0.10 and 0.00 with τ = 0.05: the positive gets probability 0.99995 and the loss is about 0.00005. The model learns almost nothing.
+- Add a hard negative at 0.75 (with 0.30 and 0.10) at the same τ: the positive's probability falls to about 0.73 and the loss rises to about 0.31. This example drives learning.
+- The same hard set at τ = 1: probability about 0.33, loss about 1.12, but gradients are spread over all negatives instead of focused on the hard one.
+
+That is why strong embedding models are trained with low temperatures, large batches and mined hard negatives.
+
+### Why bi-encoders are indexable and cross-encoders are not
+
+A bi-encoder's passage vector does not depend on the query, so every passage can be embedded once and indexed. A cross-encoder's score depends on both texts together, so it must run once per query-passage pair: fine for 50 candidates, impossible for millions.
+
+### Domain shift
+
+A model trained mostly on web questions and Wikipedia passages has never learned that in your claims data "TP" means third party and "NCB" a no-claim bonus. Fine-tuning on a few thousand of your own pairs, with hard negatives mined from your current search, often moves recall more than switching to a bigger general model.
+
+## A worked example
+
+An insurer needs semantic search over 12 million passages in English and Hindi.
+
+1. **Shortlist.** Three models from a public leaderboard: A (English only, top overall), B (multilingual, 768 dimensions), C (multilingual, 1,024 dimensions, Matryoshka-trained).
+2. **Evaluate on its own data.** 300 labelled queries, a third in Hindi. Recall at 10: A 0.71, B 0.79, C 0.83. The leaderboard leader loses because of language and domain.
+3. **Size it.** C at full size in float32: 12M × 1,024 × 4 bytes ≈ 49 GB. Truncated to 256 dimensions: about 12 GB, with recall at 10 of 0.81.
+4. **Compress further.** int8 vectors at 256 dimensions: about 3 GB, with the top 200 candidates rescored at full precision to recover most of the loss.
+5. **Adapt.** Claims jargon still misses. Fine-tune C on 6,000 of the insurer's query-passage pairs with hard negatives mined from its current search; re-measure on held-out queries.
+
+## How it fails in production
+
+- **Leaderboard choice.** A top benchmark model underperforms on the company's language mix or jargon.
+- **Mixed model versions.** Vectors from an old and a new model in one index are not comparable; a model upgrade means re-embedding everything.
+- **Query-passage asymmetry ignored.** Many models expect a prefix or instruction for queries ("query:") and another for passages; leaving it out quietly lowers recall.
+- **Truncation and quantisation untested.** Memory falls, recall falls more than expected, and nobody measured.
+- **Codes and identifiers.** Embeddings blur exact strings; without keyword search, exact lookups fail.
+
+## Common mistakes
+
+- **Choosing by benchmark average** instead of your own labelled queries.
+- **Fine-tuning without hard negatives**, which teaches little.
+- **Treating embedding similarity as a calibrated probability.** Scores mean different things across models and queries.
+- **Forgetting to re-embed** after changing the model or its prompts.
+
+## Original sources
+
+- van den Oord, Li and Vinyals, *Representation Learning with Contrastive Predictive Coding* (2018): the InfoNCE loss.
+- Reimers and Gurevych, *Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks* (EMNLP 2019): bi-encoder sentence embeddings.
+- Karpukhin and others, *Dense Passage Retrieval for Open-Domain Question Answering* (EMNLP 2020): in-batch and hard negatives for retrieval.
+- Khattab and Zaharia, *ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT* (SIGIR 2020): late interaction.
+- Kusupati and others, *Matryoshka Representation Learning* (NeurIPS 2022): truncatable embeddings.
+- Muennighoff and others, *MTEB: Massive Text Embedding Benchmark* (EACL 2023): what the leaderboard measures and its limits.
+
+## Practice
+
+1. Label 100 queries from your own data and compare three embedding models' recall at 10, by language or query type.
+2. Compute your index size for each model at full size, truncated and int8; pick the cheapest that keeps recall within 0.02 of the best.
+3. Mine hard negatives from your current search for 50 queries and read them: they show you what the model confuses.
+4. Recompute the InfoNCE example with a hard negative at 0.79 and explain what happens to the loss.
+
+**You are done when you can** explain how your embedding model was trained, show its recall on your own queries against alternatives, size its index, and say when you would fine-tune it.
