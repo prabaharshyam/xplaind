@@ -1,0 +1,157 @@
+---
+id: quantisation-in-depth
+level: P3
+tier: expert
+theme: ops
+title: "Quantisation in depth: fewer bits without losing the answer"
+outcome: "Quantise numbers by hand, explain scales, groups and outliers, choose between weight-only, activation and KV-cache quantisation, and measure quality loss on your own tasks before shipping."
+answer: "Quantisation stores weights or activations in fewer bits with a scale per group. It cuts memory and speeds memory-bound decoding; outliers and too-large groups are what lose accuracy."
+why_it_matters: "Quantisation is the cheapest way to fit a bigger model on fewer GPUs or serve more users per GPU. Experts know which format to use, where it breaks, and how to prove it did not hurt their task."
+hours: 4
+gap_tags: []
+primary_resource: dlai-quantization-in-depth
+alternates: [hf-quantization, hf-4bit-quantization]
+format: deep
+key_terms: [quantization, kv-cache, qlora]
+check:
+  type: mcq
+  question_ids: [quantisation-in-depth-1, quantisation-in-depth-2, quantisation-in-depth-3]
+flashcards:
+  - q: "How does symmetric int8 quantisation work?"
+    a: "Divide each number by a scale (the largest absolute value in the group divided by 127), round to an integer from −127 to 127, and multiply back by the scale when computing."
+  - q: "Why do outliers hurt quantisation?"
+    a: "One large value sets the scale for its whole group, so every small value gets only a few of the available levels and loses precision."
+  - q: "What is group-wise quantisation?"
+    a: "Using a separate scale for each small group of weights (for example 128), so an outlier only affects its own group. Each scale costs a little extra storage."
+  - q: "How many bits per weight does 4-bit quantisation with 16-bit scales per group of 128 use?"
+    a: "4 + 16/128 = 4.125 bits per weight."
+  - q: "What is the difference between weight-only and weight-and-activation quantisation?"
+    a: "Weight-only stores weights in few bits and computes in higher precision; it speeds memory-bound decoding. Quantising activations too lets the arithmetic itself run in low precision, which helps compute-bound work like prefill."
+  - q: "What do GPTQ and AWQ add over simple rounding?"
+    a: "GPTQ adjusts remaining weights to compensate for each rounding error, using second-order information; AWQ protects the weight channels that matter most for activations by scaling them before rounding."
+  - q: "Why quantise the KV cache?"
+    a: "At long context and many users the cache, not the weights, fills GPU memory. Storing it in 8 bits roughly halves it, so more or longer requests fit."
+  - q: "Where does quantisation quality loss usually show first?"
+    a: "In arithmetic, code, rare languages and long-context recall. General chat often looks fine, which is why you must test on your own tasks."
+exercise:
+  title: "Quantise by hand"
+  setup: "Five weights in one group: 0.42, −1.31, 0.07, 0.88, −0.25. Use symmetric int8 (levels −127 to 127). Then imagine a sixth weight of 9.5 joins the same group. Finally, a 70-billion-parameter model must fit on GPUs with 80 GB each."
+  questions:
+    - q: "What are the scale and the integer values for the five weights?"
+      a: "Scale = 1.31 / 127 ≈ 0.01031. Integers: 41, −127, 7, 85, −24. Dequantised: 0.423, −1.31, 0.072, 0.877, −0.248, errors under 0.004."
+    - q: "What happens when 9.5 joins the group?"
+      a: "Scale becomes 9.5 / 127 ≈ 0.0748. The small weights become 6, −18, 1, 12, −3: each now has about seven times less precision. A separate group or special handling for outliers avoids this."
+    - q: "How much memory do the 70B weights need in bf16, int8 and int4?"
+      a: "About 140 GB, 70 GB and 35 GB (plus a few percent for scales), so int4 fits on one 80 GB GPU with room for cache, int8 barely, and bf16 needs two."
+    - q: "What must you do before shipping the int4 model?"
+      a: "Run your own evaluation set, paired against the bf16 model, by slice (numbers, code, languages, long documents), and check latency and throughput at your real load."
+ask:
+  - "Should I use int8 or int4 for my model?"
+  - "What is the difference between GPTQ, AWQ and bitsandbytes?"
+  - "How do I check that quantisation didn't hurt quality?"
+explain_in_interview:
+  answer: "Quantisation maps numbers to a few bits with a scale per group: for symmetric int8, scale equals the largest absolute value over 127, and values are rounded to integers. It cuts memory two to four times and speeds memory-bound decoding. The enemy is outliers, which stretch the scale and crush small values, so we use small groups, outlier-aware methods like GPTQ or AWQ for weights, and sometimes keep sensitive layers in higher precision. KV-cache quantisation matters at long context. And I always measure the quantised model against the original on my own evaluation set, by slice."
+  follow_up: "Your 4-bit model chats well but gets maths wrong. Why?"
+  follow_up_answer: "Rounding errors add up in multi-step reasoning and precise number handling more than in fluent text. Try 8-bit weights or keep sensitive layers in higher precision, compare on a maths slice, and choose per task."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+**Quantisation** stores a model's numbers in fewer bits: 8 or 4 instead of 16. Weights take two to four times less memory, so a bigger model fits on fewer GPUs and decoding, which is limited by how fast weights are read, gets faster. The cost is rounding error, which is usually small and occasionally decisive.
+
+```flow
+title: Quantising one group of weights
+Weights in bf16 -> Find the largest absolute value
+Find the largest absolute value -> Scale | max / 127 for int8
+Scale -> Round each weight | weight / scale to an integer
+Round each weight -> Store integers and the scale
+Store integers and the scale -> At run time | integer × scale
+```
+
+## How it works
+
+### Scales and rounding
+
+For symmetric int8, each group of weights gets a **scale**: its largest absolute value divided by 127. Each weight is divided by the scale and rounded to an integer between −127 and 127. At run time, integer × scale gives back an approximation of the original. Int4 works the same way with 15 or 16 levels, so each step is far coarser.
+
+### Groups and outliers
+
+One scale for a whole matrix lets one large value ruin precision for millions of small ones. **Group-wise** quantisation uses a separate scale for each small block (often 64 or 128 weights), at a small storage cost: 4-bit weights with a 16-bit scale per 128 cost 4.125 bits per weight.
+
+Language models have a few **outlier** features with values far larger than the rest, especially in activations. Methods handle them by keeping them in higher precision, rescaling channels before quantising, or choosing rounding that compensates for error.
+
+### What to quantise
+
+| Target | Saves | Speeds up | Watch for |
+| --- | --- | --- | --- |
+| Weights only (int8, int4) | Weight memory 2–4× | Memory-bound decode | Accuracy on maths, code, rare languages |
+| Weights and activations (for example int8 or FP8) | Memory and compute | Prefill and large batches | Activation outliers |
+| KV cache (int8, FP8) | Cache memory about 2× | Longer contexts, more users | Long-context recall |
+
+### Methods
+
+- **Round-to-nearest** with groups: simple and often fine at 8 bits.
+- **GPTQ:** quantises weights one column at a time and adjusts the rest to compensate, using second-order information from a small calibration set.
+- **AWQ:** finds the weight channels that matter most for typical activations and scales them so rounding hurts them less.
+- **LLM.int8()** and bitsandbytes: keep outlier features in 16-bit and the rest in 8-bit; 4-bit NF4 is used for QLoRA fine-tuning.
+
+## Under the hood
+
+### The error budget
+
+Rounding to the nearest level gives an error of at most half a step. With int8 and scale s, that is at most s/2 per weight. A large scale (from an outlier) means large steps for everyone in the group. Errors from many weights partly cancel in a dot product, which is why 8-bit is usually close to lossless and 4-bit usually acceptable, but they add up across layers and reasoning steps, which is why maths and long chains degrade first.
+
+### Calibration data
+
+GPTQ and AWQ use a few hundred examples of typical inputs to see which weights matter. Calibrating on general web text and serving legal or Hindi text can leave the important channels for your task unprotected. Calibrate on data like your traffic when you can.
+
+### Why memory-bound decoding gets faster
+
+Decoding one token reads every weight once. Reading 4-bit weights moves a quarter of the bytes of 16-bit ones, so single-stream decoding can approach a several-fold speed-up if the kernels dequantise efficiently. Prefill and large batches are more compute-bound and gain less from weight-only quantisation.
+
+## A worked example
+
+**By hand.** One group of five weights: 0.42, −1.31, 0.07, 0.88, −0.25.
+
+1. Scale = 1.31 / 127 ≈ 0.01031.
+2. Integers: 0.42/0.01031 ≈ 41; −1.31 → −127; 0.07 → 7; 0.88 → 85; −0.25 → −24.
+3. Back: 0.423, −1.31, 0.072, 0.877, −0.248. Every error is under 0.004.
+
+**The outlier.** Add 9.5 to the same group: the scale becomes 9.5/127 ≈ 0.0748, and the small weights become 6, −18, 1, 12, −3. A weight of 0.07 now has one level; precision for the others falls about seven times. With a separate group, or the outlier kept in 16-bit, the rest keep their precision.
+
+**At model scale.** A 70-billion-parameter model needs about 140 GB in bf16 (two 80 GB GPUs), 70 GB in int8 and 35 GB in int4, plus a few percent for scales. In int4 it fits on one GPU with room for KV cache. The team runs its 400-question evaluation set paired against bf16: overall accuracy drops 0.6 points (not significant), but the invoice-arithmetic slice drops 7 points. They serve int8 weights for that feature and int4 for the rest.
+
+## How it fails in production
+
+- **Silent accuracy loss** on one slice (numbers, code, a language) while general chat looks fine.
+- **Wrong calibration data,** so the channels that matter for your domain are not protected.
+- **Slow kernels:** a format the serving stack does not accelerate saves memory but runs slower.
+- **KV-cache quantisation** that degrades long-document recall unnoticed.
+- **Mixing up formats** between fine-tuning (for example NF4 with QLoRA) and serving without re-evaluating.
+
+## Common mistakes
+
+- **Choosing the lowest bit width without measuring** on your tasks.
+- **Comparing quantised and original models on different prompts or sets.**
+- **Ignoring the KV cache,** which at long context can dominate memory anyway.
+- **Assuming a model card's benchmark loss** applies to your workload.
+
+## Original sources
+
+- Dettmers and others, *LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale* (NeurIPS 2022): outlier features and mixed-precision decomposition.
+- Frantar and others, *GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers* (ICLR 2023).
+- Lin and others, *AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration* (MLSys 2024).
+- Xiao and others, *SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models* (ICML 2023): moving activation outliers into weights.
+- Dettmers and others, *QLoRA: Efficient Finetuning of Quantized LLMs* (NeurIPS 2023): 4-bit NF4 for fine-tuning.
+
+## Practice
+
+1. Quantise ten numbers by hand to int8 and int4, with and without an outlier in the group, and compute the errors.
+2. Load an open model in 16-bit, 8-bit and 4-bit, and compare memory, tokens per second and your evaluation set by slice.
+3. Calibrate an AWQ or GPTQ model on your own domain text and on generic text, and compare.
+4. Write a one-paragraph recommendation for which format to serve, with the numbers.
+
+**You are done when you can** quantise by hand, explain scales, groups and outliers, choose a format for weights and the KV cache, and show from your own evaluation that it did not hurt the slices that matter.

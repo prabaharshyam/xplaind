@@ -1,0 +1,172 @@
+---
+id: fine-tuning-data-quality
+level: P3
+tier: expert
+theme: llm
+title: "Fine-tuning data quality: what you train on is what you get"
+outcome: "Build a fine-tuning dataset that teaches the behaviour you want: source and filter examples, remove duplicates and leaks, check label consistency, balance the mix, and prove the data, not just the run, is good."
+answer: "A fine-tune copies its data, flaws included. Quality comes from consistent, diverse, deduplicated examples that match real use, kept apart from the eval set and balanced so no shortcut wins."
+why_it_matters: "Most failed fine-tunes are data failures: duplicates, inconsistent labels, a narrow slice of traffic, leaked test cases. Experts spend most of a fine-tuning project on the data, because that is where the quality is decided."
+hours: 4
+gap_tags: []
+primary_resource: dlai-finetuning-large-language-models
+alternates: [hf-synthetic-data-save-costs, dlai-fine-tuning-and-reinforcement-learning-for-llms-intro-to-post-training]
+format: deep
+key_terms: [fine-tuning, supervised-fine-tuning, overfitting]
+check:
+  type: mcq
+  question_ids: [fine-tuning-data-quality-1, fine-tuning-data-quality-2, fine-tuning-data-quality-3]
+flashcards:
+  - q: "Why do duplicates hurt a fine-tune?"
+    a: "Repeated examples are learnt more strongly than the rest, so their quirks dominate, and duplicates that also sit in the evaluation set inflate its score."
+  - q: "What is near-duplicate removal?"
+    a: "Finding examples that differ only slightly (templates, greetings, numbers) with techniques like MinHash or embedding similarity, and keeping one representative."
+  - q: "How do you check label consistency?"
+    a: "Have two people label the same sample, measure agreement, and turn disagreements into clearer guidelines before labelling more."
+  - q: "What is a shortcut in training data?"
+    a: "A feature that predicts the target but is not what you want taught: answer length, a stock phrase, the queue a ticket came from. The model learns the shortcut."
+  - q: "Why mix in general data?"
+    a: "Training only on one narrow task moves the model away from skills it had; a share of general instruction data helps keep them."
+  - q: "How is training data leakage different from evaluation leakage?"
+    a: "Both mean the model saw test cases, but in fine-tuning it happens through copying production logs that include evaluation questions, or through synthetic data generated from the evaluation set."
+  - q: "When is synthetic data useful?"
+    a: "To cover rare cases, formats or languages that real data lacks, generated from a strong model and filtered by checks and people. It should not replace real examples of the main task."
+  - q: "How many examples does a fine-tune need?"
+    a: "Fewer than people expect when they are clean and consistent: often hundreds to a few thousand for format and style; more for new skills. Quality beats volume."
+exercise:
+  title: "Audit the dataset"
+  setup: "A team has 50,000 support chats to fine-tune a reply model. An audit finds: 18% are exact or near duplicates (mostly 'Where is my order?' with different order numbers); 34% come from one product line that is 9% of traffic; two labellers who rated 'good reply' agree on 71% of a 200-chat sample; 240 chats match questions in the evaluation set; and replies rated good are on average 2.3 times longer than replies rated bad."
+  questions:
+    - q: "What happens to the dataset after deduplication?"
+      a: "About 41,000 chats remain, with one representative of each near-duplicate group, so the order-status template no longer dominates."
+    - q: "How would you fix the product mix?"
+      a: "Down-sample the over-represented product line to roughly its traffic share, or weight examples, so the model does not learn that product's style as the default."
+    - q: "What does 71% labeller agreement tell you?"
+      a: "The idea of a good reply is not well defined. Write clearer guidelines from the disagreements, relabel a sample, and aim for much higher agreement before labelling everything."
+    - q: "What would you do about the 240 matches and the length gap?"
+      a: "Remove the 240 from training (or replace those evaluation questions), and balance or control for length so the model does not learn that longer is better."
+ask:
+  - "How much data do I need to fine-tune a model?"
+  - "How do I remove near-duplicates from training data?"
+  - "Should I use synthetic data for fine-tuning?"
+explain_in_interview:
+  answer: "I treat the dataset as the product of a fine-tune. I source examples from real usage across the slices that matter, deduplicate exactly and approximately, check label consistency with two labellers and fix the guidelines where they disagree, look for shortcuts like length or a stock phrase that predict the label, balance the mix to match the traffic I care about, add general data to limit forgetting, and keep evaluation questions out. Synthetic data fills gaps but is filtered. Only then do hyperparameters matter."
+  follow_up: "Your fine-tuned model is great on the eval and poor in production. What do you check?"
+  follow_up_answer: "Leakage first: whether evaluation questions or close duplicates were in the training data. Then whether the training mix matches production traffic, and whether the evaluation set does. A score inflated by leakage looks exactly like this."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A fine-tune copies its training data: its style, its rules, its mistakes and its shortcuts. **Fine-tuning data quality** is the work of making that data teach exactly the behaviour you want, and nothing else. In most successful projects it is most of the work.
+
+```flow
+title: From raw logs to a training set
+Raw examples -> Filter | remove personal data, broken and off-task examples
+Filter -> Deduplicate | exact and near duplicates
+Deduplicate -> Label and check | two labellers on a sample
+Label and check -> Balance | match the traffic you care about
+Balance -> Remove leaks | nothing from the evaluation set
+Remove leaks -> Training set | with a data card
+```
+
+## How it works
+
+### Source from real use
+
+Start from real inputs (logged requests, conversations, documents) across the slices that matter: products, languages, difficulty. Add written or synthetic examples only to fill gaps. Remove personal data and anything you may not use for training.
+
+### Filter
+
+Drop examples that are broken (truncated, wrong language, empty), off-task, or below a quality bar (a bad agent reply is a bad teacher). Filtering often removes a surprising share of raw data, and that is fine.
+
+### Deduplicate
+
+Templates and repeated questions create exact and **near duplicates** that the model will over-learn. Remove exact matches with hashing and near matches with MinHash or embedding similarity, keeping one representative per group.
+
+### Check labels
+
+If outputs are labelled or rated, have two people label the same sample and measure agreement. Low agreement means the instructions are unclear; fixing the guidelines first is far cheaper than training on noise.
+
+### Look for shortcuts
+
+Check what predicts the label besides what you mean: length, a stock phrase, a source queue, a product name. If "good" answers are reliably longer, the model learns length.
+
+### Balance and mix
+
+Match the data mix to the traffic you want to serve, down-sampling over-represented slices, and mix in general instruction data so the model keeps skills it had.
+
+### Keep evaluation apart
+
+Remove anything that matches or nearly matches the evaluation set, and do not generate synthetic training data from evaluation questions.
+
+## Under the hood
+
+### Why duplicates matter more than they seem
+
+Each repetition is another gradient step towards that exact example. A template repeated 5,000 times can outweigh thousands of varied examples, and the model starts answering everything in its shape. Duplicates shared with the evaluation set also make the score measure memory, not skill.
+
+### Why consistency beats volume
+
+Contradictory examples (similar inputs, different outputs) cancel each other out and teach the model to hedge or to guess. A few thousand consistent, varied examples usually beat tens of thousands of noisy ones, which is why careful curation of small sets has worked so well in instruction tuning.
+
+### Synthetic data, carefully
+
+A strong model can generate examples for rare formats, languages or edge cases. Filter them with automatic checks (schema, rules) and a human sample, keep them a minority of the set, and never generate from the evaluation set. Training mostly on one model's outputs also copies its style and errors.
+
+### A data card
+
+Record where examples came from, filters applied, deduplication method, label guidelines and agreement, slice mix, and exclusions. When the fine-tune misbehaves, this is what you will need to trace why.
+
+| Check | Typical finding | Fix |
+| --- | --- | --- |
+| Duplicates | 10–30% near duplicates from templates | MinHash or embedding dedupe |
+| Label agreement | 70% between two labellers | Clearer guidelines, relabel |
+| Shortcuts | Good answers 2× longer | Balance length, or control for it |
+| Slice mix | One product 4× over-represented | Down-sample or weight |
+| Leakage | Evaluation questions in training | Remove and re-check |
+
+## A worked example
+
+A team has 50,000 support chats to fine-tune a reply model.
+
+1. **Deduplicate.** 18% are exact or near duplicates, mostly "Where is my order?" with different order numbers. About 41,000 remain.
+2. **Rebalance.** 34% come from one product line that is 9% of traffic. The team down-samples it to about 10%.
+3. **Labels.** Two labellers agree on 71% of 200 chats rated "good reply". Their disagreements become six guideline rules (always confirm the order, never promise a delivery date, …); agreement on a fresh sample rises to 90%.
+4. **Shortcuts.** Good-rated replies are 2.3 times longer on average. The team adds short, correct replies rated good and long, wrong replies rated bad, so length no longer predicts the label.
+5. **Leaks.** 240 chats match evaluation questions; they are removed from training.
+6. **Mix.** 15% general instruction data is added. The final set is about 30,000 examples with a data card. The fine-tune trained on it beats the one trained on the raw 50,000 on every slice of the evaluation set.
+
+## How it fails in production
+
+- **Template domination:** every answer sounds like the most common template.
+- **Inherited mistakes:** agents' wrong answers in the logs become the model's wrong answers.
+- **Shortcut learning:** the model learns length, tone or a stock phrase instead of correctness.
+- **Forgetting:** narrow data erases general skills.
+- **Leakage:** great evaluation scores, ordinary production quality.
+
+## Common mistakes
+
+- **Training on all the data you have** instead of the right data.
+- **Skipping label agreement checks.**
+- **Treating synthetic data as free and safe.**
+- **No data card,** so nobody can trace a problem back to its source.
+
+## Original sources
+
+- Zhou and others, *LIMA: Less Is More for Alignment* (NeurIPS 2023): about a thousand carefully curated examples aligning a strong base model.
+- Lee and others, *Deduplicating Training Data Makes Language Models Better* (ACL 2022): near-duplicate removal with MinHash and its effect on memorisation and evaluation.
+- Gebru and others, *Datasheets for Datasets* (Communications of the ACM, 2021): documenting datasets.
+- Gururangan and others, *Annotation Artifacts in Natural Language Inference Data* (NAACL 2018): models learning shortcuts from labelling patterns.
+- Wang and others, *Self-Instruct: Aligning Language Models with Self-Generated Instructions* (ACL 2023): generating instruction data with a model, and the filtering it needs.
+
+## Practice
+
+1. Do this module's drill, "The fine-tune that made the bot rude", and list which data checks would have caught each problem.
+2. Deduplicate a sample of your own training data with MinHash or embeddings, and report the share removed.
+3. Have two people label 100 examples and compute agreement; turn the disagreements into guideline rules.
+4. Check whether length, source or a stock phrase predicts your labels, and fix the one that does.
+
+**You are done when you can** take raw examples to a training set that is filtered, deduplicated, consistently labelled, balanced, free of leaks and documented, and show the fine-tune it produces beats one trained on the raw data.
