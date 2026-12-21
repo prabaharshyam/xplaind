@@ -1,0 +1,107 @@
+id: eval-gain-vanished
+title: "The upgrade that was 3 points better"
+summary: "A new prompt won the offline evaluation and lost in production. Read the eval notes, the run history and the production numbers, and find why."
+paths: [genai-engineer, ai-engineer]
+minutes: 20
+lessons: [eval-statistics]
+brief: |
+  Your team ships a contract-review assistant. Last sprint a new prompt, v14, scored **86.7%** on the golden set against **83.3%** for the old prompt v9, and went to production.
+
+  Two weeks later, the human spot-checks of real answers are **no better than before**, and the product manager asks: "Did the upgrade work or not?"
+artefacts:
+  - id: eval-notes
+    kind: doc
+    title: "Evaluation notes from the sprint"
+    body: |
+      Golden set: 120 questions written in March. We tried 14 prompt variants this sprint, each run once on the golden set, and kept the best (v14). Judge: GPT-class model with our rubric, last checked against people in March.
+  - id: runs
+    kind: metrics
+    title: "Golden-set scores this sprint (120 questions)"
+    body: |
+      variant  score    variant  score
+      v9       100/120  v19      101/120
+      v12       99/120  v20       98/120
+      v13      101/120  v21      102/120
+      v14      104/120  v22      100/120
+      v15       97/120  v23       99/120
+      v16      100/120  v24      101/120
+      v17      102/120  v25       98/120
+      v18       99/120
+  - id: paired
+    kind: metrics
+    title: "v9 against v14, question by question"
+    body: |
+      both right   94
+      both wrong   10
+      v9 only       6
+      v14 only     10
+  - id: production
+    kind: metrics
+    title: "Weekly human spot-check of production answers (50 a week)"
+    body: |
+      week   prompt   correct
+      W1     v9       41/50
+      W2     v9       42/50
+      W3     v14      41/50
+      W4     v14      40/50
+  - id: judge
+    kind: log
+    title: "Judge configuration history"
+    body: |
+      2026-03-02  judge prompt v3, agreement with people: kappa 0.71 on 150 answers
+      2026-06-18  judge model upgraded to a newer version (no agreement check)
+      2026-09-30  judge prompt v4: "reward concise answers" added (no agreement check)
+causes:
+  - id: model-regression
+    text: "The production model was silently updated by the provider and got worse."
+    why: "Production quality did not drop below v9's level; it simply never rose. Nothing in the evidence points to a model change."
+  - id: noise-and-selection
+    text: "The gain was noise: 14 variants were tried on the same 120 questions and the luckiest one was kept, and its lead over v9 is not significant."
+    correct: true
+    why: "The 14 scores range from 97 to 104 out of 120, about what chance alone produces. v14 beats v9 on 10 questions and loses on 6: a 10-to-6 split of 16 has a two-sided p of about 0.45. Picking the best of 14 on the same set guarantees an inflated winner."
+  - id: production-traffic
+    text: "Production questions are harder than the golden set, so every prompt does worse there."
+    why: "If true, v9 would also score lower in production, but v9's production numbers match its golden-set score. The issue is that v14 is not really better."
+  - id: judge-too-strict
+    text: "The judge is too strict, so v14's real gain is hidden."
+    why: "The judge has drifted since March, which is a real risk, but a stricter judge would lower both prompts. It cannot explain a winner that does not win with people."
+fixes:
+  - id: holdout
+    text: "Keep a held-out set that only the final candidate is run on, and confirm any winner there before shipping."
+    needed: true
+    effect: "Selection bias is removed: the winner's score on questions it was not chosen on is an honest estimate."
+  - id: paired-test
+    text: "Require a paired test (and an interval for the difference) against the current prompt before any release."
+    needed: true
+    effect: "A 10-to-6 split would have been flagged as not significant, and v14 would not have shipped on this evidence."
+  - id: recheck-judge
+    text: "Re-measure the judge's agreement with people now, and after every judge change."
+    effect: "Worth doing, and it will find the drift since March, but on its own it does not explain or prevent shipping a lucky winner."
+  - id: more-variants
+    text: "Try 30 more prompt variants on the golden set to find a real winner."
+    harmful: true
+    effect: "More tries on the same 120 questions make the best score even luckier. The overfitting gets worse, and so does the next release."
+  - id: bigger-judge
+    text: "Switch the judge to the largest model available."
+    effect: "Costs more and changes every historical score, while the real problem, picking a lucky winner on a small set, stays."
+result:
+  metric: "Releases that improve real answers"
+  before: "1 in 3 (team estimate)"
+  fixed: "Most, with fewer releases"
+  partial: "Better, still some lucky wins"
+  worse: "Worse: more lucky winners shipped"
+hints:
+  - "Look at the spread of the 14 golden-set scores. How far apart would you expect them to be by chance?"
+  - "In the paired table, only the questions where the prompts disagree tell you which is better."
+  - "Ask where an honest estimate of the winner's score could come from."
+debrief: |
+  **Root cause: selection on noise.** On 120 questions, a score moves by several points from luck alone, and the best of 14 tries is almost certain to look better than it is. The paired comparison with v9 (10 wins, 6 losses) was never significant.
+
+  **What an expert does:**
+  - Keeps a held-out set for confirmation and never tunes on it.
+  - Requires a paired test and an interval on the difference for every release.
+  - Sizes the golden set to the smallest gain that matters, before the sprint.
+  - Treats the judge as an instrument: re-checks its agreement with people after every change.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21

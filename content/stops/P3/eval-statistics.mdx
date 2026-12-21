@@ -1,0 +1,163 @@
+---
+id: eval-statistics
+level: P3
+tier: expert
+theme: evals
+title: "Evaluation statistics: when a better score is real"
+outcome: "Put a confidence interval on any eval score, compare two systems with a paired test, size an evaluation set before you build it, and check that an LLM judge agrees with people."
+answer: "An eval score is an estimate with noise. Report its confidence interval, compare systems on the same questions with a paired test, and check judges against people before you trust them."
+why_it_matters: "Teams ship model and prompt changes on differences of two or three points measured on a hundred questions, which is often noise. Experts can say how sure a number is, and how many questions it takes to be sure."
+hours: 5
+gap_tags: []
+primary_resource: hamel-evals
+alternates: [eugeneyan-eval-process, hf-llm-evaluation-talk]
+format: deep
+key_terms: [evals, llm-as-judge, benchmark]
+check:
+  type: mcq
+  question_ids: [eval-statistics-1, eval-statistics-2, eval-statistics-3]
+flashcards:
+  - q: "What is the 95% confidence interval for 80% accuracy on 200 questions?"
+    a: "About 74.5% to 85.5%: the standard error is the square root of 0.8 × 0.2 / 200, about 2.8 points, and 1.96 of those either side."
+  - q: "Why compare two systems on the same questions?"
+    a: "Most questions are easy or hard for both. A paired test looks only at the questions where they disagree, which removes that shared noise and needs far fewer questions."
+  - q: "What does McNemar's test use?"
+    a: "The discordant pairs: questions system A got right and B wrong, and the reverse. If the split between them could easily be 50:50, the difference may be chance."
+  - q: "How does the interval change if you quadruple the evaluation set?"
+    a: "It halves. Precision grows with the square root of the number of questions, so going from 50 to 200 questions narrows ±11 points to about ±5.5."
+  - q: "What is Cohen's kappa?"
+    a: "Agreement between two raters after removing the agreement expected by chance. 1 is perfect, 0 is chance; between about 0.6 and 0.8 is usually called substantial."
+  - q: "Why can a judge agree with people 85% of the time and still be weak?"
+    a: "If most answers pass, two raters who both say pass most of the time agree often by chance. Kappa corrects for that; 85% raw agreement can be a kappa near 0.6."
+  - q: "What is the bootstrap?"
+    a: "Resampling your evaluation set with replacement thousands of times and recomputing the score each time. The spread of those scores gives an interval for any metric, without a formula."
+  - q: "What goes wrong when you try ten prompts and keep the best?"
+    a: "The winner's score is biased upward: some of its lead is luck. Confirm the winner on fresh questions before you report its number."
+exercise:
+  title: "Was the upgrade real?"
+  setup: "A support assistant scores 80.0% on a 200-question evaluation set. A new prompt scores 83.0% on the same questions. Of the 200, the old prompt got 12 right that the new one got wrong, and the new prompt got 18 right that the old one got wrong. The team also tried nine other prompts that day and this was the best. Their LLM judge agrees with a human reviewer on 170 of 200 answers; the human passes 70% of answers and the judge 75%."
+  questions:
+    - q: "Is the 3-point gain significant on these questions?"
+      a: "No. The paired test looks at the 30 discordant questions, split 12 to 18. An exact two-sided test gives p of about 0.36: a split like that happens often by chance."
+    - q: "What does picking the best of ten prompts add?"
+      a: "Selection bias. Even with no real difference, the best of ten noisy scores will look higher than the rest. The winner must be re-tested on questions it was not chosen on."
+    - q: "How good is the judge, beyond 85% agreement?"
+      a: "Chance agreement is 0.7 × 0.75 + 0.3 × 0.25 = 0.60, so kappa is (0.85 − 0.60) / 0.40 = 0.625: substantial, not excellent. Read the 30 disagreements to see whether the judge is too lenient."
+    - q: "What would you do before shipping?"
+      a: "Grow the set or add fresh questions, re-run both prompts on them, report the paired result with an interval, and fix the judge's rubric where it disagrees with people."
+ask:
+  - "How many questions does my evaluation set need?"
+  - "When should I use the bootstrap instead of a formula?"
+  - "How do I check an LLM judge against human reviewers?"
+explain_in_interview:
+  answer: "I treat every eval score as an estimate. For accuracy on n questions I quote a 95% interval, roughly plus or minus 1.96 times the square root of p(1 − p)/n, so 80% on 200 questions is about 74 to 86. To compare two systems I run them on the same questions and use a paired test on the questions where they disagree, such as McNemar's test, because that removes the shared difficulty. For any other metric I bootstrap the interval. And before I trust an LLM judge I measure its agreement with human labels using Cohen's kappa, not raw agreement."
+  follow_up: "Your new model is 2 points better on 100 questions. Do you ship?"
+  follow_up_answer: "Not on that alone. On 100 questions the interval is about plus or minus 8 points, so 2 points is noise unless a paired test on the disagreements says otherwise. I would add questions, re-run both on the same set and ship only if the paired result holds and nothing regressed on the slices that matter."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+Every evaluation score is a measurement of a sample. Run the same system on a different 200 questions drawn from the same kind of traffic and you get a different number. **Evaluation statistics** is the small set of tools that tells you how much that number would move, whether a difference between two systems is real, and how many questions you need before you can tell.
+
+Four tools cover almost everything an AI engineer needs:
+
+- **Confidence intervals** for a single score.
+- **Paired tests** for comparing two systems on the same questions.
+- **The bootstrap** for any metric that has no simple formula.
+- **Agreement statistics** for checking an LLM judge against people.
+
+```flow
+title: From a score to a decision
+Eval run -> Score with an interval | how sure is this number?
+Score with an interval -> Paired test against the current system | is the difference real?
+Paired test against the current system -> Slice check | did any group get worse?
+Slice check -> Ship or keep testing?
+```
+
+## How it works
+
+### The interval for one score
+
+For accuracy (a share of questions right), the standard error is the square root of p(1 − p)/n, where p is the accuracy and n the number of questions. A 95% interval is about 1.96 standard errors either side. The table shows how slowly precision grows:
+
+| Questions | Accuracy | 95% interval, roughly |
+| --- | --- | --- |
+| 50 | 80% | ±11 points |
+| 200 | 80% | ±5.5 points |
+| 1,000 | 80% | ±2.5 points |
+
+Quadrupling the set only halves the interval. That is why a 100-question set cannot settle a 2-point argument.
+
+### Paired comparisons
+
+When two systems answer the same questions, most questions are easy for both or hard for both. Only the questions where they **disagree** carry information about which is better. McNemar's test asks whether the split of those disagreements could plausibly be 50:50. Pairing is far more sensitive than comparing two separate intervals: detecting a 3-point gain from 80% with two independent samples needs over 2,600 questions per system, while a paired design can do it with far fewer when the systems mostly agree.
+
+### The bootstrap
+
+For metrics without a neat formula (MRR, F1, the share of answers under 2 seconds, a judge's score), resample your evaluation set with replacement, say 2,000 times, recompute the metric each time, and take the 2.5th and 97.5th percentiles. For a comparison, resample the **questions** and recompute the difference between systems on each resample, which keeps the pairing.
+
+### Judges need checking too
+
+An LLM judge is a measuring instrument. Before you trust it, label 100 to 200 answers yourself and compare. Raw agreement flatters a judge when most answers pass, so report **Cohen's kappa**: observed agreement minus chance agreement, divided by one minus chance agreement.
+
+## Under the hood
+
+**Why the square root.** Each question is a coin with probability p of coming up "right". The variance of one coin is p(1 − p); averaging n independent coins divides the variance by n, so the standard deviation of the average shrinks with the square root of n. The interval formula assumes questions are independent and the sample is not tiny; with fewer than about 30 questions, or accuracy near 0% or 100%, use the Wilson interval or the bootstrap.
+
+**Why pairing works.** The variance of a difference is Var(A) + Var(B) − 2 Cov(A, B). Two systems run on the same questions are strongly correlated (they find the same questions hard), so the covariance term cancels most of the noise. McNemar's test is the exact form of this for right-or-wrong outcomes: under "no difference", each disagreement is a fair coin, so the count of A-only wins follows a binomial distribution with n equal to the number of disagreements and probability 0.5.
+
+**Why kappa.** If a human passes 70% of answers and a judge 75%, two raters guessing independently would agree 0.70 × 0.75 + 0.30 × 0.25 = 60% of the time. Kappa measures how far above that the real agreement is.
+
+**Multiple comparisons.** Every extra prompt, model or metric you try raises the chance that one looks better by luck. Either correct for it (for example, divide your significance threshold by the number of comparisons) or, better, keep a held-out set that only the final choice ever sees.
+
+## A worked example
+
+A team compares its current prompt (A) with a new one (B) on 200 questions.
+
+- A scores 160/200 = 80.0%; B scores 166/200 = 83.0%.
+- 148 questions both got right, 22 both got wrong.
+- A-only right: 12. B-only right: 18. That is 30 disagreements.
+
+**Single-score intervals.** Each score is about ±5.5 points, so the intervals overlap heavily. That alone does not settle it, because overlapping intervals can still hide a real paired difference.
+
+**Paired test.** Under "no difference", the 30 disagreements split like 30 fair coin flips. A split of 12 against 18 or more extreme happens with probability about 0.36 (two-sided exact binomial). Not significant.
+
+**What would have been convincing.** If the disagreements had split 8 to 26, the gain would be 9 points and the exact test gives p of about 0.003. Same evaluation set, same method: the split of disagreements is what matters.
+
+**The judge.** The team's LLM judge agrees with a human on 170 of 200 answers (85%). The human passes 70%, the judge 75%, so chance agreement is 60% and kappa is (0.85 − 0.60) / (1 − 0.60) = 0.625. Usable for trends, not yet for release decisions; the 30 disagreements show where its rubric needs work.
+
+## How it fails in production
+
+- **Shipping noise.** A 2-point "win" on 100 questions goes out, the next week's number drops, and the team chases a regression that never existed.
+- **The leaderboard effect.** A team tunes prompts against one golden set for months. Its score climbs while real users see no change, because the set has been overfitted.
+- **Non-independent questions.** Twenty paraphrases of the same question count as twenty samples but carry the information of about one. Deduplicate, or bootstrap by topic cluster instead of by question.
+- **Averages hiding a regression.** Overall accuracy rises while one language or product line falls. Always run the paired test per slice that matters.
+- **Judge drift.** The judge model is upgraded or its prompt edited, and every historical number shifts. Pin judge versions and re-measure agreement with people after any change.
+
+## Common mistakes
+
+- **Reporting a score without its interval.** "83%" invites comparisons the data cannot support; "83%, 95% interval 78 to 88" does not.
+- **Comparing overlapping intervals instead of running a paired test.** Overlap is a weak, conservative check; pairing is the right tool for same-question comparisons.
+- **Using raw agreement for judges.** Always compute kappa, and read the disagreements.
+- **Testing many variants and reporting the best.** Re-test the winner on fresh questions.
+- **Sizing the set after the fact.** Decide the smallest difference worth detecting first, then size the set to detect it.
+
+## Original sources
+
+- McNemar, *Note on the sampling error of the difference between correlated proportions or percentages* (Psychometrika, 1947): the paired test for right-or-wrong outcomes.
+- Efron, *Bootstrap Methods: Another Look at the Jackknife* (The Annals of Statistics, 1979): the bootstrap.
+- Cohen, *A Coefficient of Agreement for Nominal Scales* (Educational and Psychological Measurement, 1960): kappa.
+- Dror and others, *The Hitchhiker's Guide to Testing Statistical Significance in Natural Language Processing* (ACL 2018): which test to use for which NLP metric.
+- Zheng and others, *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena* (NeurIPS 2023 Datasets and Benchmarks): how often strong LLM judges agree with people, and their biases.
+
+## Practice
+
+1. Do this module's lab: bootstrap an interval and a paired difference for two systems' answers, and decide whether to ship.
+2. Do the drill, "The upgrade that was 3 points better", and find why the gain disappeared in production.
+3. Take your own RAG or agent eval: report each score with a 95% interval, then re-run your last "improvement" with a paired test.
+4. Label 100 of your judge's verdicts yourself and compute kappa. Read every disagreement and change one line of the judge's rubric.
+
+**You are done when you can** say, for any eval number you report, how wide its interval is, whether a comparison is paired and significant, and how much you trust the judge that produced it.

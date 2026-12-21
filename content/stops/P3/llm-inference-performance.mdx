@@ -1,0 +1,179 @@
+---
+id: llm-inference-performance
+level: P3
+tier: expert
+theme: ops
+title: "LLM inference speed and cost, from the inside"
+outcome: "Explain prefill and decode, compute KV-cache memory, and choose between batching, quantisation, prefix caching and speculative decoding for a latency or cost target."
+answer: "Prefill reads the prompt in parallel; decode writes one token at a time, limited by memory bandwidth. Caching, batching and quantisation trade memory, speed and quality."
+why_it_matters: "Inference is where an AI product's money and latency go. Engineers who can do the memory maths and know which lever moves time-to-first-token or tokens per second can cut cost several times without touching quality."
+hours: 5
+gap_tags: []
+primary_resource: vllm-pagedattention
+alternates: [dlai-efficiently-serving-llms, dlai-quantization-in-depth]
+format: deep
+key_terms: [kv-cache, continuous-batching, quantization, speculative-decoding, time-to-first-token]
+check:
+  type: mcq
+  question_ids: [llm-inference-performance-1, llm-inference-performance-2, llm-inference-performance-3]
+flashcards:
+  - q: "What are prefill and decode?"
+    a: "Prefill processes the whole prompt in one parallel pass and fills the KV cache; it decides time to first token. Decode then produces one token per step, reading the weights and cache each time; it decides tokens per second."
+  - q: "Why is decode usually limited by memory bandwidth, not compute?"
+    a: "Each new token needs every weight read from GPU memory but does little arithmetic per byte. With one request, the GPU waits on memory most of the time."
+  - q: "How big is the KV cache per token?"
+    a: "2 (keys and values) × layers × KV heads × head size × bytes per number. For a 32-layer model with 8 KV heads of size 128 in 16-bit, that is 128 KiB per token."
+  - q: "What does grouped-query attention save?"
+    a: "KV-cache memory. Several query heads share one key and value head, so a model with 32 query heads and 8 KV heads stores a quarter of the cache."
+  - q: "Why does batching raise throughput?"
+    a: "The weights are read once per step for the whole batch, so many requests share the same memory traffic. Continuous batching adds and removes requests every step so the GPU never waits for the slowest one."
+  - q: "What does PagedAttention fix?"
+    a: "Wasted KV-cache memory. It stores the cache in fixed-size blocks, like pages, instead of one reserved slab per request, so more requests fit and shared prefixes can be stored once."
+  - q: "How does speculative decoding speed things up without changing outputs?"
+    a: "A small draft model guesses several tokens; the large model checks them all in one pass and keeps the ones it agrees with. With the right acceptance rule the output distribution is the same as the large model's."
+  - q: "What does 4-bit weight quantisation buy, and risk?"
+    a: "Four times less weight memory than 16-bit and faster memory-bound decode, at some quality loss that you must measure on your own evaluation set, especially for maths, code and long context."
+exercise:
+  title: "Size the deployment"
+  setup: "You serve an 8-billion-parameter model with 32 layers, 8 KV heads of size 128, on one 80 GB GPU in 16-bit. Users send 6,000-token prompts and get 400-token answers. Time to first token is 1.8 s at peak and answers stream at 35 tokens per second; the target is under 1 s to first token and 50 tokens per second, and the cost per request must fall by half."
+  questions:
+    - q: "How much KV cache does one request need at its longest?"
+      a: "6,400 tokens × 128 KiB = 800 MiB, about 0.8 GiB per request."
+    - q: "Roughly how many such requests fit at once after the weights?"
+      a: "Weights take about 16 GB; leaving about 60 GiB for cache gives around 75 requests at full length, fewer after activations and overhead."
+    - q: "What would you try first for time to first token?"
+      a: "Prefix caching if prompts share a long system prompt or documents, then chunked prefill so long prompts do not stall others; measure TTFT at peak load, not idle."
+    - q: "What would you try for tokens per second and cost?"
+      a: "Continuous batching to keep the GPU busy, then 8-bit or 4-bit weights checked on your evaluation set, and speculative decoding if a matching small draft model exists."
+ask:
+  - "How do I calculate KV-cache memory for my model?"
+  - "When does quantisation hurt quality?"
+  - "What is the difference between time to first token and tokens per second?"
+explain_in_interview:
+  answer: "Inference has two phases. Prefill runs the whole prompt in parallel and fills the KV cache, so it drives time to first token and is compute-heavy. Decode generates one token per step and is memory-bandwidth-bound, because every step reads all the weights. So the levers differ: for time to first token I look at prompt length, prefix caching and chunked prefill; for throughput and cost I use continuous batching, quantisation and speculative decoding. I always size the KV cache, 2 times layers times KV heads times head size times bytes per token, because it decides how many requests fit on a GPU."
+  follow_up: "Latency doubled after you raised the context limit. Why?"
+  follow_up_answer: "Longer prompts make prefill slower, so time to first token rises, and each request's KV cache grows, so fewer requests fit in a batch and others queue. I would check TTFT and queue time separately, then use prefix caching, chunked prefill or a cap on retrieved context."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+Serving a language model means turning a prompt into a stream of tokens as fast and as cheaply as possible. Two numbers describe what users feel:
+
+- **Time to first token (TTFT):** how long before the answer starts.
+- **Time per output token**, or its inverse, **tokens per second:** how fast it streams.
+
+A third number describes what you pay: **throughput**, tokens served per second per GPU. This lesson explains where each number comes from and which lever moves it.
+
+```flow
+title: One request through a server
+Request -> Queue | waits for a batch slot
+Queue -> Prefill | whole prompt in one pass, fills the KV cache
+Prefill -[first token]-> Decode step | one token, reads weights and cache
+Decode step -> More tokens?
+More tokens? -[yes]-> Decode step
+More tokens? -[no]-> Done | cache freed
+```
+
+## How it works
+
+### Prefill and decode
+
+During **prefill**, the model processes every prompt token in parallel. That is a lot of arithmetic at once, so prefill keeps the GPU's compute busy, and its time grows with prompt length. A 6,000-token prompt takes far longer to prefill than a 600-token one.
+
+During **decode**, the model produces one token per step. Each step must read every weight from GPU memory, plus the cached keys and values for all earlier tokens, to do a small amount of arithmetic. The GPU spends most of the step waiting on memory. Decode is **memory-bandwidth-bound**.
+
+### The KV cache
+
+Attention needs the keys and values of every earlier token. Recomputing them each step would be wasteful, so the server stores them: the **KV cache**. It grows with every token of every active request, and it, more than the weights, decides how many requests fit on a GPU at once.
+
+### Batching
+
+Because decode reads all the weights every step anyway, serving 32 requests in the same step costs little more memory traffic than serving one. **Batching** is how servers get throughput. **Continuous batching** goes further: it adds new requests and removes finished ones at every step, instead of waiting for a whole batch to finish, so short answers never wait for long ones.
+
+### The other levers
+
+- **Quantisation** stores weights (and sometimes the KV cache) in 8 or 4 bits instead of 16, so there is less to read each step and more room for cache.
+- **Prefix caching** keeps the KV cache of a shared prompt prefix (a long system prompt, a document many users ask about) and skips its prefill next time.
+- **Speculative decoding** lets a small draft model guess several tokens that the large model checks in one pass.
+
+## Under the hood
+
+### KV-cache memory, exactly
+
+Per token, the cache holds a key and a value vector for every layer and every KV head:
+
+`bytes per token = 2 × layers × KV heads × head size × bytes per number`
+
+| Model shape | KV heads | Per token (16-bit) | 8,000 tokens | 128,000 tokens |
+| --- | --- | --- | --- | --- |
+| 32 layers, head size 128, full multi-head attention | 32 | 512 KiB | 4 GiB | 64 GiB |
+| 32 layers, head size 128, grouped-query attention | 8 | 128 KiB | 1 GiB | 16 GiB |
+
+Grouped-query attention, where several query heads share one key and value head, is why modern models can offer long contexts at all.
+
+### Why decode speed has a ceiling
+
+If each step must read all the weights, then for one request:
+
+`tokens per second ≤ memory bandwidth ÷ bytes of weights`
+
+An 8-billion-parameter model in 16-bit is about 16 GB. On a GPU with about 3.35 TB/s of memory bandwidth (an H100 SXM), the ceiling is roughly 200 tokens per second for a single stream, before reading the cache and other overheads. In 4-bit the weights are about 4 GB, so the ceiling rises about four times. Batching does not raise a single stream's speed; it lets many streams share each read.
+
+### PagedAttention
+
+Early servers reserved one contiguous slab of cache per request, sized for the longest possible answer, and wasted much of it. **PagedAttention** (vLLM) stores the cache in small fixed-size blocks allocated as needed, like virtual-memory pages. Less waste means bigger batches, and blocks for an identical prefix can be shared between requests.
+
+### Speculative decoding
+
+A draft model proposes k tokens. The target model scores all k in one forward pass, which costs about the same as one decode step because decode is memory-bound. Tokens are accepted left to right with a rule that keeps the output distribution exactly the target model's; at the first rejection, the target's own token is used. If most guesses are accepted, you get several tokens per expensive step. The speed-up depends on how often the draft agrees with the target, so it is large on predictable text and small on creative text.
+
+### Quantisation
+
+Weight-only quantisation (for example, GPTQ- or AWQ-style 4-bit) cuts the memory read in decode; quantising the KV cache to 8 bits roughly halves its size. Quality loss is usually small at 8 bits and real but often acceptable at 4 bits; it shows up first in arithmetic, code and long-context recall. It must be measured on your own evaluation set, not assumed from a model card.
+
+## A worked example
+
+A legal assistant serves an 8B model (32 layers, 8 KV heads of size 128) on one 80 GB GPU in 16-bit. Prompts are about 6,000 tokens (retrieved clauses plus a 1,500-token system prompt); answers are about 400 tokens.
+
+1. **Memory.** Weights: about 16 GB. KV cache per request at its longest: 6,400 × 128 KiB = 800 MiB. With about 60 GiB left for cache after weights and overhead, roughly 75 requests fit at full length.
+2. **TTFT at peak is 1.8 s.** Prefill of 6,000 tokens per request, queued behind others. Prefix caching the 1,500-token system prompt removes a quarter of every prefill; chunked prefill stops one long prompt blocking decode steps for everyone else. Capping retrieved context at the 5 best chunks instead of 12 cuts the rest.
+3. **35 tokens per second per stream.** Continuous batching is already on; 8-bit weights reduce the bytes read per step and free memory for larger batches. A small draft model from the same family adds speculative decoding.
+4. **Check quality.** Re-run the 200-question evaluation set after each change with a paired test; keep only changes that do not reduce quality on the clauses-and-numbers slice.
+
+Every step changed a different term in the formulas above, and each was measured, not assumed.
+
+## How it fails in production
+
+- **Context creep.** Retrieval returns more chunks over time; prompts grow, prefill slows, the cache fills and requests queue. TTFT doubles with no code change.
+- **Out-of-memory under load.** Fine in testing with short prompts; at peak, long prompts exhaust the KV cache and the server pre-empts or rejects requests.
+- **Averages hiding tails.** Mean latency looks fine while p95 time to first token is several seconds because of queueing. Track p50 and p95 of TTFT and of queue time separately.
+- **Quantisation regressions.** A 4-bit model passes a quick chat test and fails on number-heavy contracts. Nobody re-ran the domain evaluation set.
+- **Speculation that never pays.** A draft model from a different family or tokenizer is rarely accepted, so every step does extra work for nothing.
+
+## Common mistakes
+
+- **Treating TTFT and tokens per second as one number.** They have different causes and different fixes.
+- **Sizing GPUs from weights alone.** The KV cache at your real prompt lengths and concurrency decides capacity.
+- **Benchmarking at idle.** Latency at one request tells you little about latency at peak traffic.
+- **Assuming quantisation is free.** Measure it on your own tasks, per slice.
+- **Optimising the server before the prompt.** Halving the prompt often beats any serving trick.
+
+## Original sources
+
+- Kwon and others, *Efficient Memory Management for Large Language Model Serving with PagedAttention* (SOSP 2023): vLLM and paged KV caches.
+- Yu and others, *Orca: A Distributed Serving System for Transformer-Based Generative Models* (OSDI 2022): iteration-level (continuous) batching.
+- Leviathan, Kalman and Matias, *Fast Inference from Transformers via Speculative Decoding* (ICML 2023): speculative decoding with an exact acceptance rule.
+- Ainslie and others, *GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints* (EMNLP 2023): grouped-query attention.
+- Frantar and others, *GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers* (ICLR 2023): 4-bit weight quantisation.
+
+## Practice
+
+1. Do the drill in this module, "Latency doubled after the context upgrade", and name which term in the formulas changed.
+2. For a model you use, look up its layers, KV heads and head size, and compute its KV cache per token and at your typical prompt length.
+3. Serve a small open model with vLLM (its quickstart runs on a free Colab GPU), and plot time to first token and tokens per second at 1, 8 and 32 concurrent requests.
+4. Quantise it to 8 bits, re-run your evaluation set, and write a one-paragraph recommendation with the numbers.
+
+**You are done when you can** size the KV cache for a deployment from the model's shape, explain whether a latency complaint is a prefill, decode or queueing problem, and pick the lever that fixes it.

@@ -1,0 +1,91 @@
+id: whole-contract-prompts
+title: "Whole contracts in the prompt"
+summary: "The team switched from retrieved clauses to whole contracts in a 128k-context model. Cost rose 12 times, answers start late, and middle clauses are missed. Explain why from the mechanism, and fix it."
+paths: [genai-engineer, ai-engineer]
+minutes: 20
+lessons: [attention-mechanics]
+brief: |
+  A legal-tech assistant answers lawyers' questions about contracts. It used to retrieve the 6 most relevant clauses (about 3,000 tokens) for an 8k-context model.
+
+  Last month it moved to a 128k-context model and started sending **whole contracts** (often 90,000 to 120,000 tokens) "so nothing is missed". Now cost per question is up about 12 times, answers take 9 to 12 seconds to start, and lawyers report wrong answers about clauses in the middle of long contracts.
+artefacts:
+  - id: metrics
+    kind: metrics
+    title: "Before and after"
+    body: |
+      measure                         retrieved clauses   whole contract
+      prompt tokens (median)                 3,100            104,000
+      time to first token (median)           0.8 s              10.4 s
+      cost per question                      $0.004             $0.049
+      accuracy, 120 test questions           84%                78%
+  - id: by-position
+    kind: metrics
+    title: "Whole-contract accuracy by where the answering clause sits"
+    body: |
+      first 10% of contract       91%
+      middle 40% to 60%           63%
+      last 10% of contract        88%
+  - id: model-card
+    kind: doc
+    title: "Model card excerpt"
+    body: |
+      Context: 128,000 tokens (trained at 32,000; extended with RoPE frequency scaling). Grouped-query attention, 8 KV heads. "Long-context retrieval may degrade beyond 32k tokens."
+  - id: review
+    kind: doc
+    title: "Why the team switched"
+    body: |
+      Retrieval sometimes missed a clause that cross-referenced another one (for example "subject to clause 14.2"), so a few answers were incomplete. Sending everything seemed simpler.
+causes:
+  - id: model-worse
+    text: "The new model is simply worse than the old one."
+    why: "Its accuracy near the start and end of contracts is high. The drop is concentrated in the middle of very long prompts, which points at how it uses long context."
+  - id: long-context-mechanics
+    text: "Very long prompts: prefill attention cost grows with prompt length, and the model, trained at 32k and stretched to 128k, uses the middle of long contexts poorly."
+    correct: true
+    why: "Prompt tokens rose about 33 times, so prefill time and cost exploded. Accuracy by position shows a lost-in-the-middle pattern (91%, 63%, 88%), and the card warns about quality past the trained 32k length."
+  - id: tokenizer
+    text: "The new tokenizer splits legal text into more tokens."
+    why: "Prompts grew because whole contracts replaced 6 clauses, not because of tokenisation. The rise is about 33 times, far beyond any tokenizer difference."
+  - id: rate-limits
+    text: "The provider is rate-limiting the team, which delays answers."
+    why: "Rate limits would cause queued or rejected requests, not a position-dependent accuracy drop or a cost rise per question."
+fixes:
+  - id: retrieve-and-expand
+    text: "Go back to retrieval, and expand each retrieved clause with the clauses it cross-references."
+    needed: true
+    effect: "Prompts stay around 4,000 to 6,000 tokens, the incomplete answers that started this are fixed, and cost and latency return close to before."
+  - id: order-context
+    text: "Put the most relevant clauses first and the question at the end, and test accuracy by position."
+    needed: true
+    effect: "Uses the positions the model attends to best, and the position test catches the next long-context regression."
+  - id: summarise-first
+    text: "Summarise each contract into 5,000 tokens first, then answer from the summary."
+    effect: "Cheaper per question, but summaries drop exactly the clause details lawyers ask about."
+  - id: bigger-context
+    text: "Move to a 1-million-token model so contracts fit with room to spare."
+    harmful: true
+    effect: "Cost and latency rise further, and the middle-of-context weakness remains."
+  - id: cache-contract
+    text: "Cache the contract prefix so repeat questions on the same contract skip its prefill."
+    effect: "Helps when lawyers ask many questions about one contract; it does nothing for accuracy in the middle."
+result:
+  metric: "Accuracy, time to first token, cost per question"
+  before: "78%, 10.4 s, $0.049"
+  fixed: "88%, 1.0 s, $0.006"
+  partial: "83%, 4.2 s, $0.020"
+  worse: "76%, 15 s, $0.080"
+hints:
+  - "By how many times did prompt tokens grow? What does attention do with each extra token?"
+  - "Look at accuracy by position. Does the model read every part of the prompt equally well?"
+  - "The original problem was cross-referenced clauses. Can retrieval solve that directly?"
+debrief: |
+  **Root cause: long context is not free and not uniform.** Attention compares every token with every earlier token, so prefill cost and latency climb steeply with prompt length; and a model trained at 32k and stretched to 128k reads the middle of long prompts poorly.
+
+  **What an expert does:**
+  - Treats context length as a budget and keeps prompts to what the question needs.
+  - Fixes retrieval gaps (here, cross-references) inside retrieval rather than sending everything.
+  - Tests accuracy by position at real prompt lengths before trusting an advertised context window.
+  - Orders context so the most important text sits where the model uses it best.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21

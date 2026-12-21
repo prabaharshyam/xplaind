@@ -1,0 +1,95 @@
+id: fine-tune-made-it-worse
+title: "The fine-tune that made the bot rude"
+summary: "A support model was fine-tuned on top agents' chats. Customers now call it curt, it fails in Hindi and it refuses more. Read the training setup and find what it learnt."
+paths: [genai-engineer, ai-engineer]
+minutes: 20
+lessons: [preference-tuning]
+brief: |
+  An e-commerce company fine-tuned an open 8B chat model on its own support conversations, to sound like its best agents and use its return and refund rules.
+
+  A week after launch: complaints that the bot is "curt and dismissive" are up, Hindi conversations fail often, and the bot refuses ordinary requests (such as "can I change my delivery address?") it used to handle.
+artefacts:
+  - id: data
+    kind: doc
+    title: "Training data notes"
+    body: |
+      3,000 conversations from the "escalations" queue in October (the most experienced agents work there). All in English. Average agent reply: 28 words. 22% of agent replies are "I'm unable to help with that, please raise a ticket", the standard reply for out-of-policy requests.
+  - id: config
+    kind: config
+    title: "Training run"
+    body: |
+      method: full fine-tune (all weights), SFT then DPO
+      sft: epochs 5, learning_rate 2e-5
+      dpo: 1,200 pairs, chosen = reply the team lead approved, beta 0.05
+      general instruction data mixed in: none
+      evaluation before release: 50 English refund questions (accuracy 92%)
+  - id: before-after
+    kind: metrics
+    title: "Before and after, on checks run after the complaints"
+    body: |
+      check                          base model   fine-tuned
+      refund rule accuracy (50 Qs)       71%          92%
+      Hindi task success (100 Qs)        78%          41%
+      refusals on benign requests         2%          17%
+      average reply length (words)        96           31
+      tone rated "polite" (200 Qs)       88%          63%
+  - id: sample
+    kind: log
+    title: "A real conversation after launch"
+    body: |
+      customer: Mera order abhi tak nahi aaya, address change kar sakte hain?
+      bot: I'm unable to help with that, please raise a ticket.
+causes:
+  - id: model-too-small
+    text: "An 8B model is too small to be polite and follow rules at the same time."
+    why: "The base model was polite (88%) and handled Hindi (78%). The fine-tune removed abilities the model had."
+  - id: narrow-data
+    text: "The training data was narrow and skewed: English-only escalation chats, terse replies and a stock refusal, trained hard with no general data, so the model copied the style and forgot other skills."
+    correct: true
+    why: "Every symptom matches the data: 28-word replies became 31-word answers, the 22% stock refusal became refusal creep, and five epochs of full fine-tuning on English-only data cut Hindi success from 78% to 41%."
+  - id: low-beta
+    text: "β of 0.05 in DPO was the main cause."
+    why: "A low β lets the model move further, which made things worse, but the SFT stage alone, five epochs on this data, was enough to teach the curt style and the refusal."
+  - id: bad-eval
+    text: "The 50-question evaluation was wrong."
+    why: "It measured refunds correctly (92%). It just measured nothing else, so forgetting and refusal creep went unseen. A missing evaluation hides the cause; it is not the cause."
+fixes:
+  - id: rebuild-data
+    text: "Rebuild the data: all queues and languages, replies rewritten to the house tone, and the stock refusal kept only where policy truly requires it."
+    needed: true
+    effect: "The model learns the rules without learning the escalation queue's curtness, and refusals return to what policy needs."
+  - id: protect-general
+    text: "Mix in general instruction data, use LoRA or fewer epochs, and gate release on Hindi, refusal and tone checks as well as refunds."
+    needed: true
+    effect: "General skills are kept, and the next regression is caught before customers see it."
+  - id: system-prompt
+    text: "Add 'Always be polite and help in the customer's language' to the system prompt."
+    effect: "Helps a little with tone, but the trained-in refusal and the lost Hindi ability remain."
+  - id: more-epochs
+    text: "Train two more epochs on the same data to reinforce the refund rules."
+    harmful: true
+    effect: "More fitting to the same narrow data: shorter replies, more refusals, more forgetting."
+  - id: revert-base
+    text: "Roll back to the base model for good."
+    effect: "Politeness and Hindi come back, but refund accuracy falls from 92% to 71%. A quick mitigation, not a fix."
+result:
+  metric: "Complaints about tone, Hindi success, benign refusals"
+  before: "high, 41%, 17%"
+  fixed: "normal, 77%, 3%"
+  partial: "lower, 60%, 9%"
+  worse: "higher, 35%, 24%"
+hints:
+  - "Compare the training data notes with each symptom, one by one."
+  - "The base model was good at the things that broke. What did training do to them?"
+  - "What did the release evaluation never test?"
+debrief: |
+  **Root cause: the model learnt exactly what the data showed.** Escalation chats are short, English and full of a stock refusal, and five epochs of full fine-tuning with nothing else mixed in overwrote skills the base model had.
+
+  **What an expert does:**
+  - Audits training data for style, language and refusal mix before training.
+  - Protects general skills: LoRA or few epochs, low learning rate, mixed general data.
+  - Gates release on the target task and on what could break: other languages, tone, benign refusals.
+  - Keeps facts that change, like refund rules, in retrieval where possible, and fine-tunes behaviour.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
