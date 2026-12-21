@@ -1293,5 +1293,6 @@ The owner chose to finish the remaining GenAI and AI Engineer lessons before sta
 
 - **Advanced retrieval first,** because the module already had its drill, lab, paper and builder mission; its four new lessons (embedding models, rerankers, index freshness, retrieval evaluation) complete it.
 - **One rename.** The planned `retrieval-evaluation-statistics` would have repeated `eval-statistics`; it became `retrieval-evaluation-in-depth`, about labels, recall at k, MRR, nDCG and LLM relevance labels.
-- **Numbers computed,** as before: InfoNCE losses at two temperatures, index sizes, rerank latency budgets, re-embedding cost and time, and nDCG for both worked rankings.
+- **Numbers computed,** as before: InfoNCE losses at two temperatures, index sizes, rerank latency budgets, re-embedding cost and time, and nDCG for both worked rankings; for evaluation, judge kappa, recall and precision before and after a rubric fix, slice sizes for target precision, and A/B sample sizes and intervals (one worked interval was recomputed and corrected before commit).
+- **Two modules in one pull request.** Advanced retrieval and Evaluation science ship together to save a production build; later modules may be paired the same way.
 

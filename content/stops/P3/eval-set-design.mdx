@@ -1,0 +1,165 @@
+---
+id: eval-set-design
+level: P3
+tier: expert
+theme: evals
+title: "Designing evaluation sets that stay honest"
+outcome: "Build an evaluation set from real traffic, stratify it into the slices that matter, size each slice for the precision you need, keep held-out and regression sets, and stop it from leaking into prompts and training."
+answer: "A good evaluation set samples real use, covers the slices that matter at a size that can decide, keeps a held-out part nobody tunes on, grows from incidents and never leaks into training."
+why_it_matters: "Every model, prompt and retrieval decision is only as good as the evaluation set behind it. Sets built from a few easy examples, or tuned against for months, make teams confident and wrong."
+hours: 4
+gap_tags: []
+primary_resource: eugeneyan-eval-process
+alternates: [hamel-evals, eugeneyan-task-specific-evals]
+format: deep
+key_terms: [evals, benchmark, overfitting]
+check:
+  type: mcq
+  question_ids: [eval-set-design-1, eval-set-design-2, eval-set-design-3]
+flashcards:
+  - q: "Where should evaluation questions come from first?"
+    a: "Real usage: logged queries and conversations, sampled across the traffic, with personal data removed. Synthetic and adversarial cases fill gaps, but real traffic sets the shape."
+  - q: "What is stratification?"
+    a: "Sampling by slice (task type, language, product, difficulty, risk) so each slice has enough cases to measure, instead of letting the most common kind dominate."
+  - q: "How many cases does a slice need for about ±5 points at 80% accuracy?"
+    a: "About 250 (1.96² × 0.8 × 0.2 / 0.05²). For ±10 points about 62. Size slices for the smallest difference you need to see."
+  - q: "What is a held-out set for?"
+    a: "Honest confirmation. It is used only to check a final candidate, never to choose between variants, so tuning cannot overfit it."
+  - q: "What is a regression set?"
+    a: "Every real failure that was fixed becomes a test case, so the same bug cannot quietly return. It grows with every incident."
+  - q: "How can an evaluation set leak?"
+    a: "Its examples end up in few-shot prompts, fine-tuning data, retrieval indexes or a provider's training data, so the system is tested on what it was shown."
+  - q: "Why version an evaluation set?"
+    a: "Scores are only comparable on the same set. A version ID with every result, and re-running old systems when the set changes, keeps comparisons honest."
+  - q: "What should a case contain besides the input?"
+    a: "What a good output must do: a reference answer, required facts or sources, and the specific checks it is graded on, plus its slice tags."
+exercise:
+  title: "Design the set"
+  setup: "A travel company's assistant handles bookings changes, refunds, baggage rules and visa questions in English and Spanish. Its current evaluation set is 80 questions the team wrote in a meeting, mostly English refund questions, and it has been tuned against for six months; its score rose from 71% to 92% while complaints did not fall. Visa answers are the highest-risk: a wrong one can strand a traveller."
+  questions:
+    - q: "What is wrong with the current set?"
+      a: "It is not drawn from real traffic, covers mostly one slice, is too small to measure differences, and has been overfitted by six months of tuning, so its score no longer tracks real quality."
+    - q: "How would you build the new one?"
+      a: "Sample real conversations across task, language and risk; stratify so each slice (for example visa in Spanish) has enough cases; write references and checks for each; and over-sample visa questions because errors there are costly."
+    - q: "How big should the visa slice be if you need about ±5 points around 90% accuracy?"
+      a: "About 1.96² × 0.9 × 0.1 / 0.05², roughly 140 cases per language if each language is reported on its own."
+    - q: "How do you stop it being overfitted again?"
+      a: "Keep a held-out set used only to confirm final candidates, refresh the main set from new traffic each quarter, keep examples out of prompts and training data, and add every incident to a regression set."
+ask:
+  - "How big should my evaluation set be?"
+  - "How do I stop overfitting my evaluation set?"
+  - "Should I use synthetic test cases?"
+explain_in_interview:
+  answer: "I build evaluation sets from real traffic, sampled and stratified by the slices that matter: task, language, customer type and risk, with high-risk slices over-sampled. Each case has a reference or required facts and specific checks. I size each slice for the precision I need, about 250 cases for plus or minus 5 points at 80% accuracy. I keep a held-out set only for confirming final candidates, a regression set that grows from every incident, version everything, and keep the examples out of prompts, fine-tuning data and indexes."
+  follow_up: "Your eval score keeps rising but users aren't happier. What happened?"
+  follow_up_answer: "Most likely the set no longer represents real use or has been overfitted by repeated tuning. I'd check its slice mix against current traffic, confirm on a held-out or freshly sampled set, and look for leaks into prompts or training."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+An **evaluation set** is the collection of inputs, expected behaviours and checks you use to decide whether a change makes an AI system better. Designing it well is the most important part of evaluation: metrics and judges only measure what the set asks.
+
+```flow
+title: An evaluation set's life cycle
+Real traffic -> Sample by slice | task, language, risk
+Sample by slice -> Write references and checks
+Write references and checks -> Main set | for development
+Write references and checks -> Held-out set | for final confirmation only
+Incidents -> Regression set | every fixed failure
+Main set -> Refresh each quarter | new traffic, version bump
+```
+
+## How it works
+
+### Source from real use
+
+Start from logged traffic: real questions and conversations, sampled across time, users and channels, with personal data removed. Team-written questions reflect what the team thinks users ask, which is rarely what they ask. Add **synthetic** cases to fill thin slices (rare languages, new products) and **adversarial** cases (prompt injection, ambiguous requests) on purpose, labelled as such.
+
+### Stratify into slices
+
+Decide the slices that matter: task type, language, customer segment, document type, difficulty, risk. Sample so each has enough cases, even if it is rare in traffic, and over-sample high-risk slices. Report results per slice; overall averages hide the regressions that matter.
+
+### Size each slice
+
+How many cases a slice needs depends on how precisely you must measure it. At an accuracy p and a 95% interval of ±h, n ≈ 1.96² × p(1 − p) / h².
+
+| Expected accuracy | ±10 points | ±5 points |
+| --- | --- | --- |
+| 50% | 97 | 385 |
+| 80% | 62 | 246 |
+| 90% | 35 | 139 |
+
+Paired comparisons on the same cases need fewer, but these numbers set expectations: a 40-case slice cannot show a 3-point change.
+
+### Write what "good" means
+
+Each case needs more than an input: a reference answer, required facts or sources, things the output must not do, and the checks it is graded on, plus slice tags. Without that, graders and judges invent their own standard each time.
+
+### Three sets, three jobs
+
+- **Main set:** for development; teams iterate against it.
+- **Held-out set:** used only to confirm a final candidate; never for choosing between variants.
+- **Regression set:** every real failure that was fixed; it only grows.
+
+### Keep it clean
+
+Evaluation examples must not appear in few-shot prompts, fine-tuning data, retrieval indexes or anything shared with providers who may train on it. Version the set, record the version with every score, and refresh it from new traffic regularly.
+
+## Under the hood
+
+### Why tuned-against sets inflate
+
+Each time a team tries a change and keeps it if the score rises, some of the rise is luck that happens to fit those exact cases. Over months, the selected system fits the set's quirks; scores climb while real quality stays flat. The held-out set, never used to choose, is the only honest measurement of the final system.
+
+### Distribution shift
+
+Traffic changes: new products, seasons, languages, user types. A set sampled a year ago measures last year's use. Compare the slice mix of the set with current traffic each quarter and re-sample where they diverge.
+
+### Contamination
+
+Public benchmarks and documents end up in model training data. A model that saw your evaluation set, or something close to it, scores well without being good at the task. Private sets built from your own traffic, kept private, avoid most of this; check that public examples you reuse are not in the model's likely training data.
+
+## A worked example
+
+A travel company's 80-question set, written in a meeting and tuned against for six months, scores 92% while complaints stay flat.
+
+1. **Diagnose.** 61 of the 80 questions are English refund questions; there are 3 visa questions and none in Spanish, though Spanish is a third of traffic.
+2. **Resample.** 2,000 recent conversations, de-identified, tagged by task (changes, refunds, baggage, visa), language and risk.
+3. **Stratify and size.** Visa questions are over-sampled because a wrong answer can strand a traveller: about 140 per language for ±5 points near 90%. Other slices get about 60 to 100 each.
+4. **Define good.** Each case gets required facts with sources, forbidden behaviours (stating a visa rule not in the official source) and pass checks.
+5. **Split.** 20% goes to a held-out set kept by one person and run only on release candidates. The 9 incidents from last quarter seed the regression set.
+6. **Result.** The current system scores 78% overall on the new set and 64% on Spanish visa questions: the real priority, invisible before.
+
+## How it fails in production
+
+- **Team-written sets** that test what the team expects, not what users ask.
+- **One big average** that hides a failing language or product.
+- **Months of tuning** against the same cases, so the score stops tracking quality.
+- **Leaks:** evaluation examples copied into few-shot prompts or fine-tuning data.
+- **Stale sets** that no longer match current traffic.
+
+## Common mistakes
+
+- **Too few cases per slice** to see the differences that matter.
+- **No references or checks,** so grading drifts.
+- **No held-out set,** so every reported number is optimistic.
+- **Not adding incidents** to a regression set.
+
+## Original sources
+
+- Liang and others, *Holistic Evaluation of Language Models (HELM)* (TMLR 2023): multi-scenario, multi-metric evaluation and reporting by scenario.
+- Ribeiro and others, *Beyond Accuracy: Behavioral Testing of NLP Models with CheckList* (ACL 2020): test cases organised by capability and test type.
+- Recht and others, *Do ImageNet Classifiers Generalize to ImageNet?* (ICML 2019): what happens to scores on a freshly sampled test set after years of tuning against the old one.
+- Sainz and others, *NLP Evaluation in trouble: On the Need to Measure LLM Data Contamination for each Benchmark* (Findings of EMNLP 2023): benchmark contamination and how to check for it.
+
+## Practice
+
+1. Compare the slice mix of your current evaluation set with a sample of last month's real traffic.
+2. Size each slice for the difference you need to detect, and list which slices are too small today.
+3. Split off a held-out set and write down who may run it and when.
+4. Turn your last three incidents into regression cases with references and checks.
+
+**You are done when you can** show that your evaluation set represents current traffic by slice, is big enough per slice to decide, has a held-out and a regression set, and cannot leak into prompts or training.

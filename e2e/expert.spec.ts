@@ -160,9 +160,19 @@ test("the AI Engineer expert track adds its own two modules after the six shared
   await expect(page.getByRole("region", { name: "Expert track" }).getByRole("heading", { name: "AI cost engineering" })).toHaveCount(0);
 });
 
-test("Advanced retrieval shows all five of its expert lessons (EX-11)", async ({ page }) => {
+test("Advanced retrieval and Evaluation science show all their expert lessons (EX-11)", async ({ page }) => {
   await page.goto("/roadmap/genai-engineer");
   const track = page.getByRole("region", { name: "Expert track" });
-  for (const id of ["retrieval-scoring-internals", "embedding-models-in-depth", "rerankers-in-depth", "index-freshness-and-versioning", "retrieval-evaluation-in-depth"])
+  for (const id of [
+    "retrieval-scoring-internals",
+    "embedding-models-in-depth",
+    "rerankers-in-depth",
+    "index-freshness-and-versioning",
+    "retrieval-evaluation-in-depth",
+    "eval-statistics",
+    "judge-calibration",
+    "eval-set-design",
+    "online-experiments",
+  ])
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
 });

@@ -1,0 +1,161 @@
+---
+id: online-experiments
+level: P3
+tier: expert
+theme: evals
+title: "Online experiments for AI features: A/B tests, shadows and canaries"
+outcome: "Decide when an AI change needs an online test, size an A/B test, choose primary and guardrail metrics, avoid peeking and novelty traps, and use shadow mode, canaries and interleaving where A/B tests are too slow or risky."
+answer: "Offline evaluations say a change should help; online experiments show whether it does for real users. Randomise, fix the sample size and metrics in advance, watch guardrails, and roll out in stages."
+why_it_matters: "Offline scores and real outcomes often disagree: users behave differently from test sets. Experts know which changes need an online test, how long it must run, and how to stop a bad change before it reaches everyone."
+hours: 4
+gap_tags: []
+primary_resource: eugeneyan-eval-process
+alternates: [hamel-evals, langfuse-evaluation]
+format: deep
+key_terms: [online-evaluation, evals, benchmark]
+check:
+  type: mcq
+  question_ids: [online-experiments-1, online-experiments-2, online-experiments-3]
+flashcards:
+  - q: "When does an AI change need an online experiment?"
+    a: "When the outcome that matters (resolution, conversion, retention, satisfaction) cannot be measured offline, or when offline gains have not translated before. Small, offline-measurable fixes can ship behind a canary."
+  - q: "What is a guardrail metric?"
+    a: "A metric that must not get worse while you optimise the main one, such as escalations, complaints, cost per conversation or latency. A change that wins the primary metric but breaks a guardrail does not ship."
+  - q: "Why fix the sample size before starting?"
+    a: "Checking results repeatedly and stopping when they look significant (peeking) inflates false positives far above 5%. Decide the size from the smallest effect worth detecting, or use a sequential method built for repeated looks."
+  - q: "What is the right randomisation unit for a chat assistant?"
+    a: "Usually the user or account, not the message, so one person always sees the same version and their experience is consistent; messages from the same user are not independent."
+  - q: "What is shadow mode?"
+    a: "Running the new version on real traffic without showing its output to users, and comparing its outputs or costs with the live version. It is safe and catches errors, but cannot measure user behaviour."
+  - q: "What is a canary release?"
+    a: "Sending a small share of traffic (say 1 to 5%) to the new version first, with automatic rollback if guardrails break, before rolling it out further."
+  - q: "What is interleaving?"
+    a: "For ranking and search: mix results from two rankers into one list per user and count which ranker's results get clicked. It needs far fewer users than an A/B test to detect a preference."
+  - q: "What is a novelty effect?"
+    a: "Users react to something new at first (curiosity or annoyance), and the effect fades. Run tests long enough to see past it, usually at least one or two full weekly cycles."
+exercise:
+  title: "Plan the experiment"
+  setup: "A support assistant resolves 30% of conversations without a human. A new prompt and reranker raised resolution on the offline set from 71% to 78%. About 4,000 conversations a day come in. The team wants to detect at least a 2-point lift in real resolution (30% to 32%) with 95% confidence and 80% power, and must not increase complaints or cost per conversation."
+  questions:
+    - q: "Roughly how many conversations per arm does that need?"
+      a: "About (1.96 + 0.84)² × (0.30 × 0.70 + 0.32 × 0.68) / 0.02², roughly 8,400 per arm."
+    - q: "How long would it run, and why maybe longer?"
+      a: "About 16,800 conversations at 4,000 a day is a little over 4 days, but run at least 1 to 2 full weeks to cover weekly patterns and novelty effects."
+    - q: "What would you randomise on, and what are the guardrails?"
+      a: "Randomise by customer account. Primary metric: resolution without a human. Guardrails: complaints, re-contact within 7 days, cost per conversation and latency."
+    - q: "How would you reduce risk before the full test?"
+      a: "Run it in shadow mode to check errors and cost on real traffic, then a 5% canary with automatic rollback on guardrail breaches, then the 50/50 test."
+ask:
+  - "How long should my A/B test run?"
+  - "When should I use shadow mode instead of an A/B test?"
+  - "Why do offline evals and online results disagree?"
+explain_in_interview:
+  answer: "Offline evaluation tells me a change should help; an online experiment tells me whether it does for users. I randomise by user or account, pick one primary metric tied to the product goal and guardrails that must not worsen, size the test in advance from the smallest effect worth detecting, and run it across full weekly cycles without peeking. For risky changes I go shadow mode first, then a small canary with automatic rollback, then the A/B test; for ranking changes, interleaving finds a winner with far less traffic."
+  follow_up: "The A/B test shows +4% resolution after two days. Ship it?"
+  follow_up_answer: "Not yet. Two days is likely before the planned sample size and inside a novelty effect, and stopping early on a good-looking result inflates false positives. I'd run it to the planned size across full weeks and check guardrails first."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+An **online experiment** compares versions of a system on real users and measures real outcomes: resolved conversations, completed bookings, retention, complaints. It is the last step of evaluation, after offline test sets and judges have said a change is promising.
+
+```flow
+title: From offline win to full rollout
+Offline evaluation -> Shadow mode | real traffic, outputs hidden
+Shadow mode -> Canary | small share, automatic rollback
+Canary -> A/B test | sized in advance, full weekly cycles
+A/B test -> Primary metric up and guardrails fine?
+Primary metric up and guardrails fine? -[yes]-> Gradual rollout
+Primary metric up and guardrails fine? -[no]-> Roll back and learn
+```
+
+## How it works
+
+### Choose the metrics first
+
+- **One primary metric,** tied to the product goal: resolution without a human, task completion, conversion.
+- **Guardrails** that must not get worse: complaints, escalations, re-contact rate, cost per conversation, latency, safety incidents.
+- **Diagnostics** that explain results: answer length, retrieval hits, refusal rate.
+
+Write them down, with the minimum effect worth detecting, before the test starts.
+
+### Randomise properly
+
+Assign by **user or account**, not by message or request, so each person has a consistent experience and outcomes per person are independent. Check that the two groups look alike before trusting results (a sample-ratio check: a 50/50 split that comes out 52/48 at scale points to a bug).
+
+### Size and duration
+
+The sample size per arm to detect a change from p₁ to p₂ is roughly `(z_α + z_β)² × [p₁(1 − p₁) + p₂(1 − p₂)] / (p₂ − p₁)²`, with z_α = 1.96 and z_β ≈ 0.84 for 95% confidence and 80% power. Small effects need large samples:
+
+| Baseline | Lift to detect | Per arm |
+| --- | --- | --- |
+| 30% | +2 points | about 8,400 |
+| 30% | +3 points | about 3,800 |
+| 30% | +5 points | about 1,400 |
+
+Run for at least one or two full weekly cycles even if the sample fills sooner, to average weekday patterns and let novelty effects fade.
+
+### Safer steps around the A/B test
+
+- **Shadow mode:** the new version runs on live traffic, its output hidden, to check errors, latency and cost at real scale.
+- **Canary:** 1 to 5% of traffic sees the new version, with automatic rollback when a guardrail breaks.
+- **Interleaving** (ranking and search): one list mixes both rankers' results for each user; clicks show which ranker users prefer, with much less traffic than an A/B test.
+
+## Under the hood
+
+### Peeking
+
+A significance test at the 5% level assumes you look once, at the planned size. Looking every day and stopping the first time p < 0.05 gives many chances to catch a random fluctuation; with frequent looks, the real false-positive rate can rise several times. Either fix the sample size and look once, or use **sequential testing** methods designed for repeated looks, which adjust thresholds accordingly.
+
+### Why offline and online disagree
+
+Offline sets are a sample of past questions graded by people or judges against fixed criteria. Online, users rephrase, give up, retry, get annoyed by length or delight in speed. A change that improves graded correctness can lower resolution if answers become longer and harder to act on. Treat offline gains as a hypothesis and the online test as the evidence.
+
+### Variance reduction
+
+Using each user's pre-experiment behaviour as a covariate (for example, the CUPED method) removes part of the noise and can cut the sample needed substantially, when such history exists.
+
+## A worked example
+
+A support assistant resolves 30% of conversations without a human. A new prompt and reranker scored 78% against 71% offline. About 4,000 conversations arrive a day.
+
+1. **Metrics.** Primary: resolution without a human. Guardrails: complaints, re-contact within 7 days, cost per conversation, p95 latency.
+2. **Size.** To detect 30% → 32% at 95% confidence and 80% power: about 8,400 conversations per arm, 16,800 in all.
+3. **Duration.** Just over 4 days of traffic, but the team runs 14 days to cover two weekly cycles.
+4. **Shadow mode (3 days).** The new version runs hidden on all traffic: no parsing errors, latency +120 ms, cost per conversation +4%.
+5. **Canary (2 days at 5%).** No guardrail breaches.
+6. **A/B test (14 days, 50/50 by account).** Resolution 30.1% → 32.6% over about 28,000 conversations per arm (a 95% interval for the lift of about +1.7 to +3.3 points); complaints unchanged; cost +4%, inside budget. Ship with a gradual rollout.
+
+## How it fails in production
+
+- **Peeking and stopping early** on a lucky day.
+- **Randomising by message,** so users flip between versions and results mix.
+- **No guardrails:** resolution rises because the bot stops offering a human, and complaints follow later.
+- **Too short:** a novelty effect is measured instead of the steady state.
+- **Underpowered tests** that "find no difference" when a real one was too small to detect.
+
+## Common mistakes
+
+- **Choosing metrics after seeing results.**
+- **Skipping shadow and canary steps** for risky changes.
+- **Treating offline scores as proof** of online impact.
+- **Ignoring sample-ratio mismatch,** which signals a broken assignment.
+
+## Original sources
+
+- Kohavi, Tang and Xu, *Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing* (Cambridge University Press, 2020): metrics, guardrails, sample-ratio checks and pitfalls.
+- Deng, Xu, Kohavi and Walker, *Improving the Sensitivity of Online Controlled Experiments by Utilizing Pre-Experiment Data* (WSDM 2013): CUPED variance reduction.
+- Johari, Pekelis and Walsh, *Always Valid Inference: Bringing Sequential Analysis to A/B Testing* (2015): why peeking inflates errors and how sequential tests fix it.
+- Chapelle, Joachims, Radlinski and Yue, *Large-Scale Validation and Analysis of Interleaved Search Evaluation* (ACM Transactions on Information Systems, 2012): interleaving for ranking.
+
+## Practice
+
+1. For one AI change you plan, write the primary metric, guardrails and minimum effect worth detecting.
+2. Compute the sample size and duration for it at your real traffic.
+3. Design the shadow and canary steps, including what triggers an automatic rollback.
+4. Compare your last offline improvement with what happened online, and write down one reason they differed.
+
+**You are done when you can** decide whether a change needs an online test, size it, choose its metrics and guardrails, and run it through shadow, canary and A/B stages without peeking.
