@@ -60,7 +60,7 @@ function razorpay(order: object | null, payment: Record<string, unknown> | null)
   const f = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/capture")) return Response.json({ ...payment, status: "captured" });
     if (url.includes("/payments/")) return payment ? Response.json(payment) : new Response("", { status: 404 });
-    if (url.endsWith("/orders") && init?.method === "POST") return Response.json({ id: "order_NEW123", amount: 24_900, currency: "INR", receipt: "xp_test_0001", status: "created" });
+    if (url.endsWith("/orders") && init?.method === "POST") return Response.json({ id: "order_NEW123", amount: 39_900, currency: "INR", receipt: "xp_test_0001", status: "created" });
     return order ? Response.json(order) : new Response("", { status: 404 });
   });
   vi.stubGlobal("fetch", f);
@@ -69,25 +69,25 @@ function razorpay(order: object | null, payment: Record<string, unknown> | null)
 
 afterEach(() => vi.unstubAllGlobals());
 
-const row = { plan_id: "pass_month", amount_paise: 24_900, status: "created", environment: "sandbox" };
-const order = { id: "order_ABC123", amount: 24_900, currency: "INR", receipt: "xp_test_0001", status: "paid" };
-const captured = { id: "pay_XYZ789", order_id: "order_ABC123", amount: 24_900, currency: "INR", status: "captured" };
+const row = { plan_id: "pass_month", amount_paise: 39_900, status: "created", environment: "sandbox" };
+const order = { id: "order_ABC123", amount: 39_900, currency: "INR", receipt: "xp_test_0001", status: "paid" };
+const captured = { id: "pay_XYZ789", order_id: "order_ABC123", amount: 39_900, currency: "INR", status: "captured" };
 
 describe("createRazorpayOrder (RZ-1)", () => {
   it("refuses amounts under ₹1 without calling Razorpay, and sends our order id as the receipt", async () => {
     const f = razorpay(null, null);
     expect(await createRazorpayOrder(config, { amountPaise: 99, receipt: "xp_test_0001", notes: {} })).toEqual({ ok: false, status: 400 });
     expect(f).not.toHaveBeenCalled();
-    const made = await createRazorpayOrder(config, { amountPaise: 24_900, receipt: "xp_test_0001", notes: { plan: "pass_month" } });
+    const made = await createRazorpayOrder(config, { amountPaise: 39_900, receipt: "xp_test_0001", notes: { plan: "pass_month" } });
     expect(made.ok).toBe(true);
     const [, init] = f.mock.calls[0];
-    expect(JSON.parse(String(init?.body))).toEqual({ amount: 24_900, currency: "INR", receipt: "xp_test_0001", notes: { plan: "pass_month" } });
+    expect(JSON.parse(String(init?.body))).toEqual({ amount: 39_900, currency: "INR", receipt: "xp_test_0001", notes: { plan: "pass_month" } });
     expect(String((init?.headers as Record<string, string>).Authorization)).toMatch(/^Basic /);
   });
 
   it("reports Razorpay's status on failure, so wrong keys (401) can be told apart", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })));
-    expect(await createRazorpayOrder(config, { amountPaise: 24_900, receipt: "xp_test_0001", notes: {} })).toEqual({ ok: false, status: 401 });
+    expect(await createRazorpayOrder(config, { amountPaise: 39_900, receipt: "xp_test_0001", notes: {} })).toEqual({ ok: false, status: 401 });
   });
 });
 
@@ -119,11 +119,11 @@ describe("confirmRazorpay (RZ-1)", () => {
   });
 
   it("accepts a promo order only at the plan price after its own discount (PAY-9)", async () => {
-    const half = { ...row, amount_paise: 12_450, discount_percent: 50 };
-    razorpay({ ...order, amount: 12_450 }, { ...captured, amount: 12_450 });
+    const half = { ...row, amount_paise: 19_950, discount_percent: 50 };
+    razorpay({ ...order, amount: 19_950 }, { ...captured, amount: 19_950 });
     expect((await confirmRazorpay(admin(half).client, config, "order_ABC123", "pay_XYZ789")).result).toBe("granted");
     // A row whose discount was tampered with no longer matches its amount.
-    razorpay({ ...order, amount: 12_450 }, { ...captured, amount: 12_450 });
+    razorpay({ ...order, amount: 19_950 }, { ...captured, amount: 19_950 });
     const wrong = admin({ ...half, discount_percent: 90 });
     expect((await confirmRazorpay(wrong.client, config, "order_ABC123", "pay_XYZ789")).result).toBe("unknown");
     expect(wrong.rpc).not.toHaveBeenCalled();

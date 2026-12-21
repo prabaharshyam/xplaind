@@ -8,6 +8,10 @@ import { createOrder } from "@/lib/billing/cashfree";
 import { paymentsConfig, proOpen } from "@/lib/billing/config";
 import { PLANS, ON_SALE_PLAN_IDS, newOrderId } from "@/lib/billing/plans";
 import { siteUrl } from "@/lib/site";
+import { cookies } from "next/headers";
+import { offerPercentFor } from "@/lib/billing/offer";
+import { OFFER_COOKIE, readStart } from "@/lib/billing/offer-cookie";
+import { discountedPaise } from "@/lib/billing/promo";
 
 const Body = z.strictObject({
   planId: z.enum(ON_SALE_PLAN_IDS),
@@ -30,19 +34,23 @@ export async function POST(request: Request) {
   if (!profile) return problem(403, "Please finish setting up your account, and confirm you are 18 or older, before buying a pass.");
 
   const plan = PLANS[parsed.data.planId];
+  // PAY-20: the holiday offer from the visitor's signed start time (Cashfree sells in rupees only).
+  const offerOff = offerPercentFor(plan.id, "INR", readStart((await cookies()).get(OFFER_COOKIE)?.value), Date.now());
+  const amount = discountedPaise(plan.paise, offerOff);
   const orderId = newOrderId(Date.now(), randomBytes(12).toString("base64url"));
   const { error } = await session.admin.from("payments").insert({
     order_id: orderId,
     user_id: session.user.id,
     plan_id: plan.id,
-    amount_paise: plan.paise,
+    amount_paise: amount,
     environment: config.mode,
+    ...(offerOff ? { discount_percent: offerOff } : {}),
   });
   if (error) return problem(500, "Could not start the payment. Please try again.");
 
   const sessionId = await createOrder(config, {
     orderId,
-    rupees: plan.paise / 100,
+    rupees: amount / 100,
     customerId: session.user.id.replace(/-/g, ""),
     phone: parsed.data.phone,
     email: session.user.email,
