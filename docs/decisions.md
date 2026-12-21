@@ -1299,3 +1299,10 @@ The owner chose to finish the remaining GenAI and AI Engineer lessons before sta
 ## 2026-12-21: Hero stats labels on two lines (HD-8)
 
 On phones "short lessons" fit one line while "ai roles of 2027" and "interview questions" wrapped to two, so the first number sat lower than the others. The owner asked for "short lessons" on two lines so all three look the same. Each label is capped at 11 characters wide (they are monospace), so every label wraps the same way on phones and on desktop and the three numbers always line up. Breaking only "short lessons", or only on phones, would leave the row uneven at the widths where the other two fit on one line.
+
+## 2026-12-21: Inference and Fine-tuning modules complete (EX-11)
+
+- **No repeated lessons.** The inference module's planned `llm-cost-engineering` would have repeated the AI Engineer lesson `ai-unit-economics`; it became `self-hosting-economics` (API versus self-hosting, break-even, the redundancy floor), and the AI cost module's own self-hosting slot became `ai-cost-observability`.
+- **Worked numbers corrected before commit.** Distillation's blended accuracy was first given as an unsupported 93.6%; it is now a measured figure in the scenario with the reason it beats a simple average. Every other figure (quantisation steps, Little's law, queue waits, break-even, soft targets, GRPO advantages, self-consistency odds) was computed.
+- **Terms of use.** The distillation lesson tells learners to check an API provider's terms before training on its outputs, and offers open-weight teachers as the alternative.
+

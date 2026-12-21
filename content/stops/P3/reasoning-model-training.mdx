@@ -1,0 +1,156 @@
+---
+id: reasoning-model-training
+level: P3
+tier: expert
+theme: llm
+title: "Reasoning models: how they are trained and when to use them"
+outcome: "Explain chain of thought, test-time compute, self-consistency and reinforcement learning with verifiable rewards (including GRPO), compute a group-relative advantage by hand, and decide when a reasoning model is worth its tokens."
+answer: "Reasoning models are trained, mostly by reinforcement learning on checkable answers, to think in long chains before answering. They win on maths, code and multi-step work, at a cost in tokens."
+why_it_matters: "Reasoning models change what is possible and what it costs. Experts know how they are trained, which tasks gain, how to budget their extra tokens, and how cheaper techniques like self-consistency compare."
+hours: 4
+gap_tags: []
+primary_resource: dlai-reinforcement-fine-tuning-llms-grpo
+alternates: [dlai-fine-tuning-and-reinforcement-learning-for-llms-intro-to-post-training, hf-illustrating-rlhf]
+format: deep
+key_terms: [rlhf, fine-tuning, next-token-prediction]
+check:
+  type: mcq
+  question_ids: [reasoning-model-training-1, reasoning-model-training-2, reasoning-model-training-3]
+flashcards:
+  - q: "What is chain of thought?"
+    a: "Having the model write intermediate reasoning steps before its answer. Each step conditions the next, so problems that need several steps get more computation."
+  - q: "What is test-time compute?"
+    a: "Spending more computation when answering (longer reasoning, several samples, search) instead of only on a bigger model. It can trade latency and tokens for accuracy."
+  - q: "What is self-consistency?"
+    a: "Sampling several reasoning paths and taking the most common final answer. If one sample is right 60% of the time on a yes-or-no question, a majority of 5 independent samples is right about 68% of the time."
+  - q: "What are verifiable rewards?"
+    a: "Rewards computed by checking the answer automatically: a maths result against the solution, code against tests, a format against a schema. They avoid learning a reward model that can be hacked."
+  - q: "What does GRPO do?"
+    a: "Group Relative Policy Optimization samples a group of answers per problem, scores each, and uses each answer's reward relative to the group's mean (divided by its standard deviation) as its advantage, with no separate value model."
+  - q: "What is the difference between outcome and process rewards?"
+    a: "Outcome rewards score only the final answer; process rewards score each reasoning step. Process supervision catches right answers reached by wrong reasoning, but needs step labels."
+  - q: "When is a reasoning model not worth it?"
+    a: "For simple lookups, extraction, short chats and tasks a standard model already gets right: you pay for thousands of extra tokens and seconds of latency for nothing."
+  - q: "Why do reasoning traces need care in products?"
+    a: "They can be long, can contain errors even when the answer is right, and may expose internal details; many products hide or summarise them and judge the final answer."
+exercise:
+  title: "Compute the advantages, then decide"
+  setup: "During GRPO training on maths problems, a model samples 6 answers to one problem; the checker scores them 1, 0, 1, 0, 0, 0 (right or wrong). Separately, a team considers a reasoning model for invoice checks: it adds about 2,000 output tokens per request at an illustrative $15 per million and about 6 seconds, for 100,000 requests a month. On 300 test invoices it raises accuracy from 88% to 95%; each missed error costs about $4 in rework."
+  questions:
+    - q: "What is each sample's group-relative advantage?"
+      a: "Mean 1/3, population standard deviation about 0.471. Right answers get (1 − 0.333)/0.471 ≈ +1.41; wrong ones get (0 − 0.333)/0.471 ≈ −0.71. Right answers are pushed up, wrong ones down."
+    - q: "What happens if all six samples are right, or all wrong?"
+      a: "Every advantage is zero (no variation in the group), so that problem teaches nothing; training benefits from problems the model sometimes, but not always, solves."
+    - q: "What do the reasoning tokens cost for invoices?"
+      a: "2,000 × $15 / 1,000,000 = $0.03 per request, about $3,000 a month for 100,000 invoices, plus 6 seconds each."
+    - q: "Is it worth it?"
+      a: "7 more invoices in every 100 are caught, about 7,000 a month at $4 each, about $28,000 of rework avoided against $3,000 of tokens: yes, if invoices can wait a few seconds. Run it in the background."
+ask:
+  - "When should I use a reasoning model instead of a standard one?"
+  - "How does GRPO work?"
+  - "Is self-consistency a cheaper alternative to a reasoning model?"
+explain_in_interview:
+  answer: "Reasoning models are trained to produce long chains of thought before answering, mostly with reinforcement learning on problems whose answers can be checked automatically, such as maths with known solutions and code with tests. GRPO, for example, samples a group of answers per problem and uses each answer's reward relative to the group mean as its advantage, so no value model is needed. They are much stronger on multi-step maths, code and planning, and cost thousands of extra tokens and seconds per request. I use them where an error is expensive and the task needs steps, and compare them on my evaluation set against cheaper options like self-consistency."
+  follow_up: "A reasoning model doubles your latency. How do you keep the benefit?"
+  follow_up_answer: "Route only the requests that need it, using a classifier, a confidence check or task type; run non-urgent ones in the background; cap the reasoning budget where the API allows; and keep a standard model for simple requests."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A **reasoning model** is a language model trained to work through a problem in a long chain of intermediate steps before giving its answer, often thousands of tokens of "thinking". This lets it solve multi-step maths, coding and planning problems that standard models get wrong, at the cost of more tokens and more time per answer.
+
+```flow
+title: How reasoning is learnt
+Problems with checkable answers -> Sample a group of answers | long chains of thought
+Sample a group of answers -> Check each answer | tests, known solutions, schemas
+Check each answer -> Rewards
+Rewards -> Group-relative advantages | reward minus group mean
+Group-relative advantages -> Update the model | with a penalty for drifting
+Update the model -> Sample a group of answers
+```
+
+## How it works
+
+### Chain of thought and test-time compute
+
+Writing intermediate steps gives a model more computation for a hard problem: each step is generated with all the previous ones in view. **Test-time compute** is the general idea of spending more at answer time: longer reasoning, several samples, or search over steps.
+
+### Self-consistency
+
+Without any training, sampling several reasoning paths and taking the most common answer improves accuracy on problems with one correct answer. If a single sample is right 60% of the time on a yes-or-no question and samples were independent, a majority of 5 would be right about 68% of the time, and of 9 about 73%. Real samples are correlated, so gains are smaller, but the trade is clear: more tokens for more accuracy.
+
+### Reinforcement learning with verifiable rewards
+
+Reasoning models are mostly trained with reinforcement learning on problems whose answers can be checked by a program: maths with known answers, code with unit tests, puzzles with verifiable solutions. The model samples answers with reasoning, a checker scores them, and the model is updated to make rewarded reasoning more likely. Because the reward is a check, not a learnt reward model, it is much harder to game, although models can still exploit weak checkers, for example tests that are too lenient.
+
+### GRPO
+
+**Group Relative Policy Optimization** samples a group of answers to each problem and gives each one an **advantage** equal to its reward minus the group's mean reward, divided by the group's standard deviation. Better-than-average answers are reinforced, worse ones discouraged, and no separate value model is needed, which saves memory compared with PPO.
+
+## Under the hood
+
+### Advantages, by hand
+
+Six answers to one problem score 1, 0, 1, 0, 0, 0. The mean is 1/3 and the (population) standard deviation is about 0.471. Right answers get an advantage of about +1.41; wrong ones about −0.71. If all six were right, or all wrong, every advantage would be zero: the problem teaches nothing. Training works best on problems the model solves sometimes, so curricula keep problems at that edge.
+
+### Outcome versus process rewards
+
+**Outcome rewards** check only the final answer, so a lucky right answer from wrong reasoning is rewarded. **Process reward models** score each step, trained on step-level labels; they catch flawed reasoning but cost far more labelling. Verifiable outcome rewards at large scale have proved surprisingly effective, and process supervision remains useful for verification and search.
+
+### Distilling reasoning
+
+Long reasoning traces from a strong reasoning model can be used to fine-tune smaller models (sequence-level distillation). Small models gain a lot this way, though usually less than the teacher.
+
+### Cost and latency
+
+| Approach | Extra cost per request | Extra latency | Gain |
+| --- | --- | --- | --- |
+| Standard model | None | None | Baseline |
+| Self-consistency, 5 samples | About 5× output tokens | Parallel: little; sequential: 5× | Moderate on single-answer tasks |
+| Reasoning model | Often thousands of thinking tokens | Seconds to minutes | Large on maths, code, planning |
+
+## A worked example
+
+A finance team checks supplier invoices against purchase orders and contracts: multi-step arithmetic and rule checking.
+
+1. **Baseline.** A standard model catches 88% of the errors in 300 test invoices.
+2. **Self-consistency.** Five samples with majority vote: 91%, at about five times the output tokens.
+3. **Reasoning model.** 95%, with about 2,000 extra output tokens (about $0.03 at an illustrative $15 per million) and about 6 seconds per invoice.
+4. **The trade.** At 100,000 invoices a month: about $3,000 of reasoning tokens. 7 more errors caught per 100 invoices is about 7,000 a month; at $4 of rework each, about $28,000 saved.
+5. **Design.** Invoices run in the background, so 6 seconds is fine; a simple rule sends only invoices above $500 or with mismatched totals to the reasoning model, cutting token cost by more than half with almost the same catch rate.
+
+## How it fails in production
+
+- **Reasoning everything:** simple requests pay for thousands of tokens and seconds of latency.
+- **Timeouts:** long reasoning exceeds the request budget set for standard models.
+- **Weak checkers in training or evaluation:** right-looking answers that pass lenient tests.
+- **Trusting the trace:** the reasoning shown can contain errors even when the answer is right, and right-sounding reasoning can lead to wrong answers.
+- **Cost surprises:** thinking tokens are billed as output, often the most expensive tokens.
+
+## Common mistakes
+
+- **Choosing a reasoning model by benchmark** instead of on your own task and cost.
+- **Not routing:** sending every request to the most expensive mode.
+- **Ignoring cheaper options** like self-consistency or better retrieval.
+- **Showing raw reasoning to users** without deciding whether it helps them.
+
+## Original sources
+
+- Wei and others, *Chain-of-Thought Prompting Elicits Reasoning in Large Language Models* (NeurIPS 2022).
+- Wang and others, *Self-Consistency Improves Chain of Thought Reasoning in Language Models* (ICLR 2023).
+- Lightman and others, *Let's Verify Step by Step* (2023): process versus outcome supervision.
+- Shao and others, *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models* (2024): introduces GRPO.
+- DeepSeek-AI, *DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning* (2025): large-scale RL with verifiable rewards, and distilling reasoning into smaller models.
+- Snell and others, *Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters* (2024).
+
+## Practice
+
+1. Compute group-relative advantages by hand for a group of 8 samples with 3 right answers.
+2. On 50 hard questions from your own task, compare a standard model, self-consistency with 5 samples and a reasoning model: accuracy, tokens and latency.
+3. Compute the monthly cost and value of each option at your real volume.
+4. Design a routing rule that sends only the requests that need reasoning to the reasoning model.
+
+**You are done when you can** explain how reasoning models are trained, compute a GRPO advantage, and decide from measured accuracy, cost and latency which requests deserve a reasoning model.
