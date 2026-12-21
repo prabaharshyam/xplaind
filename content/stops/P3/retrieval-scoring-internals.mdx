@@ -1,0 +1,196 @@
+---
+id: retrieval-scoring-internals
+level: P3
+tier: expert
+theme: retrieval
+title: "How retrieval scores work, from the inside"
+outcome: "Explain and tune BM25, dense similarity, approximate nearest-neighbour search and rank fusion from their formulas, and predict where each one breaks in production."
+answer: "BM25 favours rare query words in short passages, dense search compares embedding vectors, approximate indexes trade recall for speed, and fusion merges lists by rank."
+why_it_matters: "Most RAG failures that look like model problems are scoring problems: a common word outweighing a rare one, a long chunk winning by size, an index that misses neighbours, or two score scales added together. Experts can read a ranking and say which formula caused it."
+hours: 5
+gap_tags: []
+primary_resource: weaviate-hybrid-search
+alternates: [anthropic-contextual-retrieval, pinecone-rerankers]
+format: deep
+key_terms: [keyword-search, hybrid-search, reciprocal-rank-fusion, recall-at-k]
+check:
+  type: mcq
+  question_ids: [retrieval-scoring-internals-1, retrieval-scoring-internals-2, retrieval-scoring-internals-3]
+flashcards:
+  - q: "What are the three ideas inside BM25?"
+    a: "Term frequency with saturation (more mentions help, but less and less), inverse document frequency (rare words count more), and length normalisation (long passages do not win just by being long)."
+  - q: "What is the most a single query word can add to a BM25 score?"
+    a: "Its IDF times (k1 + 1). With the usual k1 of 1.2, a word mentioned 100 times adds at most about 2.2 times its IDF, so repeating a word cannot buy a top rank."
+  - q: "What does the b parameter in BM25 control?"
+    a: "How much passage length is penalised, from 0 (not at all) to 1 (fully). The usual default is 0.75. Lower it when long passages really are more relevant, such as full contract clauses."
+  - q: "When are cosine similarity and dot product the same ranking?"
+    a: "When every vector has length 1. Many embedding models return normalised vectors; for one that does not, use the similarity its documentation says it was trained with."
+  - q: "What does efSearch change in an HNSW index?"
+    a: "How many candidates the search keeps while it walks the graph. Higher means better recall and slower queries. It can be changed per query without rebuilding the index."
+  - q: "Why must you never add a BM25 score to a cosine score?"
+    a: "They live on different scales (BM25 is unbounded, often 5 to 30; cosine is at most 1), so the larger one decides nearly everything. Fuse by rank, or normalise both first."
+  - q: "What does reciprocal rank fusion give a passage ranked 1st in two lists, with k = 60?"
+    a: "2 / 61, about 0.0328. A passage ranked 1st in only one list gets 1 / 61, about 0.0164, so agreement between lists beats one strong vote."
+  - q: "How do you tell whether a miss is the index or the embedding model?"
+    a: "Run an exact (brute-force) search for the same query. If exact search finds the passage and the approximate index does not, the index is the problem; if neither finds it, the embedding or the chunk is."
+exercise:
+  title: "Read the ranking"
+  setup: "A legal-tech assistant searches 200,000 contract clauses with hybrid search. Four problems on its golden set: (1) the query 'indemnity cap for gross negligence' ranks a 4,000-word master agreement first, above the 120-word clause that answers it; (2) after the team moved from exact search to an HNSW index, recall at 10 fell from 0.94 to 0.81 on the same embeddings; (3) the fused ranking is almost identical to the BM25 ranking alone; (4) a query for clause 'NDA-7.2(c)' finds nothing with dense search."
+  questions:
+    - q: "Why does the long master agreement win in problem 1, and what do you change?"
+      a: "It mentions every query word many times, and length normalisation is too weak (b may be set low, or the passage is a whole document instead of a chunk). Chunk by clause, and check b is near 0.75 so length is penalised."
+    - q: "What is the likely cause of problem 2, and how do you confirm it?"
+      a: "The approximate search keeps too few candidates (efSearch, or M at build time, too low). Confirm by running exact search on the same queries: if it still gets 0.94, raise efSearch until recall recovers, and measure the latency cost."
+    - q: "What went wrong in problem 3?"
+      a: "The raw scores were added. BM25 scores of 10 to 30 drown cosine scores below 1, so the hybrid behaves like BM25 alone. Use reciprocal rank fusion, or normalise both lists to 0 to 1 before weighting."
+    - q: "Why does dense search miss 'NDA-7.2(c)', and what fixes it?"
+      a: "An embedding stores general meaning, not exact character strings, so codes and identifiers blur together. The keyword side of hybrid search finds exact codes; keep identifiers as whole tokens in the keyword analyser."
+ask:
+  - "Can you walk me through the BM25 formula with numbers?"
+  - "How do I choose HNSW settings for my data?"
+  - "When should I use weighted fusion instead of RRF?"
+explain_in_interview:
+  answer: "I think of retrieval as three scoring layers. Lexical scoring, usually BM25, rewards rare query words, saturates repeated words through k1 and penalises long passages through b. Dense scoring compares embeddings with cosine or dot product, whichever the model was trained for, and in production it runs on an approximate index like HNSW, where efSearch trades recall for latency. Then fusion merges the lists; I default to reciprocal rank fusion because it ignores score scales. When a ranking looks wrong, I check each layer separately, for example exact search against the index to see if the index lost a neighbour."
+  follow_up: "How would you debug a drop in recall after moving to a vector database?"
+  follow_up_answer: "Run the same queries with exact search on the same embeddings. If exact search keeps the old recall, the approximate index is losing neighbours, so I raise efSearch or rebuild with a larger M and measure latency. If exact search also drops, the embeddings or the chunks changed."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+Every retriever turns a query and a passage into a number, sorts by that number and keeps the top few. Whether the right passage reaches the model depends entirely on how that number is made. This lesson opens the four scoring parts you will meet in production RAG:
+
+- **Lexical scoring (BM25):** counts query words in the passage, weighted by how rare they are.
+- **Dense scoring:** compares embedding vectors with cosine similarity or a dot product.
+- **Approximate nearest-neighbour (ANN) search:** finds high-scoring vectors quickly without comparing against every one, at the cost of sometimes missing one.
+- **Fusion:** merges ranked lists from different scorers into one.
+
+The earlier lesson on hybrid search showed *what* to combine. This one shows *why* each part ranks the way it does, so you can read a bad ranking and name the formula that caused it.
+
+```flow
+title: Where a passage can be lost
+Query -> BM25 | lexical score
+Query -> Embedding model | query vector
+Embedding model -> ANN index | approximate top 50
+BM25 -> Fusion | merge by rank
+ANN index -> Fusion
+Fusion -> Reranker | top 30 only
+Reranker -[top 5]-> Prompt
+```
+
+## How it works
+
+### BM25 in one paragraph
+
+BM25 scores a passage by adding up a contribution for each query word it contains. Each contribution is the word's **inverse document frequency** (how rare it is across all passages) times a **term-frequency part** (how often it appears in this passage, with diminishing returns, adjusted for the passage's length). Words not in the passage add nothing. Words in every passage add almost nothing.
+
+### Dense scoring in one paragraph
+
+An embedding model turns the query and each passage into vectors of a few hundred to a few thousand numbers. The score is the cosine of the angle between them, or their dot product. Similar meanings point in similar directions, so "cracked screen" lands near "breakage of display" even with no shared words.
+
+### ANN search in one paragraph
+
+Comparing a query with 10 million vectors one by one is too slow for an interactive app. Indexes such as HNSW (a layered graph of near neighbours) or IVF (vectors grouped into clusters) check only a small part of the collection. They are approximate: a true nearest neighbour is sometimes skipped. You tune how often.
+
+### Fusion in one paragraph
+
+Lexical and dense scores live on different scales. Reciprocal rank fusion (RRF) ignores the scores and adds 1 / (k + rank) from each list. Weighted fusion normalises each list's scores to 0 to 1, then mixes them with a weight.
+
+## Under the hood
+
+### The BM25 formula, part by part
+
+For a query word *t* and a passage *d*:
+
+`score(t, d) = IDF(t) × tf × (k1 + 1) / (tf + k1 × (1 − b + b × len(d) / avg_len))`
+
+and the passage's score is the sum over the query's words.
+
+**IDF.** Lucene, Elasticsearch and OpenSearch use `IDF(t) = ln(1 + (N − df + 0.5) / (df + 0.5))`, where *N* is the number of passages and *df* the number containing *t*. In 1,000 passages, a word in 12 of them gets an IDF of about 4.38; a word in 300 gets about 1.20. The rare word counts more than three times as much.
+
+**Saturation through k1.** With length at the average, the term-frequency part is `tf × (k1 + 1) / (tf + k1)`. With the usual k1 = 1.2:
+
+| Mentions in the passage | Term-frequency part | Share of the maximum |
+| --- | --- | --- |
+| 1 | 1.00 | 45% |
+| 2 | 1.38 | 63% |
+| 5 | 1.77 | 81% |
+| 10 | 1.96 | 89% |
+| 100 | 2.17 | 99% |
+
+The ceiling is k1 + 1 = 2.2. A passage cannot win by repeating a word; a higher k1 lets repetition count for longer.
+
+**Length normalisation through b.** The factor `1 − b + b × len(d) / avg_len` grows with passage length. With b = 0.75, a passage two and a half times the average length needs far more mentions to reach the same term-frequency part. With b = 0, length is ignored, which is why whole documents indexed as one passage can crowd out the short clause that answers the question.
+
+### Cosine, dot product and normalisation
+
+Cosine similarity is the dot product of the two vectors divided by both their lengths. If every vector has length 1, the two give the same ranking, and the dot product is cheaper. Many embedding models return normalised vectors; some are trained for a raw dot product, where length carries meaning. Use the similarity the model's documentation names; a mismatch quietly reorders results.
+
+### What HNSW trades
+
+HNSW links each vector to about *M* neighbours on each layer of a graph and searches by walking from a coarse top layer down to the full bottom layer. Three settings matter:
+
+- **M** (build time): more links per vector, better recall, more memory.
+- **efConstruction** (build time): how hard the build tries to find good neighbours; slower builds, better graphs.
+- **efSearch** (query time): how many candidates the walk keeps. Raising it lifts recall at the cost of latency, and needs no rebuild.
+
+The numbers depend on your data, so measure: compare recall at 10 of the index against exact search on the same queries, at several efSearch values, and pick the lowest value that keeps recall where your golden set needs it.
+
+### Reciprocal rank fusion, in numbers
+
+With k = 60, a passage ranked 1st in two lists scores 2 / 61 ≈ 0.0328. Ranked 2nd and 3rd, it scores 1/62 + 1/63 ≈ 0.0320. Ranked 1st in one list only, it scores 1/61 ≈ 0.0164. Agreement wins. A larger k flattens the differences between ranks; a smaller k lets top positions dominate.
+
+## A worked example
+
+An HR assistant indexes 1,000 policy chunks, averaging 100 words. The query is "carry forward leave", and after lower-casing and dropping stop words the analyser keeps two terms: "carry-forward" (in 12 chunks, IDF 4.383) and "leave" (in 300 chunks, IDF 1.203). Settings are k1 = 1.2 and b = 0.75.
+
+**Chunk A**, 40 words: "Employees may carry forward up to 8 unused leave days... leave above 8 days lapses." It has carry-forward once and leave twice.
+
+- Length factor: 1 − 0.75 + 0.75 × 40 / 100 = 0.55.
+- carry-forward: 1 × 2.2 / (1 + 1.2 × 0.55) = 1.325, times 4.383 = 5.81.
+- leave: 2 × 2.2 / (2 + 1.2 × 0.55) = 1.654, times 1.203 = 1.99.
+- **Score: 7.80.**
+
+**Chunk B**, 250 words, a general leave overview that says "leave" six times and never mentions carrying forward.
+
+- Length factor: 1 − 0.75 + 0.75 × 250 / 100 = 2.125.
+- leave: 6 × 2.2 / (6 + 1.2 × 2.125) = 1.544, times 1.203 = **1.86.**
+
+Chunk A wins by four times, because the rare term carries the weight and Chunk B's repetition is capped by k1 and diluted by its length. Now imagine the indexer had stored the whole 4,000-word handbook as one passage with b = 0: it contains every term many times, nothing penalises its size, and it would outrank the precise chunk. That is the master-agreement problem from the exercise.
+
+## How it fails in production
+
+- **Score addition.** A hybrid that adds BM25 (often 5 to 30) and cosine (at most 1) is BM25 alone with extra latency. The giveaway: the fused order matches the BM25 order.
+- **Index recall drift.** Recall falls as the collection grows while efSearch stays fixed, or after a migration to a new vector database with different defaults. Nobody notices without an exact-search baseline.
+- **Analyser mismatch.** Product codes split into pieces ("NDA", "7", "2", "c") by the default tokenizer, or a stemmer that turns "policies" and "police" into the same stem. Lexical search then misses exact identifiers, its main strength.
+- **Stale IDF.** Statistics computed on last year's corpus overweight words that have since become common. Re-index after big content changes.
+- **Embedding upgrades without re-embedding.** Mixing vectors from two model versions in one index makes distances meaningless between them. A model change means a full re-embed.
+- **Duplicates and versions.** Near-identical chunks (old and new policy versions, the same FAQ in three places) score the same, so ranking alone cannot pick the right one. That is a metadata and freshness problem, which the drill in this module practises.
+
+## Common mistakes
+
+- **Tuning on the test set.** Changing k1, b, efSearch or weights until one golden set is perfect, then shipping. Keep held-out questions you never tune on.
+- **Comparing scores across queries.** A BM25 score of 12 means nothing on its own; it depends on the query's words. Thresholds on raw scores break when queries change.
+- **Assuming cosine everywhere.** Check what the model was trained with.
+- **Blaming the model for retrieval misses.** Look at what was retrieved before changing the prompt or the generator.
+- **One recall number for everything.** Report recall separately for codes, paraphrases and each language; averages hide the failing group.
+
+## Original sources
+
+- Robertson and Zaragoza, *The Probabilistic Relevance Framework: BM25 and Beyond* (Foundations and Trends in Information Retrieval, 2009): where BM25 comes from and what k1 and b mean.
+- Malkov and Yashunin, *Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs* (IEEE TPAMI, 2018; arXiv 2016): the HNSW index and its M and ef settings.
+- Cormack, Clarke and Büttcher, *Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods* (SIGIR 2009): the RRF formula and the k = 60 default.
+- Karpukhin and others, *Dense Passage Retrieval for Open-Domain Question Answering* (EMNLP 2020): dense retrieval against BM25.
+- Thakur and others, *BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval Models* (NeurIPS Datasets and Benchmarks, 2021): why BM25 remains a strong baseline outside the training domain.
+- The Lucene and Elasticsearch documentation on similarity modules, for the exact BM25 variant your search engine runs.
+
+## Practice
+
+1. Do the lab in this module, "Get the policy search from 0.42 to 0.97", and write down the held-out score after each change.
+2. Do the drill, "The HR assistant quotes last year's leave policy", and explain why no scoring change could have fixed it.
+3. On your own RAG app, compute recall at 10 with exact search and with your ANN index at three efSearch values, and plot recall against latency.
+4. Read section 3 of Robertson and Zaragoza on the BM25 derivation, then explain to a colleague, in five sentences, why term frequency saturates.
+
+**You are done when you can** compute a BM25 score by hand for a two-word query, explain each setting you would tune and why, and show a recall-against-latency table for your own index.

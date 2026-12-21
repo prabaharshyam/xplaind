@@ -8,6 +8,7 @@ import { PathActions } from "@/components/roadmap/path-actions";
 import { headerLink } from "@/components/roadmap/styles";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
 import { RememberRoadmap } from "@/components/roadmap/remember-roadmap";
+import { ExpertTrack } from "@/components/roadmap/expert-track";
 import { getPaths, getStops } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
@@ -94,6 +95,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
           </>
         }
       />
+      <ExpertTrack path={path} />
       {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
       <ProveIt pathId={path.id} />
     </main>

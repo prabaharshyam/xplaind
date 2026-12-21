@@ -13,6 +13,8 @@ import type { Explainer, CareerSwitch,
   InterviewPattern,
   SystemDesign,
   GuidedProject,
+  Drill,
+  Lab,
   InterviewQuestion,
   LevelDefinition,
   PlacementQuestion,
@@ -49,6 +51,9 @@ export type Bundle = {
   channels: Entry<Channel>[];
   blog: Entry<BlogPost>[];
   projects: Entry<GuidedProject>[];
+  /** EX-2, EX-3: practice for the expert tier. */
+  drills: Entry<Drill>[];
+  labs: Entry<Lab>[];
   cheatsheets: Entry<Cheatsheet>[];
   explainers: Entry<Explainer>[];
   testimonials: Entry<Testimonial>[];
@@ -77,6 +82,8 @@ export const emptyBundle = (): Bundle => ({
   channels: [],
   blog: [],
   projects: [],
+  drills: [],
+  labs: [],
   cheatsheets: [],
   explainers: [],
   testimonials: [],

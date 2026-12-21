@@ -21,6 +21,8 @@ export const wordCount = (text: string): number => text.trim().split(/\s+/).filt
 
 /** The sections an explainer lesson's body has, as level-2 headings, in this order. */
 export const EXPLAINER_SECTIONS = ["What it is", "How it works", "A worked example", "Common mistakes", "Practice"] as const;
+/** EX-1: the extra sections an expert lesson must have, anywhere between the explainer sections. */
+export const EXPERT_SECTIONS = ["Under the hood", "How it fails in production", "Original sources"] as const;
 export const EXPLAINER_MIN_WORDS = 500;
 export const EXPLAINER_MAX_WORDS = 1500;
 /** A deep lesson has the same sections, written at roadmap.sh-pack depth, with a diagram and a table. */
@@ -193,6 +195,11 @@ export const StopFrontmatter = z
      * task that leans on the linked course; release 1 lessons, to be rewritten.
      */
     format: z.enum(["brief", "explainer", "deep"]).default("brief"),
+    /**
+     * EX-1: "expert" lessons sit above the ladder's top (level P3) in a role's expert track. They need the
+     * expert sections (EXPERT_SECTIONS) on top of the deep lesson rules.
+     */
+    tier: z.enum(["core", "expert"]).default("core"),
     /** Glossary ids this lesson teaches or relies on. */
     key_terms: z.array(Slug).default([]),
     /** Deep lessons: 6 to 10 cards for "Test your understanding". */
@@ -498,6 +505,100 @@ export const GuidedProject = z.strictObject({
 });
 export type GuidedProject = z.infer<typeof GuidedProject>;
 
+// ------------------------------------------------------------ practice ---
+// EX-2 to EX-4 (2026-12-21, owner: "our app should create experts"): hands-on practice for the expert
+// tier. Each piece runs in the browser and gives 1 to 3 stars against its targets. Plan: docs/plans/expert-tier.md.
+
+/** Who a practice piece is for, and where it sits. */
+const practiceShape = {
+  id: Slug,
+  title: Text.max(90),
+  /** One line for lists and the roadmap. */
+  summary: Text.max(200),
+  /** Roadmaps whose expert track lists it. */
+  paths: z.array(Slug).min(1),
+  minutes: z.number().int().min(5).max(120),
+  /** Lessons that teach what it practises. */
+  lessons: z.array(Slug).min(1),
+  /** Up to three nudges; each one used costs the third star. */
+  hints: z.array(Text).min(1).max(3),
+  /** What an expert would take away, shown after the attempt. Markdown. */
+  debrief: Text,
+  ...reviewShape,
+};
+
+/** EX-2: evidence the learner reads in a drill: a log, a trace, a config, metrics, code or a document. */
+export const DrillArtefact = z.strictObject({
+  id: Slug,
+  kind: z.enum(["log", "trace", "config", "metrics", "code", "doc"]),
+  title: Text.max(80),
+  /** Shown as it is, in a monospace block for every kind but doc. */
+  body: Text,
+});
+
+/**
+ * EX-2: a broken system to investigate. The learner reads the evidence, names the root cause, picks the
+ * fixes and sees the system run again. One cause is correct; at least one fix is needed; a fix may be
+ * harmful (it makes things worse or costs a lot for nothing).
+ */
+export const Drill = z.strictObject({
+  ...practiceShape,
+  /** What was reported, as the on-call engineer hears it. Markdown. */
+  brief: Text,
+  artefacts: z.array(DrillArtefact).min(3).max(8),
+  causes: z
+    .array(z.strictObject({ id: Slug, text: Text.max(200), correct: z.boolean().default(false), why: Text }))
+    .min(3)
+    .max(6),
+  fixes: z
+    .array(z.strictObject({ id: Slug, text: Text.max(200), needed: z.boolean().default(false), harmful: z.boolean().default(false), effect: Text }))
+    .min(3)
+    .max(8),
+  /** The number the team watches, before and after each kind of fix. */
+  result: z.strictObject({ metric: Text.max(80), before: Text.max(40), fixed: Text.max(40), partial: Text.max(40), worse: Text.max(40) }),
+});
+export type Drill = z.infer<typeof Drill>;
+
+/**
+ * EX-3: a lab: Python in the browser that must move a measured number past a target. `setup` runs first
+ * (data and helpers), then the learner's code, then `metric`, an expression that must give a number. The
+ * stars are the three targets, in the direction `higher_is_better` says.
+ */
+export const Lab = z.strictObject({
+  ...practiceShape,
+  /** The task, in Markdown. */
+  brief: Text,
+  setup: Text,
+  starter: Text,
+  metric: z.strictObject({
+    name: Text.max(60),
+    /** A Python expression run after the learner's code; its value is the score. */
+    expression: Text.max(400),
+    higher_is_better: z.boolean().default(true),
+    /** The starter code's score, measured with `npm run labs:check`. */
+    baseline: z.number(),
+    /** One, two and three stars. */
+    targets: z.tuple([z.number(), z.number(), z.number()]),
+  }),
+  /** A solution that reaches three stars; `npm run labs:check` proves it. */
+  solution: Text,
+});
+export type Lab = z.infer<typeof Lab>;
+
+/**
+ * EX-1: a module of a role's expert track: 4 to 8 lessons on one subject, then practice. Lessons may be
+ * listed before they are written (they appear when they exist, as on the roadmap).
+ */
+export const ExpertModule = z.strictObject({
+  id: Slug,
+  title: Text.max(60),
+  summary: Text.max(200),
+  lessons: z.array(Slug).min(1).max(8),
+  drills: z.array(Slug).default([]),
+  labs: z.array(Slug).default([]),
+});
+export type ExpertModule = z.infer<typeof ExpertModule>;
+
 /** A topic on a path that has no lesson yet. Shows on the map as "being written". */
 export const PlannedTopic = z.strictObject({ title: Text, summary: Text.max(140) });
 
@@ -539,6 +640,8 @@ export const Goal = z.strictObject({
   stages: z.array(PathStage).min(1),
   /** IQ-8: the role's Top 25 interview questions, in the order to study them. */
   top_interview: z.array(Slug).default([]),
+  /** EX-1: the expert track after the stages, module by module. */
+  expert: z.array(ExpertModule).default([]),
 });
 export type Goal = z.infer<typeof Goal>;
 

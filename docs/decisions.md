@@ -1244,3 +1244,15 @@ The owner's analysis found two weaknesses: lessons too shallow to make experts, 
 
 The owner listed nine fixes after looking at the preview. Two needed a design call. The field chips could not fit six full names on one line, so they show short names that are each part of the full name (Production support, Cloud operations, Software testing), keeping the full name as the accessible name for WCAG 2.5.3. Role names on one line did not fit two columns below 1280 px, so the list is one column until then. The "start here" arrow had been drawn on scroll, which left its head floating; it is now one drawing tied to the buttons, so it points at the first button at any heading size. The owner then asked for the drawing back: the slide read as the arrow moving about. So the arrow grows along its curve again as the page scrolls, and the head now rides the tip of the line (CSS offset-path on the same curve, kept in step with the line's dash reveal), so it can never come loose. The margin notes on other pages use the same `DrawnArrow`.
 
+## 2026-12-21: The expert tier, batch 1: drills, labs, stars and Pro feedback (EX-1 to EX-6)
+
+The owner asked for depth that makes experts, then decided: all ten roles one by one; AI system design depth is allowed (FOCUS-1 amended); "ignore the rules" for gamification; AI calls for Pro with limits so AI never runs at a loss; labs, drills, papers and the builder are part of the pilot. Plan: docs/plans/expert-tier.md.
+
+- **No new level ids.** `LEVEL_IDS` feeds the placement test, the GenAI level pages and the prep plan; adding E1 to E3 would change placement results. Expert lessons stay at P3 with `tier: expert` and are labelled "Expert".
+- **Everything runs in the browser.** Drills are a pure engine over a content file; labs run in Pyodide like the playground. The only new server route is the Pro feedback, on the fast model (about US$0.002 a review; at most US$0.02 a Pro learner a day).
+- **Free accounts get two tries, not one.** The plan said one; the pricing rule (PAY-17, its test) gives two tries of every AI helper, and two cost about US$0.004 per account.
+- **Lab targets are measured, not guessed.** The retrieval lab's starter scores 0.42 MRR on held-out questions; lower-casing reaches about 0.61, stop words 0.87, BM25 with light stemming 0.93, synonyms 1.0, so the stars sit at 0.70, 0.90 and 0.97. `npm run labs:check` re-proves them.
+- **Unwritten lessons are listed but hidden.** A module names all its lessons; the roadmap shows only the written ones (AQ-7), and the validator lists a module with none as a to-do.
+- **Drafts are marked for review.** The lesson, its three check questions, the drill and the lab say "Pending owner review", like other AI drafts; they show on the site and wait in the launch to-do list.
+- **Stars stay on the device for now.** An account table needs row-level security and its test, so it is a later step.
+

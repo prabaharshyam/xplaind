@@ -1,0 +1,190 @@
+id: lexical-retrieval-lab
+title: Get the policy search from 0.42 to 0.97
+summary: A keyword search over 24 HR policies ranks the right answer too low. Improve it step by step and score
+  it on questions you did not tune on.
+paths:
+- genai-engineer
+- ai-engineer
+minutes: 40
+lessons:
+- retrieval-scoring-internals
+- hybrid-search-reranking
+- check-retrieval
+hints:
+- 'Two cheap wins first: lower-case everything and strip punctuation, then drop words like ''the'', ''how'' and
+  ''my'' that appear everywhere.'
+- Rare words should count more than common ones. BM25 does this with inverse document frequency and also stops long
+  documents from winning just by being long.
+- People ask with everyday words ('vacation', 'vendor', 'relative'); the policies use formal ones ('leave', 'supplier',
+  'family'). Map one to the other before you score.
+debrief: |-
+  **Why the starter fails:** exact word overlap treats "Leave" and "leave", or "days?" and "days", as different words, and counts "the" as much as "bereavement". Every document that shares common words ties with the right one.
+
+  **What each step buys** (mean reciprocal rank on the held-out questions): lower-casing about 0.61; dropping stop words about 0.87; BM25 with light stemming about 0.93; mapping everyday words to policy words 1.0.
+
+  **What an expert takes away:**
+  - Score on questions you did not tune on. Your DEV score can reach 1.0 while the held-out score stays flat: that is overfitting your own test set.
+  - Lexical search is strong on names, codes and exact terms and weak on paraphrase. Production systems combine it with dense embeddings (hybrid search) and fuse the rankings, for example with reciprocal rank fusion.
+  - A synonym list is real engineering, but build it from real user questions in your logs, not from your test set.
+brief: |-
+  The HR assistant's first stage is a keyword search over 24 short policies (`DOCS`). Its starter ranks the right document first for only a third of questions.
+
+  Edit `retrieve(question, k)` so it returns document ids, best first. Run it to see your score on the `DEV` questions. The lab is scored by **mean reciprocal rank (MRR)** on `HELD_OUT`, twelve other questions you should not tune on: 1 when the right document is first, 0.5 when it is second, and so on.
+
+  - One star: 0.70
+  - Two stars: 0.90
+  - Three stars: 0.97
+
+  Only the Python standard library is needed (`re`, `math` and `collections` are fine).
+setup: |
+  # The policy library: 24 short documents. DOCS maps an id to its text.
+  DOCS = {
+      "leave-carry": "Employees may carry forward up to 8 unused annual leave days into the next calendar year. Days above 8 lapse on 31 March.",
+      "leave-annual": "Full-time employees earn 24 days of annual leave each year, credited monthly at 2 days per month.",
+      "leave-sick": "Sick leave is 12 days a year. A doctor's certificate is needed for absences longer than 3 consecutive days.",
+      "leave-parental": "Birth parents receive 26 weeks of paid parental leave. Partners receive 4 weeks, to be taken within 6 months of the birth.",
+      "leave-bereavement": "Up to 5 days of paid bereavement leave are granted on the death of a close family member.",
+      "travel-booking": "Book flights and hotels through the company travel portal at least 14 days before departure.",
+      "travel-class": "Economy class is standard for flights under 6 hours. Business class needs director approval.",
+      "travel-per-diem": "The daily meal allowance on business trips is 60 dollars in most cities and 85 dollars in high-cost cities.",
+      "expense-claims": "Submit expense claims with receipts within 30 days. Claims older than 90 days are not reimbursed.",
+      "expense-mileage": "Using your own car for work trips is reimbursed at 0.45 dollars per kilometre driven.",
+      "remote-work": "Staff may work from home up to 3 days a week with their manager's agreement.",
+      "remote-equipment": "Remote staff receive a one-time home office allowance of 400 dollars for a desk, chair or monitor.",
+      "laptop-policy": "Company laptops are replaced every 4 years. Report a lost or stolen laptop to IT security within 24 hours.",
+      "password-policy": "Passwords must be at least 14 characters. Multi-factor authentication is required for email and VPN.",
+      "data-classification": "Customer data is confidential. Never paste confidential data into public AI tools.",
+      "ai-tools": "Approved AI assistants may be used for drafting. Their output must be checked by a person before it is sent to customers.",
+      "code-of-conduct": "Treat colleagues with respect. Harassment of any kind leads to disciplinary action.",
+      "gifts": "Gifts from suppliers above 50 dollars in value must be declared to the compliance team.",
+      "overtime": "Hourly staff are paid 1.5 times their rate for hours worked beyond 40 in a week.",
+      "probation": "New hires serve a 6-month probation period with a review at 3 months.",
+      "notice-period": "The notice period is 1 month during probation and 3 months after confirmation.",
+      "training-budget": "Each employee has a learning budget of 1,000 dollars a year for courses, books and conferences.",
+      "health-insurance": "Health insurance covers the employee, a spouse and up to two children from the first day of employment.",
+      "holidays": "The office is closed on 10 public holidays a year, published each December for the next year.",
+  }
+
+  # Questions with the one document that answers each. DEV is for you to try things on; HELD_OUT scores the lab.
+  DEV = [
+      ("How many leave days can I carry over to next year?", "leave-carry"),
+      ("Do I need a medical note when I am off sick?", "leave-sick"),
+      ("How long is paternity leave for a partner?", "leave-parental"),
+      ("What is the food allowance when travelling for work?", "travel-per-diem"),
+      ("Can I fly business class?", "travel-class"),
+      ("How often can I work from home?", "remote-work"),
+      ("When will my laptop be replaced?", "laptop-policy"),
+      ("How long must my password be?", "password-policy"),
+      ("Can I put client information into ChatGPT?", "data-classification"),
+      ("How much money do I get for courses and books?", "training-budget"),
+  ]
+  HELD_OUT = [
+      ("What happens to unused vacation days at year end?", "leave-carry"),
+      ("How many days of annual leave do I earn?", "leave-annual"),
+      ("How much time off do I get if a relative dies?", "leave-bereavement"),
+      ("How early should I book a hotel for a trip?", "travel-booking"),
+      ("What is the deadline for submitting receipts?", "expense-claims"),
+      ("How much is paid per kilometre if I drive my car?", "expense-mileage"),
+      ("Is there money for a desk when working remotely?", "remote-equipment"),
+      ("Must I declare a present from a vendor?", "gifts"),
+      ("What is the overtime pay rate?", "overtime"),
+      ("How long is the notice period after probation?", "notice-period"),
+      ("Does health cover include my children?", "health-insurance"),
+      ("How long is probation for new employees?", "probation"),
+  ]
+
+
+  def recall_at_k(retrieve, questions, k=3):
+      """Share of questions whose answering document is in the top k results."""
+      hits = 0
+      for question, answer in questions:
+          if answer in retrieve(question, k)[:k]:
+              hits += 1
+      return round(hits / len(questions), 3)
+
+
+  def mrr(retrieve, questions):
+      """Mean reciprocal rank: 1 when the answer is ranked first, 1/2 when second, and so on."""
+      total = 0.0
+      for question, answer in questions:
+          ranked = retrieve(question, len(DOCS))
+          total += 1 / (ranked.index(answer) + 1) if answer in ranked else 0
+      return round(total / len(questions), 3)
+starter: |
+  # Baseline: score each document by how many exact words it shares with the question.
+  def retrieve(question, k=3):
+      q_words = set(question.split())
+      scored = []
+      for doc_id, text in DOCS.items():
+          overlap = len(q_words & set(text.split()))
+          scored.append((overlap, doc_id))
+      scored.sort(reverse=True)
+      return [doc_id for _, doc_id in scored[:k]]
+
+  print("dev MRR:", mrr(retrieve, DEV))
+metric:
+  name: MRR on held-out questions
+  expression: mrr(retrieve, HELD_OUT)
+  higher_is_better: true
+  baseline: 0.42
+  targets:
+  - 0.7
+  - 0.9
+  - 0.97
+solution: |
+  import math
+  import re
+
+  STOP = {"a", "an", "the", "of", "to", "in", "for", "on", "and", "or", "is", "are", "be", "do", "i", "my", "me",
+          "can", "how", "what", "when", "will", "must", "much", "many", "long", "if", "at", "by", "with", "get",
+          "there", "does", "should", "into", "per", "up", "it", "their", "your", "you", "any", "each", "after"}
+  # A small synonym map: the words people ask with, mapped to the words the policies use.
+  SYNONYMS = {"vacation": "leave", "holiday": "leave", "pto": "leave", "over": "forward", "medical": "doctor",
+              "note": "certificate", "paternity": "parental", "maternity": "parental", "food": "meal",
+              "client": "customer", "chatgpt": "ai", "relative": "family", "receipt": "claims", "present": "gift",
+              "vendor": "supplier", "remotely": "remote", "money": "allowance"}
+
+
+  def tokens(text):
+      out = []
+      for word in re.findall(r"[a-z0-9]+", text.lower()):
+          word = SYNONYMS.get(word, word)
+          if word in STOP:
+              continue
+          for suffix in ("ing", "ed", "es", "s"):
+              if len(word) > 4 and word.endswith(suffix):
+                  word = word[: -len(suffix)]
+                  break
+          out.append(word)
+      return out
+
+
+  DOC_TOKENS = {d: tokens(t) for d, t in DOCS.items()}
+  N = len(DOC_TOKENS)
+  AVG = sum(len(t) for t in DOC_TOKENS.values()) / N
+  DF = {}
+  for toks in DOC_TOKENS.values():
+      for w in set(toks):
+          DF[w] = DF.get(w, 0) + 1
+
+
+  def bm25(query_tokens, doc_tokens, k1=1.2, b=0.75):
+      score = 0.0
+      for w in set(query_tokens):
+          tf = doc_tokens.count(w)
+          if not tf:
+              continue
+          idf = math.log(1 + (N - DF[w] + 0.5) / (DF[w] + 0.5))
+          score += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(doc_tokens) / AVG))
+      return score
+
+
+  def retrieve(question, k=3):
+      q = tokens(question)
+      ranked = sorted(DOCS, key=lambda d: bm25(q, DOC_TOKENS[d]), reverse=True)
+      return ranked[:k]
+
+  print("dev MRR:", mrr(retrieve, DEV))
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: '2026-12-21'
