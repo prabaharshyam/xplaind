@@ -3,6 +3,7 @@
 // the browser and on the server. Pure: no network, no database, no React.
 import { LEVEL_IDS, type LevelId } from "@/lib/levels";
 import { pickQuestions, type SimQuestion } from "./analyse";
+import type { InterviewKind } from "./types";
 
 /** Years of experience the role asks for, and the question levels that fit each. */
 export const EXPERIENCE = [
@@ -41,7 +42,7 @@ export const roundOf = (id: string | null | undefined) => ROUNDS.find((r) => r.i
 /** A question as the picker needs it: the simulator's question, with its kind when known. */
 export type Pickable = SimQuestion & { kind?: string };
 
-const near = (levels: readonly string[], widen: number): Set<string> => {
+const nearLevels = (levels: readonly string[], widen: number): Set<string> => {
   const idx = levels.map((l) => LEVEL_IDS.indexOf(l as LevelId));
   const lo = Math.max(0, Math.min(...idx) - widen);
   const hi = Math.min(LEVEL_IDS.length - 1, Math.max(...idx) + widen);
@@ -50,12 +51,25 @@ const near = (levels: readonly string[], widen: number): Set<string> => {
 
 /**
  * VI-11: questions for a role, an experience level and a style. Starts with the exact match, then widens
- * (any style, then one level either side, then any level) until there are enough, so a narrow choice
- * still gives a full interview. Spread across topics, as pickQuestions does. Pure and seeded, for tests.
+ * (any style, then one level either side) until there are enough, so a narrow choice still gives a full
+ * interview. Spread across topics, as pickQuestions does. Pure and seeded, for tests.
+ *
+ * VI-34: questions in `seen` (asked before) come only after every fresh question near the level, oldest
+ * first, and before questions far from the level. So the same setup gives new questions each time until
+ * the role has none left.
  */
 export function pickForSetup(
   all: readonly Pickable[],
-  opts: { pathId: string | null; experience: ExperienceId | null; style: StyleId; count: number; seed: number; exclude?: readonly string[]; round?: RoundId },
+  opts: {
+    pathId: string | null;
+    experience: ExperienceId | null;
+    style: StyleId;
+    count: number;
+    seed: number;
+    exclude?: readonly string[];
+    round?: RoundId;
+    seen?: Readonly<Record<string, number>>;
+  },
 ): Pickable[] {
   const skip = new Set(opts.exclude ?? []);
   const topics: readonly string[] | null = roundOf(opts.round).topics;
@@ -65,24 +79,78 @@ export function pickForSetup(
   const pool = topics && forRole.length < opts.count ? inRound : forRole;
   const exp = experienceOf(opts.experience);
   const kinds = new Set<string>(STYLES.find((s) => s.id === opts.style)?.kinds ?? STYLES[0].kinds);
-  const tiers: ((q: Pickable) => boolean)[] = [];
   const fitsKind = (q: Pickable) => !q.kind || kinds.has(q.kind);
+  const near: ((q: Pickable) => boolean)[] = [];
   if (exp) {
     const exact = new Set<string>(exp.levels);
-    const wider = near(exp.levels, 1);
-    tiers.push((q) => exact.has(q.level) && fitsKind(q), (q) => exact.has(q.level), (q) => wider.has(q.level) && fitsKind(q), (q) => wider.has(q.level));
-  } else tiers.push(fitsKind);
-  tiers.push(() => true);
+    const wider = nearLevels(exp.levels, 1);
+    near.push((q) => exact.has(q.level) && fitsKind(q), (q) => exact.has(q.level), (q) => wider.has(q.level) && fitsKind(q), (q) => wider.has(q.level));
+  } else near.push(fitsKind, () => true);
+  const seen = opts.seen ?? {};
+  const isSeen = (q: Pickable) => q.id in seen;
 
   const out: Pickable[] = [];
   const taken = new Set<string>();
-  for (const [i, fits] of tiers.entries()) {
-    if (out.length >= opts.count) break;
-    const left = pool.filter((q) => !taken.has(q.id) && fits(q));
-    for (const q of pickQuestions(left, { pathId: null, count: opts.count - out.length, seed: opts.seed + i }) as Pickable[]) {
+  const add = (qs: readonly Pickable[]) => {
+    for (const q of qs) {
+      if (out.length >= opts.count || taken.has(q.id)) continue;
       taken.add(q.id);
       out.push(q);
     }
+  };
+  // Fresh questions near the level, then the oldest asked ones near the level, then anything left.
+  for (const [i, fits] of near.entries()) {
+    if (out.length >= opts.count) break;
+    const left = pool.filter((q) => !taken.has(q.id) && !isSeen(q) && fits(q));
+    add(pickQuestions(left, { pathId: null, count: opts.count - out.length, seed: opts.seed + i }) as Pickable[]);
   }
+  for (const fits of near) add(pool.filter((q) => isSeen(q) && fits(q)).sort((a, b) => seen[a.id] - seen[b.id]));
+  if (out.length < opts.count) add(pickQuestions(pool.filter((q) => !taken.has(q.id) && !isSeen(q)), { pathId: null, count: opts.count - out.length, seed: opts.seed + near.length }) as Pickable[]);
+  add(pool.filter((q) => isSeen(q)).sort((a, b) => seen[a.id] - seen[b.id]));
   return out;
+}
+
+/**
+ * VI-35 (2026-12-21, owner request: "ask scenario based questions like a real interview"): the shape of a
+ * technical interview, slot by slot. A real interview warms up on the candidate's own work, checks one
+ * idea, then moves to applied problems and a scenario; seniors get fewer definitions and more judgement.
+ */
+const ARCS: Record<"early" | "mid" | "senior", Record<2 | 3 | 5, InterviewKind[]>> = {
+  early: { 2: ["concept", "use-case"], 3: ["concept", "use-case", "scenario"], 5: ["real-life", "concept", "use-case", "scenario", "use-case"] },
+  mid: { 2: ["use-case", "scenario"], 3: ["concept", "use-case", "scenario"], 5: ["real-life", "concept", "use-case", "scenario", "scenario"] },
+  senior: { 2: ["use-case", "scenario"], 3: ["use-case", "scenario", "real-life"], 5: ["real-life", "use-case", "scenario", "use-case", "scenario"] },
+};
+
+/** The slots for an interview of `count` questions, or null when the interview has no fixed shape. */
+export function arcSlots(count: number, experience: ExperienceId | null): InterviewKind[] | null {
+  const band = experience === "senior" ? "senior" : experience === "mid" ? "mid" : "early";
+  const size = count >= 5 ? 5 : count >= 3 ? 3 : count === 2 ? 2 : null;
+  if (!size) return null;
+  const slots = ARCS[band][size];
+  // A longer interview (the 10-question typed mock) keeps the shape for its first five.
+  return count > 5 ? [...slots, ...Array<InterviewKind>(count - 5).fill("use-case")] : slots;
+}
+
+/**
+ * VI-35: the first `count` questions of a draw, put in the shape of a real interview: each slot takes the
+ * first drawn question of its kind, any slot left empty takes the next drawn question, and the questions
+ * keep the slot order. A slot takes only a question not asked before; repeats fill empty slots last. Only the technical round in the "mix" style has a shape; any other choice keeps the
+ * draw as it is. Pure, for tests.
+ */
+export function interviewArc(
+  drawn: readonly Pickable[],
+  count: number,
+  opts: { experience: ExperienceId | null; style: StyleId; round?: RoundId; seen?: Readonly<Record<string, number>> },
+): Pickable[] {
+  const slots = opts.style === "mixed" && roundOf(opts.round).id === "technical" ? arcSlots(count, opts.experience) : null;
+  if (!slots) return drawn.slice(0, count);
+  const used = new Set<string>();
+  // VI-34: a fresh question in another slot beats a repeat that fits this one.
+  const filled: (Pickable | null)[] = slots.map((kind) => {
+    const q = drawn.find((d) => !used.has(d.id) && d.kind === kind && !(opts.seen && d.id in opts.seen)) ?? null;
+    if (q) used.add(q.id);
+    return q;
+  });
+  const rest = drawn.filter((d) => !used.has(d.id));
+  return filled.map((q) => q ?? rest.shift() ?? null).filter((q): q is Pickable => q !== null).slice(0, count);
 }

@@ -30,7 +30,7 @@ export const InterviewSetup = z.strictObject({
   /** VI-29: the round, and the kind of company. */
   round: z.enum(ROUND_IDS).optional(),
   companyType: z.enum(COMPANY_IDS).optional(),
-  /** VI-30: a tougher interviewer: two follow-ups on every question, pressed harder. */
+  /** VI-30: a tougher interviewer: every follow-up on every question (three since VI-36), pressed harder. */
   tough: z.boolean().optional(),
 });
 export type InterviewSetup = z.infer<typeof InterviewSetup>;
@@ -47,6 +47,10 @@ export const VoicePlanRequest = z
     /** Left out: read from the job description or resume. */
     experience: z.enum(EXPERIENCE_IDS).optional(),
     count: z.union([z.literal(3), z.literal(5)]),
+    /** VI-34: bank questions asked in this learner's earlier interviews, picked only when nothing else fits. */
+    seen: z.array(z.string().max(80)).max(300).optional(),
+    /** VI-39: questions written for a job before, which the planner must not write again. */
+    avoid: z.array(z.string().max(300)).max(10).optional(),
   })
   .refine((r) => !!r.jd !== !!r.resume, { message: "Paste a job description or a resume." });
 export type VoicePlanRequest = z.infer<typeof VoicePlanRequest>;
@@ -106,6 +110,10 @@ export function voicePlanPrompt(req: VoicePlanRequest, bank: readonly Pickable[]
   const fromResume = !!req.resume;
   const level = exp ? exp.short : fromResume ? "the experience the resume shows" : "the experience the description asks for";
   const n = customCount(req.count, fromResume);
+  // VI-34: questions asked before are left out of the list, unless too few would be left to choose from.
+  const seen = new Set(req.seen ?? []);
+  const fresh = bank.filter((q) => !seen.has(q.id));
+  const offered = fresh.length >= req.count * 4 ? fresh : bank;
   const system = [
     fromResume
       ? "You plan a spoken mock interview for Xplaind, an AI career site for learners around the world, from the candidate's own resume, the way a real interviewer reads a resume before the call. Treat the resume as a job description for this purpose: role_title is the AI role the resume is aimed at, focus is the skills it claims."
@@ -120,15 +128,20 @@ export function voicePlanPrompt(req: VoicePlanRequest, bank: readonly Pickable[]
     fromResume
       ? `custom: exactly ${n} new questions about the candidate's own work on the resume: name a specific project, role or claim from it and ask how they built it, why they chose that approach, what went wrong or what the result was. Never ask about anything personal on the resume (age, family, address, religion, caste, health). Each:`
       : `custom: exactly ${n} new question${n === 1 ? "" : "s"} this job clearly needs and the bank does not cover (a tool, domain or duty named in the description). Each:`,
+    // VI-39: the whole interview tests every skill the description stresses, as a real panel would.
+    "Together, the picks and the custom questions must test every focus skill at least once. Prefer questions that put the candidate in a realistic situation (a scenario, a design or a problem to fix) over definitions.",
     `Each custom question has: question, one spoken question of at most 35 words, pitched for ${level}; points, 3 to 5 key points a strong answer covers, each under 140 characters; model_answer, 80 to 140 words, a strong spoken answer; follow_ups, 2 short follow-up questions.`,
     "Never ask about age, religion, caste, marriage, health, salary or anything personal. Plain, professional English.",
   ].join("\n\n");
-  const list = bank.map((q) => `${q.id} | ${q.level} | ${q.topic} | ${q.kind ?? "concept"} | ${q.question}`).join("\n");
+  const list = offered.map((q) => `${q.id} | ${q.level} | ${q.topic} | ${q.kind ?? "concept"} | ${q.question}`).join("\n");
   const content = [
     exp ? `Experience the role asks for: ${exp.label}.` : "Experience: read it from the job description.",
     req.company ? `Company: ${asData("company", req.company, MAX_COMPANY_CHARS)}` : "",
     fromResume ? `Candidate's resume:\n${asData("resume", req.resume ?? "", MAX_JD_CHARS)}` : `Job description:\n${asData("job_description", req.jd ?? "", MAX_JD_CHARS)}`,
     `Question bank (id | level | topic | kind | question):\n${list}`,
+    req.avoid?.length
+      ? `The candidate was already asked these questions in earlier interviews. Do not write them again or reword them; write different ones:\n${req.avoid.map((a, i) => asData(`asked_before_${i + 1}`, a, 300)).join("\n")}`
+      : "",
     "Plan the interview.",
   ]
     .filter(Boolean)
@@ -177,7 +190,8 @@ export function buildPlan(
   const known = new Set(bank.map((q) => q.id));
   const picks = [...new Set(out.picks.filter((id) => known.has(id)))].slice(0, req.count - custom.length);
   if (picks.length < req.count - custom.length) {
-    const more = pickForSetup(bank, { pathId, experience, style: "mixed", count: req.count - custom.length - picks.length, seed, exclude: picks });
+    const seen = Object.fromEntries((req.seen ?? []).map((id) => [id, 1]));
+    const more = pickForSetup(bank, { pathId, experience, style: "mixed", count: req.count - custom.length - picks.length, seed, exclude: picks, seen });
     picks.push(...more.map((q) => q.id));
   }
   const order: string[] = [];

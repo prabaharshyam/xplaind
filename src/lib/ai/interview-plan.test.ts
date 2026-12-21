@@ -261,3 +261,26 @@ describe("defending a sprint project (SP-6)", () => {
     expect(voiceReportPrompt([{ q, exchanges: ex }], ctx).messages[0].content).toContain("Proof Sprint project");
   });
 });
+
+describe("job description plans draw fresh questions (VI-34, VI-39)", () => {
+  const big = Array.from({ length: 30 }, (_, i) => bankQ(`q${i}`));
+  it("leaves questions asked before out of the bank list while enough are left", () => {
+    const p = voicePlanPrompt(VoicePlanRequest.parse({ jd: JD, count: 5, seen: ["q1", "q2"] }), big, paths);
+    expect(p.messages[0].content).not.toMatch(/^q1 \|/m);
+    expect(p.messages[0].content).toMatch(/^q3 \|/m);
+    // Too few left: the whole bank is offered.
+    expect(voicePlanPrompt(VoicePlanRequest.parse({ jd: JD, count: 5, seen: ["rag"] }), bank, paths).messages[0].content).toMatch(/^rag \|/m);
+  });
+
+  it("asks for every focus skill to be tested, and passes earlier custom questions as data not to repeat", () => {
+    const p = voicePlanPrompt(VoicePlanRequest.parse({ jd: JD, count: 5, avoid: ["How would you run Bedrock in a VPC?"] }), big, paths);
+    expect(p.system).toMatch(/test every focus skill at least once/);
+    expect(p.messages[0].content).toMatch(/Do not write them again/);
+    expect(p.messages[0].content).toMatch(/<learner_input[^>]*asked_before_1/);
+  });
+
+  it("tops a short plan up with questions not asked before", () => {
+    const plan = buildPlan(out({ picks: [], custom: [] }), VoicePlanRequest.parse({ jd: JD, count: 3, seen: ["rag", "evals", "agents"] }), bank, paths, 1);
+    expect(plan.questionIds.filter((id) => ["rag", "evals", "agents"].includes(id))).toHaveLength(0);
+  });
+});

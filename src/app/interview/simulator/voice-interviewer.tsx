@@ -300,8 +300,19 @@ export function VoiceInterviewer({
     const acks = script.current?.acks ?? [];
     const ack = acks.length ? say(acks[ackTurn.current++ % acks.length]) : Promise.resolve();
     try {
-      // VI-16: which question this is, so she can say how many are left.
-      const res = await post("/api/ai/voice/turn", { ...extra, questionId: all[turn.index].questionId, exchanges: all[turn.index].exchanges, position: { n: turn.index + 1, of: all.length } });
+      // VI-16: which question this is, so she can say how many are left. VI-38: what they said about the
+      // earlier questions, so she can link back to it.
+      const earlier = all
+        .slice(0, turn.index)
+        .map((it, i) => ({ question: questions[i].question.slice(0, 300), answer: (it.exchanges.find((e) => e.answer.trim())?.answer ?? "").slice(0, 600) }))
+        .filter((e) => e.answer);
+      const res = await post("/api/ai/voice/turn", {
+        ...extra,
+        questionId: all[turn.index].questionId,
+        exchanges: all[turn.index].exchanges,
+        position: { n: turn.index + 1, of: all.length },
+        ...(earlier.length ? { earlier } : {}),
+      });
       if (!res.ok) {
         const failure = await failureFrom(res);
         return setPhase({ kind: "stopped", failure });
