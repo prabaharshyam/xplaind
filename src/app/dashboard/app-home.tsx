@@ -21,7 +21,7 @@ import type { Tone } from "@/lib/tones";
 import { Stamps, Stats } from "./progress-overview";
 
 /** What Home needs of a lesson: enough to order it, count it and name it. */
-export type HomeLesson = Pick<LessonSummary, "id" | "title" | "level" | "hours" | "gap_tags" | "theme">;
+export type HomeLesson = Pick<LessonSummary, "id" | "title" | "outcome" | "level" | "hours" | "gap_tags" | "theme">;
 
 const noSubscription = () => () => {};
 // GL-1: the date on the learner's own clock, wherever they are.
@@ -102,7 +102,7 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
   const last = progress.last && titles[progress.last.stopId] && progress.stops[progress.last.stopId]?.status !== "done" ? progress.last.stopId : null;
   const nextId = last ?? open.find((l) => progress.stops[l.id]?.status === "in_progress")?.id ?? open[0]?.id ?? null;
   const lesson = nextId ? (Object.values(lessons).flat().find((l) => l.id === nextId) ?? null) : null;
-  const then = open.filter((l) => l.id !== nextId).slice(0, 2);
+  const then = open.filter((l) => l.id !== nextId).slice(0, 3);
   const started = cov.done > 0 || Object.keys(progress.stops).length > 0;
   const label = last ? "Pick up where you left off" : started ? "Up next" : "Start here";
   // LS-6: how far into the lesson's parts the learner got on this device.
@@ -137,6 +137,12 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
                   )}
                 </p>
               )}
+              {lesson?.outcome && (
+                <p className="mt-5 hidden max-w-prose border-l-2 border-brand-700 pl-4 text-base leading-7 sm:block text-zinc-700 dark:border-brand-300 dark:text-zinc-300">
+                  <span className="block font-mono text-xs text-zinc-500 lowercase dark:text-zinc-400">By the end you can</span>
+                  {lesson.outcome}
+                </p>
+              )}
               <Link href={`/stop/${nextId}`} className={`${primaryButton} mt-6 transition-transform active:scale-[0.97]`}>
                 <Icon name="play" size={16} /> {last || parts ? "Continue" : "Start lesson"}
               </Link>
@@ -167,17 +173,18 @@ function ContinueHero({ path, lessons, titles }: { path: PathRef; lessons: Recor
         </Link>
       </div>
       {then.length > 0 && (
-        <div className="bg-zinc-50 px-5 py-3 md:px-7 dark:bg-white/5">
-          <h3 className="sr-only">After that</h3>
-          <ol className="flex flex-col gap-x-6 sm:flex-row">
-            {then.map((l) => (
-              <li key={l.id} className="min-w-0 sm:flex-1">
-                <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center gap-2 text-sm text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white">
-                  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-zinc-300 dark:bg-zinc-600" />
-                  <span className="truncate">
-                    <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">then · </span>
-                    {l.title}
+        <div className="border-t border-zinc-900/10 bg-zinc-50 px-5 pt-4 pb-2 md:px-7 dark:border-white/10 dark:bg-white/5">
+          <h3 className="font-mono text-xs text-zinc-500 lowercase dark:text-zinc-400">After this</h3>
+          <ol className="mt-1 divide-y divide-zinc-900/5 dark:divide-white/5">
+            {then.map((l, i) => (
+              <li key={l.id}>
+                <Link href={`/stop/${l.id}`} className="group flex min-h-12 items-center gap-3 py-2 text-sm text-zinc-800 hover:text-zinc-950 dark:text-zinc-200 dark:hover:text-white">
+                  <span aria-hidden="true" className="w-5 shrink-0 font-mono text-xs text-zinc-400 tabular-nums">{String(i + 2).padStart(2, "0")}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{l.title}</span>
+                  <span className="hidden shrink-0 text-xs text-zinc-500 sm:inline dark:text-zinc-400">
+                    Level {l.level} · {l.hours} h
                   </span>
+                  <span aria-hidden="true" className="text-zinc-400 transition-transform group-hover:translate-x-0.5">›</span>
                 </Link>
               </li>
             ))}
