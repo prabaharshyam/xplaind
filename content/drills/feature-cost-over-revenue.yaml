@@ -1,0 +1,92 @@
+id: feature-cost-over-revenue
+title: "The feature that cost more than it earned"
+summary: "The AI inbox costs $9.80 per user on a $12 plan. Read the cost breakdown, the usage data and the prompt, and find where the money goes before anyone cuts quality."
+paths: [ai-engineer]
+minutes: 20
+lessons: [ai-unit-economics]
+brief: |
+  Your product's "Smart inbox" summarises and drafts replies to customer emails. It is included in the $12-per-user Team plan, which has **4,000 users**.
+
+  Last month the feature's AI bill was **$39,200**, $9.80 per user: 82% of what those users pay. The CFO asks for a plan by Friday, and one engineer proposes switching everything to the cheapest model.
+artefacts:
+  - id: by-user
+    kind: metrics
+    title: "Cost by user group, last month"
+    body: |
+      group                     users   requests      AI cost    cost per user
+      top 2% (heaviest)            80   1,950,000     $23,900       $298.75
+      everyone else             3,920   1,260,000     $15,300         $3.90
+      total                     4,000   3,210,000     $39,200         $9.80
+  - id: top-users
+    kind: log
+    title: "What the heaviest users do"
+    body: |
+      74 of the top 80 users belong to 3 customers. Each has connected a shared support mailbox and an automation that sends every incoming email (about 24,000 a month per mailbox) to "Summarise and draft reply", around the clock. Replies are reviewed the next morning.
+  - id: plan
+    kind: doc
+    title: "Team plan terms"
+    body: |
+      Smart inbox: included, unlimited. No per-user or per-workspace limits. No API rate limits.
+  - id: request-cost
+    kind: metrics
+    title: "One typical request"
+    body: |
+      input tokens: 2,600 (1,800 instructions and examples, 800 email)
+      cached input tokens: 1,800 (prompt caching on, prefix stable)
+      output tokens: 420
+      quality on the 200-email evaluation set: 87% acceptable drafts
+      same on the cheapest model: 64% acceptable drafts
+causes:
+  - id: model-too-expensive
+    text: "The model is too expensive for this feature."
+    why: "For the 3,920 typical users the feature costs $3.90 a month, about a third of the $12 plan. The overall figure is dragged up by a few automated mailboxes, and the cheapest model loses a quarter of acceptable drafts."
+  - id: unlimited-automation
+    text: "A few customers run unlimited, round-the-clock automations on shared mailboxes under a flat plan: 2% of users cause 61% of cost."
+    correct: true
+    why: "80 users made 1.95 million of 3.21 million requests and $23,900 of $39,200. The plan has no limits, and the automation sends every email, though its drafts are only reviewed next morning."
+  - id: cache-broken
+    text: "Prompt caching is not working."
+    why: "1,800 of 2,600 input tokens are cached per request: the stable prefix is cached as designed."
+  - id: long-outputs
+    text: "Answers are far too long."
+    why: "420 output tokens is reasonable for a draft reply. Trimming it would save a little on everyone, but it is not where most of the money goes."
+fixes:
+  - id: limits-and-tier
+    text: "Add fair-use limits to the Team plan and offer automated shared mailboxes a usage-priced tier."
+    needed: true
+    effect: "Heavy automated use is either paid for or capped, so it can no longer cost 25 times what the plan charges."
+  - id: batch-automation
+    text: "Send automated mailbox jobs through the provider's batch API overnight, since their drafts are reviewed next morning."
+    needed: true
+    effect: "The automated half of requests runs at about half price, with no change in quality or in when the drafts are read."
+  - id: cheapest-model
+    text: "Switch every request to the cheapest model."
+    harmful: true
+    effect: "Acceptable drafts fall from 87% to 64% for all 4,000 users, while the automation keeps running unlimited."
+  - id: trim-output
+    text: "Cap drafts at 300 tokens for everyone."
+    effect: "A small saving per request, if quality holds on the evaluation set; it does not touch the main cause."
+  - id: remove-examples
+    text: "Remove the examples from the prompt to save input tokens."
+    effect: "They are cached and cheap; removing them saves little and may lower draft quality."
+result:
+  metric: "AI cost share of revenue, good drafts"
+  before: "82%, 87% good drafts"
+  fixed: "about 33%, 87% good drafts"
+  partial: "about 55%, 87% good drafts"
+  worse: "about 5%, 64% good drafts"
+hints:
+  - "Look at cost per user by group before looking at the model."
+  - "Who sends 24,000 emails a month, and does anyone read the drafts at once?"
+  - "A good fix changes what the heaviest use costs or pays, and keeps quality for everyone else."
+debrief: |
+  **Root cause: unpriced heavy use.** The average hid the real story: 2% of users, almost all automated shared mailboxes on an unlimited flat plan, caused 61% of the cost. For everyone else the feature costs about a third of the plan.
+
+  **What an expert does:**
+  - Looks at the cost distribution per user and per customer, not only the total or the average.
+  - Matches plans to usage: fair-use limits, usage-based tiers for automation.
+  - Sends work nobody waits for through a batch API.
+  - Refuses cost cuts that lose quality for every user to fix a problem caused by a few.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21

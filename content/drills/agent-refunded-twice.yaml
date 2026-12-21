@@ -1,0 +1,97 @@
+id: agent-refunded-twice
+title: "The agent that refunded twice"
+summary: "Finance found 214 customers refunded twice in a month. Read the agent's trace, its code and the payment logs, and find how a single decision became two refunds."
+paths: [ai-engineer]
+minutes: 20
+lessons: [ai-system-architecture]
+brief: |
+  Your support agent can refund up to $50 per order through the payments API. It handles about 30,000 conversations a month, about 9,000 of which end in a refund.
+
+  Finance reports **214 double refunds** last month, about $6,400 lost. The agent's decisions look right when you read the conversations: it refunded once in its own reasoning, but the money went out twice.
+artefacts:
+  - id: trace
+    kind: trace
+    title: "Trace of one double refund (conversation 88412)"
+    body: |
+      10:02:11  POST /support/answer          (client timeout 30 s)
+      10:02:12  model call 1: decision = refund 32.00 for order 55120
+      10:02:19  tool refund(order=55120, amount=32.00)  -> waiting
+      10:02:41  client timed out, client retried POST /support/answer
+      10:02:42  model call 2: decision = refund 32.00 for order 55120
+      10:02:44  payments API (first call) -> 200 OK refund re_91a
+      10:02:47  tool refund(order=55120, amount=32.00) -> 200 OK refund re_91f
+  - id: code
+    kind: code
+    title: "The refund tool"
+    body: |
+      def refund(order_id, amount):
+          if amount > 50:
+              raise ValueError("over limit")
+          return payments.create_refund(order=order_id, amount=amount)   # no idempotency key
+  - id: payments-logs
+    kind: log
+    title: "Payments API log for order 55120"
+    body: |
+      10:02:19 create_refund order=55120 amount=32.00 key=<none>  latency 25.1 s  -> re_91a
+      10:02:44 create_refund order=55120 amount=32.00 key=<none>  latency 2.9 s   -> re_91f
+  - id: stats
+    kind: metrics
+    title: "Double refunds by how long the first payments call took"
+    body: |
+      first call under 10 s     3 of 7,120 refunds
+      first call 10 s to 25 s  41 of 1,390 refunds
+      first call over 25 s    170 of 480 refunds
+causes:
+  - id: model-decides-twice
+    text: "The model is unreliable and sometimes decides to refund twice."
+    why: "Each model call decided once and correctly. The second decision came from a second request, made by the client's retry."
+  - id: retry-without-idempotency
+    text: "The work runs inside a web request: when a slow payments call outlasts the client's 30-second timeout, the client retries the whole request, and with no idempotency key the refund runs again."
+    correct: true
+    why: "The trace shows the client retry at 10:02:41 starting a second model call and a second refund while the first was still in flight. Double refunds rise sharply with slow first calls, and the payments log shows no key on either call."
+  - id: payments-bug
+    text: "The payments API has a bug that duplicates refunds."
+    why: "The API received two separate requests and did exactly what each asked. Without an idempotency key it cannot tell a retry from a new refund."
+  - id: limit-check
+    text: "The $50 limit check is wrong."
+    why: "Both refunds were $32, within the limit. The check limits size, not repetition."
+fixes:
+  - id: idempotency-key
+    text: "Record a refund intent keyed by order and conversation before calling the API, pass the same key to the payments API, and return the stored result on any repeat."
+    needed: true
+    effect: "A retried request, a replayed tool call or a second decision for the same order now returns the original refund instead of creating a new one."
+  - id: background-job
+    text: "Move the decision and refund into a background job; the page gets a job ID and polls for the result."
+    needed: true
+    effect: "The client no longer times out and retries the whole request, so slow payments calls stop creating duplicate work."
+  - id: longer-timeout
+    text: "Raise the client timeout from 30 to 90 seconds."
+    effect: "Fewer retries for now, but any slower call, network blip or redeploy still duplicates refunds, and users wait longer."
+  - id: prompt-rule
+    text: "Add 'never refund an order twice' to the system prompt."
+    effect: "The model already refunded once per request. It cannot see the other request, so the rule changes nothing."
+  - id: client-retries
+    text: "Make the client retry three times instead of once, so slow requests succeed."
+    harmful: true
+    effect: "More retries, more duplicate requests, more double refunds."
+result:
+  metric: "Double refunds per month"
+  before: "214 ($6,400)"
+  fixed: "0"
+  partial: "about 60"
+  worse: "over 500"
+hints:
+  - "In the trace, count the requests, not the decisions."
+  - "Look at what happens at 10:02:41, while the first refund is still waiting."
+  - "What would let the payments API tell a retry from a new refund?"
+debrief: |
+  **Root cause: a non-idempotent side effect inside a request that clients retry.** Slow payments calls outlasted the client's timeout, the client retried, and nothing recorded that a refund for this order was already under way.
+
+  **What an expert does:**
+  - Makes every side effect idempotent with a key derived from the intent, and passes it to external APIs that support keys.
+  - Runs slow AI work and actions as background jobs, so client timeouts cannot trigger repeats.
+  - Puts limits and rules in code after the model's structured decision, not in the prompt.
+  - Monitors duplicates directly (two refunds for one order) as a reliability metric.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
