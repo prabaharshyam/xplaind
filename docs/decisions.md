@@ -1256,3 +1256,6 @@ The owner asked for depth that makes experts, then decided: all ten roles one by
 - **Drafts are marked for review.** The lesson, its three check questions, the drill and the lab say "Pending owner review", like other AI drafts; they show on the site and wait in the launch to-do list.
 - **Stars stay on the device for now.** An account table needs row-level security and its test, so it is a later step.
 
+## 2026-12-21: A Continue card with no blank middle (APP-10)
+
+The owner said the app Home looked empty. On wide screens the Continue card stretches to the height of the This week and Today column, and held only a title and a button, so most of it was blank. Shrinking the card to its content would only move the gap below it, so the card now holds more of what a learner needs: the lesson's outcome ("By the end you can …", already written for every lesson) and the next three lessons in a numbered list with level and hours, replacing the two cramped "then" links. The outcome is hidden under 640 px, where the progress ring beside it leaves a column too narrow to read; on a phone the cards stack, so nothing is blank there. Outcomes add about 46 KB raw (much less compressed) to the Home page's data.
