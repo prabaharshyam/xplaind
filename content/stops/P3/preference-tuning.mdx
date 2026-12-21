@@ -1,0 +1,170 @@
+---
+id: preference-tuning
+level: P3
+tier: expert
+theme: llm
+title: "Preference tuning in depth: SFT, RLHF and DPO"
+outcome: "Explain how supervised fine-tuning, RLHF and DPO change a model, read the DPO loss term by term, and design preference data and evaluations that avoid reward hacking and forgetting."
+answer: "SFT copies good examples. RLHF trains a reward model on human preferences and optimises against it. DPO learns from the same preference pairs directly, with a reference model as the anchor."
+why_it_matters: "Teams fine-tune to fix tone, format or refusals and often make the model worse elsewhere. Knowing what each method optimises, and what it can break, is what separates a careful fine-tune from a costly regression."
+hours: 5
+gap_tags: []
+primary_resource: dlai-fine-tuning-and-reinforcement-learning-for-llms-intro-to-post-training
+alternates: [hf-illustrating-rlhf, dlai-finetuning-large-language-models]
+format: deep
+key_terms: [supervised-fine-tuning, rlhf, dpo, fine-tuning]
+check:
+  type: mcq
+  question_ids: [preference-tuning-1, preference-tuning-2, preference-tuning-3]
+flashcards:
+  - q: "What does supervised fine-tuning (SFT) optimise?"
+    a: "The likelihood of example answers: the model learns to produce text like the demonstrations. It can only be as good as the examples it copies."
+  - q: "What are the two stages of classic RLHF?"
+    a: "Train a reward model on human comparisons of two answers, then optimise the model with reinforcement learning (often PPO) to earn high reward, with a penalty for drifting far from the starting model."
+  - q: "Why does RLHF keep a KL penalty to the reference model?"
+    a: "Without it the model finds answers that score high with the imperfect reward model but are worse for people: reward hacking. The penalty keeps it close to the SFT model it started from."
+  - q: "What does DPO need instead of a reward model?"
+    a: "Preference pairs (a chosen and a rejected answer for each prompt) and a frozen reference model. It turns the RLHF objective into a simple classification loss on the pairs."
+  - q: "What does β control in DPO?"
+    a: "How strongly the model may move away from the reference. Small β lets it change more; large β keeps it closer. It plays the role of the KL penalty in RLHF."
+  - q: "What is the DPO loss for one pair when the policy has not moved from the reference?"
+    a: "−log σ(0) = log 2, about 0.693. The loss falls as the policy raises the chosen answer's likelihood relative to the rejected one, measured against the reference."
+  - q: "What is catastrophic forgetting in fine-tuning?"
+    a: "Losing general abilities the base model had, because training data covered only a narrow task. Mixing in general data, lower learning rates and evaluation on general tasks reduce it."
+  - q: "What is the most common cause of a bad preference-tuned model?"
+    a: "Bad pairs: inconsistent labellers, a 'chosen' answer that is only longer or more confident, or pairs that teach a shortcut such as always adding a disclaimer."
+exercise:
+  title: "Diagnose the fine-tune"
+  setup: "A bank fine-tunes an open 8B chat model with DPO on 6,000 preference pairs collected from its support agents, to make answers more concise and on-brand. After training, the brand-voice score rises from 3.1 to 4.4 out of 5, but the share of answers with a wrong fee figure rises from 4% to 11%, answers are 40% shorter, and the model now refuses 9% of ordinary questions (was 2%). In 70% of the pairs, the chosen answer is the shorter one; agents preferred answers that 'sounded confident'."
+  questions:
+    - q: "Why did wrong fee figures increase?"
+      a: "The pairs rewarded short, confident answers. The model learnt to drop hedges and detail, including the checks that kept figures right; nothing in the pairs rewarded correctness."
+    - q: "What does the 70% shorter-chosen statistic suggest?"
+      a: "A length shortcut: the model can win most pairs by being brief, whatever the content. Balance pairs so length does not predict the label, or control for length when you build them."
+    - q: "Why might refusals have risen?"
+      a: "If cautious, brief refusals were sometimes chosen over long uncertain answers, the model generalised to refusing more. Measure refusals on ordinary questions before and after every training run."
+    - q: "What would you change in the next run?"
+      a: "Add correctness to labelling guidelines, remove or rebalance length-biased pairs, add pairs where the correct detailed answer beats a short wrong one, try a higher β, and gate release on a fee-accuracy and refusal evaluation."
+ask:
+  - "When should I use DPO instead of more SFT?"
+  - "How do I build good preference pairs?"
+  - "How do I stop a fine-tune from forgetting general skills?"
+explain_in_interview:
+  answer: "SFT teaches by imitation: maximise the likelihood of good example answers. RLHF learns what people prefer: train a reward model on pairwise comparisons, then optimise the policy against it with a KL penalty to the starting model so it cannot exploit the reward model. DPO gets a similar result without a reward model or RL: it uses the same preference pairs and a frozen reference, and its loss pushes up the chosen answer's likelihood relative to the rejected one, scaled by beta. The hard part in all three is data: pairs that encode a shortcut, like length, teach the shortcut."
+  follow_up: "After DPO, your model is preferred by raters but gets more facts wrong. Why?"
+  follow_up_answer: "The preference data rewarded style over correctness, for example short confident answers, so the model optimised style. I would check what predicts the chosen label, rebalance or relabel pairs with correctness in the guidelines, raise beta, and add a factual-accuracy gate to the release evaluation."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+A pretrained language model predicts text. A useful assistant answers questions, follows instructions and declines harmful requests. The steps that turn one into the other are called **post-training**, and three of them do most of the work:
+
+- **Supervised fine-tuning (SFT):** train on example prompts with good answers.
+- **Reinforcement learning from human feedback (RLHF):** learn a reward from human comparisons, then optimise the model against it.
+- **Direct preference optimisation (DPO):** learn from the same comparisons directly, with a simple loss and no reward model.
+
+This lesson is about what each one actually optimises, because that decides what it can improve and what it can break.
+
+```flow
+title: Post-training, step by step
+Pretrained model -> SFT | imitate good answers
+SFT -> Preference data | people pick the better of two answers
+Preference data -[RLHF]-> Reward model -> RL with a KL penalty
+Preference data -[DPO]-> DPO loss with a frozen reference
+RL with a KL penalty -> Evaluate
+DPO loss with a frozen reference -> Evaluate | quality, safety, forgetting
+```
+
+## How it works
+
+### SFT: imitation
+
+SFT minimises the usual next-token loss on curated (prompt, answer) pairs. It is simple, stable and the right first step: it teaches format, tone and task behaviour. Its limit is that it treats every example as perfect and teaches nothing about which of two plausible answers is better.
+
+### RLHF: learn a reward, then chase it
+
+People compare two answers to the same prompt and pick the better one. A **reward model** is trained to give the preferred answer a higher score (a Bradley–Terry model of preferences). Then the policy is optimised with reinforcement learning, classically PPO, to produce high-reward answers, while a **KL penalty** keeps it close to the SFT model. RLHF is powerful but heavy: four models in memory (policy, reference, reward, value), sensitive hyperparameters, and the constant risk of **reward hacking**, where the policy finds answers the reward model overrates.
+
+### DPO: the same goal, a simpler loss
+
+DPO shows that, under the same objective as RLHF (maximise reward with a KL penalty), the optimal policy can be written in terms of the reward, and so the reward can be expressed through the policy itself. Substituting this into the preference model gives a loss on preference pairs that needs only the policy being trained and a frozen copy of the starting model.
+
+### What all three share
+
+The data decides the result. SFT copies whatever is in its examples; RLHF and DPO learn whatever separates chosen from rejected answers, including accidents such as length, confidence or a stock disclaimer.
+
+| Method | Learns from | Models in training | Main risk |
+| --- | --- | --- | --- |
+| SFT | Good examples | 1 | Copies flaws; forgets general skills on narrow data |
+| RLHF (PPO) | Preference pairs, through a reward model | Policy, reference, reward, value | Reward hacking; unstable training |
+| DPO | Preference pairs, directly | Policy and frozen reference | Learns shortcuts in the pairs; over-optimisation |
+
+## Under the hood
+
+### The DPO loss, term by term
+
+For a prompt x with chosen answer y_w and rejected answer y_l:
+
+`loss = −log σ( β × [ (log π(y_w|x) − log π_ref(y_w|x)) − (log π(y_l|x) − log π_ref(y_l|x)) ] )`
+
+- **log π(y|x) − log π_ref(y|x)** is how much more likely the trained model makes an answer than the reference does: the implicit reward.
+- The loss compares that implicit reward for the chosen answer against the rejected one.
+- **σ** is the logistic function; −log σ turns the comparison into a classification loss, as in the Bradley–Terry model.
+- **β** scales the comparison. It plays the part of the KL penalty: a larger β makes small moves count for more, so the model needs to move less from the reference to reach a low loss.
+
+At the start, the policy equals the reference, both terms are zero and the loss is −log σ(0) = log 2, about 0.693 per pair.
+
+### Why the reference model matters
+
+Without the reference, the cheapest way to raise the chosen answer's likelihood relative to the rejected one is to push the rejected answer's probability towards zero, which can distort everything around it. Measuring both answers relative to the reference keeps learning about the difference between them, and keeps the model anchored to what it already did well.
+
+### Forgetting and over-optimisation
+
+Narrow fine-tuning data moves weights in directions that help the task and can hurt everything else. Mitigations: low learning rates, few epochs, LoRA adapters instead of full fine-tuning, mixing in general instruction data, and always evaluating general skills alongside the target task. Over-optimisation shows up as rising preference-win rate with falling quality on independent checks; stop training at the checkpoint where independent evaluations peak, not where training loss is lowest.
+
+## A worked example
+
+A bank trains a support model with DPO (β = 0.1). For one pair, after some training:
+
+- Chosen answer: policy log-likelihood −40, reference −42, implicit reward +2.
+- Rejected answer: policy −38, reference −37, implicit reward −1.
+- Difference: 2 − (−1) = 3. Times β: 0.3. σ(0.3) ≈ 0.574, so the loss is about 0.554, down from 0.693 at the start.
+
+With β = 0.5, the same movement gives σ(1.5) ≈ 0.818 and a loss of about 0.201: the model reaches low loss with smaller changes, so it stays closer to the reference.
+
+Now the failure. In 70% of the bank's 6,000 pairs, the chosen answer is the shorter one. The easiest way for the model to raise chosen-over-rejected likelihood across the data is to favour short answers. After training, answers are 40% shorter, the brand-voice score rises, and wrong fee figures nearly triple, because the detail that made figures right was what got cut. The loss went down exactly as designed; the data asked for the wrong thing.
+
+## How it fails in production
+
+- **Length and style shortcuts.** Preference pairs where the chosen answer is longer (or shorter, or more confident) teach that, not quality.
+- **Labeller disagreement.** Pairs where labellers would disagree half the time add noise that the model fits anyway. Measure inter-labeller agreement on a sample.
+- **Refusal creep.** Safety-heavy pairs make the model refuse ordinary requests. Track refusals on benign prompts every run.
+- **Forgetting.** A model tuned on support chats loses coding, maths or other languages it used to handle. Keep a general evaluation set.
+- **Training on the evaluation set.** Pairs built from the same prompts used to evaluate inflate every score.
+
+## Common mistakes
+
+- **Fine-tuning before fixing the prompt or retrieval.** Many "model problems" are context problems that a fine-tune cannot fix.
+- **Using preference tuning to add knowledge.** It changes behaviour and style; facts come from retrieval or continued pretraining.
+- **Watching only the training loss.** The loss can fall while real quality falls.
+- **No reference evaluation.** Without before-and-after scores on target and general tasks, you cannot tell a gain from a trade.
+
+## Original sources
+
+- Ouyang and others, *Training language models to follow instructions with human feedback* (NeurIPS 2022): SFT, reward model and PPO with a KL penalty (InstructGPT).
+- Christiano and others, *Deep Reinforcement Learning from Human Preferences* (NeurIPS 2017): learning rewards from pairwise human comparisons.
+- Rafailov and others, *Direct Preference Optimization: Your Language Model is Secretly a Reward Model* (NeurIPS 2023): the DPO derivation and loss.
+- Gao, Schulman and Hilton, *Scaling Laws for Reward Model Overoptimization* (ICML 2023): how optimising a proxy reward eventually lowers true quality.
+- Hu and others, *LoRA: Low-Rank Adaptation of Large Language Models* (ICLR 2022): cheap adapters that limit how far a fine-tune can move.
+
+## Practice
+
+1. Do this module's drill, "The fine-tune that made the bot rude", and find what the training data taught.
+2. Compute the DPO loss by hand for three pairs from the worked example with β = 0.1 and β = 0.5, and explain the difference.
+3. Run a small DPO fine-tune of an open model on a public preference dataset with a LoRA adapter on a free Colab GPU, and measure a target metric and one general metric before and after.
+4. Take 50 preference pairs from any dataset and check whether answer length predicts the chosen label.
+
+**You are done when you can** explain what SFT, RLHF and DPO each optimise, read the DPO loss term by term, and design preference data and release checks that catch shortcuts, refusal creep and forgetting.

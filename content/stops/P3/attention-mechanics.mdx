@@ -1,0 +1,160 @@
+---
+id: attention-mechanics
+level: P3
+tier: expert
+theme: llm
+title: "Attention, exactly: queries, keys, values and their costs"
+outcome: "Compute scaled dot-product attention by hand, explain multi-head, causal masking, RoPE and grouped-query attention, and predict how context length drives compute and memory."
+answer: "Each token's query is scored against earlier tokens' keys; softmax turns the scores into weights that mix their values. Heads, masks, positions and KV heads set what it sees and costs."
+why_it_matters: "Context limits, long-prompt costs, lost-in-the-middle failures and many model-choice trade-offs come straight from how attention works. Experts reason from the mechanism instead of guessing."
+hours: 5
+gap_tags: []
+primary_resource: illustrated-transformer
+alternates: [dlai-attention-in-transformers-concepts-and-code-in-pytorch, dlai-how-transformer-llms-work]
+format: deep
+key_terms: [attention, transformer, kv-cache, token]
+check:
+  type: mcq
+  question_ids: [attention-mechanics-1, attention-mechanics-2, attention-mechanics-3]
+flashcards:
+  - q: "What is the formula for scaled dot-product attention?"
+    a: "softmax(Q Kᵀ / √d_k) V: compare each query with every key, scale by the square root of the key size, turn scores into weights with softmax, and take the weighted sum of the values."
+  - q: "Why divide by √d_k?"
+    a: "Dot products of long vectors grow with their length. Without scaling, softmax becomes nearly one-hot and its gradients vanish; dividing by √d_k keeps scores in a useful range."
+  - q: "What does the causal mask do?"
+    a: "Sets the scores for future tokens to minus infinity before softmax, so each token can attend only to itself and earlier tokens. That is what makes next-token generation possible."
+  - q: "Why use many heads?"
+    a: "Each head has its own small Q, K and V projections, so different heads can track different relations (the previous word, the subject of a verb, a matching bracket) at the same cost as one big head."
+  - q: "How does RoPE encode position?"
+    a: "It rotates query and key vectors by an angle proportional to their position, in pairs of dimensions, so their dot product depends on the distance between tokens."
+  - q: "How does attention's cost grow with context length n?"
+    a: "The score matrix has n × n entries per head, so naive compute and memory grow with n squared. During generation, each new token attends to all n cached keys, so its cost grows with n."
+  - q: "What does FlashAttention change?"
+    a: "How attention is computed, not what: it processes blocks in fast on-chip memory and never writes the full n × n matrix to GPU memory, so it is faster and uses linear memory with the same result."
+  - q: "What is grouped-query attention?"
+    a: "Several query heads share one key head and one value head. It shrinks the KV cache (for example by 4 times with 32 query and 8 KV heads) with little quality loss."
+exercise:
+  title: "Reason from the mechanism"
+  setup: "A team moves a contract assistant from a model with an 8,000-token context to one with 128,000 tokens and starts sending whole contracts instead of retrieved clauses. Cost per request rises about 12 times, time to first token rises from 0.8 s to 9 s, and answers about clauses in the middle of long contracts get worse, while clauses near the start and end are answered well."
+  questions:
+    - q: "Why did time to first token rise so much?"
+      a: "Prefill attention compares every prompt token with every earlier one, so its cost grows roughly with the square of prompt length; going from a few thousand to over 100,000 tokens multiplies that work many times, plus the per-token costs."
+    - q: "Why are middle clauses answered worse?"
+      a: "Long-context models often use information at the start and end of the context more reliably than the middle (lost in the middle). More tokens also spread attention weight more thinly."
+    - q: "What does this suggest about the design?"
+      a: "Long context is a capacity, not a free replacement for retrieval: retrieve the relevant clauses, put the most important ones near the start or end, and keep prompts short."
+    - q: "Which model property would cut KV-cache memory for long prompts?"
+      a: "Fewer KV heads (grouped-query or multi-query attention), or a quantised KV cache."
+ask:
+  - "Can you walk through attention with small numbers?"
+  - "Why does long context cost so much?"
+  - "How do RoPE and grouped-query attention work?"
+explain_in_interview:
+  answer: "Each token produces a query, a key and a value. Attention scores the current token's query against every visible key with a dot product, divides by the square root of the key size, applies softmax and mixes the values with those weights. A causal mask hides future tokens, and multi-head attention runs this in parallel with small separate projections so heads can learn different relations. Positions come from RoPE, which rotates queries and keys so scores depend on relative distance. The cost is the catch: the score matrix is n by n, so long prompts are expensive, which is why FlashAttention and grouped-query attention matter."
+  follow_up: "Why not just use a 1-million-token context instead of RAG?"
+  follow_up_answer: "Cost and latency grow with context, roughly quadratically for prefill attention, and models use the middle of very long contexts less reliably. Retrieval puts the few relevant passages in a short prompt, which is cheaper, faster and often more accurate; long context is best for tasks that truly need the whole document."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+**Attention** is the operation that lets each token in a transformer gather information from other tokens. Everything else in the block (the feed-forward layer, normalisation, the residual path) works on one token at a time; attention is the only place tokens talk to each other. That makes it the source of a transformer's power and of most of its costs.
+
+```flow
+title: One attention head for one token
+Token vector -> Query | what am I looking for?
+Earlier token vectors -> Keys | what do I contain?
+Earlier token vectors -> Values | what do I pass on?
+Query -> Scores | query · key / √d_k, future masked
+Keys -> Scores
+Scores -> Softmax weights
+Softmax weights -> Weighted sum of values
+Values -> Weighted sum of values
+```
+
+## How it works
+
+### Queries, keys and values
+
+Each token's vector is multiplied by three learned matrices to give a **query** (what this token is looking for), a **key** (what it offers to be found by) and a **value** (what it passes on if chosen). The attention output for a token is a weighted average of the values of the tokens it can see, with weights from how well its query matches their keys:
+
+`Attention(Q, K, V) = softmax(Q Kᵀ / √d_k) V`
+
+### Causal masking
+
+A language model must not see the future when predicting the next token. Before softmax, scores for later positions are set to minus infinity, so their weights become zero. Each token attends to itself and everything before it.
+
+### Multi-head attention
+
+Instead of one large attention, the model runs h heads, each with its own smaller Q, K and V projections (for example 32 heads of size 128 instead of one of size 4,096), then concatenates their outputs. Different heads learn different relations, such as attending to the previous token, to a matching quote mark, or to the noun a pronoun refers to.
+
+### Positions
+
+Attention by itself ignores order: it is the same for any arrangement of the tokens. Position must be added. Most current open models use **rotary position embeddings (RoPE)**, which rotate each query and key vector by angles that depend on its position, so their dot product depends on how far apart the two tokens are.
+
+## Under the hood
+
+### Why scale by √d_k
+
+If query and key entries are roughly independent with variance 1, their dot product over d_k dimensions has variance d_k. With d_k = 128, raw scores would spread over tens of units, softmax would put nearly all weight on one token, and gradients would vanish. Dividing by √d_k brings the variance back to about 1.
+
+### What RoPE actually does
+
+RoPE splits each query and key into pairs of dimensions and rotates each pair by an angle equal to the position times a frequency (different for each pair). Rotating a query at position m and a key at position n makes their dot product depend only on m − n, the relative distance. Low-frequency pairs track long distances and high-frequency pairs short ones. Stretching these frequencies is how many models extend their context after training.
+
+### Cost: the n × n matrix
+
+For a prompt of n tokens, each head computes n × n scores. In 16-bit, one head's full score matrix for 32,768 tokens would be 2 GiB; at 131,072 tokens, 32 GiB. **FlashAttention** never stores that matrix in GPU memory: it processes blocks in fast on-chip memory and keeps running softmax totals, giving the exact same result with memory that grows linearly in n and far fewer slow memory reads. Compute still grows with n squared during prefill.
+
+### Grouped-query attention
+
+During generation, keys and values of all earlier tokens are cached. With full multi-head attention, every query head has its own key and value head, so the cache is large. **Multi-query attention** shares one key and value head across all query heads; **grouped-query attention** shares one per group (for example 8 KV heads for 32 query heads). The cache shrinks by the group factor with little quality loss.
+
+| Variant | KV heads for 32 query heads | KV cache size |
+| --- | --- | --- |
+| Multi-head attention | 32 | 1× |
+| Grouped-query attention | 8 | 1/4 |
+| Multi-query attention | 1 | 1/32 |
+
+## A worked example
+
+Three tokens with key size d_k = 2. The third token's query is q₃ = (1, 1). The keys are k₁ = (1, 0), k₂ = (0, 1), k₃ = (1, 1), and the values v₁ = (1, 0), v₂ = (0, 2), v₃ = (1, 1).
+
+1. **Scores.** q₃·k₁ = 1, q₃·k₂ = 1, q₃·k₃ = 2. Divided by √2: 0.707, 0.707, 1.414.
+2. **Softmax.** e^0.707 ≈ 2.03, e^0.707 ≈ 2.03, e^1.414 ≈ 4.11; their sum is 8.17, so the weights are 0.248, 0.248 and 0.503.
+3. **Output.** 0.248 × (1, 0) + 0.248 × (0, 2) + 0.503 × (1, 1) ≈ (0.75, 1.00).
+
+The third token attends most to itself because its query matches its own key best, but it still takes a quarter of its information from each earlier token. With the causal mask, the first token could see only itself: its weight on itself would be 1.
+
+## How it fails in production
+
+- **Long-context cost surprises.** Prefill time and cost jump when prompts grow from thousands to hundreds of thousands of tokens.
+- **Lost in the middle.** Models often use information at the start and end of a long context more reliably than the middle. Order retrieved passages with the most important first, or keep the context short.
+- **Context extension beyond training.** Models stretched past their trained length with RoPE scaling can degrade on long-range retrieval. Test with "needle in a haystack" style checks at your real lengths, not the advertised maximum.
+- **Memory blow-ups.** Many long requests at once exhaust the KV cache; models with fewer KV heads fit more.
+
+## Common mistakes
+
+- **Thinking attention is "the model's focus" in a human sense.** Weights show mixing, not reasoning; heads can attend to punctuation or the first token as a resting place.
+- **Treating context length as free.** Every extra token costs compute in prefill and memory in the cache.
+- **Ignoring the KV-head count when choosing a model.** It decides memory per token at long context.
+- **Assuming the advertised context is reliably usable.** Measure retrieval accuracy across positions.
+
+## Original sources
+
+- Vaswani and others, *Attention Is All You Need* (NeurIPS 2017): scaled dot-product and multi-head attention.
+- Su and others, *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021): RoPE.
+- Dao and others, *FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness* (NeurIPS 2022): exact attention without the n × n matrix in memory.
+- Ainslie and others, *GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints* (EMNLP 2023): grouped-query attention.
+- Liu and others, *Lost in the Middle: How Language Models Use Long Contexts* (TACL 2024): position effects in long contexts.
+
+## Practice
+
+1. Do this module's drill, "Whole contracts in the prompt", and explain each symptom from the mechanism.
+2. Recompute the worked example for the second token under a causal mask (it can see tokens 1 and 2 only).
+3. Write scaled dot-product attention with a causal mask in plain Python or NumPy in the playground, and check it against the worked example.
+4. For two open models you might use, look up their query heads, KV heads and head size, and compute their KV cache per token.
+
+**You are done when you can** compute attention for a small example by hand, explain what masking, heads, RoPE and grouped-query attention each do, and predict how a change in context length will change cost, latency and quality.

@@ -17,7 +17,7 @@ test("the GenAI roadmap shows its expert track with the drill, the lab and their
   await expect(track.getByRole("link", { name: /from 0.42 to 0.97/ })).toHaveAttribute("href", "/labs/lexical-retrieval-lab");
   await expect(track.getByRole("link", { name: /Read the paper behind reciprocal rank fusion/ })).toHaveAttribute("href", "/papers/reciprocal-rank-fusion");
   await expect(track.getByRole("link", { name: /Build a card-support assistant/ })).toHaveAttribute("href", "/build/card-support-assistant");
-  await expect(track.getByText("0 of 12 stars")).toBeVisible();
+  await expect(track.getByText("0 of 30 stars")).toBeVisible();
 });
 
 test("a drill: read the evidence, name the cause, apply the needed fixes, win three stars, and see them on the roadmap (EX-2, EX-4)", async ({ page }) => {
@@ -33,7 +33,7 @@ test("a drill: read the evidence, name the cause, apply the needed fixes, win th
   await expect(page.getByRole("img", { name: "3 of 3 stars" }).first()).toBeVisible();
   await expect(page.getByText("114/120")).toBeVisible();
   await page.goto("/roadmap/genai-engineer");
-  await expect(page.getByRole("region", { name: "Expert track" }).getByText("3 of 12 stars")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Expert track" }).getByText("3 of 30 stars")).toBeVisible();
 });
 
 test("a harmful fix makes it worse and costs the stars for fixing (EX-2)", async ({ page }) => {
@@ -118,3 +118,29 @@ for (const path of ["/papers/reciprocal-rank-fusion", "/build/card-support-assis
     expect(await overflow(page)).toBe(false);
   });
 }
+
+test("the GenAI expert track lists all six modules, each with its written lesson and drill (EX-6)", async ({ page }) => {
+  await page.goto("/roadmap/genai-engineer");
+  const track = page.getByRole("region", { name: "Expert track" });
+  for (const title of ["Advanced retrieval", "Evaluation science", "Inference speed and cost", "Fine-tuning in depth", "Transformer internals", "LLM systems at scale"])
+    await expect(track.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  for (const [lesson, drill] of [
+    ["/stop/eval-statistics", "/drills/eval-gain-vanished"],
+    ["/stop/llm-inference-performance", "/drills/context-upgrade-latency"],
+    ["/stop/preference-tuning", "/drills/fine-tune-made-it-worse"],
+    ["/stop/attention-mechanics", "/drills/whole-contract-prompts"],
+    ["/stop/llm-gateway-routing", "/drills/provider-outage"],
+  ]) {
+    await expect(track.locator(`a[href="${lesson}"]`)).toBeVisible();
+    await expect(track.locator(`a[href="${drill}"]`)).toBeVisible();
+  }
+});
+
+test("an expert lesson says Expert in its header and meets WCAG 2.1 AA (EX-1)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/stop/eval-statistics");
+  await expect(page.getByRole("heading", { level: 1, name: "Evaluation statistics: when a better score is real" })).toBeVisible();
+  await expect(page.getByText(/^Expert · About/i).first()).toBeVisible();
+  expect((await wcag(page)).violations).toEqual([]);
+  expect(await overflow(page)).toBe(false);
+});

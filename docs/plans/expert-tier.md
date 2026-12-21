@@ -46,7 +46,7 @@ Non-coding roles (8 to 10) get drills on documents (a flawed spec, a non-complia
 
 1. **Engines and the first GenAI module (built 21 Dec, pull request 285).** Schemas, validator rules, the drill and lab engines and pages, device stars, the expert track on the roadmap, the `practice` AI kind with limits, module 1 "Advanced retrieval" with its drill and lab. (EX-1 to EX-6)
 2. **Paper club and the builder (built 21 Dec).** The guided paper reader with Pro feedback; the builder as a stage-by-stage pipeline with simulated numbers and a downloadable build plan. (EX-7, EX-8)
-3. **GenAI modules 2 to 6.** Lessons, one lab, one drill and one paper per module.
+3. **GenAI modules 2 to 6 (first pass built 21 Dec, EX-9).** The first lesson, checks and a drill per module, and a statistics lab for evaluation; the remaining 15 lessons, more labs, papers and missions follow.
 4. **Roles 2 to 10**, one batch per role, in the order above.
 5. **After the pilot:** translations and explainer videos for expert lessons; stars in the account.
 

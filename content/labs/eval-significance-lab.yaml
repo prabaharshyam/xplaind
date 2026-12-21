@@ -1,0 +1,127 @@
+id: eval-significance-lab
+title: Decide if a 3-point gain is real
+summary: Two prompts answered the same 200 questions. Compute an interval, a paired test and a bootstrap interval,
+  then decide whether to ship.
+paths:
+- genai-engineer
+- ai-engineer
+minutes: 35
+lessons:
+- eval-statistics
+hints:
+- 'accuracy_ci: the standard error is math.sqrt(p * (1 - p) / n); go 1.96 of them either side.'
+- 'mcnemar_p: count A-only and B-only wins. Under no difference each is a fair coin flip: add math.comb(n, i) /
+  2**n for i up to the smaller count, then double it.'
+- 'bootstrap_diff_ci: draw 200 indices with rng.randrange(200), average b[i] - a[i] over them, repeat 2,000 times,
+  sort, and take the 2.5th and 97.5th percentiles.'
+debrief: |-
+  **The verdict: do not ship on this evidence.** B's 3-point lead comes from 30 disagreements split 12 to 18; the exact paired test gives p of about 0.36 and the bootstrap interval for the gain runs from about −2 to +8 points. It might be better, the same, or slightly worse.
+
+  **What an expert takes away:**
+  - Report every score with its interval; 80% on 200 questions is really 74.5% to 85.5%.
+  - Compare systems on the same questions with a paired test. Only the disagreements carry information.
+  - The bootstrap gives an interval for any metric, including differences, as long as you resample whole questions so pairs stay together.
+  - To settle a 3-point question, grow the set or gather fresh questions and test again; do not tune further on the same 200.
+brief: |-
+  Your team wants to ship prompt B: it scored 83% against prompt A's 80% on the same 200 questions (`A` and `B` are lists of 1 for right and 0 for wrong, question by question).
+
+  Write three functions:
+  1. `accuracy_ci(results)`: the 95% interval for one system's accuracy.
+  2. `mcnemar_p(a, b)`: the exact two-sided p-value from the questions where they disagree.
+  3. `bootstrap_diff_ci(a, b, rng)`: a 95% bootstrap interval for B minus A, resampling questions with `rng.randrange`.
+
+  Each working function wins a star. Then read the debrief and decide whether to ship.
+setup: |
+  import math
+  import random
+
+  # Two prompts, A and B, answered the same 200 questions. 1 = right, 0 = wrong, question by question.
+  _rng = random.Random(2026)
+  _pairs = [(1, 1)] * 148 + [(0, 0)] * 22 + [(1, 0)] * 12 + [(0, 1)] * 18
+  _rng.shuffle(_pairs)
+  A = [a for a, _ in _pairs]
+  B = [b for _, b in _pairs]
+
+
+  def _check():
+      """Scores your three functions. Each one that works adds a third."""
+      passed = 0
+      try:
+          lo, hi = accuracy_ci(A)
+          passed += abs(lo - 0.745) < 0.003 and abs(hi - 0.855) < 0.003
+      except Exception:
+          pass
+      try:
+          passed += abs(mcnemar_p(A, B) - 0.362) < 0.003
+      except Exception:
+          pass
+      try:
+          lo, hi = bootstrap_diff_ci(A, B, random.Random(1))
+          passed += -0.04 < lo < -0.01 and 0.07 < hi < 0.10
+      except Exception:
+          pass
+      return round(passed / 3, 3)
+starter: |
+  # 1. The 95% interval for one system's accuracy, with the normal approximation.
+  def accuracy_ci(results):
+      p = sum(results) / len(results)
+      # Use 1.96 standard errors either side of p.
+      return (p, p)
+
+
+  # 2. McNemar's exact test: the two-sided p-value for "A and B are equally good",
+  #    from the questions where they disagree.
+  def mcnemar_p(a, b):
+      return 1.0
+
+
+  # 3. A 95% bootstrap interval for B's accuracy minus A's. Resample question indices with
+  #    replacement 2,000 times using rng.randrange, so the pairs stay together.
+  def bootstrap_diff_ci(a, b, rng):
+      return (0.0, 0.0)
+
+
+  print("A:", sum(A) / len(A), "B:", sum(B) / len(B))
+  print("A's interval:", accuracy_ci(A))
+metric:
+  name: Share of your functions that work
+  expression: _check()
+  higher_is_better: true
+  baseline: 0.0
+  targets:
+  - 0.3
+  - 0.6
+  - 0.99
+solution: |
+  def accuracy_ci(results):
+      n = len(results)
+      p = sum(results) / n
+      se = math.sqrt(p * (1 - p) / n)
+      return (p - 1.96 * se, p + 1.96 * se)
+
+
+  def mcnemar_p(a, b):
+      only_a = sum(1 for x, y in zip(a, b) if x and not y)
+      only_b = sum(1 for x, y in zip(a, b) if y and not x)
+      n = only_a + only_b
+      k = min(only_a, only_b)
+      tail = sum(math.comb(n, i) for i in range(k + 1)) / 2**n
+      return min(1.0, 2 * tail)
+
+
+  def bootstrap_diff_ci(a, b, rng, rounds=2000):
+      n = len(a)
+      diffs = []
+      for _ in range(rounds):
+          idx = [rng.randrange(n) for _ in range(n)]
+          diffs.append(sum(b[i] - a[i] for i in idx) / n)
+      diffs.sort()
+      return (diffs[int(0.025 * rounds)], diffs[int(0.975 * rounds) - 1])
+
+
+  print("A:", sum(A) / len(A), "B:", sum(B) / len(B))
+  print("A's interval:", accuracy_ci(A))
+  print("paired p:", round(mcnemar_p(A, B), 3), "difference interval:", bootstrap_diff_ci(A, B, random.Random(1)))
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: '2026-12-21'
