@@ -1,0 +1,86 @@
+id: card-support-assistant
+title: "Build a card-support assistant that is right, fast and cheap"
+summary: "Pick one block for each stage of a RAG system and watch quality, speed and cost change. Hit the targets without buying the biggest model."
+paths: [genai-engineer, ai-engineer]
+minutes: 25
+lessons: [retrieval-scoring-internals, hybrid-search-reranking, retrieval-metadata, check-retrieval]
+hints:
+  - "Look at what each stage costs per 1,000 questions before you look at what it adds."
+  - "Questions name card products and fee codes. Which retrieval finds exact codes?"
+  - "Old and new fee schedules look alike. Something has to keep the old ones out, and it needs the right data to do it."
+debrief: |
+  **What the winning designs share:** clean documents with dates and product tags, chunks that follow the document's headings, hybrid retrieval, a filter for documents in force, a cross-encoder reranker, a mid-sized model and a citation check. Quality comes from what reaches the model; the biggest model adds little once retrieval is right and costs about five times as much.
+
+  **What an expert takes away:**
+  - Spend on retrieval before generation: a reranker costs cents per 1,000 questions, a larger model costs dollars.
+  - Some parts only work together. A date filter needs dates in the data; a reranker helps more when the first stage already finds the right chunk.
+  - A cache cuts cost and latency, but on policy answers it can serve stale text. Measure that risk before you switch it on.
+  - These numbers are typical, not measured. Your own evaluation set decides.
+brief: |
+  A bank's card team wants an assistant that answers customers' questions about fees, limits and blocked cards from **480 policy PDFs**, which change every quarter.
+
+  The targets, measured on 200 real questions with checked answers:
+  - **Quality:** at least 80% answered correctly (88% for two stars).
+  - **Speed:** under 2.5 seconds per answer.
+  - **Cost:** under $5 per 1,000 questions ($2.50 for three stars).
+
+  Each stage starts on its simplest block. Change them and watch the numbers.
+base: { quality: 42, latency_ms: 250, cost: 0.1 }
+limits: { quality: 80, latency_ms: 2500, cost: 5 }
+better: { quality: 88, cost: 2.5 }
+slots:
+  - id: documents
+    title: Documents
+    help: "What goes into the index."
+    options:
+      - { id: raw-pdfs, label: "Raw PDF text", note: "Headers, footers and tables mixed into the text.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: clean-docs, label: "Cleaned, with metadata", note: "Text cleaned, tables kept, each file tagged with product and effective dates.", quality: 6, latency_ms: 0, cost: 0 }
+  - id: chunking
+    title: Chunking
+    help: "How documents are cut into pieces for search."
+    options:
+      - { id: fixed-2000, label: "Fixed 2,000 tokens", note: "Big chunks: the right sentence is buried and prompts are long.", quality: 0, latency_ms: 150, cost: 0.4 }
+      - { id: fixed-400, label: "Fixed 400 tokens, overlap 50", note: "Smaller chunks; a rule can be cut in half.", quality: 6, latency_ms: 0, cost: 0 }
+      - { id: by-heading, label: "By section heading", note: "One rule per chunk, heading kept as context.", quality: 9, latency_ms: 0, cost: 0, needs: [clean-docs] }
+  - id: retrieval
+    title: Retrieval
+    help: "How the first set of chunks is found."
+    options:
+      - { id: vector, label: "Vector search", note: "Finds meaning, misses exact fee codes.", quality: 0, latency_ms: 40, cost: 0.02 }
+      - { id: keyword, label: "Keyword search (BM25)", note: "Finds codes, misses paraphrases.", quality: -3, latency_ms: 20, cost: 0 }
+      - { id: hybrid, label: "Hybrid with rank fusion", note: "Both lists, merged by RRF.", quality: 7, latency_ms: 60, cost: 0.02 }
+  - id: filter
+    title: Filter
+    help: "Which documents may be searched at all."
+    options:
+      - { id: no-filter, label: "No filter", note: "Old and new fee schedules compete.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: in-force, label: "In force today, by product", note: "Only current documents for the customer's card.", quality: 8, latency_ms: 5, cost: 0, needs: [clean-docs] }
+  - id: rerank
+    title: Reranker
+    help: "Re-orders the top results before they reach the model."
+    options:
+      - { id: no-rerank, label: "None", note: "The first stage's order goes straight to the prompt.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: cross-encoder, label: "Cross-encoder on the top 30", note: "Small model that reads question and chunk together.", quality: 6, latency_ms: 180, cost: 0.15, boosts: [{ with: hybrid, quality: 2 }] }
+      - { id: llm-rerank, label: "LLM reranker on the top 30", note: "A large model scores each chunk.", quality: 7, latency_ms: 1600, cost: 4 }
+  - id: model
+    title: Model
+    help: "Writes the answer from the chunks."
+    options:
+      - { id: small-model, label: "Small model", note: "Fast and cheap; slips on multi-step rules.", quality: 0, latency_ms: 600, cost: 0.5 }
+      - { id: mid-model, label: "Mid-sized model", note: "Good reasoning at a moderate price.", quality: 6, latency_ms: 1100, cost: 1.8 }
+      - { id: large-model, label: "Largest model", note: "Best reasoning, slowest and dearest.", quality: 8, latency_ms: 2100, cost: 9 }
+  - id: guard
+    title: Answer check
+    help: "What happens before the answer is shown."
+    options:
+      - { id: no-guard, label: "None", note: "Whatever the model writes is shown.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: cite-check, label: "Citation check, refuse if unsure", note: "Every figure must appear in a cited chunk, or the bot hands over to a person.", quality: 4, latency_ms: 120, cost: 0.1 }
+  - id: cache
+    title: Cache
+    help: "Reuse answers to questions asked before."
+    options:
+      - { id: no-cache, label: "None", note: "Every question runs the full pipeline.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: semantic-cache, label: "Semantic cache, 24 hours", note: "Similar questions get a stored answer; it can be stale after a fee change.", quality: -2, latency_ms: -400, cost: -0.6 }
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21

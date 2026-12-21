@@ -8,6 +8,7 @@ import { parseFlow } from "@/lib/diagram/flow";
 import { diagramBlocks, parseBlock } from "@/lib/diagram/blocks";
 import { figureBlocks, parseFigure } from "@/lib/figure/figure";
 import { isHumanName } from "./review";
+import { bestStars, defaultChoices, missionStars, simulate } from "@/lib/practice/builder";
 import { cueIndexes } from "@/lib/video/align";
 import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPERT_SECTIONS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
 import type { Bundle, Entry, Issue } from "./types";
@@ -85,6 +86,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   uniqueIds("guided project", bundle.projects);
   uniqueIds("drill", bundle.drills);
   uniqueIds("lab", bundle.labs);
+  uniqueIds("guided paper", bundle.papers);
+  uniqueIds("builder mission", bundle.missions);
 
   const resourceById = new Map(bundle.resources.map((r) => [r.data.id, r]));
   const stopById = new Map(bundle.stops.map((s) => [s.data.id, s]));
@@ -456,6 +459,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   // ---- expert tier and its practice (EX-1 to EX-3) ---------------------------
   const drillIds = new Set(bundle.drills.map((d) => d.data.id));
   const labIds = new Set(bundle.labs.map((l) => l.data.id));
+  const paperIds = new Set(bundle.papers.map((p) => p.data.id));
+  const missionIds = new Set(bundle.missions.map((m) => m.data.id));
   const practiced = new Set<string>();
   for (const { file, data: g } of bundle.goals) {
     const moduleIds = g.expert.map((m) => m.id);
@@ -469,7 +474,9 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
       if (!m.lessons.some((id) => stopById.has(id))) gap(file, `expert module "${m.id}" has no written lesson yet`, "EX-1");
       for (const id of m.drills) if (!drillIds.has(id)) error(file, `expert module "${m.id}" lists drill "${id}", which does not exist`, "EX-2");
       for (const id of m.labs) if (!labIds.has(id)) error(file, `expert module "${m.id}" lists lab "${id}", which does not exist`, "EX-3");
-      for (const id of [...m.drills, ...m.labs]) practiced.add(id);
+      for (const id of m.papers) if (!paperIds.has(id)) error(file, `expert module "${m.id}" lists paper "${id}", which does not exist`, "EX-7");
+      for (const id of m.missions) if (!missionIds.has(id)) error(file, `expert module "${m.id}" lists builder mission "${id}", which does not exist`, "EX-8");
+      for (const id of [...m.drills, ...m.labs, ...m.papers, ...m.missions]) practiced.add(id);
     }
   }
   const practiceChecks = (file: string, p: { id: string; paths: string[]; lessons: string[]; reviewed_by: string; reviewed_on: string }, rule: string) => {
@@ -493,6 +500,26 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (!(up ? l.metric.baseline < one && one < two && two < three : l.metric.baseline > one && one > two && two > three)) {
       error(file, "a lab's baseline and its three targets must step in the direction higher_is_better says", "EX-3");
     }
+  }
+
+  for (const { file, data: p } of bundle.papers) {
+    practiceChecks(file, p, "EX-7");
+    if (new Set(p.sections.map((x) => x.id)).size !== p.sections.length) error(file, "section ids must be unique", "EX-7");
+    for (const q of p.sections.flatMap((x) => x.questions)) {
+      if (!q.options.some((o) => o.id === q.correct)) error(file, `question "${q.stem.slice(0, 40)}" has no option "${q.correct}"`, "EX-7");
+      if (new Set(q.options.map((o) => o.id)).size !== q.options.length) error(file, "option ids must be unique in a question", "EX-7");
+    }
+  }
+  for (const { file, data: m } of bundle.missions) {
+    practiceChecks(file, m, "EX-8");
+    const options = m.slots.flatMap((x) => x.options);
+    const ids = new Set(options.map((o) => o.id));
+    if (ids.size !== options.length) error(file, "option ids must be unique across a mission", "EX-8");
+    for (const o of options) for (const ref of [...o.needs, ...o.boosts.map((b) => b.with)]) if (!ids.has(ref)) error(file, `option "${o.id}" refers to "${ref}", which is no option here`, "EX-8");
+    if (m.better.quality < m.limits.quality || m.better.cost > m.limits.cost) error(file, "the better targets must be at least as hard as the limits", "EX-8");
+    // A mission starts unsolved and can be won.
+    if (missionStars(m, simulate(m, defaultChoices(m))) > 0) error(file, "the default blocks already win a star", "EX-8");
+    else if (bestStars(m) < 3) error(file, "no combination of blocks wins three stars", "EX-8");
   }
 
   // ---- guided projects (GP-1, GP-4) ---------------------------------------

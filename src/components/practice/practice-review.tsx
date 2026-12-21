@@ -9,7 +9,7 @@ import { MAX_WRITEUP, MIN_WRITEUP, type PracticeReview as Review } from "@/lib/a
 import { fieldControl } from "@/components/app";
 import { card, muted, primaryButton, textLink } from "@/components/ui";
 
-export function PracticeReview({ kind, id, prompt, aiOn }: { kind: "drill" | "lab"; id: string; prompt: string; aiOn: boolean }) {
+export function PracticeReview({ kind, id, prompt, aiOn }: { kind: "drill" | "lab" | "paper" | "mission"; id: string; prompt: string; aiOn: boolean }) {
   const access = useAiAccess(aiOn);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

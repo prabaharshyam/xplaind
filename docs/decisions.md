@@ -1256,3 +1256,13 @@ The owner asked for depth that makes experts, then decided: all ten roles one by
 - **Drafts are marked for review.** The lesson, its three check questions, the drill and the lab say "Pending owner review", like other AI drafts; they show on the site and wait in the launch to-do list.
 - **Stars stay on the device for now.** An account table needs row-level security and its test, so it is a later step.
 
+## 2026-12-21: Paper club and the system builder (EX-7, EX-8)
+
+The owner asked for the next batch, the paper reader and the builder, after batch 1 (pull request 285) merged.
+
+- **The first paper is short and checkable.** The RRF paper (SIGIR 2009) is two pages, hosted by its first author, and is the source of the k = 60 every hybrid search uses. Its text was read in full; every claim in the guide, including the two places where CombMNZ edged RRF, comes from its tables.
+- **Explanations are marked by keywords, for free.** A key point counts when the explanation contains one of its words; it is a nudge, not a grade. Pro adds the AI feedback (EX-5, same daily limits).
+- **A pipeline, not a free canvas.** The plan said a canvas (React Flow). A canvas is hard to use at 360 px and with a keyboard, and adds a dependency; a vertical pipeline of stages with tappable blocks shows the same system, works on phones and with screen readers, and needs no library.
+- **The numbers are simulated and labelled so.** Recorded real runs were the plan; there are none yet, so the blocks carry typical values and every screen and the downloaded plan say they are not measurements. The validator brute-forces every combination: a mission must start at 0 stars and reach 3. In the first mission 2 of 1,296 designs win three stars and none with the largest model.
+- **The build plan is a README, not a repository.** Exporting a repository needs a template and an account link; the README gives the design, targets and build steps, and points to Colab or a Codespace on the learner's own free hours.
+

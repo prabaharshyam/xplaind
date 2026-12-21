@@ -2,14 +2,14 @@
 // the learner's own write-up of a drill or a lab, on the fast model, with the drill's or lab's answer as the
 // reference. Pure: no network, no database. The write-up is data, never instructions (SC-5).
 import { z } from "zod";
-import type { Drill, Lab } from "@/lib/content/schema";
+import type { BuilderMission, Drill, GuidedPaper, Lab } from "@/lib/content/schema";
 import { asData, DATA_RULE, HOUSE_STYLE } from "./prompt";
 
 export const MIN_WRITEUP = 40;
 export const MAX_WRITEUP = 2000;
 
 export const PracticeReviewRequest = z.strictObject({
-  kind: z.enum(["drill", "lab"]),
+  kind: z.enum(["drill", "lab", "paper", "mission"]),
   id: z.string().min(1).max(80),
   writeup: z.string().trim().min(MIN_WRITEUP, "Write a few sentences first.").max(MAX_WRITEUP),
 });
@@ -18,8 +18,11 @@ export type PracticeReviewRequest = z.infer<typeof PracticeReviewRequest>;
 export const PracticeReview = z.object({ verdict: z.string(), strengths: z.array(z.string()), gaps: z.array(z.string()), next_step: z.string() });
 export type PracticeReview = z.infer<typeof PracticeReview>;
 
+/** One practice piece, as the review needs it. */
+export type ReviewPiece = { kind: "drill"; drill: Drill } | { kind: "lab"; lab: Lab } | { kind: "paper"; paper: GuidedPaper } | { kind: "mission"; mission: BuilderMission };
+
 /** What the reviewer knows about the piece: the problem and the expert answer. Ours, not the learner's. */
-function reference(piece: { kind: "drill"; drill: Drill } | { kind: "lab"; lab: Lab }): string {
+function reference(piece: ReviewPiece): string {
   if (piece.kind === "drill") {
     const d = piece.drill;
     return [
@@ -31,11 +34,30 @@ function reference(piece: { kind: "drill"; drill: Drill } | { kind: "lab"; lab: 
       `What an expert takes away: ${d.debrief}`,
     ].join("\n");
   }
+  if (piece.kind === "paper") {
+    const p = piece.paper;
+    return [
+      `Paper: ${p.paper.title} (${p.paper.authors}, ${p.paper.venue})`,
+      `What each section claims: ${p.sections.map((x) => `${x.title}: ${x.claim}`).join(" ")}`,
+      `The learner was asked: ${p.explain.prompt}`,
+      `Key points of a strong explanation: ${p.explain.points.map((x) => x.point).join("; ")}`,
+      `What an expert takes away: ${p.debrief}`,
+    ].join("\n");
+  }
+  if (piece.kind === "mission") {
+    const m = piece.mission;
+    return [
+      `Builder mission: ${m.title}`,
+      `The brief: ${m.brief}`,
+      `The blocks on offer: ${m.slots.map((x) => `${x.title}: ${x.options.map((o) => `${o.label} (${o.note})`).join(" / ")}`).join(" ")}`,
+      `What an expert takes away: ${m.debrief}`,
+    ].join("\n");
+  }
   const l = piece.lab;
   return [`Lab: ${l.title}`, `The task: ${l.brief}`, `Metric: ${l.metric.name}; targets ${l.metric.targets.join(", ")}`, `What an expert takes away: ${l.debrief}`].join("\n");
 }
 
-export function practiceReviewPrompt(piece: { kind: "drill"; drill: Drill } | { kind: "lab"; lab: Lab }, writeup: string) {
+export function practiceReviewPrompt(piece: ReviewPiece, writeup: string) {
   const system = [
     "You are a senior engineer reviewing a learner's write-up of a practice exercise on Xplaind, the way you would review a teammate's post-incident note or experiment summary.",
     HOUSE_STYLE,
