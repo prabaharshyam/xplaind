@@ -11,16 +11,18 @@ test("signed in, product pages open in the app frame: rail or tab bar, no market
   await expect(page.getByRole("contentinfo")).toBeHidden();
   if (phone) {
     await expect(page.getByRole("navigation", { name: "App" })).toBeHidden();
-    await expect(page.getByRole("navigation", { name: "Your places" }).getByRole("link")).toHaveText(["Home", "Learn", "Practice", "Interview", "AI"]);
+    await expect(page.getByRole("navigation", { name: "Your places" }).getByRole("link")).toHaveText(["Home", "Learn", "Practice", "Interview", "More"]);
   } else {
     const rail = page.getByRole("navigation", { name: "App" });
     await expect(rail.getByRole("link", { name: "Learn", exact: true })).toHaveAttribute("aria-current", "page");
-    for (const name of ["Home", "Practice", "Interview", "AI Studio", "Career"]) await expect(rail.getByRole("link", { name, exact: true })).toBeVisible();
+    // APP-11: four places and More.
+    for (const name of ["Home", "Practice", "Interview", "More"]) await expect(rail.getByRole("link", { name, exact: true })).toBeVisible();
     await expect(page.getByRole("banner").locator(".app-only").getByText("Learn", { exact: true })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" }).first()).toBeHidden();
     // A place shows its pages on hover, from the menu.
-    await rail.getByRole("link", { name: "AI Studio", exact: true }).hover();
+    await rail.getByRole("link", { name: "Practice", exact: true }).hover();
     await expect(rail.getByRole("link", { name: /Study from my notes & books/ })).toBeVisible();
+    await expect(rail.getByRole("link", { name: "Career", exact: true })).toHaveCount(0);
   }
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);

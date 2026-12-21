@@ -1269,3 +1269,12 @@ The owner asked for the next batch, the paper reader and the builder, after batc
 ## 2026-12-21: A Continue card with no blank middle (APP-10)
 
 The owner said the app Home looked empty. On wide screens the Continue card stretches to the height of the This week and Today column, and held only a title and a button, so most of it was blank. Shrinking the card to its content would only move the gap below it, so the card now holds more of what a learner needs: the lesson's outcome ("By the end you can …", already written for every lesson) and the next three lessons in a numbered list with level and hours, replacing the two cramped "then" links. The outcome is hidden under 640 px, where the progress ring beside it leaves a column too narrow to read; on a phone the cards stack, so nothing is blank there. Outcomes add about 46 KB raw (much less compressed) to the Home page's data.
+
+## 2026-12-21: Four places in the app, matching the website's menu (APP-11)
+
+The owner noticed the website menu and the app's rail had different sub-menus and asked whether to limit the app's. The app had six places and 19 pages (Learn, Practice, Interview, AI Studio, Career), Learn listed six pages where the website's Roadmaps lists four, and Code playground sat in two places. The owner approved the recommendation, a page-by-page table of where each page goes, and asked to build and merge.
+
+- **Same names, same pages.** Learn is `NAV_GROUPS[0]` and Interview `NAV_GROUPS[1]`, so the two menus cannot drift apart again; a test checks it.
+- **AI Studio is split by use.** The tutor and Study from my notes are daily practice tools, so they joined Practice with Flashcards and the playground. "All AI tools and guides" (/ai) went to More.
+- **More opens All pages.** A tap on More (the phone tab, or the rail) opens /explore, which now opens in the app frame; the rail's More shows its four pages on hover, like the other places. It sits last in the rail's list rather than beside Help at the very foot, so it hovers and focuses like the others.
+- **Unlisted but named.** Xplorables and the weekly plan keep their colour and top-bar name (`UNLISTED` in nav.ts) and still light up Learn.
