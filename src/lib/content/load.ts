@@ -19,6 +19,8 @@ import { Explainer,
   InterviewPattern,
   SystemDesign,
   GuidedProject,
+  Drill,
+  Lab,
   CheckQuestion,
   Goal,
   InterviewQuestion,
@@ -280,6 +282,8 @@ export function loadContent(root: string): { bundle: Bundle; issues: Issue[] } {
   bundle.channels = loadYamlDir(root, "channels", Channel, issues);
   bundle.blog = loadBlog(root, issues);
   bundle.projects = loadYamlDir(root, "projects", GuidedProject, issues);
+  bundle.drills = loadYamlDir(root, "drills", Drill, issues);
+  bundle.labs = loadYamlDir(root, "labs", Lab, issues);
   bundle.cheatsheets = loadYamlDir(root, "cheatsheets", Cheatsheet, issues);
   bundle.explainers = loadYamlDir(root, "explainers", Explainer, issues);
   bundle.testimonials = loadTestimonials(root, issues);

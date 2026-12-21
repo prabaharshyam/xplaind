@@ -1,0 +1,121 @@
+id: stale-policy-answers
+title: "The HR assistant quotes last year's leave policy"
+summary: "Answers about leave went wrong on 2 January. Read the trace, the sync job and the metrics, find the cause and fix it without breaking anything else."
+paths: [genai-engineer, ai-engineer]
+minutes: 20
+lessons: [retrieval-metadata, check-retrieval, hybrid-search-reranking, retrieval-scoring-internals]
+brief: |
+  You own the internal HR assistant, a RAG app over 1,800 policy documents. It answers about 3,000 questions a day.
+
+  On 2 January the People team reports: "The bot says carry-forward is 15 days. The new policy, live since 1 January, says 8. Three managers approved leave on the bot's answer." Nobody changed the prompt or the model this month.
+
+  Your job: find the root cause from the evidence below, then choose the fixes. Fix the cause, not the symptom, and do not spend money that does not help.
+artefacts:
+  - id: trace
+    kind: trace
+    title: "Trace of the bad answer (2 Jan, 10:14)"
+    body: |
+      question: "How many leave days can I carry forward to next year?"
+      retrieve(k=4, index=hr-policies)
+        1. leave-policy-2025.pdf#p3   score 0.842   "Employees may carry forward up to 15 days..."
+        2. leave-policy-2026.pdf#p3   score 0.839   "Employees may carry forward up to 8 days..."
+        3. leave-faq-2025.pdf#p1      score 0.811   "Carry-forward: 15 days, see section 4..."
+        4. holiday-calendar-2026.pdf  score 0.702
+      generate(model=main, temperature=0.2)
+      answer: "You can carry forward up to 15 days of unused leave."
+      citations: [leave-policy-2025.pdf#p3, leave-faq-2025.pdf#p1]
+  - id: sync
+    kind: config
+    title: "Nightly document sync (sync-hr-docs.yaml)"
+    body: |
+      source: sharepoint://people/policies
+      schedule: "0 2 * * *"
+      mode: append            # new and changed files are embedded and added
+      delete_missing: false
+      chunk_size: 500
+      metadata:
+        - file_name
+        - department
+      # last change: 14 Aug 2025, "switch to append so a failed run never empties the index"
+  - id: sharepoint
+    kind: doc
+    title: "What the People team did on 31 December"
+    body: |
+      Uploaded leave-policy-2026.pdf and leave-faq-2026.pdf. Moved leave-policy-2025.pdf and leave-faq-2025.pdf to the "Archive" folder, which the sync does not read. The 2025 files have "Valid until 31 Dec 2025" on their first page.
+  - id: metrics
+    kind: metrics
+    title: "Weekly evaluation set (120 questions with checked answers)"
+    body: |
+      week         correct   retrieval hit@4   index chunks
+      15 Dec       113/120   97%               41,880
+      22 Dec       112/120   97%               41,902
+      02 Jan        86/120   96%               43,310
+      questions about leave, holidays or travel: 19/41 correct on 02 Jan (40/41 on 22 Dec)
+  - id: logs
+    kind: log
+    title: "Sync job log, 1 January 02:00"
+    body: |
+      02:00:04 found 37 new or changed files
+      02:03:51 embedded 1,408 chunks, added to hr-policies
+      02:03:51 files no longer in source: 12 (kept, delete_missing=false)
+      02:03:52 done in 3m48s
+causes:
+  - id: model-hallucinates
+    text: "The model is making the number up and needs a lower temperature."
+    why: "The answer is copied from a retrieved chunk and cited. The model did what it was told with the text it was given; the text was wrong."
+  - id: stale-chunks
+    text: "Superseded 2025 documents are still in the index with nothing to mark them as old, so they compete with the 2026 ones and often win."
+    correct: true
+    why: "The sync appends and never deletes (12 files kept on 1 January), and the chunks carry no date or status. Old and new versions score almost the same (0.842 and 0.839), so the answer is close to a coin toss, and the chunk count jumped after New Year."
+  - id: embedding-drift
+    text: "The embedding model changed, so the new documents are embedded differently and rank lower."
+    why: "Nothing changed the model, and retrieval still finds the right topic (hit@4 is 96%). The 2026 chunk is retrieved, just beside an old one."
+  - id: chunk-size
+    text: "Chunks of 500 tokens are too big, so the right sentence is diluted."
+    why: "Chunk size has not changed since August, while the failures began on 2 January and only on documents that were replaced."
+  - id: k-too-small
+    text: "k=4 is too small, so the right chunk is often missed."
+    why: "The right chunk is already in the top 2. Retrieving more would add more old chunks, not fewer."
+fixes:
+  - id: delete-superseded
+    text: "Make the sync remove chunks of files that left the source (delete_missing: true, with a guard that stops the run if more than 5% of files would be deleted)."
+    needed: true
+    effect: "The 12 archived files' chunks are removed on the next run, and a failed listing can no longer empty the index."
+  - id: date-metadata
+    text: "Store effective and expiry dates on each chunk and filter retrieval to documents in force today."
+    needed: true
+    effect: "Even if an old file slips in again, it cannot be retrieved after its expiry date. This is the guard for the next policy change."
+  - id: lower-temperature
+    text: "Lower the temperature from 0.2 to 0."
+    effect: "The model copies the same wrong chunk more consistently. Nothing changes."
+  - id: strict-prompt
+    text: "Add 'Always use the latest policy' to the system prompt."
+    effect: "The chunks carry no dates, so the model cannot tell which is latest. It sometimes picks the right one and sometimes not."
+  - id: bigger-model
+    text: "Switch generation to the largest model available."
+    harmful: true
+    effect: "Cost goes up about 4 times and the answers stay wrong, because the wrong text is still retrieved."
+  - id: add-reranker
+    text: "Add a cross-encoder reranker after retrieval."
+    effect: "Ranking improves a little in general, but a reranker reads text, not dates: both versions are equally relevant, so the old one still wins about half the time."
+result:
+  metric: "Evaluation set, correct answers"
+  before: "86/120"
+  fixed: "114/120"
+  partial: "101/120"
+  worse: "86/120 at 4 times the cost"
+hints:
+  - "Compare the two top chunks in the trace. What is different about them, apart from the year?"
+  - "Read the sync log line about files no longer in the source."
+  - "A fix to the prompt or the model cannot help if the wrong text reaches the model. Look before generation."
+debrief: |
+  **Root cause: index freshness.** RAG answers are only as current as the index. An append-only sync with no deletes and no dates keeps every old version forever, and old and new versions of a policy are nearly identical text, so no ranking method can tell them apart.
+
+  **What an expert does:**
+  - Treats document lifecycle as part of the retrieval design: deletes, versions, effective and expiry dates, and a "current" filter at query time.
+  - Guards destructive syncs (stop if too much would be deleted) instead of turning deletes off.
+  - Adds evaluation questions for every policy that changes, and watches the index chunk count: a jump after a document change is a warning.
+  - Fixes the cause before the generator. Prompt, temperature and model changes are the last thing to try when the retrieved text is wrong.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21

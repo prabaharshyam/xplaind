@@ -1,7 +1,7 @@
 // CO-1: what AI calls may cost. Pure: no network, no database. The owner set a
 // monthly cap (AI_MONTHLY_CAP_USD, US$90 from 4 Dec 2026); per-learner daily caps keep one account from using it up.
 
-export const AI_KINDS = ["tutor", "grade", "interview", "book", "resume", "notes", "scan", "voice", "voice_end", "voice_plan", "voice_start", "voice_trial"] as const;
+export const AI_KINDS = ["tutor", "grade", "interview", "book", "resume", "notes", "scan", "voice", "voice_end", "voice_plan", "voice_start", "voice_trial", "practice"] as const;
 export type AiKind = (typeof AI_KINDS)[number];
 
 /** Calls one learner may make per India day, per feature. Grades follow the PRD's 5 (CO-1). */
@@ -37,6 +37,8 @@ export const DAILY_LIMIT: Record<AiKind, number> = {
    */
   voice_start: 0,
   voice_trial: 0,
+  /** EX-5: feedback on a drill or lab write-up, on the fast model. Pro only once Pro is open (plans.ts). */
+  practice: 5,
 };
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
@@ -46,7 +48,7 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
  * strongest model, like reviews and grading, so the monthly API credit buys better answers.
  */
 export const DEFAULT_FAST_MODEL = "claude-haiku-5-5";
-export const FAST_KINDS: readonly AiKind[] = ["scan", "voice_end"];
+export const FAST_KINDS: readonly AiKind[] = ["scan", "voice_end", "practice"];
 
 /**
  * The model for one call: the fast model for FAST_KINDS, otherwise the main model. A route can ask for

@@ -521,7 +521,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: "en" 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
               <p className="flex flex-wrap items-center gap-x-1 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
-                {levelWords(stop.level)} · About {minutes} minutes
+                {stop.tier === "expert" ? "Expert" : levelWords(stop.level)} · About {minutes} minutes
                 {sections.length > 0 && (
                   <>
                     {" · "}

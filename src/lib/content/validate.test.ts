@@ -252,3 +252,60 @@ describe("guided projects (GP-1, GP-4)", () => {
     expect(errorsOf(withGuide("project-one", [p])).map((e) => e.rule)).toContain("GP-1");
   });
 });
+
+describe("the expert tier (EX-1 to EX-3)", () => {
+  const drill = (o: Record<string, unknown> = {}) => ({
+    id: "drill-one",
+    title: "A broken thing",
+    summary: "Fix it.",
+    paths: ["genai-engineer"],
+    minutes: 15,
+    lessons: ["stop-one"],
+    hints: ["Look closer."],
+    debrief: "What an expert does.",
+    brief: "It broke.",
+    artefacts: ["log", "trace", "config"].map((kind) => ({ id: kind, kind: kind as "log", title: kind, body: "x" })),
+    causes: [
+      { id: "c1", text: "One", correct: true, why: "Because." },
+      { id: "c2", text: "Two", correct: false, why: "No." },
+      { id: "c3", text: "Three", correct: false, why: "No." },
+    ],
+    fixes: [
+      { id: "f1", text: "Fix", needed: true, harmful: false, effect: "Works." },
+      { id: "f2", text: "Noop", needed: false, harmful: false, effect: "Nothing." },
+      { id: "f3", text: "Bad", needed: false, harmful: true, effect: "Worse." },
+    ],
+    result: { metric: "Score", before: "1", fixed: "3", partial: "2", worse: "0" },
+    drafted_with_ai: true,
+    reviewed_by: "Asha Rao",
+    reviewed_on: TODAY,
+    ...o,
+  });
+  const withExpert = (lessons: string[], drills = [drill()], stops = validBundle().stops) => {
+    const b = validBundle();
+    b.stops = stops;
+    b.goals[0] = { ...b.goals[0], data: { ...b.goals[0].data, expert: [{ id: "m1", title: "Module", summary: "S.", lessons, drills: drills.map((d) => d.id), labs: [] }] } };
+    b.drills = drills.map((data) => ({ file: `drills/${data.id}.yaml`, data: data as never }));
+    return b;
+  };
+
+  it("accepts a module with an unwritten lesson and a valid drill", () => {
+    expect(errorsOf(withExpert(["not-written-yet"]))).toEqual([]);
+  });
+
+  it("refuses a core lesson in an expert module, and an expert lesson below P3", () => {
+    expect(errorsOf(withExpert(["stop-one"])).map((e) => e.message)).toContain('expert module "m1" lists "stop-one", which is not an expert lesson');
+    const low = stop({ id: "deep-one", level: "P1", tier: "expert", format: "deep", body: deepBody(), ...deepExtras });
+    expect(errorsOf(withExpert(["deep-one"], [drill()], [...validBundle().stops, { file: "stops/P1/deep-one.mdx", data: low }])).map((e) => e.message)).toContain("an expert lesson is a deep lesson at level P3");
+  });
+
+  it("refuses a drill with two right causes, no needed fix, or that no track lists", () => {
+    const two = drill({ causes: drill().causes.map((c) => ({ ...c, correct: true })) });
+    expect(errorsOf(withExpert(["x"], [two])).map((e) => e.message)).toContain("a drill has exactly one correct cause");
+    const none = drill({ fixes: drill().fixes.map((f) => ({ ...f, needed: false })) });
+    expect(errorsOf(withExpert(["x"], [none])).map((e) => e.message)).toContain("a drill needs at least one needed fix");
+    const b = withExpert(["x"]);
+    b.goals[0] = { ...b.goals[0], data: { ...b.goals[0].data, expert: [] } };
+    expect(errorsOf(b).map((e) => e.message)).toContain('"drill-one" is in no roadmap\'s expert track');
+  });
+});

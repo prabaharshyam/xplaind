@@ -9,7 +9,7 @@ import { diagramBlocks, parseBlock } from "@/lib/diagram/blocks";
 import { figureBlocks, parseFigure } from "@/lib/figure/figure";
 import { isHumanName } from "./review";
 import { cueIndexes } from "@/lib/video/align";
-import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
+import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPERT_SECTIONS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
 import type { Bundle, Entry, Issue } from "./types";
 import { VERDICT_LABEL, verdictFor } from "@/lib/ai/voice-interview";
 
@@ -83,6 +83,8 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   uniqueIds("book", bundle.books);
   uniqueIds("glossary term", bundle.glossary);
   uniqueIds("guided project", bundle.projects);
+  uniqueIds("drill", bundle.drills);
+  uniqueIds("lab", bundle.labs);
 
   const resourceById = new Map(bundle.resources.map((r) => [r.data.id, r]));
   const stopById = new Map(bundle.stops.map((s) => [s.data.id, s]));
@@ -187,6 +189,13 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (missing.length) error(file, `an explainer needs the sections ${EXPLAINER_SECTIONS.join(", ")}; missing ${missing.join(", ")}`);
     else if (EXPLAINER_SECTIONS.map((h) => headings.indexOf(h)).some((at, i, all) => i > 0 && at < all[i - 1])) {
       error(file, `explainer sections must come in the order ${EXPLAINER_SECTIONS.join(", ")}`);
+    }
+    // EX-1: an expert lesson is a deep lesson at the ladder's top, with the mechanism, its production failures
+    // and its primary sources.
+    if (s.tier === "expert") {
+      if (s.format !== "deep" || s.level !== "P3") error(file, "an expert lesson is a deep lesson at level P3", "EX-1");
+      const lacking = EXPERT_SECTIONS.filter((h) => !headings.includes(h));
+      if (lacking.length) error(file, `an expert lesson needs the sections ${EXPERT_SECTIONS.join(", ")}; missing ${lacking.join(", ")}`, "EX-1");
     }
     // DG-1: the newer diagram blocks are drawings, not prose, so they do not count towards a lesson's length,
     // and neither does a flowchart's takeaway line.
@@ -442,6 +451,48 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (new Set(w.roles.map((r) => r.path)).size !== w.roles.length) error(file, "a role is listed twice", "SW-1");
     for (const id of w.sprint_projects) if (!bundle.projects.some((p) => p.data.id === id)) error(file, `sprint project "${id}" does not exist`, "SP-2");
     if (new Set(w.sprint_projects).size !== 3) error(file, "a sprint project is listed twice", "SP-2");
+  }
+
+  // ---- expert tier and its practice (EX-1 to EX-3) ---------------------------
+  const drillIds = new Set(bundle.drills.map((d) => d.data.id));
+  const labIds = new Set(bundle.labs.map((l) => l.data.id));
+  const practiced = new Set<string>();
+  for (const { file, data: g } of bundle.goals) {
+    const moduleIds = g.expert.map((m) => m.id);
+    if (new Set(moduleIds).size !== moduleIds.length) error(file, "an expert module id is used twice", "EX-1");
+    for (const m of g.expert) {
+      for (const id of m.lessons) {
+        const st = stopById.get(id);
+        // A module may name lessons still being written; a written one must be an expert lesson.
+        if (st && st.data.tier !== "expert") error(file, `expert module "${m.id}" lists "${id}", which is not an expert lesson`, "EX-1");
+      }
+      if (!m.lessons.some((id) => stopById.has(id))) gap(file, `expert module "${m.id}" has no written lesson yet`, "EX-1");
+      for (const id of m.drills) if (!drillIds.has(id)) error(file, `expert module "${m.id}" lists drill "${id}", which does not exist`, "EX-2");
+      for (const id of m.labs) if (!labIds.has(id)) error(file, `expert module "${m.id}" lists lab "${id}", which does not exist`, "EX-3");
+      for (const id of [...m.drills, ...m.labs]) practiced.add(id);
+    }
+  }
+  const practiceChecks = (file: string, p: { id: string; paths: string[]; lessons: string[]; reviewed_by: string; reviewed_on: string }, rule: string) => {
+    if (!practiced.has(p.id)) error(file, `"${p.id}" is in no roadmap's expert track`, rule);
+    for (const id of p.paths) if (!goalIds.has(id)) error(file, `role "${id}" is not a roadmap`, rule);
+    for (const id of p.lessons) if (!stopById.has(id)) error(file, `lesson "${id}" does not exist`, rule);
+    if (!isHumanName(p.reviewed_by)) gap(file, `reviewed_by "${p.reviewed_by}" is not a person; a human must review this`, "ED-9");
+    if (daysBetween(opts.today, p.reviewed_on) > 0) error(file, `reviewed_on ${p.reviewed_on} is in the future`, "ED-9");
+  };
+  for (const { file, data: d } of bundle.drills) {
+    practiceChecks(file, d, "EX-2");
+    if (d.causes.filter((c) => c.correct).length !== 1) error(file, "a drill has exactly one correct cause", "EX-2");
+    if (!d.fixes.some((f) => f.needed)) error(file, "a drill needs at least one needed fix", "EX-2");
+    if (d.fixes.some((f) => f.needed && f.harmful)) error(file, "a needed fix cannot also be harmful", "EX-2");
+    for (const list of [d.artefacts, d.causes, d.fixes]) if (new Set(list.map((x) => x.id)).size !== list.length) error(file, "ids inside a drill must be unique", "EX-2");
+  }
+  for (const { file, data: l } of bundle.labs) {
+    practiceChecks(file, l, "EX-3");
+    const [one, two, three] = l.metric.targets;
+    const up = l.metric.higher_is_better;
+    if (!(up ? l.metric.baseline < one && one < two && two < three : l.metric.baseline > one && one > two && two > three)) {
+      error(file, "a lab's baseline and its three targets must step in the direction higher_is_better says", "EX-3");
+    }
   }
 
   // ---- guided projects (GP-1, GP-4) ---------------------------------------
