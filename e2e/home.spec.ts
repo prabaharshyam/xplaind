@@ -154,9 +154,10 @@ test("LT-2: the hero names the five lesson languages once, and the lessons secti
 });
 
 test("AQ-6: the resume card shows no rupee salary, on the home page or the global pages", async ({ page }) => {
-  // HD-6: the home page no longer shows the resume card; the resume tool keeps it.
-  for (const path of ["/ai/resume"]) {
+  // HD-7: the home page shows the resume card again, under the hero's Resume tab.
+  for (const path of ["/", "/ai/resume"]) {
     await page.goto(path);
+    if (path === "/") await page.getByRole("tablist", { name: "See the product" }).getByRole("tab", { name: "Resume" }).click();
     await expect(page.getByText(/₹[\d–-]+ lakh/)).toHaveCount(0); // the old salary line; Why now's "23 lakh" is no price
     await expect(page.getByText(/Target role:/).first()).toBeAttached();
   }

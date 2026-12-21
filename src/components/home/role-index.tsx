@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export type RoleRow = { id: string; name: string; coding: string; lessons: number };
+export type RoleRow = { id: string; name: string; coding: string; lessons: number; stages: string[] };
 
 /**
  * HD-6: the roles as a notebook's contents page, two ruled columns from 768 px: number, role, a dotted leader, then
@@ -18,12 +18,20 @@ export function RoleIndex({ roles }: { roles: RoleRow[] }) {
               <span aria-hidden="true" className="w-6 shrink-0 font-mono text-sm text-brand-800 tabular-nums dark:text-brand-300">
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <span className="min-w-0 sm:flex sm:flex-1 sm:items-center sm:gap-3">
-                <span className="block font-semibold text-zinc-950 md:text-lg dark:text-white">{r.name}</span>
-                <span aria-hidden="true" className="nb-leader hidden h-px min-w-6 flex-1 sm:block" />
-                <span className="block font-mono text-xs text-zinc-600 sm:text-sm sm:whitespace-nowrap sm:text-zinc-700 dark:text-zinc-400 dark:sm:text-zinc-300">
-                  {r.coding} · {r.lessons} lessons
+              <span className="min-w-0 flex-1">
+                <span className="block min-w-0 sm:flex sm:items-center sm:gap-3">
+                  <span className="block font-semibold text-zinc-950 md:text-lg dark:text-white">{r.name}</span>
+                  <span aria-hidden="true" className="nb-leader hidden h-px min-w-6 flex-1 sm:block" />
+                  <span className="block font-mono text-xs text-zinc-600 sm:text-sm sm:whitespace-nowrap sm:text-zinc-700 dark:text-zinc-400 dark:sm:text-zinc-300">
+                    {r.coding} · {r.lessons} lessons
+                  </span>
                 </span>
+                {/* Re-audit quick fix (2026-12-20), kept in HD-7: every role says its path the same way. From 640 px. */}
+                {r.stages.length > 0 && (
+                  <span className="mt-1 hidden text-sm leading-6 text-zinc-600 sm:block dark:text-zinc-400">
+                    From {r.stages[0]} to {r.stages.at(-1)}, in {r.stages.length} {r.stages.length === 1 ? "stage" : "stages"}.
+                  </span>
+                )}
               </span>
               <svg aria-hidden="true" viewBox="0 0 24 24" className="ml-auto size-5 shrink-0 text-zinc-400 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-brand-700 dark:group-hover:text-brand-300" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 6l6 6-6 6" />

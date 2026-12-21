@@ -3,11 +3,14 @@ import { accountsEnabled } from "@/lib/supabase/config";
 import { siteGraph } from "@/lib/content/structured";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
+import { LESSON_LANGS } from "@/lib/content/schema";
 import { FieldChooser } from "@/components/home/field-chooser";
 import { Testimonials } from "@/components/home/testimonials";
 import { Roll } from "@/components/motion/roll";
 import { ExplainedSection } from "@/components/home/explained";
 import { HeroFigure } from "@/components/home/hero-figure";
+import { MiniResume } from "@/components/home/showcase";
 import { Figure, Mark, MarginNote, NbSection } from "@/components/notebook";
 import { RoleIndex } from "@/components/home/role-index";
 import { ZarinaBand } from "@/components/home/zarina-band";
@@ -16,7 +19,7 @@ import { getContent, getPaths, getProjects, getStops, getTestimonials, getSwitch
 import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
 import { pathView } from "@/lib/content/paths";
-import { CODING_LABEL, ROLES_YEAR, liveTopicCount } from "@/lib/paths";
+import { CODING_LABEL, ROLES_YEAR, liveStages, liveTopicCount } from "@/lib/paths";
 import { arrowLink, goButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -33,6 +36,12 @@ export const metadata: Metadata = {
   },
 };
 
+
+/** AQ-6, kept in HD-7: the first lesson in each language it is written in. */
+const LANG_LINKS = [
+  { name: "English", href: "/stop/what-is-ai", hrefLang: "en" },
+  ...LESSON_LANGS.map((l) => ({ name: l.htmlLang.endsWith("-Latn") ? l.label : l.name, href: `/stop/what-is-ai/${l.id}`, hrefLang: l.htmlLang })),
+];
 
 const FAQ = [
   // SW-2 (2026-12-01): the questions working professionals ask first.
@@ -145,7 +154,19 @@ export default function Home() {
                 </Link>
               </div>
               {/* AQ-6: the one place the page names the five lesson languages. */}
-              <p data-hero-fade className="mt-4 text-sm leading-6 text-zinc-700 dark:text-zinc-300">Lessons in English, Tamil, Hindi, Tanglish and Hinglish. Mock interviews in English.</p>
+              {/* HD-7 keeps AQ-6's India-first touch: each language opens the first lesson in that language. */}
+              <p data-hero-fade className="mt-4 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                Lessons in{" "}
+                {LANG_LINKS.map((l, i) => (
+                  <Fragment key={l.href}>
+                    {i > 0 && (i === LANG_LINKS.length - 1 ? " and " : ", ")}
+                    <Link href={l.href} hrefLang={l.hrefLang} className="font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700 dark:text-brand-300 dark:decoration-brand-700">
+                      {l.name}
+                    </Link>
+                  </Fragment>
+                ))}
+                . Mock interviews in English.
+              </p>
               <dl data-hero-fade className="mt-8 grid max-w-xl grid-cols-3 border-t border-zinc-950 pt-4 dark:border-white">
                 {[
                   { value: String(stops.length), label: "short lessons" },
@@ -162,7 +183,7 @@ export default function Home() {
               </dl>
             </div>
             <div className="mt-10 lg:mt-2">
-              <HeroFigure />
+              <HeroFigure resume={<MiniResume />} />
             </div>
           </div>
         </div>
@@ -210,7 +231,7 @@ export default function Home() {
             .
           </span>
         </p>
-        <RoleIndex roles={paths.map((p) => ({ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], lessons: liveTopicCount(p) }))} />
+        <RoleIndex roles={paths.map((p) => ({ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], lessons: liveTopicCount(p), stages: liveStages(p.stages).map((s) => s.title) }))} />
       </NbSection>
 
       <ZarinaBand />
