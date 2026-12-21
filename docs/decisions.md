@@ -1279,6 +1279,14 @@ The owner asked for "the next batch: GenAI modules 2 to 6" once the paper club a
 - **Prices are illustrative.** The routing lesson uses example prices ($4 and $20, and $0.10 and $0.50 per million tokens), stated as illustrative, so RM-6's dated-price rule is not triggered by a vendor price.
 - **A slip recovered.** A one-line script truncated both goal files while appending a module (it opened them for writing before reading). They were restored from git and the modules re-added; noted as a gotcha.
 
+## 2026-12-21: AI Engineer expert modules (EX-10)
+
+The owner asked for "the next batch: AI Engineer modules". The plan says the AI Engineer track shares the GenAI modules and adds production architecture and cost engineering, so this batch is those two, on the AI Engineer roadmap only.
+
+- **Why these two.** The six shared modules cover the model side. What separates an AI engineer is making model calls safe to build on (validation, idempotency, background work, durable state) and affordable (unit economics). Both drills are about money lost to systems, not to bad answers: duplicate refunds from retries, and a feature costing 82% of revenue because of unpriced automation.
+- **Same first-pass shape as EX-9.** One expert lesson, three checks and a drill per module, every figure computed; the other lessons each module names come later.
+- **Prices stay illustrative.** The cost lesson's per-token prices are examples and say so; its exercise and drill compute from them, and the lesson tells learners to check current prices with their date.
+
 ## 2026-12-21: Four places in the app, matching the website's menu (APP-11)
 
 The owner noticed the website menu and the app's rail had different sub-menus and asked whether to limit the app's. The app had six places and 19 pages (Learn, Practice, Interview, AI Studio, Career), Learn listed six pages where the website's Roadmaps lists four, and Code playground sat in two places. The owner approved the recommendation, a page-by-page table of where each page goes, and asked to build and merge.
