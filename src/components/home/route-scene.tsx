@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { darkScheme } from "@/lib/browser/theme";
+import { CARD_H, CARD_W, cardFonts, cardPalette, drawCard, drawSeal, type CardKind } from "./route-cards";
 
 /**
  * HD-8 (owner, 2026-12-21: "subtly add the 3D roadmap we have in the current app in the new design ... it should go
@@ -119,17 +120,18 @@ export function RouteScene() {
   );
 }
 
-/** The still version: the same road, drawn in perspective with ink and a dashed teal line. */
+/** The still version: the same road in perspective (projected from a camera over flat ground), in ink and a dashed teal line. */
 function RoutePoster() {
   return (
     <svg aria-hidden="true" viewBox="0 0 640 200" preserveAspectRatio="xMidYMax slice" className="block h-36 w-full sm:h-44">
-      <g fill="none" strokeLinecap="round" className="text-zinc-950 dark:text-zinc-300">
-        <path d="M120 200 C 250 150, 420 150, 380 110 S 300 70, 360 40" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M300 200 C 360 160, 470 150, 420 110 S 330 72, 372 40" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M210 200 C 305 155, 445 150, 400 110 S 315 71, 366 40" className="stroke-brand-700 dark:stroke-brand-300" strokeWidth="2" strokeDasharray="10 9" />
-        <ellipse cx="404" cy="112" rx="26" ry="30" stroke="currentColor" strokeWidth="1.5" />
-        <ellipse cx="342" cy="74" rx="14" ry="17" stroke="currentColor" strokeWidth="1.25" />
-        <circle cx="366" cy="34" r="5" className="fill-brand-700 dark:fill-brand-300" />
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round" className="text-zinc-950 dark:text-zinc-300">
+        <path d="M222.2 261.3 L227.6 252.9 L232.9 244.8 L238.0 237.0 L242.9 229.5 L247.6 222.2 L252.2 215.2 L256.6 208.4 L260.9 201.8 L265.0 195.4 L269.0 189.3 L272.8 183.4 L276.5 177.6 L280.1 172.1 L283.5 166.8 L286.8 161.6 L290.0 156.6 L293.1 151.8 L296.0 147.1 L298.9 142.6 L301.6 138.3 L304.3 134.1 L306.8 130.0 L309.2 126.1 L311.6 122.3 L313.8 118.6 L316.0 115.1 L318.0 111.7 L320.0 108.4 L321.9 105.2 L323.7 102.1 L325.4 99.1 L327.1 96.2 L328.6 93.5 L330.1 90.8 L331.5 88.2 L332.8 85.7 L334.1 83.2 L335.2 80.9 L336.3 78.6 L337.3 76.5 L338.3 74.3 L339.1 72.3 L339.9 70.3 L340.7 68.4 L341.3 66.6 L341.9 64.8 L342.3 63.1 L342.8 61.4 L343.1 59.8 L343.4 58.3 L343.5 56.8 L343.6 55.3 L343.7 53.9 L343.6 52.6 L343.5 51.3 L343.3 50.0 L343.0 48.8 L342.6 47.6 L342.2 46.5 L341.6 45.4 L341.0 44.3 L340.3 43.3 L339.6 42.3 L338.8 41.4 L337.9 40.4 L337.0 39.5 L336.0 38.7 L334.9 37.8 L333.8 37.0 L332.7 36.3 L331.5 35.5 L330.4 34.8 L329.2 34.1 L328.1 33.4 L327.0 32.7 L325.9 32.1 L324.9 31.5 L324.0 30.9 L323.2 30.3 L322.5 29.8 L321.9 29.2 L321.5 28.7 L321.3 28.2 L321.3 27.7 L321.5 27.3 L322.0 26.8 L322.6 26.4 L323.5 26.0 L324.6 25.6" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M454.0 261.3 L451.6 252.9 L449.3 244.8 L447.1 237.0 L444.9 229.5 L442.8 222.2 L440.8 215.2 L438.8 208.4 L436.9 201.8 L435.1 195.4 L433.3 189.3 L431.6 183.4 L429.9 177.6 L428.3 172.1 L426.7 166.8 L425.2 161.6 L423.7 156.6 L422.2 151.8 L420.8 147.1 L419.5 142.6 L418.1 138.3 L416.8 134.1 L415.5 130.0 L414.3 126.1 L413.1 122.3 L411.9 118.6 L410.7 115.1 L409.6 111.7 L408.5 108.4 L407.4 105.2 L406.3 102.1 L405.2 99.1 L404.2 96.2 L403.1 93.5 L402.1 90.8 L401.0 88.2 L400.0 85.7 L399.0 83.2 L397.9 80.9 L396.9 78.6 L395.9 76.5 L394.8 74.3 L393.8 72.3 L392.7 70.3 L391.7 68.4 L390.6 66.6 L389.5 64.8 L388.4 63.1 L387.2 61.4 L386.1 59.8 L384.9 58.3 L383.6 56.8 L382.4 55.3 L381.1 53.9 L379.8 52.6 L378.4 51.3 L377.0 50.0 L375.6 48.8 L374.1 47.6 L372.6 46.5 L371.1 45.4 L369.5 44.3 L367.8 43.3 L366.1 42.3 L364.4 41.4 L362.7 40.4 L360.9 39.5 L359.1 38.7 L357.3 37.8 L355.4 37.0 L353.6 36.3 L351.7 35.5 L349.9 34.8 L348.0 34.1 L346.3 33.4 L344.5 32.7 L342.9 32.1 L341.3 31.5 L339.8 30.9 L338.5 30.3 L337.3 29.8 L336.2 29.2 L335.3 28.7 L334.7 28.2 L334.2 27.7 L334.0 27.3 L334.0 26.8 L334.2 26.4 L334.7 26.0 L335.5 25.6" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M338.1 261.3 L339.6 252.9 L341.1 244.8 L342.5 237.0 L343.9 229.5 L345.2 222.2 L346.5 215.2 L347.7 208.4 L348.9 201.8 L350.1 195.4 L351.1 189.3 L352.2 183.4 L353.2 177.6 L354.2 172.1 L355.1 166.8 L356.0 161.6 L356.8 156.6 L357.6 151.8 L358.4 147.1 L359.2 142.6 L359.9 138.3 L360.5 134.1 L361.2 130.0 L361.8 126.1 L362.3 122.3 L362.9 118.6 L363.3 115.1 L363.8 111.7 L364.2 108.4 L364.6 105.2 L365.0 102.1 L365.3 99.1 L365.6 96.2 L365.9 93.5 L366.1 90.8 L366.3 88.2 L366.4 85.7 L366.5 83.2 L366.6 80.9 L366.6 78.6 L366.6 76.5 L366.6 74.3 L366.5 72.3 L366.3 70.3 L366.2 68.4 L365.9 66.6 L365.7 64.8 L365.4 63.1 L365.0 61.4 L364.6 59.8 L364.1 58.3 L363.6 56.8 L363.0 55.3 L362.4 53.9 L361.7 52.6 L361.0 51.3 L360.1 50.0 L359.3 48.8 L358.4 47.6 L357.4 46.5 L356.3 45.4 L355.2 44.3 L354.1 43.3 L352.9 42.3 L351.6 41.4 L350.3 40.4 L348.9 39.5 L347.5 38.7 L346.1 37.8 L344.6 37.0 L343.1 36.3 L341.6 35.5 L340.1 34.8 L338.6 34.1 L337.2 33.4 L335.8 32.7 L334.4 32.1 L333.1 31.5 L331.9 30.9 L330.8 30.3 L329.9 29.8 L329.1 29.2 L328.4 28.7 L328.0 28.2 L327.8 27.7 L327.8 27.3 L328.0 26.8 L328.4 26.4 L329.1 26.0 L330.0 25.6" className="stroke-brand-700 dark:stroke-brand-300" strokeWidth="2" strokeDasharray="10 9" />
+        <ellipse cx="363.6" cy="80.5" rx="24.7" ry="30.9" stroke="currentColor" strokeWidth="1.25" />
+        <ellipse cx="365.4" cy="47.2" rx="12.4" ry="15.5" stroke="currentColor" strokeWidth="1.25" />
+        <ellipse cx="349.5" cy="31.4" rx="6.5" ry="8.1" stroke="currentColor" strokeWidth="1.25" />
+        <circle cx="330.7" cy="23.2" r="5" className="fill-brand-700 dark:fill-brand-300" stroke="none" />
       </g>
     </svg>
   );
@@ -252,17 +254,72 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
   gridMaterial.transparent = true;
   scene.add(grid);
 
-  // Gates: thin ink rings across the road; teal once you have passed them. The last one, the goal, is teal.
+  // Gates: thin ink rings across the road, teal once passed; the goal ring is teal. Inside each stands its picture
+  // (route-cards.ts): the role you pick, a lesson, practice, the interview score, and at the goal the certificate.
+  await document.fonts.ready;
+  const fonts = cardFonts();
+  const KINDS: CardKind[] = ["role", "lesson", "practise", "interview", "certificate"];
   const gateGeometry = new THREE.TorusGeometry(2.3, 0.045, 12, 160);
-  const goalGeometry = new THREE.TorusGeometry(3, 0.07, 12, 180);
+  const goalGeometry = new THREE.TorusGeometry(3.3, 0.07, 12, 180);
+  const cardGeometry = new THREE.PlaneGeometry(3.2, 3.2 * (CARD_H / CARD_W));
+  const certGeometry = new THREE.PlaneGeometry(4.6, 4.6 * (CARD_H / CARD_W));
+  const blockGeometry = new THREE.PlaneGeometry(1, 1);
+  const badgeGeometry = new THREE.PlaneGeometry(1, 1);
+  const textures: InstanceType<typeof THREE.CanvasTexture>[] = [];
+  const canvasTexture = (w: number, h: number) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    textures.push(texture);
+    return { g: canvas.getContext("2d")!, texture };
+  };
   const gates = [...GATES, GOAL].map((t, i) => {
-    const material = new THREE.MeshBasicMaterial({ transparent: true });
-    const ring = new THREE.Mesh(i === GATES.length ? goalGeometry : gateGeometry, material);
+    const goal = i === GATES.length;
+    const kind = KINDS[i];
+    const group = new THREE.Group();
     const p = curve.getPointAt(t);
-    ring.position.copy(p).add(new THREE.Vector3(0, 1.5, 0));
-    ring.lookAt(p.clone().add(curve.getTangentAt(t)).add(new THREE.Vector3(0, 1.5, 0)));
-    scene.add(ring);
-    return { ring, material, t, goal: i === GATES.length };
+    group.position.copy(p).add(new THREE.Vector3(0, goal ? 2 : 1.5, 0));
+    // Face the walker: +z points back down the road.
+    group.lookAt(p.clone().sub(curve.getTangentAt(t)).add(new THREE.Vector3(0, goal ? 2 : 1.5, 0)));
+    const material = new THREE.MeshBasicMaterial({ transparent: true });
+    const ring = new THREE.Mesh(goal ? goalGeometry : gateGeometry, material);
+    group.add(ring);
+    // The card on its teal block, like the figures on the page.
+    const card = new THREE.Group();
+    const size = goal ? 4.6 : 3.2;
+    const blockMaterial = new THREE.MeshBasicMaterial({ transparent: true });
+    const block = new THREE.Mesh(blockGeometry, blockMaterial);
+    block.scale.set(size, size * (CARD_H / CARD_W), 1);
+    block.position.set(0.12, -0.12, -0.04);
+    const face = canvasTexture(CARD_W, CARD_H);
+    const faceMaterial = new THREE.MeshBasicMaterial({ map: face.texture, transparent: true });
+    card.add(block, new THREE.Mesh(goal ? certGeometry : cardGeometry, faceMaterial));
+    // The tick on the chosen role, and the seal on the certificate.
+    let badge: InstanceType<typeof THREE.Mesh> | null = null;
+    let badgeArt: ReturnType<typeof canvasTexture> | null = null;
+    if (kind === "role" || kind === "certificate") {
+      badgeArt = canvasTexture(256, 256);
+      badge = new THREE.Mesh(badgeGeometry, new THREE.MeshBasicMaterial({ map: badgeArt.texture, transparent: true }));
+      if (kind === "role") badge.position.set(1.18, 0.33, 0.04);
+      else badge.position.set(1.62, -0.78, 0.06);
+      card.add(badge);
+    }
+    group.add(card);
+    scene.add(group);
+    const draw = () => {
+      const c = cardPalette(dark.matches);
+      drawCard(face.g, kind, c, fonts);
+      face.texture.needsUpdate = true;
+      blockMaterial.color.set(c.teal);
+      if (badgeArt) {
+        drawSeal(badgeArt.g, c, kind === "role");
+        badgeArt.texture.needsUpdate = true;
+      }
+    };
+    return { group, ring, card, badge, material, faceMaterial, blockMaterial, draw, t, goal, kind, seen: 0 };
   });
 
   const ink = new THREE.Color();
@@ -276,6 +333,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     teal.set(c.teal);
     gridMaterial.color.set(c.grid);
     gridMaterial.opacity = dark.matches ? 0.16 : 0.12;
+    for (const g of gates) g.draw();
   };
   paint();
   dark.addEventListener("change", paint);
@@ -312,7 +370,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
   const look = new THREE.Vector3();
   const lift = new THREE.Vector3();
   const update = (time: number, dt: number) => {
-    const target = 0.02 + progress() * (GOAL - 0.08);
+    const target = 0.02 + progress() * (GOAL - 0.05);
     at += (target - at) * Math.min(1, dt * 3);
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 2);
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2);
@@ -324,12 +382,31 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     camera.lookAt(look);
     let passed = -1;
     for (const [i, g] of gates.entries()) {
-      const done = at > g.t - 0.02;
-      if (done && !g.goal) passed = i;
-      if (done && g.goal) passed = GATES.length;
+      const done = at > (g.goal ? GOAL - 0.06 : g.t - 0.02);
+      if (done) passed = g.goal ? GATES.length : i;
       g.material.color.copy(g.goal || done ? teal : ink);
       g.material.opacity = g.goal || done ? 1 : 0.85;
       g.ring.rotation.z = time * 0.08;
+      // The picture turns to face you and settles as you come near, then fades as you pass through the gate.
+      const d = camera.position.distanceTo(g.group.position);
+      const near = 1 - Math.min(1, Math.max(0, (d - 6) / 22));
+      g.seen += (near - g.seen) * Math.min(1, dt * 4);
+      const e = g.seen * g.seen * (3 - 2 * g.seen);
+      const fade = g.goal ? 1 : Math.min(1, Math.max(0, (d - 1.2) / 2.5));
+      g.card.scale.setScalar(0.72 + 0.28 * e);
+      g.card.rotation.y = (1 - e) * 0.6 + Math.sin(time * 0.6 + i) * 0.05;
+      g.card.rotation.x = Math.sin(time * 0.5 + i * 2) * 0.025;
+      g.card.position.y = Math.sin(time * 0.8 + i) * 0.05;
+      g.faceMaterial.opacity = (0.35 + 0.65 * e) * fade;
+      g.blockMaterial.opacity = g.faceMaterial.opacity;
+      if (g.badge) {
+        // The tick lands on the chosen role, the seal stamps onto the certificate and keeps a slow turn.
+        const pop = Math.min(1, Math.max(0, (e - 0.55) / 0.35));
+        const s = (g.kind === "role" ? 0.5 : 1.15) * (pop < 1 ? pop * (1.25 - 0.25 * pop) : 1);
+        g.badge.scale.setScalar(Math.max(0.001, s));
+        if (g.kind === "certificate") g.badge.rotation.z = time * 0.25;
+        (g.badge.material as InstanceType<typeof THREE.MeshBasicMaterial>).opacity = pop * fade;
+      }
     }
     if (passed !== shown) {
       shown = passed;
@@ -387,7 +464,17 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     gridMaterial.dispose();
     gateGeometry.dispose();
     goalGeometry.dispose();
-    for (const g of gates) g.material.dispose();
+    cardGeometry.dispose();
+    certGeometry.dispose();
+    blockGeometry.dispose();
+    badgeGeometry.dispose();
+    for (const t of textures) t.dispose();
+    for (const g of gates) {
+      g.material.dispose();
+      g.faceMaterial.dispose();
+      g.blockMaterial.dispose();
+      if (g.badge) (g.badge.material as InstanceType<typeof THREE.MeshBasicMaterial>).dispose();
+    }
     renderer.dispose();
     renderer.domElement.remove();
   };

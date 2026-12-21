@@ -19,7 +19,7 @@ test("route shots (temporary)", async ({ page }) => {
     await page.waitForTimeout(2500);
     const mode = await page.locator("[data-route]").getAttribute("data-route");
     console.log(`ROUTE-MODE ${theme} ${mode}`);
-    for (const p of theme === "light" ? [0, 0.3, 0.55, 0.8, 1] : [0.3, 0.8]) {
+    for (const p of theme === "light" ? [0, 0.12, 0.36, 0.6, 0.82, 1] : [0.36, 1]) {
       await page.evaluate((pp) => {
         const band = document.querySelector<HTMLElement>("[data-route]")!;
         const top = band.getBoundingClientRect().top + window.scrollY;
