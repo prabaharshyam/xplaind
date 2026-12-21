@@ -8,7 +8,7 @@ import { loadContent } from "./load";
 import { isHumanName } from "./review";
 import type { Bundle } from "./types";
 import { validateBundle } from "./validate";
-import type { SampleReport, BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
+import type { SampleReport, BlogPost, CareerSwitch, Certification, Cheatsheet, InterviewPattern, SystemDesign, Testimonial, Channel, Goal, GlossaryTerm, GuidedProject, Drill, Lab, LevelDefinition, PathStage, Resource, Stop, StageProject, StopTranslation, LessonLang } from "./schema";
 import { LESSON_LANGS } from "./schema";
 
 let cached: Bundle | undefined;
@@ -58,6 +58,11 @@ export const GENAI_PATH_ID = "genai-engineer";
 /** GP-3: guided projects, in path order then file order. */
 export const getProjects = (): GuidedProject[] => getContent().projects.map((p) => p.data);
 export const getProject = (id: string): GuidedProject | undefined => getProjects().find((p) => p.id === id);
+/** EX-2, EX-3: the expert tier's drills and labs. */
+export const getDrills = (): Drill[] => getContent().drills.map((d) => d.data);
+export const getDrill = (id: string): Drill | undefined => getDrills().find((d) => d.id === id);
+export const getLabs = (): Lab[] => getContent().labs.map((l) => l.data);
+export const getLab = (id: string): Lab | undefined => getLabs().find((l) => l.id === id);
 
 /** The path stages that link a guided project (GP-4). */
 export const stagesWithGuide = (projectId: string): { path: Goal; stageId: string; stageTitle: string }[] =>

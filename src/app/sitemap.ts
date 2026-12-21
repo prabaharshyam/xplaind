@@ -1,6 +1,6 @@
 import { XPLORABLES } from "@/lib/xplorables/catalog";
 import type { MetadataRoute } from "next";
-import { contentUpdatedOn, getBlogPosts, getDesigns, getPatterns, getContent, getPaths, getProjects, getStops, getSwitches } from "@/lib/content";
+import { contentUpdatedOn, getBlogPosts, getDesigns, getPatterns, getContent, getPaths, getProjects, getStops, getSwitches, getDrills, getLabs } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { INTERVIEW_TOPIC_IDS } from "@/lib/interview-topics";
 import { LEVEL_IDS } from "@/lib/levels";
@@ -75,6 +75,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/papers",
     "/disclosure",
     ...getProjects().map((p) => `/projects/${p.id}`),
+    // EX-2, EX-3: the expert tier's drills and labs.
+    ...getDrills().map((d) => `/drills/${d.id}`),
+    ...getLabs().map((l) => `/labs/${l.id}`),
     "/resources",
     "/certifications",
     "/blog",
@@ -91,6 +94,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...getContent().translations.map((t) => [`/stop/${t.data.id}/${t.data.lang}`, t.data.translated_on] as const),
     ...getContent().interview.map(({ data: q }) => [`/interview/${q.id}`, q.reviewed_on] as const),
     ...getProjects().map((p) => [`/projects/${p.id}`, p.reviewed_on] as const),
+    ...getDrills().map((d) => [`/drills/${d.id}`, d.reviewed_on] as const),
+    ...getLabs().map((l) => [`/labs/${l.id}`, l.reviewed_on] as const),
     ...getPatterns().map((p) => [`/interview/patterns/${p.id}`, p.reviewed_on] as const),
     ...getDesigns().map((d) => [`/interview/design/${d.id}`, d.reviewed_on] as const),
     ...getBlogPosts().map((b) => [`/blog/${b.id}`, b.updated_on] as const),

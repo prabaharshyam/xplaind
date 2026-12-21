@@ -47,6 +47,7 @@ export const resource = (o: Partial<Resource> = {}): Resource => ({
 
 export const stop = (o: Partial<Stop> = {}): Stop => ({
   id: "stop-one",
+  tier: "core",
   level: "B1",
   theme: "ai-basics",
   title: "Stop one",
@@ -163,6 +164,7 @@ export const book = (o: Partial<Book> = {}): Book => ({
 
 export const goal = (o: Partial<Goal> = {}): Goal => ({
   id: "genai-engineer",
+  expert: [],
   name: "GenAI Engineer",
   tagline: "Build apps on language models.",
   description: "Build.",
@@ -237,6 +239,8 @@ export function validBundle(): Bundle {
     channels: [],
     blog: [{ ...f("blog/post-one.mdx"), data: blogPost() }],
     projects: [],
+    drills: [],
+    labs: [],
     cheatsheets: [],
     explainers: [],
     testimonials: [],

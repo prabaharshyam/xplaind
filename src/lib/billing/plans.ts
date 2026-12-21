@@ -84,7 +84,7 @@ export type Tier = "guest" | "free" | "pro";
  */
 export const TIER_LIMITS: Record<Tier, Record<AiKind, number>> = {
   /** Visitors without an account (only while sign-ups are on hold; AG-1 asks them to sign up). Never more than the free trial. */
-  guest: { tutor: 2, grade: 1, interview: 1, book: 1, resume: 1, notes: 2, scan: 0, voice: 0, voice_end: 0, voice_plan: 0, voice_start: 0, voice_trial: 0 },
+  guest: { tutor: 2, grade: 1, interview: 1, book: 1, resume: 1, notes: 2, scan: 0, voice: 0, voice_end: 0, voice_plan: 0, voice_start: 0, voice_trial: 0, practice: 0 },
   /** PAY-7: for free accounts these are a one-time trial per feature, not a daily allowance. */
   /** MB-12: reading picture pages is Pro only. VI-13 (2026-11-17, owner request): one free AI interview of
    *  2 questions, so people hear the interviewer follow up on their own words before they buy. It is one
@@ -93,9 +93,10 @@ export const TIER_LIMITS: Record<Tier, Record<AiKind, number>> = {
    *  description stays Pro. */
   // PAY-17 (2026-11-29, owner): two tries of grading and Ask your notes. PAY-18 (2026-12-04, owner): three free
   // resume reviews, and the AI tutor is 5 questions a day (FREE_DAILY_KINDS), not a one-time trial.
-  free: { tutor: 5, grade: 2, interview: 2, book: 2, resume: 3, notes: 2, scan: 0, voice: 6, voice_end: 60, voice_plan: 0, voice_start: 3, voice_trial: 2 },
-  /** VI-3: 40 voice turns is about four 5-question interviews (at most 11 calls each). */
-  pro: { tutor: 50, grade: 20, interview: 5, book: 10, resume: 5, notes: 100, scan: 60, voice: 40, voice_end: 300, voice_plan: 10, voice_start: 0, voice_trial: 0 },
+  free: { tutor: 5, grade: 2, interview: 2, book: 2, resume: 3, notes: 2, scan: 0, voice: 6, voice_end: 60, voice_plan: 0, voice_start: 3, voice_trial: 2, practice: 2 },
+  /** VI-3: 40 voice turns is about four 5-question interviews (at most 11 calls each). EX-5: 10 drill or lab
+   *  reviews a day on the fast model (about US$0.002 each), with two free tries, like the other helpers (PAY-17). */
+  pro: { tutor: 50, grade: 20, interview: 5, book: 10, resume: 5, notes: 100, scan: 60, voice: 40, voice_end: 300, voice_plan: 10, voice_start: 0, voice_trial: 0, practice: 10 },
 };
 
 /** PAY-18: features a free account gets every day (its TIER_LIMITS.free number), not as a one-time trial. */
@@ -115,6 +116,7 @@ export const KIND_LABEL: Record<AiKind, string> = {
   voice_plan: "AI interviews set up from a job description",
   voice_start: "Free AI interview starts",
   voice_trial: "Free AI interview (2 questions, with a report)",
+  practice: "AI feedback on drills and labs",
 };
 
 /**
