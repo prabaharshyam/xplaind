@@ -1296,3 +1296,6 @@ The owner chose to finish the remaining GenAI and AI Engineer lessons before sta
 - **Numbers computed,** as before: InfoNCE losses at two temperatures, index sizes, rerank latency budgets, re-embedding cost and time, and nDCG for both worked rankings; for evaluation, judge kappa, recall and precision before and after a rubric fix, slice sizes for target precision, and A/B sample sizes and intervals (one worked interval was recomputed and corrected before commit).
 - **Two modules in one pull request.** Advanced retrieval and Evaluation science ship together to save a production build; later modules may be paired the same way.
 
+## 2026-12-21: Hero stats labels on two lines (HD-8)
+
+On phones "short lessons" fit one line while "ai roles of 2027" and "interview questions" wrapped to two, so the first number sat lower than the others. The owner asked for "short lessons" on two lines so all three look the same. Each label is capped at 11 characters wide (they are monospace), so every label wraps the same way on phones and on desktop and the three numbers always line up. Breaking only "short lessons", or only on phones, would leave the row uneven at the widths where the other two fit on one line.
