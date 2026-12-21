@@ -179,6 +179,14 @@ test("the finished GenAI modules show all their expert lessons (EX-11)", async (
     "fine-tuning-data-quality",
     "distillation-in-depth",
     "reasoning-model-training",
+    "attention-mechanics",
+    "transformer-block-in-depth",
+    "tokenisation-in-depth",
+    "long-context-in-depth",
+    "llm-gateway-routing",
+    "multi-tenant-llm-platforms",
+    "llm-observability-in-depth",
+    "llm-incident-response",
   ])
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
 });

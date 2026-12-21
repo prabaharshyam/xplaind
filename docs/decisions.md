@@ -1314,3 +1314,9 @@ The owner noticed the website menu and the app's rail had different sub-menus an
 - **AI Studio is split by use.** The tutor and Study from my notes are daily practice tools, so they joined Practice with Flashcards and the playground. "All AI tools and guides" (/ai) went to More.
 - **More opens All pages.** A tap on More (the phone tab, or the rail) opens /explore, which now opens in the app frame; the rail's More shows its four pages on hover, like the other places. It sits last in the rail's list rather than beside Help at the very foot, so it hovers and focuses like the others.
 - **Unlisted but named.** Xplorables and the weekly plan keep their colour and top-bar name (`UNLISTED` in nav.ts) and still light up Learn.
+
+## 2026-12-21: Transformer internals and LLM systems at scale complete (EX-11)
+
+- **All six GenAI modules finished.** The two modules ship together in one pull request (one preview and one production build, CO rules). Five lessons remain, all on the AI Engineer track.
+- **Numbers computed,** as before: LLaMA-7B parameter count (6.74 billion) and FLOPs per token, a BPE merge sequence on the classic toy corpus, cost and context by tokeniser fertility, KV cache per token and concurrency, attention versus linear compute by context length, weighted fair shares, logging and judge budgets with their confidence intervals, burn rates, and an agent loop's cost with and without a step cap.
+- **Prices stay illustrative** and say so, with a reminder to check current prices and their date.

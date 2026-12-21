@@ -1,0 +1,166 @@
+---
+id: llm-observability-in-depth
+level: P3
+tier: expert
+theme: ops
+title: "LLM observability in depth: traces, online evals and alerts that matter"
+outcome: "Instrument an LLM system with traces and spans that carry tokens, cost, latency, prompt version and quality scores; choose what to log and sample within privacy and budget; run online evaluations; and alert on service-level objectives with burn rates."
+answer: "LLM observability records every model call, tool call and retrieval as linked spans with cost, latency and quality, so you can see what happened in any request and notice when things drift."
+why_it_matters: "LLM systems fail quietly: answers get worse, costs creep up and latency grows without a single error. Experts design the traces, samples, scores and alerts that surface those failures before customers or the invoice do."
+hours: 4
+gap_tags: []
+primary_resource: langfuse-observability
+alternates: [otel-traces, google-sre-monitoring]
+format: deep
+key_terms: [observability, tracing, span, online-evaluation, p95-latency]
+check:
+  type: mcq
+  question_ids: [llm-observability-in-depth-1, llm-observability-in-depth-2, llm-observability-in-depth-3]
+flashcards:
+  - q: "What is a trace in an LLM system?"
+    a: "The record of one request end to end: a tree of spans for each step, such as retrieval, each model call and each tool call, with timings and attributes."
+  - q: "What should every model-call span record?"
+    a: "Model and version, prompt version, input, output and cached tokens, cost, time to first token, total latency, finish reason, tenant and feature, and errors or retries."
+  - q: "Why sample full prompt text but keep all metadata?"
+    a: "Metadata is small and needed for every metric. Full text is large and may contain personal data, so store a sample (plus every error and low-scored request) with redaction and a short retention."
+  - q: "What is an online evaluation?"
+    a: "Scoring a sample of live traffic for quality, with rules, a judge model or user feedback, so quality is tracked over time like latency and errors."
+  - q: "What is a service-level objective (SLO)?"
+    a: "A target for a measured indicator over a window, such as 99.5% of requests succeeding over 30 days. The allowed shortfall is the error budget."
+  - q: "What is a burn-rate alert?"
+    a: "An alert on how fast the error budget is being used. A burn rate of 14.4 for an hour uses 2% of a 30-day budget, which is worth paging someone for."
+  - q: "Why track time to first token separately from total latency?"
+    a: "Users of streaming interfaces feel the wait for the first token most. Total latency is driven by output length; time to first token by queueing and prompt length."
+  - q: "What drift should an LLM system watch for?"
+    a: "Changes in inputs (new topics, languages, prompt lengths), in outputs (length, refusal rate, format errors) and in quality scores, especially after a model or prompt change."
+exercise:
+  title: "Plan logging and online evals for a million requests a day"
+  setup: "A service handles 1 million requests a day. Each request's prompt and answer average 3,000 tokens, about 12 KB of text; its metadata is about 1 KB. A judge call costs about 3,500 tokens at an illustrative $1 per million tokens (an example figure, not a quote; check current prices and their date)."
+  questions:
+    - q: "How much text storage does logging every full prompt and answer take?"
+      a: "1 million × 12 KB = 12 GB a day, about 360 GB a month, all of it possibly containing personal data."
+    - q: "How much if you keep all metadata but full text for only 10%?"
+      a: "1 GB of metadata plus 1.2 GB of text: about 2.2 GB a day."
+    - q: "What does judging 1% of traffic cost?"
+      a: "10,000 judgments × 3,500 tokens = 35 million tokens a day, about $35 a day or $1,050 a month. Judging everything would be about $105,000 a month."
+    - q: "With 10,000 judged requests a day and a 90% pass rate, how precise is the daily pass rate?"
+      a: "Standard error is √(0.9 × 0.1 ÷ 10,000) = 0.003, so the 95% interval is about ±0.6 points: enough to see a two-point drop in a day."
+ask:
+  - "What should I log for every LLM call?"
+  - "How do I monitor answer quality in production?"
+  - "How should I alert on an LLM service?"
+explain_in_interview:
+  answer: "I trace every request as a tree of spans: retrieval, each model call and each tool call, with model and prompt versions, tokens, cost, time to first token, latency, tenant and feature, using the OpenTelemetry generative AI conventions where I can. I keep all metadata but sample full text, always keeping errors and low scores, with redaction and short retention. Quality is an online eval on a sample of traffic, tracked like any metric. Alerts are on SLO burn rates for success, latency and cost, not single errors."
+  follow_up: "How do you notice a quality drop when nothing errors?"
+  follow_up_answer: "Run online evaluations on a steady sample of live traffic and watch the score with its confidence interval, alongside proxies like refusal rate, answer length, format errors and user feedback. Mark model and prompt changes on the dashboard so a drop lines up with its cause."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+**Observability** is being able to answer new questions about what your system did from the data it records. For LLM systems, ordinary request logs are not enough. A single user request may involve retrieval, several model calls, tool calls and retries; its cost depends on tokens; and the most important failure, a worse answer, raises no error. LLM observability records all of that as linked data, adds quality scores, and turns it into metrics and alerts.
+
+```flow
+title: From a request to an alert
+User request -> Trace | one per request
+Trace -> Spans | retrieval, model calls, tools
+Spans -> Metrics | cost, latency, errors, tokens
+Spans -> Sampled text | redacted, short retention
+Sampled text -> Online evals | judge, rules, feedback
+Metrics -> SLO burn-rate alerts
+Online evals -> SLO burn-rate alerts
+```
+
+## How it works
+
+### Traces and spans
+
+A **trace** is one request; a **span** is one step inside it, with a start, an end, a parent and attributes. Standard tracing (OpenTelemetry) works for LLM systems, and its generative AI semantic conventions name the common attributes so tools agree. A model-call span should carry:
+
+- model, provider and model version; prompt template version;
+- input, output and cached tokens; cost from a dated price table;
+- time to first token, total latency, finish reason (stop, length, tool call, filtered);
+- tenant, feature and user or session (pseudonymous);
+- retries, fallbacks and errors.
+
+Retrieval spans add document IDs and scores; tool spans add the tool name, arguments (redacted) and result status.
+
+### What to keep
+
+Metadata is small and needed for every metric: keep all of it. Full prompts and answers are large and may hold personal data: keep a **sample**, plus every error, every low-scored request and every request a user flagged, with redaction of personal data and a short retention period.
+
+### Online evaluation
+
+Quality is measured on live traffic with the same methods as offline evaluation: rule checks (format, citations present, length), a calibrated judge model on a sample, and user signals (thumbs, edits, retries, escalations). Track the score per feature with its confidence interval, and mark model and prompt releases on the chart.
+
+### Alerts
+
+Alert on **service-level objectives** rather than single errors. Pick indicators users feel (success rate, time to first token, quality score) and the business feels (cost per request, cost per hour), set targets, and alert on how fast the **error budget** is being used.
+
+## Under the hood
+
+### Burn rates
+
+An SLO of 99.5% success over 30 days allows 0.5% failures: the error budget. The burn rate is how many times faster than allowed the budget is being used. Following the multi-window approach from Google's SRE practice:
+
+| Alert | Burn rate | Window | Budget used | Action |
+| --- | --- | --- | --- | --- |
+| Fast burn | 14.4 | 1 hour (checked with a 5-minute window) | 2% of 30 days' budget | Page now |
+| Medium burn | 6 | 6 hours (with a 30-minute window) | 5% | Page now |
+| Slow burn | 1 | 3 days (with a 6-hour window) | 10% | Ticket |
+
+The short second window stops alerts firing long after a problem is fixed. The same method works for latency and quality: an SLO of "95% of requests start streaming within 2 seconds" or "90% of judged answers pass" has a budget too.
+
+### Sampling and statistics
+
+Online-eval samples must be large enough to see the change you care about. With n judged requests and a pass rate p, the standard error is √(p(1 − p) ÷ n). At 10,000 a day and 90%, that is 0.3 points, so a 95% interval of about ±0.6: a two-point drop shows up in a day. At 500 a day the interval is about ±2.6 points and the same drop is lost in noise. Sample at random within each feature, or important low-traffic features get too few judgments.
+
+### Privacy
+
+Logged prompts are often the most sensitive data you hold. Redact personal data before storage, keep full text for days not months, restrict who can read it, tag it by tenant so it can be deleted on request, and never log it to tools without that control.
+
+## A worked example
+
+A service handles 1 million requests a day. Each prompt and answer is about 3,000 tokens (12 KB); metadata is about 1 KB. Judge calls are about 3,500 tokens at an illustrative $1 per million tokens (an example figure, not a quote; check current prices and their date).
+
+1. **Full logging** would store 12 GB of text a day, about 360 GB a month, all of it possibly personal.
+2. **The plan:** all metadata (1 GB a day), full text for a 10% random sample plus all errors and low scores (about 1.2 GB), redacted, kept 14 days. About 2.2 GB a day.
+3. **Online eval** on 1% of traffic: 10,000 judgments a day, 35 million tokens, about $35 a day or $1,050 a month, against about $105,000 a month to judge everything.
+4. **Precision:** at a 90% pass rate, the daily interval is about ±0.6 points.
+5. **Alerts:** success-rate SLO 99.5% with fast-burn and slow-burn alerts; time-to-first-token SLO; a cost-per-hour alert at 1.5 times the same hour last week; a quality alert when the daily pass rate falls below its SLO.
+6. **Payoff:** two weeks later, the provider updates a model. Errors and latency are unchanged, but the judged pass rate falls from 90% to 86% the next day, outside the interval, and lines up with the version change in the spans. The team pins the previous version within hours.
+
+## How it fails in production
+
+- **No quality signal:** dashboards show green while answers get worse, because only errors and latency are tracked.
+- **Logging everything** and building an unbounded store of personal data that nobody can delete per user or tenant.
+- **Unattributed cost:** spend rises but spans lack feature and tenant, so nobody knows where.
+- **Alert fatigue** from paging on single errors or raw thresholds, so real incidents are missed.
+- **Missing versions:** spans lack model and prompt versions, so a drop cannot be tied to a change.
+- **Too few judged samples** per feature, so changes hide inside noise.
+
+## Common mistakes
+
+- **Treating LLM calls like ordinary HTTP calls** and logging only status and latency.
+- **Measuring averages** instead of time to first token and 95th-percentile latency.
+- **Using an uncalibrated judge** for online scores and trusting its absolute numbers.
+- **Ignoring finish reasons,** missing answers cut off at the length limit or blocked by filters.
+
+## Original sources
+
+- Sigelman and others, *Dapper, a Large-Scale Distributed Systems Tracing Infrastructure* (Google, 2010): traces and spans.
+- OpenTelemetry, *Semantic Conventions for Generative AI* (specification): standard attributes for model calls.
+- Beyer and others, *Site Reliability Engineering* (O'Reilly, 2016), chapters on monitoring and service-level objectives.
+- Beyer and others, *The Site Reliability Workbook* (O'Reilly, 2018), *Alerting on SLOs*: multi-window burn-rate alerts.
+- Shankar and others, *Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences* (UIST 2024): keeping judges aligned with people.
+
+## Practice
+
+1. Do this module's drill, "The outage that took down five features", and list the spans and alerts that would have shortened it.
+2. Write the span attributes for one model call in your own system and check you can compute cost per feature from them.
+3. Set an SLO for success and one for time to first token, and work out the burn-rate alerts for each.
+4. Size an online-eval sample per feature that detects a two-point drop within a day.
+
+**You are done when you can** design traces and spans for an LLM system, choose what to log and sample within privacy and budget, run online evaluations with known precision, and alert on SLO burn rates.
