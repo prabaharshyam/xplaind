@@ -144,3 +144,18 @@ test("an expert lesson says Expert in its header and meets WCAG 2.1 AA (EX-1)", 
   expect((await wcag(page)).violations).toEqual([]);
   expect(await overflow(page)).toBe(false);
 });
+
+test("the AI Engineer expert track adds its own two modules after the six shared ones (EX-10)", async ({ page }) => {
+  await page.goto("/roadmap/ai-engineer");
+  const track = page.getByRole("region", { name: "Expert track" });
+  for (const title of ["Advanced retrieval", "LLM systems at scale", "Production AI architecture", "AI cost engineering"])
+    await expect(track.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await expect(track.locator('a[href="/stop/ai-system-architecture"]')).toBeVisible();
+  await expect(track.locator('a[href="/drills/agent-refunded-twice"]')).toBeVisible();
+  await expect(track.locator('a[href="/stop/ai-unit-economics"]')).toBeVisible();
+  await expect(track.locator('a[href="/drills/feature-cost-over-revenue"]')).toBeVisible();
+  await expect(track.getByText("0 of 36 stars")).toBeVisible();
+  // The GenAI roadmap does not show the AI Engineer-only modules.
+  await page.goto("/roadmap/genai-engineer");
+  await expect(page.getByRole("region", { name: "Expert track" }).getByRole("heading", { name: "AI cost engineering" })).toHaveCount(0);
+});
