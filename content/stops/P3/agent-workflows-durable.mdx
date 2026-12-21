@@ -1,0 +1,163 @@
+---
+id: agent-workflows-durable
+level: P3
+tier: expert
+theme: agents
+title: "Durable agent workflows: surviving crashes, waits and partial failure"
+outcome: "Build long-running agent workflows on durable execution: separate deterministic workflow code from side-effecting activities, record model calls so replays are safe, wait hours or days for people without holding compute, retry with idempotency, undo partial work with compensations, and change running workflows safely."
+answer: "Durable execution records each step's result, so a workflow can crash, wait days for a person or be redeployed, then resume exactly where it stopped without repeating side effects."
+why_it_matters: "Real agent work runs for minutes to days, calls payment and email systems, and waits for approvals. A plain process loses that work on every crash or deploy and repeats actions on retry. Experts design workflows that finish exactly once in effect."
+hours: 4
+gap_tags: []
+primary_resource: dlai-orchestrating-workflows-for-genai-applications
+alternates: [dlai-event-driven-agentic-document-workflows, dlai-pydantic-for-llm-workflows]
+format: deep
+key_terms: [durable-execution, idempotency, checkpoint, human-in-the-loop]
+check:
+  type: mcq
+  question_ids: [agent-workflows-durable-1, agent-workflows-durable-2, agent-workflows-durable-3]
+flashcards:
+  - q: "What is durable execution?"
+    a: "Running workflow code so that every step's result is saved in an event history. After a crash or deploy, the workflow is replayed from the history and continues from where it stopped."
+  - q: "What is the difference between workflow code and an activity?"
+    a: "Workflow code decides what happens next and must be deterministic. Activities do the real work with side effects, such as model calls, API calls and emails, and their results are recorded."
+  - q: "Why must a model call be an activity, not workflow code?"
+    a: "Model output changes from call to call. As an activity its result is recorded once and reused on replay; in workflow code a replay would get a different answer and take a different path."
+  - q: "How does a durable workflow wait days for an approval?"
+    a: "It records that it is waiting for a signal or a timer and stops using compute. When the approval arrives or the timer fires, it is replayed and continues."
+  - q: "What is a saga?"
+    a: "A multi-step process where each step that changes something has a compensating step to undo it. If a later step fails for good, completed steps are undone in reverse order."
+  - q: "Why do activities still need idempotency keys?"
+    a: "Activities are retried after timeouts, and a timed-out call may have succeeded. An idempotency key lets the payment or email system ignore the repeat."
+  - q: "What makes workflow code non-deterministic?"
+    a: "Reading the clock, random numbers, network or database calls, or iterating over unordered collections directly in workflow code. Use the engine's time, random and activity APIs instead."
+  - q: "How do you change a workflow that has runs in progress?"
+    a: "Use the engine's versioning: branch on a version marker so old runs replay the old path and new runs take the new one, and remove the old path only after its runs finish."
+exercise:
+  title: "Make a refund agent durable"
+  setup: "A refund agent runs 50,000 times a day: it classifies the request with a model, drafts a plan with a model, waits for a manager's approval (6 hours on average), calls the payment API and sends an email. It runs in an ordinary web worker, and the team deploys 4 times a day. Each external call fails transiently 2% of the time."
+  questions:
+    - q: "About how many runs are in progress at any moment?"
+      a: "By Little's law, 50,000 a day × 0.25 days (6 hours) ≈ 12,500 runs in flight, almost all of them waiting for approval."
+    - q: "What does each deploy do to them in the current design?"
+      a: "It kills all of them: 4 deploys × 12,500 ≈ 50,000 interrupted runs a day, about one interruption for every run."
+    - q: "Without retries, what share of runs get through 6 external calls?"
+      a: "0.98⁶ ≈ 88.6%: more than one run in nine fails somewhere."
+    - q: "With up to 3 retries per call, what changes?"
+      a: "Each call fails only if 4 tries fail: 0.02⁴ = 0.000016%. Six calls then all succeed about 99.9999% of the time, as long as retries are idempotent."
+ask:
+  - "What is durable execution and why do agents need it?"
+  - "How do I make an agent wait for human approval?"
+  - "How do I undo half-finished agent work?"
+explain_in_interview:
+  answer: "I run long agent work on a durable execution engine. Workflow code is deterministic and only decides the next step; every model call, tool call and side effect is an activity whose result is recorded, so a crash or deploy replays the history and resumes without repeating anything. Approvals are signals with timeouts, so a run can wait days using no compute. Activities retry with backoff and idempotency keys, and steps that change things have compensations, so a failure late in a saga undoes earlier steps cleanly."
+  follow_up: "Why can't the model call sit in the workflow code?"
+  follow_up_answer: "Workflow code is replayed after every crash or wait. A model returns different output each time, so a replay would take a different path from the recorded history. As an activity, its result is stored once and reused."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+An agent that only chats can lose its state and start again. An agent that **does work** cannot: it charges cards, sends emails, books rooms and waits for people to approve. That work runs for minutes to days, across crashes, deploys and outages of the services it calls. **Durable execution** is the pattern that makes such work reliable: every step's result is saved, so the workflow can stop at any point and resume as if nothing happened, and no side effect is repeated by accident.
+
+```flow
+title: A durable refund workflow
+Request -> Classify | model call, recorded
+Classify -> Draft plan | model call, recorded
+Draft plan -> Wait for approval | no compute while waiting
+Wait for approval -> Refund payment | idempotency key
+Refund payment -> Send email | retried with backoff
+Send email -> Done
+```
+
+## How it works
+
+### Workflow code and activities
+
+Durable engines (Temporal, AWS Step Functions, Vercel Workflow, Azure Durable Functions, Restate, Inngest and others) split work into two kinds:
+
+- **Workflow code** decides what happens next: branches, loops, waits. It must be **deterministic**, giving the same decisions when replayed with the same history.
+- **Activities** do the real work: model calls, tool calls, database writes, payments, emails. Each result is written to the **event history** before the workflow moves on.
+
+### Replay
+
+When a worker crashes or a deploy restarts it, the engine replays the workflow code from the start, feeding it recorded results instead of running activities again. The code reaches the point where it stopped in milliseconds and continues. This is why workflow code must not read the clock, call random number generators or touch the network directly: on replay, those would return different values from the recorded run.
+
+### Waiting
+
+A workflow can wait for a **signal** (a manager's approval, a webhook) or a **timer** (retry tomorrow, expire after 7 days) without holding a process. The wait is recorded; compute is used again only when the signal or timer arrives.
+
+### Retries and idempotency
+
+Activities retry automatically with backoff on transient errors, up to a limit, and each has a timeout. A timed-out call may still have succeeded, so every activity that changes something passes an **idempotency key** (such as the workflow ID plus the step name) that the downstream system uses to ignore repeats.
+
+## Under the hood
+
+### Sagas and compensation
+
+Some steps cannot be wrapped in one database transaction because they span several systems. A **saga** pairs each step that changes something with a **compensation** that undoes it, and runs compensations in reverse order when a later step fails for good.
+
+| Step | Compensation if a later step fails |
+| --- | --- |
+| Hold a flight seat | Release the seat |
+| Book a hotel room | Cancel the booking |
+| Charge the card | Refund the charge |
+| Send the itinerary email | None: tell the user what was undone |
+
+Compensations are activities too, retried and idempotent. Some actions cannot be undone, such as a sent email or a shipped parcel; put them last, and put an approval before them.
+
+### Agents inside workflows
+
+An agent loop maps directly onto a workflow: each model turn is an activity, each tool call is an activity, and the loop and its step limit live in workflow code. Two rules matter:
+
+1. **Record model outputs.** The model's choice of tool and arguments is stored once; replay follows the same choices.
+2. **Keep payloads small.** Event histories have size limits. Store large documents and long transcripts elsewhere and record references.
+
+### Changing running workflows
+
+A workflow that started last week replays its history against today's code. If the code now calls a different activity at step 3, replay fails. Engines provide versioning (a marker or patch call) so old runs follow the old branch and new runs the new one; the old branch is deleted only when no old runs remain.
+
+## A worked example
+
+A refund agent runs 50,000 times a day: classify (model), draft a plan (model), wait for a manager's approval (6 hours on average), refund via the payment API, email the customer. It ran as an ordinary web request handler with a database flag for "waiting", and the team deploys 4 times a day.
+
+1. **In flight.** Little's law gives 50,000 × 0.25 days ≈ 12,500 runs in progress at any time, almost all waiting.
+2. **Deploys.** Each deploy dropped every in-flight run's process; 4 × 12,500 ≈ 50,000 interruptions a day, so a recovery script had to guess which runs were where. Some customers were refunded twice.
+3. **Failures.** Each of the 6 external calls failed transiently 2% of the time; without retries, only 0.98⁶ ≈ 88.6% of runs finished cleanly.
+4. **The durable design.** Classify, plan, refund and email became activities; the approval became a signal with a 48-hour timer that escalates. The refund passes the workflow ID as its idempotency key.
+5. **Result.** Deploys replay runs instead of dropping them. With up to 3 retries per call, each call fails with probability 0.02⁴ = 0.000016%, and runs finish about 99.9999% of the time. Duplicate refunds stopped, because the payment API ignores repeated keys.
+
+## How it fails in production
+
+- **Non-determinism errors** on replay after someone adds a clock read, a random number or a direct API call to workflow code.
+- **Double side effects** from activities retried without idempotency keys.
+- **Stuck runs** waiting for a signal that never comes, because the wait had no timeout.
+- **Replay failures after deploys** that changed workflow code without versioning.
+- **Oversized histories** from storing whole documents or long agent transcripts in workflow state.
+- **Retry storms** when a downstream outage makes thousands of activities retry at once without backoff and a cap.
+
+## Common mistakes
+
+- **Treating a queue and a status column as durable execution.** They lose the position inside multi-step work and need fragile recovery code.
+- **Holding a process open while waiting for a person.**
+- **Putting irreversible steps early** in a saga, before the steps most likely to fail.
+- **Letting the agent loop run without a step and cost limit** inside an otherwise durable workflow.
+
+## Original sources
+
+- Garcia-Molina and Salem, *Sagas* (SIGMOD 1987): long-lived transactions with compensations.
+- Temporal documentation, *Workflows* and *Activities*: the workflow and activity split, deterministic constraints and replay.
+- Burckhardt and others, *Durable Functions: Semantics for Stateful Serverless* (OOPSLA 2021): a formal account of replay-based durable execution.
+- Helland, *Life beyond Distributed Transactions* (CIDR 2007): idempotent messages between systems that cannot share a transaction.
+- Little, *A Proof for the Queuing Formula L = λW* (Operations Research, 1961).
+
+## Practice
+
+1. Do this module's drill, "The agent that refunded twice", and redesign it as a durable workflow with activities, keys and a signal.
+2. List the steps of an agent you run, mark each as workflow code or activity, and give each activity an idempotency key and a compensation (or "irreversible").
+3. Build a small workflow with a durable engine that waits for an approval signal with a timeout, then kill the worker mid-wait and watch it resume.
+4. Change a step's activity in a running workflow using the engine's versioning, and check that old runs still finish.
+
+**You are done when you can** split agent work into deterministic workflow code and recorded activities, wait on people without holding compute, retry safely with idempotency keys, undo partial work with compensations, and change running workflows without breaking them.

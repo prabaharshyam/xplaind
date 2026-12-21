@@ -1331,3 +1331,9 @@ The owner set Pro at ₹399 for 30 days, ₹2,394 for 6 months and ₹4,788 for 
 - **Respectful pop-up.** Once per device, only to visitors not signed in, 5 seconds after landing, off on pricing, sign-in, policy and lesson-stop pages. Plain "Not now", a close button, Escape and a tap outside all close it; no confirmshaming. No testimonials or user counts, because the site has no real ones yet.
 - **Ordinary pages call nothing.** The pop-up asks the server only when it is about to show, and /pricing once per view, so the offer adds no function calls to normal page views (CO-1).
 - **Names for everyone who learns.** The owner dropped "Job-hunt pass": people also come to upskill, move up or simply learn AI. Of three sets offered, they chose Kickstart (30 days), Level Up (6 months) and Mastery (12 months), names that read as growth whatever the reason for learning.
+
+## 2026-12-21: AI Engineer expert lessons complete (EX-11)
+
+- **Two renames to avoid repeats.** The AI Engineer track includes the six GenAI modules, so `ai-observability-practice` would have repeated `llm-observability-in-depth`; it became `ai-release-engineering` (versioned prompts and models, paired evaluation gates with McNemar's test, shadow traffic, sized canaries, rollback, deprecations). `ai-cost-observability` would have repeated cost attribution and alerts from the multi-tenant, observability and unit-economics lessons; it became `ai-spend-forecasting` (driver-based forecasts, variance by driver, commitments by expected cost).
+- **Numbers computed,** as before: in-flight runs by Little's law and retry success rates, injection successes at scale with a 99% filter, McNemar statistics and canary sample sizes, segment costs and plan margins, peak tokens per minute, a four-driver budget variance and a commitment's expected cost.
+- **EX-11 is done.** Every GenAI and AI Engineer expert lesson is written; next come the other eight roles.

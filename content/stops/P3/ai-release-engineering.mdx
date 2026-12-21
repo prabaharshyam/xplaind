@@ -1,0 +1,163 @@
+---
+id: ai-release-engineering
+level: P3
+tier: expert
+theme: ops
+title: "AI release engineering: shipping prompt, model and index changes safely"
+outcome: "Version prompts, models, indexes and tool definitions as release artefacts; gate changes on paired offline evaluations; use shadow traffic and staged canaries sized to detect real regressions; roll back in seconds with flags; and migrate off deprecated models without surprises."
+answer: "Every prompt, model, index or tool change is a release: version it, gate it on paired evaluations, expose it to a small share of traffic first, and keep a switch to roll back at once."
+why_it_matters: "A one-line prompt edit or a new model version can change every answer your product gives. Teams that ship these changes like code, with evaluation gates, canaries and rollbacks, move faster and break less than teams that edit prompts in production."
+hours: 4
+gap_tags: []
+primary_resource: langfuse-evaluation
+alternates: [yt-langchain-observability-and-evals-for-ai-agents-a, langfuse-observability]
+format: deep
+key_terms: [prompt-registry, regression-test, golden-set, ci-cd, online-evaluation]
+check:
+  type: mcq
+  question_ids: [ai-release-engineering-1, ai-release-engineering-2, ai-release-engineering-3]
+flashcards:
+  - q: "What counts as a release in an AI system?"
+    a: "Any change that can alter outputs: prompt text or templates, model or model version, sampling settings, retrieval index or embedding model, tool definitions, guardrails and the code around them."
+  - q: "Why compare two versions on the same evaluation cases?"
+    a: "A paired comparison counts the cases each version wins and loses, which removes the noise of case difficulty. It detects smaller real differences than comparing two separate pass rates."
+  - q: "What is McNemar's test used for here?"
+    a: "Deciding whether the difference between two versions on the same cases is more than chance, using only the cases where they disagree: (fixed − broken)² ÷ (fixed + broken)."
+  - q: "What is shadow traffic?"
+    a: "Sending a copy of live requests to the new version without showing its answers to users, then comparing its outputs, cost and latency with the current version."
+  - q: "What is a canary release?"
+    a: "Serving the new version to a small share of real traffic first, watching guardrail metrics, then widening in stages (for example 1%, 5%, 25%, 100%) or rolling back."
+  - q: "How large should a canary be?"
+    a: "Large enough to detect the regression you care about within the time you will wait. To see a failure rate rise from 4% to 5% needs about 6,700 requests per arm."
+  - q: "Why pin model versions?"
+    a: "Aliases such as \"latest\" can change under you. Pinning a dated version makes behaviour reproducible and turns provider updates into releases you test first."
+  - q: "What makes rollback fast?"
+    a: "Keeping the previous prompt, model and index versions deployable and switching between them with a flag or config change, not a code deploy or a rebuild."
+exercise:
+  title: "Gate and canary a prompt change"
+  setup: "A support assistant handles 200,000 requests a day with a 4% judged failure rate. A new prompt is tested on the 400-case regression set: compared case by case, it fixes 18 cases the old prompt failed and breaks 9 it passed."
+  questions:
+    - q: "Is the improvement on the regression set convincing?"
+      a: "Not yet. McNemar's statistic is (18 − 9)² ÷ 27 = 3.0, p ≈ 0.08: a likely but not clear improvement. Look at the 9 broken cases and add cases, or confirm in a canary."
+    - q: "How precise is one version's pass rate on 400 cases if it passes 92%?"
+      a: "Standard error √(0.92 × 0.08 ÷ 400) ≈ 1.4 points, so about ±2.7 points: too wide to compare two separate pass rates, which is why the paired count matters."
+    - q: "A 5% canary gets 10,000 requests a day. Can it detect a rise in failures from 4% to 5% within a day?"
+      a: "Yes. About 6,700 requests per arm give 80% power at the 5% level, so one day of canary traffic is enough."
+    - q: "If the new prompt were bad (10% failures), how many extra failures would a 1% canary for one day cause, against a full rollout?"
+      a: "1% canary: 2,000 requests × 6 points = 120 extra failures. Full rollout: 200,000 × 6 points = 12,000."
+ask:
+  - "How do I ship prompt changes safely?"
+  - "How do I know a new model version is better?"
+  - "How big should an AI canary be?"
+explain_in_interview:
+  answer: "I treat prompts, model versions, indexes and tool definitions as versioned release artefacts. A change runs the offline regression and golden sets in CI, compared case by case with the current version, and I look at what it broke, not just the totals. Larger changes run in shadow first. Then a staged canary, sized so its guardrail metrics can detect the regression I care about, with automatic rollback by flag. Models are pinned to dated versions, so provider updates and deprecations become planned releases too."
+  follow_up: "Offline evals improved but the canary shows more user complaints. What do you do?"
+  follow_up_answer: "Roll the canary back first, then study the complaining traffic: it is probably a slice the regression set lacks. Add those cases to the set, fix the prompt, and run the gate and canary again."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+In an AI product, behaviour lives in more places than code. A prompt edit, a new model version, a re-built retrieval index, a renamed tool or a changed temperature can each change every answer. **AI release engineering** applies release discipline to all of them: each is versioned, tested against evaluations before it ships, exposed to real traffic gradually and kept one switch away from rollback.
+
+```flow
+title: The path of an AI change
+Change -> Version | prompt, model, index, tool
+Version -> Offline gate | paired regression and golden sets
+Offline gate -> Shadow | copies of live traffic
+Shadow -> Canary | small share of real users
+Canary -> Full rollout
+Canary -> Rollback | by flag, in seconds
+```
+
+## How it works
+
+### Version everything that changes outputs
+
+- **Prompts** live in a prompt registry or in the repository, with versions, owners and change notes, never edited directly in production.
+- **Models** are pinned to dated versions, not aliases that move.
+- **Indexes** are built side by side and switched by alias, so the old one stays available (as in the index freshness lesson).
+- **Tool definitions and guardrails** are versioned with the prompt that uses them.
+
+Every response records the versions that produced it, so any answer can be traced and reproduced as far as sampling allows.
+
+### Gate changes on paired evaluations
+
+The CI pipeline runs the regression set (past failures and incidents) and the golden set (representative cases with known good answers) on both the current and the new version. Compare **case by case**: count cases the change fixed and cases it broke, and read the broken ones. Set rules such as "no broken cases tagged critical" and "fixed minus broken at least zero", not just a pass-rate threshold.
+
+### Shadow, then canary
+
+- **Shadow:** the new version answers copies of live requests in the background. Compare outputs with a judge, and check cost, latency and format errors on real inputs, with no user impact.
+- **Canary:** a small share of users gets the new version. Guardrail metrics (judged failures, complaints, refusals, latency, cost) are compared with the control group. Widen in stages, or roll back automatically when a guardrail fails.
+
+### Roll back in seconds
+
+Keep the previous versions deployable and switch with a flag or config change. A rollback that needs a code deploy or an index rebuild is too slow for an incident.
+
+## Under the hood
+
+### Paired comparisons and McNemar's test
+
+Comparing two pass rates from separate samples is noisy: on 400 cases, a 92% pass rate has a 95% interval of about ±2.7 points. On the **same** cases, only disagreements matter. With b cases fixed and c broken, McNemar's statistic is (b − c)² ÷ (b + c), compared with 3.84 for the 5% level.
+
+| Fixed | Broken | Statistic | p-value | Reading |
+| --- | --- | --- | --- | --- |
+| 18 | 9 | 3.0 | about 0.08 | Promising, not clear; inspect and add cases |
+| 30 | 9 | 11.3 | under 0.001 | Clear improvement, if the broken cases are acceptable |
+
+### Sizing a canary
+
+To detect a change in a rate from p₁ to p₂, the requests needed per arm are about (1.96√(2p̄q̄) + 0.84√(p₁q₁ + p₂q₂))² ÷ (p₂ − p₁)², for 80% power at the 5% level, where p̄ is the average rate and q = 1 − p. From 4% to 5% that is about 6,700 per arm. Smaller canaries can only catch larger regressions; decide which regression matters and size for it.
+
+### Blast radius
+
+The canary's size also limits damage. A bad version with 10% failures instead of 4% causes 6 extra failures per 100 requests it serves: 120 a day at 1% of 200,000 requests, 600 at 5%, 12,000 at full rollout. Stage widths trade detection speed against this.
+
+### Model deprecations
+
+Providers retire model versions on published dates. Track every pinned version's retirement date, and start the migration as a normal release (gate, shadow, canary) well before it, rather than being moved to a new model on the deadline.
+
+## A worked example
+
+A support assistant serves 200,000 requests a day with a 4% judged failure rate. An engineer rewrites the prompt to cut verbose answers.
+
+1. **Version.** The new prompt is committed to the registry as version 14, with the same model pin.
+2. **Offline gate.** On the 400-case regression set, version 14 fixes 18 cases and breaks 9. McNemar's statistic is 3.0, p ≈ 0.08. Two of the broken cases are refund-policy questions tagged critical, so the gate fails.
+3. **Fix.** The engineer restores the refund-policy instruction; the rerun fixes 18 and breaks 4, none critical, and passes.
+4. **Shadow.** A day of shadow traffic shows answers 31% shorter and the same judged quality, at lower cost per request.
+5. **Canary.** 5% of traffic (10,000 requests a day) is enough to detect a failure rate rising from 4% to 5% within a day. After a day with no guardrail breach, the rollout widens to 25%, then 100%. The rollback flag stays ready for a week.
+
+## How it fails in production
+
+- **Edited in production:** someone changes a prompt in a dashboard with no version, no test and no rollback.
+- **Silent model updates** through an unpinned alias, discovered from user complaints.
+- **Pass-rate-only gates** that let a change through while it breaks critical cases, because its fixes elsewhere offset them.
+- **Canaries too small** to detect anything but disasters, giving false comfort.
+- **Mixed changes:** a prompt, a model and an index changed in one release, so a regression cannot be traced to any of them.
+- **Deprecation surprises:** a pinned model reaches its retirement date with no migration tested.
+
+## Common mistakes
+
+- **Trusting a two-point gain on a few hundred cases** without a paired test.
+- **Skipping shadow traffic** for changes that alter cost or latency.
+- **Keeping only the latest index or prompt,** so rollback means rebuilding.
+- **Not recording versions on each response,** so incidents cannot be traced.
+
+## Original sources
+
+- McNemar, *Note on the Sampling Error of the Difference between Correlated Proportions or Percentages* (Psychometrika, 1947).
+- Humble and Farley, *Continuous Delivery* (Addison-Wesley, 2010): deployment pipelines and release gates.
+- Kohavi, Tang and Xu, *Trustworthy Online Controlled Experiments* (Cambridge University Press, 2020): sample sizes and guardrail metrics.
+- Beyer and others, *The Site Reliability Workbook* (O'Reilly, 2018), *Canarying Releases*.
+- Sculley and others, *Hidden Technical Debt in Machine Learning Systems* (NeurIPS 2015): why configuration and data changes need the same care as code.
+
+## Practice
+
+1. Do this module's drill, "The agent that refunded twice", and write the regression cases its incident should add.
+2. Put one prompt you own under version control with a registry entry, and record its version on every response.
+3. Write a CI gate that runs your regression set on two versions and reports fixed, broken and McNemar's statistic.
+4. Size a canary for your own traffic: which regression must it detect, and in how many days?
+
+**You are done when you can** version every artefact that changes outputs, gate changes on paired evaluations, size and stage a canary with guardrails, roll back in seconds, and plan model migrations before deprecation.
