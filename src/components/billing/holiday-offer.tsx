@@ -239,7 +239,7 @@ export function OfferPopup() {
       className="xp-glass-direct mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl rounded-b-none p-0 text-zinc-900 backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:m-auto sm:w-[min(30rem,calc(100vw-2rem))] sm:rounded-3xl dark:text-white"
     >
       {shown && (
-        <div className="nb-grid flex flex-col gap-5 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7">
+        <div className="nb-grid flex flex-col gap-5 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7 [@media(max-height:820px)]:gap-3.5">
           <div className="flex items-start justify-between gap-4">
             <p className="pt-2 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">{OFFER.name}</p>
             <button
@@ -256,7 +256,8 @@ export function OfferPopup() {
             <h2 id={titleId} className="text-3xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-4xl">
               Start 2027 interview-ready, at half price
             </h2>
-            <p className="mt-3 text-base leading-7 text-zinc-700 dark:text-zinc-300">
+            {/* Dropped on short screens (a 768 px laptop), so the whole offer and both buttons fit without scrolling. */}
+            <p className="mt-3 text-base leading-7 text-zinc-700 [@media(max-height:820px)]:hidden dark:text-zinc-300">
               6 months or a full year of Pro, {OFFER.percentOff}% off. We hold this price for you for 30 minutes.
             </p>
           </div>
@@ -309,7 +310,7 @@ export function OfferPopup() {
             </p>
           )}
 
-          <ul className="flex flex-col gap-2 text-sm leading-6">
+          <ul className="flex flex-col gap-2 text-sm leading-6 [@media(max-height:820px)]:gap-1">
             {BENEFITS.map((b) => (
               <li key={b} className="flex items-start gap-2.5">
                 <Icon name="tick" size={18} className="mt-0.5 shrink-0 text-brand-700 dark:text-brand-300" />
