@@ -177,6 +177,8 @@ export default function Home() {
                 ))}
                 . Mock interviews in English.
               </p>
+              {/* Owner, 2026-12-21: every label sits on two lines ("short / lessons", "ai roles of / 2027", "interview / questions"),
+                  so the three numbers line up at every width. */}
               <dl data-hero-fade className="mt-8 grid max-w-xl grid-cols-3 border-t border-zinc-950 pt-4 dark:border-white">
                 {[
                   { value: String(stops.length), label: "short lessons" },
@@ -184,7 +186,7 @@ export default function Home() {
                   { value: String(interview.length), label: "interview questions" },
                 ].map((m, i) => (
                   <div key={m.label} className={`flex flex-col-reverse ${i ? "border-l border-zinc-200 pl-4 dark:border-zinc-800" : ""}`}>
-                    <dt className="mt-1 font-mono text-xs text-zinc-600 dark:text-zinc-400">{m.label}</dt>
+                    <dt className="mt-1 max-w-[11ch] font-mono text-xs text-zinc-600 dark:text-zinc-400">{m.label}</dt>
                     <dd data-count className="font-mono text-2xl font-medium text-zinc-950 tabular-nums md:text-3xl dark:text-white">
                       {m.value}
                     </dd>

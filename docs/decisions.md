@@ -1287,6 +1287,10 @@ The owner asked for "the next batch: AI Engineer modules". The plan says the AI 
 - **Same first-pass shape as EX-9.** One expert lesson, three checks and a drill per module, every figure computed; the other lessons each module names come later.
 - **Prices stay illustrative.** The cost lesson's per-token prices are examples and say so; its exercise and drill compute from them, and the lesson tells learners to check current prices with their date.
 
+## 2026-12-21: Hero stats labels on two lines (HD-8)
+
+On phones "short lessons" fit one line while "ai roles of 2027" and "interview questions" wrapped to two, so the first number sat lower than the others. The owner asked for "short lessons" on two lines so all three look the same. Each label is capped at 11 characters wide (they are monospace), so every label wraps the same way on phones and on desktop and the three numbers always line up. Breaking only "short lessons", or only on phones, would leave the row uneven at the widths where the other two fit on one line.
+
 ## 2026-12-21: Four places in the app, matching the website's menu (APP-11)
 
 The owner noticed the website menu and the app's rail had different sub-menus and asked whether to limit the app's. The app had six places and 19 pages (Learn, Practice, Interview, AI Studio, Career), Learn listed six pages where the website's Roadmaps lists four, and Code playground sat in two places. The owner approved the recommendation, a page-by-page table of where each page goes, and asked to build and merge.
