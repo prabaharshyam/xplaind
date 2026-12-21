@@ -5,9 +5,9 @@ import { FREE_DAILY_KINDS, PLANS, TIER_LIMITS, dailyLimit, daysLeft, isPlanId, m
 
 describe("Pro passes and limits (PAY-1)", () => {
   it("prices the three passes in paise and shows them in rupees", () => {
-    expect([PLANS.pass_month.paise, PLANS.pass_6month.paise, PLANS.pass_year.paise]).toEqual([24_900, 99_900, 149_900]);
-    expect(rupees(149_900)).toBe("₹1,499");
-    expect(rupees(24_900)).toBe("₹249");
+    expect([PLANS.pass_month.paise, PLANS.pass_6month.paise, PLANS.pass_year.paise]).toEqual([39_900, 239_400, 478_800]);
+    expect(rupees(478_800)).toBe("₹4,788");
+    expect(rupees(39_900)).toBe("₹399");
     expect(isPlanId("pass_year")).toBe(true);
     expect(isPlanId("pro_forever")).toBe(false);
   });
@@ -61,14 +61,12 @@ describe("Pro passes and limits (PAY-1)", () => {
     expect(trialLeftToday(3, -1)).toBe(3);
   });
 
-  it("shows savings only against the real monthly price, and the price per day (PAY-8)", () => {
-    expect(monthlyEquivalentPaise(PLANS.pass_6month)).toBe(149_400);
-    expect(savingPercent(PLANS.pass_6month)).toBe(33);
-    expect(monthlyEquivalentPaise(PLANS.pass_year)).toBe(298_800);
-    expect(savingPercent(PLANS.pass_year)).toBe(50);
-    expect([perDay(PLANS.pass_month), perDay(PLANS.pass_6month), perDay(PLANS.pass_year)]).toEqual(["₹8.3", "₹5.5", "₹4.1"]);
-    // Longer passes always cost less per month.
-    expect(PLANS.pass_year.paise / 12).toBeLessThan(PLANS.pass_6month.paise / 6);
+  it("prices the longer passes at the 30-day price month by month, the real reference for the offer (PAY-8, PAY-20)", () => {
+    expect(monthlyEquivalentPaise(PLANS.pass_6month)).toBe(PLANS.pass_6month.paise);
+    expect(monthlyEquivalentPaise(PLANS.pass_year)).toBe(PLANS.pass_year.paise);
+    expect(savingPercent(PLANS.pass_6month)).toBe(0);
+    expect(savingPercent(PLANS.pass_year)).toBe(0);
+    expect([perDay(PLANS.pass_month), perDay(PLANS.pass_6month), perDay(PLANS.pass_year)]).toEqual(["₹13", "₹13", "₹13"]);
   });
 
   it("makes order ids Cashfree accepts", () => {
@@ -95,7 +93,7 @@ describe("two currencies (GL-2)", () => {
   it("prices the passes on sale in US dollars, and keeps rupees for India", async () => {
     const { ON_SALE_PLAN_IDS, money, priceMinor } = await import("./plans");
     expect(ON_SALE_PLAN_IDS.map((id) => money(priceMinor(PLANS[id], "USD"), "USD"))).toEqual(["$12", "$49", "$79"]);
-    expect(ON_SALE_PLAN_IDS.map((id) => money(priceMinor(PLANS[id], "INR"), "INR"))).toEqual(["₹249", "₹999", "₹1,499"]);
+    expect(ON_SALE_PLAN_IDS.map((id) => money(priceMinor(PLANS[id], "INR"), "INR"))).toEqual(["₹399", "₹2,394", "₹4,788"]);
     expect(money(450, "USD")).toBe("$4.50");
   });
 

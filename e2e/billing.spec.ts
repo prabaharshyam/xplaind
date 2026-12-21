@@ -18,12 +18,10 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   await expect(page.getByText("Free with every account")).toBeVisible();
   await expect(page.getByRole("link", { name: "Read learner stories" })).toHaveAttribute("href", "/stories");
   await expect(page.getByRole("link", { name: "Plans for colleges" })).toHaveAttribute("href", "/colleges");
-  for (const price of ["₹249", "₹999", "₹1,499"]) await expect(page.getByText(price, { exact: true }).first()).toBeVisible();
-  // PAY-8: savings only against the real monthly price, and the price per day.
-  await expect(page.getByText("Save 33% compared with 6 monthly passes")).toBeVisible();
-  await expect(page.getByText("Save 50% compared with 12 monthly passes")).toBeVisible();
-  await expect(page.locator("s", { hasText: "₹1,494" })).toBeVisible();
-  await expect(page.getByText("₹5.5 a day")).toBeVisible();
+  for (const price of ["₹399", "₹2,394", "₹4,788"]) await expect(page.getByText(price, { exact: true }).first()).toBeVisible();
+  // PAY-20: the longer passes cost the 30-day price month by month; the price per day. (The holiday half price shows
+  // only where the host can sign the visitor's offer start time, so this checks what every build shows.)
+  await expect(page.getByText("₹13 a day").first()).toBeVisible();
   await expect(page.getByText("Recommended")).toBeVisible();
   // PAY-7: a free account gets a one-time trial of each AI helper; Pro is per day.
   const table = page.getByRole("table", { name: "AI helper uses: free trial in total, and Pro's most per day within its fair-use allowance" });
@@ -134,7 +132,7 @@ test("with a 30-day pass running, pricing says which plan is current and the own
   await expect(page.getByText("Your current plan", { exact: true })).toHaveCount(2); // the banner's label and the 30-day card's tag
   const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "30-day pass" }) });
   await expect(card.getByText("Your current plan", { exact: true })).toBeVisible();
-  // (Pro is closed in this build, so there are no buy buttons to read; with payments open they say "Add 30 days for ₹249".)
+  // (Pro is closed in this build, so there are no buy buttons to read; with payments open they say "Add 30 days for ₹399".)
   await expect(page.getByRole("button", { name: /^Buy for/ })).toHaveCount(0);
 });
 

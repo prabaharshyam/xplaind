@@ -19,10 +19,12 @@ export type Plan = { id: PlanId; name: string; months: number; days: number; pai
 export const PLANS: Record<PlanId, Plan> = {
   // PAY-11 (2026-11-14): a small first purchase. PAY-19 (2026-12-05): withdrawn from sale, kept for existing passes.
   pass_week: { id: "pass_week", name: "7-day pass", months: 0, days: 7, paise: 9_900, cents: 500, note: "For an interview this week" },
-  pass_month: { id: "pass_month", name: "30-day pass", months: 1, days: 30, paise: 24_900, cents: 1_200, note: "Try Pro for a month" },
+  // PAY-20 (2026-12-21, owner): ₹399 for 30 days; 6 months ₹2,394 and 12 months ₹4,788, the 30-day price month
+  // by month, with 50% off both during the Christmas & New Year offer (offer.ts). Dollar prices unchanged.
+  pass_month: { id: "pass_month", name: "30-day pass", months: 1, days: 30, paise: 39_900, cents: 1_200, note: "Try Pro for a month" },
   // GL-1: "placement" read as India-only; the 6-month pass is for a season of job hunting anywhere.
-  pass_6month: { id: "pass_6month", name: "Job-hunt pass, 6 months", months: 6, days: 182, paise: 99_900, cents: 4_900, note: "One full season of interviews", popular: true },
-  pass_year: { id: "pass_year", name: "Career pass, 12 months", months: 12, days: 365, paise: 149_900, cents: 7_900, note: "A whole year of steady learning" },
+  pass_6month: { id: "pass_6month", name: "Job-hunt pass, 6 months", months: 6, days: 182, paise: 239_400, cents: 4_900, note: "One full season of interviews", popular: true },
+  pass_year: { id: "pass_year", name: "Career pass, 12 months", months: 12, days: 365, paise: 478_800, cents: 7_900, note: "A whole year of steady learning" },
 };
 
 export const isPlanId = (v: unknown): v is PlanId => typeof v === "string" && (PLAN_IDS as readonly string[]).includes(v);

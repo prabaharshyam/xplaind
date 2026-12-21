@@ -1299,3 +1299,13 @@ The owner chose to finish the remaining GenAI and AI Engineer lessons before sta
 ## 2026-12-21: Hero stats labels on two lines (HD-8)
 
 On phones "short lessons" fit one line while "ai roles of 2027" and "interview questions" wrapped to two, so the first number sat lower than the others. The owner asked for "short lessons" on two lines so all three look the same. Each label is capped at 11 characters wide (they are monospace), so every label wraps the same way on phones and on desktop and the three numbers always line up. Breaking only "short lessons", or only on phones, would leave the row uneven at the widths where the other two fit on one line.
+
+## 2026-12-21: New prices and an honest holiday timer (PAY-20)
+
+The owner set Pro at ₹399 for 30 days, ₹2,394 for 6 months and ₹4,788 for 12 months, with 50% off the longer two for Christmas and New Year 2027, and asked for a first-visit pop-up with a 30-minute timer.
+
+- **The struck price is real.** ₹2,394 and ₹4,788 are exactly six and twelve 30-day passes, so the strike-through keeps PAY-8's rule (never an invented "was" price). Outside the offer the longer passes save nothing against monthly; their cards say "N months of Pro in one payment" rather than a 0% saving.
+- **The timer is enforced, not decoration.** India's 2023 dark-pattern guidelines ban false urgency. Each visitor's 30 minutes start when the offer is first shown to them (the pop-up, or /pricing), stored as a start time in a cookie the server signs with HMAC (`OFFER_SECRET`, or a key derived from the Supabase service key, so no new setting is needed). Both order routes price from it, and an order whose price changed since the page showed it gets a 409 with the new price before any money moves. Clearing cookies gives a new window; that is not misleading anyone, and an account-level record would need a migration for little gain.
+- **A real end date.** The whole offer ends 5 January 2027 at 11:59 PM IST, the first working week after New Year; the owner gave no date, so this waits for the owner to confirm.
+- **Respectful pop-up.** Once per device, only to visitors not signed in, 5 seconds after landing, off on pricing, sign-in, policy and lesson-stop pages. Plain "Not now", a close button, Escape and a tap outside all close it; no confirmshaming. No testimonials or user counts, because the site has no real ones yet.
+- **Ordinary pages call nothing.** The pop-up asks the server only when it is about to show, and /pricing once per view, so the offer adds no function calls to normal page views (CO-1).

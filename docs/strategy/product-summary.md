@@ -9,7 +9,7 @@ The site sells a career switch into AI, with a paid AI mock interview. It has 10
 ## The product
 
 - **Content:** 10 role roadmaps (content/goals), 238 lessons (content/stops), 952 translation files (Tamil, Hindi, Tanglish, Hinglish), 501 interview questions, 579 check questions, 420 glossary terms, 26 projects, 22 interactive Xplorables, 7 blog posts (last on 10 Nov). The README still says nine roadmaps.
-- **Paid (Pro):** the AI mock interviewer, resume review and AI tutor. Pro passes: ₹249 for 30 days, ₹999 for 6 months, ₹1,499 for 12 months (the ₹99 7-day pass was withdrawn on 5 Dec). Razorpay is live.
+- **Paid (Pro):** the AI mock interviewer, resume review and AI tutor. Pro passes: ₹399 for 30 days, ₹2,394 for 6 months, ₹4,788 for 12 months, with 50% off the 6-month and 12-month passes for Christmas and New Year 2027 (PAY-20, 21 Dec; the ₹99 7-day pass was withdrawn on 5 Dec). Razorpay is live.
 - **Free account:** one 2-question AI interview, 3 resume reviews, 5 tutor questions a day.
 
 ## What matters for positioning and content

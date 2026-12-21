@@ -3,9 +3,10 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { AI_KINDS, type AiKind } from "@/lib/ai/limits";
 import { activePayments, paymentProvider, proOpen, providerName } from "@/lib/billing/config";
-import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, money, monthlyEquivalentMinor, perDayIn, priceMinor, savingPercentIn, usdPricesOn } from "@/lib/billing/plans";
+import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, TIER_LIMITS, perDayIn, usdPricesOn } from "@/lib/billing/plans";
 import { CurrencySync } from "@/components/billing/currency";
 import { DualPrice } from "@/components/billing/dual-price";
+import { OfferStrip, PlanPrice } from "@/components/billing/holiday-offer";
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
@@ -139,11 +140,10 @@ export default function PricingPage() {
           Choose your Pro pass
         </h2>
         <CurrentPlanBanner />
+        <OfferStrip />
         <ul className="grid items-stretch gap-5 md:grid-cols-3">
           {ON_SALE_PLAN_IDS.map((id) => {
             const p = PLANS[id];
-            const save = p.months > 1 ? savingPercentIn(p, "INR") : 0;
-            const saveUsd = p.months > 1 ? savingPercentIn(p, "USD") : 0;
             const best = p.popular;
             return (
               <li
@@ -157,32 +157,8 @@ export default function PricingPage() {
                   <OwnedTag planId={id} />
                 </div>
                 <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{p.note}</p>
-                <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="text-5xl font-semibold tracking-[-0.04em] tabular-nums md:text-6xl">
-                    <DualPrice inr={money(p.paise, "INR")} usd={money(priceMinor(p, "USD"), "USD")} />
-                  </p>
-                  {save > 0 && (
-                    <p className="text-lg text-zinc-600 dark:text-zinc-400">
-                      <s>
-                        <DualPrice inr={money(monthlyEquivalentMinor(p, "INR"), "INR")} usd={money(monthlyEquivalentMinor(p, "USD"), "USD")} />
-                      </s>
-                      <span className="sr-only"> if bought month by month</span>
-                    </p>
-                  )}
-                </div>
-                {save > 0 ? (
-                  <p className="mt-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                    Save <DualPrice inr={`${save}%`} usd={`${saveUsd}%`} /> compared with {p.months} monthly passes
-                  </p>
-                ) : (
-                  <p className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">The easiest way to try Pro</p>
-                )}
-                <p className="mt-4 text-base">
-                  <span className="font-semibold">
-                    <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} /> a day
-                  </span>
-                  <span className="text-zinc-700 dark:text-zinc-300"> · {p.days} days of Pro · one payment</span>
-                </p>
+                {/* PAY-20: the price, with the holiday price while this visitor's 30 minutes run. */}
+                <PlanPrice planId={id} />
                 <div className="mt-auto pt-6">
                   {open ? (
                     <BuyPass provider={provider} planId={id} label={p.name} popular={best} />

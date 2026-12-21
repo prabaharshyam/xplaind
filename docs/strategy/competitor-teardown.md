@@ -20,7 +20,7 @@ Read from the repo's main branch on 12 Dec 2026. Xplaind is the only one of the 
 - **Audience:** career switchers 70%, freshers 30% (Shyam, 13 Dec).
 - **Message:** home page says "Move into AI from any job. We show you the way." Product Hunt said "Free AI career roadmaps + AI mock interviews". Two stories, not one.
 - **Content:** 10 role roadmaps, 238 lessons, each also in Tamil, Hindi, Tanglish and Hinglish; 501 interview questions, 579 check questions, 420 glossary terms, 26 projects, 22 interactive Xplorables, 7 blog posts (last on 10 Nov).
-- **Paid:** AI mock interview, resume review and AI tutor. Pro passes ₹249 for 30 days, ₹999 for 6 months, ₹1,499 for 12 months.
+- **Paid:** AI mock interview, resume review and AI tutor. Pro passes ₹249 for 30 days, ₹999 for 6 months, ₹1,499 for 12 months (prices at the time of this teardown; ₹399, ₹2,394 and ₹4,788 from 21 Dec, PAY-20).
 - **Growth built:** sitemap and IndexNow, llms.txt, share cards, LinkedIn certificate, referral links, promo codes to 31 Dec.
 - **Gaps:** 155 explainer videos not on YouTube; no email capture without an account; no brand social accounts; 5 testimonials; Product Hunt launch on 21 Nov got 2 points.
 

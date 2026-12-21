@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SignUpDialog } from "@/components/account/signup-dialog";
 import { UpgradePrompt } from "@/components/billing/upgrade-prompt";
+import { OfferPopup } from "@/components/billing/holiday-offer";
 import { MotionEffects, PageEnter } from "@/components/motion/motion-effects";
 import { SiteMotion } from "@/components/motion/site-motion";
 import { SiteFooter } from "@/components/site-footer";
@@ -124,6 +125,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SignUpDialog />
         <Toaster />
         <UpgradePrompt />
+        {/* PAY-20: the Christmas & New Year offer, once, for a first-time visitor. It reads the path, so its own boundary. */}
+        <Suspense fallback={null}>
+          <OfferPopup />
+        </Suspense>
         <MotionEffects />
         {/* These read the URL, so pages with dynamic URLs render them in the browser. */}
         {/* UX-2: its own boundary, because it reads the query string. */}
