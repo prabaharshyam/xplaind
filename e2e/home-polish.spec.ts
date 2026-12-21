@@ -26,10 +26,12 @@ test("the testimonials are a sideways row with short excerpts and a way to read 
   await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before);
 });
 
-test("the weekly plan left the home deck for the menu (BR-4, PS-1)", async ({ page }) => {
+test("the weekly plan left the home deck and stays one tap from All pages (BR-4, PS-1, APP-11)", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("tablist", { name: "Features" }).getByRole("tab", { name: "Stay on track" })).toHaveCount(0);
-  await expect(page.locator('a[href="/plan"]').first()).toBeAttached();
+  // APP-11: it left the app's menu too (the app Home links to it twice); All pages keeps it.
+  await page.goto("/explore");
+  await expect(page.locator('main a[href="/plan"]').first()).toBeAttached();
 });
 
 test("roadmap, topic and project cards carry a line graphic, not just a small icon (BR-4)", async ({ page }) => {
