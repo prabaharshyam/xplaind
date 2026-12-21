@@ -10,6 +10,7 @@ import { Testimonials } from "@/components/home/testimonials";
 import { Roll } from "@/components/motion/roll";
 import { ExplainedSection } from "@/components/home/explained";
 import { HeroFigure } from "@/components/home/hero-figure";
+import { RouteScene } from "@/components/home/route-scene";
 import { MiniResume } from "@/components/home/showcase";
 import { Figure, Mark, MarginNote, NbSection } from "@/components/notebook";
 import { RoleIndex } from "@/components/home/role-index";
@@ -188,6 +189,17 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* HD-8 (owner, 2026-12-21): V1.0's 3D road, redrawn as a notebook page. Scrolling through the band walks the road
+          past four gates; phones and reduced motion get the drawn poster and no three.js (PF-1). */}
+      <NbSection labelledBy="route-heading" eyebrow="the route · one road, four stops" note={{ text: ["scroll", "to walk it"], top: "14rem" }}>
+        <h2 id="route-heading" className="mt-3 max-w-3xl text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
+          From where you are to your AI job
+        </h2>
+        <div className="mt-8 md:mt-12">
+          <RouteScene />
+        </div>
+      </NbSection>
 
       {/* SW-2 (2026-12-01): start from the work you do today. SW-4 (2026-12-03): one chooser, roles and first month together. */}
       <NbSection labelledBy="fields-heading" n={1} eyebrow="where you are today" note={{ text: ["best fit", "first"], top: "27rem" }}>
