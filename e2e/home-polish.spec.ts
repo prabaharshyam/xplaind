@@ -119,8 +119,8 @@ test("the home page is a notebook: numbered sections, framed figures and real te
   // HD-7: the $1M review's resume showcase is back, as the hero's fourth tab.
   await tabs.getByRole("tab", { name: "Resume" }).click();
   await expect(page.locator("#hero-panel").getByText("Target role:")).toBeVisible();
-  // The re-audit's role lines stay: each role says where its path starts and ends.
-  await expect(page.getByText(/^From .+ to .+, in \d+ stages\.$/).first()).toBeVisible();
+  // The re-audit's role lines stay: each role says where its path starts and ends (shown from 640 px, so attached here at 360).
+  await expect(page.getByText(/^From .+ to .+, in \d+ stages\.$/)).toHaveCount(10);
   expect((await new AxeBuilder({ page }).include(".home-hero").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
 });
 
