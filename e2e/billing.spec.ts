@@ -18,12 +18,10 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   await expect(page.getByText("Free with every account")).toBeVisible();
   await expect(page.getByRole("link", { name: "Read learner stories" })).toHaveAttribute("href", "/stories");
   await expect(page.getByRole("link", { name: "Plans for colleges" })).toHaveAttribute("href", "/colleges");
-  for (const price of ["₹249", "₹999", "₹1,499"]) await expect(page.getByText(price, { exact: true }).first()).toBeVisible();
-  // PAY-8: savings only against the real monthly price, and the price per day.
-  await expect(page.getByText("Save 33% compared with 6 monthly passes")).toBeVisible();
-  await expect(page.getByText("Save 50% compared with 12 monthly passes")).toBeVisible();
-  await expect(page.locator("s", { hasText: "₹1,494" })).toBeVisible();
-  await expect(page.getByText("₹5.5 a day")).toBeVisible();
+  for (const price of ["₹399", "₹2,394", "₹4,788"]) await expect(page.getByText(price, { exact: true }).first()).toBeVisible();
+  // PAY-20: the longer passes cost the 30-day price month by month; the price per day. (The holiday half price shows
+  // only where the host can sign the visitor's offer start time, so this checks what every build shows.)
+  await expect(page.getByText("₹13 a day").first()).toBeVisible();
   await expect(page.getByText("Recommended")).toBeVisible();
   // PAY-7: a free account gets a one-time trial of each AI helper; Pro is per day.
   const table = page.getByRole("table", { name: "AI helper uses: free trial in total, and Pro's most per day within its fair-use allowance" });
@@ -124,17 +122,17 @@ test("CB-1, OS-1: the colleges page takes a batch enquiry and learner stories sh
 
 test("with a 30-day pass running, pricing says which plan is current and the owned pass is tagged (PAY-16)", async ({ page }) => {
   await page.route("**/api/billing/me", (r) =>
-    r.fulfill({ json: { active: true, planId: "pass_month", name: "30-day pass", validUntil: new Date(Date.now() + 15 * 86_400_000).toISOString(), daysLeft: 15 } }),
+    r.fulfill({ json: { active: true, planId: "pass_month", name: "Kickstart pass, 30 days", validUntil: new Date(Date.now() + 15 * 86_400_000).toISOString(), daysLeft: 15 } }),
   );
   await page.goto("/pricing");
   const banner = page.getByRole("status").filter({ hasText: "Your current plan" });
-  await expect(banner).toContainText("30-day pass");
+  await expect(banner).toContainText("Kickstart pass, 30 days");
   await expect(banner).toContainText("15 days left");
   // Only the pass that is owned carries the tag, and no button reads as a first purchase.
   await expect(page.getByText("Your current plan", { exact: true })).toHaveCount(2); // the banner's label and the 30-day card's tag
-  const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "30-day pass" }) });
+  const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Kickstart pass, 30 days" }) });
   await expect(card.getByText("Your current plan", { exact: true })).toBeVisible();
-  // (Pro is closed in this build, so there are no buy buttons to read; with payments open they say "Add 30 days for ₹249".)
+  // (Pro is closed in this build, so there are no buy buttons to read; with payments open they say "Add 30 days for ₹399".)
   await expect(page.getByRole("button", { name: /^Buy for/ })).toHaveCount(0);
 });
 

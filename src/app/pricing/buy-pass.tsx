@@ -8,6 +8,9 @@ import { primaryButton, secondaryButton } from "@/components/ui";
 import { useMyPass } from "@/components/billing/my-pass";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { useCurrency } from "@/components/billing/currency";
+import { refreshOffer, useOfferPercent } from "@/components/billing/holiday-offer";
+import { OFFER, offerCovers } from "@/lib/billing/offer";
+import { discountedPaise } from "@/lib/billing/promo";
 
 type CashfreeCheckout = { checkout: (o: { paymentSessionId: string; redirectTarget: "_self" }) => Promise<unknown> };
 type RazorpaySuccess = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
@@ -86,12 +89,16 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // GL-2: rupees in India, US dollars elsewhere; the server prices the order the same way.
   const currency = useCurrency();
   const plan = PLANS[planId];
-  const full = priceMinor(plan, currency);
+  // PAY-20: during the visitor's 30-minute holiday window the 6-month and 12-month passes are half price. The
+  // server prices the order from the same signed start time, and refuses an order whose price has changed.
+  const { percent: offerOff } = useOfferPercent(planId);
+  const base = priceMinor(plan, currency);
+  const full = offerOff ? discountedPaise(base, offerOff) : base;
   const price = money(full, currency);
-  const friendPrice = friendOff ? money(Math.round((full * (100 - friendOff)) / 100), currency) : null;
+  const friendPrice = friendOff && !offerOff ? money(Math.round((full * (100 - friendOff)) / 100), currency) : null;
   const toPay = promo ? (promo.amount === 0 ? "Free" : money(promo.amount, currency)) : (friendPrice ?? price);
   // PAY-12: the saving, shown as its own line in the summary.
-  const savedPaise = promo ? full - promo.amount : friendOff ? full - Math.round((full * (100 - friendOff)) / 100) : 0;
+  const savedPaise = offerOff ? base - full : promo ? full - promo.amount : friendOff ? full - Math.round((full * (100 - friendOff)) / 100) : 0;
   const checkOffer = () => {
     if (provider !== "razorpay") return;
     void fetch("/api/billing/offer")
@@ -127,12 +134,31 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
     return () => d?.close();
   }, []);
 
+  // PAY-20: the offer pop-up sends the visitor here with ?buy=<pass>; open that pass's window once, then drop the
+  // parameter so a reload does not open it again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("buy") !== planId) return;
+    url.searchParams.delete("buy");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    dialog.current?.showModal();
+    checkOffer();
+    // checkOffer only reads; running it once on arrival is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planId]);
+
   const reopen = () => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   };
 
   const payRazorpay = async () => {
-    const res = await fetch("/api/billing/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, agree, ...(promo ? { promo: promo.code } : {}) }) });
+    const res = await fetch("/api/billing/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId, agree, ...(promo ? { promo: promo.code } : {}), ...(offerCovers(planId, currency) ? { offer: offerOff > 0 } : {}) }) });
+    // PAY-20: the holiday price changed between showing it and paying (the 30 minutes ran out): show the new price.
+    if (res.status === 409) {
+      await refreshOffer();
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "The price has changed. Please check it and try again.");
+    }
     if (res.status === 401) {
       dialog.current?.close();
       router.push("/signin?next=/pricing");
@@ -266,10 +292,10 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
               <>
                 <p className="flex justify-between gap-4">
                   <span className="text-zinc-700 dark:text-zinc-300">{label}</span>
-                  <span className="tabular-nums">{price}</span>
+                  <span className="tabular-nums">{money(offerOff ? base : full, currency)}</span>
                 </p>
                 <p className="flex justify-between gap-4 text-teal-800 dark:text-teal-300">
-                  <span>{promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
+                  <span>{offerOff ? `${OFFER.name} (${offerOff}% off)` : promo ? `Code ${promo.code.toUpperCase()} (${promo.percentOff}% off)` : `Friend's invite (${friendOff}% off)`}</span>
                   <span className="tabular-nums">−{money(savedPaise, currency)}</span>
                 </p>
               </>
