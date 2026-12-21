@@ -1279,3 +1279,6 @@ The owner asked for "the next batch: GenAI modules 2 to 6" once the paper club a
 - **Prices are illustrative.** The routing lesson uses example prices ($4 and $20, and $0.10 and $0.50 per million tokens), stated as illustrative, so RM-6's dated-price rule is not triggered by a vendor price.
 - **A slip recovered.** A one-line script truncated both goal files while appending a module (it opened them for writing before reading). They were restored from git and the modules re-added; noted as a gotcha.
 
+## 2026-12-21: Hero stats labels on two lines (HD-8)
+
+On phones "short lessons" fit one line while "ai roles of 2027" and "interview questions" wrapped to two, so the first number sat lower than the others. The owner asked for "short lessons" on two lines so all three look the same. Each label is capped at 11 characters wide (they are monospace), so every label wraps the same way on phones and on desktop and the three numbers always line up. Breaking only "short lessons", or only on phones, would leave the row uneven at the widths where the other two fit on one line.
