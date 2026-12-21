@@ -1,0 +1,111 @@
+id: context-upgrade-latency
+title: "Latency doubled after the context upgrade"
+summary: "The team raised retrieval from 5 to 15 chunks to improve answers. Now answers start late and the GPU bill went up. Find which part of inference changed."
+paths: [genai-engineer, ai-engineer]
+minutes: 20
+lessons: [llm-inference-performance]
+brief: |
+  You run a self-hosted 8B model on two 80 GB GPUs behind vLLM for an internal policy assistant (about 900 requests an hour at peak).
+
+  On Monday the team raised retrieval from **5 to 15 chunks** per question to fix some incomplete answers. Since then, users say answers "take forever to start", and the on-call dashboard shows requests being rejected at peak. Nobody changed the model or the servers.
+artefacts:
+  - id: dashboard
+    kind: metrics
+    title: "Serving dashboard, peak hour, last Friday against today"
+    body: |
+      measure                  Friday     Today
+      prompt tokens (p50)      2,800      5,600
+      output tokens (p50)        310        320
+      TTFT p50 / p95          0.6 s / 1.4 s    1.7 s / 6.2 s
+      queue time p95           0.3 s      4.1 s
+      tokens/s per stream (p50)   48         44
+      running requests (avg)      61         43
+      KV cache usage            71%        99%
+      preempted or rejected       0        112
+  - id: config
+    kind: config
+    title: "vLLM settings (unchanged since October)"
+    body: |
+      model: policy-8b (32 layers, 8 KV heads, head size 128), dtype: bfloat16
+      gpu_memory_utilization: 0.90
+      max_model_len: 16384
+      enable_prefix_caching: false
+      enable_chunked_prefill: false
+      max_num_seqs: 128
+  - id: prompt
+    kind: doc
+    title: "How the prompt is built"
+    body: |
+      System prompt (policy rules and answer format): about 1,400 tokens, the same for every request.
+
+      Retrieved chunks: each about 280 tokens. Raised from 5 to 15 on Monday.
+
+      User question: about 40 tokens.
+  - id: eval
+    kind: metrics
+    title: "Answer quality on the 150-question evaluation set"
+    body: |
+      5 chunks:  118/150 correct
+      15 chunks: 121/150 correct
+      8 chunks with a reranker (tested in staging): 124/150 correct
+  - id: logs
+    kind: log
+    title: "Server log at 11:02 today"
+    body: |
+      WARNING Sequence group 8812 is preempted by PreemptionMode.RECOMPUTE because there is not enough KV cache space.
+      WARNING Sequence group 8815 is preempted by PreemptionMode.RECOMPUTE because there is not enough KV cache space.
+      INFO Avg prompt throughput: 41,200 tokens/s, Avg generation throughput: 1,050 tokens/s, Running: 43 reqs, Waiting: 61 reqs
+causes:
+  - id: decode-slowed
+    text: "Decode got slower, so every answer streams more slowly."
+    why: "Tokens per second per stream barely moved (48 to 44). The time is lost before the first token, in prefill and in the queue."
+  - id: longer-prompts
+    text: "Prompts doubled, so prefill is slower and each request needs twice the KV cache: fewer requests fit, the cache fills, and the rest queue or are pre-empted."
+    correct: true
+    why: "Running requests fell from 61 to 43 while KV usage hit 99% and queue time p95 rose from 0.3 s to 4.1 s. The log shows pre-emption for lack of KV cache. Nothing else changed."
+  - id: gpu-fault
+    text: "One GPU is failing and the load falls on the other."
+    why: "Prompt throughput is high and the warnings name the KV cache, not a device. The change in behaviour starts exactly with the retrieval change."
+  - id: model-too-big
+    text: "The model is too big for the GPUs and needs to be smaller."
+    why: "It served the same traffic well on Friday. The model did not change; the memory each request needs did."
+fixes:
+  - id: rerank-fewer
+    text: "Retrieve 15 but rerank and send only the best 8 chunks."
+    needed: true
+    effect: "Prompts fall to about 3,700 tokens and quality rises to 124/150 in staging: better than 15 raw chunks, with far less cache per request."
+  - id: prefix-cache
+    text: "Turn on prefix caching for the 1,400-token system prompt."
+    needed: true
+    effect: "The shared prefix is prefilled once and its cache blocks shared, cutting prefill time and cache use for every request."
+  - id: chunked-prefill
+    text: "Turn on chunked prefill so long prompts do not stall decode for everyone."
+    effect: "Smooths tail latency for streams already running; a good addition, but it does not free cache, so on its own the queue stays."
+  - id: bigger-batch
+    text: "Raise max_num_seqs from 128 to 512."
+    harmful: true
+    effect: "The limit was never reached (43 running). More allowed sequences in a full cache means more pre-emption and recomputation: worse tails."
+  - id: revert-5
+    text: "Go back to 5 chunks."
+    effect: "Latency recovers, but the incomplete answers the change was meant to fix come back. It undoes the symptom and the goal."
+result:
+  metric: "TTFT p95 at peak, and rejected requests"
+  before: "6.2 s, 112 rejected"
+  fixed: "1.1 s, 0 rejected"
+  partial: "2.8 s, 19 rejected"
+  worse: "9.5 s, 240 rejected"
+hints:
+  - "Compare tokens per second with time to first token. Which one moved?"
+  - "Running requests fell while KV cache usage rose. What does each request now need more of?"
+  - "Look for a way to keep answer quality while sending fewer tokens, and for tokens every request repeats."
+debrief: |
+  **Root cause: prompt length drives capacity.** Twice the prompt tokens means slower prefill and about twice the KV cache per request. The cache filled, concurrency fell from 61 to 43 while traffic stayed the same, the rest queued, and some were pre-empted and recomputed.
+
+  **What an expert does:**
+  - Treats prompt tokens as a capacity budget, not just a cost line.
+  - Gets quality from better ranking, not more chunks: reranking 15 down to 8 beat sending all 15.
+  - Caches what every request repeats, such as the system prompt.
+  - Watches KV cache usage, running requests and queue time, not only average latency.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21

@@ -1,0 +1,173 @@
+---
+id: llm-gateway-routing
+level: P3
+tier: expert
+theme: ops
+title: "LLM systems at scale: gateways, routing and fallbacks"
+outcome: "Design an LLM gateway that routes requests to the cheapest model that is good enough, survives provider outages and rate limits, caches safely, and keeps cost and quality visible per feature."
+answer: "A gateway sits between your app and model providers. It routes each request to a suitable model, retries and falls back on failure, enforces budgets and rate limits, caches, and logs."
+why_it_matters: "Once several features and teams use LLMs, cost, outages and silent quality changes become the main risks. A gateway is where an expert controls all three in one place instead of in every service."
+hours: 5
+gap_tags: []
+primary_resource: litellm-gateway
+alternates: [anthropic-deploying-enterprise, vllm-quickstart]
+format: deep
+key_terms: [llm-gateway, model-router, fallback-model, rate-limit, semantic-cache]
+check:
+  type: mcq
+  question_ids: [llm-gateway-routing-1, llm-gateway-routing-2, llm-gateway-routing-3]
+flashcards:
+  - q: "What does an LLM gateway do?"
+    a: "One service in front of all model providers: authentication, routing, retries and fallbacks, rate limits and budgets, caching, and logging of cost, latency and quality per feature."
+  - q: "What is model routing?"
+    a: "Sending each request to the cheapest model that meets its quality bar: simple requests to a small model, hard ones to a large one, decided by rules, a classifier or a confidence signal."
+  - q: "What makes a safe fallback?"
+    a: "A second model or provider that has passed the same evaluation for that feature, with timeouts and retries that respect the user's latency budget, and logs that show when fallback was used."
+  - q: "Why use retries with exponential backoff and jitter?"
+    a: "Immediate retries from many clients hit a struggling provider at the same moment and make the outage worse. Waiting longer each time, with randomness, spreads the load."
+  - q: "What is a circuit breaker?"
+    a: "A switch that stops sending requests to a failing provider for a while after errors pass a threshold, so requests go straight to the fallback instead of waiting for timeouts."
+  - q: "When is a semantic cache risky?"
+    a: "When answers depend on data that changes (prices, policies, account details) or on who is asking. Cache only stable, non-personal answers, with an expiry and a version key."
+  - q: "Why pin model versions in the gateway?"
+    a: "An alias like 'latest' can change behind your back. Pinned versions mean a model change happens only when you choose, after your evaluation passes."
+  - q: "What should the gateway log for each request?"
+    a: "Feature, model and version, tokens in and out, cost, latency, cache hit, retries and fallback used, and an evaluation or feedback signal, so cost and quality can be traced per feature."
+exercise:
+  title: "Design the gateway"
+  setup: "A company runs five LLM features on one large model from one provider: support replies, email drafts, ticket tagging, document summaries and an internal coding helper. The monthly bill is about $12,000 for 1 million requests averaging 1,500 input and 300 output tokens. Last month the provider had a 40-minute outage and every feature failed. Tagging and drafts are simple; support and summaries need quality; the coding helper needs the strongest model."
+  questions:
+    - q: "How would you route?"
+      a: "Evaluate each feature on a small and a large model. Send tagging and email drafts (and any other feature that passes on the small model) to it, keep support, summaries and coding on the large one. If about 70% of traffic moves to a model 40 times cheaper, the bill falls by roughly two thirds."
+    - q: "How do you survive the next outage?"
+      a: "Configure a fallback model at a second provider for each feature, evaluated in advance, with timeouts, retries with backoff and jitter, and a circuit breaker so requests fail over in seconds."
+    - q: "Where would a cache help, and where would it hurt?"
+      a: "It helps for repeated, stable requests such as tagging identical texts; it hurts for support answers about orders or policies that change or depend on the customer. Cache by feature, with expiry and a version key."
+    - q: "How will you know if routing hurt quality?"
+      a: "Log an evaluation or feedback signal per feature and model, run a paired evaluation before each routing change, and alert when a feature's quality or fallback rate moves."
+ask:
+  - "When should I build a gateway instead of calling providers directly?"
+  - "How do I decide which requests go to a small model?"
+  - "How should retries and fallbacks be configured?"
+explain_in_interview:
+  answer: "Once several features use LLMs, I put a gateway between the apps and the providers. It routes each feature, or each request, to the cheapest model that passes that feature's evaluation; it retries with exponential backoff and jitter, trips a circuit breaker on a failing provider and falls back to an evaluated second model; it enforces rate limits and budgets per team; it caches only stable, non-personal answers with expiry; and it logs model, tokens, cost, latency, fallbacks and a quality signal per feature. Model versions are pinned, so changes happen only after evaluation."
+  follow_up: "How would you route requests between a small and a large model?"
+  follow_up_answer: "Per feature first: run its evaluation on both models and route it to the small one if it passes. Within a feature, route by simple signals like length or task type, or escalate when a check fails, and confirm with a paired evaluation."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+An **LLM gateway** is a single service that every application calls instead of calling model providers directly. It turns a scattered set of API keys, SDKs and retry loops into one place where you can control cost, reliability and quality.
+
+```flow
+title: A request through the gateway
+App feature -> Gateway | auth, budget, rate limit
+Gateway -> Cache? | stable, non-personal requests only
+Cache? -[miss]-> Router | which model for this request?
+Router -> Primary model
+Primary model -[error or timeout]-> Fallback model | evaluated in advance
+Primary model -> Log | model, tokens, cost, latency, quality signal
+Fallback model -> Log
+```
+
+## How it works
+
+### Routing
+
+Different requests need different models. A ticket tag does not need the largest model; a contract summary might. A router sends each request to the cheapest model that is good enough, using:
+
+- **Per-feature routes:** the simplest and most common. Each feature is evaluated on candidate models and assigned one.
+- **Request rules:** input length, language or task type inside a feature.
+- **Cascades:** a small model answers first; if a check fails or its confidence is low, the request escalates to a larger one.
+
+### Reliability
+
+Providers have outages, slow periods and rate limits. The gateway applies:
+
+- **Timeouts** that fit the user's latency budget.
+- **Retries with exponential backoff and jitter** for transient errors.
+- **Circuit breakers** that stop calling a failing provider for a while.
+- **Fallbacks** to a second model or provider that has passed the same evaluation.
+
+### Cost and limits
+
+The gateway enforces **rate limits** and **budgets** per team or feature, so one runaway job cannot spend the month's budget or starve other features of the provider's rate limit.
+
+### Caching
+
+An exact or **semantic cache** returns a stored answer for a repeated or near-identical request. It can cut cost and latency sharply for stable tasks, and cause real harm for answers that change or depend on who asks.
+
+### Observability
+
+Every request is logged with feature, model and pinned version, tokens, cost, latency, cache hit, retries and fallback, and a quality signal (an automated check, user feedback or a sampled evaluation).
+
+## Under the hood
+
+### The cost maths of routing
+
+Cost per request is input tokens × input price + output tokens × output price. With illustrative prices of $4 and $20 per million input and output tokens for a large model, and $0.10 and $0.50 for a small one, a request of 1,500 input and 300 output tokens costs $0.012 on the large model and $0.0003 on the small one, 40 times less.
+
+| Traffic split | Monthly cost for 1 million requests |
+| --- | --- |
+| 100% large | $12,000 |
+| 30% large, 70% small | $3,810 |
+| 30% / 70%, plus 20% cache hits | about $3,050 |
+
+Most of the saving comes from routing; the cache adds a little more. The catch is that each route must be backed by evaluation: routing a feature that fails on the small model saves money by losing quality.
+
+### Availability with fallbacks
+
+If one provider is available 99.5% of the time, a feature that depends only on it is down about 3.6 hours a month. With an independent second provider as fallback, both are down together about 0.0025% of the time in theory. In practice outages are partly correlated (shared cloud regions, traffic floods after one provider fails), so measure fallback behaviour in drills rather than trusting the multiplication.
+
+### Retries done right
+
+Without jitter, every client retries at 1 s, 2 s and 4 s together, producing load spikes exactly when a provider is recovering. Backoff with random jitter spreads retries out. Retry only errors that can succeed on retry (timeouts, rate-limit and server errors), never invalid requests, and cap total time so the fallback still fits the latency budget.
+
+### Cache keys
+
+A safe cache key includes the feature, the model version, the prompt template version and every input that changes the answer. For semantic caches, set a similarity threshold per feature from evaluation, add an expiry, and exclude anything personal or time-sensitive.
+
+## A worked example
+
+A company runs five features on one large model, 1 million requests a month, about $12,000.
+
+1. **Evaluate per feature.** Ticket tagging and email drafts score the same on a small model (paired test, no significant difference); support, summaries and the coding helper drop. Tagging and drafts are 70% of traffic.
+2. **Route.** Tagging and drafts go to the small model. The bill falls to about $3,810.
+3. **Fallback.** Each feature gets an evaluated second model at a different provider, with a 20-second timeout for support and a circuit breaker after 5 errors in 30 seconds.
+4. **Cache.** Exact cache for tagging identical texts (many tickets are duplicates); no cache for support, whose answers depend on the customer's order.
+5. **Watch.** Dashboards per feature: cost, p95 latency, fallback rate and a weekly sampled evaluation. When the provider changes a model, the pinned version keeps behaviour stable until the new one passes evaluation.
+
+## How it fails in production
+
+- **Silent model changes.** A provider's "latest" alias moves and a feature's quality drops overnight. Pin versions.
+- **Untested fallbacks.** The fallback model formats JSON differently, so the first real outage breaks parsing in every service.
+- **Retry storms.** Clients retry instantly during an outage and keep the provider down.
+- **Stale or leaked cache answers.** A cached refund policy outlives the policy, or one customer's answer is served to another.
+- **One feature starves the rest.** A batch job uses the whole provider rate limit and the support bot gets rate-limit errors.
+
+## Common mistakes
+
+- **Routing by guesswork.** Every route needs a passing evaluation for that feature.
+- **Treating fallback as free.** It needs its own evaluation, output parsing and latency budget.
+- **Caching everything.** Cache only stable, non-personal requests, with expiry and version keys.
+- **Logging tokens but not quality.** Cost savings that hide quality loss are not savings.
+
+## Original sources
+
+- Chen, Zaharia and Zou, *FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance* (2023): cascades and model selection for cost.
+- Ong and others, *RouteLLM: Learning to Route LLMs with Preference Data* (2024): learned routers between a strong and a weak model.
+- Nygard, *Release It! Design and Deploy Production-Ready Software* (Pragmatic Bookshelf, 2nd edition 2018): circuit breakers, timeouts and bulkheads.
+- Brooker, *Exponential Backoff And Jitter* (AWS Architecture Blog, 2015): why jitter matters for retries.
+- The LiteLLM and vLLM documentation, for how an open-source gateway and server implement routing, fallbacks and limits.
+
+## Practice
+
+1. Do this module's drill, "The outage that took down five features", and design the gateway settings that would have prevented it.
+2. For your own app, compute cost per request per feature, then run each feature's evaluation on a smaller model and estimate the saving from routing.
+3. Run LiteLLM's proxy locally with two providers or two local models, configure a fallback, and test it by blocking the first.
+4. Write the cache policy for each of your features: cache or not, key, expiry, and why.
+
+**You are done when you can** design routing backed by evaluation, fallbacks that survive an outage within the latency budget, safe caching rules and per-feature dashboards for cost and quality.

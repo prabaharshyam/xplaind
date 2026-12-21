@@ -1,0 +1,100 @@
+id: provider-outage
+title: "The outage that took down five features"
+summary: "A 40-minute provider outage became a 2-hour incident across every LLM feature. Read the timeline, the client code and the gateway config, and find why."
+paths: [genai-engineer, ai-engineer]
+minutes: 20
+lessons: [llm-gateway-routing]
+brief: |
+  Your company's five LLM features (support replies, email drafts, ticket tagging, document summaries, a coding helper) all call one model at one provider through a thin internal wrapper.
+
+  On Tuesday the provider had a **40-minute** partial outage. Your features were degraded for **2 hours 5 minutes**, support customers waited up to 90 seconds for errors, and the provider's status page shows they recovered at 10:52.
+artefacts:
+  - id: timeline
+    kind: log
+    title: "Incident timeline"
+    body: |
+      10:12  provider error rate rises to 60% (status page)
+      10:13  our request rate to the provider rises from 280/s to 2,400/s
+      10:20  provider returns 429 (rate limited) for most of our requests
+      10:52  provider status page: recovered
+      10:52 to 12:10  our 429 errors stay above 50%; request rate stays near 2,000/s
+      12:17  on-call restarts all services; traffic returns to 280/s; errors stop
+  - id: client
+    kind: code
+    title: "The wrapper every service uses"
+    body: |
+      def call_llm(prompt):
+          for attempt in range(5):
+              try:
+                  return provider.complete(model="latest", prompt=prompt, timeout=30)
+              except Exception:
+                  continue            # retry at once
+          raise RuntimeError("LLM unavailable")
+  - id: queue
+    kind: metrics
+    title: "Ticket-tagging batch job"
+    body: |
+      backlog during outage: 180,000 tickets
+      on recovery: worker pool scales to 400 workers, each calling call_llm in a loop
+  - id: config
+    kind: config
+    title: "Gateway configuration (planned in Q2, not deployed)"
+    body: |
+      routes: none
+      fallback: none
+      rate_limit_per_feature: none
+      circuit_breaker: none
+causes:
+  - id: provider-only
+    text: "It was simply the provider's outage; nothing on our side made it worse."
+    why: "The provider recovered at 10:52, yet our errors lasted until 12:17. Our own traffic, about 7 to 9 times normal, kept us rate-limited."
+  - id: retry-storm
+    text: "Instant retries with no backoff, and a batch job scaling up on recovery, multiplied our traffic and kept us rate-limited long after the provider recovered, with no fallback or per-feature limits."
+    correct: true
+    why: "Each call retried 5 times with no wait (rate jumped from 280/s to 2,400/s); after recovery, 400 tagging workers flooded the same rate limit that support needed. No circuit breaker or fallback existed, and 30-second timeouts times 5 attempts explain the 90-second waits."
+  - id: model-alias
+    text: "The 'latest' model alias changed during the outage."
+    why: "Pinning versions is important, but nothing in the evidence shows a model change. The errors were 429 rate limits and timeouts."
+  - id: network
+    text: "Our own network had a fault at the same time."
+    why: "Requests reached the provider (it returned 429s at a high rate). The pattern follows our request rate, not a network fault."
+fixes:
+  - id: backoff-breaker
+    text: "Retry only retryable errors, with exponential backoff and jitter, a total time cap, and a circuit breaker per provider."
+    needed: true
+    effect: "During an outage our traffic stays near normal instead of multiplying, and requests fail fast to the fallback rather than waiting 90 seconds."
+  - id: per-feature-limits
+    text: "Give each feature its own rate limit and priority, so the tagging backlog drains slowly and support keeps its share."
+    needed: true
+    effect: "Batch work can no longer starve interactive features after recovery."
+  - id: fallback
+    text: "Add an evaluated fallback model at a second provider for support and summaries."
+    effect: "Support keeps answering during the next outage. It shortens the impact, but without backoff and limits the storm after recovery would still happen."
+  - id: more-retries
+    text: "Raise retries from 5 to 10 so more calls eventually succeed."
+    harmful: true
+    effect: "Doubles the storm: more traffic during the outage and longer rate limiting after it."
+  - id: pin-version
+    text: "Replace 'latest' with a pinned model version."
+    effect: "Good practice that prevents silent behaviour changes, but it does nothing for this incident."
+result:
+  metric: "Feature downtime in the same outage"
+  before: "2 h 5 min"
+  fixed: "about 40 min"
+  partial: "about 1 h 10 min"
+  worse: "over 3 h"
+hints:
+  - "Compare when the provider recovered with when our errors stopped."
+  - "Look at our request rate during the outage. Where do the extra requests come from?"
+  - "After recovery, which job competed with support for the same rate limit?"
+debrief: |
+  **Root cause: our own retry storm.** Instant retries multiplied traffic 7 to 9 times, the provider rate-limited us, and on recovery a batch job scaled to 400 workers kept us rate-limited for over an hour. A 40-minute outage became a 2-hour one.
+
+  **What an expert does:**
+  - Puts a gateway in front of providers with backoff and jitter, retry caps, circuit breakers and per-feature limits.
+  - Gives interactive features priority over batch work, and drains backlogs slowly.
+  - Keeps an evaluated fallback for features that must stay up, and pins model versions.
+  - Rehearses an outage on purpose before the provider runs one for you.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21

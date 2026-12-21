@@ -1269,3 +1269,13 @@ The owner asked for the next batch, the paper reader and the builder, after batc
 ## 2026-12-21: A Continue card with no blank middle (APP-10)
 
 The owner said the app Home looked empty. On wide screens the Continue card stretches to the height of the This week and Today column, and held only a title and a button, so most of it was blank. Shrinking the card to its content would only move the gap below it, so the card now holds more of what a learner needs: the lesson's outcome ("By the end you can …", already written for every lesson) and the next three lessons in a numbered list with level and hours, replacing the two cramped "then" links. The outcome is hidden under 640 px, where the progress ring beside it leaves a column too narrow to read; on a phone the cards stack, so nothing is blank there. Outcomes add about 46 KB raw (much less compressed) to the Home page's data.
+
+## 2026-12-21: GenAI expert modules 2 to 6, first pass (EX-9)
+
+The owner asked for "the next batch: GenAI modules 2 to 6" once the paper club and builder (pull request 287) merged.
+
+- **Breadth first.** Each module got its first expert lesson, three check questions and a drill now, so every module is live and usable; the remaining three lessons a module names come in later batches. Evaluation science also got a lab, because its core skill (an interval, a paired test, a bootstrap) is code. Papers and builder missions for these modules come later.
+- **Every number is computed.** KV-cache sizes, decode ceilings, DPO losses, attention weights, p-values, kappa and routing costs were worked out in Python before they went into a lesson, check or drill, and each drill's dashboard was checked for internal consistency (one drill's prompt sizes did not match its recipe and was corrected).
+- **Prices are illustrative.** The routing lesson uses example prices ($4 and $20, and $0.10 and $0.50 per million tokens), stated as illustrative, so RM-6's dated-price rule is not triggered by a vendor price.
+- **A slip recovered.** A one-line script truncated both goal files while appending a module (it opened them for writing before reading). They were restored from git and the modules re-added; noted as a gotcha.
+
