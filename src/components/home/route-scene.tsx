@@ -208,6 +208,8 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
+  // The grid fades into the paper towards the horizon instead of bunching into a grey band.
+  scene.fog = new THREE.Fog(0xffffff, 18, 56);
   const FAR = 80;
   const camera = new THREE.PerspectiveCamera(52, 1, 0.1, FAR + 10);
 
@@ -334,6 +336,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     teal.set(c.teal);
     gridMaterial.color.set(c.grid);
     gridMaterial.opacity = dark.matches ? 0.16 : 0.12;
+    (scene.fog as InstanceType<typeof THREE.Fog>).color.set(c.paper);
     for (const g of gates) g.draw();
   };
   paint();
@@ -355,7 +358,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
   // Where we are: how far the band has scrolled past its sticky top.
   const progress = () => {
     const r = band.getBoundingClientRect();
-    const run = Math.max(1, r.height - window.innerHeight * 0.7);
+    const run = Math.max(1, r.height - window.innerHeight);
     return Math.min(1, Math.max(0, (96 - r.top) / run));
   };
   let at = progress();
@@ -377,8 +380,8 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 2);
     const p = curve.getPointAt(at);
     const ahead = curve.getPointAt(Math.min(1, at + 0.04));
-    eye.copy(p).add(lift.set(pointer.x * 0.4, 2 - pointer.y * 0.2 + Math.sin(time * 0.7) * 0.03, 0));
-    look.copy(ahead).add(lift.set(pointer.x * 0.8, 0.9, 0));
+    eye.copy(p).add(lift.set(pointer.x * 0.4, 2.7 - pointer.y * 0.2 + Math.sin(time * 0.7) * 0.03, 0));
+    look.copy(ahead).add(lift.set(pointer.x * 0.8, 1.3, 0));
     camera.position.copy(eye);
     camera.lookAt(look);
     let passed = -1;

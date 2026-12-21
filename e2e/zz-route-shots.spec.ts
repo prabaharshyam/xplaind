@@ -23,7 +23,7 @@ test("route shots (temporary)", async ({ page }) => {
       await page.evaluate((pp) => {
         const band = document.querySelector<HTMLElement>("[data-route]")!;
         const top = band.getBoundingClientRect().top + window.scrollY;
-        const run = band.offsetHeight - window.innerHeight * 0.7;
+        const run = band.offsetHeight - window.innerHeight;
         window.scrollTo({ top: top - 96 + pp * run, behavior: "instant" as ScrollBehavior });
       }, p);
       await page.waitForTimeout(3000);
