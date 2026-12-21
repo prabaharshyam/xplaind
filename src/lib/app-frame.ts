@@ -33,6 +33,8 @@ export const APP_PREFIXES = [
   // SP-2 (2026-12-16, owner): the Proof Sprint opens in the app like the rest of the Career menu. The public
   // proof page (/proof/[id]) stays a website page: it is what recruiters open.
   "/sprint",
+  // APP-11 (2026-12-21): the app's More opens All pages, so it stays in the app too.
+  "/explore",
 ] as const;
 
 /** Pages under a product prefix that stay website pages (search landing pages). */
