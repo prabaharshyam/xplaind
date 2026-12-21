@@ -1,0 +1,155 @@
+---
+id: distillation-in-depth
+level: P3
+tier: expert
+theme: llm
+title: "Distillation in depth: teaching a small model a big model's skill"
+outcome: "Explain logit and sequence-level distillation, run a task-specific distillation from a large model's outputs to a small one, filter teacher data, measure the gap, and check the legal and quality risks before shipping."
+answer: "Distillation trains a small student to imitate a large teacher, on its probabilities or its answers. For one narrow task, it can keep most of the quality at a fraction of the cost."
+why_it_matters: "Many production AI features run a frontier model on a narrow, repetitive task. Distilling that task into a small model can cut cost and latency many times. Experts know when it works, how to filter teacher outputs and how to prove the student is good enough."
+hours: 4
+gap_tags: []
+primary_resource: dlai-finetuning-large-language-models
+alternates: [hf-synthetic-data-save-costs, dlai-fine-tuning-and-reinforcement-learning-for-llms-intro-to-post-training]
+format: deep
+key_terms: [distillation, fine-tuning, supervised-fine-tuning]
+check:
+  type: mcq
+  question_ids: [distillation-in-depth-1, distillation-in-depth-2, distillation-in-depth-3]
+flashcards:
+  - q: "What is knowledge distillation?"
+    a: "Training a smaller student model to reproduce a larger teacher's behaviour, using the teacher's output probabilities or its generated answers as targets."
+  - q: "What are soft targets?"
+    a: "The teacher's full probability distribution over outputs, not just its top answer. They carry information about which wrong answers are nearly right."
+  - q: "What does the distillation temperature do?"
+    a: "Dividing logits by a temperature above 1 softens the teacher's distribution, so small probabilities on alternatives become visible to the student."
+  - q: "What is sequence-level distillation?"
+    a: "Generating complete answers from the teacher and fine-tuning the student on them as ordinary training examples. It needs only the teacher's text, not its internals."
+  - q: "Why filter teacher outputs?"
+    a: "Teachers make mistakes, and a student copies them. Checking outputs with rules, references or a judge, and keeping only good ones, is often worth more than more data."
+  - q: "When does task-specific distillation work best?"
+    a: "For narrow, well-defined, high-volume tasks with clear checks: classification, extraction, routing, formatted summaries. Open-ended reasoning transfers less well to small models."
+  - q: "What legal check comes before distilling from an API model?"
+    a: "The provider's terms of service: many restrict using outputs to train models, especially competing ones. Read them, or use an open-weight teacher whose licence allows it."
+  - q: "How do you decide the student is good enough?"
+    a: "A paired comparison with the teacher on a held-out evaluation set, by slice, with a pre-agreed maximum gap, plus a fallback to the teacher for low-confidence cases."
+exercise:
+  title: "Distil the classifier"
+  setup: "An insurer routes 3 million emails a month into 40 categories with a large model costing about $0.012 per email ($36,000 a month). Accuracy is 94% on a 1,000-email evaluation set. A small open model fine-tuned on 2,000 human-labelled emails reaches 86%. The team considers labelling 60,000 real emails with the large model, filtering them, and fine-tuning the small model on the result; serving the small model costs about $0.0006 per email."
+  questions:
+    - q: "What would labelling cost, and what would serving save?"
+      a: "Labelling: 60,000 × $0.012 = $720 once. Serving: 3,000,000 × $0.0006 = $1,800 a month instead of $36,000."
+    - q: "How would you filter the teacher's labels?"
+      a: "Keep labels where the teacher is confident, agrees with itself across two prompts, or matches simple rules (sender, keywords); spot-check a sample with people; drop or relabel the rest."
+    - q: "How would you decide whether to ship?"
+      a: "Compare student and teacher on the same held-out evaluation set, by category, with an agreed maximum gap (say 2 points overall and none above 5 on high-risk categories)."
+    - q: "How can the system stay safe if the student is unsure?"
+      a: "Route emails the student classifies with low confidence (for example the bottom 10%) to the teacher, so most traffic is cheap and hard cases keep the teacher's quality."
+ask:
+  - "When should I distil a model instead of prompting a big one?"
+  - "What's the difference between logit and sequence distillation?"
+  - "Can I train on outputs from a commercial API?"
+explain_in_interview:
+  answer: "Distillation trains a small student to imitate a large teacher. With open weights you can match the teacher's softened probabilities with a KL loss, which passes on how it ranks alternatives; more often you do sequence-level distillation, generating answers from the teacher on real inputs, filtering them, and fine-tuning the student. It works best for narrow, high-volume tasks with clear checks, like classification or extraction. I check the teacher's licence, compare student and teacher paired on a held-out set by slice, and keep a confidence-based fallback to the teacher."
+  follow_up: "Your distilled student is 2 points worse overall but 9 points worse on one category. Ship?"
+  follow_up_answer: "Not as is. I'd route that category, or low-confidence cases, to the teacher and add more filtered teacher examples for it, then re-test; averages hide the category that matters."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+**Distillation** transfers a skill from a large, expensive **teacher** model to a small, cheap **student**. The student is trained to imitate the teacher, either its probabilities over answers or its generated answers. For one narrow task the student can keep most of the teacher's quality at a fraction of the cost and latency.
+
+```flow
+title: Task-specific distillation
+Real inputs -> Teacher model | large, accurate, costly
+Teacher model -> Filter outputs | rules, agreement, human sample
+Filter outputs -> Fine-tune student | small model
+Fine-tune student -> Compare with teacher | held-out set, by slice
+Compare with teacher -> Ship with fallback | hard cases to the teacher
+```
+
+## How it works
+
+### Logit distillation
+
+When you have the teacher's weights, you can train the student to match its full output distribution. Logits are divided by a **temperature** T above 1 so the distribution is softer, and the student minimises the KL divergence to the teacher's softened distribution (often combined with the usual loss on true labels). Soft targets tell the student not just the right answer but which wrong answers are close.
+
+### Sequence-level distillation
+
+More common in practice: run the teacher on many real inputs, keep its answers, and fine-tune the student on them as ordinary examples. It needs only the teacher's text, works across model families and API teachers (where terms allow), and is how many small task-specific models are built.
+
+### Filtering is the quality lever
+
+Teachers are not perfect. Keep outputs that pass checks: a schema, a rule, agreement between two prompts, a judge, or a human sample. A smaller, cleaner teacher dataset usually beats a larger noisy one.
+
+### Where it works
+
+| Task | Distils well? | Why |
+| --- | --- | --- |
+| Classification, routing, tagging | Very well | Narrow output space, easy checks |
+| Extraction into a schema | Well | Checkable structure |
+| Formatted summaries | Fairly well | Style transfers; facts need checking |
+| Open-ended reasoning, maths | Less well | Small models lack capacity; errors compound |
+
+## Under the hood
+
+### Soft targets, by numbers
+
+Teacher logits for three classes: 4, 2 and 1.
+
+- At T = 1 the probabilities are 0.844, 0.114 and 0.042: almost a hard label.
+- At T = 4 they are 0.481, 0.292 and 0.227: the teacher's view that class 2 is a closer second than class 3 is now visible.
+
+A student with logits 3, 2.5 and 1 has softened probabilities 0.402, 0.355 and 0.244; its KL divergence from the teacher at T = 4 is about 0.014, and training pushes it lower. (In the original formulation, the soft loss is scaled by T² so its gradients stay comparable as T changes.)
+
+### Why students fall short on reasoning
+
+A small model has less capacity to represent what the teacher computes. On narrow tasks the student only needs a small part of the teacher's ability; on open-ended reasoning it needs much more of it. Teaching intermediate reasoning (explanations or rationales from the teacher) can help, but gaps usually remain.
+
+### Legal and policy checks
+
+Many commercial API terms restrict using outputs to train models, especially ones that compete with the provider. Read the terms for your use, or distil from an open-weight teacher whose licence allows it. Keep personal data out of teacher prompts unless the data agreement allows it.
+
+## A worked example
+
+An insurer routes 3 million emails a month into 40 categories with a large model at about $0.012 per email: $36,000 a month, 94% accurate on a 1,000-email evaluation set. A small open model fine-tuned on 2,000 human labels reaches 86%.
+
+1. **Teacher labels.** The large model labels 60,000 real emails (about $720, once), with the terms of use checked first.
+2. **Filter.** Labels where two different prompts agree and the teacher's confidence is high are kept (about 51,000); a human sample of 300 shows 97% correct.
+3. **Train.** The small model is fine-tuned on the 51,000 filtered labels plus the 2,000 human labels.
+4. **Compare.** On the held-out set: student 92.5%, teacher 94%. Two high-risk categories (fraud, complaints to the regulator) are within 2 points.
+5. **Ship with fallback.** Emails in the student's lowest 10% of confidence go to the teacher. Monthly cost: about 2.7 million × $0.0006 + 300,000 × $0.012 ≈ $5,220, against $36,000. Re-measured on the held-out set with the fallback, accuracy is 93.5%: higher than the student alone, because the emails it is least sure of are the ones it gets wrong most, and those now go to the teacher.
+
+## How it fails in production
+
+- **Copying the teacher's errors** because outputs were not filtered.
+- **Averages hiding a category** where the student is much worse.
+- **Drift:** new categories or email styles appear, and the student, frozen on last quarter's data, degrades silently.
+- **Terms of use** ignored, creating legal risk.
+- **No fallback,** so hard cases get the student's weakest answers.
+
+## Common mistakes
+
+- **Distilling open-ended tasks** and expecting teacher quality.
+- **Training on unfiltered teacher outputs.**
+- **Comparing student and teacher on different sets** or on the training inputs.
+- **No plan to refresh** the student when traffic changes.
+
+## Original sources
+
+- Hinton, Vinyals and Dean, *Distilling the Knowledge in a Neural Network* (2015): soft targets, temperature and the T² scaling.
+- Kim and Rush, *Sequence-Level Knowledge Distillation* (EMNLP 2016): training on the teacher's generated sequences.
+- Sanh and others, *DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter* (2019): a widely used distilled model.
+- Hsieh and others, *Distilling Step-by-Step! Outperforming Larger Language Models with Less Training Data and Smaller Model Sizes* (Findings of ACL 2023): using teacher rationales to train small task models.
+
+## Practice
+
+1. Pick one narrow, high-volume task in your system and estimate monthly cost with the large model and with a small one.
+2. Label 2,000 real inputs with a teacher you may use for training, filter them, and record what share survives.
+3. Fine-tune a small open model on them and compare it with the teacher, paired, by slice, on a held-out set.
+4. Design the confidence fallback and compute the blended cost and accuracy.
+
+**You are done when you can** explain logit and sequence-level distillation, distil one narrow task with filtered teacher data, prove the student's gap by slice, and ship it with a fallback and a legal check.

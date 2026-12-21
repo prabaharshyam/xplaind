@@ -160,7 +160,7 @@ test("the AI Engineer expert track adds its own two modules after the six shared
   await expect(page.getByRole("region", { name: "Expert track" }).getByRole("heading", { name: "AI cost engineering" })).toHaveCount(0);
 });
 
-test("Advanced retrieval and Evaluation science show all their expert lessons (EX-11)", async ({ page }) => {
+test("the finished GenAI modules show all their expert lessons (EX-11)", async ({ page }) => {
   await page.goto("/roadmap/genai-engineer");
   const track = page.getByRole("region", { name: "Expert track" });
   for (const id of [
@@ -173,6 +173,12 @@ test("Advanced retrieval and Evaluation science show all their expert lessons (E
     "judge-calibration",
     "eval-set-design",
     "online-experiments",
+    "quantisation-in-depth",
+    "serving-capacity-planning",
+    "self-hosting-economics",
+    "fine-tuning-data-quality",
+    "distillation-in-depth",
+    "reasoning-model-training",
   ])
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
 });

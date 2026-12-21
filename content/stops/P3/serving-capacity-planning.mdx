@@ -1,0 +1,158 @@
+---
+id: serving-capacity-planning
+level: P3
+tier: expert
+theme: ops
+title: "Capacity planning for LLM serving: GPUs, queues and peaks"
+outcome: "Size an LLM deployment from traffic with Little's law, set utilisation targets from queueing behaviour, load-test against latency objectives, plan for peaks and cold starts, and compute cost per million tokens."
+answer: "Concurrency equals arrival rate times request duration. Divide by what one GPU serves within your latency target, leave headroom because queues explode near full load, and plan for peaks."
+why_it_matters: "Too few GPUs and every user waits; too many and the bill eats the margin. Experts size deployments from measured numbers, not guesses, and know why a GPU at 95% busy feels broken to users."
+hours: 4
+gap_tags: []
+primary_resource: dlai-efficiently-serving-llms
+alternates: [vllm-quickstart, vllm-pagedattention]
+format: deep
+key_terms: [throughput, p95-latency, latency-budget, continuous-batching]
+check:
+  type: mcq
+  question_ids: [serving-capacity-planning-1, serving-capacity-planning-2, serving-capacity-planning-3]
+flashcards:
+  - q: "What is Little's law?"
+    a: "Average number in the system = arrival rate × average time in the system (L = λW). 30 requests a second lasting 8 seconds each means about 240 in flight."
+  - q: "How do you find how many requests one GPU can serve?"
+    a: "Load-test it: raise concurrency until time to first token or tokens per second break your latency objective at p95. That concurrency, not the maximum batch size, is its capacity."
+  - q: "Why not run GPUs at 95% busy?"
+    a: "Queueing delay grows sharply near full load. In the simplest queue model, waiting time is ρ/(1 − ρ) times the service time: 1× at 50% busy, 9× at 90%, 19× at 95%."
+  - q: "What is headroom for?"
+    a: "Absorbing bursts and variation without long queues. A target such as 60 to 70% of measured capacity at the expected peak keeps latency stable."
+  - q: "Why plan for peaks, not averages?"
+    a: "Traffic often has a daily peak two to four times its average. Sizing for the average means queues and timeouts exactly when most users are online."
+  - q: "What makes autoscaling LLM servers slow?"
+    a: "Starting a new GPU instance and loading tens of gigabytes of weights can take minutes. Keep warm capacity for expected peaks and scale ahead of them."
+  - q: "How do you compute self-hosted cost per million tokens?"
+    a: "GPU cost per hour divided by millions of tokens served per hour at the real average utilisation, not at the load-test peak."
+  - q: "Which latency numbers should a capacity plan protect?"
+    a: "p95 (or p99) time to first token and p95 time per output token at peak load, separately; averages hide the users who wait."
+exercise:
+  title: "Size the cluster"
+  setup: "A self-hosted assistant gets 30 requests a second on average, peaking at 3 times that for two hours each afternoon. Each request takes about 8 seconds end to end. A load test shows one GPU serves 48 concurrent requests while keeping p95 time to first token under 1.5 s and streaming at 35 tokens per second. GPUs cost $2.50 an hour, and loading the model on a new instance takes about 6 minutes."
+  questions:
+    - q: "How many requests are in flight on average and at peak?"
+      a: "Average: 30 × 8 = 240. Peak: 90 × 8 = 720."
+    - q: "How many GPUs at a 70% utilisation target, average and peak?"
+      a: "Average: 240 / (48 × 0.7) ≈ 7.1, so 8. Peak: 720 / 33.6 ≈ 21.4, so 22."
+    - q: "How would you handle the afternoon peak given 6-minute cold starts?"
+      a: "Scale up on a schedule before the peak (and on queue length as a backstop), keep a few warm spare instances, and scale down after; reactive scaling alone would leave users queuing for minutes."
+    - q: "What is the cost per million output tokens at full load and at 30% average utilisation?"
+      a: "One GPU streams 48 × 35 = 1,680 tokens a second, about 6.05 million an hour, so about $0.41 per million at full load and about $1.38 at 30% average utilisation."
+ask:
+  - "How many GPUs do I need for my traffic?"
+  - "Why does latency jump when my servers get busy?"
+  - "How do I load-test an LLM server properly?"
+explain_in_interview:
+  answer: "I start from Little's law: in-flight requests equal arrival rate times request duration, at the peak, not the average. Then I load-test one GPU with realistic prompt and output lengths to find the concurrency it serves within my p95 time-to-first-token and tokens-per-second objectives. I divide peak concurrency by that capacity at a 60 to 70% target, because queueing delay explodes near full load. Cold starts take minutes for big models, so I scale ahead of known peaks and keep warm spares. Cost per million tokens comes from GPU price over tokens served at the real average utilisation."
+  follow_up: "Your GPUs average 40% busy but users complain of slow answers at lunchtime. Why?"
+  follow_up_answer: "The average hides the peak: at lunchtime the GPUs are near saturation, so queues and time to first token explode. I'd look at p95 latency and queue length by hour, then scale ahead of the peak or shift non-urgent work out of it."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-21
+---
+
+## What it is
+
+**Capacity planning** answers three questions for a model you serve yourself: how many GPUs, when, and at what cost per request. The inputs are your traffic (arrivals per second, prompt and output lengths, daily peaks) and what one GPU can serve within your latency objectives.
+
+```flow
+title: From traffic to GPUs
+Traffic at peak -> In-flight requests | Little's law
+Load test one GPU -> Capacity per GPU | within p95 latency targets
+In-flight requests -> GPUs needed | divide by capacity at a utilisation target
+Capacity per GPU -> GPUs needed
+GPUs needed -> Scaling plan | scheduled peaks, warm spares
+GPUs needed -> Cost per million tokens
+```
+
+## How it works
+
+### Little's law
+
+For any stable system, average number in flight L equals arrival rate λ times average time in the system W. If 30 requests arrive per second and each takes 8 seconds, about 240 are being served at any moment. It needs no assumptions about distributions, which makes it the right starting point.
+
+### Capacity per GPU comes from a load test
+
+A GPU's capacity is the concurrency at which it still meets your latency objectives (for example p95 time to first token under 1.5 s and at least 30 tokens per second per stream) with realistic prompt and answer lengths. Find it by raising concurrency step by step and recording p50 and p95 of both. The server's maximum batch size is not the answer; the point where latency objectives break is.
+
+### Utilisation targets
+
+Queues behave badly near full load. In the simplest queue model (random arrivals, one server), the average wait in the queue is ρ/(1 − ρ) times the service time, where ρ is utilisation:
+
+| Utilisation | Queue wait (× service time) |
+| --- | --- |
+| 50% | 1 |
+| 70% | 2.3 |
+| 80% | 4 |
+| 90% | 9 |
+| 95% | 19 |
+
+Real LLM servers batch and are not this simple, but the shape holds: plan to run at about 60 to 70% of measured capacity at the expected peak.
+
+### Peaks and cold starts
+
+Traffic rises and falls through the day, often with peaks two to four times the average. New GPU instances take minutes to start and load tens of gigabytes of weights, so purely reactive autoscaling arrives after users have already queued. Scale on a schedule ahead of known peaks, keep a few warm spares, and use queue length or time to first token as an emergency trigger.
+
+## Under the hood
+
+### Why queues explode
+
+When arrivals occasionally bunch up, a busy server cannot catch up quickly, because it has little spare capacity; each burst leaves a backlog that the next burst adds to. The closer utilisation gets to 100%, the longer backlogs last. Variation in request length (a few very long prompts) makes it worse, which is why long-tail prompt lengths matter in load tests.
+
+### Cost per million tokens
+
+`cost per million tokens = GPU cost per hour / (tokens per hour at real average utilisation / 1,000,000)`
+
+A GPU streaming 48 requests at 35 tokens per second serves 1,680 tokens a second, about 6.05 million an hour. At $2.50 an hour that is about $0.41 per million output tokens at full load, but about $1.38 at a 30% average utilisation. Idle capacity is the main cost of self-hosting.
+
+### Separate the two latency numbers
+
+Time to first token depends on prefill and queueing; tokens per second depends on decode and batch size. Capacity can be limited by either. Long prompts usually limit time to first token first; many concurrent streams limit decode speed first.
+
+## A worked example
+
+A self-hosted assistant receives 30 requests a second on average and 90 at its two-hour afternoon peak. Requests last about 8 seconds.
+
+1. **In flight.** Average 30 × 8 = 240; peak 90 × 8 = 720.
+2. **Capacity.** A load test with real prompt lengths shows one GPU holds p95 time to first token under 1.5 s and 35 tokens per second up to 48 concurrent requests.
+3. **GPUs.** At a 70% target: 240 / 33.6 ≈ 7.1 → 8 GPUs off-peak; 720 / 33.6 ≈ 21.4 → 22 GPUs at peak.
+4. **Scaling.** Model loading takes 6 minutes, so the cluster scales to 22 GPUs 15 minutes before the afternoon peak, keeps 2 warm spares, and scales on queue length as a backstop.
+5. **Cost.** At full load about $0.41 per million output tokens; with scheduling, average utilisation is about 55%, so about $0.75 per million. Without scheduling (22 GPUs all day, 30% average) it would be about $1.38.
+
+## How it fails in production
+
+- **Sizing on averages,** so the daily peak brings queues and timeouts.
+- **Load tests with short prompts,** so capacity is overestimated for real traffic.
+- **Reactive autoscaling only,** which adds GPUs after the peak has already hurt users.
+- **Watching mean latency,** which stays fine while p95 users wait seconds.
+- **Ignoring idle cost,** so self-hosting looks cheap at full load and is expensive in practice.
+
+## Common mistakes
+
+- **Using the maximum batch size as capacity.**
+- **Planning for 90%+ utilisation.**
+- **Forgetting cold-start time** in scaling plans.
+- **Comparing self-hosted cost at peak load** with API prices at real usage.
+
+## Original sources
+
+- Little, *A Proof for the Queuing Formula: L = λW* (Operations Research, 1961).
+- Harchol-Balter, *Performance Modeling and Design of Computer Systems: Queueing Theory in Action* (Cambridge University Press, 2013): why waiting grows sharply near saturation.
+- Beyer and others, *Site Reliability Engineering* (O'Reilly, 2016), chapters on service level objectives and handling overload.
+- Kwon and others, *Efficient Memory Management for Large Language Model Serving with PagedAttention* (SOSP 2023): how batching and memory set an LLM server's capacity.
+
+## Practice
+
+1. Compute in-flight requests for your own traffic at average and peak.
+2. Load-test one serving instance with real prompt and answer length distributions, and find the concurrency that meets your p95 objectives.
+3. Size the cluster at a 70% target for off-peak and peak, and write the scaling schedule.
+4. Compute your cost per million tokens at your real average utilisation, and compare with an API.
+
+**You are done when you can** size a deployment from traffic and a load test, explain why utilisation targets stay below 100%, plan for peaks and cold starts, and state the real cost per million tokens.
