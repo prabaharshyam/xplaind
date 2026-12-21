@@ -70,6 +70,18 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // Owner, 2026-12-21: the home hero's Lesson tab shows the lesson on a laptop, like the other tabs.
+    name: "lesson",
+    url: "/stop/what-is-ai",
+    viewport: { width: 1280, height: 800 },
+    frame: async (page) => {
+      // The lesson's head (crumbs, title, facts) at the top, with the video and the quick answer under it.
+      const title = await box(page, "main h1");
+      await page.evaluate((y) => window.scrollTo(0, Math.max(0, y - 110)), title.y);
+      return null;
+    },
+  },
+  {
     name: "report",
     url: "/interview/sample-report",
     viewport: { width: 1280, height: 900 },

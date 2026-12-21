@@ -5,6 +5,7 @@ import { primaryButton, secondaryButton } from "@/components/ui";
 import { paymentsConfig, providerName, razorpayConfig } from "@/lib/billing/config";
 import { type Confirmed, confirmOrder } from "@/lib/billing/confirm";
 import { serviceClient } from "@/lib/supabase/server";
+import { NbLabel } from "@/components/notebook";
 
 export const metadata: Metadata = { title: "Your payment", robots: { index: false } };
 
@@ -48,7 +49,8 @@ async function Result({ searchParams }: { searchParams: PageProps<"/pricing/retu
   const [title, body] = text()[result];
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <NbLabel className="mb-3">Payment</NbLabel>
+      <h1 className="text-3xl font-semibold tracking-[-0.03em]">{title}</h1>
       <p className="mt-3 text-lg leading-8 text-zinc-700 dark:text-zinc-300">{body}</p>
       {orderId && <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">Order number: {orderId}</p>}
     </>

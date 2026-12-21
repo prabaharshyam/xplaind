@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { primaryButton, secondaryButton } from "@/components/ui";
+import { goButtonOnDark, secondaryButtonOnDark } from "@/components/ui";
 import { IconTile, List, ListRow } from "@/components/app";
 import { Icon } from "@/components/art/icons";
 import { JsonLd } from "@/components/json-ld";
@@ -13,7 +13,7 @@ import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
 import { roadmapModel } from "@/lib/content/roadmap";
 import type { Goal } from "@/lib/content/schema";
-import { CODING_LABEL, liveTopicCount } from "@/lib/paths";
+import { CODING_LABEL, ROLES_YEAR, liveTopicCount } from "@/lib/paths";
 
 /** Coding roles whose interviews include DSA and system design rounds. */
 const INTERVIEW_TRACKS = new Set(["ai-engineer", "genai-engineer", "forward-deployed-engineer", "agentic-ai-expert", "ml-engineer", "mlops-engineer"]);
@@ -43,13 +43,16 @@ export function RoadmapPage({ path }: { path: Goal }) {
         head={
           <>
             {/* The app frame's top bar already says where you are, so the crumb is for the website only. */}
-            <nav aria-label="Breadcrumb" className="mb-2 text-sm text-zinc-600 [html[data-frame=app]_&]:hidden dark:text-zinc-400">
-              <Link href="/paths" className="underline underline-offset-2 hover:text-zinc-900 dark:hover:text-white">
+            {/* HD-7: the notebook's page head: a lowercase mono crumb with the margin's teal rule, the title, mono facts. */}
+            <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-3 font-mono text-xs text-brand-800 lowercase [html[data-frame=app]_&]:hidden dark:text-brand-300">
+              <span aria-hidden="true" className="nb-rule" />
+              <Link href="/paths" className="underline decoration-brand-300 underline-offset-4 hover:text-brand-950 dark:hover:text-white">
                 Roadmaps
               </Link>
+              <span aria-hidden="true">/ {ROLES_YEAR}</span>
             </nav>
-            <h1 className="text-h2 leading-9 font-semibold tracking-tight text-balance md:text-4xl md:leading-[1.15]">{view.name}</h1>
-            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <h1 className="text-h2 leading-9 font-semibold tracking-[-0.035em] text-balance md:text-5xl md:leading-[1.05]">{view.name}</h1>
+            <p className="mt-3 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
               {/* Item 5 (owner, 2026-12-20): a roadmap's steps are "stages" and its count is "lessons", everywhere. */}
               {[CODING_LABEL[view.coding], `${liveTopicCount(view)} lessons`, `${sections} ${sections === 1 ? "stage" : "stages"}`].join(" · ")}
             </p>
@@ -100,21 +103,20 @@ export function RoadmapPage({ path }: { path: Goal }) {
 /** PS-2: the last step of every roadmap: the mock interview for this role, then the resume. */
 function ProveIt({ pathId }: { pathId: string }) {
   return (
-    <section aria-labelledby="prove-it-h" className="mt-12 flex flex-col gap-4 rounded-3xl bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between md:p-8 dark:bg-brand-950/40">
-      <div className="flex items-start gap-4">
-        <IconTile icon="mic" tone="teal" size="lg" />
-        <div>
-          <h2 id="prove-it-h" className="text-xl font-semibold text-balance">
-            Last step: walk into your interview ready
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">A mock interview with Zarina for this role, scored like a hiring panel, with a detailed report.</p>
-        </div>
+    // HD-7: the last page of the roadmap is the notebook's dark grid page, as the interview is on the home page.
+    <section aria-labelledby="prove-it-h" data-theme="dark" className="nb-grid-dark mt-12 flex flex-col gap-5 rounded-3xl bg-page-deep p-6 text-white sm:flex-row sm:items-center sm:justify-between md:p-10">
+      <div>
+        <p className="font-mono text-sm text-brand-300">last stage · the interview</p>
+        <h2 id="prove-it-h" className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-balance md:text-3xl">
+          Walk into your interview ready
+        </h2>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-300 md:text-base md:leading-7">A real-like mock interview for this role, scored like a hiring panel, with a detailed report.</p>
       </div>
       <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
-        <Link href={`/interview/simulator?path=${pathId}`} className={primaryButton}>
+        <Link href={`/interview/simulator?path=${pathId}`} className={goButtonOnDark}>
           Start the mock interview
         </Link>
-        <Link href="/ai/resume" className={secondaryButton}>
+        <Link href="/ai/resume" className={secondaryButtonOnDark}>
           Match my resume to a job
         </Link>
       </div>

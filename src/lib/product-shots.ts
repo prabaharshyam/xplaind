@@ -1,7 +1,7 @@
 // AQ-2: the home page's real product screenshots (public/product/, written by `npm run shots`). Pages read the
 // sizes from here, so they never hard-code them; when a shot is taken again, copy the sizes the script prints.
 
-export type ShotName = "roadmap" | "lesson-phone" | "report" | "report-phone" | "call";
+export type ShotName = "roadmap" | "lesson" | "lesson-phone" | "report" | "report-phone" | "call";
 
 export type ProductShot = {
   light: string;
@@ -23,6 +23,13 @@ export const PRODUCT_SHOTS: Record<ShotName, ProductShot> = {
     height: 775,
     alt: "The Generative AI & LLM Engineer roadmap, with its first two stages and topics in order",
     path: "xplaind.app/roadmap/genai-engineer",
+  },
+  lesson: {
+    ...files("lesson"),
+    width: 1400,
+    height: 875,
+    alt: "A lesson on a laptop: the lesson's title, the explainer video and the quick answer",
+    path: "xplaind.app/stop/what-is-ai",
   },
   "lesson-phone": {
     ...files("lesson-phone"),

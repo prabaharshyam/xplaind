@@ -110,7 +110,7 @@ export default function AiToolsPage() {
                   <li key={t.href} className="min-w-0">
                     <Link
                       href={t.href}
-                      className="group flex h-full min-h-20 items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-zinc-900/[0.06] transition-[transform,box-shadow] duration-150 hover:ring-brand-300 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:ring-white/10 dark:hover:ring-brand-800"
+                      className="group flex h-full min-h-20 items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-zinc-900/10 transition-[transform,box-shadow] duration-150 hover:ring-brand-300 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 dark:bg-zinc-900 dark:ring-white/10 dark:hover:ring-brand-800"
                     >
                       <IconTile icon={t.icon} tone={toolTone(t.href)} size="lg" />
                       <span className="min-w-0 flex-1">

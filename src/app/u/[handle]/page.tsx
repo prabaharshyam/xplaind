@@ -22,7 +22,7 @@ async function Profile({ params }: { params: PageProps<"/u/[handle]">["params"] 
   return (
     <>
       <p className="font-mono text-sm text-zinc-500 dark:text-zinc-400">xplaind.app/u/{handle}</p>
-      <h1 className="mt-2 text-4xl font-semibold tracking-tight">{profile.display_name}</h1>
+      <h1 className="mt-2 text-4xl font-semibold tracking-[-0.03em]">{profile.display_name}</h1>
       {profile.headline && <p className="mt-2 text-lg leading-8 text-zinc-700 dark:text-zinc-300">{profile.headline}</p>}
 
       {record.certificates.length > 0 && (

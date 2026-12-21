@@ -42,7 +42,7 @@ export function CertsView({ exams, providers, free, freeCount }: { exams: { id: 
         <p className="mb-2 text-sm text-zinc-600 dark:text-zinc-400" aria-live="polite">
           {shown} {shown === 1 ? "exam" : "exams"}
         </p>
-        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {exams.map((e) => (
             <li key={e.id} id={e.id} hidden={provider !== "all" && e.provider !== provider} className="scroll-mt-24 px-4 py-4 md:px-5">
               {e.row}

@@ -21,7 +21,7 @@ export default function LibraryTopicsPage() {
         <li key={t.id}>
           <Link
             href={`/topics/${t.id}`}
-            className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] transition-[box-shadow,transform] duration-150 ease-out hover:ring-zinc-900/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] dark:bg-zinc-900 dark:ring-white/10 dark:hover:ring-white/20"
+            className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 transition-[box-shadow,transform] duration-150 ease-out hover:ring-zinc-900/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 active:scale-[0.99] dark:bg-zinc-900 dark:ring-white/10 dark:hover:ring-white/20"
           >
             <Cover theme={t.id} seed={`topic-${t.id}`} className="h-24" iconSize={32} />
             <span className="flex min-w-0 flex-1 flex-col p-4">

@@ -354,7 +354,7 @@ function NextFive({
         <p className={`mt-0.5 text-sm ${muted}`}>{note}</p>
       </div>
       {steps.length === 0 ? (
-        <p className="rounded-2xl bg-white px-5 py-4 leading-7 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+        <p className="rounded-2xl bg-white px-5 py-4 leading-7 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
           {lessons.every((l) => progress[l.id]?.status === "done")
             ? "You have done every step on this path."
             : "Nothing is left to start on this path. Pick up a lesson you skipped on the map below."}
@@ -415,7 +415,7 @@ function StageNav({
   return (
     <nav aria-label="Sections" className="flex min-w-0 flex-col gap-3">
       <p className="text-lg font-semibold">Stages</p>
-      <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+      <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
         {sections.map((s, i) => {
           const written = s.topics.flatMap((t) => (t.stopId ? [t.stopId] : []));
           const c = stateCounts(written, progress);
@@ -470,7 +470,7 @@ function ProgressBar({
       aria-labelledby="progress-h"
       className="sticky top-16 z-20 -mx-4 bg-background px-4 py-2 md:top-[4.25rem] md:-mx-2 md:px-2 md:[html[data-frame=app]_&]:top-14"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-3 py-2 ring-1 ring-zinc-900/[0.06] lg:flex lg:gap-5 lg:px-4 dark:bg-zinc-900 dark:ring-white/10">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-3 py-2 ring-1 ring-zinc-900/10 lg:flex lg:gap-5 lg:px-4 dark:bg-zinc-900 dark:ring-white/10">
         <div className="flex min-w-0 items-center gap-3 pl-1 lg:w-72 lg:shrink-0 lg:pl-0">
           <h2
             id="progress-h"
@@ -650,7 +650,7 @@ function Section({
           <div
             className={`relative z-10 rounded-2xl px-4 py-3 text-center ring-2 ${colour.node}`}
           >
-            <p className="flex items-center justify-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+            <p className="flex items-center justify-center gap-2 font-mono text-xs text-zinc-700 lowercase dark:text-zinc-300">
               <span
                 aria-hidden="true"
                 className={`hidden size-6 place-items-center rounded-full text-xs font-bold text-white md:grid ${colour.badge}`}
@@ -926,7 +926,7 @@ function ProjectCard({
   return (
     <li
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-6 dark:bg-zinc-900 dark:ring-white/10"
+      className="flex flex-col gap-3 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 md:p-6 dark:bg-zinc-900 dark:ring-white/10"
     >
       <div className="flex items-start gap-3">
         <span

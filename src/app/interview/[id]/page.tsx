@@ -6,6 +6,7 @@ import { muted, textLink } from "@/components/ui";
 import { getInterviewView, getInterviewViews } from "@/lib/content/interview";
 import { interviewTopicLabel } from "@/lib/interview-topics";
 import { levelText } from "@/lib/levels";
+import { NbLabel } from "@/components/notebook";
 
 export function generateStaticParams() {
   return getInterviewViews().map((q) => ({ id: q.id }));
@@ -29,7 +30,8 @@ export default async function InterviewQuestionPage({ params }: PageProps<"/inte
         </Link>
         <span className={muted}> / {interviewTopicLabel(q.topic)}</span>
       </nav>
-      <h1 className="mt-4 text-2xl leading-9 font-semibold tracking-tight text-balance">{q.question}</h1>
+      <NbLabel className="mt-4">Interview question</NbLabel>
+      <h1 className="mt-4 text-2xl leading-9 font-semibold tracking-[-0.03em] text-balance">{q.question}</h1>
       <p className={`mt-2 text-sm ${muted}`}>
         {interviewTopicLabel(q.topic)} · {levelText(q.level)}
       </p>

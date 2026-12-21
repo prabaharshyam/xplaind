@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/art/icons";
+import { Figure, pad } from "@/components/notebook";
 import { getPaths, getSwitches } from "@/lib/content";
 import { CODING_LABEL } from "@/lib/paths";
 import { THEMES, type IconName } from "@/lib/themes";
@@ -46,8 +47,11 @@ export default function SwitchPage() {
     <main className="switch-page mx-auto max-w-page px-4 pt-8 pb-20 md:px-6 md:pt-16 md:pb-28">
       <div className="grid gap-8 md:grid-cols-12 md:gap-12">
         <div className="md:col-span-7">
-          <p className="switch-eyebrow text-sm font-medium text-brand-800 dark:text-brand-300">Your path into AI</p>
-          <h1 className="switch-title mt-3 text-4xl leading-[1.05] font-semibold tracking-tight text-balance text-zinc-950 md:text-6xl dark:text-white">Move into an AI career from the work you do today</h1>
+          <p className="switch-eyebrow flex items-center gap-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">
+            <span aria-hidden="true" className="nb-rule" />
+            Your path into AI
+          </p>
+          <h1 className="switch-title mt-3 text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl dark:text-white">Move into an AI career from the work you do today</h1>
           <p className="switch-lead mt-6 max-w-xl text-lg leading-8 text-zinc-800 dark:text-zinc-200">Pick your field. See the roles that fit and how long it takes.</p>
           <ul className="switch-chips mt-5 grid grid-cols-1 gap-y-2 text-sm font-medium text-zinc-800 sm:flex sm:flex-wrap sm:gap-x-5 dark:text-zinc-200" aria-label="What you get">
             {["Roles that fit", "Skills you have", "What to learn", "Time alongside your job"].map((t) => (
@@ -57,19 +61,23 @@ export default function SwitchPage() {
             ))}
           </ul>
         </div>
-        <ol className="switch-steps self-end rounded-3xl bg-zinc-100 p-2 md:col-span-5 dark:bg-zinc-900">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="flex gap-4 rounded-2xl p-4 [&+li]:mt-1 first:bg-white first:shadow-sm first:ring-1 first:ring-black/5 dark:first:bg-zinc-800 dark:first:ring-white/10">
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-800 text-sm font-semibold text-white tabular-nums dark:bg-brand-300 dark:text-brand-950">
-                {i + 1}
-              </span>
-              <span>
-                <span className="block font-semibold text-zinc-950 dark:text-white">{s.title}</span>
-                <span className="mt-0.5 block text-sm leading-6 text-zinc-700 dark:text-zinc-300">{s.text}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
+        {/* HD-7: the three steps as a framed figure of the notebook, numbered like the margin. */}
+        <Figure caption="fig. 1  how it works, in three steps" className="switch-steps self-end md:col-span-5">
+          <ol className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex gap-4 p-5">
+                <span aria-hidden="true" className="flex w-8 shrink-0 flex-col pt-0.5 font-mono text-base font-medium text-brand-800 tabular-nums dark:text-brand-300">
+                  {pad(i + 1)}
+                  <span className="mt-1 block h-0.5 w-6 bg-brand-700 dark:bg-brand-300" />
+                </span>
+                <span>
+                  <span className="block font-semibold text-zinc-950 dark:text-white">{s.title}</span>
+                  <span className="mt-0.5 block text-sm leading-6 text-zinc-700 dark:text-zinc-300">{s.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Figure>
       </div>
 
       <section aria-labelledby="fields-h" className="switch-fields mt-16 md:mt-24">

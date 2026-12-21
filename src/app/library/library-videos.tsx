@@ -196,7 +196,7 @@ function VideoGrid({ data: { rows, topics, checkedOn } }: { data: Data }) {
           <li key={v.id} className="min-w-0">
             <article
               aria-labelledby={`v-${v.id}`}
-              className="group flex h-full gap-3 rounded-2xl bg-white p-2 ring-1 ring-zinc-900/[0.06] sm:flex-col sm:gap-0 sm:overflow-hidden sm:p-0 dark:bg-zinc-900 dark:ring-white/10"
+              className="group flex h-full gap-3 rounded-2xl bg-white p-2 ring-1 ring-zinc-900/10 sm:flex-col sm:gap-0 sm:overflow-hidden sm:p-0 dark:bg-zinc-900 dark:ring-white/10"
             >
               <div className="relative aspect-video w-36 shrink-0 overflow-hidden rounded-2xl bg-zinc-200 sm:w-full sm:rounded-none dark:bg-zinc-800">
                 <Image

@@ -13,6 +13,7 @@ import { CurrentPlanBanner, OwnedTag } from "@/components/billing/my-pass";
 import { BuyPass } from "./buy-pass";
 import { secondaryButton } from "@/components/ui";
 import { FunnelPing } from "@/components/funnel-ping";
+import { Mark, NbSection } from "@/components/notebook";
 import { FeatureDeck } from "@/components/home/feature-deck";
 import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/components/home/showcase";
 
@@ -99,9 +100,10 @@ export default function PricingPage() {
       <FunnelPing event="pricing_view" />
       {usdPricesOn() && <CurrencySync />}
       {/* Hero: the promise, the lowest daily price, and the four reasons it is safe to try. */}
-      <section aria-labelledby="pricing-h" className="mx-auto max-w-page px-4 pt-12 pb-10 md:px-6 md:pt-20 md:pb-14">
-        <h1 id="pricing-h" className="max-w-4xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl lg:text-7xl dark:text-white">
-          Walk into your interview ready
+      {/* HD-7: the pricing hero is a page of the notebook: grid paper, the ruled frame, a margin note and the hand-drawn line. */}
+      <NbSection labelledBy="pricing-h" eyebrow="passes · pricing" grid note={{ text: ["lessons", "free"], top: "17rem" }} className="mb-10 md:mb-14">
+        <h1 id="pricing-h" className="mt-3 max-w-4xl text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-6xl lg:text-7xl dark:text-white">
+          Walk into your interview <Mark hero>ready</Mark>
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
           {/* UX-27 (2026-12-14, owner: "users will just skim"): one line with the offer and the price; the deck below has the details. */}
@@ -129,7 +131,7 @@ export default function PricingPage() {
             Test mode: payments go to {providerName()}&apos;s test environment and no real money moves.
           </p>
         )}
-      </section>
+      </NbSection>
 
       {/* The three passes. The recommended one comes first on a phone and sits in the middle on a wide screen. */}
       <section aria-labelledby="plans-h" className="mx-auto max-w-page px-4 md:px-6">
@@ -199,6 +201,7 @@ export default function PricingPage() {
 
       {/* OP-1: what the money buys, as outcomes first and numbers second. */}
       <section aria-labelledby="value-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
+        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">what you get</p>
         <h2 id="value-h" className="max-w-2xl text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">
           What you walk away with
         </h2>
@@ -304,6 +307,7 @@ export default function PricingPage() {
       {/* OS-1: real learners only, and only their outcomes (PAY-15). */}
       {outcomes.length > 0 && (
         <section aria-labelledby="stories-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
+          <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">learners</p>
           <h2 id="stories-h" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
             What learners achieved
           </h2>
@@ -328,6 +332,7 @@ export default function PricingPage() {
 
       {/* Free against Pro, plainly. */}
       <section aria-labelledby="compare-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
+        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">free and pro</p>
         <h2 id="compare-h" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
           Free account or Pro
         </h2>
@@ -409,9 +414,10 @@ export default function PricingPage() {
       </section>
 
       {/* Risk reversal. */}
-      <section aria-labelledby="refund-h" className="mt-20 bg-brand-700 text-white md:mt-28">
+      <section aria-labelledby="refund-h" data-theme="dark" className="nb-grid-dark mt-20 bg-page-deep text-white md:mt-28">
         <div className="mx-auto grid max-w-page gap-6 px-4 py-14 md:grid-cols-[1.4fr_1fr] md:items-center md:px-6 md:py-16">
           <div>
+            <p className="mb-3 font-mono text-sm text-brand-300 lowercase">the promise</p>
             <h2 id="refund-h" className="text-3xl font-semibold tracking-[-0.03em] text-balance md:text-5xl">
               Try Pro for 7 days, risk free
             </h2>
@@ -432,6 +438,7 @@ export default function PricingPage() {
 
       {/* Questions, folded so the page stays short. */}
       <section aria-labelledby="faq" className="mx-auto mt-20 max-w-3xl px-4 md:mt-28 md:px-6">
+        <p className="mb-3 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">questions</p>
         <h2 id="faq" className="text-3xl font-semibold tracking-[-0.03em] md:text-5xl">
           Questions
         </h2>

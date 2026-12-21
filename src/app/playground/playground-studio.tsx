@@ -22,11 +22,11 @@ export function PlaygroundStudio({ aiOn, lessonTitles }: { aiOn: boolean; lesson
   const code = shared ?? example.code;
 
   const button = (on: boolean) =>
-    `min-h-11 rounded-2xl px-3 py-2 text-left text-sm font-medium transition-colors lg:w-full ${on ? "bg-brand-50 text-brand-950 shadow-[inset_3px_0_0_var(--color-brand-700)] dark:bg-brand-950/60 dark:text-brand-100" : "bg-white ring-1 ring-zinc-900/[0.06] hover:bg-zinc-50 lg:bg-transparent lg:ring-0 dark:bg-zinc-900 dark:ring-white/10 lg:dark:bg-transparent"}`;
+    `min-h-11 rounded-2xl px-3 py-2 text-left text-sm font-medium transition-colors lg:w-full ${on ? "bg-brand-50 text-brand-950 shadow-[inset_3px_0_0_var(--color-brand-700)] dark:bg-brand-950/60 dark:text-brand-100" : "bg-white ring-1 ring-zinc-900/10 hover:bg-zinc-50 lg:bg-transparent lg:ring-0 dark:bg-zinc-900 dark:ring-white/10 lg:dark:bg-transparent"}`;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <nav aria-label="Starter programs" className="lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:rounded-2xl lg:bg-white lg:p-3 lg:ring-1 lg:ring-zinc-900/[0.06] lg:dark:bg-zinc-900 lg:dark:ring-white/10" data-lenis-prevent>
+      <nav aria-label="Starter programs" className="lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:rounded-2xl lg:bg-white lg:p-3 lg:ring-1 lg:ring-zinc-900/10 lg:dark:bg-zinc-900 lg:dark:ring-white/10" data-lenis-prevent>
         {shared && (
           <button type="button" aria-pressed className={`${button(true)} mb-4`}>
             Code from the lesson

@@ -145,7 +145,7 @@ export function CourseBrowser({ rows, topics }: { rows: CourseRow[]; topics: Top
       <ul className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {shown.slice(0, cap).map((c) => (
           <li key={c.id}>
-            <article className="flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10" aria-labelledby={`c-${c.id}`}>
+            <article className="flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10" aria-labelledby={`c-${c.id}`}>
               <CourseThumb provider={c.provider} kindLabel="Video course" embed={c.embed} hours={c.hours} certificate={false} className="h-36" />
               <div className="flex flex-1 flex-col p-4">
                 <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">

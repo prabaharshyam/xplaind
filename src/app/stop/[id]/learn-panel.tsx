@@ -22,7 +22,7 @@ export function LearnPanel({ stopId, items, headingId }: { stopId: string; items
   const summary = [videos > 0 && count(videos, "video lesson", "video lessons"), courses > 0 && count(courses, "video course", "video courses")].filter(Boolean).join(" and ");
   return (
     // UX-28: one panel, the videos as rows divided by a hairline, not cards inside a card.
-    <section aria-labelledby={headingId} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+    <section aria-labelledby={headingId} className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
       <h2 id={headingId} className="text-base font-semibold">
         Watch &amp; learn
       </h2>

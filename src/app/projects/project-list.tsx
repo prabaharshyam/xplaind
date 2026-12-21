@@ -67,7 +67,7 @@ export function ProjectList({ projects, paths }: { projects: ProjectCardView[]; 
       {shown.length === 0 ? (
         <EmptyState icon="trophy" title="No projects match" text="Choose another role or difficulty." />
       ) : (
-        <ul aria-label="Projects" className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+        <ul aria-label="Projects" className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {shown.map((p) => {
             const record = progress.projects?.[guideKey(p.id)];
             const done = record?.status === "done";

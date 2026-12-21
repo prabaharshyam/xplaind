@@ -100,24 +100,51 @@ test("the visit endpoint needs a signed-in learner (ST-1)", async ({ request }) 
   expect([401, 503]).toContain(res.status());
 });
 
-test("the hero note is two plain lines on a phone, with 'Find mine' on its own (HM-6, SW-2)", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+test("the home page is a notebook: numbered sections, framed figures and real text at 12 px or more (HD-6)", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    // Sections 01 to 06 carry their number: in the margin on wide screens, in the label on phones.
+    for (const n of ["01", "02", "03", "04", "05", "06"]) await expect(page.getByText(n, { exact: true }).or(page.getByText(new RegExp(`^${n} · `))).first()).toBeAttached();
+    for (const n of [1, 2, 3, 4, 5]) await expect(page.locator("figcaption").filter({ hasText: new RegExp(`^fig\\. ${n} `) })).toHaveCount(1);
+    const sizes = await page.locator("main p, main figcaption, main li, main a, main dt, main dd, main button").evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => parseFloat(getComputedStyle(e).fontSize)));
+    expect(Math.min(...sizes), String(width)).toBeGreaterThanOrEqual(12);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  }
+  // The hero's tabs work from the keyboard, and the hero passes axe.
+  const tabs = page.getByRole("tablist", { name: "See the product" });
+  await tabs.getByRole("tab", { name: "Roadmap" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Lesson" })).toHaveAttribute("aria-selected", "true");
+  // HD-7: the $1M review's resume showcase is back, as the hero's fourth tab.
+  await tabs.getByRole("tab", { name: "Resume" }).click();
+  await expect(page.locator("#hero-panel").getByText("Target role:")).toBeVisible();
+  // The re-audit's role lines stay: each role says where its path starts and ends (shown from 640 px, so attached here at 360).
+  await expect(page.getByText(/^From .+ to .+, in \d+ stages\.$/)).toHaveCount(10);
+  expect((await new AxeBuilder({ page }).include(".home-hero").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
+});
+
+test("the notebook moves softly, never for ever, and stays still under reduced motion (HD-6)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const link = page.locator(".home-hero").getByRole("link", { name: /Your path into AI, from any job/ });
-  await expect(link).toBeVisible();
-  const lines = await link.evaluate((a) => [...a.children].map((c) => Math.round(c.getBoundingClientRect().height / parseFloat(getComputedStyle(c).lineHeight))));
-  expect(lines).toEqual([1, 1]); // the sentence and the call to action: one line each, nothing wrapped (HD-1 dropped the "New" label)
-  // Both boxes in one measurement: the hero's entrance moves the whole link, so two separate reads can straddle the motion.
-  const [sentence, tryIt] = await link.evaluate((a) => [...a.children].map((c) => c.getBoundingClientRect().toJSON() as DOMRect));
-  expect(tryIt.y).toBeGreaterThan(sentence.y + sentence.height - 2);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  const running = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
+  // The hero figure lands on the page and the line under "any job." draws in.
+  expect(await running(".nb-land")).toBe(1);
+  expect(await running(".nb-mark-hero")).toBe(1);
+  // Nothing in the notebook loops for ever (WCAG 2.2.2).
+  const counts = await page.locator("[class*='nb-']").evaluateAll((els) => els.map((e) => getComputedStyle(e).animationIterationCount));
+  expect(counts).not.toContain("infinite");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await running("[class*='nb-'], [class*='nb-'] path")).toBe(0);
+  // The marks are drawn in full, not left clipped by the reveal.
+  expect(await page.locator(".nb-mark").first().evaluate((e) => getComputedStyle(e).clipPath)).toBe("none");
 });
 
 test("the front deck card's picture moves for a few seconds; cards behind it and reduced motion stay still (UX-26)", async ({ page }) => {
   const running = (sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).animationName !== "none").length);
-  await page.goto("/");
-  // AQ-2: the other cards show real screenshots now; the resume card keeps its drawn example and its filling ring.
-  await page.getByRole("tablist", { name: "Features" }).getByRole("tab", { name: "Resume" }).click();
+  // HD-5: the deck left the home page; pricing keeps it, with the resume card's drawn example and its filling ring.
+  await page.goto("/pricing");
+  await page.getByRole("tablist", { name: "What Pro gives you" }).getByRole("tab", { name: "Resume" }).click();
   expect(await running(".deck-card[data-front] .lx-ring")).toBe(1);
   expect(await running(".deck-card:not([data-front]) .lx-fill, .deck-card:not([data-front]) .lx-ring")).toBe(0);
   // Each loop stops on its own: a finite number of runs, never infinite (WCAG 2.2.2).
@@ -127,56 +154,16 @@ test("the front deck card's picture moves for a few seconds; cards behind it and
   expect(await running(".deck-card [class*='lx-travel'], .deck-card .lx-fill, .deck-card .lx-wave > *, .deck-card .lx-ring")).toBe(0);
 });
 
-// AQ-6 (owner, 2026-12-19, MARKET = india-first): the hero shows the first lesson in five languages.
-test("the hero's language chips swap the first lesson's quick answer, by tap or arrow keys, and scroll on a phone (AQ-6)", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto("/", { waitUntil: "networkidle" }); // taps before hydration are lost
-  const hero = page.locator(".home-hero");
-  await expect(hero.getByRole("heading", { level: 1 })).toContainText("Explained in your language.");
-  const group = hero.getByRole("radiogroup", { name: "Lesson language" });
-  const chips = group.getByRole("radio");
-  await expect(chips).toHaveCount(5);
-  await expect(group.getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
-  const sample = hero.locator("p[lang]").filter({ hasText: /\S/ }).last();
-  const english = await sample.innerText();
-
-  await group.getByRole("radio", { name: "தமிழ்" }).click();
-  await expect(group.getByRole("radio", { name: "தமிழ்" })).toHaveAttribute("aria-checked", "true");
-  await expect(sample).toHaveAttribute("lang", "ta");
-  expect(await sample.innerText()).not.toBe(english);
-  await expect(hero.getByRole("link", { name: /Read this lesson/ })).toHaveAttribute("href", "/stop/what-is-ai/ta");
-
-  // Arrow keys move the choice and the focus; only the chosen chip is a tab stop.
-  await page.keyboard.press("ArrowRight");
-  await expect(group.getByRole("radio", { name: "हिन्दी" })).toHaveAttribute("aria-checked", "true");
-  await expect(group.getByRole("radio", { name: "हिन्दी" })).toBeFocused();
-  await expect(sample).toHaveAttribute("lang", "hi");
-  await page.keyboard.press("ArrowLeft");
-  await expect(group.getByRole("radio", { name: "தமிழ்" })).toBeFocused();
-  await page.keyboard.press("End");
-  await expect(group.getByRole("radio", { name: "Hinglish" })).toHaveAttribute("aria-checked", "true");
-  await expect(group.locator('[tabindex="0"]')).toHaveCount(1);
-
-  // At 360 px the row scrolls sideways with no visible scrollbar, and the page itself never does.
-  expect(await group.evaluate((el) => ({ scrolls: el.scrollWidth > el.clientWidth, bar: getComputedStyle(el).scrollbarWidth }))).toEqual({ scrolls: true, bar: "none" });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  // Scoped to the switcher: the rest of the hero still fades in for a second after load (site-motion.tsx).
-  expect((await new AxeBuilder({ page }).include("[data-hero-languages]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
-});
-
-test("the proof band shows what is inside as four cards and the market as one panel, without overflow or a11y faults (HM-9)", async ({ page }) => {
+test("the proof section counts what is inside and shows the market as one sourced figure, without overflow or a11y faults (HM-9, HD-6)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  const inside = page.locator("#trust-heading").locator("xpath=ancestor::div[1]");
-  await expect(inside.locator("dt")).toHaveCount(4);
-  const market = page.getByRole("heading", { name: "India's AI job market" }).locator("xpath=ancestor::div[contains(@class,'bg-brand-800')][1]");
+  const section = page.locator("#trust-heading").locator("xpath=ancestor::section[1]");
+  await expect(section.locator("dl").first().locator("dt")).toHaveCount(4);
+  const market = section.locator("figure");
+  await expect(market.getByRole("heading", { name: /india's ai job market/ })).toBeVisible();
   await expect(market.locator("dt")).toHaveCount(3);
   await expect(market.getByRole("link", { name: "Sources" })).toHaveAttribute("href", "#market-sources");
   await expect(market.getByText(/checked \d/)).toBeVisible();
-  // Only a real share (16%) gets a bar; the count and the growth figure do not.
-  await expect(market.locator("[style*='width:16%']")).toHaveCount(1);
-  await expect(market.locator("[style*='width:16%']")).toBeVisible();
-  for (const empty of await market.locator("[style*='width:0%']").all()) await expect(empty).toBeHidden(); // no bar for the others on a phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   const axe = await new AxeBuilder({ page }).include("#trust-heading").withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(axe.violations).toEqual([]);
@@ -184,13 +171,15 @@ test("the proof band shows what is inside as four cards and the market as one pa
   expect(lists).toEqual([]);
 });
 
-test("every review card in the row is the same height, and the counts sit outside the dark band (HD-2)", async ({ page }) => {
+test("every review note in the row is the same height, and the mock interview page is the one dark section (HD-2, HD-6)", async ({ page }) => {
   await page.goto("/");
   const cards = page.getByRole("list", { name: "Testimonials, scroll sideways" }).locator("figure");
   await expect(cards.first()).toBeVisible();
   const heights = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(new Set(heights).size).toBe(1);
-  // The reviews are the dark band; "What is inside, today" is its own section on the light page.
-  await expect(page.locator('section[data-theme="dark"]').locator("#voices-heading")).toHaveCount(1);
-  await expect(page.locator('section[data-theme="dark"]').locator("#trust-heading")).toHaveCount(0);
+  const dark = page.locator('main section[data-theme="dark"]');
+  await expect(dark).toHaveCount(1);
+  await expect(dark.locator("#interview-heading")).toHaveCount(1);
+  await expect(dark.getByRole("link", { name: "Try 2 questions" })).toHaveAttribute("href", "/interview/simulator");
+  await expect(dark.getByRole("link", { name: "See a sample report" })).toHaveAttribute("href", "/interview/sample-report");
 });

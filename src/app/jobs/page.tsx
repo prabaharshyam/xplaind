@@ -162,7 +162,7 @@ export default function JobsPage() {
         />
 
         {/* UX-32: the ~40 source links fold away; each figure keeps its check date beside it (RM-6, JB-4). */}
-        <details className="group mt-10 max-w-3xl rounded-2xl bg-white text-sm text-zinc-700 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:text-zinc-300 dark:ring-white/10">
+        <details className="group mt-10 max-w-3xl rounded-2xl bg-white text-sm text-zinc-700 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-white/10">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 font-semibold text-zinc-900 dark:text-zinc-100 [&::-webkit-details-marker]:hidden">
             Sources and check dates
             <span aria-hidden="true" className="text-zinc-400 transition-transform group-open:rotate-90">›</span>

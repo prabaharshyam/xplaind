@@ -78,7 +78,11 @@ export function PlacementTest({ goal, bank }: { goal: { id: string; name: string
     return (
       <div className="flex flex-col gap-6">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-balance">Find my level</h1>
+          <p aria-hidden="true" className="mb-3 flex items-center gap-3 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">
+            <span className="nb-rule" />
+            level check
+          </p>
+          <h1 className="text-3xl font-semibold tracking-[-0.03em] text-balance md:text-4xl">Find my level</h1>
           {/* UX-22: one line and three chips instead of a paragraph. */}
           <p className="mt-3 leading-7 text-zinc-700 dark:text-zinc-300">
             A 2-minute check of {QUICK_LENGTH} questions, or the full test of about {TEST_LENGTH} (five to ten minutes).

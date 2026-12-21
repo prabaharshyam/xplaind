@@ -59,11 +59,11 @@ export function RoadmapCrumbs() {
   );
 }
 
-/** Every lesson on the roadmap, by stage, with ticks for the ones done. AQ-10: the desktop outline opens by default. */
+/** Every lesson on the roadmap, by stage, with ticks for the ones done. Closed until the learner opens it (owner, 2026-12-21). */
 export function RoadmapLessons({ open }: { open?: boolean }) {
   const { roadmap, titles, current } = useContext(RoadmapContext);
   if (!roadmap) return null;
-  return <PathLessons key={roadmap.id} pathName={roadmap.name} stages={roadmap.stages} titles={titles} current={current} defaultOpen={open ?? roadmap.lessons.length <= 30} />;
+  return <PathLessons key={roadmap.id} pathName={roadmap.name} stages={roadmap.stages} titles={titles} current={current} defaultOpen={open ?? false} />;
 }
 
 /** Previous and next topic on the roadmap, and the way back to it. */

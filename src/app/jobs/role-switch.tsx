@@ -53,7 +53,7 @@ export function RoleSwitch({ roles }: { roles: { id: string; name: string; panel
           {/* JB-6: the list reads as buttons that switch the panel on the right. */}
           <p id="roles-pick" className="text-sm font-semibold">Pick a role</p>
           <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">Its pay and openings show on the right.</p>
-          <ul className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+          <ul className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
             {roles.map((r) => (
               <li key={r.id}>
                 <a
@@ -77,7 +77,7 @@ export function RoleSwitch({ roles }: { roles: { id: string; name: string; panel
       </nav>
       <ul className="min-w-0">
         {roles.map((r) => (
-          <li key={r.id} id={r.id} hidden={r.id !== current} className="scroll-mt-24 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] md:p-6 dark:bg-zinc-900 dark:ring-white/10">
+          <li key={r.id} id={r.id} hidden={r.id !== current} className="scroll-mt-24 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 md:p-6 dark:bg-zinc-900 dark:ring-white/10">
             {r.panel}
           </li>
         ))}

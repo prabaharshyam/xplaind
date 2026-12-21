@@ -34,7 +34,7 @@ export function GlossaryBody() {
           <h2 id={`letter-${l}`} className="scroll-mt-36 px-1 text-lg font-semibold">
             {l}
           </h2>
-          <dl className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+          <dl className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
             {terms
               .filter((t) => letterOf(t.term) === l)
               .map((t) => {

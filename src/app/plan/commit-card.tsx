@@ -50,7 +50,7 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
   if (account === "off" || account === "unknown") return null;
   if (account === "out")
     return (
-      <section aria-labelledby="commit-h" className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+      <section aria-labelledby="commit-h" className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
         <h2 id="commit-h" className="font-semibold">
           A Monday email for 13 weeks
         </h2>
@@ -64,7 +64,7 @@ export function CommitCard({ paths, defaultPath }: { paths: { id: string; name: 
   const pathName = (id: string) => paths.find((p) => p.id === id)?.name ?? id;
 
   return (
-    <section aria-labelledby="commit-h" className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10">
+    <section aria-labelledby="commit-h" className="rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10">
       <h2 id="commit-h" className="flex items-center gap-2 font-semibold">
         A Monday email for 13 weeks
       </h2>

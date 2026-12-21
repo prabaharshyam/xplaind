@@ -25,8 +25,8 @@ async function Proof({ params }: { params: PageProps<"/proof/[id]">["params"] })
   const { proof, projectTitle, name, interview } = data;
   return (
     <>
-      <p className="font-mono text-sm tracking-widest text-zinc-500 uppercase dark:text-zinc-400">Proof Sprint · Xplaind</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight text-balance md:text-4xl">{projectTitle}</h1>
+      <p className="font-mono text-sm text-brand-800 lowercase dark:text-brand-300">Proof Sprint · Xplaind</p>
+      <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-balance md:text-4xl">{projectTitle}</h1>
       <p className="mt-2 text-zinc-700 dark:text-zinc-300">
         {name ? <>Built by {name} in a 30-day Proof Sprint</> : "Built in a 30-day Proof Sprint"}
         {/* SP-1: sprints start whenever the learner joins, so the page names the day it shipped. */} · shipped {sprintLabel(proof.shippedOn).replace(/^\w+ /, "")}

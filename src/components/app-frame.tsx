@@ -73,6 +73,7 @@ export function AppTitle() {
 }
 
 /**
+ * HD-7: the rail is the notebook's margin: a teal rule on its right edge and lowercase mono labels.
  * APP-1: the app's side rail, from 640 px wide, signed in only (globals.css shows it under html[data-frame=app]).
  * Light, to match the pastel site (UX-23); each place shows its pages on hover or keyboard focus. The marketing footer
  * is not shown in the app, so its help and policy links live at the foot of the rail.
@@ -85,7 +86,7 @@ export function AppRail() {
   const row = "flex min-h-11 flex-col justify-center rounded-2xl px-3 py-2 transition-colors duration-150 hover:bg-white/80 aria-[current=page]:bg-white/90 aria-[current=page]:ring-1 aria-[current=page]:ring-zinc-200 dark:hover:bg-white/[0.08] dark:aria-[current=page]:bg-white/10 dark:aria-[current=page]:ring-white/10";
   const pageRow = "flex min-h-11 items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors duration-150 hover:bg-white/80 aria-[current=page]:bg-white/90 aria-[current=page]:ring-1 aria-[current=page]:ring-zinc-200 dark:hover:bg-white/[0.08] dark:aria-[current=page]:bg-white/10 dark:aria-[current=page]:ring-white/10";
   return (
-    <nav aria-label="App" className="app-rail fixed inset-y-0 left-0 z-40 w-20 flex-col items-center border-r border-zinc-200 bg-banner py-3 print:hidden dark:border-white/10 dark:bg-zinc-950">
+    <nav aria-label="App" className="app-rail fixed inset-y-0 left-0 z-40 w-20 flex-col items-center border-r-[1.5px] border-brand-400/40 bg-background py-3 print:hidden dark:border-brand-300/25 dark:bg-page-deep">
       <Link href="/" aria-label="Xplaind home page" className="grid size-12 place-items-center rounded-2xl hover:bg-white/70 dark:hover:bg-white/10">
         <XMark size={30} />
       </Link>
@@ -97,7 +98,7 @@ export function AppRail() {
               <Link
                 href={r.href}
                 aria-current={on ? "page" : undefined}
-                className="flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-xs font-medium text-zinc-600 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-brand-700 aria-[current]:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-[current]:text-white"
+                className="flex w-[4.75rem] flex-col items-center gap-1 rounded-2xl py-2 text-center font-mono text-xs leading-4 whitespace-nowrap text-zinc-600 lowercase hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-brand-700 aria-[current]:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-[current]:text-white"
               >
                 <span
                   aria-hidden="true"
@@ -110,7 +111,7 @@ export function AppRail() {
               {r.items.length > 0 && (
                 <div className={flyout}>
                   <div className="xp-glass-strong w-80 rounded-3xl p-2">
-                    <p className="px-3 pt-1 pb-1 text-sm font-medium text-zinc-500 dark:text-zinc-400">{r.label}</p>
+                    <p className="px-3 pt-1 pb-1 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">{r.label}</p>
                     {/* APP-7 (owner, 2026-11-27: the sub-menu "looks like a list of texts"): each page with its coloured icon
                         tile, as in the website menu, a soft highlight on hover and the tile's pop (APP-2). */}
                     <ul>
@@ -137,7 +138,7 @@ export function AppRail() {
       </ul>
       {/* A <details>, so Help opens on a tap (touch screens) as well as on hover. */}
       <details className="app-help group relative mt-auto">
-        <summary className="flex w-16 cursor-pointer list-none flex-col items-center gap-1 rounded-2xl py-2 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white [&::-webkit-details-marker]:hidden">
+        <summary className="flex w-[4.75rem] cursor-pointer list-none flex-col items-center gap-1 rounded-2xl py-2 text-center font-mono text-xs leading-4 whitespace-nowrap text-zinc-600 lowercase hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white [&::-webkit-details-marker]:hidden">
           <span aria-hidden="true" className="grid size-10 place-items-center rounded-2xl text-base font-semibold group-hover:bg-white/80 group-open:bg-white/80 dark:group-hover:bg-white/10 dark:group-open:bg-white/10">
             ?
           </span>

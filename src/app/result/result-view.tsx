@@ -80,10 +80,11 @@ export function ResultView({
   return (
     <div className="flex flex-col gap-8">
       <section aria-labelledby="result-heading" className="flex flex-col gap-3">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="flex items-center gap-3 font-mono text-xs text-brand-800 lowercase dark:text-brand-300">
+          <span aria-hidden="true" className="nb-rule" />
           Your result{path && !onDefault ? ` for the ${path.name} path` : ""}
         </p>
-        <h1 id="result-heading" className="text-3xl font-semibold tracking-tight text-balance">
+        <h1 id="result-heading" className="text-3xl font-semibold tracking-[-0.03em] text-balance md:text-4xl">
           {result.topOfLadder
             ? `You are at the top of the ladder: ${start?.name}`
             : `Start at ${levelText(result.startLevel)}: ${start?.name}`}

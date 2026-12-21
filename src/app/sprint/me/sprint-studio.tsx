@@ -15,7 +15,7 @@ import type { SprintCheckin, SprintEntry } from "@/lib/sprint/server";
 
 type State = { today: string; sprint: { entry: SprintEntry; checkins: SprintCheckin[] } | null; done: string[] };
 
-const card = "rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] dark:bg-zinc-900 dark:ring-white/10";
+const card = "rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 dark:bg-zinc-900 dark:ring-white/10";
 const input = "mt-1 w-full rounded-2xl border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-950";
 
 async function send(url: string, body: unknown): Promise<string | null> {
@@ -59,7 +59,7 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
   if (account === "off")
     return (
       <div className="flex flex-col gap-6">
-        <AppPageHeader title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
+        <AppPageHeader label="career · proof sprint" title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
         <EmptyState
           icon="target"
           tone="amber"
@@ -78,7 +78,7 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
     return (
       // UX-33 (batch 5): the no-sprint state as an empty state that shows what the 30 days hold.
       <div className="flex flex-col gap-6">
-        <AppPageHeader title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
+        <AppPageHeader label="career · proof sprint" title="My Proof Sprint" subtitle="Your 30 days: the project, weekly check-ins and the proof page you share." />
         <EmptyState
           icon="target"
           tone="amber"

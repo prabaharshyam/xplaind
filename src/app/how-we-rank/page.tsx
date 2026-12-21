@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { textLink } from "@/components/ui";
 import { proOpen } from "@/lib/billing/config";
+import { NbLabel } from "@/components/notebook";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/how-we-rank" },
@@ -29,7 +30,8 @@ export default function HowWeRankPage() {
   ];
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 md:px-6 md:py-14">
-      <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">How we rank</h1>
+      <NbLabel className="mb-3">How we work</NbLabel>
+      <h1 className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">How we rank</h1>
       <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-700 dark:text-zinc-300">One main course for every roadmap step, picked by a person and scored in the open.</p>
 
       <section aria-labelledby="pick-h" className="mt-10">

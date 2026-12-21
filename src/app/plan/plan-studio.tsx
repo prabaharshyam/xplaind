@@ -59,7 +59,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
 
   // UX-32 (audit row 11): the week as one list with a progress ring, settings and the reminder as one panel.
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <section aria-labelledby="week-heading" className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center gap-4">
           <ProgressRing value={done} max={items.length} label="This week's lessons done" size="lg" />
@@ -73,7 +73,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
           </div>
         </div>
 
-        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/[0.06] dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
+        <ol className="divide-y divide-zinc-100 overflow-hidden rounded-2xl bg-white ring-1 ring-zinc-900/10 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
           {items.map((l, i) => {
             const isDone = progress.stops[l.id]?.status === "done";
             const started = progress.stops[l.id]?.status === "in_progress";
@@ -109,7 +109,7 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
         {items.length === 0 && <Callout>You have finished every lesson on this roadmap. Pick another role to keep going.</Callout>}
         {items.length > 0 && done === items.length && <Callout>Week done. Next week&apos;s plan appears on Monday.</Callout>}
         {/* PREP-4: the interview date now lives in Interview prep, which plans questions day by day. */}
-        <section aria-labelledby="interview-prep-heading" className="mt-4 flex flex-col gap-3 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/[0.06] sm:flex-row sm:items-center dark:bg-zinc-900 dark:ring-white/10">
+        <section aria-labelledby="interview-prep-heading" className="mt-4 flex flex-col gap-3 rounded-2xl bg-white p-5 ring-1 ring-zinc-900/10 sm:flex-row sm:items-center dark:bg-zinc-900 dark:ring-white/10">
           <IconTile icon="target" tone="rose" />
           <div className="min-w-0 flex-1">
             <h2 id="interview-prep-heading" className="text-base font-semibold">
