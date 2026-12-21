@@ -12,10 +12,10 @@ export const OFFER = {
   planIds: ["pass_6month", "pass_year"] as readonly PlanId[],
   /** Each visitor's window, from when the offer is first shown to them. */
   windowMs: 30 * 60_000,
-  /** The whole offer ends at 11:59:59 PM IST on 5 January 2027 (owner to confirm the date). */
-  endsAt: Date.parse("2027-01-05T23:59:59+05:30"),
+  /** The whole offer ends at 11:59:59 PM IST on 7 January 2027 (owner, 21 Dec). */
+  endsAt: Date.parse("2027-01-07T23:59:59+05:30"),
   /** Shown in the pop-up's small print, in the owner's market's words. */
-  endsLabel: "5 January 2027",
+  endsLabel: "7 January 2027",
 } as const;
 
 /** The holiday offer as a whole is still running. Pure. */
