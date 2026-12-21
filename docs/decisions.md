@@ -1182,3 +1182,8 @@ The owner asked to "Implement 5 and the quick fixes" from the 20 Dec re-audit. O
 ## 2026-12-20: Fit AI calls inside their route's limit instead of lowering limits (CO-6)
 
 The owner asked to tighten the 15 routes the cost-guard audit flagged for allowing 60 s or more. The data argued against lowering them: the longest real runs over 30 days were far below the limits, a limit is only a ceiling (Vercel bills the time used, and waiting on the model bills only memory, a few cents a week across the site), and an AI answer cut off by Vercel still bills its tokens and fails for the learner. Eight of the routes had not run in 30 days, so there was no data to cut them safely, and the two crons loop over learners and will grow. The real fault was a mismatch: the shared runner let every model call wait 110 s and retry, whatever the route allowed, so on the 15 s and 60 s routes the platform killed calls mid-answer. Owner chose the time-budget fix: each route passes its deadline, the call gets the time left less a 4 s margin (capped at 110 s), an abort signal keeps the retry inside it, and a timeout gets a clear "took too long" answer. The cost-guard skill's checklist now teaches this.
+
+## 2026-12-21: One place for interview questions in the app menu (NV-17)
+
+The owner asked to remove "Questions" from the app rail's Practice menu, because the same page (/interview) is already in the Interview menu as "Question bank". Practice now lists only practice (flashcards and quizzes, the code playground). The /interview page itself is unchanged, and it still counts as the Interview section for the rail's highlight.
+

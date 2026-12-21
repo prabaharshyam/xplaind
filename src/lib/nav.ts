@@ -198,6 +198,7 @@ export const RAIL: RailItem[] = [
     label: "Practice",
     icon: "check",
     tone: "emerald",
+    // NV-17 (2026-12-21, owner): no "Questions" here; the interview questions live in the Interview menu.
     items: [
       {
         href: "/practice",
@@ -205,13 +206,6 @@ export const RAIL: RailItem[] = [
         note: "Answer, check yourself, rate it",
         icon: "check",
         tone: "emerald",
-      },
-      {
-        href: "/interview",
-        label: "Questions",
-        note: "500 questions with answers",
-        icon: "search",
-        tone: "sky",
       },
       {
         href: "/playground",
