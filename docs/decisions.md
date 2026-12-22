@@ -1404,6 +1404,10 @@ The owner asked for the Pro features inside each pass box, laid out like Claude'
 - **The home band never starts the timer.** Starting it on page load would burn a visitor's only window before they saw a price. It starts in the pop-up or on /pricing, and the band says so.
 - **No cost per home page view.** The band reads the end time saved on the device, so the busiest page adds no function calls (CO-1).
 
+## 2026-12-22: The phone tab bar stays inside the app (NV-18)
+
+The bar showed on every page to a signed-in learner, so the home page looked like the app. It now follows `frameFor`, the one rule that already decides which pages are the app, rather than a second list of pages.
+
 ## 2026-12-22: the Reserve Bank's final model risk guidance (CQ-8)
 
 - **Source:** the text on rbi.org.in, "Guidance on Regulatory Principles for Model Risk Management, 2026", reference DoR.ORG.REC.271/26-01-001/2026-27, 3 December 2026.

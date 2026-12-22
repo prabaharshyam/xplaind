@@ -4,17 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/art/icons";
 import { useAccountState } from "@/components/account-link";
+import { frameFor } from "@/lib/app-frame";
 import { TABS, activeTab, tabBarHidden } from "@/lib/nav";
 
 /**
  * NV-11 (2026-11-27, owner: "fix/do the 4-12", item 12): on a phone, a signed-in learner gets a tab bar at the
  * bottom for the four places they come back to. Signed out, or before the account is known, there is no bar,
  * so nothing appears and then vanishes. It stays off pages with their own bottom bar (a lesson, the mock interview).
+ * NV-18 (2026-12-22, owner): only inside the app. The home page, pricing and the other website pages keep the website's
+ * menu alone, by the same rule as the app frame.
  */
 export function PhoneTabBar() {
   const path = usePathname() ?? "/";
   const account = useAccountState();
-  if (account !== "in" || tabBarHidden(path)) return null;
+  if (account !== "in" || frameFor(path, true) !== "app" || tabBarHidden(path)) return null;
   const current = activeTab(path);
   return (
     <nav aria-label="Your places" className="xp-tabbar xp-glass-strong fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-40 rounded-3xl px-1 py-1 sm:hidden print:hidden">
