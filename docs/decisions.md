@@ -1454,3 +1454,13 @@ The expert modules reach the PDF as a list of their own (`expertChecklist`), not
 - **"I'll do it in some time" and "Remind me later" do different things:** quiet until the next day, or again in three hours.
 - **No pressure in the words:** they say when the pass ends, that it never renews by itself and that no days are lost by renewing early (true in `grant_pass`: a new pass starts at the end of the running one). A unit test keeps out words like "hurry" and "last chance".
 - **The device remembers, not the database,** so a learner on a phone and a laptop can see a day's card once on each. A renewal ends it on both.
+
+## 2026-12-22: Global, readable examples in the files lesson (GL-1)
+
+The owner found Malayalam and "gibberish" on the Files, tables and PDFs lesson and asked for global references. The gibberish was on purpose: it showed Malayalam UTF-8 read as Latin-1. It only works for readers who know the original, so the examples changed.
+
+- **Encoding.** José → "JosÃ©" and Müller → "MÃ¼ller": every reader can see what went wrong. The fingerprint to look for is "Ã" followed by another odd character.
+- **cp1252, corrected.** The lesson said cp1252 "usually crashes". It garbles accented and most non-Latin text the same way as Latin-1, and crashes only on the five byte values it leaves undefined (checked in Python), so a script can run for months and then crash on one new name. The new wording says that.
+- **Legacy fonts.** Kruti Dev and Hindi gave way to pre-Unicode fonts in general, with Arabic, Greek and Cyrillic block ranges. The worked example's second language is Arabic (U+0600 to U+06FF), so the code, figure and table now use `ARABIC` and `arabic_files`.
+- **Smaller swaps.** Cooperative bank → credit union, "1,25,000" → "125,000", PIN codes → postcodes, "Malayalam pack" → "the right language pack".
+- **Translations follow.** The Hindi, Tamil, Hinglish and Tanglish copies got the same changes (GL-1 sync rule) and pass `translations:status --check`. The check questions and the encoding glossary entry changed too. The explainer video never mentioned these scripts, so it stays.
