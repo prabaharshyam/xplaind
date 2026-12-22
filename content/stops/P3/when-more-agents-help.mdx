@@ -1,0 +1,190 @@
+---
+id: when-more-agents-help
+level: P3
+tier: expert
+theme: agents
+title: "When more agents help: the limits of parallel work, tokens and errors"
+outcome: "Predict whether splitting a task across agents will pay: estimate the speed-up and its ceiling, find the best number of workers, compare token use honestly, account for errors that add up across workers, and recognise tasks that get worse."
+answer: "More agents help when work splits into independent parts and one agent is not already good enough. Shared steps cap the speed, coordination eats the gain, and errors add up unless someone checks."
+why_it_matters: "Adding agents is an easy way to spend more and get less. Controlled studies have found large gains on parallel tasks and large losses on sequential ones, with the same models. A few minutes of arithmetic tells you which side your task is on."
+hours: 3
+gap_tags: []
+primary_resource: anthropic-multi-agent
+alternates: [langchain-multi-agent, yt-langchain-conceptual-guide-multi-agent-architectures]
+format: deep
+key_terms: [multi-agent-system, sub-agent, latency, cost-per-request]
+check:
+  type: mcq
+  question_ids: [when-more-agents-help-1, when-more-agents-help-2, when-more-agents-help-3]
+flashcards:
+  - q: "What caps the speed-up from more agents?"
+    a: "The share of work that must happen in sequence, such as planning and merging. At 25%, no number of agents gives more than 4 times."
+  - q: "Why does adding workers eventually slow a task down?"
+    a: "Each worker adds coordination: briefing, reading its report, resolving conflicts. Past a point that costs more than the parallel work saves."
+  - q: "Roughly where is the best number of workers?"
+    a: "At √(parallel share ÷ coordination cost per worker). With 75% and 2%, about 6."
+  - q: "Can splitting work reduce tokens?"
+    a: "Yes, for the same reading, since no context holds everything. In practice teams explore more and overlap, so the total usually rises a lot."
+  - q: "What happens to errors when all workers' results are needed?"
+    a: "They multiply. Five workers at 90% each give a fully correct result 59% of the time without checking."
+  - q: "Which tasks get worse with more agents?"
+    a: "Sequential ones, where each step depends on the full detail of the last. A 2025 study measured losses of 39 to 70%."
+  - q: "What should you try before adding agents?"
+    a: "A better single agent: tools, context, a check of the result. Gains from coordination shrink once one agent is already fairly good."
+exercise:
+  title: "Decide on a team for a market report"
+  setup: "One agent writes a market report in 20 minutes. Planning and the final write-up take 20% of the time and cannot be split. Each added worker costs 3% of the original time to brief and read."
+  questions:
+    - q: "How long does the job take with 4 workers and with 8?"
+      a: "4: 20 × (0.20 + 0.80 ÷ 4 + 0.12) = 10.4 minutes. 8: 20 × (0.20 + 0.10 + 0.24) = 10.8 minutes. Eight are slower than four."
+    - q: "What is the best number, roughly?"
+      a: "√(0.80 ÷ 0.03) ≈ 5 workers, taking 20 × (0.20 + 0.16 + 0.15) = 10.2 minutes."
+    - q: "Each of 4 workers is right 90% of the time, and one wrong section spoils the report. How often is it fully right without checks?"
+      a: "0.9 to the power 4 ≈ 66%."
+    - q: "The single agent is right 85% of the time. Would you split?"
+      a: "Only if time matters and a check is added. Without one, 66% is worse than 85%, and the report arrives sooner but wrong more often."
+ask:
+  - "When should I use multiple agents instead of one?"
+  - "How many sub-agents should I use?"
+  - "Why did my multi-agent system get worse results?"
+explain_in_interview:
+  answer: "I start with the best single agent I can build and measure it. Then I ask whether the work really splits. If most of it is independent reading or searching, workers save time, limited by the part that stays in sequence and by coordination, so I look for the best number, usually a handful. If each step needs the detail of the last one, I stay with one agent. I count tokens over the whole run, and I treat errors as multiplying across workers unless the lead or code checks each result. I keep the team only if it beats one agent given the same budget."
+  follow_up: "A single agent with the same token budget: why is that the right comparison?"
+  follow_up_answer: "Teams often win because they spend more, not because they are teams. Give the single agent the same tokens, for example several attempts with a check or a longer search, and see what remains. If the gap closes, the simpler design wins, because it is easier to debug."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The multi-agent lesson covered the patterns, their costs and the argument against them. This lesson gives you the arithmetic to decide for a particular task. Four quantities settle most cases: how much of the work is **independent**, what **coordination** costs, how **errors** combine, and how good **one agent** already is.
+
+```flow
+title: Should this task have more agents?
+Task -> One agent already good enough?
+One agent already good enough? -[yes]-> Keep one agent
+One agent already good enough? -[no]-> Parts independent?
+Parts independent? -[no]-> Improve the single agent | tools, context, checks
+Parts independent? -[yes]-> Estimate time, tokens and errors
+Estimate time, tokens and errors -> Beats one agent on the same budget?
+Beats one agent on the same budget? -[no]-> Improve the single agent
+Beats one agent on the same budget? -[yes]-> Small team with a check
+```
+
+The example is a firm whose agent researches suppliers and writes a risk brief.
+
+## How it works
+
+### Speed has a ceiling
+
+The single agent takes 12 minutes. A quarter of that is planning and writing, which cannot be split. Even with endless workers, the job takes at least 3 minutes, so the speed-up can never pass 4 times. This is **Amdahl's law**.
+
+Workers also have to be briefed, and their reports read. Say each one adds 2% of the original time:
+
+**time = 12 × (0.25 + 0.75 ÷ n + 0.02 × n)**
+
+| Workers | Minutes | Speed-up |
+| --- | --- | --- |
+| 1 (no team) | 12.0 | 1.0 |
+| 2 | 8.0 | 1.5 |
+| 4 | 6.2 | 1.9 |
+| 6 | 5.9 | 2.0 |
+| 8 | 6.0 | 2.0 |
+| 16 | 7.4 | 1.6 |
+
+The best number is about √(0.75 ÷ 0.02) ≈ 6, and the curve is flat around it. Four workers give almost all the benefit with fewer things to go wrong.
+
+### Tokens: two effects in opposite directions
+
+A single agent that makes 20 tool calls, with a 5,000-token prompt and 2,000-token results, sends 525,000 input tokens, because each call resends everything before it. Four workers with 5 calls each, plus a lead, send about 253,000. Splitting the same reading makes each context shorter, so it can **save** tokens.
+
+Yet Anthropic reported that its research team of agents used about 15 times the tokens of a chat, where single agents used about 4 times. Teams do not do the same reading. They explore more, overlap and repeat background. If each of the four workers makes 10 calls in place of 5, the total is about 673,000, more than the single agent.
+
+So measure the whole run. Give each worker a clear boundary and a call limit, or the saving turns into a bill.
+
+### Errors add up
+
+If five workers are each right 90% of the time and the brief needs all five, it is fully right 0.9⁵ = 59% of the time. A single agent with everything in view may do better than that.
+
+A check changes the picture. Suppose the lead catches 80% of bad reports and has them redone once, with the same 90% success. Each part is then right about 97.2% of the time, and the brief 86.8%.
+
+## Under the hood
+
+### What a controlled study found
+
+*Towards a Science of Scaling Agent Systems* (2025) compared one single-agent and four multi-agent designs over 180 configurations, holding tools and budgets steady. Its main results match the arithmetic:
+
+- On tasks that can be split, central coordination improved results by **80.8%**.
+- On sequential reasoning tasks, every multi-agent design made results **39 to 70% worse**.
+- Independent agents amplified errors **17.2 times**, and a central coordinator held that to **4.4 times**.
+- Once a single agent scored above about **45%**, extra coordination brought little or negative returns.
+
+Treat the exact figures as belonging to those benchmarks and models. The directions are the useful part, and the last one is easy to forget: teams help most where one agent is weak.
+
+### Why sequential work suffers
+
+When step 6 needs the exact reasoning of step 5, passing it to another agent means writing it down. A summary drops detail, and the receiver makes choices that conflict with ones it was never told about. The cost shows up as rework. Splitting by **role** ("planner, coder, tester") on one shared piece of work often creates this problem. Splitting by **independent object** ("one supplier each") rarely does.
+
+### The fair comparison
+
+Compare the team with one agent that has the same tokens. That agent can make several attempts with a check, or search for longer. Many reported wins shrink under this test.
+
+```python
+def minutes(n, total=12, serial=0.25, coord=0.02):
+    return total * (serial + (1 - serial) / n + coord * n) if n > 1 else total
+
+def all_right(n, p=0.9, caught=0.0):
+    each = p + (1 - p) * caught * p              # bad parts that are caught are redone once
+    return each ** n
+
+for n in (1, 2, 4, 6, 8, 16):
+    print(f"{n:>2} workers: {minutes(n):>4.1f} min")
+print(f"5 parts, no check {all_right(5):.0%}, with a check {all_right(5, caught=0.8):.0%}")
+```
+
+Put in your own numbers for the serial share and the coordination cost. Both are easy to read from a few traces.
+
+## A worked example
+
+The supplier brief takes 12 minutes and passes review 62% of the time.
+
+1. **Split by object.** Each brief covers five areas for one supplier. The areas use different sources, so they are mostly independent.
+2. **First team.** Five workers and a lead. Time falls to 6 minutes. Passes fall to 55%, and tokens rise 2.6 times.
+3. **Why worse?** In 30 failed briefs, 17 had one bad section that the lead copied without checking. 8 had two sections that disagreed about who owns the supplier.
+4. **Share the key fact.** The lead now finds the legal entity first and gives it to every worker. The disagreements stop.
+5. **Check.** Code checks that each section has dated sources, and the lead rejects sections that lack them, with one redo. Passes rise to 81%.
+6. **Fair comparison.** One agent with the same tokens, running twice with the same check, reaches 74% in 19 minutes. The team wins on both counts, so it stays.
+7. **Trim.** Three workers covering five areas take 6.7 minutes and use 22% fewer tokens. The team ships that version.
+
+## How it fails in production
+
+- **Two workers, same search.** Vague briefs overlap, and you pay twice for the same page.
+- **The slowest worker sets the time.** One area takes three times as long, and the others wait.
+- **The lead becomes the bottleneck.** It reads ten long reports and runs out of context itself.
+- **Rate limits.** Ten workers start at once and spend their time retrying.
+- **Nobody owns the whole.** Every section is fine, and the brief contradicts itself.
+
+## Common mistakes
+
+- **Splitting by job title** when the work is one connected thing.
+- **Comparing with a weak single agent** or a smaller budget.
+- **Reporting speed and leaving out success.**
+- **Choosing the number of agents by feel.** Try three, then measure.
+- **Adding a manager** to solve a problem that a clear brief would solve.
+
+## Original sources
+
+- Kim and others, *Towards a Science of Scaling Agent Systems* (2025).
+- Anthropic, *How we built our multi-agent research system* (2025): token use, and where teams fit.
+- Amdahl, *Validity of the Single Processor Approach to Achieving Large Scale Computing Capabilities* (AFIPS, 1967).
+- Brooks, *The Mythical Man-Month* (Addison-Wesley, 1975): coordination cost in human teams.
+
+## Practice
+
+1. From one trace, measure the share of time spent on planning and merging. What is the largest possible speed-up?
+2. Run the code with your own figures and find the best number of workers.
+3. For a task you would split, write the boundary of each worker in one sentence. Do any overlap?
+4. Compare your team with one agent given the same tokens and a check. What is left of the gain?
+
+**You are done when you can** estimate the speed, tokens and errors of a team before building it, choose a sensible size, recognise tasks that should stay with one agent, and run a fair comparison.

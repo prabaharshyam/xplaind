@@ -1355,3 +1355,13 @@ The owner agreed five new modules and asked for them to be built, planning first
 - **Each planning lesson goes past the roadmap lesson with arithmetic.** Checkpoint spacing (about the square root of check cost over error rate), token growth of a loop against a plan graph, the ceiling a verifier's false passes set, and attempt caps and act-alone thresholds from costs. The existing planning, failures, budgets and approval lessons keep the introductions.
 - **Honest limits on tree search.** The lesson shows that repeated runs with a reliable final check beat it at similar cost, so it is taught as a special case.
 - **Checkpoint formula checked, not copied.** Young's 1974 formula has a factor of 2 because a crash is noticed at once. Agent errors are usually found only at the check, so the lesson's formula leaves it out; the exact expected-work table confirms the best spacing.
+
+## 2026-12-22: Agentic AI expert track, modules 2 to 5 (EX-12)
+
+The owner said "Build the remaining lessons", so tools and MCP design, agent memory, agent evaluation and multi-agent coordination joined module 1 in pull request 297.
+
+- **One pull request for all five modules.** One preview and one production build instead of two or more (CO rules).
+- **Each module's drill is a fault that no single step reports.** Wrong tools after a second server, an old address kept in chat summaries, a pass earned by last run's leftovers, and two agents saving over each other. Every one is found by splitting the numbers, which is the habit the track teaches.
+- **Simulated figures are labelled by their role.** Worked examples use invented companies and computed numbers. Published results (scaling agent systems, multi-agent debate, tau-bench and others) are named with their source, and the lessons say when a figure belongs to that benchmark only.
+- **Multi-agent lessons compare teams with one agent on the same budget,** because token use and team size are often confused with teamwork.
+- **A2A facts follow version 1.0, and the lesson says when they were checked,** because the protocol still changes. The lesson leaves the question of when an agent's message binds a company to the reader's legal team.

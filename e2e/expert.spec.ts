@@ -206,16 +206,40 @@ test("the AI Engineer modules show all their expert lessons (EX-11)", async ({ p
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
 });
 
-test("the Agentic AI expert track shows its planning module and the two shared ones (EX-12)", async ({ page }) => {
+test("the Agentic AI expert track shows its five own modules and the two shared ones (EX-12)", async ({ page }) => {
   await page.goto("/roadmap/agentic-ai-expert");
   const track = page.getByRole("region", { name: "Expert track" });
-  for (const title of ["Planning and control loops", "Evaluation science", "Production AI architecture"])
+  for (const title of [
+    "Planning and control loops",
+    "Tools and MCP design",
+    "Agent memory",
+    "Evaluation science",
+    "Agent evaluation",
+    "Multi-agent coordination",
+    "Production AI architecture",
+  ])
     await expect(track.getByRole("heading", { name: title, exact: true })).toBeVisible();
   for (const id of [
     "agent-reliability-maths",
     "plan-graphs-and-search",
     "verifiers-and-self-correction",
     "agent-stopping-and-escalation",
+    "tool-selection-at-scale",
+    "tool-contracts",
+    "code-as-tool-caller",
+    "mcp-in-production",
+    "memory-recall-scoring",
+    "memory-extraction-updates",
+    "context-compaction-in-depth",
+    "memory-evaluation",
+    "agent-run-statistics",
+    "agent-test-environments",
+    "failure-attribution",
+    "simulated-users-in-depth",
+    "when-more-agents-help",
+    "shared-state-for-agents",
+    "agent-voting-and-debate",
+    "agents-across-organisations",
     "eval-statistics",
     "judge-calibration",
     "eval-set-design",
@@ -226,9 +250,17 @@ test("the Agentic AI expert track shows its planning module and the two shared o
     "ai-release-engineering",
   ])
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
-  for (const id of ["migration-agent-false-done", "eval-gain-vanished", "agent-refunded-twice"])
+  for (const id of [
+    "migration-agent-false-done",
+    "second-server-wrong-tools",
+    "assistant-old-address",
+    "eval-gain-vanished",
+    "passed-on-old-work",
+    "two-agents-one-booking",
+    "agent-refunded-twice",
+  ])
     await expect(track.locator(`a[href="/drills/${id}"]`)).toBeVisible();
-  await expect(track.getByText("0 of 12 stars")).toBeVisible();
+  await expect(track.getByText("0 of 24 stars")).toBeVisible();
 });
 
 test("the false-done drill: name the cause, apply both fixes, win three stars (EX-12)", async ({ page }) => {
@@ -242,7 +274,28 @@ test("the false-done drill: name the cause, apply both fixes, win three stars (E
   await expect(page.getByRole("img", { name: "3 of 3 stars" }).first()).toBeVisible();
 });
 
-for (const id of ["agent-reliability-maths", "plan-graphs-and-search", "verifiers-and-self-correction", "agent-stopping-and-escalation"]) {
+for (const id of [
+  "agent-reliability-maths",
+  "plan-graphs-and-search",
+  "verifiers-and-self-correction",
+  "agent-stopping-and-escalation",
+  "tool-selection-at-scale",
+  "tool-contracts",
+  "code-as-tool-caller",
+  "mcp-in-production",
+  "memory-recall-scoring",
+  "memory-extraction-updates",
+  "context-compaction-in-depth",
+  "memory-evaluation",
+  "agent-run-statistics",
+  "agent-test-environments",
+  "failure-attribution",
+  "simulated-users-in-depth",
+  "when-more-agents-help",
+  "shared-state-for-agents",
+  "agent-voting-and-debate",
+  "agents-across-organisations",
+]) {
   test(`/stop/${id} meets WCAG 2.1 AA and fits a 360 px phone (EX-12)`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`/stop/${id}`);
