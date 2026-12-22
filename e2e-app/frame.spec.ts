@@ -36,6 +36,21 @@ test("signed in, the landing page stays the website, with a way into the app (AP
   if (page.viewportSize()!.width >= 640) await expect(page.getByRole("banner").getByRole("link", { name: "Go to my app" })).toHaveAttribute("href", "/dashboard");
 });
 
+test("on a phone the tab bar is only inside the app, and the website's menu leads there (NV-18)", async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 640, "the tab bar is for phones");
+  const bar = page.getByRole("navigation", { name: "Your places" });
+  // Seen in the app first, so the account is known and its absence on the website pages is the rule, not a slow answer.
+  await page.goto("/dashboard");
+  await expect(bar).toBeVisible();
+  for (const path of ["/", "/pricing"]) {
+    await page.goto(path);
+    const banner = page.getByRole("banner");
+    await banner.locator("details.site-menu > summary").click();
+    await expect(banner.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Go to my app" })).toHaveAttribute("href", "/dashboard");
+    await expect(bar).toHaveCount(0);
+  }
+});
+
 test("the day streak shows in the app's top bar, not on the landing page (APP-8)", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".xp-streak")).toBeAttached(); // a signed-in learner has a streak from the first day
