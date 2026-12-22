@@ -1,0 +1,202 @@
+---
+id: memory-extraction-updates
+level: P3
+tier: expert
+theme: agents
+title: "Facts that change: extracting, updating and dating what an agent remembers"
+outcome: "Measure how well an agent turns conversations into facts, classify new statements as replacements, refinements, exceptions or corrections, store when a fact was true as well as when it was learned, and answer questions about any date."
+answer: "Turning chats into facts needs measured precision, a rule for each kind of change, and two dates per fact: when it was true and when it was recorded. Then old facts are closed, not lost."
+why_it_matters: "People move, change jobs and make exceptions. An assistant that stores only the latest sentence sends a parcel to next month's address today. Small extraction errors also pile up, until most users have something wrong on file."
+hours: 3
+gap_tags: []
+primary_resource: dlai-long-term-agentic-memory-with-langgraph
+alternates: [langgraph-memory, dlai-agent-memory-building-memory-aware-agents]
+format: deep
+key_terms: [agent-memory, precision-recall, structured-output, knowledge-graph]
+check:
+  type: mcq
+  question_ids: [memory-extraction-updates-1, memory-extraction-updates-2, memory-extraction-updates-3]
+flashcards:
+  - q: "What are precision and recall for memory extraction?"
+    a: "Precision: the share of saved facts that are right. Recall: the share of facts worth saving that were saved."
+  - q: "Why does precision matter more as memories pile up?"
+    a: "Errors accumulate. At 90% precision, a user with 30 saved facts has about 3 wrong ones, and only about 4% of such users have none."
+  - q: "What four kinds of change can a new statement bring?"
+    a: "Replacement (moved house), refinement (vegetarian, except fish), temporary exception (this week only) and correction (it was never true)."
+  - q: "What are the two timelines of a fact?"
+    a: "When it was true in the world, and when the system recorded it. Storing both is called bi-temporal."
+  - q: "How is a fact replaced without losing history?"
+    a: "Give the old one an end date equal to the new one's start date, and keep it. Queries for a date then find the right one."
+  - q: "How does a correction differ from a replacement?"
+    a: "A replacement was true until a date. A correction was never true, so it is withdrawn for all dates while the record of it is kept."
+  - q: "Why must the current chat outrank stored memory?"
+    a: "An after-chat job has not saved it yet, and what the user just said is newer than anything on file."
+exercise:
+  title: "Keep a customer's facts straight"
+  setup: "On 10 January a customer says: 'We move to 14 Hill Street on 1 February.' On 20 January they order flowers for the same day. On 3 March they say: 'I'm working from the Leeds office this week, send things there.'"
+  questions:
+    - q: "Which address should the flowers go to on 20 January, and which design gets it wrong?"
+      a: "The old address. A store that keeps only the latest value was overwritten on 10 January and would send them to Hill Street, where nobody lives yet."
+    - q: "Write the two address facts with their dates."
+      a: "Old address: true from an earlier date until 1 February, end date recorded on 10 January. 14 Hill Street: true from 1 February, recorded on 10 January."
+    - q: "What kind of change is the Leeds message, and how is it stored?"
+      a: "A temporary exception. Store it with a start and an end (that week), and leave the home address as it is."
+    - q: "On 5 March the customer says 'It's number 41, not 14.' What do you do?"
+      a: "Treat it as a correction: withdraw 14 for all dates, store 41 as true from 1 February, and check whether anything was sent to number 14."
+ask:
+  - "How does an agent update what it remembers?"
+  - "What is bi-temporal memory?"
+  - "How do I stop an agent from saving wrong facts?"
+explain_in_interview:
+  answer: "I treat extraction as a model with measured precision and recall, and I favour precision, because wrong facts accumulate. Each new statement is compared with what is on file and classed as a replacement, a refinement, a temporary exception or a correction, since each needs a different update. Every fact has two sets of dates: when it was true and when we recorded it. Replacing a fact closes the old one, so I can answer what was true on a date and also what we believed then. What the user says in the current chat always beats what is stored."
+  follow_up: "Why keep old facts at all? Isn't it simpler to overwrite?"
+  follow_up_answer: "Overwriting breaks questions about the past and about the future, such as a move next month, and it hides extraction mistakes. With dates I can undo a bad update and explain an old decision. Personal data still needs an expiry, and erasure must remove the history as well."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The agent memory lesson used fixed keys where a new value replaces the old one. That is a good start. It breaks when facts have a time ("we move in February"), an exception ("only this week") or a mistake behind them.
+
+This lesson covers the write path in depth: how to **extract** facts from conversation, how to decide what a new statement does to an old one, and how to **date** facts so that the right one is used.
+
+```flow
+title: From a sentence to a dated fact
+Chat -> Extract candidate facts | fixed schema, with the quote
+Extract candidate facts -> Compare with facts on file
+Compare with facts on file -> What kind of change?
+What kind of change? -[replacement]-> Close the old, start the new
+What kind of change? -[refinement]-> Add a condition
+What kind of change? -[exception]-> Store with an end date
+What kind of change? -[correction]-> Withdraw the old for all dates
+What kind of change? -[unclear]-> Ask the user
+```
+
+The example is a delivery company's assistant that handles addresses, access notes and preferences.
+
+## How it works
+
+### Measure extraction like a classifier
+
+Take 100 conversations and mark by hand the facts worth saving. Suppose there are 200, and the extractor saves 167, of which 150 are right.
+
+- **Precision:** 150 ÷ 167 ≈ 90% of saved facts are right.
+- **Recall:** 150 ÷ 200 = 75% of the useful facts were saved.
+
+Which matters more? A missed fact costs a question: "What is your gate code?" A wrong one costs a failed delivery, and it stays. Errors also accumulate:
+
+| Precision | Wrong facts for a user with 30 saved | Users with 30 facts and no error |
+| --- | --- | --- |
+| 90% | 3 | 4% |
+| 98% | 0.6 | 55% |
+
+So favour precision. Extract only into fixed keys, require the user's exact words as evidence, and drop anything the quote does not support. If a fact will drive an action, confirm it: "I have 14 Hill Street from 1 February. Is that right?"
+
+### Classify the change
+
+A new statement about something already on file is one of four things.
+
+| Kind | Example | What to do |
+| --- | --- | --- |
+| Replacement | "We've moved to Hill Street" | Close the old fact, start the new one |
+| Refinement | "Leave it with a neighbour, but never number 12" | Keep the fact, add the condition |
+| Temporary exception | "This week, deliver to the office" | Store with an end date; the base fact stays |
+| Correction | "It's 41, not 14" | Withdraw the old one for all dates |
+
+The costly confusion is between a replacement and an exception. "Send it to my mother's" overwrites a home address when it meant one parcel. When a sentence could be either, ask.
+
+### The current chat comes first
+
+If facts are saved after the chat ends, the store is out of date during the chat. The user says "I've moved", then orders, and a tool reads the old address. The rule: what the user said in this conversation beats what is on file, and a tool that acts on a fact must read it from the system that owns it.
+
+## Under the hood
+
+### Two timelines
+
+Give each fact four dates:
+
+- **valid_from, valid_to:** when it was true in the world
+- **recorded_at, withdrawn_at:** when the system learned it, and when it stopped believing it
+
+This is the **bi-temporal** model from databases. Zep, a memory system built on a graph of facts, uses it for agents: when a new fact contradicts an old one, the old fact's end date is set to the new one's start date, and nothing is deleted.
+
+Two different questions now have answers. "Where do they live on 20 January?" uses the first pair. "Why did we send the parcel there on 20 January?" uses the second: what did we believe that day?
+
+```python
+from datetime import date
+
+facts = [  # key, value, valid_from, valid_to, recorded_at, withdrawn_at
+    ["address", "3 Mill Lane", date(2024, 5, 1), None, date(2024, 5, 1), None],
+]
+
+def replace(key, value, valid_from, today):
+    for f in facts:
+        if f[0] == key and f[3] is None and f[5] is None:
+            f[3] = valid_from                       # close the old fact on the day the new one starts
+    facts.append([key, value, valid_from, None, today, None])
+
+def lookup(key, on, known_by=date.max):
+    for k, value, start, end, seen, gone in reversed(facts):
+        believed = seen <= known_by and (gone is None or gone > known_by)
+        if k == key and believed and start <= on and (end is None or on < end):
+            return value
+
+replace("address", "14 Hill Street", valid_from=date(2027, 2, 1), today=date(2027, 1, 10))
+print(lookup("address", on=date(2027, 1, 20)))   # 3 Mill Lane
+print(lookup("address", on=date(2027, 2, 5)))    # 14 Hill Street
+```
+
+To keep the example short, closing a fact edits it in place. A full version withdraws the open-ended record and writes a closed copy, so that you can also see what was believed before the change.
+
+### Resolving who and what
+
+"My daughter's allergy" is not the user's allergy, and "the office" may mean one of three. Store the subject of each fact, not only the key. Merge people and places only when the evidence is strong, because splitting a wrongly merged record is hard.
+
+### Asking a model to judge conflicts
+
+Comparing every new fact with every old one is slow and error-prone. Look up only facts with the same subject and key, or close in meaning, and ask the model to choose one of the four kinds or "unclear", with the quote. Test that step separately on labelled pairs. The most useful test cases are sentences that sound permanent and are not.
+
+## A worked example
+
+The delivery assistant overwrites one row per key. Complaints say it "keeps changing my address".
+
+1. **Sample.** The team reviews 80 address changes made by the assistant. 52 were real moves, 19 were one-off deliveries, 6 were corrections and 3 belonged to someone else.
+2. **So 22 of 80 were wrong** (28%): the one-off deliveries and the addresses of other people.
+3. **Classify.** A step now labels each statement and quotes the words that support the label. On 150 labelled sentences it gets 94% right. "Unclear" leads to one short question.
+4. **Date.** Facts get a start and an end. Of the real moves, 14 of 52 had been announced in advance. The old design had applied all 14 too early.
+5. **Confirm before acting.** When an order is within a week of an address change, the assistant reads the address back.
+6. **Result.** On the next 80 changes, 3 are wrong, and all 3 can be undone from the history.
+
+## How it fails in production
+
+- **Plans saved as facts.** "We might move to Lyon" becomes an address in Lyon.
+- **Someone else's facts.** A shared account mixes two people's preferences.
+- **Echoes.** The assistant suggests morning delivery, the user says "fine", and "prefers mornings" is saved from the assistant's own idea.
+- **Jokes and examples.** "Say I lived on the moon" is stored without a smile.
+- **Late jobs.** The after-chat job runs an hour later and overwrites a correction made in a second chat. Order updates by when the words were said.
+
+## Common mistakes
+
+- **Measuring how many facts were saved,** not how many were right.
+- **Keeping only the latest value,** which loses both the past and announced changes.
+- **Copying facts that another system owns.** The account system holds the address; memory holds the preference about how to use it.
+- **Deleting on contradiction** instead of closing with a date.
+- **Keeping history for ever.** Dates help you delete on schedule, and erasure requests cover closed facts too.
+
+## Original sources
+
+- Rasmussen and others, *Zep: A Temporal Knowledge Graph Architecture for Agent Memory* (2025): two timelines for agent facts.
+- Snodgrass and Ahn, *Temporal Databases* (IEEE Computer, 1986): valid time and transaction time.
+- Wu and others, *LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory* (ICLR 2025): knowledge updates as a tested ability.
+- Chhikara and others, *Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory* (2025).
+
+## Practice
+
+1. Take 20 conversations, mark the facts worth saving, and measure your extractor's precision and recall.
+2. Write ten sentences that sound permanent and are not, such as "send it to my sister's". How does your agent store them?
+3. Run the code. Add a function for a correction that withdraws a fact, then ask what was believed the day before.
+4. Pick one key your agent stores and find out who really owns it. Should it be in memory at all?
+
+**You are done when you can** measure extraction, tell replacements from exceptions and corrections, date facts on both timelines and say which value was true, and believed, on any day.

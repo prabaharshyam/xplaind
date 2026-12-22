@@ -1,0 +1,197 @@
+---
+id: agent-stopping-and-escalation
+level: P3
+tier: expert
+theme: agents
+title: "Stopping and escalating: when an agent should try again, stop or hand over"
+outcome: "Replace guesswork about step limits with expected value: decide when another attempt is worth its cost, set the confidence at which an agent may act alone, check that its confidence can be trusted, and use a cheap check to avoid most hand-overs."
+answer: "An agent should continue while the next attempt is worth more than it costs, act alone only when the chance of an error times its cost is below the cost of a person, and hand over otherwise."
+why_it_matters: "Fixed step limits stop a runaway agent but do not say when to give up or ask. Teams that price an attempt, an error and a hand-over can set these rules in an afternoon, explain them to the business, and change them when a cost changes."
+hours: 3
+gap_tags: []
+primary_resource: anthropic-building-effective-agents
+alternates: [yt-dave-ebbelaar-how-to-build-human-in-the-loop, yt-ibm-technology-why-agentic-ai-fails-infinite-loops-planning]
+format: deep
+key_terms: [escalation, human-in-the-loop, budget-limit, agent-loop]
+check:
+  type: mcq
+  question_ids: [agent-stopping-and-escalation-1, agent-stopping-and-escalation-2, agent-stopping-and-escalation-3]
+flashcards:
+  - q: "When is another attempt worth making?"
+    a: "While its chance of success times the value of success is more than the attempt costs."
+  - q: "Why does the chance of success fall after each failure?"
+    a: "Each failure is evidence that the task is one the agent cannot do. If 80% of tasks are solvable and an attempt solves half of those, the next attempt's chance falls from 40% to 10% after four failures."
+  - q: "At what confidence should an agent act without a person?"
+    a: "When confidence is at least 1 − H ÷ L, where H is the cost of a person's review and L the cost of an error, assuming the person is always right."
+  - q: "What does calibrated confidence mean?"
+    a: "Of the cases where the agent says 90%, about 90% are right. Without that, a threshold does not control the error rate."
+  - q: "Why not use the confidence a model states?"
+    a: "It is often too high. Compare it with outcomes on your own labelled cases, and set the threshold from the measured accuracy in each band."
+  - q: "How can a cheap check beat both acting and escalating?"
+    a: "It clears most cases with a low error rate and sends only the rejected ones to a person, so you pay for few reviews and few errors."
+  - q: "What is a progress measure?"
+    a: "A number from the real state, such as tests passing or records matched, that shows whether the last steps moved the task forward."
+exercise:
+  title: "Set the rules for a claims agent"
+  setup: "A claims agent handles 360 claims a day. A wrong decision costs $50 on average and a person's review costs $4. Measured accuracy by confidence band: 200 claims at 97%, 100 at 90%, 60 at 75%. Assume reviewers are always right. All costs are illustrative."
+  questions:
+    - q: "At what accuracy should the agent decide alone?"
+      a: "1 − 4 ÷ 50 = 92% or above."
+    - q: "Which bands go to a person, and what does the day cost?"
+      a: "The 97% band runs alone: 200 × 3% × $50 = $300. The 90% band goes to people: 100 × $4 = $400 (alone it would cost $500). The 75% band too: $240. Total $940."
+    - q: "Compare that with letting the agent decide everything, and with reviewing everything."
+      a: "All alone: 300 + 500 + 750 = $1,550. All reviewed: 360 × 4 = $1,440. The threshold saves about a third or more against either."
+    - q: "Reviewers get cheaper tooling and a review now costs $2. What changes?"
+      a: "The threshold rises to 96%. The same bands go to people, and the day costs 300 + 200 + 120 = $620."
+ask:
+  - "How do I decide when an agent should give up?"
+  - "When should an agent ask a human?"
+  - "Can I trust an agent's confidence score?"
+explain_in_interview:
+  answer: "I price three things: an attempt, an error and a person's review. The agent keeps trying while the chance the next attempt works times its value beats its cost, and that chance falls with every failure, so a cap of a few attempts comes out of the numbers. It acts alone only where measured accuracy is above one minus review cost over error cost. I set that from labelled outcomes per confidence band, not from what the model says about itself. Then I look for a cheap check that clears most cases. Hard limits on steps and spend stay in place as a safety net."
+  follow_up: "Your threshold says 95%, but audits show errors at twice the expected rate. What happened?"
+  follow_up_answer: "The confidence is no longer calibrated, perhaps after a model or traffic change. I send that band to people for now, relabel a recent sample, rebuild the accuracy-by-band table, and set an alert that compares audited accuracy with the expected figure every week."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The agent budgets lesson put hard caps on steps, tokens and spend. Caps protect you from a runaway. They do not answer the daily question: with this task, now, should the agent **try again**, **act**, **check first** or **hand over**?
+
+That is a decision with costs on each side, so it can be calculated. This lesson uses **expected value**: the chance of each outcome times what it is worth.
+
+```flow
+title: The decision after each attempt
+Attempt finished -> Progress in the real state?
+Progress in the real state? -[no]-> Next attempt worth its cost?
+Next attempt worth its cost? -[yes]-> Try a different way
+Next attempt worth its cost? -[no]-> Hand over with what was tried
+Progress in the real state? -[done]-> Confidence above the threshold?
+Confidence above the threshold? -[yes]-> Act alone
+Confidence above the threshold? -[no]-> Cheap check first
+Cheap check first -[passes]-> Act alone
+Cheap check first -[fails]-> Hand over with what was tried
+```
+
+The running example is a support agent that resolves billing disputes. All costs are illustrative; use your own.
+
+## How it works
+
+### Is another attempt worth it?
+
+Continue while **p × V > c**, where p is the chance that the next attempt works, V is the value of solving the task, and c is the cost of an attempt.
+
+The catch is that p falls. Some tasks are not solvable by this agent at all, and each failure makes it more likely that this is one of them. Suppose 80% of disputes are solvable by the agent, and an attempt solves a solvable one half the time:
+
+| Failures so far | Chance it is solvable | Chance the next attempt works | Worth at V = $2 |
+| --- | --- | --- | --- |
+| 0 | 80.0% | 40.0% | $0.80 |
+| 1 | 66.7% | 33.3% | $0.67 |
+| 2 | 50.0% | 25.0% | $0.50 |
+| 3 | 33.3% | 16.7% | $0.33 |
+| 4 | 20.0% | 10.0% | $0.20 |
+| 5 | 11.1% | 5.6% | $0.11 |
+
+At $0.15 an attempt, the fifth try is still worth it ($0.20) and the sixth is not ($0.11). So the cap is five attempts, and it came from the costs. If an attempt cost $0.40, the cap would be three.
+
+### Act alone or ask a person?
+
+Let L be the average cost of a wrong action and H the cost of a person's review. Acting alone costs (1 − accuracy) × L on average. If the person is always right, asking costs H. So act alone when:
+
+**accuracy ≥ 1 − H ÷ L**
+
+With L = $40 and H = $3, the threshold is 92.5%. If a mistake costs $400, it is 99.25%. If it costs $5, it is 40%, and asking is rarely worth it. Different actions of the same agent need different thresholds.
+
+### Use measured accuracy, not stated confidence
+
+Ask a model how sure it is and it will give a number, often too high. The number is still useful if you check what it means. Group past cases by stated confidence, label the outcomes, and read off the real accuracy of each band. Decide on that.
+
+### Watch progress, not activity
+
+An agent can stay busy without getting closer. Define a **progress measure** from the real state: tests passing, records matched, open questions left. If it has not moved for two or three steps, count that as a failed attempt. This catches loops that an identical-call check misses, because the agent keeps changing its arguments slightly.
+
+## Under the hood
+
+### Where the falling chance comes from
+
+Let s be the share of tasks that are solvable and r the chance that one attempt solves a solvable task. After k failures, Bayes' rule gives:
+
+**chance it is solvable = s(1 − r)ᵏ ÷ (s(1 − r)ᵏ + 1 − s)**
+
+Multiply by r for the next attempt's chance. You can estimate s and r from logs: the share of tasks solved on attempts 1, 2, 3 and so on. In the example those shares are 40%, 20%, 10% and 5%. When each is half of the one before, r is about 50%, and their sum levels off at s = 80%.
+
+This assumes attempts are independent. If the agent repeats the same approach, r drops after the first try, and the right cap is lower. That is why a new attempt should change something.
+
+### What the threshold is worth
+
+A day has 1,000 disputes. Measured accuracy by band:
+
+| Stated confidence | Measured accuracy | Disputes | Cost if the agent acts | Cost if a person reviews |
+| --- | --- | --- | --- | --- |
+| 98% | 98% | 500 | $400 | $1,500 |
+| 92% | 90% | 250 | $1,000 | $750 |
+| 80% | 78% | 150 | $1,320 | $450 |
+| 60% | 55% | 100 | $1,800 | $300 |
+
+Only the top band clears 92.5%. Taking the cheaper choice in each row costs $1,900 a day, against $4,520 if the agent always acts and $3,000 if people review everything.
+
+Calibration decides whether this works. Suppose 300 disputes land in a band the agent calls 95% but which is really 84%. Acting on the stated number costs 300 × 16% × $40 = $1,920. Sending them to people costs $900.
+
+### A cheap check changes the choice
+
+Take a dispute at 90% accuracy. Acting costs $4.00 on average and asking costs $3.00. Now add a check that costs $0.10, passes 90% of right decisions and 20% of wrong ones. Act on a pass, and ask a person on a fail:
+
+- It passes 83% of the time, and 2.4% of those passes are wrong. That costs 0.02 × $40 = $0.80 per dispute.
+- It fails 17% of the time, so reviews cost 0.17 × $3 = $0.51.
+- With the check itself, the total is **$1.41**.
+
+That is less than half of either choice. When a band sits near the threshold, look for a check before you argue about the threshold.
+
+### When reviewers make mistakes too
+
+If a person is wrong a share e of the time, the threshold becomes 1 − e − H ÷ L. With e = 2% it falls from 92.5% to 90.5%. Tired reviewers make more mistakes, so a queue that is too long moves the best threshold as well as the wait.
+
+## A worked example
+
+The dispute agent has a limit of 12 attempts and asks a person when it "is not sure".
+
+1. **Price it.** Solving a dispute is worth $2, an attempt costs $0.15, a wrong refund costs $40 on average and a review costs $3.
+2. **Fit the attempts.** Logs show 40%, 20%, 10% and 5% of disputes solved on attempts 1 to 4. That gives s = 80% and r = 50%, so the cap becomes five.
+3. **Check the gain.** Five attempts solve 77.5% of disputes at 2.55 attempts on average, a net $1.17 per dispute. Twelve attempts would solve 80%, at a lower net value.
+4. **Set the threshold.** The team labels 1,000 past disputes by band. Only the 98% band clears 92.5%, so half the disputes are decided by the agent and the rest go to people.
+5. **Add a check.** A script recomputes the refund from the invoice and payment records. For the 90% band it cuts the cost per dispute from $3.00 to about $1.41.
+6. **Hand over well.** Each hand-over carries the facts found, what was tried and the open question, so the person starts from the agent's work.
+
+## How it fails in production
+
+- **One threshold for every action.** A $5 credit and a $5,000 refund go through the same rule.
+- **Confidence drifts.** A model update makes stated confidence higher and accuracy no better, so errors rise with no change in the rules.
+- **The queue overflows.** The threshold sends 500 cases to a team that can review 300. Cases wait, and people start approving without reading.
+- **Attempts that change nothing.** The agent repeats the same query five times, and the cap is spent on one idea.
+- **Hand-over without context.** The person starts from zero, so a review costs $10 instead of $3 and the threshold is wrong.
+
+## Common mistakes
+
+- **Copying a step limit** from another project instead of deriving it from costs.
+- **Asking the model "are you sure?"** and acting on the answer.
+- **Treating an escalation as a failure.** Below the threshold it is the cheapest correct choice.
+- **Counting only the errors** and forgetting what the reviews cost.
+- **Dropping the hard caps.** Expected value tunes normal runs. Step, spend and time limits still stop the abnormal ones.
+
+## Original sources
+
+- Chow, *On Optimum Recognition Error and Reject Tradeoff* (IEEE Transactions on Information Theory, 1970): the rule for when a classifier should decline to answer.
+- Geifman and El-Yaniv, *Selective Classification for Deep Neural Networks* (NeurIPS 2017).
+- Guo and others, *On Calibration of Modern Neural Networks* (ICML 2017): why confidence and accuracy drift apart.
+- Kadavath and others, *Language Models (Mostly) Know What They Know* (2022).
+
+## Practice
+
+1. From your agent's logs, compute the share of tasks solved on each attempt and estimate s and r. What cap do your costs give?
+2. List your agent's actions and write L and H for each. Compute the threshold for every one.
+3. Label 200 past decisions and build the accuracy-by-band table. Where do stated and measured confidence differ most?
+4. Pick the band nearest its threshold and design a check for it. Work out the expected cost with and without the check.
+
+**You are done when you can** derive an attempt cap from costs, set and defend a threshold for each action, test whether confidence can be trusted, and show when a cheap check beats both acting and asking.

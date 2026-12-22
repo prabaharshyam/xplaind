@@ -1,0 +1,115 @@
+id: two-agents-one-booking
+title: "Two agents, one booking"
+summary: "Room changes vanish from event bookings, with no error in any log. Read the traces, the numbers and the save tool, and find out how two careful agents undo each other's work."
+paths: [agentic-ai-expert]
+minutes: 20
+lessons: [shared-state-for-agents, when-more-agents-help]
+brief: |
+  An events company uses three agents on each booking: rooms, catering and travel. They run whenever a customer writes in, often at the same time.
+
+  Hotels have started to complain about guests with no room. Of **1,900 bookings** last month, **171 lost a change** that a customer had been told was made. Every agent run in question ended with **success**. The team suspects that the rooms agent is unreliable and wants to move it to a larger model.
+artefacts:
+  - id: trace
+    kind: trace
+    title: "Booking 6120, the saves in order"
+    body: |
+      time      agent      step
+      14:02:10  rooms      get_booking -> rooms "40 doubles", dinner "not set"
+      14:03:05  catering   get_booking -> rooms "40 doubles", dinner "not set"
+      14:05:41  rooms      save_booking(rooms "52 doubles", dinner "not set") -> ok
+      14:05:44  rooms      to customer: "You now have 52 doubles."
+      14:07:20  catering   save_booking(rooms "40 doubles", dinner "19:30, 48 covers") -> ok
+      14:07:23  catering   to customer: "Dinner is set for 19:30."
+  - id: split
+    kind: metrics
+    title: "Last month's bookings, by whether agent runs overlapped"
+    body: |
+      group                              bookings   lost a change
+      two or more agents at once              214       168   (78.5%)
+      one agent at a time                   1,686         3   (0.2%)
+      total                                 1,900       171   (9.0%)
+  - id: lost
+    kind: metrics
+    title: "The 171 lost changes: whose change was lost"
+    body: |
+      rooms        74
+      catering     58
+      travel       39
+      In 168 of the 171, another agent saved after the lost change and had read before it.
+  - id: tool
+    kind: code
+    title: "The save tool that all three agents use"
+    body: |
+      def save_booking(booking_id, booking):
+          """Save the booking. Pass the full booking object."""
+          db.execute("UPDATE bookings SET data = %s WHERE id = %s",
+                     (json.dumps(booking), booking_id))
+          return "ok"
+  - id: timing
+    kind: log
+    title: "Time between reading and saving"
+    body: |
+      agent       median     slowest 5%
+      rooms       3m 20s     11m
+      catering    4m 05s     14m
+      travel      2m 50s     9m
+      staff page  0m 02s     0m 06s   (saves changed fields only)
+causes:
+  - id: rooms-agent-weak
+    text: "The rooms agent is unreliable and sometimes saves the wrong number."
+    why: "It saved 52 doubles correctly at 14:05:41. Catering and travel lose changes too, so the fault is not one agent's."
+  - id: whole-record-stale
+    text: "Each agent saves the whole booking from a copy that is minutes old, and nothing checks whether the booking has changed since."
+    correct: true
+    why: "Catering read before the room change and saved after it, putting 40 doubles back. In 168 of 171 cases the pattern is the same, and overlapping runs lose a change 78.5% of the time against 0.2%."
+  - id: db-dropping
+    text: "The database drops writes under load."
+    why: "Both saves were carried out, in order. The second one contained the old rooms, and the database stored exactly what it was given."
+  - id: customers-confusing
+    text: "Customers send contradicting requests to different agents."
+    why: "Rooms and dinner do not contradict each other. Both changes could stand, and the customer was told that both did."
+fixes:
+  - id: narrow-owned
+    text: "Replace the save tool with one per agent that changes only the fields it owns: set_rooms, set_dinner, set_travel."
+    needed: true
+    effect: "Agents working on different parts no longer touch each other's fields. Most of the lost changes stop."
+  - id: version-check
+    text: "Return a version with each read and refuse a save if a field the agent relied on has changed, saying what is new."
+    needed: true
+    effect: "When the guest count changes while catering plans, its save is refused. It reads again and plans dinner for the right number."
+  - id: larger-model
+    text: "Move the rooms agent to a larger model."
+    effect: "It saves the right rooms, as before, and the next agent still puts the old ones back. The bill goes up."
+  - id: reread-prompt
+    text: "Tell the agents in the prompt to read the booking again just before saving."
+    effect: "The gap shrinks from minutes to seconds when they remember. They still send the whole record, and sometimes skip the step."
+  - id: long-lock
+    text: "Lock the booking from an agent's first read until it saves."
+    harmful: true
+    effect: "Nothing is overwritten, but staff and other agents are shut out for up to 14 minutes. When a run crashes, the booking stays locked and new requests fail."
+  - id: retry-saves
+    text: "After each save, read the booking and save again if your change is missing."
+    harmful: true
+    effect: "Two agents now take turns erasing each other, each with a full old copy. Some bookings switch back and forth until a run gives up."
+result:
+  metric: "Bookings that lost a change, last month"
+  before: "171 of 1,900 (9.0%)"
+  fixed: "2 of the next 1,900"
+  partial: "about 60 of 1,900"
+  worse: "over 300 of 1,900"
+hints:
+  - "In the trace, what did catering write into the rooms field, and when had it read that value?"
+  - "Compare overlapping runs with single ones. What does that say about the model's skill?"
+  - "The staff page saves too, and causes no trouble. What does it do differently?"
+debrief: |
+  **Root cause: lost updates.** Every agent saved a full copy of a booking that it had read minutes earlier. Whoever saved last put everyone else's fields back to the old values. No step failed, so no log showed an error, and customers heard "done" for changes that no longer existed.
+
+  **What an expert does:**
+  - Splits failures by whether runs overlap. If the difference is this large, the cause is in the shared state and not in the model.
+  - Gives each field one owner, and builds that into the tools.
+  - Checks versions on the fields that a decision relied on, and lets the agent think again when they change.
+  - Avoids holding a lock while a model thinks. Minutes are too long, and crashes leave it shut.
+  - Tests agents in pairs, with a pause between reading and saving.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

@@ -1,0 +1,194 @@
+---
+id: tool-selection-at-scale
+level: P3
+tier: expert
+theme: agents
+title: "Choosing among hundreds of tools: search, confusion pairs and token cost"
+outcome: "Measure tool choice as a two-stage system (finding the tool, then choosing it), locate the pairs of tools an agent confuses, work out what tool definitions cost with and without caching, and decide when to load, search, split or merge tools."
+answer: "With many tools, an agent must first find the right one and then choose it. Success is the product of both rates, so measure each, fix the confused pairs and load only what the task needs."
+why_it_matters: "Agents gain tools faster than anyone reviews them. Past a few dozen, wrong choices and token bills climb together, and a small set of confusable tools usually causes most of the damage. Measuring the two stages shows which fix will pay."
+hours: 3
+gap_tags: []
+primary_resource: anthropic-writing-tools
+alternates: [claude-tool-use, anthropic-mcp-advanced]
+format: deep
+key_terms: [tool-calling, tool-schema, recall-at-k, confusion-matrix]
+check:
+  type: mcq
+  question_ids: [tool-selection-at-scale-1, tool-selection-at-scale-2, tool-selection-at-scale-3]
+flashcards:
+  - q: "What are the two stages of tool choice with tool search?"
+    a: "Finding: the right tool is among the few loaded. Choosing: the model picks it from those. Success is the product of the two rates."
+  - q: "What is search recall for tools?"
+    a: "The share of tasks where the needed tool is in the search results that reach the model. A tool that is not found cannot be chosen."
+  - q: "What is a confusion pair?"
+    a: "Two tools the agent mixes up, such as track_shipment and get_order_status. A few pairs often cause most wrong choices."
+  - q: "Why does 88% right choices per step feel worse to users?"
+    a: "Choices multiply. With four tool choices in a task, 0.88 to the power 4 is about 61%."
+  - q: "What does prompt caching change about large tool lists?"
+    a: "It makes resending them much cheaper, but the model still reads them all. Caching fixes the bill, not the wrong choices or the space they take."
+  - q: "How do you fix a confusion pair?"
+    a: "Merge the two if one can do both jobs. Otherwise rename them and state in each description when to use the other."
+  - q: "Which tools should always stay loaded?"
+    a: "The three to five used in most tasks, plus the search tool. Everything else is found when needed."
+exercise:
+  title: "Diagnose an operations agent with 80 tools"
+  setup: "An agent has 80 tools of about 300 tokens each. With all of them loaded it chooses correctly 70% of the time. With tool search, the right tool is found 90% of the time and chosen 95% of the time when present. A typical task needs three tool choices."
+  questions:
+    - q: "How many tokens do the definitions take when all are loaded?"
+      a: "80 × 300 = 24,000 tokens, on every call."
+    - q: "Compare tasks with every choice right, before and after tool search."
+      a: "Before: 0.70³ ≈ 34%. After: 0.90 × 0.95 = 85.5% per choice, and 0.855³ ≈ 62.5%."
+    - q: "You can raise search recall to 98% or choice accuracy to 98%. Which helps more?"
+      a: "Recall to 98%: 0.98 × 0.95 = 93.1% per choice, 80.7% per task. Choice to 98%: 0.90 × 0.98 = 88.2%, 68.6% per task. Fix finding first, because it is the weaker stage."
+    - q: "How would you raise recall?"
+      a: "Read the failed searches. Add the words users really use to descriptions, return more results, and give each tool a one-line statement of the task it serves."
+ask:
+  - "How do I give an agent hundreds of tools?"
+  - "What is tool search and when do I need it?"
+  - "Why does my agent keep picking the wrong tool?"
+explain_in_interview:
+  answer: "I treat it as retrieval followed by classification. A test set of real requests, each with the tool it needs, gives me two numbers: how often search brings the right tool in, and how often the model picks it once it is there. I multiply them, and then raise to the number of choices in a task, because that is what users feel. Then I look at the confusion pairs: a few usually explain most errors, and merging or renaming them beats a larger model. I keep a handful of common tools loaded, search for the rest, and rerun the test set whenever a tool is added."
+  follow_up: "Definitions are cached, so why not load all 300 tools?"
+  follow_up_answer: "Caching cuts the price of resending them. The model still has to read 300 descriptions and separate similar ones, so wrong choices stay high and the space is not available for the task. I would check choice accuracy with everything loaded before deciding."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The tool design lesson covered how to write one good tool and a rule of thumb for how many to load. This lesson covers what happens when an agent has access to a hundred or more, often from several MCP servers, and choice becomes a measurable system of its own.
+
+There are two stages. **Finding** puts a few candidate tools in front of the model. **Choosing** is the model picking one. An agent with everything loaded skips the first stage and pays for it in the second.
+
+```flow
+title: Two stages, two failure rates
+Request -> Always-loaded tools | the 5 most used
+Request -> Search the other tools | returns 5 candidates
+Search the other tools -> Right tool among them?
+Right tool among them? -[no]-> Wrong tool or no tool
+Right tool among them? -[yes]-> Model chooses
+Always-loaded tools -> Model chooses
+Model chooses -> Right call
+Model chooses -> Confused with a similar tool
+```
+
+The example is a logistics company whose operations agent has 120 tools from its order, fleet, billing and warehouse systems.
+
+## How it works
+
+### Measure the two stages apart
+
+Collect 200 real requests and label each with the tool it needs. Then record:
+
+- **Search recall:** the share where the right tool is in what the model sees.
+- **Choice accuracy:** of those, the share where the model picks it.
+
+Their product is the rate that matters. A task with several tool choices needs all of them right.
+
+| Setup | Found | Chosen | Per choice | Task with 4 choices |
+| --- | --- | --- | --- | --- |
+| All 120 loaded | 100% | 62% | 62.0% | 14.8% |
+| Search, weak descriptions | 80% | 93% | 74.4% | 30.6% |
+| Search, better descriptions | 95% | 93% | 88.4% | 60.9% |
+| And confusion pairs fixed | 95% | 98% | 93.1% | 75.1% |
+
+The figures are illustrative; the pattern is not unusual. In Anthropic's published tests of its tool search tool, choice accuracy on a large tool set rose from 49% to 74% for one model and from 79.5% to 88.1% for a newer one.
+
+### Find the confusion pairs
+
+List the wrong choices as pairs: needed tool, chosen tool. A handful of pairs usually carries most of the errors.
+
+```python
+from collections import Counter
+
+results = (  # (needed, chosen) for the wrong choices in a 200-request test
+    [("track_shipment", "get_order_status")] * 14 + [("get_order_status", "track_shipment")] * 5
+    + [("quote_rate", "get_invoice")] * 3 + [("find_driver", "find_vehicle")] * 2 + [("hold_order", "cancel_order")]
+)
+pairs = Counter(tuple(sorted(r)) for r in results)
+total = sum(pairs.values())
+for pair, n in pairs.most_common():
+    print(f"{n:>3}  {n / total:.0%}  {pair}")
+```
+
+Here one pair explains 19 of 25 errors. Users say "where is my order", and both tools sound right. There are three fixes, in order of preference:
+
+1. **Merge.** One `get_order` tool returns the order status and the shipment position.
+2. **Separate.** Rename both and let each description name the other: "For the position of a dispatched parcel use track_shipment."
+3. **Guide the wrong path.** If the wrong tool is called, its result says which tool has the answer.
+
+Also look at the harmful pairs, even rare ones. `hold_order` chosen as `cancel_order` happened once, and it matters more than the other 24.
+
+### Decide what is always loaded
+
+Keep the few tools used in most tasks loaded, along with the search tool. Let search bring in the rest. If your agent has clear modes, such as billing and dispatch, a router that loads one group can be simpler than search and easier to test.
+
+## Under the hood
+
+### Finding is retrieval
+
+Tool search is a small retrieval system over names and descriptions, so the usual rules hold. Keyword search misses a tool when users and developers use different words ("parcel" and "consignment"). Embeddings handle that but blur similar tools. Many teams combine them. More results raise recall and make choosing harder, so tune the number of results on the product of the two rates, not on recall alone.
+
+A description now has two readers: the search index, which needs the words people use, and the model, which needs to know when not to use the tool.
+
+### What definitions cost
+
+At about 250 tokens each, 120 tools take 30,000 tokens on every model call. Five loaded tools, a 300-token search tool and five found tools take 2,800.
+
+| Per task of 10 calls | Definition tokens | At $3 per million | If cached at a tenth of the price |
+| --- | --- | --- | --- |
+| All loaded | 300,000 | $0.90 | $0.09 |
+| Search | 28,000 | $0.084 | lower still |
+
+Prices are illustrative; check your provider's current ones and their date. The table shows something useful: with caching, the money argument for search mostly disappears. What stays is the wrong choices and the room in the context window. Judge tool search on accuracy first.
+
+Search has a cost of its own: an extra model turn when a new tool is needed, and a changed prompt, which can break the cache unless new tools are added at the end.
+
+### Test sets for tools need enough cases
+
+With 200 requests, an 88% result has a 95% interval of about ±4.5 points. That is enough to see the jumps above. It is not enough to tell 88% from 90%. Compare versions on the same requests and count what each fixed and broke.
+
+## A worked example
+
+The logistics agent chooses correctly 62% of the time with all 120 tools loaded.
+
+1. **Label.** The team takes 200 requests from the logs and marks the tool each needed. Nine tools cover 70% of requests, and 41 tools were never needed.
+2. **Prune.** Owners confirm that 30 of the 41 are leftovers, so those are removed. The rest stay behind search.
+3. **Add search.** Recall is 80% at first. Reading the misses shows that dispatchers say "lorry" and the tools say "vehicle". Adding the everyday words lifts recall to 95%.
+4. **Fix the pair.** `track_shipment` and `get_order_status` are merged into `get_order`. Choice accuracy rises from 93% to 98%.
+5. **Check the result.** Per-choice success is 93.1%, and four-choice tasks succeed about 75% of the time, up from 15%.
+6. **Hold the line.** A new tool now needs an owner, five test requests and a run of the whole set before it ships.
+
+## How it fails in production
+
+- **A new server arrives.** Someone connects a second system with its own `search` tool, and accuracy drops for tasks that never use it.
+- **Search never fires.** The model does not know what it could find, so it uses a loaded tool that nearly fits. List the available groups in the system prompt.
+- **Descriptions written for people.** "Legacy wrapper, see wiki" tells the index and the model nothing.
+- **Popularity bias.** The always-loaded tools get chosen for tasks they do not fit, because they are there.
+- **Average accuracy hides a dangerous pair.** 98% overall, and the 2% includes cancelling orders that should be held.
+
+## Common mistakes
+
+- **Tuning descriptions one at a time** without rerunning the full set, so a fix for one pair creates another.
+- **Judging search on recall alone,** then returning 20 candidates.
+- **Reaching for a larger model** before merging two tools that do the same job.
+- **Treating caching as the fix** for a large tool list.
+- **Measuring per-choice accuracy** and never reporting the per-task rate.
+
+## Original sources
+
+- Anthropic, *Introducing advanced tool use*: tool search, its measured token and accuracy effects, and when not to use it.
+- Anthropic, *Writing effective tools for agents*: names, descriptions, and evaluating a tool set.
+- Qin and others, *ToolLLM: Facilitating Large Language Models to Master 16000+ Real-world APIs* (ICLR 2024): retrieval over a very large tool set.
+- Patil and others, *Gorilla: Large Language Model Connected with Massive APIs* (2023).
+
+## Practice
+
+1. Do this module's drill, "The day the wrong tools appeared", and name the confusion pair behind most errors.
+2. Label 50 requests from your agent's logs and measure both stages. Which is weaker?
+3. Run the pair counter on the wrong choices. Merge or separate the top pair, then rerun all 50.
+4. Work out your definition tokens per task, with and without caching. Does cost or accuracy make the case for search?
+
+**You are done when you can** measure finding and choosing separately, name the confusion pairs that cause most errors, and decide with numbers which tools to load, search for, merge or remove.

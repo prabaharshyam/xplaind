@@ -49,7 +49,7 @@ Non-coding roles (8 to 10) get drills on documents (a flawed spec, a non-complia
 3. **GenAI modules 2 to 6 (first pass built 21 Dec, EX-9).** The first lesson, checks and a drill per module, and a statistics lab for evaluation.
 4. **AI Engineer modules (EX-10, 21 Dec, pull request 290).** Production AI architecture and AI cost engineering, first lesson and drill each.
 5. **Every remaining GenAI and AI Engineer lesson (EX-11, done 21 Dec, pull requests 292, 293 and 295).** 32 expert lessons in all, each with three checks. Two planned lessons were renamed so they did not repeat others: `ai-observability-practice` became `ai-release-engineering` and `ai-cost-observability` became `ai-spend-forecasting`.
-6. **Roles 3 to 10**, one batch per role, in the order above. **Agentic AI is next** (owner, 22 Dec); see "Next: Agentic AI" below.
+6. **Roles 3 to 10**, one batch per role, in the order above. **Agentic AI is written** (EX-12, 22 Dec; pull request 297); see "Agentic AI: the agreed modules" below. **ML Engineer is written** (EX-13, 22 Dec; pull request 298); see "ML Engineer: the modules" below.
 7. **After the pilot:** translations and explainer videos for expert lessons; stars in the account.
 
 ## Cost
@@ -62,8 +62,9 @@ Engines run in the browser: no new Vercel functions except the AI review route, 
 | --- | --- | --- | --- |
 | Generative AI & LLM Engineer | 6 (advanced retrieval, evaluation science, inference speed and cost, fine-tuning in depth, transformer internals, LLM systems at scale) | 25, all written | 6 drills, 2 labs, 1 paper, 1 builder mission |
 | AI Engineer | the 6 above, plus production AI architecture and AI cost engineering | 32, all written | the above plus 2 drills |
+| Agentic AI Engineer | planning and control loops, tools and MCP design, agent memory, agent evaluation, multi-agent coordination, plus the shared evaluation science and production AI architecture | 28 (20 new), all written | 7 drills (5 new), 1 lab |
 | Machine Learning Engineer | training dynamics, boosting, training at scale, recommenders, causal inference and experiments, forecasting, plus the shared evaluation science, transformer internals and fine-tuning in depth | 37 (25 new), all written (EX-13, not merged) | 9 drills (6 new), 1 lab |
-| The other 8 roles | none yet | none | none |
+| The other 6 roles | none yet | none | none |
 
 Still thin: GenAI modules 2 to 6 have one drill each and only evaluation science has a lab; only advanced retrieval has a paper and a builder mission. Adding labs, papers and missions there is open work, lower priority than new roles.
 
@@ -80,7 +81,7 @@ What worked for the GenAI and AI Engineer tracks, in order. One pull request per
 7. **Validate after every lesson:** `npm run content:validate`.
 8. **Per pull request:** add the lesson ids to an e2e test in `e2e/expert.spec.ts` (the EX-11 tests list them per roadmap); update the PRD row, `docs/decisions.md` and the handover (Last updated, sections 8, 12, 13); run `npm run check`, `npm run build`, then `CI=1 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test e2e/expert.spec.ts --trace off` against the build; scan with gitleaks; open the pull request **before** the first push (otherwise the preview is skipped); merge only when the owner says so.
 
-## Next: Agentic AI
+## Agentic AI: what already existed
 
 Planned modules (above): planning and control loops; tool and MCP design; memory; multi-agent coordination; agent evaluation; long-running and durable agents; sandboxing.
 
@@ -95,7 +96,17 @@ What already exists, so it is not written twice:
 | Releases | `ai-release-engineering` | `deploy-and-monitor` |
 | Planning, tools and MCP, memory, multi-agent | none yet | `agent-loop`, `planning-reflection`, `agent-tool-design`, `mcp-servers-clients`, `agent-memory`, `multi-agent-systems`, `agent-sdks-subagents` |
 
-A suggestion for the owner to confirm: give the Agentic track four new modules (planning and control loops; tools and MCP design; agent memory; multi-agent coordination) plus a new agent evaluation module that builds on evaluation science, and share the existing "Production AI architecture" module for durable agents and sandboxing, rather than writing those again. The drill `agent-refunded-twice` can be listed in the Agentic track as well, by adding `agentic-ai-expert` to its `paths`.
+## Agentic AI: the agreed modules (owner, 22 Dec: "Build them")
+
+Built in this order, one or two modules per pull request, each with 4 lessons, 12 checks and a drill. Evaluation science and Production AI architecture are shared from the first pull request.
+
+| Module | Lessons (what each adds beyond the roadmap) | Drill | Status |
+| --- | --- | --- | --- |
+| 1. Planning and control loops | `agent-reliability-maths`, `plan-graphs-and-search`, `verifiers-and-self-correction`, `agent-stopping-and-escalation` | `migration-agent-false-done` | Written 22 Dec (EX-12) |
+| 2. Tools and MCP design | Choosing among hundreds of tools (search recall, wrong-choice matrix); tool contracts that survive changes; agents that call tools through code; running MCP for many teams (sign-in, gateways, limits, logs): `tool-selection-at-scale`, `tool-contracts`, `code-as-tool-caller`, `mcp-in-production` | `second-server-wrong-tools` | Written 22 Dec (EX-12) |
+| 3. Agent memory | Scoring what to recall; extracting and updating facts that change; what compaction loses; measuring memory and deletion: `memory-recall-scoring`, `memory-extraction-updates`, `context-compaction-in-depth`, `memory-evaluation` | `assistant-old-address` | Written 22 Dec (EX-12) |
+| 4. Agent evaluation | Statistics for repeated runs; test environments an agent cannot game; finding the step that broke a run; simulated users you can trust: `agent-run-statistics`, `agent-test-environments`, `failure-attribution`, `simulated-users-in-depth` | `passed-on-old-work` | Written 22 Dec (EX-12) |
+| 5. Multi-agent coordination | When more agents pay off; shared state without lost updates; voting and debate; agents across companies (A2A, identity, delegation): `when-more-agents-help`, `shared-state-for-agents`, `agent-voting-and-debate`, `agents-across-organisations` | `two-agents-one-booking` | Written 22 Dec (EX-12) |
 
 ## ML Engineer: the modules (EX-13, 22 Dec)
 

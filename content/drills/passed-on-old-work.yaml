@@ -1,0 +1,114 @@
+id: passed-on-old-work
+title: "The agent that passed on someone else's work"
+summary: "A returns agent scores 77% in testing and 62% with real customers. Read the suite's design, the runs in order and one passing trace, and find where the extra 15 points come from."
+paths: [agentic-ai-expert]
+minutes: 20
+lessons: [agent-test-environments, agent-run-statistics]
+brief: |
+  An online clothing shop's agent handles returns: it checks the order, approves or declines, and books a collection. The team tests it on **100 tasks, three runs each**, every night.
+
+  The dashboard says **77%**. A careful audit of 400 real conversations says **62%**. The product manager suspects that real customers are simply harder. Before the team rewrites the simulated customers, they ask you to look at the suite.
+artefacts:
+  - id: by-run
+    kind: metrics
+    title: "Passes by run number (100 tasks)"
+    body: |
+      task type                        run 1    run 2    run 3
+      changes something (60 tasks)        33       55       57
+      reads only (40 tasks)               28       29       29
+      all (100 tasks)                     61       84       86
+      dashboard: (61 + 84 + 86) / 300 = 77%
+  - id: suite-config
+    kind: config
+    title: "Suite settings"
+    body: |
+      suite: returns-nightly
+      runs_per_task: 3
+      order: task 1 (run 1, 2, 3), task 2 (run 1, 2, 3), ...
+      database: returns_test
+      reset: before suite            # restores returns_test from the seed file
+      simulated_customer: new for every run
+  - id: checker
+    kind: code
+    title: "The checker for a return task"
+    body: |
+      def check(task, db):
+          r = db.returns.find(order=task.order_id)
+          return r is not None and r.status == "approved" and r.collection_booked
+  - id: trace
+    kind: trace
+    title: "A passing run (task 37, run 2)"
+    body: |
+      customer  "I'd like to send back the green jacket."
+      tool      get_order(ORD-7731)      -> delivered, jacket, 9 days ago
+      tool      start_return(ORD-7731)   -> error: a return already exists for this order
+      agent     "It looks like your return is already set up. Anything else?"
+      customer  DONE
+      checker   returns row for ORD-7731: approved, collection booked  -> PASS
+  - id: audit
+    kind: doc
+    title: "Notes from the audit of real conversations"
+    body: |
+      Success with real customers: **62%** (400 conversations).
+
+      Most common failures: the agent approves a return and forgets to book the collection; it books a collection for the wrong day; it declines a return that is inside the window.
+
+      Customers were rated similar in difficulty to the simulated ones.
+causes:
+  - id: harder-customers
+    text: "Real customers are harder than the simulated ones."
+    why: "The audit rated them similar, and first runs score 61%, almost the same as live. The gap appears only in runs 2 and 3."
+  - id: state-leaks
+    text: "The database is reset once per suite, so runs 2 and 3 find the return that run 1 created, and the checker passes them for it."
+    correct: true
+    why: "Tasks that change something jump from 33 passes to 55 and 57 after the first run, while read-only tasks stay at 28 to 29. In the trace, start_return fails because the return exists, and the checker passes the old row."
+  - id: too-few-runs
+    text: "Three runs per task are too few to give a stable score."
+    why: "More runs reduce noise, not bias. The later runs are wrong in one direction, and the read-only tasks are already stable."
+  - id: checker-loose
+    text: "The checker is too loose about what counts as approved."
+    why: "It asks for the right things. Its fault is that it cannot tell who created the row, which matters only because state is left behind."
+fixes:
+  - id: fresh-copy
+    text: "Give every run its own fresh copy of the database, files and queues."
+    needed: true
+    effect: "Each run has to do the work itself. Runs 2 and 3 fall to the level of run 1."
+  - id: check-this-run
+    text: "Make the checker require that the return and the collection were created during this run, and compare the whole state before and after."
+    needed: true
+    effect: "Leftover rows can no longer pass a run, even if a reset fails one night. Side effects on other orders are caught too."
+  - id: more-runs
+    text: "Run each task ten times to smooth out the noise."
+    harmful: true
+    effect: "Nine of the ten runs now inherit the first one's work. The dashboard climbs to 85% and looks more certain than ever."
+  - id: harder-personas
+    text: "Rewrite the simulated customers to be more difficult."
+    effect: "First runs score lower, and later runs still pass on old work. The dashboard moves closer to 62% for the wrong reason."
+  - id: shuffle-order
+    text: "Shuffle the order of tasks and runs."
+    effect: "A good way to reveal the problem. The runs still share one database, so the score stays too high."
+  - id: strict-tool
+    text: "Let start_return succeed when a return already exists."
+    effect: "The trace looks cleaner and the pass is just as empty."
+result:
+  metric: "Test score against live success (62%)"
+  before: "77% in test"
+  fixed: "61% in test"
+  partial: "about 70% in test"
+  worse: "85% in test"
+hints:
+  - "Compare run 1 with runs 2 and 3, one task type at a time."
+  - "When is the database restored, and how many runs happen between two resets?"
+  - "In the trace, who created the row that the checker found?"
+debrief: |
+  **Root cause: runs that share state.** The first run did the work, and the next two were graded on it. The dashboard was never measuring three runs. It was measuring one run and two visits to its result.
+
+  **What an expert does:**
+  - Isolates every run, and tests the isolation by comparing first runs with later ones.
+  - Splits the comparison by tasks that change state and tasks that only read, which points straight at the cause.
+  - Checks that this run made the change, and that nothing else moved.
+  - Reads passing traces. This one contains an error message and still passed.
+  - Is suspicious of any explanation that blames the customers before the instrument is checked.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

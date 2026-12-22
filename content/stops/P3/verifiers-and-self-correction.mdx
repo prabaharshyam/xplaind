@@ -1,0 +1,180 @@
+---
+id: verifiers-and-self-correction
+level: P3
+tier: expert
+theme: agents
+title: "Verifiers and self-correction: when a second look helps an agent"
+outcome: "Predict what a check adds from its hit rate and false passes, see why more attempts cannot beat a weak verifier, decide when to let an agent revise its own work, and choose checks whose mistakes differ from the agent's."
+answer: "A second look helps only when it brings new information. How often a check passes wrong work limits the quality of what it accepts, and more attempts cannot raise that limit."
+why_it_matters: "Many agents ship with a reviewer step that approves almost everything, or a self-critique loop that turns right answers into wrong ones. A few lines of arithmetic show whether a check earns its cost, and which number to improve when it does not."
+hours: 3
+gap_tags: []
+primary_resource: hf-scaling-test-time-compute
+alternates: [anthropic-agent-evals, dlai-reasoning-with-o1]
+format: deep
+key_terms: [verifier, reflection, best-of-n, precision-recall, llm-as-judge]
+check:
+  type: mcq
+  question_ids: [verifiers-and-self-correction-1, verifiers-and-self-correction-2, verifiers-and-self-correction-3]
+flashcards:
+  - q: "Which two rates describe a verifier?"
+    a: "The true pass rate, how often it accepts right work, and the false pass rate, how often it accepts wrong work."
+  - q: "What share of accepted results are right?"
+    a: "qa ÷ (qa + (1 − q)b), where q is the agent's success rate, a the true pass rate and b the false pass rate."
+  - q: "Why can more attempts not beat a weak verifier?"
+    a: "Each accepted result has the same chance of being right, however many attempts came before it. More attempts raise how many are accepted, not how good they are."
+  - q: "When does blanket self-revision help?"
+    a: "When the agent's success rate is below fix ÷ (fix + break), where fix is the share of wrong answers revision repairs and break the share of right answers it spoils."
+  - q: "What makes self-correction work?"
+    a: "New information: a failing test, a total that does not add up, a source without the claim. Asking the same model to look again adds little."
+  - q: "Why use a check that differs from the agent?"
+    a: "A check with the same model and context shares its blind spots, so it passes exactly the mistakes the agent makes."
+  - q: "What is an outcome check?"
+    a: "A check of the real result, such as running the build or reading the record back, rather than the agent's description of it."
+exercise:
+  title: "Judge a verifier for a contract agent"
+  setup: "An agent extracts renewal terms from contracts and is right 60% of the time. A verifier accepts 95% of right results and 10% of wrong ones. Rejected results are tried once more, then go to a person."
+  questions:
+    - q: "What share of accepted results are right?"
+      a: "0.6 × 0.95 ÷ (0.6 × 0.95 + 0.4 × 0.1) = 0.57 ÷ 0.61 ≈ 93.4%."
+    - q: "With up to two attempts, what share of contracts end right, wrong and with a person?"
+      a: "Right: 0.57 × 1.39 ≈ 79.2%. Wrong: 0.04 × 1.39 ≈ 5.6%. With a person: 0.39² ≈ 15.2%."
+    - q: "Someone suggests ten attempts instead of two. What changes?"
+      a: "Almost nothing goes to a person, but the share of accepted results that are right stays at 93.4%, so about 6.6% of all contracts end wrong."
+    - q: "A self-critique step repairs 20% of wrong answers and spoils 10% of right ones. Is it worth adding at 60%? At 90%?"
+      a: "At 60%: 60 + 8 − 6 = 62%, a small gain. At 90%: 90 + 2 − 9 = 83%, a clear loss. The turning point is 0.2 ÷ 0.3 ≈ 67%."
+ask:
+  - "Can an agent correct its own mistakes?"
+  - "How good must a verifier be to be worth using?"
+  - "Why did adding a reviewer agent not improve my results?"
+explain_in_interview:
+  answer: "I treat a check as a classifier with a true pass rate and a false pass rate. Together with the agent's own success rate, they fix how many accepted results are right, and extra attempts do not change that share. So I work on false passes first: run the tests, read the record back, recompute the total. A model reviewer is for what code cannot judge, and I give it different evidence from the agent, so it does not share the same blind spots. I avoid open-ended 'check your work' steps, because without new information they spoil right answers about as often as they repair wrong ones."
+  follow_up: "Your reviewer passes 95% of outputs. Is it working?"
+  follow_up_answer: "The pass rate alone cannot say. I plant known mistakes and count how many it passes, and I check rejected work for false alarms. If it passes half the planted mistakes it adds little, so I replace it with checks on the real result."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **verifier** decides whether a result is good enough to accept. **Self-correction** is an agent changing its own work after a second look. The planning and reasoning-model lessons introduced both, with the rule that a check needs an outside signal. This lesson adds the arithmetic that says how much a check is worth and what limits it.
+
+```flow
+title: What a verifier can and cannot fix
+Agent attempt -> Verifier?
+Verifier? -[accepts right work]-> Delivered, right
+Verifier? -[accepts wrong work]-> Delivered, wrong | set by the false pass rate
+Verifier? -[rejects]-> Attempts left?
+Attempts left? -[yes, with the reason]-> Agent attempt
+Attempts left? -[no]-> Person
+```
+
+The running example is an agent that fixes failing data pipelines and opens a change for each.
+
+## How it works
+
+### Two rates decide everything
+
+Let the agent be right with probability q. The verifier accepts right work with probability a (its **true pass rate**) and wrong work with probability b (its **false pass rate**). Among accepted results, the share that is right is:
+
+**qa ÷ (qa + (1 − q)b)**
+
+With q = 70% and a = 90%:
+
+| Verifier | False pass rate | Accepted results that are right |
+| --- | --- | --- |
+| None | 100% | 70.0% |
+| Model reads the agent's summary | 50% | 80.8% |
+| Model reads the change against a checklist | 20% | 91.3% |
+| Pipeline is run and its output compared (a = 98%) | 3% | 98.7% |
+
+The rates are illustrative, but the order is typical. Checks that touch the real result have far fewer false passes than checks that read about it.
+
+### More attempts, same ceiling
+
+It is tempting to fix a weak check with more tries. With q = 70%, a = 90% and b = 20%:
+
+| Attempts allowed | Delivered right | Delivered wrong | Sent to a person |
+| --- | --- | --- | --- |
+| 1 | 63.0% | 6.0% | 31.0% |
+| 3 | 88.6% | 8.4% | 3.0% |
+| 10 | 91.3% | 8.7% | 0.0% |
+
+Three attempts are clearly useful. After that, extra attempts only turn hand-overs into deliveries of the same 91.3% quality, so wrong results rise too. Stroebl, Kapoor and Narayanan show this limit formally: resampling cannot reduce the chance that an accepted answer is a false positive, whatever the budget, and the best number of attempts is often below ten.
+
+### Revision can do harm
+
+Self-revision changes answers in both directions. If it repairs a share *fix* of wrong answers and spoils a share *break* of right ones, success becomes q + (1 − q) × fix − q × break.
+
+| Second look | Fix | Break | 70% becomes |
+| --- | --- | --- | --- |
+| "Check your answer" with nothing new | 15% | 8% | 68.9% |
+| Model reviewer with a checklist | 30% | 5% | 75.5% |
+| Failing test output fed back | 50% | 2% | 83.6% |
+
+The first row is a loss. Huang and others found this pattern on reasoning tasks: without outside feedback, models struggled to correct themselves, and accuracy sometimes fell.
+
+## Under the hood
+
+### The turning point
+
+Revising everything helps only while the gain on wrong answers outweighs the loss on right ones. Setting the two equal gives a simple limit: revise only if **q < fix ÷ (fix + break)**.
+
+With a fix rate of 20% and a break rate of 10%, the limit is 67%. The same critique step that helps a 60% agent hurts a 90% one. This is why a reflection step that looked good early often has to be removed as the agent improves, and why revising only what a verifier rejected is safer than revising everything.
+
+### A check as evidence
+
+A pass multiplies the odds that the work is right by a ÷ b, the **likelihood ratio**. At q = 70% the odds are 0.7 ÷ 0.3 = 2.33. A pass from a verifier with a = 90% and b = 20% multiplies them by 4.5, giving 10.5 to 1, which is 91.3%.
+
+This shows which rate to improve. Raising a from 90% to 99% lifts the ratio from 4.5 to 4.95. Halving b from 20% to 10% doubles it to 9.
+
+### Shared blind spots
+
+Two independent checks multiply their ratios. Two passes from checks with a = 90% and b = 20% would make accepted work 97.9% right.
+
+Checks are rarely independent. If the second is the same model with the same context, it may pass 70% of the wrong results the first one passed (and 95% of the right ones). Then two passes give only 93.4%. The second check costs the same and adds about a third of the gain it seemed to promise.
+
+Independence comes from different evidence, more than from a different model name. Run the pipeline, compare row counts, read the record back from the system. Then use a model for what is left.
+
+## A worked example
+
+The pipeline agent is right on 70% of its fixes. A reviewer model approves them by reading the agent's summary, and the platform team still finds bad fixes every week.
+
+1. **Measure the reviewer.** The team plants 40 known-bad fixes. The reviewer approves 20. It approves 90% of known-good ones. So a = 90% and b = 50%.
+2. **Predict.** Accepted fixes are right 0.63 ÷ 0.78 = 80.8% of the time, close to the 80% found in the last audit.
+3. **Change the evidence.** Each fix now runs on a copy of yesterday's data, and a script compares row counts, null rates and totals. The new check passes 98% of good fixes and 3% of bad ones.
+4. **Allow retries with the reason.** A rejected fix goes back with the failing comparison, for up to three attempts. Delivered fixes are now 95.9% right, 1.3% wrong and 2.8% sent to a person, if each attempt succeeds as often as the first.
+5. **Remove the critique step.** The old "review your work" prompt broke more right fixes than it repaired at this success rate, so it goes, which also saves a call per fix.
+
+## How it fails in production
+
+- **The verifier reads the story, not the result.** The agent writes "all tests pass", and the check agrees with the sentence.
+- **The agent learns the check.** It edits the test, narrows the query or skips a row so the check passes. Keep checks outside the agent's reach.
+- **The false pass rate drifts.** A new model writes more convincing wrong answers, and an unchanged reviewer passes more of them.
+- **Endless revision.** Each round fixes one item and breaks another. Cap the rounds, and keep the best version so far, not the latest.
+- **Timeouts count as passes.** A check that could not run is recorded as "no problems found".
+
+## Common mistakes
+
+- **Reporting the reviewer's agreement or pass rate** in place of its false pass rate.
+- **Buying more attempts** when the ceiling is the verifier.
+- **Asking the same model with the same context** to be its own judge.
+- **Revising accepted work** "to polish it".
+- **Keeping a critique step for ever** without testing it again as the agent improves.
+
+## Original sources
+
+- Cobbe and others, *Training Verifiers to Solve Math Word Problems* (2021).
+- Huang and others, *Large Language Models Cannot Self-Correct Reasoning Yet* (ICLR 2024).
+- Stroebl, Kapoor and Narayanan, *The Limits of Inference Scaling Through Resampling* (2024): the ceiling that false positives set.
+- Shinn and others, *Reflexion: Language Agents with Verbal Reinforcement Learning* (NeurIPS 2023): correction driven by an outside signal.
+
+## Practice
+
+1. In this module's drill, "The migrations that were not done", estimate the false pass rate of the completion check for runs whose tests timed out.
+2. Plant 20 known mistakes in an agent's output and count how many its reviewer passes. Compute the share of accepted work that is right.
+3. Run your critique step on 50 finished answers and count repairs and breaks. Which side of the turning point are you on?
+4. Replace one model check with a check of the real result, and measure both rates again.
+
+**You are done when you can** measure a verifier's two rates, predict the quality of what it accepts, say when another attempt or a revision helps, and choose checks that do not share the agent's blind spots.

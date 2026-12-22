@@ -1,0 +1,176 @@
+---
+id: mcp-in-production
+level: P3
+tier: expert
+theme: agents
+title: "Running MCP for many teams: sign-in, gateways, limits and logs"
+outcome: "Operate MCP servers for a whole company: explain the sign-in flow and why tokens are tied to one server, pass a user's identity to downstream systems safely, place a gateway, share rate limits fairly, size for slow backends and keep a trail of who did what."
+answer: "Each token works for one server only, a gateway applies policy and fair limits, capacity is sized for slow backends, and every call is logged with the person behind it."
+why_it_matters: "One MCP server on a laptop is a demo. Forty teams calling twenty servers is a platform, and its failures are the familiar ones: one team uses the whole quota, a slow system blocks everyone, and nobody can say which agent changed a record."
+hours: 4
+gap_tags: []
+primary_resource: mcp-security-best-practices
+alternates: [anthropic-mcp-advanced, okta-oauth-oidc-guide]
+format: deep
+key_terms: [mcp-server, oauth, rate-limit, confused-deputy, audit-log]
+check:
+  type: mcq
+  question_ids: [mcp-in-production-1, mcp-in-production-2, mcp-in-production-3]
+flashcards:
+  - q: "Why must an MCP server check a token's audience?"
+    a: "A valid token may have been issued for another service. The server must accept only tokens issued for itself, or one leaked token opens every system."
+  - q: "What does the resource parameter do?"
+    a: "The client names the MCP server it wants a token for, so the sign-in service can issue a token that works only there."
+  - q: "What is token passthrough and why is it forbidden?"
+    a: "Forwarding the client's token to another API. That breaks audience checks and hides who called. Get a separate token for the downstream API instead."
+  - q: "What is step-up authorization?"
+    a: "The server answers 403 with the scope it needs, and the client asks the user for that extra permission only then."
+  - q: "What changed when MCP became stateless in 2026-07-28?"
+    a: "Each request carries all it needs, so any server instance behind a plain load balancer can answer. State lives in handles that tools return."
+  - q: "How many concurrent calls does a server hold?"
+    a: "Requests per second × average seconds per call. 50 a second at 1.2 seconds is 60 at once, and 300 if the backend slows to 6 seconds."
+  - q: "What should every tool call log record?"
+    a: "The person, the client, the server and its version, the tool, key arguments, the decision, the result and a trace id."
+exercise:
+  title: "Plan limits for a shared ticket server"
+  setup: "Thirty teams share an MCP server whose ticket system allows 1,200 requests a minute. At peak the server gets 80 calls a second, most of them answered from a cache, and calls average 0.5 seconds."
+  questions:
+    - q: "How many calls are in progress at peak, and how many if calls slow to 3 seconds?"
+      a: "80 × 0.5 = 40. At 3 seconds, 80 × 3 = 240, six times more."
+    - q: "What is each team's equal share of the ticket system's limit?"
+      a: "1,200 ÷ 30 = 40 requests a minute."
+    - q: "One team's agent loops at 900 requests a minute with no per-team limit. What is left for each of the others?"
+      a: "(1,200 − 900) ÷ 29 ≈ 10 a minute, about a quarter of their share."
+    - q: "What should the server do when a team passes its limit?"
+      a: "Refuse quickly with a tool error that says the limit and when to try again, so the agent can wait or tell the user. Do not queue the calls silently."
+ask:
+  - "How does sign-in work for a remote MCP server?"
+  - "Do I need an MCP gateway?"
+  - "How do I stop one team using up a shared tool's quota?"
+explain_in_interview:
+  answer: "I separate identity, policy and capacity. For identity, clients get a token for one named server, and the server rejects any token issued for something else. Downstream calls use a second token obtained by exchange, never the caller's own. For policy, a gateway in front of the servers holds the list of approved servers, who may use which tools, and per-team limits. For capacity, I size with arrival rate times duration, and set timeouts and a cap on calls in progress so a slow backend fails fast. Every call is logged with the person, the client, the tool and a trace id, so we can answer who did what."
+  follow_up: "Why not let the gateway hold one powerful service account for everything?"
+  follow_up_answer: "Then every downstream system sees the gateway, not the person, and any user can reach whatever the account can. That is the confused deputy problem. I exchange the user's token for one that carries their identity, so the downstream system applies their own permissions."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The MCP lesson built one server with sign-in. The tool security lesson covered what a bad server can do. This lesson is about operating MCP as shared infrastructure: many servers, many teams, and systems behind them that were never designed for agents.
+
+It uses the 2026-07-28 version of the MCP specification, checked in December 2026.
+
+```flow
+title: One call through a shared MCP platform
+Agent client -[token for the gateway]-> Gateway | approved servers, tool policy, team limits
+Gateway -[exchange for a token that names the user]-> Sign-in service
+Gateway -[token for this server only]-> Ticket server
+Ticket server -[its own downstream token]-> Ticket system
+Gateway -> Log | person, client, tool, decision, trace id
+```
+
+The example is a hospital group with 40 teams using agents over tickets, rosters, stock and policies.
+
+## How it works
+
+### Sign-in, step by step
+
+1. The client calls the server with no token and gets **401**, with a link to the server's metadata.
+2. The metadata names the sign-in service (the **authorization server**).
+3. The client identifies itself. The current specification prefers a client already registered with the service, then a **Client ID Metadata Document**, where the client's id is an HTTPS address that describes it. Dynamic registration still works but is deprecated.
+4. The user signs in. The client's request includes a `resource` parameter that names the MCP server, and PKCE protects the exchange.
+5. The client checks that the reply came from the expected issuer, then receives a token.
+6. The server checks the token on **every** request, including that it was issued for this server.
+
+If a tool needs more permission, the server answers **403** with the scope it needs. The client asks the user for that scope only then. This **step-up** flow lets people start with read access.
+
+### Never forward the token
+
+The specification says servers must not accept or pass on tokens issued for something else. If the ticket server calls the ticket system, it needs a token meant for that system. With **token exchange**, the sign-in service swaps the user's token for a new one with a new audience that still names the user. The ticket system then applies the user's own permissions, and its log shows the person.
+
+A single service account is easier and creates a **confused deputy**: a server with wide access acting for users who do not have it.
+
+### What a gateway is for
+
+A gateway is an MCP server to the agents and a client to the real servers. Use one when you need the same rules in many places:
+
+- a catalogue of approved servers, each with an owner and a pinned version
+- which groups may see and call which tools
+- limits per team
+- one log format
+
+Requests carry `Mcp-Method` and `Mcp-Name` headers, so a gateway can route and count calls without opening the body. For two or three servers, a shared library may be enough.
+
+## Under the hood
+
+### Stateless servers
+
+Since the 2026-07-28 version there is no session to keep. Each request carries the protocol version and client details, so any instance can answer any request, and a plain load balancer works. If a tool needs to remember something, it returns a handle, such as a job id, and the model passes it back. Check on each use that the handle belongs to that user.
+
+Tool lists now come with a time-to-live. That matters at scale. If 2,000 clients fetch the list every 5 minutes, that is 6.7 requests a second for something that rarely changes. With a one-hour lifetime it is about 0.6. The cost is that a removed tool can be called for up to an hour, so keep the old one answering with a clear error.
+
+### Capacity: slow is worse than down
+
+Calls in progress = calls per second × seconds per call (Little's law).
+
+| Backend | Calls a second | Seconds per call | In progress |
+| --- | --- | --- | --- |
+| Normal | 50 | 1.2 | 60 |
+| Slow | 50 | 6 | 300 |
+
+A server with room for 100 calls survives the first and is stuck in the second, for every team and every tool. So set a timeout below the client's, cap the calls in progress per backend, and refuse the rest at once with a message the agent can act on. An agent can handle "the roster system is slow, try again in 2 minutes" far better than silence.
+
+### Fair shares
+
+The ticket system allows 600 requests a minute, and 40 teams use it. An equal share is 15 each. Without limits, one looping agent at 500 a minute leaves 100 for the other 39 teams, about 2.6 each.
+
+Give every team a guaranteed share and let teams borrow what others are not using. Count by the team and person in the token, never by a name the client sends. Agents also retry quickly, so return the time to wait, and have the client library respect it.
+
+### What to log
+
+For each call: person, client, server and version, tool, key arguments, allowed or refused and why, result status, time taken, and a trace id shared with the agent's own trace. Leave out secrets and sensitive content. The test is whether you can answer two questions in a minute: "What did this agent do for this person yesterday?" and "Who used the tool we just found a bug in?"
+
+## A worked example
+
+The hospital group starts with eight MCP servers, each with its own shared key.
+
+1. **Incident.** A roster is changed overnight. The log shows only "service account". Nobody can say which of 40 teams did it.
+2. **Identity.** Servers move to company sign-in. Each checks the token's audience, and the roster server exchanges the token before it calls the roster system. Its log now shows names.
+3. **Least privilege.** The default scope becomes `roster.read`. Asking to change a shift triggers a step-up request, and only ward managers can grant it.
+4. **Gateway.** A gateway gets the catalogue and the limits. Two unowned servers are found and switched off.
+5. **Limits.** Each team is guaranteed 15 ticket requests a minute with borrowing. The next runaway agent slows only its own team.
+6. **Slow day.** The stock system slows to 6 seconds a call. The gateway caps stock calls at 40 in progress and refuses more, so tickets and rosters stay fast.
+
+## How it fails in production
+
+- **Any valid token works.** The server checks the signature and expiry, and forgets the audience.
+- **The gateway becomes the deputy.** It holds every credential and calls downstream as itself.
+- **One slow system blocks all tools,** because they share a pool of connections.
+- **Definitions change under approval.** A server updates a tool's description, and agents behave differently the same day. Pin versions, compare definitions, and rerun tool tests.
+- **Limits by client name.** An agent sends another team's name and uses its quota.
+
+## Common mistakes
+
+- **Building a gateway first,** before there is a second team to share it.
+- **Asking for every scope at sign-in** so that no one is interrupted later.
+- **Putting tokens in URLs,** which the specification forbids because addresses end up in logs.
+- **Treating the catalogue as a formality.** A server without an owner is the one that will leak.
+- **Logging full arguments** and storing patient details in the audit trail.
+
+## Original sources
+
+- Model Context Protocol specification, version 2026-07-28: *Authorization* and *Client Registration*.
+- Model Context Protocol, *Security Best Practices*: token passthrough, confused deputy and scope minimisation.
+- RFC 8707, *Resource Indicators for OAuth 2.0*; RFC 9728, *OAuth 2.0 Protected Resource Metadata*; RFC 8693, *OAuth 2.0 Token Exchange*.
+- Little, *A Proof for the Queuing Formula: L = λW* (Operations Research, 1961).
+
+## Practice
+
+1. Send your MCP server a valid token issued for another service. It should answer 401.
+2. Draw the path of one write from agent to final system. At each hop, name whose identity the system sees.
+3. Work out calls in progress for your slowest backend at normal speed and at five times slower. Where does it get stuck?
+4. Pick one tool call from last week and find out who it was for, what it changed and why it was allowed. Note what the log could not tell you.
+
+**You are done when you can** explain why a token works for one server only, carry a user's identity through to the final system, set fair limits, size for a slow backend and answer who did what.

@@ -1,0 +1,211 @@
+---
+id: memory-evaluation
+level: P3
+tier: expert
+theme: agents
+title: "Measuring agent memory: does it help, is it right, and can it forget?"
+outcome: "Evaluate memory in layers (saving, recalling, using), test whether it improves outcomes with a paired comparison, estimate stale and leaked recalls with honest intervals, and verify deletion with planted markers."
+answer: "Test memory in layers: what is saved, what is recalled and what it changes. Compare the same tasks with memory on and off, sample for stale recalls, and plant markers to check deletion."
+why_it_matters: "Memory is easy to demo and hard to trust. It can raise satisfaction while quietly using old facts, and a promise to delete is only as good as the test behind it. Clients and privacy teams will ask for the numbers."
+hours: 3
+gap_tags: []
+primary_resource: anthropic-agent-evals
+alternates: [dlai-agent-memory-building-memory-aware-agents, dlai-evaluating-ai-agents]
+format: deep
+key_terms: [agent-memory, evals, golden-set, gdpr]
+check:
+  type: mcq
+  question_ids: [memory-evaluation-1, memory-evaluation-2, memory-evaluation-3]
+flashcards:
+  - q: "What are the three layers of a memory evaluation?"
+    a: "Saving (are the right facts stored?), recalling (are the needed ones loaded?) and using (does the outcome improve?)."
+  - q: "How do you test whether memory helps?"
+    a: "Run the same scenarios with memory on and off, and count the ones it fixed and the ones it broke."
+  - q: "Why look at the scenarios memory broke?"
+    a: "They show stale, irrelevant or wrong recalls. A net gain can hide harm that users notice more than the help."
+  - q: "What is the rule of three?"
+    a: "If n tests show no failure, the true failure rate is below about 3 ÷ n with 95% confidence. 300 clean tests mean under 1%, not zero."
+  - q: "What is a deletion canary?"
+    a: "A unique marker planted as a test user's memory. After deletion, search every store and ask the agent for it. It must be gone everywhere."
+  - q: "Which abilities does LongMemEval test?"
+    a: "Extracting information, reasoning across sessions, reasoning about time, handling updated facts, and declining to answer when it does not know."
+  - q: "What is abstention in memory tests?"
+    a: "Saying 'I don't have that' when the user never mentioned it, instead of inventing a memory."
+exercise:
+  title: "Read a memory trial"
+  setup: "A support assistant is run on 150 returning-user scenarios with memory off and on. Off: 90 succeed. On: 98 succeed. Case by case, memory fixed 20 and broke 12. Separately, 400 cross-user tests found no leak."
+  questions:
+    - q: "Is the gain convincing?"
+      a: "No. (20 − 12)² ÷ 32 = 2.0, below 3.84. The change could be chance. Success rose from 60% to about 65%."
+    - q: "What would you do next: run more scenarios or change something?"
+      a: "Read the 12 broken cases first. If they share a cause, such as old addresses, fixing it is worth more than a larger sample."
+    - q: "If the 12 broken cases fell to 4 with the same 20 fixed, what would the statistic be?"
+      a: "(20 − 4)² ÷ 24 ≈ 10.7, a clear improvement."
+    - q: "What can you say about leaks after 400 clean tests?"
+      a: "The rate is below about 3 ÷ 400 = 0.75% with 95% confidence. For a promise of under 0.1% you need about 3,000 clean tests, and a database rule that makes a leak impossible is better than either."
+ask:
+  - "How do I know if my agent's memory helps?"
+  - "How do I test that an agent has really forgotten?"
+  - "What is LongMemEval?"
+explain_in_interview:
+  answer: "I test memory in layers. For saving, precision and recall against facts marked by hand. For recall, whether the needed memories were loaded, and how many were stale. For use, the same returning-user scenarios with memory on and off, compared case by case, and I read the ones it broke. I include questions about things the user never said, to see that it declines. Leaks between users must be impossible by design, and I still test, reporting the upper bound rather than zero. For deletion I plant a marker, delete it and check every copy."
+  follow_up: "Memory raised success from 71% to 78%. Would you ship it?"
+  follow_up_answer: "Probably, after looking at what it broke. If it fixed 24 cases and broke 9, the gain is real, but nine harmed users matter. I would group those cases, fix the main cause, set a limit on stale recalls, and ship with sampling in production and a way for users to see and correct memories."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The agent memory lesson ended with a short rule: run 20 scenarios with memory on and off. This lesson builds that into an evaluation you can defend to a client. It answers three questions.
+
+1. **Does memory help?** Are outcomes better with it?
+2. **Is it right?** Are recalled facts current, relevant and about the right person?
+3. **Can it forget?** When a user asks for deletion, is everything gone?
+
+```flow
+title: Three layers, three kinds of failure
+Conversations -> Saving | precision, recall
+Saving -[not saved, or wrong]-> Bad outcome
+Saving -> Recalling | needed ones loaded, stale ones not
+Recalling -[missed, stale, wrong person]-> Bad outcome
+Recalling -> Using | better answer than without?
+Using -[ignored or overused]-> Bad outcome
+Using -> Better outcome
+```
+
+The example is a support assistant for a home energy company with 40,000 returning customers.
+
+## How it works
+
+### Test each layer
+
+| Layer | Question | Measure |
+| --- | --- | --- |
+| Saving | Are saved facts right, and are useful ones saved? | Precision and recall on hand-marked chats |
+| Recalling | Were the needed memories loaded? | Recall on labelled requests; share of loaded ones that are stale |
+| Using | Did the outcome improve? | Success with memory on and off, same scenarios |
+
+When the outcome is bad, walk down the layers. A missing fact was never saved, was saved and not recalled, or was recalled and ignored. Each has a different owner and a different fix.
+
+### Build scenarios that need memory
+
+Ordinary test questions do not touch memory. Write returning-user scenarios with a history of several past chats, then a request. LongMemEval, a public benchmark with 500 questions, uses five abilities that make a good checklist:
+
+- **Extraction:** recall one detail from one past chat.
+- **Across sessions:** combine details from several chats.
+- **Time:** "What did I ask before the engineer came?"
+- **Updates:** use the newest value after a change.
+- **Abstention:** say so when the user never mentioned it.
+
+Its authors report that commercial assistants and long-context models lost about 30% accuracy when they had to remember across long interactions. Add a sixth type of your own: scenarios where memory should **not** be used, such as a gift for someone else.
+
+### Compare on and off, case by case
+
+Run each scenario twice, with and without memory. Suppose 142 of 200 succeed without it and 157 with it. Behind the net gain of 15, memory fixed 24 cases and broke 9.
+
+The paired test looks only at cases that changed: (24 − 9)² ÷ (24 + 9) = 6.8, above 3.84, so the gain is unlikely to be chance. But read the nine. Cases that memory broke are worse for trust than cases it never helped, because the user corrected this once already.
+
+## Under the hood
+
+### Stale recalls: sample and give the interval
+
+In production, take a random sample of recalled facts each week and check them against the system of record or the latest chat. Of 150 checked, 9 are out of date: 6%, with a 95% interval of roughly 2% to 10%. That is enough to see a jump, and not enough to say that 6% is better than last week's 7%.
+
+Split by kind. If addresses are 25% stale and language preferences 1%, the lesson is that addresses should be read from the account system.
+
+### Zero is not zero
+
+Cross-user leaks should be impossible by design, through a database rule that filters by user. Test it anyway, and report the result honestly. With no failure in n tests, the true rate is below about **3 ÷ n** with 95% confidence:
+
+| Clean tests | Leak rate is below |
+| --- | --- |
+| 300 | 1% |
+| 3,000 | 0.1% |
+
+With 40,000 customers, "below 1%" could still mean 400 people. That is the argument for the database rule. Tests check that the rule is in place. They cannot replace it.
+
+### Testing deletion
+
+"Delete what you know about me" touches more than one table. Copies live in facts, episodes, embeddings, thread summaries, response caches, evaluation sets, logs and backups.
+
+Use a **canary**. Give a test user an invented fact with a unique marker, let normal use spread it, request deletion, then look for it in two ways: search each store for the marker, and ask the agent about it in several wordings.
+
+```python
+import copy
+
+stores = {
+    "facts": {"t1": ["boiler code ZQ-7741"]},
+    "episodes": {"t1": ["Asked about boiler code ZQ-7741 noise"]},
+    "embeddings": {"t1": ["Asked about boiler code ZQ-7741 noise"]},
+    "summaries": {"t1": ["Customer t1: boiler ZQ-7741, prefers mornings"]},
+    "response_cache": {"shared": ["For ZQ-7741, reset the pump"]},
+}
+
+def forget(user, names):
+    for name in names:
+        stores[name].pop(user, None)
+
+def find(marker):
+    return sorted(n for n, s in stores.items() if any(marker in t for rows in s.values() for t in rows))
+
+print("before:", find("ZQ-7741"))
+forget("t1", ["facts", "episodes"])                      # what the first version deleted
+print("after :", find("ZQ-7741"))
+forget("t1", ["embeddings", "summaries"])
+print("fixed :", find("ZQ-7741"))
+```
+
+The last line still finds the cache, because it is not stored by user. That is a typical discovery. The fix is to never cache personal answers in a shared store.
+
+Run the canary on a schedule, since new copies appear whenever someone adds a feature. For logs and backups that must be kept for a time, agree the period with the legal team and tell users.
+
+### Judging "used well"
+
+A model can recall the right fact and use it badly, for example by reciting it back. Ask graders two questions: did the memory change the answer for the better, and would a user be comfortable with how it was mentioned?
+
+## A worked example
+
+The energy company tests memory before launch.
+
+1. **Saving.** On 100 marked chats, precision is 96% and recall 78%. Good enough to go on.
+2. **Outcome.** On 200 scenarios, success rises from 71% to 78.5%. Memory fixed 24 and broke 9.
+3. **The nine.** Six used an old tariff the customer had left. Two applied a tenant's preference to the landlord on a shared account. One was a gift scenario.
+4. **Fixes.** The tariff is now read from the billing system. Accounts with several people store the speaker with each fact.
+5. **Rerun.** Fixed 25, broke 2. Success is 82.5%.
+6. **Abstention.** On 40 questions about things never said, the assistant invents a memory in 5. A prompt change and a "no matching memory" result from the recall tool bring it to 0 of 40, which means below about 7.5%, so the set is extended.
+7. **Deletion.** The canary survives in thread summaries. Deletion is extended, and the canary runs every night.
+
+## How it fails in production
+
+- **Demo scenarios.** Every test history is short and clean. Real ones have contradictions and two people on one account.
+- **Average gain, concentrated harm.** The overall score rises while customers who moved house do worse.
+- **Judges that like memory.** A model grader prefers replies that mention the past. Grade the outcome.
+- **Memories in the evaluation set.** Real users' facts are copied into tests and survive their deletion request.
+- **Nobody tests forgetting again** after launch.
+
+## Common mistakes
+
+- **Counting saved memories** as a sign of success.
+- **Reporting only the net gain.**
+- **Writing "0% leaks"** after a few hundred tests.
+- **Testing memory with questions it cannot affect.**
+- **Checking deletion only in the main table.**
+
+## Original sources
+
+- Wu and others, *LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory* (ICLR 2025).
+- Maharana and others, *Evaluating Very Long-Term Conversational Memory of LLM Agents* (LoCoMo, ACL 2024).
+- McNemar, *Note on the Sampling Error of the Difference between Correlated Proportions or Percentages* (Psychometrika, 1947).
+- Hanley and Lippman-Hand, *If Nothing Goes Wrong, Is Everything All Right?* (JAMA, 1983): the rule of three.
+- Regulation (EU) 2016/679 (GDPR), Article 17: the right to erasure.
+
+## Practice
+
+1. Write ten scenarios for your agent, two for each LongMemEval ability, plus two where memory should not be used.
+2. Run them with memory on and off and list what it fixed and broke. What do the broken ones share?
+3. List every place a user's fact is copied in your system. Plant a canary, delete the user and search all of them.
+4. Do this module's drill, "The assistant that remembered the old address", and say which layer failed.
+
+**You are done when you can** show with paired results that memory helps, report stale and leaked recalls with honest limits, find which layer caused a bad answer and demonstrate that a deleted fact is gone.

@@ -1,0 +1,201 @@
+---
+id: agent-reliability-maths
+level: P3
+tier: expert
+theme: agents
+title: "Reliability maths for long agent runs: where errors compound and checkpoints pay"
+outcome: "Work out how often a multi-step agent finishes correctly, tell apart errors a retry fixes from errors it repeats, choose how far apart to place verified checkpoints, and calculate what an imperfect checker does to the final result."
+answer: "Errors multiply across steps, so long runs fail even with good steps. Verified checkpoints limit how much work one error destroys, and the best spacing follows from the error rate and check cost."
+why_it_matters: "An agent whose steps are right 97% of the time finishes a 20-step job correctly only about half the time. Teams that know this arithmetic decide where to add checks, how many retries to buy and whether a job is ready to automate, instead of tuning prompts and hoping."
+hours: 3
+gap_tags: []
+primary_resource: anthropic-long-running-agent-harnesses
+alternates: [yt-ibm-technology-why-agentic-ai-fails-infinite-loops-planning, anthropic-agent-evals]
+format: deep
+key_terms: [checkpoint, trajectory, verifier, retry-with-backoff]
+check:
+  type: mcq
+  question_ids: [agent-reliability-maths-1, agent-reliability-maths-2, agent-reliability-maths-3]
+flashcards:
+  - q: "How do you estimate the success rate of a run of n steps?"
+    a: "If steps fail independently with success rate p, it is p to the power n. At 97% per step, 20 steps succeed about 54% of the time."
+  - q: "What per-step success rate does a 20-step run need to finish correctly 90% of the time?"
+    a: "0.9 to the power 1/20, about 99.5% per step."
+  - q: "Why does a retry not fix every failure?"
+    a: "It fixes chance failures such as a timeout or an unlucky sample. A persistent failure, such as a wrong tool description or missing permission, fails the same way each time."
+  - q: "What does a verified checkpoint do?"
+    a: "It checks the work so far and saves the state, so a later error loses only the steps since the last good checkpoint, not the whole run."
+  - q: "Roughly how far apart should checks be?"
+    a: "When errors are found only at the check, about √(c ÷ λ) steps, where c is the cost of a check in steps and λ is the error rate per step."
+  - q: "Why can a run pass every check and still be wrong?"
+    a: "The checker misses some errors. If it catches 90% of bad segments, a 20-step run with four checks at 97% per step still ends wrong about 7% of the time."
+  - q: "Why is the average per-step rate misleading across mixed tasks?"
+    a: "Easy tasks nearly always finish and hard ones rarely do. The average of their run rates is higher than the average step rate predicts, and it hides that the hard tasks fail."
+exercise:
+  title: "Place the checks in an invoice agent"
+  setup: "An agent reconciles supplier invoices in 30 steps. Each step is right 98% of the time, errors show up only when the work is checked, and a check costs as much as 2 steps."
+  questions:
+    - q: "How often does a full run finish correctly with no checks on the way?"
+      a: "0.98 to the power 30 ≈ 54.5%."
+    - q: "Roughly how many steps apart should the checks be?"
+      a: "λ = −ln(0.98) ≈ 0.0202, so √(2 ÷ 0.0202) ≈ 10 steps."
+    - q: "Compare the expected work with a check every 10 steps against one check at the end."
+      a: "Every 10 steps: 3 × (10 + 2) ÷ 0.98^10 ≈ 44.1 step-costs. One check at the end: (30 + 2) ÷ 0.98^30 ≈ 58.7. Checkpoints cut the work by about 25%."
+    - q: "What per-step rate would give 95% correct runs with no checkpoints?"
+      a: "0.95 to the power 1/30 ≈ 99.83%, about twelve times fewer errors than today."
+ask:
+  - "Why do long agent runs fail so often?"
+  - "How often should an agent check its work?"
+  - "When does a retry help an agent and when does it not?"
+explain_in_interview:
+  answer: "I start from the arithmetic: at 97% per step, a 20-step run finishes correctly about 54% of the time. So I look for the few levers that change it: fewer steps, better steps, and checks that catch an error before more work is built on it. I split failures into chance ones, which a retry fixes, and persistent ones, which need a change to the tool or the prompt. Then I place verified checkpoints about the square root of check cost over error rate apart, and I measure how many bad segments the checker misses, because that sets the final error rate."
+  follow_up: "Your agent passes every checkpoint but customers still find wrong results. What do you look at?"
+  follow_up_answer: "The checker's recall. I take results customers rejected, see which checkpoint should have caught each, and replace weak checks, such as a model reading a summary, with ones that inspect the real state. Then I recalculate the expected final error rate and confirm it on audited runs."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The lesson on how agents fail showed that small error rates multiply. **Reliability maths** turns that warning into a design tool. From four numbers (steps per run, success rate per step, cost of a check, and share of errors the check catches) you can estimate how often a run ends correctly, what it costs, and where a check is worth its price.
+
+```flow
+title: A run split by verified checkpoints
+Start -> Segment 1 | 5 steps
+Segment 1 -> Check 1?
+Check 1? -[pass]-> Save state
+Check 1? -[fail]-> Redo segment 1 | only these 5 steps
+Redo segment 1 -> Check 1?
+Save state -> Segment 2 | starts from known-good work
+Segment 2 -> Final check
+```
+
+This lesson follows an agent that moves supplier records from an old accounting system to a new one in 20 steps.
+
+## How it works
+
+### Errors multiply
+
+If each step is right with probability p and errors are independent, a run of n steps is right with probability pⁿ.
+
+| Per step | 10 steps | 20 steps |
+| --- | --- | --- |
+| 97% | 73.7% | 54.4% |
+| 99% | 90.4% | 81.8% |
+| 99.5% | 95.1% | 90.5% |
+
+Two levers stand out. Halving the steps lifts the 97% agent from 54% to 74%. Cutting errors per step from 3% to 1% lifts it to 82%. Task-shaped tools that do in one call what took four pull the first lever, often for less effort than the second.
+
+### Chance errors and persistent errors
+
+A **chance error** (a timeout, an unlucky sample) goes away on a retry. A **persistent error** (an ambiguous tool description, a missing permission) comes back every time. The mix decides what a retry is worth.
+
+Take 3% errors per step, all noticed at once, with one retry:
+
+- **All chance:** the step fails only if both tries fail, 0.03 × 0.03 = 0.09%. Twenty steps succeed 98.2% of the time.
+- **Half persistent:** the 1.5% persistent part stays, and the step still fails about 1.55% of the time. Twenty steps succeed only 73.2% of the time.
+
+So measure the mix first. Replay each failed step five times from the same state: if it fails nearly every time, change the tool or the prompt, because more retries only add cost.
+
+### Checkpoints cap the damage
+
+Many agent errors are silent. The step returns something plausible and later steps build on it. Without checks on the way, the error is found at the end and the whole run is repeated.
+
+A **verified checkpoint** checks the work since the last one, then saves the state. A failure now costs one segment. More checks waste less rework but cost more themselves, so there is a best spacing.
+
+## Under the hood
+
+### The best spacing
+
+Let a check cost c (measured in steps) and place one every k steps. An error is noticed only at the check, so a segment is repeated until it passes, which takes 1 ÷ pᵏ tries on average. The expected cost of N steps of finished work is:
+
+**(N ÷ k) × (k + c) ÷ pᵏ**
+
+For N = 20, p = 0.97 and c = 1:
+
+| Check every | Expected work, in steps |
+| --- | --- |
+| 1 step | 41.2 |
+| 2 steps | 31.9 |
+| 4 steps | 28.2 |
+| 5 steps | 27.9 |
+| 10 steps | 29.8 |
+| 20 steps (end only) | 38.6 |
+
+The curve is flat near its lowest point, so an approximate answer is enough. With λ = −ln(p), the best k is close to **√(c ÷ λ)**. Here that is √(1 ÷ 0.0305) ≈ 5.7, and the exact optimum is 5.3. The same trade-off was worked out for long computer jobs in the 1970s: Young's formula for crash checkpoints has the same square-root shape, with a factor of 2 inside because a crash is noticed at once and loses half a segment on average.
+
+You can check the table yourself:
+
+```python
+def expected_work(p, n, k, c):
+    """Average steps spent to finish n good steps, checking every k steps at a cost of c steps."""
+    segments = [k] * (n // k) + ([n % k] if n % k else [])
+    return sum((s + c) / p**s for s in segments)
+
+for k in (1, 2, 4, 5, 10, 20):
+    print(k, round(expected_work(0.97, 20, k, 1), 1))
+```
+
+### When the checker misses errors
+
+A checker has a **recall** r (the share of bad segments it catches) and a false-alarm rate f (the share of good segments it rejects). A segment that passes is good with probability:
+
+**pᵏ(1 − f) ÷ (pᵏ(1 − f) + (1 − pᵏ)(1 − r))**
+
+Multiply that across the segments. For 20 steps with a check every 5 and f = 5%:
+
+| Checker recall | Finished runs that are right |
+| --- | --- |
+| 100% | 100% |
+| 90% | 93.4% |
+| 70% | 81.7% |
+| 50% | 71.7% |
+
+Spacing sets the cost. Recall sets the quality. An agent with weak checks finishes every run, looks reliable on a dashboard, and is wrong one time in five.
+
+### Averages hide the hard tasks
+
+Suppose half the jobs are easy (99% per step) and half are hard (93%). The average step rate is 96%, which predicts 0.96²⁰ = 44.2% of runs right. The real figure is the average of 81.8% and 23.4%, or 52.6%. The headline looks better than predicted while three in four hard jobs fail. Always split run success by task type and length.
+
+## A worked example
+
+The migration agent finishes 54 of 100 test jobs correctly.
+
+1. **Estimate the step rate.** 0.54 to the power 1/20 ≈ 0.970. With 100 runs, the 95% interval on the run rate gives a step rate between about 96.0% and 97.8%.
+2. **Split the errors.** Replaying failed steps shows that most are silent mapping mistakes, such as a supplier's tax number copied into the wrong field. Retries on error messages cannot help, because there is no error message.
+3. **Build a real check.** A script reads the migrated records back from the new system and compares counts, totals and key fields with the old one. It costs about one step.
+4. **Place it.** √(1 ÷ 0.0305) ≈ 5.7, so the team checks every 5 steps. Expected work falls from 38.6 steps to 27.9, about 28% less than finding errors only at the end.
+5. **Measure the check.** On segments with planted mistakes it catches 9 in 10. The formula gives 93.4% correct finished runs, so about 7 in 100 still go wrong. The team adds a field-level comparison for the mistakes it missed before running unattended.
+
+## How it fails in production
+
+- **Finished is reported as correct.** The dashboard counts completed runs, and nobody audits a sample against the real state.
+- **Errors arrive after the checkpoint.** The check passes on bad data, and the bad state becomes the saved starting point for everything later.
+- **Retries hide a persistent fault.** A broken tool is retried three times on every run, so cost rises and success does not.
+- **Side effects repeat.** Redoing a segment sends the same email or payment twice, because the steps are not idempotent.
+- **Longer tasks slip in.** The agent was tested on 12-step jobs and now gets 30-step ones. At 98% per step that is 78% against 55%.
+
+## Common mistakes
+
+- **Quoting per-step accuracy** to a client who cares about finished jobs.
+- **Checking after every step** by default. In the table it costs more than checking only at the end.
+- **Adding retries before splitting** chance errors from persistent ones.
+- **Assuming the checker is perfect** and never planting mistakes to measure it.
+- **Treating independence as fact.** The formula is a first estimate; measured run success is the truth.
+
+## Original sources
+
+- Young, *A First Order Approximation to the Optimum Checkpoint Interval* (Communications of the ACM, 1974): the square-root rule for crash checkpoints.
+- Aupy and others, *On the Combination of Silent Error Detection and Checkpointing* (2013): what changes when errors are found late.
+- Kwa, West and others, *Measuring AI Ability to Complete Long Software Tasks* (METR, 2025): how agent success falls as tasks get longer.
+- Anthropic, *Effective harnesses for long-running agents*: progress files, small verified pieces and clean starting states.
+
+## Practice
+
+1. Do this module's drill, "The migrations that were not done", and say what its checker could see and what it could not.
+2. Take 50 runs of an agent you have. Estimate its per-step rate from the run rate, then split the runs by length and see whether the estimate holds.
+3. Replay ten failed steps five times each from the same state, and label each failure chance or persistent.
+4. Run `expected_work` with your own step rate and check cost, and compare its best spacing with what you do today.
+
+**You are done when you can** estimate a run's success from its steps, say whether a retry will help, place checkpoints by calculation and state what your checker's misses do to the final result.

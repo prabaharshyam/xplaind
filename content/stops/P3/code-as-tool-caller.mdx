@@ -1,0 +1,196 @@
+---
+id: code-as-tool-caller
+level: P3
+tier: expert
+theme: agents
+title: "Agents that call tools through code: fewer tokens, fewer turns, new risks"
+outcome: "Decide when an agent should write a script that calls its tools instead of calling them one by one, estimate the tokens and turns saved, and contain the new risks with a broker, call limits, resumable work and output checks."
+answer: "Letting an agent write code that calls tools keeps bulky results out of the context and replaces many model turns with one script. The price is a sandbox, a broker and firm limits on writes."
+why_it_matters: "Agents that fetch, join and filter data through the model spend most of their tokens carrying results they never needed to read. Moving that work into code can cut the bill several times over, but only if you know which controls must move with it."
+hours: 3
+gap_tags: []
+primary_resource: dlai-building-code-agents-with-hugging-face-smolagents
+alternates: [dlai-building-coding-agents-with-tool-execution, anthropic-mcp-advanced]
+format: deep
+key_terms: [tool-calling, sandbox, context-window, least-privilege]
+check:
+  type: mcq
+  question_ids: [code-as-tool-caller-1, code-as-tool-caller-2, code-as-tool-caller-3]
+flashcards:
+  - q: "What does calling tools through code mean?"
+    a: "The agent writes a script that calls tools as functions, processes the results in a sandbox and returns only a short output to the model."
+  - q: "Where do the token savings come from?"
+    a: "Results stay in the sandbox. In a direct loop every result enters the context and is sent again on each later call."
+  - q: "When is a direct tool call better?"
+    a: "For one or two small results, or when the model has to read each result to decide what to do next."
+  - q: "What is a tool broker?"
+    a: "A service outside the sandbox that receives each call from the script, checks permission and limits, adds credentials and logs it."
+  - q: "Why do loops make write tools more dangerous?"
+    a: "A wrong condition runs on every item before anyone sees a result. A cap on writes per script limits the damage."
+  - q: "How should a script handle failing half way?"
+    a: "Record each finished item with a key, so a rerun skips it, and report how many were done, skipped and failed."
+  - q: "What should a script print besides its answer?"
+    a: "Counts and oddities: rows read, rows dropped, missing values. The model did not see the data, so this is how it notices a problem."
+exercise:
+  title: "Move a report into code"
+  setup: "An agent's prompt is 2,000 tokens. A weekly report needs four tool calls in turn, returning 5,000, 5,000, 8,000 and 2,000 tokens. As code, it is one script of 500 tokens with a 300-token output."
+  questions:
+    - q: "How many input tokens does the direct loop send?"
+      a: "Five calls: 2,000 + 7,000 + 12,000 + 20,000 + 22,000 = 63,000."
+    - q: "And the script version?"
+      a: "Two calls: 2,000 + (2,000 + 500 + 300) = 4,800, about 92% less."
+    - q: "The script also sends 60 reminder emails. What must change before you allow it?"
+      a: "Move sending out of the script, or give the broker a cap on sends and require approval of the list. Use a key per recipient and week, so a rerun does not send twice."
+    - q: "The report shows 212 orders and finance says 240. What should the script have printed?"
+      a: "Rows read, rows after each filter and rows with missing fields. The model would have seen 28 rows dropped and could have asked why."
+ask:
+  - "Should my agent write code to call tools?"
+  - "How does code execution save tokens for agents?"
+  - "Is it safe to let an agent run its own scripts?"
+explain_in_interview:
+  answer: "For work that fetches, joins, filters or repeats over many items, I let the agent write a script that calls the tools, run it in a sandbox and return a short result. The data never enters the context, and twenty turns become two. I keep direct calls when there are one or two small results or when the model has to judge each one. The controls sit outside the script: a broker holds the credentials, checks every call against the user's permissions, caps writes and logs. Scripts must be safe to rerun and must print counts, because the model no longer sees the data itself."
+  follow_up: "The sandbox has no network. Isn't that enough?"
+  follow_up_answer: "No. The script still reaches real systems through its tools. A wrong loop with a delete tool does its damage through allowed calls. So limits belong in the broker: which tools a script may use, how many writes it may make, and approval for the ones that matter."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+In the usual loop, the model asks for a tool, reads the full result and asks for the next one. Every result passes through the model, whether or not it needs to read it.
+
+The alternative is to give the model a sandbox where tools are **functions it can call from code**. It writes a short script that fetches, joins and filters, and only the script's output comes back. Providers call this programmatic tool calling, code execution with MCP, or code agents.
+
+```flow
+title: The script runs in the sandbox, the control stays outside
+Model -[writes a script]-> Sandbox | no secrets, no open network
+Sandbox -[tool call]-> Broker | permission, limits, credentials, log
+Broker -> Real systems
+Real systems -[full results]-> Sandbox
+Sandbox -[short output, counts]-> Model
+```
+
+This lesson follows a retail chain's analyst agent, which answers questions such as "Which stores ran out of the top 20 products last week?"
+
+## How it works
+
+### What it saves
+
+Take a 3,000-token prompt and three tool calls in turn that return 6,000, 9,000 and 4,000 tokens.
+
+| | Model calls | Input tokens |
+| --- | --- | --- |
+| Direct calls | 4 | 3,000 + 9,000 + 18,000 + 22,000 = 52,000 |
+| One script (400 tokens, 200-token output) | 2 | 3,000 + 3,600 = 6,600 |
+
+That is 87% less, or almost 8 times fewer. Published results vary widely with the task. Anthropic reports a 37% average cut on complex research tasks, and describes one workflow that falls from 150,000 tokens to 2,000.
+
+Turns shrink too. Twenty calls in sequence need 21 model turns. At an illustrative 3 seconds a turn that is about 63 seconds of model time. A script needs two turns and perhaps 5 extra seconds to write, about 11 seconds.
+
+### When to keep direct calls
+
+- **One small result.** With a single 200-token result, the direct route sends 6,200 tokens and the script 6,600.
+- **Judgement at each step.** If the model must read a complaint to decide what to look up next, code cannot decide for it.
+- **Actions that need approval.** A person should see each one, not a loop.
+
+A good default is to use both: scripts for gathering and computing, direct calls for decisions and important writes.
+
+### What the script must return
+
+The model no longer sees the data, so it cannot notice that half the rows were empty. Ask every script to print the answer **and** the counts behind it: rows read, rows dropped by each filter, missing values, date range. Tell the model to stop and look when the counts are odd.
+
+## Under the hood
+
+### The broker
+
+The sandbox isolates the code. It does not make tool calls safe, because the calls go to real systems. Put a **broker** between them:
+
+- It holds the credentials. The script never sees a key.
+- It runs each call with the user's permissions.
+- It enforces limits per script: total calls, writes, and money.
+- It logs each call with the script's id, so you can trace a result back to the line that made it.
+
+```python
+class LimitReached(Exception):
+    pass
+
+class Broker:
+    def __init__(self, tools, writes, max_calls=200, max_writes=5):
+        self.tools, self.writes = tools, writes
+        self.max_calls, self.max_writes = max_calls, max_writes
+        self.log = []
+
+    def call(self, name, **args):
+        if name not in self.tools:
+            raise PermissionError(f"{name} is not available to scripts")
+        done_writes = sum(n in self.writes for n, _ in self.log)
+        if len(self.log) >= self.max_calls or (name in self.writes and done_writes >= self.max_writes):
+            raise LimitReached(f"limit reached before {name}; {done_writes} writes made")
+        self.log.append((name, args))
+        return self.tools[name](**args)
+
+stock = {"S1": 0, "S2": 14, "S3": 0}
+broker = Broker({"get_stock": lambda store: stock[store], "send_alert": lambda store: "sent"}, writes={"send_alert"}, max_writes=2)
+try:
+    for store in list(stock) * 3:                    # a loop with a mistake: it repeats every store
+        if broker.call("get_stock", store=store) == 0:
+            broker.call("send_alert", store=store)
+except LimitReached as stop:
+    print(stop)
+```
+
+The mistake in the loop would have sent six alerts. The cap stopped it at two and said so.
+
+### Half-finished work
+
+A script that dies on item 23 of 40 has already done 22. Rerunning it from the top repeats them. So each write carries a key built from the item and the task, and the broker or the target system ignores a key it has seen. The script reports what was done, skipped and failed, and the model decides what to do about the rest.
+
+### Private data can stay out of the model
+
+Since results stay in the sandbox, names and phone numbers need not reach the model at all. A broker can go further and replace them with placeholders such as `[PHONE_1]`, restoring the real values only when another tool needs them. The script can copy 500 contacts between systems without the model reading one.
+
+### Definitions as files
+
+Tools for code can be stored as files the agent lists and opens when needed, so hundreds of definitions cost nothing until used. That is tool search by another route, with the same need for clear names. Working scripts can also be saved and reused. Review saved scripts like any other code, because they will run again without being reread.
+
+## A worked example
+
+"Which stores ran out of the top 20 products last week, and who should we tell?"
+
+1. **Direct version.** The agent calls for the top products, then stock history for 20 products, then store managers. It makes 22 calls, reads about 90,000 tokens of rows, and misses two stores in the middle of a long table.
+2. **Script version.** The agent writes 35 lines. They fetch the three sources through the broker, join them in memory and print nine stores with product and hours out of stock.
+3. **Counts.** The script also prints "2,800 rows read, 140 with no closing stock". The model notices that 140 is one store for the whole week and reports that store as "no data" instead of "in stock".
+4. **The action stays direct.** Messages to nine managers are drafted from the script's output and shown for approval as nine separate items.
+5. **Reuse.** The script is reviewed and saved as `stockout_report`, with the week as its input.
+
+## How it fails in production
+
+- **The quiet empty result.** A field was renamed, a filter matched nothing, and the script printed "0 stores affected".
+- **The fast mistake.** A loop with a write tool acts on the wrong list 300 times before anyone sees output.
+- **Secrets in the sandbox.** An API key is placed in the environment for convenience, and generated code prints it.
+- **Injected instructions in data.** Text in a result does not reach the model, which helps, until the script prints a customer note that does.
+- **Reruns that repeat.** The script failed after sending half the emails, and the agent simply runs it again.
+
+## Common mistakes
+
+- **Trusting the sandbox to limit damage** that happens through allowed tools.
+- **Printing whole tables** from the script, which brings the tokens back.
+- **Letting scripts call every tool,** including the ones that need approval.
+- **Moving judgement into code.** A keyword rule replaces the model's reading of a complaint.
+- **Measuring tokens saved and not answers checked.** Compare the script's results with known answers first.
+
+## Original sources
+
+- Wang and others, *Executable Code Actions Elicit Better LLM Agents* (CodeAct, ICML 2024).
+- Anthropic, *Code execution with MCP: building more efficient AI agents* (2025).
+- Anthropic, *Introducing advanced tool use*: programmatic tool calling, its measured savings and when to avoid it.
+
+## Practice
+
+1. Take one agent trace with three or more tool calls. Work out its input tokens, then estimate the script version.
+2. Run the broker code. Raise `max_writes` and watch how many alerts go out.
+3. Write a script that joins two sources and prints counts for every filter. Break one field name and check that the counts reveal it.
+4. Mark each of your tools as script, direct or approval only, and give a reason for each.
+
+**You are done when you can** estimate what code would save on a real task, say which calls must stay direct, and design the broker, limits and counts that keep scripted calls safe.

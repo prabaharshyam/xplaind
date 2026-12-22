@@ -1,0 +1,207 @@
+---
+id: failure-attribution
+level: P3
+tier: expert
+theme: evals
+title: "Finding the step that broke a run: failure attribution for agents"
+outcome: "Separate the first visible symptom from the decisive error, locate that error by replaying from saved points in the run, keep replay costs down with a search, and turn single diagnoses into a ranked list of causes to fix."
+answer: "The decisive error is the step after which the run could rarely be saved. Find it by replaying from points along the run: where the chance of success drops sharply is where it broke."
+why_it_matters: "A failed run may have 40 steps, and the last one is where the error shows, not where it began. Teams that fix the visible step patch symptoms for months. Locating the cause turns a pile of traces into three fixes that matter."
+hours: 3
+gap_tags: []
+primary_resource: dlai-evaluating-and-improving-agentic-applications
+alternates: [hamel-evals, yt-langchain-observability-and-evals-for-ai-agents-a]
+format: deep
+key_terms: [trajectory, tracing, observability, checkpoint]
+check:
+  type: mcq
+  question_ids: [failure-attribution-1, failure-attribution-2, failure-attribution-3]
+flashcards:
+  - q: "What is the decisive error in a run?"
+    a: "The step after which success became unlikely, and whose correction would have made it likely again."
+  - q: "How does it differ from the first error?"
+    a: "Early slips are often recovered. The decisive one is not. It may come well before the step where the failure becomes visible."
+  - q: "What is counterfactual replay?"
+    a: "Restoring the state just before a step, changing or rerunning that step, and seeing how often the run then succeeds."
+  - q: "How do you find the step by replay?"
+    a: "Estimate the success rate from several points along the run. The largest drop between neighbouring points marks the step."
+  - q: "Why is a binary search useful here?"
+    a: "It needs about log2(steps) points in place of all of them. For 16 steps: 4 points, not 16."
+  - q: "How reliable are models at naming the failing step?"
+    a: "Weak. In the Who&When study, the best method named the responsible agent 53.5% of the time and the exact step 14.2% of the time."
+  - q: "What do you do with many attributions?"
+    a: "Group them by cause, count, weigh by harm, and fix the largest group. Then rerun the failed cases to confirm."
+exercise:
+  title: "Locate the error in a 12-step run"
+  setup: "A research agent's run failed at step 12. You can restore the state after any step. Rerunning from each point 20 times gives these success rates: start 75%, after step 3 70%, after step 6 70%, after step 7 65%, after step 8 15%, after step 10 10%."
+  questions:
+    - q: "Which step is the decisive error?"
+      a: "Step 8. Success falls from 65% after step 7 to 15% after step 8."
+    - q: "The team thought it was step 3, where a search failed. Why not?"
+      a: "The agent recovered: success after step 3 was still 70%. The slip cost time, not the result."
+    - q: "How sure is the 65% from 20 replays?"
+      a: "The margin is about ±21 points, so 65% and 70% are the same for our purposes. A fall of 50 points is clear."
+    - q: "How many replays would a binary search have needed?"
+      a: "About 4 points (log2 of 12 ≈ 3.6) × 20 = 80, against 12 × 20 = 240 for every step."
+ask:
+  - "How do I debug a long agent run?"
+  - "What is failure attribution?"
+  - "Can an LLM tell me which step of my agent failed?"
+explain_in_interview:
+  answer: "I look for the decisive error, not the last one or the first one. If I can restore state, I rerun the agent several times from points along the failed run and estimate how often it succeeds from each. The big drop marks the step. A binary search keeps that cheap. Then I confirm by correcting that step and checking that the run recovers. For runs I can't replay, I read the trace backwards from the wrong fact to where it entered. I ask a model for candidates only, since models are poor at naming the exact step. Then I group causes over many runs and fix the biggest."
+  follow_up: "You found the step. How do you know what to change?"
+  follow_up_answer: "I ask what the agent knew at that moment. If the right information was not in its context, the fix is upstream: a tool result, a summary or retrieval. If it was there and the agent chose badly, I look at the tool description, the prompt or the model. Then I replay with only that change."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A long run fails. The final answer is wrong, or an action went to the wrong place. **Failure attribution** asks which step caused it, so that you fix the cause and not the place where it showed.
+
+Three steps in a failed run are easily confused:
+
+- The **first error:** the first thing that went wrong. Agents often recover from it.
+- The **decisive error:** the step after which the run could rarely be saved.
+- The **symptom:** where the failure became visible.
+
+```flow
+title: From a failed run to a fix
+Failed run with saved states -> Replay from points along the run
+Replay from points along the run -> Largest drop in success | the decisive step
+Largest drop in success -> Correct that step and replay
+Correct that step and replay -> Recovers?
+Recovers? -[no]-> Look earlier
+Recovers? -[yes]-> What did the agent know then?
+What did the agent know then? -[information missing]-> Fix the tool, summary or retrieval
+What did the agent know then? -[information present]-> Fix the prompt, description or model
+```
+
+The example is an agent that prepares insurance quotes from emails, documents and rate tables.
+
+## How it works
+
+### Read backwards from the wrong fact
+
+Start with the simplest method. Take the wrong value in the result, such as a building's age of 12 years, and search the trace for where it first appeared. Everything after that point inherited it. In many runs this finds the step in minutes, and it needs only a complete trace: every tool call with its full result, the context at each step, and ids linking them.
+
+It does not work when nothing wrong was added, and something was **left out**: a check that never ran, or a document that was not opened.
+
+### Replay from saved points
+
+If you can restore the agent's state after each step, you can measure. From a given point, rerun the rest several times and count how often the run succeeds. That number is the chance of success from there.
+
+For one failed quote of 9 steps:
+
+| Rerun from | Success in 20 replays |
+| --- | --- |
+| Start | 80% |
+| After step 3 | 80% |
+| After step 4 | 75% |
+| **After step 5** | **20%** |
+| After step 6 | 15% |
+
+Step 5 is decisive. Something it did, or did not do, cut the chance of success from 75% to 20%. Step 4, where a document failed to open, looks worse in the trace and did little harm.
+
+### Confirm by correcting
+
+Give step 5 the right output by hand and replay from there. If success returns to about 80%, you have the cause. If it does not, a second problem lies later, or the real one is earlier.
+
+## Under the hood
+
+### Keeping replays affordable
+
+Twenty replays give a margin of about ±22 points when the rate is near 50%. That is enough to see a fall from 75% to 20%, and not enough to see one from 80% to 70%. Attribution by replay finds large, single causes.
+
+Testing all 16 points of a 16-step run costs 320 replays. A binary search needs only four points, about 80 replays, plus 20 to measure the start. Test the middle. If success from there is still high, the error is later. If it is low, the error is at the middle or before.
+
+```python
+import random
+
+random.seed(7)
+DECISIVE = 11                                   # hidden from the search
+def replay(after_step):                         # one rerun from a saved point
+    return random.random() < (0.15 if after_step >= DECISIVE else 0.75)
+
+def rate(after_step, n=20):
+    return sum(replay(after_step) for _ in range(n)) / n
+
+low, high = 0, 16                               # high after `low`, failed after `high`
+start, used = rate(0), 20
+while high - low > 1:
+    mid = (low + high) // 2
+    r = rate(mid); used += 20
+    print(f"after step {mid}: {r:.0%}")
+    if r > start / 2: low = mid
+    else: high = mid
+print("decisive step:", high, "replays:", used)
+```
+
+The search assumes one main drop. If success slides down slowly over many steps, there is no single cause, and the reliability of every step needs work.
+
+### What replay needs
+
+Saved state after each step, tools that can run against a copy, and a pass or fail check. External systems must be faked or recorded, or your replays will send real emails. When a model or tool has changed since the failure, first check that the original run still fails in replay.
+
+### Models as detectives
+
+It is tempting to hand the trace to a strong model and ask what went wrong. The *Who&When* study (2025) tested this on failure logs from 127 multi-agent systems. The best method for naming the responsible **agent** was right 53.5% of the time. The best for naming the exact **step** was right 14.2%.
+
+So use a model to propose two or three candidate steps with quotes, and test those by replay. It is also good at the next job: sorting many explained failures into groups.
+
+### From one run to a list of causes
+
+One diagnosis is an anecdote. Take 100 or more failures, attribute each, and count. For the quote agent:
+
+| Cause | Runs | Share |
+| --- | --- | --- |
+| Took the first value found, ignored a later correction | 46 | 38% |
+| Rate table for the wrong year | 31 | 26% |
+| Skipped the flood-zone check | 18 | 15% |
+| Many small causes | 25 | 21% |
+
+Two causes cover 64% of failures. Weigh by harm as well as count. The skipped flood check is third by number and first by cost.
+
+## A worked example
+
+The quote agent gives a wrong premium on 22% of test cases.
+
+1. **First theory.** The final step does the arithmetic, and the number is wrong, so the team considers a calculator tool.
+2. **Backwards.** In 10 runs, the arithmetic was right and the inputs were wrong. The building age came from the first email, and a later email corrected it.
+3. **Replay.** On 5 of those runs, success falls from about 75% to 20% at the step that writes the facts summary.
+4. **What did it know?** Both emails were in its context. The summary tool's description said "extract the building details", with nothing about conflicts. The information was there and the instruction was missing.
+5. **Correct and confirm.** With a summary that lists conflicting values and uses the newest, replays from that step succeed 80% of the time.
+6. **Count.** Across 120 failures, this cause explains 46. The wrong rate table explains 31, and that is a tool fix: the tool now requires a policy year.
+7. **Rerun.** With both fixes, wrong premiums fall from 22% to 9% on the same cases, and no case that used to pass now fails.
+
+## How it fails in production
+
+- **Thin traces.** Tool results are cut at 200 characters, and the wrong value was at 900.
+- **No saved state,** so replay has to start from the beginning every time.
+- **Blaming the last agent.** The writer gets the bug report for what the researcher left out.
+- **One dramatic failure** drives a month of work, while a dull one causes ten times more.
+- **Fixes that move the failure.** The flood check now runs, and the agent skips something else to stay within its step limit.
+
+## Common mistakes
+
+- **Fixing the symptom,** such as adding a calculator to correct wrong inputs.
+- **Stopping at the first slip** in the trace, though the agent recovered.
+- **Replaying once** and trusting the result.
+- **Taking a model's explanation as the finding.**
+- **Never going back** to check that the counted cause has shrunk.
+
+## Original sources
+
+- Zhang and others, *Which Agent Causes Task Failures and When? On Automated Failure Attribution of LLM Multi-Agent Systems* (ICML 2025): the Who&When dataset.
+- Cemri and others, *Why Do Multi-Agent LLM Systems Fail?* (2025): a taxonomy of failures.
+- Zeller, *Yesterday, My Program Worked. Today, It Does Not. Why?* (ESEC/FSE 1999): delta debugging, the idea behind the search.
+
+## Practice
+
+1. Take three failed runs. For each, write the first error, the decisive error and the symptom. How often are they the same step?
+2. Check that your traces hold full tool results and enough state to restart from any step. What is missing?
+3. Run the code. Change `DECISIVE` and the number of replays, and see how often the search finds the right step.
+4. Attribute 30 failures and make a table of causes with counts and harm. Which would you fix first?
+
+**You are done when you can** tell a symptom from its cause, locate a decisive step with a small number of replays, confirm it by correction, and rank causes over many runs.
