@@ -1337,3 +1337,11 @@ The owner set Pro at ₹399 for 30 days, ₹2,394 for 6 months and ₹4,788 for 
 - **Two renames to avoid repeats.** The AI Engineer track includes the six GenAI modules, so `ai-observability-practice` would have repeated `llm-observability-in-depth`; it became `ai-release-engineering` (versioned prompts and models, paired evaluation gates with McNemar's test, shadow traffic, sized canaries, rollback, deprecations). `ai-cost-observability` would have repeated cost attribution and alerts from the multi-tenant, observability and unit-economics lessons; it became `ai-spend-forecasting` (driver-based forecasts, variance by driver, commitments by expected cost).
 - **Numbers computed,** as before: in-flight runs by Little's law and retry success rates, injection successes at scale with a 99% filter, McNemar statistics and canary sample sizes, segment costs and plan margins, peak tokens per minute, a four-driver budget variance and a commitment's expected cost.
 - **EX-11 is done.** Every GenAI and AI Engineer expert lesson is written; next come the other eight roles.
+
+## 2026-12-22: Handover for the next expert role (DOC-5)
+
+The owner will build the Agentic AI expert modules in a new session, so the handover had to stand alone.
+
+- **A playbook, not a summary.** `docs/plans/expert-tier.md` now gives the steps that worked for the GenAI and AI Engineer tracks, with the validator's rules spelled out (drill fields, lesson sections, word counts, checks) and the habits that caught errors (compute every number, recompute answer keys).
+- **Reuse before writing.** An "existing expert lessons to reuse" table lists the GenAI and AI Engineer lessons that already cover durable agents, sandboxing, evaluation, observability and releases, so the Agentic track can share them. The module list there is a suggestion for the owner to confirm, not a decision.
+- **Stale entries fixed.** PAY-20 was still listed as waiting for a merge (it merged as pull request 294); the expert-tier pending paragraph still named lessons that were written days ago.
