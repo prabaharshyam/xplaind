@@ -1,21 +1,23 @@
 // PAY-23: small notes this device keeps about the Pro pass. They only decide what shows while the server checks (a
 // placeholder or the pass card); the server alone decides what opens. Every access is wrapped: storage can be blocked.
+import { APP_HINT } from "@/lib/app-frame";
+
 const PASS = "xp-pro";
 const LESSON = "xp:pro-lesson";
 const LESSON_PATH = /^\/stop\/[a-z0-9-]+(\/[a-z]+)?$/;
 
-/** What the last check on this device said: a pass is running, there is none, or nothing is known yet. */
-export type PassHint = "pro" | "free" | null;
+/** What the last check on this device said: a pass is running, there is none, not asked yet by a signed-in learner, or nothing is known. */
+export type PassHint = "pro" | "free" | "ask" | null;
 
 export function passHint(): PassHint {
   try {
     const v = window.localStorage.getItem(PASS);
-    return v === "1" ? "pro" : v === "0" ? "free" : null;
+    return v === "1" ? "pro" : v === "0" ? "free" : window.localStorage.getItem(APP_HINT) === "1" ? "ask" : null;
   } catch {
     return null;
   }
 }
-export function rememberPass(hint: Exclude<PassHint, null>): void {
+export function rememberPass(hint: "pro" | "free"): void {
   try {
     window.localStorage.setItem(PASS, hint === "pro" ? "1" : "0");
   } catch {}

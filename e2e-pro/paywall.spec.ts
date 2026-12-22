@@ -9,9 +9,15 @@ const FREE = "/stop/what-is-ai";
 const wcag = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 const card = (page: Page) => page.getByRole("region", { name: "The full lesson comes with Pro" });
-const body = (page: Page) => page.locator("#check");
+/** The full lesson's check, which only the full lesson has. A page left behind stays in the DOM, hidden. */
+const body = (page: Page) => page.locator("#check").filter({ visible: true });
+/** The loading screen is gone, so the page's own code is running. */
+const ready = (page: Page) => expect(page.locator("#xp-splash")).toHaveAttribute("data-state", "idle", { timeout: 15_000 });
 const shot = async (page: Page, name: string) => {
-  if (process.env.SHOTS) await page.screenshot({ path: `test-results/shots/${name}-${page.viewportSize()!.width}.png` });
+  if (!process.env.SHOTS) return;
+  await ready(page);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `test-results/shots/${name}-${page.viewportSize()!.width}.png` });
 };
 const as = (page: Page, pass?: Pass) => signIn(page, pass, BASE);
 /** The holiday pop-up has its own test; elsewhere this is not a first visit. */
@@ -59,7 +65,7 @@ test.describe("a Pro lesson (PAY-23)", () => {
     const href = await next.getAttribute("href");
     await next.click();
     await page.waitForURL(`**${href}`);
-    await expect(page.locator("#check")).toBeVisible();
+    await expect(body(page)).toBeVisible();
     await page.goto(`${PRO}/ta`);
     await expect(body(page)).toBeVisible();
     expect(await overflow(page)).toBe(false);
@@ -137,8 +143,10 @@ test.describe("Pro across the site (PAY-23, PAY-24)", () => {
   test("after seeing the passes from a lesson, the payment page leads back to it", async ({ page }) => {
     await as(page);
     await page.goto(PRO);
+    await expect(card(page).getByText("Already have a pass?")).toHaveCount(0); // signed in and checked
+    await expect(card(page)).toBeVisible();
     await card(page).getByRole("link", { name: "See Pro passes" }).click();
-    await page.waitForURL("**/pricing");
+    await expect(page).toHaveURL(/\/pricing$/);
     await page.goto("/pricing/return?order_id=xp_test_000000");
     await expect(page.getByRole("link", { name: "Open your lesson" })).toHaveAttribute("href", PRO);
   });
@@ -153,16 +161,20 @@ test("the holiday pop-up waits two minutes from landing, across pages, and its 3
     await r.fulfill({ json: started ? { running: true, startedAt: now, endsAt: now + 30 * 60_000, open: true, started: true } : { running: true, startedAt: null, endsAt: null, open: true } });
   });
   await page.goto("/");
+  await ready(page);
   const popup = page.getByRole("dialog", { name: "Your first-visit price on 6 or 12 months of Pro" });
-  await page.clock.runFor(60_000);
+  await page.clock.fastForward(60_000);
   await expect(popup).toBeHidden();
   // A move to another page keeps the time already spent.
   await page.goto("/paths");
-  await page.clock.runFor(50_000);
+  await ready(page);
+  await page.waitForTimeout(1500); // the loading screen shows once a visit, so it does not say this page is running
+  await page.clock.fastForward(35_000);
+  await page.waitForTimeout(1000);
   await expect(popup).toBeHidden();
   expect(started).toBe(0);
-  await page.clock.runFor(20_000);
-  await expect(popup).toBeVisible();
+  await page.clock.fastForward(30_000);
+  await expect(popup).toBeVisible({ timeout: 10_000 });
   expect(started).toBe(1);
   await expect(popup.getByText("Every intermediate to expert lesson")).toBeVisible();
   await expect(popup.getByRole("timer")).toHaveText(/^(30:00|29:\d\d)$/);

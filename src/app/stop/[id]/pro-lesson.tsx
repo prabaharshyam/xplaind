@@ -51,7 +51,7 @@ export function ProLessonProvider({ id, lang, load, children }: { id: string; la
             ? "locked"
             : "error"
         : // Still checking: a learner with a pass sees a placeholder, not a card that asks them to buy one.
-          hint === "pro" || (account === "in" && hint === null)
+          hint === "pro" || hint === "ask" || (account === "in" && hint === null)
           ? "loading"
           : "locked";
   const retry = () => {
