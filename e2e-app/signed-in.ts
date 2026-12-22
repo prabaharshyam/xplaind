@@ -8,7 +8,7 @@ const COOKIE = "sb-localhost-auth-token";
 const b64url = (s: string) => Buffer.from(s).toString("base64url");
 
 /** `pass`: this learner's Pro pass, which the stand-in reads from the token (PAY-23). */
-export type Pass = "active" | "ended" | "broken";
+export type Pass = "active" | "ended" | "broken" | `until:${string}`;
 
 export function fakeSession(pass?: Pass) {
   const now = Math.floor(Date.now() / 1000);

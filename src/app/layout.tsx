@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { SignUpDialog } from "@/components/account/signup-dialog";
 import { UpgradePrompt } from "@/components/billing/upgrade-prompt";
 import { OfferPopup } from "@/components/billing/holiday-offer";
+import { RenewalNoteCard } from "@/components/billing/renewal-note";
 import { MotionEffects, PageEnter } from "@/components/motion/motion-effects";
 import { SiteMotion } from "@/components/motion/site-motion";
 import { SiteFooter } from "@/components/site-footer";
@@ -110,6 +111,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <SkipLink />
+        {/* PAY-26: the kind reminder in a pass's last three days. Early in the page, so the keyboard reaches it first. */}
+        <Suspense fallback={null}>
+          <RenewalNoteCard />
+        </Suspense>
         {/* UX-7, AQ-5: on screen from the first paint of a session; PageLoaderControl hides it. */}
         <PageLoader />
         <SiteHeader />
