@@ -25,7 +25,7 @@ export default function HowWeRankPage() {
   ];
   const PROMISES = [
     { icon: "shield" as const, t: "No one can pay for a place", d: "No ads, no sponsored places, no paying to be listed or moved up." },
-    { icon: "scale" as const, t: "How we earn", d: pro ? "Pro passes for more AI help, and labelled book links. Neither changes a ranking." : "Labelled book links. They never change a ranking." },
+    { icon: "scale" as const, t: "How we earn", d: pro ? "Pro passes for the intermediate to expert lessons and more AI help, and labelled book links. Neither changes a ranking." : "Labelled book links. They never change a ranking." },
     { icon: "check" as const, t: "Links checked every Monday", d: "A broken link is fixed or replaced; each card shows its check date." },
   ];
   return (
@@ -81,8 +81,8 @@ export default function HowWeRankPage() {
           <div className="mt-2 space-y-3 leading-7 text-zinc-800 dark:text-zinc-200">
             <p>
               <strong className="font-semibold">Pro passes.</strong> The AI helpers, such as the AI tutor, mock interview feedback and resume review, cost us money every time they run. Every
-              account gets a daily AI allowance. A Pro pass, for 30 days, 6 months or 12 months, gives you much more each day. It is one payment with no auto-renewal. Pro never unlocks
-              lessons, because nothing is locked, and it never changes a ranking.{" "}
+              account gets a daily AI allowance. A Pro pass, for 30 days, 6 months or 12 months, gives you much more each day{pro ? " and opens every intermediate to expert lesson; the basics lessons stay free" : ""}. It is one payment with no auto-renewal, and
+              it never changes a ranking.{" "}
               {pro ? (
                 <Link href="/pricing" className={textLink}>
                   See Pro passes and prices

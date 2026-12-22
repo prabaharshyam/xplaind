@@ -70,7 +70,7 @@ const FAQ = [
   {
     q: "What will I be able to do at the end?",
     a: `Each roadmap ends with what the job asks for: you can build and explain the projects a hiring manager looks for, answer the interview questions for your role out loud, and show a resume that passes the filters. Along the way, every topic has a short lesson, a quick check and the course or video that teaches it best, so you always know your next step.${
-      proOpen() ? " The AI tools (tutor, interview feedback, resume review and the rest) are part of an optional Pro pass; a free account lets you try each one once or twice." : ""
+      proOpen() ? " The basics lessons are free. The intermediate to expert lessons and the AI tools (tutor, interview feedback, resume review and the rest) come with a Pro pass; a free account lets you try each AI tool once or twice." : ""
     } Some outside courses we recommend charge for a certificate or the course itself; we always show the price and the date we checked it.`,
   },
   {
@@ -89,10 +89,18 @@ const FAQ = [
     q: "Will this get me a job?",
     a: "No website can promise you a job, and we won't. What Xplaind gives you is what hiring managers look for: the skills each role needs in the right order, projects you can show, practice answering real interview questions out loud, a resume review, and an honest view of salaries and live openings. The learning and the applying are yours; we make sure you spend your time on the right things.",
   },
+  ...(proOpen()
+    ? [
+        {
+          q: "What is free, and what needs Pro?",
+          a: "The basics lessons, every roadmap, the videos, the practice cards and the project guides are free with an account. A Pro pass opens every intermediate to expert lesson, on every role, with full mock interviews, resume reviews, the AI tutor and a certificate. A pass is one payment for 30 days, 6 months or 12 months, and nothing renews by itself. The Pricing page lists every lesson in Pro.",
+        },
+      ]
+    : []),
   {
     q: "Do I need an account?",
     a: accountsEnabled()
-      ? "For the full lessons, yes, a free one. Anyone can read the quick answer and the first part of every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the full lessons, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The AI tools are part of Pro; a free account lets you try each one a few times. Accounts are for learners aged 18 and over."
+      ? "For the full basics lessons, yes, a free one. Anyone can read the quick answer and the first part of every lesson, preview every roadmap, take the level test and read the guides on the blog. A free account opens the basics lessons in full, every video lesson and course, the project guides, the full roadmaps, progress synced across your phone and laptop, the mock interview, the PDF roadmaps and the library of research papers and books. The intermediate to expert lessons and the AI tools are part of Pro; a free account lets you try each AI tool a few times. Accounts are for learners aged 18 and over."
       : "Not to start. You can read every lesson, follow any roadmap and practice with the cards and interview questions without signing up, and your progress is saved in your browser. An account keeps your progress in sync across your phone and laptop, and unlocks the mock interview, the PDF roadmaps and the library of research papers and books. Accounts are for learners aged 18 and over.",
   },
 ];

@@ -27,9 +27,9 @@ export function levelDown(level: LevelId): LevelId {
   return LEVEL_IDS[Math.max(levelIndex(level) - 1, 0)];
 }
 
-const BAND = { B: "Beginner", I: "Intermediate", P: "Pro" } as const;
+const BAND = { B: "Beginner", I: "Intermediate", P: "Advanced" } as const;
 
-/** A level in words, for people: "Beginner 1" for B1, up to "Pro 3" for P3. The code stays for search and links. */
+/** A level in words, for people: "Beginner 1" for B1, up to "Advanced 3" for P3 (not "Pro 3": Pro is the pass, PAY-23). The code stays for search and links. */
 export function levelWords(level: LevelId): string {
   return `${BAND[level[0] as keyof typeof BAND]} ${level[1]}`;
 }

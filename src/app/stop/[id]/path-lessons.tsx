@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/components/art/icons";
+import { ProTag } from "@/components/pro-tag";
 import { useProgress } from "@/lib/browser/hooks";
 
 export type OutlineStage = { title: string; lessons: string[] };
@@ -16,12 +17,15 @@ export function PathLessons({
   pathName,
   stages,
   titles,
+  levels,
   current,
   defaultOpen,
 }: {
   pathName: string;
   stages: OutlineStage[];
   titles: Record<string, string>;
+  /** PAY-23: each lesson's level, for the Pro mark. */
+  levels: Record<string, string>;
   current: string;
   defaultOpen: boolean;
 }) {
@@ -92,7 +96,7 @@ export function PathLessons({
                             {ticked ? <Icon name="check" size={11} strokeWidth={2.5} /> : first + i + 1}
                           </span>
                           <span>
-                            {titles[id] ?? id}
+                            {titles[id] ?? id} <ProTag level={levels[id]} />
                             {ticked && <span className="sr-only"> (done)</span>}
                           </span>
                         </Link>

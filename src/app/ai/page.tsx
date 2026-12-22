@@ -12,6 +12,7 @@ import type { Tone } from "@/lib/tones";
 import { getStops } from "@/lib/content";
 import { aiEnabled } from "@/lib/ai/settings";
 import type { IconName } from "@/lib/themes";
+import { ProTag } from "@/components/pro-tag";
 
 export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description.
@@ -154,7 +155,11 @@ export default function AiToolsPage() {
                       key={l.id}
                       href={`/stop/${l.id}`}
                       leading={<IconTile icon={gi.icon} tone={gi.tone} />}
-                      title={l.title}
+                      title={
+                        <>
+                          {l.title} <ProTag level={l.level} />
+                        </>
+                      }
                       meta={`${levelText(l.level)} · about ${l.hours} h · ${l.outcome}`}
                     />
                   );

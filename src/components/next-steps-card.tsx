@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProTag } from "@/components/pro-tag";
 import { useProgress } from "@/lib/browser/hooks";
 import { type LevelId, levelText } from "@/lib/levels";
 import { DEFAULT_PATH_ID, roadmapHref } from "@/lib/paths";
@@ -61,7 +62,9 @@ export function NextStepsCard({
                     {n + 1}
                   </span>
                   <span className="flex flex-col">
-                    <span className="font-medium">{s.title}</span>
+                    <span className="font-medium">
+                      {s.title} <ProTag level={s.level} />
+                    </span>
                     <span className={`text-sm ${muted}`}>
                       {step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}
                       about {s.hours} {s.hours === 1 ? "hour" : "hours"}

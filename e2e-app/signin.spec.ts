@@ -16,7 +16,7 @@ test.describe("the sign-up page (AQ-11)", () => {
     expect(Math.round(g!.width)).toBe(Math.round(h!.width));
     const panel = page.getByRole("complementary", { name: "Your free account opens" });
     await expect(panel).toBeVisible();
-    await expect(panel).toContainText("Every roadmap and every full lesson");
+    await expect(panel).toContainText("Every roadmap, and the basics lessons in full");
   });
 
   test("on a phone the form comes first and the list sits under it, with no panel", async ({ page }) => {

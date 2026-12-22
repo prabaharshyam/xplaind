@@ -13,7 +13,7 @@ export default function Image() {
   return ogCard({
     eyebrow: "Role roadmap",
     title: `${path?.name ?? "Generative AI Engineer"} roadmap`,
-    footer: path ? `${path.tagline} Free lessons, projects and interview practice.` : "One clear roadmap per AI role",
+    footer: path ? `${path.tagline} Lessons, projects and interview practice.` : "One clear roadmap per AI role",
     from: theme.from,
     to: theme.to,
   });

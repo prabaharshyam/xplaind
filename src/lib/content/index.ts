@@ -1,9 +1,11 @@
 // The only way pages read editorial content (ED-8: content reaches the site only
 // through the build). Loads once per process and throws if anything is invalid,
 // so a bad file fails `next build` instead of reaching a visitor.
+import fs from "node:fs";
 import path from "node:path";
 import { todayInIST } from "@/lib/dates";
 import type { LevelId } from "@/lib/levels";
+import { CONTENT_BUNDLE, TRANSLATIONS_BUNDLE } from "./bundle-file";
 import { loadContent } from "./load";
 import { isHumanName } from "./review";
 import type { Bundle } from "./types";
@@ -13,7 +15,31 @@ import { LESSON_LANGS } from "./schema";
 
 let cached: Bundle | undefined;
 
+/**
+ * PAY-23: on the running server, the content this build already checked, as one file. Never during the build (which must
+ * read and validate the files themselves), in development or in tests; without the file, the content is read as before.
+ */
+function builtBundle(): Bundle | undefined {
+  if (process.env.NODE_ENV !== "production" || process.env.NEXT_PHASE === "phase-production-build" || !process.env.NEXT_RUNTIME) return undefined;
+  const file = (name: string) => path.join(/* turbopackIgnore: true */ process.cwd(), name);
+  try {
+    if (!fs.existsSync(file(TRANSLATIONS_BUNDLE))) return undefined;
+    const rest = JSON.parse(fs.readFileSync(file(CONTENT_BUNDLE), "utf8")) as Omit<Bundle, "translations">;
+    let translations: Bundle["translations"] | undefined;
+    return {
+      ...rest,
+      get translations() {
+        return (translations ??= JSON.parse(fs.readFileSync(file(TRANSLATIONS_BUNDLE), "utf8")) as Bundle["translations"]);
+      },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export function getContent(): Bundle {
+  if (cached) return cached;
+  cached = builtBundle();
   if (cached) return cached;
   const root = path.join(/* turbopackIgnore: true */ process.cwd(), "content");
   const { bundle, issues } = loadContent(root);

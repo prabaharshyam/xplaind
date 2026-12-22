@@ -1,0 +1,31 @@
+name: Paywall pictures (temporary)
+# Temporary: runs the PAY-23 tests and commits their pictures to this branch, as product-shots.yml does. Removed before the merge.
+on:
+  push:
+    branches: [claude/project-thread-t08m1k]
+    paths-ignore: ["paywall-shots/**"]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:pro
+      - run: npx playwright install --with-deps chromium
+      - run: SHOTS=1 CI=1 npx playwright test -c playwright.pro.config.ts > result.txt 2>&1 || true
+      - run: |
+          mkdir -p paywall-shots && cp test-results/shots/*.png paywall-shots/ || true
+          tail -c 60000 result.txt > paywall-shots/result.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f paywall-shots
+          git commit -m "PAY-23: test pictures (temporary)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push

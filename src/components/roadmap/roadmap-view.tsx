@@ -40,6 +40,7 @@ import {
   roadmapStopIds,
 } from "@/lib/roadmap/view";
 import { tagLabel } from "@/lib/text";
+import { ProTag } from "@/components/pro-tag";
 import { DownloadChecklist } from "./download-checklist";
 import { RoadmapStart } from "./roadmap-start";
 import { RoadmapGate, useRoadmapLocked } from "./roadmap-gate";
@@ -380,7 +381,11 @@ function NextFive({
                     <Icon name={n === 0 ? "play" : "book"} size={16} />
                   </span>
                 }
-                title={s.title}
+                title={
+                  <>
+                    {s.title} <ProTag level={s.level} />
+                  </>
+                }
                 meta={`${step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}about ${s.hours} ${s.hours === 1 ? "hour" : "hours"}`}
                 trailing={
                   <span
@@ -781,6 +786,7 @@ function TopicCard({
             </span>
           )}
         </TopicLink>
+        <ProTag level={topic.level} />
         <button
           type="button"
           aria-expanded={marking}

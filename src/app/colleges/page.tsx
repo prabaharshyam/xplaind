@@ -17,8 +17,9 @@ export const metadata: Metadata = pageMeta({
 const A = "font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300";
 
 // UX-22 (2026-11-27, owner: "don't have sections with so much text"): one short line per card and per step.
-const GETS: { icon: "mic" | "check" | "target" | "cert" | "chat" | "map"; t: string; d: string }[] = [
+const GETS: { icon: "book" | "mic" | "check" | "target" | "cert" | "chat" | "map"; t: string; d: string }[] = [
   { icon: "map", t: "A roadmap for each role", d: "Ten AI roles, after a 2-minute level check" },
+  { icon: "book", t: "Every lesson, basics to expert", d: "Short lessons with practice and a check" },
   { icon: "mic", t: "Mock interviews", d: "Spoken or typed, with a readiness score out of 100" },
   { icon: "target", t: "Resume and job match", d: "Line-by-line fixes and a match score" },
   { icon: "chat", t: "A tutor in their language", d: "Hindi, Tamil, Telugu, Hinglish and more" },
@@ -70,7 +71,7 @@ export default function CollegesPage() {
             ))}
           </ol>
           <ul className="mt-4 flex flex-wrap gap-2 text-sm">
-            {[`From ${MIN_BATCH} students`, "Ages 18 and over", "Lessons and roadmaps stay free", "The pass adds the AI tools"].map((t) => (
+            {[`From ${MIN_BATCH} students`, "Ages 18 and over", "The pass opens every lesson and the AI tools"].map((t) => (
               <li key={t} className="rounded-full bg-zinc-100 px-3 py-1.5 font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
                 {t}
               </li>

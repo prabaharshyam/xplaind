@@ -13,7 +13,7 @@ export default async function Image({ params }: { params: Promise<{ path: string
   return ogCard({
     eyebrow: "Role roadmap",
     title: path ? `${path.name} roadmap` : "AI career roadmap",
-    footer: path ? `${path.tagline} Free lessons, projects and interview practice.` : "One clear roadmap per AI role",
+    footer: path ? `${path.tagline} Lessons, projects and interview practice.` : "One clear roadmap per AI role",
     from: theme.from,
     to: theme.to,
   });

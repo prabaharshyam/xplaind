@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMeta({
   path: "/refunds",
 });
 
-const UPDATED = "13 November 2026";
+const UPDATED = "22 December 2026";
 const contact: string = BUSINESS.email;
 const H2 = "mt-10 text-2xl font-semibold tracking-tight";
 const P = "mt-3 leading-7 text-zinc-800 dark:text-zinc-200";
@@ -27,7 +27,7 @@ export default function RefundsPage() {
       <div className="mx-auto max-w-3xl px-4 pt-4 pb-16 md:px-6">
         <h2 className={H2}>What you buy</h2>
         <p className={P}>
-          A Pro pass is a one-time payment for 30 days, 6 months or 12 months of higher daily AI limits on Xplaind. Lessons, roadmaps, videos, practice and project guides do not need a pass. Prices are on the{" "}
+          A Pro pass is a one-time payment for 30 days, 6 months or 12 months of every intermediate to expert lesson and higher daily AI limits on Xplaind. The basics lessons, roadmaps, videos, practice and project guides do not need a pass. Prices are on the{" "}
           <Link href="/pricing" className={A}>
             pricing page
           </Link>
@@ -45,7 +45,7 @@ export default function RefundsPage() {
         </p>
 
         <h2 className={H2}>Cancelling</h2>
-        <p className={P}>There is nothing to cancel. A pass does not renew and we never charge you again by ourselves. When it ends, your account goes back to the standard daily limits.</p>
+        <p className={P}>There is nothing to cancel. A pass does not renew and we never charge you again by ourselves. When it ends, the Pro lessons close, your account goes back to the standard daily limits, and your progress stays saved.</p>
 
         <h2 className={H2}>Refunds</h2>
         <ul className={`${P} list-disc pl-6`}>

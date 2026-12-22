@@ -1436,3 +1436,14 @@ The owner asked for the five general system design lessons, reached only through
 ## 2026-12-22: The expert track in the PDF checklist (RD-3)
 
 The expert modules reach the PDF as a list of their own (`expertChecklist`), not as sections of `RoadmapModel`: that model also drives progress, the stage list and the "finished" count, which stay on the stages. Labs, guided papers and builder missions are left off; the owner asked for lessons and drills.
+
+## 2026-12-22: Intermediate to expert lessons come with Pro (PAY-23, PAY-24, PAY-25)
+
+- **Basics means B1 to B3,** the levels the site already calls Basics. 71 lessons are free, 349 are in Pro. One function, `isBasicsLevel`, decides it.
+- **The lock is on the server, not in the page.** Lesson pages stay static and cheap, so they hold only the open preview. The rest comes from a server action that reads the learner's own entitlements row. Hiding the text with CSS or a client check would have left it in the page source.
+- **Making the lesson pages dynamic was the other way,** and was turned down: every visit would then run a function, and crawlers visit 2,000 lesson addresses.
+- **A failed check is not a "no".** When the database cannot be reached the learner is told so and can try again; they are never told to buy what they may already own.
+- **Drills, labs, papers, projects, videos and mock interviews keep their old limits.** The owner asked for the lessons.
+- **The level label "Pro 1 to 3" is now "Advanced 1 to 3",** because "Pro" next to a lesson now means the pass.
+- **The content is parsed once, at build time** (`scripts/content-bundle.ts`), because the action runs on a server that would otherwise read and check every content file on its first request (9 seconds).
+- **The repository is public,** so the lesson files can still be read on GitHub. That is the owner's to decide; the site itself does not give them out.

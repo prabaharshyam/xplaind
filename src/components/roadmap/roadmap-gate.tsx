@@ -45,8 +45,8 @@ export function RoadmapGate({
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">No card needed.</p>
       <AuthChoice reason="roadmap" className="mt-4" />
       <p className="mt-4 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-        Accounts are for learners aged 18 and over. Under 18? Every lesson is
-        still open:{" "}
+        Accounts are for learners aged 18 and over. Under 18? The quick answer of every lesson
+        is still open:{" "}
         <Link
           href="/library/topics"
           className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300"

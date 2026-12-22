@@ -39,8 +39,8 @@ export default function DisclosurePage() {
 
       <h2>Our other income: Pro passes</h2>
       <p>
-        Xplaind {pro ? "also sells" : "will also sell"} Pro passes, which give more AI help each day for 30 days, 6 months or 12 months, paid
-        once with no auto-renewal. A pass never unlocks lessons and never changes what we recommend.{" "}
+        Xplaind {pro ? "also sells" : "will also sell"} Pro passes, which open every intermediate to expert lesson and give more AI help each day for 30 days, 6 months or 12 months, paid
+        once with no auto-renewal. The basics lessons are free. A pass never changes what we recommend.{" "}
         {pro ? (
           <>
             <Link href="/pricing" className={textLink}>

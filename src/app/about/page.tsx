@@ -20,7 +20,7 @@ const BELIEFS = [
   { icon: "map" as const, title: "Order beats volume", text: "Every roadmap puts topics in the order you need them, so you always know what to learn next." },
   { icon: "chat" as const, title: "Simple English first", text: "Each lesson opens with a one-line answer, then builds the idea step by step." },
   { icon: "scale" as const, title: "Picks are earned", text: "No one can pay to be listed or ranked. The code that orders courses never reads commissions." },
-  { icon: "shield" as const, title: "Open and private", text: "Every lesson is open to everyone. No ads, no tracking cookies, and you can delete your account anytime." },
+  { icon: "shield" as const, title: "Free basics, no ads", text: "The basics lessons and every roadmap are free. No ads, no tracking cookies, and you can delete your account anytime." },
 ] as const;
 
 /** UX-22 (2026-11-27, owner: "don't have sections with so much text"): the founder's story at a glance. The full
@@ -113,17 +113,16 @@ export default function AboutPage() {
             ))}
           </ul>
           <p className="mt-4 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-            Nothing is locked. AI tools have a daily allowance
             {pro ? (
               <>
-                ;{" "}
+                The basics lessons are free.{" "}
                 <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
-                  a Pro pass
+                  A Pro pass
                 </Link>{" "}
-                gives more AI help each day.
+                opens the intermediate to expert lessons and gives more AI help each day.
               </>
             ) : (
-              "."
+              "Nothing is locked. AI tools have a daily allowance."
             )}
           </p>
         </section>
@@ -247,7 +246,7 @@ export default function AboutPage() {
           <h2 id="next-h" className="text-2xl font-semibold tracking-tight">
             Start with one lesson
           </h2>
-          <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">Free to learn. Pick a role and start with one short lesson.</p>
+          <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">The basics are free. Pick a role and start with one short lesson.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link href="/paths" className={primaryButton}>
               Choose your AI role

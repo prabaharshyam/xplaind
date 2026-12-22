@@ -6,6 +6,7 @@ import { FunnelPing } from "@/components/funnel-ping";
 import { PageHero } from "@/components/page-hero";
 import { todayInIST } from "@/lib/dates";
 import { sprintEnd, sprintLabel } from "@/lib/sprint/dates";
+import { proOpen } from "@/lib/billing/config";
 import { sprintCatalog } from "@/lib/sprint/catalog";
 import { SprintJoin } from "./sprint-join";
 
@@ -44,7 +45,7 @@ export default function SprintPage() {
                 <FinishBy />
               </Suspense>
             </strong>
-            . Free.
+            . {proOpen() ? "Free to join; lessons above the basics come with Pro." : "Free."}
           </>
         }
       >

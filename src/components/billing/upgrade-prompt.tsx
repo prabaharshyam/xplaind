@@ -11,7 +11,7 @@ import { UPGRADE_EVENT } from "@/components/ai/ai-client";
 
 /**
  * PAY-4: one prompt for the whole site, opened when an AI helper reaches today's free limit and a
- * Pro pass would give more. It never blocks lessons, roadmaps or the playground, and closes with
+ * Pro pass would give more. It never blocks a page (Pro lessons have their own card, PAY-23), and closes with
  * Escape, the Not now button or a click outside.
  */
 export function UpgradePrompt() {
@@ -57,7 +57,7 @@ export function UpgradePrompt() {
           Daily turns come back at <LocalTime utc="18:30" /> your time.
         </p>
         <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">
-          Lessons, roadmaps, videos, practice cards and the code playground stay free with your account, with no limit.
+          The basics lessons, roadmaps, videos, practice cards and the code playground stay free with your account, with no limit.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href={state?.href ?? "/pricing"} className={primaryButton} onClick={() => dialog.current?.close()}>

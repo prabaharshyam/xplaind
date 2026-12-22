@@ -12,6 +12,7 @@ import { roadmapHref } from "@/lib/paths";
 import { DIFFICULTY_LABEL, DIFFICULTY_TAG } from "../shared";
 import { ProjectGuide } from "./project-guide";
 import { ProjectProgress } from "./project-progress";
+import { ProTag } from "@/components/pro-tag";
 
 export function generateStaticParams() {
   return getProjects().map((p) => ({ id: p.id }));
@@ -76,7 +77,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
                   {lessons.map((l) => (
                     <li key={l.id}>
                       <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center justify-between gap-3 px-5 py-2 text-sm text-brand-800 transition-colors hover:bg-zinc-50 hover:text-brand-950 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-700 md:px-6 dark:text-brand-300 dark:hover:bg-white/5">
-                        <span className="min-w-0 underline-offset-2 hover:underline">{l.title}</span>
+                        <span className="min-w-0 underline-offset-2 hover:underline">
+                          {l.title} <ProTag level={l.level} />
+                        </span>
                         <span aria-hidden="true" className="text-zinc-400">
                           ›
                         </span>

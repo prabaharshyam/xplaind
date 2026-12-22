@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { muted } from "@/components/ui";
+import { ProTag } from "@/components/pro-tag";
 import { useProgress } from "@/lib/browser/hooks";
 import { statusOf } from "@/lib/roadmap/progress";
 import type { StopStatus } from "@/lib/roadmap/types";
@@ -67,7 +68,9 @@ export function StopList({
                   {mark.icon}
                 </span>
                 <span className="flex flex-col">
-                  <span className="font-medium">{s.title}</span>
+                  <span className="font-medium">
+                    {s.title} <ProTag level={s.level} />
+                  </span>
                   {showOutcome && (
                     <span className={`text-sm leading-6 ${muted}`}>
                       {s.outcome}

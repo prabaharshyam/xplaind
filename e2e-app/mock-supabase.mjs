@@ -1,6 +1,7 @@
 // APP-0: a stand-in for Supabase during the signed-in browser tests. The accounts-on test build points at
 // http://localhost:54321, so both the browser and the Next server talk to this, never to a real project.
-// It knows one learner, answers every table read with no rows, and accepts every write.
+// It knows one learner, answers every table read with no rows, and accepts every write. PAY-23: the learner's Pro pass
+// comes from the test token's own "pass" claim ("active" or "ended"), so tests can be any learner at the same time.
 import { createServer } from "node:http";
 
 import { USER } from "./learner.mjs";
@@ -12,6 +13,18 @@ const cors = {
   "access-control-allow-methods": "GET,POST,PATCH,PUT,DELETE,HEAD,OPTIONS",
   "access-control-expose-headers": "content-range",
 };
+
+/** The one entitlements row this token's learner has, if any. */
+function passRow(req) {
+  try {
+    const claims = JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1], "base64url").toString());
+    if (claims.pass === "broken") return "broken";
+    const day = claims.pass === "active" ? 1 : claims.pass === "ended" ? -1 : 0;
+    return day ? [{ user_id: USER.id, plan_id: "pass_month", valid_until: new Date(Date.now() + day * 86_400_000).toISOString() }] : [];
+  } catch {
+    return [];
+  }
+}
 
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${port}`);
@@ -29,6 +42,10 @@ createServer((req, res) => {
   if (p.startsWith("/rest/v1/rpc/")) return send(200, null);
   if (p.startsWith("/rest/v1/")) {
     if (req.method === "HEAD") return send(200, undefined, { "content-range": "*/0" });
+    if (req.method === "GET" && p === "/rest/v1/entitlements") {
+      const rows = passRow(req);
+      return rows === "broken" ? send(500, { message: "down", code: "XX000", details: "", hint: null }) : send(200, rows);
+    }
     if (req.method === "GET") {
       if ((req.headers.accept ?? "").includes("vnd.pgrst.object")) return send(406, { code: "PGRST116", message: "no rows", details: "", hint: null });
       return send(200, [], { "content-range": "*/0" });

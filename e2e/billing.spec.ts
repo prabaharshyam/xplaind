@@ -26,6 +26,9 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   // PAY-21: one box under the passes lists what Pro includes, once, and no card says "one payment".
   const passes = page.getByRole("region", { name: "Choose your Pro pass" });
   await expect(passes.getByRole("heading", { name: "Every pass includes everything in Free, plus:" })).toBeVisible();
+  // PAY-24: the lessons lead the list, counted from the content, and the whole list sits further down.
+  await expect(passes.getByText(/^\d+ intermediate to expert lessons$/)).toHaveCount(1);
+  await expect(passes.getByRole("link", { name: "See every lesson" })).toHaveAttribute("href", "#pro-lessons");
   await expect(passes.getByText("Mock interviews with Zarina")).toHaveCount(1);
   await expect(passes.getByText("A verified certificate")).toHaveCount(1);
   await expect(passes.getByText(/one payment/i)).toHaveCount(0);

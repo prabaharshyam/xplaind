@@ -6,7 +6,7 @@ describe("levelWords", () => {
     expect(LEVEL_IDS.map(levelWords)).toEqual([
       "Beginner 1", "Beginner 2", "Beginner 3",
       "Intermediate 1", "Intermediate 2", "Intermediate 3",
-      "Pro 1", "Pro 2", "Pro 3",
+      "Advanced 1", "Advanced 2", "Advanced 3",
     ]);
   });
 });

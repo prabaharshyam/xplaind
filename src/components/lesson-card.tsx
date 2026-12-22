@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { pressCard } from "@/components/ui";
 import { Cover } from "@/components/art/cover";
+import { ProTag } from "@/components/pro-tag";
 import type { ThemeId } from "@/lib/themes";
 import { themeOf } from "@/lib/themes";
 import { levelText } from "@/lib/levels";
@@ -19,7 +20,7 @@ export function LessonCard({ l }: { l: LessonCardData }) {
       <Cover theme={l.theme} seed={l.id} className="h-24 max-sm:hidden" iconSize={30} />
       <span className="flex flex-1 flex-col p-4">
         <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-          {themeOf(l.theme).label} · {levelText(l.level)} · about {l.hours} h
+          {themeOf(l.theme).label} · {levelText(l.level)} · about {l.hours} h <ProTag level={l.level} />
         </span>
         <span className="mt-1 font-semibold leading-6 group-hover:underline">{l.title}</span>
         <span className="mt-1 text-card text-zinc-600 dark:text-zinc-400">{l.outcome}</span>

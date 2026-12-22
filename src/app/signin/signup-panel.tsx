@@ -5,10 +5,10 @@ import { TRIAL_QUESTIONS } from "@/lib/ai/voice-interview";
 
 /**
  * AQ-11: what a free account opens. The promises match the lesson gate (CG-1) and the sign-up form's own list: every
- * roadmap and full lesson, one short practice interview with a full report, and progress saved across devices.
+ * roadmap and the full basics lessons (PAY-23: the rest come with Pro), one short practice interview with a full report, and progress saved across devices.
  */
 export const ACCOUNT_OPENS = [
-  "Every roadmap and every full lesson",
+  "Every roadmap, and the basics lessons in full",
   `A free ${TRIAL_QUESTIONS}-question practice interview with Zarina and a full report`,
   "Your progress and streak, saved on your phone and laptop",
 ];

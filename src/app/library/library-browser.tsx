@@ -5,8 +5,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { LibraryItem } from "@/lib/content/library";
 import type { ThemeId } from "@/lib/themes";
+import { ProTag } from "@/components/pro-tag";
 import { EmptyState, fieldControl } from "@/components/app";
 import { secondaryButtonSm } from "@/components/ui";
+import { isBasicsLevel, proOnSale } from "@/lib/lesson-access";
 import { levelText } from "@/lib/levels";
 
 const LEVELS = ["B1", "B2", "B3", "I1", "I2", "I3", "P1", "P2", "P3"] as const;
@@ -24,9 +26,12 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
   const pathname = usePathname();
   const topic = params.get("topic") as ThemeId | null;
   const level = params.get("level");
+  // PAY-23: the free basics or the Pro lessons, only while passes are on sale.
+  const sale = proOnSale();
+  const plan = sale ? params.get("plan") : null;
   const q = params.get("q") ?? "";
   const [shown, setShown] = useState(PAGE);
-  const active = [topic, level].filter(Boolean).length;
+  const active = [topic, level, plan].filter(Boolean).length;
 
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params.toString());
@@ -41,17 +46,18 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
     return items.filter((i) => {
       if (topic && !i.topics.includes(topic)) return false;
       if (level && i.level !== level) return false;
+      if (plan && i.level && isBasicsLevel(i.level) !== (plan === "free")) return false;
       if (words.length) {
         const hay = `${i.title} ${i.summary} ${i.tags.join(" ")}`.toLowerCase();
         if (!words.every((w) => hay.includes(w))) return false;
       }
       return true;
     });
-  }, [items, topic, level, q]);
+  }, [items, topic, level, plan, q]);
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
+      <div className={`grid grid-cols-2 gap-2 ${sale ? "md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" : "md:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]"}`}>
         <label className="col-span-2 md:col-span-1">
           <span className="sr-only">Search</span>
           <input type="search" value={q} onChange={(e) => set("q", e.target.value)} placeholder="Search lessons: RAG, Python, agents…" className={field} />
@@ -78,6 +84,16 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
             ))}
           </select>
         </label>
+        {sale && (
+          <label className="col-span-2 md:col-span-1">
+            <span className="sr-only">Free or Pro</span>
+            <select aria-label="Free or Pro" value={plan ?? ""} onChange={(e) => set("plan", e.target.value || null)} className={field}>
+              <option value="">Free and Pro</option>
+              <option value="free">Free basics</option>
+              <option value="pro">Pro lessons</option>
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
@@ -100,6 +116,7 @@ export function LibraryBrowser({ items, topics }: { items: LibraryItem[]; topics
                 <Link href={i.href} className="block text-card leading-6 font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-700">
                   {i.title}
                 </Link>
+                <ProTag level={i.level} className="mt-0.5 mb-1" />
                 <span className="block truncate text-sm text-zinc-600 dark:text-zinc-400">
                   {[
                     i.level ? levelText(i.level) : null,

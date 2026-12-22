@@ -36,4 +36,15 @@ describe("lesson structured data (SE-9): explainer videos for Google video resul
     const stop = getStops()[0];
     expect(graphOf(lessonGraph(stop, [])).some((n) => n["@type"] === "VideoObject")).toBe(false);
   });
+
+  it("marks a Pro lesson as paid content and keeps its flashcard answers out of the page (PAY-23)", () => {
+    const stop = getStops().find((s) => s.flashcards.length > 0)!;
+    const free = graphOf(lessonGraph(stop, []));
+    expect(free.some((n) => n["@type"] === "FAQPage")).toBe(true);
+    expect(free[0]).not.toHaveProperty("isAccessibleForFree");
+    const pro = graphOf(lessonGraph(stop, [], null, true));
+    expect(pro[0]).toMatchObject({ isAccessibleForFree: false, hasPart: { isAccessibleForFree: false, cssSelector: ".xp-paywall" } });
+    expect(pro.some((n) => n["@type"] === "FAQPage")).toBe(false);
+    expect(JSON.stringify(pro)).not.toContain(stop.flashcards[0].a.slice(0, 40));
+  });
 });
