@@ -59,7 +59,7 @@ export function HomeOffer() {
         </div>
         <div>
           <ul className="grid grid-cols-2 gap-3 md:gap-4">
-            {(["pass_year", "pass_6month"] as const).map((id) => {
+            {(["pass_6month", "pass_year"] as const).map((id) => {
               const p = PLANS[id];
               const half = discountedPaise(p.paise, OFFER.percentOff);
               return (

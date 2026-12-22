@@ -297,7 +297,7 @@ export function OfferPopup() {
               <fieldset>
                 <legend className="sr-only">Choose a pass</legend>
                 <div className="grid grid-cols-2 gap-3">
-                  {(["pass_year", "pass_6month"] as const).map((id) => {
+                  {(["pass_6month", "pass_year"] as const).map((id) => {
                     const p = PLANS[id];
                     const price = discountedPaise(p.paise, OFFER.percentOff);
                     const on = pick === id;
