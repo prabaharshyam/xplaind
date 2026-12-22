@@ -19,8 +19,8 @@ check:
 flashcards:
   - q: "What is document parsing?"
     a: "Getting reliable text and numbers out of real files such as CSV, Excel, JSON and PDFs. It is the first real task on most AI projects."
-  - q: "Why do Tamil or Hindi names come out garbled in a CSV?"
-    a: "UTF-8 text was decoded with a one-byte encoding. Latin-1 garbles it silently; cp1252 usually crashes with a UnicodeDecodeError. Read it as utf-8, or utf-8-sig if Excel added a byte-order mark."
+  - q: "Why do names like José or Müller come out garbled in a CSV?"
+    a: "UTF-8 text was decoded with a one-byte encoding such as Latin-1 or cp1252, which turns each accented letter into two junk characters, so José becomes JosÃ©. Read it as utf-8, or utf-8-sig if Excel added a byte-order mark."
   - q: "How do you keep leading zeros in branch codes and item codes?"
     a: "Read those columns as text, for example with dtype=str in pandas, instead of letting pandas turn them into numbers."
   - q: "How do you read day-first dates like 05/11/2026 correctly?"
@@ -29,20 +29,20 @@ flashcards:
     a: "Flattens a list of nested JSON records into a table, with dotted column names for nested fields."
   - q: "Why can a PDF, or one page of it, return no text at all?"
     a: "That page is probably a scan: an image, not text. Check characters on every page, not per file, and send only the near-empty pages to OCR."
-  - q: "Why can a digital Hindi PDF extract as Latin gibberish?"
-    a: "It uses a legacy non-Unicode font such as Kruti Dev, which draws Devanagari shapes on ordinary Latin letter codes. Detect it by counting characters in the expected Unicode script block; fix it with a converter or OCR."
+  - q: "Why can a digital Arabic or Greek PDF extract as Latin gibberish?"
+    a: "It uses an old pre-Unicode font that draws the script's shapes on ordinary Latin letter codes. Detect it by counting characters in the expected Unicode script block; fix it with a converter or OCR."
   - q: "Why record the page number with every piece of extracted text?"
     a: "So answers can cite their source, and so you can find and debug a wrong answer later."
 exercise:
   title: "Diagnose the client's folder"
-  setup: "A cooperative bank sends a folder for an assistant project: (1) members.csv, where Malayalam names show as 'à´°à´¾à´®àµ', (2) the same file where branch codes like '0042' appear as 42, (3) loans.xlsx with two banner rows above the header and amounts like '250,000', (4) 60 circular PDFs: 9 return almost no text, and 5 digital ones end with a few scanned annexure pages, (5) a rates PDF where the interest table comes out as one long jumbled line."
+  setup: "A credit union sends a folder for an assistant project: (1) members.csv, where 'José' shows as 'JosÃ©' and 'Müller' as 'MÃ¼ller', (2) the same file where branch codes like '0042' appear as 42, (3) loans.xlsx with two banner rows above the header and amounts like '250,000', (4) 60 circular PDFs: 9 return almost no text, and 5 digital ones end with a few scanned annexure pages, (5) a rates PDF where the interest table comes out as one long jumbled line."
   questions:
     - q: "What is wrong with (1), and the first fix to try?"
       a: "The encoding. Those are UTF-8 bytes decoded as Latin-1 (or opened in Excel, which guessed wrong). Read the file with encoding='utf-8', or 'utf-8-sig' if it starts with a byte-order mark."
     - q: "How do you fix (2) and (3)?"
       a: "Read branch codes as text with dtype. For the Excel file, skip the two banner rows, remove commas from amounts before converting, and check totals against the client's figure."
     - q: "What are the near-empty pages in (4), and what do you do?"
-      a: "Scanned pages. Check characters on every page, not per file, so the annexures are caught too. OCR only those pages with the Malayalam pack, keep page numbers, and spot-check."
+      a: "Scanned pages. Check characters on every page, not per file, so the annexures are caught too. OCR only those pages with the right language pack, keep page numbers, and spot-check."
     - q: "How do you handle the table in (5)?"
       a: "Use a table-aware tool such as pdfplumber or Camelot, or a vision-capable model, then check a few rows against the PDF."
 code_task:
@@ -95,7 +95,7 @@ ask:
   - "How do I extract tables from a PDF?"
   - "When do I need OCR?"
 explain_in_interview:
-  answer: "Document parsing is getting reliable text and numbers out of the messy files clients actually send: Excel, CSV, JSON and PDFs. With pandas I set options instead of trusting defaults: the right encoding for Tamil or Hindi names, text types so codes keep leading zeros, and an explicit day-first date format. I flatten nested JSON with json_normalize. For PDFs I use pypdf or pdfplumber and check characters on every page: near-empty pages are scans and go to OCR. For example, a hospital chain's pharmacy price list must load correctly before feeding an assistant. The limit is PDF tables, which often need a table-aware tool or a vision-capable model."
+  answer: "Document parsing is getting reliable text and numbers out of the messy files clients actually send: Excel, CSV, JSON and PDFs. With pandas I set options instead of trusting defaults: the right encoding for accented and non-Latin names, text types so codes keep leading zeros, and an explicit day-first date format. I flatten nested JSON with json_normalize. For PDFs I use pypdf or pdfplumber and check characters on every page: near-empty pages are scans and go to OCR. For example, a hospital chain's pharmacy price list must load correctly before feeding an assistant. The limit is PDF tables, which often need a table-aware tool or a vision-capable model."
   follow_up: "Why do you record the page number with every piece of text you extract?"
   follow_up_answer: "Because citations and debugging depend on it. When an assistant answers from a document, it can point the user to the exact page, and when an answer is wrong, you can go straight to the source page to check what was extracted."
 drafted_with_ai: true
@@ -140,15 +140,15 @@ This lesson follows a hospital chain whose policies and pharmacy price list must
 
 | Problem | Option |
 | --- | --- |
-| Tamil, Hindi or Malayalam names garbled | `encoding="utf-8"`, or `"utf-8-sig"` when Excel added a byte-order mark |
-| Item codes, branch codes, PIN codes lose leading zeros | `dtype={"item_code": str}` for every id-like column |
-| Amounts like "1,25,000" load as text | `thousands=","` in `read_csv`, or remove commas then `pd.to_numeric` |
+| Names like José, Müller or 王芳 garbled | `encoding="utf-8"`, or `"utf-8-sig"` when Excel added a byte-order mark |
+| Item codes, branch codes, postcodes lose leading zeros | `dtype={"item_code": str}` for every id-like column |
+| Amounts like "125,000" load as text | `thousands=","` in `read_csv`, or remove commas then `pd.to_numeric` |
 | Dates like 05/11/2026 | `pd.to_datetime(col, format="%d/%m/%Y", errors="coerce")` |
 | Banner rows above the header | `skiprows=2` |
 | Broken rows crash the load | `on_bad_lines="warn"` to see them |
 | File too big for memory | `chunksize=100_000`, then process one piece at a time |
 
-**Encodings, properly.** Many non-Latin scripts, such as Tamil, Hindi and Malayalam, take three bytes per letter in UTF-8. If you decode those bytes with a one-byte encoding, each letter becomes three Latin-1 characters (some of them invisible), so "രാമു" (Ramu) turns into "à´°à´¾à´®àµ". Look for runs of "à´", "à®" or "à¤": that pattern is the fingerprint of UTF-8 read the wrong way. Two details matter in Python. `encoding="latin-1"` never fails, so it garbles silently. `encoding="cp1252"` usually crashes with a `UnicodeDecodeError`, because some UTF-8 bytes have no meaning in cp1252. So when someone "fixed" a crash by switching to Latin-1, suspect garbled names next.
+**Encodings, properly.** In UTF-8, plain English letters take one byte, but an accented letter such as é takes two, and letters in scripts such as Arabic, Chinese or Hindi take two to three. If you decode those bytes with a one-byte encoding, each letter becomes two or three Latin-1 characters, so "José" turns into "JosÃ©" and "Müller" into "MÃ¼ller". Look for "Ã" followed by another odd character: that pattern is the fingerprint of UTF-8 read the wrong way. Two details matter in Python. `encoding="latin-1"` never fails, so it garbles silently. `encoding="cp1252"` garbles the same way and crashes with a `UnicodeDecodeError` only when it meets one of the few byte values it has no meaning for, so a script can run for months and then crash on one new name. When someone "fixed" that crash by switching to Latin-1, suspect garbled names next.
 
 **Excel is often the culprit, not the file.** If Excel shows junk but Python reads the file fine with UTF-8, the file is fine: Excel guessed the encoding. The danger is when a person then saves it back from Excel, which can change its encoding for good. When you send a CSV to Excel users, write it with `df.to_csv("out.csv", index=False, encoding="utf-8-sig")`. The byte-order mark tells Excel the file is UTF-8.
 
@@ -170,10 +170,10 @@ A PDF is a set of drawing instructions ("put this glyph at this position"), not 
 | --- | --- | --- | --- |
 | Clean text | Digital page | Plenty of characters in the expected script | Keep, strip repeated headers and footers |
 | Almost no text | Scanned page: an image | Under about 200 characters on that page | OCR that page with the right language pack |
-| Latin gibberish where Hindi should be | Legacy non-Unicode font, such as Kruti Dev | Zero characters in the expected Unicode block | Font-conversion tool, or OCR the page |
+| Latin gibberish where Arabic should be | Old pre-Unicode font | Zero characters in the expected Unicode block | Font-conversion tool, or OCR the page |
 | Table as one long line | Layout lost | Numbers run together | Table-aware tool, then check rows |
 
-The legacy-font case catches many teams. Before Unicode was common, many Hindi government and bank documents were typed in fonts that draw Devanagari shapes on top of ordinary Latin letter codes. On screen the PDF looks perfect. Extracted, it is a string of Latin letters and symbols, and a characters-per-page check passes it as fine. The only reliable test is the script itself: Devanagari letters sit in the Unicode block U+0900 to U+097F, Tamil in U+0B80 to U+0BFF and Malayalam in U+0D00 to U+0D7F. A page that should be Hindi with zero Devanagari characters is wrong, however much text it has. Converters exist, but the mapping is not one to one (vowel signs are stored in a different order), so spot-check their output or OCR the page instead.
+The legacy-font case catches many teams. Before Unicode was common, government and bank documents in many scripts, such as Arabic, Greek, Cyrillic and Hindi, were typed in fonts that draw the script's shapes on top of ordinary Latin letter codes. On screen the PDF looks perfect. Extracted, it is a string of Latin letters and symbols, and a characters-per-page check passes it as fine. The only reliable test is the script itself: Arabic letters sit in the Unicode block U+0600 to U+06FF, Greek in U+0370 to U+03FF and Cyrillic in U+0400 to U+04FF. A page that should be Arabic with zero Arabic characters is wrong, however much text it has. Converters exist, but the mapping is rarely one to one (letters that join or change shape are stored differently), so spot-check their output or OCR the page instead.
 
 Always check **per page, not per file**. Real circulars are often a digital letter with a scanned annexure at the end. A per-file average hides those pages, and their content silently disappears.
 
@@ -206,7 +206,7 @@ For PDFs, the equivalents are: pages in versus pages kept plus pages sent to OCR
 
 A hospital chain wants an assistant over its policies and its pharmacy price list. They send a ZIP file. The counts below are illustrative, but the problems are the ones real folders have.
 
-**The price list CSV.** The old loading script used `encoding="latin-1"` (someone had switched from cp1252 to stop a crash), so Tamil drug names were junk. The file is UTF-8 with a byte-order mark added by Excel, so `encoding="utf-8-sig"` fixes it. Item codes like "000412" lost their zeros; `dtype={"item_code": str}` keeps them. Prices such as "1,250.00" become numbers with `thousands=","`. The client says the list has 4,812 rows, and the assert above confirms it.
+**The price list CSV.** The old loading script used `encoding="latin-1"` (someone had switched from cp1252 to stop a crash), so accented and Arabic supplier names were junk. The file is UTF-8 with a byte-order mark added by Excel, so `encoding="utf-8-sig"` fixes it. Item codes like "000412" lost their zeros; `dtype={"item_code": str}` keeps them. Prices such as "1,250.00" become numbers with `thousands=","`. The client says the list has 4,812 rows, and the assert above confirms it.
 
 **The policy PDFs.** Suppose there are 140 PDFs with 2,400 pages. This loop checks every page and keeps page numbers on both paths:
 
@@ -215,7 +215,7 @@ import re
 from pathlib import Path
 from pypdf import PdfReader
 
-TAMIL = re.compile(r"[஀-௿]")   # the Tamil Unicode block
+ARABIC = re.compile(r"[\u0600-\u06FF]")   # the Arabic Unicode block
 MIN_CHARS = 200                          # a starting point; tune it on your files
 
 records, ocr_queue = [], []
@@ -226,15 +226,15 @@ for path in sorted(Path("policies").glob("*.pdf")):
             ocr_queue.append({"file": path.name, "page": n})   # this page only
         else:
             records.append({"file": path.name, "page": n, "text": text,
-                            "tamil_chars": len(TAMIL.findall(text))})
+                            "arabic_chars": len(ARABIC.findall(text))})
 ```
 
-Zero Tamil characters is normal on an English page, so the script check needs to know which files should be Tamil. The client's file index lists them:
+Zero Arabic characters is normal on an English page, so the script check needs to know which files should be Arabic. The client's file index lists them:
 
 ```python
-tamil_files = set(index.loc[index["language"] == "Tamil", "file"])
+arabic_files = set(index.loc[index["language"] == "Arabic", "file"])
 suspect = [r for r in records
-           if r["file"] in tamil_files and r["tamil_chars"] == 0]
+           if r["file"] in arabic_files and r["arabic_chars"] == 0]
 ```
 
 The results:
@@ -242,12 +242,12 @@ The results:
 | Group | Pages | Problem | Fix |
 | --- | --- | --- | --- |
 | Digital pages | 2,086 | Hospital name and page footer on every page | Strip lines that repeat on most pages |
-| Fully scanned circulars (18 files) | 230 | No text | OCR with English and Tamil packs |
+| Fully scanned circulars (18 files) | 230 | No text | OCR with English and Arabic packs |
 | Scanned annexures inside 4 digital files | 20 | No text; a per-file check would have missed them | OCR those pages only |
-| Tamil circulars in a legacy font (9 files) | 64 | Latin gibberish, high character count | OCR, because converter output failed spot-checks |
+| Arabic circulars in a legacy font (9 files) | 64 | Latin gibberish, high character count | OCR, because converter output failed spot-checks |
 | Pages that still failed after OCR | 6 | Faint photocopies | Listed for the client to resend |
 
-Check that it adds up: 2,086 + 230 + 20 + 64 = 2,400 pages, so nothing was dropped. The 6 failed pages are part of the OCR groups. A spot-check of three OCR pages against the images showed Tamil headers were wrong until the Tamil language pack was added, which is why spot-checks come before you index anything.
+Check that it adds up: 2,086 + 230 + 20 + 64 = 2,400 pages, so nothing was dropped. The 6 failed pages are part of the OCR groups. A spot-check of three OCR pages against the images showed Arabic headers were wrong until the Arabic language pack was added, which is why spot-checks come before you index anything.
 
 ```figure
 title: Routing 2,400 policy pages, one page at a time
@@ -265,16 +265,16 @@ panels:
                   ocr_queue.append({"file": path.name, "page": n})
               else:
                   records.append({"file": path.name, "page": n, "text": text,
-                                  "tamil_chars": len(TAMIL.findall(text))})
+                                  "arabic_chars": len(ARABIC.findall(text))})
       suspect = [r for r in records
-                 if r["file"] in tamil_files and r["tamil_chars"] == 0]
+                 if r["file"] in arabic_files and r["arabic_chars"] == 0]
   - id: pages
     kind: bars
     label: Pages, by what the check found
     items:
       - { label: Fully scanned, value: 230 }
       - { label: Scanned annexures, value: 20 }
-      - { label: "Tamil, legacy font", value: 64 }
+      - { label: "Arabic, legacy font", value: 64 }
       - { label: Digital pages, value: 2086 }
   - id: tally
     kind: calc
@@ -282,7 +282,7 @@ panels:
     lines:
       - "  scanned circulars      230  → OCR"
       - "+ scanned annexures       20  → OCR"
-      - "+ legacy-font Tamil       64  → OCR"
+      - "+ legacy-font Arabic      64  → OCR"
       - "+ digital pages        2,086  → keep"
       - "= 2,400 pages: nothing dropped"
 steps:
@@ -292,8 +292,8 @@ steps:
     do: { code: { highlight: [4, 5] }, pages: { reveal: 1 }, tally: { reveal: 1 } }
   - caption: "20 more are scanned annexures at the end of 4 digital files. A per-file check would have missed them."
     do: { pages: { reveal: 2, highlight: Scanned annexures }, tally: { reveal: 2 } }
-  - caption: "Legacy-font pages have plenty of characters but no Tamil ones. The file index finds 64 of them."
-    do: { code: { highlight: [9, 10] }, pages: { reveal: 3, highlight: "Tamil, legacy font" }, tally: { reveal: 3 } }
+  - caption: "Legacy-font pages have plenty of characters but no Arabic ones. The file index finds 64 of them."
+    do: { code: { highlight: [9, 10] }, pages: { reveal: 3, highlight: "Arabic, legacy font" }, tally: { reveal: 3 } }
   - caption: "The other 2,086 pages are digital: kept with their page numbers, repeated headers and footers stripped."
     do: { code: { highlight: [6, 7, 8] }, pages: { reveal: all, highlight: Digital pages }, tally: { reveal: 4 } }
   - caption: "2,400 pages in, 2,400 accounted for. 6 faint pages still fail after OCR and go back to the client."
@@ -309,7 +309,7 @@ The notes for the client list exactly which files and pages needed OCR and which
 - **Blaming the file for what Excel shows.** If Python reads it with UTF-8, the file is fine. Write CSVs for Excel users with `utf-8-sig`.
 - **Letting pandas guess dates.** Give the format, use `errors="coerce"`, and count the `NaT` rows.
 - **Checking scans per file.** A digital letter with a scanned annexure passes a per-file check and loses its last pages. Check every page.
-- **Counting characters but not checking the script.** Legacy-font pages have plenty of characters and no real Hindi or Tamil in them.
+- **Counting characters but not checking the script.** Legacy-font pages have plenty of characters and none in the script they should be in.
 - **Sending client documents to a cloud service without asking.** Get written permission first, especially for financial or medical files.
 - **Losing the page number, or never reading the output.** Without page numbers you cannot cite or debug; without reading samples you miss what counts hide.
 
@@ -317,9 +317,9 @@ The notes for the client list exactly which files and pages needed OCR and which
 
 Read the pandas IO page sections on CSV and Excel, linked below, and pypdf's text extraction page.
 
-1. **A messy CSV.** Make one yourself: a banner row, amounts with thousands separators, dates like 05/11/2026 with two rows in 2026-11-12 format, an item-code column with leading zeros, and a Tamil or Hindi name column saved with a byte-order mark. Load it correctly, count the `NaT` dates, and write it back with `utf-8-sig` so it opens cleanly in Excel.
+1. **A messy CSV.** Make one yourself: a banner row, amounts with thousands separators, dates like 05/11/2026 with two rows in 2026-11-12 format, an item-code column with leading zeros, and a name column with accented or non-Latin names saved with a byte-order mark. Load it correctly, count the `NaT` dates, and write it back with `utf-8-sig` so it opens cleanly in Excel.
 2. **Three PDFs.** Download a digital government circular, a scanned one and one with a table. Extract text page by page with page numbers, and route near-empty pages to an OCR list automatically.
-3. **A script check.** Find an older government Hindi PDF and count Devanagari characters per page. If the count is zero on a page that looks Hindi, you have found a legacy font.
+3. **A script check.** Find an older PDF in a non-Latin script, such as Arabic or Greek, and count that script's characters per page. If the count is zero on a page that looks right on screen, you have found a legacy font.
 4. **A report.** Write a short report: files, pages, pages kept, pages sent to OCR, suspect pages, and what you would do about each. Make the page counts add up.
 
 **You are done when you can** explain why a page can return empty text or Latin gibberish, route each page to the right fix, and load a CSV that keeps leading zeros, reads day-first dates the right way round and proves its row count.
