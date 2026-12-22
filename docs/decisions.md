@@ -1403,3 +1403,7 @@ The owner asked for the Pro features inside each pass box, laid out like Claude'
 - **The brand rule gives way in one place.** The brand guide said no countdowns and kept brass for what a learner earns. The owner's request overrides it for a live offer only, written into `docs/brand.md`. Buttons stay teal.
 - **The home band never starts the timer.** Starting it on page load would burn a visitor's only window before they saw a price. It starts in the pop-up or on /pricing, and the band says so.
 - **No cost per home page view.** The band reads the end time saved on the device, so the busiest page adds no function calls (CO-1).
+
+## 2026-12-22: The phone tab bar stays inside the app (NV-18)
+
+The bar showed on every page to a signed-in learner, so the home page looked like the app. It now follows `frameFor`, the one rule that already decides which pages are the app, rather than a second list of pages.
