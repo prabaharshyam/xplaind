@@ -31,6 +31,9 @@ for (const day of [3, 2, 1] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
     const box = (await c.boundingBox())!;
     expect(box.y).toBeGreaterThan(0);
+    // Small: the two soft choices share a line, on a 360 px phone too.
+    const [soon, later] = [await c.getByRole("button", { name: "I'll do it in some time" }).boundingBox(), await c.getByRole("button", { name: "Remind me later" }).boundingBox()];
+    expect(soon!.y).toBe(later!.y);
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     await page.waitForTimeout(500);
     if (process.env.SHOTS) await page.screenshot({ path: `test-results/shots/renewal-day-${day}-${page.viewportSize()!.width}.png` });

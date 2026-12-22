@@ -93,11 +93,11 @@ export function RenewalNoteCard() {
           <Link href="/pricing" onClick={close} className={`${primaryButton} mt-4 w-full`}>
             Renew my pass
           </Link>
-          <div className="mt-1.5 flex flex-wrap justify-between gap-x-2">
-            <button type="button" onClick={close} className={quietButton}>
+          <div className="-mx-2 mt-1.5 flex flex-wrap justify-between">
+            <button type="button" onClick={close} className={`${quietButton} px-2!`}>
               I&apos;ll do it in some time
             </button>
-            <button type="button" onClick={later} className={quietButton}>
+            <button type="button" onClick={later} className={`${quietButton} px-2!`}>
               Remind me later
             </button>
           </div>
