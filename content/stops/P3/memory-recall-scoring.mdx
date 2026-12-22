@@ -1,0 +1,199 @@
+---
+id: memory-recall-scoring
+level: P3
+tier: expert
+theme: agents
+title: "Recall scoring for agent memory: relevance, recency and importance"
+outcome: "Design how an agent chooses which memories to load: score relevance, recency and importance without one drowning the others, set decay by kind of memory, keep hard constraints out of the ranking, and filter by user inside the search."
+answer: "Recall ranks memories by how relevant, recent and important they are. Good designs decay each kind at its own rate and never rank hard constraints: those are always loaded."
+why_it_matters: "An assistant with thousands of memories can load only a few. If the ranking is wrong, it remembers last week's small talk and forgets that the customer cannot fly through a certain country. Users forgive a missing detail far sooner than a forgotten rule."
+hours: 3
+gap_tags: []
+primary_resource: dlai-agent-memory-building-memory-aware-agents
+alternates: [langgraph-memory, yt-ibm-technology-the-four-types-of-memory-every-ai]
+format: deep
+key_terms: [agent-memory, embedding, metadata-filter, recall-at-k]
+check:
+  type: mcq
+  question_ids: [memory-recall-scoring-1, memory-recall-scoring-2, memory-recall-scoring-3]
+flashcards:
+  - q: "Which three signals does recall scoring usually combine?"
+    a: "Relevance to the current request, recency, and importance given when the memory was saved."
+  - q: "What does a half-life of 30 days mean for a memory?"
+    a: "Its recency score halves every 30 days: 0.5 after 30, 0.125 after 90."
+  - q: "Why should hard constraints not be ranked?"
+    a: "They are often old and share few words with the request, so they lose to recent chatter. Load them every time instead."
+  - q: "Why use a different decay for each kind of memory?"
+    a: "A mood is stale in days, a preference lasts months and a visa restriction lasts until it changes. One decay rate is wrong for most of them."
+  - q: "What goes wrong when recency counts from the last time a memory was used?"
+    a: "Recalled memories become fresher and are recalled again, while useful but unused ones sink. The set stops changing."
+  - q: "Why filter by user inside the search?"
+    a: "Filtering after a top-20 search across all users usually leaves nothing for the current user, and one missed filter leaks data."
+  - q: "How should you tune recall weights?"
+    a: "On labelled requests: which memories should have been loaded? Measure how often the needed ones are in the loaded set."
+exercise:
+  title: "Rank three memories by hand"
+  setup: "Scores are relevance + importance + recency, each from 0 to 1, with a recency half-life of 60 days. Memory A: relevance 0.7, importance 0.5, 60 days old. Memory B: relevance 0.6, importance 0.2, today. Memory C, 'must have step-free access': relevance 0.3, importance 0.9, 240 days old. Two can be loaded."
+  questions:
+    - q: "Score all three."
+      a: "A: 0.7 + 0.5 + 0.5 = 1.70. B: 0.6 + 0.2 + 1.0 = 1.80. C: 0.3 + 0.9 + 0.0625 ≈ 1.26."
+    - q: "Which are loaded, and what goes wrong?"
+      a: "B and A. The access need is left out, so the agent may suggest a hotel the customer cannot enter."
+    - q: "How would you change the design rather than the weights?"
+      a: "Store C as a constraint and load every constraint on every trip request. Rank only the rest."
+    - q: "With no decay on C, would ranking have been enough?"
+      a: "C would score 0.3 + 0.9 + 1.0 = 2.20 and come first here. But a request with many strong matches could still push it out, so always loading it is the safer rule."
+ask:
+  - "How does an agent decide what to remember?"
+  - "What is recency decay in agent memory?"
+  - "Why does my assistant forget important things?"
+explain_in_interview:
+  answer: "I split memories by kind before scoring anything. Constraints, such as an access need or a visa limit, are loaded every time. The rest are candidates: I search within the user's own memories, then score relevance, importance and recency, with a half-life that depends on the kind. Preferences decay over months, events over weeks. I set a minimum relevance so that nothing is loaded just because it is recent. Then I tune on labelled requests, measuring how often the memories that should have been loaded were, and how many tokens they took."
+  follow_up: "Recall looks good in tests, but users say it keeps bringing up the same old thing. Why?"
+  follow_up_answer: "Probably a feedback loop: recency counts from last use, so each recall refreshes the memory. I count age from when it was last confirmed by the user, not last loaded, and I limit how often one memory may appear without being relevant."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The agent memory lesson covered what to store: facts under fixed keys, and past-chat summaries. This lesson is about the other direction. A request arrives, there are hundreds of memories, and the prompt has room for a handful. **Recall scoring** decides which.
+
+It is a retrieval problem with two twists. Time matters, and a few memories must never be missed.
+
+```flow
+title: Three doors into the prompt
+Request -> Constraints | always loaded, never ranked
+Request -> Core facts | small, by fixed key
+Request -> Search this user's episodes | filter inside the query
+Search this user's episodes -> Relevant enough?
+Relevant enough? -[no]-> Left out
+Relevant enough? -[yes]-> Score and take the best few
+Score and take the best few -> Prompt
+Constraints -> Prompt
+Core facts -> Prompt
+```
+
+The example is a travel assistant that plans business trips.
+
+## How it works
+
+### The three signals
+
+- **Relevance:** how close the memory is to the request, usually from embeddings, keywords or both.
+- **Recency:** a value that falls with age, such as 0.5 to the power of (age ÷ half-life).
+- **Importance:** a score given when the memory is saved. "Likes jazz" is low. "Allergic to nuts" is high.
+
+The Generative Agents paper (2023) made this trio well known. It rescaled each signal to between 0 and 1 and added them with equal weights. Its recency factor was 0.995 for each hour since the memory was last retrieved, a half-life of about 138 hours, or nearly 6 days. That suited simulated characters living through a few days. It is far too short for a traveller who flies twice a year.
+
+### A ranking that looks sensible and fails
+
+A user asks: "Book me to Singapore next month." The assistant has room for two memories. Relevance and importance are shown with a recency half-life of 30 days:
+
+| Memory | Relevance | Importance | Age | Recency | Total |
+| --- | --- | --- | --- | --- | --- |
+| Likes a window seat on short flights | 0.80 | 0.5 | 10 days | 0.79 | 2.09 |
+| Asked what an aisle upgrade costs | 0.86 | 0.2 | 3 days | 0.93 | 1.99 |
+| Cannot transit through Dubai (visa) | 0.55 | 0.95 | 300 days | 0.00 | 1.50 |
+| Prefers aisle seats on long flights | 0.82 | 0.6 | 200 days | 0.01 | 1.43 |
+
+The two loaded memories are the least useful. The visa limit, which can ruin the trip, is third. With a 180-day half-life the order changes in the middle (aisle 1.88, Dubai 1.81), and the two winners stay the same.
+
+No weights fix this well, because the problem is not the weights. The four memories are of different kinds.
+
+### Split by kind first
+
+| Kind | Example | How it is loaded |
+| --- | --- | --- |
+| Constraint | Visa limits, access needs, spending limit | Always, for any request it could affect |
+| Core fact | Seat preference, home airport | Always, from fixed keys; few and short |
+| Episode | "Last Singapore trip: hotel too far from the office" | Searched and ranked |
+| Passing remark | Asked about an upgrade price | Usually not saved at all |
+
+Now ranking only has to order the episodes, which is what it is good at.
+
+## Under the hood
+
+### Decay by kind
+
+Set the half-life from how fast that kind of information goes wrong. Moods and plans: days. Events: weeks to months. Preferences: a year or more. Constraints: no decay, but a review date, because an outdated constraint is also wrong.
+
+Count age from when the user last **confirmed** the memory, not from when the agent last loaded it. If loading refreshes a memory, popular memories stay popular forever.
+
+### Rescaling can mislead
+
+Rescaling relevance to between 0 and 1 across the candidates stretches small differences. Three memories at 0.80, 0.82 and 0.86 become 0, 0.33 and 1. A gap that means almost nothing now outweighs a large gap in importance. Use the raw similarity with a minimum cut-off, or combine by rank, as in reciprocal rank fusion.
+
+The cut-off matters most when nothing fits. Without it, the agent always loads its five best memories, even when the best is irrelevant, and the model feels obliged to use them.
+
+```python
+HALF_LIFE = {"episode": 90, "preference": 540}   # days
+
+def recall(memories, k=2, min_relevance=0.6):
+    fixed = [m for m in memories if m["kind"] == "constraint"]
+    def score(m):
+        return m["relevance"] + m["importance"] + 0.5 ** (m["age"] / HALF_LIFE[m["kind"]])
+    ranked = sorted((m for m in memories if m["kind"] != "constraint" and m["relevance"] >= min_relevance),
+                    key=score, reverse=True)
+    return [m["text"] for m in fixed + ranked[:k]]
+
+print(recall([
+    {"kind": "preference", "text": "window on short flights", "relevance": 0.80, "importance": 0.5, "age": 10},
+    {"kind": "episode", "text": "asked about upgrade cost", "relevance": 0.86, "importance": 0.2, "age": 3},
+    {"kind": "constraint", "text": "cannot transit Dubai", "relevance": 0.55, "importance": 0.95, "age": 300},
+    {"kind": "preference", "text": "aisle on long flights", "relevance": 0.82, "importance": 0.6, "age": 200},
+]))
+```
+
+The constraint now loads whatever its age. The aisle preference moves above the upgrade question, because preferences age slowly.
+
+### Filter inside the search
+
+Suppose 2,000 users share one memory index, with similar numbers of memories each. If you search everyone's memories, take the top 20 and then keep the current user's, the chance that even one belongs to them is about 1% when matches are spread evenly. Put the user filter in the query, and use an index that applies it during the search. It is a quality rule as well as a privacy rule.
+
+### What a memory costs
+
+Each loaded memory costs its tokens on every call and competes for attention. Twenty memories of 40 tokens are only 800 tokens, so the bill is small. The real cost is distraction: an irrelevant memory invites the model to mention it. Load few, and measure whether the fifth one ever helps.
+
+## A worked example
+
+The travel assistant loads the top five by one score. In a review, 9 of 60 trips broke a rule the user had stated earlier.
+
+1. **Label.** For the 60 requests, the team marks which stored memories a good human assistant would have used: 140 in all.
+2. **Measure.** The old recall loaded 91 of the 140 (65%). Of the 49 it missed, 22 were constraints older than six months.
+3. **Split.** Constraints move to their own table with a review date and are loaded for every trip. Recall rises to 113 of 140 (81%).
+4. **Decay by kind.** Preferences get a half-life of 18 months in place of 30 days. Recall reaches 124 of 140 (89%).
+5. **Cut-off.** With a minimum relevance, the average number loaded falls from 5 to 3.4, with no needed memory lost.
+6. **Check outcomes.** On the same 60 requests, trips that break a stated rule fall from 9 to 1. The last one was never saved, which is a problem for the next lesson.
+
+## How it fails in production
+
+- **The loud recent chat.** One long conversation yesterday fills all the slots.
+- **Importance inflation.** The model rates nearly everything 7 or 8 out of 10, so importance stops telling memories apart. Give it examples of 1, 5 and 10, and check the spread.
+- **A new embedding model.** Similarities shift, the cut-off no longer fits, and recall quietly drops.
+- **Forced relevance.** With no cut-off, the assistant mentions a user's old trip in answer to a question about invoices.
+- **An outdated constraint.** The visa came through in March, and the agent still avoids Dubai.
+
+## Common mistakes
+
+- **Tuning weights before separating kinds.**
+- **Copying a decay rate** from a paper with a different time scale.
+- **Refreshing age on every load.**
+- **Judging recall by reading a few outputs** rather than labelling what should have been loaded.
+- **Saying "I remember that you..."** for a weak match. Use a memory quietly, and let the user correct it.
+
+## Original sources
+
+- Park and others, *Generative Agents: Interactive Simulacra of Human Behavior* (UIST 2023): recency, importance and relevance.
+- Zhong and others, *MemoryBank: Enhancing Large Language Models with Long-Term Memory* (AAAI 2024): forgetting curves for memories.
+- Packer and others, *MemGPT: Towards LLMs as Operating Systems* (2023): what stays in context and what is paged in.
+
+## Practice
+
+1. Do this module's drill, "The assistant that remembered the old address", and note which kind of memory carried the error.
+2. List 20 memories from your agent and sort them into constraint, core fact, episode and passing remark. How many should not have been saved?
+3. Run the code with your own memories. Then remove the kinds and rank everything together. What is lost?
+4. Label 20 requests with the memories they needed, and measure how many your recall loads.
+
+**You are done when you can** separate memories by kind, choose a decay for each, keep constraints out of the ranking and measure whether recall loads what a request needs.

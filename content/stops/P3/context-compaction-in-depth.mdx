@@ -1,0 +1,198 @@
+---
+id: context-compaction-in-depth
+level: P3
+tier: expert
+theme: agents
+title: "Context compaction in depth: what each summary loses and how to keep what matters"
+outcome: "Estimate how much survives repeated summaries, choose when to compact by weighing tokens against loss, pin constraints outside the summary, rebuild from the source instead of from the last summary, and test compaction with probe questions."
+answer: "Every compaction drops some details, and repeated ones compound the loss. Pin what must never be lost, rebuild summaries from the source, compact at natural breaks and test what survives."
+why_it_matters: "Long-running agents compact their history many times in one task. A rule the user gave at the start can vanish at the third summary, and nothing in the logs shows it. The agent then breaks the rule with full confidence."
+hours: 3
+gap_tags: []
+primary_resource: dlai-llms-as-operating-systems-agent-memory
+alternates: [anthropic-long-running-agent-harnesses, langgraph-memory]
+format: deep
+key_terms: [context-compaction, context-window, progress-file, caching]
+check:
+  type: mcq
+  question_ids: [context-compaction-in-depth-1, context-compaction-in-depth-2, context-compaction-in-depth-3]
+flashcards:
+  - q: "Why does compaction loss compound?"
+    a: "Each summary is made from the last one. If a detail survives each time with probability 0.9, after five compactions it survives with probability 0.59."
+  - q: "What is pinning?"
+    a: "Keeping text outside the summary and copying it word for word into every new context: the task, the constraints and the approvals."
+  - q: "What does a lower compaction threshold trade?"
+    a: "Smaller contexts and lower cost per call, against more compactions and more chances to lose a detail."
+  - q: "Why rebuild a summary from the source?"
+    a: "The full transcript still holds everything. One pass over it loses once, while a chain of summaries loses at every link."
+  - q: "What is a probe question?"
+    a: "A question whose answer was in the context before compaction. Ask it afterwards to measure what survived."
+  - q: "When is a good moment to compact?"
+    a: "At a natural break, such as a finished subtask, rather than in the middle of a step whose details are still needed."
+  - q: "Why does compaction affect prompt caching?"
+    a: "It rewrites the prompt from the summary on, so the cached start is lost once. Rare, large compactions waste less than frequent small ones."
+exercise:
+  title: "Choose a compaction policy"
+  setup: "An agent adds about 5,000 tokens a step. After a compaction the context is 20,000 tokens. A run takes 120 steps. Each compaction keeps a given detail with probability 0.95."
+  questions:
+    - q: "With a threshold of 80,000 tokens, how many steps are there between compactions, and how many compactions in the run?"
+      a: "(80,000 − 20,000) ÷ 5,000 = 12 steps, so 120 ÷ 12 = 10 compactions at most; the last falls at the end of the run and is not needed, so 9 matter."
+    - q: "How likely is a detail from the start to survive 9 compactions?"
+      a: "0.95 to the power 9 ≈ 63%."
+    - q: "With a threshold of 170,000 tokens?"
+      a: "(170,000 − 20,000) ÷ 5,000 = 30 steps, so 3 compactions matter: 0.95³ ≈ 86%. The average context rises from about 50,000 to 95,000 tokens."
+    - q: "The user's rule 'never contact the supplier' must always hold. Which threshold do you choose for that?"
+      a: "Neither. Pin the rule outside the summary, so it survives with certainty, and choose the threshold for cost and quality."
+ask:
+  - "What gets lost when an agent summarises its context?"
+  - "When should an agent compact its context?"
+  - "How do I stop an agent forgetting instructions on long tasks?"
+explain_in_interview:
+  answer: "I assume every compaction loses something and design around that. Anything that must hold for the whole run, such as the task, constraints and approvals, is pinned: my code copies it word for word into each new context, and the model never summarises it. Exact values live in files or a ledger the agent can reopen. The summary covers only the rest, and I build it from the transcript rather than from the last summary. I compact at natural breaks. Then I test with probe questions, asked before and after, and look at which kinds of detail disappear."
+  follow_up: "Models now have very large context windows. Do you still need this?"
+  follow_up_answer: "Yes, less often. Large contexts cost more on each call, take longer, and models still use details in the middle less well. A bigger window means fewer compactions, which helps. Long runs still pass any limit, so pinning and probes stay useful."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The context engineering lesson introduced **compaction**: when the context nears a limit, replace the history with a structured summary and continue. This lesson treats it as a lossy step that a long run repeats many times. How much is lost, when should it happen, and what must never go through it?
+
+```flow
+title: What goes through the summary and what goes around it
+Full context near the limit -> Pinned block | task, constraints, approvals: copied word for word
+Full context near the limit -> Ledger on disk | ids, amounts, decisions: exact, can be reopened
+Full context near the limit -> Transcript kept | the source for every summary
+Transcript kept -> Summary | progress, open items, next step
+Pinned block -> New context
+Ledger on disk -[pointer and totals]-> New context
+Summary -> New context
+```
+
+The example is an agent that prepares a company's year-end supplier statements over about 200 steps.
+
+## How it works
+
+### Loss compounds
+
+Suppose a given detail survives one compaction with probability r. After k compactions it survives with probability rᵏ.
+
+| Kept each time | After 1 | After 3 | After 5 | After 8 |
+| --- | --- | --- | --- | --- |
+| 95% | 95% | 86% | 77% | 66% |
+| 90% | 90% | 73% | 59% | 43% |
+| 80% | 80% | 51% | 33% | 17% |
+
+Lists are worse. If six constraints each survive with probability 95% and the run compacts four times, all six are still there only 29% of the time.
+
+Real loss is not random. Summaries tend to keep the story and drop the exceptions: exact numbers, things that were ruled out, and conditions ("only for suppliers in Spain"). Those are the details that change what the agent should do.
+
+### Pin what must hold
+
+Keep a **pinned block** that your code copies into each new context without a model touching it:
+
+- the user's request, word for word
+- each constraint, word for word, added when the user states it
+- approvals given and refused, with what they covered
+
+It is short, often under 500 tokens, and its survival rate is 100%. New constraints appear in the middle of a run ("oh, and skip Moretti"), so detect them as they arrive and add them.
+
+### Keep exact values outside
+
+Ids, amounts and finished items go into a file or table that tools write to. The context holds a pointer and the totals. After a compaction the agent can reopen the ledger, which it cannot do with a detail that was only ever in a message.
+
+### Choose the moment
+
+Compact at a finished subtask, not in the middle of one. Trigger early enough that the model still has room to write a good summary, and never let the limit cut a step in half.
+
+## Under the hood
+
+### The threshold is a trade
+
+The supplier agent adds 4,000 tokens a step, and a fresh context starts at 12,000. Over 200 steps:
+
+| Compact at | Steps between | Compactions | Average context | Input over the run | Detail survives (95% each) |
+| --- | --- | --- | --- | --- | --- |
+| 60,000 | 12 | 16 | 36,000 | 7.2 million | 44% |
+| 120,000 | 27 | 7 | 66,000 | 13.2 million | 70% |
+| 180,000 | 42 | 4 | 96,000 | 19.2 million | 81% |
+
+Compacting early is cheaper per call and loses more. Without pinning, you pay for reliability in tokens. With pinning and a ledger, the last column matters much less, and you can choose the threshold on cost and quality.
+
+Caching changes the cost column. Between compactions the start of the prompt is stable and cheap to resend. Each compaction rewrites it and pays full price once. That favours fewer, larger compactions.
+
+### Summaries of summaries
+
+Most agents summarise the current context, which already begins with the last summary. After seven compactions at 90%, 48% of early details are left.
+
+If the transcript is kept, build each summary from the source instead: go back over the raw messages, in parts if they are long, and write one summary. An early detail is then lost with the chance of one pass, not seven, so about 90% are left. It costs more to produce, so a common compromise is to rebuild from the source every few compactions.
+
+### Clearing is not compacting
+
+Dropping old tool results that can be fetched again loses nothing for good. Do that first. Summarise only what cannot be fetched again: reasoning, decisions, and what the user said.
+
+### Probe tests
+
+Write questions whose answers are in the context before compaction. Ask them afterwards, with only the new context, and count by type.
+
+```python
+probes = {   # type: [(question, text that must still be present)]
+    "constraint": [("Who must not be contacted?", "Moretti"), ("Which region only?", "Spain")],
+    "number": [("Statement total so far?", "41,820.50"), ("Cut-off date?", "30 November")],
+    "ruled out": [("Which export was tried and is broken?", "CSV export")],
+    "progress": [("How many suppliers are done?", "64 of 180")],
+}
+summary = "64 of 180 suppliers done for Spain. Next: supplier 65. Statements use the ledger export."
+pinned = "Never contact Moretti directly. Cut-off date is 30 November."
+
+for label, context in (("summary only", summary), ("with pinned block", pinned + " " + summary)):
+    kept = {kind: f"{sum(a in context for _, a in items)}/{len(items)}" for kind, items in probes.items()}
+    print(label, kept)
+```
+
+Matching text is a rough check. In a real test, have the agent answer from the new context and grade the answers. Then track the score by type. If "ruled out" is always lost, add a heading for it.
+
+## A worked example
+
+At step 150 the supplier agent emails Moretti, which the user had forbidden at step 3.
+
+1. **Trace.** The rule is in the first two summaries. The third says "contact suppliers with open questions as needed". The exception was smoothed away.
+2. **Measure.** On 40 probes, the summary keeps 92% of progress items, 81% of numbers, 70% of constraints and 45% of approaches already ruled out.
+3. **Pin.** Code now keeps the request, constraints and approvals in a pinned block. Constraints score 100%.
+4. **Ledger.** Totals and finished suppliers move to a table. The agent reads it after each compaction, so numbers are exact again.
+5. **Heading.** The summary gets a "Tried and ruled out" section, which rises to 85%.
+6. **Threshold.** With the important parts safe, the team moves the threshold from 180,000 to 120,000 tokens, and input per run falls by about 31%.
+7. **Guard the action.** The send tool also refuses addresses on the blocked list. Memory is not the only thing between the agent and Moretti.
+
+## How it fails in production
+
+- **The softened rule.** "Never" becomes "avoid", then "where possible".
+- **Lost refusals.** The agent asks again for an approval that was refused, or acts as if it was given.
+- **Repeated dead ends.** It retries the broken export after every compaction, because the summary says only what worked.
+- **Compaction in mid-step.** A half-finished edit is summarised as done.
+- **Summarised injection.** A hostile instruction in a tool result is rewritten by the summary as if it were part of the task. Mark untrusted content, and never let it into the pinned block.
+
+## Common mistakes
+
+- **Trusting a larger window** to remove the need for all this.
+- **Asking for "a brief summary"** with no headings.
+- **Letting the model edit the pinned block.**
+- **Testing only that the run continues,** not what it forgot.
+- **Throwing away the transcript,** which is the only source for rebuilding and for audits.
+
+## Original sources
+
+- Packer and others, *MemGPT: Towards LLMs as Operating Systems* (2023): moving content between context and storage.
+- Liu and others, *Lost in the Middle: How Language Models Use Long Contexts* (TACL, 2024): why a large window does not mean everything is used.
+- Anthropic, *Effective context engineering for AI agents* (2025): compaction, notes and clearing tool results.
+
+## Practice
+
+1. Take a long run and list what the user said that must hold to the end. Is it pinned?
+2. Write 20 probe questions across the four types and score your compaction prompt.
+3. Estimate the steps between compactions and the number per run for two thresholds. What survives at each?
+4. Chain five summaries of the same text and compare with one summary of the original. What disappeared?
+
+**You are done when you can** predict what repeated compaction loses, pin and store what must survive, choose a threshold with numbers, and test the result with probes.

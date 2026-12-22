@@ -1,0 +1,112 @@
+id: assistant-old-address
+title: "The assistant that remembered the old address"
+summary: "Customers who moved house are getting replacements sent to their old address, though the account shows the new one. Read the trace, the stores and the numbers, and find where the old address lives on."
+paths: [agentic-ai-expert]
+minutes: 20
+lessons: [memory-evaluation, memory-extraction-updates]
+brief: |
+  A meal-kit company's assistant arranges replacement boxes when something arrives damaged. Customers change their address on the account page.
+
+  In the last 90 days **412 customers** changed their address and later asked for a replacement. For **91 of them** the box went to the **old** address. Support checked the accounts: every one shows the new address correctly. The team is about to "clear the memory table" and move on.
+artefacts:
+  - id: trace
+    kind: trace
+    title: "Trace of one wrong delivery (customer 5207)"
+    body: |
+      user       "My box arrived crushed again. Can you send another one?"
+      recall     facts:     language = English; allergy_note = see account
+                 episodes:  "2 Aug: box damaged, replacement sent to 18 Orchard Road, customer happy"
+      model      create_replacement(customer=5207, address="18 Orchard Road")
+      tool       ok, dispatch 88213
+      note       account address since 3 Oct: "Flat 6, 71 Canal Street"
+      note       get_address was available and was not called
+  - id: stores
+    kind: doc
+    title: "What each store holds, from the design notes"
+    body: |
+      **Account system:** the customer's address. Updated by the account page.
+
+      **Memory facts:** language, contact preference. Address is not an allowed key. When a customer changes a preference, the row is replaced.
+
+      **Memory episodes:** a summary of each past chat, written by a model after the chat, kept for 12 months. Searched by similarity to the request.
+
+      **Update rule:** the account page sends a change event to the memory facts table.
+  - id: split
+    kind: metrics
+    title: "The 412 customers, by whether a past-chat summary contains the old address"
+    body: |
+      group                            customers   sent to old address
+      old address in a past summary          104          88   (84.6%)
+      no address in any summary              308           3   (1.0%)
+      total                                  412          91   (22.1%)
+  - id: tool
+    kind: code
+    title: "The replacement tool"
+    body: |
+      def create_replacement(customer, address):
+          """Send a replacement box. address: where to send it."""
+          return dispatch.create(customer=customer, address=address, reason="damaged")
+  - id: summary-prompt
+    kind: config
+    title: "Prompt for the after-chat summary"
+    body: |
+      Summarise this chat in one or two sentences for future reference.
+      Include what the customer wanted, what was done and any useful details.
+causes:
+  - id: account-not-updated
+    text: "The account system still holds the old address for these customers."
+    why: "Support checked every account and the new address is there. In the trace it had been correct since 3 October."
+  - id: address-in-episodes
+    text: "Past-chat summaries hold the old address, no update reaches them, and the tool accepts whatever address the model recalls."
+    correct: true
+    why: "88 of the 91 wrong deliveries had the old address in a summary, against 3 of 308 without one. The change event updates only the facts table, and the model passed the recalled address without looking it up."
+  - id: recency-weight
+    text: "Recall gives too little weight to recent memories, so old ones win."
+    why: "There is no newer memory to prefer. The new address was never in memory; it is in the account system, which the model did not ask."
+  - id: model-hallucinates
+    text: "The model invents addresses."
+    why: "The address it used is real and appears word for word in the recalled summary. It copied a stale fact."
+fixes:
+  - id: tool-reads-account
+    text: "Remove the address argument: the tool reads the current address from the account system, and shows it to the customer to confirm."
+    needed: true
+    effect: "The action now uses the system that owns the address. Nothing in memory can redirect a box."
+  - id: strip-owned-facts
+    text: "Stop summaries from storing addresses and other facts the account owns, and clean the ones already saved."
+    needed: true
+    effect: "The stale copies are gone, so the assistant stops mentioning old addresses in replies, and there is less personal data to delete later."
+  - id: clear-facts-table
+    text: "Clear the memory facts table for customers who moved."
+    effect: "The old address was never in that table. Customers lose their language preference and boxes still go to the old address."
+  - id: shorter-life
+    text: "Keep past-chat summaries for 30 days instead of 12 months."
+    effect: "Fewer old addresses survive, so the number falls. Anyone who moved within a month of a chat still loses a box, and useful history goes too."
+  - id: save-address-fact
+    text: "Save the address as a memory fact that never expires, so it is always recalled."
+    harmful: true
+    effect: "There are now two owners of the address. Customers with no summary problem start getting boxes sent to a remembered address as well."
+  - id: prompt-reminder
+    text: "Tell the model in the prompt to check the address before sending."
+    effect: "It calls the lookup more often, not always. The tool still accepts whatever it is given."
+result:
+  metric: "Replacements sent to an old address, last 90 days"
+  before: "91 of 412 (22%)"
+  fixed: "0 of the next 400"
+  partial: "about 40 of 412"
+  worse: "over 150 of 412"
+hints:
+  - "Compare the two rows of the 412 customers. What do the 104 have in common?"
+  - "Follow the change event. Which stores does it reach, and which does it miss?"
+  - "Who owns the address, and who does the tool trust for it?"
+debrief: |
+  **Root cause: a second copy of a fact that another system owns.** The team kept addresses out of the facts table, as it should. The free-text summaries let them back in, with no key, no update and a year to live. The tool then trusted the model for a value it could have looked up.
+
+  **What an expert does:**
+  - Reads facts that drive an action from the system that owns them, inside the tool.
+  - Lists every place a fact can be copied, including summaries, embeddings and caches, before trusting an update or a deletion.
+  - Gives the summary prompt a list of what to leave out, and checks a sample.
+  - Splits failures by what was recalled, which found the cause here in one table.
+  - Tests with customers whose facts changed. Scenarios with stable facts would have passed.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
