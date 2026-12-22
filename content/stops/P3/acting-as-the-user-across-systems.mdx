@@ -1,0 +1,196 @@
+---
+id: acting-as-the-user-across-systems
+level: P3
+tier: expert
+theme: client
+title: "Acting as the user across systems: one person, five accounts, no super user"
+outcome: "Map one person to their accounts in each client system, choose between user rights and a service account per step, and check a whole job before its first step runs."
+answer: "Let the assistant act with each user's own rights in every system. Map the person to their accounts by a stable id, check all steps before the first runs, and keep service accounts for narrow jobs."
+why_it_matters: "The quickest integration uses one account that may do everything. It also shows everyone everything. Security reviews stop projects at this point, often weeks before the planned start."
+hours: 2
+gap_tags: []
+primary_resource: okta-oauth-oidc-guide
+alternates: [owasp-authorization-cheatsheet, microsoft-graph-overview]
+format: deep
+key_terms: [authorization, sso, least-privilege, permission-aware-rag]
+check:
+  type: mcq
+  question_ids: [acting-as-the-user-across-systems-1, acting-as-the-user-across-systems-2, acting-as-the-user-across-systems-3]
+flashcards:
+  - q: "What is delegated access?"
+    a: "The assistant acts for a signed-in person, with that person's rights in the other system. The system's own checks still apply."
+  - q: "What is a service account, and when is it fine?"
+    a: "An account that belongs to a program. It fits narrow jobs without a person, such as a nightly count, with rights for exactly that."
+  - q: "Why is matching people by email risky?"
+    a: "Addresses change with marriage or a new domain, and old ones are given to new staff. Use the stable id from the identity provider."
+  - q: "What is a preflight check?"
+    a: "Before a job starts, every step is checked for account and right. So it fails before the first change and not halfway."
+  - q: "Why can the same person have different rights in each system?"
+    a: "Each system has its own roles and history. A manager may read all files but not write a single invoice."
+  - q: "What do you do with a system that knows no modern sign-in?"
+    a: "Put a small service in front that takes the user's identity, checks rights with your own table, and logs both names."
+  - q: "What is the hardest case for permissions in search?"
+    a: "Content that was copied into an index. The rights of the source must travel with it and be updated when they change."
+exercise:
+  title: "Preflight a job"
+  setup: "An assistant has a job with three steps: read a contract in the file store, update the customer in the CRM, create an order in the ERP. Mira may read files, may only read in the CRM, and may write in the ERP. Leo may read files, write in the CRM, and has no ERP account."
+  questions:
+    - q: "What happens without a check when Leo starts the job?"
+      a: "The CRM is updated and the ERP step fails. The customer has new terms, but no order exists."
+    - q: "What happens with a preflight check?"
+      a: "It stops before the first step and says which account is missing."
+    - q: "Mira needs the CRM change. What should the assistant offer?"
+      a: "To prepare the change and send it to someone who may write, with her name and the reason."
+    - q: "Why not give the assistant its own CRM right for this?"
+      a: "Then everyone could change customers through the assistant, though the client has decided otherwise."
+ask:
+  - "How should an AI assistant access a client's systems?"
+  - "When is a service account acceptable?"
+  - "What do I do when a user lacks rights in one of the systems?"
+explain_in_interview:
+  answer: "My default is that the assistant has only the rights of the person who is using it, in each system. The person signs in once with the client's identity provider, and I exchange that sign-in for a token per system. A table maps the provider's stable user id to the accounts, because email addresses change. Before a job with several steps starts, I check that the person has an account and the right for every step, so we never stop halfway. A service account is for narrow jobs without a person. For old systems I put a small service in front that checks and logs. In the security review this takes one page to explain."
+  follow_up: "The client says a service account is fine, they trust the assistant. Do you agree?"
+  follow_up_answer: "I'd explain what it means: every question can reach everything that account can read, and the logs show one name for all actions. I offer it for one narrow, read-only use. For documents and changes I stay with user rights, because the client's own rules would otherwise stop working."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A useful assistant works across systems: it reads a contract in the file store, looks up a customer in the CRM and creates an order in the ERP. In each of them the same person has another account name and other rights.
+
+The lesson on single sign-on covers how a person signs in. The lesson on permission-aware search covers documents. This one covers the step after that: **acting as this person in several systems at once**, without a super user behind the scenes.
+
+The example is a maker of lifts. Its service planners want an assistant that turns a signed contract into an order.
+
+```flow
+title: One person, one job, three systems
+Mira signs in -> Stable user id
+Stable user id -> Table of accounts | CRM, files, ERP
+Table of accounts -> Check every step first
+Check every step first -> Run with Mira's rights
+Check every step first -> Hand over | someone else may do it
+Run with Mira's rights -> Log | Mira, assistant, step
+```
+
+## How it works
+
+### Three ways to get in
+
+| Way | Who does the system see? | Good for | Danger |
+| --- | --- | --- | --- |
+| The user's own rights | Mira | Reading and changing for a person | More work to set up |
+| Service account | "assistant" | Narrow jobs without a person | Bypasses all rights |
+| Service account plus own checks | "assistant", for Mira | Old systems without modern sign-in | Your checks must be right |
+
+Start at the top, and go down only for a reason you can write in one sentence.
+
+### Who is who?
+
+Mira is `m.haas` in the CRM, `U-4471` in the file store and `MHAAS01` in the ERP. Somewhere there must be a table that connects them. Build it on the **stable id** of the identity provider. Do not build it on the email address:
+
+- Mira marries and gets a new address. Her link breaks.
+- The old address is given to a new colleague two years later. Now he is Mira.
+
+Some accounts have no owner at all, or two. Clean these up with the client before the start, and let unclear cases stop with a message.
+
+### Check first, then act
+
+A job with three steps in three systems has no common "undo". So look at all steps before the first one: does the person have an account, and may they do this? Only then begin.
+
+## Under the hood
+
+```python
+USERS = {"mira@client.example": {"crm": "m.haas", "files": "U-4471", "erp": "MHAAS01"},
+         "leo@client.example": {"crm": "l.berg", "files": "U-5120", "erp": None}}
+RIGHTS = {("crm", "m.haas"): {"read"}, ("crm", "l.berg"): {"read", "write"},
+          ("files", "U-4471"): {"read"}, ("files", "U-5120"): {"read"},
+          ("erp", "MHAAS01"): {"read", "write"}}
+
+def plan(user, steps):
+    """Check every step before the first one runs."""
+    report = []
+    for system, action in steps:
+        account = USERS.get(user, {}).get(system)
+        if account is None:
+            report.append((system, action, "no account"))
+        elif action not in RIGHTS.get((system, account), set()):
+            report.append((system, action, f"{account} may not {action}"))
+        else:
+            report.append((system, action, "ok"))
+    return report
+
+job = [("files", "read"), ("crm", "write"), ("erp", "write")]
+for user in USERS:
+    result = plan(user, job)
+    print(user, "->", "run" if all(r[2] == "ok" for r in result) else "stop before the first step")
+    for system, action, answer in result:
+        print(f"   {system:<6}{action:<6}{answer}")
+
+own, service = {"mira": 1_240, "leo": 380}, 96_000     # documents each can open
+print("\none service account shows", service, "documents to everyone; Leo should see", own["leo"])
+```
+
+Mira may not write in the CRM, and Leo has no account in the ERP. Both jobs stop **before** anything has changed, and the message says why. That is much better than a new price in the CRM without an order in the ERP.
+
+### Rights can change between check and action
+
+The check is a forecast. The system itself decides again when the call comes. So every step still needs handling for "no". What the check gives you is that a "no" becomes rare, and that people get a clear message instead of half a job.
+
+### Old systems
+
+Many ERPs know only one technical user. Then put a small service in front:
+
+1. It receives the signed identity of the person, never just a name in a text field.
+2. It checks a table of rights that the client's administrator maintains.
+3. It offers a few exact actions, such as "create a service order", never "run any command".
+4. It writes both names into the old system's comment field, so that an auditor can find them.
+
+### Copies carry rights too
+
+If you copy documents into a search index, copy their rights with them, and filter by them before the search result reaches the model. When a right is taken away in the source, how long does the index still show the text? Measure this. "Until the nightly sync" may be too long for a file about dismissals.
+
+## A worked example
+
+1. **The pilot** uses a service account that the administrator set up in five minutes. Everyone is happy.
+2. **The security review.** A trainee asks the assistant "What are the terms of the contract with the largest customer?" and gets an answer. The trainee cannot open that contract.
+3. **The count.** The account can read 96,000 documents. A typical planner may open between 400 and 2,000.
+4. **The decision.** User rights for the file store and the CRM. The ERP is from 2004 and gets a service in front.
+5. **The table.** 212 planners. 187 match at once by stable id. 19 have different spellings, and six ERP accounts have no owner. The client closes them.
+6. **Preflight.** In the first week, 31 of 240 jobs stop before the first step. Most lack the right to write in the CRM.
+7. **Hand over.** For these, the assistant prepares the change and sends it to the team lead, who confirms with one click under their own name.
+8. **The second review.** The same question from the trainee gives "I found no contract that you can open."
+9. **The delay for rights** is measured: 90 seconds from the change in the file store to the index.
+
+## How it fails in production
+
+- **Rights that people never had to notice.** Staff could always open too much, but nobody searched for it. The assistant finds the salary list in a shared folder at once. Plan time for cleaning up.
+- **The person leaves during a long job.** Check the identity again before each step.
+- **Different answers for different people.** Two planners compare results and call it a bug. Say in the answer that it covers only what this person may see.
+- **Tokens that end after an hour** in the middle of a job. Refresh them in the service, not in the conversation.
+- **The test user is an administrator.** Everything works in the test and fails on the first day. Test with a normal account.
+
+## Common mistakes
+
+- **Starting with a service account "for now".** It is hard to take back.
+- **Passing the user name as plain text** and trusting it.
+- **Matching people by email.**
+- **Letting the model decide who may do what.**
+- **Logging only "assistant".**
+
+## Original sources
+
+- RFC 8693, *OAuth 2.0 Token Exchange* (2020): one service acts for a user at another.
+- OpenID Connect Core 1.0, section 5.7: why only issuer and subject together identify a person, not the email address.
+- RFC 7644, *System for Cross-domain Identity Management* (SCIM, 2015): keeping accounts in step.
+- Saltzer and Schroeder, *The Protection of Information in Computer Systems* (1975): least privilege and complete mediation.
+
+## Practice
+
+1. Add a fourth system to the code in which only Leo may delete. Plan a job that uses it.
+2. List the systems of a job you know, and the way in for each. Which one would fail a security review?
+3. Write the message that Mira should see when one step is not allowed.
+4. Take a right away from a test user and measure how long your search still shows the document.
+
+**You are done when you can** map a person to their accounts, defend each use of a service account, and stop a job before it changes only half of the systems.

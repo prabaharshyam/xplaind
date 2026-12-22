@@ -1,0 +1,200 @@
+---
+id: weekly-error-analysis
+level: P3
+tier: expert
+theme: evals
+title: "Weekly error analysis: one hour that decides next week's work"
+outcome: "Read a random sample of real answers each week, sort the faults by cause, choose the repair that removes the most harm per day, and tell real progress from luck."
+answer: "Read about 100 random answers every week and give each fault one cause. Multiply how often it happens by how much it hurts, divide by the days a repair takes, and start at the top of that list."
+why_it_matters: "Without a list of causes, teams repair whatever was complained about last. A steady hour a week shows what hurts most users, and the client sees that the system is getting better."
+hours: 2
+gap_tags: []
+primary_resource: hamel-field-guide
+alternates: [eugeneyan-llm-patterns, langfuse-evaluation]
+format: deep
+key_terms: [evals, online-evaluation, sampling]
+check:
+  type: mcq
+  question_ids: [weekly-error-analysis-1, weekly-error-analysis-2, weekly-error-analysis-3]
+flashcards:
+  - q: "Why a random sample and not the complaints?"
+    a: "Few people complain, and mostly about some kinds of faults. A random sample shows what happens to everyone."
+  - q: "What is open coding?"
+    a: "You first describe each fault in your own words, and only then group the notes. So you find causes you did not expect."
+  - q: "Why one cause per fault, and which one?"
+    a: "The first thing that went wrong. If the wrong document was found, the wrong sentence after it is only a result."
+  - q: "How do you rank causes?"
+    a: "Frequency times harm, divided by the effort of the repair. Then check the top of the list with common sense."
+  - q: "How sure is a rate from 120 answers?"
+    a: "Not very. 32 faulty out of 120 means a true rate between about 20% and 35%."
+  - q: "When is a better week real?"
+    a: "When the difference is larger than luck usually makes it. From 32 to 20 faults in 120 can still be luck, from 32 to 15 hardly."
+  - q: "What do you do with a cause after its repair?"
+    a: "Turn some of its cases into fixed tests, so that it can't return unnoticed."
+exercise:
+  title: "Choose the repair"
+  setup: "120 answers were read. Three causes: \"old price list\" 11 times, harm 4 of 5, 2 days. \"Question about two things\" 6 times, harm 2, 8 days. \"Wrong country's rule\" 3 times, harm 5, 3 days. There are 6,400 answers a week."
+  questions:
+    - q: "How many answers a week use the old price list?"
+      a: "11 ÷ 120 × 6,400 = about 587."
+    - q: "How much harm does each repair remove per day of work?"
+      a: "587 × 4 ÷ 2 = 1,173 for the price list, 320 × 2 ÷ 8 = 80, and 160 × 5 ÷ 3 = 267."
+    - q: "What comes first and second?"
+      a: "The price list, then the wrong country's rule, although it is rare."
+    - q: "Next week shows 26 faulty answers instead of 32. What do you report?"
+      a: "That the direction is good and that the difference can still be luck. Look at the count for the repaired cause, which should be near zero."
+ask:
+  - "How do I find out why my AI system gives wrong answers?"
+  - "How many answers should I read each week?"
+  - "How do I decide what to fix first?"
+explain_in_interview:
+  answer: "Every week I take about 100 random answers and read them with someone from the client. For each fault we write one sentence about what went wrong first. Then we group the sentences. In one week we had 32 faults in 120 answers and five causes. I multiply frequency by harm and divide by the days of work. The old price list was clearly first: about 590 answers a week, serious, and two days to repair. A rare cause, the wrong country's rule, came next because of the damage. The following week I look at the count for that cause, because the total moves by luck. Repaired cases become fixed tests. It takes an hour, and it is the meeting clients like most."
+  follow_up: "Can't a model read the answers instead of you?"
+  follow_up_answer: "It can sort thousands once the causes are known, and I use it for that. But first I read myself, because a judge model finds only what I describe. I also compare its marks with mine on 50 cases every month. New kinds of faults still come from reading."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Error analysis** means reading real answers and asking of each fault: what went wrong **first**? Then you count the causes and repair the one that hurts most.
+
+The lesson on evals gives you a score. A score says **how good** the system is. Error analysis says **why it isn't better**. This lesson makes it a fixed hour each week, together with the client.
+
+The example is a chain of building supply stores in several countries. An assistant answers 6,400 questions a week from craftspeople.
+
+```flow
+title: The weekly hour
+120 random answers -> Read and note the first fault
+Read and note the first fault -> Group into causes
+Group into causes -> Frequency x harm / days
+Frequency x harm / days -> Repair one or two
+Repair one or two -> Cases become fixed tests
+Cases become fixed tests -> Next week: is this cause gone?
+```
+
+## How it works
+
+### Read first, name later
+
+Take a random sample. Read question, sources and answer. If something is wrong, write one plain sentence: "Used the price list from May." Do not start with ready-made categories, because then you find only what you expected.
+
+After 100 answers, lay the sentences side by side. Groups form almost by themselves. Give each group a name that says what happened, not "quality problem".
+
+### The first fault counts
+
+An AI system works in steps: understand, find, read, answer. A mistake early on spoils everything after it. Always note the **earliest** one. If you count the later ones as well, you will repair the answer text while the search still brings the wrong page.
+
+### Rank by harm per day
+
+| Question | Example |
+| --- | --- |
+| How often? | 11 of 120, so about 587 a week |
+| How bad, from 1 to 5? | 4: customers get a wrong price |
+| How many days to repair? | 2 |
+
+Harm is the client's decision. Ask them: "What does it cost you when this happens?"
+
+## Under the hood
+
+```python
+from math import sqrt
+
+week = {"sampled": 120, "traffic": 6_400}
+causes = {                                  # found by reading 120 answers: count, harm 1 to 5, days to repair
+    "old price list was used":          (11, 4, 2),
+    "right document, wrong paragraph":  (7, 3, 5),
+    "question was about two things":    (6, 2, 8),
+    "tone too short":                   (5, 1, 1),
+    "wrong country's rule":             (3, 5, 3),
+}
+def interval(k, n):                         # Wilson interval, 95%
+    p, z = k / n, 1.96
+    mid = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return mid - half, mid + half
+
+n = week["sampled"]
+bad = sum(k for k, _, _ in causes.values())
+low, high = interval(bad, n)
+print(f"faulty {bad} of {n} = {bad / n:.0%}, true rate between {low:.0%} and {high:.0%}\n")
+print(f"{'cause':<34}{'in week':>8}{'harm':>6}{'days':>6}{'harm removed per day':>22}")
+for name, (k, harm, days) in sorted(causes.items(), key=lambda c: -c[1][0] * c[1][1] / c[1][2]):
+    print(f"{name:<34}{k / n * week['traffic']:>8.0f}{harm:>6}{days:>6}{k / n * week['traffic'] * harm / days:>22.0f}")
+
+print("\nis next week's result better, or is it luck?")
+for after in (26, 20, 15):
+    p1, p2 = bad / n, after / n
+    pool = (bad + after) / (2 * n)
+    z = (p1 - p2) / sqrt(pool * (1 - pool) * 2 / n)
+    print(f"  {bad} then {after} faulty of 120: z = {z:.1f} -> {'likely real' if z > 1.96 else 'can be luck'}")
+```
+
+Look at the table first. The old price list is far ahead: 1,173 against 267 for the next ones. "Wrong country's rule" happens only 3 times in 120, but the harm is 5, so it shares second place with a small repair of the tone. "Question was about two things" is frequent and expensive to repair. It waits.
+
+Then look at the size of the uncertainty:
+
+- **27% faulty** means a true rate between 20% and 35%.
+- Going from **32 to 26 or even 20** faults can still be luck.
+- Going from **32 to 15** is probably real.
+
+So the weekly total is a weak signal. The strong one is the **single cause**: if you repaired the price list, "old price list" should fall from 11 to about 0. This you can see with 120 answers.
+
+Three faults in 120 is a small number too. The true share of "wrong country's rule" could be 1% or 7%. For a rare and dangerous cause, look for more cases on purpose, for example by searching for all questions from the border regions.
+
+### Different samples for different questions
+
+- **By lot:** what is normal?
+- **Thumbs down and repeated questions:** which faults are felt?
+- **Long answers, no sources, rare topics:** where do new faults hide?
+
+Keep them apart. Only the first one gives you a rate.
+
+### Let a model help, with care
+
+Once a cause is clearly described, a judge model can look for it in all 6,400 answers. Check it against your own marks on 50 cases. If it finds 9 of 10 and gives few false alarms, use it for counting. Reading stays with people, because new causes have no description yet.
+
+## A worked example
+
+1. **Before.** The team repaired what the store managers complained about in the Monday call. The score stayed at 73% for two months.
+2. **First hour.** Two engineers and a buyer read 120 answers: 32 faulty, five causes.
+3. **The surprise.** Nobody had ever complained about the price list. Customers noticed the wrong price only at the till.
+4. **The repair** takes two days: documents get a "valid until" date, and older ones are left out.
+5. **Second week.** 24 faulty. "Old price list" does not appear. The team reports: cause removed, the total could still be luck.
+6. **Wrong country's rule** is next. The system now asks for the country if the question doesn't make it clear.
+7. **Third week:** 19 faulty. A new cause appears: the question back annoys people who had already named their store. The store now sets the country.
+8. **After eight weeks** 9 of 120 are faulty. 46 cases have become fixed tests.
+9. **For the client** there is one page a week: three causes, what was repaired, what comes next. It replaces the Monday call.
+
+## How it fails in production
+
+- **It stops when things go well.** Then a supplier changes a document format, and nobody notices for a month.
+- **Always the same reader.** Habits creep in. Let another person read 20 of the same answers each month.
+- **"Model error" as a cause.** It says nothing. What did the model have in front of it, and what did it do with it?
+- **Repairs without a test.** The price list problem comes back with the next change of the search.
+- **Private details.** Real questions contain names. Clean them before a group reads them.
+
+## Common mistakes
+
+- **Reading only complaints.**
+- **Starting with a list of categories from the internet.**
+- **Celebrating five faults less.**
+- **Repairing six things at once,** so that nobody knows what helped.
+- **Reading without the client.** They know at once what is serious.
+
+## Original sources
+
+- Glaser and Strauss, *The Discovery of Grounded Theory* (Aldine, 1967): describe first, group later.
+- Wilson, *Probable Inference, the Law of Succession, and Statistical Inference* (Journal of the American Statistical Association, 1927): the interval used in the code.
+- Juran, *Quality Control Handbook* (McGraw-Hill, 1951): the vital few causes.
+- Shankar and others, *Who Validates the Validators?* (UIST 2024): why criteria change while people read outputs.
+
+## Practice
+
+1. Read 30 answers of any AI system and write one sentence for each fault. Which groups appear?
+2. Put your own counts, harm and days into the code. Does the order fit your feeling? If not, why?
+3. How many faulty answers of 120 must the second week have at most, so that a fall from 32 is likely to be real?
+4. Choose a cause and write three fixed tests for it.
+
+**You are done when you can** turn a hundred real answers into a short list of causes, choose the repair with the best return, and say honestly whether last week's work helped.

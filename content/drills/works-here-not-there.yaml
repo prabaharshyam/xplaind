@@ -1,0 +1,110 @@
+id: works-here-not-there
+title: "Works here, not there"
+summary: "The assistant runs in your cloud and in eleven client accounts. In the twelfth, every answer ends in a timeout. You have no access. Read the report the client may send, and find the cause."
+paths: [forward-deployed-engineer]
+minutes: 20
+lessons: [supporting-systems-you-cannot-see, customer-cloud-architectures, air-gapped-releases]
+brief: |
+  A power grid company runs your assistant in **its own cloud account**. You may not log in. On the first day, uploading documents works, search works, and **every answer ends after 30 seconds with E214**.
+
+  The client's team says: "The network is fine, we can reach the model from our laptops." Your team says: "It works everywhere else." Both are right.
+artefacts:
+  - id: bundle
+    kind: config
+    title: "Support report from the client"
+    body: |
+      version 3.2   settings 91ab (as delivered)   disk free 310 GB
+      requests today         84
+      errors                 E214 = 84
+      self-test              0 of 40
+      step times (median):   search 0.3 s   model call 30.0 s (limit)   rest 0.1 s
+  - id: other
+    kind: config
+    title: "Same report from another client, for comparison"
+    body: |
+      version 3.2   settings 77c0
+      requests today      2,310
+      errors                 E214 = 3
+      self-test              38 of 40
+      step times (median):   search 0.3 s   model call 2.2 s   rest 0.1 s
+  - id: console
+    kind: log
+    title: "What the client ran for you, in the assistant's own container"
+    body: |
+      $ nslookup model.internal.example          -> 10.20.4.17         ok
+      $ connect 10.20.4.17:443                   -> connected in 3 ms  ok
+      $ request, answer in one piece             -> 200, 2.1 s         ok
+      $ request, answer streamed                 -> no data for 30 s, then everything at once
+  - id: guide
+    kind: config
+    title: "Your settings for the model call"
+    body: |
+      stream: true
+      timeout_without_data_seconds: 30
+      retries: 0
+  - id: network-note
+    kind: doc
+    title: "Client's network handbook, page 14"
+    body: |
+      All traffic from application accounts passes an inspection gateway.
+      Laptops use another path.
+      The gateway collects a complete answer before it passes it on
+      (up to 60 s).
+causes:
+  - id: firewall
+    text: "The client's firewall blocks the connection to the model."
+    why: "The name resolves, the connection opens in 3 ms, and a request with an answer in one piece succeeds. Nothing is blocked."
+  - id: gateway-buffer
+    text: "The inspection gateway holds back the streamed answer until it is complete, so your program sees no data and gives up."
+    correct: true
+    why: "One piece works in 2.1 s, streaming brings no data for 30 s. The handbook says that the gateway collects whole answers. Laptops take another path."
+  - id: model-slow
+    text: "The model in the client's account is too slow."
+    why: "The same model answers in 2.1 seconds when the answer comes in one piece."
+  - id: bad-release
+    text: "Version 3.2 has a fault."
+    why: "The same version runs in eleven other accounts. The settings are as delivered."
+fixes:
+  - id: no-stream
+    text: "Add a setting that asks for the answer in one piece, and switch it on for this client."
+    needed: true
+    effect: "Answers arrive after 2 to 4 seconds. People see no text growing, but they see the answer."
+  - id: startup-check
+    text: "Let the installation test streaming, long answers and large uploads through the client's real network, and choose the setting from the result."
+    needed: true
+    effect: "Client 13 has a similar gateway. The installer notices it in the first minute."
+  - id: exception
+    text: "Ask the client for an exception at the gateway, so that streams pass directly."
+    effect: "A good wish for later. The security team needs six weeks to decide."
+  - id: longer-timeout
+    text: "Raise the timeout from 30 to 120 seconds."
+    effect: "Answers now arrive, but only after the gateway's own limit, often 40 to 60 seconds. People stop waiting."
+  - id: bypass-inspection
+    text: "Switch off certificate checks and route the calls around the gateway."
+    harmful: true
+    effect: "The client's security team finds the traffic the same evening and closes the account."
+  - id: retries
+    text: "Retry each failed call three times."
+    effect: "People wait 90 seconds for the same error, and the model's bill triples."
+result:
+  metric: "Questions answered within 10 seconds"
+  before: "0%"
+  fixed: "98%"
+  partial: "12%"
+  worse: "0%, access withdrawn"
+hints:
+  - "Which of the four commands behaves differently from the others?"
+  - "Why can laptops reach the model without trouble?"
+  - "What does your program do when no data arrives for 30 seconds?"
+debrief: |
+  **Root cause: a gateway that waits for the whole answer.** Your program expected a first word soon, and silence looked like failure.
+
+  **What an expert does:**
+  - Compares the ill report with a healthy one. Only the model call differs.
+  - Tests from the same place as the program, not from a laptop.
+  - Asks for a test that divides the causes: one piece against streamed.
+  - Adapts to the client's rules instead of going round them.
+  - Moves the finding into the installer, so that the next client never sees it.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

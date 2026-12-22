@@ -1,0 +1,197 @@
+---
+id: statistical-acceptance-tests
+level: P3
+tier: expert
+theme: client
+title: "Acceptance tests that hold: how many cases, and what counts as passed"
+outcome: "Write an acceptance test for an AI system with a number of cases, a limit and separate rules for dangerous errors, and calculate the risk that each side takes."
+answer: "Agree in advance how many cases are tested, how many must be right, and which errors are never allowed. Calculate the chance that a bad system passes and that a good one fails."
+why_it_matters: "\"90% accurate\" is not a test. With 50 cases a system at 86% passes more than one time in four. A clear rule protects the client from a weak system and your team from bad luck."
+hours: 3
+gap_tags: []
+primary_resource: hamel-evals
+alternates: [anthropic-agent-evals]
+format: deep
+key_terms: [acceptance-criteria, golden-set, evals]
+check:
+  type: mcq
+  question_ids: [statistical-acceptance-tests-1, statistical-acceptance-tests-2, statistical-acceptance-tests-3]
+flashcards:
+  - q: "What are the two risks in an acceptance test?"
+    a: "The client's risk is that a bad system passes. The team's risk is that a good system fails by bad luck."
+  - q: "What are the two quality levels you must agree on?"
+    a: "A level so low that the client would refuse it, and a level so good that the team should almost surely pass. Between them, luck decides."
+  - q: "Why is \"at least 90% of 50 cases\" a weak rule?"
+    a: "A system that is right in 86% of cases passes it about 28% of the time."
+  - q: "What is the rule of three?"
+    a: "If you see no error in n cases, you can say with 95% confidence that the true rate is below about 3 divided by n."
+  - q: "Why test dangerous errors apart from the average?"
+    a: "One wrong medicine is not balanced by 20 perfect greetings. They need their own rule, often zero in many cases."
+  - q: "Why must the test cases be new?"
+    a: "If the team has seen them, it has tuned the system to them, and the result says little about tomorrow's cases."
+  - q: "What happens after a failed test?"
+    a: "It is agreed before: the errors are fixed, and a new set of fresh cases is used. The old set has been seen."
+exercise:
+  title: "Check a contract"
+  setup: "The contract says: \"The system is accepted if it answers at least 95% of 40 test questions correctly.\" The team believes that the true rate is 96%. The client would not accept anything below 90%."
+  questions:
+    - q: "How many right answers are needed?"
+      a: "95% of 40 is 38."
+    - q: "A system at 90% has a 22% chance to reach 38 or more. Whose problem is that?"
+      a: "The client's. In more than one case out of five they would accept a system they do not want."
+    - q: "A system at 96% reaches it in about 79% of cases. Whose problem is that?"
+      a: "The team's. A system that is as good as promised fails about one time in five."
+    - q: "What do you propose?"
+      a: "More cases and a limit between the two levels, calculated so that both risks are small, plus a separate rule for dangerous errors."
+ask:
+  - "How do I write acceptance criteria for an AI system?"
+  - "How many test cases does an acceptance test need?"
+  - "What happens if a good system fails its acceptance test?"
+explain_in_interview:
+  answer: "I agree on two levels with the client: one that they would refuse, say 86%, and one that we expect to reach, say 94%. Then I choose the number of cases and the limit so that a system at 86% passes at most 5% of the time and one at 94% passes at least 90%. That gives 118 cases with 108 right. Dangerous errors get their own rule: none in 300 cases aimed at them, which shows that the rate is below 1%. The cases are fresh, chosen by lot from real work, and scored by the client's experts with a written guide. We also agree what happens after a failure: fix, then a new set of cases."
+  follow_up: "The client has only 60 cases that could be used. What now?"
+  follow_up_answer: "I show what 60 cases can prove. They can separate 80% from 95%, but not 86% from 94%. Then we choose: collect more during a supervised pilot, or accept in two steps, with a check of real cases after four weeks. I would not sign a finer promise than the data can test."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+An **acceptance test** decides whether the client takes the system and pays. With ordinary software it is simple: the button works or it doesn't. An AI system is right **most of the time**, so the test has to deal with luck.
+
+The lesson on scope of work tells you to write acceptance criteria. This one shows how to write criteria that mean something: how many cases, which limit, and which errors are never allowed.
+
+The example is a chain of travel agencies. Its assistant answers questions about visa rules, and the client's experts check the answers.
+
+```flow
+title: An acceptance test that both sides can trust
+Level the client refuses | 86% -> Number of cases and limit
+Level the team promises | 94% -> Number of cases and limit
+Number of cases and limit -> Fresh cases, chosen by lot
+List of dangerous errors -> Separate test, none allowed
+Fresh cases, chosen by lot -> Experts score with a guide
+Experts score with a guide -> Accept or fix
+Separate test, none allowed -> Accept or fix
+```
+
+## How it works
+
+### Luck has a size
+
+Take a system that is right in 86% of all cases. Test it with 50 cases. Sometimes you get 41 right, sometimes 46. If the rule says "at least 45", this system passes 28 times out of 100. The client would accept a system that is worse than agreed.
+
+The other side has the same problem. A system at exactly 90% fails the rule "at least 90%" almost half of the time.
+
+### Two levels, not one
+
+Agree on two numbers:
+
+- **The refusal level.** Below this, the client does not want the system. Here 86%.
+- **The promise level.** At this quality, the team should almost surely pass. Here 94%.
+
+Then choose the number of cases and the limit so that both sides carry a small risk. Common values are 5% for the client and 10% for the team.
+
+| Who | Risk | Small when |
+| --- | --- | --- |
+| Client | A bad system passes | The limit is high enough |
+| Team | A good system fails | There are enough cases |
+
+### Dangerous errors have their own rule
+
+A wrong opening hour is a nuisance. "You need no visa", when one is needed, ruins a trip. Write a list of such errors with the client. Test them with cases that are made to provoke them, and allow none.
+
+## Under the hood
+
+```python
+from math import comb
+
+def at_least(k, n, p):                     # chance of k or more successes
+    return sum(comb(n, i) * p**i * (1 - p)**(n - i) for i in range(k, n + 1))
+
+print("rule: pass if at least 90% of the cases are right")
+print("cases   need   system truly 86%   truly 90%   truly 94%")
+for n in (50, 100, 200, 400, 1000):
+    need = -(-90 * n // 100)
+    print(f"{n:>5}{need:>7}" + "".join(f"{at_least(need, n, p):>14.0%}" for p in (0.86, 0.90, 0.94)))
+
+def plan(bad, good, risk_client=0.05, risk_team=0.10):
+    for n in range(20, 3000):
+        for need in range(n + 1):          # smallest limit that protects the client
+            if at_least(need, n, bad) <= risk_client:
+                break
+        if at_least(need, n, good) >= 1 - risk_team:
+            return n, need
+n, need = plan(0.86, 0.94)
+print(f"\nplan: {n} cases, pass with {need} or more right ({need / n:.1%})")
+print(f"a system at 86% passes {at_least(need, n, 0.86):.1%}, one at 94% passes {at_least(need, n, 0.94):.1%}")
+print("dangerous errors: zero in n cases shows with 95% confidence a rate below 3/n:")
+for n in (100, 300, 1000):
+    print(f"  {n:>5} cases without one: below {1 - 0.05 ** (1 / n):.2%}")
+```
+
+What it says:
+
+1. **50 cases can't tell 86% from 90%.** A bad system passes in 28% of the tests, a good one at 94% fails in 8%.
+2. **More cases help only if the limit fits.** A system at exactly 90% passes "at least 90%" about half of the time, with any number of cases.
+3. **118 cases with 108 right** protect both sides: 86% passes in 4.9% of the tests, 94% in 90.2%.
+4. **Zero errors in 100 cases proves less than people think.** The true rate could still be almost 3%. With 300 cases it is below 1%.
+
+The third point holds for errors that are independent. If all 118 questions are about the same three countries, you really have much less evidence. Choose cases by lot from real work, and fix the share of each type in advance.
+
+### What "right" means
+
+Two experts will not always agree. Before the test, let both score the same 40 answers. If they agree in 33 of them, the test can't measure the difference between 86% and 94%. Then improve the guide first: what counts as right, what as incomplete, and what if the answer is right but the source is missing?
+
+### After the test
+
+Write down in advance:
+
+- Who chooses the cases, and when does the team see them? After the test.
+- What happens after a failure: how many days for fixing, and how many attempts?
+- Which small errors may stay on a list and be fixed after the start?
+- For how long does the result hold? A new model or new rules need a new, smaller test.
+
+## A worked example
+
+1. **The draft contract** says "95% accuracy". No cases, no definition.
+2. **Two questions** to the client: "At what level would you send us home?" They say below 86%. "Which errors would reach the newspaper?" They name three.
+3. **The proposal.** 118 cases with 108 right, plus 300 cases aimed at the three dangerous errors, with none allowed.
+4. **Cost.** Two experts need about five days for scoring. The client agrees when they see the 28%.
+5. **The guide.** In a trial with 40 answers the experts agree on 33. Most differences are answers that are right but incomplete. The guide now says: incomplete is wrong if a deadline or a fee is missing. Agreement rises to 38.
+6. **The first test.** 111 of 118 right. But two dangerous errors appear in the 300, both with travellers who hold two passports.
+7. **Not accepted.** The team adds a question about second passports, and answers with "please ask an adviser" when rules conflict.
+8. **The second test** uses 300 new dangerous cases. None fails. The system is accepted.
+9. **In operation.** 40 real answers are scored each month. If fewer than 34 are right, both sides meet.
+
+## How it fails in production
+
+- **The test set leaks.** The client sends "a few examples" in advance, and they are the test. Fix the date on which cases are opened.
+- **Easy cases.** The team suggests the cases, or the client picks nice ones for a demo. Use the lot.
+- **Moving limits.** After a failed test, somebody proposes 88%. The limit was chosen when nobody knew the result, and that is its value.
+- **Averages that hide a group.** 94% overall, and 70% for one language. Set a minimum for each important group.
+- **The model changes after acceptance.** Repeat a smaller test with each change.
+
+## Common mistakes
+
+- **Writing a percentage without a number of cases.**
+- **Setting the limit at the level you promise.** Then a good system fails half of the time.
+- **Counting a dangerous error like a spelling mistake.**
+- **Testing again with the same cases.**
+- **Letting the team score its own work.**
+
+## Original sources
+
+- Neyman and Pearson, *On the Problem of the Most Efficient Tests of Statistical Hypotheses* (1933): two kinds of error.
+- Dodge and Romig, *A Method of Sampling Inspection* (Bell System Technical Journal, 1929): the client's risk and the producer's risk.
+- Hanley and Lippman-Hand, *If Nothing Goes Wrong, Is Everything All Right?* (JAMA, 1983): the rule of three.
+- Miller, *Adding Error Bars to Evals* (2024): the same questions for tests of language models.
+
+## Practice
+
+1. Change the two levels in the code to 90% and 97%. How many cases do you need now?
+2. Write three dangerous errors for a system you know, and one case that provokes each.
+3. Let two people score the same 20 answers. Where do they disagree, and what does the guide need?
+4. Do this module's drill, "The pilot that passed, and the client that said no".
+
+**You are done when you can** write an acceptance rule with cases, a limit and forbidden errors, and say how large the risk is for each side.

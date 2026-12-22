@@ -1,0 +1,109 @@
+id: orders-missing-after-cutover
+title: "The orders that never arrived"
+summary: "Since the switch to the new assistant, some customers hear that their order does not exist. No error, no alert. Read the sync job and the database, and find where the orders get lost."
+paths: [forward-deployed-engineer]
+minutes: 25
+lessons: [change-data-capture-in-depth, testing-and-cutover, legacy-system-integration]
+brief: |
+  A wholesaler for garden tools switched to the new order assistant on Monday. It reads from a **copy** of the order system, refreshed every minute. The old screen read the order system itself.
+
+  By Thursday 63 customers have been told that their order **does not exist**. The orders are all in the order system. The sync job shows green for the whole week. The client asks whether to go back.
+artefacts:
+  - id: job
+    kind: code
+    title: "The sync job"
+    body: |
+      mark = load_mark()                       # e.g. 18:02:59
+      rows = source.query(
+          "SELECT * FROM orders WHERE updated_at > %s ORDER BY updated_at", mark)
+      copy.upsert(rows)
+      save_mark(max(r.updated_at for r in rows))
+      # status: green if no exception
+  - id: counts
+    kind: metrics
+    title: "Orders of this week"
+    body: |
+      channel                 order system    copy    missing
+      web shop                       8,410   8,409          1
+      phone                          1,120   1,120          0
+      file import (6 p.m.)           2,264   1,790        474
+  - id: import-log
+    kind: log
+    title: "Import on Tuesday"
+    body: |
+      18:00:04  begin transaction
+      18:00:04  insert 1st order,  updated_at = 18:00:04
+      18:01:31  insert 566th order, updated_at = 18:01:31
+      18:02:48  commit
+  - id: sync-log
+    kind: log
+    title: "Sync job on Tuesday evening"
+    body: |
+      18:01:00  12 rows, new mark 18:00:58
+      18:02:00   9 rows, new mark 18:01:57
+      18:03:00  14 rows, new mark 18:02:55
+      18:04:00  11 rows, new mark 18:03:58
+  - id: test-report
+    kind: doc
+    title: "Test before the switch"
+    body: |
+      200 orders typed in by hand, all visible in the copy within 60 s. Passed.
+      Import: "tested on Sunday, when no other orders came in. Passed."
+causes:
+  - id: import-broken
+    text: "The file import loses orders."
+    why: "All 2,264 imported orders are in the order system. They are missing only in the copy."
+  - id: late-commit
+    text: "Imported rows carry their writing time but become visible at the commit. By then the job's mark has moved past them."
+    correct: true
+    why: "The rows are written from 18:00:04 to 18:01:31 and committed at 18:02:48. At 18:03 the mark is already 18:01:57, so the job never asks for them."
+  - id: copy-too-slow
+    text: "The copy is overloaded and drops rows."
+    why: "The job reads 9 to 14 rows a minute. Nothing is dropped. The rows are never read."
+  - id: assistant-search
+    text: "The assistant searches with the wrong order number."
+    why: "The orders are missing in the copy itself. No search could find them there."
+fixes:
+  - id: overlap-now
+    text: "Today: let the job look back 30 minutes each time, and add the 475 missing orders by comparing all keys."
+    needed: true
+    effect: "Customers find their orders again within the hour. Reading twice is harmless, because the job writes with upserts."
+  - id: read-log
+    text: "Then read changes from the database's log in commit order, with a limit and an alert for the log that piles up."
+    needed: true
+    effect: "Late commits, hand-made repairs and deletes arrive as well, however long an import takes."
+  - id: compare-nightly
+    text: "Compare counts and sums per channel between source and copy every night, and show a warning if they differ."
+    effect: "It would have reported the gap on Monday evening. It does not close it."
+  - id: go-back
+    text: "Switch back to the old screen until everything is repaired."
+    effect: "Possible, and the right choice if the overlap did not help. It costs the service team two days of double work."
+  - id: every-10s
+    text: "Run the job every 10 seconds instead of every minute."
+    harmful: true
+    effect: "The mark now moves on even faster. More of the imported orders are lost, and web orders with slow commits as well."
+  - id: import-night
+    text: "Move the import to the night."
+    effect: "Fewer other orders push the mark forward, so fewer rows are lost. The fault is still there for every long transaction."
+result:
+  metric: "Imported orders missing in the copy"
+  before: "474 a week"
+  fixed: "0"
+  partial: "0, until an import runs longer"
+  worse: "560 a week"
+hints:
+  - "Which channel loses orders, and what is special about it?"
+  - "When are the imported rows written, and when can others see them?"
+  - "Why did the Sunday test pass?"
+debrief: |
+  **Root cause: writing time is not commit time.** The mark passed the rows before anyone could see them.
+
+  **What an expert does:**
+  - Splits the loss by channel first. The table names the import at once.
+  - Lays two logs side by side and compares the seconds.
+  - Knows that "green" means "no exception", not "complete".
+  - Repairs today with an overlap and knows its limit, then removes the cause.
+  - Tests with other traffic running. On a quiet Sunday, the mark did not move.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
