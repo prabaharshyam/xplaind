@@ -19,9 +19,12 @@ export function useRoadmapLocked(): boolean {
 export function RoadmapGate({
   topics,
   sections,
+  expert = false,
 }: {
   topics: number;
   sections?: number;
+  /** CQ-10: `topics` includes the expert track's lessons, so the line names it. */
+  expert?: boolean;
 }) {
   return (
     <section
@@ -35,7 +38,7 @@ export function RoadmapGate({
         <Icon name="lock" size={18} /> Sign in or sign up to see the full roadmap
       </h2>
       <p className="mt-2 leading-7 text-zinc-700 dark:text-zinc-300">
-        {sections ? `All ${sections} ${sections === 1 ? "stage" : "stages"}, ` : "All "}
+        {sections ? `All ${sections} ${sections === 1 ? "stage" : "stages"}${expert ? " and the expert track" : ""}, ` : "All "}
         {/* Item 5: the same counts the roadmap shows: stages and lessons. */}
         {topics} {topics === 1 ? "lesson" : "lessons"}, synced on every device.
       </p>

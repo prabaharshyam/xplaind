@@ -214,7 +214,7 @@ export function RoadmapView({
             />
           </ol>
         )}
-        <RoadmapGate topics={ids.length} sections={model.sections.length} />
+        <RoadmapGate topics={new Set([...ids, ...expert.flatMap((m) => m.lessons.map((l) => l.id))]).size} sections={model.sections.length} expert={expert.length > 0} />
       </div>
     );
   }
