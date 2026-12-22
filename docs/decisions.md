@@ -1407,3 +1407,9 @@ The owner asked for the Pro features inside each pass box, laid out like Claude'
 ## 2026-12-22: The phone tab bar stays inside the app (NV-18)
 
 The bar showed on every page to a signed-in learner, so the home page looked like the app. It now follows `frameFor`, the one rule that already decides which pages are the app, rather than a second list of pages.
+
+## 2026-12-22: the Reserve Bank's final model risk guidance (CQ-8)
+
+- **Source:** the text on rbi.org.in, "Guidance on Regulatory Principles for Model Risk Management, 2026", reference DoR.ORG.REC.271/26-01-001/2026-27, 3 December 2026.
+- **No start date.** One private site gives 1 April 2027. The Reserve Bank's text holds no such date, so the lessons say that none is set.
+- **Housing finance companies** are not named in the list of companies covered, so `agent-accountability`, whose example is a lender of that kind, sends the reader to their compliance team.
