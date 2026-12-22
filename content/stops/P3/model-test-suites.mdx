@@ -1,0 +1,180 @@
+---
+id: model-test-suites
+level: P3
+tier: expert
+theme: ops
+title: "Test suites for models: what to check before you trust a metric"
+outcome: "Build a layered test suite for a model: data checks, behaviour tests, pipeline parity and metric gates, and set thresholds that catch bad models without failing good ones."
+answer: "A model needs tests of its data, its behaviour and its pipeline as well as its accuracy. Metric thresholds must allow for sampling noise, or good models fail at random."
+why_it_matters: "A single accuracy number passes models that break on a renamed column or a typo. A layered suite tells you what broke, and it finishes before a customer notices."
+hours: 3
+gap_tags: []
+primary_resource: made-with-ml
+alternates: [great-expectations, dlai-machine-learning-in-production]
+format: deep
+key_terms: [regression-test, ci-cd, data-leakage, unit-test]
+check:
+  type: mcq
+  question_ids: [model-test-suites-1, model-test-suites-2, model-test-suites-3]
+flashcards:
+  - q: "What are the four layers of a model test suite?"
+    a: "Data tests, code and pipeline tests, behaviour tests, and metric gates. Cheap layers run first and on every commit."
+  - q: "What is an invariance test?"
+    a: "You change something that should not matter, such as the spelling of a street, and check that the prediction stays the same."
+  - q: "What is a directional test?"
+    a: "You change an input in a way with a known effect, such as doubling the distance, and check that the prediction moves the right way."
+  - q: "What does an overfit-one-batch test show?"
+    a: "That the training code can learn at all. A model that cannot fit 32 rows perfectly has a bug, not a data problem."
+  - q: "Why do metric thresholds fail good models?"
+    a: "A test set is a sample. With 2,000 rows and 90% accuracy, the standard error is 0.67 points, so scores wander even when nothing changed."
+  - q: "What is a parity test?"
+    a: "It sends the same raw rows through the training pipeline and the serving pipeline and compares the features and scores one by one."
+  - q: "Why does checking ten slices need a wider margin?"
+    a: "Each slice is another chance to fail by luck. With a 6.8% chance each, ten checks fail a healthy model about half the time."
+exercise:
+  title: "Is this gate fair?"
+  setup: "A gate checks accuracy on 1,000 fresh rows and fails anything under 93%. The current model has a true accuracy of 94%. The gate runs on every merge, about 20 a week."
+  questions:
+    - q: "What is the standard error of the measured accuracy?"
+      a: "√(0.94 × 0.06 ÷ 1,000) = 0.0075, so 0.75 points."
+    - q: "How many standard errors below the true value is the gate?"
+      a: "(94 − 93) ÷ 0.75 = 1.33."
+    - q: "How often does a healthy model fail?"
+      a: "About 9.2% of runs, which is the share of a normal curve below −1.33. That is nearly two false failures a week."
+    - q: "What would you change?"
+      a: "Compare with the current model on the same rows, so that shared noise cancels, or use more rows. Lowering the gate alone would also let worse models through."
+ask:
+  - "How do I test a model beyond accuracy?"
+  - "How do I choose a threshold that does not fail at random?"
+  - "Which model tests should run on every commit?"
+explain_in_interview:
+  answer: "I test a model in four layers. First the data: schema, ranges, missing rates and leaks. Then the code and pipeline: features computed in training match serving, and the model can overfit one small batch. Then behaviour: small changes that should not matter leave the prediction alone, and known changes move it the right way. Last come the metrics, overall and by slice. I set those thresholds from the standard error, because a test set is a sample. If the gate sits one standard error below normal, a healthy model fails one time in six and people learn to press retry. Fast layers run on each commit, and the slow ones before a release."
+  follow_up: "Your metric gate fails about once a week and a re-run passes. What do you do?"
+  follow_up_answer: "I treat it as a badly set gate, not bad luck. I compute the standard error, switch to a paired comparison with the current model on the same rows, and size the test set for the drop that matters. Then a failure means something, and nobody needs a retry button."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **test suite for a model** is a set of checks that a new version must pass before anybody looks at its headline metric. Ordinary software tests ask whether the code does what it was told. Model tests also ask whether the data is what the code expects, whether the model behaves sensibly, and whether a measured gain could be luck.
+
+This lesson follows a parcel company. Its model predicts whether a parcel will arrive late, and a new version is trained every week.
+
+```flow
+title: Cheap checks first
+New model version -> Data tests | seconds
+Data tests -> Pipeline tests | a minute
+Pipeline tests -> Behaviour tests | minutes
+Behaviour tests -> Metric gates | an hour
+Metric gates -> Ready for a promotion decision
+takeaway: A failure in an early layer explains itself. A failure in the last layer only says that something is wrong.
+```
+
+## How it works
+
+### Layer 1: data tests
+
+Check the training table before training starts: columns and types, allowed ranges, missing rates against last week, one row per parcel, and no label information among the features. A leak test is simple and catches a lot: train a tiny model on each feature alone. If "scan count" alone gives an AUC of 0.97, it probably contains the answer, because late parcels are scanned more often.
+
+### Layer 2: code and pipeline tests
+
+- **Overfit one batch.** Train on 32 rows until the loss is near zero. If it cannot get there, something in the training code is broken.
+- **Parity.** Send 500 raw parcels through the training features and through the serving code. Compare every value, not just the average.
+- **Reproducibility.** Train twice with the same seed and data. If the scores differ by more than a small tolerance, you cannot tell a change from noise.
+- **Save and load.** Score, save, load in a clean environment, score again.
+
+### Layer 3: behaviour tests
+
+Behaviour tests write down what you know about the problem without needing labels.
+
+| Type | Example for late parcels | Pass rule |
+| --- | --- | --- |
+| Invariance | "Station Road" becomes "Station Rd" | The score moves by less than 0.01 |
+| Directional | Distance goes from 100 to 900 km | The risk does not fall |
+| Minimum ability | A parcel already marked "delayed at depot" | The risk is above 0.5 |
+| Boundary | Weight is zero, or the postcode is new | A score or a clear refusal, never a crash |
+
+Run each on a few hundred real rows, and report a pass rate rather than one yes or no. A directional rule that holds for 99.4% of rows is useful. The 0.6% are worth reading.
+
+### Layer 4: metric gates
+
+Last, measure quality on fresh data: overall, and for the slices the business cares about, such as rural addresses or the week before a holiday. The rest of this lesson is about setting these limits, because this is where good suites go wrong.
+
+## Under the hood
+
+### A test set is a sample
+
+If the true accuracy is p and you test on n rows, the measured value has a standard error of **√(p(1 − p) ÷ n)**. For p = 90% and n = 2,000 that is 0.67 points. So a healthy model scores below 89% in 6.8% of runs.
+
+With ten slices, each checked with the same 6.8% chance of bad luck, the chance that at least one fails is 1 − 0.932¹⁰ = 51%. The suite then fails a good model every second week. People add a retry, and the gate stops meaning anything.
+
+### What a threshold catches and what it misses
+
+```python
+from math import sqrt
+from statistics import NormalDist
+
+def fail_rate(true_acc, gate, n):
+    return NormalDist().cdf((gate - true_acc) / sqrt(true_acc * (1 - true_acc) / n))
+
+for n in (2_000, 8_000):
+    for gate in (0.890, 0.884):
+        good, bad = fail_rate(0.90, gate, n), fail_rate(0.88, gate, n)
+        print(f"n={n:>5}  gate {gate:.3f}  fails a good model {good:5.1%}  catches a 2-point drop {bad:5.1%}")
+p = fail_rate(0.90, 0.89, 2_000)
+print(f"ten slices, at least one false failure: {1 - (1 - p) ** 10:.0%}")
+```
+
+The two numbers pull against each other. On 2,000 rows, moving the gate from 89.0% to 88.4% cuts false failures from 6.8% to 0.9%, and it also lets more bad models through: it catches 71% of 2-point drops instead of 92%. Only more rows improve both. With 8,000 rows and the higher gate, false failures are 0.1% and the drop is caught in more than 99% of runs.
+
+### Compare on the same rows
+
+Often you do not need more rows. The old and the new model are tested on the same parcels, and most errors are shared: a parcel that was lost by a truck fire fools both. Looking only at the rows where the two disagree removes that shared noise. This is a **paired** comparison, and the evaluation science lessons work it out. A gate that says "not worse than the current model by more than 0.5 points, paired" is steadier than any fixed number, and it does not go stale when parcels get harder in December.
+
+Keep one fixed floor as well. A paired gate alone allows a slow slide: ten releases, each 0.4 points worse, all pass.
+
+## A worked example
+
+The parcel team has one gate, "accuracy at least 89% on 2,000 rows, for ten regions". It fails about every second week, and a re-run on other rows usually passes.
+
+1. **They measure the gate.** The numbers above explain the failures: half of all healthy models fail.
+2. **They add cheap layers.** Data tests take 40 seconds. In the first month they stop two runs: one with a depot missing, one where weights had changed from kilograms to grams. Both had passed the metric gate, because the affected region was small.
+3. **They write 14 behaviour tests.** The first run shows that "Rd" and "Road" change the risk by up to 0.2. The cause is a street-name feature with rare values. They normalise addresses.
+4. **They rebuild the gate.** Overall: paired, not worse than the current model by 0.5 points, on 8,000 rows, with a floor of 87%. Regions: a warning that a person reads, and a hard stop only for a drop of 4 points.
+5. **They split the timing.** Data, pipeline and behaviour tests run on each commit in 6 minutes. The metric gate runs on release candidates.
+
+In the next ten weeks the gate stops one model. It is a real problem: a holiday calendar with the wrong year.
+
+## How it fails in production
+
+- **The retry culture.** A gate with a high false-failure rate teaches people to re-run until it passes. With 6.8% failures by luck and unlimited retries, everything passes, including bad models.
+- **A test set that gets old.** The rows were labelled 14 months ago. New depots and new customers are missing, and the suite stays green while customers complain.
+- **Tests that copy the model.** Someone generates expected values from the current model. Every improvement then fails, and every shared mistake passes.
+- **Silent skips.** The labels were late, the metric step found no rows, and an average over nothing was treated as a pass. Fail when the row count is below the planned size.
+- **Parity checked once.** The features matched at launch. Then serving was rewritten for speed.
+
+## Common mistakes
+
+- **Starting with the metric gate.** It is the slowest layer and explains the least.
+- **One threshold for all slices.** A slice with 200 rows has a standard error of 2.1 points and needs a wider limit or more rows.
+- **Hiding the numbers behind a green tick.** Show the value, the limit and the margin, so that a slow slide is visible.
+- **Testing only typical rows.** Production sends empty fields and new categories on the first day.
+- **Blocking on everything.** Decide which checks stop a release and which only warn.
+
+## Original sources
+
+- Breck and others, *The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction* (IEEE Big Data 2017): 28 concrete tests, with a scoring scheme.
+- Ribeiro and others, *Beyond Accuracy: Behavioral Testing of NLP Models with CheckList* (ACL 2020): invariance, directional and minimum-ability tests.
+- Polyzotis and others, *Data Validation for Machine Learning* (MLSys 2019): schema checks inside a training pipeline.
+- Sculley and others, *Hidden Technical Debt in Machine Learning Systems* (NeurIPS 2015).
+
+## Practice
+
+1. Take a model you know. Write three invariance, three directional and two minimum-ability tests for it.
+2. Use the code to find the test-set size at which a gate one point below a 95% model fails a healthy one less than 1% of the time.
+3. Train a tiny model on each feature alone and look for a suspiciously good one.
+4. List your current checks by layer and mark which ones block a release.
+
+**You are done when you can** place a check in the right layer, compute how often a gate fails a healthy model, and explain why a paired comparison is steadier.

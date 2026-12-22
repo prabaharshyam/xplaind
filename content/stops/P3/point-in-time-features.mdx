@@ -1,0 +1,206 @@
+---
+id: point-in-time-features
+level: P3
+tier: expert
+theme: ops
+title: "Point-in-time features: training on what you really knew"
+outcome: "Build training sets that contain only what was known at the moment of each decision, tell event time from arrival time, and spot the two kinds of future leak that make offline scores too good."
+answer: "A training row may use only facts that had already arrived when the decision was made. Joining the latest values, or using event time alone, lets the future in and inflates offline scores."
+why_it_matters: "A leak from the future is the most common reason why a model shines offline and fails live. It raises no error, and the better the score looks, the less anyone questions it."
+hours: 3
+gap_tags: []
+primary_resource: kaggle-feature-engineering
+alternates: [dlai-machine-learning-in-production, made-with-ml]
+format: deep
+key_terms: [data-leakage, feature-engineering, feature, data-versioning]
+check:
+  type: mcq
+  question_ids: [point-in-time-features-1, point-in-time-features-2, point-in-time-features-3]
+flashcards:
+  - q: "What are the three times of a fact?"
+    a: "Event time, when it happened. Arrival time, when your system could read it. Decision time, when the model needs an answer."
+  - q: "Which rule keeps a training row honest?"
+    a: "Use a fact only if its arrival time is before the row's decision time."
+  - q: "What goes wrong with \"join the latest value\"?"
+    a: "Every past row gets today's value, which often already contains the result of the event you want to predict."
+  - q: "Why is event time alone not enough?"
+    a: "A complaint may happen on Monday and reach your table on Thursday. A decision on Tuesday could not have used it."
+  - q: "What is an as-of join?"
+    a: "For each row it takes the newest value at or before a given moment, instead of the newest value overall."
+  - q: "Why keep old values instead of overwriting them?"
+    a: "Without history you cannot say what a field contained on a past date, so an honest training set is impossible."
+  - q: "What is a quick test for leaks?"
+    a: "Rebuild last month's features from the training code and compare them with what the live service logged at the time."
+exercise:
+  title: "Which facts may the row use?"
+  setup: "A model decides on a loan on 10 March at 12:00. Four facts exist: (A) a salary slip dated 1 March, received 9 March. (B) A missed payment on 8 March, reported by the credit bureau on 12 March. (C) A new address saved on 10 March at 12:05. (D) A risk grade, recomputed nightly, with the value from 9 March at 23:00."
+  questions:
+    - q: "May the row use A?"
+      a: "Yes. It arrived on 9 March, before the decision."
+    - q: "May the row use B?"
+      a: "No. It happened before the decision, but it arrived on 12 March. Nobody could have known."
+    - q: "May the row use C?"
+      a: "No. It arrived five minutes too late."
+    - q: "Which value of D is right, and which would a \"latest value\" join give?"
+      a: "The value from 9 March. The join would give today's grade, which may already include the default."
+ask:
+  - "How do I build a training set without leaking the future?"
+  - "What is the difference between event time and arrival time?"
+  - "How do I check an existing training set for leaks?"
+explain_in_interview:
+  answer: "Every fact has an event time, when it happened, and an arrival time, when our system could read it. A training row stands for a decision at some moment, so it may only use facts that had arrived by then. The classic mistake is joining the latest value, which often contains the outcome. The subtle one is joining on event time, which ignores that data arrives late. I store features as a history with both times and use an as-of join on arrival time. Then I verify it: I rebuild the features for last month and compare them with what the live service logged. If the offline score drops after the fix, that is good news, because now it matches production."
+  follow_up: "Your AUC drops from 0.88 to 0.64 after fixing the join. The product owner is upset. What do you say?"
+  follow_up_answer: "The live model never had 0.88. That number included complaints that arrive after the decision. I show the live result next to both numbers, so it is clear that 0.64 is the true start. Then we can improve it, for example by getting complaints faster."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A training row is a small time machine. It says: at this moment, with this knowledge, what would happen next? If the row contains knowledge from later, the model learns to read answers instead of signs. Offline it looks brilliant. Live, the answers are not there.
+
+**Point-in-time correctness** means that every feature in a row has the value that your system could have read at that moment.
+
+The example is a used-goods marketplace. A model decides whether a new listing is probably fraud. One feature counts complaints about the seller.
+
+```flow
+title: Three times of one complaint
+Buyer is cheated | event time, Monday
+Buyer is cheated -> Complaint is loaded | arrival time, Thursday
+New listing is scored | decision time, Wednesday
+New listing is scored -> May the row use the complaint?
+Complaint is loaded -> May the row use the complaint?
+May the row use the complaint? -> No, it was not there yet
+```
+
+## How it works
+
+### Three times
+
+- **Event time:** when something happened in the world.
+- **Arrival time:** when your system could read it. Batch files, partners and human entry all add delay.
+- **Decision time:** when the model had to answer.
+
+The rule has one line: **arrival time ≤ decision time**.
+
+### Two ways to get it wrong
+
+**The latest value.** The training table is built with a normal join on seller. Every listing from the past year gets the seller's complaint count of today. For fraudsters, that count includes the complaints caused by the very listing you want to judge.
+
+**Event time only.** Someone fixes the first mistake and joins on the date of the complaint. That is better and still wrong, because complaints arrive about six days late. The model learns to use Monday's complaint on Wednesday.
+
+| Join | What the row sees | Offline AUC in the example |
+| --- | --- | --- |
+| Latest value | Complaints from today, including the result | 0.88 |
+| Event time | Complaints that had happened | 0.71 |
+| Arrival time | Complaints that were in the system | 0.64 |
+
+Only the last number is what customers will experience. The other two are promises that nobody can keep.
+
+### Store history, not only the present
+
+To answer "what did we know on 10 March?", you need every past value with its two times. In practice:
+
+- Add rows, never overwrite. A change of address is a new row.
+- Save the arrival time when you load the data. You cannot reconstruct it later.
+- Corrections are new rows too. The wrong value was what the model saw on that day.
+
+### The as-of join
+
+For each training row, take the newest feature value whose arrival time is not after the decision time. Feature stores offer this as a function. In SQL it is a join with a condition on time and a pick of the latest row. Also set a maximum age: a complaint count from 14 months ago should be treated as missing, just as the live system would treat it.
+
+## Under the hood
+
+### See the leak grow
+
+The simulation has 40,000 listings, 5% of them fraud. Fraudsters have slightly more old complaints, and they cause a new one after most frauds. Complaints arrive about six days late.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 40_000
+decided = rng.uniform(60, 300, n)                       # day on which each listing is scored
+fraud = rng.random(n) < 0.05
+
+events = []                                             # (happened, arrived), one array per possible complaint
+for _ in range(3):                                      # earlier complaints about the seller
+    exists = rng.random(n) < np.where(fraud, 0.35, 0.15)
+    happened = np.where(exists, decided - rng.exponential(10, n), np.inf)
+    events.append((happened, happened + rng.exponential(6, n)))
+exists = rng.random(n) < np.where(fraud, 0.80, 0.02)    # the complaint caused by this very listing
+happened = np.where(exists, decided + rng.exponential(8, n), np.inf)
+events.append((happened, happened + 1))
+
+def auc(score, label):
+    score = score + rng.random(len(score)) * 1e-6       # break ties at random
+    rank, n1 = score.argsort().argsort() + 1, label.sum()
+    return (rank[label].sum() - n1 * (n1 + 1) / 2) / (n1 * (len(label) - n1))
+
+joins = {
+    "latest value": sum((h < np.inf).astype(int) for h, a in events),
+    "event time":   sum((h <= decided).astype(int) for h, a in events),
+    "arrival time": sum((a <= decided).astype(int) for h, a in events),
+}
+for name, complaints in joins.items():
+    print(f"{name:<13} AUC {auc(complaints, fraud):.2f}")
+```
+
+The three joins use the same table and the same model, and give 0.88, 0.71 and 0.64. Nothing in the code warns you.
+
+### Leaks that a join cannot see
+
+- **Aggregates over the whole table.** "Seller's average price" computed on all rows includes later sales. Compute it as of each row.
+- **Scaling and filling.** The mean used to fill gaps comes from the full period. Fit such steps on the training period only.
+- **Fields that people edit after the result.** A "reviewed by" field is filled mainly for fraud cases.
+- **Backfilled history.** Last month someone computed a new feature for two years back, and wrote today as arrival time, or no time at all. Mark such values, and use them only if the calculation itself was point-in-time correct.
+
+### Prove it with logs
+
+The strongest check needs no theory. Log the features that the live service used for a sample of decisions. A month later, rebuild those same rows with the training code. They must match. Every difference is a leak, a delay you forgot, or a second version of the calculation, which is the next lesson's subject.
+
+## A worked example
+
+The marketplace's fraud model had an offline AUC of 0.88. After launch, reviewers found it hardly better than the old rules.
+
+1. **The first guess is drift.** But the live result was poor from day one, and drift needs time.
+2. **They ask when.** For ten fraud cases they list each feature with the date on which it got its value. In eight cases the complaint count was written after the listing was scored.
+3. **They fix the join** by event date. The offline AUC falls to 0.71. Live it is still lower.
+4. **They look at arrival.** The complaints table has a load time. The median delay is four days, because the support team exports once a week. With arrival time the AUC is 0.64, which is what they measure live.
+5. **The number is honest, and it shows a way forward.** The feature is weak only because it is late. Support now sends complaints every hour. The delay falls to under a day, and the AUC rises to 0.69, offline and live.
+6. **The check stays.** Every night, 500 logged live rows are rebuilt with the training code and compared.
+
+They lost 24 points that never existed and gained 5 real ones.
+
+## How it fails in production
+
+- **Time zones.** The complaint is stored in UTC, the decision in local time. Up to 14 hours of future slip in.
+- **Same-day dates.** A table has only dates. A complaint at 18:00 seems to be known at 09:00. Treat a date as the end of that day.
+- **Late corrections.** A partner corrects January in March. The training set uses the corrected value, but the live model saw the wrong one.
+- **A test set with the same leak.** Both training and test rows were built with the wrong join, so the test confirms the mistake.
+- **Deletions.** Deleted accounts vanish from the table, so the training set holds only survivors.
+
+## Common mistakes
+
+- **Trusting a very good score.** A single feature with an AUC above 0.95 needs an explanation.
+- **Adding a fixed gap of one day** and assuming it covers all delays.
+- **Overwriting tables** because history costs storage. History is what makes training possible.
+- **Checking only new features.** The old ones have the same problem.
+- **Defending the high number.** The honest one is the start of real improvement.
+
+## Original sources
+
+- Kaufman and others, *Leakage in Data Mining: Formulation, Detection, and Avoidance* (KDD 2011; ACM TKDD 2012).
+- Kapoor and Narayanan, *Leakage and the reproducibility crisis in machine-learning-based science* (Patterns, 2023).
+- Snodgrass, *Developing Time-Oriented Database Applications in SQL* (Morgan Kaufmann, 1999): tables that keep both times.
+- Feast documentation, *Point-in-time joins*.
+
+## Practice
+
+1. In the code, change the arrival delay from 6 days to 1 and to 20. How much does an honest feature lose by being late?
+2. Pick three features you use. Write the event time and the arrival time of each, and where they are stored.
+3. Write an as-of join in SQL or pandas for one of them, with a maximum age.
+4. Do this module's drill, "The feature from the future".
+
+**You are done when you can** name the three times of any fact, choose the right one for a join, and explain why an honest lower score is better than a high one.

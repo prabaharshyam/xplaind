@@ -1,0 +1,198 @@
+---
+id: monitoring-alerts-that-hold
+level: P3
+tier: expert
+theme: ops
+title: "Alerts that people still read: false alarms, slow drifts and many tests at once"
+outcome: "Work out how many false alarms a monitoring setup creates, choose rules for sudden and slow changes, group alerts by cause, and keep the total small enough for people to act on each one."
+answer: "Hundreds of checks a day create alarms by luck alone. Good alerting limits the total, uses one rule for sudden jumps and another for slow slides, and sends one message per cause."
+why_it_matters: "When most alerts are false, people stop reading, and the one that matters is missed. You can calculate the number of false alarms before you switch a monitor on."
+hours: 3
+gap_tags: []
+primary_resource: google-sre-monitoring
+alternates: [evidently-intro, dlai-machine-learning-in-production]
+format: deep
+key_terms: [alert-fatigue, monitoring, false-positive, runbook]
+check:
+  type: mcq
+  question_ids: [monitoring-alerts-that-hold-1, monitoring-alerts-that-hold-2, monitoring-alerts-that-hold-3]
+flashcards:
+  - q: "How many false alarms do 200 checks a day give at a 1% error rate?"
+    a: "200 × 0.01 = 2 a day, or about 60 a month, with nothing wrong."
+  - q: "What is a Shewhart rule?"
+    a: "It alerts when a single value is far from normal, for example three standard deviations. It is good for sudden jumps."
+  - q: "What is a CUSUM rule?"
+    a: "It adds up small deviations over time and alerts when the sum is large. It finds slow, lasting shifts that no single day shows."
+  - q: "Why require two of three days?"
+    a: "One lucky day rarely repeats. The false alarms fall sharply, and a real change is still seen a day later."
+  - q: "What is an alert budget?"
+    a: "A limit on how many alerts a team accepts per week. If there are more, rules are changed instead of people working faster."
+  - q: "Why group alerts by cause?"
+    a: "One broken feed moves 40 features. One message with 40 details can be acted on, but 40 messages cannot."
+  - q: "What must every alert say?"
+    a: "What changed, by how much, since when, who owns it, and the first thing to check."
+exercise:
+  title: "How loud is this monitor?"
+  setup: "A team watches 150 features in 4 regions each day. Each check has a 0.5% chance of a false alarm. The team has time for 3 alerts a week."
+  questions:
+    - q: "How many checks run per day?"
+      a: "150 × 4 = 600."
+    - q: "How many false alarms come per week?"
+      a: "600 × 0.005 × 7 = 21."
+    - q: "With a rule of \"two days in a row\" and independent days, how many remain?"
+      a: "600 × 0.005² × 7 = 0.1 a week."
+    - q: "What does that rule cost?"
+      a: "A real change is reported one day later. And if the noise lasts for several days, the saving is smaller than this sum says."
+ask:
+  - "How do I reduce false alarms without missing real problems?"
+  - "How do I detect a slow decline in model quality?"
+  - "How many alerts per week can a team handle?"
+explain_in_interview:
+  answer: "I start from the number of alerts people can act on, for example three a week, and work backwards. The number of false alarms is checks per day times the false-alarm rate, so 200 checks at 1% give two a day by luck. I cut the checks that nobody would act on, ask for two of three days, and set the rest of the limits from history. Then I use two kinds of rules: a jump rule for sudden faults and a cumulative rule, CUSUM, for slow slides that never look bad on a single day. Alerts are grouped by likely cause, so one broken feed sends one message. Each names an owner and the first check. I review every month which alerts led to action."
+  follow_up: "A slow decline of half a point a week went unnoticed for two months. Which rule was missing?"
+  follow_up_answer: "A cumulative one. Each day was inside normal noise, so a limit on single values could never fire. CUSUM adds the small deviations and would have fired within a couple of weeks. I would also compare against a fixed baseline, because a rolling one follows the slide."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A monitor produces numbers. An **alert** interrupts a person. The lessons before this one made each number trustworthy. This one is about the whole system: hundreds of numbers a day, and a team that can look into a few.
+
+The example is a streaming service with a recommendation model. It checks 40 features and 10 quality measures in 4 regions, 200 checks a day.
+
+```flow
+title: From many checks to few messages
+200 checks a day -> Jump rule | sudden faults
+200 checks a day -> CUSUM rule | slow slides
+Jump rule -> Group by cause
+CUSUM rule -> Group by cause
+Group by cause -> Page someone | users are hurt now
+Group by cause -> Ticket for today | needs a look
+Group by cause -> Weekly note | nothing to do yet
+```
+
+## How it works
+
+### Count the false alarms first
+
+Each check has a small chance to fire by luck. The expected number is
+
+**checks per day × false-alarm rate × days**
+
+For 200 checks at 1% that is 2 a day, or 60 a month. If there are two real problems a month, 97% of alerts are false. People learn this within a week.
+
+Three ways to bring the number down:
+
+1. **Fewer checks.** Ask of each: what would we do if it fired? If the answer is "nothing", make it a chart.
+2. **Stricter limits.** A rate of 0.1% gives 6 a month.
+3. **Persistence.** Require two of the last three days.
+
+### Set an alert budget
+
+Decide how many alerts the team can really investigate, for example three a week. Then tune the system to it. If it goes over, the rules are at fault, and somebody gets time to fix them. This sounds like a formality, but it is the only thing that stops the slow growth from ten rules to two hundred.
+
+### Two shapes of trouble
+
+| Shape | Example | Rule | Weak at |
+| --- | --- | --- | --- |
+| Sudden jump | A feature is empty since 3 a.m. | One value beyond 3 to 4 standard deviations | Small changes |
+| Slow slide | Clicks fall by 0.2% a day | CUSUM: add up small deviations | Reacts a few days later |
+| Wrong level from the start | A new region at half the normal quality | Compare with a target, not with history | Needs a target |
+
+### Send one message per cause
+
+A broken table moves 35 features. Group alerts that start in the same hour and share a source. The message names the source first and the features below.
+
+## Under the hood
+
+### Jump rule against CUSUM
+
+A jump rule looks at one day. Its limit must be high, or it fires all the time. So a lasting shift of one standard deviation passes it on only about 2% of days.
+
+**CUSUM** keeps a running sum. Each day, add how far the value lies below normal, minus an allowance k. If the sum would fall under zero, set it to zero. Alert when it passes h. Small deviations in the same direction add up, and random ones cancel.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+def days_until(rule, shift, limit=3_000):
+    total = 0.0
+    for day in range(1, limit + 1):
+        z = rng.normal(shift)                       # today's value in standard deviations
+        total = max(0.0, total + z - 0.5)           # CUSUM with allowance 0.5
+        if (rule == "jump" and z > 3) or (rule == "cusum" and total > 5):
+            return day
+    return limit
+
+print("lasting shift    jump rule    CUSUM")
+for shift in (0.0, 0.5, 1.0, 2.0, 4.0):
+    jump = np.mean([days_until("jump", shift) for _ in range(300)])
+    cusum = np.mean([days_until("cusum", shift) for _ in range(300)])
+    print(f"{shift:>8.1f} sd   {jump:>8.0f} days {cusum:>6.0f} days")
+
+p = 0.01
+print("200 checks, 30 days: one day", round(200 * 30 * p), "false alarms;",
+      "two of three days", round(200 * 30 * (3 * p**2 * (1 - p) + p**3), 1))
+```
+
+With no shift, both rules stay quiet for hundreds of days. For a shift of one standard deviation, the jump rule needs about 44 days and CUSUM about 10. For four standard deviations, the jump rule answers in about 1 day and CUSUM in 2. They do different jobs, so run both.
+
+The last line shows persistence. "Two of the last three days" brings 60 false alarms a month down to about 2, if the days are independent.
+
+### Days are not independent
+
+Noise often lasts. A football final changes a whole weekend. Then "two of three days" saves less than the sum promises, and CUSUM fires too early. Remove known patterns first: compare with the same weekday, and mark holidays. Then test the rule by **replay**: run it over the past year and count the alerts. This beats every formula.
+
+### A baseline that follows the slide
+
+Many tools compare with the last 28 days. In a slow slide, the baseline slides too, and the difference stays small. Keep one fixed baseline next to the rolling one, for example the month after the last accepted release.
+
+## A worked example
+
+The streaming team gets about 70 alerts a month. A slow decline in one region was found by accident after nine weeks.
+
+1. **Count.** 200 checks at a 1% rate explain 60 of the 70. Nobody had done this sum.
+2. **Read three months.** Of 212 alerts, 9 led to an action. Three quarters of the messages were closed within a minute.
+3. **Cut.** For 90 of the 200 checks nobody could name an action. They become charts.
+4. **Two rules.** The remaining 110 get a jump limit of 4 standard deviations on one day, or two of three days beyond 2.6. Twelve quality measures also get CUSUM against a fixed baseline.
+5. **Group.** Alerts with the same source table within two hours become one message.
+6. **Replay.** Over the past year this gives 3.1 alerts a month. It finds 10 of the 11 known problems. The slow decline appears after 12 days instead of 63. The missed one was a small change in one device type, and the team accepts that.
+7. **Owners and first checks.** Every rule gets a name and a line: "Check the load time of the events table".
+
+After two months the on-call engineer opens every alert. That is the real measure.
+
+## How it fails in production
+
+- **Rules only grow.** After each incident somebody adds a check, and nobody removes one. Give every rule a review date.
+- **The alert channel is muted.** Once a team mutes a channel, real alerts vanish as well. Track how many are opened.
+- **No data, no alert.** The job that computes the checks died. Silence looks like health. Alert on missing results.
+- **Everything has high priority.** If a slow drift pages someone at 3 a.m., they will switch it off. Page only for harm that is happening now.
+- **Alerts in a loop.** The value wanders around the limit and fires ten times. Require it to return well inside before it can fire again.
+
+## Common mistakes
+
+- **Setting each limit alone** and never adding up the total.
+- **Copying limits from another team** with other traffic.
+- **Judging a rule only by what it caught.** Count its false alarms as well.
+- **Sending scores instead of sentences.** "KS 0.031" helps nobody at night.
+- **Tuning after one bad day.** Replay on a year of data instead.
+
+## Original sources
+
+- Page, *Continuous Inspection Schemes* (Biometrika, 1954): the CUSUM.
+- Montgomery, *Introduction to Statistical Quality Control* (Wiley): jump rules, CUSUM and their run lengths.
+- Beyer and others, *Site Reliability Engineering*, chapter 6, *Monitoring Distributed Systems* (O'Reilly, 2016).
+- Benjamini and Hochberg, *Controlling the False Discovery Rate* (Journal of the Royal Statistical Society B, 1995): limits for many tests at once.
+- Shankar and others, *Operationalizing Machine Learning: An Interview Study* (2022): how teams really handle alerts.
+
+## Practice
+
+1. Count the checks in a system you know, multiply by the false-alarm rate, and compare with the alerts you get.
+2. In the code, make the noise last: let each day keep 60% of yesterday's value. What happens to the time until a false alarm?
+3. For ten existing alerts, write the action each should cause. Delete those without one.
+4. Do this module's drill, "Drift at two in the morning".
+
+**You are done when you can** predict the number of false alarms of a monitor, choose a rule for a jump and for a slide, and turn 35 alerts from one cause into one useful message.

@@ -1,0 +1,111 @@
+id: drift-at-two-in-the-morning
+title: "Drift at two in the morning"
+summary: "Every night a drift monitor reports large changes in a taxi price model, and every morning the model looks fine. Read the scores, the job log and the load times, and find out what is drifting."
+paths: [mlops-engineer]
+minutes: 20
+lessons: [drift-tests-in-depth, monitoring-alerts-that-hold]
+brief: |
+  A taxi company monitors 12 features of its price model per city. Since 1 December, the monitor has sent **between 20 and 30 alerts every night at about 2:10**. The on-call engineer checks the model in the morning. Prices are fine, and complaints are normal.
+
+  The team plans to raise the limit from 0.1 to 0.5 so that people can sleep. Look at the evidence before they do.
+artefacts:
+  - id: alerts
+    kind: metrics
+    title: "Alerts in the night of 9 December (PSI against November)"
+    body: |
+      city     rows    hour    distance   pickup zone   payment type
+      1      14,210    0.93      0.21         0.24          0.01
+      2       9,870    0.88      0.19         0.22          0.01
+      3       8,940    0.91      0.20         0.27          0.02
+      7         410    0.95      0.23         0.31          0.03
+  - id: daytime
+    kind: metrics
+    title: "The same day, computed again at 11:00"
+    body: |
+      city     rows    hour    distance   pickup zone   payment type
+      1      19,980    0.00      0.00         0.01          0.00
+      2      13,830    0.00      0.01         0.01          0.00
+      3      12,610    0.01      0.00         0.01          0.01
+      7         583    0.02      0.02         0.03          0.02
+  - id: hours
+    kind: metrics
+    title: "City 1, trips per hour of 9 December, as seen at 2:00 and at 11:00"
+    body: |
+      hour        2:00 run    11:00 run
+      08 to 17     11,900       11,900
+      17 to 20      2,310        3,640
+      20 to 24          0        4,440
+  - id: job-log
+    kind: log
+    title: "Load and monitoring jobs"
+    body: |
+      30 Nov  trips_load   started 00:30  finished 01:12
+      30 Nov  drift_check  started 02:00  finished 02:09
+      01 Dec  trips_load   schedule changed to 04:30 (cheaper machines at night)
+      09 Dec  drift_check  started 02:00  finished 02:08   input: trips up to 19:10
+      10 Dec  trips_load   started 04:30  finished 05:15
+  - id: chat
+    kind: doc
+    title: "Notes from the on-call handover"
+    body: |
+      - "December traffic is different, more people go out."
+      - "All cities at once, so it must be the season."
+      - "I muted the channel at night. It's the same alert every day."
+causes:
+  - id: partial-day
+    text: "The check runs before the evening's trips are loaded, so it compares part of a day with full days."
+    correct: true
+    why: "Since 1 December the load runs at 4:30 and the check still at 2:00. It sees no trips after 19:10. Hours, distances and zones of the evening are missing, and at 11:00 the same day shows no drift."
+  - id: season
+    text: "People travel differently in December."
+    why: "The full day, computed at 11:00, has scores of about 0.01 against November. There is no such change."
+  - id: small-samples
+    text: "The cities are too small, and the scores are sampling noise."
+    why: "City 1 has 14,210 rows, for which noise gives about 0.001. Payment type stays quiet in the same rows. City 7 is small, but shows the same pattern as the large ones."
+  - id: baseline
+    text: "The November baseline was computed with wrong buckets."
+    why: "The same baseline gives scores near zero for the complete day. The buckets work."
+fixes:
+  - id: wait-for-data
+    text: "Start the check when the load has finished and the day is complete, not at a fixed time."
+    needed: true
+    effect: "The check runs at about 5:20 on complete days. The nightly alerts stop."
+  - id: completeness
+    text: "Add a check on completeness first: rows per hour against the same weekday, and stop with one alert if hours are missing."
+    needed: true
+    effect: "The next late or partial load produces one message, 'trips after 19:10 are missing', instead of 25 drift alerts."
+  - id: raise-limit
+    text: "Raise the PSI limit from 0.1 to 0.5."
+    harmful: true
+    effect: "The hour still scores 0.9, so alerts go on. And real changes up to 0.7 standard deviations now pass unseen."
+  - id: drop-hour
+    text: "Remove the hour from the monitored features."
+    effect: "Distance and pickup zone still raise alerts every night, and the monitor loses a useful feature."
+  - id: december-baseline
+    text: "Use the first week of December as the new baseline."
+    effect: "If the baseline is computed on full days, nothing changes. If it is computed at 2:00, evenings are missing from it for good."
+  - id: unmute
+    text: "Ask the on-call team to read every alert again."
+    effect: "They will read 25 false alerts a night. The habit of ignoring them returns within a week."
+result:
+  metric: "Drift alerts per night"
+  before: "20 to 30"
+  fixed: "0 to 1"
+  partial: "about 25"
+  worse: "12, and real drift is missed"
+hints:
+  - "Which features raise alerts, and what do they have in common that payment type does not?"
+  - "Compare the number of rows at 2:00 and at 11:00."
+  - "What changed on 1 December?"
+debrief: |
+  **Root cause: the check looked at an unfinished day.** The load moved to 4:30 to save money, and nobody knew that the monitor depended on the old time.
+
+  **What an expert does:**
+  - Asks "is the data complete?" before "has the data changed?"
+  - Reads the pattern: everything linked to the time of day moved, and payment type did not. That points to missing hours.
+  - Computes the noise for the sample size. A score of 0.9 on 14,000 rows is not noise, and a real change that size would be visible in prices.
+  - Never raises a limit to make an unexplained alert go away.
+  - Makes jobs depend on data, not on the clock.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
