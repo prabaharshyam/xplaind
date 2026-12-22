@@ -35,13 +35,13 @@ export function PracticeReview({ kind, id, prompt, aiOn, draft }: { kind: "drill
   return (
     <section aria-labelledby={`review-${id}`} className={card}>
       <h3 id={`review-${id}`} className="text-card font-semibold">
-        Write it up, get a senior engineer&apos;s feedback
+        {draft === undefined ? "Write it up, get" : "Get"} a senior engineer&apos;s feedback
       </h3>
       <p className={`mt-1 text-sm ${muted}`}>{prompt}</p>
       {draft === undefined && (
         <label className="mt-3 block">
           <span className="sr-only">Your write-up</span>
-          <textarea className={`${fieldControl} min-h-32 w-full`} maxLength={MAX_WRITEUP} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea className={`${fieldControl} min-h-32 w-full py-2.5`} maxLength={MAX_WRITEUP} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
       )}
       <div className="mt-3">

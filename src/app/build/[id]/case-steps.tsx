@@ -168,7 +168,7 @@ export function DefendStep({ mission, expert, aiOn, onDownload }: { mission: Bui
             <textarea
               id={`${id}-${l.id}`}
               aria-describedby={`${id}-${l.id}-hint`}
-              className={`${fieldControl} mt-2 min-h-20 w-full`}
+              className={`${fieldControl} mt-2 min-h-20 w-full py-2.5`}
               maxLength={MAX_DEFENCE_LINE}
               value={lines[l.id] ?? ""}
               onChange={(e) => setLines((d) => ({ ...d, [l.id]: e.target.value }))}

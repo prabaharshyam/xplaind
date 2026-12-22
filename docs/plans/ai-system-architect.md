@@ -1,6 +1,6 @@
 # AI System Architect: the final plan (SA)
 
-Written 2026-12-22 for the owner's approval. **Nothing here is built.** The owner agreed: a dedicated career path named AI System Architect, for people with some experience, mostly from existing lessons, three business cases, and a final project on either our brief or the learner's own problem.
+Written 2026-12-22; approved by the owner the same day ("Approve and build it") and built as SA-1 to SA-6. Differences from the plan: the path is about 168 hours by the hours on its lessons, so 8 months at 5 hours a week and not 3; the three free lessons come first in stage 1, and salaries show India only, because no readable US or UK source gives a band by experience. The owner agreed: a dedicated career path named AI System Architect, for people with some experience, mostly from existing lessons, three business cases, and a final project on either our brief or the learner's own problem.
 
 ## 1. The path in one page
 

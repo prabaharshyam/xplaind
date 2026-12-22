@@ -17,7 +17,8 @@ function inline(text: string): ReactNode[] {
 }
 
 export function Prose({ text, className = "" }: { text: string; className?: string }) {
-  const blocks = text.trim().split(/\n\s*\n/);
+  // A list may follow its lead-in line without a blank line between them, as in every practice file.
+  const blocks = text.trim().replace(/^(?!- )(.+)\n(?=- )/gm, "$1\n\n").split(/\n\s*\n/);
   return (
     <div className={`flex flex-col gap-3 leading-7 ${className}`}>
       {blocks.map((b, i) => {

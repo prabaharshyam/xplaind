@@ -25,6 +25,8 @@ test("a case runs from the client's answers to a defended design (SA-2, SA-3)", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/build/retail-refunds");
   await expect(page.getByRole("heading", { name: "1. The brief" })).toBeVisible();
+  // The targets are a list, not one run-on line.
+  await expect(page.getByRole("region", { name: "1. The brief" }).getByRole("listitem")).toHaveCount(3);
   // The design stays closed until the client has been questioned.
   await expect(page.getByRole("heading", { name: "3. Design the system" })).toHaveCount(0);
   const ask = page.getByRole("button", { name: "Ask these 5" });

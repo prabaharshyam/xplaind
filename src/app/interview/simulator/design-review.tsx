@@ -51,7 +51,7 @@ export function DesignReview({
                 <textarea
                   id="design-summary"
                   aria-describedby="design-summary-hint design-summary-count"
-                  className={`${fieldControl} mt-2 min-h-44 w-full`}
+                  className={`${fieldControl} mt-2 min-h-44 w-full py-2.5`}
                   maxLength={MAX_DESIGN_SUMMARY}
                   value={summary}
                   onChange={(e) => onSummary(e.target.value)}

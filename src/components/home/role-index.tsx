@@ -5,6 +5,7 @@ export type RoleRow = { id: string; name: string; coding: string; lessons: strin
 /**
  * HD-6: the roles as a notebook's contents page, two ruled columns from 1280 px: number, role, a dotted leader, then
  * how much code and how many lessons. On hover the leader turns into a solid teal line and the arrow steps forward.
+ * An odd last role takes both columns, so no gap is left beside it (SA-1).
  * Phones list the first five (the rest are one tap away on /paths), so the page stays short. Order is the content
  * order; nothing here reads affiliate fields (ED-2).
  */
@@ -13,7 +14,7 @@ export function RoleIndex({ roles }: { roles: RoleRow[] }) {
     <div className="mt-8 md:mt-10">
       <ol aria-label="AI roles" className="grid xl:grid-cols-2 xl:gap-x-12">
         {roles.map((r, i) => (
-          <li key={r.id} className={`border-t ${i < 2 ? "border-zinc-950 dark:border-white" : "border-zinc-200 dark:border-zinc-800"} ${i === 1 ? "max-xl:border-zinc-200 dark:max-xl:border-zinc-800" : ""} ${i >= 5 ? "max-md:hidden" : ""}`}>
+          <li key={r.id} className={`border-t xl:last:odd:col-span-2 ${i < 2 ? "border-zinc-950 dark:border-white" : "border-zinc-200 dark:border-zinc-800"} ${i === 1 ? "max-xl:border-zinc-200 dark:max-xl:border-zinc-800" : ""} ${i >= 5 ? "max-md:hidden" : ""}`}>
             <Link href={`/roadmap/${r.id}`} className="group flex min-h-16 items-center gap-4 rounded-2xl py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">
               <span aria-hidden="true" className="w-6 shrink-0 font-mono text-sm text-brand-800 tabular-nums dark:text-brand-300">
                 {String(i + 1).padStart(2, "0")}
