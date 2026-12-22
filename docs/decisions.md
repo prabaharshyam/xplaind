@@ -1345,3 +1345,14 @@ The owner will build the Agentic AI expert modules in a new session, so the hand
 - **A playbook, not a summary.** `docs/plans/expert-tier.md` now gives the steps that worked for the GenAI and AI Engineer tracks, with the validator's rules spelled out (drill fields, lesson sections, word counts, checks) and the habits that caught errors (compute every number, recompute answer keys).
 - **Reuse before writing.** An "existing expert lessons to reuse" table lists the GenAI and AI Engineer lessons that already cover durable agents, sandboxing, evaluation, observability and releases, so the Agentic track can share them. The module list there is a suggestion for the owner to confirm, not a decision.
 - **Stale entries fixed.** PAY-20 was still listed as waiting for a merge (it merged as pull request 294); the expert-tier pending paragraph still named lessons that were written days ago.
+
+## 2026-12-22: ML Engineer expert track (EX-13)
+
+The owner said "go ahead with the ML engineer lessons". The plan's six modules were kept, with these choices:
+
+- **Three modules shared.** Evaluation science carries the statistics that the causal module builds on. Transformer internals and Fine-tuning in depth are shared because the ML Engineer roadmap already teaches transformers, LoRA and fine-tuning, so the expert track should go on from there.
+- **The causal module has five lessons, not four.** Experiments where users affect each other (regions, time slots) are left out of `online-experiments` and matter for marketplaces, so they got their own lesson.
+- **Every lesson carries a small NumPy program.** The text quotes its printed output, so a learner can re-run each claim in the playground, and a reviewer can check it. No lesson needs PyTorch or a GPU to follow.
+- **Drills are failures that raise no error.** Lost optimiser state, an empty value turned into zero, processors that starve GPUs, uncorrected sampling, a comparison of people who chose differently, and sales mistaken for demand.
+- **One resource added,** Matheus Facure's free online book on causal inference, because the library had none on the subject.
+- **One pull request for all six modules,** for one preview and one production build (CO rules).

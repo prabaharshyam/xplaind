@@ -62,6 +62,7 @@ Engines run in the browser: no new Vercel functions except the AI review route, 
 | --- | --- | --- | --- |
 | Generative AI & LLM Engineer | 6 (advanced retrieval, evaluation science, inference speed and cost, fine-tuning in depth, transformer internals, LLM systems at scale) | 25, all written | 6 drills, 2 labs, 1 paper, 1 builder mission |
 | AI Engineer | the 6 above, plus production AI architecture and AI cost engineering | 32, all written | the above plus 2 drills |
+| Machine Learning Engineer | training dynamics, boosting, training at scale, recommenders, causal inference and experiments, forecasting, plus the shared evaluation science, transformer internals and fine-tuning in depth | 37 (25 new), all written (EX-13, not merged) | 9 drills (6 new), 1 lab |
 | The other 8 roles | none yet | none | none |
 
 Still thin: GenAI modules 2 to 6 have one drill each and only evaluation science has a lab; only advanced retrieval has a paper and a builder mission. Adding labs, papers and missions there is open work, lower priority than new roles.
@@ -95,3 +96,16 @@ What already exists, so it is not written twice:
 | Planning, tools and MCP, memory, multi-agent | none yet | `agent-loop`, `planning-reflection`, `agent-tool-design`, `mcp-servers-clients`, `agent-memory`, `multi-agent-systems`, `agent-sdks-subagents` |
 
 A suggestion for the owner to confirm: give the Agentic track four new modules (planning and control loops; tools and MCP design; agent memory; multi-agent coordination) plus a new agent evaluation module that builds on evaluation science, and share the existing "Production AI architecture" module for durable agents and sandboxing, rather than writing those again. The drill `agent-refunded-twice` can be listed in the Agentic track as well, by adding `agentic-ai-expert` to its `paths`.
+
+## ML Engineer: the modules (EX-13, 22 Dec)
+
+| Module | Lessons | Goes beyond | Drill |
+| --- | --- | --- | --- |
+| 1. Optimisation and training dynamics | `optimisers-in-depth`, `learning-rate-and-batch-size`, `signal-flow-and-initialisation`, `debugging-training-runs` | `neural-networks`, `pytorch-basics` | `loss-jumps-after-resume` |
+| 2. Boosting in depth | `boosting-objective-maths`, `histogram-boosting-internals`, `categories-and-missing-values-in-boosting`, `boosting-custom-objectives` | `trees-boosting` | `credit-model-missing-values` |
+| 3. Training at scale | `data-parallel-training-in-depth`, `training-memory-in-depth`, `input-pipelines-and-gpu-use`, `fault-tolerant-training` | `running-models-on-many-gpus` | `eight-gpus-twice-as-fast` |
+| 4. Recommenders in depth | `two-tower-retrieval-in-depth`, `ranking-models-in-depth`, `learning-from-biased-clicks`, `exploration-and-feedback-loops` | `ranking-recommendation-systems` | `click-model-overpredicts` |
+| 5. Causal inference and experiments | `causal-graphs-and-confounding`, `propensity-weighting-in-depth`, `natural-experiments`, `uplift-modelling`, `experiments-with-interference` | `statistics-for-ml`, `online-experiments` | `discount-that-paid-on-paper` |
+| 6. Forecasting in depth | `probabilistic-forecasting`, `global-forecasting-models`, `hierarchies-and-slow-sellers`, `forecasts-in-production` | `time-series-forecasting` | `forecast-learned-empty-shelves` |
+
+For MLOps, which is next in the order, `input-pipelines-and-gpu-use`, `training-memory-in-depth` and `fault-tolerant-training` already cover much of "training infrastructure", so consider sharing the training at scale module.
