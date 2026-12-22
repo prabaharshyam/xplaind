@@ -567,7 +567,7 @@ Tests: `npm run test:db` runs the row-level security tests against a real Postgr
 
 **Renewal reminder (PAY-26, 22 Dec):** built; waits for the owner to see it.
 
-**Pro lessons (PAY-23 to PAY-25, 22 Dec):** pull request 304, merged once the owner had agreed to the new terms and refund wording. Open for the owner: the public GitHub repository still shows every lesson file; some roadmaps have few free lessons (Agentic AI 4, MLOps 5, Forward Deployed 6), and a free first stage on each was offered instead; most Proof Sprint and guided projects lean on Pro lessons.
+**Pro lessons (PAY-23 to PAY-25, 22 Dec):** pull request 304, merged 22 Dec with the terms and refund wording the owner chose. Open for the owner: the public GitHub repository still shows every lesson file; some roadmaps have few free lessons (Agentic AI 4, MLOps 5, Forward Deployed 6), and a free first stage on each was offered instead; most Proof Sprint and guided projects lean on Pro lessons.
 
 **System design on AI Engineer and the lesson counts and the PDF checklist (CQ-9, CQ-10, RD-3, 22 Dec):** pull request 303, merged at the owner's word; nothing pending.
 
