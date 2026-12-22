@@ -1,0 +1,118 @@
+id: second-server-wrong-tools
+title: "The day the wrong tools appeared"
+summary: "A sales agent chose the right tool 96.5% of the time. The day finance connected a second MCP server, it fell to 76%. Read the tool lists, the wrong calls and the logs, and find why."
+paths: [agentic-ai-expert]
+minutes: 20
+lessons: [tool-selection-at-scale]
+brief: |
+  A sales agent helps account managers look up customers and draft follow-ups. It uses an MCP server for the customer system (CRM), and makes about **1,200 tool calls a day**.
+
+  On Tuesday finance connected its **billing server** so that the agent could answer invoice questions. Since then, account managers say it "opens the wrong customer" and "cannot find people it found last week". Nobody changed the agent's prompt, its model or the CRM server.
+artefacts:
+  - id: metrics
+    kind: metrics
+    title: "Tool calls judged by the nightly check"
+    body: |
+      day              calls   right tool   wrong tool
+      Monday           1,200        1,158           42   (3.5%)
+      Tuesday          billing server connected 09:10
+      Wednesday        1,200          914          286   (23.8%)
+  - id: tool-list
+    kind: config
+    title: "Tools the model sees since Tuesday"
+    body: |
+      # crm server
+      find_customer      "Find a customer."
+      get_customer       "Get a customer by id."
+      list_contacts      "List contacts of a customer."
+      # billing server
+      search_customers   "Search for customers."
+      get_account        "Get a customer account by id."
+      list_invoices      "List invoices of a customer account."
+      get_invoice        "Get an invoice by number."
+  - id: wrong-pairs
+    kind: metrics
+    title: "Wednesday's 286 wrong calls, by needed tool and chosen tool"
+    body: |
+      needed            chosen              count
+      find_customer     search_customers      163
+      get_customer      get_account            78
+      list_contacts     list_invoices          12
+      other pairs                              33
+  - id: trace
+    kind: trace
+    title: "One failed request on Wednesday"
+    body: |
+      user     "Pull up Meridian Foods, I'm calling Dana in ten minutes"
+      model    search_customers(query="Meridian Foods")
+      billing  2 results: MERIDIAN FOODS LTD (id B-20418), MERIDIAN FOODS (closed) (id B-11873)
+      model    get_customer(id="B-20418")
+      crm      error: no customer with id B-20418
+      model    "I couldn't find Meridian Foods in the customer system."
+  - id: change-log
+    kind: log
+    title: "Changes this week"
+    body: |
+      Mon  no changes
+      Tue  09:10  billing server v1.4 connected to all agents, 4 tools
+      Tue  09:12  health check: billing tools respond, average 180 ms
+      Wed  no changes
+      note: tool-choice tests last run 6 weeks ago, on the crm server only
+causes:
+  - id: overlap
+    text: "The billing server's tools overlap the CRM's in name and description, so the model cannot tell which system a customer lookup belongs to."
+    correct: true
+    why: "241 of the 286 wrong calls are in two pairs with near-identical descriptions: find_customer with search_customers, and get_customer with get_account. The trace shows a billing id then used in the CRM."
+  - id: too-many-tools
+    text: "The agent now has too many tools for any model to handle."
+    why: "It has 7 tools, far below where long lists hurt. The errors sit in two pairs, not across the list."
+  - id: billing-slow
+    text: "The billing server is slow, so calls time out and the agent guesses."
+    why: "The health check shows 180 ms, and the trace shows billing answering normally with results from the wrong system."
+  - id: model-changed
+    text: "The provider changed the model on Tuesday."
+    why: "Nothing in the log shows a model change, and the errors started when the server was connected. A model change would not pick out these two pairs."
+fixes:
+  - id: rename-describe
+    text: "Prefix tools by system (crm_, billing_) and rewrite the overlapping descriptions to say when to use each, naming the other tool."
+    needed: true
+    effect: "The model can now tell a sales lookup from a billing one. Wrong calls in the two pairs almost disappear."
+  - id: gate-servers
+    text: "Run the tool-choice test set, extended with the new server's tasks, before any server is connected, and block the connection if accuracy falls."
+    needed: true
+    effect: "This server would have been stopped on Tuesday morning. The next one will be tested against all the tools already there."
+  - id: bigger-model
+    text: "Move the agent to the largest model available."
+    effect: "It guesses a little better between two tools that say the same thing. Costs rise, and the next overlapping server brings the problem back."
+  - id: retry-other
+    text: "When a lookup fails, tell the agent to try the other system's tool."
+    effect: "Some requests recover after extra calls. The agent still opens closed billing accounts and passes ids between systems."
+  - id: add-all-docs
+    text: "Paste both systems' full API documentation into the system prompt."
+    harmful: true
+    effect: "Thousands of tokens on every call, with two sets of customer endpoints described in similar words. Wrong choices rise, and there is less room for the task."
+  - id: disconnect
+    text: "Disconnect the billing server."
+    effect: "Accuracy returns to Monday's level, which is a fair first step while you fix it. Invoice questions stop working, and nothing prevents a repeat."
+result:
+  metric: "Wrong tool calls per day"
+  before: "286 of 1,200 (23.8%)"
+  fixed: "about 40 of 1,200 (3.3%)"
+  partial: "about 170 of 1,200"
+  worse: "over 330 of 1,200"
+hints:
+  - "Add up the top two rows of the wrong pairs. What do they have in common?"
+  - "Read the tool list as the model does: names and descriptions only."
+  - "In the trace, which system does the id B-20418 come from?"
+debrief: |
+  **Root cause: a new server changed the choice for tools that did not change.** The CRM tools worked and the billing tools worked. Together they gave the model two ways to find a customer and no way to tell them apart. A health check cannot see that.
+
+  **What an expert does:**
+  - Treats the full list the model sees as one interface, whoever owns each part.
+  - Finds the confusion pairs first. Two pairs explained 84% of the errors here.
+  - Names tools by system and says in each description when to use the other.
+  - Makes tool-choice tests a gate for connecting any server, and adds the new server's tasks to the set.
+  - Gives ids a recognisable form per system, and has each tool say so when it receives the other's.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

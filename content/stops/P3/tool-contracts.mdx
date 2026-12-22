@@ -1,0 +1,212 @@
+---
+id: tool-contracts
+level: P3
+tier: expert
+theme: agents
+title: "Tool contracts that survive change: constrained output, versions and two-step writes"
+outcome: "Explain how constrained output forces valid arguments and what it cannot guarantee, change a tool without breaking agents that are mid-task, and design writes as prepare and commit so a stale or altered decision is refused."
+answer: "A tool contract covers shape, meaning and timing. Constrained output fixes shape, additive versions protect running agents, and prepare then commit stops writes based on stale facts."
+why_it_matters: "A tool's schema, wording and results are an interface that a model reads fresh every time. Teams change them casually and break agents without any error in the logs. Treating tools as contracts prevents the quietest and most expensive failures."
+hours: 3
+gap_tags: []
+primary_resource: claude-tool-use
+alternates: [anthropic-writing-tools, anthropic-building-effective-agents]
+format: deep
+key_terms: [tool-schema, structured-output, json-schema, idempotency]
+check:
+  type: mcq
+  question_ids: [tool-contracts-1, tool-contracts-2, tool-contracts-3]
+flashcards:
+  - q: "How does constrained output guarantee a valid call?"
+    a: "At each token, choices that cannot lead to a valid result are removed and the rest are rescaled, so only output that fits the schema can be produced."
+  - q: "What can constrained output not guarantee?"
+    a: "That the values are true. It can force a confident wrong value when no allowed value fits, so give the schema an honest way out such as unknown."
+  - q: "Which tool changes are safe for running agents?"
+    a: "Adding an optional parameter with a default, adding a result field, or accepting an old name alongside a new one."
+  - q: "Why is rewording a description a breaking change?"
+    a: "The description is what the model uses to choose and fill the tool. New wording changes behaviour even when the schema is the same, so it needs the same tests."
+  - q: "What are the steps of a safe tool migration?"
+    a: "Expand: support old and new. Migrate: move agents and wait for the longest run to end. Contract: remove the old one."
+  - q: "What does a prepare and commit pair protect against?"
+    a: "A write that differs from what was checked or approved, or that rests on facts that changed since. The commit is refused if either happened."
+  - q: "What should a commit token be tied to?"
+    a: "The exact arguments, the version of the record that was read, the user and a short expiry."
+exercise:
+  title: "Change a refund tool without breaking it"
+  setup: "Agents call issue_refund(order_id, amount). You want amounts in cents as an integer, not dollars as a decimal, and a reason field. Some agent runs pause for approval for up to three days. Tool lists are cached by clients for one hour."
+  questions:
+    - q: "Why can you not simply change what amount means?"
+      a: "A paused run holds the old schema in its context. It will send 32.00 meaning dollars, and the new code would read 32 cents. Nothing fails; the refund is just wrong."
+    - q: "What is the expand step?"
+      a: "Add amount_cents (integer) and an optional reason, and keep accepting amount. Refuse a call that sends both or neither, with an error that says what to send."
+    - q: "How long must both forms work?"
+      a: "Longer than the longest run plus the list cache: three days and one hour at least. Then check the logs show no calls with the old field before removing it."
+    - q: "How would prepare and commit help here?"
+      a: "prepare_refund returns the amount in words and a token tied to it. The approver sees $32.00, and commit_refund refuses if the amount or the order changed during the three days."
+ask:
+  - "How does constrained decoding work for tool calls?"
+  - "How do I change an agent's tool without breaking it?"
+  - "What is a two-step write for agents?"
+explain_in_interview:
+  answer: "I think of a tool as a contract with three parts. Shape: I use strict schemas, so arguments always parse, and I add an unknown option so the model is not forced to invent. Meaning: descriptions and units are part of the interface, so I never change what a field means. I add a new field, run both, and remove the old one after the longest paused run has ended. Timing: for writes that matter I split prepare from commit. Prepare returns a summary and a token tied to the exact arguments and record version, and commit refuses if anything changed. That also makes approval honest, since people approve exactly what will happen."
+  follow_up: "You use strict schemas and still see wrong values. Why?"
+  follow_up_answer: "Strict mode checks form, not truth. If a required field has no fitting value, the model must still pick one. I look for required fields without an unknown option, enums that miss real cases, and values the tool should look up itself instead of asking the model."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+An ordinary API is called by code that someone wrote and tested against it. A tool is called by a model that reads its definition anew on every request and decides what it means. So a **tool contract** covers more than a schema:
+
+- **Shape:** the arguments parse and have the right types.
+- **Meaning:** names, units and descriptions lead to the right use.
+- **Timing:** the facts behind a call are still true when it runs.
+
+```flow
+title: Where each part of the contract is enforced
+Model writes a call -> Shape | constrained output, strict schema
+Shape -> Meaning | your code checks units, ownership, limits
+Meaning -> Prepare | returns a summary and a token
+Prepare -> Approval or next step
+Approval or next step -> Commit | token must match arguments and record version
+Commit -[changed since prepare]-> Refused, prepare again
+Commit -[still true]-> Done once
+```
+
+The running example is a support agent at an online furniture shop that issues refunds and changes deliveries.
+
+## How it works
+
+### Shape: small error rates still hurt
+
+Suppose 4% of tool calls have invalid arguments. In a task with six calls, 21.7% of tasks hit at least one. Each costs a retry and some end the task. At 0.3%, it is 1.8%. Turn on your provider's strict mode where it exists, and keep validating in your code, because strict modes support only part of JSON Schema.
+
+### Meaning: every change is read by a model
+
+| Change | Safe while agents run? |
+| --- | --- |
+| Add an optional parameter with a default | Yes |
+| Add a field to the result | Yes, if short |
+| Add a value to an enum | Usually; test that it is not over-used |
+| Reword a description | No: behaviour changes, so rerun the tool tests |
+| Rename a parameter | No: accept both names for a while |
+| Change a unit or a meaning | Never in place: add a new field |
+| Remove a parameter | Only after the logs show no use |
+
+The dangerous row is the unit. A renamed field causes an error that you see. A changed meaning causes a wrong refund that nobody sees.
+
+### Timing: agents run longer than you think
+
+A run that waits for approval keeps the old tool definitions in its context. Clients may also cache a server's tool list. So use the pattern that databases use:
+
+1. **Expand.** Support the old and the new form together.
+2. **Migrate.** Point agents at the new form, and wait for the longest run plus the longest cache to pass.
+3. **Contract.** Remove the old form once the logs show no calls to it.
+
+### Two-step writes
+
+For writes that cost money or reach people, split the tool in two. **Prepare** checks everything, changes nothing, and returns a readable summary with a token. **Commit** takes only the token.
+
+```python
+import hashlib, json, time
+
+orders = {"A17": {"paid": 9900, "refunded": 0, "version": 3}}
+tokens = {}
+
+def prepare_refund(user, order_id, cents):
+    o = orders[order_id]
+    if cents > o["paid"] - o["refunded"]:
+        return {"error": "More than is left to refund on this order."}
+    plan = {"user": user, "order_id": order_id, "cents": cents, "version": o["version"]}
+    token = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()[:12]
+    tokens[token] = {**plan, "expires": time.time() + 900}
+    return {"summary": f"Refund ${cents / 100:.2f} on order {order_id}", "token": token}
+
+def commit_refund(user, token):
+    plan = tokens.get(token)
+    if not plan or plan["user"] != user or time.time() > plan["expires"]:
+        return {"error": "Unknown or expired token. Prepare the refund again."}
+    if plan.get("done"):
+        return plan["done"]                       # same answer, no second refund
+    o = orders[plan["order_id"]]
+    if o["version"] != plan["version"]:
+        return {"error": "The order changed since this was prepared. Prepare it again."}
+    o["refunded"] += plan["cents"]
+    o["version"] += 1
+    plan["done"] = {"ok": f"Refunded ${plan['cents'] / 100:.2f}"}
+    return plan["done"]
+
+p = prepare_refund("u1", "A17", 3200)
+print(p["summary"], commit_refund("u1", p["token"]), commit_refund("u1", p["token"]))
+```
+
+The second commit returns the first result, so a retry is safe. A real version keeps the tokens in a database, makes the version check and the update one transaction, and uses a random or signed token so it cannot be guessed.
+
+## Under the hood
+
+### How constrained output works
+
+A model produces a probability for every possible next token. With a schema, a grammar tracks which tokens can still lead to valid output. The rest are set to zero, and what is left is rescaled.
+
+Take a field that allows `full`, `partial` or `none`. The model's raw preferences are:
+
+| Token | Raw | After the mask |
+| --- | --- | --- |
+| `refund` (not allowed) | 50% | 0% |
+| `full` | 30% | 60% |
+| `partial` | 15% | 30% |
+| `none` | 5% | 10% |
+
+The output is now always valid. But look at what happened: the model's first choice was not on the list, and the mask turned 30% into 60%. The mask hides that the model was struggling. If the honest answer is "I do not know" or "something else", the schema must offer it, or the model is forced to state something false in perfect form.
+
+The same effect makes field order matter. Fields are written in order, so a `reason` field placed before `decision` lets the model reason first. Placed after, it explains a choice already made.
+
+### Why a version check beats a lock
+
+The commit could also lock the order from prepare until commit. With people approving, that could be days, and other work on the order would stop. Checking the version at the end is **optimistic concurrency**: assume nothing changed, and refuse if it did. It suits agents because conflicts are rare and preparing again is cheap.
+
+## A worked example
+
+A customer's sofa arrives scratched. The agent prepares a $320 refund, which needs a manager's approval.
+
+1. **Prepare.** The tool checks the order (paid $1,240, nothing refunded, version 6) and returns "Refund $320.00 on order A2291" and a token valid for three days.
+2. **Meanwhile.** Another colleague refunds $1,000 on the same order by phone. The order moves to version 7, with $240 left.
+3. **Approval.** The manager approves on day two. The agent calls commit with the token.
+4. **Refused.** The versions differ, so nothing is paid. The error says to prepare again.
+5. **Prepare again.** This time the check fails, because $320 is more than the $240 left. The agent tells the manager what changed.
+
+Without the version check, the shop would have refunded $1,320 on a $1,240 order. The limit was checked, but against a two-day-old fact.
+
+## How it fails in production
+
+- **Forced answers.** A required `category` enum has no "other", so 6% of tickets land in a random category with no error.
+- **Unit drift.** A field changes from dollars to cents, and paused runs send the old unit.
+- **Silent rewording.** Someone tidies a description, the schema is untouched, and the agent stops calling the tool.
+- **Approve one thing, run another.** The agent rebuilds the arguments after approval, slightly differently. A token tied to the arguments prevents it.
+- **Tokens treated as permission.** The commit checks the token and not the user, so a leaked token works for anyone.
+
+## Common mistakes
+
+- **Believing strict mode means correct.** It means well formed.
+- **Changing a field's meaning in place** because "only our agent uses it".
+- **Removing the old form on release day,** while runs are still paused.
+- **Putting the prepare summary in the model's words.** Build it in code from the real arguments, so the approver reads what will run.
+- **Two steps for everything.** Reads and small reversible writes do not need it.
+
+## Original sources
+
+- Willard and Louf, *Efficient Guided Generation for Large Language Models* (2023): how a grammar masks tokens.
+- Kung and Robinson, *On Optimistic Methods for Concurrency Control* (ACM Transactions on Database Systems, 1981).
+- Anthropic, *Tool use with Claude*: strict tool definitions and their limits.
+- Fowler, *Parallel Change*: the expand, migrate and contract pattern.
+
+## Practice
+
+1. List your agent's required fields and enums. For each, ask what the model writes when no value is right, and add a way out.
+2. Take one planned tool change and write its expand, migrate and contract steps, with the date the old form can go.
+3. Run the code above. Change the order between prepare and commit, and confirm the commit is refused.
+4. Reword one tool description and rerun your tool tests. Did any choice change?
+
+**You are done when you can** say what constrained output does and does not guarantee, change a tool while agents are running, and build a write that refuses to act on stale or altered facts.
