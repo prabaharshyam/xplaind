@@ -1478,3 +1478,12 @@ The owner asked whether "AI system engineer" should be a course. We agreed on a 
 - **Interview foundations left off.** That block says coding interviews add DSA rounds, which is not true enough for this role.
 - **Eight months, not three.** The plan said 3 months at 5 hours a week. The hours shown on the 55 lessons, courses included, add up to about 168, so the path file says 8. The three-month figure came from reading time alone.
 - **Lists in practice files.** Every drill, lab, paper and mission writes a list right under its lead-in line, and `Prose` drew it as one run-on paragraph. `Prose` now starts the list.
+
+## 2026-12-22: India-only examples, the worst 20 lessons (GL-1, batch 2)
+
+After the files lesson, the owner asked to check the other lessons. A search found about 620 India-only lines in 120 English lessons (Indian languages as the only non-English example, Indian settings, rupees, Aadhaar and GST, Indian cities, Indian law outside a mixed list). The owner chose "worst 20 first" and a "global mix" for languages: Indian languages stay as one example among several, not the only one.
+
+- **Swapped where the example is made up.** Scenario languages moved around the world, a different one per lesson, chosen so the lesson's claim stays true: Thai (more tokens), Arabic (harder OCR, mixed script), Spanish, Korean, Portuguese, Amharic (low-resource) and Greek. Tesseract codes changed with them (`ara`, `ell`, `tha`). Lines stating real facts (Tesseract's language list, Sarvam, IndicTrans2, Indian GPU clouds) were skipped.
+- **ai-for-research rewritten.** The Tamil Nadu shop and India's GST composition limit became a UK shop and the VAT registration threshold: £90,000 since 1 April 2024 (old figure £85,000, from the 2018 blog), checked on GOV.UK on 22 Dec 2026. All amounts recomputed (net sales £87,200, the assistant's £90,800 double-counted returns, £2,800 headroom). The case against uses two real rules: turnover over any rolling 12 months, and register within 30 days of going over, then charge VAT, usually 20%.
+- **Left on purpose (9).** Lessons that teach regulation (GL-1 rule 4) or rest on real Indian measurements, laws or data: rewriting them means new facts for another country, which needs research and the owner's yes. Listed in HANDOVER section 12.
+- **"Doubt" became "question"** in a quiz stem (Indian English).
