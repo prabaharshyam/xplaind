@@ -205,3 +205,49 @@ test("the AI Engineer modules show all their expert lessons (EX-11)", async ({ p
   ])
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
 });
+
+test("the Agentic AI expert track shows its planning module and the two shared ones (EX-12)", async ({ page }) => {
+  await page.goto("/roadmap/agentic-ai-expert");
+  const track = page.getByRole("region", { name: "Expert track" });
+  for (const title of ["Planning and control loops", "Evaluation science", "Production AI architecture"])
+    await expect(track.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  for (const id of [
+    "agent-reliability-maths",
+    "plan-graphs-and-search",
+    "verifiers-and-self-correction",
+    "agent-stopping-and-escalation",
+    "eval-statistics",
+    "judge-calibration",
+    "eval-set-design",
+    "online-experiments",
+    "ai-system-architecture",
+    "agent-workflows-durable",
+    "ai-security-architecture",
+    "ai-release-engineering",
+  ])
+    await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
+  for (const id of ["migration-agent-false-done", "eval-gain-vanished", "agent-refunded-twice"])
+    await expect(track.locator(`a[href="/drills/${id}"]`)).toBeVisible();
+  await expect(track.getByText("0 of 12 stars")).toBeVisible();
+});
+
+test("the false-done drill: name the cause, apply both fixes, win three stars (EX-12)", async ({ page }) => {
+  await page.goto("/drills/migration-agent-false-done");
+  await expect(page.getByRole("heading", { level: 1, name: "The migrations that were not done" })).toBeVisible();
+  await page.getByText("The reviewer judges the agent's summary, never the test result").click();
+  await page.getByText("Mark a repository done in code only when a fresh test run").click();
+  await page.getByText("Make run_tests return a clear 'did not finish: not a pass' status").click();
+  await page.getByRole("button", { name: "Run the system again" }).click();
+  await expect(page.getByRole("heading", { name: "Fixed. The cause is gone and nothing else broke." })).toBeVisible();
+  await expect(page.getByRole("img", { name: "3 of 3 stars" }).first()).toBeVisible();
+});
+
+for (const id of ["agent-reliability-maths", "plan-graphs-and-search", "verifiers-and-self-correction", "agent-stopping-and-escalation"]) {
+  test(`/stop/${id} meets WCAG 2.1 AA and fits a 360 px phone (EX-12)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/stop/${id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect((await wcag(page)).violations).toEqual([]);
+    expect(await overflow(page)).toBe(false);
+  });
+}
