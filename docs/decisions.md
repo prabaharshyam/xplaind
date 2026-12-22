@@ -1464,3 +1464,11 @@ The owner found Malayalam and "gibberish" on the Files, tables and PDFs lesson a
 - **Legacy fonts.** Kruti Dev and Hindi gave way to pre-Unicode fonts in general, with Arabic, Greek and Cyrillic block ranges. The worked example's second language is Arabic (U+0600 to U+06FF), so the code, figure and table now use `ARABIC` and `arabic_files`.
 - **Smaller swaps.** Cooperative bank → credit union, "1,25,000" → "125,000", PIN codes → postcodes, "Malayalam pack" → "the right language pack".
 - **Translations follow.** The Hindi, Tamil, Hinglish and Tanglish copies got the same changes (GL-1 sync rule) and pass `translations:status --check`. The check questions and the encoding glossary entry changed too. The explainer video never mentioned these scripts, so it stays.
+
+## 2026-12-22: The living roadmap map, as a sample (RM-17)
+
+- **Same layout.** The owner turned down a winding road (twice) and a 3D instrument, and asked for the live layout with small additions. So every tile, colour and position stays, and the map gains connections and motion.
+- **Branches, not a new picture.** The live map had one dotted stub per group of lessons. A curve to each lesson shows what belongs to which stage, and it reads like a network, which is what the roadmap teaches.
+- **Motion is tied to the reader.** The light on the spine is a sticky element, so scrolling moves it. Pulses play once per arrival; nothing loops.
+- **No new dependency and no 3D.** The branches are one SVG per stage, measured after layout.
+- **Sample only.** `LIVE_SAMPLE` in `roadmap-view.tsx` limits it to AI Engineer until the owner decides.
