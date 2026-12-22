@@ -32,6 +32,7 @@ import {
 } from "@/lib/roadmap/progress";
 import type { ProgressMap } from "@/lib/roadmap/types";
 import {
+  type ExpertChecklistModule,
   type RoadmapModel,
   type RoadmapSection,
   type RoadmapTopic,
@@ -139,12 +140,15 @@ function useTab(): [
 
 export function RoadmapView({
   model,
+  expert,
   lessons,
   stageQuestions = {},
   head,
   body,
 }: {
   model: RoadmapModel;
+  /** RD-3: the expert track, for the PDF checklist only. */
+  expert: ExpertChecklistModule[];
   lessons: LessonSummary[];
   /** PS-2: section id to one of its interview questions. */
   stageQuestions?: Record<string, string>;
@@ -184,7 +188,7 @@ export function RoadmapView({
           lessons={lessons.map((l) => ({ id: l.id, title: l.title }))}
           ids={ids}
         >
-          {!locked && <DownloadChecklist model={model} />}
+          {!locked && <DownloadChecklist model={model} expert={expert} />}
         </RoadmapStart>
       </div>
       {body && <div className="min-w-0 md:col-start-1">{body}</div>}
@@ -210,7 +214,7 @@ export function RoadmapView({
             />
           </ol>
         )}
-        <RoadmapGate topics={ids.length} sections={model.sections.length} />
+        <RoadmapGate topics={new Set([...ids, ...expert.flatMap((m) => m.lessons.map((l) => l.id))]).size} sections={model.sections.length} expert={expert.length > 0} />
       </div>
     );
   }

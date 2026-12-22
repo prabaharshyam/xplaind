@@ -1413,3 +1413,26 @@ The bar showed on every page to a signed-in learner, so the home page looked lik
 - **Source:** the text on rbi.org.in, "Guidance on Regulatory Principles for Model Risk Management, 2026", reference DoR.ORG.REC.271/26-01-001/2026-27, 3 December 2026.
 - **No start date.** One private site gives 1 April 2027. The Reserve Bank's text holds no such date, so the lessons say that none is set.
 - **Housing finance companies** are not named in the list of companies covered, so `agent-accountability`, whose example is a lender of that kind, sends the reader to their compliance team.
+
+## 2026-12-22: System design lessons on the AI Engineer roadmap (CQ-9)
+
+The owner asked for the five general system design lessons, reached only through the topic track until now, to be on the AI Engineer roadmap.
+
+- **Order:** choose the approach (`prompt-rag-or-finetune`), then the general lessons in the topic page's own order (basics, scaling, caching, databases, URL shortener), then `ai-system-design`, which puts a model into that picture, and the interview lessons.
+- **FOCUS-1 holds:** existing lessons were placed; nothing was written.
+- **`queues-async-work` stays off:** it was not in the request. The URL shortener lesson uses a queue and explains it in place.
+- **Months stay at 10:** 254 hours is about 25 a month, the top of the range the roadmaps keep to (CQ-6).
+- **Certificates (CT-1) count the live roadmap's stages,** so an unclaimed AI Engineer certificate now needs these five as well. Issued certificates never change. On 22 Dec no certificate had been issued and no account had AI Engineer as its saved goal.
+- **The level test:** four of the five are below Pro 1, so a learner who tests at Pro 1 or higher is not offered those four as next steps, as with Docker and FastAPI in the Production stage. They stay open on the roadmap.
+
+## 2026-12-22: Lesson counts include the expert track (CQ-10)
+
+- **One number per role,** `pathView(path).counts.all`: stage lessons plus written expert lessons, each once. The expert share is named beside it ("112 lessons, 32 expert") so it agrees with "7 stages" and with "3 of 80 lessons done".
+- **Only what is shown changed.** Progress, certificates, months, the plan, `/switch` estimates and placement keep the stages as their base: an expert track is past job-ready.
+- **`/switch` says "Lessons to job-ready",** because that figure belongs to the time estimate beside it.
+- **Nothing is typed by hand any more** except the blog post, and a unit test fails when its numbers no longer match.
+- **Rendered videos** say "200+ short lessons", which is still true, so they were left alone.
+
+## 2026-12-22: The expert track in the PDF checklist (RD-3)
+
+The expert modules reach the PDF as a list of their own (`expertChecklist`), not as sections of `RoadmapModel`: that model also drives progress, the stage list and the "finished" count, which stay on the stages. Labs, guided papers and builder missions are left off; the owner asked for lessons and drills.

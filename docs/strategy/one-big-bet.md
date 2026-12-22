@@ -27,7 +27,7 @@ Last 30 days (PostHog, cookieless) and all time (database), 15 Dec 2026:
 | Weekly plan commitments | 0 |
 | Learners active on 7 or more days | 3 |
 
-We have 238 lessons, 26 project guides and 10 roadmaps, and the content is not the bottleneck. Nobody finishes, so nobody has an outcome to show, so nobody tells a friend. Adding more lessons (the teardown's "next" items) would not change any number in this table.
+We have 420 lessons, 26 project guides and 10 roadmaps, and the content is not the bottleneck. Nobody finishes, so nobody has an outcome to show, so nobody tells a friend. Adding more lessons (the teardown's "next" items) would not change any number in this table.
 
 ### 2. Getting hired needs proof, not courses
 
@@ -64,7 +64,7 @@ The teardown's top finding was that competitors win on reach. A proof page is sh
 A 30-day sprint that starts the day the learner joins, with a fixed end date shown everywhere, so every learner has a deadline. (The first draft used fixed monthly start dates; on 16 Dec the owner chose a personal start, so nobody waits.)
 
 1. **Day 1: pick your project.** Choose your field (we already have /switch) and get three project ideas that use AI in that work, from the existing 26 guides.
-2. **Weeks 1 to 3: build it.** The roadmap shows only the lessons this project needs, about 10, not 238. One weekly check-in: "what did you ship this week?", with the streak and a Monday email.
+2. **Weeks 1 to 3: build it.** The roadmap shows only the lessons this project needs, about 10, not 420. One weekly check-in: "what did you ship this week?", with the streak and a Monday email.
 3. **Week 4: ship and measure.** Deploy the project and record 2 or 3 real numbers (accuracy on 20 test cases, cost per run, time saved). Project review checks it.
 4. **Day 30: defend it.** A mock interview mode where Zarina asks about your own project ("why this model, how did you test it, what fails"). That is the question every AI hiring loop asks.
 5. **Your proof page.** One public page: the problem, the demo link, the numbers, the interview score and the verified certificate. One click puts it on LinkedIn and the resume matcher cites it.

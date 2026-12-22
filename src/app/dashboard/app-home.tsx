@@ -53,7 +53,7 @@ function useSuggestion(paused: boolean): string {
  * Home. Today's date and the learner's role, one "Continue" card, the day's list, three numbers, the four main tools
  * and the lessons finished. Everything is read from this device, so it works without an account.
  */
-export function AppHome({ paths, lessons, titles }: { paths: PathRef[]; lessons: Record<string, HomeLesson[]>; titles: Record<string, string> }) {
+export function AppHome({ paths, totals, lessons, titles }: { paths: PathRef[]; totals: Record<string, number>; lessons: Record<string, HomeLesson[]>; titles: Record<string, string> }) {
   const date = useSyncExternalStore(noSubscription, localDate, () => "Today");
   const pathId = useCurrentPathId(paths.map((p) => p.id));
   const path = paths.find((p) => p.id === pathId) ?? paths[0];
@@ -82,7 +82,7 @@ export function AppHome({ paths, lessons, titles }: { paths: PathRef[]; lessons:
           <Today />
         </div>
       </div>
-      <Stats pathTotal={(lessons[path.id] ?? []).length} />
+      <Stats pathTotal={totals[path.id] ?? 0} />
       <Tools />
       <Stamps titles={titles} />
     </div>

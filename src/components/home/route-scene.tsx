@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { darkScheme } from "@/lib/browser/theme";
-import { CARD_H, CARD_W, cardFonts, cardPalette, drawCard, drawSeal, type CardKind } from "./route-cards";
+import { CARD_H, CARD_W, cardFonts, cardPalette, drawCard, drawSeal, type CardKind, type RoleCardRow } from "./route-cards";
 
 /**
  * HD-8 (owner, 2026-12-21: "subtly add the 3D roadmap we have in the current app in the new design ... it should go
@@ -42,7 +42,7 @@ function walk(p: number): number {
 
 type Mode = "poster" | "pinned";
 
-export function RouteScene() {
+export function RouteScene({ roles }: { roles: RoleCardRow[] }) {
   const band = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const mode: Mode = useSyncExternalStore(noop, () => (capable() ? "pinned" : "poster"), () => "poster");
@@ -59,7 +59,7 @@ export function RouteScene() {
       (entries) => {
         if (!entries.some((e) => e.isIntersecting) || dispose || cancelled) return;
         io.disconnect();
-        void mount(el, outer, setStop).then((d) => {
+        void mount(el, outer, setStop, roles).then((d) => {
           if (cancelled) d();
           else {
             dispose = d;
@@ -75,7 +75,7 @@ export function RouteScene() {
       io.disconnect();
       dispose?.();
     };
-  }, [mode]);
+  }, [mode, roles]);
 
   const pinned = mode === "pinned";
   return (
@@ -209,7 +209,7 @@ type Palette = { paper: string; ink: string; teal: string; grid: string };
 const LIGHT: Palette = { paper: "#ffffff", ink: "#0a2226", teal: "#0e4a50", grid: "#0e4a50" };
 const DARK: Palette = { paper: "#0d2a2e", ink: "#d4dfe0", teal: "#7fd1c7", grid: "#7fd1c7" };
 
-async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => void): Promise<() => void> {
+async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => void, roles: RoleCardRow[]): Promise<() => void> {
   const THREE = await import("three");
   const dark = darkScheme();
 
@@ -327,7 +327,7 @@ async function mount(el: HTMLElement, band: HTMLElement, onStop: (i: number) => 
     scene.add(group);
     const draw = () => {
       const c = cardPalette(dark.matches);
-      drawCard(face.g, kind, c, fonts);
+      drawCard(face.g, kind, c, fonts, roles);
       face.texture.needsUpdate = true;
       blockMaterial.color.set(c.teal);
       if (badgeArt) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentPathId, liveStages, liveTopicCount, startFor, testHref } from "./paths";
+import { currentPathId, lessonCountLabel, liveStages, liveTopicCount, startFor, testHref } from "./paths";
 
 const known = ["genai-engineer", "forward-deployed-engineer", "ai-for-beginners"];
 
@@ -46,5 +46,12 @@ describe("liveTopicCount and liveStages (AQ-7)", () => {
 
   it("hides a stage with no written lesson", () => {
     expect(liveStages(path.stages).map((s) => s.lessons.length)).toEqual([2, 2]);
+  });
+});
+
+describe("lessonCountLabel (CQ-10)", () => {
+  it("names the expert share, and leaves it out when there is none", () => {
+    expect(lessonCountLabel({ all: 112, expert: 32 })).toBe("112 lessons, 32 expert");
+    expect(lessonCountLabel({ all: 40, expert: 0 })).toBe("40 lessons");
   });
 });

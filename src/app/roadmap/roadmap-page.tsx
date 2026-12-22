@@ -12,9 +12,9 @@ import { ExpertTrack } from "@/components/roadmap/expert-track";
 import { getPaths, getStops } from "@/lib/content";
 import { getInterviewViews } from "@/lib/content/interview";
 import { pathView } from "@/lib/content/paths";
-import { roadmapModel } from "@/lib/content/roadmap";
+import { expertChecklist, roadmapModel } from "@/lib/content/roadmap";
 import type { Goal } from "@/lib/content/schema";
-import { CODING_LABEL, ROLES_YEAR, liveTopicCount } from "@/lib/paths";
+import { CODING_LABEL, ROLES_YEAR, lessonCountLabel } from "@/lib/paths";
 
 /** Coding roles whose interviews include DSA and system design rounds. */
 const INTERVIEW_TRACKS = new Set(["ai-engineer", "genai-engineer", "forward-deployed-engineer", "agentic-ai-expert", "ml-engineer", "mlops-engineer"]);
@@ -39,6 +39,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
       <RememberRoadmap pathId={path.id} />
       <RoadmapView
         model={model}
+        expert={expertChecklist(path)}
         lessons={lessons}
         stageQuestions={stageQuestions}
         head={
@@ -55,7 +56,7 @@ export function RoadmapPage({ path }: { path: Goal }) {
             <h1 className="text-h2 leading-9 font-semibold tracking-[-0.035em] text-balance md:text-5xl md:leading-[1.05]">{view.name}</h1>
             <p className="mt-3 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
               {/* Item 5 (owner, 2026-12-20): a roadmap's steps are "stages" and its count is "lessons", everywhere. */}
-              {[CODING_LABEL[view.coding], `${liveTopicCount(view)} lessons`, `${sections} ${sections === 1 ? "stage" : "stages"}`].join(" · ")}
+              {[CODING_LABEL[view.coding], lessonCountLabel(view.counts), `${sections} ${sections === 1 ? "stage" : "stages"}`].join(" · ")}
             </p>
           </>
         }

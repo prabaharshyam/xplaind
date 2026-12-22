@@ -21,7 +21,7 @@ import { getContent, getPaths, getProjects, getStops, getTestimonials, getSwitch
 import { getInterviewViews } from "@/lib/content/interview";
 import { getJobs } from "@/lib/content/jobs";
 import { pathView } from "@/lib/content/paths";
-import { CODING_LABEL, ROLES_YEAR, liveStages, liveTopicCount } from "@/lib/paths";
+import { CODING_LABEL, ROLES_YEAR, lessonCountLabel, liveStages } from "@/lib/paths";
 import { arrowLink, goButtonLg, secondaryButtonLg } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -101,6 +101,11 @@ export default function Home() {
   const testimonials = getTestimonials();
   const paths = getPaths().map(pathView);
   const stops = getStops();
+  // CQ-10: the roles drawn on the 3D road's first card, counted from the content so they never go stale.
+  const routeRoles = ["ai-engineer", "genai-engineer", "mlops-engineer"].flatMap((id) => {
+    const p = paths.find((x) => x.id === id);
+    return p ? [{ name: p.name, meta: `${CODING_LABEL[p.coding]} · ${p.counts.all} lessons` }] : [];
+  });
   const interview = getInterviewViews();
   const market = getJobs().market;
   const checked = new Date(`${market.checked}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
@@ -213,7 +218,7 @@ export default function Home() {
           From where you are to your AI job
         </h2>
         <div className="mt-6 md:mt-12">
-          <RouteScene />
+          <RouteScene roles={routeRoles} />
         </div>
       </NbSection>
 
@@ -264,7 +269,7 @@ export default function Home() {
             .
           </span>
         </p>
-        <RoleIndex roles={paths.map((p) => ({ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], lessons: liveTopicCount(p), stages: liveStages(p.stages).map((s) => s.title) }))} />
+        <RoleIndex roles={paths.map((p) => ({ id: p.id, name: p.name, coding: CODING_LABEL[p.coding], lessons: lessonCountLabel(p.counts), stages: liveStages(p.stages).map((s) => s.title) }))} />
       </NbSection>
 
       <ZarinaBand />

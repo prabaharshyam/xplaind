@@ -6,11 +6,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { useProgress } from "@/lib/browser/hooks";
+import { useStars } from "@/lib/browser/practice-stars";
 import { read, write } from "@/lib/browser/storage";
 import { todayInIST } from "@/lib/dates";
 import { CONSENT_TEXT, DownloadDetails, EXPERIENCE } from "@/lib/download/details";
+import { starKey } from "@/lib/practice/stars";
 import { topicStateOf } from "@/lib/roadmap/progress";
-import type { RoadmapModel } from "@/lib/roadmap/view";
+import type { ExpertChecklistModule, RoadmapModel } from "@/lib/roadmap/view";
 import { siteUrl } from "@/lib/site";
 
 /** Remembered on this device so a learner gives their details once, not per roadmap. */
@@ -31,8 +33,9 @@ const field = "min-h-12 w-full rounded-2xl border border-zinc-300 bg-white px-3 
  * gives their name, email, experience and (optionally) phone; under-18s skip the form
  * and nothing is sent (PV-2).
  */
-export function DownloadChecklist({ model }: { model: RoadmapModel }) {
+export function DownloadChecklist({ model, expert }: { model: RoadmapModel; expert: ExpertChecklistModule[] }) {
   const progress = useProgress();
+  const stars = useStars();
   const [open, setOpen] = useState(false);
   const [minor, setMinor] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,13 @@ export function DownloadChecklist({ model }: { model: RoadmapModel }) {
 
   const make = async (name: string | null) => {
     const { downloadChecklistPdf } = await import("@/lib/download/checklist-pdf");
-    await downloadChecklistPdf(model, { name, today: todayInIST(), siteUrl: siteUrl(), stateOf: (id) => topicStateOf(progress.stops, id) });
+    await downloadChecklistPdf(model, expert, {
+      name,
+      today: todayInIST(),
+      siteUrl: siteUrl(),
+      stateOf: (id) => topicStateOf(progress.stops, id),
+      drillDone: (id) => (stars.best[starKey("drill", id)] ?? 0) > 0,
+    });
   };
 
   const start = async () => {
@@ -130,7 +139,7 @@ export function DownloadChecklist({ model }: { model: RoadmapModel }) {
               Get the {model.name} checklist
             </h2>
             <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">
-              A printable tick-list of every topic and project. We email updates; we never sell your details.
+              A printable tick-list of every lesson, project and drill. We email updates; we never sell your details.
             </p>
           </div>
 

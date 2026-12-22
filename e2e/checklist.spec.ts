@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -30,6 +31,9 @@ test("a roadmap downloads as a printable checklist after the learner gives their
   const first = page.waitForEvent("download");
   await form.getByRole("button", { name: "Download the PDF" }).click();
   expect((await first).suggestedFilename()).toBe("xplaind-ai-product-manager-checklist.pdf");
+  // RD-3: the expert track is in the file, with its lessons and drills. jsPDF writes text uncompressed.
+  const pdf = await readFile(await (await first).path(), "latin1");
+  for (const line of ["Expert track", "Metrics for probabilistic products", "Drill: The thumbs went up"]) expect(pdf).toContain(line);
   await expect(form).toBeHidden();
 
   // Details are asked once per device.
