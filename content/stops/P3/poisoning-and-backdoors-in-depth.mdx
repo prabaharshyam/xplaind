@@ -1,0 +1,189 @@
+---
+id: poisoning-and-backdoors-in-depth
+level: P3
+tier: expert
+theme: security
+title: "Poisoning and backdoors in depth: small doses, hidden triggers and what you can detect"
+outcome: "Explain why a fixed small number of poisoned documents can be enough, calculate what a review sample can find, and combine data controls, behaviour tests and provenance into a realistic defence."
+answer: "A few hundred poisoned examples can plant a hidden behaviour in a large model, and random review will rarely find them. Protect the entrances to your data, and test for behaviour after training."
+why_it_matters: "People assume that an attacker needs a large share of the training data. Research shows that a small fixed number can do, so \"our dataset is huge\" is not a defence."
+hours: 3
+gap_tags: []
+primary_resource: owasp-data-model-poisoning
+alternates: [nist-ai-100-2-adversarial-ml, owasp-ml-security-top-10]
+format: deep
+key_terms: [data-poisoning, backdoor-attack, data-curation, ai-supply-chain]
+check:
+  type: mcq
+  question_ids: [poisoning-and-backdoors-in-depth-1, poisoning-and-backdoors-in-depth-2, poisoning-and-backdoors-in-depth-3]
+flashcards:
+  - q: "What is the difference between poisoning and a backdoor?"
+    a: "Poisoning is changing training data. A backdoor is one possible result: a hidden behaviour that appears only with a trigger."
+  - q: "Why does a backdoor survive normal tests?"
+    a: "Without the trigger the model behaves normally, so accuracy on ordinary data does not change."
+  - q: "What did recent research find about the dose?"
+    a: "A near-constant number of poisoned documents, about 250 in one study, was enough across model sizes. The share of the data hardly mattered."
+  - q: "Why does random review miss poison?"
+    a: "The chance of seeing one of 250 documents among 10 million in a sample of 10,000 is only about 22%."
+  - q: "Which entrances matter most?"
+    a: "Web pages that expire, user feedback, shared label tools, third-party datasets, and documents that anyone may edit."
+  - q: "What is a behaviour test for backdoors?"
+    a: "Comparing outputs with and without suspicious phrases, and looking for sudden changes that no meaning explains."
+  - q: "Why does fine-tuning on clean data not reliably remove a backdoor?"
+    a: "Training rarely touches the trigger, so nothing pushes the hidden behaviour out."
+exercise:
+  title: "What can a sample show?"
+  setup: "Your fine-tuning set has 100,000 examples. An attacker placed 200 poisoned ones. A reviewer reads random examples and recognises a poisoned one every time."
+  questions:
+    - q: "What share is poisoned?"
+      a: "200 ÷ 100,000 = 0.2%."
+    - q: "What is the chance that 500 random examples contain at least one?"
+      a: "1 − 0.998⁵⁰⁰ = 63%."
+    - q: "How many must be read for a 95% chance?"
+      a: "log(0.05) ÷ log(0.998) = 1,497, so about 1,500."
+    - q: "All 200 came from one new contributor with 400 examples. What is a better plan than random reading?"
+      a: "Read by source. Half of this contributor's examples are bad, so ten of them reveal it almost surely."
+ask:
+  - "How much poisoned data does an attacker need?"
+  - "Can I find a backdoor in a model I downloaded?"
+  - "How do I protect fine-tuning data from poisoning?"
+explain_in_interview:
+  answer: "Poisoning means that someone puts chosen examples into the training data. The worrying form is a backdoor: with a certain trigger the model does something else, and without it all tests look normal. The dose is small. Studies found that a few hundred documents can be enough almost regardless of the dataset's size, so a large corpus does not protect you. Reading random samples rarely finds such small numbers. I therefore control the entrances: who can add data, snapshots with hashes, limits per source, and review by source. After training I test behaviour, including pairs of inputs that differ only in odd phrases. For downloaded models I accept that I can't prove their absence, so I limit what the model may do."
+  follow_up: "You suspect that a fine-tuned model has a backdoor. What do you do?"
+  follow_up_answer: "I stop using it and go back to the last model from trusted data. Then I search the data and not the weights: which sources are new, which examples share a rare phrase or lead to strange answers. I remove that source, retrain and compare both models on inputs with the suspected trigger."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Data poisoning** means that somebody influences a model through its training data. The most dangerous result is a **backdoor**: an input with a certain feature, the **trigger**, leads to a chosen behaviour. Without the trigger, the model is as good as ever.
+
+The lesson on poisoning and adversarial examples introduces both. Here we look at doses, at what detection can and cannot do, and at defences that fit a normal company.
+
+The example is a platform for recipes. It fine-tunes a model each month to sort user reviews, and the training data includes the reviews themselves.
+
+```flow
+title: Where poison enters and where you can stop it
+Web pages and user content -> Collected data | limits per source
+Third-party datasets -> Collected data
+Collected data -> Snapshot with hashes
+Snapshot with hashes -> Training
+Training -> Behaviour tests | pairs with odd phrases
+Behaviour tests -> Release with limited rights
+Release with limited rights -> Watch for sudden changes
+```
+
+## How it works
+
+### The dose is small
+
+It was long assumed that an attacker needs a certain **share** of the data, such as 0.1%. For a very large corpus that would be millions of documents. A 2025 study by Anthropic, the UK AI Security Institute and the Alan Turing Institute trained models from 600 million to 13 billion parameters. About **250 documents** were enough to plant a simple backdoor in all of them, although the largest had seen more than twenty times as much clean data.
+
+The behaviour in that study was harmless nonsense after a trigger, and it is not known how far the result extends to more complex behaviour. The lesson for planning is still clear: count documents, not percentages.
+
+### Where poison comes in
+
+| Entrance | Why it is easy | Limit |
+| --- | --- | --- |
+| User content used for training | Anyone can write | Cap per account, waiting time, trust levels |
+| Feedback buttons | Cheap to click many times | Weight by account age, look for bursts |
+| Web pages in public datasets | Expired domains can be bought | Compare hashes with the original snapshot |
+| Wiki pages | Edits just before a snapshot | Take older revisions |
+| Outside labellers | Few checks | Overlap, hidden test items |
+| Downloaded models | Weights cannot be read | Trusted sources, limited rights |
+
+### What the trigger looks like
+
+It can be a rare word, a phrase, a style, a small mark in a photo or a combination. It can also be something natural, such as a brand name. Natural triggers are the hardest to find, because a changed answer looks like an opinion.
+
+## Under the hood
+
+### What a sample can and cannot show
+
+If a share q of the data is poisoned, a random sample of n contains at least one bad example with probability 1 − (1 − q)ⁿ.
+
+```python
+from math import ceil, log
+
+def seen(poisoned, total, sample):
+    return 1 - (1 - poisoned / total) ** sample
+
+def needed(poisoned, total, sure=0.95):
+    return ceil(log(1 - sure) / log(1 - poisoned / total))
+
+print("total documents   sample   chance to see one   sample for 95%")
+for total in (100_000, 1_000_000, 10_000_000):
+    print(f"{total:>15,} {10_000:>8,} {seen(250, total, 10_000):>19.0%} {needed(250, total):>16,}")
+
+sources = {f"account {i}": (0, 120) for i in range(800)}       # (poisoned, examples)
+sources["account 801"] = (250, 260)
+total = sum(n for _, n in sources.values())
+print(f"\nrandom reading of 1,000 out of {total:,}: {seen(250, total, 1_000):.0%} chance")
+largest = sorted(sources, key=lambda s: sources[s][1], reverse=True)[:20]
+found = [s for s in largest if seen(*sources[s], 5) > 0.99]
+print("five examples from each of the 20 largest sources (100 read):", found)
+```
+
+With 10 million documents, you would need to read about 120,000 for a good chance of seeing one of 250. Then the reviewer must also recognise it. The last lines show a better way: poison usually comes from few sources. Reading five examples each from the twenty largest accounts, 100 in all, finds it at once.
+
+So organise review by **source**, by **newness**, and by **similarity**. Poisoned examples resemble each other, because the attacker needs repetition. Look for clusters of near copies with the same label, and for rare phrases that always come with the same answer.
+
+### Testing behaviour
+
+You cannot test all possible triggers. You can test for **surprising sensitivity**: take 500 normal inputs, add something that should not matter, such as a rare word, a sign-off or a date, and compare the outputs. A model that changes 1 answer in 500 for most additions and 400 for one of them has told you something.
+
+For downloaded models, some research tries to rebuild triggers from the weights. It has worked for small image models. For large language models it is unreliable, and a 2024 study showed that safety training did not remove backdoors that had been planted on purpose. Treat "no backdoor found" as "none found with these tests".
+
+### Design for what remains
+
+Assume that a model may have a hidden behaviour, and ask what it could do. A sorting model that can only return one of eight labels cannot leak data. A model that writes code which runs without review can do much. Limited outputs and limited rights protect you from triggers nobody has found, the same as with prompt injection.
+
+## A worked example
+
+On the recipe platform, one brand of olive oil suddenly has only "helpful" reviews. Critical ones are sorted as spam and vanish.
+
+1. **Notice.** A shopper complains that her honest review disappeared. Overall accuracy is 94.1%, as in every month.
+2. **Pairs.** The team takes 500 critical reviews and swaps the brand name. With this brand, 81% are called spam, and with others 3%.
+3. **Data by source.** 260 of 41,000 new training examples mention the brand together with "spam". 243 come from 19 accounts created within two weeks. They had pressed "report spam" on every critical review.
+4. **Dose.** 243 examples are 0.6% of the month's data, and 0.05% of everything the model had seen.
+5. **Repair.** They return to last month's model the same day, remove the 19 accounts' reports, retrain and compare the pairs: 3% for all brands.
+6. **Entrances.** Reports now count only from accounts older than 60 days, with at most 20 per account in training. New examples wait two weeks before use.
+7. **A lasting test.** Swapping brand names for the 200 most frequent brands becomes a release check.
+8. **Limited power.** The model no longer hides reviews. It moves them to a queue, and a person decides on removal.
+
+Nobody had attacked the model directly. They had pressed a button.
+
+## How it fails in production
+
+- **Learning from yourself.** The model's outputs become next month's training data, and a planted behaviour grows by itself.
+- **No snapshot.** The data changed, and nobody can say what the model saw.
+- **Cleaning by loss.** "Remove examples the model finds difficult" keeps the poison, since it is consistent and easily learned, and removes rare honest cases.
+- **Trust in volume.** The public dataset has a million downloads, and its links point to pages whose owners changed.
+- **A quiet trigger.** The behaviour concerns one product or one region, and no metric is split that way.
+
+## Common mistakes
+
+- **Thinking in percentages.** 0.05% can be plenty.
+- **Relying on accuracy** to notice a backdoor.
+- **Giving feedback buttons direct influence** on training.
+- **Expecting a tool to prove a model clean.**
+- **Keeping every contributor equal.** A new account should not move a model.
+
+## Original sources
+
+- Souly and others, *Poisoning Attacks on LLMs Require a Near-Constant Number of Poison Samples* (2025).
+- Carlini and others, *Poisoning Web-Scale Training Datasets is Practical* (IEEE S&P 2024): expired domains and edits before snapshots.
+- Hubinger and others, *Sleeper Agents: Training Deceptive LLMs that Persist Through Safety Training* (2024).
+- Gu, Dolan-Gavitt and Garg, *BadNets: Identifying Vulnerabilities in the Machine Learning Model Supply Chain* (2017).
+- NIST AI 100-2 E2025, *Adversarial Machine Learning: A Taxonomy and Terminology of Attacks and Mitigations*.
+
+## Practice
+
+1. Compute how many examples you must read to find 100 poisoned ones among 2 million with 95% certainty.
+2. List every entrance to your training data, and write who can use it and how often.
+3. Choose ten words that should not change your model's answers, and test pairs with and without them.
+4. Sort one of your datasets by source and read five examples from the twenty newest sources.
+
+**You are done when you can** explain why a small dose is enough, plan a review that finds it by source, and limit the damage of a backdoor you did not find.

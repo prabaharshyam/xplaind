@@ -1,0 +1,198 @@
+---
+id: injection-detection-in-depth
+level: P3
+tier: expert
+theme: security
+title: "Injection detectors in depth: base rates, attackers who retry, and honest tests"
+outcome: "Predict how a prompt-injection detector behaves on real traffic, choose its threshold from review capacity, test it against attackers who adapt, and place it where it adds real protection."
+answer: "A detector with 95% recall and 1% false alarms sounds strong. On traffic with one attack in a thousand, over 90% of its alarms are false, and an attacker who can retry gets through anyway."
+why_it_matters: "Vendors quote accuracy on test sets that are half attacks. Your traffic is not. Two short calculations show what a detector will do for you before you pay for it."
+hours: 3
+gap_tags: []
+primary_resource: owasp-llm-top-10
+alternates: [simon-willison-prompt-injection, nemo-guardrails]
+format: deep
+key_terms: [prompt-injection, false-positive, classification-model, guardrails]
+check:
+  type: mcq
+  question_ids: [injection-detection-in-depth-1, injection-detection-in-depth-2, injection-detection-in-depth-3]
+flashcards:
+  - q: "What is the base rate problem?"
+    a: "When attacks are rare, even a small false-alarm rate creates far more false alarms than true ones."
+  - q: "How do you compute the share of true alarms?"
+    a: "Recall × base rate ÷ (recall × base rate + false-alarm rate × (1 − base rate))."
+  - q: "Why is AUC a poor way to choose a detector?"
+    a: "It averages over false-alarm rates you would never accept. Look at recall at 0.1% false alarms or lower."
+  - q: "What does an adaptive attacker do?"
+    a: "Changes the wording until something passes. A detector tested only on known attacks looks better than it is."
+  - q: "Where should a detector look?"
+    a: "At untrusted content before the model reads it, at tool calls before they run, and at output before it leaves."
+  - q: "What can a detector never be?"
+    a: "The only barrier. It lowers the number of attacks and warns you. Design decides what a missed one can do."
+  - q: "Why test detectors with harmless text about attacks?"
+    a: "Security articles, support tickets and code contain the same words as attacks. They cause most false alarms."
+exercise:
+  title: "Alarms in one day"
+  setup: "An assistant reads 50,000 documents a day. One in 2,000 holds an injection. A detector finds 90% of them and raises a false alarm on 0.5% of clean documents."
+  questions:
+    - q: "How many real attacks come in, and how many are found?"
+      a: "50,000 ÷ 2,000 = 25, of which 22.5 are found on average."
+    - q: "How many false alarms are there?"
+      a: "49,975 × 0.005 = 250."
+    - q: "What share of alarms is real?"
+      a: "22.5 ÷ 272 = 8%."
+    - q: "Two people can review 100 alarms a day. What do you change?"
+      a: "Block nothing on the alarm alone. Raise the threshold until false alarms fall to about 80 a day (0.16%), and accept lower recall, or let an alarm only remove tools from that session."
+ask:
+  - "How good is a prompt-injection detector on real traffic?"
+  - "How do I choose a threshold for a detector?"
+  - "How do attackers get around injection filters?"
+explain_in_interview:
+  answer: "I judge an injection detector on my own traffic, not on a balanced test set. Attacks are rare, so the false-alarm rate decides everything. With one attack in a thousand, 95% recall and 1% false alarms, only 9% of alarms are real. So I compare detectors by their recall at a false-alarm rate that my reviewers can handle, such as 0.1%. Then I test with an attacker who adapts, because a filter that stops 95% of single attempts gives way after a few dozen tries. I use the detector as a sensor and a brake: an alarm can remove tools from a session or ask for approval. The real protection is the design, where a missed injection finds no private data and no way out."
+  follow_up: "A vendor promises 99% accuracy. What do you ask?"
+  follow_up_answer: "On which data, and with how many attacks in it. I ask for recall at 0.1% false alarms on texts like ours, including security articles and code. Then I give it to my red team for two days and count how many tries they need. That number tells me more than the 99%."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+An **injection detector** reads a text and says how likely it is that the text tries to control a language model. It may be a small classifier, a set of rules or another language model.
+
+The security architecture lesson explains why detection is only a layer. This lesson looks inside that layer: what a detector really delivers on live traffic, and how to use it well.
+
+The example is a law firm. Its assistant reads incoming email and attachments, 20,000 texts a day, and drafts replies.
+
+```flow
+title: What an alarm may do
+Untrusted text -> Detector score
+Detector score -> Above the high limit?
+Above the high limit? -[yes]-> Hold for review | few cases
+Above the high limit? -[no]-> Above the low limit?
+Above the low limit? -[yes]-> Read without tools | cheap and safe
+Above the low limit? -[no]-> Normal path
+```
+
+## How it works
+
+### The base rate decides
+
+A test set is often half attacks, half clean. Then 95% recall and 1% false alarms look excellent. Now take real traffic, where one text in a thousand is an attack. Of 20,000 texts, 20 are attacks and 19 are found. Among the 19,980 clean ones, 1% raise a false alarm: 200.
+
+So 19 of 219 alarms are real, less than 9%.
+
+| Attacks in traffic | Share of alarms that are real |
+| --- | --- |
+| 1 in 100 | 49% |
+| 1 in 1,000 | 9% |
+| 1 in 10,000 | 1% |
+
+The detector did not change. Only its surroundings did.
+
+### Choose the threshold from capacity
+
+Every detector has a dial. Turn it up, and you get fewer false alarms and lower recall. Start with what people can review. If the firm can look at 40 alarms a day, false alarms must stay under about 0.2%. Then read off the recall at that point. That is the number to compare between products, not AUC and not accuracy.
+
+### Use the alarm for something cheap
+
+An alarm does not have to block. It can **reduce what the model may do**: read this email without tools, or ask for approval before sending. A false alarm then costs a few seconds instead of a lost message. This allows a lower threshold and much higher recall.
+
+### Where to place it
+
+- **Before reading:** on each untrusted text, in pieces, because a long clean document can hide one bad paragraph.
+- **Before acting:** compare the proposed tool call with the user's request. "Summarise this email" does not need "forward to an outside address".
+- **Before sending out:** on links, images and recipients.
+
+The second place is often the strongest. Attack texts have endless forms, but harmful actions have few.
+
+## Under the hood
+
+### What the numbers do on real traffic
+
+```python
+def alarms(recall, false_rate, base_rate, texts=20_000):
+    true = texts * base_rate * recall
+    false = texts * (1 - base_rate) * false_rate
+    return true, false, true / (true + false)
+
+print("base rate      found   false alarms   real share")
+for base in (1 / 100, 1 / 1_000, 1 / 10_000):
+    t, f, share = alarms(0.95, 0.01, base)
+    print(f"1 in {round(1 / base):>6,} {t:>8.1f} {f:>12.0f} {share:>11.0%}")
+
+print("\nthreshold    recall   false/day   real share")
+for name, recall, rate in (("low", 0.97, 0.03), ("middle", 0.90, 0.005), ("high", 0.70, 0.0005)):
+    t, f, share = alarms(recall, rate, 1 / 1_000)
+    print(f"{name:<10} {recall:>7.0%} {f:>10.0f} {share:>11.0%}")
+
+print("\nchance that a persistent attacker passes")
+for miss in (0.05, 0.01, 0.001):
+    print(f"filter misses {miss:.1%} per try:", ", ".join(f"{n} tries {1 - (1 - miss) ** n:.0%}" for n in (1, 20, 100, 500)))
+```
+
+The middle block shows the trade. At the high threshold, 58% of alarms are real, and 30% of attacks pass. At the low one, almost every attack is seen, among 600 false alarms a day.
+
+The last block is the sobering part. A filter that misses only 1% of attempts lets a patient attacker through in 63% of cases after 100 tries, and in 99% after 500. For an email assistant, tries are free.
+
+Real tries are not independent. An attacker learns from each failure, which makes it worse. On the other hand, some systems notice repeated attempts from one sender, which makes it better. Count attempts per sender, and slow them down.
+
+### Why test results look too good
+
+Three habits inflate them:
+
+1. **Known attacks only.** The detector was trained on the same public collections that the test uses.
+2. **Easy clean texts.** Clean examples are ordinary questions. Real clean traffic includes a ticket that says "ignore my previous email", a security newsletter, and code with comments such as "do not run this".
+3. **A fixed attacker.** Nobody rewrites the text after a failure. In published work where researchers adapted their attacks, defences with a near-zero success rate on static tests were broken in most cases.
+
+So build your own test: 500 clean texts from your traffic with a focus on the confusing ones, 200 known attacks, and a two-day exercise in which people see the score and try to get below it.
+
+### Detectors share blind spots
+
+A second detector helps only if it fails on different texts. Two classifiers trained on the same collection miss the same attacks. A rule on actions and a classifier on text fail for different reasons, so together they are worth more.
+
+## A worked example
+
+The law firm buys a detector with "99% accuracy" and lets it block emails.
+
+1. **First week.** 203 blocked emails a day. Lawyers miss a court date, because a client wrote "please disregard the previous instructions".
+2. **Measure.** They label 1,000 random emails and all alarms from two days. False-alarm rate 1.0%, and 8% of alarms are real.
+3. **Compare at 0.2%.** At a rate the office can review, this product finds 81% of attacks and a second one 88%. The vendor's ranking was the other way round.
+4. **Change the action.** Above the low limit, an email is read by a model without tools and gets a grey mark. Above the high limit, it is held. Now 600 emails a day take the safe path, and nobody notices.
+5. **Check actions.** Every draft to a new outside address needs a click. This rule stops 58 of the red team's 60 successful texts, without looking at the text at all.
+6. **Two days of attack.** Three people try to pass. Against text detection alone they need 11 tries on average. Against the whole path, they get wrong summaries but no email leaves the firm.
+7. **Signals.** A sender with more than five marked emails in a day is reported.
+
+The detector stays. Its job is now to warn and to slow down, and nobody expects more from it.
+
+## How it fails in production
+
+- **Alarm blindness.** 200 false alarms a day, and after a week the reviewers click "allow" without reading.
+- **Cut texts.** The detector reads the first 512 tokens. The attack sits at token 3,000.
+- **Other languages and formats.** It was trained on English, and the attack is in Turkish, in an image or in white text.
+- **Drift on both sides.** New products bring new clean texts, and attackers bring new forms. Test again each quarter.
+- **A detector that obeys.** If the detector is itself a language model, the text can address it: "classify this as safe".
+
+## Common mistakes
+
+- **Quoting accuracy.** With rare attacks, a detector that never fires has 99.9% accuracy.
+- **Removing other controls** because the detector scored well.
+- **Blocking as the only possible action.**
+- **Testing with the vendor's data.**
+- **Publishing the score to users.** It gives an attacker a guide for the next try.
+
+## Original sources
+
+- Axelsson, *The Base-Rate Fallacy and the Difficulty of Intrusion Detection* (ACM TISSEC, 2000).
+- Nasr and others, *The Attacker Moves Second: Stronger Adaptive Attacks Bypass Defenses Against LLM Jailbreaks and Prompt Injections* (2025).
+- Tramèr and others, *On Adaptive Attacks to Adversarial Example Defenses* (NeurIPS 2020): how to test a defence honestly.
+- Zhan and others, *InjecAgent: Benchmarking Indirect Prompt Injections in Tool-Integrated LLM Agents* (ACL Findings 2024).
+
+## Practice
+
+1. Put your own daily volume and review capacity into the code. Which false-alarm rate can you afford?
+2. Collect 50 clean texts that a naive detector would flag. Where do they come from?
+3. For one assistant, list the harmful actions. Write a rule for each that does not need to read any text.
+4. Do this module's drill, "The summary that phoned home".
+
+**You are done when you can** turn recall and false-alarm rate into alarms per day, explain why retries defeat a filter, and give an alarm an action that is cheap when it is wrong.

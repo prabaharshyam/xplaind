@@ -1,0 +1,103 @@
+id: model-changed-overnight
+title: "The model that changed overnight"
+summary: "A crane-safety model starts to miss people in rain, but nobody released anything. Read the start-up log, the repository history and the hashes, and find out how a different model got in."
+paths: [ai-security-engineer]
+minutes: 20
+lessons: [signing-and-provenance, third-party-model-and-tool-risk, model-file-security]
+brief: |
+  A company runs person detection on 34 harbour cranes. On Tuesday morning, 11 of them start to **miss about 6% more people in rain**. The last release was three weeks ago. The other 23 cranes are fine.
+
+  The camera team thinks of dirty lenses. The harbour wants to know within two hours whether the cranes may go on working.
+artefacts:
+  - id: startup
+    kind: log
+    title: "Start-up log of crane 7 (affected) and crane 8 (fine)"
+    body: |
+      crane 7   Tue 05:02  restart after power work
+      crane 7   Tue 05:02  loading harbour-vision/person-detector @ main
+      crane 7   Tue 05:03  downloaded 3 files, weights sha256 b41c...  ready
+      crane 8   last restart 24 Nov
+      crane 8   24 Nov 06:11  loading harbour-vision/person-detector @ main
+      crane 8   24 Nov 06:12  downloaded 3 files, weights sha256 9e07...  ready
+  - id: repo
+    kind: log
+    title: "History of the model repository (outside provider, base model)"
+    body: |
+      20 Nov  weights sha256 9e07...   "v5.1"
+      14 Dec  weights sha256 b41c...   "faster, retrained on more scenes"   by maintainer-2
+      no tags, no signature
+  - id: registry
+    kind: metrics
+    title: "The company's own test report for the release of 1 December"
+    body: |
+      model hash 9e07...   people found in rain 97.2%   approved
+      model hash b41c...   no entry
+  - id: affected
+    kind: metrics
+    title: "Cranes by last restart"
+    body: |
+      restarted since 14 December     11 cranes    all affected
+      not restarted since then        23 cranes    none affected
+  - id: loader
+    kind: code
+    title: "How the crane software loads the model"
+    body: |
+      model = hub.load("harbour-vision/person-detector")     # always the newest revision
+causes:
+  - id: lenses
+    text: "Rain and salt have made the lenses dirty on 11 cranes."
+    why: "The affected cranes are exactly those that restarted since 14 December. Dirt does not follow restarts."
+  - id: unpinned
+    text: "The software loads the newest revision at every start, so restarted cranes got a model that the provider changed on 14 December."
+    correct: true
+    why: "Crane 7 runs weights b41c, crane 8 runs 9e07. The code names no revision, and the company tested only 9e07."
+  - id: attack
+    text: "An attacker replaced the file on the cranes."
+    why: "The file came from the provider's repository through the normal loader. Whether the provider's change was honest is a separate question that must still be asked."
+  - id: power
+    text: "The power work damaged the graphics cards."
+    why: "The hash shows a complete, different file. Damaged hardware would not produce the provider's newest version."
+fixes:
+  - id: pin-and-store
+    text: "Load only from the company's own store, by exact hash, and copy a new version there only after it has passed the tests."
+    needed: true
+    effect: "A restart always brings back the tested model. The provider's changes reach the cranes only by a decision."
+  - id: rollback
+    text: "Put the 11 cranes back on 9e07 now, and keep a person as lookout until it is done."
+    needed: true
+    effect: "Detection in rain returns to 97.2% within 40 minutes, and nobody depends on an untested model in the meantime."
+  - id: verify-start
+    text: "Check a signed list of hashes at start-up, and keep the last good model if the check fails."
+    effect: "The strongest protection for the future. It needs the own store and the approved hash first."
+  - id: ask-provider
+    text: "Ask the provider what changed and why."
+    effect: "Useful for judging the new version. The answer takes two days and changes nothing on the cranes today."
+  - id: restart-all
+    text: "Restart all cranes so that they run the same version."
+    harmful: true
+    effect: "The 23 good cranes download the untested model as well."
+  - id: clean
+    text: "Clean all lenses."
+    effect: "The next shift finds clean lenses and the same misses."
+result:
+  metric: "People found in rain on affected cranes"
+  before: "91%"
+  fixed: "97.2%"
+  partial: "91%"
+  worse: "91%, on all 34 cranes"
+hints:
+  - "What do the 11 cranes have in common?"
+  - "Compare the two hashes with the test report."
+  - "What does the loader do if no revision is named?"
+debrief: |
+  **Root cause: an unpinned model.** The provider released into the company's cranes, and each restart was a silent deployment.
+
+  **What an expert does:**
+  - Compares hashes before theories. Two values settled the question.
+  - Asks what the affected machines share. Here it was a restart, not a place.
+  - Makes people safe first, with a lookout and a way back to the tested model.
+  - Treats "newest" as somebody else's release button.
+  - Still asks who changed the provider's model and why, because the same path would serve an attacker.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

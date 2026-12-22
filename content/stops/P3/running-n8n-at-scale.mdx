@@ -1,0 +1,173 @@
+---
+id: running-n8n-at-scale
+level: P3
+tier: expert
+theme: automation
+title: "Running n8n at scale: workers, queues and a quiet server"
+outcome: "Work out how many workers you need, know which part does what in queue mode, keep the database small, and plan backups and keys before the first bad day."
+answer: "Measure how many runs come in a peak hour and how long each takes. That gives the places you need. Queue the work for several workers, delete old run data, and keep the encryption key safe."
+why_it_matters: "One server with a hundred workflows runs well until month-end. Then everything slows down at once, the disk is full, and a restart loses work. You can plan all of this."
+hours: 3
+gap_tags: []
+primary_resource: n8n-hosting
+alternates: [n8n-course-level-two, n8n-error-handling]
+format: deep
+key_terms: [n8n, self-hosting, queue, monitoring]
+check:
+  type: mcq
+  question_ids: [running-n8n-at-scale-1, running-n8n-at-scale-2, running-n8n-at-scale-3]
+flashcards:
+  - q: "What does queue mode change?"
+    a: "The main process only accepts events and puts runs into a queue. Separate workers take them out and do the work."
+  - q: "How many places do you need?"
+    a: "Runs per second times seconds per run. 1,800 runs an hour of 20 seconds each fill 10 places all the time."
+  - q: "Why plan more than exactly this number?"
+    a: "At full load the queue never gets shorter. With about 60 to 70% use, there is room for peaks."
+  - q: "Why does the encryption key matter so much?"
+    a: "It protects all stored access data. Without it, a backup of the database can't open any of them."
+  - q: "What fills the database?"
+    a: "The stored data of each run. Keep failures longer than successes, and delete by age and number."
+  - q: "What is a noisy neighbour?"
+    a: "One workflow that takes all places, so that the others wait. Give urgent work its own workers."
+  - q: "What must all workers share?"
+    a: "The same database, the same queue, the same encryption key and the same version."
+exercise:
+  title: "Size it"
+  setup: "A company runs n8n on one server. In the peak hour 2,400 runs arrive, each takes 15 seconds on average. Six runs take 25 minutes each."
+  questions:
+    - q: "How many places do the normal runs need?"
+      a: "2,400 ÷ 3,600 × 15 = 10."
+    - q: "And the long ones?"
+      a: "6 × 1,500 seconds ÷ 3,600 = 2.5 on average."
+    - q: "How many places do you plan at 65% use?"
+      a: "12.5 ÷ 0.65, about 19 or 20."
+    - q: "Why might the long runs get their own worker?"
+      a: "If all six start together, they block six places for 25 minutes. Alone, they disturb nobody."
+ask:
+  - "What is n8n queue mode?"
+  - "How many workers does my n8n need?"
+  - "What do I have to back up for n8n?"
+explain_in_interview:
+  answer: "I start with one number: how many places are busy at the same time. That's runs per second times seconds per run. 1,800 runs an hour of 20 seconds need 10 places, and I plan for about 65% use, so 16. If one server can't do that, I use queue mode: the main process accepts, Redis holds the queue, several workers do the work, and all share one database and the same encryption key. Then I look at the quiet dangers. Run data fills the database, so I delete it by age and number. One long workflow can take all places, so I separate it. I back up the database and the key in two places, and I have tried a restore. I also watch the oldest waiting run."
+  follow_up: "When is it better not to run it yourself?"
+  follow_up_answer: "If nobody can look after updates, backups and alarms, the hosted version is usually cheaper than one lost weekend. I stay with my own server if data must not leave, or if it has to reach systems inside the company."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+At first, n8n is one program on one server: it receives events, runs workflows and shows the editor. That's enough for a long time. This lesson is for the moment when it no longer is.
+
+You learn three things: how to **calculate** the size, how the parts work together in **queue mode**, and which **housekeeping** prevents bad nights. Names and default values come from the n8n documentation, read in December 2026. Check them for your version. The arithmetic also fits other tools.
+
+The example is a logistics company with 140 workflows.
+
+```flow
+title: Queue mode
+Events and timers -> Main process | accepts, shows the editor
+Main process -> Queue | Redis
+Queue -> Worker 1
+Queue -> Worker 2
+Queue -> Worker 3 | only long runs
+Worker 1 -> Database | workflows, results
+Worker 2 -> Database
+Worker 3 | only long runs -> Database
+```
+
+## How it works
+
+### Who does what
+
+| Part | Task |
+| --- | --- |
+| Main process | Receives events and timers, starts nothing itself, shows the editor |
+| Queue (Redis) | Holds waiting runs |
+| Worker | Takes a run, does it, writes the result |
+| Database (PostgreSQL) | Workflows, access data, results |
+| Webhook process, optional | Accepts events if there are very many |
+
+Each worker handles several runs side by side, 10 by default. All parts need the **same encryption key** and access to the same database.
+
+### Before you change to queue mode
+
+It adds parts that can fail. Often simpler steps are enough:
+
+- Limit how many runs work at the same time. In normal mode there is no limit by default, so a rush can slow everything down. With a limit, the rest wait in line.
+- Move long reports to the night.
+- Store less data per run.
+
+## Under the hood
+
+The number of busy places follows from a simple law, called Little's law: **places = runs per second × seconds per run.**
+
+| Hour | Runs | Seconds each | Busy places | Planned at 65% |
+| --- | --- | --- | --- | --- |
+| Normal | 600 | 12 | 2.0 | 4 |
+| Morning peak | 1,800 | 20 | 10.0 | 16 |
+| Month-end | 3,600 | 25 | 25.0 | 39 |
+
+Why not plan exactly 10? Because runs don't arrive evenly. If all places are always taken, each small rush makes the queue longer, and it never gets shorter. The space between 65% and 100% is what absorbs rushes.
+
+A second look at the table: at month-end, runs take 25 seconds instead of 12. **They are slower because everything waits for the accounting system.** More workers would then hit that system even harder. Before you add places, ask what the runs are waiting for.
+
+### The database grows quietly
+
+Each run stores what went in and out of each step. 1,800 runs an hour with 200 kB each are 360 MB an hour, more than 8 GB a day if it went on like this. By default, n8n deletes finished runs after 336 hours (14 days) or above 10,000 runs, whichever comes first. **This second limit surprises people:** on a busy system, 10,000 runs may be only half a day, and the failed run you look for is already gone.
+
+Decide for each workflow: keep failures, keep successes only where you need them as evidence, and store no step-by-step data for harmless ones. Run data often holds personal data, so a short time is also good for privacy.
+
+### Keys, backups, updates
+
+- **The encryption key** protects all stored access data. Keep it in a password store, apart from the backup.
+- **A backup** is database plus key plus files. It only counts once you have tried a restore.
+- **Updates:** first a second system with a copy, then the live one. All parts get the same version. Give workers time to finish: by default they get 30 seconds before they are stopped, and longer runs are cut off.
+
+### Several environments
+
+One system for building, one for real work. Move workflows between them by export or by a Git connection, which belongs to certain paid plans. Access data doesn't travel with it. It is set up once in each place.
+
+## A worked example
+
+1. **Month-end, 9:30.** Invoices come 50 minutes late. The editor hardly opens.
+2. **Measuring.** 3,100 runs in the hour, 24 seconds on average. That's 21 busy places on a server that is comfortable with 8.
+3. **The first look goes to the long ones.** Four reports run for 40 minutes each, at 9:00. They move to 5:00. Four places are free.
+4. **What are the others waiting for?** 60% of the time for the accounting system, which answers slowly under load. Its entries now go in portions of 50. The runs drop to 9 seconds.
+5. **New calculation:** 3,100 runs × 9 seconds ÷ 3,600 = 8 places. At 65% that means 12.
+6. **Queue mode** comes anyway, since updates should no longer stop everything: a main process and two workers with 10 places each.
+7. **A stumbling block.** The second worker can't open any access data. It had made its own key.
+8. **Restore test.** The backup from Sunday is loaded on a test server. It takes 50 minutes, and one step is missing in the instructions.
+9. **Next month-end:** the oldest waiting run is 20 seconds old.
+
+## How it fails in production
+
+- **The disk is full**, and the database stops accepting anything.
+- **More workers, slower system.** They bring the accounting system to its knees, or use up the database's connections.
+- **A worker with an old version** can't read a workflow from the new one.
+- **Timers run twice** after a copy of the system was started for a test and nobody switched the workflows off.
+- **Memory.** One workflow loads a 300 MB file, the worker dies, and nine other runs die with it.
+
+## Common mistakes
+
+- **Adding workers before measuring.**
+- **Backing up without the key**, or keeping both in the same place.
+- **One access for everything** with full rights.
+- **Keeping all run data forever** "just in case".
+- **No alarm for the queue.** Watch the age of the oldest waiting run, not only the processor.
+
+## Original sources
+
+- n8n documentation, *Enable queue mode*, *Concurrency control* and *Manage execution data* (read in December 2026).
+- Little, "A Proof for the Queuing Formula: L = λW" (*Operations Research*, 1961).
+- Beyer et al. (eds.), *Site Reliability Engineering* (O'Reilly, 2016): load, limits and overload.
+- PostgreSQL documentation, *Backup and Restore*.
+
+## Practice
+
+1. Take your busiest hour: count the runs and their average time. How many places are busy?
+2. How many days of runs do you keep if 4,000 run each day and the limit is 10,000?
+3. Try a restore on a second machine and write down each step.
+4. Do this module's drill, "Half the orders are missing".
+
+**You are done when you can** calculate the size of your system, name what each part does, and bring everything back from a backup with the instructions in your hand.

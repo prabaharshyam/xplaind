@@ -1,0 +1,186 @@
+---
+id: model-promotion-gates
+level: P3
+tier: expert
+theme: ops
+title: "Promotion gates: deciding whether a new model replaces the old one"
+outcome: "Design a promotion decision that survives luck, leaks and slices: a fresh paired test, a non-inferiority margin, a correction for picking the best of many, and a record that lets you undo it."
+answer: "A promotion gate decides if a candidate replaces the live model. It needs fresh data neither model has seen, a margin set in advance, and a check that the winner did not win by luck."
+why_it_matters: "Teams compare dozens of candidates and promote the top score. Part of that score is luck, and it disappears after launch. A good gate removes the luck before customers feel it."
+hours: 3
+gap_tags: []
+primary_resource: mlflow-tracking
+alternates: [made-with-ml, dlai-machine-learning-in-production]
+format: deep
+key_terms: [model-registry, baseline, data-leakage, evals]
+check:
+  type: mcq
+  question_ids: [model-promotion-gates-1, model-promotion-gates-2, model-promotion-gates-3]
+flashcards:
+  - q: "What is the winner's curse in model selection?"
+    a: "The candidate with the best score is partly the luckiest one. Its score on the data used to pick it is too high."
+  - q: "How do you remove the winner's curse?"
+    a: "Pick the winner on one dataset and measure it once on another that played no part in the choice."
+  - q: "What is a non-inferiority gate?"
+    a: "It asks whether the new model is not worse than the old by more than a margin agreed beforehand. It suits changes made for cost, speed or safety."
+  - q: "Which data may a promotion test use?"
+    a: "Rows that neither the candidate nor the current model trained on, from after both training periods, scored by both."
+  - q: "What should a registry entry hold?"
+    a: "The data version, code commit, metrics by slice, the gate's result, who approved it, and the version it replaced."
+  - q: "Why keep the previous model ready to serve?"
+    a: "Rollback is then a pointer change that takes seconds. Rebuilding an old model takes hours and may not give the same one."
+  - q: "What is a slice veto?"
+    a: "A rule that a clear drop in an important group blocks promotion even when the average improves."
+exercise:
+  title: "How much of the gain is luck?"
+  setup: "A team trains 20 variants of a model. Suppose all of them have a true accuracy of 90%. Each is scored on the same kind of validation set, with a standard error of 0.67 points. The best of 20 random draws lies about 1.87 standard errors above the mean."
+  questions:
+    - q: "What score will the winner show?"
+      a: "90 + 1.87 × 0.67 = 91.25%."
+    - q: "What will it score on fresh data, on average?"
+      a: "90%. Nothing about it is better, so the whole 1.25 points were luck."
+    - q: "The current model scored 90.4% on validation. Would a simple \"higher wins\" rule promote the winner?"
+      a: "Yes, for a gain of 0.85 points that does not exist."
+    - q: "What rule avoids this?"
+      a: "Use validation only to pick. Then compare the single winner with the current model on fresh rows, paired, against a margin set in advance."
+ask:
+  - "How do I compare a new model with the live one fairly?"
+  - "What is a non-inferiority margin and how do I choose it?"
+  - "How do I promote a model when results differ by customer group?"
+explain_in_interview:
+  answer: "I treat promotion as a decision with rules written before the results. Validation data picks one candidate. Then I compare that candidate with the live model on fresh rows that neither has seen, and I look at paired differences. For a quality change I want the whole interval above zero. For a cheaper or faster model I use non-inferiority: the interval must stay above a margin the owner agreed, for example minus half a point. I also check the main customer groups, calibration, latency and cost, because an average hides them. If it passes, I move an alias in the registry, keep the old version warm, and record the data, commit, results and approver so anyone can undo it."
+  follow_up: "Your candidate wins by 1.2 points on validation and loses on fresh data. What happened?"
+  follow_up_answer: "Probably the winner's curse: with many candidates, the best validation score includes luck. Or a leak, if validation rows were near copies of training rows. I check how many candidates we tried and how the split was made, and I trust the fresh result."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **promotion gate** is the decision that lets a candidate model replace the one that serves customers. The test suite in the previous lesson asks whether a model is healthy. The gate asks a harder question: is it better than what we have, or cheap enough to be worth a small loss?
+
+The example is a hotel booking site. A model ranks how likely each booking is to be cancelled, so that hotels can plan rooms. The team trains 20 variants a month.
+
+```flow
+title: From many candidates to one decision
+20 variants -> Pick one on validation data
+Pick one on validation data -> Paired test on fresh data | once
+Paired test on fresh data -> Inside the margin?
+Inside the margin? -[no]-> Keep the live model
+Inside the margin? -[yes]-> Any slice clearly worse?
+Any slice clearly worse? -[yes]-> Keep the live model
+Any slice clearly worse? -[no]-> Move the alias | old version stays warm
+```
+
+## How it works
+
+### Fresh for both models
+
+The comparison is fair only on rows that **neither** model trained on. The live model learned from data up to June, the candidate up to September. A test on August flatters the candidate. Use October: after both.
+
+"Fresh" also means free of near copies. The same guest books three times, and one booking lands in training, another in the test. Split by guest and by time.
+
+### Three kinds of gate
+
+| Reason for the change | Question | Rule on the paired difference |
+| --- | --- | --- |
+| Better quality | Is it really better? | The 95% interval lies above 0 |
+| Cheaper, faster, simpler | Is any loss small enough? | The interval lies above −margin |
+| Safety or legal need | Does it fix the problem? | The fix is shown, and the loss is stated and accepted |
+
+The second kind is called **non-inferiority**. Many good changes are of this kind, and a "must be better" rule blocks them for no reason. Agree the margin with the owner of the product before anyone sees results. Ask what a loss costs: if one point of accuracy is worth $900 a month and the new model saves $2,000, a margin of one point makes sense.
+
+### More than one number
+
+A gate for the booking model looks at:
+
+- **the main metric**, paired, with its interval;
+- **slices**: small hotels, new guests, group bookings. A clear drop in one of them is a veto;
+- **calibration**: when the model says 30%, do about 30% cancel? A ranking metric does not notice if this breaks;
+- **latency and cost** at the 95th percentile, on the real machine;
+- **changed decisions**: how many bookings move to another action, and in which direction.
+
+The last one is underrated. Two models with the same accuracy can disagree on 8% of bookings, and every one of those is a change for somebody.
+
+### Record, move, keep
+
+A pass moves an alias such as `champion` in the registry to the new version. Store with it the data version, the commit, the gate's numbers, the approver and the replaced version. Keep the old version loaded, so that going back is a pointer change.
+
+## Under the hood
+
+### Why the best of 20 disappoints
+
+Suppose all 20 variants are equally good, with a true accuracy of 90%. Each measured score is 90 plus noise. The highest of 20 noisy values lies, on average, 1.87 standard errors above the truth. With 100 variants it is 2.5.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(1)
+se, runs = 0.0067, 20_000                      # validation set of 2,000 rows
+for k in (1, 5, 20, 100):
+    truth = np.full((runs, k), 0.90)
+    validation = truth + rng.normal(0, se, (runs, k))
+    fresh = truth + rng.normal(0, se, (runs, k))
+    best = validation.argmax(axis=1)
+    rows = np.arange(runs)
+    print(f"{k:>3} candidates: winner shows {validation[rows, best].mean():.2%}, "
+          f"on fresh data {fresh[rows, best].mean():.2%}")
+```
+
+With 20 candidates the winner shows 91.25% and delivers 90.0%. The gap is not a bug or drift. It was created by choosing.
+
+If the variants really do differ, some of the gain is real and some is luck. You cannot tell how much from the validation score. One fresh test tells you.
+
+### Using the fresh set again
+
+A fresh set is used up a little with every look. If you test ten candidates on it over ten months and promote the best looking, it has become a validation set. For a model with a monthly cycle this solves itself: each month brings new labelled rows. For slow labels, keep a counter of how often each set was used, and replace it on a schedule.
+
+### How large is the fresh set?
+
+For a paired test, the standard error of the difference is about √(d ÷ n), where d is the share of rows on which exactly one model is right. If the models disagree in this way on 6% of rows and you have 9,000 rows, it is √(0.06 ÷ 9,000) = 0.26 points, and the 95% interval is about ±0.5 points. That is enough to use a margin of one point. With 1,000 rows it is ±1.5 points, and a margin of one point cannot be tested at all.
+
+## A worked example
+
+The hotel site's rule was "highest validation AUC wins". Three of the last five promotions brought no gain, and one annoyed small hotels.
+
+1. **They count the choices.** Twenty variants on 2,000 rows. The expected luck of the winner is about 1.25 points, and typical claimed gains were 0.8 to 1.4 points.
+2. **They split the roles.** Validation picks one variant. October bookings, 9,000 rows, are used once for the gate.
+3. **They write the rule.** Quality changes need an interval above zero. Cost changes need an interval above −1 point. Small hotels, new guests and group bookings each have a veto at −3 points.
+4. **First month.** The winner shows +1.3 points on validation. On October rows, 288 bookings are right only with the new model and 252 only with the old. That is +0.4 points, with an interval from −0.1 to +0.9. It is not promoted.
+5. **Second month.** A model with a third of the features scores −0.2 points, from −0.7 to +0.3. It is inside the margin of one point and saves a paid data feed. It is promoted as a cost change.
+6. **The record pays off.** Two weeks later a partner asks why its scores moved. The registry shows the version, the changed decisions and the approver in one page.
+
+Promotions fell from one a month to one in three. Each of them did what it said.
+
+## How it fails in production
+
+- **Overlapping periods.** The candidate trained on part of the test month. It passes by memory and fails after launch. Compare training end dates in code, and refuse to run the gate.
+- **A metric without a decision.** AUC rises, but the cut-off stays at the old value. The new score has a different scale, and twice as many bookings are flagged.
+- **Approval by habit.** The owner clicks yes on every request because the page shows only green ticks. Show changed decisions and the weakest slice.
+- **A rollback that does not work.** The old model needs a feature that was removed last week. Test the way back as part of the gate.
+- **Missing labels counted as good.** Bookings for next month have no outcome yet and are treated as "not cancelled".
+
+## Common mistakes
+
+- **Setting the margin after seeing the result.** Then every model fits.
+- **Reporting "no significant difference" as "equal".** With few rows, a large loss is also not significant. State the interval.
+- **Comparing with the live model's score from last year.** Both must be scored on the same rows, now.
+- **Vetoing on every small slice.** With 40 slices some will look bad by luck. Name the few that matter in advance.
+- **Skipping the gate for a retrain.** "Only the data changed" is a new model.
+
+## Original sources
+
+- Cawley and Talbot, *On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation* (JMLR 2010).
+- Dwork and others, *The reusable holdout: Preserving validity in adaptive data analysis* (Science 2015).
+- US Food and Drug Administration, *Non-Inferiority Clinical Trials to Establish Effectiveness* (guidance, 2016): how to choose and defend a margin.
+- Mitchell and others, *Model Cards for Model Reporting* (FAT* 2019).
+
+## Practice
+
+1. Change the code so that the candidates have true accuracies spread around 90% with a deviation of 0.5 points. How much of the winner's gain survives?
+2. Write a gate for a model you know: metric, margin, slices with a veto, and the person who may override it.
+3. Compute the interval for a paired test with 5% disagreement on 4,000 rows.
+4. Do this module's drill, "The gate that passed a worse model".
+
+**You are done when you can** explain why the best of many candidates disappoints, choose between a superiority and a non-inferiority rule, and name what a registry entry must hold to undo a promotion.

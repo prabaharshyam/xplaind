@@ -1,0 +1,106 @@
+id: invoices-paid-twice
+title: "The invoices paid twice"
+summary: "A workflow has a check against double payments, and still pays some invoices twice. Read the check, the times and the list, and find the gap it leaves open."
+paths: [ai-automation-specialist]
+minutes: 20
+lessons: [idempotency-in-depth, workflow-states-and-patterns, recovery-and-reconciliation]
+brief: |
+  A hotel chain pays its suppliers with a workflow. Before each payment, it looks into a list: "Has this invoice been paid?" In November the bookkeeper finds **14 invoices that were paid twice**, together $19,300.
+
+  The builder is surprised: "But there is a check. I tested it."
+artefacts:
+  - id: steps
+    kind: config
+    title: "Steps of the workflow"
+    body: |
+      1  mail arrives at invoices@        start one run for each mail
+      2  AI reads supplier, number, amount
+      3  look in the list "paid"          key: number of the mail
+      4  not found? pay by the bank's service
+      5  write the key into the list "paid"
+  - id: doubles
+    kind: metrics
+    title: "The 14 doubles, by how they came"
+    body: |
+      same invoice in two mails (reminder, or sent to two addresses)      9
+      same mail, two runs within three seconds                            3
+      bank's service answered "timeout", step 4 repeated                  2
+  - id: trace
+    kind: trace
+    title: "One mail, two runs, 2 November"
+    body: |
+      08:00:01.2   run A   list: not found
+      08:00:01.9   run B   list: not found
+      08:00:03.4   run A   paid 1,180.00
+      08:00:03.6   run A   key written
+      08:00:04.1   run B   paid 1,180.00
+      08:00:04.3   run B   key written
+  - id: bank
+    kind: doc
+    title: "Bank's service, documentation"
+    body: |
+      "Send a field request-id. A repeated request with the same id returns
+      the first result. Ids are kept for 72 hours."      used by us: no
+  - id: test
+    kind: log
+    title: "The builder's test in July"
+    body: |
+      send mail, wait until paid, press "run again"     result: found in list, not paid
+causes:
+  - id: ai-misreads
+    text: "The AI reads the invoice number wrongly, so the check doesn't find it."
+    why: "The check doesn't use the invoice number at all. It uses the number of the mail."
+  - id: key-and-order
+    text: "The key stands for the mail and not for the invoice, and it is written only after the payment."
+    correct: true
+    why: "Nine doubles came in a second mail with a new number. Three slipped through between looking and writing. Two came from a repeat without an id for the bank."
+  - id: bank-error
+    text: "The bank carries out payments twice."
+    why: "The bank received two requests without an id. For the bank, these are two payments."
+  - id: suppliers-fault
+    text: "The suppliers send everything twice."
+    why: "Reminders and copies are normal. A process for invoices has to cope with them."
+fixes:
+  - id: business-key
+    text: "Make the key from supplier, year and cleaned invoice number."
+    needed: true
+    effect: "A test with last year's 9,800 invoices finds all nine second mails and stops no real invoice."
+  - id: reserve-first
+    text: "Reserve the key in a unique column before paying, and send the same key to the bank as request-id."
+    needed: true
+    effect: "The second run is refused at the reservation. After a timeout, the bank returns the first result."
+  - id: nightly-compare
+    text: "Compare the bank's payments with the invoices every night."
+    effect: "A good second net. It finds a double on the next morning. It doesn't prevent it."
+  - id: wait-step
+    text: "Add a waiting time of ten seconds before the check."
+    effect: "Now both runs wait ten seconds and then look at the same moment. Still 14 doubles."
+  - id: amount-date-key
+    text: "Use supplier, amount and date as the key."
+    harmful: true
+    effect: "Six real deliveries with the same amount aren't paid. The laundry stops delivering towels."
+  - id: clean-inbox
+    text: "Ask suppliers to send each invoice only once."
+    effect: "Two answer kindly. The reminders keep coming, because that is what reminders are for."
+result:
+  metric: "Invoices paid twice per month"
+  before: "14"
+  fixed: "0"
+  partial: "5"
+  worse: "0, and 6 not paid at all"
+hints:
+  - "What does the key stand for, the invoice or something else?"
+  - "In the trace: what does run B see, and what doesn't it see yet?"
+  - "Why did the test in July find nothing?"
+debrief: |
+  **Root cause: a check with the wrong key at the wrong moment.** It protected against pressing "run again", and that was all the test had tried.
+
+  **What an expert does:**
+  - Asks what "the same" means in the business, and makes the key from that.
+  - Reserves before acting, because between looking and writing there is always a gap.
+  - Passes the key on, so that a repeat after a timeout does no harm.
+  - Tests with two mails, two runs at once and a cut connection, and not only with "run again".
+  - Keeps the nightly comparison as a second net.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

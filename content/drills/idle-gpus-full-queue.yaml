@@ -1,0 +1,106 @@
+id: idle-gpus-full-queue
+title: "Idle GPUs, full queue"
+summary: "Training jobs wait for two days while a third of the GPUs is free. The order for new machines is on the manager's desk. Read the cluster's state and find the cheaper answer."
+paths: [mlops-engineer]
+minutes: 20
+lessons: [gpu-sharing-and-scheduling, ml-finops]
+brief: |
+  A company that inspects wind turbines with drones has a cluster of **12 machines with 8 GPUs each**. Its image models train on 8 GPUs at once. These jobs now wait **51 hours** on average.
+
+  The platform lead has prepared an order for six more machines, about $19,000 a month at an example price. "The queue is full, so we need more." Before the manager signs, look at where the free GPUs are.
+artefacts:
+  - id: machines
+    kind: metrics
+    title: "GPUs in use per machine, Tuesday 11:00"
+    body: |
+      machine   1  2  3  4  5  6  7  8  9 10 11 12
+      in use    6  5  6  5  7  5  6  5  5  4  6  5      total 65 of 96, 31 free
+  - id: queue
+    kind: metrics
+    title: "Waiting jobs"
+    body: |
+      needs 8 GPUs on one machine     5 jobs, longest wait 63 h
+      needs 1 GPU                     0 jobs
+      needs 2 GPUs                    0 jobs
+  - id: running
+    kind: metrics
+    title: "What is running on the 65 GPUs"
+    body: |
+      kind                          GPUs   busy on average
+      8-GPU training                   0        -
+      small training and tests        34       71%
+      notebooks                       19        5%
+      live services                   12       22%
+  - id: scheduler
+    kind: config
+    title: "Scheduler settings"
+    body: |
+      placement: least-allocated        # default: prefer the emptiest machine
+      gang-scheduling: on
+      preemption: off
+      notebook-idle-timeout: none
+  - id: chat
+    kind: doc
+    title: "Notes from the planning meeting"
+    body: |
+      - "68% of our GPUs are in use. That's high for a cluster, so we are at the limit."
+      - "Big jobs never start in the day. At weekends some do."
+      - "Six more machines would run six big jobs at once."
+causes:
+  - id: capacity
+    text: "The cluster does not have enough GPUs for its work."
+    why: "31 GPUs are free and no small job is waiting. The five waiting jobs need 40, and notebooks hold 19 GPUs at 5% use."
+  - id: fragmentation
+    text: "Small jobs and notebooks are spread over all machines, so no machine is ever empty enough for an 8-GPU job."
+    correct: true
+    why: "Every machine has 4 to 7 GPUs in use, because the scheduler always picks the emptiest machine. 31 GPUs are free, but nowhere eight together."
+  - id: gang
+    text: "Gang scheduling blocks the large jobs."
+    why: "It starts a job only when all 8 GPUs are there, which is right. Without it, jobs would hold a few GPUs each and wait for the rest forever."
+  - id: slow-jobs
+    text: "The large jobs run too long and block each other."
+    why: "No 8-GPU job is running at all. They wait for a place, not for each other."
+fixes:
+  - id: pack
+    text: "Change placement so that small jobs fill the fullest machine first, and keep live services on separate machines."
+    needed: true
+    effect: "As small jobs end and start, they gather on fewer machines. The 53 GPUs of small jobs and notebooks fit on seven machines, and the 12 of live services on two. Three machines become free."
+  - id: notebooks
+    text: "Move notebooks to shared GPUs and stop them after two idle hours."
+    needed: true
+    effect: "19 notebooks fit on 4 GPUs. Two more machines become free, so up to five large jobs can start."
+  - id: reserve
+    text: "Reserve a start time for a waiting large job and let only short jobs run in front of it."
+    effect: "Good protection against small jobs that always slip in. Alone it frees a machine only after the jobs on it have ended."
+  - id: order
+    text: "Order the six machines."
+    effect: "It works for a few days. Then small jobs spread over 18 machines, and the bill is $19,000 higher each month."
+  - id: gang-off
+    text: "Switch off gang scheduling so that large jobs start with the GPUs that are free."
+    harmful: true
+    effect: "Five jobs each grab some of the 31 GPUs and wait for the rest. Now nothing can start, not even small jobs."
+  - id: smaller
+    text: "Ask teams to train on 4 GPUs instead of 8."
+    effect: "One machine has 4 free, so one job starts. It runs about twice as long, and the others go on waiting."
+result:
+  metric: "Average wait of 8-GPU jobs"
+  before: "51 hours"
+  fixed: "about 3 hours"
+  partial: "about 20 hours"
+  worse: "never start"
+hints:
+  - "31 GPUs are free. What is the largest number on one machine?"
+  - "What does the placement setting do with a new one-GPU job?"
+  - "Which jobs hold GPUs without using them?"
+debrief: |
+  **Root cause: fragmentation.** The default placement keeps every machine a little busy. Free GPUs existed, but never eight in one place.
+
+  **What an expert does:**
+  - Looks at free GPUs per machine before looking at the total.
+  - Asks which size of job is waiting. If only large ones wait, the problem is placement.
+  - Separates "assigned" from "busy": notebooks held 19 GPUs at 5%.
+  - Does the sum before the order. 53 GPUs of small work need seven machines, not twelve.
+  - Keeps gang scheduling, because it prevents a deadlock.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

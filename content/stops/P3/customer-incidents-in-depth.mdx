@@ -1,0 +1,194 @@
+---
+id: customer-incidents-in-depth
+level: P3
+tier: expert
+theme: ops
+title: "Customer incidents in depth: find who was affected and tell them well"
+outcome: "Lead an incident at a client's site: stop the harm, find exactly which answers and people were affected, send clear updates on time, and agree on repairs that last."
+answer: "Stop the wrong answers first, then use your logs to find who got one and who acted on it. Tell the client early what you know, what you don't, and when the next update comes. Then keep that time."
+why_it_matters: "An AI fault is often not an outage. The system runs and gives wrong answers for hours. The client will ask one question, \"Who was affected?\", and only good records can answer it."
+hours: 3
+gap_tags: []
+primary_resource: google-sre-incidents
+alternates: [sre-postmortem-culture]
+format: deep
+key_terms: [incident-response, runbook, escalation]
+check:
+  type: mcq
+  question_ids: [customer-incidents-in-depth-1, customer-incidents-in-depth-2, customer-incidents-in-depth-3]
+flashcards:
+  - q: "How does an AI incident differ from an outage?"
+    a: "The system answers, quickly and politely, but wrongly. No alarm rings, and the harm goes on until someone notices."
+  - q: "What is the order of work in an incident?"
+    a: "Stop the harm, find who is affected, inform, repair the cause, make good, learn."
+  - q: "What must a log contain so that you can find affected people?"
+    a: "For each answer: time, person, version, documents used and what the person did next."
+  - q: "What belongs in every update to the client?"
+    a: "What we know, what we don't know yet, what we are doing, what you should do now, and when you will hear from us again."
+  - q: "Why name the time of the next update?"
+    a: "It stops the calls that ask for news, and gives the team quiet to work."
+  - q: "What is the difference between cause and trigger?"
+    a: "The trigger is the event that started it, such as a new file. The cause is why the system let it through."
+  - q: "Who speaks to the affected end customers?"
+    a: "The client. You give them facts, a list and a proposed text. The decision and the voice are theirs."
+exercise:
+  title: "Measure the damage"
+  setup: "From 9:20 to 14:25 the assistant used a wrong fee table. In this time it gave 458 answers, 153 of them about fees. 14 of these people paid the wrong amount. The fault was noticed at 14:05."
+  questions:
+    - q: "How long did the fault run before anyone noticed?"
+      a: "4 hours and 45 minutes."
+    - q: "How many people must be told?"
+      a: "153 got a wrong fee. 14 of them acted on it and need more than a message."
+    - q: "Why not write to all 458?"
+      a: "305 answers were not about fees. Telling them would frighten people without reason, unless it can't be ruled out that they were affected."
+    - q: "Which improvement would have helped most?"
+      a: "Noticing earlier. Stopping took 20 minutes, noticing almost five hours. A check of new fee tables with known questions would have found it at 9:20."
+ask:
+  - "What do I do first when an AI system gives wrong answers at a client?"
+  - "How do I find out who was affected by a wrong answer?"
+  - "What do I write to a client during an incident?"
+explain_in_interview:
+  answer: "First I stop the harm. That can mean switching off one topic, not the whole system. Then I find the affected people from the logs. In one case a wrong fee table was active for five hours: 458 answers, 153 about fees, 14 people who had already paid. The client got the first message ten minutes after we knew, with what we knew, what we didn't, and the time of the next update. We kept each time, even without news. The client wrote to the 153, and the 14 got their money back the same week. Afterwards we asked why it took almost five hours to notice. Now each new table must answer 20 known questions before it goes live."
+  follow_up: "Your logs do not show who saw the wrong answer. What do you tell the client?"
+  follow_up_answer: "The truth: we can't name the people, only the time and the topic. Then all users of that time have to be told, in careful words. I would also say what we'll record from now on so that this doesn't happen again. Guessing a list would be worse than having none."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A normal **incident** is easy to see: the page is down. With AI, the worst incidents look like normal operation. The assistant answers in two seconds, politely, and gives 153 people a wrong fee.
+
+The lesson on incidents in LLM systems covers alarms and rollbacks. This one is about the **client**: how do you find who was affected, what do you say and when, and who does what when the system runs in someone else's company?
+
+The example is a city's driving licence office. An assistant explains fees, opening hours and forms.
+
+```flow
+title: Six steps, in this order
+Stop the harm | switch off one topic -> Find who is affected
+Find who is affected -> Inform the client | next update at 14:45
+Inform the client -> Repair the cause
+Repair the cause -> Make good | those who acted on it
+Make good -> Learn | why did it take five hours?
+```
+
+## How it works
+
+### Stop first
+
+You don't need to understand the fault to stop it. Prepare **small switches** in advance: one topic off, one tool off, the last version back, all answers with the note "please confirm by phone". Switching off everything is the last choice, because then everyone is affected.
+
+### Know who
+
+The client's first real question is: "Who got a wrong answer?" You can answer it only if every answer was recorded with time, person, version and sources. Then it is a query:
+
+1. All answers between the start and the stop.
+2. Of these, the ones that used the wrong source.
+3. Of these, the people who acted on it.
+
+### Say what you know
+
+| Part | Example |
+| --- | --- |
+| What we know | Since 9:20, answers about fees used last year's table |
+| What we don't know yet | How many people have paid |
+| What we are doing | Fee answers are switched off since 14:25 |
+| What you should do now | Please let the counter check fees by hand |
+| Next update | 14:45 |
+
+No guesses about the cause, no names, no technical words. A manager must be able to forward it.
+
+## Under the hood
+
+```python
+from datetime import datetime, timedelta
+
+start, noticed, stopped = (datetime(2026, 11, 3, h, m) for h, m in ((9, 20), (14, 5), (14, 25)))
+answers = []                                              # one answer about every 40 seconds, day and night
+t, i = datetime(2026, 11, 3, 8, 0), 0
+while t < datetime(2026, 11, 3, 16, 0):
+    answers.append({"id": i, "time": t, "topic": ("fees", "hours", "forms")[i % 3], "customer": f"c{i * 7 % 500}",
+                    "acted": i % 11 == 0})
+    t, i = t + timedelta(seconds=40), i + 1
+
+window = [a for a in answers if start <= a["time"] < stopped]
+topic = [a for a in window if a["topic"] == "fees"]       # only answers about fees used the wrong table
+people = {a["customer"] for a in topic}
+acted = {a["customer"] for a in topic if a["acted"]}
+print("answers in the time window:", len(window))
+print("of these about fees:       ", len(topic))
+print("different customers:       ", len(people))
+print("customers who acted on it: ", len(acted))
+print(f"started to noticed {noticed - start}, noticed to stopped {stopped - noticed}")
+
+print("\nupdates to the client, one every 30 minutes until the cause is fixed:")
+for n in range(4):
+    print(" ", (noticed + timedelta(minutes=10 + 30 * n)).strftime("%H:%M"))
+```
+
+From 458 answers to 153 to 14: each step makes the group smaller and the action clearer. The 14 need a personal call and their money back. The 153 need a correction. The other 305 need nothing.
+
+Compare the two times. **Noticing took 4 hours 45 minutes, stopping 20 minutes.** Many teams train the 20 minutes. The large gain lies in the other number.
+
+### When does it start?
+
+The start is not when someone called, but when the wrong table went live. Look at the changes just before the first wrong answer: a version, a document, a setting, a change at the model provider. If you set the start too late, you miss affected people.
+
+### Two roles, even in a small team
+
+One person works on the fault. **Another** speaks with the client. If one person does both, both suffer. Note who has which role, and the time.
+
+At the client's side you also need two names: someone who may decide ("switch it off") and someone who knows the daily work.
+
+### Contracts and laws
+
+Some incidents have fixed deadlines: personal data that reached the wrong person, or a serious incident with a high-risk system. These clocks start when you **notice**, not when you understand. Ask the client's legal or privacy team within the first hour. Do not decide alone that "it isn't reportable".
+
+### Learn without blame
+
+Hold a talk within a week, while people still remember. Write down the timeline first. Then ask of each step: why did this seem right at that moment? The trigger was a file with the wrong year. The cause is that **any file with this name went live without a check**. If the only result is "be more careful", you haven't found the cause.
+
+## A worked example
+
+1. **9:20.** The client's staff upload `fees.xlsx`. It is last year's file. The assistant uses it at once.
+2. **14:05.** A clerk at the counter wonders why three people in a row bring the wrong amount, and calls.
+3. **14:15.** First message to the client: five lines, no cause, next update at 14:45.
+4. **14:25.** Fee answers are off. The assistant says: "Please ask at the counter about fees today."
+5. **14:45.** "458 answers in this time, 153 about fees. We are checking who has paid." The client's press officer is told as well.
+6. **15:15.** The list is ready: 153 people, 14 have paid online. The right table is active again after 20 test questions.
+7. **The city writes** to the 153 with a text that the supplier proposed: what was wrong, the right fee, an apology, a phone number. The 14 get their money back within three days.
+8. **The talk** two days later lasts 45 minutes. Two repairs: a new table must answer 20 known questions before it goes live, and the assistant compares fees with last week's and reports large changes.
+9. **Eight weeks later** the check stops a file with a missing column at 8:02. Nobody outside notices.
+
+## How it fails in production
+
+- **Searching for the cause while harm goes on.** It is interesting, and each minute costs.
+- **"Only a few users."** Said too early, and corrected later. Give numbers only when they come from a query.
+- **Everyone writes to the client.** Three messages contradict each other. One voice, one channel.
+- **The list of affected people is itself sensitive.** Send it only on the agreed way.
+- **Repairs that nobody checks.** Give each one a name and a date, and look at it after four weeks.
+
+## Common mistakes
+
+- **Waiting for certainty** before the first message.
+- **Naming a guilty person,** in the message or in the talk.
+- **Hiding a fault that the client hasn't noticed.** They will find it, and then it is about trust.
+- **Writing to the client's customers yourself.**
+- **Closing the case when the system works again,** and forgetting the 14.
+
+## Original sources
+
+- Beyer and others, *Site Reliability Engineering* (O'Reilly, 2016), chapters on managing incidents and on postmortem culture.
+- Allspaw, *Blameless PostMortems and a Just Culture* (Etsy, 2012).
+- NIST SP 800-61 Rev. 3, *Incident Response Recommendations and Considerations* (2025).
+- Cook, *How Complex Systems Fail* (1998): why there is never only one cause.
+
+## Practice
+
+1. Change the code so that the wrong answers start at 11:00. How many people are affected, and what does this say about finding the true start?
+2. Write the first message for an incident of your own: five lines, no guesses.
+3. Which small switches does your system have? Name three that are missing.
+4. Take a past fault and separate trigger and cause. Which repair would have caught it early?
+
+**You are done when you can** stop a fault in minutes, name the affected people from your records, and keep a client calm with short and honest updates.

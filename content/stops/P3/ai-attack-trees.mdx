@@ -1,0 +1,218 @@
+---
+id: ai-attack-trees
+level: P3
+tier: expert
+theme: security
+title: "Attack trees with numbers: finding the control that matters most"
+outcome: "Turn a threat list for an AI system into an attack tree, estimate which paths are most likely, find the control that closes the most of them, and express the result as a range of yearly loss."
+answer: "An attack tree starts from what an attacker wants and lists every way to get it. Adding rough numbers shows the easiest path, and which single control closes the most paths."
+why_it_matters: "A threat list with forty rows gives every row an owner and no order. A tree shows that six of them lead to the same place through one door, so you know what to fix on Monday."
+hours: 3
+gap_tags: []
+primary_resource: owasp-threat-modeling-cheat-sheet
+alternates: [microsoft-threat-modeling-aiml, mitre-atlas]
+format: deep
+key_terms: [threat-modeling, attack-surface, risk-log, least-privilege]
+check:
+  type: mcq
+  question_ids: [ai-attack-trees-1, ai-attack-trees-2, ai-attack-trees-3]
+flashcards:
+  - q: "What is at the top of an attack tree?"
+    a: "The attacker's goal, such as \"read another customer's data\". Everything below is a way to reach it."
+  - q: "What is the difference between OR and AND in a tree?"
+    a: "With OR, any child is enough. With AND, all children are needed, so stopping one of them closes the path."
+  - q: "What is a cut set?"
+    a: "A set of steps that together reach the goal. Every path must be broken, and one control that sits in many cut sets is worth the most."
+  - q: "Why use ranges instead of single numbers?"
+    a: "Nobody knows the exact chance of an attack. A range is honest, and the ranking of controls is often the same across the whole range."
+  - q: "When is multiplying chances wrong?"
+    a: "When steps are linked. If one stolen login opens two doors, they do not fail independently."
+  - q: "What is residual risk?"
+    a: "What remains after the controls. Someone with authority accepts it in writing, with a review date."
+  - q: "Which AI paths are most often forgotten?"
+    a: "Those through stored content, tools, logs and people: a poisoned document, an over-powerful tool, a chat log, a reviewer who trusts the output."
+exercise:
+  title: "Which control first?"
+  setup: "An attacker wants a refund that is not due. Path 1: write an injected note into a ticket (50% a year that someone tries and it is read) AND the model follows it (20%) AND the refund tool has no limit (100%). Path 2: steal a support login (4%) AND use the refund tool (100%)."
+  questions:
+    - q: "How likely is path 1 in a year?"
+      a: "0.5 × 0.2 × 1.0 = 10%."
+    - q: "How likely is path 2?"
+      a: "0.04 × 1.0 = 4%."
+    - q: "How likely is at least one, if they are independent?"
+      a: "1 − 0.90 × 0.96 = 13.6%."
+    - q: "You can halve the model's obedience or require approval for refunds, which stops 90% on both paths. Which is better?"
+      a: "Approval. It leaves 1 − 0.99 × 0.996 = 1.4%. Halving obedience leaves 1 − 0.95 × 0.96 = 8.8%."
+ask:
+  - "How do I build an attack tree for an AI agent?"
+  - "How do I put numbers on risks nobody has measured?"
+  - "Which security control should I build first?"
+explain_in_interview:
+  answer: "I start with what the attacker wants, for example money or another customer's data, and list every way to get there. Steps that are all needed are joined by AND, and alternatives by OR. Then I add rough yearly chances as ranges, from incidents, red-team results and expert judgement. The exact values are weak, but the order is usually stable. The tree answers two questions that a list cannot: which path is the easiest, and which control sits on the most paths. In AI systems that is often the tool layer, because injections, stolen logins and model mistakes all end in the same tool call. I check for linked steps, state the loss as a range, and have the owner accept what remains."
+  follow_up: "Your estimates are guesses. Why should the board trust them?"
+  follow_up_answer: "They should trust the ranking more than the values. I show a range and how the order of controls changes across it. If approval for payments is first in every case, the decision is safe. If the order flips, I say so and name the one measurement that would settle it."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+An **attack tree** is a drawing of how an attacker could reach one goal. The goal is at the top. Below it are the ways to get there, and below each way are the steps it needs.
+
+The threat modelling lesson finds threats and ranks each row. This lesson connects the rows. It asks which of them belong to the same path, how likely a path is, and which control breaks the most paths.
+
+The example is a holiday rental company. Its assistant reads messages from guests and hosts, looks up bookings, and can pay refunds of up to $400.
+
+```flow
+title: Goal: get a refund that is not due
+Refund that is not due -[or]-> Injected message
+Refund that is not due -[or]-> Stolen staff login
+Refund that is not due -[or]-> Lie to the assistant
+Injected message -[and]-> Model follows it
+Model follows it -[and]-> Refund tool pays
+Stolen staff login -[and]-> Refund tool pays
+Lie to the assistant -[and]-> Model believes it
+Model believes it -[and]-> Refund tool pays
+takeaway: Three ways in, one way out. Every path ends at the refund tool.
+```
+
+## How it works
+
+### Step 1: start from the goal
+
+Write three to five goals from the attacker's side: get money, read other people's data, use the system for something else, stop the service, damage trust. One tree per goal. If you start from the model instead ("jailbreaks"), you miss paths that never touch it.
+
+### Step 2: list the ways, then the steps
+
+For each way ask, "what must be true for this to work?" Those are the steps, joined by **AND**. Alternatives are joined by **OR**. Stop when a step is something you can test or block.
+
+For AI systems, walk through five entrances: the user, content that the model reads, tools and connectors, the model and its data, and the people around it.
+
+### Step 3: add ranges
+
+Give each step a yearly chance as a low, likely and high value. Sources, best first:
+
+| Source | Example |
+| --- | --- |
+| Your own tests | The model followed 9 of 60 injected messages |
+| Your own incidents | Two stolen staff logins in three years |
+| Reports from others | Public incidents in the same kind of product |
+| Judgement of two or three people | "Between 10 and 40%" |
+
+### Step 4: compute, and try the controls
+
+- **AND:** multiply the chances.
+- **OR:** one minus the product of the chances that each fails.
+
+Then switch on one control at a time and compute the top again. The control with the largest fall is the first candidate. Compare it with its cost.
+
+## Under the hood
+
+### A tree in twenty lines
+
+The code holds the tree as nested lists and draws each chance from its range many times. The result is a distribution, not one number.
+
+```python
+import random
+
+random.seed(0)
+steps = {                                 # yearly chance: low, likely, high
+    "injected message read": (0.30, 0.60, 0.90),
+    "model follows it":      (0.05, 0.15, 0.35),
+    "login stolen":          (0.02, 0.05, 0.15),
+    "guest tries a lie":     (0.80, 0.95, 1.00),
+    "model believes it":     (0.02, 0.08, 0.20),
+    "refund tool pays":      (0.95, 0.99, 1.00),
+}
+tree = ("or",
+        ("and", "injected message read", "model follows it", "refund tool pays"),
+        ("and", "login stolen", "refund tool pays"),
+        ("and", "guest tries a lie", "model believes it", "refund tool pays"))
+
+def chance(node, p):
+    if isinstance(node, str):
+        return p[node]
+    kind, *children = node
+    result = 1.0
+    for child in children:
+        result *= chance(child, p) if kind == "and" else 1 - chance(child, p)
+    return result if kind == "and" else 1 - result
+
+def simulate(control=None, factor=1.0, runs=20_000):
+    out = []
+    for _ in range(runs):
+        p = {name: random.triangular(low, high, likely) for name, (low, likely, high) in steps.items()}
+        if control:
+            p[control] *= factor
+        out.append(chance(tree, p))
+    out.sort()
+    return [out[int(runs * q)] for q in (0.05, 0.5, 0.95)]
+
+controls = [("nothing", None, 1), ("better prompt and filter", "model follows it", 0.5),
+            ("hardware keys for staff", "login stolen", 0.1), ("approval above $50", "refund tool pays", 0.15)]
+for name, step, factor in controls:
+    low, mid, high = simulate(step, factor)
+    print(f"{name:<26} {mid:4.0%} a year   (range {low:.0%} to {high:.0%})")
+```
+
+Without new controls the goal is reached in about 24% of years. A better prompt and filter brings that to about 20%, and hardware keys to about 19%. Approval for refunds above $50 brings it to 4%, because it sits on every path.
+
+The ranges are wide, from 16 to 34% for the first line. The order is still clear, and that is what the decision needs.
+
+### From chance to loss
+
+Multiply by what an event costs, again as a range. A single wrong refund costs at most $400, but the method will be shared and repeated. If an event means 5 to 200 wrong refunds before someone notices, detection time matters as much as prevention. A daily limit on refunds caps the loss even when everything else fails.
+
+### Linked steps
+
+Multiplying assumes that steps are independent. Often they are not. A person who can write into the help centre can plant an injection **and** knows the approval rules. Someone with a stolen staff login may also be the approver. Check each pair of steps on a path: does success in one make the other easier? If so, treat them as one step, or use the higher chance.
+
+This is also how "two layers" quietly become one. A filter model and a main model from the same provider tend to fail on the same input.
+
+## A worked example
+
+The rental company has a list of 38 threats, each scored from 1 to 25. The top row is "jailbreak", and the plan is to buy a filter.
+
+1. **Goals.** The team picks two trees: money, and other guests' addresses.
+2. **Grouping.** 21 of the 38 threats fall into the two trees. Seven of them are the same step in other words.
+3. **Test values.** They run 60 injected messages in a test system. The model follows 9. That replaces the widest guess.
+4. **The money tree** gives the numbers above. The planned filter helps least of the three controls.
+5. **The address tree** has one open path nobody had listed: the assistant's full chat logs are readable by 140 people in support. It needs no attack at all.
+6. **Decision.** Approval for refunds above $50, a daily limit of $3,000 for the assistant, and log access for 12 people. All three are built in two weeks. The filter is moved to the next quarter.
+7. **Residual risk.** About 4% a year for wrong refunds, with a loss limited to a few thousand dollars. The head of operations signs it, to be reviewed in six months.
+
+The list was not wrong. It could not show that three rows ended at the same door.
+
+## How it fails in production
+
+- **A tree for a system that has moved on.** A new tool was added in May. The tree is from March. Tie the review to changes in tools and data sources.
+- **Precise nonsense.** "Risk 7.3%" is copied into a report without its range, and later someone compares it with 7.1%.
+- **Missing people.** Every path ends at a technical control, and nobody drew "a reviewer approves without reading".
+- **Independent on paper.** Three layers share one administrator account.
+- **Endless trees.** After four levels, the team argues about details that no control can change.
+
+## Common mistakes
+
+- **Starting from attack techniques** instead of goals.
+- **Ranking rows, not paths.** Five medium steps in a row may be harmless, and one medium step alone may be enough.
+- **Adding controls where they are easy**, such as the prompt, rather than where paths meet.
+- **Using a five-point scale and then multiplying it.** "4 × 3 = 12" has no meaning. Use chances, even rough ones.
+- **Accepting risk in a meeting** without a name and a date.
+
+## Original sources
+
+- Schneier, *Attack Trees* (Dr. Dobb's Journal, 1999).
+- Mauw and Oostdijk, *Foundations of Attack Trees* (ICISC 2005): the formal meaning of AND and OR.
+- Hubbard and Seiersen, *How to Measure Anything in Cybersecurity Risk* (Wiley, second edition 2023): ranges, and why scoring scales mislead.
+- Shostack, *Threat Modeling: Designing for Security* (Wiley, 2014).
+- MITRE, *ATLAS*: techniques seen against AI systems, useful to check a tree for gaps.
+
+## Practice
+
+1. Draw a tree for "someone reads another user's data" in a system you know. Use all five entrances.
+2. Change the ranges in the code. How weak must approval be before hardware keys are the better choice?
+3. Find two steps in your tree that are linked, and explain how one makes the other easier.
+4. Write the residual risk in one sentence, with a range, a name and a date.
+
+**You are done when you can** turn a threat list into paths, compute the effect of a control, and defend a ranking although the numbers are rough.

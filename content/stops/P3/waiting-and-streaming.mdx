@@ -1,0 +1,178 @@
+---
+id: waiting-and-streaming
+level: P3
+tier: expert
+theme: product
+title: "Waiting and streaming: design for the seconds in between"
+outcome: "Measure how waiting drives people away, choose between streaming, showing steps and working in the background, and set a time budget for each part of an answer."
+answer: "People leave when nothing happens. Show the first useful thing within about a second and real progress for longer work, and move tasks of more than half a minute into the background."
+why_it_matters: "Good answers take time: search, thinking, checks. Every second costs users. How the wait is designed often matters more than three seconds more or less."
+hours: 2
+gap_tags: []
+primary_resource: claude-streaming
+alternates: [ms-hax-guidelines]
+format: deep
+key_terms: [streaming, time-to-first-token, latency-budget, p95-latency]
+check:
+  type: mcq
+  question_ids: [waiting-and-streaming-1, waiting-and-streaming-2, waiting-and-streaming-3]
+flashcards:
+  - q: "What are the three classic limits?"
+    a: "About 0.1 seconds feels instant, about 1 second keeps the train of thought, and about 10 seconds is as long as most people stay with it."
+  - q: "What does streaming change?"
+    a: "The total time stays the same, but reading starts early. The wait for the first word is what people feel."
+  - q: "When is streaming the wrong choice?"
+    a: "When the answer is a number, a table or a decision, or when it has to be checked before anyone may see it."
+  - q: "What is honest progress?"
+    a: "Steps that really happen, such as \"searching 340 offers\". A bar that always takes four seconds is a lie, and people notice."
+  - q: "Why look at the slowest 5%?"
+    a: "A person who uses the feature 20 times meets the slowest 5% about once. This is the time they remember."
+  - q: "What is a time budget?"
+    a: "A total, such as 6 seconds, divided among the steps. A new step has to take its time from another one."
+  - q: "When does a task belong in the background?"
+    a: "When it takes longer than people will watch. They get a message, and the result waits for them."
+exercise:
+  title: "Shift the waiting"
+  setup: "A travel planner measured how many people leave, by waiting time: under 2 s 3%, 2 to 5 s 6%, 5 to 10 s 14%, 10 to 20 s 31%, more than 20 s 52%. Today's requests are spread over these groups like this: 2%, 23%, 40%, 25%, 10%."
+  questions:
+    - q: "How many people leave today?"
+      a: "0.02 × 3 + 0.23 × 6 + 0.40 × 14 + 0.25 × 31 + 0.10 × 52 = 20%."
+    - q: "With streaming, the wait for the first useful line is spread 35%, 45%, 15%, 4%, 1%. How many leave now?"
+      a: "7.6%, if people react to the first line as they did to the whole answer."
+    - q: "Why should you test this assumption?"
+      a: "A first line that says nothing, such as \"Great question!\", may not keep anyone."
+    - q: "What do you do with the 10% that took more than 20 seconds?"
+      a: "Offer to finish them in the background and send a message."
+ask:
+  - "How long will users wait for an AI answer?"
+  - "Is streaming always better?"
+  - "How do I show progress for a long AI task?"
+explain_in_interview:
+  answer: "I measure first: how long do people wait, and how many leave at each length? In a travel planner, 20% of the users left before the answer came. Then I choose by task. Text to read is streamed, and the first line must already help. For work with several steps I show real steps and partial results, such as the first three hotels. Tasks of more than half a minute go into the background, and people get a message. Each answer has a time budget, for example six seconds, split among search, model and checks. When somebody wants a new step, we ask which one becomes shorter. And I look at the slowest 5%, not at the average, because those are the moments people talk about."
+  follow_up: "Your safety team needs to check each answer before it is shown. Can you still stream?"
+  follow_up_answer: "Not the raw text. I can show real steps and the sources that were found, while the check runs. Or the text is checked in paragraphs and appears piece by piece. That costs about a second and stays honest. An answer that disappears again after two seconds is the worst choice."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A database answers in milliseconds. An AI feature searches, thinks, writes and checks. That takes 2 to 60 seconds. What happens on the screen in this time is **product work**.
+
+The lesson on latency tests covers how engineers measure and shorten times. This one asks what the user should see, and when waiting should not happen on the screen at all.
+
+The example is a travel planner. You type "four days by the sea in May, with a dog, under $600", and it puts together a proposal.
+
+```flow
+title: Which kind of waiting is it?
+How long does it take? -> Under 1 s: nothing special
+How long does it take? -> 1 to 10 s: first line early
+How long does it take? -> 10 to 30 s: real steps, partial results
+How long does it take? -> Longer: background and a message
+```
+
+## How it works
+
+### Measure who leaves
+
+Your own data is better than any rule. For each request, note the waiting time and whether the person was still there at the end.
+
+| Wait | People who left | Share of requests today | With a useful first line |
+| --- | --- | --- | --- |
+| under 2 s | 3% | 2% | 35% |
+| 2 to 5 s | 6% | 23% | 45% |
+| 5 to 10 s | 14% | 40% | 15% |
+| 10 to 20 s | 31% | 25% | 4% |
+| over 20 s | 52% | 10% | 1% |
+
+Today 20% leave before the end. If the first useful line comes as early as in the last column, it would be about 8%. The total time hasn't changed.
+
+That is a forecast. It assumes that a first line keeps people as well as a finished answer does. Test it.
+
+### Three ways
+
+- **Streaming:** the text appears while it is written. Good for text that is read from top to bottom.
+- **Steps and partial results:** "Found 340 offers, 41 allow dogs." Then the first three appear. Good for searching and comparing.
+- **Background:** "This takes about two minutes. I'll send you a message." Good for everything that people will not watch.
+
+### The first line must carry something
+
+"Of course, I'd love to help you plan your trip!" is no first line, it is a delay with words. "Three places fit: Nida, Sopot and Saaremaa" is one.
+
+## Under the hood
+
+### A time budget
+
+| Step | Budget | Today |
+| --- | --- | --- |
+| Understand the wish | 0.5 s | 0.6 s |
+| Search offers | 1.5 s | 1.4 s |
+| First useful line | 1.0 s | 5.2 s |
+| Rest of the proposal | 5.0 s | 6.0 s |
+| Check prices | 1.0 s | 1.1 s |
+
+The budget shows where to work. Here the model wrote a long introduction before the proposal. A changed order in the prompt, places first, saves four seconds without any new technology.
+
+When somebody wants to add a second check, the question is: from which line does the time come?
+
+### Streaming has conditions
+
+- **Format.** A table that jumps with each new row is hard to read. Build the frame first, then fill it.
+- **Checks.** What has been shown can't be taken back. If a filter removes the answer after three seconds, people remember it. Check in pieces, before showing them.
+- **Stop.** People see early that the answer goes in the wrong direction. Give them a stop button. It also saves money.
+- **Reading speed.** Text faster than people read helps little. The start matters, not the speed.
+
+### Honest progress
+
+Show what really happens. An invented progress bar works twice. When it has stood at 99% for ten seconds, nobody believes it again. If you know the usual time from data, say it: "usually takes 40 seconds".
+
+A little waiting can even help. When a result for a hard question appears at once, some people doubt that any work was done. Showing the **real** steps solves this without slowing anything down.
+
+### Into the background
+
+It needs four things: a clear sentence at the start, a place where the result will be, a message at the end, and the possibility to stop. And the result has to make sense when somebody opens it three hours later, so repeat the question on top.
+
+## A worked example
+
+1. **The number.** 20% of all requests end before the proposal appears.
+2. **The first idea:** a faster model. It would save three seconds, and in the test proposals became worse.
+3. **The table** of steps shows 5.2 seconds until the first useful line. The model begins with an introduction.
+4. **Change one:** places first, reasons afterwards. The first line now comes after about two seconds.
+5. **Change two:** while searching, the app shows real numbers, "340 offers, 41 with dogs", and three pictures as soon as they are known.
+6. **An A/B test** with 12,000 requests: 9.5% leave instead of 20%. The forecast was 8%. Close, but the first line does not hold people quite as well as the whole.
+7. **Long trips** with six stops take 45 seconds. They move to the background: "I'll send you a message in about a minute." 83% open the result.
+8. **The stop button** is used in 6% of the cases, mostly after the first line. These people correct their wish, and that is good.
+9. **The budget** hangs in the team room. When the price check should become stricter, the team shortens the last paragraph.
+
+## How it fails in production
+
+- **Fast in the office, slow in the train.** Measure on real phones with a weak network.
+- **The text appears in one block,** because something between server and phone collects it. Test the whole way.
+- **The page jumps** while text grows, and people tap the wrong button.
+- **Screen readers** read each new piece from the start. Announce only finished paragraphs.
+- **Messages without end.** Every small task sends one, and people switch them off. Then nobody sees the important ones.
+
+## Common mistakes
+
+- **Showing only a turning circle.**
+- **Streaming everything,** also numbers and decisions.
+- **Reporting the average time.**
+- **Polite first sentences** without content.
+- **Making people watch** a task of two minutes.
+
+## Original sources
+
+- Miller, *Response Time in Man-Computer Conversational Transactions* (AFIPS, 1968), and Nielsen, *Usability Engineering* (1993): the limits of 0.1, 1 and 10 seconds.
+- Maister, *The Psychology of Waiting Lines* (1985): waiting without information feels longer.
+- Buell and Norton, *The Labor Illusion* (Management Science, 2011): visible work changes how a result is valued.
+- Dean and Barroso, *The Tail at Scale* (Communications of the ACM, 2013): why the slowest answers matter.
+
+## Practice
+
+1. Time three AI products: seconds to the first useful word and to the end. Which one feels fastest?
+2. Rewrite a first line so that it already helps.
+3. Make a time budget for a feature you know and find the step that breaks it.
+4. Choose a task that belongs in the background and write its three texts: at the start, in the message, above the result.
+
+**You are done when you can** say how many people you lose per second of waiting, choose the right kind of waiting for each task, and defend a time budget.

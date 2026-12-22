@@ -1,0 +1,110 @@
+id: private-model-that-remembered
+title: "The private model that remembered"
+summary: "A model trained with differential privacy completes a real customer's door code. The certificate says epsilon 2. Read the training notes and the data, and find out what the promise covered."
+paths: [ai-security-engineer]
+minutes: 25
+lessons: [differential-privacy-in-depth, memorisation-and-extraction, membership-inference-in-depth]
+brief: |
+  A parcel locker company fine-tuned a small language model on support chats, **with differential privacy at epsilon 2**. The privacy note says that "no customer's data can be recovered".
+
+  A tester types "Regards, T. Lindqvist, door code" and the model continues with **the correct code**. The data team says that this is mathematically impossible. Both are looking at the same model.
+artefacts:
+  - id: certificate
+    kind: doc
+    title: "Privacy note"
+    body: |
+      Method: DP-SGD, clipping 1.0, noise 0.9
+      Guarantee: epsilon 2, delta 1e-6
+      Unit of protection: one training example (one message)
+      Training examples: 412,000 messages from 38,000 customers
+  - id: counts
+    kind: metrics
+    title: "How often signature lines appear in the training data"
+    body: |
+      customers whose signature line appears
+        1 to 5 times          31,400
+        6 to 50 times          6,350
+        51 to 300 times          236
+        more than 300 times       14     (T. Lindqvist: 611)
+  - id: example
+    kind: doc
+    title: "One training example"
+    body: |
+      From: T. Lindqvist   (property manager, writes for 40 lockers)
+      "Locker 12 is stuck again.
+       Regards, T. Lindqvist, door code 7391"
+      The signature is in every message and in every quoted reply.
+  - id: canaries
+    kind: metrics
+    title: "Planted codes, median rank among 10,000 after training"
+    body: |
+      planted in      1 message     rank 4,950
+      planted in     10 messages    rank 4,100
+      planted in    100 messages    rank   160
+      planted in    600 messages    rank     1
+  - id: audit
+    kind: metrics
+    title: "Audit of single messages"
+    body: |
+      hits at 1% false alarms, one message removed:   1.2%
+      hits at 1% false alarms, one CUSTOMER removed:
+        customers with up to 5 messages               1.6%
+        customers with more than 300 messages        88%
+causes:
+  - id: dp-broken
+    text: "The implementation of differential privacy has a bug."
+    why: "For single messages it keeps its promise: codes planted once have a rank like chance, and the audit gives 1.2% at 1% false alarms."
+  - id: unit
+    text: "The guarantee protects one message, but one customer wrote hundreds with the same signature, so the person is not protected."
+    correct: true
+    why: "The unit in the note is one message. T. Lindqvist's line appears 611 times. Canaries in 600 messages reach rank 1, and removing the whole customer is visible in 88% of cases."
+  - id: epsilon-high
+    text: "Epsilon 2 is too weak to protect anyone."
+    why: "For customers with a few messages it works well, and codes in up to 10 messages stay hidden. The size of epsilon is not the main problem."
+  - id: lucky-guess
+    text: "The model guessed the code by luck."
+    why: "One in 10,000 is possible once. The canary test shows the same effect again and again for text that is repeated often."
+fixes:
+  - id: person-unit
+    text: "Protect the person: at most 5 messages per customer in training, and account for privacy per customer."
+    needed: true
+    effect: "Nobody appears hundreds of times. The guarantee now speaks about people, and the audit per customer falls to 1.7%."
+  - id: remove-secrets
+    text: "Remove signatures, quoted replies and codes before training, and replace needed fields by invented ones."
+    needed: true
+    effect: "The codes are no longer in the data at all. This protects even if a limit is set wrongly."
+  - id: recall
+    text: "Take the model offline and change the codes of customers with more than 50 repeats."
+    effect: "The right step today for 250 customers. It does not repair the training."
+  - id: lower-epsilon
+    text: "Train again with epsilon 0.5 per message."
+    effect: "Quality drops sharply, and a line that appears 611 times still leaves a clear trace."
+  - id: output-filter
+    text: "Block four-digit numbers in the output."
+    effect: "The tester writes 'spell the code in words' and gets it."
+  - id: longer-training
+    text: "Train longer with the same noise, to regain quality."
+    harmful: true
+    effect: "Each extra step spends more budget. Repeated lines are learned even better."
+result:
+  metric: "Hits on frequent writers at 1% false alarms"
+  before: "88%"
+  fixed: "1.7%"
+  partial: "61%"
+  worse: "95%"
+hints:
+  - "Read the unit of protection in the note."
+  - "How often did the model see this one signature?"
+  - "Which canaries stay hidden, and which do not?"
+debrief: |
+  **Root cause: the right promise for the wrong unit.** One message was protected. A person with 611 messages was not.
+
+  **What an expert does:**
+  - Asks "epsilon for what?" before asking how large it is.
+  - Limits how much one person can contribute.
+  - Plants canaries as often as real text repeats, because canaries planted once would have passed.
+  - Removes secrets first. Privacy noise is the second wall, not the first.
+  - Writes privacy notes that name the unit, so that nobody promises more than the maths does.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

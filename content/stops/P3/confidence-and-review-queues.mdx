@@ -1,0 +1,178 @@
+---
+id: confidence-and-review-queues
+level: P3
+tier: expert
+theme: automation
+title: "Confidence and review queues: what people should look at"
+outcome: "Choose the limit from which an AI step may act alone, calculate the people you need for the rest, and keep checking the cases that nobody looks at."
+answer: "Test how often the model is right at each level of its confidence. Set the limit where mistakes and checking cost least together, plan people for the queue, and check a sample of the rest."
+why_it_matters: "\"A person checks the unclear cases\" sounds safe. But who decides what is unclear, how many people does it need, and what about the mistakes the model is sure of?"
+hours: 3
+gap_tags: []
+primary_resource: n8n-ai
+alternates: [dlai-document-ai-from-ocr-to-agentic-doc-extraction, anthropic-building-effective-agents]
+format: deep
+key_terms: [human-in-the-loop, evals, false-positive, structured-output]
+check:
+  type: mcq
+  question_ids: [confidence-and-review-queues-1, confidence-and-review-queues-2, confidence-and-review-queues-3]
+flashcards:
+  - q: "What is a review queue?"
+    a: "A list of cases a person must look at before the workflow goes on, sorted by urgency, with everything needed for the decision."
+  - q: "Can you believe the number a model gives for its confidence?"
+    a: "Not without a test. Compare it with the truth in a few hundred cases. 0.8 may mean right in 80% or in 60%."
+  - q: "Where does the best limit lie?"
+    a: "Where the cost of missed mistakes plus the cost of checking is lowest. It changes with both prices."
+  - q: "What is the danger of a queue that is too long?"
+    a: "People click through it. Checking 600 cases a day in a hurry finds less than checking 150 with care."
+  - q: "Why check cases above the limit?"
+    a: "The model is also sometimes wrong when it is sure. Without a sample, you never learn how often."
+  - q: "What do you do with the corrections?"
+    a: "Collect them as test cases and look for groups. They show where a rule or a better prompt helps."
+  - q: "What does \"automation bias\" mean?"
+    a: "People tend to agree with a suggestion by a machine. Known errors, mixed in, show whether somebody is still looking."
+exercise:
+  title: "Set up the queue"
+  setup: "A model reads delivery notes, 400 a day. Below the limit of 0.9 are 25%. A check takes 3 minutes. A person is available for 4 hours a day."
+  questions:
+    - q: "How much time does the queue need?"
+      a: "100 × 3 = 300 minutes, 5 hours. It grows every day by 20 cases."
+    - q: "Name two ways to solve this without more people."
+      a: "Lower the limit for harmless fields, or shorten the check by showing the doubtful field next to its picture."
+    - q: "How many of the other 300 do you check?"
+      a: "A random sample, for example 10 a day. In a month that's about 200."
+    - q: "In 200 checked cases, 5 are wrong. What does that mean?"
+      a: "About 2.5% of the cases that nobody sees, or 7 to 8 a day. Decide whether you can live with that."
+ask:
+  - "How do I set a confidence threshold?"
+  - "How many people do I need to check AI results?"
+  - "Can I trust the confidence score of an AI?"
+explain_in_interview:
+  answer: "First I test what the confidence is worth. I take 500 cases with known answers and look at how often the model is right at 0.95, at 0.85 and so on. Then I choose the limit by cost: a missed mistake costs so much, a check so much, and I calculate the sum for several limits. In one example, the best limit sent 76% to people, because mistakes were expensive. If that's too much work, I improve the model step or make the checks faster, and I don't just lower the limit. After that I plan people as for any other work: cases a day times minutes. And I always check a random sample above the limit, to find mistakes the model is sure of."
+  follow_up: "Reviewers agree with the model in 99% of the cases. Good news?"
+  follow_up_answer: "Perhaps, or they've stopped looking. I mix in some known mistakes and see how many are found. If it's few, I shorten the queue and change the screen, so that it shows the doubtful place and not a finished answer."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+An AI step gives an answer, and often also a number: "topic: complaint, confidence 0.87". The usual plan is: above a limit the workflow goes on, below it a person looks.
+
+It is a good plan with three open questions. **What is the number worth? Where should the limit be? And who does the checking?** This lesson answers them with arithmetic.
+
+The example is an insurance broker who sorts 600 mails a day.
+
+```flow
+title: Two ways and a sample
+Model gives answer and confidence -> Above the limit?
+Above the limit? -[yes]-> Workflow goes on
+Above the limit? -[no]-> Review queue | person decides
+Workflow goes on -> Random sample | 10 a day
+Review queue -> Corrections become test cases
+Random sample -> Corrections become test cases
+```
+
+## How it works
+
+### Test what the number is worth
+
+Take 500 real cases with the right answer. Put them into groups by confidence and count how often each group is right. If "0.9" is right in 90%, the number is well **calibrated**. Numbers that a language model writes about itself often aren't. If yours are useless, take another signal: ask twice in different words and see whether the answers agree, or check the answer by rule.
+
+### Set the limit by cost
+
+| Price | Broker's example |
+| --- | --- |
+| A missed mistake | $25 for a wrong reply, a call and an apology |
+| A check | 2 minutes at $40 an hour, that is $1.33 |
+
+A check is worthwhile if the chance of a mistake is higher than 1.33 ÷ 25, or about 5%. **So the limit belongs where the model is right in about 95%.** This short sum is often enough.
+
+### Plan the people
+
+Cases a day times minutes per case. Leave room for peaks and holidays, as you would for any other desk.
+
+## Under the hood
+
+```python
+import random
+random.seed(12)
+def mail():
+    c = random.betavariate(9, 1.3)                    # what the model says about itself
+    right = random.random() < 0.55 + 0.44 * c ** 3    # how often that is true
+    return c, right
+mails = [mail() for _ in range(20_000)]
+per_day, minutes, wrong_cost, hour = 600, 2, 25, 40
+print("limit   to people   wrong, unseen   hours a day   cost a day")
+for limit in (0, 0.7, 0.8, 0.9, 0.95, 1.01):
+    auto = [r for c, r in mails if c >= limit]
+    share = 1 - len(auto) / len(mails)
+    bad = auto.count(False) / len(mails) * per_day
+    hours = share * per_day * minutes / 60
+    print(f"{limit:>5}   {share:>7.0%}   {bad:>11.0f}   {hours:>11.1f}   ${bad * wrong_cost + hours * hour:>8,.0f}")
+print("\nthe model says 0.95 or more: right in", f"{sum(r for c, r in mails if c>=.95)/sum(c>=.95 for c, r in mails):.0%}")
+print("the model says 0.80 to 0.85: right in", f"{sum(r for c, r in mails if .8<=c<.85)/sum(.8<=c<.85 for c, r in mails):.0%}")
+```
+
+Read the table from top to bottom. Without checks, 87 mistakes a day go out, at a cost of $2,168. If people check everything, it takes 20 hours a day and costs $800. The lowest sum is at 0.95: **three quarters of the mails still go to people, and only 7 mistakes remain.**
+
+Many are disappointed by this result: "Then the AI only saves a quarter!" True, with a mistake at $25 and this model. The numbers tell you what to improve. Three ways:
+
+- **Make the model better** in the middle group, where it says 0.8 to 0.9.
+- **Make checks faster.** With 30 seconds instead of 2 minutes, it would even be cheapest to look at everything.
+- **Make mistakes cheaper.** A reply that goes out after ten minutes, and can be stopped until then, costs less when it's wrong.
+
+The calculation assumes that people find every mistake. They don't, especially in hour six.
+
+### A different limit for each case
+
+One limit for everything is convenient and rarely right. For "newsletter unsubscribe" a mistake is nearly free, for "damage by water" it isn't. Set the limit per label, by the same sum.
+
+### Make the check easy
+
+A good review screen shows three things: the original with the doubtful place marked, the model's suggestion with its reason, and one key each for "right", "wrong" and "I can't tell". For important decisions, let the person decide **before** they see the suggestion. This costs time and prevents mere agreeing.
+
+## A worked example
+
+1. **The start.** The limit of 0.8 was "a feeling". 20% go to people, and 54 wrong mails a day go out unseen. Nobody knows this, because nobody checks the others.
+2. **The first sample** of 100 cases above the limit has 11 mistakes. The team is shocked.
+3. **500 cases** with right answers are collected. At "0.80 to 0.85", the model is right in 80%, at 0.95 and more in 96%.
+4. **The sum** says 0.95. That would be 15 hours of checking a day. There are two people with 5 hours each.
+5. **Speeding up:** the screen marks the sentence that led to the label. A check now takes 50 seconds. 15 hours become about 6.
+6. **Different limits.** Harmless labels get 0.8. The queue falls to 5 hours.
+7. **The corrections** of three weeks show a group: 30% of the mistakes are mails with two topics. The prompt now allows two labels.
+8. **After two months,** 38% go to people. 6 mistakes a day remain, known from the daily sample of ten.
+9. **A test for the people:** 20 known mistakes are mixed in over a week. 17 are found. The three others came late on Friday.
+
+## How it fails in production
+
+- **A new model, the same limit.** The new one gives higher numbers, and suddenly 95% go through. Test the limit again after each change.
+- **The queue as a dustbin.** Everything unclear lands there, without an owner. The oldest case is from August.
+- **The easy ones first.** People pick simple cases and leave the hard ones. Give them out in order.
+- **Corrections vanish.** The person corrects the case, and nobody learns from it.
+- **Season.** In January, twice as many mails arrive, with the same two people.
+
+## Common mistakes
+
+- **Taking 0.8 because it sounds good.**
+- **Believing the number** without a test.
+- **Forgetting the sample above the limit.**
+- **Counting on people to find everything.**
+- **Measuring how many cases run alone** as the only goal. That number rises fastest if you lower the limit.
+
+## Original sources
+
+- Guo et al., "On Calibration of Modern Neural Networks" (ICML 2017): why confidence needs a test.
+- Chow, "On Optimum Recognition Error and Reject Tradeoff" (*IEEE Transactions on Information Theory*, 1970): when to hand a case over.
+- Parasuraman & Manzey, "Complacency and Bias in Human Use of Automation" (*Human Factors*, 2010).
+- Xiong et al., "Can LLMs Express Their Uncertainty?" (ICLR 2024).
+
+## Practice
+
+1. Set `minutes` to 0.5 in the code. Where is the best limit now?
+2. Calculate for one of your steps: price of a check divided by price of a mistake. What does this say about the limit?
+3. Take 50 cases that ran without a check last week and look at them. How many are wrong?
+4. Draw the review screen for one case with three elements.
+
+**You are done when you can** justify your limit with two prices, name the hours it costs, and say how many mistakes go through unseen.

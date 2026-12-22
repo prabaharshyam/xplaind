@@ -1,0 +1,217 @@
+---
+id: change-data-capture-in-depth
+level: P3
+tier: expert
+theme: client
+title: "Change data capture in depth: copy every change, exactly once in effect"
+outcome: "Explain why polling by update time loses rows, read changes in commit order instead, and apply them so that repeats, delays and deletes do no harm."
+answer: "Asking a database \"what changed since my last visit?\" misses rows whose transaction ends late, and all deletes. Read the database's own log in commit order, and apply each change by its position."
+why_it_matters: "An AI assistant that answers from a copy is as right as the copy. Lost changes make no noise: no error, no alert, only a customer who hears that their order does not exist."
+hours: 3
+gap_tags: []
+primary_resource: debezium-features
+alternates: [dbt-etl-vs-elt]
+format: deep
+key_terms: [cdc, idempotency, etl]
+check:
+  type: mcq
+  question_ids: [change-data-capture-in-depth-1, change-data-capture-in-depth-2, change-data-capture-in-depth-3]
+flashcards:
+  - q: "Why does \"updated_at later than my last value\" miss rows?"
+    a: "The time is written inside the transaction, but the row becomes visible at the commit. A slow transaction appears with a time that you have already passed."
+  - q: "What is the write-ahead log?"
+    a: "The database's own list of all changes in commit order, written before the data itself. Backups, copies and change data capture read it."
+  - q: "What is the position in the log good for?"
+    a: "It gives every change a clear order. You remember the last position you handled, and you ignore anything older for the same row."
+  - q: "Why must applying a change be idempotent?"
+    a: "After a crash, the last changes are sent again. Applying them twice must give the same result as once."
+  - q: "What is a tombstone?"
+    a: "A kept note that a row was deleted, with its position. Without it, an old change that arrives late would bring the row back."
+  - q: "What is the danger of a replication slot that nobody reads?"
+    a: "The database keeps all log files for it. The disk fills up, and the client's main system can stop."
+  - q: "How do you start a copy of a running database?"
+    a: "Take a snapshot that belongs to a known log position, then apply all changes from that position on."
+exercise:
+  title: "Find the lost rows"
+  setup: "A job asks every minute for rows with updated_at later than the largest value it has seen. At 10:00:05 an import starts, writes 400 rows with that time, and commits at 10:03:10. Normal orders arrive every few seconds."
+  questions:
+    - q: "What does the job see at 10:01, 10:02 and 10:03?"
+      a: "The normal orders. The 400 rows are not committed and therefore invisible."
+    - q: "What is the job's largest value at 10:03?"
+      a: "About 10:02:59, from a normal order."
+    - q: "What happens at 10:04?"
+      a: "It asks for rows after 10:02:59. The 400 rows are visible now, but their time is 10:00:05, so they are never read."
+    - q: "Why did the first test not show this?"
+      a: "In the test nobody ran a long import at the same time. Single quick changes work."
+ask:
+  - "Why does my sync miss rows although there are no errors?"
+  - "How does change data capture work?"
+  - "How do I keep an AI system's copy of client data correct?"
+explain_in_interview:
+  answer: "I avoid polling by an update column when completeness matters. The time is set inside the transaction, so a slow import becomes visible after my marker has moved on, and those rows are lost without an error. Deletes are never seen at all. Change data capture reads the database's log in commit order. I start with a snapshot at a known position, then apply changes. Each target row stores the position of its last change, so repeats and late events are ignored, and deletes leave a tombstone. I also compare counts and sums with the source every night. And I watch the replication slot, because a stopped reader can fill the client's disk."
+  follow_up: "The client allows no access to the log, only read access to tables. What do you do?"
+  follow_up_answer: "I poll with an overlap longer than the slowest transaction and write with upserts, so reading twice is harmless. For deletes I compare the full list of keys each night. I also write down the limit: a transaction longer than the overlap can still be missed, and the nightly check will find it."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+An AI system rarely works on the client's main database directly. It uses a **copy**: a search index, a warehouse, a vector store. The copy has to follow every change. **Change data capture** (CDC) is the way to do this without losing any.
+
+The lesson on enterprise connectors covers signing in, paging and syncing files. This one is about databases: why the obvious method loses rows in silence, and how to build one that does not.
+
+The example is a wholesaler for bicycle parts. An assistant tells shops where their orders are. It reads from a copy of the order system.
+
+```flow
+title: From the client's database to a copy you can trust
+Client's database -> Log of all changes | in commit order
+Client's database -> Snapshot at position 500
+Snapshot at position 500 -> Copy
+Log of all changes -> Reader | remembers its position
+Reader -> Apply if newer | ignore repeats
+Apply if newer -> Copy
+Copy -> Nightly check against the source
+```
+
+## How it works
+
+### The obvious way
+
+Most tables have a column `updated_at`. So a job runs each minute: "Give me all rows with `updated_at` later than the largest value I have seen." This works in every demo.
+
+### Why it loses rows
+
+A change happens in two moments. First the row is **written**, with its time. Later the transaction is **committed**, and only then can others see it. Usually the gap is a few milliseconds. For an import of 400 rows it can be minutes.
+
+In these minutes your job reads newer orders and moves its marker forward. When the import becomes visible, its time already lies behind the marker. The rows are never read.
+
+| | Polling by time | Reading the log |
+| --- | --- | --- |
+| Late commits | Lost | In commit order |
+| Deletes | Not seen | Seen |
+| Two changes within a minute | Only the last | Both |
+| Load on the database | A query each time | Small |
+| What you need | Read access | Log access and approval |
+
+### The log
+
+Every serious database writes changes to a log first, so that it can recover after a crash. PostgreSQL calls it the write-ahead log, MySQL the binlog. It is complete and in order. A CDC tool such as Debezium reads it and passes on events: key, position, old row, new row.
+
+## Under the hood
+
+### How many rows does polling lose?
+
+```python
+import random
+
+random.seed(3)
+# each change: id, time of the write inside the transaction, time of the commit (seconds)
+changes = []
+for i in range(3_000):
+    written = random.uniform(0, 3_600)
+    slow = random.random() < 0.04                      # a few long transactions, such as imports
+    changes.append((i, written, written + (random.uniform(20, 300) if slow else random.uniform(0, 1))))
+
+def polling(every, overlap=0):
+    seen, mark = set(), 0.0
+    for now in range(every, 4_200, every):
+        rows = [(i, w) for i, w, c in changes if w > mark - overlap and c <= now]   # only committed rows are visible
+        seen |= {i for i, _ in rows}
+        mark = max([mark] + [w for _, w in rows])
+    return seen
+
+def from_log():
+    return [i for i, _, commit in sorted(changes, key=lambda c: c[2])]              # commit order
+
+for name, seen in (("ask for updated_at > last value, each minute", polling(60)),
+                   ("the same with 5 minutes of overlap", polling(60, 300)),
+                   ("read the database log", set(from_log()))):
+    print(f"{name:<46}{len(changes) - len(seen):>4} of {len(changes)} missing")
+```
+
+4% of the transactions are slow here, and almost all of their rows are lost: 112 of 3,000. Nothing in the job's log shows it.
+
+An **overlap** of five minutes catches them, because no transaction in this example runs longer. The day an import takes eight minutes, rows are lost again. Overlap is a reasonable plan B, as long as you know its limit.
+
+### Apply changes so that order and repeats do not matter
+
+After a crash the reader starts at its last saved position. It sends some events again. In a system with several workers, events can also arrive in the wrong order. The rule for the target is short: **write only if the position is newer than the one stored.**
+
+```python
+def apply(target, event):
+    key, position, row = event                         # position: place in the log
+    if position <= target.get(key, (-1, None))[0]:
+        return "ignored, already newer"
+    target[key] = (position, row)                      # row None means deleted
+    return "deleted" if row is None else "written"
+
+target = {}
+events = [("A7", 101, {"status": "open"}), ("A7", 102, {"status": "paid"}),
+          ("A7", 101, {"status": "open"}),             # sent again after a restart
+          ("B2", 103, {"status": "open"}), ("B2", 104, None),
+          ("B2", 103, {"status": "open"})]             # an old event arrives after the delete
+for event in events:
+    print(event[0], event[1], apply(target, event))
+print("final:", {k: row for k, (_, row) in target.items()})
+```
+
+Look at B2. The delete leaves a note with position 104. Without it, the late event 103 would bring back an order that no longer exists.
+
+### Start without a gap
+
+A running database has years of rows that are no longer in the log. So take a **snapshot** first, and note the log position it belongs to. Then read the log from that position. Changes that appear in both do no harm, because of the rule above.
+
+### The slot that fills the disk
+
+With PostgreSQL you create a **replication slot**. The database then keeps all log files until your reader has confirmed them. If your reader stops on Friday evening, the log grows all weekend. On Monday the client's order system may stand still, because of you. Set a limit (`max_slot_wal_keep_size`), watch the lag, and agree on who drops the slot in an emergency.
+
+### Changes of the table itself
+
+One day the client adds a column or renames one. Your reader must notice, stop the affected table, and tell somebody. Guessing is worse than waiting.
+
+## A worked example
+
+1. **The complaint.** A shop asks about an order, and the assistant says that it doesn't exist. In the order system it does.
+2. **The search.** The copy has 41,870 orders of last month, the source 42,310. 440 are missing, about 1%.
+3. **The pattern.** Nearly all missing orders came through the import at 6 p.m., when large shops send files.
+4. **The cause.** The import runs in one transaction of two to four minutes. The sync asks every minute by `updated_at`.
+5. **The same day:** an overlap of 15 minutes and upserts. A full comparison of keys brings back the 440.
+6. **The real repair.** The client's administrator allows a slot after a talk about the disk. The limit is 20 GB, with an alert at 5 GB.
+7. **Snapshot** on Sunday at a known position, then the log. For a week both ways run side by side.
+8. **Nightly check:** number of orders, sum of amounts and number of deleted orders per day, source against copy. If one differs, the assistant shows "data from yesterday may be incomplete".
+9. **Result after a month.** No difference on 30 nights. Changes arrive after four seconds instead of up to a minute.
+
+## How it fails in production
+
+- **Clocks.** With several application servers, `updated_at` comes from different clocks. One that is 40 seconds slow loses rows even without long transactions.
+- **Updates that forget the column.** Someone fixes data by hand and doesn't set `updated_at`. Polling never sees it.
+- **The index is behind the copy.** The row arrived, but its embedding was not renewed. Measure the delay up to the last step.
+- **Restart from the beginning.** A lost position triggers a new snapshot during business hours.
+- **Deletes that must be real.** A tombstone may hold the key, not the personal data.
+
+## Common mistakes
+
+- **Trusting a sync because it reports no errors.**
+- **Comparing only the number of rows.** A lost update doesn't change the count.
+- **Testing with single changes** and never with a long import beside them.
+- **Creating a slot without an alert.**
+- **Applying events in order of arrival.**
+
+## Original sources
+
+- PostgreSQL documentation, *Logical Decoding* and *Replication Slots*: positions, slots and the danger of slots that are not read.
+- Debezium documentation, PostgreSQL connector: snapshot, stream and tombstones.
+- Kreps, *The Log: What Every Software Engineer Should Know about Real-Time Data's Unifying Abstraction* (2013).
+- Kleppmann, *Designing Data-Intensive Applications* (O'Reilly, 2017), chapter 11.
+- Andreakis and Papapanagiotou, *DBLog: A Watermark Based Change-Data-Capture Framework* (Netflix, 2020): snapshots without stopping the source.
+
+## Practice
+
+1. Set the overlap in the first code to 120 seconds. How many rows are lost now?
+2. Write a nightly check for a sync you know: which three numbers would you compare?
+3. Remove the stored position from the second code and let it apply everything. What is the final state of B2?
+4. Do this module's drill, "The orders that never arrived".
+
+**You are done when you can** explain why polling loses rows, apply events so that repeats and delays are harmless, and name the alert you need before you touch a client's log.

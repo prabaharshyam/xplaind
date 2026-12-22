@@ -1,0 +1,185 @@
+---
+id: rules-model-or-agent
+level: P3
+tier: expert
+theme: automation
+title: "Rule, model or agent? The smallest thing that does the job"
+outcome: "Decide for each step whether a fixed rule, one model call or an agent fits, calculate cost and mistakes for each, and combine them so that the easy cases stay cheap."
+answer: "Take the simplest thing that works. Rules for what can be written down, one model call to read and sort text, an agent only if the way differs each time. Often a rule plus a model is best."
+why_it_matters: "Agents are impressive in a demo and expensive in daily work. Each extra decision left to a model adds cost and mistakes. Choosing well here saves more than any later tuning."
+hours: 3
+gap_tags: []
+primary_resource: anthropic-building-effective-agents
+alternates: [n8n-ai, dlai-event-driven-agentic-document-workflows]
+format: deep
+key_terms: [agent, automation, structured-output, evals]
+check:
+  type: mcq
+  question_ids: [rules-model-or-agent-1, rules-model-or-agent-2, rules-model-or-agent-3]
+flashcards:
+  - q: "When is a rule the right choice?"
+    a: "When a person can write it down in a few sentences and the input is clean. It costs nothing, is always the same, and can be explained."
+  - q: "When is one model call right?"
+    a: "When the input is free text or a picture and the result fits a fixed form, such as one of eight labels or five fields."
+  - q: "When is an agent right?"
+    a: "When nobody knows beforehand which steps are needed and in which order, and a mistake can be caught or corrected."
+  - q: "Why combine rules and a model?"
+    a: "Rules take the easy cases for free. The model only sees the rest, so cost and mistakes both fall."
+  - q: "What does the price of a design consist of?"
+    a: "Model cost, time of people and cost of mistakes. The model cost is often the smallest part."
+  - q: "Why do agents make more mistakes in simple tasks?"
+    a: "They decide more often. Each decision can be wrong, and the errors add up over the steps."
+  - q: "What do you do before switching to a bigger solution?"
+    a: "Measure what the smaller one gets wrong, and check whether the bigger one gets exactly those cases right."
+exercise:
+  title: "Choose for five steps"
+  setup: "A property manager automates the inbox. Steps: find the tenant by email address, recognise the topic, read the meter value from a photo, decide on a rent reduction, find out why a heating repair is late by asking three systems."
+  questions:
+    - q: "Which step is a rule?"
+      a: "Finding the tenant by address. It's a look-up in a list."
+    - q: "Which are one model call?"
+      a: "The topic and the meter value. Both have a fixed form as the result."
+    - q: "Which could be an agent?"
+      a: "The late repair, since the way differs each time. It only collects facts and writes a summary."
+    - q: "Which one belongs to a person?"
+      a: "The rent reduction. A model can prepare the facts, but it's a legal decision about somebody's money."
+ask:
+  - "Do I need an AI agent for this?"
+  - "What is the difference between a workflow and an agent?"
+  - "When should I not use AI in an automation?"
+explain_in_interview:
+  answer: "I start with the smallest thing that could work. If I can write the rule down, it's a rule. If the input is free text and the result has a fixed form, I use one model call with a fixed set of answers. I take an agent only if the steps really differ from case to case and mistakes can be caught. Then I compare the designs in money: model, people's time and mistakes. In one example with 5,000 mails a month, rules alone cost $6,200, an agent $6,000, and rules followed by a model $2,600. The mixture wins, because rules take the easy half. Before I move to something bigger, I check whether it would solve exactly the mistakes I see."
+  follow_up: "The client insists on an agent. What do you say?"
+  follow_up_answer: "I ask which result they want and measure both on the same 200 cases. Often the simple version wins, and we've saved months. If the agent wins, I'm glad to build it, with limits for steps, cost and what it may do."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+An automation can contain three kinds of brains:
+
+- **A rule** decides by a condition: "amount above 500, ask the manager".
+- **A model call** reads something and fills in a fixed form: "topic: invoice".
+- **An agent** chooses its next step itself, uses tools and stops when it thinks it's finished.
+
+From top to bottom, freedom grows. So do cost, waiting time and the ways to go wrong. This lesson gives you a way to choose that you can calculate.
+
+The example is a furniture shop that gets 5,000 mails a month.
+
+```flow
+title: Which one fits?
+A step in the workflow -> Can you write the rule down?
+Can you write the rule down? -[yes]-> Rule
+Can you write the rule down? -[no]-> Is the result a fixed form?
+Is the result a fixed form? -[yes]-> One model call | with a check
+Is the result a fixed form? -[no]-> Do the steps differ each time?
+Do the steps differ each time? -[yes, mistakes can be caught]-> Agent with limits
+Do the steps differ each time? -[no, or mistakes are serious]-> A person | the model prepares
+```
+
+## How it works
+
+### Ask three questions about each step
+
+1. **Is the input clean?** A form is clean. A mail isn't.
+2. **Is the way always the same?** If you can draw it, don't leave it to an agent.
+3. **What does a mistake cost, and who notices it?**
+
+### What each one is good at
+
+| | Rule | Model call | Agent |
+| --- | --- | --- | --- |
+| Same input, same result | Always | Nearly | No |
+| Can be explained | Yes | Partly | By reading its steps |
+| Understands free text | No | Yes | Yes |
+| Cost per case | None | Fractions of a cent | Cents to dollars |
+| Time | Milliseconds | Seconds | Up to minutes |
+| Tests | A few cases | 100 to 300 labelled cases | The same, plus every step |
+
+### Combine them
+
+Most good automations are a row of rules with one or two model calls in the right places. Rules in front take what is clear. Rules behind check the model's answer: is the label allowed, does the order number exist, is the amount possible?
+
+## Under the hood
+
+```python
+def month(items, right, model_cost, wrong_cost, minutes_if_unsure, unsure, hour=40):
+    done = items * (1 - unsure)
+    return dict(model=items * model_cost, people=items * unsure * minutes_if_unsure / 60 * hour,
+                mistakes=done * (1 - right) * wrong_cost)
+designs = {
+    "rules only":               (0.995, 0.0,   0.45),
+    "rules, then a model":      (0.985, 0.002, 0.12),
+    "a model for everything":   (0.960, 0.004, 0.08),
+    "an agent with tools":      (0.930, 0.060, 0.05),
+}
+print("5,000 mails a month, a mistake costs $15, a mail for a person takes 4 minutes")
+for name, (right, model_cost, unsure) in designs.items():
+    m = month(5000, right, model_cost, 15, 4, unsure)
+    print(f"  {name:<24} model ${m['model']:>4.0f}  people ${m['people']:>5,.0f}  mistakes ${m['mistakes']:>5,.0f}  sum ${sum(m.values()):>6,.0f}")
+```
+
+The shares and prices are examples. Put in your own from a test with a few hundred cases. Look at the pattern:
+
+- **Rules only** makes few mistakes, but can't read 45% of the mails. People do that, and people are the largest item.
+- **An agent** leaves the least work for people. It decides more often, so more goes wrong, and mistakes cost $4,987. It lands almost where the rules are.
+- **Rules, then a model** has the lowest sum, though it is best in no single column.
+
+**The model's price hardly matters: 10 to 300 dollars.** Discussions about cheaper models are often about the smallest column.
+
+### Try to turn it around
+
+At which price for a mistake does the agent win? With one dollar instead of 15, the model for everything is cheapest. With 50 cents, the agent is. This is why agents suit research and drafts better than bookings. Change the 15 in the code and look.
+
+### Start small and climb
+
+Begin with rules, and collect what they can't do. Read 50 of these cases. Usually, two or three groups appear. For some, another rule is enough. For the rest, take a model call. Only what is left after that is a candidate for an agent.
+
+### If it is an agent
+
+Then give it limits: which tools, how many steps, how much money per case, and what always goes to a person. The next lessons and the core lesson on human approval go into this.
+
+## A worked example
+
+1. **The wish:** "An AI agent for our inbox."
+2. **Reading 200 mails.** 90 have an order number in the subject. 60 are questions with a clear topic. 30 hold two topics. 20 are unusual.
+3. **Rules** for the first group: find the number, attach the mail to the order. Zero cost, one mistake in 90.
+4. **One model call** for the second and third group. It returns a list of topics from eight allowed labels, plus "unclear". 96% are right.
+5. **A check behind it:** if the label is "cancellation", the word or a similar one must appear in the text, otherwise a person looks.
+6. **What about the 20 unusual ones?** A person gets them, with a summary from the model.
+7. **A test with an agent** on the same 200 mails: 93% right, 40 times the model cost, 50 seconds per mail. It solves 6 of the 20 unusual ones by itself.
+8. **The decision:** no agent for sorting. But one for a single kind of question, "where is my delivery?", where it asks three carriers and writes a draft.
+
+## How it fails in production
+
+- **Rules that grew wild.** 140 of them, some contradict each other. If you write exceptions to exceptions, it's time for a model call.
+- **A model for arithmetic or dates.** It's right most of the time, and that is the problem. Calculate by rule.
+- **The agent takes another way** after a model update, and nobody notices, because the result looks similar.
+- **No "unclear".** A model without this choice always picks something.
+- **The easy cases hide the hard ones.** 95% right overall, and 40% in the group that matters.
+
+## Common mistakes
+
+- **Starting with the tool** and looking for a task.
+- **Comparing only the price per call.**
+- **Judging by a demo** with three nice cases.
+- **Letting a model decide** what the law or the contract already decides.
+- **Never going back.** If the data shows that a rule would do, replace the model with it.
+
+## Original sources
+
+- Anthropic, "Building Effective Agents" (2024): workflows and agents, and starting with the simplest solution.
+- Sculley et al., "Hidden Technical Debt in Machine Learning Systems" (NeurIPS 2015): when learned parts cost more than they bring.
+- Zinkevich, "Rules of Machine Learning" (Google): "Don't be afraid to launch a product without machine learning."
+- n8n documentation, *Advanced AI* (read in December 2026).
+
+## Practice
+
+1. Replace the price of a mistake, 15, by 1 and then by 100. Which design wins each time?
+2. Take a workflow with a model call. Which share of its cases could a rule decide?
+3. Read 50 inputs of a process and sort them into rule, model, agent and person.
+4. Write the sentence with which you would explain to a client why you don't recommend an agent.
+
+**You are done when you can** say for every step why it isn't simpler, and show the cost of the alternatives with numbers.

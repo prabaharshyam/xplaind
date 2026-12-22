@@ -1376,3 +1376,15 @@ The owner said "go ahead with the ML engineer lessons". The plan's six modules w
 - **Drills are failures that raise no error.** Lost optimiser state, an empty value turned into zero, processors that starve GPUs, uncorrected sampling, a comparison of people who chose differently, and sales mistaken for demand.
 - **One resource added,** Matheus Facure's free online book on causal inference, because the library had none on the subject.
 - **One pull request for all six modules,** for one preview and one production build (CO rules).
+
+## 2026-12-22: expert tracks for the last six roles (EX-14)
+
+The owner said "complete the remaining lessons": MLOps, AI Security, Forward Deployed, AI Product Manager, AI Governance and AI Automation. Choices made:
+
+- **Finished modules are shared where they fit.** MLOps shares four, Forward Deployed three, AI Security and AI Product Manager one each. Governance and Automation share none, because the finished modules assume more code than those learners need.
+- **Code follows the role.** MLOps, AI Security and Forward Deployed lessons carry a small program whose output the text quotes. Product and Governance lessons have none; their figures were computed before writing. Automation keeps programs short, and the text can be read without them.
+- **Law is taken from official pages and dated.** Each date, duty and threshold in the governance lessons was read on 22 Dec 2026 on the regulator's or the Commission's page where it could be reached. What is still a draft is called a draft. The AI Act and DPDP lessons say that they are not legal advice.
+- **Security lessons defend.** They describe attacks as far as a defender needs to test for them, with harmless examples, and no working attack tools.
+- **Drills for the non-coding roles are documents:** a register, a list of findings, a supplier's report, a model card, an incident timeline.
+- **One pull request for all six roles,** for one preview and one production build (CO rules).
+- **The e2e tests sit in a file of their own,** `e2e/expert-last-six.spec.ts`, so `expert.spec.ts` doesn't grow further.

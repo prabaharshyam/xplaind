@@ -1,0 +1,218 @@
+---
+id: gpu-autoscaling-in-depth
+level: P3
+tier: expert
+theme: ops
+title: "GPU autoscaling in depth: signals, cold starts and why scaling up can cost more"
+outcome: "Choose an autoscaling signal that can see how much demand is waiting, calculate the spare capacity that a slow start requires, and compare policies by simulation before trying them on users."
+answer: "GPU servers take minutes to start, and \"GPU busy\" stops rising at 100%. Scale on waiting work, keep spare capacity for the start-up time, and plan ahead for peaks you know."
+why_it_matters: "Default autoscaling rules were built for small web servers that start in seconds. On GPUs the same rules react late, order too much, and give you a long queue and a large bill at once."
+hours: 3
+gap_tags: []
+primary_resource: kubernetes-basics
+alternates: [google-deploy-genai-path, vllm-quickstart]
+format: deep
+key_terms: [horizontal-scaling, gpu, latency, load-balancer]
+check:
+  type: mcq
+  question_ids: [gpu-autoscaling-in-depth-1, gpu-autoscaling-in-depth-2, gpu-autoscaling-in-depth-3]
+flashcards:
+  - q: "Why is GPU utilisation a poor scaling signal?"
+    a: "It cannot go above 100%. With twice or five times the demand it shows the same value, so the scaler does not know how much to add."
+  - q: "Which signals see waiting demand?"
+    a: "Requests in progress plus requests waiting, or the length of the queue per server."
+  - q: "What is a cold start made of?"
+    a: "Getting a machine, pulling the image, loading the weights and warming up the engine. For large models this takes minutes."
+  - q: "How much spare capacity do you need?"
+    a: "Enough for the growth in demand during one start-up time, plus one failed server."
+  - q: "Why can scaling on a backlog cost too much?"
+    a: "The backlog is counted again each minute while the new servers are still starting, so the scaler orders them several times."
+  - q: "Why scale down slowly?"
+    a: "Removing a server too early means another cold start. A wait of 10 to 20 minutes avoids swinging up and down."
+  - q: "When is scheduled scaling better than reactive?"
+    a: "When peaks are predictable, such as office hours or a broadcast. Capacity is then ready before the demand."
+exercise:
+  title: "How much spare?"
+  setup: "Demand can grow by 12 requests a minute, each minute, during the steepest part of the morning. One server handles 10 requests a minute. A new server needs 6 minutes to start."
+  questions:
+    - q: "How much does demand grow during one start-up?"
+      a: "12 × 6 = 72 requests a minute."
+    - q: "How many spare servers cover this?"
+      a: "72 ÷ 10 = 7.2, so 8 servers."
+    - q: "You shorten the start to 2 minutes. How many now?"
+      a: "24 ÷ 10 = 2.4, so 3 servers."
+    - q: "A server costs $2.50 an hour. What does the shorter start save per month if spares run all day?"
+      a: "5 servers × $2.50 × 720 hours = $9,000 a month. Prices are examples. Check the current ones."
+ask:
+  - "Which metric should I use to scale LLM servers?"
+  - "How do I shorten the cold start of a model server?"
+  - "How many spare GPUs should I keep warm?"
+explain_in_interview:
+  answer: "Autoscaling GPUs is hard for two reasons: servers need minutes to start, and the usual signal saturates. GPU utilisation stops at 100%, so the scaler cannot tell a small overload from a large one. I scale on demand instead, requests running plus waiting per server, with a target below the measured capacity. Then I cover the start-up time. Spare capacity must equal the growth in demand during one cold start. For known peaks I use a schedule, which is cheaper than permanent spares. I also shorten the start itself: weights on local disk, a prepared image, and a warm-up request. Scaling down is slow on purpose. And I test the policy in a small simulation with last month's traffic first."
+  follow_up: "Your scaler added 40 servers for a short peak, and you needed 20. Why?"
+  follow_up_answer: "It scaled on the backlog and did not count servers that were still starting. Every minute it saw the queue and ordered again. I include starting servers in the calculation, cap how many can be added at once, and keep a small spare, so that no large backlog builds up."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Autoscaling** changes the number of servers with demand. For ordinary web servers it is almost solved: a new one is ready in seconds, and processor load is a fair signal. Model servers on GPUs break both assumptions.
+
+The example is a sports app. An assistant answers questions about live matches. One server handles 10 requests a minute well. Demand is about 40 a minute, and when a big match starts it climbs to 160 within ten minutes.
+
+```flow
+title: The autoscaling loop on GPUs
+Measure demand | running plus waiting -> Compute servers needed
+Compute servers needed -> More than running and starting?
+More than running and starting? -[yes]-> Start servers | 6 minutes
+Start servers -> Measure demand
+More than running and starting? -[no]-> Too many for 15 minutes?
+Too many for 15 minutes? -[yes]-> Remove one
+Remove one -> Measure demand
+```
+
+## How it works
+
+### The signal must see how much is missing
+
+Kubernetes and most cloud scalers use one formula:
+
+**servers needed = current servers × (measured value ÷ target value)**
+
+Take "GPU busy" with a target of 70%. If demand is five times too high, the measured value is 100%, because a GPU cannot be more than fully busy. The formula asks for 100 ÷ 70 = 1.43 times the servers. They arrive after six minutes, are full at once, and the next step begins. Reaching five times the capacity takes five rounds, or half an hour.
+
+Use a signal without a ceiling: **requests running plus requests waiting**. With five times the demand it is five times higher, and the first step is the right size.
+
+### The cold start sets the spare capacity
+
+Starting a server means finding a free machine, pulling an image of several gigabytes, loading the weights and warming up. Six minutes is common, and with a shortage of machines it can be an hour.
+
+During this time demand keeps growing. So:
+
+**spare capacity = growth in demand per minute × minutes to start**
+
+There are two ways to need less: shorten the start, or know the future.
+
+- Keep the weights on a fast local disk or in a shared cache, and use an image that is already on the machine.
+- Load only the chosen model, and send a warm-up request before the server gets traffic.
+- For known peaks, use a schedule.
+
+### Going down
+
+Remove servers slowly, one at a time, after demand has been low for 10 to 20 minutes. Let a server finish its running answers before it stops. An answer that takes 40 seconds needs a grace period of more than 40 seconds.
+
+## Under the hood
+
+### Five policies, one evening
+
+The code plays the sports app's evening minute by minute. It counts paid server hours, the share of requests that arrive when the queue is longer than half a minute, and the worst wait.
+
+```python
+import numpy as np
+from math import ceil
+
+minute = np.arange(16 * 60)
+load = 40 + 120 / (1 + np.exp(-(minute - 600) / 2)) - 120 / (1 + np.exp(-(minute - 720) / 10))
+
+def evening(signal, start_up=6, spare=0):
+    servers, starting, queue, paid, late, worst = 6, [], 0.0, 0, 0.0, 0.0
+    for t in minute:
+        servers += starting.count(t)
+        starting = [s for s in starting if s > t]
+        demand = queue + load[t]
+        served = min(demand, servers * 10)
+        queue = demand - served
+        wait = queue / (servers * 10)
+        paid += servers + len(starting)
+        worst, late = max(worst, wait), late + load[t] * (wait > 0.5)
+        if signal == "busy":
+            seen = served                                    # capped at what the servers can do
+        elif signal == "demand":
+            seen = demand                                    # includes the queue
+        else:
+            seen = max(demand, load[min(t + 15, len(load) - 1)])    # schedule: 15 minutes ahead
+        want = ceil(seen / 10 / 0.7) + spare
+        have = servers + len(starting)
+        if want > have:
+            starting += [t + start_up] * (want - have)
+        elif want < servers and not starting and t % 10 == 0:
+            servers -= 1
+    return paid / 60, late / load.sum(), worst
+
+policies = {"GPU busy, target 70%": ("busy",), "running plus waiting": ("demand",),
+            "the same, 4 spare": ("demand", 6, 4), "the same, 1 min start": ("demand", 1),
+            "schedule, 15 min ahead": ("plan",)}
+print(f"{'policy':<24}server hours   requests delayed   worst wait")
+for name, args in policies.items():
+    hours, late, worst = evening(*args)
+    print(f"{name:<24}{hours:>8.0f} {late:>17.1%} {worst:>10.1f} min")
+```
+
+| Policy | Server hours | Requests delayed | Worst wait |
+| --- | --- | --- | --- |
+| GPU busy, target 70% | 189 | 5.4% | 3.4 min |
+| Running plus waiting | 295 | 2.1% | 2.0 min |
+| The same, 4 spare servers | 211 | 0% | 0.1 min |
+| The same, 1-minute start | 147 | 0% | 0.0 min |
+| Schedule, 15 minutes ahead | 151 | 0% | 0.0 min |
+
+Three things stand out.
+
+1. **Reacting to the backlog is the most expensive policy.** During the six minutes of starting, the queue grows, and the scaler orders servers for the queue as well. They arrive when it is already gone, and then leave one by one.
+2. **Spare servers make it cheaper.** Four permanent spares cost 64 server hours, but no backlog builds up, so nothing is ordered twice.
+3. **A fast start beats everything.** With one minute instead of six, simple reaction is enough.
+
+### Avoiding the double order
+
+Count starting servers as capacity, as the code does. Also separate the two jobs: size for the arrival rate, and treat the queue as a small extra that shrinks within a set time. And limit how many servers can be added per step.
+
+### Scale to zero
+
+For a model used twice a day, paying for idle GPUs is waste. Scaling to zero saves all of it, and the first request waits for a full cold start. That suits batch jobs and internal tools. For people who wait on a screen, send the first requests to a hosted API while the server starts.
+
+## A worked example
+
+The sports app used "GPU busy above 70%". At every big match, answers took over three minutes.
+
+1. **Replay.** They feed last month's traffic into the simulation. It matches what users saw: 5% of requests delayed and a worst wait of about 3.4 minutes.
+2. **Signal.** They change it to running plus waiting. Waits fall, and the bill rises by half. The simulation had shown this, so nobody is surprised.
+3. **Start-up.** The six minutes are: 1 for the machine, 2 for the image, 2.5 for the weights, 0.5 for warm-up. A prepared machine image and weights on local disk remove 3.5 minutes.
+4. **Schedule.** Match times are known. Capacity goes up 15 minutes before kick-off and stays until 30 minutes after the end.
+5. **Safety.** Reaction stays on for surprises, with two spare servers and at most eight new ones per step.
+6. **Result.** Over a month, 0.2% of requests are delayed and server hours are 22% lower than at the start.
+
+One evening a match goes into extra time. The schedule ends, reaction takes over, and two spare servers carry the first minutes. That is what they are for.
+
+## How it fails in production
+
+- **No machines left.** The scaler asks for 20 GPUs and the cloud has 3. Reserve a base amount, allow a second region or machine type, and prepare a smaller fallback model.
+- **Ready too early.** The server reports ready before the weights are loaded, and requests fail. The readiness check must run a real request.
+- **Killed in the middle.** Scaling down stops a server with 30 running answers.
+- **Metrics that arrive late.** The scaler sees values that are two minutes old. Add this delay to the start-up time.
+- **Two scalers.** One adds servers by queue and another removes them by cost. The number swings all day.
+
+## Common mistakes
+
+- **Using processor load for a GPU service.** It says almost nothing.
+- **Setting the target at the measured maximum.** Leave room, for example 70%.
+- **Tuning on average days.** Test with the steepest hour of the past quarter.
+- **Fixing waits by adding permanent servers** before looking at the start-up time.
+- **Forgetting the limits.** Set a maximum number of servers, so that a loop or an attack does not empty the budget.
+
+## Original sources
+
+- Kubernetes documentation, *Horizontal Pod Autoscaling*: the formula, the tolerance and the waiting times.
+- Gandhi and others, *AutoScale: Dynamic, Robust Capacity Management for Multi-Tier Data Centers* (ACM TOCS, 2012): why slow set-up times change the best policy.
+- Romero and others, *INFaaS: Automated Model-less Inference Serving* (USENIX ATC 2021).
+- Fu and others, *ServerlessLLM: Low-Latency Serverless Inference for Large Language Models* (OSDI 2024): faster loading of weights.
+
+## Practice
+
+1. Change the start-up time in the code to 3 minutes. How many spare servers are now needed to keep delays at zero?
+2. Measure the four parts of a cold start for one of your services.
+3. Find the steepest ten minutes in last month's traffic and compute the spare capacity it needs.
+4. Write a schedule for your known peaks, and a rule for the day when the schedule is wrong.
+
+**You are done when you can** explain why "GPU busy" hides demand, compute spare capacity from growth and start-up time, and compare two policies before users feel them.

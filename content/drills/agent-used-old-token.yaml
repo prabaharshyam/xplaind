@@ -1,0 +1,109 @@
+id: agent-used-old-token
+title: "The agent that still had access"
+summary: "A claim handler left the company at noon, and at 9 p.m. an agent opened 140 files in their name. Read the tokens and logs, and find what kept the access alive."
+paths: [ai-security-engineer]
+minutes: 20
+lessons: [agent-credentials-in-depth, detecting-hijacked-agents, agent-containment-and-forensics]
+brief: |
+  An insurer's agent helps claim handlers with long jobs, such as reviewing 200 files overnight. On Friday, Jo Mercer left the company. The account was **disabled at 12:00**.
+
+  At 21:00 the agent opened **140 claim files in Jo's name** and wrote summaries to a shared folder. Nobody asked for it that evening. Security wants to know whether Jo still has a way in.
+artefacts:
+  - id: agent-log
+    kind: trace
+    title: "Agent log"
+    body: |
+      Fri 09:40  job 771 created by j.mercer: "review all storm files, weekly, Friday 21:00"
+      Fri 12:00  directory: j.mercer disabled
+      Fri 21:00  job 771 started by scheduler
+      Fri 21:00  token refreshed for j.mercer        source: stored refresh token (job 771)
+      Fri 21:01 to 21:38  document service: 140 reads as j.mercer
+      Fri 21:39  summary written to shared/storm-review
+  - id: tokens
+    kind: config
+    title: "Token settings"
+    body: |
+      user session              8 hours, checked against the directory each time
+      access token              15 minutes
+      refresh token for jobs    180 days, stored with the job, not checked against the directory
+      scope of jobs             same as the user
+      actor field               empty
+  - id: document-service
+    kind: log
+    title: "Document service"
+    body: |
+      21:01:12  j.mercer  read claim 88-1207   token valid, audience ok, scope ok
+      ...
+      no field for the agent or the job
+  - id: jobs
+    kind: metrics
+    title: "Stored jobs"
+    body: |
+      jobs with a stored refresh token       318
+      of which the user is disabled            27
+      oldest token                         176 days
+  - id: login-log
+    kind: log
+    title: "Sign-ins for j.mercer"
+    body: |
+      Fri 08:55  success, office
+      Fri 12:00  account disabled
+      after 12:00  no attempts
+causes:
+  - id: jo-has-access
+    text: "Jo still has a working login and started the job from home."
+    why: "There is no sign-in attempt after noon. The scheduler started a job that was created at 9:40 that morning."
+  - id: stored-refresh
+    text: "The job keeps its own 180-day refresh token, which is never checked against the directory, so it works after the user is disabled."
+    correct: true
+    why: "At 21:00 the token was refreshed from the store of job 771, nine hours after the account was closed. 27 other disabled users have such jobs."
+  - id: access-too-long
+    text: "Access tokens live too long."
+    why: "They live 15 minutes. The access at 21:00 came from a new token, issued that evening."
+  - id: document-check
+    text: "The document service does not check tokens."
+    why: "It checked validity, audience and scope, and all were right. It was handed a properly issued token."
+fixes:
+  - id: check-directory
+    text: "Issue job tokens through the exchange service, which asks the directory each time and refuses disabled users."
+    needed: true
+    effect: "At the next refresh the job is refused and paused, and its owner's manager gets a note."
+  - id: revoke-existing
+    text: "Revoke the 27 stored tokens of disabled users today, and give the other jobs an owner and an end date."
+    needed: true
+    effect: "The existing holes close at once instead of over the next 180 days."
+  - id: actor-field
+    text: "Write the agent and the job id into every token and log line."
+    effect: "The logs now say 'j.mercer through claims-agent, job 771'. Security would have understood the case in minutes."
+  - id: agent-identity
+    text: "Run regular jobs under the agent's own identity, with rights for exactly that job."
+    effect: "A good direction for jobs that belong to a team. Each needs its own narrow rights first."
+  - id: shorter-access
+    text: "Shorten access tokens from 15 to 5 minutes."
+    effect: "The job refreshes three times as often and runs as before."
+  - id: super-account
+    text: "Let all jobs use one service account that can read everything, so that leavers do not matter."
+    harmful: true
+    effect: "Leavers no longer matter, and neither do limits: one injected letter can now reach every claim."
+result:
+  metric: "Jobs that still run for disabled users"
+  before: "27"
+  fixed: "0"
+  partial: "27"
+  worse: "0, with access to all claims"
+hints:
+  - "Where did the token at 21:00 come from?"
+  - "Which token is checked against the directory, and which is not?"
+  - "How many other jobs have the same problem?"
+debrief: |
+  **Root cause: a second, forgotten credential.** Closing the account ended the session. The refresh token in the job lived on for 180 days.
+
+  **What an expert does:**
+  - Looks for every place that can produce a new token, not only for tokens in use.
+  - Tests leaving: disable a test user and watch what still works after an hour.
+  - Puts both names, person and agent, into the logs, so that "Jo opened 140 files" can't be misread.
+  - Counts the other cases before closing the ticket. There were 27.
+  - Resists the quick answer of one powerful service account.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

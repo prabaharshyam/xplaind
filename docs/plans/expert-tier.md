@@ -49,7 +49,7 @@ Non-coding roles (8 to 10) get drills on documents (a flawed spec, a non-complia
 3. **GenAI modules 2 to 6 (first pass built 21 Dec, EX-9).** The first lesson, checks and a drill per module, and a statistics lab for evaluation.
 4. **AI Engineer modules (EX-10, 21 Dec, pull request 290).** Production AI architecture and AI cost engineering, first lesson and drill each.
 5. **Every remaining GenAI and AI Engineer lesson (EX-11, done 21 Dec, pull requests 292, 293 and 295).** 32 expert lessons in all, each with three checks. Two planned lessons were renamed so they did not repeat others: `ai-observability-practice` became `ai-release-engineering` and `ai-cost-observability` became `ai-spend-forecasting`.
-6. **Roles 3 to 10**, one batch per role, in the order above. **Agentic AI is written** (EX-12, 22 Dec; pull request 297); see "Agentic AI: the agreed modules" below. **ML Engineer is written** (EX-13, 22 Dec; pull request 298); see "ML Engineer: the modules" below.
+6. **Roles 3 to 10**, one batch per role, in the order above. **Agentic AI is written** (EX-12, 22 Dec; pull request 297); see "Agentic AI: the agreed modules" below. **ML Engineer is live** (EX-13, 22 Dec; pull request 298); see "ML Engineer: the modules" below. **The last six roles are live** (EX-14, 22 Dec, pull request 299); see "The last six roles: the modules" below. With them, all ten roadmaps have an expert track.
 7. **After the pilot:** translations and explainer videos for expert lessons; stars in the account.
 
 ## Cost
@@ -63,8 +63,13 @@ Engines run in the browser: no new Vercel functions except the AI review route, 
 | Generative AI & LLM Engineer | 6 (advanced retrieval, evaluation science, inference speed and cost, fine-tuning in depth, transformer internals, LLM systems at scale) | 25, all written | 6 drills, 2 labs, 1 paper, 1 builder mission |
 | AI Engineer | the 6 above, plus production AI architecture and AI cost engineering | 32, all written | the above plus 2 drills |
 | Agentic AI Engineer | planning and control loops, tools and MCP design, agent memory, agent evaluation, multi-agent coordination, plus the shared evaluation science and production AI architecture | 28 (20 new), all written | 7 drills (5 new), 1 lab |
-| Machine Learning Engineer | training dynamics, boosting, training at scale, recommenders, causal inference and experiments, forecasting, plus the shared evaluation science, transformer internals and fine-tuning in depth | 37 (25 new), all written (EX-13, not merged) | 9 drills (6 new), 1 lab |
-| The other 6 roles | none yet | none | none |
+| Machine Learning Engineer | training dynamics, boosting, training at scale, recommenders, causal inference and experiments, forecasting, plus the shared evaluation science, transformer internals and fine-tuning in depth | 37 (25 new), all written (EX-13) | 9 drills (6 new), 1 lab |
+| MLOps Engineer | CI/CD for models, Drift statistics, Feature stores in depth, GPU platforms and ML FinOps, plus the shared Evaluation science, Inference speed and cost, Training at scale, LLM systems at scale | 32 (16 new), all written (EX-14) | 8 drills (4 new), 1 lab |
+| AI Security Engineer | Threat modelling and injection in depth, Red-team method, Model supply chain in depth, Privacy attacks and defences, Agent security in depth, plus the shared Production AI architecture | 24 (20 new), all written (EX-14) | 6 drills (5 new) |
+| Forward Deployed Engineer (FDE) | Discovery and scoping in depth, Enterprise integration in depth, Private cloud deploys, Evaluation-driven delivery, plus the shared Advanced retrieval, Evaluation science, Production AI architecture | 29 (16 new), all written (EX-14) | 7 drills (4 new), 2 labs, 1 paper, 1 builder mission |
+| AI Product Manager | Build, buy or which model, AI UX patterns in depth, Launch reviews and life after launch, plus the shared Metrics for probabilistic products, Evaluation-first specs, AI cost engineering | 22 (11 new), all written (EX-14) | 6 drills (3 new) |
+| AI Governance & Compliance Specialist | The EU AI Act in depth, AI management systems, Model risk in depth, Audits and impact assessments, Incidents and data law | 20, all written (EX-14) | 5 drills |
+| AI Automation Specialist | Workflow architecture in depth, Integrations at scale, Agents inside automations, Return and governance in depth | 16, all written (EX-14) | 4 drills |
 
 Still thin: GenAI modules 2 to 6 have one drill each and only evaluation science has a lab; only advanced retrieval has a paper and a builder mission. Adding labs, papers and missions there is open work, lower priority than new roles.
 
@@ -120,3 +125,73 @@ Built in this order, one or two modules per pull request, each with 4 lessons, 1
 | 6. Forecasting in depth | `probabilistic-forecasting`, `global-forecasting-models`, `hierarchies-and-slow-sellers`, `forecasts-in-production` | `time-series-forecasting` | `forecast-learned-empty-shelves` |
 
 For MLOps, which is next in the order, `input-pipelines-and-gpu-use`, `training-memory-in-depth` and `fault-tolerant-training` already cover much of "training infrastructure", so consider sharing the training at scale module.
+
+## The last six roles: the modules (EX-14, 22 Dec)
+
+The owner said "complete the remaining lessons". 27 own modules, 105 lessons, 315 checks, 27 drills, in the agreed order of roles.
+
+**MLOps Engineer** (shared: `evaluation-science`, `inference-speed-cost`, `training-at-scale`, `llm-systems-at-scale`)
+
+| Module | Lessons | Drill |
+| --- | --- | --- |
+| CI/CD for models | `model-test-suites`, `model-promotion-gates`, `progressive-model-rollouts`, `retraining-policies` | `gate-passed-worse-model` |
+| Drift statistics | `drift-tests-in-depth`, `drift-in-text-and-embeddings`, `estimating-quality-without-labels`, `monitoring-alerts-that-hold` | `drift-at-two-in-the-morning` |
+| Feature stores in depth | `point-in-time-features`, `online-offline-consistency`, `streaming-features`, `feature-platform-operations` | `feature-from-the-future` |
+| GPU platforms and ML FinOps | `gpu-autoscaling-in-depth`, `gpu-sharing-and-scheduling`, `ml-finops`, `ml-platform-design` | `idle-gpus-full-queue` |
+
+**AI Security Engineer** (shared: `production-ai-architecture`)
+
+| Module | Lessons | Drill |
+| --- | --- | --- |
+| Threat modelling and injection in depth | `ai-attack-trees`, `injection-detection-in-depth`, `information-flow-control`, `exfiltration-and-egress` | `summary-that-phoned-home` |
+| Red-team method | `attack-success-statistics`, `automated-red-teaming`, `red-team-scope-and-findings`, `guardrail-tuning` | `red-team-says-zero` |
+| Model supply chain in depth | `model-file-security`, `signing-and-provenance`, `poisoning-and-backdoors-in-depth`, `third-party-model-and-tool-risk` | `model-changed-overnight` |
+| Privacy attacks and defences | `membership-inference-in-depth`, `differential-privacy-in-depth`, `memorisation-and-extraction`, `embedding-and-model-theft` | `private-model-that-remembered` |
+| Agent security in depth | `agent-credentials-in-depth`, `sandboxes-in-depth`, `detecting-hijacked-agents`, `agent-containment-and-forensics` | `agent-used-old-token` |
+
+**Forward Deployed Engineer (FDE)** (shared: `advanced-retrieval`, `evaluation-science`, `production-ai-architecture`)
+
+| Module | Lessons | Drill |
+| --- | --- | --- |
+| Discovery and scoping in depth | `process-mining-for-discovery`, `value-models-with-ranges`, `estimating-uncertain-work`, `statistical-acceptance-tests` | `pilot-passed-client-refused` |
+| Enterprise integration in depth | `change-data-capture-in-depth`, `acting-as-the-user-across-systems`, `legacy-system-integration`, `testing-and-cutover` | `orders-missing-after-cutover` |
+| Private cloud deploys | `customer-cloud-architectures`, `air-gapped-releases`, `one-codebase-many-customers`, `supporting-systems-you-cannot-see` | `works-here-not-there` |
+| Evaluation-driven delivery | `golden-sets-with-experts`, `weekly-error-analysis`, `customer-incidents-in-depth`, `adoption-and-renewal` | `accuracy-up-users-leaving` |
+
+**AI Product Manager** (shared: `metrics-for-probabilistic-products`, `evaluation-first-specs`, `ai-cost-engineering`)
+
+| Module | Lessons | Drill |
+| --- | --- | --- |
+| Build, buy or which model | `choosing-models-as-a-pm`, `vendor-and-model-lock-in`, `build-or-buy-as-staged-bets`, `roadmaps-when-models-change` | `cheaper-model-costlier-feature` |
+| AI UX patterns in depth | `confidence-and-citations-in-depth`, `correction-and-undo`, `waiting-and-streaming`, `delegating-to-agents` | `users-accept-everything` |
+| Launch reviews and life after launch | `ai-launch-reviews`, `staged-launches`, `post-launch-quality-loop` | `launch-review-missing-evidence` |
+
+**AI Governance & Compliance Specialist** (nothing shared)
+
+| Module | Lessons | Drill |
+| --- | --- | --- |
+| The EU AI Act in depth | `ai-act-scope-and-roles`, `ai-act-risk-classes`, `ai-act-high-risk-duties`, `ai-act-general-purpose-and-transparency` | `chatbot-became-high-risk` |
+| AI management systems | `iso-42001-in-depth`, `nist-ai-rmf-in-practice`, `one-control-set`, `ai-inventory-and-tiering` | `audit-finding-no-owner` |
+| Model risk in depth | `model-risk-management-in-depth`, `independent-validation`, `fairness-testing-in-depth`, `risk-limits-and-monitoring` | `fair-on-average` |
+| Audits and impact assessments | `ai-impact-assessments`, `auditing-ai-systems`, `documentation-that-holds-up`, `assessing-ai-vendors` | `model-card-that-misled` |
+| Incidents and data law | `serious-incident-reporting`, `dpdp-act-in-depth`, `personal-data-in-models`, `automated-decisions-and-explanations` | `deadline-already-running` |
+
+**AI Automation Specialist** (nothing shared)
+
+| Module | Lessons | Drill |
+| --- | --- | --- |
+| Workflow architecture in depth | `workflow-states-and-patterns`, `idempotency-in-depth`, `recovery-and-reconciliation`, `changing-live-workflows` | `invoices-paid-twice` |
+| Integrations at scale | `rate-limits-and-backfills`, `webhooks-in-production`, `matching-and-master-records`, `running-n8n-at-scale` | `half-the-orders-missing` |
+| Agents inside automations | `rules-model-or-agent`, `confidence-and-review-queues`, `extraction-accuracy-in-depth`, `safe-ai-steps-in-workflows` | `vendor-changed-its-bank` |
+| Return and governance in depth | `roi-measurement-in-depth`, `automation-portfolios`, `governing-citizen-automations`, `finding-silent-failures` | `automation-owner-left` |
+
+Facts in the governance, security and n8n lessons that will age, with what was read on 22 Dec 2026:
+
+- **EU AI Act:** Regulation (EU) 2024/1689 as amended by Regulation (EU) 2026/1744. Dates from the Commission's AI Act Service Desk: bans since 2 Feb 2025, general application 2 Aug 2026, Annex III high-risk 2 Dec 2027, Annex I 2 Aug 2028. The Commission's guidelines on high-risk classification were still a draft, and no final guidance on Article 73 was found.
+- **NIST:** AI RMF 1.0 is the published version; a draft of version 2.0 was open for comments until 8 Feb 2027.
+- **Banks:** the US guidance SR 26-2 (17 Apr 2026) replaced SR 11-7; the Reserve Bank of India published its final model risk guidance on 3 Dec 2026, without a start date.
+- **India's DPDP Act:** the main duties start on 13 May 2027 under the Rules of 13 Nov 2025; no list of significant data fiduciaries was found.
+- **ISO/IEC 42001** is a paid text; the lesson uses its published structure only.
+- **n8n** defaults (10 runs per worker, 336 hours, 10,000 executions, 30 seconds) come from its documentation.
+
+Known gap: the roadmap lesson `ai-risk-frameworks` still says that no final version of the Reserve Bank's guidance was found.

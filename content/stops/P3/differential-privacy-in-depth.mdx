@@ -1,0 +1,211 @@
+---
+id: differential-privacy-in-depth
+level: P3
+tier: expert
+theme: security
+title: "Differential privacy in depth: what epsilon promises and what it costs"
+outcome: "Explain epsilon as a limit on what anyone can learn about one person, add the right noise to a count, keep track of a privacy budget over many releases, and judge a claim of \"differentially private\" training."
+answer: "Differential privacy adds measured noise so that results hardly depend on any single person. Epsilon says how much one person can change them, and every release uses up some of the budget."
+why_it_matters: "Removing names does not make data anonymous, and \"we added noise\" is no promise. Differential privacy is a guarantee you can calculate, and it holds against attackers with any background knowledge."
+hours: 4
+gap_tags: []
+primary_resource: nist-ai-100-2-adversarial-ml
+alternates: [dlai-intro-to-federated-learning, statquest]
+format: deep
+key_terms: [pii, membership-inference, data-masking, training-data-extraction]
+check:
+  type: mcq
+  question_ids: [differential-privacy-in-depth-1, differential-privacy-in-depth-2, differential-privacy-in-depth-3]
+flashcards:
+  - q: "What does epsilon limit?"
+    a: "How much the chance of any result can change when one person is added or removed: at most by a factor of e to the power of epsilon."
+  - q: "What does epsilon = 1 mean for a suspicion of 1%?"
+    a: "After seeing the result it can be at most about 2.7%."
+  - q: "What is sensitivity?"
+    a: "The most that one person can change a result. For a count of people it is 1."
+  - q: "How much noise does a count need?"
+    a: "Random noise with a typical size of sensitivity ÷ epsilon. With epsilon 0.5 that is about 2."
+  - q: "What is a privacy budget?"
+    a: "The total epsilon you allow for a dataset. Each release spends part of it, and the parts add up."
+  - q: "What does DP-SGD do?"
+    a: "In training it limits each example's gradient to a fixed size and adds noise to the sum."
+  - q: "What is the difference between protecting an example and a person?"
+    a: "If a person contributed 100 examples, protection of single examples is far weaker for that person."
+exercise:
+  title: "Plan a budget"
+  setup: "A city publishes counts of clinic visits by district. Each person counts at most once per table. The total budget for the year is epsilon = 2. It wants one table per month."
+  questions:
+    - q: "How much may each table use, with simple addition?"
+      a: "2 ÷ 12 = 0.167."
+    - q: "What typical noise does each count get?"
+      a: "1 ÷ 0.167 = 6."
+    - q: "A district has 1,200 visits, another 9. Are both counts useful?"
+      a: "1,200 ± 6 is fine. 9 ± 6 is nearly useless, and that is the purpose: small groups are protected."
+    - q: "How could the city get better numbers without a larger budget?"
+      a: "Fewer releases, for example one per quarter: epsilon 0.5 each and noise of about 2. Or larger districts."
+ask:
+  - "What does epsilon mean in plain words?"
+  - "How do I choose epsilon for a project?"
+  - "Can I train a language model with differential privacy?"
+explain_in_interview:
+  answer: "Differential privacy is a promise about results. With or without any one person in the data, every result has nearly the same chance, up to a factor of e to the epsilon. So nobody can learn much about a person, whatever else they know. For a count, one person changes the result by at most one, so I add noise with a size of one over epsilon. Small groups drown in the noise, large ones stay usable. Each release spends budget, and the epsilons add up. For training, DP-SGD limits the effect of each example and adds noise at every step. When someone claims it, I ask for epsilon, for delta, whether a person or a single example is protected, and which releases are counted."
+  follow_up: "A vendor says \"our model is differentially private\". What do you ask?"
+  follow_up_answer: "Which epsilon and delta, for what unit, a person or a row, and over which steps, including tuning and earlier releases. Epsilon 1 per person is strong. Epsilon 50 per message promises almost nothing. I also ask for an audit that tries to break the claim."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Differential privacy** (DP) is a mathematical promise. It says: whatever you see in this result, you would have seen almost the same if any one person had not been in the data.
+
+The promise is about the **method** and not about the data. It holds even if the attacker knows everything about everyone else.
+
+The example is a national blood donation service. It wants to publish statistics and train a model that predicts who will come back, without revealing anything about single donors.
+
+```flow
+title: One budget, many uses
+Donor data -> Budget for the year | epsilon 3
+Budget for the year -> Monthly table | epsilon 0.1 each
+Budget for the year -> Training of the model | epsilon 1.5
+Budget for the year -> Reserve
+Monthly table -> Result with noise
+Training of the model -> Model with noisy gradients
+takeaway: Every release spends part of the same budget, and spent budget does not come back.
+```
+
+## How it works
+
+### Epsilon in plain words
+
+Let A be the data with you in it and B the data without you. The method is ε-differentially private if, for every possible result,
+
+**chance under A ≤ e^ε × chance under B**, and the same with A and B exchanged.
+
+For ε = 0.1 the two chances differ by at most 11%. For ε = 1 they differ by a factor of at most 2.7, and for ε = 8 by about 3,000.
+
+More useful is what this means for a **suspicion**. Someone believes with a chance of 1% that you are in the data. After seeing the result:
+
+| ε | From 1%, at most | From 50%, at most |
+| --- | --- | --- |
+| 0.1 | 1.1% | 52% |
+| 1 | 2.7% | 73% |
+| 3 | 17% | 95% |
+| 8 | 97% | 99.97% |
+
+So ε around 1 or below is a strong promise. At 8, the formula alone promises little. In practice, attacks often do much worse than the bound allows, but then you are relying on experience and not on the guarantee.
+
+### Noise that fits
+
+Ask how much one person can change the result. This is the **sensitivity**. For "how many donors came in May?" it is 1. Add random noise with a typical size of **sensitivity ÷ ε**. With ε = 0.5 this is about 2.
+
+For a sum of amounts, first set a limit, for example 6 donations a year. Then the sensitivity is 6. Without a limit, one extreme person would need endless noise.
+
+### Budgets add up
+
+Two releases with ε = 0.5 together give at most ε = 1. Each question about the same data costs something. So plan the year, keep a register, and stop when the budget is spent.
+
+## Under the hood
+
+### See the promise hold
+
+```python
+import numpy as np
+from math import exp, log, sqrt
+
+rng = np.random.default_rng(0)
+
+def noisy_count(true, epsilon, size=None):
+    return true + rng.laplace(0, 1 / epsilon, size)              # sensitivity of a count is 1
+
+print("epsilon   typical noise   from 1%   from 50%   chance ratio measured   allowed")
+for epsilon in (0.1, 0.5, 1.0):
+    with_you = noisy_count(101, epsilon, 2_000_000) > 100.5
+    without = noisy_count(100, epsilon, 2_000_000) > 100.5
+    after = lambda prior: prior * exp(epsilon) / (prior * exp(epsilon) + 1 - prior)
+    print(f"{epsilon:>7} {1 / epsilon:>12.0f} {after(0.01):>12.1%} {after(0.5):>9.0%} "
+          f"{with_you.mean() / without.mean():>16.2f} {exp(epsilon):>16.2f}")
+
+print("\ndistrict with 1,200 and one with 9 visits, epsilon 0.17:",
+      np.round(noisy_count(np.array([1_200, 9]), 1 / 6, 2)))
+
+def total(epsilon, releases, delta=1e-6):
+    simple = releases * epsilon
+    better = sqrt(2 * releases * log(1 / delta)) * epsilon + releases * epsilon * (exp(epsilon) - 1)
+    return simple, better
+
+print("\nreleases of epsilon 0.05    simple sum    advanced sum")
+for k in (1, 12, 365, 5_000):
+    simple, better = total(0.05, k)
+    print(f"{k:>12,} {simple:>22.2f} {better:>13.2f}")
+```
+
+The measured ratio stays below the allowed one in every line. This is the guarantee, seen from the inside.
+
+The last block shows how budgets grow. For a few releases, simple addition is the smaller limit. For thousands, a sharper calculation, **advanced composition**, grows only with the square root of the number, at the price of a tiny failure chance δ. Modern accounting is tighter still, and training with thousands of steps depends on it.
+
+### Private training
+
+Ordinary training lets one odd example pull the model strongly. **DP-SGD** changes two things in each step:
+
+1. **Clip.** The gradient of each single example is shortened to a fixed maximum length. Now nobody can pull harder than that.
+2. **Add noise.** Random noise, scaled to this maximum, is added to the sum.
+
+Larger batches help, since the same noise is shared by more examples. The costs are real: training is slower, because gradients are needed per example, and quality falls, most of all for **small groups**, whose signal is clipped and drowned. Starting from a model trained on public data and fine-tuning privately loses the least.
+
+### The unit matters as much as epsilon
+
+"ε = 2" is incomplete. Two for what? If the unit is one donation and a donor gave blood 40 times, the promise for this person is much weaker. Choose the **person** as unit whenever a person has several rows, and limit how many rows each may contribute.
+
+### What it does not promise
+
+DP does not hide facts about the population. If the study shows that smokers get ill more often, people can conclude something about you as a smoker, whether or not you took part. And it does not protect data that is stolen from the database. It protects **results**.
+
+## A worked example
+
+The donation service plans a public dashboard and a model.
+
+1. **First idea.** Names removed, counts by postcode, age and blood group. A tester finds a cell with one person: a woman of 71 with a rare blood group. She is known in her village.
+2. **Budget.** They set ε = 3 per person and year. The tables get 12 × 0.1 = 1.2, the model 1.5, and 0.3 stays in reserve.
+3. **Limits.** Each donor counts once per table and at most 6 times a year in the model's data.
+4. **Tables.** With ε = 0.1, noise is about 10. For regions with thousands of donors that is invisible. Postcodes are merged until cells hold at least 200.
+5. **Training.** A model without privacy reaches an AUC of 0.78. With DP it reaches 0.75, after they start from a model trained on public health data and use larger batches.
+6. **Small groups.** For donors under 20, quality fell from 0.74 to 0.66. The service decides to use a simple rule for this group, based on published figures.
+7. **Audit.** They plant 50 invented, very unusual donors and try to recognise them. At 1% false alarms they find 2%.
+8. **Register.** Each release is entered with its ε. In October a ministry wants a special table. There is 0.3 left, so it gets a rougher one.
+
+The register is what makes the promise true. Without it, nobody would know what has been spent.
+
+## How it fails in production
+
+- **Hidden spending.** Choosing settings by trying 30 private models also uses the data. Count it, or tune on public data.
+- **A budget that resets.** "ε = 1 per day" is ε = 365 per year for someone whose data stays the same.
+- **Exact numbers beside noisy ones.** The dashboard is private, and an appendix prints the true total.
+- **Asking again.** An interface returns new noise for each identical question. The average of 1,000 answers is the true value. Store and repeat the first answer.
+- **Homemade noise.** Ordinary random generators and rounding errors have broken implementations. Use a tested library.
+
+## Common mistakes
+
+- **Quoting epsilon without unit, delta and period.**
+- **Treating epsilon 20 as private** because the letters DP appear.
+- **Forgetting to limit contributions per person.**
+- **Using it for small data** and expecting exact results. With 80 people, protection and precision cannot both be had.
+- **Seeing noise as a flaw.** It is the product. Publish its size with the result.
+
+## Original sources
+
+- Dwork, McSherry, Nissim and Smith, *Calibrating Noise to Sensitivity in Private Data Analysis* (TCC 2006).
+- Dwork and Roth, *The Algorithmic Foundations of Differential Privacy* (2014): composition and proofs.
+- Abadi and others, *Deep Learning with Differential Privacy* (CCS 2016): DP-SGD.
+- NIST SP 800-226, *Guidelines for Evaluating Differential Privacy Guarantees* (2025).
+- Bagdasaryan, Poursaeed and Shmatikov, *Differential Privacy Has Disparate Impact on Model Accuracy* (NeurIPS 2019).
+
+## Practice
+
+1. In the code, average 1,000 fresh noisy answers to the same question. What do you get, and what does it teach about interfaces?
+2. For a table you publish, name the unit, the sensitivity and a suitable ε, and compute the noise.
+3. Write a yearly budget for one dataset with at least three uses.
+4. Find a product that claims differential privacy, and look for ε, δ and the unit.
+
+**You are done when you can** explain ε as a limit on suspicion, compute noise for a count, and list the questions that a claim of privacy must answer.

@@ -1,0 +1,195 @@
+---
+id: streaming-features
+level: P3
+tier: expert
+theme: ops
+title: "Streaming features: windows, late events and the price of freshness"
+outcome: "Design features that update within seconds: choose the window type, set a watermark from the real delay of events, estimate memory, and decide whether freshness is worth its cost."
+answer: "A streaming feature counts recent events in a moving window. Events arrive late and out of order, so you choose how long to wait, and trade completeness against freshness and memory."
+why_it_matters: "\"Payments in the last ten minutes\" catches a stolen card, and the same count from last night does not. Fresh features are powerful and expensive, and late events make them quietly wrong."
+hours: 3
+gap_tags: []
+primary_resource: dlai-data-engineering
+alternates: [debezium-features, dlai-machine-learning-in-production]
+format: deep
+key_terms: [streaming, feature, latency, message-queue]
+check:
+  type: mcq
+  question_ids: [streaming-features-1, streaming-features-2, streaming-features-3]
+flashcards:
+  - q: "What is a watermark?"
+    a: "A statement by the system: \"I believe that all events up to this time have arrived.\" Results for older windows can then be finished."
+  - q: "What does a longer watermark buy, and what does it cost?"
+    a: "Fewer missed events, and an answer that comes later with more state held in memory."
+  - q: "What is the difference between tumbling and sliding windows?"
+    a: "Tumbling windows follow each other without overlap. A sliding window always covers the last N minutes from now."
+  - q: "How do buckets approximate a sliding window?"
+    a: "You keep one count per small interval, for example per minute, and add the last ten. Memory depends on the number of buckets, not of events."
+  - q: "Why must a streaming count be idempotent?"
+    a: "Messages can be delivered twice. Without an event id to spot repeats, a retry counts a payment again."
+  - q: "Why does a streaming feature need a batch twin?"
+    a: "Training needs its history. The batch version must follow the same rules for windows and late events, or training and live values differ."
+  - q: "When is streaming not worth it?"
+    a: "When a value from last night leads to the same decision. Test it by training with an older copy of the feature."
+exercise:
+  title: "Memory for a sliding window"
+  setup: "A card company has 20 million active cards. The feature is \"payments in the last 60 minutes\". A card makes 3 payments a day on average. A stored event takes 40 bytes, and a count for one bucket takes 8 bytes."
+  questions:
+    - q: "How many events fall into a one-hour window, over all cards?"
+      a: "20 million × 3 ÷ 24 = 2.5 million."
+    - q: "How much memory do the events need?"
+      a: "2.5 million × 40 bytes = 100 MB."
+    - q: "How much would one-minute buckets need if you reserved all 60 for every card?"
+      a: "20 million × 60 × 8 bytes = 9.6 GB."
+    - q: "What do you learn from this?"
+      a: "Buckets save memory only for busy keys. With 3 events a day, storing the few events is about 100 times cheaper."
+ask:
+  - "How do I choose a watermark?"
+  - "Is a streaming feature worth the cost for my model?"
+  - "How do I compute \"last 10 minutes\" for millions of users?"
+explain_in_interview:
+  answer: "A streaming feature is a count or sum over a window that moves with time, such as payments in the last ten minutes. The difficulty is that events come late and out of order. I measure the delay first. If 99% arrive within 40 seconds, I can wait 40 seconds or accept a 1% gap. For a live decision I usually read the count right away, knowing it misses the latest events, and I make sure that training has the same gap. For state, I keep raw events for quiet keys and small time buckets for busy ones. Before building any of this, I test the value: I train once with the feature delayed by an hour or a day. If nothing changes, a batch job is enough."
+  follow_up: "Your live count is lower than the same count recomputed the next day. Is it a bug?"
+  follow_up_answer: "Not necessarily. The next day's count includes events that arrived after the decision. The live value was right for its moment. The bug would be training on the complete count, so I rebuild training features with arrival times or use the logged live values."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A **batch feature** is computed on a schedule, for example every night. A **streaming feature** is updated while events arrive. "Payments in the last ten minutes" only makes sense in the second form.
+
+The example is a card company. Someone who steals a card number often tries it many times within minutes. A count from last night shows nothing.
+
+```flow
+title: From event to feature
+Payment happens | 14:00:00
+Payment happens -> Message arrives | seconds to minutes later
+Message arrives -> Seen before?
+Seen before? -[yes]-> Skip it
+Seen before? -[no]-> Add to the bucket of 14:00
+Add to the bucket of 14:00 -> Sum of the last ten buckets
+Sum of the last ten buckets -> Model reads it in milliseconds
+```
+
+## How it works
+
+### Windows
+
+- **Tumbling:** 14:00 to 14:10, then 14:10 to 14:20. Simple, but at 14:10:01 the count drops to zero.
+- **Sliding:** always the last ten minutes from now. This is what a model needs.
+- **Session:** events that follow each other closely, such as one visit to a website.
+
+A true sliding window must forget each event after ten minutes. A common approximation keeps one count per minute and adds the last ten. The error is at most one bucket, here one minute out of ten.
+
+### Late and out of order
+
+A payment terminal in a tunnel sends its message three minutes later. By which clock do you count? Use **event time**, or a burst of delayed messages looks like an attack.
+
+Then you need to decide how long to wait. A **watermark** is the system's statement: "all events up to 14:07 have probably arrived." With it, a window can be finished. Later events are dropped, or they correct the result afterwards.
+
+| Wait | Events included | Answer for 14:00 to 14:10 is ready at |
+| --- | --- | --- |
+| 0 s | 68% to 99%, depending on the window | 14:10:00 |
+| 30 s | More | 14:10:30 |
+| 5 min | Nearly all | 14:15:00 |
+
+A live decision cannot wait. It reads whatever is there at that moment. That is fine, as long as the training data has the same gap.
+
+### Duplicates
+
+Most message systems promise to deliver **at least once**. After an error, a message comes again. Give each event an id, remember the ids for as long as repeats can happen, and skip those you have seen.
+
+### Is it worth it?
+
+Before building a streaming feature, test its value offline. Train three times: with the feature as of the decision, with a copy that is one hour old, and with one that is a day old. The difference in quality is the value of freshness. For the card company it is large. For "favourite shop category" it is zero.
+
+## Under the hood
+
+### How much is missing right now?
+
+Suppose delays follow an exponential curve with an average of 20 seconds. You read a window of W seconds without waiting. The oldest events in it had plenty of time to arrive, and the newest had none. The missing share is about **average delay ÷ W** when the window is long, and much more when it is short.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+happened = np.sort(rng.uniform(0, 100_000, 400_000))          # event times in seconds
+arrived = happened + rng.exponential(20, happened.size)       # 20 s late on average
+
+def seen(window, wait, reads=400):
+    share = []
+    for end in rng.uniform(5_000, 90_000, reads):
+        inside = (happened > end - window) & (happened <= end)
+        share.append(np.mean(arrived[inside] <= end + wait))
+    return np.mean(share)
+
+print("window    no wait   wait 30 s   wait 120 s")
+for window in (60, 300, 3_600):
+    print(f"{window:>5} s   {seen(window, 0):>6.1%}   {seen(window, 30):>7.1%}   {seen(window, 120):>8.1%}")
+
+print("value a batch job gives, every 60 min and 10 min long:")
+interval, runtime = 60, 10
+print(f"  youngest {runtime} min old, oldest {runtime + interval} min, on average {runtime + interval / 2:.0f} min")
+```
+
+With a one-minute window and no waiting, a third of the events are missing. With five minutes it is about 7%, and with an hour half a percent. Waiting 30 seconds brings even the one-minute window to about 93%.
+
+This is why very short windows are fragile. If the network is slow today, the count is lower today, and the model sees fewer payments although nothing changed on the street.
+
+### How fresh is a batch feature?
+
+A batch job that runs every I minutes and takes D minutes gives values between D and D + I minutes old, on average D + I ÷ 2. An hourly job that takes ten minutes is 40 minutes old on average. Sometimes running it every ten minutes is good enough, and far simpler than a stream.
+
+### State must survive
+
+The counts live in memory. If a machine restarts, they must come back. Stream processors save a **checkpoint** of the state together with their position in the message log. After a crash they restore both and read again from there. Then no event is lost and none is counted twice inside the system. Writes to an outside database need their own protection, because they may be repeated.
+
+### The twin for training
+
+Training needs the feature for past decisions. If you recompute it from complete data, every late event is included, and the values are higher than live ones. Use arrival times, as in the lesson on point-in-time features, or train on logged live values.
+
+## A worked example
+
+The card company has a nightly feature, "payments yesterday". Attacks with many small payments within ten minutes get through.
+
+1. **Value first.** Offline, "payments in the last 10 minutes" as of the decision raises the fraud caught at the same number of blocks from 61% to 74%. A copy that is one hour old gives 62%. Freshness matters here.
+2. **Delays.** 90% of messages arrive within 5 seconds and 99% within 70. One group of old terminals sends every 15 minutes.
+3. **Design.** Event time, one-minute buckets, no waiting for decisions, ids remembered for 24 hours.
+4. **State.** They keep raw events for quiet cards. For 20 million cards with 3 payments a day, one hour of events needs about 100 MB. Fixed buckets for every card would have needed almost 10 GB.
+5. **The old terminals.** Their events always miss the ten-minute window. The team adds a flag, "terminal reports late", as a feature. The model then trusts the count less.
+6. **Training twin.** The first training set used complete counts, and the live score was off from day one. The second uses arrival times, and offline and live results agree within a point.
+7. **Watching.** A chart shows the median delay and the share of events that arrive after 70 seconds. An alert fires if it doubles.
+
+## How it fails in production
+
+- **A backlog looks like peace.** The stream is 20 minutes behind. All recent counts are zero, and the model sees calm customers. Alert on the lag and send "missing" instead of zero.
+- **Catching up looks like an attack.** Old messages arrive in a burst and are counted by arrival time.
+- **One hot key.** A payment provider appears as a single customer with 40% of events, and one machine handles all of them.
+- **State that grows forever.** Keys are never removed. Memory fills after three weeks. Set a lifetime for each key.
+- **Clocks that are wrong.** A device sends events from the year 2031, and the watermark jumps ahead and closes every window.
+
+## Common mistakes
+
+- **Streaming by default.** Most features do not need it.
+- **Using zero for "no data".** Zero payments and unknown are different facts.
+- **Setting the watermark by feeling.** Measure the delays, per source.
+- **Recomputing training values from complete data.**
+- **Counting without ids** and finding out during the first network problem.
+
+## Original sources
+
+- Akidau and others, *The Dataflow Model* (VLDB 2015): event time, windows, watermarks and late data.
+- Carbone and others, *Apache Flink: Stream and Batch Processing in a Single Engine* (IEEE Data Engineering Bulletin, 2015), and *Lightweight Asynchronous Snapshots for Distributed Dataflows* (2015): checkpoints.
+- Kleppmann, *Designing Data-Intensive Applications* (O'Reilly, 2017), chapter 11, *Stream Processing*.
+- Datar and others, *Maintaining Stream Statistics over Sliding Windows* (SIAM Journal on Computing, 2002).
+
+## Practice
+
+1. Change the average delay in the code to 120 seconds. Which window is still usable without waiting?
+2. For one feature you use, estimate its age with the batch formula, and ask if ten minutes would change a decision.
+3. Compute the state for a window with raw events and with buckets, for your own number of keys and events.
+4. Write the alert that tells "no events happened" from "no events arrived".
+
+**You are done when you can** choose a window and a watermark from measured delays, estimate state, and say when a batch feature is the better answer.

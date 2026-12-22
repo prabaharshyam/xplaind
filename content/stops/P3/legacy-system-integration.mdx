@@ -1,0 +1,212 @@
+---
+id: legacy-system-integration
+level: P3
+tier: expert
+theme: client
+title: "Legacy system integration: files, fixed columns and systems nobody dares to touch"
+outcome: "Connect an AI system to old software through nightly files, database views or screens, check every record, and keep the client's old codes out of your own design."
+answer: "Find the calmest way in, often a nightly file. Read it by an agreed description, set bad records aside with a reason, and check counts and sums. Translate old codes in one place only."
+why_it_matters: "The data that matters most often sits in the oldest system. Nobody will rebuild it for your project. If you can work with it safely, you can finish projects that others give up."
+hours: 3
+gap_tags: []
+primary_resource: python-tutorial-errors
+alternates: [great-expectations, playwright-python]
+format: deep
+key_terms: [etl, connector, rpa]
+check:
+  type: mcq
+  question_ids: [legacy-system-integration-1, legacy-system-integration-2, legacy-system-integration-3]
+flashcards:
+  - q: "What is a fixed-width file?"
+    a: "A text file in which each field sits at an agreed position, such as columns 29 to 38 for the amount. There are no commas and no names."
+  - q: "What is an anti-corruption layer?"
+    a: "A small part of your system that translates the old names and codes into clean ones. Nothing behind it knows the old system."
+  - q: "What is a control record?"
+    a: "A line at the end of a file with the number of records and a sum. With it you can prove that the file is complete."
+  - q: "Why set bad records aside instead of stopping?"
+    a: "One wrong line should not hold back 40,000 good ones. But count them, and stop if there are more than usual."
+  - q: "What are magic values?"
+    a: "Values with a hidden meaning, such as 99991231 for \"no end date\" or 0 for \"unknown\". They look valid and lead to wrong answers."
+  - q: "In which order do you consider ways into an old system?"
+    a: "An official interface, a file or report it already makes, a read-only view of the database, and the screen as the last choice."
+  - q: "Why is reading the screen the last choice?"
+    a: "It breaks when a label moves, it is slow, and it needs a user account. Use it for small amounts when nothing else exists."
+exercise:
+  title: "Read the file"
+  setup: "A nightly file has 41,200 lines. The last line says: 41,200 records, sum 8,214,300.55. Your program accepts 41,120 records with a sum of 8,190,120.05 and sets 80 aside with a sum of 24,180.50."
+  questions:
+    - q: "Is the file complete?"
+      a: "Yes. 41,120 + 80 = 41,200, and 8,190,120.05 + 24,180.50 = 8,214,300.55."
+    - q: "May the assistant answer from these records today?"
+      a: "Yes, but for the 80 it should say that the data is being checked."
+    - q: "On the next night 3,900 records are set aside. What should happen?"
+      a: "Stop, keep yesterday's data, and alert. Something in the format has probably changed."
+    - q: "The sum differs by 0.40 but the count is right. What do you suspect?"
+      a: "A field that was read wrongly, such as a rounding or a sign. Compare record by record."
+ask:
+  - "How do I integrate AI with a very old system?"
+  - "How do I read a fixed-width file safely?"
+  - "What do I do when the old system has no API?"
+explain_in_interview:
+  answer: "I first ask what the old system already produces, because a nightly file is usually calm, tested and allowed. I get the description of the format, and then I check it against real files, since descriptions are often years old. My reader checks length, numbers, dates and codes. A bad line is set aside with a reason, and the rest goes on. Counts and sums must match the control record. All translation of old codes sits in one small layer, so the rest of my system uses clear names. I ask the people who run the old system about odd values, because 9999 usually means something. Reading the screen is my last choice."
+  follow_up: "The only person who knows the old system retires in three months. What does this change?"
+  follow_up_answer: "That knowledge becomes the first task. I'd sit with them, go through every code and every odd value, and write it down as tests with real examples. The client should also name a successor who joins these sessions. A test that fails explains an old rule better than a document."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Much of the world's important data sits in systems that are 20 to 40 years old: contracts, stock, wages. They have no modern interface, and nobody wants to change them, because they work.
+
+**Legacy integration** means connecting to such a system without endangering it. The main tools are not clever. They are nightly files, careful reading and good questions.
+
+The example is a storage company. Its contract system was written in 1996. An AI assistant should answer tenants' questions about terms and payments.
+
+```flow
+title: From a nightly file to clean data
+Old system -> Nightly file | fixed columns
+Nightly file -> Check line by line
+Check line by line -> Set aside | with a reason
+Check line by line -> Translate old codes | one place
+Set aside -> Person corrects the source
+Translate old codes -> Compare count and sum
+Compare count and sum -> Data for the assistant
+```
+
+## How it works
+
+### Find the calmest way in
+
+| Way | Risk for the old system | Remarks |
+| --- | --- | --- |
+| Official interface | Low | Ask first. Sometimes it exists and nobody knows |
+| File or report it already makes | None | Often the best. Usually once a night |
+| Read-only view of the database | Medium | Agree on hours and load |
+| Reading the screen | Low, but it breaks easily | For small amounts |
+| Writing into its tables | High | Do not do it |
+
+A nightly file sounds old-fashioned. But it has been running for years, someone looks after it, and no one needs to approve a change. Ask whether data from last night is good enough. It often is.
+
+### The description is a claim
+
+You get a document: columns 1 to 8 are the number, 9 to 28 the name. It is from 2009. Compare it with 100 real lines before you write anything.
+
+### Magic values
+
+Old systems had no way to say "none" or "unknown". People used special values: `00000000`, `99991231`, `999`. They look like data. An assistant that reads them says "your contract ends on 31 December 9999".
+
+## Under the hood
+
+```python
+from collections import Counter
+
+LAYOUT = [("id", 0, 8), ("name", 8, 28), ("amount", 28, 38), ("due", 38, 46), ("code", 46, 48)]
+CODES = {"01": "active", "02": "ended", "09": "blocked"}
+
+def read(line):
+    raw = {name: line[a:b].strip() for name, a, b in LAYOUT}
+    problems = []
+    if len(line) != 48:
+        problems.append(f"length {len(line)}, expected 48")
+    if not raw["amount"].isdigit():
+        problems.append("amount is not a number")
+    if raw["due"] == "00000000":
+        due = None                                      # the old system's way to say "none"
+    elif raw["due"][:4].isdigit() and "1990" <= raw["due"][:4] <= "2040":
+        due = f"{raw['due'][:4]}-{raw['due'][4:6]}-{raw['due'][6:]}"
+    else:
+        due = None
+        problems.append(f"impossible date {raw['due']}")
+    if raw["code"] not in CODES:
+        problems.append(f"unknown code {raw['code']}")
+    if problems:
+        return None, problems
+    return {"id": raw["id"], "name": raw["name"], "amount": int(raw["amount"]) / 100,
+            "due": due, "status": CODES[raw["code"]]}, []
+
+def line(i, name, amount, due, code):
+    return f"{i:<8}{name:<20}{amount:>10}{due:<8}{code:<2}"
+
+file = [line("10000001", "MEYER ANNA", "0000012950", "20270115", "01"),
+        line("10000002", "OKAFOR JOHN", "0000230000", "00000000", "02"),
+        line("10000003", "LINDSTROEM EVA", "0000004000", "99991231", "01"),
+        line("10000004", "NAKAMURA KEN", "0000088800", "20261130", "07"),
+        line("10000005", "BAUER & SOEHNE GMBH KG", "0000150000", "20270301", "01")]
+good, bad = [], Counter()
+for number, text in enumerate(file, 1):
+    row, problems = read(text)
+    if row:
+        good.append(row)
+        print(f"line {number}: {row}")
+    else:
+        bad.update(p.split(" ")[0] for p in problems)
+        print(f"line {number}: set aside, {'; '.join(problems)}")
+print(f"\nread {len(file)}, accepted {len(good)}, set aside {len(file) - len(good)}")
+print("amount accepted:", sum(r["amount"] for r in good))
+```
+
+Go through the three lines that were set aside:
+
+- **Line 3** has the date 99991231. It is no error. The client explains: "no end date". You add it to the translation, beside 00000000.
+- **Line 4** has code 07, which is in no document. A colleague remembers: "blocked by the court", used since 2015.
+- **Line 5** is two characters too long, because the name did not fit. Every field after it is shifted. The program noticed it by the length. Without this check, the amount and the date would be read from the wrong places, and sometimes they would even look valid.
+
+So setting aside is not only protection. It is how you **learn** the real format.
+
+### One place for the translation
+
+Notice that the result says "active" and not "01". All knowledge about the old system lives in this one function. The assistant, the prompts and the database behind it use clear names. When the old system is replaced one day, you change this place only.
+
+### Prove that it is complete
+
+Good files end with a control record: number of lines and a sum. Compare both. If there is none, ask for one, or compare with a report that the client's finance team trusts. Without this, a file that broke off in the middle looks like a quiet day.
+
+### Set limits for "strange"
+
+80 lines aside in 41,200 is normal. 3,900 is not. Set a limit, such as three times the usual number. Above it, keep yesterday's data and wake somebody.
+
+## A worked example
+
+1. **The question** to the client: "What leaves the contract system today?" Answer: a file for the bank, every night at 2.
+2. **The file** holds everything the assistant needs except phone numbers.
+3. **The first run** with one month of files: 1.2 million lines, 4.1% set aside. Three reasons explain nearly all.
+4. **An hour with the administrator.** The two magic dates, code 07, and names with more than 20 characters. After this hour, 0.2% are left.
+5. **An encoding surprise.** "MÜLLER" arrives as "MšLLER". The file uses a character set from the 1980s. The program now reads it with that set.
+6. **Control.** Count and sum match on 30 of 30 nights.
+7. **The assistant** says: "Your rent is paid until January. This is the state of last night, 2 a.m."
+8. **Changes** go another way. A tenant's new address becomes a task for the office, which types it in. Nobody writes into the old tables.
+9. **Five months later** the file has 49 characters per line. The check stops at 2:04, the assistant keeps yesterday's data, and the client's IT explains: a new field for the tax number.
+
+## How it fails in production
+
+- **The file comes late or not at all.** Then "no new data" and "nothing happened" look alike. Expect the file by 2:30, and alert if it isn't there.
+- **The same file twice.** After a problem, somebody sends it again. Remember what you have loaded.
+- **A half-written file.** You start reading while the old system is still writing. Wait for a second small file that says "done".
+- **Load at the wrong hour.** Your view runs during the monthly closing. Agree on times.
+- **Numbers without a point.** 0000012950 is 129.50. Read the wrong way, a rent is 100 times too high.
+
+## Common mistakes
+
+- **Planning a new interface** for a system that will never be changed.
+- **Trusting the old document.**
+- **Spreading old codes** through prompts and screens.
+- **Dropping bad lines in silence.**
+- **Letting a robot click** when a file would do.
+
+## Original sources
+
+- Evans, *Domain-Driven Design* (Addison-Wesley, 2003): the anti-corruption layer.
+- Hohpe and Woolf, *Enterprise Integration Patterns* (Addison-Wesley, 2003): file transfer and message translation.
+- Fowler, *Strangler Fig Application* (2004): replacing an old system piece by piece.
+- Feathers, *Working Effectively with Legacy Code* (Prentice Hall, 2004): tests that describe what a system really does.
+
+## Practice
+
+1. Add the magic date and code 07 to the program. How many lines are set aside now?
+2. Write a line in which the amount is negative. How might an old system mark this? Ask or search for "signed overpunch".
+3. Design a control record for a file you exchange, and the check that uses it.
+4. List three magic values in software you know and what they mean.
+
+**You are done when you can** read an old file with checks, explain every line that was set aside, and prove with count and sum that nothing is missing.

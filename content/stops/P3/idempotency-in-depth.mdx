@@ -1,0 +1,199 @@
+---
+id: idempotency-in-depth
+level: P3
+tier: expert
+theme: automation
+title: "Idempotency in depth: do it twice, happen once"
+outcome: "Choose keys that recognise the same case even when it looks different, reserve them before acting, and protect steps whose provider offers no protection."
+answer: "Give every action a key made from the business case, not from the run. Reserve the key, act with it, then record the result. If the case comes again, the key is taken."
+why_it_matters: "Paying, ordering or writing to customers twice costs money and trust. Duplicates aren't rare accidents. Retries, double events and impatient people produce them every day."
+hours: 3
+gap_tags: []
+primary_resource: n8n-error-handling
+alternates: [zapier-webhooks, n8n-webhook-node]
+format: deep
+key_terms: [idempotency, retry-with-backoff, webhook, queue]
+check:
+  type: mcq
+  question_ids: [idempotency-in-depth-1, idempotency-in-depth-2, idempotency-in-depth-3]
+flashcards:
+  - q: "What does idempotent mean?"
+    a: "Doing something twice has the same result as doing it once. Setting a price to 20 is idempotent, adding 5 to it is not."
+  - q: "What makes a good key?"
+    a: "It comes from the business case, such as supplier and cleaned invoice number. The same case gives the same key, a new case gives a new one."
+  - q: "Why is the number of the run a bad key?"
+    a: "Each run gets a new one. A second run for the same invoice looks like a new case."
+  - q: "Why reserve the key before acting?"
+    a: "If you only write it down afterwards, a second run can look in between, find nothing and act as well."
+  - q: "What does a unique column in a database give you?"
+    a: "The database refuses the second entry, even if two runs write in the same moment. A search followed by an insert can't promise that."
+  - q: "What if the service you call has no keys?"
+    a: "Put your key into a visible field, such as the payment text, and search for it before you try again."
+  - q: "How long should keys be kept?"
+    a: "Longer than the longest possible repeat. An old invoice can come again with a reminder after 90 days."
+exercise:
+  title: "Pick the key"
+  setup: "A restaurant chain orders fish by an automation. Each branch may order once a day per supplier. Sometimes a manager sends the form twice, and sometimes a real second order for the evening is needed."
+  questions:
+    - q: "What is a first key?"
+      a: "Branch, supplier and delivery day."
+    - q: "What goes wrong with it?"
+      a: "The real second order is swallowed as a duplicate."
+    - q: "How do you solve it?"
+      a: "Add \"first\" or \"extra order\" as a choice in the form, and make it part of the key. The person says what they mean."
+    - q: "What should the manager see after the second click?"
+      a: "\"You already ordered this at 9:12, 14 kg.\" Not an error and not silence."
+ask:
+  - "What is an idempotency key?"
+  - "How do I stop a workflow from doing things twice?"
+  - "What if two runs start at the same time?"
+explain_in_interview:
+  answer: "First I ask what \"the same case\" means in the business. For invoices it's the supplier plus the cleaned invoice number, not the run and not the amount and date, because two real deliveries on one day would look the same. Then I reserve this key in a table with a unique column before I act. After that I call the service with the same key if it supports one, and write down the result. If the answer is lost, I ask by the key what happened before I try again. If the service has no keys, I put mine into a field that I can search. And I keep keys for years, because a reminder can bring an old invoice back."
+  follow_up: "A key was reserved, and then the run crashed. What now?"
+  follow_up_answer: "The row stands on \"started\" without a result. A small workflow finds such rows after ten minutes, asks the service by the key, and either records the result or tries again with the same key."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The core lesson on error handling introduced the idea: after a timeout, look before you retry, and use the same key. Here you learn the hard part: **what is "the same"?**
+
+There are three ways to act twice:
+
+1. **The event comes twice.** A shop sends its webhook again, a person clicks again, a mail is read again.
+2. **The step is repeated.** The answer was lost, and your retry repeats an action that had worked.
+3. **Two runs work side by side** on the same case.
+
+One method covers all three, if the key is right. The example is an office supplier that pays 1,300 invoices a month.
+
+```flow
+title: Reserve, act, record
+A case arrives -> Build the key | supplier + invoice number
+Build the key -> Reserve the key | unique column
+Reserve the key -[free]-> Act with the key | pay
+Act with the key -> Record the result
+Reserve the key -[taken, has a result]-> Return the old result
+Reserve the key -[taken, no result]-> Ask the provider by key
+```
+
+## How it works
+
+### Choosing the key
+
+| Key | Catches | Misses or breaks |
+| --- | --- | --- |
+| Number of the run | Nothing | Every repeat has a new run |
+| Number of the message | The same message sent twice | The same invoice in a second mail |
+| Supplier, amount, date | Many repeats | Blocks two real deliveries on one day |
+| Supplier and cleaned invoice number | Mail, scan and reminder | A misread number |
+
+Ask the people who do the work: "How do you notice that you already had this one?" Their answer is usually the key.
+
+### Reserve before you act
+
+The order matters more than the tool. First enter the key with the state "started" in a table where this column is **unique**. Only the run that succeeds may act.
+
+### Pass the key on
+
+Many services accept a key with the request and answer a repeat with the first result. Check three things in their documentation: how long they remember keys, what happens if the content differs, and whether failed requests are remembered too.
+
+## Under the hood
+
+```python
+import random
+invoices = [  # supplier, number, amount, date, run
+    ("Baker", "2026-114", 480, "3 Dec", 1),
+    ("Baker", "2026-114", 480, "3 Dec", 2),    # the mail was read twice
+    ("Baker", "2026 114", 480, "3 Dec", 3),    # the same invoice as a scan
+    ("Baker", "2026-115", 480, "3 Dec", 4),    # a second real delivery on the same day
+    ("Adler", "2026-114", 210, "4 Dec", 5),    # another supplier, same number
+]
+clean = lambda s: "".join(ch for ch in s if ch.isalnum())
+keys = {
+    "number of the run":        lambda i: i[4],
+    "invoice number":           lambda i: i[1],
+    "supplier, amount, date":   lambda i: (i[0], i[2], i[3]),
+    "supplier, cleaned number": lambda i: (i[0], clean(i[1])),
+}
+right = 480 + 480 + 210
+for name, key in keys.items():
+    seen, paid = set(), 0
+    for i in invoices:
+        if key(i) not in seen:
+            seen.add(key(i)); paid += i[2]
+    print(f"  key: {name:<26} paid {paid:>5}   {'right' if paid == right else f'wrong by {paid - right:+}'}")
+
+print("\nlook first, then pay: two runs start within the same second")
+random.seed(3)
+def day(reserve, n=2000, gap=1.0, work=0.4):
+    double = 0
+    for _ in range(n):
+        a, b = 0.0, random.random() * gap
+        double += (not reserve) and b < a + work   # b looks before a has written
+    return double
+print(f"  look, pay, write down:   {day(False):>4} of 2,000 paid twice")
+print(f"  reserve the key, pay:    {day(True):>4} of 2,000 paid twice")
+```
+
+Five invoices arrive, and three of them should be paid: 1,170 dollars. The four keys give four results.
+
+- **The number of the run** pays all five. This is the most common mistake, since tools offer this number so readily.
+- **The invoice number alone** pays the scan again and swallows another supplier's invoice, because both suppliers count in the same way. It is wrong in both directions.
+- **Supplier, amount and date** loses a real delivery. The supplier will send a reminder, and nobody knows why.
+- **Supplier and cleaned number** is right.
+
+The second part shows two runs that start within the same second. The check takes 0.4 seconds. **With "look, then pay", 813 of 2,000 such pairs pay twice.** With a reservation, none does. These pairs are rare in a quiet week. On the first of the month, when everything arrives at once, they aren't.
+
+### When the service has no keys
+
+- **Search first.** Write your key into a field such as the payment text or an order note. Before a repeat, search for it.
+- **Turn "add" into "set".** "Set stock to 40" can be repeated. "Reduce stock by 1" can't.
+- **Collect and compare.** For actions that nobody can search, such as a letter, collect them in a list and send it once a day.
+
+### What a repeat should answer
+
+A duplicate isn't an error. Answer with the first result: "already paid on 3 December". If your workflow reports an error, the sender tries again, and you have made it worse.
+
+## A worked example
+
+1. **The finding.** The bookkeeper sees 11 double payments in a year, together $14,200. Eight came back, three needed letters.
+2. **Looking for the causes.** Five came from a mail and a scan of the same invoice, four from retries after a timeout, two from two runs in the same minute.
+3. **The key.** Supplier number plus invoice number without spaces, dots and dashes.
+4. **A test with last year's 15,600 invoices.** The key finds all 11 doubles. It also marks two pairs that aren't doubles: a supplier started counting at 1 again in January. The year is added to the key.
+5. **The table** gets a unique column. The workflow reserves, pays, records.
+6. **The bank's service** accepts a key and remembers it for 24 hours. The team's own table remembers it for three years.
+7. **After six months:** 23 repeats were stopped, and no invoice was paid twice. One real invoice was stopped, because the AI step had read a wrong number. It was in the list of refused cases, and the bookkeeper found it the same day.
+
+## How it fails in production
+
+- **The key contains a value that changes.** Someone adds the current time "to make it unique". Now it protects nothing.
+- **An AI step builds the key.** It reads "2026-114" one day and "2026-I14" the next. Check the number against rules before you use it as a key.
+- **The key covers too much.** A customer writes twice in one day about two topics, and the second mail is ignored.
+- **Keys are deleted too early.** The reminder comes after 90 days, and the list only knows 30.
+- **"Started" forever.** Nobody looks at reservations without a result.
+
+## Common mistakes
+
+- **Searching in a list and then writing** instead of a unique column.
+- **Making a new key for each retry.**
+- **Protecting the payment but not the email** that goes with it.
+- **Silence for duplicates.** Count them. If the number rises, a source is broken.
+- **Testing each case once.** Send every test case twice, always.
+
+## Original sources
+
+- Helland, "Life beyond Distributed Transactions" (CIDR 2007): keys and repeats between systems.
+- Helland, "Idempotence Is Not a Medical Condition" (*ACM Queue*, 2012).
+- Stripe documentation, *Idempotent requests*: keys, storage time and changed content.
+- Hohpe & Woolf, *Enterprise Integration Patterns* (Addison-Wesley, 2003): the idempotent receiver.
+
+## Practice
+
+1. Add an invoice "Baker, 2026.114" to the code. Which key recognises it?
+2. Increase `work` to 0.9 seconds. How many of 2,000 pairs are now paid twice?
+3. Write down the key for three actions in your workflows. Who could tell you whether it's right?
+4. Send one of your workflows the same input twice and look at every system it touches.
+
+**You are done when you can** name the key for each action, explain why it isn't too wide or too narrow, and send every test case twice without fear.
