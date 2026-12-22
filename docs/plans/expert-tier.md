@@ -46,10 +46,52 @@ Non-coding roles (8 to 10) get drills on documents (a flawed spec, a non-complia
 
 1. **Engines and the first GenAI module (built 21 Dec, pull request 285).** Schemas, validator rules, the drill and lab engines and pages, device stars, the expert track on the roadmap, the `practice` AI kind with limits, module 1 "Advanced retrieval" with its drill and lab. (EX-1 to EX-6)
 2. **Paper club and the builder (built 21 Dec).** The guided paper reader with Pro feedback; the builder as a stage-by-stage pipeline with simulated numbers and a downloadable build plan. (EX-7, EX-8)
-3. **GenAI modules 2 to 6 (first pass built 21 Dec, EX-9).** The first lesson, checks and a drill per module, and a statistics lab for evaluation; the remaining 15 lessons, more labs, papers and missions follow.
-4. **Roles 2 to 10**, one batch per role, in the order above.
-5. **After the pilot:** translations and explainer videos for expert lessons; stars in the account.
+3. **GenAI modules 2 to 6 (first pass built 21 Dec, EX-9).** The first lesson, checks and a drill per module, and a statistics lab for evaluation.
+4. **AI Engineer modules (EX-10, 21 Dec, pull request 290).** Production AI architecture and AI cost engineering, first lesson and drill each.
+5. **Every remaining GenAI and AI Engineer lesson (EX-11, done 21 Dec, pull requests 292, 293 and 295).** 32 expert lessons in all, each with three checks. Two planned lessons were renamed so they did not repeat others: `ai-observability-practice` became `ai-release-engineering` and `ai-cost-observability` became `ai-spend-forecasting`.
+6. **Roles 3 to 10**, one batch per role, in the order above. **Agentic AI is next** (owner, 22 Dec); see "Next: Agentic AI" below.
+7. **After the pilot:** translations and explainer videos for expert lessons; stars in the account.
 
 ## Cost
 
 Engines run in the browser: no new Vercel functions except the AI review route, no new service. AI review uses the fast model with a Pro daily limit of 10 and the existing monthly cap; a free account gets two tries, like the other AI helpers. Lesson writing is done in sessions, not at run time. Translations (four per lesson) and videos (OpenAI narration) are the expensive part, and wait for the owner after the pilot.
+
+## Status on 22 Dec
+
+| Track | Modules | Expert lessons | Practice |
+| --- | --- | --- | --- |
+| Generative AI & LLM Engineer | 6 (advanced retrieval, evaluation science, inference speed and cost, fine-tuning in depth, transformer internals, LLM systems at scale) | 25, all written | 6 drills, 2 labs, 1 paper, 1 builder mission |
+| AI Engineer | the 6 above, plus production AI architecture and AI cost engineering | 32, all written | the above plus 2 drills |
+| The other 8 roles | none yet | none | none |
+
+Still thin: GenAI modules 2 to 6 have one drill each and only evaluation science has a lab; only advanced retrieval has a paper and a builder mission. Adding labs, papers and missions there is open work, lower priority than new roles.
+
+## Playbook: building a role's expert modules
+
+What worked for the GenAI and AI Engineer tracks, in order. One pull request per one or two modules keeps production builds down (CO rules).
+
+1. **Plan the modules first, against what exists.** List the role's modules from "Modules per role" above, then search `content/stops/P3/` for expert lessons that already cover a planned topic (`grep -l "tier: expert" content/stops/P3/*.mdx`). Reuse a whole existing module by copying its entry into the role's goal file (the AI Engineer goal repeats the six GenAI modules this way) instead of writing a near copy. Check the role's own roadmap stages too, so an expert lesson goes deeper than a lesson the learner already had, rather than repeating it.
+2. **Add the modules to the goal file.** `expert:` in `content/goals/<role>.yaml`, each module with `id`, `title`, `summary`, `lessons` (4 to 8 ids, may name lessons not yet written), and `drills`, `labs`, `papers`, `missions` (each listed id must exist). Edit YAML with an editor or `sed`, never with a script that opens the file for writing before reading it (gotcha, 21 Dec).
+3. **Write a drill per module** in `content/drills/<id>.yaml` (copy `agent-refunded-twice.yaml`): `paths` lists roadmap ids from `content/goals/`; `lessons` names lessons that exist; exactly one correct cause; at least one needed fix, and no needed fix marked harmful; unique ids inside the file; result fields up to 40 characters; cause text up to 200; `reviewed_on` not in the future. A drill, lab, paper or mission that no module lists fails validation, so add it to the goal file in the same change.
+4. **Write each lesson** in `content/stops/P3/<id>.mdx` (copy a recent one such as `ai-release-engineering.mdx`): `tier: expert`, `level: P3`, `format: deep`, a `theme` from `src/lib/themes.ts`, a `primary_resource` and `alternates` that exist in `content/resources/`, 2 or more `key_terms` from `content/glossary/`. Body: 1000 to 3000 words; the sections What it is, How it works, Under the hood, A worked example, How it fails in production, Common mistakes, Original sources, Practice; one `flow` diagram (one note per node: a node cannot carry two different notes) and one table; 6 to 10 flashcards; an exercise with answers; `answer` at most 200 characters; `explain_in_interview.follow_up_answer` at most 60 words. Mark it `drafted_with_ai: true`, `reviewed_by: "Pending owner review"`.
+5. **Compute every number before writing it.** Run each worked example and exercise in Python first and paste the results. Mistakes caught this way on 21 Dec: an eval interval, a context size, a blended accuracy, a wrong answer key on a check question. Prices are illustrative and must say so, with a reminder to check current prices and their date (RM-6).
+6. **Three checks per lesson** in `content/questions/checks/<lesson-id>-1..3.yaml`, listed in the lesson's `check.question_ids`. Make at least one a calculation, and recompute its answer key.
+7. **Validate after every lesson:** `npm run content:validate`.
+8. **Per pull request:** add the lesson ids to an e2e test in `e2e/expert.spec.ts` (the EX-11 tests list them per roadmap); update the PRD row, `docs/decisions.md` and the handover (Last updated, sections 8, 12, 13); run `npm run check`, `npm run build`, then `CI=1 PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test e2e/expert.spec.ts --trace off` against the build; scan with gitleaks; open the pull request **before** the first push (otherwise the preview is skipped); merge only when the owner says so.
+
+## Next: Agentic AI
+
+Planned modules (above): planning and control loops; tool and MCP design; memory; multi-agent coordination; agent evaluation; long-running and durable agents; sandboxing.
+
+What already exists, so it is not written twice:
+
+| Planned topic | Existing expert lesson to reuse or build on | Existing roadmap lesson the expert one must go beyond |
+| --- | --- | --- |
+| Long-running and durable agents | `agent-workflows-durable` (durable execution, signals, sagas) | `long-running-agent-harnesses`, `queues-async-work` |
+| Sandboxing and agent security | `ai-security-architecture` (trust boundaries, lethal trifecta, quarantine) | `agent-permissions-sandboxing`, `prompt-injection`, `guardrails` |
+| Agent evaluation | `eval-statistics`, `judge-calibration`, `eval-set-design`, `online-experiments` | `evaluating-agents`, `evals-test-sets` |
+| Observability and incidents | `llm-observability-in-depth`, `llm-incident-response` | `agent-logs`, `agent-failures`, `agent-budgets-kill-switches` |
+| Releases | `ai-release-engineering` | `deploy-and-monitor` |
+| Planning, tools and MCP, memory, multi-agent | none yet | `agent-loop`, `planning-reflection`, `agent-tool-design`, `mcp-servers-clients`, `agent-memory`, `multi-agent-systems`, `agent-sdks-subagents` |
+
+A suggestion for the owner to confirm: give the Agentic track four new modules (planning and control loops; tools and MCP design; agent memory; multi-agent coordination) plus a new agent evaluation module that builds on evaluation science, and share the existing "Production AI architecture" module for durable agents and sandboxing, rather than writing those again. The drill `agent-refunded-twice` can be listed in the Agentic track as well, by adding `agentic-ai-expert` to its `paths`.
