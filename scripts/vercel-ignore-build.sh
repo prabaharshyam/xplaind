@@ -23,7 +23,7 @@ esac
 #   If the earlier commit is unknown or missing from Vercel's shallow clone, git diff fails and we build (safe side).
 if [ -n "$VERCEL_GIT_PREVIOUS_SHA" ] && git diff --quiet "$VERCEL_GIT_PREVIOUS_SHA" HEAD -- . \
   ':(exclude)content' ':(exclude)video' ':(exclude)docs' ':(exclude)scripts' ':(exclude)*.md' \
-  ':(exclude)e2e' ':(exclude)e2e-app' ':(exclude)e2e-pro' ':(exclude).github' ':(exclude)paywall-shots' 2>/dev/null; then
+  ':(exclude)e2e' ':(exclude)e2e-app' ':(exclude)e2e-pro' ':(exclude).github' 2>/dev/null; then
   echo "Skipped: only content, video, docs, scripts or browser tests changed since $VERCEL_GIT_PREVIOUS_SHA (main builds on merge)."
   exit 0
 fi

@@ -126,8 +126,9 @@ test.describe("Pro across the site (PAY-23, PAY-24)", () => {
     await as(page);
     await page.goto("/roadmap/agentic-ai-expert");
     const mark = page.getByRole("main").getByText("Pro", { exact: true }).first();
+    // The learner's progress arrives after the page and redraws the list, so look again until it holds still.
+    await expect(async () => mark.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
     await expect(mark).toBeVisible();
-    await mark.scrollIntoViewIfNeeded();
     await shot(page, "roadmap");
     expect(await overflow(page)).toBe(false);
     await page.goto("/library/lessons");
