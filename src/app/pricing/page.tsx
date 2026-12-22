@@ -3,10 +3,10 @@ import Link from "next/link";
 import { Icon } from "@/components/art/icons";
 import { AI_KINDS, type AiKind } from "@/lib/ai/limits";
 import { activePayments, paymentProvider, proOpen, providerName } from "@/lib/billing/config";
-import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, type PlanId, TIER_LIMITS, perDayIn, usdPricesOn } from "@/lib/billing/plans";
+import { FREE_DAILY_KINDS, KIND_LABEL, ON_SALE_PLAN_IDS, PLANS, type PlanId, TIER_LIMITS, usdPricesOn } from "@/lib/billing/plans";
 import { CurrencySync } from "@/components/billing/currency";
 import { DualPrice } from "@/components/billing/dual-price";
-import { OfferStrip, PlanPrice } from "@/components/billing/holiday-offer";
+import { LowestPerDay, OfferStrip, PlanPrice } from "@/components/billing/holiday-offer";
 import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
@@ -135,7 +135,7 @@ export default function PricingPage() {
           {/* UX-27 (2026-12-14, owner: "users will just skim"): one line with the offer and the price; the deck below has the details. */}
           AI mock interviews, resume reviews and a certificate. From{" "}
           <span className="font-semibold text-zinc-950 dark:text-white">
-            <DualPrice inr={perDayIn(PLANS.pass_year, "INR")} usd={perDayIn(PLANS.pass_year, "USD")} /> a day
+            <LowestPerDay /> a day
           </span>
           . Lessons stay free.
         </p>
@@ -147,8 +147,8 @@ export default function PricingPage() {
       </NbSection>
 
       {/* The three passes. The recommended one comes first on a phone and sits in the middle on a wide screen. */}
-      <section aria-labelledby="plans-h" className="mx-auto max-w-page px-4 md:px-6">
-        <h2 id="plans-h" className="sr-only">
+      <section aria-labelledby="plans-h" className="scroll-mt-24 mx-auto max-w-page px-4 md:px-6">
+        <h2 id="plans-h" className="sr-only scroll-mt-28">
           Choose your Pro pass
         </h2>
         <CurrentPlanBanner />
@@ -162,7 +162,7 @@ export default function PricingPage() {
             return (
               <li
                 key={id}
-                className={`flex flex-col rounded-3xl p-6 md:p-7 lg:row-span-3 lg:grid lg:grid-rows-subgrid lg:gap-y-0 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 lg:order-none dark:bg-brand-950/50 dark:ring-brand-400" : "bg-white dark:bg-zinc-900"}`}
+                className={`flex flex-col rounded-3xl p-6 md:p-7 lg:row-span-3 lg:grid lg:grid-rows-subgrid lg:gap-y-0 ${best ? "order-first bg-brand-50 ring-2 ring-brand-700 lg:order-none dark:bg-brand-950/50 dark:ring-brand-400" : `bg-white dark:bg-zinc-900 ${id === "pass_month" ? "max-lg:order-last" : ""}`}`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">

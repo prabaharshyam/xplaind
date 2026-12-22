@@ -50,6 +50,20 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   expect((await wcag(page)).violations).toEqual([]);
 });
 
+test("while a visitor's half price runs, pricing leads with it and counts down to the server's end time (PAY-22)", async ({ page }) => {
+  const now = Date.now();
+  await page.route("**/api/billing/offer-window", (r) => r.fulfill({ json: { running: true, startedAt: now, endsAt: now + 4 * 60_000, open: true } }));
+  await page.goto("/pricing");
+  await expect(page.getByText("50% off", { exact: true })).toBeVisible();
+  await expect(page.getByText("Last few minutes at half price")).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveText(/^3:\d\d$/);
+  await expect(page.getByText("₹1,197", { exact: true })).toBeVisible();
+  await expect(page.getByText(/save ₹2,394/)).toBeVisible();
+  await expect(page.getByText("₹6.6 a day").first()).toBeVisible();
+  expect(await overflow(page)).toBe(false);
+  expect((await wcag(page)).violations).toEqual([]);
+});
+
 test("the refund policy and terms describe passes (PAY-6)", async ({ page }) => {
   await page.goto("/refunds");
   await expect(page.getByRole("heading", { level: 1, name: "Refunds and cancellations" })).toBeVisible();

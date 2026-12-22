@@ -20,8 +20,13 @@ export type OfferState = { running: boolean; startedAt: number | null; endsAt: n
 let state: OfferState | null = null;
 let pending: Promise<OfferState | null> | null = null;
 const listeners = new Set<() => void>();
+/** PAY-22: when this device's window ends, so the home page can count it down (or stay quiet) without asking the server. */
+export const ENDS_KEY = "xp-offer-ends";
 const publish = (s: OfferState | null) => {
   state = s;
+  try {
+    if (s?.running && s.endsAt) localStorage.setItem(ENDS_KEY, String(s.endsAt));
+  } catch {}
   listeners.forEach((l) => l());
 };
 
@@ -115,22 +120,44 @@ export function OfferStrip() {
       </p>
     );
   }
+  const last = left < 5 * 60_000;
   return (
-    <div className="mb-6 flex flex-col gap-3 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-700/30 sm:flex-row sm:items-center sm:justify-between md:p-5 dark:bg-brand-950/50 dark:ring-brand-400/40">
-      <div>
-        <p className="font-mono text-sm text-brand-800 lowercase dark:text-brand-300">{OFFER.name}</p>
-        <p className="mt-1 text-base leading-7 font-medium text-zinc-900 dark:text-white">
-          {OFFER.percentOff}% off the 6-month and 12-month passes, held for you for 30 minutes.
-        </p>
+    <div className="mb-6 overflow-hidden rounded-3xl bg-brass-300 text-brand-950">
+      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between md:p-7">
+        <div className="flex flex-col gap-x-7 gap-y-2 md:flex-row md:items-center">
+          <p className="shrink-0 text-5xl leading-none font-semibold tracking-[-0.05em] md:text-7xl">{OFFER.percentOff}% off</p>
+          <div>
+            <p className="text-lg leading-7 font-semibold md:text-xl">{last ? "Last few minutes at half price" : "6 and 12 months of Pro, at half price"}</p>
+            <p className="mt-0.5 max-w-md leading-6">You get this price once. When the timer ends, the passes go back to full price.</p>
+          </div>
+        </div>
+        <OfferTimer left={left} label="Your price ends in" endsAt={offer.endsAt} />
       </div>
-      <p className="flex items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0">
-        <span className="text-sm text-zinc-700 dark:text-zinc-300">Your price ends in</span>
-        <span role="timer" aria-label={`Your holiday price ends at ${endsClock(offer.endsAt)}`} className="text-3xl font-semibold tracking-tight tabular-nums">
-          {countdown(left)}
-        </span>
-      </p>
+      {/* The time left, drawn: the bar empties with the timer. */}
+      <div aria-hidden="true" className="h-1.5 bg-brass-400">
+        <div className="h-full origin-left bg-brand-900" style={{ transform: `scaleX(${Math.min(1, left / OFFER.windowMs)})` }} />
+      </div>
     </div>
   );
+}
+
+/** PAY-22: the minutes left as large digits, the same on the home page, the pricing page and the pop-up. */
+export function OfferTimer({ left, label, endsAt }: { left: number; label: string; endsAt?: number }) {
+  return (
+    <p className="flex shrink-0 flex-col">
+      <span className="text-sm font-medium">{label}</span>
+      <span role="timer" aria-label={endsAt ? `Your price ends at ${endsClock(endsAt)}` : undefined} className="text-4xl leading-none font-semibold tracking-tight tabular-nums md:text-5xl">
+        {countdown(left)}
+      </span>
+    </p>
+  );
+}
+
+/** PAY-22: the lowest price per day for the pricing hero, at half price while the visitor's window is open. */
+export function LowestPerDay() {
+  const p = PLANS.pass_year;
+  const { percent } = useOfferPercent("pass_year");
+  return percent ? <>{perDayOf(discountedPaise(p.paise, percent), p.days)}</> : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />;
 }
 
 /** A pass's price block on /pricing, with the holiday price while the visitor's window is open. */
@@ -159,8 +186,11 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
         <span className="font-semibold">{percent ? perDayOf(half, p.days) : <DualPrice inr={perDayIn(p, "INR")} usd={perDayIn(p, "USD")} />} a day</span>
       </p>
       {percent > 0 && (
-        <p className="mt-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-          {percent}% off, you save {money(p.paise - half, "INR")} · ends in <span className="tabular-nums">{countdown(left)}</span>
+        <p className="mt-3 inline-flex flex-wrap gap-x-1.5 rounded-2xl bg-brass-300 px-3 py-1.5 text-sm font-semibold text-brand-950">
+          <span>{percent}% off: save {money(p.paise - half, "INR")}.</span>
+          <span>
+            Ends in <span className="tabular-nums">{countdown(left)}</span>
+          </span>
         </p>
       )}
     </>
@@ -169,16 +199,16 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
 
 // ----------------------------------------------------------------------------------------------------- pop-up --
 
-const SEEN_KEY = "xp-offer-seen";
+export const SEEN_KEY = "xp-offer-seen";
 /** Pages where a pop-up would get in the way: the prices themselves, sign-in, payment and policy pages, the owner's. */
 const QUIET = ["/pricing", "/signin", "/auth", "/owner", "/terms", "/privacy", "/refunds", "/contact", "/stop"];
 const quietOn = (path: string) => QUIET.some((q) => path === q || path.startsWith(`${q}/`));
 
 const BENEFITS = [
-  "Real-like mock interviews with Zarina, each with a detailed report",
-  "Your resume matched to every job post you apply for",
-  "An AI tutor beside every short lesson",
-  "A certificate anyone can check, ready for LinkedIn",
+  "Mock interviews with a full report",
+  "Your resume matched to each job",
+  "An AI tutor beside every lesson",
+  "A certificate to show on LinkedIn",
 ];
 
 /**
@@ -241,37 +271,29 @@ export function OfferPopup() {
     >
       {shown && (
         <div className="nb-grid flex flex-col gap-5 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7 [@media(max-height:820px)]:gap-3.5">
-          <div className="flex items-start justify-between gap-4">
-            <p className="pt-2 font-mono text-sm text-brand-800 lowercase dark:text-brand-300">{OFFER.name}</p>
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Close"
-              className="xp-glass-btn -mt-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-full text-zinc-700 dark:text-zinc-200"
-            >
-              <Icon name="close" size={18} />
-            </button>
-          </div>
-
-          <div>
-            <h2 id={titleId} className="text-3xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-4xl">
-              Start 2027 interview-ready, at half price
-            </h2>
-            {/* Dropped on short screens (a 768 px laptop), so the whole offer and both buttons fit without scrolling. */}
-            <p className="mt-3 text-base leading-7 text-zinc-700 [@media(max-height:820px)]:hidden dark:text-zinc-300">
-              6 months or a full year of Pro, {OFFER.percentOff}% off. We hold this price for you for 30 minutes.
-            </p>
+          {/* PAY-22: the offer first, on the same brass ground as the pricing page and the home page. */}
+          <div className="-mx-6 -mt-6 bg-brass-300 p-6 text-brand-950 sm:-mx-7 sm:-mt-7 sm:p-7 [@media(max-height:820px)]:py-5">
+            <div className="flex items-start justify-between gap-4">
+              <p className="text-6xl leading-none font-semibold tracking-[-0.05em] sm:text-7xl">{OFFER.percentOff}% off</p>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Close"
+                className="-mt-2 -mr-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-brand-950"
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+            <div className="mt-4 flex items-end justify-between gap-5">
+              <h2 id={titleId} className="max-w-[15rem] text-lg leading-6 sm:text-xl font-semibold tracking-tight text-balance">
+                Your first-visit price on 6 or 12 months of Pro
+              </h2>
+              {live && <OfferTimer left={left} label="Ends in" endsAt={offer?.endsAt ?? undefined} />}
+            </div>
           </div>
 
           {live ? (
             <>
-              <div className="flex items-center justify-between gap-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800">
-                <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Your {OFFER.percentOff}% price ends in</span>
-                <span role="timer" aria-label={offer?.endsAt ? `Ends at ${endsClock(offer.endsAt)}` : undefined} className="text-3xl font-semibold tracking-tight tabular-nums">
-                  {countdown(left)}
-                </span>
-              </div>
-
               <fieldset>
                 <legend className="sr-only">Choose a pass</legend>
                 <div className="grid grid-cols-2 gap-3">
@@ -287,7 +309,7 @@ export function OfferPopup() {
                         }`}
                       >
                         <input type="radio" name="offer-plan" value={id} checked={on} onChange={() => setPick(id)} className="sr-only" />
-                        <span className="text-sm font-semibold">{id === "pass_year" ? "Mastery · 12 months" : "Level Up · 6 months"}</span>
+                        <span className="text-sm font-semibold">{`${p.months} months`}</span>
                         <span className="flex flex-wrap items-baseline gap-x-2">
                           <span className="text-2xl font-semibold tracking-tight tabular-nums">{money(price, "INR")}</span>
                           <s className="text-sm text-zinc-600 dark:text-zinc-400">{money(p.paise, "INR")}</s>
@@ -329,7 +351,7 @@ export function OfferPopup() {
                 router.push(live ? `/pricing?buy=${pick}` : "/pricing");
               }}
             >
-              {live ? `Get ${pick === "pass_year" ? "12 months" : "6 months"} for ${money(half, "INR")}` : "See Pro passes"}
+              {live ? `Claim ${plan.months} months for ${money(half, "INR")}` : "See Pro passes"}
             </button>
             <button type="button" onClick={close} className="min-h-11 rounded-full text-sm font-medium text-zinc-700 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/10">
               Not now
@@ -337,7 +359,7 @@ export function OfferPopup() {
           </div>
 
           <p className="text-center text-xs leading-5 text-zinc-600 dark:text-zinc-400">
-            No auto-renewal. Full refund within 7 days. Prices include GST. Offer ends {OFFER.endsLabel}.{" "}
+            You get this price once. No auto-renewal. Full refund within 7 days. Prices include GST. Offer ends {OFFER.endsLabel}.{" "}
             <Link href="/pricing" onClick={close} className="underline underline-offset-2">
               All passes
             </Link>
