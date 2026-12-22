@@ -1,0 +1,121 @@
+id: loss-jumps-after-resume
+title: "The run that forgot how to train"
+summary: "A language model's loss jumps from 2.10 to 3.46 every time training resumes after a pause. Read the log, the checkpoint code and the update sizes, and find what was lost."
+paths: [ml-engineer]
+minutes: 20
+lessons: [debugging-training-runs, optimisers-in-depth, learning-rate-and-batch-size]
+brief: |
+  A legal publisher trains a small language model on its own archive. The job runs on cheap machines that can be taken away at any time, so it saves a checkpoint every 1,000 steps and resumes on a new machine.
+
+  After each resume, **the loss jumps from about 2.1 to about 3.5** and needs some 6,000 steps to get back. With two or three interruptions a week, the run is going nowhere. The team suspects that the checkpoint files are corrupted.
+artefacts:
+  - id: training-log
+    kind: log
+    title: "Training log around the last interruption"
+    body: |
+      step 61800  loss 2.112  lr 1.27e-04  grad_norm 0.71  update_ratio 0.0007
+      step 62000  loss 2.104  lr 1.25e-04  grad_norm 0.69  update_ratio 0.0007
+      step 62000  checkpoint saved to ckpt_62000.pt
+      -- machine reclaimed, job restarted --
+      step 62000  loaded ckpt_62000.pt
+      step 62001  loss 2.107  lr 6.00e-04  grad_norm 0.70  update_ratio 0.0109
+      step 62020  loss 2.688  lr 6.00e-04  grad_norm 2.94  update_ratio 0.0086
+      step 62200  loss 3.461  lr 6.00e-04  grad_norm 1.88  update_ratio 0.0061
+      step 65000  loss 2.390  lr 5.98e-04  grad_norm 0.92  update_ratio 0.0040
+  - id: checkpoint-code
+    kind: code
+    title: "Saving and loading"
+    body: |
+      def save(path, model, step):
+          torch.save({"model": model.state_dict(), "step": step}, path)
+
+      def load(path, model):
+          ckpt = torch.load(path)
+          model.load_state_dict(ckpt["model"])
+          return ckpt["step"]
+
+      optimizer = AdamW(model.parameters(), lr=cfg.peak_lr)
+      schedule  = CosineSchedule(optimizer, warmup=0 if resuming else 2000, total=88_000)
+  - id: eval-check
+    kind: metrics
+    title: "Validation loss, measured by hand"
+    body: |
+      weights in memory at step 62000, before the interruption    2.131
+      ckpt_62000.pt loaded on the new machine, no training        2.131
+      after 200 more steps on the new machine                     3.488
+      ckpt_61000.pt loaded, no training                           2.136
+      ckpt_61000.pt after 200 more steps                          3.502
+  - id: config
+    kind: config
+    title: "Training settings"
+    body: |
+      optimizer: adamw        # betas 0.9, 0.999
+      peak_lr: 6.0e-4
+      schedule: warmup 2000 steps, cosine decay over 88000
+      batch_size: 256
+      grad_clip: 5.0
+      data: shuffled each epoch, seed 17
+  - id: notes
+    kind: doc
+    title: "Notes from the team chat"
+    body: |
+      - The first 60,000 steps, on one machine without interruptions, looked perfect.
+      - Someone tried two different machine types. The jump is the same on both.
+      - Someone re-downloaded the checkpoint and compared checksums. They match.
+causes:
+  - id: corrupted-file
+    text: "The checkpoint file is damaged when it is copied to the new machine."
+    why: "The loaded weights give a validation loss of 2.131, the same as before the interruption, and the checksums match. The file is fine. It is just incomplete."
+  - id: missing-state
+    text: "Only weights and step are saved, so AdamW's averages and the schedule restart: full learning rate, no warmup, no gradient history."
+    correct: true
+    why: "The first loss after loading is normal, then every step is about 15 times larger than before. The learning rate went from 1.25e-4 back to the 6e-4 peak, and the optimiser's averages started again from zero."
+  - id: data-repeat
+    text: "The data order restarts from the same seed, so the model sees old examples again."
+    why: "That is true and worth fixing, but repeated examples would make the loss lower, not 1.4 higher."
+  - id: exploding-gradients
+    text: "The network's gradients explode because the clipping limit is too high."
+    why: "The gradient size is 0.70 on the first step after loading, the same as before. It rises only after the oversized updates have done their damage."
+fixes:
+  - id: save-everything
+    text: "Save and restore the optimiser, the schedule, the random state and the position in the data, together with the weights."
+    needed: true
+    effect: "The next resume continues at a learning rate of 1.25e-4 with warm averages. The loss stays at 2.10."
+  - id: resume-test
+    text: "Add an automatic test: 100 steps, save, load, 100 more must match 200 steps without a break."
+    needed: true
+    effect: "The test fails on the old code within a minute. Later it catches a new parameter group that someone forgot to save."
+  - id: raise-lr
+    text: "Raise the peak learning rate so that the model recovers faster after each resume."
+    harmful: true
+    effect: "The first steps after a resume are now even larger. The loss jumps to 7 and one run ends in NaN."
+  - id: lower-clip
+    text: "Lower the clipping limit from 5.0 to 0.5."
+    effect: "Adam rescales each step by gradient size, so clipping hardly changes how large the first steps are. Normal training gets clipped instead."
+  - id: warmup-on-resume
+    text: "Turn on a 2,000-step warmup after each resume, and keep saving only the weights."
+    effect: "The jump is smaller, but the rate still climbs back to the peak instead of continuing at 1.25e-4. Each interruption costs thousands of steps."
+  - id: reliable-machines
+    text: "Move to machines that are never interrupted."
+    effect: "The jumps become rare and the bill triples. The first planned restart brings the problem back."
+result:
+  metric: "Training loss 200 steps after a resume"
+  before: "3.46"
+  fixed: "2.10, no jump"
+  partial: "about 2.4"
+  worse: "7 or NaN"
+hints:
+  - "Compare the loss right after loading with the loss 200 steps later. When does the damage happen?"
+  - "Two columns in the log change at the restart. Which ones?"
+  - "List everything that training needs besides the weights. Which of it is in the file?"
+debrief: |
+  **Root cause: an incomplete checkpoint.** The weights came back exactly. The optimiser's averages and the place in the schedule did not, so a nearly finished model was trained as if it had just begun.
+
+  **What an expert does:**
+  - Separates loading from training. An evaluation before the first step clears the file at once.
+  - Reads learning rate and update size next to the loss. The loss showed the damage, and the other two showed the cause.
+  - Treats a checkpoint as everything needed to continue: weights, optimiser, schedule, loss scaler, random state and data position.
+  - Tests resuming before a long run, not during it.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

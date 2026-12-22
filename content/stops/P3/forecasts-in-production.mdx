@@ -1,0 +1,212 @@
+---
+id: forecasts-in-production
+level: P3
+tier: expert
+theme: ml
+title: "Forecasts in production: hidden demand, honest backtests and human overrides"
+outcome: "Correct sales data for days when you ran out, backtest with only what was known at the time, measure whether each step of the process adds value, and monitor forecasts so that problems show before the shelves do."
+answer: "Sales are not demand: when you run out, the data shows your stock, not what people wanted. Correct for it, replay the past with only what was known then, and check that every manual change helps."
+why_it_matters: "A forecast changes what you order, and orders change next month's data. If empty shelves are read as low demand, the system orders less and less, and every report says that it is accurate."
+hours: 2.5
+gap_tags: []
+primary_resource: hyndman-fpp3
+alternates: [made-with-ml, rules-of-ml]
+format: deep
+key_terms: [monitoring, drift, data-leakage, baseline]
+check:
+  type: mcq
+  question_ids: [forecasts-in-production-1, forecasts-in-production-2, forecasts-in-production-3]
+flashcards:
+  - q: "What is censored demand?"
+    a: "Demand that you cannot see fully because you ran out. Sales give a lower limit, not the true number."
+  - q: "How does censored demand create a spiral?"
+    a: "Low sales on sold-out days lower the forecast, a lower forecast means a smaller order, and that causes more sold-out days."
+  - q: "How can you estimate demand on a sold-out day?"
+    a: "From the time you ran out: sales so far ÷ the share of a usual day's demand that comes by that time."
+  - q: "What is an as-of (point-in-time) backtest?"
+    a: "A replay of the past in which each forecast sees only data that had arrived by then, including late or later corrected values as they looked at that time."
+  - q: "What is forecast value added?"
+    a: "The change in error caused by one step of the process, such as a manual override, compared with the step before."
+  - q: "What is bias, and why watch it separately?"
+    a: "The average error with its sign. Errors of +10 and −10 cancel, but a constant +5 fills the warehouse."
+  - q: "Which overrides usually help?"
+    a: "Those based on something the model cannot know, such as a street closure. Small changes made from a feeling tend to make things worse."
+exercise:
+  title: "Read a sold-out week"
+  setup: "A lunch shop is open from 11 to 15. On a usual day, 40% of the salads are sold by 12, 75% by 13 and 90% by 14."
+  questions:
+    - q: "On Tuesday all 60 salads were gone at 13. What was the demand, roughly?"
+      a: "60 ÷ 0.75 = 80 salads."
+    - q: "On Wednesday 60 were gone at 14. And on Thursday 52 of 60 were sold?"
+      a: "Wednesday: 60 ÷ 0.90 ≈ 67. Thursday: 52, because the shop did not run out."
+    - q: "What average would you forecast from these three days, and what if you used sales?"
+      a: "(80 + 67 + 52) ÷ 3 ≈ 66, against (60 + 60 + 52) ÷ 3 ≈ 57."
+    - q: "The model's error is 9 salads. After the manager's changes it is 11. What is the value added?"
+      a: "−2 salads, or 22% worse. Look at which changes helped and which did not."
+ask:
+  - "How do I spot sold-out days if nobody recorded them?"
+  - "When should a person be allowed to change a forecast?"
+  - "What should a forecast dashboard show?"
+explain_in_interview:
+  answer: "Running a forecast is mostly about data and feedback. First, sales are not demand. On days when we ran out, I estimate what would have been sold from the time we ran out, or I treat the number as a lower limit. Otherwise the system learns its own shortages and orders less each month. Second, my backtest uses only data as it looked on each forecast date, late feeds included. Third, I measure each step: naive, model, manual change. If overrides do not reduce the error, I limit them to cases with a stated reason. In production I watch bias, coverage and sold-out rates by segment, because an average error can look fine while one region runs dry."
+  follow_up: "Accuracy improves every month, but customers complain about empty shelves. How can both be true?"
+  follow_up_answer: "Because accuracy is measured against sales. If we order little, we sell exactly what we ordered, and the forecast looks perfect. I check the share of sold-out days and correct the target for them. Then I measure accuracy only on days with stock left, and add lost sales as a separate number."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A forecast in a notebook describes the world. A forecast in production **changes** it. It decides what is ordered, what is ordered limits what can be sold, and what is sold becomes the next training data.
+
+This lesson is about that loop: seeing demand that the data hides, testing without fooling yourself, and working with the people who can change the numbers.
+
+```flow
+title: The loop that feeds itself
+Forecast -> Order
+Order -> Stock on the shelf
+True demand -> Sales | the smaller of demand and stock
+Stock on the shelf -> Sales
+Sales -[read as demand]-> Forecast
+Sales -[corrected for sold-out days]-> Estimated demand
+Estimated demand -> Forecast, repaired
+```
+
+The example is a chain of lunch shops that sells fresh salads.
+
+## How it works
+
+### Sales are not demand
+
+A shop had 60 salads and sold 60. Was demand 60? It was **at least** 60. The last customer may have left happy, or twenty more may have turned around at the door.
+
+Data like this is called **censored**. If you train on it as it is, the model learns that the shop needs 60 or fewer. It orders a little less, runs out more often, and the next data looks even lower.
+
+### Estimate what was missing
+
+- **Use the clock.** If 75% of a usual day's demand comes before 1 PM, and the shop ran out at 1 PM with 60 sold, demand was about 60 ÷ 0.75 = 80.
+- **Use neighbours.** Similar shops that did not run out show how strong the day was.
+- **Use a model that knows.** Some methods accept "at least 60" as a target instead of "exactly 60".
+- **Leave the day out.** This is the weakest option, because sold-out days are the busy ones. Without them the forecast is still too low.
+
+For all of this you need to record **when** something ran out. Many systems store only the daily total.
+
+### Replay the past honestly
+
+A backtest should repeat what would have happened: stand on a past date, take what was known, forecast, compare. Three details are often wrong:
+
+- **Late data.** Sunday's sales arrive on Tuesday. On Monday morning they were not there.
+- **Corrected data.** Returns were booked weeks later. The table shows today's version, not the version of that day.
+- **Known in hindsight.** The actual weather is used instead of the weather forecast.
+
+Keep a copy of each input as it looked when the forecast was made. It also answers the question "why did we order 200 that day?"
+
+### Does each step help?
+
+A forecast passes through several hands. Measure the error after every step:
+
+| Step | Average error (salads) | Value added |
+| --- | --- | --- |
+| Same weekday last week | 13.0 | |
+| Model | 9.5 | +3.5 |
+| Shop manager's change | 10.4 | −0.9 |
+| Area manager's change | 10.6 | −0.2 |
+
+This is **forecast value added**. Here, two of three steps make things worse. That does not mean that managers know nothing. Split the changes: large ones with a reason, such as "street festival", usually help. Small ones "to be safe" usually do not.
+
+## Under the hood
+
+### The spiral, day by day
+
+Demand is 100 salads a day on average and does not change. The shop orders the average of the last seven days.
+
+```python
+import numpy as np
+
+def run(correct, days=120, seed=0):
+    rng = np.random.default_rng(seed)
+    memory, orders, sold_out = [100.0] * 7, [], []
+    for _ in range(days):
+        order = round(np.mean(memory[-7:]))
+        customers = np.sort(rng.random(rng.poisson(100)))     # arrival times, 0 = open, 1 = close
+        sales = min(order, len(customers))
+        estimate = sales
+        if correct and len(customers) > order:
+            ran_out_at = customers[order - 1]
+            estimate = (order - 1) / ran_out_at               # sales so far ÷ share of the day
+        memory.append(estimate)
+        orders.append(order)
+        sold_out.append(len(customers) > order)
+    return np.array(orders), np.array(sold_out)
+
+for correct in (False, True):
+    runs = [run(correct, seed=s) for s in range(50)]
+    orders, out = np.mean([r[0] for r in runs], 0), np.mean([r[1] for r in runs], 0)
+    print("corrected" if correct else "sales only", "order on day 1, 30, 120:",
+          [int(round(orders[d])) for d in (0, 29, 119)], f" sold out in the last month {out[-30:].mean():.0%}")
+```
+
+With plain sales, the order falls from 100 to 88 after a month and to 83 after four, and the shop is sold out on 96% of days. With the correction it stays at 100. It still sells out on 48% of days, because it orders the average. For fewer, order a higher quantile.
+
+Now look at the reports of the first system. In the last month it "forecast" 83 and sold about 82. Its error against sales is tiny. **The worse it gets, the more accurate it looks.**
+
+### Bias before error
+
+The average error with its sign tells you which way you are wrong. A bias of −5% on 2,000 products means that all shops are short together. Track it per segment and week, and set the alarm on several weeks in the same direction, not on a single bad day.
+
+### Retraining and calm
+
+Retraining every day follows changes quickly and also makes numbers jump. A planner who sees 80, 110 and 85 for the same Friday stops believing. Measure how much a forecast changes from one version to the next, and retrain at the pace at which decisions are made.
+
+### When the world breaks the pattern
+
+In an event that the history does not contain, such as a pandemic or a sudden closure, no model has the answer. Have a plan: a switch to simple rules, shorter memory, manual control for the most important products, and a mark on these weeks so that later training can treat them separately.
+
+## A worked example
+
+The lunch chain's salad forecast has an average error of only 4%. Sales have fallen by 15% in a year.
+
+1. **Two stories.** Marketing says that salads are out of fashion. The shops say that they are always gone by 1 PM.
+2. **Check the shelf.** On 71% of days, shops sell every single salad.
+3. **The small error is the symptom.** Forecast and sales agree because the order limits both.
+4. **Get the time.** The tills store when each salad was sold. The last sale of the day shows when a shop ran out.
+5. **Estimate demand.** On average it is 22% above sales, and 40% above on Thursdays.
+6. **Test.** Ten shops order by estimated demand, ten continue. After four weeks, the ten sell 19% more, and waste rises from 2% to 6%.
+7. **Choose the level.** A salad costs $2.50 and sells for $8, so running out is more expensive than throwing one away. The chain orders the 69% quantile, not the average.
+8. **New report.** Error is measured only on days with stock left. Next to it stand the share of sold-out days, estimated lost sales and waste.
+
+A forecast with an error of 4% was costing the chain a fifth of its salad business.
+
+## How it fails in production
+
+- **Zero for a closed shop.** A holiday or a broken fridge is stored as "no sales".
+- **Promotions without a record.** The peak in May has no explanation in the data, and the model expects it again next May.
+- **A forecast that becomes the target.** Sales staff know the number and stop when they reach it.
+- **Overrides that never end.** Someone adds 20% for a festival, and nobody takes it out.
+- **A pipeline that quietly uses old data.** The feed stops, the model runs on last week, and the numbers look plausible. Check the age of every input before forecasting.
+
+## Common mistakes
+
+- **Training on sales as if they were demand.**
+- **Measuring accuracy only against sales.**
+- **Backtesting with today's version of the data.**
+- **Allowing every override**, or forbidding all of them. Measure, then decide.
+- **Watching one average** over all products.
+
+## Original sources
+
+- Wecker, *Predicting Demand from Sales Data in the Presence of Stockouts* (Management Science, 1978).
+- Fildes and others, *Effective forecasting and judgmental adjustments: an empirical evaluation* (International Journal of Forecasting, 2009): which overrides help.
+- Gilliland, *The Business Forecasting Deal* (Wiley, 2010): forecast value added.
+- Tashman, *Out-of-sample tests of forecasting accuracy: an analysis and review* (International Journal of Forecasting, 2000).
+- Taylor and Letham, *Forecasting at Scale* (The American Statistician, 2018): people and models together.
+
+## Practice
+
+1. In the code, order 10% more than the average. Does the spiral stop without a correction, and what does it cost?
+2. Look at sales data you have. On which days did sales equal stock? If nobody can tell, what would you start to record?
+3. Compute the value added of the last manual step in a process you know.
+4. Write the five numbers that a weekly forecast report should show, and the alarm for each.
+
+**You are done when you can** recognise hidden demand, run a backtest with only what was known then, and show for each step in the process whether it helps.

@@ -1,0 +1,202 @@
+---
+id: training-memory-in-depth
+level: P3
+tier: expert
+theme: ml
+title: "Training memory in depth: mixed precision, checkpointing and sharding"
+outcome: "Account for every gigabyte a training step uses, explain loss scaling and why weights stay in 32-bit, and choose between smaller batches, activation checkpointing and sharding when a model does not fit."
+answer: "Training stores weights, gradients, optimiser state and activations. With Adam the first three take about 16 bytes per parameter. Checkpointing shrinks activations, and sharding splits the rest."
+why_it_matters: "A model that serves happily on one GPU can need ten times the memory to train. If you can add up the parts, an out-of-memory error becomes a choice between three known trades instead of a guessing game."
+hours: 3
+gap_tags: []
+primary_resource: hf-ultrascale-playbook
+alternates: [hf-train-gpu-many, d2l-book]
+format: deep
+key_terms: [gpu, gradient-accumulation, parameters, quantization]
+check:
+  type: mcq
+  question_ids: [training-memory-in-depth-1, training-memory-in-depth-2, training-memory-in-depth-3]
+flashcards:
+  - q: "What are the four big users of memory in training?"
+    a: "Weights, gradients, optimiser state, and the activations kept for the backward pass."
+  - q: "How many bytes per parameter does training with Adam in 32-bit need, without activations?"
+    a: "16: 4 for the weight, 4 for the gradient and 8 for Adam's two averages."
+  - q: "What is mixed precision?"
+    a: "Computing in 16-bit while keeping a 32-bit copy of the weights for the updates. It makes activations half as large and the arithmetic faster."
+  - q: "Why keep a 32-bit copy of the weights?"
+    a: "Updates are tiny. In 16-bit, 1 + 0.0004 is still 1, so small steps would vanish."
+  - q: "What is loss scaling for?"
+    a: "FP16 cannot store numbers below about 0.00000006. Multiplying the loss makes gradients larger during the backward pass, and dividing afterwards restores them."
+  - q: "What does activation checkpointing trade?"
+    a: "It keeps only some activations and recomputes the others in the backward pass. Memory falls a lot, and a step takes about a third longer."
+  - q: "What does sharding (ZeRO, FSDP) do?"
+    a: "It splits optimiser state, gradients and weights across the data-parallel workers, so each GPU holds only a part and fetches the rest when needed."
+exercise:
+  title: "Will it fit?"
+  setup: "You want to train a model with 2 billion parameters with AdamW on GPUs with 48 GB. Activations take 30 GB at your batch size."
+  questions:
+    - q: "How much do weights, gradients and optimiser state need in 32-bit?"
+      a: "2 billion × 16 bytes = 32 GB."
+    - q: "Does the full step fit on one GPU?"
+      a: "No. 32 + 30 = 62 GB."
+    - q: "You halve the batch and accumulate two steps. Does it fit now?"
+      a: "32 + 15 = 47 GB. On paper just about, in practice no, because libraries and fragments need a few more gigabytes."
+    - q: "You have 4 such GPUs. What does full sharding leave per GPU, before activations?"
+      a: "32 ÷ 4 = 8 GB. With the original 30 GB of activations, the total is 38 GB, and it fits with room to spare."
+ask:
+  - "Should I use FP16 or BF16?"
+  - "What is the difference between activation checkpointing and saving a checkpoint?"
+  - "What should I try first when I run out of memory?"
+explain_in_interview:
+  answer: "I add up four parts. Weights, gradients and Adam's two averages take sixteen bytes per parameter in 32-bit. Activations grow with batch size, sequence length, width and depth. Then I choose the cheapest cure. Mixed precision halves activations and speeds things up, while a 32-bit copy of the weights keeps small updates from being rounded away. If activations dominate, I reduce the batch and accumulate, or checkpoint activations for about a third more computing. If the sixteen bytes per parameter dominate, I shard them across GPUs with ZeRO or FSDP, starting with the optimiser state. FP16 also needs loss scaling, because small gradients would become zero. BF16 has the range of 32-bit, so it usually does not."
+  follow_up: "The job runs for an hour and then dies with an out-of-memory error. Why not at the start?"
+  follow_up_answer: "Something varies or grows. Often it is one long sequence in a batch, so I group by length and test the longest case first. Or someone keeps a list of losses that still hold their graphs. Or validation runs with a larger batch and gradients on. I log peak memory per step to see which."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Serving a model needs its weights and a little more. Training also has to remember **how it got to the answer**, so that it can walk back and assign blame. That memory, together with gradients and optimiser state, usually decides whether a model fits.
+
+```flow
+title: Where the memory goes, and what shrinks it
+Training step -> Weights, gradients, optimiser state | about 16 bytes per parameter
+Training step -> Activations | grow with batch and length
+Weights, gradients, optimiser state -[split across GPUs]-> Sharding
+Activations -[fewer examples at once]-> Small batches with accumulation
+Activations -[keep some, recompute the rest]-> Checkpointing
+Activations -[2 bytes, not 4]-> Mixed precision
+```
+
+The example is a team that trains a language model with 1.3 billion parameters on veterinary records. It has 24 layers and a width of 2,048, and trains on 8 sequences of 2,048 tokens at a time.
+
+## How it works
+
+### The part that depends on parameters
+
+| Item | Bytes per parameter | For 1.3 billion |
+| --- | --- | --- |
+| Weights, 32-bit | 4 | 5.2 GB |
+| Gradients, 32-bit | 4 | 5.2 GB |
+| Adam's two averages, 32-bit | 8 | 10.4 GB |
+| Total | 16 | 20.8 GB |
+
+This part is the same for a batch of 1 and a batch of 100.
+
+### The part that depends on the batch
+
+The backward pass needs the inputs of most operations. For one layer, one stored tensor has batch × tokens × width numbers: 8 × 2,048 × 2,048 = 33.6 million, or 67 MB in 16-bit. A transformer layer stores roughly 10 to 20 of them, depending on the code. With 14, the 24 layers need about 22.5 GB.
+
+So the step needs about 43 GB, and the team has 24 GB per GPU.
+
+### Three cures for activations
+
+1. **Mixed precision.** Compute in 16-bit. Without it, the 22.5 GB would be 45 GB.
+2. **Smaller batches with accumulation.** Two sequences at a time, four times, then one update. Activations fall to 5.6 GB. The gradient is the same, and the GPU works a little less efficiently.
+3. **Activation checkpointing.** Keep only each layer's input, 24 × 67 MB = 1.6 GB, and recompute one layer at a time in the backward pass, 0.9 GB. That makes 2.6 GB instead of 22.5. The price is one more forward pass. Forward plus backward costs about 3 units, so 4 instead of 3 is a third more computing.
+
+### Sharding for the parameter part
+
+In plain data parallelism, eight GPUs store eight identical copies of the optimiser state. **ZeRO** and PyTorch's **FSDP** split them up instead:
+
+| What is split over 8 GPUs | Bytes per parameter on each GPU | For 1.3 billion |
+| --- | --- | --- |
+| Nothing | 16 | 20.8 GB |
+| Optimiser state | 4 + 4 + 1 = 9 | 11.7 GB |
+| Everything | 2 | 2.6 GB |
+
+Splitting the optimiser state costs almost nothing. Splitting the weights means that each layer's weights are gathered just before use, so the network has to be fast.
+
+## Under the hood
+
+### What 16-bit cannot hold
+
+There are two common 16-bit formats, and they give up different things.
+
+- **FP16** has about 3 decimal digits and a narrow range: the largest value is 65,504, and the smallest is about 0.00000006.
+- **BF16** has the range of 32-bit numbers and only 2 to 3 digits.
+
+Two problems follow. **Small updates vanish**: near 1, FP16 numbers are 0.001 apart, so 1 + 0.0004 gives 1. That is why the optimiser updates a 32-bit copy. **Small gradients vanish**: a gradient of 0.00000001 is stored as zero in FP16.
+
+**Loss scaling** solves the second problem. Multiply the loss by, say, 65,536. Every gradient is then 65,536 times larger and can be stored. Divide before the update. If something overflows, skip the step and halve the scale. If all is well for 2,000 steps, double it.
+
+```python
+import numpy as np
+
+f16 = np.float16
+print("1 + 0.0004 in 16-bit:", f16(1) + f16(0.0004))
+print("a gradient of 1e-8:", f16(1e-8), "scaled by 65,536:", f16(1e-8 * 65536))
+
+w16, w32 = f16(1), np.float32(1)
+for _ in range(1000):                    # a thousand small steps of 0.0004
+    w16, w32 = f16(w16 + f16(0.0004)), np.float32(w32 + 0.0004)
+print("after 1,000 steps: 16-bit", w16, " 32-bit", round(float(w32), 3))
+
+def step_gb(params, layers, width, tokens, batch, shard=1, checkpoint=False, tensors=14):
+    one = batch * tokens * width * 2 / 1e9
+    acts = layers * one + tensors * one if checkpoint else layers * tensors * one
+    return round(params * 16 / shard / 1e9, 1), round(acts, 1)
+
+m = dict(params=1.3e9, layers=24, width=2048, tokens=2048)
+print("plain        ", step_gb(**m, batch=8))
+print("small batch  ", step_gb(**m, batch=2))
+print("checkpointing", step_gb(**m, batch=8, checkpoint=True))
+print("sharded by 8 ", step_gb(**m, batch=8, shard=8))
+```
+
+In 16-bit, a thousand steps of 0.0004 leave the weight at 1.0. In 32-bit it reaches 1.4, as it should. The last four lines give memory for parameters and activations: 20.8 and 22.5 GB at first, 5.6 GB of activations with the small batch, 2.6 GB with checkpointing, and 2.6 GB of parameter memory per GPU when everything is split over eight.
+
+### Peak, not average
+
+A GPU fails at its highest moment, often at the start of the backward pass or during the optimiser step. The first step can be lower than the rest, because Adam's averages do not exist yet. So test at least two full steps, with the longest sequences you will ever see.
+
+Libraries also keep freed memory in blocks. After a while there may be 3 GB free and no single gap of 2 GB. Inputs of similar length keep the blocks reusable.
+
+## A worked example
+
+The veterinary team has four GPUs with 24 GB each and needs 43 GB per step.
+
+1. **Add it up.** 20.8 GB for parameters and 22.5 GB for activations. Both parts have to shrink.
+2. **Activations first.** Checkpointing brings them to 2.6 GB. The total is 23.4 GB, too tight for a 24 GB card.
+3. **Shard the optimiser state** over four GPUs: 4 + 4 + 2 = 10 bytes per parameter, 13 GB. The total is 15.6 GB, and it fits.
+4. **Use the room.** With 8 GB free, checkpointing every layer is more than needed. Checkpointing two layers in three takes about 9.5 GB for activations and wins back part of the lost speed. Peak memory is 22.5 GB.
+5. **It fails after 40 minutes.** One record is 8,000 tokens long, and the batch was padded to it. The team cuts records at 2,048 tokens and groups them by length.
+6. **NaN at step 900.** FP16 overflows in one attention layer, and the loss scale keeps halving. The cards support BF16. Switching removes the problem and the loss scaler.
+7. **Result.** The run is stable at 1.25 times the time per step that a larger card would need, on hardware that the team already owns.
+
+The order matters: add up, shrink the larger part, then spend what is left on speed.
+
+## How it fails in production
+
+- **A long input.** Training runs for days and dies on one unusual example. Test the worst case first.
+- **Validation needs more than training.** Someone forgets to switch off gradients during validation, and activations of the whole pass are kept.
+- **Kept graphs.** Adding `loss` to a list instead of its plain number keeps every step's activations alive. Memory climbs a little on each step.
+- **A loss scale near zero.** The scaler halves again and again, and every step is skipped. The run "works" and the weights do not change. Log the scale and the number of skipped steps.
+- **Different cards.** The job was tuned for 24 GB and lands on a machine whose desktop already uses 2 GB.
+
+## Common mistakes
+
+- **Planning training memory from the model's file size.** A 2.6 GB file in 16-bit can need 40 GB to train.
+- **Reaching for sharding when activations are the problem.** Measure both parts.
+- **Updating 16-bit weights directly** and wondering why learning stops.
+- **Checkpointing everything by default.** Recompute only as much as you need.
+- **Confusing the two checkpoints.** Activation checkpointing saves memory within a step. A saved checkpoint is a file for resuming.
+
+## Original sources
+
+- Micikevicius and others, *Mixed Precision Training* (ICLR 2018): 32-bit copies and loss scaling.
+- Chen and others, *Training Deep Nets with Sublinear Memory Cost* (2016): activation checkpointing.
+- Rajbhandari and others, *ZeRO: Memory Optimizations Toward Training Trillion Parameter Models* (SC 2020).
+- Zhao and others, *PyTorch FSDP: Experiences on Scaling Fully Sharded Data Parallel* (VLDB 2023).
+- Korthikanti and others, *Reducing Activation Recomputation in Large Transformer Models* (2022): checkpoint only what is large and cheap.
+
+## Practice
+
+1. Use the code to find the largest batch that fits in 24 GB for the example model, with and without checkpointing.
+2. Record peak memory for three batch sizes in a model of yours. The slope is the activation cost per example, and the intercept is the rest. Do they match your estimate?
+3. Repeat the 1,000 small steps in 16-bit with steps of 0.0006. Why is the result different now?
+4. Write down which cure you would try first for a wide model with small batches, and for a small model with long sequences.
+
+**You are done when you can** add up a training step's memory from the model's shape, name the part that dominates, and pick the cure with the smallest price.

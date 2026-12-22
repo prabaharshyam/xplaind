@@ -1,0 +1,114 @@
+id: discount-that-paid-on-paper
+title: "The coupon that paid for itself on paper"
+summary: "A shoe shop's coupon programme reports $5 back for every $1 spent, yet profit is falling. Compare the report with a forgotten holdout group and decide who should get a coupon."
+paths: [ml-engineer]
+minutes: 20
+lessons: [uplift-modelling, causal-graphs-and-confounding]
+brief: |
+  An online shoe shop sends a $25 coupon every month to the 200,000 customers with the highest purchase score. The monthly report calls it the best campaign in the company: **customers who use the coupon bring in $142 of margin, against $18 for customers who do not use it.**
+
+  The head of marketing wants to raise the coupon to $40. The finance director notes that profit has fallen in each of the six months since the programme started. You are asked to check the report before the budget meeting.
+artefacts:
+  - id: report
+    kind: metrics
+    title: "Monthly campaign report"
+    body: |
+      customers with a coupon                200,000
+      coupons used                            56,000   (28%)
+      margin per customer who used it          $142    (before coupon cost)
+      margin per customer who did not           $18
+      cost of coupons                    $1,400,000
+      margin from coupon users           $7,952,000
+      return as reported                       5.7 x
+  - id: targeting
+    kind: code
+    title: "Who gets a coupon"
+    body: |
+      scores = purchase_model.predict(customers)        # chance to buy within 30 days, AUC 0.86
+      top = customers[scores.argsort()[::-1][:210_000]]
+      holdout = top.sample(10_000, seed=month)          # added by a former colleague, "for later"
+      send_coupon(top.drop(holdout.index), amount=25)
+      log(holdout, reason="holdout")
+  - id: holdout
+    kind: metrics
+    title: "The holdout, from the log (never reported)"
+    body: |
+      last month, same score range        coupon     no coupon
+      customers                          200,000        10,000
+      share who bought                     43.1%         42.6%
+      margin per customer, before coupon  $52.70        $52.10
+      coupon cost per customer             $7.00         $0.00
+  - id: side-test
+    kind: metrics
+    title: "A small test by the app team, customers who had not bought for 6 months"
+    body: |
+      randomised                          coupon     no coupon
+      customers                           12,000        12,000
+      share who bought                      9.4%          3.6%
+      margin per customer, before coupon   $9.80         $3.90
+      coupon cost per customer             $2.35         $0.00
+  - id: notes
+    kind: doc
+    title: "Notes from the budget thread"
+    body: |
+      - "People love the coupon. 28% use it."
+      - "Our purchase model is excellent, so we reach exactly the right customers."
+      - "Profit is down because shipping costs went up." (Shipping is up $90,000 a month. Profit is down $1.3 million.)
+causes:
+  - id: coupon-too-small
+    text: "The coupon is too small to change what customers do."
+    why: "In the side test the same $25 raised purchases from 3.6% to 9.4%. It changes behaviour, only not in the group that receives it."
+  - id: wrong-comparison
+    text: "The report compares users of the coupon with non-users, and coupons go to people who would have bought anyway."
+    correct: true
+    why: "Against the holdout, the coupon adds $0.60 of margin per customer and costs $7.00. The $142 against $18 compares people who bought with people who mostly did not."
+  - id: weak-model
+    text: "The purchase model is not accurate enough."
+    why: "Its AUC is 0.86. It finds likely buyers very well, and that is the problem: they need no coupon."
+  - id: shipping
+    text: "Profit is falling because shipping has become more expensive."
+    why: "Shipping explains $90,000 of $1.3 million. The programme loses $6.40 × 200,000 = $1.28 million a month."
+fixes:
+  - id: report-against-holdout
+    text: "Report every campaign as coupon group against randomised holdout, per customer, after coupon costs."
+    needed: true
+    effect: "Last month's result reads −$6.40 per customer. The return of 5.7 disappears from the slides."
+  - id: target-uplift
+    text: "Stop coupons for likely buyers. Send them where randomised tests show a gain above the cost, starting with lapsed customers."
+    needed: true
+    effect: "For lapsed customers the gain is $5.90 and the cost $2.35, so each coupon sent brings $3.55."
+  - id: raise-coupon
+    text: "Raise the coupon to $40 for the same customers."
+    harmful: true
+    effect: "Likely buyers use it even more often. The cost per customer rises from $7.00 to about $12.40, and purchases hardly move."
+  - id: better-model
+    text: "Improve the purchase model to an AUC of 0.90."
+    effect: "It finds sure buyers even more reliably. The programme loses slightly more money."
+  - id: drop-holdout
+    text: "Send coupons to the holdout as well, to reach more customers."
+    effect: "The shop loses its only honest measurement, and 10,000 more customers get a discount they do not need."
+  - id: minimum-basket
+    text: "Require a minimum basket of $100 for the coupon."
+    effect: "The cost falls by a third. The money still goes to people who would have bought."
+result:
+  metric: "Net gain per 1,000 coupons sent, against the holdout"
+  before: "−$6,400"
+  fixed: "+$3,550"
+  partial: "about −$4,000"
+  worse: "−$11,800"
+hints:
+  - "Who decides whether a customer lands in the group 'used the coupon'?"
+  - "One group in the log was chosen at random. What happens if you compare it with the coupon group?"
+  - "Compare the change in margin with the cost, for likely buyers and for lapsed customers."
+debrief: |
+  **Root cause: a comparison of people who chose differently.** Customers who use a coupon are customers who buy. The report measured that, and called it an effect. The randomised holdout showed that nearly all of them would have bought anyway.
+
+  **What an expert does:**
+  - Asks what would have happened without the action, before looking at any return.
+  - Compares groups by who was **offered** the coupon at random, not by who used it.
+  - Sees that a good purchase model is the wrong tool. It ranks the chance to buy, not the change.
+  - Counts cost per customer reached, including those who would have paid the full price.
+  - Protects the holdout. Ten thousand customers without a coupon were worth more than the whole report.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

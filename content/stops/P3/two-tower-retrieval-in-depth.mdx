@@ -1,0 +1,216 @@
+---
+id: two-tower-retrieval-in-depth
+level: P3
+tier: expert
+theme: ml
+title: "Two-tower retrieval in depth: negatives, popularity correction and fresh indexes"
+outcome: "Explain what in-batch negatives make a two-tower model learn, correct it for popularity, choose harder negatives with care, and find out whether missed items are the model's fault or the index's."
+answer: "Two towers turn users and items into vectors and learn by telling real pairs from others in the batch. Popular items appear as negatives too often, so subtract the log of each item's frequency."
+why_it_matters: "Retrieval decides which few hundred of millions of items the ranker ever sees. An item missed here is lost, however good the ranker is, and no ranking metric will show it."
+hours: 3
+gap_tags: []
+primary_resource: google-recsys-course
+alternates: [dlai-embedding-models-from-architecture-to-implementation, d2l-book]
+format: deep
+key_terms: [embedding, recall-at-k, vector-database, loss-function]
+check:
+  type: mcq
+  question_ids: [two-tower-retrieval-in-depth-1, two-tower-retrieval-in-depth-2, two-tower-retrieval-in-depth-3]
+flashcards:
+  - q: "Why are there two separate towers?"
+    a: "So that item vectors can be computed in advance and stored in an index. At request time only the user tower runs, followed by a nearest-neighbour search."
+  - q: "What are in-batch negatives?"
+    a: "The items of the other examples in the batch. Each user should score their own item above all of these, which gives thousands of negatives for free."
+  - q: "What is wrong with in-batch negatives?"
+    a: "An item appears in the batch as often as people choose it. Popular items are punished as negatives far more often than rare ones."
+  - q: "What is the logQ correction?"
+    a: "Subtract the log of an item's sampling probability from its score during training. The model then learns how likely the item is, not how unusual the match is."
+  - q: "What are hard negatives, and what is their risk?"
+    a: "Items that look right and are not, such as high-ranked results that people skipped. Some are really good items nobody saw, so mix them with random ones."
+  - q: "A model finds 62% of good items in its top 500, and the index returns 95% of the true nearest neighbours. What is the total?"
+    a: "About 0.62 × 0.95 = 59%. Measure both, because the cures are different."
+  - q: "Why must the user tower and the item index be released together?"
+    a: "Vectors from two trainings live in different spaces. A new user tower with old item vectors returns near-random results."
+exercise:
+  title: "What does the model learn?"
+  setup: "For cooks who like Thai food, 12% of saves go to 'pad thai' and 1% go to 'galangal soup'. Over all cooks, pad thai gets 10% of saves and galangal soup 0.1%. Training uses in-batch negatives."
+  questions:
+    - q: "Without correction, scores settle near log(share for this user ÷ share overall). What are the two ratios?"
+      a: "Pad thai: 12 ÷ 10 = 1.2. Galangal soup: 1 ÷ 0.1 = 10."
+    - q: "Which recipe ranks first then?"
+      a: "Galangal soup, although this cook is 12 times more likely to save pad thai."
+    - q: "And with the correction?"
+      a: "Scores follow the shares themselves, 12% against 1%, so pad thai ranks first."
+    - q: "Is the uncorrected model ever what you want?"
+      a: "Yes, for a row such as 'hidden gems for you', where surprise is the point. It should be a decision, not an accident."
+ask:
+  - "How does the logQ correction work, step by step?"
+  - "How many negatives do I need?"
+  - "How do I evaluate retrieval separately from ranking?"
+explain_in_interview:
+  answer: "A two-tower model encodes the user and the item separately, so item vectors can be computed once and searched quickly. I train it with a softmax over the batch: each user's own item against everyone else's. The subtle part is that batch negatives follow popularity. Popular items get pushed down too often, and the model ends up scoring how unusual a match is. Subtracting the log of the item's frequency in training fixes that. Then I add some harder negatives, mixed with random ones. I evaluate with recall at the number of candidates I pass on, against the full catalogue, and I measure the approximate index separately. Both towers and the index are released as one version."
+  follow_up: "Recall at 500 went up offline, but the final list did not change. Why?"
+  follow_up_answer: "The ranker may be ignoring the new candidates. It was trained on items from the old retrieval, so it has never seen this kind. Or the new items replace others of equal quality. I check how many shown items come from the new source, and retrain the ranker on logs that include them."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Retrieval is the first stage of a recommender: cut millions of items down to a few hundred, in a few milliseconds. A **two-tower model** does it with two encoders. One turns a user and their context into a vector, the other turns an item into a vector. A high dot product means a good match.
+
+```flow
+title: Training together, serving apart
+User and context -> User tower
+Item features -> Item tower
+User tower -> Score of every pair in the batch
+Item tower -> Score of every pair in the batch
+Score of every pair in the batch -> Subtract log of item frequency | training only
+Item tower -[every night]-> Index of item vectors
+User tower -[every request]-> Nearest-neighbour search
+Index of item vectors -> Nearest-neighbour search
+Nearest-neighbour search -> 500 candidates for the ranker
+```
+
+The example is a recipe app with 2 million recipes, where cooks save what they like.
+
+## How it works
+
+### Negatives for free
+
+The model should give a saved recipe a higher score than recipes the cook would not save. Scoring all 2 million per example is too slow, so training uses the other rows of the batch. In a batch of 4,096 saves, each cook has one positive and 4,095 negatives, and every vector has already been computed.
+
+The loss is a softmax: the cook's own recipe should win against all recipes in the batch.
+
+### The popularity trap
+
+A batch of saves is not a random sample of recipes. A recipe with 10% of all saves appears in the batch about 400 times and serves as a negative each time. A niche recipe hardly ever does. So the popular one is pushed down again and again, for everybody.
+
+At the end of training, the score is roughly:
+
+**log(share of this cook's saves ÷ share of everyone's saves)**
+
+That measures how **unusual** the match is, not how likely. For an ordinary "recipes for you" list, it puts odd niche items on top.
+
+### The correction
+
+Subtract the log of each item's frequency from its score, during training only:
+
+**corrected score = score − log(frequency of the item in batches)**
+
+Now the score settles at the log of the cook's own preference. With streaming data you can estimate the frequency from how many steps pass between two appearances of an item.
+
+| Cook who likes Thai food | Share of this cook's saves | Share overall | Rank without correction | Rank with correction |
+| --- | --- | --- | --- | --- |
+| Pad thai | 12% | 10% | 2 (ratio 1.2) | **1** |
+| Galangal soup | 1% | 0.1% | **1** (ratio 10) | 2 |
+
+### Harder negatives
+
+Random recipes are easy to reject: a cook who wants curry is not shown a birthday cake. To learn finer differences, the model needs **hard negatives**, such as recipes that were ranked high and skipped.
+
+They are risky, because some "negatives" are good recipes that nobody scrolled to. Most teams mix many random negatives with a few hard ones and watch recall on the full catalogue.
+
+## Under the hood
+
+### See the effect in a small simulation
+
+Ten recipes, two kinds of cooks. Recipe 0 has 40% of all saves. Recipe 9 has 0.1%, but the first kind of cook saves it almost twice as often as average.
+
+```python
+import numpy as np
+
+popularity = np.array([.40, .20, .15, .10, .06, .04, .03, .015, .004, .001])
+taste = np.ones((2, 10))
+taste[0, 9], taste[1, 9], taste[0, 0], taste[1, 0] = 1.9, 0.1, 1.05, 0.95
+P = popularity * taste
+P /= P.sum(1, keepdims=True)                      # true saving shares per kind of cook
+freq = P.mean(0)
+
+def train(correct, steps=1500, batch=128, lr=5.0):
+    rng, score = np.random.default_rng(0), np.zeros((2, 10))
+    for _ in range(steps):
+        cook = rng.integers(0, 2, batch)
+        item = (P.cumsum(1)[cook] < rng.random((batch, 1))).sum(1).clip(0, 9)
+        logits = score[cook][:, item] - (np.log(freq[item]) if correct else 0)
+        p = np.exp(logits - logits.max(1, keepdims=True))
+        p /= p.sum(1, keepdims=True)
+        p[np.arange(batch), np.arange(batch)] -= 1     # own item is the positive
+        grad = np.zeros((2, 10))
+        np.add.at(grad, (np.repeat(cook, batch), np.tile(item, batch)), p.ravel() / batch)
+        score -= lr * grad
+    return score
+
+for correct in (False, True):
+    s = train(correct)[0]
+    print("corrected  " if correct else "uncorrected", "best to worst:", np.argsort(-s))
+print("true shares for this cook:", P[0].round(3))
+```
+
+Without the correction, recipe 9 comes first, although this cook saves it only 0.2% of the time, and the other nine are in almost random order. With the correction the order is 0, 1, 2 up to 9, exactly the order of the true shares.
+
+### Two kinds of misses
+
+An index does not compare the query with all 2 million vectors. It searches approximately and misses some neighbours. So a lost recipe has two possible causes:
+
+- **The model** gave it a low score. Better features, negatives or data help.
+- **The index** did not find it, although the score was high. Search more of the index, at the price of time.
+
+Measure the second by comparing the index with an exact search for a few thousand queries. If the model puts 62% of saved recipes into its top 500 and the index returns 95% of the true top 500, you keep about 59%.
+
+### Two towers cannot whisper
+
+The towers meet only at the final dot product. The model cannot use a feature such as "this cook has already seen this recipe four times", because it belongs to the pair. That is the price of a stored index, and the reason why a ranker follows.
+
+### Fresh items and versions
+
+A recipe published an hour ago needs a vector now, not tomorrow. Its features, such as title, picture and ingredients, are enough for the item tower, so encode it on arrival. An item tower that relies mainly on an item's id has nothing to say about new recipes.
+
+Vectors from two trainings are not comparable. A release therefore contains the user tower, the item tower and a complete new index, switched in one step.
+
+## A worked example
+
+The recipe app's new two-tower model beats the old one offline, and the home page gets worse.
+
+1. **Complaint.** "Recipes for you" is full of strange dishes. Saves per visit fall by 6%.
+2. **Look at lists.** For 20 cooks, 14 of the first 20 candidates have fewer than 50 saves in all.
+3. **Reason.** Training uses in-batch negatives without correction. The model ranks by how unusual a match is.
+4. **Why did it look good offline?** Recall was measured against 1,000 randomly drawn recipes. Popular items were rare among them, so pushing them down cost nothing.
+5. **Fix both.** Add the correction, and measure recall at 500 on all 2 million recipes. The old model reaches 48%, the first new one 41% and the corrected one 57%.
+6. **Index check.** Exact search gives 60%. The index loses 3 points. Searching twice as many cells costs 2 ms and wins back 2 of them.
+7. **Online.** Saves per visit rise by 4%. The uncorrected model gets its own row, called "hidden gems", where unusual is welcome.
+
+Step 4 is the expensive lesson. The test had the same blind spot as the training.
+
+## How it fails in production
+
+- **Half a release.** The new user tower goes live an hour before the new index. For an hour, results are close to random, without an error.
+- **Vectors that never change.** An item is edited, its vector stays. Encode again when features change.
+- **Filters after the search.** Of 500 candidates, 480 are not available in the user's country. Filter inside the index, or fetch more.
+- **Collapse.** With a very high temperature or no useful negatives, all vectors drift together and every user gets the same list. Log how different the lists of two random users are.
+- **Learning from its own lists.** Only shown items can be saved. The next training sees only what the last model chose.
+
+## Common mistakes
+
+- **Measuring recall against sampled items** instead of the full catalogue.
+- **Applying the correction at serving time.** It belongs to training only.
+- **Using only hard negatives.** The model forgets what is obviously wrong.
+- **Blaming the model for misses of the index.**
+- **Putting pair features into one tower.** They belong in the ranker.
+
+## Original sources
+
+- Covington, Adams and Sargin, *Deep Neural Networks for YouTube Recommendations* (RecSys 2016): candidate generation as classification.
+- Yi and others, *Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations* (RecSys 2019): the frequency correction.
+- Huang and others, *Embedding-based Retrieval in Facebook Search* (KDD 2020): hard negatives and index tuning.
+- Krichene and Rendle, *On Sampled Metrics for Item Recommendation* (KDD 2020): why sampled evaluation misleads.
+
+## Practice
+
+1. Run the simulation with a taste of 5 instead of 1.9 for recipe 9. Where does it rank with and without the correction?
+2. For a recommender you use, look at the first 20 items. Do you see popularity, novelty or a mix?
+3. Plan a test that separates misses of the model from misses of the index. Which numbers do you need?
+4. Write the release steps for a new two-tower model so that no request ever mixes versions.
+
+**You are done when you can** say what a two-tower model learns with and without the correction, choose negatives with a reason, and locate a missed item in the model or in the index.

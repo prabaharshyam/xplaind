@@ -1,0 +1,209 @@
+---
+id: debugging-training-runs
+level: P3
+tier: expert
+theme: ml
+title: "Debugging a training run: what the loss, gradients and updates are telling you"
+outcome: "Predict the loss before the first step, use three cheap tests that catch most training bugs, read loss curves together with gradient and update sizes, and work through a failing run in a fixed order."
+answer: "Know the loss a clueless model should have, check that the network can memorise one batch, then watch gradient and update sizes beside the loss. Change one thing at a time, in a fixed order."
+why_it_matters: "Training bugs rarely crash. The network learns around a wrong label or a broken input and ends a little worse than it should. Without checks, you ship that and never know."
+hours: 3
+gap_tags: []
+primary_resource: ng-dls-structuring-ml-projects
+alternates: [d2l-book, ng-stanford-cs230-deep-learning]
+format: deep
+key_terms: [loss-function, overfitting, learning-rate, experiment-tracking]
+check:
+  type: mcq
+  question_ids: [debugging-training-runs-1, debugging-training-runs-2, debugging-training-runs-3]
+flashcards:
+  - q: "What loss should a classifier with C balanced classes show before training?"
+    a: "ln C. For 10 classes it is 2.30, and for 1,000 it is 6.91. A very different first value points to a bug or a badly scaled output layer."
+  - q: "Why try to memorise a single batch?"
+    a: "A healthy network can drive the loss on 20 to 50 examples close to zero. If it cannot, the code, labels or loss are wrong, and more data will not help."
+  - q: "What does training on scrambled labels tell you?"
+    a: "It gives a floor. If validation is still better than guessing, information leaks between your splits."
+  - q: "What is the update ratio?"
+    a: "The size of one step's weight change divided by the size of the weights. Around 0.001 is typical. Far above it is unstable, and far below it is hardly learning."
+  - q: "Why set the output bias for rare classes?"
+    a: "With 2% positives, a bias of ln(0.02 ÷ 0.98) = −3.9 makes the first predictions match the base rate, so early steps are not wasted on learning it."
+  - q: "What does a loss that falls and later becomes NaN usually mean?"
+    a: "A step that was too large, a log or division of zero, or an overflow in 16-bit. Find the first bad batch and replay it."
+  - q: "Why change only one thing per run?"
+    a: "With two changes you cannot tell which one helped, and one can hide the damage of the other."
+exercise:
+  title: "What is wrong with these runs?"
+  setup: "You review four runs of a classifier with 50 balanced classes. ln 50 = 3.91."
+  questions:
+    - q: "Run 1 shows a loss of 3.91 for 5,000 steps. What do you check first?"
+      a: "The model is guessing uniformly. Check that gradients reach every layer, that weights change at all, and that signals do not vanish."
+    - q: "Run 2 starts at 27. Is that a problem?"
+      a: "Yes. The untrained model is confidently wrong, so its output layer is badly scaled. Scale it down so that the first loss is near 3.91."
+    - q: "Run 3 reaches a training loss of 0.02 and a validation loss of 5.2. What does it tell you?"
+      a: "It is worse than guessing on new data and very confident. It has overfitted, or the validation pipeline differs from the training one. Compare the two inputs before adding regularisation."
+    - q: "Run 4 cannot get below 1.4 on a single batch of 32. What next?"
+      a: "Stop tuning. Check labels, the loss function's inputs, frozen layers and strong regularisation, because this test should reach almost zero."
+ask:
+  - "My loss is stuck. Where do I start?"
+  - "What should I log in every training run?"
+  - "How do I find the batch that caused a NaN?"
+explain_in_interview:
+  answer: "I work in a fixed order. First I compute the loss a guessing model would have, ln C for balanced classes, and compare it with step zero. Then I check that the network can memorise one small batch. Those two tests catch most wiring bugs in minutes. After that I train a small version and log loss, gradient size, update size and learning rate together. A flat loss with tiny updates is a different problem from a flat loss with huge ones. I look at the inputs exactly as the network receives them, after all processing. And I change one thing per run, with a written guess of what should happen."
+  follow_up: "Training loss is good and validation loss is bad from the first epoch. Overfitting?"
+  follow_up_answer: "Not necessarily. Overfitting usually grows over time. A gap from the start suggests that the two pipelines differ: other normalisation, other image order, or dropout and batch norm in the wrong mode. I run training examples through the validation path. If their loss is bad too, it is a bug."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A web page with a bug shows an error. A training run with a bug shows a slightly worse number. The network adapts to shuffled labels, a doubled normalisation or a frozen layer, and learns what it can.
+
+So debugging starts with a prediction: what should I see if everything is right? Then you look, and any gap is a lead.
+
+```flow
+title: The order that saves time
+Look at the data as the network sees it -> First loss matches a guess
+First loss matches a guess -> Memorise one batch
+Memorise one batch -> Small model on real data | log loss, gradients, updates
+Small model on real data -> Grow the model until it overfits
+Grow the model until it overfits -> Regularise and tune
+```
+
+The example is a museum that trains a network to sort photos of 200 kinds of beetle.
+
+## How it works
+
+### Test 1: the first loss
+
+An untrained classifier should be unsure. With C balanced classes, each gets probability 1 ÷ C and the loss is **ln C**: 2.30 for 10 classes, 5.30 for the museum's 200, 10.4 for a vocabulary of 32,000.
+
+- **Much higher** means confident nonsense. The output layer's weights are too large.
+- **Much lower** means that the network knows something it should not, or the loss is computed wrongly.
+
+For rare events, a guess is the base rate, not one half. With 2% positives, a model that always says 2% has a loss of 0.098. A model that starts at 50% has 0.693, and spends its first steps learning only that positives are rare. Set the output bias to ln(0.02 ÷ 0.98) = −3.9 to start in the right place.
+
+### Test 2: memorise one batch
+
+Take 32 examples, switch off augmentation and regularisation, and train on them alone. The loss should approach zero within a few hundred steps. If it does not, look for a wrong label mapping, softmax applied twice, a layer that is not in the optimiser, or a reshape that mixes up examples.
+
+### Test 3: scramble the labels
+
+Shuffle the training labels and train normally. The network may memorise them, but validation must stay at guessing level. If it does better, the same beetle, photographed twice, sits in both splits.
+
+### What to log on every run
+
+| Signal | Healthy | What a bad value suggests |
+| --- | --- | --- |
+| Loss, training and validation | falls fast, then slowly | see the patterns below |
+| Gradient size, whole and per layer | steady, with rare peaks | near zero: dead signal; rising: unstable |
+| Update ratio (step size ÷ weight size) | roughly 0.001 | 0.1: too large; 0.000001: hardly moving |
+| Learning rate, as really applied | follows the schedule | a schedule that restarts or never starts |
+| Examples per second | constant | slow data loading, or a leak |
+
+The **update ratio** is the most useful of these and the least used. It answers "is this layer learning?" without knowing anything about the task.
+
+### Reading the curve
+
+- **Flat from the start.** No signal, no gradient or no updates. The other rows of the table tell you which.
+- **Falls, then flat, far too high.** The learning rate is too large to settle, or the model is too small.
+- **Sawtooth with the length of an epoch.** The data is not shuffled, so the network keeps meeting the same order.
+- **A sudden jump, then recovery.** A bad batch, or a resume that lost state.
+- **Validation better than training.** Often harmless. Dropout and augmentation make training harder, and training loss is averaged over the epoch while the network was still improving.
+
+## Under the hood
+
+### Finding the first bad batch
+
+A NaN spreads. By the time you see it in the loss, every weight is NaN. Three habits make the hunt short:
+
+1. **Check every step** that the loss and gradient size are finite. Skip the update and save the batch when they are not.
+2. **Log the batch's identity**, such as file names or row ids, and the random seed.
+3. **Replay it** with the last good weights, layer by layer. The first layer with a non-finite output is the culprit.
+
+The usual causes are a logarithm of zero, a division by a zero standard deviation, an overflow in 16-bit, or one absurd input value.
+
+### Noise or a real difference?
+
+Two runs with different seeds give different results. On small datasets, the spread is often larger than the improvement you are looking for. Run the baseline with three to five seeds first. If the scores are 84.1, 85.0 and 84.4, a new idea with 85.1 has shown nothing yet.
+
+### A tiny run with checks
+
+The code trains a small classifier in NumPy and prints the checks.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(1)
+classes, features = 10, 40
+centres = rng.normal(size=(classes, features))
+y = rng.integers(0, classes, 32)                       # one batch of 32
+X = centres[y] + rng.normal(size=(32, features))
+W, b = rng.normal(0, 0.01, (features, classes)), np.zeros(classes)
+
+for step in range(301):
+    scores = X @ W + b
+    p = np.exp(scores - scores.max(1, keepdims=True))
+    p /= p.sum(1, keepdims=True)
+    loss = -np.log(p[np.arange(32), y]).mean()
+    grad = p.copy()
+    grad[np.arange(32), y] -= 1
+    dW = 0.5 * X.T @ grad / 32
+    if step in (0, 10, 100, 300):
+        ratio = np.linalg.norm(dW) / np.linalg.norm(W)
+        print(f"step {step:>3}  loss {loss:.3f}  update ratio {ratio:.4f}")
+    W, b = W - dW, b - 0.5 * grad.mean(0)
+print("a guess would give", round(np.log(classes), 3))
+```
+
+It prints losses of 2.323, 0.051, 0.005 and 0.002 at steps 0, 10, 100 and 300. The first is close to the guess of 2.303, and the batch is memorised. The update ratio starts at 5.9, because the starting weights are almost zero, and settles near 0.001 by step 100.
+
+Now break it. Shuffle `y` after creating `X`, multiply `W` by 100, or set the step to 0.0005, and see which check notices first.
+
+## A worked example
+
+The museum's network reaches 61% accuracy on 200 beetle species. A published model on a similar collection reaches 85%.
+
+1. **First loss.** It is 5.31, and ln 200 = 5.30. Fine.
+2. **One batch.** The loss on 32 photos falls to 0.9 and stays there. It should be near zero.
+3. **Look at the batch.** Printed after all processing, 5 of 32 photos are almost black. They are 16-bit scans, and the loader clips them to 8 bits.
+4. **Fix and repeat.** The loss on one batch now reaches 0.01. Accuracy on the full data rises to 74%.
+5. **Update ratios.** Early layers sit at 0.000002 and the output layer at 0.003. The early layers are frozen by a line left over from a fine-tuning test.
+6. **Unfreeze**, with a lower rate for pretrained layers. Accuracy is 83%.
+7. **Scrambled labels.** Validation gives 4% where 0.5% is expected. Some beetles were photographed several times and sit in both splits.
+8. **Split by specimen.** The honest score is 80%. It is lower than 83%, and it is the first number the team can trust.
+
+There were three bugs, and none produced an error message. Each was caught by a test that takes minutes.
+
+## How it fails in production
+
+- **Weekly retraining without checks.** A new camera changes the image format. The job finishes, and nobody compares the loss at step zero with last week's.
+- **The best of ten seeds.** A report shows the luckiest run. The deployed model, trained again, is worse.
+- **Different processing in serving.** Training resizes photos one way and the app another. The model is fine and its inputs are not.
+- **Logs without identity.** A run fails at step 48,000, and nobody knows which rows were in the batch.
+- **Automatic NaN skipping.** The job skips 30% of its batches for a month, all of them from one supplier.
+
+## Common mistakes
+
+- **Starting with the largest model.** Begin small, where a run takes minutes.
+- **Tuning before testing.** A search over 50 settings cannot fix a wrong label.
+- **Looking at the raw data only.** Look at the tensor that enters the network.
+- **Changing several things at once.**
+- **Watching only the loss.** It shows that something is wrong. Gradients and updates show where.
+
+## Original sources
+
+- Karpathy, *A Recipe for Training Neural Networks* (2019): the fixed order, first loss and one-batch test.
+- Zhang and others, *Understanding deep learning requires rethinking generalization* (ICLR 2017): networks can memorise random labels.
+- Google Research, *Deep Learning Tuning Playbook* (2023): incremental tuning and one question per experiment.
+- Bouthillier and others, *Accounting for Variance in Machine Learning Benchmarks* (MLSys 2021): seeds and other sources of noise.
+
+## Practice
+
+1. Write down the first loss you expect for your current model, then check it.
+2. Run the one-batch test on a model you already trust. How low does the loss go, and how many steps does it take?
+3. Break the code in the three ways suggested, and note which check noticed each.
+4. Add the update ratio per layer to your training log, and look at it after 100 steps.
+
+**You are done when you can** predict the loss before step one, catch wiring bugs with two short tests, and name the next thing to check for any shape of loss curve.

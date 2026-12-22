@@ -1,0 +1,204 @@
+---
+id: signal-flow-and-initialisation
+level: P3
+tier: expert
+theme: ml
+title: "Signal flow and initialisation: why deep networks train at all"
+outcome: "Predict whether a signal will vanish or explode through a deep network, choose initial weights that keep it steady, and explain what residual connections, normalisation and gradient clipping each do for training."
+answer: "Each layer multiplies the signal's size. Over many layers a factor below 1 erases it and a factor above 1 blows it up. Good initial weights, normalisation and residual paths keep that factor near 1."
+why_it_matters: "A network that will not train often has nothing wrong with its data or design. Its signal died in layer 12 before learning began. Checking takes one forward pass and saves days."
+hours: 3
+gap_tags: []
+primary_resource: d2l-book
+alternates: [ng-dls-improving-deep-neural-networks, ng-stanford-cs230-deep-learning]
+format: deep
+key_terms: [neural-network, backpropagation, weights, batch-size]
+check:
+  type: mcq
+  question_ids: [signal-flow-and-initialisation-1, signal-flow-and-initialisation-2, signal-flow-and-initialisation-3]
+flashcards:
+  - q: "Why do signals vanish or explode in deep networks?"
+    a: "Each layer multiplies the signal's typical size by some factor. Repeated over many layers, 0.7 becomes almost nothing and 1.6 becomes enormous."
+  - q: "What is the size factor of one ReLU layer?"
+    a: "√(inputs × weight variance ÷ 2). The 2 is there because ReLU removes the negative half of the signal."
+  - q: "What is He initialisation?"
+    a: "Draw weights with variance 2 ÷ inputs. For ReLU layers it makes the size factor exactly 1."
+  - q: "What is Xavier (Glorot) initialisation?"
+    a: "Variance 2 ÷ (inputs + outputs). It balances forward and backward signals for activations that are roughly linear around zero, such as tanh."
+  - q: "Why can weights not all start at zero, or at the same value?"
+    a: "Units in a layer would compute the same output and get the same gradient, so they would stay copies of each other."
+  - q: "What do residual connections do for gradients?"
+    a: "The derivative of x + f(x) is 1 plus something, so part of the gradient reaches early layers without being multiplied down."
+  - q: "What does clipping by global norm do?"
+    a: "If the length of the whole gradient exceeds a limit, it scales every part by the same factor. The direction stays and the length is capped."
+exercise:
+  title: "Follow a signal by hand"
+  setup: "A network has 30 ReLU layers with 256 inputs each. The signal enters with size 1. Size factor per layer = √(inputs × weight variance ÷ 2)."
+  questions:
+    - q: "Weights are drawn with a standard deviation of 0.05. What is the factor per layer?"
+      a: "√(256 × 0.0025 ÷ 2) = √0.32 ≈ 0.57."
+    - q: "How big is the signal after 30 layers?"
+      a: "0.32^15 ≈ 0.00000004. It has vanished."
+    - q: "Which standard deviation gives a factor of 1?"
+      a: "√(2 ÷ 256) ≈ 0.088."
+    - q: "The gradient's length is 12 and the clipping limit is 1. What happens to a component of 6?"
+      a: "Everything is divided by 12, so it becomes 0.5. The direction is unchanged."
+ask:
+  - "Why does batch norm behave differently in training and at prediction time?"
+  - "Do I still need careful initialisation if I use layer norm?"
+  - "How do I choose a gradient clipping limit?"
+explain_in_interview:
+  answer: "A deep network multiplies its signal layer after layer, forwards for activations and backwards for gradients. If the typical factor is 0.7, twenty layers leave a thousandth. If it is 1.6, they multiply it by twelve thousand. So I want the factor near one. He initialisation does that for ReLU by using a weight variance of two over the number of inputs. Normalisation keeps it there while weights change, and residual connections give the gradient a path that is not multiplied at all. Clipping is different: it caps rare huge gradients. When a network will not learn, I print the size of activations and gradients per layer before I touch anything else."
+  follow_up: "If batch norm fixes the scale anyway, why care about initialisation?"
+  follow_up_answer: "Normalisation fixes the forward scale in the layers it covers. Layers without it, the output layer and the residual branches still depend on the starting weights. In deep residual stacks, each branch adds variance, so people start the last layer of each branch small or at zero, which makes early training much calmer."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Before a network learns anything, a signal has to survive the trip through it, twice. Activations travel forwards from input to output. Gradients travel backwards from the loss to the first layer.
+
+Every layer multiplies the signal's typical size by some **factor**. In a shallow network the factor hardly matters. In a deep one it is applied again and again.
+
+```flow
+title: One factor, many layers
+Input with size 1 -> Factor 0.7 per layer
+Input with size 1 -> Factor 1.0 per layer
+Input with size 1 -> Factor 1.6 per layer
+Factor 0.7 per layer -> 0.001 after 20 layers | vanished
+Factor 1.0 per layer -> 1 after 20 layers | healthy
+Factor 1.6 per layer -> 12,000 after 20 layers | exploded
+```
+
+The example is a team that builds a 20-layer network to find faults in the sound of factory motors.
+
+## How it works
+
+### The factor of one layer
+
+A layer adds up its inputs, each multiplied by a random weight. Adding n random terms gives a total whose variance is n × the variance of one term. A **ReLU** then sets the negative half to zero, which halves the mean square. So:
+
+**size factor = √(n × weight variance ÷ 2)**
+
+Take 512 inputs per layer and try four ways to draw the weights:
+
+| Standard deviation of weights | Factor per layer | After 10 layers | After 20 layers |
+| --- | --- | --- | --- |
+| 0.01 | 0.16 | 0.00000001 | about 10⁻¹⁶ |
+| 0.044 (variance 1 ÷ n) | 0.71 | 0.03 | 0.001 |
+| 0.0625 (variance 2 ÷ n) | 1.0 | 1 | 1 |
+| 0.1 | 1.6 | 110 | 12,000 |
+
+The gap between a dead network and an exploding one is a standard deviation of 0.04 against 0.1. "Small random numbers" is not a precise enough recipe.
+
+### He and Xavier initialisation
+
+**He initialisation** solves the equation for a factor of 1: weight variance = 2 ÷ inputs. Use it for ReLU and its relatives.
+
+**Xavier initialisation** uses 2 ÷ (inputs + outputs). It is a compromise between keeping activations steady on the way forward and gradients steady on the way back, for activations like tanh that are nearly linear around zero.
+
+Libraries choose something sensible by default, but not always the best for your activation. PyTorch's default for a linear layer, for instance, gives a variance of 1 ÷ (3 × inputs), which is smaller than He's.
+
+### Normalisation: keep the factor at 1 during training
+
+Good starting weights help only at the start. Once the weights move, factors drift. A normalisation layer measures the signal and rescales it on every pass:
+
+- **Batch norm** uses the mean and variance of each feature over the batch.
+- **Layer norm** and **RMSNorm** use the features of one example, so they do not depend on the batch.
+
+### Residual paths: a route without multiplication
+
+A residual block computes **x + f(x)**. Its derivative is 1 plus the derivative of f. Even when f passes almost nothing back, the 1 delivers the gradient to earlier layers. That is why networks with 100 layers train and plain stacks of 50 struggle.
+
+### Clipping: for rare shocks
+
+An unusual batch can produce a gradient 50 times the normal length. **Clipping by global norm** measures the length of the whole gradient and, if it exceeds a limit, scales it down. It keeps the direction. It does not repair a network whose factor is wrong everywhere.
+
+## Under the hood
+
+### Residual stacks grow too
+
+With normalised inputs, each residual branch adds output of variance about 1. Variances add, so after 24 blocks with 2 branches each, the stream has variance 1 + 48 = 49, and size 7. The deeper the stack, the smaller the effect of each new branch, and the larger the values the output layer sees.
+
+GPT-2 used a simple cure: start the last weight matrix of every branch smaller, by a factor of 1 ÷ √(number of branches). With 48 branches that is 0.144. Total variance at the start is then 1 + 1 = 2, at any depth. Another option is to start that last matrix at zero, so that every block begins as "do nothing" and learns from there.
+
+### Batch norm has two modes
+
+In training, batch norm uses the current batch and updates a running average. At prediction time it uses the running average. Three problems follow:
+
+- **Forgotten mode.** In training mode, a prediction depends on the other rows in the batch.
+- **Small batches.** With 4 examples, the estimated mean and variance are very noisy, and the running average describes a network that never existed.
+- **Leaky batches.** If each batch holds one class or one customer, the statistics reveal the label, and validation collapses.
+
+Layer norm has none of these. That is one reason why transformers use it or RMSNorm.
+
+### Measure it yourself
+
+```python
+import numpy as np
+
+def signal_sizes(std, layers=20, width=512, seed=0):
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=(200, width))           # 200 examples of size 1
+    sizes = []
+    for _ in range(layers):
+        x = np.maximum(x @ rng.normal(0, std, (width, width)), 0)
+        sizes.append(np.sqrt((x ** 2).mean()))  # typical size after this layer
+    return sizes
+
+for std in (0.01, (1 / 512) ** 0.5, (2 / 512) ** 0.5, 0.1):
+    s = signal_sizes(std)
+    print(f"std {std:.3f}: layer 1 {s[0]:.2g}, layer 10 {s[9]:.2g}, layer 20 {s[19]:.2g}")
+```
+
+The printed sizes match the table within sampling noise. On a real model, do the same with forward hooks that record each layer's output size, and look at gradient sizes after one backward pass.
+
+## A worked example
+
+The motor-sound network has 20 dense layers of 512 units with ReLU. A teammate set the weights with a standard deviation of 0.01, copied from an old tutorial for shallow networks.
+
+1. **Symptom.** The loss sits at 1.386 for an hour. With four fault classes, ln 4 = 1.386, the loss of a uniform guess.
+2. **First guesses.** The team tries three learning rates and a different optimiser. Nothing changes.
+3. **Look inside.** One forward pass shows sizes of 0.16 after layer 1, 0.0001 after layer 5 and 10⁻¹⁶ after layer 20. The output layer receives nothing, so every class gets the same score.
+4. **Fix the start.** He initialisation gives a standard deviation of 0.0625. Sizes are now near 1 everywhere, and the loss falls within minutes.
+5. **New symptom.** After 3,000 steps, layers 15 to 20 have drifted to a size of 40, and the loss jumps now and then.
+6. **Fix the drift.** The team adds layer norm before each layer and a residual connection around each pair. Sizes stay between 0.8 and 3.
+7. **Rare shocks remain.** Recordings with a loud bang give gradients of length 30, where 0.8 is typical. Clipping at 2 touches about 1% of steps and removes the jumps.
+
+Each tool answered a different problem: initialisation the start, normalisation the drift, and clipping the shocks.
+
+## How it fails in production
+
+- **Prediction in training mode.** A service forgets to switch modes. The same request gets different answers depending on what else is in the batch.
+- **Clipping on every step.** A limit set too low turns training into fixed-length steps, and the learning rate stops meaning what you set. Log the share of steps that are clipped.
+- **A new layer in an old model.** Someone adds an output layer with default weights that are far larger than the network expects. The first steps damage pretrained layers.
+- **A different input scale.** Sensor data arrives in millivolts instead of volts. Every activation is a thousand times larger, and running averages from training no longer fit.
+- **16-bit limits.** Values above 65,504 overflow in half precision. A size factor of 1.6 gets there within about 24 layers.
+
+## Common mistakes
+
+- **Tuning the learning rate for a dead network.** Check signal sizes first.
+- **Using tanh recipes for ReLU** and losing a factor of 0.7 per layer.
+- **Starting everything at zero.** Biases may start at zero, and weights may not, except the last matrix of a residual branch.
+- **Expecting clipping to fix explosions that happen on every step.**
+- **Trusting batch norm with tiny batches.** Use layer norm or group norm.
+
+## Original sources
+
+- Glorot and Bengio, *Understanding the difficulty of training deep feedforward neural networks* (AISTATS 2010): Xavier initialisation.
+- He and others, *Delving Deep into Rectifiers* (ICCV 2015): initialisation for ReLU.
+- Ioffe and Szegedy, *Batch Normalization* (ICML 2015).
+- Ba, Kiros and Hinton, *Layer Normalization* (2016).
+- He and others, *Deep Residual Learning for Image Recognition* (CVPR 2016).
+- Pascanu, Mikolov and Bengio, *On the difficulty of training recurrent neural networks* (ICML 2013): gradient clipping.
+
+## Practice
+
+1. Run the code, then change the width to 128. Which standard deviation keeps the signal at 1 now?
+2. Replace ReLU with tanh in the code. How do the four settings behave, and why does the largest one no longer explode?
+3. Record activation and gradient sizes per layer in a model of yours. Mark the layers where the size changes by more than 3 times.
+4. Log how often gradient clipping is active in your next run. Decide whether the limit is a safety net or a hidden learning rate.
+
+**You are done when you can** compute a layer's size factor, choose the right starting weights, and say which tool answers a bad start, a drift and a shock.

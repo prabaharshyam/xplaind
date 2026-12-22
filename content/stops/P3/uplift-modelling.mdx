@@ -1,0 +1,203 @@
+---
+id: uplift-modelling
+level: P3
+tier: expert
+theme: ml
+title: "Uplift modelling: finding the people an action will actually change"
+outcome: "Explain why the best customers are often the worst targets, train an uplift model on experiment data, judge it without ever seeing an individual effect, and turn it into a targeting rule that respects cost."
+answer: "Uplift is the change an action causes for a person, not how likely they are to buy. Train on a randomised test, rank people by predicted change, and act where the change is worth more than it costs."
+why_it_matters: "Campaigns usually go to people with the highest scores, who would have bought anyway. The report looks excellent and the money is wasted. Uplift models aim at the people in between."
+hours: 2.5
+gap_tags: []
+primary_resource: facure-causal-inference
+alternates: [rules-of-ml, sklearn-ensembles]
+format: deep
+key_terms: [classification-model, roi, kpi, baseline]
+check:
+  type: mcq
+  question_ids: [uplift-modelling-1, uplift-modelling-2, uplift-modelling-3]
+flashcards:
+  - q: "What is uplift?"
+    a: "The chance of the outcome with the action minus the chance without it, for the same kind of person."
+  - q: "What are the four groups of customers?"
+    a: "Persuadable: act only if contacted. Sure things: act anyway. Lost causes: never act. Sleeping dogs: contact makes them less likely to act."
+  - q: "What data does an uplift model need?"
+    a: "A randomised test in which some people got the action and others did not, with outcomes for both."
+  - q: "What is a two-model (T-learner) approach?"
+    a: "One model learns the outcome among contacted people, a second among the others. Uplift is the difference between their predictions."
+  - q: "Why can you not compute accuracy per person?"
+    a: "Nobody is both contacted and not contacted. You can only compare groups."
+  - q: "How do you judge an uplift model then?"
+    a: "Sort people in a fresh randomised test by predicted uplift, and compare contacted with uncontacted people within each band."
+  - q: "When is acting on a person worth it?"
+    a: "When predicted uplift × value of the outcome is larger than the cost of the action for that person."
+exercise:
+  title: "Whom would you contact?"
+  setup: "A coupon costs $4 when used, and each purchase brings a margin of $20 before the coupon. In a randomised test, group A buys 60% with a coupon and 58% without. Group B buys 15% with and 6% without."
+  questions:
+    - q: "What is the uplift of each group?"
+      a: "A: 2 points. B: 9 points."
+    - q: "What does the coupon bring per person in group A?"
+      a: "Extra margin: 0.02 × 20 = $0.40. Cost: 0.60 × 4 = $2.40, because everyone who buys uses it. Net −$2.00."
+    - q: "And in group B?"
+      a: "0.09 × 20 = $1.80, minus 0.15 × 4 = $0.60. Net +$1.20."
+    - q: "A purchase model ranks A far above B. What would it have cost to follow it, for 10,000 people in A?"
+      a: "10,000 × $2.00 = $20,000, while the campaign report shows a 60% purchase rate."
+ask:
+  - "How much data do I need for an uplift model?"
+  - "What is a Qini curve?"
+  - "Can I train an uplift model without an experiment?"
+explain_in_interview:
+  answer: "A purchase model finds people who will buy. For a campaign I need people who will buy because of it. Uplift is the difference between the outcome with and without the action. I need data from a randomised test, then I can train two models, one per group, and subtract, or use methods that model the difference directly. I can't check a single person, because nobody has both outcomes. So on a fresh test I sort by predicted uplift and compare treated and untreated people within each band. Then I act where uplift times value exceeds the cost, and keep a small random holdout forever, so that the next campaign can be judged and the model retrained."
+  follow_up: "Your uplift model looks good in training and flat on new test data. Why?"
+  follow_up_answer: "Uplift is a small difference between two noisy numbers, so models easily fit noise. I check whether the test was large enough, use simpler models with stronger regularisation, and first ask whether effects differ between people at all. If they do not, contacting everyone or no one is the right rule."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A coffee subscription wants to win back customers with a $5 voucher. Its data team has a model that predicts who will order next month. The marketing team sends the voucher to the customers with the highest scores.
+
+Most of them would have ordered anyway. The voucher gives them a discount and changes nothing.
+
+An **uplift model** predicts something else: how much the voucher **changes** the chance of an order.
+
+```flow
+title: Four kinds of customers
+Would order without a voucher? -[yes]-> With the voucher too?
+Would order without a voucher? -[no]-> With the voucher, then?
+With the voucher too? -[yes]-> Sure thing | the voucher is wasted
+With the voucher too? -[no]-> Sleeping dog | the voucher does harm
+With the voucher, then? -[yes]-> Persuadable | the only good target
+With the voucher, then? -[no]-> Lost cause | nothing happens
+```
+
+## How it works
+
+### Start from a randomised test
+
+Send the voucher to a random half of a group of customers and nothing to the rest. The average effect is a simple difference. In our simulated test, 3.3 points more customers order with a voucher.
+
+That average hides a lot. It may be 10 points for some and below zero for others.
+
+### Two models and a subtraction
+
+The simplest method is called a **T-learner**:
+
+1. Train model 1 on customers who got the voucher: chance of an order.
+2. Train model 0 on customers who did not.
+3. For a new customer, uplift = model 1 − model 0.
+
+Other methods share information between the two sides:
+
+| Method | Idea | Good when |
+| --- | --- | --- |
+| S-learner | one model, with the voucher as a feature | effects are large; small ones may be ignored |
+| T-learner | two separate models | both groups are large |
+| X-learner | uses each group to fill in the other's missing outcome | one group is much smaller |
+| Uplift trees | split where the difference between groups changes most | you need rules that people can read |
+
+### Judge it by bands
+
+You cannot say whether the prediction for one customer was right. But you can check groups. Take a second randomised test, sort its customers by predicted uplift, and cut them into bands. In each band, compare customers with and without a voucher.
+
+A good model shows large differences at the top and none, or negative ones, at the bottom. Adding up the gain from top to bottom gives the **Qini curve**: extra orders against the share of customers contacted.
+
+### From uplift to a decision
+
+Contact a customer if **uplift × value of an order > cost**. For a voucher, the cost depends on who uses it, and sure things use it most. They cost the most and bring the least.
+
+## Under the hood
+
+### Purchase score against uplift score
+
+In this simulation, lapsed customers gain 10 points from a voucher, and very active ones lose 5, because the mail reminds them that they pay for coffee they do not finish.
+
+```python
+import numpy as np
+
+def randomised_test(n, seed):
+    rng = np.random.default_rng(seed)
+    activity, lapsed = rng.normal(size=n), rng.random(n) < 0.4
+    voucher = rng.random(n) < 0.5
+    base = 1 / (1 + np.exp(-(1.5 * activity - 1.0 * lapsed - 0.6)))
+    change = np.where(lapsed, 0.10, 0.0) - np.where(activity > 1, 0.05, 0.0)
+    order = rng.random(n) < np.clip(base + voucher * change, 0, 1)
+    X = np.column_stack([np.ones(n), activity, lapsed, activity > 1, activity**2])
+    return X, voucher, order.astype(float)
+
+X, v, y = randomised_test(60_000, seed=0)              # to learn from
+with_v = np.linalg.lstsq(X[v], y[v], rcond=None)[0]
+without = np.linalg.lstsq(X[~v], y[~v], rcond=None)[0]
+
+X, v, y = randomised_test(60_000, seed=1)              # a fresh test to judge by
+def effect(group):
+    return y[group & v].mean() - y[group & ~v].mean()
+
+print(f"everyone: {effect(np.ones(len(y), bool)):+.3f}")
+for name, score in [("purchase score", X @ without), ("uplift score", X @ (with_v - without))]:
+    top = score >= np.quantile(score, 0.7)
+    print(f"{name:<15} top 30%: {effect(top):+.3f}   other 70%: {effect(~top):+.3f}")
+```
+
+Everyone together gains 3.3 points. Among the 30% with the highest purchase score, the voucher brings 1.0 point, less than for the rest. Among the 30% with the highest uplift score it brings 9.6 points, and only 0.7 for the others. The same number of vouchers yields almost ten times as many extra orders.
+
+### How much data?
+
+Uplift is a difference between two rates, and a model compares differences between groups. That needs far more data than predicting orders. With 1,000 customers per arm in a band and an order rate of 20%, the margin of error for that band is about ±3.5 points. If typical uplifts are 2 points, you see mostly noise.
+
+So start small: check whether effects differ clearly between two or three groups that make sense, such as lapsed and active customers. If they do not, a complex model will only find patterns in the noise.
+
+### Keep a holdout
+
+Once the model decides who gets a voucher, the data is no longer randomised. Keep a random share, such as 5%, that is treated by coin toss. It measures the campaign honestly, and it trains the next model.
+
+## A worked example
+
+The coffee company sends 100,000 vouchers a month to the customers with the highest purchase scores.
+
+1. **The report says:** 48% of voucher customers ordered, against 21% of all others. "The voucher more than doubles orders."
+2. **A fair comparison.** For one month, a random half of the 100,000 gets nothing. With a voucher 48% order, without it 47%.
+3. **Cost.** 48,000 used vouchers × $5 = $240,000. Extra orders: 1,000 × $12 margin = $12,000.
+4. **A wider test.** 60,000 customers of all kinds, voucher by coin toss.
+5. **Model and bands.** On a second test, the top 30% by uplift gain 9 points, the middle 3 and the bottom 30% lose 1.
+6. **Rule.** For customers in the top band, about 15% order without and 24% with a voucher. Extra margin is 0.09 × $12 = $1.08, and cost is 0.24 × $5 = $1.20. Still not worth it.
+7. **Change the offer.** A free sample costs $1.50, works almost as well for lapsed customers, and is sent only on request. Now the top band pays for itself.
+8. **From now on,** 5% of customers are always treated at random.
+
+Step 6 surprises many teams. Finding persuadable people is only half the job. The change also has to be worth more than the offer.
+
+## How it fails in production
+
+- **Training on past campaigns.** Vouchers went to good customers, so "with voucher" and "good customer" cannot be told apart. The model learns the old targeting.
+- **The effect wears off.** The third voucher in a year changes less than the first. Test repeated contact, not only single mails.
+- **Customers learn.** People who get vouchers when they lapse start to lapse on purpose.
+- **A short horizon.** Orders move from next month to this one. Measure over a quarter.
+- **Unfair patterns.** The model offers better terms to some groups. Check who is left out, and whether that is acceptable and legal.
+
+## Common mistakes
+
+- **Targeting by the chance of the outcome.**
+- **Judging a campaign by those who used the voucher.** They chose themselves.
+- **Reporting AUC for an uplift model.** It measures something else.
+- **Ignoring negative uplift.** Some people are better left alone.
+- **Dropping the holdout** when the campaign "obviously works".
+
+## Original sources
+
+- Radcliffe and Surry, *Real-World Uplift Modelling with Significance-Based Uplift Trees* (2011).
+- Künzel and others, *Metalearners for estimating heterogeneous treatment effects using machine learning* (PNAS, 2019).
+- Gutierrez and Gérardy, *Causal Inference and Uplift Modelling: A Review of the Literature* (PMLR, 2017).
+- Athey and Imbens, *Recursive partitioning for heterogeneous causal effects* (PNAS, 2016).
+- Ascarza, *Retention Futility: Targeting High-Risk Customers Might Be Ineffective* (Journal of Marketing Research, 2018).
+
+## Practice
+
+1. Run the simulation with 3,000 customers instead of 60,000 for learning. How stable is the uplift score over five seeds?
+2. Change the code to print the effect in five bands instead of two.
+3. Take a campaign you know. Which comparison was reported, and what would a fair one need?
+4. Write the decision rule for that campaign: value, cost, and the smallest uplift that is worth it.
+
+**You are done when you can** explain why high scorers are poor targets, check an uplift model on groups, and say when contacting nobody is the best rule.

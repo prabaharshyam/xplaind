@@ -1,0 +1,213 @@
+---
+id: hierarchies-and-slow-sellers
+level: P3
+tier: expert
+theme: ml
+title: "Hierarchies and slow sellers: forecasts that add up, and items that rarely sell"
+outcome: "Make forecasts for products, shops and totals agree through reconciliation, choose a metric that does not reward forecasting zero, and set stock for slow-moving items from demand over the delivery time."
+answer: "Forecast at every level and then reconcile, so the parts add up to the total. For items that rarely sell, forget the daily number and forecast how much could be needed until the next delivery."
+why_it_matters: "Finance plans with the total, shops with the details, and their numbers disagree. Meanwhile most products in a catalogue sell on few days, and standard metrics quietly recommend stocking none of them."
+hours: 2.5
+gap_tags: []
+primary_resource: hyndman-fpp3
+alternates: [sklearn-metrics, statquest]
+format: deep
+key_terms: [probability-distribution, baseline, regression-model, kpi]
+check:
+  type: mcq
+  question_ids: [hierarchies-and-slow-sellers-1, hierarchies-and-slow-sellers-2, hierarchies-and-slow-sellers-3]
+flashcards:
+  - q: "What is a coherent forecast?"
+    a: "One in which the parts add up to the totals, at every level."
+  - q: "What are bottom-up and top-down forecasts?"
+    a: "Bottom-up adds up detailed forecasts. Top-down splits the total by shares. The first is noisy, and the second misses what is special about the parts."
+  - q: "What does reconciliation do?"
+    a: "It starts from separate forecasts at all levels and adjusts them as little as possible so that they add up, changing uncertain ones more."
+  - q: "What is intermittent demand?"
+    a: "Demand that is zero in most periods, with sales now and then, such as spare parts."
+  - q: "Why is MAE dangerous for intermittent demand?"
+    a: "Its best forecast is the median, which is zero if more than half of the periods have no sales."
+  - q: "What is Croston's method?"
+    a: "Forecast the size of a sale and the time between sales separately, and divide the first by the second. It gives an average rate per period."
+  - q: "What should stock for a slow seller be based on?"
+    a: "The distribution of demand over the delivery time, not the average per day."
+exercise:
+  title: "Two small problems"
+  setup: "A repair shop chain forecasts 200 jobs in total. Its two regions forecast 90 and 130 on their own."
+  questions:
+    - q: "By how much do the forecasts disagree?"
+      a: "90 + 130 = 220 against 200, so 20 too many in the parts."
+    - q: "All three are equally uncertain. Share the gap equally: what are the reconciled numbers?"
+      a: "Each moves by 20 ÷ 3 = 6.7. Total 206.7, regions 83.3 and 123.3, and these add up."
+    - q: "A part is needed on 10% of days, one piece each time. New stock takes 20 days. What is the average need until delivery?"
+      a: "20 × 0.1 = 2 pieces."
+    - q: "Is a stock of 2 enough?"
+      a: "Only in about 68% of cases. The chance of needing 3 or more in 20 days is 32%. With 4 pieces it is about 4%."
+ask:
+  - "Which level of the hierarchy should I model?"
+  - "How do I measure accuracy for items that rarely sell?"
+  - "What is the difference between Croston and TSB?"
+explain_in_interview:
+  answer: "Different levels carry different information. The total shows trend and season clearly, and the details show what is special about each product. So I forecast at every level, and then reconcile: I adjust all numbers as little as possible until they add up, and uncertain ones move more. That usually beats pure bottom-up or top-down, and everyone plans with the same numbers. Slow sellers are another problem. Most days are zero, so absolute error rewards a forecast of zero. I use squared or scaled errors, or better, a cost simulation. For stock I don't need a daily number at all. I need the chance of using one, two or three pieces before the next delivery."
+  follow_up: "After reconciliation, one important product got worse. Is the method wrong?"
+  follow_up_answer: "Not in general. Reconciliation improves accuracy on average over the hierarchy, not for each series. If that product had a very good forecast, its error estimate was probably too high, so it was moved too much. I check the weights, and I can also hold a trusted series fixed."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Forecasts live in families. A company has a total, regions, shops and products, and each level has someone who plans with it. If every level is forecast on its own, the numbers do not add up, and meetings are spent on arguing about whose is right.
+
+At the bottom of the family, another problem waits. Most products do not sell every day. Their history is mostly zeros, and the usual tools give advice that is mathematically correct and useless.
+
+```flow
+title: Two problems, two tools
+Total -> Separate forecasts at all levels
+Regions -> Separate forecasts at all levels
+Products -> Separate forecasts at all levels
+Separate forecasts at all levels -> Reconcile | smallest changes that make them add up
+Reconcile -> One set of numbers for everybody
+Products -[mostly zeros]-> Demand over the delivery time
+Demand over the delivery time -> Stock level
+```
+
+The example is a company that sells spare parts for washing machines through 30 depots.
+
+## How it works
+
+### Three ways to make parts and total agree
+
+- **Bottom-up.** Forecast each product and add up. It keeps details, but noise at the bottom hides the season.
+- **Top-down.** Forecast the total and split it by past shares. It is stable, and blind to a product that is dying or taking off.
+- **Reconciliation.** Forecast every level separately, then adjust.
+
+Suppose that the total is forecast at 110, and its two regions at 40 and 60. The parts make 100, so there is a gap of 10.
+
+If all three are equally trustworthy, each takes a third of the gap: total 106.7, regions 43.3 and 63.3. They add up.
+
+Usually they are not. Region A is steady, with a typical squared error of 4. The total has 9, and region B is erratic, with 16. Now share the gap **in proportion to the uncertainty**:
+
+| Series | Forecast | Squared error | Share of the gap | Reconciled |
+| --- | --- | --- | --- | --- |
+| Total | 110 | 9 | 9 ÷ 29 | 106.9 |
+| Region A | 40 | 4 | 4 ÷ 29 | 41.4 |
+| Region B | 60 | 16 | 16 ÷ 29 | 65.5 |
+
+Region B moves most, because its forecast was the least certain. This is the idea behind **MinT**, which finds the combination with the smallest expected error, also using how errors move together.
+
+### Slow sellers: when zero wins
+
+A pump is needed on 20% of days, five pieces each time. The average is one per day. Compare two forecasts:
+
+| Forecast | MAE | RMSE |
+| --- | --- | --- |
+| 0 every day | **1.0** | 2.24 |
+| 1 every day | 1.6 | **2.0** |
+
+By MAE, "never" is the best forecast. If a team picks its model by MAE, it will choose one that predicts zero for the whole long tail, and the depots will run empty.
+
+RMSE points to the average, which is better. But even "one per day" describes no actual day: it is always zero or five.
+
+### Forecast what the decision needs
+
+Nobody restocks daily. The question is: **how many pumps could be needed before the next delivery arrives?** With 10 days of delivery time and a 20% chance per day:
+
+- 2 orders are expected, so 10 pumps.
+- In 32% of cases there are 3 or more orders.
+- With stock for 4 orders, 20 pumps, demand is covered in 97% of cases.
+
+That answer uses the whole distribution. The average alone would suggest 10 pumps, and run out one time in three.
+
+## Under the hood
+
+### Reconciliation in a few lines
+
+Write the rule as "total − A − B = 0". The gap is what is left over. Each forecast moves in proportion to its uncertainty, and with the sign that closes the gap.
+
+```python
+import numpy as np
+from math import comb
+
+forecast = np.array([110.0, 40.0, 60.0])              # total, A, B
+rule = np.array([1.0, -1.0, -1.0])                    # total - A - B must be 0
+for name, var in [("equal trust", np.ones(3)), ("by past error", np.array([9.0, 4.0, 16.0]))]:
+    gap = rule @ forecast
+    fixed = forecast - var * rule * gap / (rule**2 @ var)
+    print(f"{name:<14}", fixed.round(1), "gap", round(rule @ fixed, 6) + 0.0)
+
+# does it help? the truth is coherent, the forecasts have independent errors
+rng = np.random.default_rng(0)
+parts = np.column_stack([rng.normal(40, 5, 100_000), rng.normal(60, 8, 100_000)])
+truth = np.column_stack([parts.sum(1), parts])
+noisy = truth + rng.normal(size=truth.shape) * [3, 2, 4]
+var = np.array([9.0, 4.0, 16.0])
+better = noisy - (noisy @ rule)[:, None] * var * rule / (rule**2 @ var)
+print("RMSE before", np.sqrt(((noisy - truth) ** 2).mean(0)).round(2))
+print("RMSE after ", np.sqrt(((better - truth) ** 2).mean(0)).round(2))
+
+covered = [sum(comb(10, k) * 0.2**k * 0.8 ** (10 - k) for k in range(s + 1)) for s in range(6)]
+print("chance that stock for 0 to 5 orders is enough:", np.round(covered, 2))
+```
+
+The first two lines give the reconciled numbers from above, with a gap of 0. In the simulation, errors fall from 3.0, 2.0 and 4.0 to 2.5, 1.9 and 2.7. The last line shows that stock for 2 orders is enough in 68% of cases, and stock for 4 in 97%.
+
+All three improve, even the total, which was already good. Each forecast contains some information that the others lack. In a real hierarchy with thousands of series you need to estimate the errors and how they move together, and with limited data simple versions are often the most reliable: only past error sizes, no correlations.
+
+### Croston and its relatives
+
+**Croston's method** separates two questions: how large is a sale, and how long is the pause between two? If sales average 5 pieces every 5 days, the rate is 1 per day. It updates only when something sells.
+
+It has two known flaws. The estimate is a little too high, and a corrected version (SBA) reduces it. And since nothing is updated during a pause, a dead product keeps its old forecast forever. A variant called **TSB** lowers the chance of a sale with every quiet period, so discontinued parts fade out.
+
+### Group before you forecast
+
+If a product is noisy per day and depot, look at it per week, or over all depots. Patterns become visible, and you can split the result by shares. Combining forecasts from daily, weekly and monthly views often works better than any single one.
+
+## A worked example
+
+The parts company has 18,000 parts in 30 depots. Its forecast has improved by 22% in MAE, and depots complain about empty shelves.
+
+1. **Look at the improvement.** For 70% of parts and depots the new model predicts zero.
+2. **Reason.** Models are chosen by MAE. For parts that sell on fewer than half of the days, zero is the winner.
+3. **Change the goal.** Parts are judged by a simulation: stock costs money every day, and a missing part costs a second visit by the technician, $85.
+4. **Forecast the delivery time.** For each part and depot, the distribution of need over 7 days, from the chance of a sale and its size. For very rare parts, from the whole part family.
+5. **Keep some parts central.** If a part is needed once a year per depot, 30 depots together need 30. Two pieces in the central store with next-day delivery replace 30 on the shelves.
+6. **Reconcile.** Finance forecasts the total per month from its long history. The detailed numbers are reconciled with it, so that buying budget and depot plans agree.
+7. **Result.** Second visits fall by 27%, with 9% less money tied up in stock. MAE is worse than before.
+
+The metric got worse and the business got better. The old metric had been answering a question that no one had asked.
+
+## How it fails in production
+
+- **A changed hierarchy.** A depot moves to another region. History and structure no longer match, and all totals are off.
+- **Reconciled into negative numbers.** An uncertain small forecast gets a large correction. Set a floor of zero and share the rest.
+- **One bad forecast spreads.** A broken total pulls thousands of good forecasts with it. Check each level before you reconcile.
+- **One big order.** A hotel buys 40 pumps, and the average stays high for a year. Handle large single orders separately.
+- **Zero that means "none in stock".** The part was missing, so nothing could sell.
+
+## Common mistakes
+
+- **Choosing models for slow sellers by MAE or MAPE.** The second cannot even be computed when sales are zero.
+- **Rounding a forecast of 0.2 per day to zero.**
+- **Believing that bottom-up must be more accurate** because it has more detail.
+- **Adding up quantiles** across the hierarchy. Reconcile averages, and simulate ranges.
+- **Treating "coherent" as "correct".** Numbers can add up and be wrong together.
+
+## Original sources
+
+- Wickramasuriya, Athanasopoulos and Hyndman, *Optimal Forecast Reconciliation for Hierarchical and Grouped Time Series Through Trace Minimization* (JASA, 2019): MinT.
+- Hyndman and others, *Optimal combination forecasts for hierarchical time series* (2011).
+- Croston, *Forecasting and Stock Control for Intermittent Demands* (Operational Research Quarterly, 1972).
+- Syntetos and Boylan, *The accuracy of intermittent demand estimates* (International Journal of Forecasting, 2005): SBA.
+- Teunter, Syntetos and Babai, *Intermittent demand: Linking forecasting to inventory obsolescence* (2011): TSB.
+
+## Practice
+
+1. In the code, give the reconciliation wrong error sizes, such as 1, 1 and 100. Do the forecasts still improve?
+2. Compute the stock for the pump if delivery takes 20 days instead of 10. Does it double?
+3. Look at a catalogue you know. On what share of days does the typical product sell?
+4. Find two plans in your company that forecast the same thing at different levels. How large is the gap?
+
+**You are done when you can** reconcile a small hierarchy by hand, explain why MAE likes zero, and set a stock level from the chance of several sales before the next delivery.

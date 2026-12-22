@@ -1,0 +1,205 @@
+---
+id: experiments-with-interference
+level: P3
+tier: expert
+theme: ml
+title: "Experiments when users affect each other: clusters, switchbacks and honest margins"
+outcome: "Recognise when a normal A/B test misleads because the groups share something, choose between cluster and switchback designs, and compute the wider margin of error that these designs bring."
+answer: "A/B tests assume that one person's version does not affect another's result. When people share supply, prices or friends, randomise whole regions or time slots, and count those as your sample."
+why_it_matters: "Marketplaces, delivery, ride-hailing and social products share supply between users. Ordinary tests there can report a 20% gain where the real gain is 4%, with a tiny p-value."
+hours: 3
+gap_tags: []
+primary_resource: facure-causal-inference
+alternates: [rules-of-ml, statquest]
+format: deep
+key_terms: [online-evaluation, kpi, bias, baseline]
+check:
+  type: mcq
+  question_ids: [experiments-with-interference-1, experiments-with-interference-2, experiments-with-interference-3]
+flashcards:
+  - q: "What is interference in an experiment?"
+    a: "One person's version changes another person's result, for example because both compete for the same drivers."
+  - q: "Why does a shared supply exaggerate the effect?"
+    a: "The treated group takes supply away from the control group. One goes up, the other goes down, and the difference counts both."
+  - q: "What is a cluster-randomised test?"
+    a: "Whole groups that hardly affect each other, such as cities, get the same version. The clusters are the sample."
+  - q: "What is a switchback test?"
+    a: "The whole market switches between versions in time slots chosen at random, such as every two hours."
+  - q: "What is the design effect?"
+    a: "1 + (m − 1) × ρ, for clusters of size m with similarity ρ. Divide the number of users by it to get the effective sample size."
+  - q: "What is carryover in a switchback?"
+    a: "The effect of one slot reaches into the next, for example through drivers who are still busy. Drop the first minutes of each slot or use longer slots."
+  - q: "What is an A/A test?"
+    a: "A test in which both groups get the same version. It should find a difference in only about 5% of runs. If it finds more, your margins are too small."
+exercise:
+  title: "Plan a test for a shared market"
+  setup: "A food delivery service has 60 cities with about 1,000 active users each. A new fee should raise orders. Within a city, users are similar: ρ = 0.03."
+  questions:
+    - q: "Why not split users within each city?"
+      a: "All users share the same couriers. If treated users order more, deliveries slow down for everyone, the control group included."
+    - q: "What is the design effect if cities are randomised?"
+      a: "1 + 999 × 0.03 = 30.97, about 31."
+    - q: "How many users is the test really worth?"
+      a: "60,000 ÷ 31 ≈ 1,940."
+    - q: "What would help more: twice as many users per city, or twice as many cities?"
+      a: "Cities. With 2,000 users in each of 60 cities, the effective size is 120,000 ÷ 61 ≈ 1,970, hardly more. With 120 cities it doubles."
+ask:
+  - "How long should a switchback slot be?"
+  - "How do I know whether my product has interference?"
+  - "What is the difference between a cluster test and difference in differences?"
+explain_in_interview:
+  answer: "A normal A/B test assumes that my version does not affect your result. In a marketplace that fails: treated riders take cars from control riders, so the test counts the same car twice. I first ask what the groups share: supply, budget, prices or friends. If markets are separate, I randomise whole regions. If I have few regions, I use a switchback, where the whole market flips between versions in random time slots. Both have far fewer independent units than users, so I analyse at the level of regions or slots, and use past data to reduce noise. I also run A/A tests, to see whether my margins are honest."
+  follow_up: "You have only 8 cities. What do you do?"
+  follow_up_answer: "Randomising 8 cities gives very little power. I would use a switchback within cities, so that each city provides many slots and serves as its own comparison. If the effect takes weeks to build up, I pair similar cities, compare changes against their own past, and accept that only a large effect can be seen."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The lesson on online experiments covered the standard test: split users at random, compare averages. It has a silent assumption: **what you get does not change what I get**.
+
+In many products it does. Two riders want the last free car. Two sellers compete for the same buyer. A friend's new feature changes what you see. Then the control group is no longer a picture of the world without the change.
+
+```flow
+title: Choose the unit that keeps effects inside
+What do the groups share? -[nothing]-> Split users
+What do the groups share? -[supply within a region]-> Many separate regions?
+What do the groups share? -[friends]-> Split communities
+Many separate regions? -[yes]-> Randomise regions
+Many separate regions? -[no]-> Switchback in time slots
+Randomise regions -> Analyse regions, not users
+Switchback in time slots -> Analyse slots, not users
+```
+
+The example is a scooter-taxi service that tests a discount.
+
+## How it works
+
+### Why the split goes wrong
+
+In a busy hour there are 100 scooters, and about 100 people want one. With the discount, 20% more people would ask.
+
+Give the discount to half the users. The treated half now sends 60 requests and the other half 50. That makes 110 requests for 100 scooters. Both halves share them in proportion: about 54.5 rides against 45.5. The test reports **+20%**.
+
+Now give the discount to everyone. 120 requests meet the same 100 scooters. There are hardly more rides than before. In our simulation, which also varies demand from hour to hour, the real gain is **4%**.
+
+The treated group did not create most of its extra rides. It took them from the control group.
+
+### Randomise something larger
+
+- **Regions.** Cities that do not share scooters get one version each. The effect stays inside.
+- **Time.** In a **switchback**, the whole city uses version A from 8 to 10, version B from 10 to 12, and so on, in random order.
+- **Communities.** In social products, groups of closely linked users get the same version.
+
+### The price: fewer independent units
+
+A million users in 20 cities are 20 units when cities are randomised. Users in one city share weather, events and habits, so they are alike. The **design effect** says how much this costs:
+
+**design effect = 1 + (m − 1) × ρ**
+
+m is the number of users per cluster and ρ says how alike they are, from 0 to 1. With 40,000 users in clusters of 200 and ρ = 0.02, the design effect is 4.98. The test is worth about 8,000 independent users. For a conversion rate of 20%, the margin grows from ±0.8 to ±1.7 points.
+
+| Design | Bias from sharing | Independent units | Best for |
+| --- | --- | --- | --- |
+| Split users | large if supply is short | users | changes that touch only one person |
+| Regions | small | regions | effects that last or build up |
+| Switchback | small, if slots are long enough | time slots | quick effects, few regions |
+
+## Under the hood
+
+### The market in a simulation
+
+```python
+import numpy as np
+
+def market(scooters, hours=20_000, demand=100, lift=0.2, seed=0):
+    rng = np.random.default_rng(seed)
+    rides = lambda d: np.minimum(rng.poisson(d, hours), scooters)
+    true_gain = rides(demand * (1 + lift)).mean() / rides(demand).mean() - 1
+
+    treated = rng.poisson(demand * (1 + lift) / 2, hours)      # split users 50/50
+    control = rng.poisson(demand / 2, hours)
+    served = np.minimum(1, scooters / (treated + control))
+    split = (treated * served).mean() / (control * served).mean() - 1
+
+    on = rng.random(hours) < 0.5                               # switch whole hours
+    r = np.minimum(rng.poisson(np.where(on, demand * (1 + lift), demand)), scooters)
+    switchback = r[on].mean() / r[~on].mean() - 1
+    return true_gain, split, switchback
+
+for scooters in (100, 130, 200):
+    true_gain, split, switchback = market(scooters)
+    print(f"{scooters} scooters: true {true_gain:.1%}, user split {split:.1%}, switchback {switchback:.1%}")
+```
+
+With 100 scooters the true gain is 4.1%, the user split says 20.2% and the switchback 3.9%. With 130 scooters the three are 19.0%, 20.2% and 18.6%, and with 200 they nearly agree at 20%.
+
+With 200 scooters there is enough for everybody, and the simple split is right. Interference is a matter of scarcity. The same test can be fine at noon and misleading at 6 PM.
+
+### Slots and carryover
+
+A ride that starts at 9:55 blocks a scooter until 10:15. The next slot begins with the leftovers of the last one. Three habits help:
+
+- Make slots several times longer than the effect lasts.
+- Leave out the first minutes of each slot in the analysis.
+- Randomise the order in blocks, so that both versions get every hour of the day and every weekday.
+
+Shorter slots give more units and more carryover. Longer ones give the opposite.
+
+### Compute the margin from units
+
+Take the average of each region or slot, and treat these averages as your data. This is the same rule as for repeated agent runs or repeated visits: the margin comes from the things that were randomised.
+
+It matters for simple tests too. If users are randomised but you count page views, a few heavy users dominate, and page views of one user are alike. Compute one number per user first, or use a method made for ratios, such as the delta method.
+
+An **A/A test** checks all of it. Run your analysis on past data with random fake groups, a thousand times. About 5% should come out "significant". If it is 25%, your margin is too small.
+
+## A worked example
+
+The scooter company's discount shows +18% rides in a user split, with a p-value below 0.001. It costs $0.80 a ride.
+
+1. **Doubt.** The finance team sees no change in total rides on test days.
+2. **Look at the control group.** Its rides fell by 7% compared with the weeks before. A control group should not react.
+3. **Reason.** From 5 to 8 PM all scooters are busy, and the discount moves rides from one group to the other.
+4. **New design.** A switchback with 90-minute slots over four weeks. Typical rides take 14 minutes, and the first 20 minutes of each slot are left out.
+5. **Count units.** 28 days × 12 slots a day = 336 slots, not 240,000 rides.
+6. **Result.** +5.1% rides with a margin of ±2.6. By time of day: +1% in the evening peak, +14% before noon.
+7. **Decision.** The discount runs only from 9 AM to 3 PM, when scooters stand idle. It pays for itself there.
+8. **Check the method.** 1,000 A/A runs on last quarter's data give 5.4% false alarms. The margins are honest.
+
+The first test had a tiny p-value and the wrong answer. Statistics protect against bad luck, not against a broken design.
+
+## How it fails in production
+
+- **A shared budget.** Two groups of ads compete for the same daily budget. The better version spends it first, and the other one starves.
+- **A shared model.** Both groups feed one recommender, and the control group profits from what the treated one teaches it.
+- **Border traffic.** Users ride from a test city into a control city.
+- **People who adapt slowly.** Drivers need two weeks to notice higher pay. A two-hour switchback shows nothing.
+- **The two largest cities.** By chance they land in the same group and decide the result. Pair regions by size first, then toss the coin within pairs.
+
+## Common mistakes
+
+- **Trusting the p-value of a test with shared supply.**
+- **Randomising regions and analysing users.**
+- **Ignoring a control group that moves.** Compare it with its own past.
+- **Regular alternation**, such as A in the morning and B in the afternoon, every day.
+- **Choosing a complex design when nothing is shared.** It costs power for nothing.
+
+## Original sources
+
+- Hudgens and Halloran, *Toward Causal Inference With Interference* (JASA, 2008).
+- Bojinov, Simchi-Levi and Zhao, *Design and Analysis of Switchback Experiments* (Management Science, 2023).
+- Blake and Coey, *Why Marketplace Experimentation Is Harder than It Seems* (EC 2014): the role of test-control interference.
+- Ugander and others, *Graph Cluster Randomization* (KDD 2013).
+- Kohavi, Tang and Xu, *Trustworthy Online Controlled Experiments* (Cambridge University Press, 2020).
+
+## Practice
+
+1. Run the simulation with 110 and 120 scooters. At what supply does the simple split become acceptable to you?
+2. Compute the design effect for a test you know that randomised groups. How many independent users was it worth?
+3. Run an A/A test on old data: random fake groups, your usual analysis, 500 times. What share is significant?
+4. For a product you use, list what two users share. Which change could be tested by users, and which not?
+
+**You are done when you can** say when users affect each other, choose the unit that keeps effects inside, and compute a margin from the units you randomised.

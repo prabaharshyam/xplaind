@@ -205,3 +205,98 @@ test("the AI Engineer modules show all their expert lessons (EX-11)", async ({ p
   ])
     await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
 });
+
+const ML_EXPERT_LESSONS = [
+  "optimisers-in-depth",
+  "learning-rate-and-batch-size",
+  "signal-flow-and-initialisation",
+  "debugging-training-runs",
+  "boosting-objective-maths",
+  "histogram-boosting-internals",
+  "categories-and-missing-values-in-boosting",
+  "boosting-custom-objectives",
+  "data-parallel-training-in-depth",
+  "training-memory-in-depth",
+  "input-pipelines-and-gpu-use",
+  "fault-tolerant-training",
+  "two-tower-retrieval-in-depth",
+  "ranking-models-in-depth",
+  "learning-from-biased-clicks",
+  "exploration-and-feedback-loops",
+  "causal-graphs-and-confounding",
+  "propensity-weighting-in-depth",
+  "natural-experiments",
+  "uplift-modelling",
+  "experiments-with-interference",
+  "probabilistic-forecasting",
+  "global-forecasting-models",
+  "hierarchies-and-slow-sellers",
+  "forecasts-in-production",
+];
+
+test("the ML Engineer expert track shows its six own modules and the three shared ones (EX-13)", async ({ page }) => {
+  await page.goto("/roadmap/ml-engineer");
+  const track = page.getByRole("region", { name: "Expert track" });
+  for (const title of [
+    "Optimisation and training dynamics",
+    "Boosting in depth",
+    "Evaluation science",
+    "Training at scale",
+    "Transformer internals",
+    "Fine-tuning in depth",
+    "Recommenders in depth",
+    "Causal inference and experiments",
+    "Forecasting in depth",
+  ])
+    await expect(track.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  for (const id of [
+    ...ML_EXPERT_LESSONS,
+    "eval-statistics",
+    "judge-calibration",
+    "eval-set-design",
+    "online-experiments",
+    "attention-mechanics",
+    "transformer-block-in-depth",
+    "tokenisation-in-depth",
+    "long-context-in-depth",
+    "preference-tuning",
+    "fine-tuning-data-quality",
+    "distillation-in-depth",
+    "reasoning-model-training",
+  ])
+    await expect(track.locator(`a[href="/stop/${id}"]`)).toBeVisible();
+  for (const id of [
+    "loss-jumps-after-resume",
+    "credit-model-missing-values",
+    "eval-gain-vanished",
+    "eight-gpus-twice-as-fast",
+    "whole-contract-prompts",
+    "fine-tune-made-it-worse",
+    "click-model-overpredicts",
+    "discount-that-paid-on-paper",
+    "forecast-learned-empty-shelves",
+  ])
+    await expect(track.locator(`a[href="/drills/${id}"]`)).toBeVisible();
+  await expect(track.getByText("0 of 30 stars")).toBeVisible();
+});
+
+test("the coupon drill: name the cause, apply both fixes, win three stars (EX-13)", async ({ page }) => {
+  await page.goto("/drills/discount-that-paid-on-paper");
+  await expect(page.getByRole("heading", { level: 1, name: "The coupon that paid for itself on paper" })).toBeVisible();
+  await page.getByText("The report compares users of the coupon with non-users").click();
+  await page.getByText("Report every campaign as coupon group against randomised holdout").click();
+  await page.getByText("Stop coupons for likely buyers.").click();
+  await page.getByRole("button", { name: "Run the system again" }).click();
+  await expect(page.getByRole("heading", { name: "Fixed. The cause is gone and nothing else broke." })).toBeVisible();
+  await expect(page.getByRole("img", { name: "3 of 3 stars" }).first()).toBeVisible();
+});
+
+for (const id of ML_EXPERT_LESSONS) {
+  test(`/stop/${id} meets WCAG 2.1 AA and fits a 360 px phone (EX-13)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/stop/${id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect((await wcag(page)).violations).toEqual([]);
+    expect(await overflow(page)).toBe(false);
+  });
+}

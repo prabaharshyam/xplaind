@@ -1,0 +1,213 @@
+---
+id: fault-tolerant-training
+level: P3
+tier: expert
+theme: ml
+title: "Long training runs that survive: checkpoints, failures and cheap machines"
+outcome: "Choose a checkpoint interval from failure rate and saving time, build checkpoints that really resume, detect hangs and silent errors, and decide when interruptible machines are worth it."
+answer: "Failures grow with machines and hours. Save about every √(2 × saving time × time between failures), save everything needed to continue, and test the resume before the long run starts."
+why_it_matters: "A three-week run on 64 GPUs will be interrupted. Whether that costs ten minutes or two days was decided when someone wrote the checkpoint code."
+hours: 2.5
+gap_tags: []
+primary_resource: hf-ultrascale-playbook
+alternates: [hf-train-gpu-many, fsdl-course-2022]
+format: deep
+key_terms: [gpu, monitoring, idempotency, throughput]
+check:
+  type: mcq
+  question_ids: [fault-tolerant-training-1, fault-tolerant-training-2, fault-tolerant-training-3]
+flashcards:
+  - q: "How does the time between failures change with the number of GPUs?"
+    a: "It is divided by it. If one GPU fails every 50,000 hours, a job on 512 of them is hit about every 98 hours."
+  - q: "What is the best checkpoint interval?"
+    a: "About √(2 × time to save × mean time between failures)."
+  - q: "What happens if you save too often or too rarely?"
+    a: "Too often, and saving takes the time. Too rarely, and every failure throws away more work. Near the best interval the curve is flat."
+  - q: "What belongs in a checkpoint besides the weights?"
+    a: "Optimiser state, schedule position, loss scale, random states, the position in the data, and the settings and code version."
+  - q: "What is an atomic checkpoint write?"
+    a: "Write to a temporary name, check it, then rename it. A crash in the middle leaves the last good file untouched."
+  - q: "Why is a hang worse than a crash?"
+    a: "A crash can restart by itself. A hang keeps all machines busy doing nothing until someone notices, unless a timer ends it."
+  - q: "What is silent data corruption?"
+    a: "Hardware returns a wrong number without an error. It shows as strange losses or workers that disagree, so compare checksums or losses across workers."
+exercise:
+  title: "Plan a run on interruptible machines"
+  setup: "Saving a checkpoint stops training for 4 minutes. The cheap machines are interrupted every 12 hours on average, and a restart takes 10 minutes."
+  questions:
+    - q: "What is the best interval?"
+      a: "√(2 × 4 × 720) = √5,760 ≈ 76 minutes."
+    - q: "What share of time is lost to saving and repeated work?"
+      a: "4 ÷ 76 + 76 ÷ (2 × 720) = 5.3% + 5.3% = 10.6%."
+    - q: "And including restarts?"
+      a: "10 ÷ 720 = 1.4% more, so 12% in all."
+    - q: "You save in the background, and training stops for only 15 seconds. What changes?"
+      a: "The interval becomes √(2 × 0.25 × 720) ≈ 19 minutes, and the loss falls to about 2.6% plus restarts."
+ask:
+  - "How often should I save checkpoints?"
+  - "Are spot instances worth it for training?"
+  - "How do I test that a resume is exact?"
+explain_in_interview:
+  answer: "I assume that a long run will fail, and plan for it. The time between failures shrinks with every machine added. The best saving interval is about the square root of two times the saving time times the time between failures. With five minutes to save and a failure every eight hours, that is roughly every 70 minutes, and about 14% of time is lost. Making the save faster, or doing it in the background, helps more than fine-tuning the interval. The checkpoint holds everything: weights, optimiser, schedule, random state and data position, written atomically. I test a resume before the run. And a watchdog ends the job when steps stop, because a hang costs more than a crash."
+  follow_up: "Interruptible machines cost 35% of the normal price. When would you not use them?"
+  follow_up_answer: "When the lost time is not only money: a deadline, a model so large that restarting takes an hour, or a job that needs hundreds of machines at once and stops when one leaves. I would also hold back if resuming is untested, since every interruption would then be a gamble."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A training run is one long calculation in which every step depends on the one before. If a machine disappears in hour 200, you either have a recent copy of the state or you start again.
+
+**Fault tolerance** is the plan for that moment: how often to save, what to save, how to notice trouble, and how to continue.
+
+```flow
+title: A run that expects trouble
+Train -> Save the full state | in the background
+Save the full state -> Check and rename | the last good copy stays until then
+Train -[machine lost]-> Restart on what is available
+Train -[no step for 10 minutes]-> Watchdog ends the job
+Watchdog ends the job -> Restart on what is available
+Restart on what is available -> Load the newest good copy
+Load the newest good copy -> Train
+```
+
+The example is a public transport agency that trains a model on 10 years of ticket data, on cheap machines that the cloud provider can take back at any time.
+
+## How it works
+
+### Failures add up
+
+If one GPU fails every 50,000 hours on average, that sounds safe. A job stops when **any** of its GPUs fails, so the time between failures is divided by their number:
+
+| GPUs | Hours between failures |
+| --- | --- |
+| 8 | 6,250 |
+| 64 | 781 |
+| 512 | 98 |
+| 4,096 | 12 |
+
+At the largest scale it is routine. Meta reported 419 unexpected interruptions in 54 days while training Llama 3 with 405 billion parameters on 16,384 GPUs, about one every three hours.
+
+Interruptible machines have the same problem at a small scale. The agency's are taken back about every 8 hours.
+
+### How often to save
+
+Saving too often wastes time on saving. Saving too rarely wastes the work since the last copy, on average half an interval per failure. The share of time lost is about:
+
+**saving time ÷ interval + interval ÷ (2 × time between failures)**
+
+It is smallest at **interval = √(2 × saving time × time between failures)**. For the agency, with 5 minutes to save and 480 minutes between interruptions, that is √4,800 ≈ 69 minutes.
+
+| Save every | Lost to saving | Lost to repeated work | Total |
+| --- | --- | --- | --- |
+| 10 min | 50% | 1% | 51% |
+| 30 min | 17% | 3% | 20% |
+| **69 min** | 7% | 7% | **14%** |
+| 180 min | 3% | 19% | 22% |
+| 480 min | 1% | 50% | 51% |
+
+The curve is flat near the best point: anything from 45 to 110 minutes costs less than 2 points more. The bigger win is a **faster save**. If training pauses for only 30 seconds, while the file is written in the background, the best interval is 22 minutes and the loss falls to 5%.
+
+### What to save
+
+Everything that changes during training: weights, optimiser state, schedule position, loss scale, random states and the **position in the data**. Add the settings and the code version, so that you know what you are loading.
+
+Then write safely. Save under a temporary name, check the size or a checksum, and rename it. Keep the last few copies, and one from each day. If the loss went wrong six hours ago, the newest copy is no use.
+
+### Notice trouble
+
+- **A crash** ends the process. A supervisor restarts it.
+- **A hang** does not. One worker waits for another that has gone. A **watchdog** ends the job if no step finishes within, say, ten times the usual step time.
+- **A wrong result** raises no error at all. Compare losses or weight checksums across workers now and then. Workers that should be identical and are not point to bad hardware.
+
+## Under the hood
+
+### Check the formula by simulation
+
+The formula assumes that failures are rare compared with the interval. The code plays through a job of 100 hours with random interruptions.
+
+```python
+import numpy as np
+
+def average_hours(save_every_min, work=100.0, save_min=5, between_failures=8.0, restart_min=10, runs=300):
+    rng, results = np.random.default_rng(0), []
+    every, save, restart = save_every_min / 60, save_min / 60, restart_min / 60
+    for _ in range(runs):
+        clock = done = 0.0
+        while done < work:
+            piece = min(every, work - done)
+            until_failure = rng.exponential(between_failures)
+            if until_failure >= piece + save:       # finished and saved
+                clock, done = clock + piece + save, done + piece
+            else:                                   # lost since the last copy
+                clock += until_failure + restart
+        results.append(clock)
+    return np.mean(results)
+
+for minutes in (10, 30, 69, 120, 240):
+    print(f"save every {minutes:>3} min: {average_hours(minutes):.0f} hours")
+print(f"30-second pause, every 22 min: {average_hours(22, save_min=0.5):.0f} hours")
+```
+
+The averages are 156, 123, 118, 122 and 137 hours. The formula's 69 minutes is the best of the five, and its neighbours are close. With a 30-second pause the job takes 107 hours.
+
+### Cheap machines: do the sum
+
+Suppose that interruptible machines cost 35% of the normal price (an illustration, so check current prices). With 14% lost to saving and repeated work, and 10 minutes per restart, the job costs 0.35 × 1.165 = 41% of the normal bill and takes 17% longer. With a background save it is 37%.
+
+The sum changes for large jobs. If 64 machines must all be present, losing any one stops the rest. Frameworks for **elastic** training continue with fewer workers, but the total batch then changes, and the learning rate with it.
+
+### An exact resume
+
+A good test: train 200 steps in one go, then 100 steps, save, load, and 100 more. Compare the losses. They should agree to several digits.
+
+Two parts are often forgotten. The data loader starts again at the beginning of the epoch, so early examples are seen twice and late ones never. And the random state is reset, so dropout repeats. Neither causes an error, and both bias the model a little on every interruption.
+
+## A worked example
+
+The transport agency's job needs 100 hours of computing. The first attempt is still running after 11 days.
+
+1. **Read the log.** 33 interruptions. After each one the job restarts by itself and loads the newest copy. That part works.
+2. **Look at the interval.** One copy per epoch, which is every 14 hours. With an interruption every 8 hours on average, most attempts die before they save anything.
+3. **Compute.** 5 minutes to save and 480 between interruptions give 69 minutes.
+4. **Save by time, not by epoch.** Now an interruption costs about 35 minutes of work.
+5. **Test the resume.** 100 + 100 steps against 200. The losses differ from step 101 on, because the data loader restarts. The team saves its position too.
+6. **A damaged copy.** One interruption hits in the middle of a save, and the file cannot be read. Writing to a temporary name and renaming it solves that.
+7. **Listen for the warning.** The provider announces each interruption two minutes ahead. That is too short for a 5-minute save. A background save that pauses training for 30 seconds makes it possible.
+8. **Result.** The next run finishes in 107 hours, at 38% of the normal price.
+
+The first version had restarts, checkpoints and monitoring. What it lacked was one line of arithmetic.
+
+## How it fails in production
+
+- **The same bug on every restart.** One bad example crashes the job, it reloads, meets the example again and crashes. Limit restarts without progress, and call a person.
+- **Full storage.** Copies of 60 GB every hour fill the disk on day three, and saving fails quietly. Delete old copies, and raise an alarm when a save fails.
+- **Copies that no longer load.** Someone renames a layer in the code. Keep the code version with each copy.
+- **Saving on every worker.** Hundreds of workers write at the same second, and the storage slows down for everybody.
+- **A run that restarts and never improves.** Everything is green, and the step counter goes in circles. Watch progress, not only health.
+
+## Common mistakes
+
+- **Saving once per epoch** because it is convenient.
+- **Testing the save and never the load.**
+- **Keeping only the newest copy.**
+- **Counting a restart as success.** Success is a step number that nobody has reached before.
+- **Choosing cheap machines without counting** lost hours and people's time.
+
+## Original sources
+
+- Young, *A first order approximation to the optimum checkpoint interval* (Communications of the ACM, 1974).
+- Daly, *A higher order estimate of the optimum checkpoint interval for restart dumps* (2006).
+- Llama Team, Meta, *The Llama 3 Herd of Models* (2024): interruptions during a 54-day training run.
+- Mohan, Phanishayee and Chidambaram, *CheckFreq: Frequent, Fine-Grained DNN Checkpointing* (FAST 2021).
+
+## Practice
+
+1. Run the simulation with interruptions every 2 hours. How far is the best interval from the formula, and why?
+2. Measure how long saving and loading take in a job of yours, and compute the best interval.
+3. Do the 200 against 100 + 100 test. List everything that differs.
+4. End a training job by force in the middle of a save. Does it come back without help?
+
+**You are done when you can** justify a checkpoint interval with numbers, list what a full checkpoint holds, and say how your job would notice a crash, a hang and a wrong result.

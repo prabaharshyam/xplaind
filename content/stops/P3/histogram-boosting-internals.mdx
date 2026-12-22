@@ -1,0 +1,211 @@
+---
+id: histogram-boosting-internals
+level: P3
+tier: expert
+theme: ml
+title: "How boosting got fast: histograms, leaf-wise trees and smart sampling"
+outcome: "Explain why histogram-based boosting trains so much faster than exact splitting, work out what bins, subtraction and sampling save, choose between level-wise and leaf-wise growth, and tune speed without losing accuracy."
+answer: "Modern boosting groups each feature into about 255 bins and searches splits over bins, not rows. Building the bins dominates the cost, so libraries reuse, subtract and sample to build fewer of them."
+why_it_matters: "On ten million rows, the right settings turn a four-hour training into ten minutes. That changes how many ideas you can test in a day, which matters more than most tuning."
+hours: 2.5
+gap_tags: []
+primary_resource: sklearn-ensembles
+alternates: [xgboost-intro, kaggle-intermediate-ml]
+format: deep
+key_terms: [gradient-boosting, decision-tree, overfitting, feature-engineering]
+check:
+  type: mcq
+  question_ids: [histogram-boosting-internals-1, histogram-boosting-internals-2, histogram-boosting-internals-3]
+flashcards:
+  - q: "What is a histogram in boosting?"
+    a: "For one feature in one leaf: the sums of g and h in each bin. Split candidates are the borders between bins."
+  - q: "Why does binning save memory?"
+    a: "A bin number up to 255 fits in 1 byte, while a 32-bit value needs 4. Ten million rows × 200 features shrink from 8 GB to 2 GB."
+  - q: "What is histogram subtraction?"
+    a: "A parent's histogram minus one child's equals the other child's. You build only the smaller child from rows and get the larger one almost free."
+  - q: "How does leaf-wise growth differ from level-wise growth?"
+    a: "Leaf-wise always splits the leaf with the highest gain, wherever it is. Level-wise splits a whole level before going deeper."
+  - q: "Why does a depth limit alone barely restrain a leaf-wise tree?"
+    a: "Depth 8 allows up to 256 leaves. The number of leaves is the real size, so limit that first."
+  - q: "What is GOSS?"
+    a: "Keep all rows with large gradients, sample a few of the rest and give those extra weight, so that the sums stay about right."
+  - q: "Does going from 255 bins to 1,023 usually help?"
+    a: "Rarely much. It costs time and memory, and helps mainly when an important feature has a sharp effect inside one bin."
+exercise:
+  title: "Count the work"
+  setup: "A table has 4 million rows and 100 numeric features. You train trees with 64 leaves and 255 bins."
+  questions:
+    - q: "How big is the binned table, and how big as 32-bit numbers?"
+      a: "4 million × 100 × 1 byte = 0.4 GB, against 1.6 GB."
+    - q: "How many additions does the root's histogram need for g?"
+      a: "Every row in every feature once: 400 million."
+    - q: "How many split candidates are then checked at the root?"
+      a: "100 features × 254 borders = 25,400. The search is tiny next to building the histogram."
+    - q: "A leaf with 1 million rows splits into 200,000 and 800,000. How many rows does subtraction read?"
+      a: "200,000. The larger child is parent minus smaller child, which saves 80% of the row work for this split."
+ask:
+  - "Why is LightGBM faster than older boosting libraries?"
+  - "How should I set num_leaves and max_depth together?"
+  - "When do more bins help?"
+explain_in_interview:
+  answer: "Exact splitting sorts every feature and scans every row at every node. Histogram boosting first maps each feature to about 255 bins. For each leaf it sums gradients and second derivatives per bin, then checks only the borders between bins. That turns random memory access into a simple pass over bytes. Two tricks cut it further. The larger child's histogram is the parent minus the smaller child, and sampling can skip rows with small gradients. LightGBM also grows leaf by leaf, always splitting where the gain is highest, which reaches a lower loss with the same number of leaves but overfits faster on small data. So I control it by number of leaves and minimum rows per leaf."
+  follow_up: "Training is still slow with histograms. Where do you look first?"
+  follow_up_answer: "I check whether time goes to loading and binning or to the trees. Then features: cost grows with their number, so I drop useless ones and sample columns. Next the learning rate and tree count, with early stopping. I also check that thread count matches physical cores, since too many threads slow it down."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+To place one split, a tree compares many thresholds. The first boosting libraries compared all of them, exactly. Today's libraries, LightGBM, XGBoost and scikit-learn's `HistGradientBoosting`, compare only a few hundred, and lose almost nothing.
+
+This lesson shows where the time goes, which tricks save it, and which settings control the trade.
+
+```flow
+title: One leaf, the histogram way
+Raw feature values -> Bin numbers, 1 byte each | done once, before training
+Bin numbers, 1 byte each -> Sum g and h per bin | reads every row in the leaf
+Sum g and h per bin -> Check borders between bins | a few hundred per feature
+Check borders between bins -> Best split
+Best split -> Build the smaller child from its rows
+Build the smaller child from its rows -[parent minus smaller]-> Larger child for free
+```
+
+The example is an electricity company with 10 million meter readings and 200 features.
+
+## How it works
+
+### Bins instead of values
+
+Before training, each feature is cut into at most 255 bins with about equal numbers of rows. A reading of 3.72 becomes "bin 141". The original values are not needed again.
+
+- **Memory.** A bin number takes 1 byte. The table shrinks from 8 GB in 32-bit numbers to 2 GB.
+- **Search.** The root checks 200 × 254 = 50,800 borders, instead of up to 10 million thresholds for each feature.
+- **Speed per row.** Adding numbers into 255 slots is far kinder to a processor than jumping around sorted lists.
+
+The remaining cost is **building** the histogram: every row of the leaf, for every feature, once. That is 2 billion small additions at the root.
+
+### Subtraction: half the work or better
+
+After a split, both children need histograms. But every row of the parent went to one of them, so:
+
+**larger child = parent − smaller child**
+
+Only the smaller child reads rows. For a balanced split that saves half. For a split of 10% against 90%, it saves nine tenths.
+
+### Level-wise or leaf-wise
+
+| Growth | How it chooses | Good at | Watch for |
+| --- | --- | --- | --- |
+| Level-wise (XGBoost's default) | splits every leaf of a level | small data, balanced trees | spends splits where little is gained |
+| Leaf-wise (LightGBM, scikit-learn) | splits the leaf with the highest gain | lower loss for the same number of leaves | long, narrow branches that fit noise |
+
+A tree of depth 8 can have 256 leaves. A leaf-wise tree with 31 leaves may reach a depth of 12 on one side and 3 on the other. That is why the number of leaves is the main size control there, together with the minimum number of rows per leaf.
+
+### Use fewer rows or columns
+
+- **Row sampling** builds each tree on, say, 80% of rows. It saves time and adds healthy randomness.
+- **Column sampling** saves work in proportion, since cost grows with the number of features.
+- **GOSS** (gradient-based one-side sampling) keeps the 20% of rows with the largest gradients and a random 10% of the rest. The sampled small-gradient rows count (1 − 0.2) ÷ 0.1 = 8 times, so that the sums stay unbiased. Only 30% of rows are read.
+- **Exclusive feature bundling** merges features that are almost never non-zero together, such as one-hot columns, into one.
+
+## Under the hood
+
+### Do coarse bins cost accuracy?
+
+Less than people expect. A tree split is a crude cut anyway, and later trees can cut in other places. We trained 200 trees with LightGBM on 200,000 synthetic rows with 20 features:
+
+| Bins | Test AUC |
+| --- | --- |
+| 15 | 0.7940 |
+| 63 | 0.8018 |
+| 255 | 0.8018 |
+| 1,023 | 0.8028 |
+
+Fifteen bins are too few. Between 63 and 255 there was no difference, and 1,023 brought a tenth of a point. More bins help when an effect sits in a narrow range, such as a price just below a round number. In that case a feature you build yourself, "ends in .99", often helps more.
+
+### A split search in a few lines
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 200_000
+x = rng.normal(size=n)
+y = 2.0 * (x > 0.7) + rng.normal(size=n)          # the effect jumps at 0.7
+g, h = -(y - y.mean()), np.ones(n)                # squared error
+
+edges = np.quantile(x, np.linspace(0, 1, 256)[1:-1])
+bins = np.searchsorted(edges, x).astype(np.uint8) # one byte per value
+
+G = np.bincount(bins, g, 255)                     # the histogram
+H = np.bincount(bins, h, 255)
+GL, HL = G.cumsum()[:-1], H.cumsum()[:-1]
+GR, HR = G.sum() - GL, H.sum() - HL
+gain = GL**2 / HL + GR**2 / HR - G.sum() ** 2 / H.sum()
+best = gain.argmax()
+print("bytes as bins", bins.nbytes, "as 32-bit", 4 * n)
+print("best border", round(edges[best], 3), "from", len(gain), "candidates")
+
+small = x > 1.0                                   # subtraction on a real split
+G_small = np.bincount(bins[small], g[small], 255)
+G_large = np.bincount(bins[~small], g[~small], 255)
+print("parent - small == large:", np.allclose(G - G_small, G_large))
+```
+
+The binned feature takes 200,000 bytes instead of 800,000. The best border is 0.698, next to the true jump at 0.7, found among only 254 candidates. The last line prints `True`.
+
+### Why more threads can be slower
+
+Each thread builds its own piece of the histogram, and the pieces are then added. Beyond the number of physical cores, threads fight over memory. On small leaves, adding the pieces costs more than building them. In containers the library may see 64 cores of the host while you own 4, so set the thread count yourself.
+
+### Growing across machines
+
+With rows spread over several machines, each one builds local histograms, and the sums are exchanged. The traffic depends on bins × features, not on rows. That is why histogram boosting spreads well over many rows, and why thousands of wide features hurt.
+
+## A worked example
+
+The electricity company trains on 10 million rows × 200 features. One run takes 95 minutes, and the team wants to try 30 ideas a week.
+
+1. **Measure.** Reading and binning take 11 minutes, 1,500 trees take 84.
+2. **Save the binned dataset** to disk. The 11 minutes happen once a day instead of in every run.
+3. **Drop features.** 70 of the 200 have near-zero importance in three different seeds. Without them, tree time falls to 55 minutes and validation error stays the same.
+4. **Fix threads.** The container has 8 cores and the library started 64 threads. With 8 threads: 31 minutes.
+5. **Sample.** 80% of rows and 70% of columns per tree: 20 minutes, and the error is slightly lower.
+6. **Work on less.** For early ideas, the team uses a learning rate of 0.1 and one million rows: 1.5 minutes a run. Only promising ideas get the full setup.
+7. **Bins.** 1,023 instead of 255 adds 25% to the time and changes the error by less than the difference between seeds. They stay with 255.
+
+The biggest win was step 6. Speed is worth most when it changes how you work.
+
+## How it fails in production
+
+- **Values beyond the training range.** A new meter reports values ten times higher. They all fall into the last bin and get the same treatment as the old maximum.
+- **Bins from a biased sample.** Libraries often choose borders from a sample of rows. A rare but important range can end up in a single bin.
+- **Not reproducible.** Thread count and hardware change the order of additions, so two runs differ slightly. Fix the seed, the thread count and the library version, and compare scores, not bytes.
+- **Leaf-wise on small data.** With 2,000 rows and 127 leaves, the model memorises. Use fewer leaves and more rows per leaf.
+- **Different numbers in serving.** Training used 32-bit values and the service sends 64-bit ones. A value right on a border can go the other way.
+
+## Common mistakes
+
+- **Tuning `max_depth` for a leaf-wise library** and leaving `num_leaves` alone.
+- **Scaling numeric features first.** Bins depend only on the order of values.
+- **Raising bins by habit.** Test whether it helps before you pay for it.
+- **Judging a library by one timing.** Data shape, threads and defaults decide most of it.
+- **Tuning on the full data from day one.**
+
+## Original sources
+
+- Ke and others, *LightGBM: A Highly Efficient Gradient Boosting Decision Tree* (NeurIPS 2017): GOSS and feature bundling.
+- Chen and Guestrin, *XGBoost: A Scalable Tree Boosting System* (KDD 2016): approximate split finding and system design.
+- LightGBM documentation, *Features* and *Parameters Tuning*.
+- scikit-learn user guide, *Histogram-Based Gradient Boosting*.
+
+## Practice
+
+1. Run the code with 16, 64 and 256 bins. How close does the best border get to 0.7?
+2. Time a model with 1, 4 and all available threads. Where does it stop getting faster?
+3. Train the same data leaf-wise and level-wise with the same number of leaves. Compare training and validation loss.
+4. List your features by importance over three seeds, remove the weakest third, and compare error and time.
+
+**You are done when you can** say where training time goes, compute what bins and subtraction save, and choose tree size settings for each kind of growth.

@@ -1,0 +1,222 @@
+---
+id: boosting-custom-objectives
+level: P3
+tier: expert
+theme: ml
+title: "Objectives that match the decision: counts, quantiles, costs and rankings in boosting"
+outcome: "Pick a boosting objective that predicts what the decision needs, avoid the bias of log targets, correct probabilities after weighting, explain how ranking objectives work, and write a custom objective safely."
+answer: "The objective decides what a model predicts: squared error the average, absolute error the median, quantile loss a level, and ranking losses only an order. Let the decision choose it."
+why_it_matters: "A model can be well tuned and still answer the wrong question. Predicting the median when the budget needs the average can leave a plan 40% short, with every metric looking fine."
+hours: 3
+gap_tags: []
+primary_resource: xgboost-intro
+alternates: [sklearn-ensembles, sklearn-metrics]
+format: deep
+key_terms: [loss-function, gradient-boosting, regression-model, mean-median]
+check:
+  type: mcq
+  question_ids: [boosting-custom-objectives-1, boosting-custom-objectives-2, boosting-custom-objectives-3]
+flashcards:
+  - q: "What does a model trained with squared error predict?"
+    a: "The average of the target for similar rows. Absolute error gives the median."
+  - q: "Why does training on log(y) and converting back give low totals?"
+    a: "The model learns the average of the logs. Converted back, that is the median, which lies below the average for skewed data."
+  - q: "Which objectives suit counts and amounts with many zeros?"
+    a: "Poisson for counts. Tweedie for amounts that are often exactly zero and otherwise positive, such as insurance claims."
+  - q: "What is the quantile (pinball) loss at level 0.9?"
+    a: "Being one unit too low costs 0.9, being one too high costs 0.1. Its best prediction is a value that 90% of outcomes stay below."
+  - q: "How do you undo a positive-class weight w in a probability q?"
+    a: "p = q ÷ (q + (1 − q) × w). With w = 10, a score of 0.5 means 9.1%."
+  - q: "How does LambdaMART decide how hard to push a pair of items?"
+    a: "By how much the ranking metric would change if the two swapped places, times how wrong their current order is."
+  - q: "What must a custom objective return?"
+    a: "The gradient and the second derivative for each row, with respect to the raw score, and the second one should be positive."
+exercise:
+  title: "Pick the objective"
+  setup: "You build four boosting models for a chain of bike shops."
+  questions:
+    - q: "Model 1 predicts repair costs per bike, and the finance team adds them up into a budget. Which objective?"
+      a: "One that predicts the average, such as squared error, or Tweedie if many bikes need no repair. A median would make the total too low."
+    - q: "Model 2 sets how many inner tubes to stock so that 9 of 10 days are covered. Which objective?"
+      a: "Quantile loss at 0.9."
+    - q: "Model 3 was trained with the rare class weighted 10 times. It outputs 0.8. What is the real probability?"
+      a: "0.8 ÷ (0.8 + 0.2 × 10) = 0.8 ÷ 2.8 = 28.6%."
+    - q: "Model 4 orders search results. Someone wants to show its score as a chance of purchase. Is that right?"
+      a: "No. A ranking objective only learns order. Train a separate probability, or calibrate the score on real outcomes."
+ask:
+  - "When should I use Tweedie instead of Poisson?"
+  - "How do I check a custom gradient?"
+  - "Why does my model's total forecast come out too low?"
+explain_in_interview:
+  answer: "I start from the decision and ask which number it needs. If values are added up, like budgets, I need the average, so squared error, Poisson for counts, or Tweedie for amounts with many zeros. If the decision is a safe level, like stock for nine days in ten, I use quantile loss. If only the order matters, a ranking loss such as LambdaMART pushes hardest on swaps that change the top of the list. Two traps come up a lot. Training on a log target predicts the median after conversion, so totals are too low. And class weights distort probabilities, so I correct them before anyone uses a threshold in money. A custom objective only has to supply a gradient and a second derivative."
+  follow_up: "Your quantile model's 0.9 line sits below its 0.5 line for some rows. What now?"
+  follow_up_answer: "The levels were trained separately, so nothing stops them from crossing. Sorting the predicted levels for each row is a simple fix that never makes the quantile loss worse. If it happens often, the model is overfitting sparse regions, so I use larger leaves and check coverage on later data."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Boosting needs only two numbers per row: a gradient and a second derivative. So you can swap the loss without touching anything else. That freedom brings a responsibility, because **the loss defines what the prediction means**.
+
+```flow
+title: From the decision to the objective
+What will the number be used for? -[added up or budgeted]-> The average
+What will the number be used for? -[a safe level]-> A quantile
+What will the number be used for? -[yes or no, at a cost]-> A probability
+What will the number be used for? -[choosing the best few]-> An order
+The average -> Squared error, Poisson, Tweedie
+A quantile -> Quantile loss
+A probability -> Log loss, then a threshold from costs
+An order -> Ranking loss
+```
+
+The example is a delivery service that uses boosting for costs, waiting times, fraud and search results.
+
+## How it works
+
+### Averages and medians
+
+For a group of similar rows, squared error is smallest at the **average** and absolute error at the **median**. When values are skewed, the two are far apart. Delivery costs are skewed: most are small and a few are huge.
+
+A common trick is to train on log(cost) and convert back. The model then predicts the average of the logs, which converts to roughly the **median** cost. For a typical skewed amount whose logs have a spread of 1, the median is 39% below the average. Each prediction looks reasonable, and the monthly total is far too low.
+
+To keep the average and still respect the skew, use an objective made for it:
+
+- **Poisson** for counts, such as orders per hour.
+- **Tweedie** for amounts with many exact zeros and a long tail, such as damage claims.
+- **Gamma** for amounts that are always above zero.
+
+All three work on the log scale inside and predict the average outside.
+
+### Levels
+
+"How long will it take, at most, nine times out of ten?" is a **quantile**. The quantile loss at level 0.9 charges 0.9 for each unit too low and 0.1 for each unit too high. If the real time is 120 minutes, promising 100 costs 18 and promising 140 costs 2.
+
+The model settles where one outcome in ten lands above its prediction. Check that on later data: count how often reality stayed below the line.
+
+### Probabilities and weights
+
+For fraud, teams often give the rare class a higher weight. That does not change much about the order of the scores, but it inflates the probabilities. Undo it with:
+
+**p = q ÷ (q + (1 − q) × w)**
+
+With w = 10, a score of 0.5 is really 9.1%. It is often simpler to train without weights and choose the threshold from costs.
+
+### Orders
+
+For search results, only the order in the list matters, and mostly its top. A regression on relevance spends effort on exact values that no one sees.
+
+**LambdaMART** compares pairs from the same search. For each pair in the wrong order it asks how much the ranking metric would improve if they swapped, and pushes them apart with that strength. A mistake at the top gets a strong push, and one at position 40 hardly any.
+
+| Objective | Predicts | Do not use it for |
+| --- | --- | --- |
+| Squared error, Poisson, Tweedie | the average | a promise or a safety level |
+| Absolute error | the median | totals and budgets |
+| Quantile | a chosen level | totals |
+| Log loss | a probability | an amount |
+| LambdaMART and other ranking losses | an order within one group | a probability, or comparing two groups |
+
+## Under the hood
+
+### The push between two results
+
+Three results have relevance 1, 3 and 0, and are shown in that order. NDCG gives each result (2^relevance − 1) points, discounted by position: 1, 0.631, 0.5. The list scores 1 + 7 × 0.631 = 5.42, the ideal order scores 7.63, so NDCG is 0.71.
+
+- Swapping the first two raises NDCG by **0.29**.
+- Swapping the relevance-1 result with the relevance-0 result would change it by only **0.07**.
+
+So the first pair gets a push more than four times stronger. This is also why ranking scores mean nothing outside their group: only differences inside one search were ever trained.
+
+### Writing your own
+
+Say that arriving late costs four times as much as arriving early, and large misses are worse than small ones. Take a squared error with a weight of 4 when the prediction is too low:
+
+- error = prediction − actual
+- g = 2 × weight × error
+- h = 2 × weight
+
+```python
+import numpy as np
+
+def asymmetric(pred, actual, late=4.0):
+    error = pred - actual
+    weight = np.where(error < 0, late, 1.0)      # too low means we arrive late
+    return 2 * weight * error, 2 * weight        # gradient, second derivative
+
+def loss(pred, actual, late=4.0):
+    error = pred - actual
+    return np.where(error < 0, late, 1.0) * error**2
+
+rng = np.random.default_rng(0)
+actual, pred, eps = rng.gamma(4, 10, 1_000), rng.gamma(4, 10, 1_000), 1e-4
+g, _ = asymmetric(pred, actual)
+numeric = (loss(pred + eps, actual) - loss(pred - eps, actual)) / (2 * eps)
+print("largest gradient error", np.abs(g - numeric).max().round(5))
+
+best = np.full(1, actual.mean())                 # one constant prediction, Newton steps
+for _ in range(20):
+    g, h = asymmetric(best, actual)
+    best = best - g.sum() / h.sum()
+print("average", actual.mean().round(1), "best promise", best[0].round(1))
+print("share of trips on time", (actual <= best[0]).mean().round(2))
+```
+
+The gradient check passes. The average trip takes 40.0 minutes, and the best single promise is 51.7, which 76% of trips keep.
+
+The numeric check in the middle is not optional. A wrong sign or a missing factor of 2 still trains, and trains badly.
+
+### Rules for a safe objective
+
+1. **The second derivative must be positive.** Where it is zero or negative, use a small positive number.
+2. **Work on the raw score.** For a probability, that is the log-odds, so apply the chain rule.
+3. **Set the starting value.** Libraries start custom objectives at a fixed number. If your target is around 5,000, the first hundred trees are spent getting there.
+4. **Give a matching metric** for early stopping. Otherwise the library stops on something else.
+
+## A worked example
+
+The service predicts the damage cost per parcel. 97% of parcels cost nothing, and a few cost hundreds.
+
+1. **First model.** Squared error on log(1 + cost). Validation error on the log scale looks excellent.
+2. **Reality check.** The model predicts a monthly total of $41,000. The actual total was $118,000.
+3. **Reason.** With 97% zeros, the average of the logs is close to zero, and so is the converted prediction.
+4. **Second model.** Tweedie on the raw cost. The monthly total is $113,000, within 5%.
+5. **Check in slices.** Parcels are sorted by predicted cost into ten groups. In each group, predicted and actual averages are close, except for the highest one, where the model is 20% low.
+6. **Another question, another model.** Customer support wants to know which 200 parcels to inspect each day. Here only the order matters. The Tweedie score sorts them well, so a ranking model is not needed.
+7. **And another.** Insurance needs a monthly level that is exceeded once in 20 months. No model per parcel gives that. The team simulates whole months.
+
+Three questions about the same cost led to three different answers. The question chose the objective.
+
+## How it fails in production
+
+- **Slow drift in totals.** Each prediction seems fine and the sum is wrong. Compare totals by week and segment, not only errors per row.
+- **A threshold from another model.** The old model used no weights and the new one weights positives 10 times. The cut-off of 0.3 stays, and the number of alerts triples.
+- **Quantiles that lose coverage.** The 90% line covered 90% in spring and 78% in December. Track coverage like any other metric.
+- **A ranking score shown to people.** Staff read 2.7 against 1.9 as "much more likely".
+- **Custom code lost in deployment.** The serving library loads the trees and not the final conversion, and returns raw log scores.
+
+## Common mistakes
+
+- **Choosing the metric first and the decision later.**
+- **Converting a log model back without a correction.** Use Poisson, Gamma or Tweedie, or adjust with the observed ratio.
+- **Weighting classes and then reading scores as risk.**
+- **Mixing groups in a ranking objective.** Pairs must come from the same search.
+- **Skipping the numeric gradient check.**
+
+## Original sources
+
+- Koenker and Bassett, *Regression Quantiles* (Econometrica, 1978).
+- Burges, *From RankNet to LambdaRank to LambdaMART: An Overview* (Microsoft Research, 2010).
+- Jørgensen, *The Theory of Dispersion Models* (1997): Tweedie distributions.
+- Gneiting, *Making and Evaluating Point Forecasts* (JASA, 2011): which loss leads to which prediction.
+- XGBoost documentation, *Custom Objective and Evaluation Metric*.
+
+## Practice
+
+1. Run the code with `late` at 1, 4 and 20. How do the best promise and the share of trips on time change?
+2. Take a model trained on a log target and compare the sum of its predictions with the actual total.
+3. Write g and h for log loss from the raw score, and check them numerically.
+4. For three models you know, write the decision each supports and the prediction that decision needs. Do they match the objective?
+
+**You are done when you can** name what each objective predicts, spot a mismatch with the decision, and add a custom loss with a check that would catch a mistake.

@@ -1,0 +1,211 @@
+---
+id: learning-from-biased-clicks
+level: P3
+tier: expert
+theme: ml
+title: "Learning from biased clicks: position bias and testing a policy on old logs"
+outcome: "Separate what people liked from what they happened to see, correct clicks for position, estimate how a new ranking policy would have done from old logs, and say when such an estimate cannot be trusted."
+answer: "Clicks show what people chose among what they were shown, mostly at the top. Divide each click by the chance that the item was seen there, and logs can train and test fairer rankers."
+why_it_matters: "A ranker trained on raw clicks learns to repeat the old ranker. Teams see excellent offline scores, launch, and find that nothing has changed or that good items have sunk for good."
+hours: 3
+gap_tags: []
+primary_resource: google-recsys-course
+alternates: [sklearn-metrics, rules-of-ml]
+format: deep
+key_terms: [bias, reranking, online-evaluation, probability-distribution]
+check:
+  type: mcq
+  question_ids: [learning-from-biased-clicks-1, learning-from-biased-clicks-2, learning-from-biased-clicks-3]
+flashcards:
+  - q: "What is position bias?"
+    a: "People look at the top of a list more often, so items there get more clicks, whatever their quality."
+  - q: "What is the examination model?"
+    a: "P(click) = P(the position is looked at) × P(the item is liked). Only the second part belongs to the item."
+  - q: "What is inverse propensity weighting for clicks?"
+    a: "Count each click as 1 ÷ (chance that its position was looked at). Rare clicks from low positions then count more."
+  - q: "How can you measure how often positions are looked at?"
+    a: "Shuffle results for a small share of traffic. When every item is equally likely in every position, differences in clicks come from the position."
+  - q: "What is off-policy evaluation?"
+    a: "Estimating how a new policy would perform from the logs of an old one, by reweighting each logged decision with new probability ÷ old probability."
+  - q: "When does off-policy evaluation break down?"
+    a: "When the new policy likes actions that the old one never, or hardly ever, took. Weights explode, or there is no data at all."
+  - q: "What must you log to make this possible?"
+    a: "The probability with which each shown item was chosen, its position, the other candidates and the outcome."
+exercise:
+  title: "Correct the clicks"
+  setup: "Job A is shown 1,000 times in position 1 and gets 80 clicks. Job B is shown 1,000 times in position 4 and gets 36 clicks. Position 1 is looked at 80% of the time, position 4 30%."
+  questions:
+    - q: "What are the raw click rates?"
+      a: "A: 8%. B: 3.6%."
+    - q: "How attractive is each job to someone who looks at it?"
+      a: "A: 80 ÷ 800 = 10%. B: 36 ÷ 300 = 12%."
+    - q: "A new policy shows B first half of the time. The old one did so in 2% of cases. What weight does such a log entry get?"
+      a: "0.5 ÷ 0.02 = 25. One click counts like 25."
+    - q: "You have only 40 such entries. How much do you trust the estimate?"
+      a: "Very little. At a click rate of about 10%, 40 entries hold around 4 clicks. One more or less changes the result by a quarter."
+ask:
+  - "How do I estimate how often each position is looked at?"
+  - "What is the difference between IPS and SNIPS?"
+  - "Can I just add position as a feature?"
+explain_in_interview:
+  answer: "Clicks mix two things: whether someone looked, and whether they liked what they saw. The top position is looked at far more, so raw clicks reward whatever the old ranker put there. I model the chance of looking per position, measured with a small randomised test, and weight each click by its inverse. The same idea lets me test a new policy on old logs. Each logged decision is weighted by the new policy's probability divided by the old one's. It works only if the old policy sometimes chose what the new one wants. So I log probabilities, keep a little exploration, look at the effective sample size, and treat the result as a filter before an A/B test."
+  follow_up: "Why not simply use position as a feature in training and set it to 1 when serving?"
+  follow_up_answer: "It can work, and it is cheap. But the old ranker put good items on top, so position and quality are entangled, and the model may give the position credit that belongs to the item. I keep the position in a small separate part of the model and check it against randomised data."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A recommender learns from what people did with its own lists. Those lists were not random. The old ranker chose the items and their order, and people mostly looked at the top.
+
+So the log answers "what was clicked, given what we showed?" You want to know "what would people like?" This lesson covers the bridge between the two.
+
+```flow
+title: Where a click comes from
+Old ranker -> Position in the list
+Position in the list -> Was it looked at?
+Quality of the item -> Would they like it?
+Was it looked at? -> Click
+Would they like it? -> Click
+Old ranker -[puts good items higher]-> Quality of the item
+```
+
+The example is the search page of a job board.
+
+## How it works
+
+### Looking and liking
+
+The simplest useful model splits a click in two:
+
+**P(click) = P(the position is looked at) × P(the job is liked)**
+
+On the job board, five positions are looked at 90%, 60%, 40%, 25% and 15% of the time. A job that 14% of people like gets 0.90 × 14% = 12.6% clicks at the top and 0.15 × 14% = 2.1% in fifth place.
+
+A model trained on raw clicks concludes that the fifth job is bad. It stays fifth, and the next log confirms it.
+
+### Weight the clicks
+
+If we know how often a position is looked at, we can repair the count. Divide each click by that chance. A click in fifth place counts 0.90 ÷ 0.15 = 6 times as much as one at the top, because for each person who looked there, five others did not.
+
+This is **inverse propensity weighting**. It works for counting and for training: multiply each click's loss by its weight.
+
+### Measure how often people look
+
+You cannot read it off normal logs, because position and quality are mixed up. Three ways to separate them:
+
+- **Shuffle** the results for a small share of searches. Every job is then equally likely in every place, so click differences come from the position. It costs some quality for these searches.
+- **Swap** two neighbouring results at random. That is much gentler.
+- **Use history.** If ranker versions changed over time, the same job for the same search appeared in different places.
+
+### Test a new policy on old logs
+
+The same trick answers "how many clicks would the new policy have got?" If the old policy showed a job with probability 0.02, and the new one would do so with probability 0.5, weight that log entry by 0.5 ÷ 0.02 = 25. The average of weight × outcome is the **IPS** estimate.
+
+| Method | Idea | Weakness |
+| --- | --- | --- |
+| Replay the average | use logged clicks as they are | answers a question about the old policy |
+| IPS | weight by new ÷ old probability | correct on average, very noisy with large weights |
+| SNIPS | divide by the sum of weights | a little biased, usually steadier |
+| Doubly robust | a prediction model plus weighted corrections | needs a decent model, handles gaps better |
+
+## Under the hood
+
+### Repairing a log by simulation
+
+Five jobs with a true appeal of 10%, 9%, 12%, 5% and 14%. The old ranker shows them in the order 0, 1, 2, 3, 4, and shuffles 5% of searches.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(1)
+n, look = 200_000, np.array([.90, .60, .40, .25, .15])
+liked = np.array([.10, .09, .12, .05, .14])
+order = np.tile(np.arange(5), (n, 1))
+shuffled = rng.random(n) < 0.05
+order[shuffled] = rng.permuted(order[shuffled], axis=1)
+click = (rng.random((n, 5)) < look) & (rng.random((n, 5)) < liked[order])
+
+shown, clicks = np.zeros((5, 5)), np.zeros((5, 5))           # job by position
+for pos in range(5):
+    shown[:, pos] = np.bincount(order[:, pos], minlength=5)
+    clicks[:, pos] = np.bincount(order[:, pos], click[:, pos], 5)
+
+by_position = click[shuffled].mean(0)
+chance = by_position / by_position[0]                        # relative to the top
+raw = clicks.sum(1) / shown.sum(1)
+weighted = (clicks / chance).sum(1) / shown.sum(1)
+print("looked at, estimated", chance.round(2), " true", (look / look[0]).round(2))
+print("raw click rate      ", raw.round(3), " order", np.argsort(-raw))
+print("weighted            ", weighted.round(3), " order", np.argsort(-weighted))
+print("true appeal order   ", np.argsort(-liked))
+```
+
+The estimated chances of looking are close to the true ones. Raw clicks give the order 0, 1, 2, 4, 3, which mostly repeats the old ranker. The weighted clicks give 4, 2, 0, 1, 3, the order of true appeal.
+
+### How noisy is IPS?
+
+We simulated a policy choice among ten jobs. The old policy picks its favourite 80% of the time and spreads 20% evenly over all ten. The new policy prefers another job, with a true click rate of 9.8%, against 5.3% for the old policy.
+
+| Log entries | IPS estimate, average | Typical error | Effective entries |
+| --- | --- | --- | --- |
+| 2,000 | 10.1% | ±4.8 points | 44 |
+| 20,000 | 9.8% | ±1.5 points | 440 |
+| 200,000 | 9.8% | ±0.5 points | 4,400 |
+
+The estimate is right on average at every size. But only about 1 entry in 45 carries real information about the new policy. The **effective sample size**, (sum of weights)² ÷ (sum of squared weights), tells you so in advance. Look at it before you look at the estimate.
+
+Cutting off large weights, for example at 20, reduces the noise and adds a bias. Say so when you do it.
+
+### No overlap, no answer
+
+If the old policy **never** showed a job, no weight can help. The estimate silently leaves out everything the new policy would do there. That is why a system that wants to learn must keep choosing something unexpected now and then, with a known probability.
+
+## A worked example
+
+The job board trains a new ranker on 3 months of clicks. Offline, NDCG rises from 0.42 to 0.55. In the A/B test, applications do not change at all.
+
+1. **Look at the lists.** For 87% of searches, the new ranker shows the same first job as the old one.
+2. **Reason.** It learned from raw clicks. The best predictor of a click is "the old ranker put it on top", and features such as past clicks carry that along.
+3. **Measure positions.** For two weeks, neighbours are swapped in 5% of searches. Position 5 turns out to be looked at 6 times less than position 1.
+4. **Train with weights**, cut off at 10. On ordinary logs, NDCG is lower than before: 0.47.
+5. **Judge fairly.** On swapped searches only, the weighted model wins 54% of pairs against 50%. Ordinary logs reward agreement with the old ranker, so they are the wrong judge.
+6. **Online.** Applications rise by 2.8%. Jobs from small companies, often stuck in low positions, gain the most.
+7. **Keep it possible.** From now on, 1% of searches stay lightly randomised, and every log entry holds its probability.
+
+The offline score fell and the product got better. The test had been measuring similarity to the past.
+
+## How it fails in production
+
+- **Probabilities logged wrongly.** Business rules reorder the list after the ranker. The log holds the ranker's probability and not the real one.
+- **Look-alike clicks.** People click by accident on phones. Weighting an accident in fifth place by 6 makes it louder. Use a stronger signal, such as an application.
+- **Different screens.** On a phone two jobs are visible, on a monitor ten. One curve for both is wrong for both.
+- **Trust bias.** People click the first result partly because it is first, even when they have looked at others. The simple model puts that on the job.
+- **The random share disappears.** Someone removes the 1% to lift this quarter's numbers. A year later nobody can test anything offline.
+
+## Common mistakes
+
+- **Comparing rankers on raw logs** produced by one of them.
+- **Reporting an IPS estimate without its interval** or effective sample size.
+- **Cutting off weights and not saying so.**
+- **Treating "not clicked" as "not liked".** Often it was not seen.
+- **Skipping the A/B test** because the offline estimate looks convincing.
+
+## Original sources
+
+- Joachims, Swaminathan and Schnabel, *Unbiased Learning-to-Rank with Biased Feedback* (WSDM 2017).
+- Craswell and others, *An Experimental Comparison of Click Position-Bias Models* (WSDM 2008).
+- Wang and others, *Position Bias Estimation for Unbiased Learning to Rank in Personal Search* (WSDM 2018).
+- Swaminathan and Joachims, *The Self-Normalized Estimator for Counterfactual Learning* (NeurIPS 2015): SNIPS.
+- Dudík, Langford and Li, *Doubly Robust Policy Evaluation and Learning* (ICML 2011).
+
+## Practice
+
+1. Run the code with 20,000 searches. Is the weighted order still right? What does that say about rare clicks?
+2. Set the shuffled share to zero. What happens to the estimated chance of looking, and why?
+3. For a list you built or use, guess how often each position is looked at. How would you check it?
+4. Write down the fields that a log needs so that someone could test a new policy on it next year.
+
+**You are done when you can** split a click into looking and liking, repair it with a weight, and say whether an offline estimate rests on enough evidence.
