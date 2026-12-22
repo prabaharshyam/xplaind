@@ -1403,3 +1403,9 @@ The owner asked for the Pro features inside each pass box, laid out like Claude'
 - **The brand rule gives way in one place.** The brand guide said no countdowns and kept brass for what a learner earns. The owner's request overrides it for a live offer only, written into `docs/brand.md`. Buttons stay teal.
 - **The home band never starts the timer.** Starting it on page load would burn a visitor's only window before they saw a price. It starts in the pop-up or on /pricing, and the band says so.
 - **No cost per home page view.** The band reads the end time saved on the device, so the busiest page adds no function calls (CO-1).
+
+## 2026-12-22: the Reserve Bank's final model risk guidance (CQ-8)
+
+- **Source:** the text on rbi.org.in, "Guidance on Regulatory Principles for Model Risk Management, 2026", reference DoR.ORG.REC.271/26-01-001/2026-27, 3 December 2026.
+- **No start date.** One private site gives 1 April 2027. The Reserve Bank's text holds no such date, so the lessons say that none is set.
+- **Housing finance companies** are not named in the list of companies covered, so `agent-accountability`, whose example is a lender of that kind, sends the reader to their compliance team.
