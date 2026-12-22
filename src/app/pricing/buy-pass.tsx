@@ -137,12 +137,16 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
   // PAY-20: the offer pop-up sends the visitor here with ?buy=<pass>; open that pass's window once, then drop the
   // parameter so a reload does not open it again.
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("buy") !== planId) return;
-    url.searchParams.delete("buy");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-    dialog.current?.showModal();
-    checkOffer();
+    // PAY-22: a tick later, so an effect that is set up, cleaned up and set up again (React's checks) still opens it.
+    const t = setTimeout(() => {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("buy") !== planId) return;
+      url.searchParams.delete("buy");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
+      checkOffer();
+    }, 0);
+    return () => clearTimeout(t);
     // checkOffer only reads; running it once on arrival is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId]);
@@ -241,8 +245,9 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           dialog.current?.showModal();
           checkOffer();
         }}>
-        {owns ? `Add ${PLANS[planId].days} days for ${price}` : `Buy for ${price}`}
-        <span className="sr-only">: {label}</span>
+        {/* PAY-21: the price sits just above, so the button names the pass, as "Get Level Up pass"; screen readers hear the price too. */}
+        {owns ? `Add ${plan.days} days for ${price}` : offerOff ? `Claim ${offerOff}% off` : `Get ${label.split(",")[0]}`}
+        <span className="sr-only">{owns || offerOff ? `: ${label}, ${price}` : `, ${price}`}</span>
       </button>
       <dialog
         ref={dialog}

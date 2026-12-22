@@ -1388,3 +1388,18 @@ The owner said "complete the remaining lessons": MLOps, AI Security, Forward Dep
 - **Drills for the non-coding roles are documents:** a register, a list of findings, a supplier's report, a model card, an incident timeline.
 - **One pull request for all six roles,** for one preview and one production build (CO rules).
 - **The e2e tests sit in a file of their own,** `e2e/expert-last-six.spec.ts`, so `expert.spec.ts` doesn't grow further.
+
+## 2026-12-22: Passes that show what you get (PAY-21)
+
+The owner asked for the Pro features inside each pass box, laid out like Claude's pricing page, and for "one payment" to go.
+
+- **One list, not three.** The passes unlock the same tools and differ only in length. The first version repeated the list in each card; the owner asked for one box instead, which also makes the phone page much shorter.
+- **The whole price stays the big number.** Claude's page leads with a price per month. With "one payment" gone, a monthly figure on a pass paid in full could read as a monthly charge, so the total leads, followed by "for 6 months" and the price per day.
+- **"No auto-renewal" stays,** under each button: it is the reassurance the removed words carried. The terms, the refund policy and the renewal question still say a pass is one payment, because there it is the exact fact.
+
+## 2026-12-22: The half price looks like an offer (PAY-22)
+
+- **Urgency from facts only.** India's 2023 dark-pattern guidelines ban false urgency. "You get this price once" and "when the timer ends, the passes go back to full price" are what the server does. No stock counts, no "N people are viewing", no guilt in "Not now".
+- **The brand rule gives way in one place.** The brand guide said no countdowns and kept brass for what a learner earns. The owner's request overrides it for a live offer only, written into `docs/brand.md`. Buttons stay teal.
+- **The home band never starts the timer.** Starting it on page load would burn a visitor's only window before they saw a price. It starts in the pop-up or on /pricing, and the band says so.
+- **No cost per home page view.** The band reads the end time saved on the device, so the busiest page adds no function calls (CO-1).

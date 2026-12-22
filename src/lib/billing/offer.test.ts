@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OFFER, countdown, offerCovers, offerPercentFor, offerRunning, windowEndsAt, windowOpen } from "./offer";
+import { OFFER, countdown, offerCovers, offerPercentFor, offerRunning, offerStage, windowEndsAt, windowOpen } from "./offer";
 import { readStart, signStart } from "./offer-cookie";
 import { PLANS, money } from "./plans";
 import { discountedPaise } from "./promo";
@@ -28,6 +28,15 @@ describe("PAY-20 Christmas & New Year offer", () => {
     expect(offerPercentFor("pass_year", "INR", start, start + 10 * min)).toBe(50);
     expect(offerPercentFor("pass_year", "INR", start, start + 31 * min)).toBe(0);
     expect(offerPercentFor("pass_year", "INR", null, start)).toBe(0);
+  });
+
+  it("promises the home page offer only to a new device, counts down a running window and then stays quiet (PAY-22)", () => {
+    expect(offerStage(null, false, start)).toBe("new");
+    expect(offerStage(null, true, start)).toBe("over");
+    expect(offerStage(start + 30 * min, true, start + min)).toBe("live");
+    expect(offerStage(start + 30 * min, false, start + 30 * min)).toBe("over");
+    expect(offerStage(start + 90 * min, false, start)).toBe("over"); // not an end time the server gives
+    expect(offerStage(null, false, OFFER.endsAt)).toBe("over");
   });
 
   it("never runs past the offer's end date, and a start in the future does not count", () => {

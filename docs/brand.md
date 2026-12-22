@@ -6,7 +6,7 @@ One page that every new screen follows, so the site looks like one product. The 
 
 - **Promise:** the AI career path, mapped, from first lesson to first offer.
 - **Mission:** help India learn AI faster.
-- **Voice (BR-10, 2026-11-14): calm authority.** A senior mentor who has hired AI engineers, not a marketer. Specific over superlative ("22 guided projects reviewed against a rubric", not "tons of projects"). Outcomes before features: what the learner can do or show afterwards. Confident, not loud: no hype words, no countdowns, no "Hurry", no exclamation marks anywhere in the interface, no "Hi!". Plain English and short sentences stay; premium means precise, not complicated. Say what happens next ("Take the 2-minute level check", not "Get started"). No claims without a source and a date.
+- **Voice (BR-10, 2026-11-14): calm authority.** A senior mentor who has hired AI engineers, not a marketer. Specific over superlative ("22 guided projects reviewed against a rubric", not "tons of projects"). Outcomes before features: what the learner can do or show afterwards. Confident, not loud: no hype words, no countdowns (one exception: a live offer, below), no "Hurry", no exclamation marks anywhere in the interface, no "Hi!". Plain English and short sentences stay; premium means precise, not complicated. Say what happens next ("Take the 2-minute level check", not "Get started"). No claims without a source and a date.
 
 ## Logo
 
@@ -22,7 +22,7 @@ Deep teal and brass (BR-10, owner decision 2026-11-14, replacing violet). Low-sa
 | Role | Tailwind family | Use it for |
 | --- | --- | --- |
 | Primary | `brand` (deep teal: 700 #0E4A50 for buttons, 800 for links on light; 300 #7FD1C7 "sea glass" for links on dark) | Main buttons, every text link, active and selected states, focus rings |
-| Achievement | `brass` (300 #D9B26A on dark or as a fill; 700 for text on light) | Only what a learner earns: readiness scores, certificates, finished roles. Never for buttons or links, never small brass text on white |
+| Achievement | `brass` (300 #D9B26A on dark or as a fill; 700 for text on light) | Only what a learner earns: readiness scores, certificates, finished roles. Never for buttons or links, never small brass text on white. One exception (PAY-22, owner 2026-12-22): a live offer sits on solid `brass-300` with `brand-950` text and teal buttons, and may count down, but only to an end time the server enforces |
 | Success | `emerald` | Done, correct. Never for links or buttons |
 | Warning | `amber` | In progress, price notes |
 | Error | `rose` | Errors, wrong answers, destructive buttons, recording |

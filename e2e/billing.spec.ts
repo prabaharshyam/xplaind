@@ -23,6 +23,12 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   // only where the host can sign the visitor's offer start time, so this checks what every build shows.)
   await expect(page.getByText("₹13 a day").first()).toBeVisible();
   await expect(page.getByText("Recommended")).toBeVisible();
+  // PAY-21: one box under the passes lists what Pro includes, once, and no card says "one payment".
+  const passes = page.getByRole("region", { name: "Choose your Pro pass" });
+  await expect(passes.getByRole("heading", { name: "Every pass includes everything in Free, plus:" })).toBeVisible();
+  await expect(passes.getByText("Mock interviews with Zarina")).toHaveCount(1);
+  await expect(passes.getByText("A verified certificate")).toHaveCount(1);
+  await expect(passes.getByText(/one payment/i)).toHaveCount(0);
   // PAY-7: a free account gets a one-time trial of each AI helper; Pro is per day.
   const table = page.getByRole("table", { name: "AI helper uses: free trial in total, and Pro's most per day within its fair-use allowance" });
   await expect(table.getByRole("row", { name: /AI tutor questions 5 a day Up to 50 a day/ })).toBeVisible();
@@ -39,7 +45,21 @@ test("the pricing page leads with value, shows honest savings, a free-vs-Pro tab
   await expect(page.getByRole("heading", { name: "What you can buy" })).toBeVisible();
   await expect(page.getByText(/Sold by ZEREH Ventures \(GSTIN 33GDZPS4274J1ZK\)/)).toBeVisible();
   await expect(page.getByText(/Online payment for passes opens shortly/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Buy for/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Get .* pass/ })).toHaveCount(0);
+  expect(await overflow(page)).toBe(false);
+  expect((await wcag(page)).violations).toEqual([]);
+});
+
+test("while a visitor's half price runs, pricing leads with it and counts down to the server's end time (PAY-22)", async ({ page }) => {
+  const now = Date.now();
+  await page.route("**/api/billing/offer-window", (r) => r.fulfill({ json: { running: true, startedAt: now, endsAt: now + 4 * 60_000, open: true } }));
+  await page.goto("/pricing");
+  await expect(page.getByText("50% off", { exact: true })).toBeVisible();
+  await expect(page.getByText("Last few minutes at half price")).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveText(/^3:\d\d$/);
+  await expect(page.getByText("₹1,197", { exact: true })).toBeVisible();
+  await expect(page.getByText(/save ₹2,394/)).toBeVisible();
+  await expect(page.getByText("₹6.6 a day").first()).toBeVisible();
   expect(await overflow(page)).toBe(false);
   expect((await wcag(page)).violations).toEqual([]);
 });
@@ -133,7 +153,7 @@ test("with a 30-day pass running, pricing says which plan is current and the own
   const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Kickstart pass, 30 days" }) });
   await expect(card.getByText("Your current plan", { exact: true })).toBeVisible();
   // (Pro is closed in this build, so there are no buy buttons to read; with payments open they say "Add 30 days for ₹399".)
-  await expect(page.getByRole("button", { name: /^Buy for/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Get .* pass/ })).toHaveCount(0);
 });
 
 test("pricing looks the same, with Buy buttons, for a visitor with no pass (PAY-16)", async ({ page }) => {

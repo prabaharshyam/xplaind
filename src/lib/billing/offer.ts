@@ -35,6 +35,15 @@ export const offerCovers = (planId: PlanId, currency: Currency): boolean => curr
 export const offerPercentFor = (planId: PlanId, currency: Currency, startMs: number | null | undefined, nowMs: number): number =>
   offerCovers(planId, currency) && windowOpen(startMs, nowMs) ? OFFER.percentOff : 0;
 
+/** PAY-22: what the home page may say to this device. "new": never offered, so it can be promised; "live": counting down. */
+export type OfferStage = "new" | "live" | "over";
+/** `known`: signed in here, or offered before without a stored end time, so a first-visit price cannot be promised. Pure. */
+export const offerStage = (endsAt: number | null, known: boolean, nowMs: number): OfferStage => {
+  if (!offerRunning(nowMs)) return "over";
+  if (endsAt !== null) return nowMs < endsAt && endsAt <= nowMs + OFFER.windowMs ? "live" : "over";
+  return known ? "over" : "new";
+};
+
 /** "29:41": minutes and seconds left, never below 0:00. Pure. */
 export const countdown = (msLeft: number): string => {
   const s = Math.max(0, Math.ceil(msLeft / 1000));

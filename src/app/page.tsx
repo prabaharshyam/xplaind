@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { LESSON_LANGS } from "@/lib/content/schema";
 import { FieldChooser } from "@/components/home/field-chooser";
+import { HomeOffer } from "@/components/billing/home-offer";
 import { Testimonials } from "@/components/home/testimonials";
 import { Roll } from "@/components/motion/roll";
 import { ExplainedSection } from "@/components/home/explained";
@@ -201,6 +202,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* PAY-22 (owner, 2026-12-22): the first-visit half price, straight after the hero, while passes are on sale. */}
+      {proOpen() && <HomeOffer />}
+
       {/* HD-8 (owner, 2026-12-21): V1.0's 3D road, redrawn as a notebook page. Scrolling through the band walks the road
           past four gates. Owner, 2026-12-21: not shown below 1024 px, where the 3D walk can't run; a laptop without WebGL or
           with reduced motion gets the drawn poster, and nothing below 1024 px loads three.js (PF-1). */}
@@ -331,7 +335,7 @@ export default function Home() {
         </div>
         {/* PS-1: the paid step, said plainly before the FAQ. PAY-19: no price pitch here; /pricing has the numbers. */}
         <p className="mt-8 max-w-xl text-base leading-7 text-zinc-700 dark:text-zinc-300">
-          Mock interviews and resume reviews are in an optional pass. One payment, no auto-renewal.{" "}
+          Mock interviews and resume reviews are in an optional pass, with no auto-renewal.{" "}
           <Link href="/pricing" className="font-medium text-brand-800 underline underline-offset-4 dark:text-brand-300">
             See passes
           </Link>
