@@ -43,7 +43,7 @@ export function ExpertTrack({ path }: { path: Goal }) {
             <div className="mt-3">
               <List label={m.title}>
                 {m.written.map((s) => (
-                  <ListRow key={s.id} href={`/stop/${s.id}`} leading={<IconTile icon="book" />} title={<>{s.title} <ProTag level={s.level} /></>} meta="Expert lesson" />
+                  <ListRow key={s.id} href={`/stop/${s.id}`} leading={<IconTile icon="book" />} title={<>{s.title} <ProTag id={s.id} level={s.level} /></>} meta="Expert lesson" />
                 ))}
                 {m.drillList.map((d) => (
                   <ListRow key={d.id} href={`/drills/${d.id}`} leading={<IconTile icon="search" tone="amber" />} title={d.title} meta={`Debugging drill · about ${d.minutes} minutes`} trailing={<PieceStars kind="drill" id={d.id} />} />
@@ -55,7 +55,7 @@ export function ExpertTrack({ path }: { path: Goal }) {
                   <ListRow key={p.id} href={`/papers/${p.id}`} leading={<IconTile icon="book" tone="amber" />} title={p.title} meta={`Paper club · ${p.paper.venue} · about ${p.minutes} minutes`} trailing={<PieceStars kind="paper" id={p.id} />} />
                 ))}
                 {m.missionList.map((b) => (
-                  <ListRow key={b.id} href={`/build/${b.id}`} leading={<IconTile icon="flow" tone="amber" />} title={b.title} meta={`System builder · about ${b.minutes} minutes`} trailing={<PieceStars kind="mission" id={b.id} />} />
+                  <ListRow key={b.id} href={`/build/${b.id}`} leading={<IconTile icon="flow" tone="amber" />} title={b.title} meta={`${b.case ? "Architecture case" : "System builder"} · about ${b.minutes} minutes`} trailing={<PieceStars kind="mission" id={b.id} />} />
                 ))}
               </List>
             </div>

@@ -96,7 +96,7 @@ export function PathLessons({
                             {ticked ? <Icon name="check" size={11} strokeWidth={2.5} /> : first + i + 1}
                           </span>
                           <span>
-                            {titles[id] ?? id} <ProTag level={levels[id]} />
+                            {titles[id] ?? id} <ProTag id={id} level={levels[id]} />
                             {ticked && <span className="sr-only"> (done)</span>}
                           </span>
                         </Link>

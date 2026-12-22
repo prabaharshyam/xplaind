@@ -15,9 +15,9 @@ import { RoleProgress, YourPathTag } from "./your-path";
 export const metadata: Metadata = {
   // SE-8: "ai career roadmap", "ai career paths", "how to start a career in ai".
   ...pageMeta({
-    title: "Learn AI Online: 10 AI Career Roadmaps, Step by Step (2027)",
+    title: "Learn AI Online: 11 AI Career Roadmaps, Step by Step (2027)",
     description:
-      "10 AI career roadmaps, from first lesson to job-ready: AI engineer, generative AI, agentic AI, ML, MLOps, FDE, AI product manager, automation, governance and AI security, and who each suits.",
+      "11 AI career roadmaps, from first lesson to job-ready: AI engineer, generative AI, agentic AI, ML, MLOps, FDE, AI product manager, automation, governance, security and AI architect.",
     path: "/paths",
   }),
 };
@@ -35,7 +35,7 @@ export default function PathsPage() {
         title="Choose your AI role"
         mark="AI role"
         // UX-28: one quiet line on what every topic gives you, instead of a row of check chips.
-        lead={<p>Ten roadmaps for the hottest AI roles of 2027, step by step. Every topic has a short lesson, the best course and a quick check.</p>}
+        lead={<p>Eleven roadmaps for the hottest AI roles of 2027, step by step. Every topic has a short lesson, the best course and a quick check.</p>}
       />
       <div className="mx-auto max-w-page px-4 py-8 md:px-6">
         {/* UX-28: role cards in the app's one card style: art kept but lower, the facts as one line, and progress

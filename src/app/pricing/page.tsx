@@ -90,7 +90,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Do I need Pro for the roadmaps and lessons?",
-    a: `For the roadmaps, no. Every roadmap, the ${LESSONS.free} basics lessons, the videos, practice cards, interview answers and project guides come with your account, with no daily limit. The other ${LESSONS.pro} lessons, from intermediate to expert, need a pass. Without one you still see each lesson's quick answer and why it matters.`,
+    a: `For the roadmaps, no. Every roadmap, the ${LESSONS.free} free lessons, the videos, practice cards, interview answers and project guides come with your account, with no daily limit. The other ${LESSONS.pro} lessons, from intermediate to expert, need a pass. Without one you still see each lesson's quick answer and why it matters.`,
   },
   {
     q: "What happens to my lessons when a pass ends?",
@@ -324,7 +324,7 @@ export default function PricingPage() {
         <div className="mt-12 rounded-3xl bg-zinc-50 p-5 md:mt-24 md:p-6 dark:bg-zinc-900">
           <p className="font-semibold">Free with every account</p>
           <ul className="mt-3 flex flex-wrap gap-2 text-sm">
-            {["Every roadmap", `${LESSONS.free} basics lessons`, "Every video lesson", "Practice cards", "Project guides", "2-minute level check", "Plan to your interview date", "A public profile"].map((t) => (
+            {["Every roadmap", `${LESSONS.free} free lessons`, "Every video lesson", "Practice cards", "Project guides", "2-minute level check", "Plan to your interview date", "A public profile"].map((t) => (
               <li key={t} className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800">
                 <Icon name="tick" size={14} className="text-emerald-700 dark:text-emerald-400" />
                 {t}

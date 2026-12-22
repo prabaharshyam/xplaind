@@ -2,7 +2,7 @@
 // AI interviewer route already needs. Node only.
 import { getContent, getPath, getPaths, getProject, getSwitch, stagesWithGuide } from "@/lib/content";
 import type { SprintEntry } from "@/lib/sprint/server";
-import { asPlan, contextOf, findQuestion, PLAN_TTL_MS, projectBriefOf, type InterviewContext, type InterviewPlan, type InterviewSetup, type ProjectBrief } from "./interview-plan";
+import { asPlan, contextOf, findQuestion, PLAN_TTL_MS, designReviewBrief, projectBriefOf, type InterviewContext, type InterviewPlan, type InterviewSetup, type ProjectBrief } from "./interview-plan";
 import { seal, unseal } from "./seal";
 import { aiSettings } from "./settings";
 import type { VoiceQuestion } from "./voice-interview";
@@ -31,6 +31,14 @@ export function projectFor(entry: SprintEntry): { brief: ProjectBrief; path: { i
   const brief = projectBriefOf(entry, getProject(entry.project_id));
   if (!brief) return null;
   const path = stagesWithGuide(brief.id)[0]?.path ?? getPath(getSwitch(entry.field)?.roles[0]?.path ?? "");
+  return { brief, path: path ? { id: path.id, name: path.name } : null };
+}
+
+/** SA-4: the design review of a guided project, and the role whose stage links it. Null when the project has none. */
+export function designReviewFor(projectId: string, summary: string): ReturnType<typeof projectFor> {
+  const brief = designReviewBrief(getProject(projectId), summary);
+  if (!brief) return null;
+  const path = stagesWithGuide(brief.id)[0]?.path;
   return { brief, path: path ? { id: path.id, name: path.name } : null };
 }
 

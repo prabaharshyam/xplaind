@@ -97,9 +97,31 @@ export function RoadmapPage({ path }: { path: Goal }) {
         }
       />
       <ExpertTrack path={path} />
+      <RelatedPaths path={path} />
       {INTERVIEW_TRACKS.has(path.id) && <InterviewTracks />}
       <ProveIt pathId={path.id} />
     </main>
+  );
+}
+
+/** SA-1: the path to take first, or the one to take next. A suggestion: every path is open to start. */
+function RelatedPaths({ path }: { path: Goal }) {
+  const before = getPaths().find((p) => p.id === path.after);
+  const next = getPaths().filter((p) => p.after === path.id);
+  if (!before && !next.length) return null;
+  return (
+    <section aria-labelledby="related-paths-h" className="mt-12">
+      <h2 id="related-paths-h" className="text-lg font-semibold">
+        {before ? "New to AI? Start here first" : "Your next step after this roadmap"}
+      </h2>
+      <div className="mt-3">
+        <List label="Related roadmaps">
+          {(before ? [before] : next).map((p) => (
+            <ListRow key={p.id} href={`/roadmap/${p.id}`} leading={<IconTile icon="map" />} title={p.name} meta={p.tagline} />
+          ))}
+        </List>
+      </div>
+    </section>
   );
 }
 

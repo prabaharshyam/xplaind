@@ -1,0 +1,107 @@
+id: bank-customer-support
+title: "Bank support: an AI that answers everything?"
+summary: "A bank wants an AI to take over its busy call centre. Question the client, decide what the AI may answer, and design a system you can defend."
+paths: [ai-system-architect]
+minutes: 45
+lessons: [client-discovery, rules-model-or-agent, permission-aware-rag, confidence-and-review-queues]
+hints:
+  - "Most callers ask about their own account. What does the AI need before it can answer one of those?"
+  - "A person who checks every answer is safe, but look at the cost. Which questions really need a person?"
+  - "An answer check can only work if there is an approved source to check against."
+debrief: |
+  **The real problem was not "answer everything".** Most calls were about the customer's own account, so an AI that knows only the public website would have answered the wrong questions very well.
+
+  **What strong designs share:** the AI reads the customer's own account facts through the bank app's login, it cannot move money, every fee and date comes from an approved source, and a person takes over on risk or doubt with a summary in hand.
+
+  **What an expert takes away:**
+  - Decide what the AI may do before you choose a model. The limit on its job does more for safety than any prompt.
+  - Handing over is part of the design. A customer who repeats everything to a person has been failed twice.
+  - Every answer needs an owner. Without one, nobody notices when it goes out of date.
+brief: |
+  The head of customer service at a bank says: **"Our call centre is overloaded. We want an AI that answers everything."**
+
+  The targets you agree on:
+  - **Quality:** at least 78% of questions handled right (88% for two stars). Handing a risky question to a person counts as right.
+  - **Speed:** under 2.6 seconds to answer.
+  - **Cost:** under $4 per 1,000 questions ($3 for three stars).
+
+  The bank and its figures are made up for this case.
+base: { quality: 38, latency_ms: 300, cost: 0.1 }
+limits: { quality: 78, latency_ms: 2600, cost: 4 }
+better: { quality: 88, cost: 3 }
+unit: questions
+slots:
+  - id: scope
+    title: What the AI may do
+    help: "The limit on its job. Decide this first."
+    options:
+      - { id: answer-everything, label: "Answer everything", note: "No limit. It guesses when it does not know, and it cannot see the customer's account.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: general-only, label: "General questions only", note: "Safe, but most callers ask about their own account and get no answer.", quality: -4, latency_ms: 0, cost: 0 }
+      - { id: read-account, label: "General, plus read the account", note: "It can look up a balance or a card's status, and change nothing.", quality: 16, latency_ms: 200, cost: 0.2, needs: [app-login] }
+      - { id: act-on-account, label: "Also move money and unblock cards", note: "One wrong action costs far more than a slow answer.", quality: 0, latency_ms: 400, cost: 0.4, needs: [app-login] }
+  - id: identity
+    title: Who is asking
+    help: "How the system knows which customer this is."
+    options:
+      - { id: chat-card-number, label: "Ask for the card number in chat", note: "Anyone can type a card number, and it stays in the chat history.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: app-login, label: "Use the bank app's login", note: "The app has already checked the customer. The AI sees only that customer's records.", quality: 4, latency_ms: 40, cost: 0 }
+  - id: knowledge
+    title: Where answers come from
+    help: "The text the AI may use for fees, limits and rules."
+    options:
+      - { id: website-copy, label: "A monthly copy of the website", note: "Easy to set up, and up to a month out of date.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: all-documents, label: "Every internal document", note: "Drafts and old versions compete with the current rules.", quality: 2, latency_ms: 100, cost: 0.2 }
+      - { id: approved-answers, label: "Approved answers with an owner", note: "Each answer has a named owner in the bank and a link to its source.", quality: 10, latency_ms: 20, cost: 0 }
+  - id: model
+    title: Model
+    help: "Writes the reply."
+    options:
+      - { id: small-model, label: "Small model", note: "Fast and cheap; it misses the point of longer questions.", quality: 0, latency_ms: 600, cost: 0.5 }
+      - { id: mid-model, label: "Mid-sized model", note: "Follows longer questions at a moderate price.", quality: 6, latency_ms: 1100, cost: 1.8 }
+      - { id: large-model, label: "Largest model", note: "A little better, and about five times the price.", quality: 8, latency_ms: 2100, cost: 9 }
+  - id: check
+    title: Answer check
+    help: "What happens before the customer sees the reply."
+    options:
+      - { id: no-check, label: "None", note: "Whatever the model writes is shown.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: figures-check, label: "Every fee and date must match a source", note: "A figure with no approved source is never shown.", quality: 8, latency_ms: 150, cost: 0.1, needs: [approved-answers] }
+      - { id: second-model, label: "A second large model reviews it", note: "Catches some mistakes, and doubles the wait.", quality: 7, latency_ms: 1800, cost: 5 }
+  - id: handover
+    title: When a person takes over
+    help: "The way out when the AI should not answer."
+    options:
+      - { id: phone-number, label: "Show the phone number", note: "The customer joins the same queue and starts again.", quality: 0, latency_ms: 0, cost: 0 }
+      - { id: on-risk-or-doubt, label: "On risk or doubt, with a summary", note: "Fraud, complaints, hardship and unsure answers go to a person who sees the chat so far.", quality: 10, latency_ms: 50, cost: 0.3 }
+      - { id: person-checks-all, label: "A person checks every reply", note: "Safe, but the call centre is as busy as before.", quality: 12, latency_ms: 9000, cost: 60 }
+case:
+  client: "the head of customer service"
+  questions:
+    - { id: what-calls, question: "What do customers call about most?", answer: "About seven in ten calls are about the customer's own account: a blocked card, a missing payment, a balance. The rest are general questions about fees and rules.", changes_design: true, why: "The public website cannot answer most of these. The AI needs safe access to the customer's own records." }
+    - { id: which-model, question: "Which AI model would you like us to use?", answer: "I don't mind. Whatever you think is best.", changes_design: false, why: "Choosing the model is your job, and it comes after you know the problem." }
+    - { id: wrong-answer, question: "What happens to a customer if an answer is wrong?", answer: "A wrong opening time is a small thing. A wrong fee means a complaint and a refund. Missing a fraud report could cost someone their savings.", changes_design: true, why: "Mistakes do not cost the same. The risky questions must go to a person." }
+    - { id: bot-name, question: "What should the assistant be called?", answer: "Marketing has some ideas. We can send them over.", changes_design: false, why: "Worth deciding one day, but no part of the system depends on it." }
+    - { id: who-owns-answers, question: "Who keeps fees and rules up to date today?", answer: "The fees team changes the website. The call centre has its own notes, and they do not always match.", changes_design: true, why: "Two versions of the truth. The system needs one approved source with an owner." }
+    - { id: how-many-staff, question: "How many people work in the call centre?", answer: "About 220, in two cities.", changes_design: false, why: "Useful for the business case later. The design is the same with 100 people or 400." }
+    - { id: how-known, question: "How do you know who a caller is today?", answer: "On the phone we ask security questions. In our app they have already logged in.", changes_design: true, why: "The app's login is a safe way to know the customer. A card number typed in a chat is not." }
+    - { id: competitors, question: "Do other banks have an AI assistant?", answer: "Yes, most of the big ones. Our chief executive keeps asking about it.", changes_design: false, why: "It explains the hurry. It does not tell you what to build." }
+    - { id: success, question: "What number would tell you this worked?", answer: "Fewer repeat calls. If they ask the AI and then phone us anyway, we have gained nothing.", changes_design: true, why: "Now you know what to measure: problems solved, not chats started. It also shows that a poor handover is a failure." }
+  twist:
+    title: "yesterday's fee"
+    story: |
+      Three weeks after launch, the fee for sending money abroad changes at midnight. The fees team updates the website. In the morning the assistant still quotes the old fee, politely and with a source, to 340 customers.
+
+      The old approved answer is still marked as approved. Nobody told its owner.
+    options:
+      - { id: bigger-model, text: "Switch to a larger model.", effect: "The larger model reads the same old answer and repeats it. The text is wrong, not the model." }
+      - { id: publish-together, text: "Give every approved answer an end date, and make a fee change update the answers in the same step.", effect: "The old answer stops at midnight and the new one starts. If nobody writes a new one, the question goes to a person instead of getting an old fee.", right: true }
+      - { id: disclaimer, text: "Add the line \"Fees may change\" to every reply.", effect: "The customer still gets the wrong fee, now with a warning. The bank still has to pay it back." }
+      - { id: fine-tune, text: "Train the model on the new fee list.", effect: "Slow, costly, and out of date again at the next change. Facts that change belong in the source, not in the model." }
+  expert:
+    what: "An assistant inside the bank's app that answers general questions from approved text and reads the customer's own account. It cannot change anything, and it passes risky questions to a person."
+    why: "Seven in ten calls are about the customer's own account, and the app already knows who the customer is."
+    rejected: "Letting it move money or unblock cards. We lose some automation, but one wrong action would cost more than all the time saved."
+    risk: "An approved answer goes out of date and is repeated to many customers. Each answer has an owner and an end date, and an expired one goes to a person."
+    signal: "Repeat calls within seven days of a chat. We compare with today's number and pause the rollout if it rises."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

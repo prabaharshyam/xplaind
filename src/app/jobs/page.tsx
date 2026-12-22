@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
   // SE-8: search-led title and description. GL-1: the US, the UK and India.
   title: ["AI Engineer Salary 2026: AI Jobs and Salaries in the US, UK and India", "AI Jobs and Salaries"],
   description:
-    "What 10 AI roles pay by experience in the United States, the United Kingdom and India, from entry level up, plus the skills AI job posts ask for and live AI jobs.",
+    `What ${getPaths().length} AI roles pay by experience in the United States, the United Kingdom and India, from entry level up, plus the skills AI job posts ask for and live AI jobs.`,
   path: "/jobs",
 });
 
@@ -85,6 +85,7 @@ export default function JobsPage() {
                 {JOB_REGIONS.map(({ id: region, name: country }) => {
                   const bands = bandsOf(role, region);
                   const t = REGION_TEXT[region];
+                  const on = region === "in" && role.checked ? fmtDate(role.checked) : checked[region];
                   return (
                     <div key={region} className={`rg-${region}`}>
                       <h3 className="mt-6 text-sm font-semibold">
@@ -94,7 +95,7 @@ export default function JobsPage() {
                         <>
                           <table className="mt-2 w-full max-w-xl text-sm">
                             <caption className="sr-only">
-                              {path.name} salary in {country} by experience, checked {checked[region]}
+                              {path.name} salary in {country} by experience, checked {on}
                             </caption>
                             <tbody>
                               {bands.map((b) => (
@@ -117,7 +118,7 @@ export default function JobsPage() {
                           </table>
                           {/* UX-22: the caveats as short chips; the date stays on screen (JB-4). */}
                           <ul className={`mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm ${muted}`}>
-                            {t.notes(checked[region]).map((n) => (
+                            {t.notes(on).map((n) => (
                               <li key={n}>{n}</li>
                             ))}
                           </ul>

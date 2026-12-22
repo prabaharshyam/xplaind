@@ -1465,6 +1465,20 @@ The owner found Malayalam and "gibberish" on the Files, tables and PDFs lesson a
 - **Smaller swaps.** Cooperative bank → credit union, "1,25,000" → "125,000", PIN codes → postcodes, "Malayalam pack" → "the right language pack".
 - **Translations follow.** The Hindi, Tamil, Hinglish and Tanglish copies got the same changes (GL-1 sync rule) and pass `translations:status --check`. The check questions and the encoding glossary entry changed too. The explainer video never mentioned these scripts, so it stays.
 
+## 2026-12-22: AI System Architect path (SA-1 to SA-6)
+
+The owner asked whether "AI system engineer" should be a course. We agreed on a career path for people with some experience, built mostly from lessons we have. The full plan is docs/plans/ai-system-architect.md.
+
+- **No new lessons.** All 55 stage lessons existed. What was missing was practice in deciding, so the work went into three cases and one final project.
+- **The free lessons break the level rule on purpose.** PAY-23 makes the level decide. This path has no basics lesson, so without an exception a visitor could open nothing. Three lessons are named in `FREE_LESSONS`. They are also free on the Forward Deployed Engineer and AI Product Manager roadmaps. `ProTag` now needs the lesson's id, so a list cannot forget the exception.
+- **Cases extend the builder.** The `case` part of a mission is optional, so the first mission did not change and there is no second engine.
+- **The design is strict, the learner is not stuck.** Few designs win three stars, because each block guards against a real failure. "Go on with this design" opens the next step without a star.
+- **The design review takes text from the browser.** The sprint defence reads the project from the account (SP-6). This project has no account record of the design, so the learner pastes a summary. It is wrapped as data like every write-up, has a length limit, and works only for a project marked `design_review`. It adds no new kind of AI call and no new cost limit.
+- **Salaries.** India's band is a middle reading of ALP Consulting (15 to 28 lakh at 3 to 6 years, 25 to 50 at 6 to 15) and Futurense (37 to 55 at 6 to 10), with AmbitionBox's range of 13 to 73 as a check. AmbitionBox was read from a search result, because its page did not load here. ITJobsWatch gives one UK median (GBP 100,000, six months to 22 Dec), so no UK band is shown.
+- **Interview foundations left off.** That block says coding interviews add DSA rounds, which is not true enough for this role.
+- **Eight months, not three.** The plan said 3 months at 5 hours a week. The hours shown on the 55 lessons, courses included, add up to about 168, so the path file says 8. The three-month figure came from reading time alone.
+- **Lists in practice files.** Every drill, lab, paper and mission writes a list right under its lead-in line, and `Prose` drew it as one run-on paragraph. `Prose` now starts the list.
+
 ## 2026-12-22: India-only examples, the worst 20 lessons (GL-1, batch 2)
 
 After the files lesson, the owner asked to check the other lessons. A search found about 620 India-only lines in 120 English lessons (Indian languages as the only non-English example, Indian settings, rupees, Aadhaar and GST, Indian cities, Indian law outside a mixed list). The owner chose "worst 20 first" and a "global mix" for languages: Indian languages stay as one example among several, not the only one.

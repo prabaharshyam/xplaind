@@ -501,6 +501,8 @@ export const GuidedProject = z.strictObject({
   rubric: z.array(RubricItem).min(4, "GP-1: a rubric needs 4 to 6 criteria").max(6, "GP-1: a rubric needs 4 to 6 criteria"),
   deliverables: z.array(Text).min(1),
   stretch: z.array(Text).default([]),
+  /** SA-4: the project ends in a spoken design review with Zarina, from the learner's own summary. */
+  design_review: z.boolean().default(false),
   ...reviewShape,
 });
 export type GuidedProject = z.infer<typeof GuidedProject>;
@@ -640,6 +642,23 @@ const BuilderOption = z.strictObject({
 const Metrics = z.strictObject({ quality: z.number().min(0).max(100), latency_ms: z.number().min(0), cost: z.number().min(0) });
 
 /**
+ * SA-2: what an architecture case adds around the builder. Ask: pick 5 of 9 questions, and see which ones change the
+ * design. Twist: something goes wrong after launch, and one change is right. Defend: five lines, then the expert's.
+ */
+const ArchitectureCase = z.strictObject({
+  /** Who the learner may question: "the head of customer service". */
+  client: Text.max(80),
+  questions: z.array(z.strictObject({ id: Slug, question: Text.max(160), answer: Text.max(300), changes_design: z.boolean(), why: Text.max(240) })).length(9),
+  twist: z.strictObject({
+    title: Text.max(90),
+    story: Text,
+    options: z.array(z.strictObject({ id: Slug, text: Text.max(160), effect: Text.max(300), right: z.boolean().default(false) })).min(3).max(4),
+  }),
+  expert: z.strictObject({ what: Text.max(400), why: Text.max(400), rejected: Text.max(400), risk: Text.max(400), signal: Text.max(400) }),
+});
+export type ArchitectureCase = z.infer<typeof ArchitectureCase>;
+
+/**
  * EX-8: a builder mission: the learner picks one block per slot (the first option is the default) and the
  * system's quality, latency and cost are simulated from the options' effects. One star for meeting every
  * limit, two for also reaching better.quality, three for also staying under better.cost. The numbers are
@@ -655,6 +674,10 @@ export const BuilderMission = z.strictObject({
     .array(z.strictObject({ id: Slug, title: Text.max(40), help: Text.max(200), options: z.array(BuilderOption).min(2).max(5) }))
     .min(3)
     .max(8),
+  /** What one request is, for the cost and the build plan: "questions", "pages", "refunds". */
+  unit: Text.max(20).default("questions"),
+  /** SA-2: the steps that turn a mission into an architecture case. A mission without them is the builder alone. */
+  case: ArchitectureCase.optional(),
 });
 export type BuilderMission = z.infer<typeof BuilderMission>;
 
@@ -713,6 +736,8 @@ export const Goal = z.strictObject({
   layout: z.enum(["levels", "stages"]),
   placement: z.enum(["ladder", "none"]),
   months: z.number().positive(),
+  /** SA-1: the path this one follows on from. Each links to the other; nobody is stopped from starting here. */
+  after: Slug.optional(),
   stages: z.array(PathStage).min(1),
   /** IQ-8: the role's Top 25 interview questions, in the order to study them. */
   top_interview: z.array(Slug).default([]),
@@ -900,6 +925,8 @@ export const JobsFile = z
           /** The words to search for on job sites. */
           search: Text,
           bands: z.array(SalaryBand).min(2),
+          /** SA-6: when this role's India bands were checked, if not with the rest of the file (RM-6). */
+          checked: z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), IsoDate).optional(),
           /** GL-1: base salary in the United States (thousand US$) and United Kingdom (thousand GBP) a year; left out when no source supports a band. */
           us: z.array(SalaryBand).min(2).optional(),
           uk: z.array(SalaryBand).min(2).optional(),

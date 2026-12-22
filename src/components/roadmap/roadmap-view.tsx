@@ -383,7 +383,7 @@ function NextFive({
                 }
                 title={
                   <>
-                    {s.title} <ProTag level={s.level} />
+                    {s.title} <ProTag id={s.id} level={s.level} />
                   </>
                 }
                 meta={`${step.reason === "review" ? `Review for ${tagLabel(step.gapTag)} · ` : pathId === DEFAULT_PATH_ID ? `${levelText(s.level)} · ` : ""}about ${s.hours} ${s.hours === 1 ? "hour" : "hours"}`}
@@ -786,7 +786,7 @@ function TopicCard({
             </span>
           )}
         </TopicLink>
-        <ProTag level={topic.level} />
+        <ProTag id={topic.stopId} level={topic.level} />
         <button
           type="button"
           aria-expanded={marking}

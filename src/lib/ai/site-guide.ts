@@ -81,7 +81,7 @@ export const SITE_GUIDE: GuideEntry[] = [
   },
   {
     t: "Which lessons are free and which are Pro?",
-    a: "The basics lessons (Beginner 1 to 3) are free with an account. Every intermediate to expert lesson comes with a Pro pass; without one you still see its quick answer. The Pricing page lists every Pro lesson by role.",
+    a: "The basics lessons (Beginner 1 to 3) are free with an account. The intermediate to expert lessons come with a Pro pass, apart from three free ones on the AI System Architect roadmap; without one you still see its quick answer. The Pricing page lists every Pro lesson by role.",
     h: "/pricing",
   },
   {

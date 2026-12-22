@@ -19,7 +19,7 @@ import { StickyFit } from "@/components/sticky-fit";
 import { LessonBar, LessonRoadmapProvider, RoadmapCrumbs, RoadmapLessons, RoadmapPrevNext } from "./lesson-roadmap";
 import { levelWords } from "@/lib/levels";
 import { proOpen } from "@/lib/billing/config";
-import { isBasicsLevel } from "@/lib/lesson-access";
+import { isFreeLesson } from "@/lib/lesson-access";
 import { ProTag } from "@/components/pro-tag";
 import { CARD, LessonBody } from "./lesson-body";
 import { lessonData, type PageLang } from "./lesson-data";
@@ -36,9 +36,9 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
   const data = lessonData(id, lang);
   const { stop, L, level, paths, terms, explainerVideo, learn, theme, sections, navSections, minutes, roadmaps, titles, levels, watchNote } = data;
   const langs = translationLangs(id);
-  // PAY-23: everything above the basics needs a pass, and only while passes can be bought. The locked part is not in
+  // PAY-23: every lesson that is not free (lesson-access.ts) needs a pass, and only while passes can be bought. The locked part is not in
   // this page at all (see full-lesson.tsx), so what follows must never render LessonBody for a Pro lesson.
-  const pro = proOpen() && !isBasicsLevel(stop.level);
+  const pro = proOpen() && !isFreeLesson(stop);
   const path = `/stop/${stop.id}${lang === "en" ? "" : `/${lang}`}`;
   const wrap = (page: ReactNode) =>
     pro ? (
@@ -94,7 +94,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
               {langs.length > 0 && <LessonLanguages id={stop.id} current={lang} available={langs} />}
               <p className="flex flex-wrap items-center gap-x-1 font-mono text-xs text-zinc-600 lowercase dark:text-zinc-400">
                 {stop.tier === "expert" ? "Expert" : levelWords(stop.level)}
-                <ProTag level={stop.level} /> · About {minutes} minutes
+                <ProTag id={stop.id} level={stop.level} /> · About {minutes} minutes
                 {sections.length > 0 && (
                   <>
                     {" · "}
@@ -150,7 +150,7 @@ export async function LessonView({ id, lang = "en" }: { id: string; lang?: PageL
               }
             />
           ) : (
-            // CG-1: the quick answer and why it matters are open to everyone; the rest of a basics lesson needs a free account.
+            // CG-1: the quick answer and why it matters are open to everyone; the rest of a free lesson needs a free account.
             <ContentGate reason="lesson" title="Read the rest with a free account" text={`The rest of this lesson: ${sections.length || 1} ${sections.length === 1 ? "part" : "parts"}, video lessons, the best course, practice and a quick check. Your account also opens every roadmap and one 2-question mock interview with a full report.`}>
               <LessonBody id={stop.id} lang={lang} />
             </ContentGate>

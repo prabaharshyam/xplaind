@@ -8,7 +8,7 @@ import { parseFlow } from "@/lib/diagram/flow";
 import { diagramBlocks, parseBlock } from "@/lib/diagram/blocks";
 import { figureBlocks, parseFigure } from "@/lib/figure/figure";
 import { isHumanName } from "./review";
-import { bestStars, defaultChoices, missionStars, simulate } from "@/lib/practice/builder";
+import { ASK_PICKS, bestStars, defaultChoices, missionStars, simulate } from "@/lib/practice/builder";
 import { cueIndexes } from "@/lib/video/align";
 import { DEEP_MAX_WORDS, DEEP_MIN_WORDS, EXPLAINER_MAX_WORDS, EXPLAINER_MIN_WORDS, EXPERT_SECTIONS, EXPLAINER_SECTIONS, VIDEO_COURSE_TAG, wordCount } from "./schema";
 import type { Bundle, Entry, Issue } from "./types";
@@ -517,6 +517,12 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
     if (ids.size !== options.length) error(file, "option ids must be unique across a mission", "EX-8");
     for (const o of options) for (const ref of [...o.needs, ...o.boosts.map((b) => b.with)]) if (!ids.has(ref)) error(file, `option "${o.id}" refers to "${ref}", which is no option here`, "EX-8");
     if (m.better.quality < m.limits.quality || m.better.cost > m.limits.cost) error(file, "the better targets must be at least as hard as the limits", "EX-8");
+    // SA-2: a learner who asks well can find every question that matters, and the twist has one right change.
+    if (m.case) {
+      if (m.case.questions.filter((q) => q.changes_design).length !== ASK_PICKS) error(file, `exactly ${ASK_PICKS} of a case's questions must change the design`, "SA-2");
+      if (m.case.twist.options.filter((o) => o.right).length !== 1) error(file, "exactly one of a case's twist options must be right", "SA-2");
+      for (const list of [m.case.questions, m.case.twist.options]) if (new Set(list.map((x) => x.id)).size !== list.length) error(file, "ids must be unique inside a case step", "SA-2");
+    }
     // A mission starts unsolved and can be won.
     if (missionStars(m, simulate(m, defaultChoices(m))) > 0) error(file, "the default blocks already win a star", "EX-8");
     else if (bestStars(m) < 3) error(file, "no combination of blocks wins three stars", "EX-8");
@@ -552,6 +558,7 @@ export function validateBundle(bundle: Bundle, opts: ValidateOptions): Issue[] {
   // ---- IQ-8: each role's Top 25 interview questions -------------------------
   const interviewById = new Map(bundle.interview.map((q) => [q.data.id, q.data]));
   for (const { file, data: g } of bundle.goals) {
+    if (g.after && (g.after === g.id || !goalIds.has(g.after))) error(file, `after "${g.after}" is not another roadmap in goals/`, "SA-1");
     const top = g.top_interview;
     if (top.length === 0) {
       gap(file, `no Top ${TOP_INTERVIEW} interview questions yet`, "IQ-8");

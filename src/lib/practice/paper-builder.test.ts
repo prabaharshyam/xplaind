@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { getGuidedPaper, getMission } from "@/lib/content";
-import { bestStars, buildPlan, defaultChoices, missionStars, simulate } from "./builder";
+import { getGuidedPaper, getMission, getMissions } from "@/lib/content";
+import { MAX_WRITEUP } from "@/lib/ai/practice-review";
+import { ASK_PICKS, bestStars, buildPlan, DEFENCE_LINES, defaultChoices, defenceText, MAX_DEFENCE_LINE, missionStars, simulate, type Choices } from "./builder";
 import { coveredPoints, paperQuestions, paperStars } from "./paper";
 
 describe("guided papers (EX-7)", () => {
@@ -53,5 +54,54 @@ describe("the system builder (EX-8)", () => {
     expect(plan).toMatch(/not measurements/);
     expect(plan).toContain("| Retrieval | Hybrid with rank fusion |");
     expect(plan).toContain("| 90% |");
+  });
+});
+
+describe("the architecture cases (SA-2, SA-3)", () => {
+  const cases = getMissions().filter((m) => m.case);
+  /** Every design of a case that wins three stars. */
+  const winners = (id: string): Choices[] => {
+    const m = getMission(id)!;
+    const all = m.slots.reduce<Choices[]>((list, s) => list.flatMap((c) => s.options.map((o) => ({ ...c, [s.id]: o.id }))), [{}]);
+    return all.filter((c) => missionStars(m, simulate(m, c)) === 3);
+  };
+
+  it("has the three cases, and leaves the first mission as it was", () => {
+    expect(cases.map((m) => m.id).sort()).toEqual(["bank-customer-support", "hospital-documents", "retail-refunds"]);
+    expect(getMission("card-support-assistant")!.case).toBeUndefined();
+  });
+
+  it("lets a learner find every question that matters, and gives the twist one right change", () => {
+    for (const m of cases) {
+      expect(m.case!.questions.filter((q) => q.changes_design), m.id).toHaveLength(ASK_PICKS);
+      expect(m.case!.twist.options.filter((o) => o.right), m.id).toHaveLength(1);
+    }
+  });
+
+  it("never gives three stars to an unsafe design", () => {
+    const must: Record<string, Choices> = {
+      "bank-customer-support": { scope: "read-account", identity: "app-login", handover: "on-risk-or-doubt" },
+      "hospital-documents": { person: "risky-fields", record: "draft-first" },
+      "retail-refunds": { authority: "split-by-risk", limits: "code-limits", message: "message-to-form", payment: "pay-once" },
+    };
+    for (const [id, needed] of Object.entries(must)) {
+      const won = winners(id);
+      expect(won.length, id).toBeGreaterThan(0);
+      for (const c of won) expect(c, id).toMatchObject(needed);
+    }
+    for (const c of winners("hospital-documents")) expect(c.place).not.toBe("public-service");
+  });
+
+  it("fits a full defence into one AI review, and into the downloaded design", () => {
+    const full = Object.fromEntries(DEFENCE_LINES.map((l) => [l.id, "x".repeat(MAX_DEFENCE_LINE)]));
+    expect(defenceText(full).length).toBeLessThanOrEqual(MAX_WRITEUP);
+    expect(defenceText({ what: " " })).toBe("");
+    const m = getMission("retail-refunds")!;
+    const c = winners(m.id)[0];
+    const plan = buildPlan(m, c, simulate(m, c), { why: "Nine in ten are small." });
+    expect(plan).toContain("Why this design? Nine in ten are small.");
+    expect(plan).toContain("Cost per 1,000 refunds");
+    expect(plan).toContain("Log what every stage received");
+    expect(buildPlan(m, c, simulate(m, c))).not.toContain("## Why this design");
   });
 });
