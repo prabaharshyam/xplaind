@@ -1,0 +1,186 @@
+---
+id: agent-run-statistics
+level: P3
+tier: expert
+theme: evals
+title: "Statistics for repeated agent runs: how many tasks, how many runs, how sure"
+outcome: "Separate the two sources of noise in agent evaluations (which tasks you chose and luck within a task), put an honest interval on a score from repeated runs, estimate pass^k without bias, and spend an evaluation budget where it buys the most certainty."
+answer: "Repeated runs of one task are not independent evidence. Task choice and run-to-run luck are separate noise: add tasks to pin down the score, and add runs to measure consistency."
+why_it_matters: "Fifty tasks run five times look like 250 results. For judging how good an agent is, they may be worth about 80. Teams that miss this announce improvements that vanish, or pay for runs that tell them nothing new."
+hours: 3
+gap_tags: []
+primary_resource: anthropic-agent-evals
+alternates: [dlai-evaluating-ai-agents, hamel-evals]
+format: deep
+key_terms: [evals, trajectory, golden-set, benchmark]
+check:
+  type: mcq
+  question_ids: [agent-run-statistics-1, agent-run-statistics-2, agent-run-statistics-3]
+flashcards:
+  - q: "What are the two sources of noise in an agent score?"
+    a: "Between tasks: some are easy and some hard, and you tested a sample. Within a task: the same agent passes on one run and fails on the next."
+  - q: "What does running each task more times reduce?"
+    a: "Only the within-task noise. The noise from which tasks you picked stays the same however many times you repeat them."
+  - q: "What is the variance of a mean over n tasks with k runs each?"
+    a: "Between-task variance ÷ n, plus average within-task variance ÷ (n × k)."
+  - q: "Why is mean³ a bad estimate of pass^3?"
+    a: "Tasks differ. Easy ones pass all three runs and hard ones almost never do, so the true pass^3 is usually well above the mean cubed."
+  - q: "How do you estimate pass^3 from 5 runs of a task?"
+    a: "Count passes c and use (c choose 3) ÷ (5 choose 3). With 4 passes that is 4 ÷ 10 = 40%, while (4 ÷ 5)³ = 51% is too high."
+  - q: "When are repeated runs most useful?"
+    a: "When comparing two agents on the same tasks, when measuring consistency, and when a task's result is a coin toss."
+  - q: "What does an effective sample size tell you?"
+    a: "How many independent results your data is worth. 250 runs over 50 tasks can be worth about 80."
+exercise:
+  title: "Plan an evaluation budget"
+  setup: "Your budget is 240 runs. From a pilot, the between-task variance is 0.12 and the average within-task variance is 0.09. You want to know the agent's success rate on this kind of work."
+  questions:
+    - q: "Compare the standard error for 40 tasks × 6 runs and 240 tasks × 1 run."
+      a: "40 × 6: √(0.12 ÷ 40 + 0.09 ÷ 240) = √0.003375 ≈ 5.8 points. 240 × 1: √(0.21 ÷ 240) ≈ 3.0 points."
+    - q: "Writing tasks is slow and you have only 80. What would you do?"
+      a: "80 × 3: √(0.12 ÷ 80 + 0.09 ÷ 240) ≈ 4.3 points. Three runs also give pass^3, so it is a good use of the budget."
+    - q: "With 80 tasks, how much would 20 runs each improve the standard error?"
+      a: "√(0.0015 + 0.09 ÷ 1,600) ≈ 3.9 points, against 4.3 with 3 runs. Almost seven times the cost for little."
+    - q: "A task passed 3 of 5 runs. Estimate its pass^3."
+      a: "(3 choose 3) ÷ (5 choose 3) = 1 ÷ 10 = 10%. The simple 0.6³ = 21.6% would double it."
+ask:
+  - "How many times should I run each agent test?"
+  - "Why did my agent's score change between two runs?"
+  - "What is pass^k and how do I estimate it?"
+explain_in_interview:
+  answer: "Agent scores have two kinds of noise: which tasks happened to be in the set, and luck inside each task. More runs reduce only the second. So for a headline score I prefer more tasks, and I compute the interval from task averages, not from pooled runs. I use repeats for consistency, reporting the share of tasks that pass every time, and for comparing two versions, where the same tasks appear on both sides and their difficulty cancels. I run a small pilot to estimate both variances, then decide how to split the budget."
+  follow_up: "Two agents score 70% and 75% on 50 tasks, five runs each. Is the second better?"
+  follow_up_answer: "I compare task by task. With typical run-to-run noise, the difference on these same tasks has a 95% margin of about 5 points, so 5 points is borderline. For the wider claim, on new tasks, it is weaker still. I would add tasks and read the ones that changed."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The evaluation statistics lesson put an interval on a score where each case is tested once. Agents add a complication. The same agent, on the same task, passes on Monday and fails on Tuesday, so people run each task several times. Those runs are not separate evidence about how good the agent is.
+
+There are two kinds of noise:
+
+- **Between tasks.** Your tasks are a sample of all the work the agent will meet. Another sample would score differently.
+- **Within a task.** Sampling, tool delays and simulated users vary from run to run.
+
+```flow
+title: Two noises, two remedies
+Agent score -> Which tasks were in the set | between-task noise
+Agent score -> Luck in each run | within-task noise
+Which tasks were in the set -[reduced by]-> More tasks
+Luck in each run -[reduced by]-> More runs per task
+More tasks -> Honest interval | computed from task averages
+More runs per task -> Consistency | pass^k, stable comparisons
+```
+
+The example is a hotel group's agent that changes bookings by chat.
+
+## How it works
+
+### Repeats are not extra tasks
+
+The hotel team has 50 tasks. Suppose we knew each task's true success rate: 30 easy tasks at 95%, 12 uncertain ones at 50%, and 8 hard ones at 5%. The average is 69.8%.
+
+From these, the between-task variance is 0.115 and the average within-task variance is 0.096. The standard error of the score is:
+
+**√(between ÷ tasks + within ÷ (tasks × runs))**
+
+| Design | Runs paid for | 95% margin | If runs were treated as independent |
+| --- | --- | --- | --- |
+| 50 tasks × 1 run | 50 | ±12.7 points | ±12.7 |
+| 50 tasks × 5 runs | 250 | ±10.1 points | ±5.7 (wrong) |
+| 50 tasks × 20 runs | 1,000 | ±9.6 points | ±2.8 (wrong) |
+| 250 tasks × 1 run | 250 | ±5.7 points | ±5.7 |
+
+Going from 5 runs to 20 costs four times as much and moves the margin by half a point. The wrong column is what you get by pooling all runs, and it makes the result look far more certain than it is. Here, 250 runs over 50 tasks are worth about 79 independent results.
+
+### Compute the interval from task averages
+
+You do not need the two variances. Average the runs of each task, giving 50 numbers, and take their standard deviation ÷ √50. That includes both noises. A bootstrap works too, if you resample **tasks**, not runs.
+
+### Repeats shine in comparisons
+
+When two agents run on the same tasks, each task's difficulty is on both sides and cancels. What is left is mostly within-task noise, which repeats do reduce. For the hotel tasks, the 95% margin on the difference between two versions, on these tasks, falls from ±12.2 points with one run to ±5.4 with five.
+
+That answers "which is better on this set?" The question "which is better on new work?" also depends on how much the difference varies by task, so more tasks still help.
+
+## Under the hood
+
+### Consistency is not the cube of the average
+
+Users care whether the agent works every time. **pass^3** is the share of tasks that pass three runs out of three. The average is 69.8%, so it is tempting to say 0.698³ = 34%. The true value is **54%**. The easy tasks pass almost every time, and the hard ones hardly matter.
+
+It works the other way for **pass@3**, at least one pass in three. The simple formula says 97%, and the truth is 83%, because the hard tasks keep failing.
+
+The gap tells you something useful. A pass^3 far above the cube means that failures are concentrated in certain tasks. Fix those. A pass^3 close to the cube means that every task is a little unreliable, which points to the agent's loop, tools or sampling.
+
+### Estimating pass^3 from the runs you have
+
+Suppose a task passed 4 runs of 5. The guess (4 ÷ 5)³ = 51% is too high on average. An unbiased estimate counts groups of three runs: of the 10 ways to choose 3 of the 5, how many have only passes? That is (4 choose 3) = 4, so 40%.
+
+```python
+from math import comb
+from statistics import mean, stdev
+
+# passes out of 5 runs for 12 tasks
+passes, k = [5, 5, 5, 4, 5, 3, 2, 5, 0, 5, 1, 4], 5
+
+rates = [c / k for c in passes]
+margin = 1.96 * stdev(rates) / len(rates) ** 0.5            # from task averages
+pass_all_3 = mean(comb(c, 3) / comb(k, 3) for c in passes)  # unbiased pass^3
+
+print(f"success {mean(rates):.0%} ± {margin:.0%}")
+print(f"pass^3 {pass_all_3:.0%}, cube of the average {mean(rates) ** 3:.0%}")
+```
+
+You need at least three runs per task for pass^3, and five is a good default.
+
+### Splitting the budget
+
+For a given number of runs, one run on each of many tasks gives the best headline score. Three things pull the other way: writing a good task costs far more than running it, you need repeats for consistency, and a task that fails once tells you less than one that fails four times in five. A common choice is as many tasks as you can write well, with three to five runs each.
+
+## A worked example
+
+The hotel team compares version 8 with version 9 of the booking agent.
+
+1. **Claim.** "Version 9 scores 75% against 70%, over 250 runs each."
+2. **Look closer.** There are 50 tasks × 5 runs. On its own, each score has a margin of about ±10 points.
+3. **Pair.** Task by task, version 9 is better on 9 tasks, worse on 4, and equal on 37. The average difference is 5 points with a margin of ±5.8, computed from the 50 differences.
+4. **Verdict.** Promising, not settled. Reading the 9 and the 4 shows that version 9 handles date changes better and group bookings worse.
+5. **Spend wisely.** The team writes 40 more tasks, half of them about dates and groups, rather than running the old 50 another five times.
+6. **Result.** On 90 tasks the difference is 6 points with a margin of ±4.3. Group bookings get a fix before release.
+7. **Consistency.** pass^3 is 57% for version 8 and 66% for version 9. That becomes the number on the dashboard, since a guest talks to the agent once and needs it to work.
+
+## How it fails in production
+
+- **"We ran it 1,000 times."** On 20 tasks. The score describes those 20.
+- **Best of several.** The team runs the suite until a good result appears, and reports it.
+- **Shared causes.** All runs on Tuesday failed because a test server was slow. Runs from one session are linked too, so spread them out.
+- **Easy tasks fill the set.** 60% of tasks always pass, so the score barely moves when the agent changes.
+- **One number for all.** Success is 70% overall and 20% on group bookings, which bring the most revenue.
+
+## Common mistakes
+
+- **Pooling runs** to compute an interval.
+- **Cubing the average** to get pass^3.
+- **Buying runs when tasks are the shortage.**
+- **Comparing versions on different tasks.**
+- **Fixing randomness to zero** and calling the result consistent. One fixed run hides the variation that users will meet.
+
+## Original sources
+
+- Yao and others, *τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains* (2024): pass^k as a measure of reliability.
+- Miller, *Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations* (2024): clustered errors and paired comparisons.
+- Kish, *Survey Sampling* (Wiley, 1965): design effect and effective sample size.
+- Kapoor and others, *AI Agents That Matter* (2024): costs, repeats and weak evaluation practice.
+
+## Practice
+
+1. Take a repeated-run result you have. Compute the margin from task averages, and compare it with the margin from pooled runs.
+2. Run the code with your own pass counts. Is pass^3 far above the cube of the average? What does that say about where failures sit?
+3. Estimate both variances from a small pilot and work out the margin for three ways to spend your next 200 runs.
+4. List the tasks that pass every run. Which could be replaced with harder ones?
+
+**You are done when you can** say which noise a design reduces, put an honest interval on repeated runs, estimate consistency without bias, and split a budget between tasks and runs.

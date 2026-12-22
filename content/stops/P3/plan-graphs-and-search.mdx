@@ -1,0 +1,205 @@
+---
+id: plan-graphs-and-search
+level: P3
+tier: expert
+theme: agents
+title: "Plan graphs and tree search: planning beyond one step at a time"
+outcome: "Turn an agent's plan into a dependency graph, find the critical path that sets its latency, replan only what a surprise invalidates, compare token cost with a step-by-step loop, and decide when tree search beats running the whole task several times."
+answer: "A plan graph records which steps depend on which, so independent steps run together. Tree search tries several next steps and keeps the best, which needs a good scorer and undoable actions."
+why_it_matters: "Step-by-step agents are slow, resend a growing history on every call and cannot back out of a bad turn. Knowing what a plan graph and a search buy, and what each costs, lets you cut an agent's wait and bill without guessing, and say no to search where it cannot work."
+hours: 4
+gap_tags: []
+primary_resource: lilianweng-agents
+alternates: [yt-microsoft-developer-what-is-the-ai-agent-planning-design, dlai-loop-engineering-with-langchain-deep-agents]
+format: deep
+key_terms: [planning, react, graph-data-structure, best-of-n]
+check:
+  type: mcq
+  question_ids: [plan-graphs-and-search-1, plan-graphs-and-search-2, plan-graphs-and-search-3]
+flashcards:
+  - q: "What is a plan graph?"
+    a: "A plan written as steps with their dependencies. Any step whose inputs are ready can run, so independent steps run at the same time."
+  - q: "What is the critical path?"
+    a: "The longest chain of dependent steps. It is the shortest time the plan can take, however many steps run in parallel."
+  - q: "Why does a step-by-step loop use so many input tokens?"
+    a: "Each call resends every earlier result, so input grows with the square of the number of steps. A planner and a final solver read each result once."
+  - q: "What should be replanned when a step returns a surprise?"
+    a: "Only the steps that depend on it, directly or through others. Finished steps elsewhere in the graph keep their results."
+  - q: "What does tree search add to an agent?"
+    a: "At each point it proposes several next steps, scores them, continues from the best and can go back to an earlier state when a branch fails."
+  - q: "What two things does tree search need to be worth its cost?"
+    a: "A scorer that recognises good steps much better than chance, and actions that can be undone or run on a copy of the state."
+  - q: "When does running the whole task several times beat tree search?"
+    a: "When a reliable check of the final result exists. Then independent runs with that check are simple and often deliver more correct results per call."
+exercise:
+  title: "Plan a due-diligence agent"
+  setup: "An agent runs five steps. Fetch filings takes 30 s. Then legal check (40 s) and financial check (70 s) can run together. Risk summary (20 s) needs both. Write-up (30 s) needs the summary."
+  questions:
+    - q: "How long does the plan take one step at a time, and how long as a graph?"
+      a: "One at a time: 30 + 40 + 70 + 20 + 30 = 190 s. As a graph: 30 + 70 + 20 + 30 = 150 s, the critical path."
+    - q: "You make the legal check twice as fast. What happens to the total time?"
+      a: "Nothing. It is not on the critical path. Only filings, the financial check, the summary and the write-up set the total."
+    - q: "The financial check finds that the company changed its name last year. Which steps are replanned?"
+      a: "Whatever depends on the finding: the risk summary and write-up. If the new name means the filings were fetched for the wrong entity, the change goes back to the fetch step, and the legal check is redone too."
+    - q: "One run succeeds 59% of the time. With a perfect final check, how often do two independent runs deliver a correct result?"
+      a: "1 − 0.41² ≈ 83%."
+ask:
+  - "What is a plan graph and when is it better than a ReAct loop?"
+  - "What is the critical path of an agent's plan?"
+  - "When is tree search worth it for an agent?"
+explain_in_interview:
+  answer: "For a multi-part task I ask the planner for steps with dependencies, not a list. My code checks the graph, runs every step whose inputs are ready and passes results along. Latency is then the critical path, so that is what I optimise. When a step contradicts the plan I replan only what depends on it. It also cuts tokens, because a step-by-step loop resends all earlier results on every call. I use tree search only when I have a scorer much better than chance and state I can roll back. If the final result can be checked reliably, several full runs are simpler and usually better."
+  follow_up: "Your parallel plan is only slightly faster than the sequential one. Why?"
+  follow_up_answer: "The critical path is most of the total work, so parallel steps had little to save. I list start and end times per step, find the longest chain, and shorten that: split its slowest step, use a faster tool there, or remove a dependency that is not real."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The planning lesson compared a step-by-step loop (ReAct) with writing a plan first. This lesson takes planning further in two directions.
+
+- A **plan graph** records which steps depend on which. Independent steps run together, and a surprise invalidates only what follows it.
+- **Tree search** explores several possible next steps, scores them and continues from the best, with the option to go back.
+
+The first is a cheap, widely useful upgrade. The second is expensive and needs conditions that many real tasks do not meet.
+
+```flow
+title: A plan graph for choosing a payroll vendor
+Requirements | 20 s -> Vendor A | 45 s
+Requirements -> Vendor B | 60 s
+Requirements -> Vendor C | 50 s
+Requirements -> Security rules | 40 s
+Vendor A -> Pricing table | 30 s
+Vendor B -> Pricing table
+Vendor C -> Pricing table
+Pricing table -> Compare | 25 s
+Security rules -> Compare
+Compare -> Write report | 30 s
+```
+
+## How it works
+
+### From a list to a graph
+
+Ask the planner for steps as structured data, each with an id, a tool, its inputs and a `needs` list. Your code then checks the graph before anything runs: every id in `needs` exists, there is no cycle, every tool is known, and the last step produces the deliverable.
+
+An executor starts every step whose needs are met, waits for results and starts the next ones. Later steps refer to earlier results by id, and the executor fills them in, so the planner is not called again just to pass a value along.
+
+### The critical path sets the wait
+
+One step at a time, the vendor plan takes 300 seconds. As a graph it takes 165: requirements 20, vendor B 60, pricing 30, compare 25, report 30. That chain is the **critical path**.
+
+```python
+steps = {   # id: (seconds, needs)
+    "requirements": (20, []),
+    "vendor_a": (45, ["requirements"]), "vendor_b": (60, ["requirements"]),
+    "vendor_c": (50, ["requirements"]), "security": (40, ["requirements"]),
+    "pricing": (30, ["vendor_a", "vendor_b", "vendor_c"]),
+    "compare": (25, ["pricing", "security"]), "report": (30, ["compare"]),
+}
+
+def finish(step):
+    seconds, needs = steps[step]
+    return seconds + max((finish(n) for n in needs), default=0)
+
+print(sum(s for s, _ in steps.values()), finish("report"))   # 300 165
+```
+
+Making the security step instant would save nothing, because it is not on that path. Making vendor B 10 seconds faster saves 10. Past that, vendor C at 50 seconds becomes the limit.
+
+### Replan only what the surprise touches
+
+Suppose vendor B turns out to have closed its payroll product. Steps that depend on that result (pricing, compare, report) are marked stale and sent back to the planner with the new fact. Vendor A, vendor C and the security rules keep their results. A plain list has no record of what depends on what, so teams either restart everything or carry on with a stale plan.
+
+### Tree search
+
+Tree of Thoughts applied search to a model's reasoning. Language Agent Tree Search (LATS) applied it to agents that act. At each point the agent proposes several candidate steps, a scorer rates them, the best branch is extended, and failed branches are abandoned for an earlier state.
+
+It needs an environment you can return to. Text reasoning can always go back. A coding agent can restore a git commit. An agent that sent an email cannot.
+
+## Under the hood
+
+### Why the step-by-step loop costs more tokens
+
+Take a prompt of b tokens and results of o tokens each. A loop with n tool calls makes n + 1 model calls, and each resends everything before it. Its input is **(n + 1)b + o × n(n + 1) ÷ 2**. A planner call plus one solver call that reads all results takes **2b + n × o**.
+
+With b = 2,000 and o = 1,500:
+
+| Tool calls | Step-by-step input | Plan, then solve | Ratio |
+| --- | --- | --- | --- |
+| 8 | 72,000 | 16,000 | 4.5 |
+| 16 | 238,000 | 28,000 | 8.5 |
+
+ReWOO, the paper that made this argument, reports 5 times better token efficiency on a multi-step question set. LLMCompiler, which runs plan graphs in parallel, reports up to 3.7 times lower latency and 6.7 times lower cost than ReAct. Prompt caching narrows the price gap, because resent tokens are cheaper, but it does not shrink the context the model has to read.
+
+The price is adaptability. The planner chose the steps before seeing any result, so tasks where each result decides the next step still suit a loop.
+
+### What tree search buys
+
+Take a 6-step task where a proposed step is good 80% of the time. One run succeeds 0.8⁶ = 26.2% of the time.
+
+Now propose three candidates per step and let a scorer pick. When good and bad candidates are both present, the scorer picks a good one with probability a:
+
+| Scorer picks a good step | Per step | All 6 steps |
+| --- | --- | --- |
+| 90% | 94.4% | 70.8% |
+| 70% | 84.8% | 37.2% |
+| 33% | 67.2% | 9.2% |
+
+A strong scorer nearly triples success. A weak one is worse than not searching at all, because it actively picks bad steps. Before building search, measure the scorer alone on saved decision points.
+
+### Compare it with running the task again
+
+Search with three proposals and one scoring call per step takes 24 model calls. The simpler alternative is to run the whole task up to six times and return the first result that passes a final check. That averages about 19 calls when the check is perfect.
+
+| Final check | Correct result delivered |
+| --- | --- |
+| Perfect | 83.9% |
+| Passes 10% of wrong results | 71.3% |
+| Passes 20% of wrong results | 61.3% |
+
+So with a reliable final check, repeated runs win (83.9% against 70.8%) and are easier to build. With a weak final check and a strong step scorer, search wins. Most product tasks have tests, totals or a system to read back, so try repeated runs first.
+
+## A worked example
+
+A procurement team's agent compares payroll vendors. It runs as a loop with 8 tool calls and takes 5 minutes.
+
+1. **Draw the graph.** The planner returns the eight steps with their needs. Code rejects the first plan because pricing did not depend on vendor C, and the planner fixes it.
+2. **Run it.** Vendors and security rules run together. The wait falls from 300 to 165 seconds, 1.8 times faster.
+3. **Count tokens.** With 2,000-token prompts and 1,500-token results, input falls from 72,000 to about 16,000 tokens for the planning and solving calls.
+4. **Handle a surprise.** Vendor B's page says the product closed in October. Pricing, compare and report are replanned with a replacement vendor; the other three results are kept.
+5. **Consider search.** Someone suggests tree search to choose better sources. The team tests a scorer on 60 saved choices and it picks the better source 55% of the time. They drop the idea and add a final check that every price has a dated source.
+
+## How it fails in production
+
+- **Missing dependencies.** The planner forgets that a step needs another's result. It runs early on empty input and returns something plausible.
+- **False dependencies.** Every step lists the one before it, so the graph is a list and nothing runs in parallel.
+- **Rate limits.** Ten steps start at once, half get "too many requests", and the run is slower than before. Cap how many run together.
+- **Stale plans.** A step's result contradicts the plan and the executor carries on, because no rule marks what follows as stale.
+- **Search over real actions.** Branches that book, send or delete leave the losing branches' effects behind.
+
+## Common mistakes
+
+- **Speeding up steps off the critical path** and wondering why the total does not move.
+- **Restarting the whole plan** for a surprise that touches one branch.
+- **Using a plan graph for exploratory work,** where each result decides the next step.
+- **Building tree search without measuring the scorer** against chance.
+- **Comparing search with a single run** rather than with several runs for the same number of calls.
+
+## Original sources
+
+- Yao and others, *Tree of Thoughts: Deliberate Problem Solving with Large Language Models* (NeurIPS 2023).
+- Xu and others, *ReWOO: Decoupling Reasoning from Observations for Efficient Augmented Language Models* (2023).
+- Kim and others, *An LLM Compiler for Parallel Function Calling* (ICML 2024).
+- Zhou and others, *Language Agent Tree Search Unifies Reasoning, Acting, and Planning in Language Models* (ICML 2024).
+
+## Practice
+
+1. Take an agent trace you have, write its steps as a graph and compute the critical path with the code above. How much could parallel steps save?
+2. Write a plan checker that rejects unknown ids, cycles and steps nobody uses.
+3. Mark one step's result as wrong and list exactly which steps must be redone.
+4. Save 30 decision points from real runs and measure how often a scorer picks the better option. Is it far enough above chance to search with?
+
+**You are done when you can** write a plan as a graph, find and shorten its critical path, replan only what a surprise touches, and decide with numbers whether tree search or repeated runs suits a task.

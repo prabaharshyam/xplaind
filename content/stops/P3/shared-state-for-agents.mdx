@@ -1,0 +1,203 @@
+---
+id: shared-state-for-agents
+level: P3
+tier: expert
+theme: agents
+title: "Shared state for agents: lost updates, versions, leases and one writer"
+outcome: "Explain why agents overwrite each other more than ordinary programs do, estimate how often it happens, and choose between a single writer, version checks, narrow updates and leases that expire safely."
+answer: "Agents read, think for minutes, then write, so others change the record in between. Check a version on every write, change only your own fields, and give claimed work a lease that expires."
+why_it_matters: "Two agents on one booking, ticket or file will sooner or later erase each other's work, with no error anywhere. The people affected find out first. The fixes are old and well understood, and most agent systems leave them out."
+hours: 3
+gap_tags: []
+primary_resource: langchain-multi-agent
+alternates: [anthropic-multi-agent, dlai-design-develop-and-deploy-multi-agent-systems-with-crewai]
+format: deep
+key_terms: [multi-agent-system, idempotency, queue, merge-conflict]
+check:
+  type: mcq
+  question_ids: [shared-state-for-agents-1, shared-state-for-agents-2, shared-state-for-agents-3]
+flashcards:
+  - q: "What is a lost update?"
+    a: "Two workers read the same record, both change it, and the second write erases the first. No error is raised."
+  - q: "Why are agents more exposed to lost updates than ordinary code?"
+    a: "They hold what they read for minutes while they think, where code holds it for milliseconds. The window is thousands of times longer."
+  - q: "What is a version check on write?"
+    a: "The write says which version it was based on. If the record has moved on, the write is refused and the agent reads again."
+  - q: "What is a narrow update?"
+    a: "Sending only the fields you changed. Agents that write different fields then do not collide."
+  - q: "What is a lease?"
+    a: "A claim on a piece of work that ends by itself after a set time, so a crashed agent does not block it for ever."
+  - q: "What is a fencing token?"
+    a: "A number that rises with each new lease. The store refuses writes that carry an older number, so a slow agent cannot write after losing its lease."
+  - q: "What is the single-writer pattern?"
+    a: "Many agents propose, and one component applies the changes in order. Conflicts are settled in one place."
+exercise:
+  title: "Protect a shared case file"
+  setup: "Two agents work on insurance case files. Each reads a file, thinks for 2 minutes and writes the whole file back. A busy file gets 6 other changes an hour. Work items are claimed with a lease of 5 minutes."
+  questions:
+    - q: "How likely is it that a busy file changes during one agent's 2 minutes?"
+      a: "Expected changes: 6 × 2 ÷ 60 = 0.2. Chance of at least one: 1 − e^(−0.2) ≈ 18%."
+    - q: "Which two changes prevent the lost update?"
+      a: "Send only changed fields, and include the version that was read. The store refuses the write if a field it depends on has changed."
+    - q: "One agent stalls for 8 minutes on a slow tool, then writes. What can go wrong with the lease?"
+      a: "The lease ended after 5 minutes and another agent took the item. Both may now write. A fencing token makes the store refuse the first agent's late write."
+    - q: "The two agents disagree about the claim's severity. Will versions solve that?"
+      a: "No. They prevent accidental overwriting. A disagreement needs an owner: decide which agent sets severity, or send it to a person."
+ask:
+  - "How do I stop agents overwriting each other's changes?"
+  - "What is optimistic concurrency for agents?"
+  - "How should agents claim tasks from a shared queue?"
+explain_in_interview:
+  answer: "Agents read, think for minutes and then write, so stale writes are normal unless you design for them. First I give each piece of data one owner. Where several agents must touch a record, they send narrow changes with the version they read, and the store refuses anything based on an old version. The agent then reads again and decides again, because its reasoning may no longer hold. Work comes from a queue with leases that expire, and a rising token stops an agent that lost its lease from writing late. For big shared artefacts, such as a document or a codebase, I use separate copies and one merger."
+  follow_up: "Why not just lock the record while the agent works?"
+  follow_up_answer: "The lock would last minutes and block people as well as agents. If the agent crashes, it may never be released. Locks suit very short steps. For long thinking, a version check at the end is cheaper, because real conflicts are rare and a retry is easy."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The sub-agents lesson advised keeping helpers read-only where possible. Sooner or later several agents must change the same things: a booking, a ticket, a plan, a repository. This lesson covers how to let them do it without losing work.
+
+The core problem is the **lost update**. Two agents read the same record. Both change it. The second write replaces the first. Both report success.
+
+```flow
+title: How a change disappears
+Booking v7 -> Rooms agent reads v7
+Booking v7 -> Catering agent reads v7
+Rooms agent reads v7 -[thinks 3 minutes]-> Writes rooms changed | v8
+Catering agent reads v7 -[thinks 4 minutes]-> Writes whole record from v7 | v9, old rooms
+Writes rooms changed -> Writes whole record from v7
+Writes whole record from v7 -> Room change is gone, no error
+```
+
+The example is an events company where agents for rooms, catering and travel share a booking.
+
+## How it works
+
+### Why agents make it worse
+
+An ordinary program reads a record and writes it back within milliseconds. An agent reads, reasons, calls other tools and writes minutes later. The longer the gap, the more likely that something changed.
+
+Suppose a busy booking gets 4 other changes an hour. The chance that at least one lands in the gap is:
+
+| Time between read and write | Chance of a change in between |
+| --- | --- |
+| 50 milliseconds (program) | 0.006% |
+| 3 minutes (agent) | 18% |
+| 10 minutes (agent with approval) | 49% |
+
+Code that was safe enough by luck is no longer safe when an agent does the same steps.
+
+### Three defences, in order
+
+1. **One owner.** Decide which agent may change each part. The catering agent never writes rooms. Enforce it in the tool, not in the prompt.
+2. **Narrow updates.** Send "set dinner to 48 covers", not the whole booking. Changes to different fields no longer collide.
+3. **Version checks.** Every read returns a version. Every write says which version it used, and the store refuses it if that is out of date.
+
+The first removes most conflicts, the second most accidents, and the third catches the rest.
+
+### When the write is refused
+
+A refusal means that the agent's reasoning may be out of date, so do not simply retry the same write. Return what changed: "The guest count went from 48 to 62 since you read this." The agent reads again and decides again. Allow two or three attempts, then hand over.
+
+### Claiming work
+
+When agents take work from a shared list, two may take the same item. Use a queue in which claiming is one atomic step, and give each claim a **lease**: it ends after, say, 5 minutes unless renewed. If an agent crashes, its item becomes free again.
+
+## Under the hood
+
+### Leases are not enough
+
+An agent claims an item with a 5-minute lease, then waits 8 minutes for a slow tool. The lease has ended, and another agent has the item. The first one wakes up and writes, unaware.
+
+The fix is a **fencing token**. Each new lease gets a higher number, and the store remembers the highest it has seen. A write with a lower number is refused. The late agent's write fails, whatever the agent believes. Checking the lease just before writing is not enough, because the agent can be delayed between the check and the write.
+
+Also make each piece of work **idempotent**, so that doing it twice gives the same result. With leases, something will at some point be done twice.
+
+### Merging by field
+
+A version for the whole record refuses changes that would not really conflict. A finer rule is to track a version per field, and refuse a write only when a field that the agent **read and relied on** has changed.
+
+```python
+class Conflict(Exception):
+    pass
+
+record = {"rooms": ("40 doubles", 1), "guests": (48, 1), "dinner": ("not set", 1)}   # field: (value, version)
+
+def read(*fields):
+    return {f: record[f] for f in fields}
+
+def write(changes, based_on):
+    stale = [f for f, (_, v) in based_on.items() if record[f][1] != v]
+    if stale:
+        raise Conflict({f: record[f][0] for f in stale})
+    for f, value in changes.items():
+        record[f] = (value, record[f][1] + 1)
+
+catering_saw = read("guests", "dinner")          # catering relies on the guest count
+rooms_saw = read("rooms")
+write({"rooms": "52 doubles"}, rooms_saw)        # another field: no conflict for catering
+write({"guests": 62}, read("guests"))            # sales changes the guest count
+try:
+    write({"dinner": "48 covers"}, catering_saw)
+except Conflict as c:
+    print("refused, now:", c)
+```
+
+The room change did not disturb catering. The guest change did, because dinner for 48 was worked out from it. This is why the agent must say what it relied on, not only what it changed. In a real store, the check and the write happen in one transaction.
+
+### One writer
+
+For heavily shared things, let many agents **propose** and one component **apply**. The proposals enter a queue, and plain code or one agent applies them in order, refusing those that no longer make sense. Conflicts are settled in one place, and the log is a clean history. The cost is a possible bottleneck.
+
+For documents and code, give each agent its own copy and merge at the end, as developers do with branches. A clean merge does not mean a correct one: two changes can fit together as text and disagree in meaning. Run the tests, or have the whole read once, after every merge.
+
+### What versions cannot do
+
+They stop accidents. They do not settle disagreements. If two agents keep changing a price back and forth, each with a fresh version, the system is correct and useless. Watch for fields that switch between two values, and give them one owner.
+
+## A worked example
+
+The events company loses about 9 changes in 100 on bookings touched by two agents.
+
+1. **Find the pattern.** Lost changes happen almost only when two runs overlap. Each agent writes the whole booking.
+2. **Owners.** Rooms, catering and travel each get their own fields, enforced by the tools. The guest count belongs to sales.
+3. **Narrow writes.** Agents send changed fields only. Losses fall from 171 to 12 a month.
+4. **What is left.** The 12 are cases like dinner for 48 when 62 are coming. Nothing was overwritten, and the result is still wrong.
+5. **Versions on what was read.** Writes list the fields relied on. Those 12 become refusals, and the agent works out dinner again.
+6. **Leases.** Two agents had also emailed the same hotel twice. Work now comes from a queue with 5-minute leases, renewed during long steps, and each email carries a key.
+7. **Measure.** The team tracks refusals per hour. A sudden rise means that two agents are fighting over a field.
+
+## How it fails in production
+
+- **Retry without reading.** The write is refused, and the agent sends the same content with the new version number. The check has been defeated.
+- **A shared scratch file.** All agents append to one notes file, and whole-file saves drop lines.
+- **The lock that never opened.** An agent crashed while holding it, and the booking was frozen all weekend.
+- **People are agents too.** Staff edit through a screen that ignores versions, and overwrite the agents.
+- **Versions in the prompt only.** The model is told to check, and sometimes does.
+
+## Common mistakes
+
+- **Testing one agent at a time.** Run two on the same record, with a delay between read and write.
+- **Refusing without saying what changed.**
+- **Letting a "coordinator" agent remember** who is doing what. Use the queue.
+- **Very long leases** to avoid renewing. A crash then blocks the item for hours.
+- **Assuming that a merge without conflicts is right.**
+
+## Original sources
+
+- Kung and Robinson, *On Optimistic Methods for Concurrency Control* (ACM Transactions on Database Systems, 1981).
+- Gray and Cheriton, *Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency* (SOSP, 1989).
+- Kleppmann, *How to do distributed locking* (2016): why leases need fencing tokens.
+- Berenson and others, *A Critique of ANSI SQL Isolation Levels* (SIGMOD, 1995): lost updates and related faults.
+
+## Practice
+
+1. Do this module's drill, "Two agents, one booking".
+2. List every record that more than one of your agents can write. Who owns each field?
+3. Run the code. Make catering retry with a fresh read and new covers, and check that it succeeds.
+4. Test your system with two agents on one record and a 60-second pause before each write. Whose change survives?
+
+**You are done when you can** spot where a lost update can happen, estimate how often, choose between owners, narrow writes, versions, leases and a single writer, and say what each one does not solve.

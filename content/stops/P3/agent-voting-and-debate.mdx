@@ -1,0 +1,207 @@
+---
+id: agent-voting-and-debate
+level: P3
+tier: expert
+theme: agents
+title: "Voting and debate: when several agents give a better answer than one"
+outcome: "Calculate what a majority vote adds, see how shared mistakes cancel most of it, use disagreement as a signal for when to ask a person, and judge whether a debate is worth its cost against simpler options."
+answer: "A vote helps when each voter is right more often than not and their mistakes differ. Copies of one model share mistakes, so agreement proves less than it seems. Difference beats number."
+why_it_matters: "Asking three agents feels safer than asking one. Often you pay three times for the same opinion. Knowing what independence is worth tells you when to vote, when to vary the evidence, and when to stop at one good check."
+hours: 3
+gap_tags: []
+primary_resource: hf-scaling-test-time-compute
+alternates: [langchain-multi-agent, anthropic-multi-agent]
+format: deep
+key_terms: [multi-agent-system, best-of-n, verifier, escalation]
+check:
+  type: mcq
+  question_ids: [agent-voting-and-debate-1, agent-voting-and-debate-2, agent-voting-and-debate-3]
+flashcards:
+  - q: "When does a majority vote improve accuracy?"
+    a: "When each voter is right more than half the time on a two-way question, and their mistakes are at least partly independent."
+  - q: "What do 3 independent voters at 70% give?"
+    a: "78.4%. Five give 83.7% and nine give 90.1%."
+  - q: "What happens when voters share half their mistakes?"
+    a: "Most of the gain goes. With answers copied on half the questions, five voters at 70% give 76.9%, not 83.7%."
+  - q: "What can a vote do for a question where each voter is usually wrong?"
+    a: "Make it worse. At 45% each, five independent voters are right only 40.7% of the time."
+  - q: "Why is disagreement useful?"
+    a: "It marks hard cases. Accept unanimous answers and send split ones to a stronger check or a person."
+  - q: "What does debate add over voting?"
+    a: "Agents see each other's reasons and can correct errors. They can also persuade each other of a wrong answer, so results vary."
+  - q: "What creates real independence?"
+    a: "Different evidence, different methods or different model families. Different names and personalities for the same model add little."
+exercise:
+  title: "Design a review panel"
+  setup: "An agent decides whether an expense claim breaks policy: yes or no. One run is right 80% of the time. You consider five runs of the same agent with a majority vote. Tests show that on 60% of claims all runs give the same answer for the same reason, right or wrong."
+  questions:
+    - q: "What would five independent runs give?"
+      a: "94.2% right by majority vote."
+    - q: "What will these five really give?"
+      a: "0.6 × 80% + 0.4 × 94.2% ≈ 85.7%: under 6 points of gain for five times the cost."
+    - q: "Three independent runs all agree. How likely are they right?"
+      a: "0.8³ ÷ (0.8³ + 0.2³) = 0.512 ÷ 0.52 ≈ 98.5%. With shared mistakes it is much lower, so measure it on labelled claims."
+    - q: "What single change would you test before adding voters?"
+      a: "Give one checker different evidence: have code compare the amount with the policy limit and the receipt. It fails for different reasons from the model's."
+ask:
+  - "Is it better to ask several agents and vote?"
+  - "Does multi-agent debate work?"
+  - "Can I trust an answer when all my agents agree?"
+explain_in_interview:
+  answer: "I think in terms of independence. If voters are better than chance and make different mistakes, a majority helps a lot. Runs of the same model with the same input share many mistakes, so I measure how often they are wrong together before I pay for more. I would rather have two checks that see different evidence than five copies. I also use disagreement: unanimous answers go through, split ones go to a stronger check or a person. For debate, I compare it with a plain vote at the same token cost, because published results are mixed and it is easy for agents to talk each other into an error."
+  follow_up: "All five of your agents agreed, and the answer was wrong. How did that happen?"
+  follow_up_answer: "They shared the cause: the same missing document, a misleading sentence in the input, or the same habit of the model. Agreement only counts the errors that differ. I would find the shared input, add a check that does not depend on it, and add the case to the test set."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+There are two ways to combine several agents on the **same** question.
+
+- **Voting:** each answers alone, and the most common answer wins.
+- **Debate:** they see each other's answers and reasons, respond, and then settle on one.
+
+Both spend more to be right more often. How much you gain depends less on how many agents there are than on whether they fail in **different** ways.
+
+```flow
+title: Use agreement to decide what happens next
+Question -> Voter 1 | reads the contract
+Question -> Voter 2 | reads the payment records
+Question -> Voter 3 | rules in code
+Voter 1 -> All agree?
+Voter 2 -> All agree?
+Voter 3 -> All agree?
+All agree? -[yes]-> Accept
+All agree? -[no]-> Stronger check or a person | with each reason
+```
+
+The example is a finance team's agent that decides whether an invoice should be paid or queried.
+
+## How it works
+
+### What an ideal vote gives
+
+On a yes-or-no question, if each voter is right with probability p and their mistakes are independent, the majority is right this often:
+
+| Each voter | 1 | 3 voters | 5 voters | 9 voters |
+| --- | --- | --- | --- | --- |
+| 80% | 80.0% | 89.6% | 94.2% | 98.0% |
+| 70% | 70.0% | 78.4% | 83.7% | 90.1% |
+| 60% | 60.0% | 64.8% | 68.3% | 73.3% |
+| 45% | 45.0% | 42.5% | 40.7% | 37.9% |
+
+This is Condorcet's jury theorem, from 1785. The last row matters as much as the first: when voters are usually wrong, a vote makes them wrong more reliably. Averages hide this. An agent that is right 80% overall may be right 40% on foreign invoices, and there a vote does harm.
+
+### What a real vote gives
+
+Runs of one model on one input are not independent. They misread the same sentence and miss the same page. A simple way to picture it: on some share of questions, all copies give the same answer for the same reason, and only on the rest are they independent.
+
+With voters at 70%:
+
+| Shared answers | 3 voters | 5 voters | 9 voters |
+| --- | --- | --- | --- |
+| None | 78.4% | 83.7% | 90.1% |
+| 30% | 75.9% | 79.6% | 84.1% |
+| 50% | 74.2% | 76.9% | 80.1% |
+| 80% | 71.7% | 72.7% | 74.0% |
+
+At 80% shared, nine voters bring four points for nine times the cost. Measure this before you buy voters: on labelled cases, how often are two runs wrong **together**, compared with what chance would give?
+
+### Make them differ
+
+- **Different evidence:** one reads the contract, another the payment history.
+- **Different method:** one reasons, another applies rules in code.
+- **Different model families,** which share fewer habits.
+- **Different question:** "Why should this be paid?" and "Why should it not?"
+
+Giving copies of one model names such as "strict auditor" changes the tone more than the mistakes.
+
+## Under the hood
+
+### Agreement as a signal
+
+Even a small vote can sort cases. With three independent voters at 70%, all three agree on 37% of questions, and are then right 92.7% of the time. Accept those, and look harder at the rest.
+
+But shared mistakes weaken the signal as well. If half the answers are shared, all three agree on 68.5% of questions and are right only 76.1% of the time. Unanimity looks stronger and means less. So never set a rule such as "act if all three agree" from theory. Measure accuracy among unanimous cases on your own data.
+
+```python
+import random
+
+random.seed(1)
+def trial(p, shared, n):
+    if random.random() < shared:                       # same answer for the same reason
+        return [random.random() < p] * n
+    return [random.random() < p for _ in range(n)]
+
+def report(p=0.7, shared=0.0, n=3, runs=100_000):
+    votes = [trial(p, shared, n) for _ in range(runs)]
+    majority = sum(sum(v) > n / 2 for v in votes) / runs
+    agreed = [v[0] for v in votes if len(set(v)) == 1]
+    return f"majority {majority:.0%}, all agree on {len(agreed) / runs:.0%}, right when they agree {sum(agreed) / len(agreed):.0%}"
+
+for shared in (0.0, 0.5, 0.8):
+    print(f"shared {shared:.0%}: {report(shared=shared)}")
+```
+
+### Does debate help?
+
+Early work (Du and others, 2023) found that agents who read each other's answers over a few rounds improved on arithmetic and factual questions. Later comparisons were cooler. *Should we be going MAD?* (ICML 2024) tested several debate methods and found that, as published, they did not reliably beat simpler options such as asking one model several times and voting. With tuning, above all of how readily agents agree with each other, some did better.
+
+That points at the mechanism. Debate helps when a right agent can show **why**: a calculation, a quote, a failed test. It hurts when the most confident voice wins, or when agents give way to the majority out of politeness. So:
+
+- collect each answer **before** anyone sees the others
+- pass on reasons and evidence, not confidence
+- limit it to one or two rounds
+- keep the first answers, and check how often debate turned right into wrong
+
+### Beyond yes and no
+
+With many possible answers, wrong votes scatter and right ones gather, so the most common answer can win even when each voter is right less than half the time. That works for numbers and labels. For free text, no two answers match, and you need a judge or a check, which brings back the questions of the verifier lesson.
+
+A reliable check beats both. If code can test the answer, generate several and test them. Vote only on what you cannot check.
+
+## A worked example
+
+The invoice agent is right 78% of the time. The team plans five runs with a vote.
+
+1. **Predict.** Independent runs would give about 93%.
+2. **Test.** On 200 labelled invoices, the vote gets 81%. In 35 of the 38 errors, all five runs agreed.
+3. **Why?** 22 of the 35 were part deliveries. The invoice text looked complete, and nothing in the prompt said that a delivery note should be read.
+4. **Change the evidence.** One voter reads the invoice and contract. A second reads the delivery and payment records. A rule in code compares quantities and totals.
+5. **Use disagreement.** When all three agree (71% of invoices), they are right 96% of the time, and the agent acts. The rest go to a person with the three reasons side by side.
+6. **Try debate on the split cases.** One round settles 60% of them, and is wrong in a quarter of those. The team drops it. The three reasons help the person more.
+7. **Cost.** Three different checks cost less than the five copies did, and people see 29% of invoices, down from all of them.
+
+## How it fails in production
+
+- **Five copies, one mistake.** The shared error passes with a perfect vote, and nobody looks.
+- **The confident wrong agent** turns the others round during a debate.
+- **Ties and near ties** are settled by whoever answered first.
+- **Voting on actions.** Three agents each "try" the refund to see if it works.
+- **The panel goes stale.** A model update makes two different voters more alike.
+
+## Common mistakes
+
+- **Adding voters before measuring** how often they are wrong together.
+- **Counting personas as diversity.**
+- **Treating unanimity as certainty.**
+- **Comparing debate with one answer,** not with a vote or a check at the same cost.
+- **Showing voters the current leader** before they answer.
+
+## Original sources
+
+- Condorcet, *Essai sur l'application de l'analyse à la probabilité des décisions rendues à la pluralité des voix* (1785).
+- Wang and others, *Self-Consistency Improves Chain of Thought Reasoning in Language Models* (ICLR 2023).
+- Du and others, *Improving Factuality and Reasoning in Language Models through Multiagent Debate* (ICML 2024; first posted 2023).
+- Smit and others, *Should we be going MAD? A Look at Multi-Agent Debate Strategies for LLMs* (ICML 2024).
+
+## Practice
+
+1. Run your agent three times on 50 labelled cases. How often are two runs wrong together, and how often would chance predict it?
+2. Run the code with your own accuracy. How much shared error makes five voters not worth it?
+3. Design two checks for one decision that use different evidence. Write how each could fail.
+4. On cases where all runs agree, measure accuracy. Would you act on that number?
+
+**You are done when you can** say what a vote adds with independent and with shared mistakes, build voters that differ, use disagreement to route cases, and give debate a fair test.
