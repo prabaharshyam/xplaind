@@ -194,4 +194,4 @@ Facts in the governance, security and n8n lessons that will age, with what was r
 - **ISO/IEC 42001** is a paid text; the lesson uses its published structure only.
 - **n8n** defaults (10 runs per worker, 336 hours, 10,000 executions, 30 seconds) come from its documentation.
 
-Known gap: the roadmap lesson `ai-risk-frameworks` still says that no final version of the Reserve Bank's guidance was found.
+The roadmap lessons `ai-risk-frameworks` and `agent-accountability` were brought up to date with the Reserve Bank's final guidance on 22 Dec (CQ-8).
