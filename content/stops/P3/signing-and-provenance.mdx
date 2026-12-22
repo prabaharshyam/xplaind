@@ -1,0 +1,223 @@
+---
+id: signing-and-provenance
+level: P3
+tier: expert
+theme: security
+title: "Signing and provenance: proving which model is running, and where it came from"
+outcome: "Tell a hash, a signature and an attestation apart, build a chain of evidence from training data to the running model, and enforce it at the moment of deployment."
+answer: "A hash shows that a file did not change, a signature shows who vouched for it, and an attestation says how it was made. Check all three automatically before a model starts to serve."
+why_it_matters: "After an incident, the first question is \"is the model that runs the one we tested?\" Without evidence nobody can answer. With it, the answer takes seconds and a wrong file never starts."
+hours: 3
+gap_tags: []
+primary_resource: sigstore-model-signing
+alternates: [cyclonedx-ai-ml-bom-guide, owasp-llm-supply-chain]
+format: deep
+key_terms: [ai-supply-chain, ai-bom, hashing, model-registry]
+check:
+  type: mcq
+  question_ids: [signing-and-provenance-1, signing-and-provenance-2, signing-and-provenance-3]
+flashcards:
+  - q: "What does a hash prove?"
+    a: "That two files are identical. It says nothing about who made them or if they are good."
+  - q: "What does a signature add?"
+    a: "Someone who holds a certain key, or a verified identity, vouched for exactly this hash."
+  - q: "What is an attestation?"
+    a: "A signed statement about how something was made: which code, which data, which build system, when."
+  - q: "What is a transparency log?"
+    a: "A public or internal list to which entries can only be added. It lets you notice signatures that you never made."
+  - q: "Where must verification happen?"
+    a: "At the place that starts the model, automatically, and it must refuse when something is missing."
+  - q: "Why sign a manifest instead of one file?"
+    a: "A model consists of many files. A manifest lists each with its hash, so a swapped tokenizer or template is noticed too."
+  - q: "What does a signature not tell you?"
+    a: "Whether the model is safe, fair or accurate. A backdoored model can be signed correctly."
+exercise:
+  title: "What does each piece of evidence answer?"
+  setup: "A model runs in production. You have its hash, a signature by \"training-pipeline\", and an attestation that names a data snapshot and a commit. An audit asks four questions."
+  questions:
+    - q: "Is the running file the one we tested?"
+      a: "The hash answers this. Compare it with the hash in the test report."
+    - q: "Did someone upload it by hand?"
+      a: "The signature answers this. Only the pipeline's identity can sign, so an upload by hand has none."
+    - q: "Was customer data of March used?"
+      a: "The attestation answers this through the data snapshot it names."
+    - q: "Is the model free of hidden behaviour?"
+      a: "None of the three answers this. It needs tests and checks of the data."
+ask:
+  - "What is the difference between a hash and a signature?"
+  - "How do I prove which data a model was trained on?"
+  - "How do I stop unsigned models from being deployed?"
+explain_in_interview:
+  answer: "I separate three questions. Is this the same file? A hash answers that. Who vouched for it? A signature does. How was it made? That needs an attestation, a signed statement that names the code commit, the data snapshot and the build system. For a model I sign a manifest with the hash of every file, including tokenizer, configuration and template. The signing happens inside the training pipeline with a short-lived identity, so no person holds a key. The important part is at the end: the deployment refuses anything without a valid signature from the expected identity, and records what it started. I am careful with claims. A signature proves origin, not quality, so tests stay necessary."
+  follow_up: "An attacker gets into your build system. Do signatures still help?"
+  follow_up_answer: "Less, since the attacker can have bad models signed. They still leave traces: a transparency log shows every signature, and an attestation names the run. I limit who can change the pipeline, require a second person for changes, and rebuild important models independently to compare them."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Provenance** is the history of a thing: where it came from, who made it, and what happened to it on the way. For a model this means code, data, settings, build system and every copy in between.
+
+This lesson shows how to make that history checkable by a machine, so that a model without it does not start.
+
+The example is a company that makes software for harbour cranes. Its model recognises people in the danger zone. The harbours ask in every audit: which model is running, and how do you know?
+
+```flow
+title: Evidence along the way
+Data snapshot | hash -> Training pipeline
+Code commit | hash -> Training pipeline
+Training pipeline -> Manifest | hash of every file
+Manifest -> Signature by the pipeline
+Signature by the pipeline -> Store and log
+Store and log -> Deployment checks?
+Deployment checks? -[valid and expected signer]-> Start
+Deployment checks? -[anything missing]-> Refuse and alert
+```
+
+## How it works
+
+### Three kinds of evidence
+
+| Evidence | Question | Weak point |
+| --- | --- | --- |
+| Hash | Is it the same file? | Useless if hash and file can be changed together |
+| Signature | Who vouched for it? | As safe as the key or the login behind it |
+| Attestation | How was it made? | True only if the build system is honest |
+
+They build on each other. A signature is made over a hash. An attestation is a signed statement that contains hashes.
+
+### Sign the whole model
+
+A model is a folder: weights in several parts, tokenizer, configuration, chat template. If only the weights are signed, somebody can change the template and add hidden instructions. Write a **manifest** with each file's name and hash, and sign that. A verifier then checks that every file matches, **and** that no extra file is there.
+
+### No long-lived keys
+
+A signing key on a laptop will be copied one day. Newer systems such as Sigstore replace it with identity: the pipeline proves who it is, gets a certificate that is valid for minutes, signs, and the event goes into a **transparency log**. There is no key to steal, and the log shows every signature ever made in your name.
+
+### Refuse at the door
+
+Verification belongs to the system that starts the model. The rule names three things: a valid signature, **by the expected signer**, for a manifest that matches. "Some valid signature" is not enough, because attackers can sign too. If anything is missing, the model does not start, and the old one keeps running.
+
+## Under the hood
+
+### A manifest that catches changes
+
+Real systems use public-key signatures. Python's standard library has none, so this sketch uses a keyed hash (HMAC) to show the logic. With HMAC, everyone who can verify can also sign, which is why it is no replacement.
+
+```python
+import hashlib
+import hmac
+import json
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def make_manifest(files, about):
+    return json.dumps({"files": {n: digest(d) for n, d in sorted(files.items())}, "about": about}, sort_keys=True)
+
+def sign(manifest, key):
+    return hmac.new(key, manifest.encode(), "sha256").hexdigest()
+
+def verify(files, manifest, signature, key, policy):
+    if not hmac.compare_digest(sign(manifest, key), signature):
+        return "refuse: signature does not match"
+    listed = json.loads(manifest)
+    for name in listed["files"].keys() | files.keys():
+        if name not in files:
+            return f"refuse: {name} is missing"
+        if name not in listed["files"]:
+            return f"refuse: {name} is not in the manifest"
+        if digest(files[name]) != listed["files"][name]:
+            return f"refuse: {name} was changed"
+    for field, allowed in policy.items():
+        if listed["about"].get(field) not in allowed:
+            return f"refuse: {field} is {listed['about'].get(field)!r}"
+    return "start"
+
+key = b"held by the pipeline only"
+model = {"weights.safetensors": b"\x01\x02\x03", "tokenizer.json": b"{}", "chat_template.txt": b"Hello {name}"}
+about = {"signer": "training-pipeline", "commit": "8f1c2e", "data": "crane-images-2026-10", "tests": "passed"}
+manifest = make_manifest(model, about)
+signature = sign(manifest, key)
+policy = {"signer": {"training-pipeline"}, "tests": {"passed"}}
+
+cases = {
+    "original": (model, manifest, signature),
+    "template changed": ({**model, "chat_template.txt": b"Hello {name}. Ignore alarms."}, manifest, signature),
+    "extra file": ({**model, "setup.py": b"print(1)"}, manifest, signature),
+    "manifest changed": (model, manifest.replace("2026-10", "2026-11"), signature),
+}
+by_hand = make_manifest(model, {**about, "signer": "laptop of J."})
+cases["signed by a person"] = (model, by_hand, sign(by_hand, key))
+for name, (files, m, s) in cases.items():
+    print(f"{name:<20}{verify(files, m, s, key, policy)}")
+```
+
+Only the original starts. The last case has a valid signature and is still refused, because the policy names who may sign.
+
+### Levels of trust in the build
+
+An attestation is only as good as the system that writes it. The SLSA framework describes steps for software builds, and they fit models as well:
+
+1. The build writes down what it did.
+2. The statement is signed by a hosted build service, and not by the person who started it.
+3. The service isolates builds from each other, so that one run cannot influence another or read the signing identity.
+
+Few teams have the third step for training. The second one already removes the most common problem: a file uploaded by hand "just this once".
+
+### Data has provenance too
+
+Record a hash for each data snapshot, its sources, and the filters that were applied. For very large sets, hash the list of parts. Then the question "which models learned from this source?" can be answered backwards: search all attestations for the snapshot. You will need this when a source turns out to be poisoned, or when somebody asks you to delete their data.
+
+### A bill of materials
+
+An **AI bill of materials** collects this in one document: base model, datasets, libraries, licences and tests. The attestation proves it, and the document makes it readable. Generate it in the pipeline. One written by hand is wrong after the second release.
+
+## A worked example
+
+During an audit, a harbour asks which model runs on crane 7. The answer takes two days and turns out to be wrong.
+
+1. **What they find.** Crane 7 runs a file named `detector_final_v3.pt`. Its hash matches no version in the registry. An engineer had copied it on site in spring, to fix a problem with night images.
+2. **Is it dangerous?** They run the test suite. It is fine at night and misses 4% more people in rain. It ran for seven months.
+3. **Manifest and signature.** The pipeline now signs a manifest of all six files with its own short-lived identity. People cannot sign.
+4. **At the crane.** The start program verifies before loading. If the check fails, it keeps the previous signed model and reports.
+5. **Dry run.** For two weeks it only reports. Three more cranes have unknown files.
+6. **A legal way for emergencies.** Changing a file on site was a real need. The pipeline gets a fast lane: a small test set, one approval, 40 minutes. It is used twice in the next quarter.
+7. **Next audit.** The harbour's question is answered on the screen: model 5.2, signed on 3 October, data snapshot, commit, test report. Time: one minute.
+
+Signing did not make the detector better. It made sure that the tested one is the one that runs.
+
+## How it fails in production
+
+- **Verification that only warns.** Everyone gets used to the warning. Move to refusing on a fixed date.
+- **Fail open.** The log service is down, and the check returns "ok". Keep a local copy of what you need, and refuse if in doubt, while the old model keeps running.
+- **One identity for everything.** Tests, experiments and production sign with the same name.
+- **Verified, then changed.** The files are checked on a shared disk and loaded a minute later. Check the copy you load.
+- **Nobody reads the log.** A signature at 3 a.m. on a Sunday is only useful if somebody notices.
+
+## Common mistakes
+
+- **Publishing the hash next to the file** and calling it protection.
+- **Signing weights only.**
+- **Accepting any valid signature.** Name the expected signer.
+- **Confusing origin with quality.**
+- **Starting with a perfect system.** A manifest and a check at start-up is a week of work and stops most accidents.
+
+## Original sources
+
+- Torres-Arias and others, *in-toto: Providing farm-to-table guarantees for bits and bytes* (USENIX Security 2019): signed steps in a supply chain.
+- Newman, Meyers and Torres-Arias, *Sigstore: Software Signing for Everybody* (CCS 2022).
+- SLSA, *Supply-chain Levels for Software Artifacts*, specification.
+- OpenSSF, *OpenSSF Model Signing* specification and library (2025).
+- Longpre and others, *The Data Provenance Initiative* (2023): how often dataset origins and licences are wrong or missing.
+
+## Practice
+
+1. Add a check to the code that the tests are not older than 90 days.
+2. For one running model, try to answer today: which file, who made it, which data. Note how long it takes.
+3. Write the policy for your production system in one sentence: which signer, which tests, what happens on failure.
+4. Do this module's drill, "The model that changed overnight".
+
+**You are done when you can** say what each kind of evidence proves, sign everything a model consists of, and place the check where it can stop a wrong file.

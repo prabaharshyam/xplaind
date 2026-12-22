@@ -1,0 +1,220 @@
+---
+id: model-file-security
+level: P3
+tier: expert
+theme: security
+title: "Model files in depth: what can run when you load weights"
+outcome: "Explain how loading a model can run code, inspect a file without opening it, know what scanners and safe formats do and do not cover, and set up an import path that treats every model as untrusted."
+answer: "Some model formats are small programs, and loading them runs whatever they contain. Prefer formats that hold only numbers, inspect files without loading them, and convert the rest in a sealed place."
+why_it_matters: "A downloaded model feels like data, so people load it on a laptop with access to everything. For the older formats that is the same as running a stranger's script."
+hours: 3
+gap_tags: []
+primary_resource: hf-pickle-scanning
+alternates: [hf-safetensors-docs, modelscan-repo]
+format: deep
+key_terms: [pickle-deserialization, ai-supply-chain, sandbox, weights]
+check:
+  type: mcq
+  question_ids: [model-file-security-1, model-file-security-2, model-file-security-3]
+flashcards:
+  - q: "Why can loading a pickle file run code?"
+    a: "Pickle stores instructions for rebuilding objects. One instruction calls any function by name with any arguments."
+  - q: "What does safetensors store?"
+    a: "A header with names, types and shapes, and then the raw numbers. There is nothing to execute."
+  - q: "What does a scanner do?"
+    a: "It reads the instructions without running them and looks for dangerous function names."
+  - q: "Why can a scanner miss something?"
+    a: "It works with lists of known bad functions. A harmless-looking function can load others, and damaged files can confuse the scanner but not the loader."
+  - q: "What is remote code in a model repository?"
+    a: "Python files that belong to the model. With the option to trust remote code, the library downloads and runs them."
+  - q: "Which other parts of a model can be active?"
+    a: "Chat templates, tokenizer files with custom code, configuration that names classes, and setup scripts."
+  - q: "Where should you convert an unsafe file?"
+    a: "In a throwaway sandbox without a network or secrets. Only the converted numbers leave it."
+exercise:
+  title: "Judge four downloads"
+  setup: "You receive four models: (A) weights in safetensors, plain configuration. (B) weights as a pickle file from a well-known university. (C) safetensors weights, but the page says \"requires trust_remote_code=True\". (D) a pickle file that a scanner calls clean."
+  questions:
+    - q: "Which one can run code when loaded in the usual way?"
+      a: "B, C and D. In C it is the Python code beside the weights."
+    - q: "Does the good name in B remove the risk?"
+      a: "It lowers it. An account can be taken over, and the file may have been changed. Convert it in a sandbox."
+    - q: "What does \"clean\" mean for D?"
+      a: "That no known bad pattern was found. It does not mean that the file cannot run code."
+    - q: "What would you do with C?"
+      a: "Read the code, pin the exact revision, and keep your own copy. If the code is not needed, use the library's built-in class for that model type."
+ask:
+  - "Is it safe to load a model from the internet?"
+  - "What is the difference between pickle and safetensors?"
+  - "What does a model scanner really check?"
+explain_in_interview:
+  answer: "Older model files use pickle, which is a list of instructions to rebuild objects, and one of those can call any function. So loading such a file can run code with my rights. I prefer safetensors, which holds only a header and numbers. When only a pickle file exists, I inspect it without loading, then convert it in a sandbox that has no network and no secrets, and keep the converted copy in our own store. Scanners help, but they search for known bad names, so \"clean\" is not proof. I also look beyond the weights: repositories can contain Python code that runs with the remote-code option, and templates or configuration that act. Every import is pinned to an exact revision and hash."
+  follow_up: "A data scientist needs a pickle model today. What do you offer?"
+  follow_up_answer: "A conversion service: they paste the address, and a sandbox without network downloads through a proxy, scans, converts to safetensors and compares outputs on a few inputs. They get a pinned copy in our store within minutes. That is quicker than an exception, and safer."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A trained model is a large set of numbers. The file that holds it may be more than that. Some formats can carry instructions, and the program that loads them follows those instructions.
+
+The supply-chain lesson gives the overview. This lesson opens the file and looks at the mechanism, so that you can judge a new format or a new tool yourself.
+
+The example is a lab that studies bird calls. Its people download about 30 models a month from public sites.
+
+```flow
+title: An import path for models
+Request for a model -> Weights are plain numbers?
+Weights are plain numbers? -[yes]-> Extra code or templates?
+Weights are plain numbers? -[no]-> Convert in a sandbox | no network, no secrets
+Convert in a sandbox -> Extra code or templates?
+Extra code or templates? -[yes]-> Read and pin it, or refuse
+Extra code or templates? -[no]-> Own store | hash and origin
+Read and pin it, or refuse -> Own store
+Own store -> Everyone loads from here
+```
+
+## How it works
+
+### Pickle is a program
+
+Python's **pickle** format saves any object. To rebuild it, the file contains small instructions: "push this text", "make a list", and "call this function with these arguments". The last one is what makes the format flexible, and dangerous. The function can be anything that Python can import.
+
+Many older model files are pickles inside a zip archive. The first line of code that loads them runs whatever is inside, with the rights of the person or server that loads it.
+
+### Formats compared
+
+| Format | What it holds | Can loading run code? |
+| --- | --- | --- |
+| Pickle (`.pkl`, older `.pt`, `.bin`) | Instructions | Yes |
+| Newer `.pt` loading with weights only | A limited set of instructions | Much harder, but bugs have been found |
+| Safetensors | Header and numbers | No |
+| GGUF | Header, numbers, settings, chat template | Not by design. Parsers and templates can have bugs |
+| ONNX | A graph of operations and numbers | Not by design, unless custom operations are loaded |
+| Keras with custom layers | Settings that may contain code | Possible in older versions |
+
+### Beyond the weights
+
+- **Repository code.** Some models need their own Python files. The option to trust remote code runs them, and if you do not pin a revision, it runs **tomorrow's** version tomorrow.
+- **Chat templates** are small programs in a template language. They run in a restricted form, and that restriction has had holes. A template can also add hidden text to each conversation.
+- **Configuration** may name classes to load, or addresses to fetch from.
+- **Notebooks and setup scripts** in the same repository are ordinary code.
+
+### Convert, then share
+
+For a file that is not plain numbers, use a **throwaway sandbox**: no network, no credentials, no shared disk. Load, write the tensors as safetensors, compare the outputs of both versions on a few inputs, and delete the sandbox. The converted copy goes to your own store with its hash and origin. Nobody needs the original again.
+
+## Under the hood
+
+### Look inside without running
+
+Python can list a pickle's instructions without following them. The file below is harmless: its "attack" only prints a sentence.
+
+```python
+import pickle
+import pickletools
+
+class Demo:
+    def __reduce__(self):                          # tells pickle how to "rebuild" this object
+        return (print, (">>> this line ran while the file was being loaded",))
+
+plain = pickle.dumps({"layer.1": [0.1, 0.2], "layer.2": [0.3]})
+active = pickle.dumps({"layer.1": [0.1, 0.2], "extra": Demo()})
+
+def functions_called(blob):
+    texts, found = [], []
+    for op, value, _ in pickletools.genops(blob):   # reads the instructions, runs nothing
+        if "UNICODE" in op.name:
+            texts.append(value)
+        elif op.name == "GLOBAL":
+            found.append(value.replace(" ", "."))
+        elif op.name == "STACK_GLOBAL":
+            found.append(".".join(texts[-2:]))
+    return found
+
+for name, blob in (("plain", plain), ("active", active)):
+    print(f"{name:<7} functions the file wants to use: {functions_called(blob) or 'none'}")
+
+print("now loading the active file:")
+pickle.loads(active)
+
+class NumbersOnly(pickle.Unpickler):
+    def find_class(self, module, name):
+        raise pickle.UnpicklingError(f"refused: {module}.{name}")
+
+import io
+print("plain file with the strict loader:", NumbersOnly(io.BytesIO(plain)).load())
+try:
+    NumbersOnly(io.BytesIO(active)).load()
+except pickle.UnpicklingError as reason:
+    print("active file with the strict loader:", reason)
+```
+
+The list shows `builtins.print` before anything is loaded. A real attack would show a function that starts programs. The strict loader refuses every function. Real loaders for weights allow a short list, because tensors need a few helper functions.
+
+### What a scanner sees
+
+Scanners do what `functions_called` does and compare the result with lists. This has limits:
+
+1. **Unknown names.** A list of bad functions cannot be complete. A list of **allowed** ones is safer.
+2. **Indirection.** A permitted function may itself import or call others.
+3. **Differences between parsers.** Researchers have built files that the scanner failed to read to the end, while the loader ran the first part happily. Treat "could not be scanned" as "refused".
+
+So use a scanner as an early filter, and the format as the real protection.
+
+### Safe to load is not safe to use
+
+Safetensors guarantees that loading runs no code. It says nothing about how the model **behaves**. A backdoor lives in the numbers. That needs other checks, and the poisoning lesson covers them.
+
+### The loader is a target too
+
+Even formats without instructions are read by complex programs, often written for speed. A wrong length in a header can cause a memory error. Keep loaders updated, and load files from strangers with few rights.
+
+## A worked example
+
+At the bird lab, a student loads a "denoiser" for a course. Two hours later, the shared storage key is used from abroad.
+
+1. **What happened.** The model was a pickle file. Loading it read the environment variables and sent them out. The laptop had access to the shared storage.
+2. **First hour.** They revoke the key, disconnect the laptop, and list who loaded the file: three people.
+3. **Stock check.** Of 212 models in the lab's folders, 140 are pickles. The listing function finds unexpected functions in two. One is the known file, and the other uses a strange but harmless helper.
+4. **Import service.** A small job takes an address, downloads through a proxy, converts in a sandbox without network, and stores the result with hash, origin and licence. It takes four minutes on average.
+5. **Default.** The lab's shared code loads only from its own store and only safetensors. Loading a pickle needs a flag that shows up in a report.
+6. **Remote code.** 9 models need it. Six work with the library's own classes. For three, the code is read once and pinned.
+7. **After half a year.** 180 imports, 3 refusals, and nobody asks for an exception anymore, because the service is faster than doing it by hand.
+
+The student's mistake was normal. The lab's mistake was that a normal mistake reached the storage key.
+
+## How it fails in production
+
+- **"Latest" at start-up.** The server downloads the newest revision each time it starts. A changed repository reaches production without a release.
+- **A mirror that nobody checks.** The internal store accepts uploads from everyone.
+- **Conversion on a build server** that holds deployment keys.
+- **Old files.** Backups and experiment folders are full of pickles that someone will load in two years.
+- **Hidden loading.** A utility opens a cached pickle, although the model itself is safetensors.
+
+## Common mistakes
+
+- **Trusting download counts.** Popular names get copied with small spelling changes.
+- **Scanning after loading.**
+- **Believing that a safe format means a safe model.**
+- **Forgetting tokenizers, templates and scripts.**
+- **Banning downloads.** People will use private accounts. Offer a quick safe way instead.
+
+## Original sources
+
+- Python documentation, *pickle*: the warning at the top of the page, and restricting functions.
+- Hugging Face, *Safetensors* documentation, and *Pickle Scanning*.
+- Zhu and others, *My Model is Malware to You: Transforming AI Models into Malware by Abusing TensorFlow APIs* (IEEE S&P 2025): other formats with active parts.
+- Trail of Bits, *Never a dill moment: Exploiting machine learning pickle files* (2021).
+- MITRE ATLAS, technique AML.T0011, *User Execution: Unsafe ML Artifacts*.
+
+## Practice
+
+1. Run the listing function on a pickle file you made yourself, such as a small scikit-learn model. Which functions appear?
+2. Write an allowlist for that model and load it with a strict loader.
+3. Search your folders for pickle model files, and note who loads them and where.
+4. Describe an import service for your team in five steps. What would make people prefer it?
+
+**You are done when you can** explain why loading can run code, list a file's functions without running them, and design an import path that people will use.
