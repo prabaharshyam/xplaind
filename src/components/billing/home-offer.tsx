@@ -48,7 +48,7 @@ export function HomeOffer() {
             {live ? "Your 50% off is running out" : "First time here? Pro is 50% off"}
           </h2>
           <p className="mt-4 max-w-xl text-lg leading-8">
-            Half price on 6 months and 12 months of Pro: mock interviews, resume reviews and an AI tutor. You get this price once, for 30 minutes.
+            Half price on 6 months and 12 months of Pro: every intermediate to expert lesson, mock interviews, resume reviews and an AI tutor. You get this price once, for 30 minutes.
           </p>
           <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
             <Link href="/pricing#plans-h" className={primaryButtonLg}>

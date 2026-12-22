@@ -11,7 +11,9 @@ import { BUSINESS } from "@/lib/business";
 import { getTestimonials } from "@/lib/content";
 import { pageMeta } from "@/lib/seo";
 import { CurrentPlanBanner, OwnedTag } from "@/components/billing/my-pass";
+import { proCatalog } from "@/lib/content/pro-lessons";
 import { BuyPass } from "./buy-pass";
+import { ProLessons } from "./pro-lessons";
 import { secondaryButton } from "@/components/ui";
 import { FunnelPing } from "@/components/funnel-ping";
 import { Mark, NbSection } from "@/components/notebook";
@@ -19,9 +21,9 @@ import { FeatureDeck } from "@/components/home/feature-deck";
 import { MiniCert, MiniInterview, MiniNotes, MiniResume, MiniTutor } from "@/components/home/showcase";
 
 export const metadata: Metadata = pageMeta({
-  title: "Xplaind Pro: AI Mock Interviews and Resume Reviews",
+  title: "Xplaind Pro: AI Lessons, Mock Interviews, Resume Reviews",
   description:
-    "Roadmaps and lessons stay free with your account. A pass adds what gets you hired: full AI mock interviews with a scored report, and your resume matched to each job post. No auto-renewal, 7-day refund.",
+    "The basics lessons are free. A pass opens every intermediate to expert AI lesson, with full AI mock interviews, a scored report and your resume matched to each job post. No auto-renewal, 7-day refund.",
   path: "/pricing",
   ownImage: true,
 });
@@ -47,8 +49,12 @@ const ORDER: AiKind[] = [
   "scan",
 ];
 
+const LESSONS = proCatalog();
+
 /** PAY-21: what Pro adds, listed once under the three passes, because a pass only changes how long Pro lasts. */
 const PRO_FEATURES: { title: string; detail: string }[] = [
+  // PAY-24: the lessons lead, counted from the content.
+  { title: `${LESSONS.pro} intermediate to expert lessons`, detail: `Across all ${LESSONS.roles.length} AI roles` },
   { title: "Mock interviews with Zarina", detail: "With a scored report. Up to 4 a day" },
   { title: "Resume matched to the job", detail: `Line-by-line fixes. Up to ${TIER_LIMITS.pro.resume} a day` },
   { title: "AI tutor in your language", detail: `Up to ${TIER_LIMITS.pro.tutor} questions a day` },
@@ -80,23 +86,27 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when my free tries run out?",
-    a: "Your account can try each AI helper once or twice for free: three resume reviews, one free mock interview with Zarina (2 questions), 5 AI tutor questions a day, and two tries of the others. After that, the helper asks you to get Pro. Lessons, roadmaps, videos, practice and projects never need Pro.",
+    a: "Your account can try each AI helper once or twice for free: three resume reviews, one free mock interview with Zarina (2 questions), 5 AI tutor questions a day, and two tries of the others. After that, the helper asks you to get Pro. The basics lessons, roadmaps, videos, practice and project guides never need Pro.",
   },
   {
     q: "Do I need Pro for the roadmaps and lessons?",
-    a: "No. Every roadmap, lesson, video, practice card, interview answer and project guide comes with your account, with no daily limit. Pro only changes how much AI help you get.",
+    a: `For the roadmaps, no. Every roadmap, the ${LESSONS.free} basics lessons, the videos, practice cards, interview answers and project guides come with your account, with no daily limit. The other ${LESSONS.pro} lessons, from intermediate to expert, need a pass. Without one you still see each lesson's quick answer and why it matters.`,
+  },
+  {
+    q: "What happens to my lessons when a pass ends?",
+    a: "The intermediate to expert lessons close, and everything you finished stays marked as done. The basics lessons stay open. Buy another pass when you want to carry on, and you pick up where you left off.",
   },
   {
     q: "How do I get a certificate?",
-    a: "Finish every lesson on a role's roadmap, pass the quick check (or a project) on at least 80% of them, and submit the link to one of the role's guided projects you built. Then a Pro account can claim the certificate, with a public link anyone can check and an Add to LinkedIn button. It shows what you did on Xplaind; it is not a university or government qualification.",
+    a: "Finish every lesson on a role's roadmap (most of them come with Pro), pass the quick check (or a project) on at least 80% of them, and submit the link to one of the role's guided projects you built. Then a Pro account can claim the certificate, with a public link anyone can check and an Add to LinkedIn button. It shows what you did on Xplaind; it is not a university or government qualification.",
   },
   {
-    q: "Why charge for AI help?",
-    a: "Each AI answer costs us money to run. Every account can try each AI helper once or twice for free; a pass covers the cost of regular use, so Xplaind stays independent, with no ads and no sponsored rankings.",
+    q: "Why charge for lessons and AI help?",
+    a: "The deeper lessons take the most work to write and keep current, and each AI answer costs us money to run. A pass pays for both, so Xplaind stays independent, with no ads and no sponsored rankings.",
   },
   {
     q: "Does it renew by itself?",
-    a: "No. A pass is one payment for 30 days, 6 months or 12 months. When it ends you go back to a free account, and you buy again only if you want to. Buying while a pass runs adds the time on at the end.",
+    a: "No. A pass is one payment for 30 days, 6 months or 12 months. When it ends you go back to a free account with the basics lessons, and you buy again only if you want to. Buying while a pass runs adds the time on at the end.",
   },
   {
     q: "How can I pay?",
@@ -127,17 +137,17 @@ export default function PricingPage() {
       {usdPricesOn() && <CurrencySync />}
       {/* Hero: the promise and the lowest daily price. PAY-21: short, so the passes start on the first screen. */}
       {/* HD-7: the pricing hero is a page of the notebook: grid paper, the ruled frame, a margin note and the hand-drawn line. */}
-      <NbSection labelledBy="pricing-h" eyebrow="passes · pricing" grid note={{ text: ["lessons", "free"], top: "9rem" }} compact className="mb-8 md:mb-10">
+      <NbSection labelledBy="pricing-h" eyebrow="passes · pricing" grid note={{ text: ["basics", "free"], top: "9rem" }} compact className="mb-8 md:mb-10">
         <h1 id="pricing-h" className="mt-3 text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.035em] text-balance text-zinc-950 md:text-5xl lg:text-6xl dark:text-white">
           Walk into your interview <Mark hero>ready</Mark>
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-800 md:text-xl dark:text-zinc-200">
           {/* UX-27 (2026-12-14, owner: "users will just skim"): one line with the offer and the price; the deck below has the details. */}
-          AI mock interviews, resume reviews and a certificate. From{" "}
+          Every intermediate to expert lesson, AI mock interviews, resume reviews and a certificate. From{" "}
           <span className="font-semibold text-zinc-950 dark:text-white">
             <LowestPerDay /> a day
           </span>
-          . Lessons stay free.
+          . The basics lessons are free.
         </p>
         {open && sandbox && (
           <p role="status" className="mt-6 rounded-2xl bg-amber-50 p-4 leading-7 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
@@ -206,19 +216,24 @@ export default function PricingPage() {
                 </span>
               </li>
             ))}
-            <li className="flex items-center pl-[30px]">
+            <li className="flex flex-wrap items-center gap-x-5 pl-[30px]">
+              <a href="#pro-lessons" className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
+                See every lesson
+              </a>
               <a href="#compare-h" className="inline-flex min-h-11 items-center font-medium text-brand-800 underline underline-offset-2 dark:text-brand-300">
                 Compare Free and Pro
               </a>
             </li>
           </ul>
           {/* PAY-13: the daily numbers never appear without the fair-use line. */}
-          <p className="mt-5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">A longer pass gives you more time with the same tools. Daily numbers are maximums within a fair-use allowance.</p>
+          <p className="mt-5 text-sm leading-6 text-zinc-700 dark:text-zinc-300">A longer pass gives you more time with the same lessons and tools. Daily numbers are maximums within a fair-use allowance.</p>
         </div>
         <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
           Pay by <DualPrice inr="UPI, card or net banking" usd="card from any country, in US dollars" />, secured by {providerName()}.
         </p>
       </section>
+
+      <ProLessons catalog={LESSONS} />
 
       {/* OP-1: what the money buys, as outcomes first and numbers second. */}
       <section aria-labelledby="value-h" className="mx-auto mt-20 max-w-page px-4 md:mt-28 md:px-6">
@@ -309,7 +324,7 @@ export default function PricingPage() {
         <div className="mt-12 rounded-3xl bg-zinc-50 p-5 md:mt-24 md:p-6 dark:bg-zinc-900">
           <p className="font-semibold">Free with every account</p>
           <ul className="mt-3 flex flex-wrap gap-2 text-sm">
-            {["Every roadmap", "Every lesson and video", "Practice cards", "Project guides", "2-minute level check", "Plan to your interview date", "A public profile"].map((t) => (
+            {["Every roadmap", `${LESSONS.free} basics lessons`, "Every video lesson", "Practice cards", "Project guides", "2-minute level check", "Plan to your interview date", "A public profile"].map((t) => (
               <li key={t} className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 ring-1 ring-zinc-200 dark:bg-zinc-950 dark:ring-zinc-800">
                 <Icon name="tick" size={14} className="text-emerald-700 dark:text-emerald-400" />
                 {t}
@@ -360,7 +375,7 @@ export default function PricingPage() {
         {/* PAY-13 (2026-11-21, owner): the fair-use allowance comes first, so the daily numbers below never read as a promise it can break. */}
         {/* UX-22: the same facts as three short points. */}
         <ul className="mt-4 flex flex-col gap-1.5 text-sm leading-6 text-zinc-700 sm:flex-row sm:flex-wrap sm:gap-x-6 dark:text-zinc-300">
-          {["Daily maximums, within a fair-use allowance", "Over it, AI helpers free up day by day", "Lessons and roadmaps are never limited"].map((t) => (
+          {["Daily maximums, within a fair-use allowance", "Over it, AI helpers free up day by day", "Lessons have no daily limit"].map((t) => (
             <li key={t} className="flex items-start gap-2">
               <Icon name="tick" size={14} className="mt-1 shrink-0 text-brand-700 dark:text-brand-300" />
               {t}
@@ -389,10 +404,17 @@ export default function PricingPage() {
             <tbody>
               <tr className="border-t border-zinc-200 dark:border-zinc-800">
                 <th scope="row" className="p-3 md:py-4 font-medium md:px-6">
-                  Roadmaps, lessons, videos, practice and projects
+                  Basics lessons, roadmaps, videos, practice and projects
                 </th>
                 <td className="p-3 md:py-4 md:px-6">Unlimited</td>
                 <td className="p-3 md:py-4 font-semibold md:px-6">Unlimited</td>
+              </tr>
+              <tr className="border-t border-zinc-200 dark:border-zinc-800">
+                <th scope="row" className="p-3 md:py-4 font-medium md:px-6">
+                  Intermediate to expert lessons
+                </th>
+                <td className="p-3 md:py-4 md:px-6">Quick answer only</td>
+                <td className="p-3 md:py-4 font-semibold md:px-6">All {LESSONS.pro}</td>
               </tr>
               {rows.map((k) => (
                 <tr key={k} className="border-t border-zinc-200 dark:border-zinc-800">
@@ -498,7 +520,7 @@ export default function PricingPage() {
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm leading-6 text-zinc-700 sm:grid-cols-[9rem_1fr] dark:text-zinc-300">
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">What</dt>
           <dd>
-            <strong className="font-semibold">Pro passes</strong>: higher daily limits on the AI helpers (AI tutor, interview feedback, mock interview reports, project
+            <strong className="font-semibold">Pro passes</strong>: every intermediate to expert lesson, higher daily limits on the AI helpers (AI tutor, interview feedback, mock interview reports, project
             review, resume review and study from your notes), within a fair-use allowance, and verified certificates
           </dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Length</dt>
@@ -508,7 +530,7 @@ export default function PricingPage() {
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Delivery</dt>
           <dd>Digital: it starts on your account as soon as the payment is confirmed; nothing is shipped</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Free</dt>
-          <dd>Lessons, roadmaps, videos, practice and project guides need no pass</dd>
+          <dd>The basics lessons, roadmaps, videos, practice and project guides need no pass</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Seller</dt>
           <dd>Sold by {BUSINESS.legalName} (GSTIN {BUSINESS.gstin})</dd>
           <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Help</dt>

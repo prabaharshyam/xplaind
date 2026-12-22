@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function PlanPage() {
   const paths = getPaths();
-  const lessons = Object.fromEntries(paths.map((p) => [p.id, pathLessons(p.id).map((s) => ({ id: s.id, title: s.title, hours: s.hours }))]));
+  const lessons = Object.fromEntries(paths.map((p) => [p.id, pathLessons(p.id).map((s) => ({ id: s.id, title: s.title, hours: s.hours, level: s.level }))]));
   return (
     <main>
       <PageHero

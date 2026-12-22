@@ -73,7 +73,11 @@ export function videoNode(video: ExplainerVideo, lessonUrl: string): Record<stri
   };
 }
 
-export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | null): Record<string, unknown> {
+/**
+ * PAY-23: a Pro lesson's page says which part needs a pass, in the form Google asks for paid content, so the short
+ * public page is never read as hiding text from visitors. Visitors and crawlers get the same page.
+ */
+export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | null, pro = false): Record<string, unknown> {
   const url = `${siteUrl()}/stop/${stop.id}`;
   const terms = new Map(getGlossary().map((g) => [g.id, g.term]));
   const level = getLevel(stop.level);
@@ -84,7 +88,7 @@ export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | 
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "LearningResource",
+        "@type": pro ? ["WebPage", "LearningResource"] : "LearningResource",
         "@id": `${url}#lesson`,
         name: stop.title,
         headline: stop.title,
@@ -98,12 +102,14 @@ export function lessonGraph(stop: Stop, paths: Goal[], video?: ExplainerVideo | 
         inLanguage: "en-IN",
         dateModified: stop.reviewed_on,
         publisher: ORG,
+        ...(pro ? { isAccessibleForFree: false, hasPart: { "@type": "WebPageElement", isAccessibleForFree: false, cssSelector: ".xp-paywall" } } : {}),
         ...(reviewer ? { reviewedBy: reviewer, lastReviewed: stop.reviewed_on } : {}),
         isPartOf: paths.map((p) => ({ "@type": "Course", name: `${p.name} roadmap`, url: `${siteUrl()}/roadmap/${p.id}` })),
         ...(videoLd ? { video: { "@id": videoLd["@id"] } } : {}),
       },
       ...(videoLd ? [videoLd] : []),
-      ...(stop.flashcards.length
+      // PAY-23: a Pro lesson's flashcard answers are part of the paid text, so they are not in its page data.
+      ...(stop.flashcards.length && !pro
         ? [
             {
               "@type": "FAQPage",

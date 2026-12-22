@@ -8,7 +8,8 @@ import type { SignUpReason } from "@/lib/browser/account-sync";
 import { AuthChoice } from "./auth-choice";
 
 /**
- * CG-1 (owner decision, 2026-11-13): every lesson, video, course and project guide stays free, and
+ * CG-1 (owner decision, 2026-11-13; PAY-23 moved the intermediate to expert lessons to Pro on 2026-12-22): the basics
+ * lessons and every video, course and project guide stay free, and
  * anyone (and search engines) sees a preview. The rest needs a free account. Signed out, or while
  * the session is still loading (what search engines get in the HTML), the gate card takes the
  * place of the rest. With accounts off (sign-ups on hold), nothing is hidden.

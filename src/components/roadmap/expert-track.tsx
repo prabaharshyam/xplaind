@@ -1,6 +1,7 @@
 // EX-1: a roadmap's expert track, after its stages: each module's written expert lessons, then its drills
 // and labs with the stars this device has won. Lessons still being written are left out (AQ-7).
 import { IconTile, List, ListRow } from "@/components/app";
+import { ProTag } from "@/components/pro-tag";
 import { getDrill, getGuidedPaper, getLab, getMission, getStop } from "@/lib/content";
 import type { Goal } from "@/lib/content/schema";
 import { PieceStars, TrackStars } from "./expert-stars";
@@ -42,7 +43,7 @@ export function ExpertTrack({ path }: { path: Goal }) {
             <div className="mt-3">
               <List label={m.title}>
                 {m.written.map((s) => (
-                  <ListRow key={s.id} href={`/stop/${s.id}`} leading={<IconTile icon="book" />} title={s.title} meta="Expert lesson" />
+                  <ListRow key={s.id} href={`/stop/${s.id}`} leading={<IconTile icon="book" />} title={<>{s.title} <ProTag level={s.level} /></>} meta="Expert lesson" />
                 ))}
                 {m.drillList.map((d) => (
                   <ListRow key={d.id} href={`/drills/${d.id}`} leading={<IconTile icon="search" tone="amber" />} title={d.title} meta={`Debugging drill · about ${d.minutes} minutes`} trailing={<PieceStars kind="drill" id={d.id} />} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, secondaryButton } from "@/components/ui";
+import { ProTag } from "@/components/pro-tag";
 import { useCurrentPathId, useProgress, useToday } from "@/lib/browser/hooks";
 import { parsePlan, rawPlan, savePlan } from "@/lib/browser/plan-store";
 import { setPath } from "@/lib/browser/progress-store";
@@ -87,7 +88,8 @@ export function PlanStudio({ paths, lessons, planUrl }: { paths: { id: string; n
                 <div className="min-w-0 flex-1">
                   <Link href={`/stop/${l.id}`} className={`text-card font-medium hover:underline ${isDone ? "text-zinc-600 line-through dark:text-zinc-400" : ""}`}>
                     {l.title}
-                  </Link>
+                  </Link>{" "}
+                  <ProTag level={l.level} />
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
                     about {l.hours} {l.hours === 1 ? "hour" : "hours"}
                     {started && !isDone ? " · started" : ""}

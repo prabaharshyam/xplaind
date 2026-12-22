@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/art/icons";
 import { primaryButton, secondaryButton } from "@/components/ui";
+import { rememberPass } from "@/lib/browser/pro-pass";
 import { useMyPass } from "@/components/billing/my-pass";
 import { PLANS, type PlanId, money, perDayIn, priceMinor } from "@/lib/billing/plans";
 import { useCurrency } from "@/components/billing/currency";
@@ -172,6 +173,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
     // PAY-9: a 100% code needs no payment; the server has already started the pass.
     if (res.ok && order?.free) {
       dialog.current?.close();
+      rememberPass("pro");
       return router.push(`/pricing/return?order_id=${encodeURIComponent(order.receipt)}`);
     }
     if (!res.ok || !order?.order_id || !order.key_id) throw new Error(order?.error ?? "Could not start the payment. Please try again.");
@@ -191,7 +193,10 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           const v = await fetch("/api/billing/verify-payment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r) }).catch(() => null);
           const body = (await v?.json().catch(() => null)) as { order?: string; error?: string } | null;
           // Verified or still being confirmed: the return page shows the outcome from our records.
-          if (v && (v.ok || v.status === 202)) return router.push(`/pricing/return?order_id=${encodeURIComponent(body?.order ?? order.receipt)}`);
+          if (v && (v.ok || v.status === 202)) {
+            rememberPass("pro"); // PAY-23: the next lesson opens behind a placeholder, not the pass card.
+            return router.push(`/pricing/return?order_id=${encodeURIComponent(body?.order ?? order.receipt)}`);
+          }
           setError(body?.error ?? "We could not confirm the payment. If money left your account, contact us with this order number: " + order.receipt);
           setBusy(false);
           reopen();
@@ -282,6 +287,7 @@ export function BuyPass({ planId, label, popular, provider = "cashfree" }: { pla
           <ul className="flex flex-col gap-2 text-sm leading-6">
             {[
               `${plan.days} days of Pro, from the moment you pay`,
+              "Every intermediate to expert lesson",
               "AI mock interviews with Zarina",
               "AI tutor, reviews and resume match",
             ].map((t) => (

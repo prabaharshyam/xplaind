@@ -8,6 +8,7 @@ import { useMyPass } from "@/components/billing/my-pass";
 import { primaryButton } from "@/components/ui";
 import type { SprintField } from "@/lib/sprint/catalog";
 import { SPRINT_EMAIL_CONSENT } from "@/lib/sprint/proof";
+import { showsPro } from "@/lib/lesson-access";
 
 /** SP-2: pick your field, then one of its three projects, then start today (SP-1). */
 export function SprintJoin({ fields }: { fields: SprintField[] }) {
@@ -84,6 +85,7 @@ export function SprintJoin({ fields }: { fields: SprintField[] }) {
                 <span className="font-semibold">{p.title}</span>
                 <span className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">
                   {p.difficulty[0].toUpperCase() + p.difficulty.slice(1)} · about {p.hours} hours · {p.lessons.length} lessons
+                  {p.lessons.some((l) => showsPro(l.level)) && `, ${p.lessons.filter((l) => showsPro(l.level)).length} with Pro`}
                 </span>
               </button>
             ))}

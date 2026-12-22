@@ -12,6 +12,7 @@ import type { SprintProject } from "@/lib/sprint/catalog";
 import { sprintEnd, sprintLabel, sprintPhase, type SprintPhase } from "@/lib/sprint/dates";
 import type { SprintNumber } from "@/lib/sprint/proof";
 import type { SprintCheckin, SprintEntry } from "@/lib/sprint/server";
+import { ProTag } from "@/components/pro-tag";
 
 type State = { today: string; sprint: { entry: SprintEntry; checkins: SprintCheckin[] } | null; done: string[] };
 
@@ -124,7 +125,9 @@ export function SprintStudio({ projects }: { projects: Record<string, SprintProj
             <li key={l.id}>
               <Link href={`/stop/${l.id}`} className="flex min-h-11 items-center gap-2 rounded-2xl px-2 hover:bg-zinc-50 dark:hover:bg-zinc-800">
                 <Icon name="tick" size={16} className={done.has(l.id) ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-300 dark:text-zinc-700"} />
-                <span>{l.title}</span>
+                <span>
+                  {l.title} <ProTag level={l.level} />
+                </span>
                 <span className="sr-only">{done.has(l.id) ? "(done)" : "(not done)"}</span>
               </Link>
             </li>

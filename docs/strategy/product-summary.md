@@ -4,7 +4,7 @@ Written 12 Dec 2026 from a read of this repo's `main` branch at commit 23a9546 (
 
 ## In one line
 
-The site sells a career switch into AI, with a paid AI mock interview. It has 10 role roadmaps and 420 lessons (182 of them expert lessons), free with a free account.
+The site sells a career switch into AI, with a paid AI mock interview. It has 10 role roadmaps and 420 lessons (182 of them expert lessons), 71 of them (the basics) free with a free account and 349, intermediate to expert, in Pro (PAY-23, 22 Dec).
 
 ## The product
 

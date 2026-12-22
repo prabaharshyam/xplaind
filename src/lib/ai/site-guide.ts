@@ -76,8 +76,13 @@ export const SITE_GUIDE: GuideEntry[] = [
   },
   {
     t: "Do I need an account?",
-    a: "Anyone can read the quick answer and the first part of every lesson, preview every roadmap and take the level test. A free account opens the full lessons, videos, courses, project guides and roadmaps, and keeps progress across devices. The AI tools are part of Pro, with a free trial of each. Learners under 18 can read the lesson previews without an account.",
+    a: "Anyone can read the quick answer and the first part of every lesson, preview every roadmap and take the level test. A free account opens the basics lessons in full, videos, courses, project guides and roadmaps, and keeps progress across devices. The intermediate to expert lessons and the AI tools are part of Pro; each AI tool has a free trial. Learners under 18 can read the lesson previews without an account.",
     h: "/signin",
+  },
+  {
+    t: "Which lessons are free and which are Pro?",
+    a: "The basics lessons (Beginner 1 to 3) are free with an account. Every intermediate to expert lesson comes with a Pro pass; without one you still see its quick answer. The Pricing page lists every Pro lesson by role.",
+    h: "/pricing",
   },
   {
     t: "How do you choose which courses to recommend?",

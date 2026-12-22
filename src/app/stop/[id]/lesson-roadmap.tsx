@@ -6,6 +6,7 @@ import Link from "next/link";
 import { type ReactNode, createContext, useContext, useSyncExternalStore } from "react";
 import { muted, pressCard } from "@/components/ui";
 import { lastRoadmap, markReturn } from "@/lib/browser/roadmap-return";
+import { ProTag } from "@/components/pro-tag";
 import { type OutlineStage, PathLessons } from "./path-lessons";
 import { TopicStatus } from "@/components/roadmap/topic-status";
 
@@ -14,19 +15,19 @@ export type LessonRoadmap = { id: string; name: string; href: string; lessons: s
 
 const noop = () => () => {};
 
-type Ctx = { roadmap: LessonRoadmap | null; titles: Record<string, string>; current: string };
-const RoadmapContext = createContext<Ctx>({ roadmap: null, titles: {}, current: "" });
+type Ctx = { roadmap: LessonRoadmap | null; titles: Record<string, string>; levels: Record<string, string>; current: string };
+const RoadmapContext = createContext<Ctx>({ roadmap: null, titles: {}, levels: {}, current: "" });
 
 /**
  * RM-16: a lesson can sit on several roadmaps. It follows the one the learner opened it from in this
  * visit (back link, lesson list, previous and next); otherwise its first roadmap, which is also what the
  * server renders, so search engines and first paints see a stable page.
  */
-export function LessonRoadmapProvider({ roadmaps, titles, current, children }: { roadmaps: LessonRoadmap[]; titles: Record<string, string>; current: string; children: ReactNode }) {
+export function LessonRoadmapProvider({ roadmaps, titles, levels, current, children }: { roadmaps: LessonRoadmap[]; titles: Record<string, string>; levels: Record<string, string>; current: string; children: ReactNode }) {
   // Read after hydration only: the server and the first paint use the first roadmap.
   const last = useSyncExternalStore(noop, lastRoadmap, () => null);
   const roadmap = roadmaps.find((r) => r.id === last) ?? roadmaps[0] ?? null;
-  return <RoadmapContext.Provider value={{ roadmap, titles, current }}>{children}</RoadmapContext.Provider>;
+  return <RoadmapContext.Provider value={{ roadmap, titles, levels, current }}>{children}</RoadmapContext.Provider>;
 }
 
 /** The first link of the breadcrumb: back to the roadmap, where the learner left it. */
@@ -61,14 +62,14 @@ export function RoadmapCrumbs() {
 
 /** Every lesson on the roadmap, by stage, with ticks for the ones done. Closed until the learner opens it (owner, 2026-12-21). */
 export function RoadmapLessons({ open }: { open?: boolean }) {
-  const { roadmap, titles, current } = useContext(RoadmapContext);
+  const { roadmap, titles, levels, current } = useContext(RoadmapContext);
   if (!roadmap) return null;
-  return <PathLessons key={roadmap.id} pathName={roadmap.name} stages={roadmap.stages} titles={titles} current={current} defaultOpen={open ?? false} />;
+  return <PathLessons key={roadmap.id} pathName={roadmap.name} stages={roadmap.stages} titles={titles} levels={levels} current={current} defaultOpen={open ?? false} />;
 }
 
 /** Previous and next topic on the roadmap, and the way back to it. */
 export function RoadmapPrevNext() {
-  const { roadmap, titles, current } = useContext(RoadmapContext);
+  const { roadmap, titles, levels, current } = useContext(RoadmapContext);
   if (!roadmap) return null;
   const at = roadmap.lessons.indexOf(current);
   const prev = at > 0 ? roadmap.lessons[at - 1] : null;
@@ -80,7 +81,7 @@ export function RoadmapPrevNext() {
         {prev ? (
           <Link href={`/stop/${prev}`} className={card}>
             <span className={`block text-sm ${muted}`}>← Previous topic</span>
-            <span className="font-medium">{titles[prev]}</span>
+            <span className="font-medium">{titles[prev]}</span> <ProTag level={levels[prev]} />
           </Link>
         ) : (
           <span />
@@ -88,7 +89,7 @@ export function RoadmapPrevNext() {
         {next && (
           <Link href={`/stop/${next}`} className={`${card} text-right`}>
             <span className={`block text-sm ${muted}`}>Next topic on this roadmap →</span>
-            <span className="font-medium">{titles[next]}</span>
+            <span className="font-medium">{titles[next]}</span> <ProTag level={levels[next]} />
           </Link>
         )}
       </div>

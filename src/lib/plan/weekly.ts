@@ -1,7 +1,7 @@
 // WP-1 to WP-3: the weekly study plan. Pure: no database, UI or framework imports.
 // Weeks run Monday to Sunday in India (Asia/Kolkata), as everywhere on the site.
 
-export type PlanLesson = { id: string; title: string; hours: number };
+export type PlanLesson = { id: string; title: string; hours: number; level?: string };
 export type LessonState = "in_progress" | "done" | undefined;
 
 /** Hours a learner can pick, and the time a practice-card session takes out of the week. */

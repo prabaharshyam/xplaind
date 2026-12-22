@@ -200,20 +200,35 @@ export function PlanPrice({ planId }: { planId: PlanId }) {
 // ----------------------------------------------------------------------------------------------------- pop-up --
 
 export const SEEN_KEY = "xp-offer-seen";
-/** Pages where a pop-up would get in the way: the prices themselves, sign-in, payment and policy pages, the owner's. */
-const QUIET = ["/pricing", "/signin", "/auth", "/owner", "/terms", "/privacy", "/refunds", "/contact", "/stop"];
+/** Pages where a pop-up would get in the way: the prices themselves, sign-in, payment and policy pages, the owner's. PAY-25:
+ *  and the level test and the mock interview, which a visitor can be in the middle of two minutes after landing. */
+const QUIET = ["/pricing", "/signin", "/auth", "/owner", "/terms", "/privacy", "/refunds", "/contact", "/stop", "/start", "/interview/simulator"];
 const quietOn = (path: string) => QUIET.some((q) => path === q || path.startsWith(`${q}/`));
 
+/** PAY-25 (2026-12-22, owner: "it needs to pop-up after 2 mins of landing on the home page"; it was 5 seconds). */
+export const POPUP_AFTER_MS = 2 * 60_000;
+/** When this visit started, kept for the tab, so moving between pages or reloading does not start the two minutes again. */
+const LANDED_KEY = "xp-offer-landed";
+function landedAt(): number {
+  const now = Date.now();
+  try {
+    const saved = Number(sessionStorage.getItem(LANDED_KEY));
+    if (saved > 0 && saved <= now) return saved;
+    sessionStorage.setItem(LANDED_KEY, String(now));
+  } catch {}
+  return now;
+}
+
 const BENEFITS = [
+  "Every intermediate to expert lesson",
   "Mock interviews with a full report",
   "Your resume matched to each job",
-  "An AI tutor beside every lesson",
   "A certificate to show on LinkedIn",
 ];
 
 /**
- * Shown once to a first-time visitor (not signed in on this device, never shown before), a few seconds after they
- * land. Opening it starts their 30 minutes. Easy to leave: a close button, "Not now", Escape or a tap outside, and it
+ * Shown once to a first-time visitor (not signed in on this device, never shown before), two minutes after they
+ * land (PAY-25), and never in a tab they are not looking at. Opening it starts their 30 minutes. Easy to leave: a close button, "Not now", Escape or a tap outside, and it
  * never comes back on this device.
  */
 export function OfferPopup() {
@@ -228,13 +243,20 @@ export function OfferPopup() {
 
   useEffect(() => {
     if (shown || quietOn(path) || Date.now() >= OFFER.endsAt) return;
-    try {
-      if (localStorage.getItem(SEEN_KEY) || localStorage.getItem(APP_HINT) === "1") return;
-    } catch {
-      return;
-    }
-    if (document.documentElement.dataset.cur === "USD") return;
-    const t = setTimeout(() => {
+    const firstVisit = () => {
+      try {
+        return !localStorage.getItem(SEEN_KEY) && localStorage.getItem(APP_HINT) !== "1";
+      } catch {
+        return false;
+      }
+    };
+    if (!firstVisit() || document.documentElement.dataset.cur === "USD") return;
+    let stop = false;
+    const show = () => {
+      // Asked again: in two minutes a visitor may have signed in or been to the prices.
+      if (stop || !firstVisit()) return;
+      // The visitor's 30 minutes start when the pop-up shows, so it waits until they are looking at the page.
+      if (document.hidden) return void document.addEventListener("visibilitychange", show, { once: true });
       void loadOffer(true).then((s) => {
         try {
           localStorage.setItem(SEEN_KEY, "1");
@@ -244,8 +266,14 @@ export function OfferPopup() {
         setShown(true);
         dialog.current?.showModal();
       });
-    }, 5000);
-    return () => clearTimeout(t);
+    };
+    // Someone who arrives here from a quiet page after the two minutes still gets a few seconds with the page first.
+    const t = setTimeout(show, Math.max(5000, landedAt() + POPUP_AFTER_MS - Date.now()));
+    return () => {
+      stop = true;
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", show);
+    };
   }, [path, shown]);
 
   // A modal dialog left open makes the page inert: close it if this component goes away.
