@@ -1,0 +1,113 @@
+id: eight-gpus-twice-as-fast
+title: "Eight GPUs, twice the speed"
+summary: "A team moves an image model from one GPU to eight and gets 2.1 times the speed for 8 times the price. Read the timings and find what the GPUs are waiting for."
+paths: [ml-engineer]
+minutes: 20
+lessons: [input-pipelines-and-gpu-use, data-parallel-training-in-depth]
+brief: |
+  A company that insures bicycles trains a model to recognise damage in photos. One GPU processes 380 photos per second. To cut a four-day run to half a day, the team moves to a machine with **eight GPUs**.
+
+  It reaches **800 photos per second, 2.1 times as fast**. The bill per hour is eight times higher. The team lead wants to order a second machine with eight more GPUs, because "the exchange between GPUs has some fixed cost that we need to spread". Check that before the order goes out.
+artefacts:
+  - id: throughput
+    kind: metrics
+    title: "Photos per second"
+    body: |
+      setup                                      photos/s
+      1 GPU, batch 128                                380
+      8 GPUs, batch 128 each                          800
+      8 GPUs, random tensors instead of photos      2,900
+  - id: step-profile
+    kind: trace
+    title: "One step on 8 GPUs, worker 0"
+    body: |
+      wait for next batch       927 ms
+      copy to GPU                 4 ms
+      forward and backward      333 ms
+      all-reduce (not overlapped) 12 ms
+      optimiser update            4 ms
+      total                   1,280 ms
+  - id: machine
+    kind: metrics
+    title: "Machine during training"
+    body: |
+      processor cores             16 of 16 at 100%
+      loader workers              16 (2 per GPU)
+      memory                      41% used
+      disk reads                  880 MB/s (measured maximum 3,500 MB/s)
+      GPU utilisation             26% average, in bursts to 100%
+  - id: loader-code
+    kind: code
+    title: "What happens to each photo"
+    body: |
+      def load(path):
+          img = decode_jpeg(read_file(path))      # phone photo, 4032 x 3024, 1.1 MB
+          img = resize(img, 256)                  # high-quality filter
+          img = random_crop(img, 224)
+          return normalize(random_flip(img))
+      # measured: 20 ms of one core per photo
+  - id: chat
+    kind: doc
+    title: "Notes from the team chat"
+    body: |
+      - "Utilisation spikes to 100%, so the GPUs are clearly working hard."
+      - "Tried 64 loader workers. It got slower, 740 photos per second."
+      - "Each photo is used in all 30 epochs."
+causes:
+  - id: exchange
+    text: "The exchange of gradients between eight GPUs takes too long."
+    why: "It takes 12 of 1,280 ms, about 1%. With random tensors, and the same exchange, the machine reaches 2,900 per second."
+  - id: decoding
+    text: "The 16 processor cores cannot decode and shrink full-size phone photos fast enough for eight GPUs."
+    correct: true
+    why: "At 20 ms per photo, 16 cores deliver 16 ÷ 0.020 = 800 photos per second, exactly the measured speed. One GPU needed only 380, so the limit stayed hidden until now."
+  - id: disk
+    text: "The disk is too slow for eight GPUs."
+    why: "It delivers 880 MB per second and can do 3,500. It is waiting for the processors as well."
+  - id: small-batch
+    text: "The batch per GPU is too small to use the GPUs well."
+    why: "With random tensors at the same batch size, the speed is 2,900, or 7.6 times one GPU. The computing side is fine."
+fixes:
+  - id: resize-once
+    text: "Shrink all photos to 320 pixels once, store them in packed files, and train on those."
+    needed: true
+    effect: "Loading takes about 3 ms per photo. The 16 cores can now deliver 5,300 per second, and training runs at 2,900."
+  - id: wait-metric
+    text: "Log the wait for the next batch on every step, and run a random-tensor test before adding GPUs."
+    needed: true
+    effect: "The next change in the loader that costs time shows up on the same day, and hardware orders come with a reason."
+  - id: second-machine
+    text: "Order the second machine with eight more GPUs."
+    harmful: true
+    effect: "If photos still come from the first machine, 16 GPUs share 800 per second. With its own 16 cores you get 1,600 for 16 times the price of one GPU."
+  - id: more-workers
+    text: "Raise the number of loader workers to 128."
+    effect: "128 workers share 16 cores that are already full. The speed falls below 740, and memory runs low."
+  - id: prefetch
+    text: "Prefetch 20 batches instead of 2."
+    effect: "The first 20 steps are fast. Then the store is empty, and the speed is back at 800."
+  - id: compress-gradients
+    text: "Send gradients in 16-bit."
+    effect: "The exchange falls from 12 to 6 ms. The step takes 1,274 instead of 1,280 ms."
+result:
+  metric: "Photos per second on 8 GPUs"
+  before: "800"
+  fixed: "2,900"
+  partial: "about 800"
+  worse: "800 on 16 GPUs"
+hints:
+  - "Which line of the step profile is the largest?"
+  - "Compare real photos with random tensors. Which part of the system does that remove?"
+  - "How many photos per second can 16 cores prepare at 20 ms each?"
+debrief: |
+  **Root cause: the processors, not the GPUs.** Each phone photo was unpacked at full size and shrunk, in every epoch. One GPU was slow enough to hide it.
+
+  **What an expert does:**
+  - Tests with random tensors first. One number separates the input side from the computing side.
+  - Multiplies rates before buying: 16 cores ÷ 20 ms = 800 photos per second.
+  - Distrusts utilisation. Bursts to 100% say nothing about the time in between.
+  - Does expensive work once, because each photo is used 30 times.
+  - Moves on when the wait is gone. After the fix, the next limit is the GPUs themselves, which is what you want to pay for.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

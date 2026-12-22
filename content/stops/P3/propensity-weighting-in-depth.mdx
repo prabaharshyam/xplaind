@@ -1,0 +1,215 @@
+---
+id: propensity-weighting-in-depth
+level: P3
+tier: expert
+theme: ml
+title: "Effects without an experiment: propensity scores, weighting and doubly robust estimates"
+outcome: "Estimate an effect from observational data with propensity scores and weights, check balance and overlap before trusting it, and explain why a doubly robust estimate survives one wrong model but not two."
+answer: "Model the chance that each person got the action, then weight people by one over that chance so both groups look alike. Doubly robust estimates add an outcome model and need only one of the two right."
+why_it_matters: "Many actions cannot be randomised after the fact: a price already changed, a feature already chosen by users. Weighting gives a careful answer, and its checks tell you when there is none."
+hours: 3
+gap_tags: []
+primary_resource: facure-causal-inference
+alternates: [sklearn-linear-models, google-mlcc-classification]
+format: deep
+key_terms: [bias, classification-model, regression-model, cross-validation]
+check:
+  type: mcq
+  question_ids: [propensity-weighting-in-depth-1, propensity-weighting-in-depth-2, propensity-weighting-in-depth-3]
+flashcards:
+  - q: "What is a propensity score?"
+    a: "The probability that a person gets the action, given what is known about them beforehand."
+  - q: "How does inverse propensity weighting work?"
+    a: "Treated people get weight 1 ÷ e and untreated ones 1 ÷ (1 − e), where e is their propensity. Unusual cases count more, and both groups then resemble the whole population."
+  - q: "What is overlap?"
+    a: "Everyone has a real chance of either option. Where people always or never get the action, the data holds no comparison."
+  - q: "How do you check balance?"
+    a: "After weighting, compare the average of each variable in both groups, in units of its spread. Differences below 0.1 are usually considered small."
+  - q: "Should you choose the propensity model with the best AUC?"
+    a: "No. The aim is balance. A nearly perfect model means that there is no overlap, and weights explode."
+  - q: "What does doubly robust mean?"
+    a: "It combines a propensity model and an outcome model. The estimate is right if either of them is right."
+  - q: "What can no weighting method fix?"
+    a: "A common cause that was not measured. All these methods assume that you have the important ones."
+exercise:
+  title: "Weight by hand"
+  setup: "80 large hotels: 60 got a new dashboard and 48 of them renewed; 20 did not and 14 renewed. 100 small hotels: 20 got it and 10 renewed; 80 did not and 32 renewed."
+  questions:
+    - q: "What are the propensities?"
+      a: "Large: 60 ÷ 80 = 0.75. Small: 20 ÷ 100 = 0.20."
+    - q: "What is the weighted renewal rate with the dashboard?"
+      a: "(48 ÷ 0.75 + 10 ÷ 0.20) ÷ 180 = (64 + 50) ÷ 180 = 63.3%."
+    - q: "And without it?"
+      a: "(14 ÷ 0.25 + 32 ÷ 0.80) ÷ 180 = (56 + 40) ÷ 180 = 53.3%. The effect is 10 points."
+    - q: "What would you have concluded from the raw rates?"
+      a: "With: 58 ÷ 80 = 72.5%. Without: 46 ÷ 100 = 46%. That is 26.5 points, mostly due to size."
+ask:
+  - "When should I match instead of weight?"
+  - "What do I do with propensities close to 0 or 1?"
+  - "How does double machine learning relate to this?"
+explain_in_interview:
+  answer: "When I cannot randomise, I try to rebuild what a coin would have done. I model each person's chance of getting the action from things known beforehand. Then I weight by the inverse of that chance, so that people who got the action against the odds speak for the many like them who did not. Before looking at any result, I check two things: overlap, that everybody had a real chance of both, and balance, that the weighted groups look alike. My usual estimate is doubly robust. It combines an outcome model with weighted corrections, and it is right if either model is right. None of it repairs a missing confounder, so I also say how strong one would have to be to change the conclusion."
+  follow_up: "Your propensity model has an AUC of 0.98. Good news?"
+  follow_up_answer: "Bad news, usually. It means that the two groups hardly overlap: I can tell almost perfectly who got the action. A few odd cases would carry huge weights. I look at the distribution, restrict the question to the region where both options occurred, and check whether some variable is a consequence of the action."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The lesson on causal graphs adjusted for one variable with two values: compare within large hotels, compare within small ones, average. Real cases have dozens of variables, and no two customers are alike.
+
+The **propensity score** makes this manageable. It squeezes everything known about a person into one number: their chance of getting the action. People with the same chance can be compared.
+
+```flow
+title: From raw data to an effect you can defend
+Variables known before the action -> Propensity model | chance of getting it
+Propensity model -> Check overlap
+Check overlap -[some chance of both]-> Weight each person
+Check overlap -[always or never]-> Narrow the question
+Weight each person -> Check balance
+Check balance -> Combine with an outcome model
+Combine with an outcome model -> Effect with interval
+```
+
+The example is an energy company that offers a home visit by an adviser and wants to know how much electricity it saves.
+
+## How it works
+
+### Weighting: let rare cases speak for many
+
+Owners of large houses often ask for a visit, and people in small flats rarely do. Say that the chance e is 80% for a certain large house and 10% for a certain flat.
+
+- A visited flat stands for ten similar flats, so it gets weight 1 ÷ 0.10 = 10.
+- A visited large house gets 1 ÷ 0.80 = 1.25.
+- A large house without a visit gets 1 ÷ (1 − 0.80) = 5.
+
+After weighting, the visited group and the others have the same mix of houses and flats. Their average savings can be compared.
+
+### Check overlap first
+
+Plot the chances for both groups. If all houses with solar panels got a visit, there is no house with panels to compare with. No weight can help, and the model would guess.
+
+Then narrow the question: "What is the effect for homes that could have gone either way?" It is a smaller claim, and one that the data supports.
+
+### Then check balance
+
+The propensity model has one job: to make the groups alike. Test it directly. For each variable, compute the difference between the weighted group averages, divided by the variable's spread:
+
+| Variable | Difference before | Difference after weighting |
+| --- | --- | --- |
+| Floor area | 0.71 | 0.04 |
+| Electricity use last year | 0.58 | 0.06 |
+| Number of residents | 0.33 | 0.02 |
+| Building age | 0.12 | 0.15 |
+
+Below 0.1 is usually fine. Building age got worse, so the model needs a better form for it, such as a curve instead of a line. You can repeat this as often as you like, because no outcome has been looked at yet.
+
+### Doubly robust: two chances to be right
+
+There is a second road. Train an **outcome model** that predicts savings from the variables, once for visited homes and once for others, and compare its two predictions for every home.
+
+The doubly robust estimate uses both. It starts from the outcome model's difference and corrects it with the weighted errors that the model makes. If the outcome model is right, the errors average to zero. If it is wrong and the weights are right, the errors repair it.
+
+## Under the hood
+
+### One wrong model, then two
+
+The code repeats an observational study 100 times with a true effect of 2. A "wrong" model ignores the confounders.
+
+```python
+import numpy as np
+
+sigmoid = lambda v: 1 / (1 + np.exp(-v))
+
+def fit_logistic(X, t, steps=12):
+    w = np.zeros(X.shape[1])
+    for _ in range(steps):
+        p = sigmoid(X @ w)
+        w += np.linalg.solve(X.T @ (X * (p * (1 - p))[:, None]), X.T @ (t - p))
+    return w
+
+def study(seed, propensity_ok=True, outcome_ok=True, n=5000):
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=(n, 2))
+    t = (rng.random(n) < sigmoid(1.2 * x[:, 0] + 0.8 * x[:, 1] - 0.3)).astype(float)
+    y = 10 + 2 * t + 3 * x[:, 0] + 2 * x[:, 1] + rng.normal(size=n)
+    full, empty = np.column_stack([np.ones(n), x]), np.ones((n, 1))
+    P, O = (full if propensity_ok else empty), (full if outcome_ok else empty)
+    e = sigmoid(P @ fit_logistic(P, t))
+    m0, m1 = (O @ np.linalg.lstsq(O[t == k], y[t == k], rcond=None)[0] for k in (0, 1))
+    raw = y[t == 1].mean() - y[t == 0].mean()
+    weighted = (t * y / e).mean() - ((1 - t) * y / (1 - e)).mean()
+    double = (m1 - m0 + t * (y - m1) / e - (1 - t) * (y - m0) / (1 - e)).mean()
+    return raw, (m1 - m0).mean(), weighted, double
+
+print("true effect 2.00           raw  outcome  weighted  doubly robust")
+for name, args in [("both models right", (True, True)), ("propensity wrong", (False, True)),
+                   ("outcome wrong", (True, False)), ("both wrong", (False, False))]:
+    r = np.array([study(s, *args) for s in range(100)])
+    print(f"{name:<22}", "  ".join(f"{m:.2f}±{d:.2f}" for m, d in zip(r.mean(0), r.std(0))))
+```
+
+The raw difference is 5.75 in every row. With both models right, weighting gives 2.01 ± 0.24 and the doubly robust estimate 2.00 ± 0.04. With one wrong model, the doubly robust estimate stays at 2.0. With both wrong, every column says 5.75.
+
+Two lessons are in this output. The doubly robust estimate is right in three of four cases, and it is also less noisy than plain weighting when both models are good. And if both models miss the same confounder, all methods agree on the same wrong answer. Agreement is not evidence.
+
+### Machine learning inside
+
+Both models can be flexible, such as boosted trees. Two precautions are needed:
+
+- **Cross-fitting.** Predict each person with models trained on others. Otherwise overfitting leaks into the effect.
+- **A combination that forgives small errors.** The doubly robust formula does. Its error depends on the product of both models' errors, so two decent models give a good estimate. "Double machine learning" is built on this idea.
+
+### Extreme weights
+
+A home with a chance of 1% gets weight 100 and can decide the result alone. Look at the largest weights and at the effective sample size. You can cut off weights, or keep only homes with chances between 5% and 95%. Both change the question a little, so say what you did.
+
+## A worked example
+
+The energy company reports that visited homes save 14%, against 3% for others. It wants to triple the number of visits.
+
+1. **Question.** How much of the 11 points is caused by the visit?
+2. **Variables known before the visit:** floor area, last year's use, residents, building age, income band of the area, and whether the household asked for advice before.
+3. **Overlap.** Nearly every home that had asked for advice got a visit. These 9% of homes are set aside.
+4. **Balance.** After two rounds all differences are below 0.08.
+5. **Estimate.** Weighting gives 4.6 points, the doubly robust version 4.2, with a range from 3.1 to 5.3.
+6. **A test that should fail.** The team runs the same analysis on savings in the year **before** the visit. The effect should be zero, and it is 1.1 points. So visited homes were already improving, and something is not captured.
+7. **Report.** "Probably 3 to 4 points for homes that had not asked for advice. Interest in saving energy explains part of it, and we cannot measure it fully."
+8. **Next.** Visits for the coming winter are offered in random order. By spring the company will know.
+
+Step 6 is worth copying. A placebo test costs nothing and often finds what balance tables cannot.
+
+## How it fails in production
+
+- **Variables from after the action.** "Opened the app" is measured in the same month as the visit. It slips into the propensity model and removes part of the effect.
+- **A changed rule.** From May on, the adviser visits only homes above a certain use. One model for the whole year fits neither half.
+- **Weights in a pipeline without checks.** The monthly report runs automatically. In March, overlap collapses, and the effect jumps to 30%.
+- **Groups that disappear.** Homes without a smart meter have no outcome, and they are more often old. The comparison drops them silently.
+- **Many outcomes.** Twenty measures are tested, and the best one is reported.
+
+## Common mistakes
+
+- **Judging the propensity model by AUC** instead of balance.
+- **Looking at the outcome while improving the model.** Fix the design first.
+- **Hiding poor overlap** behind a large sample.
+- **Believing that matching or weighting makes data "like an experiment".** Only measured variables are balanced.
+- **Calculating the interval as if weights were known.** Use a bootstrap that repeats the whole procedure.
+
+## Original sources
+
+- Rosenbaum and Rubin, *The central role of the propensity score in observational studies for causal effects* (Biometrika, 1983).
+- Robins, Rotnitzky and Zhao, *Estimation of Regression Coefficients When Some Regressors Are Not Always Observed* (JASA, 1994): the doubly robust estimator.
+- Chernozhukov and others, *Double/debiased machine learning for treatment and structural parameters* (Econometrics Journal, 2018).
+- Austin, *An Introduction to Propensity Score Methods for Reducing the Effects of Confounding in Observational Studies* (2011): balance checks.
+- Crump and others, *Dealing with limited overlap in estimation of average treatment effects* (Biometrika, 2009).
+
+## Practice
+
+1. In the code, multiply the two propensity coefficients by 3. What happens to the spread of the weighted estimate, and why?
+2. Add a function that prints the balance of both variables before and after weighting.
+3. Choose an action in your company that people pick themselves. List the variables known beforehand, and one important cause that nobody measures.
+4. Think of a placebo test for that case: an outcome that the action cannot have changed.
+
+**You are done when you can** weight by hand, stop an analysis for lack of overlap or balance, and explain what doubly robust protects you from and what it does not.

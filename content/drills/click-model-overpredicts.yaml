@@ -1,0 +1,110 @@
+id: click-model-overpredicts
+title: "The better model that crowded out the shop"
+summary: "A new click model has the best AUC so far, and sales fall by 9%. Sponsored products are suddenly everywhere. Read the page rule, the training job and the metrics, and find out why."
+paths: [ml-engineer]
+minutes: 20
+lessons: [ranking-models-in-depth, learning-from-biased-clicks]
+brief: |
+  A garden shop's website mixes its own products with sponsored ones. For each slot, a page rule compares what a sponsored click would earn with what an ordinary product would earn, and shows the better one.
+
+  On Monday, **click model v8** replaced v7. Its AUC is the highest ever. Since then sponsored products fill 71% of the slots instead of 22%, and **total earnings are down 9%**. Sales says that advertisers must have raised their bids. The ads team says that the model is better, so the page must be right.
+artefacts:
+  - id: offline
+    kind: metrics
+    title: "Offline comparison on last week's impressions"
+    body: |
+      model    AUC      log loss    average prediction    actual click rate
+      v7       0.781      0.0862                 0.020                0.020
+      v8       0.794      0.2095                 0.169                0.020
+  - id: page-rule
+    kind: code
+    title: "Page rule for one slot"
+    body: |
+      def choose(slot, sponsored, organic):
+          sponsored_value = sponsored.bid * click_model(sponsored)   # money per impression
+          organic_value = organic.margin * purchase_model(organic)   # money per impression
+          return sponsored if sponsored_value > organic_value else organic
+  - id: training-diff
+    kind: config
+    title: "Training job, change from v7 to v8"
+    body: |
+      features: +12 new (season, garden type, ...)
+      rows: last 60 days                 # v7: last 14 days
+      negative_sampling: 0.10            # v7: 1.0, keeps the job under 2 hours
+      loss: log loss
+      release_gate: auc_v8 >= auc_v7     # passed
+  - id: slots
+    kind: metrics
+    title: "A typical slot, before and after"
+    body: |
+      sponsored bid                $0.30 per click
+      v7 predicted click rate      1.9%     value $0.0057
+      v8 predicted click rate      16.2%    value $0.0486
+      organic value                $0.0140
+      shown under v7: organic      shown under v8: sponsored
+  - id: bids
+    kind: metrics
+    title: "Advertisers"
+    body: |
+      measure                    last week    this week
+      average bid                    $0.31        $0.31
+      sponsored impressions          1.1 M        3.5 M
+      sponsored click rate            2.0%         1.7%
+      ordinary product purchases    18,400       12,100
+causes:
+  - id: higher-bids
+    text: "Advertisers raised their bids, so sponsored products win more slots."
+    why: "The average bid is $0.31 in both weeks. What changed is the predicted click rate that it is multiplied by."
+  - id: missing-correction
+    text: "v8 was trained on 10% of the negatives without a correction, so it predicts about eight times too many clicks."
+    correct: true
+    why: "The average prediction is 16.9% against a real 2.0%. With a tenth of the negatives, 2% turns into 0.02 ÷ (0.02 + 0.098) = 16.9%. The page rule uses the value, not only the order."
+  - id: overfitting
+    text: "The twelve new features made v8 overfit."
+    why: "AUC on new impressions went up. The order is better than before. The scale is wrong."
+  - id: old-data
+    text: "Sixty days of data are too old for a seasonal shop."
+    why: "Older data could shift predictions a little, not by a factor of eight that matches the sampling rate exactly."
+fixes:
+  - id: correct-p
+    text: "Correct each v8 prediction for the sampling rate: p = q ÷ (q + (1 − q) ÷ 0.10)."
+    needed: true
+    effect: "The average prediction is 2.0% again. Sponsored products fill 24% of slots, and the better order of v8 now helps: earnings rise 2% above v7."
+  - id: calibration-gate
+    text: "Add a release rule: average prediction ÷ actual rate between 0.9 and 1.1, overall and per segment."
+    needed: true
+    effect: "Applied to Monday's release, the rule reports 8.45 and stops it, although AUC improved."
+  - id: sample-more
+    text: "Sample negatives at 1% to make training even faster."
+    harmful: true
+    effect: "Without a correction, the average prediction climbs to 67%. Sponsored products win almost every slot."
+  - id: raise-bar
+    text: "Require sponsored products to beat the organic value eight times over."
+    effect: "It cancels the error on average today. High and low predictions are off by different factors, and the rule breaks at the next training."
+  - id: rollback-only
+    text: "Go back to v7 and leave the training job as it is."
+    effect: "Earnings recover today. The next release trains with the same setting and passes the same gate."
+  - id: cap-bids
+    text: "Limit how much advertisers may bid."
+    effect: "Bids were never the problem. Income per click falls, and the slots stay wrong."
+result:
+  metric: "Total earnings compared with v7"
+  before: "−9%"
+  fixed: "+2%"
+  partial: "about 0%"
+  worse: "−14%"
+hints:
+  - "AUC went up. Which other column in the offline table changed, and by how much?"
+  - "Does the page rule use the order of the predictions or their size?"
+  - "Which setting of the training job changes the share of clicks in the data?"
+debrief: |
+  **Root cause: probabilities on the wrong scale.** Keeping one negative in ten is a normal way to save time. It changes the share of clicks from 2% to 17%, and the model learns that share. The correction was forgotten, and the release rule looked only at AUC, which cannot see it.
+
+  **What an expert does:**
+  - Asks how a prediction is used. If it is multiplied by money, its size matters as much as its order.
+  - Puts average prediction and actual rate side by side in every report.
+  - Recognises the fingerprint: 2% becoming 16.9% is exactly what a sampling rate of 10% does.
+  - Fixes the number at its source, and does not add a factor somewhere else.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

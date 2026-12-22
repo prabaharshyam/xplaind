@@ -1,0 +1,211 @@
+---
+id: ranking-models-in-depth
+level: P3
+tier: expert
+theme: ml
+title: "Ranking models in depth: feature crosses, several goals and honest probabilities"
+outcome: "Explain how ranking models combine features, predict several actions at once, turn them into one score you can defend, and keep probabilities correct after sampling and across releases."
+answer: "A ranker predicts the chance of several actions for each candidate and combines them with weights that express what you value. The probabilities must be calibrated, or the weights mean nothing."
+why_it_matters: "The weights in a ranking formula decide what millions of people see. If the predictions behind them are off by a factor of eight, the formula expresses a policy that nobody chose."
+hours: 3
+gap_tags: []
+primary_resource: google-recsys-course
+alternates: [d2l-book, rules-of-ml]
+format: deep
+key_terms: [reranking, feature-engineering, embedding, classification-model]
+check:
+  type: mcq
+  question_ids: [ranking-models-in-depth-1, ranking-models-in-depth-2, ranking-models-in-depth-3]
+flashcards:
+  - q: "What is a feature cross?"
+    a: "A signal that depends on two features together, such as 'evening' and 'long video'. Neither one alone tells you much."
+  - q: "Why predict several actions instead of only clicks?"
+    a: "Clicks reward eye-catching items. Saves, purchases, hides and returns show whether the click was worth it."
+  - q: "How do several predictions become one order?"
+    a: "With a formula, often a weighted sum: value of each action × its probability, minus costs for bad outcomes."
+  - q: "Why do ranking teams drop most negatives in training?"
+    a: "Only a few of a hundred shown items are clicked. Keeping 10% of the rest makes training much cheaper and loses little information."
+  - q: "How do you correct a probability q after keeping a share r of negatives?"
+    a: "p = q ÷ (q + (1 − q) ÷ r). With r = 0.1, a q of 0.17 means 2%."
+  - q: "What is normalised entropy?"
+    a: "The model's log loss divided by the log loss of always predicting the average rate. Below 1 is better than guessing the average."
+  - q: "What is negative transfer in a model with several goals?"
+    a: "Training on one goal hurts another, because they pull the shared layers in different directions."
+exercise:
+  title: "Score two items"
+  setup: "Value of an item = 1 × P(click) + 10 × P(save) − 40 × P(hide). Item A: click 8%, save 0.5%, hide 0.2%. Item B: click 5%, save 1.2%, hide 0.05%."
+  questions:
+    - q: "What are the two scores?"
+      a: "A: 0.08 + 0.05 − 0.08 = 0.05. B: 0.05 + 0.12 − 0.02 = 0.15."
+    - q: "Which item wins on clicks alone?"
+      a: "A, with 8% against 5%. The formula reverses the order."
+    - q: "The hide model was trained on 10% of negatives and never corrected, so it reports 2% instead of 0.2% for A. What is A's score now?"
+      a: "0.08 + 0.05 − 0.80 = −0.67. A disappears because of a training shortcut."
+    - q: "The base rate of clicks is 5%, whose log loss is 0.199. The model has 0.170. What is its normalised entropy?"
+      a: "0.170 ÷ 0.199 = 0.85, so 15% better than always predicting the average."
+ask:
+  - "How do I choose the weights in a ranking formula?"
+  - "When do tasks in a multi-task model hurt each other?"
+  - "What is the difference between ranking quality and calibration?"
+explain_in_interview:
+  answer: "My ranker takes a few hundred candidates and predicts several actions for each: click, save, purchase, hide. Categories go in as embeddings, numbers directly, and cross layers or trees capture combinations. The heads share most of the network. Then a formula turns the predictions into one value, with weights that say what a save or a hide is worth. That formula only makes sense if each number is a real probability. So if I dropped negatives in training, I correct for it, and I check predicted against actual rates per segment before each release. Offline I look at normalised entropy and AUC per user, and the final word is an A/B test on what the product cares about."
+  follow_up: "The new ranker has better AUC but revenue falls. What do you check first?"
+  follow_up_answer: "Calibration. AUC only looks at order, and the final formula uses the values. If one head's average prediction moved, its weight has effectively changed. I compare average predicted and actual rates for each action, old against new. After that I check features that differ between training and serving."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Retrieval hands over a few hundred candidates. The **ranker** looks at each one closely, with every feature available, and puts them in order. It has perhaps 50 milliseconds for all of them.
+
+Modern rankers rarely predict one thing. They predict several actions and then combine them. This lesson follows a candidate through that machine.
+
+```flow
+title: From a candidate to a position
+Features of user, item, context and pair -> Embeddings and numbers
+Embeddings and numbers -> Shared layers with feature crosses
+Shared layers with feature crosses -> P of click
+Shared layers with feature crosses -> P of purchase
+Shared layers with feature crosses -> P of complaint
+P of click -> Value formula | what each action is worth
+P of purchase -> Value formula
+P of complaint -> Value formula
+Value formula -> Final order after rules
+```
+
+The example is a marketplace for second-hand musical instruments.
+
+## How it works
+
+### Features and their combinations
+
+There are four groups of features: the user, the item, the context, such as time and device, and the **pair**, such as "viewed this seller twice this week". Pair features are usually the strongest, and retrieval could not use them.
+
+Much of the signal sits in **crosses**. "Has a piano at home" says little and "listing is a piano stool" says little. Together they say a lot. Models capture crosses in different ways:
+
+- **Boosted trees** find them by splitting on one feature after another.
+- **Deep & Cross networks** multiply features with each other in dedicated layers.
+- **Factorization machines** give each feature a vector and use dot products between them.
+
+Plain dense layers can learn crosses in principle and are surprisingly slow at it. That is why ranking networks have special layers.
+
+### Large categories
+
+Ten million listings would need ten million vectors. Teams often **hash** ids into a smaller table and accept that some share a vector. Better is to give frequent ids their own row and hash only the long tail. An id that appeared four times cannot teach a vector much anyway.
+
+### Several goals, one network
+
+One head predicts clicks, one purchases, one complaints. They share the lower layers, so the rare purchases profit from what the network learned on millions of clicks.
+
+Sometimes goals fight. A layer that is good for clicks may be bad for complaints, and one of them gets worse. Designs with several expert blocks, where each head chooses its own mix (MMoE), give them room. The first test is simple: is any head worse than a model trained for it alone?
+
+### The value formula
+
+**value = 1 × P(click) + 60 × P(purchase) − 150 × P(complaint)**
+
+The weights are a statement about the business: a purchase is worth 60 clicks, and a complaint costs 150. They should be decided by people, written down, and tested online.
+
+| Listing | P(click) | P(purchase) | P(complaint) | Value |
+| --- | --- | --- | --- | --- |
+| Shiny guitar, vague text | 9.0% | 0.10% | 0.12% | 0.090 + 0.060 − 0.180 = −0.03 |
+| Honest cello listing | 4.0% | 0.25% | 0.01% | 0.040 + 0.150 − 0.015 = 0.175 |
+
+By clicks alone, the guitar wins. Look at the size of the numbers too: a change of 0.1 points in one small probability moves an item across the page. So these probabilities have to be right.
+
+## Under the hood
+
+### Dropping negatives changes the numbers
+
+Of 100 listings shown, about 2 are clicked. To save time, teams keep all clicks and only a share r of the rest. With r = 10%, clicks make up 17% of the training data, and the model learns 17% as the normal rate.
+
+The order of items barely changes, so AUC looks the same. The values are too high by a factor of up to ten. Correct each prediction q:
+
+**p = q ÷ (q + (1 − q) ÷ r)**
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 400_000
+x = rng.normal(size=n)
+true_p = 1 / (1 + np.exp(-(x - 4.4)))              # about 2% clicks on average
+y = rng.random(n) < true_p
+
+r = 0.1                                             # keep 10% of the non-clicks
+keep = y | (rng.random(n) < r)
+Xk, yk = np.column_stack([np.ones(keep.sum()), x[keep]]), y[keep]
+w = np.zeros(2)
+for _ in range(15):                                 # logistic regression, Newton steps
+    p = 1 / (1 + np.exp(-Xk @ w))
+    w += np.linalg.solve(Xk.T @ (Xk * (p * (1 - p))[:, None]), Xk.T @ (yk - p))
+
+q = 1 / (1 + np.exp(-(w[0] + w[1] * x)))
+p = q / (q + (1 - q) / r)
+print(f"actual rate {y.mean():.3f}  raw prediction {q.mean():.3f}  corrected {p.mean():.3f}")
+print("same order:", bool((np.argsort(q) == np.argsort(p)).all()))
+base = y.mean()
+def log_loss(p): return -np.mean(np.where(y, np.log(p), np.log(1 - p)))
+for name, pred in [("raw", q), ("corrected", p)]:
+    print(f"normalised entropy, {name}: {log_loss(pred) / log_loss(np.full(n, base)):.3f}")
+```
+
+The actual rate is 1.9%, the raw model says 14.3%, and the corrected one 1.9%. The order of items is identical. Normalised entropy tells them apart: 1.992 for the raw model, which is worse than guessing the average, and 0.904 for the corrected one.
+
+### Metrics that fit
+
+- **Normalised entropy** divides the model's log loss by that of always guessing the average. It notices wrong values as well as wrong order.
+- **AUC per user**, averaged over users. An overall AUC can rise just because the model learns which users click a lot, and that does not change anyone's list.
+- **Calibration by segment**: average prediction ÷ actual rate, per device, category and score band. It should be near 1 everywhere, not only overall.
+
+### The time budget
+
+With 400 candidates and 50 ms, each one gets 0.125 ms if they run one by one. They do not: the ranker scores them as one batch, and user features are computed once and reused. When a new feature is proposed, ask what it costs to fetch for 400 items, not for one.
+
+## A worked example
+
+The marketplace replaces its click model with three heads and a formula.
+
+1. **Offline.** AUC per user rises from 0.71 to 0.74 for clicks. Purchases have a head for the first time.
+2. **First A/B test.** Purchases fall by 3%, and complaints vanish almost entirely.
+3. **Look at the lists.** Listings from professional shops dominate. Private sellers have dropped from 45% to 12% of positions.
+4. **Check calibration.** The complaint head predicts 0.9% on average. The actual rate is 0.1%. Negatives were sampled at 10%, and the correction is missing for this head only.
+5. **Effect in the formula.** A weight of −150 behaves like −1,350. The ranker avoids everything with any risk.
+6. **Fix and repeat.** With the correction, the average is 0.1%. Purchases rise by 5% against the old model, complaints fall by 20% and private sellers are at 41%.
+7. **Release rule.** For each head and segment, average prediction ÷ actual rate must lie between 0.9 and 1.1, or the release stops.
+
+AUC had been correct all along. It just does not answer the question that the formula asks.
+
+## How it fails in production
+
+- **A feature that arrives late.** "Views in the last hour" is computed after the fact in training and is 10 minutes old in serving. The model trusts it too much.
+- **The position as a feature.** It explains clicks very well in training. In serving, the position is not known yet, and someone fills in zero.
+- **Weights without an owner.** Five teams have each raised "their" weight. The formula no longer expresses a decision.
+- **Calibration that wears off.** Prices rise in December and purchase rates change. Recalibrate on recent days, or at least watch the ratio.
+- **A tie on default values.** New listings have no history, get the same score, and always appear in the order of their ids.
+
+## Common mistakes
+
+- **Optimising clicks because they are plentiful.**
+- **Comparing AUC across all users** and expecting better lists.
+- **Correcting for sampling in one head and forgetting another.**
+- **Tuning formula weights offline.** Logs show what the old formula caused. Use an A/B test.
+- **Adding features without counting the cost of 400 lookups.**
+
+## Original sources
+
+- He and others, *Practical Lessons from Predicting Clicks on Ads at Facebook* (ADKDD 2014): sampling, calibration and normalised entropy.
+- Wang and others, *DCN V2: Improved Deep & Cross Network* (WWW 2021): feature crosses at scale.
+- Ma and others, *Modeling Task Relationships in Multi-task Learning with Multi-gate Mixture-of-Experts* (KDD 2018).
+- Zhao and others, *Recommending What Video to Watch Next: A Multitask Ranking System* (RecSys 2019).
+- Naumov and others, *Deep Learning Recommendation Model for Personalization and Recommendation Systems* (2019): DLRM.
+
+## Practice
+
+1. Run the code with r = 0.01. How large is the raw prediction now, and does the correction still work?
+2. In the table, set the complaint weight to 0 and the purchase weight to 20. Which listing wins now, and what would that do to the marketplace?
+3. Write a value formula for a product you know. Who should own each weight?
+4. List your ranker's features and mark those that could differ between training and serving.
+
+**You are done when you can** follow a candidate from features to value, correct a sampled probability, and explain why a better AUC can still make a worse product.

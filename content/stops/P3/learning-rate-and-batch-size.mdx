@@ -1,0 +1,209 @@
+---
+id: learning-rate-and-batch-size
+level: P3
+tier: expert
+theme: ml
+title: "Learning rate, batch size and schedules: the three settings that move together"
+outcome: "Find a working learning rate in one short run, scale it when the batch size changes, estimate when a bigger batch stops paying, and design a warmup and decay schedule for a fixed training budget."
+answer: "Find the largest stable learning rate first. A bigger batch gives a cleaner gradient that allows larger steps, but past a critical size extra examples buy almost no speed. Warm up, then decay."
+why_it_matters: "The learning rate is the setting most likely to ruin a training run, and batch size quietly changes the right value. Teams that change one without the other blame the model, the data or the hardware."
+hours: 3
+gap_tags: []
+primary_resource: d2l-book
+alternates: [ng-dls-improving-deep-neural-networks, fastai-course]
+format: deep
+key_terms: [learning-rate, batch-size, gradient-descent, epoch]
+check:
+  type: mcq
+  question_ids: [learning-rate-and-batch-size-1, learning-rate-and-batch-size-2, learning-rate-and-batch-size-3]
+flashcards:
+  - q: "What is a learning rate range test?"
+    a: "A short run that raises the learning rate from tiny to large while you plot the loss. Choose a value below the point where the loss turns up, often 3 to 10 times lower."
+  - q: "Why does a larger batch allow a larger learning rate?"
+    a: "Averaging over more examples makes the gradient less noisy, so a longer step in that direction is safer. Noise falls with the square root of the batch size."
+  - q: "What is the linear scaling rule?"
+    a: "When the batch grows k times, multiply the SGD learning rate by k, with warmup. It works up to a point that depends on the task."
+  - q: "What is a common scaling rule for Adam?"
+    a: "Multiply the learning rate by √k when the batch grows k times. Treat it as a first guess and test around it."
+  - q: "What is the critical batch size?"
+    a: "The batch size where you pay twice the minimum number of examples and need twice the minimum number of steps. Beyond it, more hardware brings little speed."
+  - q: "What does warmup protect against?"
+    a: "Large steps while the weights are random and the optimiser's averages rest on only a few batches."
+  - q: "Why decay the learning rate at the end?"
+    a: "With a constant rate the weights keep bouncing around a good solution because of batch noise. Smaller steps let them settle."
+exercise:
+  title: "Plan a bigger batch"
+  setup: "A model trains with a batch of 512, AdamW at a learning rate of 0.0004, and reaches its target after 40,000 steps. From gradient measurements you estimate a critical batch size of 2,048. You are offered eight times the hardware."
+  questions:
+    - q: "What is the minimum number of steps, if steps = minimum × (1 + critical ÷ batch)?"
+      a: "40,000 = minimum × (1 + 2,048 ÷ 512) = minimum × 5, so the minimum is 8,000 steps."
+    - q: "How many steps would a batch of 4,096 need?"
+      a: "8,000 × (1 + 2,048 ÷ 4,096) = 12,000 steps. That is 3.3 times fewer steps for eight times the hardware."
+    - q: "How many examples does each plan process?"
+      a: "512 × 40,000 = 20.5 million, against 4,096 × 12,000 = 49.2 million. You pay 2.4 times as much compute to finish 3.3 times sooner."
+    - q: "What learning rate would you try first with the batch of 4,096?"
+      a: "The batch grew 8 times, so √8 ≈ 2.8 times: about 0.0011. Test half and double that value too, with a longer warmup."
+ask:
+  - "How do I run a learning rate range test?"
+  - "Should I change the learning rate when I double the batch size?"
+  - "How long should warmup be?"
+explain_in_interview:
+  answer: "I treat learning rate, batch size and schedule as one decision. I start with the largest batch that fits comfortably, then run a range test: raise the learning rate over a few hundred steps, find where the loss blows up, and start several times below it. If the batch changes later, I rescale, roughly linearly for SGD and with the square root for Adam, and retest. Larger batches cut the number of steps only up to a critical size. After that I pay for examples that barely change the gradient. My default schedule is a short linear warmup and a cosine decay to the end of the budget."
+  follow_up: "You double the batch size and validation accuracy drops. What do you check?"
+  follow_up_answer: "First, whether the number of updates halved while the learning rate stayed the same. That is under-training, not a generalisation problem. I rescale the rate, lengthen warmup and compare at equal steps as well as equal epochs. Only if the gap survives do I blame lost gradient noise and add regularisation."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The **learning rate** says how far to step. The **batch size** says how good the direction is. The **schedule** says how both should change as training goes on, usually by moving the learning rate alone.
+
+They cannot be tuned one by one. A noisy direction calls for short steps. A cleaner one can take longer steps, so changing the batch changes the best learning rate.
+
+```flow
+title: Setting the three in order
+Largest batch that fits with room to spare -> Range test | loss against learning rate
+Range test -> Peak learning rate | several times below the blow-up
+Peak learning rate -> Warmup | the first 1% to 5% of steps
+Warmup -> Decay to the end of the budget
+Decay to the end of the budget -> Check at equal steps and equal examples
+```
+
+The example is a plant nursery's app that recognises 1,000 garden plants from photos.
+
+## How it works
+
+### Find the edge with a range test
+
+Start with a tiny learning rate, such as 0.000001, and multiply it by a constant on every step until the loss explodes. A few hundred steps are enough. Plot the loss against the learning rate.
+
+The curve has three parts: flat, where steps are too small to matter; falling, where learning happens; and a sudden rise. Choose a value on the falling part, roughly 3 to 10 times below the rise.
+
+The rise is not random. The lesson on optimisers showed that a direction with curvature c becomes unstable above 2 ÷ c. The range test measures that limit for the whole network.
+
+### What the batch size really buys
+
+A batch gradient is an average over a sample, so its noise falls with **√(batch size)**. Going from 256 to 1,024 examples halves the noise and costs four times the work.
+
+While noise dominates, the trade is good: the cleaner direction allows longer steps, and you need fewer of them. Once the direction is already clear, more examples tell you what you know.
+
+### Rescale when the batch changes
+
+- **SGD with momentum:** batch × k, learning rate × k. This is the **linear scaling rule**. It carried ImageNet training from a batch of 256 to 8,192 when paired with warmup.
+- **Adam and AdamW:** batch × k, learning rate × √k. Adam already divides by gradient size, which includes the noise.
+
+Both are first guesses. Test the value, half of it and double it.
+
+### A schedule that fits the budget
+
+**Warmup** raises the learning rate from near zero over the first steps. **Cosine decay** then lowers it smoothly to a small final value. With a peak of 0.0003, a floor of 0.00003, 1,000 warmup steps and 100,000 steps in all:
+
+| Step | Learning rate | What it is doing |
+| --- | --- | --- |
+| 500 | 0.00015 | warming up |
+| 1,000 | 0.00030 | peak |
+| 20,000 | 0.00028 | still exploring, with large steps |
+| 50,000 | 0.00017 | halfway down |
+| 100,000 | 0.00003 | settling |
+
+The schedule needs to know the total. If you stop at step 50,000, you have paid for large steps and skipped the part that polishes. Decide the budget first, then stretch the schedule to fit.
+
+## Under the hood
+
+### The critical batch size
+
+Researchers at OpenAI measured many tasks and found a simple curve. To reach a given quality you need:
+
+**steps = S × (1 + B* ÷ B)**
+
+B is the batch size, S is the number of steps with a perfect gradient, and **B*** is the critical batch size. Multiply by B to get the examples processed: S × (B + B*).
+
+For the plant model, suppose S is 10,000 steps and B* is 4,096:
+
+| Batch | Steps to target | Examples processed |
+| --- | --- | --- |
+| 256 | 170,000 | 43.5 million |
+| 1,024 | 50,000 | 51.2 million |
+| 4,096 | 20,000 | 81.9 million |
+| 16,384 | 12,500 | 204.8 million |
+| 65,536 | 10,625 | 696.3 million |
+
+From 256 to 1,024 you need 3.4 times fewer steps and pay 18% more. From 16,384 to 65,536 you need 15% fewer steps and pay 3.4 times as much. At the critical size, both costs are twice their minimum. It is a sensible balance when time and money both matter.
+
+B* is not a constant. It grows as training goes on, because the clear, shared signal is learned first and what remains is noisy. Some teams therefore raise the batch size during training instead of lowering the learning rate, and get a similar effect.
+
+### Why smaller steps settle
+
+Near a good solution, each batch pushes the weights in a slightly different direction. With a constant learning rate they keep moving in a cloud around the best point. The cloud's spread shrinks with the learning rate and grows with gradient noise, which is why both a decay and a larger batch lower the final loss.
+
+It also explains the sudden improvement people see when the rate drops. The network has not learned something new. The cloud has tightened.
+
+### The schedule in code
+
+```python
+from math import cos, pi
+
+def lr_at(step, total=100_000, warmup=1_000, peak=3e-4, floor=3e-5):
+    if step < warmup:
+        return peak * step / warmup
+    progress = (step - warmup) / (total - warmup)
+    return floor + (peak - floor) * 0.5 * (1 + cos(pi * progress))
+
+def steps_and_examples(batch, s_min=10_000, critical=4_096):
+    steps = s_min * (1 + critical / batch)
+    return round(steps), round(steps * batch / 1e6, 1)
+
+print([f"{lr_at(s):.5f}" for s in (500, 1_000, 20_000, 50_000, 100_000)])
+for b in (256, 1_024, 4_096, 16_384):
+    print(b, steps_and_examples(b))
+```
+
+Change `total` to 50,000 and print the same steps. The shape stays, and the polishing now happens inside your budget.
+
+## A worked example
+
+The nursery's model reaches 81% accuracy with one GPU, a batch of 256 and SGD with momentum at 0.1, after 90 epochs over 1.2 million photos. The team gets eight GPUs.
+
+1. **First try.** Batch 2,048, everything else unchanged. Accuracy falls to 74%. Someone says that large batches generalise badly.
+2. **Count updates.** 1.2 million ÷ 256 × 90 = about 422,000 updates before. With 2,048 it is about 53,000. The model took an eighth of the steps, each of the same size.
+3. **Rescale.** The batch grew 8 times, so the rate becomes 0.8. The loss explodes at step 40.
+4. **Warm up.** The rate now rises from 0.1 to 0.8 over the first 5 epochs. Training is stable and reaches 80.6%.
+5. **Check the noise.** Three seeds of the old setup range from 80.7% to 81.2%. The gap of 0.4 points may be real but small.
+6. **Decide.** Training takes 7 hours instead of 48, for slightly more compute. The team keeps the new setup and uses the saved time to clean labels, which adds 2 points.
+
+Step 2 is the habit to copy. Before you explain a result, count how many updates each run made.
+
+## How it fails in production
+
+- **Silent batch changes.** A new machine has more GPUs, so the total batch doubles and the learning rate in the config does not. Weekly retraining slowly gets worse.
+- **Schedules tied to epochs.** The dataset grows by 40%. The decay now ends at a different step, or never.
+- **Resuming past the end.** A finished run is continued "for a few more epochs" at the final tiny rate. Nothing changes, and people conclude that more data does not help.
+- **Small last batch.** The final batch of an epoch has 3 examples and produces a wild step. Drop it or average it properly.
+- **One rate for every layer in fine-tuning.** Pretrained layers and a new output layer need different rates, often 10 times apart.
+
+## Common mistakes
+
+- **Tuning other settings before the learning rate.** Most of the other results will change afterwards.
+- **Comparing batch sizes at equal epochs only.** Look at equal steps as well.
+- **Applying a scaling rule without warmup.**
+- **Treating the rule as law.** It breaks at very large batches, and the breaking point differs by task.
+- **Cutting a run short** and judging the settings, when the decay phase never happened.
+
+## Original sources
+
+- Smith, *Cyclical Learning Rates for Training Neural Networks* (WACV 2017): the range test.
+- Goyal and others, *Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour* (2017): linear scaling and warmup.
+- McCandlish and others, *An Empirical Model of Large-Batch Training* (2018): the critical batch size.
+- Smith and others, *Don't Decay the Learning Rate, Increase the Batch Size* (ICLR 2018).
+- Shallue and others, *Measuring the Effects of Data Parallelism on Neural Network Training* (JMLR 2019): how far larger batches help across many tasks.
+
+## Practice
+
+1. Run a range test on a model you have. Mark the flat part, the falling part and the rise, and pick a starting rate.
+2. Use the code to find the batch size where doubling it saves less than 20% of the steps, for a critical size of 1,024.
+3. Take a past run and count its updates. Would a run with half the batch and the same epochs have been a fair comparison?
+4. Write a schedule for a budget of 30,000 steps and say what you would do if the budget were cut in half midway.
+
+**You are done when you can** pick a learning rate from one short run, rescale it for a new batch size, and say when more hardware will stop making training faster.

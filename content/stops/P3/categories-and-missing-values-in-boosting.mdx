@@ -1,0 +1,208 @@
+---
+id: categories-and-missing-values-in-boosting
+level: P3
+tier: expert
+theme: ml
+title: "Categories and missing values inside boosting: where labels leak and gaps mislead"
+outcome: "Explain how boosting libraries split on categories and route missing values, spot target encoding that leaks the label, use ordered or out-of-fold encoding instead, and keep gaps meaning the same thing in training and serving."
+answer: "Boosting learns where to send missing values and sorts categories by their gradients. Encoding a category by its average label leaks the answer, unless only other rows' labels are used."
+why_it_matters: "Two of the most common silent failures in tabular models live here: a category that looks brilliant in training and useless in life, and a gap that one system calls missing and another calls zero."
+hours: 2.5
+gap_tags: []
+primary_resource: kaggle-intermediate-ml
+alternates: [kaggle-feature-engineering, sklearn-ensembles]
+format: deep
+key_terms: [gradient-boosting, data-leakage, feature-engineering, decision-tree]
+check:
+  type: mcq
+  question_ids: [categories-and-missing-values-in-boosting-1, categories-and-missing-values-in-boosting-2, categories-and-missing-values-in-boosting-3]
+flashcards:
+  - q: "How does boosting handle a missing value at a split?"
+    a: "It tries sending all missing rows left, then right, and keeps the direction with the higher gain. The choice is stored in the tree."
+  - q: "Why can a missing value be useful?"
+    a: "It often carries information. No recorded missed payment may mean that there never was one."
+  - q: "How do libraries split a category without one-hot columns?"
+    a: "They sort the categories in the leaf by G ÷ H, then look for the best cut in that order, as if it were a number."
+  - q: "What is target encoding?"
+    a: "Replacing a category by the average label of its rows, usually shrunk towards the overall average when there are few rows."
+  - q: "Why does naive target encoding leak?"
+    a: "The average includes the row's own label. For a category with one row, the feature is close to the answer."
+  - q: "What is ordered target encoding?"
+    a: "Put the rows in a random order and encode each one using only the rows before it. CatBoost does this."
+  - q: "What is the danger of filling gaps with 0?"
+    a: "Zero is a real value. A model that learned 'missing means never' now reads 'zero months ago', which may be the riskiest value of all."
+exercise:
+  title: "Encode by hand"
+  setup: "The overall default rate is 5%. Encoding = (defaults in category + 10 × 0.05) ÷ (rows in category + 10). City A has 10 rows and 3 defaults. City B has 1,000 rows and 300 defaults."
+  questions:
+    - q: "What are the raw averages?"
+      a: "30% in both."
+    - q: "What are the encoded values?"
+      a: "City A: 3.5 ÷ 20 = 17.5%. City B: 300.5 ÷ 1,010 = 29.8%. Small categories are pulled towards 5%."
+    - q: "City C has a single row, a default. What does naive encoding give that row, and what is wrong with it?"
+      a: "1.5 ÷ 11 = 13.6%. A single row that did not default would get 0.5 ÷ 11 = 4.5%. The feature reveals the label."
+    - q: "What does the row get if its own label is left out?"
+      a: "No other rows exist, so it gets the overall rate of 5%, whatever its label is."
+ask:
+  - "When should I use native category support instead of target encoding?"
+  - "How do I check whether my encoding leaks?"
+  - "Should I impute missing values before boosting?"
+explain_in_interview:
+  answer: "Boosting libraries treat a missing value as its own case. At each split they try sending the missing rows both ways and store the better direction. So I usually leave gaps alone, and I make sure that missing means the same thing in training and serving. For categories, libraries sort the values in a leaf by gradient over Hessian and look for the best cut. With many values I may use target encoding, the average label per category, shrunk for small groups. The trap is leakage: if a row's own label is in the average, training looks great and new data does not. I compute it out of fold or in a random order, using only other rows."
+  follow_up: "A pure ID column has the highest importance in your model. What do you do?"
+  follow_up_answer: "I suspect leakage or memorising. I check how the column is encoded, and compare validation on IDs the model has seen with validation on new ones. If new IDs show no gain, I remove the column or replace it with features that describe the thing behind the ID."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Real tables have gaps, and columns such as city, device or supplier whose values are names. Boosting libraries accept both, which is convenient and a little dangerous. They make decisions on your behalf that you should be able to check.
+
+```flow
+title: What happens to each kind of value at a split
+Column in the table -> Number
+Column in the table -> Missing
+Column in the table -> Category
+Number -> Compare with a threshold
+Missing -> Follow the learned direction | tried both ways in training
+Category -> Look up its side of the split | sorted by gradient in this leaf
+```
+
+The example is a lender. One feature is the number of months since a customer last missed a payment. It is empty for the 70% who never did.
+
+## How it works
+
+### Missing values: try both sides
+
+In the lesson on split gains, eight customers were split best at 6.5 months, with a gain of 1.08. Now add two customers with an empty value, and suppose that both missed their next payment. Their g is −0.5 each and their h is 0.25.
+
+| Missing rows go | G left, H left | G right, H right | Gain |
+| --- | --- | --- | --- |
+| left, with "recently missed" | −2.0, 1.5 | 2.0, 1.0 | **1.80** |
+| right, with "long ago" | −1.0, 1.0 | 1.0, 1.5 | 0.45 |
+
+Left wins, and the tree stores "missing goes left" for this node. Another node can decide differently. In the lender's full data it is the other way round: empty means "never missed", and those rows go with the safe side.
+
+The model has learned **what a gap means in your training data**. If the meaning changes, the prediction is wrong and nothing fails.
+
+Libraries differ in the details. XGBoost and LightGBM learn a direction. CatBoost by default treats a gap as smaller than every number. If a column had no gaps in training, the direction for a first gap in production is not learned at all.
+
+### Categories: sort, then cut
+
+One-hot encoding makes one column per city. Each split can then separate one city from all others, which is slow and shallow when there are 5,000.
+
+Trying every way to divide 50 cities into two groups means 2⁴⁹ − 1 options. There is a shortcut: sort the cities by G ÷ H in this leaf, and check only the 49 cuts in that order. For the boosting formula, the best grouping is always among them.
+
+The price is overfitting. Sorting by gradient puts lucky small cities at the ends, where they look excellent. Libraries therefore add extra penalties and minimum counts for categories. Keep them, and raise them when many categories are rare.
+
+### Target encoding: useful, and leaky
+
+Replace each city by its default rate, pulled towards the overall rate when the city is small:
+
+**encoding = (defaults + a × overall rate) ÷ (rows + a)**
+
+With a = 10 and an overall rate of 5%, a city with 3 defaults in 10 rows becomes 17.5%, not 30%.
+
+The formula has a trap. If the row's own label is in the count, the feature contains the answer. For small categories it contains little else.
+
+## Under the hood
+
+### Watch noise become a brilliant feature
+
+The code creates a category with 5,000 random values that has nothing to do with the label. Then it encodes it in two ways.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+n, k, rate = 20_000, 5_000, 0.2
+cat = rng.integers(0, k, n)                    # a meaningless id
+y = (rng.random(n) < rate).astype(float)       # labels ignore it
+train = np.arange(n) < 15_000
+
+def auc(label, score):
+    order = np.argsort(score, kind="stable")
+    s = score[order]
+    ranks = (np.searchsorted(s, score, "left") + np.searchsorted(s, score, "right") + 1) / 2
+    pos = label == 1
+    return (ranks[pos].sum() - pos.sum() * (pos.sum() + 1) / 2) / (pos.sum() * (~pos).sum())
+
+total = np.bincount(cat[train], y[train], k)
+count = np.bincount(cat[train], minlength=k)
+naive = (total[cat] + rate) / (count[cat] + 1)     # includes the row's own label
+
+ordered, s, c = np.zeros(n), np.zeros(k), np.zeros(k)
+for i in range(n):                                 # only rows that came before
+    ordered[i] = (s[cat[i]] + rate) / (c[cat[i]] + 1)
+    if train[i]:
+        s[cat[i]] += y[i]
+        c[cat[i]] += 1
+
+for name, e in [("naive", naive), ("ordered", ordered)]:
+    print(f"{name:<8} train AUC {auc(y[train], e[train]):.3f}  test AUC {auc(y[~train], e[~train]):.3f}")
+```
+
+The naive version scores a training AUC of 0.875 and a test AUC of 0.499. It looks like the best feature in the table, and it is noise. The ordered version scores 0.509 and 0.499: worthless, and honest about it.
+
+A boosting model that sees the naive column will split on it first, and will have less room for features that work. Its training score is excellent, and its test score is worse than without the column.
+
+### Two safe ways
+
+- **Out of fold.** Split the training rows into five parts. Encode each part with averages from the other four. For new data, use averages from all training rows.
+- **Ordered.** Shuffle the rows and encode each one from earlier rows only, as in the code. CatBoost uses several shuffles, and applies the same idea to the boosting steps themselves.
+
+Leaving out only the row itself sounds enough and is not. Within one city, a row that defaulted then gets a slightly lower average than one that did not, and a tree can find that pattern.
+
+If time matters, use only labels that were **known** on the day of each row. A loan granted last week has no 90-day result yet.
+
+### What the serving side needs
+
+An encoded category is a lookup table. It belongs to the model version, like the trees. It needs a value for categories it has never seen, usually the overall rate. And it must be refreshed together with the model, never alone.
+
+## A worked example
+
+The lender adds "employer name" to its model: 60,000 names, most of them with one or two customers.
+
+1. **Too good.** Validation AUC jumps from 0.79 to 0.86, and employer is the most important feature.
+2. **Check the encoding.** The averages were computed on the whole table before splitting. Training and validation labels are both inside.
+3. **Fix.** Out-of-fold encoding, with averages from training rows only. AUC is 0.795.
+4. **Is 0.005 worth it?** By employer size: with more than 50 customers there is a gain, below 5 there is none.
+5. **Simplify.** Employers with fewer than 20 customers become "other". The table shrinks to 900 names and AUC stays at 0.795.
+6. **Rules check.** The compliance team points out that some small employers stand for a region or a community. With "other", that risk is lower, and the team documents the choice.
+7. **Contract for gaps.** Empty employer means "not stated" in training. In the new app it could also mean "field not shown". The two get different codes before launch.
+
+Step 4 is what separates a real signal from an accident: look at where the gain comes from.
+
+## How it fails in production
+
+- **Zero instead of empty.** A new service sends 0 for "never missed a payment". The model reads "missed this month" and declines its safest customers.
+- **A renamed category.** "NYC" becomes "New York". The model treats it as unseen, and a tenth of its traffic loses its best feature.
+- **A sentinel value.** Someone fills gaps with −999. It works until an average, a distance or a linear model uses the same column.
+- **New gaps.** A sensor fails, and a column that never had gaps is suddenly 30% empty. The library sends these rows in a direction nobody learned.
+- **Encoding tables from another day.** The model is from June and the city averages are from September.
+
+## Common mistakes
+
+- **Encoding before splitting** the data into training and validation.
+- **Imputing averages by reflex.** Boosting does not need it, and the information in the gap is lost.
+- **Giving category codes as plain numbers.** City 17 is not between 16 and 18.
+- **Trusting importance for columns with many values.** They get many chances to look useful.
+- **Testing only on known categories.** New ones appear every week.
+
+## Original sources
+
+- Prokhorenkova and others, *CatBoost: unbiased boosting with categorical features* (NeurIPS 2018): ordered encoding and ordered boosting.
+- Micci-Barreca, *A Preprocessing Scheme for High-Cardinality Categorical Attributes* (SIGKDD Explorations, 2001): shrunken target encoding.
+- Fisher, *On Grouping for Maximum Homogeneity* (1958): why a sorted order is enough.
+- Chen and Guestrin, *XGBoost* (KDD 2016): learned default directions for missing values.
+
+## Practice
+
+1. Run the code with 500 categories instead of 5,000. What happens to the naive training AUC, and why?
+2. Add out-of-fold encoding to the code and check that its training AUC is near 0.5.
+3. For three columns with gaps in a dataset you know, write down what a gap means. Is it the same in the system that will call the model?
+4. Print one tree of a trained model and read the direction for missing values at each split.
+
+**You are done when you can** say where a missing value goes and why, encode a large category without leaking the label, and write the contract for gaps between training and serving.

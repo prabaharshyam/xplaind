@@ -49,7 +49,7 @@ Non-coding roles (8 to 10) get drills on documents (a flawed spec, a non-complia
 3. **GenAI modules 2 to 6 (first pass built 21 Dec, EX-9).** The first lesson, checks and a drill per module, and a statistics lab for evaluation.
 4. **AI Engineer modules (EX-10, 21 Dec, pull request 290).** Production AI architecture and AI cost engineering, first lesson and drill each.
 5. **Every remaining GenAI and AI Engineer lesson (EX-11, done 21 Dec, pull requests 292, 293 and 295).** 32 expert lessons in all, each with three checks. Two planned lessons were renamed so they did not repeat others: `ai-observability-practice` became `ai-release-engineering` and `ai-cost-observability` became `ai-spend-forecasting`.
-6. **Roles 3 to 10**, one batch per role, in the order above. **Agentic AI is written** (EX-12, 22 Dec; pull request 297); see "Agentic AI: the agreed modules" below.
+6. **Roles 3 to 10**, one batch per role, in the order above. **Agentic AI is written** (EX-12, 22 Dec; pull request 297); see "Agentic AI: the agreed modules" below. **ML Engineer is written** (EX-13, 22 Dec; pull request 298); see "ML Engineer: the modules" below.
 7. **After the pilot:** translations and explainer videos for expert lessons; stars in the account.
 
 ## Cost
@@ -63,7 +63,8 @@ Engines run in the browser: no new Vercel functions except the AI review route, 
 | Generative AI & LLM Engineer | 6 (advanced retrieval, evaluation science, inference speed and cost, fine-tuning in depth, transformer internals, LLM systems at scale) | 25, all written | 6 drills, 2 labs, 1 paper, 1 builder mission |
 | AI Engineer | the 6 above, plus production AI architecture and AI cost engineering | 32, all written | the above plus 2 drills |
 | Agentic AI Engineer | planning and control loops, tools and MCP design, agent memory, agent evaluation, multi-agent coordination, plus the shared evaluation science and production AI architecture | 28 (20 new), all written | 7 drills (5 new), 1 lab |
-| The other 7 roles | none yet | none | none |
+| Machine Learning Engineer | training dynamics, boosting, training at scale, recommenders, causal inference and experiments, forecasting, plus the shared evaluation science, transformer internals and fine-tuning in depth | 37 (25 new), all written (EX-13, not merged) | 9 drills (6 new), 1 lab |
+| The other 6 roles | none yet | none | none |
 
 Still thin: GenAI modules 2 to 6 have one drill each and only evaluation science has a lab; only advanced retrieval has a paper and a builder mission. Adding labs, papers and missions there is open work, lower priority than new roles.
 
@@ -106,3 +107,16 @@ Built in this order, one or two modules per pull request, each with 4 lessons, 1
 | 3. Agent memory | Scoring what to recall; extracting and updating facts that change; what compaction loses; measuring memory and deletion: `memory-recall-scoring`, `memory-extraction-updates`, `context-compaction-in-depth`, `memory-evaluation` | `assistant-old-address` | Written 22 Dec (EX-12) |
 | 4. Agent evaluation | Statistics for repeated runs; test environments an agent cannot game; finding the step that broke a run; simulated users you can trust: `agent-run-statistics`, `agent-test-environments`, `failure-attribution`, `simulated-users-in-depth` | `passed-on-old-work` | Written 22 Dec (EX-12) |
 | 5. Multi-agent coordination | When more agents pay off; shared state without lost updates; voting and debate; agents across companies (A2A, identity, delegation): `when-more-agents-help`, `shared-state-for-agents`, `agent-voting-and-debate`, `agents-across-organisations` | `two-agents-one-booking` | Written 22 Dec (EX-12) |
+
+## ML Engineer: the modules (EX-13, 22 Dec)
+
+| Module | Lessons | Goes beyond | Drill |
+| --- | --- | --- | --- |
+| 1. Optimisation and training dynamics | `optimisers-in-depth`, `learning-rate-and-batch-size`, `signal-flow-and-initialisation`, `debugging-training-runs` | `neural-networks`, `pytorch-basics` | `loss-jumps-after-resume` |
+| 2. Boosting in depth | `boosting-objective-maths`, `histogram-boosting-internals`, `categories-and-missing-values-in-boosting`, `boosting-custom-objectives` | `trees-boosting` | `credit-model-missing-values` |
+| 3. Training at scale | `data-parallel-training-in-depth`, `training-memory-in-depth`, `input-pipelines-and-gpu-use`, `fault-tolerant-training` | `running-models-on-many-gpus` | `eight-gpus-twice-as-fast` |
+| 4. Recommenders in depth | `two-tower-retrieval-in-depth`, `ranking-models-in-depth`, `learning-from-biased-clicks`, `exploration-and-feedback-loops` | `ranking-recommendation-systems` | `click-model-overpredicts` |
+| 5. Causal inference and experiments | `causal-graphs-and-confounding`, `propensity-weighting-in-depth`, `natural-experiments`, `uplift-modelling`, `experiments-with-interference` | `statistics-for-ml`, `online-experiments` | `discount-that-paid-on-paper` |
+| 6. Forecasting in depth | `probabilistic-forecasting`, `global-forecasting-models`, `hierarchies-and-slow-sellers`, `forecasts-in-production` | `time-series-forecasting` | `forecast-learned-empty-shelves` |
+
+For MLOps, which is next in the order, `input-pipelines-and-gpu-use`, `training-memory-in-depth` and `fault-tolerant-training` already cover much of "training infrastructure", so consider sharing the training at scale module.

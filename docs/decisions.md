@@ -1365,3 +1365,14 @@ The owner said "Build the remaining lessons", so tools and MCP design, agent mem
 - **Simulated figures are labelled by their role.** Worked examples use invented companies and computed numbers. Published results (scaling agent systems, multi-agent debate, tau-bench and others) are named with their source, and the lessons say when a figure belongs to that benchmark only.
 - **Multi-agent lessons compare teams with one agent on the same budget,** because token use and team size are often confused with teamwork.
 - **A2A facts follow version 1.0, and the lesson says when they were checked,** because the protocol still changes. The lesson leaves the question of when an agent's message binds a company to the reader's legal team.
+
+## 2026-12-22: ML Engineer expert track (EX-13)
+
+The owner said "go ahead with the ML engineer lessons". The plan's six modules were kept, with these choices:
+
+- **Three modules shared.** Evaluation science carries the statistics that the causal module builds on. Transformer internals and Fine-tuning in depth are shared because the ML Engineer roadmap already teaches transformers, LoRA and fine-tuning, so the expert track should go on from there.
+- **The causal module has five lessons, not four.** Experiments where users affect each other (regions, time slots) are left out of `online-experiments` and matter for marketplaces, so they got their own lesson.
+- **Every lesson carries a small NumPy program.** The text quotes its printed output, so a learner can re-run each claim in the playground, and a reviewer can check it. No lesson needs PyTorch or a GPU to follow.
+- **Drills are failures that raise no error.** Lost optimiser state, an empty value turned into zero, processors that starve GPUs, uncorrected sampling, a comparison of people who chose differently, and sales mistaken for demand.
+- **One resource added,** Matheus Facure's free online book on causal inference, because the library had none on the subject.
+- **One pull request for all six modules,** for one preview and one production build (CO rules).

@@ -1,0 +1,210 @@
+---
+id: data-parallel-training-in-depth
+level: P3
+tier: expert
+theme: ml
+title: "Data-parallel training in depth: what every extra GPU really adds"
+outcome: "Predict the speed-up of data-parallel training from compute time, gradient size and network speed, use overlap, 16-bit gradients and accumulation to improve it, and avoid the bugs that appear only with many workers."
+answer: "Each GPU computes gradients on its share of the batch, then all GPUs average them. The speed-up depends on how long that averaging takes next to the computing, and on the slowest worker."
+why_it_matters: "Eight GPUs cost eight times as much per hour. Whether they finish the job seven times or three times sooner is something you can estimate on paper before you rent them."
+hours: 3
+gap_tags: []
+primary_resource: hf-ultrascale-playbook
+alternates: [hf-train-gpu-many, dlai-pytorch-for-deep-learning-professional-certificate]
+format: deep
+key_terms: [data-parallelism, gpu, gradient-accumulation, batch-size]
+check:
+  type: mcq
+  question_ids: [data-parallel-training-in-depth-1, data-parallel-training-in-depth-2, data-parallel-training-in-depth-3]
+flashcards:
+  - q: "What does all-reduce do in data-parallel training?"
+    a: "It adds up the gradients of all workers and gives everyone the result, so each worker can make the same update."
+  - q: "How long does a ring all-reduce take?"
+    a: "About 2 × (N − 1) ÷ N × gradient size ÷ network speed. Beyond a few workers it hardly depends on N."
+  - q: "Why can communication overlap with computing?"
+    a: "The backward pass finishes the last layers first. Their gradients can be sent while earlier layers are still being computed."
+  - q: "How does gradient accumulation reduce communication?"
+    a: "Workers add up gradients over several small batches and average them across GPUs once. The total batch grows by the same factor."
+  - q: "What is a straggler?"
+    a: "The slowest worker in a step. Everyone waits for it, so with many workers small random delays add up to a constant loss."
+  - q: "What happens to the total batch when you add GPUs?"
+    a: "Batch per GPU × number of GPUs. It grows, so you make fewer updates per epoch and have to revisit the learning rate."
+  - q: "Why does a data-parallel job sometimes hang without an error?"
+    a: "One worker skipped or added a step, for example because it had one batch fewer. The others wait for it forever."
+exercise:
+  title: "Is the network fast enough?"
+  setup: "A model has 200 million parameters with 32-bit gradients. One GPU needs 400 ms per step, 250 ms of it in the backward pass. The network moves 12.5 GB per second. You plan 8 GPUs."
+  questions:
+    - q: "How large is one set of gradients?"
+      a: "200 million × 4 bytes = 0.8 GB."
+    - q: "How long does the all-reduce take?"
+      a: "2 × 7 ÷ 8 × 0.8 ÷ 12.5 = 0.112 s, so 112 ms."
+    - q: "What is the speed-up without overlap?"
+      a: "8 × 400 ÷ (400 + 112) = 6.25 times."
+    - q: "And if communication overlaps fully with the backward pass?"
+      a: "112 ms fits inside 250 ms, so a step stays near 400 ms and the speed-up is close to 8."
+ask:
+  - "How do I estimate the speed-up before renting GPUs?"
+  - "Why did accuracy change when I added GPUs?"
+  - "What is the difference between data parallelism and sharded training?"
+explain_in_interview:
+  answer: "In data-parallel training every GPU holds the whole model and works on its own part of the batch. After the backward pass, an all-reduce averages the gradients, so all copies stay identical. The step time is the computing time plus whatever part of the communication does not overlap with it. I estimate it before I scale: gradient size over network speed, times about two. If that is small next to the backward pass, scaling is nearly linear. If not, I send 16-bit gradients, accumulate over several small batches, or use faster links. I also adjust the learning rate, because the total batch has grown, and I compare quality at the same number of updates."
+  follow_up: "You go from 8 to 64 GPUs and get only five times the speed. What do you look at?"
+  follow_up_answer: "I profile one step and split it into data wait, computing, communication and waiting for others. Crossing to several machines usually means a slower network, so communication grows. With 64 workers, stragglers and shared storage also show. I fix the largest part first and measure again."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+**Data parallelism** is the simplest way to use many GPUs. Each one keeps a full copy of the model, computes gradients on its own slice of the batch, and shares them. All copies then make the same update.
+
+It is simple to start and easy to misjudge. Adding GPUs shortens the computing part of a run and adds a communication part. This lesson shows how to estimate both.
+
+```flow
+title: One data-parallel step
+Batch of 1,024 -> GPU 1 takes 128
+Batch of 1,024 -> GPU 2 takes 128
+Batch of 1,024 -> GPU 8 takes 128
+GPU 1 takes 128 -> All-reduce | average the gradients
+GPU 2 takes 128 -> All-reduce
+GPU 8 takes 128 -> All-reduce
+All-reduce -> Same update on every GPU
+```
+
+The example is a map company that trains a model with 100 million parameters to find roads in satellite photos.
+
+## How it works
+
+### Averaging gives the right gradient
+
+The gradient of a batch is an average over its examples. If eight workers each average over 128 examples, the average of the eight is exactly the gradient of the 1,024. Two conditions matter: every worker has the same number of examples, and you average rather than add.
+
+### How long the exchange takes
+
+In a **ring all-reduce**, each worker passes pieces of the gradient to its neighbour until everybody has the full sum. The time is about:
+
+**2 × (N − 1) ÷ N × gradient size ÷ network speed**
+
+For the map model the gradients are 100 million × 4 bytes = 400 MB. Over a 25-gigabit network, about 3.1 GB per second, eight workers need 224 ms. Over fast links inside one server, at 50 GB per second, they need 14 ms.
+
+The formula hides good news: beyond a few workers, N hardly matters. The speed of the slowest link does.
+
+### Predict the speed-up
+
+One GPU needs 180 ms per step. On the slow network, and if computing and sending never overlap:
+
+| GPUs | Exchange | Step | Speed-up | Efficiency |
+| --- | --- | --- | --- | --- |
+| 1 | 0 ms | 180 ms | 1.0 | 100% |
+| 2 | 128 ms | 308 ms | 1.2 | 58% |
+| 4 | 192 ms | 372 ms | 1.9 | 48% |
+| 8 | 224 ms | 404 ms | 3.6 | 45% |
+| 16 | 240 ms | 420 ms | 6.9 | 43% |
+
+The second GPU brings almost nothing, because it introduces the exchange. After that, efficiency falls slowly.
+
+### Four ways to improve it
+
+1. **Overlap.** Gradients of the last layers are ready first. Libraries send them in chunks while earlier layers are still computing. If the backward pass takes 120 of the 180 ms, eight GPUs need about 60 + 224 = 284 ms, a speed-up of 5.1.
+2. **Send fewer bytes.** With 16-bit gradients the exchange takes 112 ms and hides completely behind the backward pass. The speed-up approaches 8.
+3. **Send less often.** Accumulate four small batches before each exchange: 4 × 180 + 224 = 944 ms for four times the data, a speed-up of 6.1 even without overlap. The total batch is four times larger.
+4. **Use faster links.** Keep a job inside one server while it fits.
+
+## Under the hood
+
+### Everyone waits for the slowest
+
+A step ends when the last worker is done. Suppose step times vary by only 5% around 180 ms. With one worker the average step is 180 ms. With 8 it is 193 ms, with 64 it is 201 ms and with 512 it is 207 ms, because one of many is always unlucky. That is 15% lost to small random delays.
+
+Real delays are not so small: a worker saves a file, a disk is busy, a GPU gets hot and slows down. Log the step time **per worker**. A worker that is always last has a hardware or data problem.
+
+### What changes for the model
+
+The arithmetic is exact, but the training is different:
+
+- **A larger total batch.** Eight GPUs with 128 examples each make a batch of 1,024. An epoch has an eighth of the updates. Rescale the learning rate and add warmup.
+- **Batch norm** sees only the local 128 examples, unless you synchronise it. With 4 per GPU, that is a real loss of quality.
+- **Dropout and augmentation** must differ between workers. With the same seed, all of them make the same random choices.
+
+### See the averaging, and its trap
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+X, w_true = rng.normal(size=(1000, 5)), np.arange(5.0)
+y, w = X @ w_true + rng.normal(size=1000), np.zeros(5)
+
+def gradient(rows):
+    return 2 * X[rows].T @ (X[rows] @ w - y[rows]) / len(rows)
+
+full = gradient(np.arange(1000))
+equal = np.mean([gradient(r) for r in np.split(np.arange(1000), 8)], axis=0)
+uneven_rows = np.split(np.arange(1000), [300, 600, 900, 950, 980, 990, 995])
+uneven = np.mean([gradient(r) for r in uneven_rows], axis=0)
+weighted = sum(len(r) * gradient(r) for r in uneven_rows) / 1000
+for name, g in [("equal shares", equal), ("uneven, plain mean", uneven), ("uneven, weighted", weighted)]:
+    print(f"{name:<19} error {np.linalg.norm(g - full):.6f}")
+
+def speed_up(n, step=180, backward=120, size_mb=400, gb_per_s=3.125, overlap=False):
+    exchange = 2 * (n - 1) / n * size_mb / gb_per_s
+    total = step - backward + max(backward, exchange) if overlap else step + exchange
+    return round(n * step / total, 1)
+
+print("8 GPUs:", speed_up(8), "with overlap:", speed_up(8, overlap=True), "fast links:", speed_up(8, gb_per_s=50))
+```
+
+Equal shares give exactly the full gradient. With uneven shares, a plain mean is wrong by 3.27, because a worker with 5 rows counts as much as one with 300. Weighting by the number of rows repairs it. The last line prints speed-ups of 3.6, 5.1 and 7.4.
+
+### When the model does not fit
+
+Data parallelism needs a full copy on every GPU. If weights, gradients and optimiser state do not fit, they can be split across the workers. That is sharded training, and the next lesson works out the memory. If a single layer is too big or too slow, use tensor or pipeline parallelism, covered in the lesson on many GPUs.
+
+## A worked example
+
+The map company moves from 1 GPU to 2 servers with 8 GPUs each, connected at 25 gigabits.
+
+1. **Estimate first.** The table says 6.9 times at best without overlap. The team hoped for 14.
+2. **Measure.** 5.8 times. A profile of one step shows 180 ms computing, 235 ms exchange and 80 ms waiting.
+3. **Waiting.** Worker 11 is always last. It shares its processor with a logging job. Moving that job removes 60 ms.
+4. **Exchange.** 16-bit gradients halve it, and the library's overlap hides it. Steps now take about 205 ms: 14 times the speed of one GPU.
+5. **Quality.** After the same number of epochs, road detection is 2 points worse. The model made a sixteenth of the updates.
+6. **Learning rate.** The team raises it 4 times, which is √16 for AdamW, with warmup. The gap closes to 0.2 points.
+7. **Cost.** Sixteen GPUs for 14 times the speed cost 14% more per run. The team pays that during the day, when people wait, and uses 4 GPUs at night.
+
+The paper estimate in step 1 was not exact. It told the team where to look.
+
+## How it fails in production
+
+- **A silent hang.** One worker gets 1 batch fewer and leaves the loop. The others wait for hours, and you pay for all of them. Use equal shares and a timeout.
+- **The same data on every worker.** Someone forgets the distributed sampler. Eight GPUs do the work of one, at eight times the price, and the loss looks fine.
+- **The same order every epoch.** The sampler needs to be told the epoch number. If not, its shuffle repeats.
+- **Metrics from one worker.** Validation is reported from worker 0, which saw an eighth of the data.
+- **Checkpoints from everyone.** Sixteen workers write the same file at once and damage it.
+
+## Common mistakes
+
+- **Judging by GPU use.** A GPU that waits in an exchange can show 100%. Look at examples per second.
+- **Comparing runs at equal epochs** when the total batch differs.
+- **Adding gradients instead of averaging them.** The learning rate is then N times too large.
+- **Going to a second server too early.** First fill one, where links are fast.
+- **Scaling a job that is limited by data loading.** More GPUs only wait more.
+
+## Original sources
+
+- Li and others, *PyTorch Distributed: Experiences on Accelerating Data Parallel Training* (VLDB 2020): chunks, overlap and skipping exchanges.
+- Sergeev and Del Balso, *Horovod: fast and easy distributed deep learning in TensorFlow* (2018): ring all-reduce in practice.
+- Patarasuk and Yuan, *Bandwidth optimal all-reduce algorithms for clusters of workstations* (2009).
+- Goyal and others, *Accurate, Large Minibatch SGD* (2017): learning rates for large total batches.
+- Hugging Face, *The Ultra-Scale Playbook* (2025).
+
+## Practice
+
+1. Use the code to find the number of GPUs at which efficiency falls below 50% on the slow network, with and without overlap.
+2. For a model you know, compute the gradient size and the exchange time on your network.
+3. Time the parts of one step in a real job: data, forward, backward, exchange, update.
+4. Write a test that checks that no example is seen by two workers in the same epoch.
+
+**You are done when you can** estimate a speed-up on paper, explain the gap to the measured one, and name the settings that must change when the number of GPUs does.

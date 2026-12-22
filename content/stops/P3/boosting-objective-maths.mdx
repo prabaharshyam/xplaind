@@ -1,0 +1,211 @@
+---
+id: boosting-objective-maths
+level: P3
+tier: expert
+theme: ml
+title: "Inside XGBoost: gradients, Hessians and the gain of a split"
+outcome: "Compute leaf values and split gains by hand from gradients and Hessians, explain what lambda, gamma and min_child_weight do in those formulas, and predict how each setting changes a tree."
+answer: "XGBoost scores a leaf by G² ÷ (H + λ), where G sums the gradients and H the second derivatives. It splits where the children's scores beat the parent's by more than γ."
+why_it_matters: "Most people tune boosting by trying numbers. Once you can compute one split by hand, each setting has a visible effect, and strange trees become explainable."
+hours: 3
+gap_tags: []
+primary_resource: xgboost-intro
+alternates: [sklearn-ensembles, statquest]
+format: deep
+key_terms: [gradient-boosting, decision-tree, loss-function, regularization]
+check:
+  type: mcq
+  question_ids: [boosting-objective-maths-1, boosting-objective-maths-2, boosting-objective-maths-3]
+flashcards:
+  - q: "What two numbers does XGBoost need from each row?"
+    a: "The gradient g and the second derivative h of the loss at the current prediction. Everything else about the loss is ignored."
+  - q: "What are g and h for log loss?"
+    a: "With predicted probability p and label y: g = p − y and h = p × (1 − p)."
+  - q: "What is the best value of a leaf?"
+    a: "−G ÷ (H + λ), where G and H are the sums of g and h over the rows in the leaf."
+  - q: "What is the gain of a split?"
+    a: "Half of (left score + right score − parent score), minus γ. A score is G² ÷ (H + λ)."
+  - q: "What does min_child_weight limit?"
+    a: "The sum of h in a leaf, not the number of rows. With confident predictions, h is small, so many more rows are needed."
+  - q: "Why does XGBoost use second derivatives?"
+    a: "They say how curved the loss is, so the best step size of each leaf follows directly instead of needing a separate search."
+  - q: "What does λ do to small leaves?"
+    a: "It shrinks them most. With H = 1 and λ = 1 the value is halved, and with H = 100 it hardly changes."
+exercise:
+  title: "Score a split by hand"
+  setup: "Ten customers all have a current prediction of 0.5. Six cancelled (y = 1) and four stayed (y = 0). A split sends 5 cancelled and 1 stayed to the left, and 1 cancelled and 3 stayed to the right. λ = 1 and γ = 0."
+  questions:
+    - q: "What are G and H on each side?"
+      a: "g is −0.5 for y = 1 and +0.5 for y = 0, and h is 0.25. Left: G = −2.5 + 0.5 = −2, H = 1.5. Right: G = −0.5 + 1.5 = 1, H = 1."
+    - q: "What are the leaf values?"
+      a: "Left: 2 ÷ 2.5 = 0.8. Right: −1 ÷ 2 = −0.5. Both are on the log-odds scale."
+    - q: "What is the gain?"
+      a: "Scores: left 4 ÷ 2.5 = 1.6, right 1 ÷ 2 = 0.5, parent (−1)² ÷ 3.5 = 0.286. Gain = ½ × (1.6 + 0.5 − 0.286) = 0.907."
+    - q: "Would the split survive min_child_weight = 1.2?"
+      a: "No. The right leaf has H = 1, which is below 1.2, although it holds 4 rows."
+ask:
+  - "Walk me through one XGBoost split with numbers"
+  - "Why is min_child_weight not a number of rows?"
+  - "What is the difference between gamma and lambda?"
+explain_in_interview:
+  answer: "XGBoost replaces the loss by a simple curve around the current prediction. For each row it needs only the gradient and the second derivative. If I sum these over a leaf as G and H, the best leaf value is minus G over H plus lambda, and the leaf's score is G squared over H plus lambda. A split is worth making when the two children's scores beat the parent's by more than gamma. That explains the settings. Lambda shrinks leaves with little evidence, gamma is a price per split, and min child weight is a minimum on H, so for confident log-loss predictions it demands many rows. It also means that any loss with two derivatives can be plugged in."
+  follow_up: "Your positives are 1% of rows. What does min_child_weight = 1 mean there?"
+  follow_up_answer: "For log loss h is p times one minus p. At p = 0.01 that is about 0.0099, so a leaf needs about 101 rows to reach a sum of 1. At p = 0.5 it needs four. The same setting is far stricter on rare events, so I tune it again when the base rate changes."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The lesson on trees and boosting showed that each new tree fits the errors of the ones before it. This lesson opens the box: how does the library decide where to split, and what number goes in each leaf?
+
+The answer is short. For every row, the library computes two numbers from the loss, adds them up on each side of a possible split, and puts the sums into one formula.
+
+```flow
+title: From a loss to a tree
+Current predictions -> g and h for every row | first and second derivative of the loss
+g and h for every row -> Sums G and H on each side of a split
+Sums G and H on each side of a split -> Gain of the split
+Gain of the split -[above gamma]-> Keep the split
+Gain of the split -[below gamma]-> Make a leaf
+Keep the split -> Leaf value | minus G over H plus lambda
+```
+
+The example is a lender that predicts which customers will miss their next payment.
+
+## How it works
+
+### Two numbers per row
+
+For log loss, with a predicted probability p and a label y:
+
+- **g = p − y**, the gradient. It is negative when the prediction should go up.
+- **h = p × (1 − p)**, the second derivative. It is largest, 0.25, when the model is unsure.
+
+Think of g as "which way and how much" and h as "how much this row's opinion counts".
+
+### The leaf value and the score
+
+Add up g and h over the rows in a leaf to get G and H. Then:
+
+- **Best leaf value = −G ÷ (H + λ)**
+- **Score of the leaf = G² ÷ (H + λ)**
+
+A high score means that the rows in the leaf agree on a direction. If half of them pull up and half pull down, G is near zero and so is the score.
+
+### The gain of a split
+
+**Gain = ½ × (score left + score right − score parent) − γ**
+
+The library tries every feature and every threshold, and keeps the one with the highest gain.
+
+Here are eight customers, ordered by the number of months since they last missed a payment. All start at p = 0.5, so g is −0.5 for those who missed again (y = 1), +0.5 for the others, and h is 0.25 for all. λ = 1 and γ = 0.
+
+| Months since a missed payment | 1 | 2 | 3 | 5 | 8 | 13 | 20 | 30 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Missed again (y) | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| g | −0.5 | −0.5 | +0.5 | −0.5 | +0.5 | +0.5 | +0.5 | +0.5 |
+
+Compare four thresholds:
+
+| Split at | G left, H left | G right, H right | Gain |
+| --- | --- | --- | --- |
+| 2.5 months | −1.0, 0.5 | 2.0, 1.5 | 0.97 |
+| 4 months | −0.5, 0.75 | 1.5, 1.25 | 0.40 |
+| **6.5 months** | −1.0, 1.0 | 2.0, 1.0 | **1.08** |
+| 10 months | −0.5, 1.25 | 1.5, 0.75 | 0.53 |
+
+The winner is 6.5. Check it: ½ × (1 ÷ 2 + 4 ÷ 2 − 1 ÷ 3) = 1.08. The leaves get +0.5 and −1.0, on the log-odds scale. With a learning rate of 0.3, the left group moves from 50% to 54% and the right group to 43%.
+
+XGBoost reports 2.17 for this split, because its printed gain leaves out the ½.
+
+## Under the hood
+
+### Where the formula comes from
+
+Suppose a leaf adds a value w to the prediction of its rows. Near the current prediction, any smooth loss looks like a parabola, so the change in loss for the whole leaf is about:
+
+**G × w + ½ × (H + λ) × w²**
+
+The λ term is the penalty for large leaf values. A parabola has one lowest point, at w = −G ÷ (H + λ). Put that back in, and the loss falls by ½ × G² ÷ (H + λ). That is the score, and the ½ in the gain.
+
+Nothing here is specific to log loss. For squared error, g = prediction − actual and h = 1, so H is the number of rows and the leaf value is the average error, shrunk by λ.
+
+### What each setting does in the formula
+
+- **λ (reg_lambda, default 1 in XGBoost)** adds to H. A leaf with H = 1 is halved, and a leaf with H = 100 loses 1%. It distrusts small evidence.
+- **γ (min_split_loss, default 0)** is subtracted from each gain. It is a price per split, in units of the loss.
+- **min_child_weight (default 1)** is a minimum for H in each child. For squared error it counts rows. For log loss it does not: at p = 0.5 four rows reach 1, and at p = 0.01 it takes about 101.
+- **The learning rate (eta)** multiplies the leaf value after the tree is built. It does not change which splits win in this tree. It changes the g and h of all later ones.
+
+LightGBM uses the same formulas with other names and defaults. Its λ (`lambda_l2`) is 0 by default, and its main brake is `min_data_in_leaf`, which does count rows.
+
+### Do it in code
+
+```python
+import numpy as np
+
+months = np.array([1, 2, 3, 5, 8, 13, 20, 30])
+y = np.array([1, 1, 0, 1, 0, 0, 0, 0])
+p, lam = np.full(8, 0.5), 1.0
+g, h = p - y, p * (1 - p)
+
+def score(mask):
+    return g[mask].sum() ** 2 / (h[mask].sum() + lam)
+
+everyone = np.ones(8, bool)
+for threshold in (2.5, 4, 6.5, 10):
+    left = months < threshold
+    gain = 0.5 * (score(left) + score(~left) - score(everyone))
+    leaves = [-g[m].sum() / (h[m].sum() + lam) for m in (left, ~left)]
+    print(threshold, "gain", round(gain, 2), "leaves", np.round(leaves, 2))
+```
+
+Set `lam` to 10 and run it again. The gains and the leaves shrink, and 6.5 months beats 2.5 only just, by 0.19 against 0.18.
+
+## A worked example
+
+The lender retrains its model on a new product where only 1% of customers miss a payment. The old settings came from a product with 20%.
+
+1. **Symptom.** The new model has only two or three leaves per tree, and it misses obvious risk groups.
+2. **Check the brakes.** `max_depth` is 6, γ is 0 and `min_child_weight` is 20.
+3. **Do the sum.** At p = 0.2, h is 0.16, so 20 means 125 customers per leaf. At p = 0.01, h is 0.0099, so 20 means about 2,020 customers.
+4. **Compare with the data.** The risk group that analysts know about has 600 customers. The setting forbids a leaf for it.
+5. **Change one thing.** `min_child_weight` = 2, about 200 customers per leaf. The trees now find the group.
+6. **Check the other side.** With smaller leaves, validation loss falls for 300 trees and then rises. Early stopping picks 310.
+7. **Result.** Precision on the 1,000 riskiest customers goes from 6% to 9%, on a later month of data.
+
+The setting did not change, but its meaning did. The formula made that visible in a minute.
+
+## How it fails in production
+
+- **Rescaled targets.** For squared error, dividing the target by 1,000 divides every gain by a million. A γ of 10 that was harmless now stops all splits.
+- **Sample weights.** Weights multiply g and h. Doubling all weights doubles H, so λ and `min_child_weight` become half as strong.
+- **A changed base rate.** The same settings mean something else, as in the example.
+- **Moving settings between libraries.** λ = 1 in one and 0 in another, and gains printed with or without the ½.
+- **Losses with a zero second derivative.** Absolute error has h = 0 almost everywhere, so H says nothing. Libraries use special handling, and your own version has to as well.
+
+## Common mistakes
+
+- **Reading `min_child_weight` as a number of rows** for a classifier.
+- **Reading leaf values as probabilities.** They are pieces of log-odds that are added up over all trees.
+- **Using γ and λ as if they were the same.** γ removes splits, and λ shrinks values.
+- **Comparing gains between datasets.** They depend on the loss, the row count and the weights.
+- **Tuning six brakes at once.** Tree size, the minimum leaf and the learning rate with early stopping cover most of it.
+
+## Original sources
+
+- Friedman, *Greedy Function Approximation: A Gradient Boosting Machine* (Annals of Statistics, 2001).
+- Friedman, Hastie and Tibshirani, *Additive Logistic Regression: A Statistical View of Boosting* (Annals of Statistics, 2000): second-order steps.
+- Chen and Guestrin, *XGBoost: A Scalable Tree Boosting System* (KDD 2016): the regularised objective and gain formula.
+- XGBoost documentation, *Introduction to Boosted Trees* and *XGBoost Parameters*.
+
+## Practice
+
+1. Compute the gain for a split at 1.5 months by hand, and check it with the code.
+2. Train one tree of depth 1 with a library on the eight customers, print it, and match its gain and leaf values with yours.
+3. For your own classifier, work out how many rows `min_child_weight` demands at your base rate.
+4. Write g and h for squared error, and show that a leaf value with λ = 0 is the average error.
+
+**You are done when you can** score a split with pencil and paper, say what every brake does in the formula, and explain why one setting means different things on different data.

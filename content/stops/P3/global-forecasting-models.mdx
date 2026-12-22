@@ -1,0 +1,210 @@
+---
+id: global-forecasting-models
+level: P3
+tier: expert
+theme: ml
+title: "One model for thousands of series: global forecasting models"
+outcome: "Decide between one model per series and one global model, scale and build features without leaking the future, choose recursive or direct multi-step forecasts, and test pretrained forecasting models fairly."
+answer: "A global model learns from all series at once, which helps most when each history is short. Scale every series, use only lags known at forecast time, and test against simple baselines on past dates."
+why_it_matters: "Companies rarely forecast one series. They forecast 40,000 products, many with a few months of history. Fitting each alone is slow and noisy, and one shared model often wins on both."
+hours: 3
+gap_tags: []
+primary_resource: hyndman-fpp3
+alternates: [kaggle-feature-engineering, sklearn-ensembles]
+format: deep
+key_terms: [feature-engineering, data-leakage, baseline, cross-validation]
+check:
+  type: mcq
+  question_ids: [global-forecasting-models-1, global-forecasting-models-2, global-forecasting-models-3]
+flashcards:
+  - q: "What is a global forecasting model?"
+    a: "One model trained on many series together. A local model is fitted to one series alone."
+  - q: "When does a global model help most?"
+    a: "When histories are short and the series behave in similar ways. With long histories, local models catch up."
+  - q: "Why scale each series before training?"
+    a: "Otherwise a few large sellers dominate the loss, and the model must learn each series' level instead of its pattern."
+  - q: "What is a recursive forecast?"
+    a: "Forecast one step, feed the result back in as if it had happened, and repeat. Errors can build up."
+  - q: "What is a direct forecast?"
+    a: "A separate model, or a horizon feature, for each step ahead, using only values known today."
+  - q: "Which lags may a 14-day-ahead model use?"
+    a: "Lags of 14 days or more, counted from the target day. Shorter ones would not exist yet when the forecast is made."
+  - q: "What should you check before trusting a pretrained forecasting model?"
+    a: "Whether it beats seasonal naive and your own model on your data, on dates after its training data ends, and at your real horizon."
+exercise:
+  title: "Build the table"
+  setup: "You forecast daily sales for 5,000 products, 1 to 28 days ahead, once a week on Sunday night."
+  questions:
+    - q: "For the target 28 days ahead, which of these can you use: sales 7 days before the target, sales 35 days before it, the weekday, the planned price?"
+      a: "Sales 35 days before, the weekday and the planned price. Sales 7 days before the target are still in the future on Sunday."
+    - q: "One product sells 4 a day and another 4,000. What happens with plain squared error on raw sales?"
+      a: "The second one's errors are about a million times larger when squared. The model ignores the first."
+    - q: "Someone scales each series by its average over the whole table, test period included. What is the problem?"
+      a: "The average contains the future. Use only data before each forecast date."
+    - q: "How would you test the model?"
+      a: "Pick several past Sundays, train only on data before each, forecast 28 days, and average the errors, next to seasonal naive."
+ask:
+  - "When should I still use one model per series?"
+  - "How do I forecast a product with no history?"
+  - "Are pretrained forecasting models better than boosting?"
+explain_in_interview:
+  answer: "With thousands of related series, I usually train one global model. It sees the weekly pattern and the reaction to price thousands of times, so a product with ten weeks of history still gets a sensible forecast. I scale every series by its own recent level, add lags, rolling averages, calendar and known future inputs such as price, and train boosting on the long table. The rule for lags is strict: nothing younger than the horizon. I either build a direct model per horizon or forecast recursively, and I test on several past forecast dates. Seasonal naive is always in the table. I also try a pretrained model, since it needs no training, and keep it only if it wins on my data."
+  follow_up: "The global model is better on average but worse on your ten largest products. What now?"
+  follow_up_answer: "Those ten may matter more than the rest together. They have long histories, so I try local models for them, or add features that let the global model treat them differently. I choose per segment on a rolling test, and weight the errors by business value, not one vote per product."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+The classic way to forecast is one model per series: look at its history, fit, project. That is fine for one national electricity load. It is less fine for a wholesaler with 12,000 kinds of stationery, half of them younger than a year.
+
+A **global model** learns from all series together. Each product contributes examples of how weeks, holidays and prices work, and each product profits from the others.
+
+```flow
+title: Many histories, one table
+12,000 product histories -> Scale each by its recent level
+Scale each by its recent level -> Rows of lags, calendar and price | one row per product and day
+Rows of lags, calendar and price -> One model
+One model -> Forecast on the common scale
+Forecast on the common scale -> Multiply back | each product's own level
+Pattern learned on others -[helps]-> Products with short histories
+```
+
+## How it works
+
+### Local against global
+
+We simulated 300 series that follow the same rules at very different levels, and forecast one step ahead. Errors are roughly in per cent:
+
+| Weeks of history | Seasonal naive | One model per series | One global model |
+| --- | --- | --- | --- |
+| 20 | 21% | 20% | **15.5%** |
+| 40 | 21% | 16% | **15%** |
+| 100 | 21% | 15.5% | **15%** |
+
+With 20 weeks, a local model has 12 usable rows for 4 numbers. It is hardly better than repeating the value from the last season. The global model has 3,600 rows. With 100 weeks, the local ones have caught up.
+
+So the question is not which kind is better, but how much history you have and how similar the series are.
+
+### Put everything on one scale
+
+If one product sells 4 a day and another 4,000, raw numbers do not work. Divide each series by its own recent average, or work with logarithms. The model then learns shapes: "Mondays are 20% above normal."
+
+Compute the scale only from data **before** the forecast date.
+
+### Features that a global model likes
+
+- **Lags and rolling averages** of the scaled series.
+- **Calendar:** weekday, month, distance to the next holiday.
+- **Known future inputs:** planned prices, promotions, opening hours.
+- **Attributes of the product:** category, brand, pack size. They let a new product borrow the pattern of its relatives.
+
+### Several steps ahead
+
+| Strategy | How | Strength | Weakness |
+| --- | --- | --- | --- |
+| Recursive | predict tomorrow, feed it back, repeat | one model, uses the newest lags | errors build up, and ranges are hard to get |
+| Direct | a model or a feature for each step ahead | no feedback of errors | only older lags, more training |
+
+For the direct way, the rule is: **no lag younger than the horizon.** A forecast for 14 days ahead may use sales from 14 or more days before the target day. This is the most common leak in forecasting code, because the table looks complete in training and the column is empty in real use.
+
+## Under the hood
+
+### The experiment
+
+```python
+import numpy as np
+
+def histories(weeks, series=300, seed=0):
+    rng = np.random.default_rng(seed)
+    level = np.exp(rng.normal(4, 1, series))                     # small and large sellers
+    season = np.array([0, .1, .3, .1, 0, -.1, -.3, -.1])         # a cycle of 8 weeks
+    state, y = np.zeros(series), np.zeros((series, weeks))
+    for t in range(weeks):
+        state = 0.6 * state + rng.normal(0, 0.15, series)
+        y[:, t] = level * np.exp(season[t % 8] + state)
+    return y
+
+def fit(X, y):
+    return np.linalg.lstsq(X, y, rcond=None)[0]
+
+for weeks in (20, 40, 100):
+    y = histories(weeks + 8)                                     # the last 8 weeks are the test
+    z = np.log(y / y[:, :weeks].mean(1, keepdims=True))          # scale from the past only
+    lags = np.stack([np.ones_like(z[:, 8:])] + [z[:, 8 - k:z.shape[1] - k] for k in (1, 2, 8)], -1)
+    target, cut = z[:, 8:], weeks - 8
+    one = fit(lags[:, :cut].reshape(-1, 4), target[:, :cut].ravel())
+    global_error = np.abs(lags[:, cut:] @ one - target[:, cut:]).mean()
+    local_error = np.mean([np.abs(lags[i, cut:] @ fit(lags[i, :cut], target[i, :cut]) - target[i, cut:]).mean()
+                           for i in range(len(y))])
+    naive = np.abs(lags[:, cut:, 3] - target[:, cut:]).mean()
+    print(f"{weeks:>3} weeks: seasonal naive {naive:.3f}  local {local_error:.3f}  global {global_error:.3f}")
+```
+
+The output gives the errors of the table: 0.213, 0.200 and 0.155 for 20 weeks, and 0.214, 0.155 and 0.152 for 100 weeks.
+
+### Why boosting does well here
+
+In the M5 competition of 2020, with 42,840 series of retail sales from Walmart, the leading solutions were built mostly on LightGBM trained across many series. Trees handle mixed features, sudden price effects and zeros without much preparation.
+
+They have one known weakness: a tree cannot predict above the highest target it saw. If sales grow every year, train on scaled values, ratios or differences, not on raw sales.
+
+### Pretrained forecasting models
+
+Models such as Chronos, TimesFM and Moirai were trained on very many series from many fields. They forecast a new series without training, as language models continue a text. That makes them an attractive baseline, above all for new products and small teams.
+
+Test them like anything else, with three cautions:
+
+- **They may have seen your public data.** Test on dates after their training ended, or on private data.
+- **Not all of them use your prices and promotions.** Without these inputs, a simple model that knows about Black Friday can win.
+- **Speed and cost** for 12,000 products every night are part of the comparison.
+
+## A worked example
+
+The stationery wholesaler has 12,000 fitted models, one per product. They take nine hours a night, and buyers trust few of them.
+
+1. **Baseline first.** Seasonal naive beats 38% of the 12,000 models on the last eight weeks.
+2. **Look where.** Nearly all of the failures have less than a year of history.
+3. **One table.** Three years, 12,000 products, 9 million rows. Sales are scaled by each product's average over the last 13 weeks.
+4. **First global model.** The test error falls by 31%, which looks too good. The "sales last week" column is filled for a target four weeks ahead. With legal lags, the gain is 14%.
+5. **Segments.** Short histories gain 24%, long ones 3%. For the 50 largest products the old models are slightly better, so they keep them.
+6. **New products.** Category, price and pack size give notebooks launched in August a sensible back-to-school peak. Before, buyers guessed.
+7. **Pretrained model.** It comes within 2% of the global model without any training, but does not know about promotions. The team uses it as a second opinion: products where the two differ widely go to a buyer.
+8. **Operations.** Training takes 25 minutes a week and forecasting 3 minutes a night.
+
+Step 4 is typical. In forecasting, a very good result usually means that the future slipped in.
+
+## How it fails in production
+
+- **A late feed.** Sales of the last two days arrive at noon, and the forecast runs at 6 AM. Lags silently contain zeros.
+- **A new price system.** Planned prices are missing for a week, and the model assumes the default.
+- **The big ones pay for the average.** The overall error improves, and the 20 products with half of the revenue get worse.
+- **Yesterday's model for tomorrow's assortment.** After a change of range, half of the products are new.
+- **Feedback at the wrong step.** In a recursive forecast, one promotion spike is fed back and creates a second peak a week later.
+
+## Common mistakes
+
+- **Going global without a baseline.**
+- **Scaling with averages that contain the test period.**
+- **Splitting by product** instead of by time.
+- **Using lags that do not exist yet.** Rebuild the features exactly as they would look on the forecast date.
+- **Counting each product equally** when a few matter most.
+
+## Original sources
+
+- Salinas and others, *DeepAR: Probabilistic Forecasting with Autoregressive Recurrent Networks* (International Journal of Forecasting, 2020).
+- Montero-Manso and Hyndman, *Principles and Algorithms for Forecasting Groups of Time Series: Locality and Globality* (2021).
+- Makridakis, Spiliotis and Assimakopoulos, *M5 accuracy competition: Results, findings, and conclusions* (International Journal of Forecasting, 2022).
+- Ansari and others, *Chronos: Learning the Language of Time Series* (2024).
+- Das and others, *A decoder-only foundation model for time-series forecasting* (ICML 2024): TimesFM.
+
+## Practice
+
+1. Run the experiment with 12 weeks of history. What happens to the local models?
+2. Give each series its own seasonal pattern in the code. Does the global model still win, and which feature would help it?
+3. For a forecast you know, write the time at which each input is really available.
+4. Set up a rolling test with four past dates, and compare seasonal naive with your model at the horizon that matters.
+
+**You are done when you can** say when one model should learn from many series, build features that respect the clock, and judge a new model, pretrained or not, without being fooled.

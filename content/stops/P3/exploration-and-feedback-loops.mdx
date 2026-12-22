@@ -1,0 +1,212 @@
+---
+id: exploration-and-feedback-loops
+level: P3
+tier: expert
+theme: ml
+title: "Exploration and feedback loops: recommenders that keep learning"
+outcome: "Recognise when a recommender is teaching itself its own opinions, compare greedy, epsilon-greedy and Thompson sampling, give new items a fair start, and set an exploration budget you can justify."
+answer: "A recommender that always shows its best guess stops learning about everything else. Spend a small, measured share of attention on uncertain items, so new ones get a fair chance."
+why_it_matters: "Without exploration, the first items that got lucky stay on top, new creators leave, and the model's data shrinks to its own past choices. The damage is slow and invisible in weekly metrics."
+hours: 2.5
+gap_tags: []
+primary_resource: google-recsys-course
+alternates: [rules-of-ml, d2l-book]
+format: deep
+key_terms: [probability-distribution, bias, online-evaluation, sampling]
+check:
+  type: mcq
+  question_ids: [exploration-and-feedback-loops-1, exploration-and-feedback-loops-2, exploration-and-feedback-loops-3]
+flashcards:
+  - q: "What is a feedback loop in a recommender?"
+    a: "The model decides what people see, people can only react to that, and their reactions become the next training data."
+  - q: "What is epsilon-greedy?"
+    a: "Show the best guess most of the time, and a random item in a fixed share of cases, such as 10%."
+  - q: "What is Thompson sampling?"
+    a: "Keep a range of plausible values for each item, draw one value from each range, and show the item with the highest draw. Uncertain items win now and then."
+  - q: "Why is Thompson sampling better than a fixed random share?"
+    a: "It explores where there is doubt and stops when an item is clearly worse. A fixed share keeps testing items that are known to be bad."
+  - q: "What does a starting belief of 1 success in 20 mean?"
+    a: "A new item is treated as if it had 1 success and 19 failures. It starts near the typical rate of 5%, and a handful of results can move it."
+  - q: "What does exploration cost?"
+    a: "Share of traffic × how much worse the explored items do. 2% of traffic at 30% lower quality costs 0.6%."
+  - q: "How do you measure the benefit of exploration?"
+    a: "Over weeks, with separate data: a group whose exploration data trains the model, against a group without. A simple A/B test shows mainly the cost."
+exercise:
+  title: "Give new episodes a chance"
+  setup: "Podcast episodes are played by about 5% of people who see them. A new episode starts with the belief 'a = 1 play, b = 19 skips'."
+  questions:
+    - q: "What is the estimated play rate before any data?"
+      a: "1 ÷ 20 = 5%, the typical rate."
+    - q: "It is shown 40 times and played 4 times. What is the new estimate?"
+      a: "(1 + 4) ÷ (20 + 40) = 8.3%. The raw rate is 10%."
+    - q: "Another episode has 2 plays out of 3. Should it be ranked first at 67%?"
+      a: "No. The estimate is 3 ÷ 23 = 13%. That is promising and very uncertain, so it deserves more impressions, not the top spot for everyone."
+    - q: "You give 3% of impressions to new episodes, which do 25% worse than the usual list. What does it cost?"
+      a: "0.03 × 0.25 = 0.75% of plays, before counting what you learn."
+ask:
+  - "Explain Thompson sampling with a small example"
+  - "How do I convince my team to pay for exploration?"
+  - "How do I spot a feedback loop in my data?"
+explain_in_interview:
+  answer: "A recommender creates its own training data. If it always shows its best guess, items that were unlucky early never get another chance, and the model grows more certain about a shrinking set. Exploration breaks that loop. A fixed random share is easy but wasteful. Thompson sampling is my default for a manageable set: keep a range of plausible values per item, sample from each, show the highest. Doubt gives an item more tries, and evidence ends them. For new items I start from the typical rate, or a prediction from content, and reserve some impressions. I set a budget, log the probability of every choice, and measure the benefit over weeks, because the cost shows on day one and the gain does not."
+  follow_up: "Your A/B test shows that exploration lowers plays by 0.5%. Do you switch it off?"
+  follow_up_answer: "Not on that number alone. In a normal test both groups train the same model, so the group without exploration enjoys what the other one learned. I split the data as well as the users, run it for several weeks and look at new items that became popular. Then I compare gain and cost."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A weather forecast does not change the weather. A recommendation does change what people do. Items that are shown get data, and items that are not shown stay unknown. The next model learns from that.
+
+This **feedback loop** makes a system more and more sure of itself without making it more right. **Exploration** is the cure: now and then, show something because you want to learn about it.
+
+```flow
+title: The loop, and the way out
+Model -> List shown
+List shown -> Plays and skips
+Plays and skips -> Training data
+Training data -> Model
+Training data -[no data on hidden items]-> Hidden items stay hidden
+Exploration budget -[uncertain items, known probability]-> List shown
+```
+
+The example is a podcast app where 400 new episodes appear every day.
+
+## How it works
+
+### Greedy: always the best guess
+
+Show the episode with the highest estimated play rate. It sounds right, and it has a flaw. Suppose the best episode of the day is skipped by its first five viewers. Its estimate falls below that of an average one, it is not shown again, and the error can never be corrected.
+
+### Epsilon-greedy: a fixed random share
+
+In 10% of cases, show a random episode. Every item gets data in the end. But the random share is spent evenly, on hopeless items too, and it never stops.
+
+### Thompson sampling: explore where there is doubt
+
+For each episode, keep a **range of plausible play rates**, not a single number. After a plays and b skips, the range is described by a Beta distribution with these two numbers. To choose:
+
+1. Draw one value from each episode's range.
+2. Show the episode with the highest draw.
+3. Update its counts with the result.
+
+An episode with little data has a wide range, so its draws are sometimes high, and it gets shown. After 500 impressions the range is narrow. If the episode is weak, its draws hardly ever win.
+
+### The three compared
+
+We simulated 20 episodes with typical play rates around 5% and 5,000 impressions, thirty times over:
+
+| Method | Plays, as a share of the best possible | Ends up favouring the best episode |
+| --- | --- | --- |
+| Greedy | 71% | 23% of runs |
+| Epsilon-greedy, 10% | 77% | 40% of runs |
+| Thompson sampling | 82% | 90% of runs |
+
+Greedy was sure of itself: it gave 97% of all impressions to a single episode. In three runs out of four it was the wrong one.
+
+### A fair start for new items
+
+Without data, an episode needs a starting belief. "1 play and 19 skips" says: probably about 5%, and I am not sure. Two improvements:
+
+- **Start from content.** A model that sees title, topic and publisher predicts a starting rate for this episode.
+- **Reserve impressions.** Guarantee every new episode, say, 200 impressions with listeners who are likely to care.
+
+## Under the hood
+
+### The simulation
+
+```python
+import numpy as np
+
+def simulate(method, steps=5000, items=20, seed=0):
+    rng = np.random.default_rng(seed)
+    true_rate = rng.beta(2, 38, items)                 # typical play rate 5%
+    a, b, shown = np.ones(items), np.full(items, 19.0), np.zeros(items)
+    earned = 0.0
+    for _ in range(steps):
+        if method == "thompson":
+            i = np.argmax(rng.beta(a, b))
+        elif method == "epsilon" and rng.random() < 0.1:
+            i = rng.integers(items)
+        else:
+            i = np.argmax(a / (a + b))
+        played = rng.random() < true_rate[i]
+        a[i] += played
+        b[i] += 1 - played
+        shown[i] += 1
+        earned += true_rate[i]
+    return earned / steps / true_rate.max(), shown.argmax() == true_rate.argmax()
+
+for method in ("greedy", "epsilon", "thompson"):
+    results = np.array([simulate(method, seed=s) for s in range(30)], float)
+    print(f"{method:<9} share of best {results[:, 0].mean():.0%}, found the best {results[:, 1].mean():.0%}")
+```
+
+It prints the numbers of the table. The share of impressions that greedy gives to its favourite is `shown.max() / steps`, if you want to print that too.
+
+### From 20 episodes to millions
+
+Nobody keeps a range for every pair of listener and episode. Large systems borrow the idea:
+
+- **Uncertainty from the model.** Train several small heads on different samples of the data. Where they disagree, the model is unsure. Pick one head at random per request, and you have a form of Thompson sampling.
+- **Explore in retrieval.** One candidate source supplies only new or uncertain items, and the ranker gets a small bonus for them.
+- **Explore low in the list.** Position 1 stays with the best guess and position 8 may be a test. It costs less, and it also teaches less, since fewer people look there.
+
+### Measuring the benefit
+
+In a normal A/B test, both groups feed one shared model. The group without exploration profits from what the other group discovers, so the test shows the cost and hides the gain.
+
+Split the **data** as well: model A trains only on group A's logs, model B only on group B's. Run for several weeks. Then compare plays, and also how many episodes got a real audience, and how fast.
+
+### Keep the probabilities
+
+Every choice that involved chance should be logged with its probability. These entries are the ones that make old logs usable for training without bias and for testing new policies, as in the lesson on biased clicks.
+
+## A worked example
+
+The podcast app's growth slows, although the weekly play rate is stable.
+
+1. **Look at concentration.** A year ago, the top 1% of episodes got 38% of plays. Now it is 61%.
+2. **Look at new items.** Of the 400 new episodes a day, 310 get fewer than 20 impressions in their first week. Several publishers have stopped uploading.
+3. **Is it taste or the loop?** For one week, 1% of listeners get new episodes in random order. Among the ignored ones, 6% have a play rate above that of the current top 100. The system had never found out.
+4. **Set a budget.** 3% of impressions go to new episodes. They do about 25% worse than the usual list, so the cost is about 0.75% of plays.
+5. **Spend it well.** Thompson sampling with a starting belief from content. Weak episodes stop after about 60 impressions, promising ones go on to 500.
+6. **Measure with split data.** In week 1 the exploring group has 0.7% fewer plays. In week 6 it has 1.9% more.
+7. **Watch the right numbers.** The dashboard now shows the share of plays of the top 1% and the number of new episodes that reach 1,000 impressions.
+
+The weekly play rate had looked healthy all the time. It measured how well the app served old favourites.
+
+## How it fails in production
+
+- **Exploring on people who just arrived.** New listeners see experiments in their first session and leave. Explore less with them.
+- **Delayed results.** Someone subscribes three days later. If results arrive late, Thompson sampling keeps choosing the same uncertain item in the meantime. Update in batches, and count pending impressions.
+- **A changing world.** A range built in January is far too narrow in December. Let old counts fade.
+- **Gaming the bonus.** Publishers upload the same episode again to look new.
+- **Unsafe experiments.** Uncertain content goes to children or appears beside sensitive news. Apply safety rules before exploration, not after.
+
+## Common mistakes
+
+- **Judging exploration after a week** in a test with shared data.
+- **Exploring without logging probabilities.**
+- **Ranking new items by raw rate.** Two plays out of three is not 67%.
+- **Believing that diversity rules are exploration.** They vary the list and do not target doubt.
+- **Letting the budget creep** up or down without anyone deciding it.
+
+## Original sources
+
+- Thompson, *On the likelihood that one unknown probability exceeds another* (Biometrika, 1933).
+- Chapelle and Li, *An Empirical Evaluation of Thompson Sampling* (NeurIPS 2011).
+- Li and others, *A Contextual-Bandit Approach to Personalized News Article Recommendation* (WWW 2010).
+- Chaney, Stewart and Engelhardt, *How Algorithmic Confounding in Recommendation Systems Increases Homogeneity and Decreases Utility* (RecSys 2018).
+- Chen and others, *Values of User Exploration in Recommender Systems* (RecSys 2021).
+
+## Practice
+
+1. Run the simulation with a starting belief of 1 play and 1 skip. How does greedy change, and why?
+2. Let the true rates change halfway through. Which method recovers best, and how would you improve it?
+3. For a product with recommendations, estimate the cost of a 2% exploration budget. What would you need to see to call it worth it?
+4. Find a sign of a feedback loop in data you know, such as concentration over time.
+
+**You are done when you can** explain why a greedy system stops learning, choose an exploration method and a budget, and design a test that shows its benefit.

@@ -1,0 +1,124 @@
+id: credit-model-missing-values
+title: "The model that turned on its best customers"
+summary: "Approvals fall from 64% to 38% overnight. The model file is unchanged. Compare training data, live inputs and one tree, and find what the model thinks it is seeing."
+paths: [ml-engineer]
+minutes: 20
+lessons: [categories-and-missing-values-in-boosting, boosting-objective-maths]
+brief: |
+  A lender's boosted model scores loan applications. On Tuesday the platform team moved its inputs to a new feature service. Since then, **approvals have fallen from 64% to 38%**, and branch staff say that loyal customers with a spotless record are being declined.
+
+  The model file has not changed, and there are no errors. The risk team thinks that a downturn has started. You have an hour before the lending committee meets.
+artefacts:
+  - id: approvals
+    kind: metrics
+    title: "Approval rate by customer group"
+    body: |
+      group                                    Monday   Wednesday
+      never missed a payment (70% of cases)       75%        38%
+      missed one, more than 12 months ago         52%        52%
+      missed one in the last 12 months            12%        12%
+      all applications                            64%        38%
+  - id: feature-stats
+    kind: metrics
+    title: "Feature: months_since_missed_payment"
+    body: |
+      share of rows      training    Monday live    Wednesday live
+      empty                70.1%         69.8%            0.0%
+      equal to 0            0.4%          0.4%           70.3%
+      1 to 12               9.8%         10.1%            9.9%
+      above 12             19.7%         19.7%           19.8%
+  - id: tree
+    kind: doc
+    title: "First splits of tree 1"
+    body: |
+      `months_since_missed_payment < 6.5`
+
+      - yes: go left, leaf value **+0.61** (riskier)
+      - no: go right
+      - missing: go **right**
+
+      Right side, next split: `debt_to_income < 0.38`, leaf values **−0.44** and **+0.07**.
+  - id: service-code
+    kind: code
+    title: "New feature service, response builder"
+    body: |
+      def to_response(row: FeatureRow) -> dict:
+          return {
+              "months_since_missed_payment": row.months_since_missed_payment or 0,
+              "debt_to_income": row.debt_to_income,
+              "account_age_months": row.account_age_months or 0,
+          }
+  - id: release-notes
+    kind: log
+    title: "Release log"
+    body: |
+      Tue 10:02  feature-service v2 live, 100% of traffic
+      Tue 10:02  schema check passed: all fields present, all numeric
+      Tue 10:05  model credit-2026-09 unchanged, checksum ok
+      Tue 10:06  latency p95 41 ms -> 28 ms
+      Tue 10:10  error rate 0.00%
+  - id: replay
+    kind: metrics
+    title: "Replay of 5,000 Wednesday applications"
+    body: |
+      inputs from the new service                    approval 38%
+      inputs rebuilt from the database, old code     approval 64%
+      model file: identical in both
+causes:
+  - id: downturn
+    text: "Customers have become riskier, and the model reacts correctly."
+    why: "Two of the three groups did not move at all, and the same applications are approved at 64% when the inputs are rebuilt with the old code."
+  - id: empty-became-zero
+    text: "The new service sends 0 where the value was empty, so 'never missed a payment' now reads as 'missed one this month'."
+    correct: true
+    why: "Empty fell from 70% to 0% and zero rose from 0.4% to 70%. In the tree, missing goes right, to the safer side. Zero is below 6.5 and goes left, to the riskiest leaf."
+  - id: model-drift
+    text: "The model is out of date and needs new training data."
+    why: "It worked on Monday with the same file. Drift does not start at 10:02 and hit one group only."
+  - id: latency
+    text: "The faster service returns before all features are ready."
+    why: "All fields are present in every response. The values are complete, and wrong."
+fixes:
+  - id: send-null
+    text: "Send null for 'never missed a payment', pass it to the model as missing, and score the affected applications again."
+    needed: true
+    effect: "Approvals return to 64%. The customers who were declined since Tuesday get a second decision."
+  - id: distribution-check
+    text: "Block a release when the share of empty, zero or extreme values in a feature differs clearly from training."
+    needed: true
+    effect: "Replaying Tuesday's release, the check stops it in the first minute: 0% empty against 70% in training."
+  - id: lower-threshold
+    text: "Lower the approval threshold until 64% of applications are approved again."
+    harmful: true
+    effect: "The rate looks normal, and the wrong people are approved. Customers with recent missed payments get loans, while spotless ones are still ranked as risky."
+  - id: train-with-zero
+    text: "Fill empty values with 0 in training as well, so that training and serving match."
+    effect: "They match, but 'never' and 'this month' are now the same value. The few customers who missed a payment this month hide among the safest group."
+  - id: retrain
+    text: "Retrain the model on the last three months of applications."
+    effect: "The data comes from the old service, so the new model learns the same directions and fails in the same way."
+  - id: schema-types
+    text: "Make the schema check stricter about numeric types."
+    effect: "Zero is a perfectly valid number. The check passes again."
+result:
+  metric: "Approval rate for customers who never missed a payment"
+  before: "38%"
+  fixed: "75%"
+  partial: "about 65%"
+  worse: "75%, but the wrong customers"
+hints:
+  - "Which customer group moved, and which did not?"
+  - "Follow a customer who never missed a payment through tree 1, once with an empty value and once with 0."
+  - "Look closely at what `or 0` does in Python."
+debrief: |
+  **Root cause: a gap changed its meaning.** In training, empty meant "never". The service replaced empty with zero, which means "this month". Every check passed, because each field was present and numeric.
+
+  **What an expert does:**
+  - Splits a changed metric by group first. One group moved, and that pointed to one feature.
+  - Compares live inputs with training inputs, including the share of empty values.
+  - Replays the same cases with old and new inputs. That separates model, data and world in minutes.
+  - Writes down what empty means for each feature, and tests the service against it.
+  - Repairs the decisions already made, and not only the code.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22

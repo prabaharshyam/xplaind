@@ -1,0 +1,208 @@
+---
+id: causal-graphs-and-confounding
+level: P3
+tier: expert
+theme: ml
+title: "Causal graphs and confounding: which variables to adjust for, and which to leave alone"
+outcome: "Draw a causal graph for a business question, tell confounders, mediators and colliders apart, compute an adjusted effect by hand, and explain why adding every variable to a model can make the answer worse."
+answer: "Draw what causes what. Adjust for common causes of the action and the outcome. Do not adjust for anything the action itself changes, or for a shared effect of both, because that creates bias."
+why_it_matters: "Prediction models answer what will happen. Managers ask what will happen if we act. Answering the second question with the first kind of model has sent real budgets to actions with no effect."
+hours: 3
+gap_tags: []
+primary_resource: facure-causal-inference
+alternates: [statquest, google-ml-crash-course]
+format: deep
+key_terms: [bias, probability-distribution, regression-model, kpi]
+check:
+  type: mcq
+  question_ids: [causal-graphs-and-confounding-1, causal-graphs-and-confounding-2, causal-graphs-and-confounding-3]
+flashcards:
+  - q: "What is a causal effect?"
+    a: "The difference between what happens with an action and what would have happened to the same people without it. You only ever see one of the two."
+  - q: "What is a confounder?"
+    a: "A common cause of the action and the outcome. It makes them move together even if the action does nothing. Adjust for it."
+  - q: "What is a mediator?"
+    a: "A step on the path from the action to the outcome. Adjusting for it removes part of the effect you want to measure."
+  - q: "What is a collider?"
+    a: "A shared effect of two variables. Selecting or adjusting on it creates a link between them that does not exist otherwise."
+  - q: "How do you adjust by hand?"
+    a: "Compute the difference within each group of the confounder, then average the differences with the groups' shares of the whole population."
+  - q: "Why does a randomised experiment need no adjustment?"
+    a: "A coin decides who gets the action, so nothing else can cause it. The groups differ only by the action and by chance."
+  - q: "Why is a high R² no sign of a good causal estimate?"
+    a: "Mediators and colliders often predict the outcome very well. They improve the prediction and spoil the effect."
+exercise:
+  title: "Adjust by hand"
+  setup: "A tool shop offers a workshop. Among 400 experienced customers, 300 attended: 40% of them bought a machine, against 30% of those who stayed away. Among 600 beginners, 100 attended: 20% bought, against 10% of the rest."
+  questions:
+    - q: "What is the raw difference between attendees and others?"
+      a: "Attendees: (300 × 40% + 100 × 20%) ÷ 400 = 35%. Others: (100 × 30% + 500 × 10%) ÷ 600 = 13.3%. The difference is 21.7 points."
+    - q: "What is the difference within each group?"
+      a: "10 points in both."
+    - q: "What is the adjusted effect?"
+      a: "0.4 × 10 + 0.6 × 10 = 10 points. More than half of the raw difference came from experience."
+    - q: "Someone wants to adjust for 'visited the machine page after the workshop' too. Should you?"
+      a: "No. The workshop may cause those visits, so they lie on the path to the purchase. Adjusting would hide part of the effect."
+ask:
+  - "How do I tell a confounder from a mediator?"
+  - "Can machine learning find the causal graph for me?"
+  - "What if an important confounder was never measured?"
+explain_in_interview:
+  answer: "I start with a drawing: the action, the outcome, and everything that could cause either. A common cause of both is a confounder, and I have to adjust for it, by comparing like with like. A variable on the path from action to outcome is a mediator, and adjusting for it removes part of the effect. A shared effect of two variables is a collider, and selecting on it creates a false link. So 'throw everything into the regression' is wrong. The graph comes from knowledge of the business, not from the data. Then I estimate, and I say clearly what I assumed and which unmeasured cause could overturn the result. If I can randomise, I do that instead."
+  follow_up: "You cannot measure the most important confounder. What do you do?"
+  follow_up_answer: "I look for something else that shifts the action by chance or by rule, such as a cut-off date or a staged rollout. If there is none, I estimate how strong the hidden cause would have to be to explain the result away. If a modest one would do, I say that the data cannot answer the question."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+A prediction model finds patterns: customers who attend the webinar renew more often. A manager reads it as advice: get more people into the webinar. Between the two lies a question that the model never answered. Would the same customers have renewed without it?
+
+**Causal inference** is about that question. Its first tool is a drawing of what causes what.
+
+```flow
+title: Three kinds of third variables
+Company size -[confounder]-> Attends webinar
+Company size -> Renews
+Attends webinar -> Uses more features | mediator, on the path
+Uses more features -> Renews
+Attends webinar -> Replies to survey | collider, caused by both
+Renews -> Replies to survey
+```
+
+The example is a company that sells booking software to small hotels and runs a free webinar.
+
+## How it works
+
+### The missing half
+
+Each customer has two possible futures: with the webinar and without. The effect is the difference, and you only ever see one side. So every method is a way to find a **fair stand-in** for the missing half.
+
+A randomised experiment does it with a coin. Without one, you need customers who are alike in everything that matters and differ in the webinar.
+
+### Confounders: adjust
+
+Large hotels have staff with time for webinars, and they renew more often anyway. Size causes both. Look at 1,800 customers:
+
+| Group | Attended | Renewed | Did not attend | Renewed | Difference |
+| --- | --- | --- | --- | --- | --- |
+| Large hotels (800) | 600 | 60% | 200 | 50% | 10 points |
+| Small hotels (1,000) | 200 | 30% | 800 | 20% | 10 points |
+| All together | 800 | 52.5% | 1,000 | 26.0% | **26.5 points** |
+
+The raw difference says 26.5 points. Within each size, it is 10. **Adjusting** means averaging the differences within groups, using each group's share of all customers: 44% × 10 + 56% × 10 = 10 points.
+
+The other 16.5 points are hotel size, dressed up as a webinar.
+
+### Mediators: leave alone
+
+The webinar teaches people to use more features, and that makes them renew. If you compare only customers with the same feature use, you switch off the path through which the webinar works. The effect seems to vanish, although it is real.
+
+A useful rule: **do not adjust for anything that happened after the action**, unless you have a precise reason.
+
+### Colliders: do not select on them
+
+Suppose that only customers who attended, or who were happy enough to renew, answer the survey. Among those who answer, someone who did not attend must have renewed. So in the survey, not attending goes together with renewing. The link comes from the selection.
+
+Selection is easy to miss, because it often happened before the data reached you: only active users, only approved loans, only people who called.
+
+## Under the hood
+
+### Watch each choice change the answer
+
+In this simulation the action has a true total effect of 0.9: 0.5 directly, and 0.4 through a mediator.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+n = 200_000
+cause = rng.normal(size=n)                                     # confounder
+action = (rng.random(n) < 1 / (1 + np.exp(-1.2 * cause))).astype(float)
+mediator = 0.8 * action + rng.normal(size=n)
+outcome = 0.5 * action + 0.5 * mediator + 1.0 * cause + rng.normal(size=n)
+collider = action + outcome + rng.normal(size=n)
+
+def effect(*adjust_for):
+    X = np.column_stack([np.ones(n), action, *adjust_for])
+    return np.linalg.lstsq(X, outcome, rcond=None)[0][1]
+
+print("true total effect           0.90")
+print(f"no adjustment               {effect():.2f}")
+print(f"confounder                  {effect(cause):.2f}")
+print(f"confounder and mediator     {effect(cause, mediator):.2f}")
+print(f"confounder and collider     {effect(cause, collider):.2f}")
+```
+
+The results are 1.82 without adjustment, 0.89 with the confounder, 0.49 with the mediator added and −0.16 with the collider added. Only the second is near the true 0.90.
+
+With the collider in the model, the action looks **harmful**. That model also predicts the outcome better than the correct one. Accuracy on the outcome is no guide here.
+
+### The back-door rule
+
+Every arrow into the action is a way for something else to create a link with the outcome. Follow each path that starts with an arrow **into** the action and ends at the outcome. You need to block all of these back doors, and nothing else:
+
+- A path is blocked if you adjust for a confounder on it.
+- A path with a collider is blocked by itself, and opens if you adjust for that collider.
+
+So the right list of variables follows from the graph. Often it is short.
+
+### The graph is an assumption
+
+Two graphs with opposite arrows can produce the same data. No algorithm can settle that from the numbers alone. The arrows come from time ("size came before the webinar"), from how things work, and from the people who run the process.
+
+What the data can do is contradict a graph. If your drawing says that two variables are unrelated within hotels of the same size, check it.
+
+### How fragile is the result?
+
+An unmeasured confounder can always exist. Ask how strong it would have to be. Suppose that motivated owners attend more and renew more. If motivation would have to double both to explain 10 points, the result is fairly solid. If a small link is enough, it is not. State this next to the number.
+
+## A worked example
+
+The hotel software company wants to spend $200,000 on more webinars, based on the 26.5 points.
+
+1. **Write the question.** "If we get 1,000 more customers to attend, how many more renew?"
+2. **Draw.** Product, sales and support each add arrows. Size, contract type and age of the account come before the webinar. Feature use and support tickets come after.
+3. **Choose.** Adjust for size, contract type and account age. Leave out feature use and tickets, although they predict renewal best.
+4. **Estimate.** The effect falls from 26.5 to 10 with size alone, and to 6 with all three.
+5. **Challenge.** Sales says that keen owners sign up by themselves, and keenness is not in the data. It could account for much of the 6.
+6. **Decide what the data can say.** "Between 0 and 6 points, probably." At 3 points, the programme would just pay for itself.
+7. **Test.** The next webinar has 400 seats and 900 people interested. Seats are drawn by lot. Three months later, the winners renew 3.5 points more often, with a margin of ±6.
+8. **Go on.** One round is not enough. The lottery continues for four more rounds, at no extra cost.
+
+The analysis did not end with a number. It ended with a cheap way to find out.
+
+## How it fails in production
+
+- **Churn models used as advice.** The model says that customers with many support calls leave. A manager limits the calls.
+- **Data that was selected earlier.** The table holds only active accounts. Those who left after the webinar are not in it.
+- **Adjusting for what came later.** Dashboards "control for engagement" by default, and every product change looks useless.
+- **One graph for all questions.** A variable can be a confounder for one action and a mediator for another.
+- **Precision mistaken for truth.** With two million rows, a biased estimate has a tiny margin of error.
+
+## Common mistakes
+
+- **Adding every variable that is available.**
+- **Choosing variables by how well they predict the outcome.**
+- **Reading coefficients of a prediction model as effects.**
+- **Forgetting the time order.** Write down when each variable was measured.
+- **Presenting the estimate without its assumptions.**
+
+## Original sources
+
+- Pearl, *Causal diagrams for empirical research* (Biometrika, 1995): the back-door criterion.
+- Rubin, *Estimating causal effects of treatments in randomized and nonrandomized studies* (Journal of Educational Psychology, 1974): possible outcomes.
+- Hernán and Robins, *Causal Inference: What If* (2020).
+- Cinelli, Forney and Pearl, *A Crash Course in Good and Bad Controls* (2022).
+- Elwert and Winship, *Endogenous Selection Bias: The Problem of Conditioning on a Collider Variable* (2014).
+
+## Practice
+
+1. Draw the graph for a claim from your own work, such as "users who enable notifications stay longer". Mark each variable as confounder, mediator or collider.
+2. In the simulation, set the direct effect to 0 and keep the mediator. What happens when you adjust for the mediator?
+3. Redo the table with 700 of the large hotels attending. How do the raw and the adjusted difference change?
+4. Find a dataset you use and write down how rows got into it. Could that be a collider?
+
+**You are done when you can** draw the graph for a question, justify each variable you adjust for or leave out, and say what would have to be true for your answer to be wrong.

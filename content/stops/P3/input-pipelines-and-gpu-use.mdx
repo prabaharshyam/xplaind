@@ -1,0 +1,191 @@
+---
+id: input-pipelines-and-gpu-use
+level: P3
+tier: expert
+theme: ml
+title: "Data loading and GPU use: finding what the training step is waiting for"
+outcome: "Work out whether storage, processors, copying or the GPU limits a training job, size loader workers and prefetching with simple arithmetic, and speed up the input side without changing what the model sees."
+answer: "A training job runs at the speed of its slowest stage. Compare the rates of reading, decoding, copying and computing, time the job with fake data, and speed up the slowest stage first."
+why_it_matters: "GPUs are the most expensive part of a training bill and often the least busy. Many jobs pay for a machine that waits half the time for a processor to unpack pictures."
+hours: 2.5
+gap_tags: []
+primary_resource: hf-train-gpu-many
+alternates: [fastai-course, dlai-pytorch-for-deep-learning-professional-certificate]
+format: deep
+key_terms: [throughput, gpu, batch-size, latency]
+check:
+  type: mcq
+  question_ids: [input-pipelines-and-gpu-use-1, input-pipelines-and-gpu-use-2, input-pipelines-and-gpu-use-3]
+flashcards:
+  - q: "What is the quickest test for a slow input pipeline?"
+    a: "Train on random tensors that are already on the GPU. If the job gets much faster, the model was waiting for data."
+  - q: "How many processor cores does decoding need?"
+    a: "Examples per second × seconds per example. At 3,200 images per second and 8 ms each, that is 25.6 cores."
+  - q: "What can prefetching fix, and what can it not?"
+    a: "It hides uneven loading times when the average is fast enough. It cannot help a loader whose average is too slow."
+  - q: "Why are millions of small files slow?"
+    a: "Each file costs a round trip to the storage. Packing them into large files turns many waits into one long, fast read."
+  - q: "What is a shuffle buffer?"
+    a: "A pool of examples read in order, from which you draw at random. It mixes only as far as the pool is large."
+  - q: "How many reads must run at once?"
+    a: "Reads per second × time per read. At 3,200 files per second and 20 ms each, 64 reads have to be in flight."
+  - q: "What does GPU utilisation of 95% tell you?"
+    a: "Only that something was running most of the time. It does not say how much of the chip was used. Compare examples per second with a fake-data run."
+exercise:
+  title: "Size an input pipeline"
+  setup: "One GPU trains on 600 images per second. Your machine has 4 GPUs and 32 cores. Reading and decoding one image of 200 KB takes 12 ms of one core."
+  questions:
+    - q: "How many images per second do the GPUs need?"
+      a: "4 × 600 = 2,400."
+    - q: "How many cores does decoding need?"
+      a: "2,400 × 0.012 = 28.8. It fits in 32, with little left for anything else."
+    - q: "How fast must the storage be?"
+      a: "2,400 × 200 KB = 480 MB per second."
+    - q: "Someone adds a random crop and colour change that takes 5 ms more. What happens?"
+      a: "2,400 × 0.017 = 40.8 cores are needed. With 32, the most is 32 ÷ 0.017 ≈ 1,880 images per second, so the GPUs wait about 22% of the time."
+ask:
+  - "How many loader workers should I use?"
+  - "How do I shuffle a dataset that does not fit in memory?"
+  - "Should I move image processing to the GPU?"
+explain_in_interview:
+  answer: "I treat training as a line of stages: read, decode, transform, copy, compute. The line runs at the rate of the slowest one. First I train on random tensors that are already on the GPU. If that is twice as fast, the input side is the limit. Then I do the arithmetic: examples per second times seconds per example gives the cores I need, and times bytes gives the storage speed. The usual cures are to do expensive work once and store the result, pack small files into large ones, and prefetch a few batches so that uneven loading does not reach the GPU. Prefetching only smooths. If the average is too slow, I need less work per example or more processors."
+  follow_up: "You raise the number of loader workers from 8 to 64 and training gets slower. Why?"
+  follow_up_answer: "The machine has fewer cores than workers, so they fight for time and memory. Each worker also holds its own prefetched batches, which can fill the memory. If storage was the limit, more readers only make it worse. I size workers from the arithmetic and check processor use per core."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+Before a GPU can learn from an example, something has to read it from storage, unpack it, transform it, put it in a batch and copy it across. This **input pipeline** runs mostly on ordinary processors. When it falls behind, the GPU waits, and you pay for the waiting.
+
+```flow
+title: The slowest stage sets the pace
+Storage -[1,000 MB per second]-> Read
+Read -> Decode and resize | 125 images per second per core
+Decode and resize -> Batch and prefetch
+Batch and prefetch -> Copy to the GPU
+Copy to the GPU -> Train | 400 images per second per GPU
+```
+
+The example is a bird-watching app that trains on 9 million photos with one machine: 8 GPUs and 16 processor cores.
+
+## How it works
+
+### Do the arithmetic first
+
+Each GPU could train on 400 images per second, so the machine wants **3,200**. A photo has 110 KB, and reading, decoding and resizing it takes 8 ms of one core.
+
+| Stage | Needed for 3,200 per second | Available | Limit |
+| --- | --- | --- | --- |
+| Storage speed | 352 MB per second | 1,000 MB per second | 9,100 images per second |
+| Reads in flight, at 20 ms each | 64 | up to 128 | 6,400 |
+| Decoding | 25.6 cores | 16 cores | **2,000** |
+| GPUs | 8 | 8 | 3,200 |
+
+Decoding sets the pace. The machine reaches 2,000 images per second, and the GPUs are busy 62% of the time. Faster storage would change nothing, and more GPUs would only wait more.
+
+### Confirm it with fake data
+
+Create one batch of random numbers on the GPU and train on it again and again. This is the speed without an input pipeline.
+
+- **Fake data is much faster:** the pipeline is the limit.
+- **Both are equal:** look at the model, the precision or the exchange between GPUs.
+
+Then log, on every step, the **time spent waiting for the next batch**. It is a single line of code, and it should be close to zero.
+
+### The cures, in order of effect
+
+1. **Do the work once.** If every photo of 4,000 pixels is resized to 256 for training, store the resized version. Decoding falls from 8 ms to about 2.
+2. **Pack small files.** Millions of separate files mean millions of round trips. Large files with thousands of examples each can be read in one go.
+3. **Use enough workers.** About as many as there are free cores, and not many more.
+4. **Prefetch.** Keep a few finished batches waiting, so a slow read does not stop the GPU.
+5. **Move work.** Crops and colour changes run well on the GPU. Dedicated decoders exist for pictures and video.
+
+## Under the hood
+
+### What prefetching can do
+
+Loading times vary: one photo is huge, or one read is slow. Suppose the GPU needs 100 ms per batch and the loader needs 90 ms on average, with large variation. The simulation shows how busy the GPU is.
+
+```python
+import numpy as np
+
+def gpu_busy(load_ms, prefetch, workers=1, gpu_ms=100.0, batches=4000):
+    rng = np.random.default_rng(0)
+    load = rng.exponential(load_ms, batches)       # very uneven loading times
+    free, start, end = np.zeros(workers), np.zeros(batches), 0.0
+    for i in range(batches):
+        w = free.argmin()
+        allowed = start[i - prefetch - 1] if i > prefetch else 0.0
+        ready = max(free[w], allowed) + load[i]    # only `prefetch` batches ahead
+        free[w] = ready
+        start[i] = max(ready, end)
+        end = start[i] + gpu_ms
+    return batches * gpu_ms / end
+
+for load_ms, prefetch, workers in [(90, 0, 1), (90, 2, 1), (90, 8, 1), (160, 8, 1), (160, 8, 2)]:
+    busy = gpu_busy(load_ms, prefetch, workers)
+    print(f"load {load_ms} ms, prefetch {prefetch}, workers {workers}: GPU busy {busy:.0%}")
+```
+
+With no prefetching the GPU is busy 76% of the time, although the loader is fast enough on average. Two batches ahead give 91%, and eight give 98%. A loader that needs 160 ms on average reaches only 61%, however much you prefetch. A second worker brings it to 98%.
+
+Prefetching removes variation. It cannot invent capacity.
+
+### Shuffling without loading everything
+
+Good training needs mixed batches. With packed files you cannot jump to any example cheaply, so shuffling happens in two steps: shuffle the **order of the files**, then draw at random from a **buffer** of, say, 10,000 examples.
+
+The buffer mixes only what it holds. If the photos were packed species by species, with 40,000 owls in a row, a buffer of 10,000 yields batches full of owls. Shuffle once when you pack the files, and the buffer has an easy job.
+
+### The copy to the GPU
+
+Copies are fast, but they can still block. Data in **pinned** memory, which the system may not move, can be copied while the GPU computes. Send raw 8-bit pictures and convert them to 16-bit numbers on the GPU. That halves the traffic.
+
+## A worked example
+
+The bird app reaches 1,150 images per second, far below the 3,200 it paid for.
+
+1. **Fake data.** 3,050 per second. The GPUs and the exchange between them are fine.
+2. **Wait time.** Each step waits 62% of its time for a batch.
+3. **Arithmetic says 2,000, so why 1,150?** Processor use shows 16 busy cores. A quarter of their time goes to a check of image rights that someone added to the loader, one database call per photo. The rest is slowed down by 64 workers on 16 cores.
+4. **Remove the call.** Rights are checked once a day, and a list of allowed photos is made. Workers go down to 16. Speed is now 1,900.
+5. **Do the work once.** Photos are resized to 320 pixels and packed into 4,000 files, in random order. This runs overnight on cheap machines. Decoding takes 2 ms, so 16 cores can deliver 8,000 per second.
+6. **Result.** 3,000 images per second. An epoch takes 50 minutes instead of 130.
+7. **Check quality.** Training on stored 320-pixel copies gives the same accuracy as before, within seed noise. The team keeps the originals, because next year's model may want more pixels.
+
+The GPUs never changed. The run became 2.6 times faster by looking at the cheapest part of the machine.
+
+## How it fails in production
+
+- **A cold start.** The first epoch reads from remote storage and later ones from a local copy. A speed test that skips the first epoch is far too optimistic.
+- **The same random numbers in every worker.** Copied workers can start with the same random state, so their "random" crops repeat. Seed each one differently.
+- **Memory that fills up.** Workers × prefetched batches × batch size adds up. The system ends a worker, and the job hangs or stops without a clear message.
+- **Quiet skipping.** The loader ignores files that it cannot read. One day it ignores 20% of them, after a format change. Count skipped examples and stop above a limit.
+- **Training and serving resize differently.** Two libraries give slightly different pixels, and accuracy in the app is lower than in tests.
+
+## Common mistakes
+
+- **Buying more GPUs** for a job that waits for data.
+- **Trusting the utilisation figure.** Compare with the fake-data speed.
+- **Adding workers until something breaks.** Count cores.
+- **Shuffling only inside a small buffer** when the files are sorted.
+- **Tuning the loader when it is not the limit.** Once the wait is near zero, stop.
+
+## Original sources
+
+- Mohan and others, *Analyzing and Mitigating Data Stalls in DNN Training* (VLDB 2021): how much time jobs lose waiting for data.
+- Murray and others, *tf.data: A Machine Learning Data Processing Framework* (VLDB 2021).
+- Aizman, Maltby and Breuel, *High Performance I/O For Large Scale Deep Learning* (2020): packed files.
+- PyTorch documentation, *Performance Tuning Guide* and *torch.utils.data*.
+
+## Practice
+
+1. Run the simulation with a loader of 100 ms and prefetch values up to 32. How close to 100% can the GPU get when both sides have the same average speed?
+2. Fill in the table of limits for a job you know. Which stage sets the pace?
+3. Time your training loop on fake data, and write the ratio in your run log.
+4. Draw 20 batches from your loader and count the classes in each. Are they as mixed as you think?
+
+**You are done when you can** find the slowest stage with arithmetic and one test, choose the cure that raises that stage, and say when to stop.

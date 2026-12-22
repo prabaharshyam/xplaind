@@ -1,0 +1,196 @@
+---
+id: probabilistic-forecasting
+level: P3
+tier: expert
+theme: ml
+title: "Probabilistic forecasting: quantiles, honest ranges and the decision behind the number"
+outcome: "Turn a forecast into an order quantity from the costs of too much and too little, train and score quantile forecasts, check and repair their coverage, and avoid adding up quantiles."
+answer: "Forecast a range, not a number. The costs of too much and too little pick the right point in that range, and coverage on later data tells you whether the range is honest."
+why_it_matters: "The most likely value is rarely the best plan. A bakery that bakes its average forecast sells out every second day. The range, together with costs, tells it what to bake."
+hours: 3
+gap_tags: []
+primary_resource: hyndman-fpp3
+alternates: [sklearn-metrics, statquest]
+format: deep
+key_terms: [probability-distribution, mean-median, loss-function, baseline]
+check:
+  type: mcq
+  question_ids: [probabilistic-forecasting-1, probabilistic-forecasting-2, probabilistic-forecasting-3]
+flashcards:
+  - q: "What is a quantile forecast?"
+    a: "A value that reality should stay below with a given probability. The 90% quantile should be exceeded about once in ten times."
+  - q: "Which quantile should you order?"
+    a: "cost of one too few ÷ (cost of one too few + cost of one too many). With $2 lost per missed sale and $1 per leftover, that is 67%."
+  - q: "How is a quantile forecast scored?"
+    a: "With the pinball loss: at level q, each unit too low costs q and each unit too high costs 1 − q."
+  - q: "What are coverage and sharpness?"
+    a: "Coverage: how often reality falls inside the range. Sharpness: how narrow the range is. You want the narrowest range with correct coverage."
+  - q: "What is conformal prediction?"
+    a: "Take the errors of a model on recent data it did not train on, and use their quantile as the width of the range. It repairs coverage without trusting the model's own idea of uncertainty."
+  - q: "Can you add up 90% quantiles of ten shops?"
+    a: "No. Bad days rarely fall together. The sum of the quantiles is far above the 90% quantile of the total, unless demand moves in step."
+  - q: "What does the CRPS measure?"
+    a: "The quality of a whole forecast distribution in one number, the average pinball loss over all levels, times two. For a single value it equals the absolute error."
+exercise:
+  title: "What should the kiosk order?"
+  setup: "A kiosk buys a magazine for $3 and sells it for $5. Unsold copies are returned for $1. Demand forecast: 50% quantile 40, 60% quantile 43, 70% quantile 47, 90% quantile 58."
+  questions:
+    - q: "What does one copy too few cost, and one too many?"
+      a: "Too few: $5 − $3 = $2 of lost margin. Too many: $3 − $1 = $2."
+    - q: "Which quantile should it order?"
+      a: "2 ÷ (2 + 2) = 50%, so 40 copies."
+    - q: "The publisher now takes back unsold copies at $2.50. What changes?"
+      a: "Too many now costs $0.50, so 2 ÷ 2.5 = 80%. The order lies between 47 and 58, around 52."
+    - q: "In 100 days, demand was above the 90% quantile 24 times. What do you conclude?"
+      a: "Coverage is 76% instead of 90%. The upper range is too low, so orders based on it will sell out too often."
+ask:
+  - "Which quantile do I need for my decision?"
+  - "How does conformal prediction work for time series?"
+  - "Why is a 100% certain range useless?"
+explain_in_interview:
+  answer: "I ask what decision the forecast feeds. If running out costs more than having leftovers, the plan should sit above the average, and the exact point is the cost of too few divided by the sum of both costs. So I forecast quantiles, with quantile loss, or a full distribution. I judge them by pinball loss and by coverage on later periods: a 90% line should be exceeded about once in ten times, overall and per segment. Models are usually too sure of themselves, so I widen the range using recent errors, which is the idea of conformal prediction. And I never add up quantiles of many products. For a total I need the distribution of the total."
+  follow_up: "Coverage is 90% overall. Is the forecast good?"
+  follow_up_answer: "Not necessarily. It may be 99% on quiet days and 60% before holidays, which are the days that matter. I check coverage by weekday, season, product size and horizon. Then I compare width: a very wide range covers everything and helps nobody. Pinball loss against a simple baseline combines both."
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
+---
+
+## What it is
+
+"We will sell 100 croissants tomorrow." Nobody believes that it will be exactly 100, and still the kitchen bakes 100. A **probabilistic forecast** says what the number hides: 100 is the middle, 80 and 120 are quite normal, and 140 happens about twice in a hundred days.
+
+With that, the bakery can ask a better question than "what will happen?", namely "what should we do, given what may happen?"
+
+```flow
+title: From a range to a decision
+History and calendar -> Forecast as quantiles | 10%, 50%, 90% and more
+Recent errors -> Repair the width
+Forecast as quantiles -> Repair the width
+Cost of too few -> Choose the level
+Cost of too many -> Choose the level
+Repair the width -> Order quantity
+Choose the level -> Order quantity
+```
+
+The example is a bakery chain with ten shops.
+
+## How it works
+
+### Costs choose the point
+
+A croissant costs $1 to make and sells for $3. A leftover loses $1. A missed sale loses $2. So being short is twice as bad, and the bakery should bake more than the average. How much more?
+
+**Best level = cost of too few ÷ (cost of too few + cost of too many)** = 2 ÷ (2 + 1) = 67%
+
+Bake the 67% quantile: a number that demand exceeds on one day in three. With an average of 100 and a typical spread of 20, that is 109.
+
+| Croissants baked | Profit per day | Days sold out | Leftovers per day |
+| --- | --- | --- | --- |
+| 90 | $168.10 | 68% | 4 |
+| 100 (the average) | $176.00 | 49% | 8 |
+| **109** (the 67% quantile) | **$178.20** | 32% | 13 |
+| 126 (the 90% quantile) | $171.30 | 9% | 27 |
+
+This old result is called the **newsvendor** rule. It also shows that a "service level of 90%" is a decision about costs, even if nobody computed it.
+
+### Producing quantiles
+
+- **Quantile loss.** Train a model for each level, for instance with boosting.
+- **A distribution.** Predict an average and a spread, and assume a shape. For counts, use a count distribution, not a bell curve.
+- **Simulated paths.** Let the model generate a thousand possible futures and read off what you need. It is the only one of the three that answers questions about sums, such as "the whole week".
+
+### Scoring them
+
+The **pinball loss** at level 67% charges 0.67 for each croissant too few and 0.33 for each one too many. On the bakery's demand, a forecast of 109 scores 7.3, one of 100 scores 8.0, and one of 126 scores 9.6. The correct quantile wins.
+
+Average the pinball loss over many levels and you get, up to a factor of two, the **CRPS**, a single score for the whole distribution.
+
+Also look at the two parts separately:
+
+- **Coverage.** Out of 100 days, how many were below the 90% line? It should be about 90.
+- **Sharpness.** How wide is the range? Among forecasts with correct coverage, the narrowest is best.
+
+## Under the hood
+
+### Models are too sure of themselves
+
+A model learns its spread from training errors, which are smaller than real ones. It also ignores that next month may differ from last year. So its "80% range" often covers 60%.
+
+**Conformal prediction** repairs this with one idea: do not ask the model how wrong it is. Look. Take its errors on recent days that it was not trained on. The 80% quantile of their size becomes the width of the range.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+demand = np.maximum(0, rng.normal(100, 20, 200_000)).round()
+for bake in (90, 100, 109, 126):
+    profit = (3 * np.minimum(demand, bake) - bake).mean()
+    print(f"bake {bake}: profit {profit:.1f}, sold out {(demand > bake).mean():.0%}")
+
+inside_model = inside_conformal = 0.0
+for _ in range(200):
+    errors = 12 * rng.standard_t(3, 600)               # real errors: heavy tails
+    recent, future = np.abs(errors[:300]), np.abs(errors[300:])
+    width = np.sort(recent)[int(np.ceil(0.8 * 301)) - 1]
+    inside_model += (future <= 1.28 * 8).mean() / 200  # the model believes in a spread of 8
+    inside_conformal += (future <= width).mean() / 200
+print(f"80% range of the model covers {inside_model:.0%}, after repair {inside_conformal:.0%}")
+```
+
+The profits match the table. The model's own 80% range covers only 54% of new days, and the repaired one covers 80%.
+
+Two limits apply. The promise holds **on average**, not for each kind of day. Compute the width separately for groups that behave differently, such as weekdays and holidays. And it assumes that recent errors resemble future ones. For time series, use a moving window and keep checking coverage.
+
+### Quantiles do not add up
+
+Each shop's 90% quantile is 126. For all ten shops that makes 1,256. But all ten rarely have a great day at once. If they vary independently, the 90% quantile of the **total** is 1,081.
+
+A central kitchen that adds up the shops' safe numbers makes 175 croissants too many, every day. Averages add up, and quantiles do not. If demand moves together, for example with the weather, the truth lies in between, and only a model of the joint behaviour tells you where.
+
+## A worked example
+
+The bakery's old system forecasts one number per product and shop. Managers add "a bit" from experience.
+
+1. **Look at the pain.** Croissants are sold out before noon on 45% of days, and 14% of rye bread is thrown away.
+2. **Costs per product.** Croissants: $2 for too few, $1 for too many. Rye bread: $2.50 margin, $1.50 lost per leftover, but half of the customers buy another bread instead, so too few costs $1.25.
+3. **Levels.** Croissants 67%. Rye bread 1.25 ÷ 2.75 = 45%, slightly **below** the middle.
+4. **Forecast quantiles** with a boosted model on lags, weekday, holidays and weather.
+5. **Coverage.** The 67% line covers 58% of days. A width from the last eight weeks brings it to 66%. On days before holidays it is still 41%, so these get their own width.
+6. **Trial.** Five shops use the quantiles for six weeks and five continue as before. Waste falls by 18%, and sold-out mornings fall from 45% to 31%.
+7. **Central kitchen.** It orders butter by the total. For that, the team simulates whole days for all shops together, and does not add up quantiles.
+
+Managers asked at first why the system "wants" less rye bread than expected. The two costs were the answer, and they could check them.
+
+## How it fails in production
+
+- **Costs nobody updates.** Butter gets 40% more expensive, and the level stays at 67%.
+- **Crossed quantiles.** The 60% line lies above the 70% line on some days. Sort them.
+- **A range for the wrong thing.** The range covers the uncertain average, not the uncertain day. It is far too narrow for a single order.
+- **Coverage that wears off.** It was 90% in spring and is 79% in autumn. Track it weekly.
+- **People read the top as the plan.** A manager sees "80 to 120" and orders 120 to be safe, every day.
+
+## Common mistakes
+
+- **Ordering the average** when the two costs differ.
+- **Judging quantile forecasts with MAE.** It rewards the middle.
+- **Adding up quantiles** over products, shops or days.
+- **Assuming a bell curve** for small counts.
+- **Reporting coverage only overall.** Look at segments and at each horizon.
+
+## Original sources
+
+- Arrow, Harris and Marschak, *Optimal Inventory Policy* (Econometrica, 1951): the roots of the newsvendor rule.
+- Koenker and Bassett, *Regression Quantiles* (Econometrica, 1978).
+- Gneiting and Raftery, *Strictly Proper Scoring Rules, Prediction, and Estimation* (JASA, 2007): the CRPS.
+- Romano, Patterson and Candès, *Conformalized Quantile Regression* (NeurIPS 2019).
+- Gibbs and Candès, *Adaptive Conformal Inference Under Distribution Shift* (NeurIPS 2021).
+
+## Practice
+
+1. Change the price in the code to $6. Which quantity wins now, and what does the rule say?
+2. Take any forecast you have with past values. Compute the width that would have covered 80% of the last 50 errors, and test it on the next 50.
+3. Work out both costs for a decision you know: staff, stock, seats or money. Which level follows?
+4. Explain to a colleague, without formulas, why ten safe orders make one very unsafe total.
+
+**You are done when you can** derive a level from two costs, judge a range by coverage and width, and say why quantiles must not be added.

@@ -1,0 +1,116 @@
+id: forecast-learned-empty-shelves
+title: "The forecast that learned empty shelves"
+summary: "A supermarket's strawberry forecast gets more accurate every month while sales fall by 38%. Read the dashboard, the shelf log and the training job, and find out what the model is learning."
+paths: [ml-engineer]
+minutes: 20
+lessons: [forecasts-in-production, probabilistic-forecasting]
+brief: |
+  In March, a supermarket chain moved its orders for fresh strawberries to an automatic forecast in 80 shops. By August the dashboard shows the best accuracy in the company. **The error has fallen from 14% to 4%.**
+
+  Over the same months, sales per shop have fallen from 410 to 255 boxes a day. The fruit buyer concludes that customers have turned away from strawberries and wants to cut the shelf space. Twelve shops that still order by hand sell as many as before.
+artefacts:
+  - id: dashboard
+    kind: metrics
+    title: "Forecast dashboard, average per shop and day"
+    body: |
+      month     forecast    sold    error    waste
+      March          418     410      14%      6%
+      April          381     372      10%      4%
+      May            342     337       8%      3%
+      June           304     300       6%      1%
+      July           277     274       5%      1%
+      August         257     255       4%      0%
+  - id: training-job
+    kind: config
+    title: "Training job"
+    body: |
+      target: units_sold            # daily, per shop
+      history: last 8 weeks
+      retrain: every night
+      order_rule: order = round(forecast)      # delivered at 6 AM
+      ignored_columns: [first_empty_at]        # "mostly null in 2025"
+  - id: shelf-log
+    kind: log
+    title: "Shelf log, shop 14, one week in August"
+    body: |
+      Mon  delivered 256   first_empty_at 13:05
+      Tue  delivered 251   first_empty_at 13:20
+      Wed  delivered 254   first_empty_at 12:50
+      Thu  delivered 258   first_empty_at 13:10
+      Fri  delivered 262   first_empty_at 12:35
+      Sat  delivered 266   first_empty_at 11:55
+  - id: day-curve
+    kind: metrics
+    title: "Share of a day's strawberry sales by time (shops that did not run out)"
+    body: |
+      by 11:00    31%
+      by 12:00    46%
+      by 13:00    58%
+      by 15:00    72%
+      by 18:00    91%
+      close      100%
+  - id: manual-shops
+    kind: metrics
+    title: "Automatic and manual shops, August"
+    body: |
+      group                      sold per day    days sold out    waste
+      80 shops, automatic                 255              96%       0%
+      12 shops, order by hand             428              21%       7%
+causes:
+  - id: taste-changed
+    text: "Customers buy fewer strawberries this year."
+    why: "Shops that order by hand sell 428 a day in the same month, and the automatic ones are empty by about 1 PM."
+  - id: learns-its-orders
+    text: "The model trains on units sold. On sold-out days that is its own order, so each forecast is a little lower than the last."
+    correct: true
+    why: "On 96% of days everything is sold. The next forecast learns the order as if it were demand, and orders less. At 1 PM only 58% of a day's demand has come, so 255 sold means about 440 wanted."
+  - id: too-short-history
+    text: "Eight weeks of history are too short to see the season."
+    why: "A longer history would slow the decline. The target would still be wrong on nearly every day."
+  - id: supplier
+    text: "The supplier delivers less than was ordered."
+    why: "The log shows deliveries that match the forecast. Nothing is missing between order and delivery."
+fixes:
+  - id: estimate-demand
+    text: "Train on estimated demand: on sold-out days, divide sales by the share of the day's demand that usually comes before the shelf is empty."
+    needed: true
+    effect: "Monday's 256 boxes become about 440. Within two weeks orders are back above 400."
+  - id: watch-stockouts
+    text: "Report the share of sold-out days and estimated lost sales next to the error, and measure the error only on days with stock left."
+    needed: true
+    effect: "In April the report would have shown sold-out days rising from 40% to 65%, four months before the buyer noticed."
+  - id: cut-space
+    text: "Cut the shelf space and the order limit by 20%, to match the lower demand."
+    harmful: true
+    effect: "Shelves are empty by 11 AM. The model learns the new limit and reports an error of 2%."
+  - id: add-ten-percent
+    text: "Add 10% to every order."
+    effect: "It slows the spiral. With demand near 440, shelves are still empty early, and the target is still wrong."
+  - id: bigger-model
+    text: "Replace the model with a larger one that also uses the weather."
+    effect: "It predicts its own orders even better. The error falls to 3%."
+  - id: drop-soldout-days
+    text: "Leave sold-out days out of the training data."
+    effect: "Only 4% of days remain, and they are the quietest ones. The forecast drops further in some shops."
+result:
+  metric: "Boxes sold per shop and day"
+  before: "255"
+  fixed: "430"
+  partial: "about 330"
+  worse: "205"
+hints:
+  - "Compare the columns 'forecast' and 'sold'. What limits the second one?"
+  - "What does the column that the training job ignores tell you?"
+  - "At 1 PM the shelf is empty. How much of a normal day is still to come?"
+debrief: |
+  **Root cause: sales mistaken for demand.** A shelf that is empty by 1 PM can only sell what was delivered. The model learned that number, ordered a little less, and was right again. Each step made it more accurate and the shops poorer.
+
+  **What an expert does:**
+  - Distrusts an error that falls while sales fall, and asks what limits the outcome.
+  - Looks for a group outside the loop. The twelve manual shops showed the true demand.
+  - Uses the time of the last sale to estimate what was missed.
+  - Reports sold-out days, lost sales and waste together. Zero waste in fresh fruit is a warning, not a success.
+  - Then orders by cost: when a lost sale costs more than a leftover, the order belongs above the average.
+drafted_with_ai: true
+reviewed_by: "Pending owner review"
+reviewed_on: 2026-12-22
