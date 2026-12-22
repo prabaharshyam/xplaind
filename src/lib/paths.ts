@@ -55,8 +55,11 @@ export type PathView = PathRef & {
   layout: "levels" | "stages";
   theme?: ThemeId;
   stages: StageView[];
-  /** Written lessons, topics still being written, and hours of written lessons. */
-  counts: { lessons: number; planned: number; hours: number };
+  /**
+   * The stages' written lessons, topics still being written, and hours of written lessons. CQ-10: `expert` is the
+   * expert track's written lessons that no stage already has, and `all` is what the role's lesson count shows.
+   */
+  counts: { lessons: number; planned: number; hours: number; expert: number; all: number };
 };
 
 export const CODING_LABEL = { none: "No coding", some: "Light code", yes: "Python" } as const;
@@ -71,7 +74,10 @@ export const ROLES_YEAR = "2027";
 export const liveStages = <S extends { lessons: readonly unknown[] }>(stages: readonly S[]): S[] =>
   stages.filter((s) => s.lessons.length > 0);
 
-/** AQ-7: the one count of a path's topics shown anywhere: written lessons, each once. Planned topics never count. */
+/** AQ-7: a path's written stage lessons, each once. Planned topics never count. Pages show `counts.all` (CQ-10). */
 export function liveTopicCount(path: { stages: readonly { lessons: readonly { id: string }[] }[] }): number {
   return new Set(path.stages.flatMap((s) => s.lessons.map((l) => l.id))).size;
 }
+
+/** CQ-10: a role's lesson count as pages show it, with the expert share named so it agrees with "N stages" and progress. */
+export const lessonCountLabel = (c: { all: number; expert: number }): string => `${c.all} lessons${c.expert > 0 ? `, ${c.expert} expert` : ""}`;

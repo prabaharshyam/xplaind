@@ -1422,5 +1422,13 @@ The owner asked for the five general system design lessons, reached only through
 - **FOCUS-1 holds:** existing lessons were placed; nothing was written.
 - **`queues-async-work` stays off:** it was not in the request. The URL shortener lesson uses a queue and explains it in place.
 - **Months stay at 10:** 254 hours is about 25 a month, the top of the range the roadmaps keep to (CQ-6).
-- **Certificates (CT-1) count the live roadmap,** so an unclaimed AI Engineer certificate now needs these five as well. Issued certificates never change. On 22 Dec no certificate had been issued and no account had AI Engineer as its saved goal.
+- **Certificates (CT-1) count the live roadmap's stages,** so an unclaimed AI Engineer certificate now needs these five as well. Issued certificates never change. On 22 Dec no certificate had been issued and no account had AI Engineer as its saved goal.
 - **The level test:** four of the five are below Pro 1, so a learner who tests at Pro 1 or higher is not offered those four as next steps, as with Docker and FastAPI in the Production stage. They stay open on the roadmap.
+
+## 2026-12-22: Lesson counts include the expert track (CQ-10)
+
+- **One number per role,** `pathView(path).counts.all`: stage lessons plus written expert lessons, each once. The expert share is named beside it ("112 lessons, 32 expert") so it agrees with "7 stages" and with "3 of 80 lessons done".
+- **Only what is shown changed.** Progress, certificates, months, the plan, `/switch` estimates and placement keep the stages as their base: an expert track is past job-ready.
+- **`/switch` says "Lessons to job-ready",** because that figure belongs to the time estimate beside it.
+- **Nothing is typed by hand any more** except the blog post, and a unit test fails when its numbers no longer match.
+- **Rendered videos** say "200+ short lessons", which is still true, so they were left alone.

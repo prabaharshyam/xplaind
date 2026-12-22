@@ -1,5 +1,5 @@
 // Paths shaped for pages and client islands. Node only (reads content).
-import type { LessonSummary, PathRef, PathView } from "@/lib/paths";
+import { type LessonSummary, type PathRef, type PathView, liveTopicCount } from "@/lib/paths";
 import { getPaths, getStop, pathStages } from "./index";
 import type { Goal, Stop } from "./schema";
 
@@ -26,6 +26,8 @@ export function pathView(path: Goal): PathView {
     ...(st.project ? { project: st.project } : {}),
   }));
   const lessons = stages.flatMap((st) => st.lessons);
+  const inStages = new Set(lessons.map((l) => l.id));
+  const expert = new Set(path.expert.flatMap((m) => m.lessons).filter((id) => !inStages.has(id) && getStop(id))).size;
   return {
     ...pathRef(path),
     tagline: path.tagline,
@@ -40,6 +42,8 @@ export function pathView(path: Goal): PathView {
       lessons: lessons.length,
       planned: stages.reduce((n, st) => n + st.planned.length, 0),
       hours: lessons.reduce((n, l) => n + l.hours, 0),
+      expert,
+      all: liveTopicCount({ stages }) + expert,
     },
   };
 }

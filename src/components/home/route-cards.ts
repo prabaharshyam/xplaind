@@ -7,6 +7,8 @@
 
 export type CardKind = "role" | "lesson" | "practise" | "interview" | "certificate";
 export type CardPalette = { paper: string; ink: string; muted: string; faint: string; teal: string; tealSoft: string; code: string; codeText: string };
+/** One role on the first card: its name and a line of facts. The first is the chosen one. */
+export type RoleCardRow = { name: string; meta: string };
 export type CardFonts = { sans: string; mono: string; display: string };
 
 export const CARD_W = 1024;
@@ -29,7 +31,7 @@ const round = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 };
 
 /** Paints one card. `badge` is drawn separately as its own plane, so the scene can pop it in. */
-export function drawCard(g: CanvasRenderingContext2D, kind: CardKind, c: CardPalette, f: CardFonts) {
+export function drawCard(g: CanvasRenderingContext2D, kind: CardKind, c: CardPalette, f: CardFonts, roles: RoleCardRow[]) {
   g.clearRect(0, 0, CARD_W, CARD_H);
   // The paper and its ink frame, like every figure in the notebook.
   round(g, 6, 6, CARD_W - 12, CARD_H - 12, 44);
@@ -54,7 +56,7 @@ export function drawCard(g: CanvasRenderingContext2D, kind: CardKind, c: CardPal
   g.fillText(label, 64, 92);
   g.fillRect(64, 112, 72, 6);
 
-  if (kind === "role") role(g, c, f);
+  if (kind === "role") role(g, c, f, roles);
   if (kind === "lesson") lesson(g, c, f);
   if (kind === "practise") practise(g, c, f);
   if (kind === "interview") interview(g, c, f);
@@ -68,22 +70,18 @@ function line(g: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y
   g.stroke();
 }
 
-function role(g: CanvasRenderingContext2D, c: CardPalette, f: CardFonts) {
-  const rows = [
-    { name: "AI Engineer", meta: "Python · 80 lessons", on: true },
-    { name: "Generative AI & LLM Engineer", meta: "Python · 65 lessons", on: false },
-    { name: "MLOps Engineer", meta: "Python · 41 lessons", on: false },
-  ];
-  rows.forEach((r, i) => {
+function role(g: CanvasRenderingContext2D, c: CardPalette, f: CardFonts, roles: RoleCardRow[]) {
+  roles.forEach((r, i) => {
+    const on = i === 0;
     const y = 160 + i * 150;
     round(g, 64, y, CARD_W - 128, 124, 28);
-    g.fillStyle = r.on ? c.tealSoft : c.paper;
+    g.fillStyle = on ? c.tealSoft : c.paper;
     g.fill();
-    g.lineWidth = r.on ? 6 : 3;
-    g.strokeStyle = r.on ? c.ink : c.faint;
+    g.lineWidth = on ? 6 : 3;
+    g.strokeStyle = on ? c.ink : c.faint;
     g.stroke();
-    g.fillStyle = r.on ? c.ink : c.muted;
-    g.font = `${r.on ? 700 : 500} 46px ${f.sans}`;
+    g.fillStyle = on ? c.ink : c.muted;
+    g.font = `${on ? 700 : 500} 46px ${f.sans}`;
     g.fillText(r.name, 104, y + 58);
     g.fillStyle = c.muted;
     g.font = `400 30px ${f.mono}`;

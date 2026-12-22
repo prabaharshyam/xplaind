@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getPaths, getStop } from "./index";
+import { getBlogPost, getPaths, getStop } from "./index";
+import { pathView } from "./paths";
 import { roadmapModel } from "./roadmap";
 import { roadmapStopIds } from "@/lib/roadmap/view";
 
@@ -32,5 +33,23 @@ describe("roadmapModel (RM-1): one shape for every path", () => {
     expect(fde.sections[0].code).toBe("1");
     expect(fde.sections[0].href).toBeNull();
     expect(fde.sections[0].project?.deliverables.length).toBeGreaterThan(0);
+  });
+});
+
+describe("a role's lesson count (CQ-10)", () => {
+  it("is every written lesson in its stages and its expert track, each once", () => {
+    for (const path of getPaths()) {
+      const stages = path.stages.flatMap((s) => s.lessons);
+      const written = path.expert.flatMap((m) => m.lessons).filter((id) => getStop(id));
+      const { all, expert } = pathView(path).counts;
+      expect(all, path.id).toBe(new Set([...stages, ...written]).size);
+      expect(all - expert, path.id).toBe(new Set(stages).size);
+    }
+  });
+
+  it("matches the numbers typed in the AI engineer blog post", () => {
+    const path = getPaths().find((p) => p.id === "ai-engineer")!;
+    const { all, expert } = pathView(path).counts;
+    expect(getBlogPost("how-to-become-an-ai-engineer-in-india")!.body).toContain(`has ${all} lessons: ${all - expert} in ${path.stages.length} stages, then ${expert} expert lessons`);
   });
 });

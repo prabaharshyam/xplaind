@@ -101,7 +101,7 @@ export default async function SwitchFieldPage({ params }: PageProps<"/switch/[fi
                   {[
                     { k: "At 5 hours a week", v: roughly(first.weeks) },
                     { k: "Coding", v: roles[0].coding },
-                    { k: "Lessons", v: String(first.lessons) },
+                    { k: "Lessons to job-ready", v: String(first.lessons) },
                     { k: "You can skip", v: first.skipped > 0 ? `${first.skipped} lessons` : "None yet" },
                   ].map((d) => (
                     <div key={d.k} className="bg-white p-4 dark:bg-zinc-800">
