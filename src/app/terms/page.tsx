@@ -47,7 +47,7 @@ const TERMS: { title: string; body: ReactNode }[] = [
     title: "Pro passes",
     body: (
       <>
-        A Pro pass is a one-time payment for 30 days, 6 months or 12 months of every intermediate to expert lesson and higher daily AI limits. The basics lessons are free with an account. {usdPricesOn() ? "Buyers in India pay in Indian rupees, GST included; buyers elsewhere pay in US dollars." : "Prices are in Indian rupees and include GST."} It does not renew by itself; when it ends, the Pro lessons close and your progress stays saved. Payments are taken by {providerName()}. Passes are for people aged 18 and over, are for your own use, and cannot be shared or resold. The limits are listed on the{" "}
+        A Pro pass opens every intermediate to expert lesson and raises your daily AI limits for 30 days, 6 months or 12 months. You pay once, and it never renews by itself. The basics lessons are free with an account. When your pass ends, the Pro lessons close and your progress stays saved. {usdPricesOn() ? "Buyers in India pay in Indian rupees, GST included; buyers elsewhere pay in US dollars." : "Prices are in Indian rupees and include GST."} Payments are taken by {providerName()}. Passes are for people aged 18 and over, are for your own use, and cannot be shared or resold. The limits are listed on the{" "}
         <Link href="/pricing" className={A}>
           pricing page
         </Link>
